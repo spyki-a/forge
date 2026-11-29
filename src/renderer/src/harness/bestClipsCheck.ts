@@ -916,6 +916,11 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     click(clipItButton(windowId), 'the card’s Clip it')
     await until(() => harnessIngests.length > before || editor().bestClipsQuestion !== null, 3000, 'the card’s download being asked')
     if (editor().bestClipsQuestion !== null) throw new Error('the card asked a question')
+    // The press itself sets the project's shape when the size differs (its own undo step, as cases 1 and 8 read
+    // it), a moment after the download is asked: let it land before the depth is read, or it is counted as the
+    // landing's. Found on the page, 2026-11-29: with case 8's 1:1 still chosen, cases 10 and 11 said "the landing
+    // made 2 undo steps, not 1".
+    await frames()
     const job = lastJob()!
     const depth = editor().past.length
     const watch = watchSteps(cardKey(editor().urlSource!.linkKey, card))
