@@ -5490,6 +5490,10 @@ itemised; this is the split, and step 4 keeps Best clips proper (§7).
 > another clip are drawn in the fold-out panel's Transcript tab beside the
 > picture, `LinkWords`; the URL tile keeps Get transcript, its status lines,
 > the language choice and the no-captions block.)
+> Changed 2026-11-28/29 (lane 2, §10a): Listen to it is gone, replaced by
+> Transcribe with Whisper in Get transcript's row; the rows also show your
+> own video's words (chosen with Choose), whose button is Clip it, placing
+> the run's stretch with no download.
 
 `src/renderer/src/components/tools/TranscriptRows.tsx`, **one component for
 both tiles** (the URL tile's transcript, and a timeline clip's in the
@@ -5608,6 +5612,11 @@ captions a chip sets the start and end fields instead
   `store.ts:2112`), whose words then fill the rows. **Without the AI helper
   the button is greyed with "needs the AI helper"**, which is every
   installed machine until Step P (§3a, §12).
+  Changed 2026-11-28/29 (lane 2, §10a): the button as built is
+  **Transcribe with Whisper** (the whole video's sound, m4a, about 58 MB an
+  hour by the code's estimate, removed after; the speech model chosen in
+  Settings); the no-captions line reads "Transcribe with Whisper makes its
+  words from the sound.", and the gate's reason sits under the row.
 - **Captions at once.** The clip's transcript is YouTube's, so no Python is
   needed: Clip it's done row offers **Captions on**, which switches the
   project's captions on over it in the current style.
@@ -24202,6 +24211,11 @@ your word from 00:30 on 2026-11-24 to the morning of 2026-11-25. Where the
 step stands, its exit and the decisions it left: the status block at the
 top, §7.8 and §16.89-97.)
 
+Changed 2026-11-28/29 (lane 2, §10a): the cards are no longer a fixed
+three: How many in Best clips' row asks for 1 to 4, or Custom to 10 (three
+by default), and Best clips works on your own video's words as well as a
+link's.
+
 ### 7.1 Metadata and the transcript from a link — measured with yt-dlp 2026.08.19
 
 Built in M0 (§3b.1); Best clips reads what M0 fetched.
@@ -24714,6 +24728,10 @@ shared with the eval, as the Director's is.
 >   against 180 s; §7.7's note "Read on a real model, 2026-11-25". The
 >   weights, the decode limits, best-first listing, Indic density and the
 >   fixtures' fallback rates as a measure of quality stay as above.)
+> - **Changed 2026-11-28/29** (lane 2, §10a): `PICKS` 3 is only the
+>   default; `picksWanted(candidates, picks)` and `bestClipsSchema`'s
+>   `minItems`/`maxItems` take the count asked (1 to 10), and `menuSize`
+>   shows the model fewer candidates above three (11 at 10).
 
 ### 7.5 Three cards, and Clip it
 
@@ -24776,6 +24794,12 @@ M0's, built there), with step 0's question in front and steps 3–6 after it:
 
 The panel lists what ran and what was skipped, and why.
 
+Changed 2026-11-28/29 (lane 2, §10a): Make it vertical is gone; step 0
+reads the Size chosen in Best clips' row (16:9, 9:16 or 1:1, 9:16 by
+default): an empty timeline is set to it, a project already that shape
+takes the clip with nothing asked, another shape asks "Start a new <size>
+project for this clip" or "Add it to this project".
+
 **A link with no caption track** (M0 built the button, §3b.5): it reads
 **Listen to it · downloads the audio (~N MB) and the speech model (464 MB,
 first time)**, N from the metadata's duration and the audio format's
@@ -24786,6 +24810,11 @@ Best clips needs the AI helper to listen to it." Census rows: "Start a new
 9:16 project for this clip", "Add it to this project" ("Listen to it" is
 M0's). (2026-11-25: Listen to it is still not built, so the line as built is
 another, with the helper or without it: piece 3's note below.)
+
+Changed 2026-11-28/29 (lane 2, §10a): Listen to it is gone; **Transcribe
+with Whisper**, in Get transcript's row, downloads a link's sound only on
+your press (with captions or without), the speech model transcribes it and
+the sound is removed; the no-captions line points at it.
 
 > **Built 2026-11-23 (piece 3: Analyse and the three cards in the URL
 > tile).** `46f21b6`, then `dc489d4` after two critics (run B, the same
@@ -24903,6 +24932,10 @@ another, with the helper or without it: piece 3's note below.)
 >   row, after Duration and Make it vertical, and the Clips toggle ends
 >   Best clips' heading; `BestClips` draws both and the pointer; §10a,
 >   §16.112.)
+> - **Changed 2026-11-28/29** (lane 2, §10a): `BEST_CLIPS_CANNOT_LISTEN` and
+>   `BEST_CLIPS_NEEDS_TRANSCRIPT` point at Transcribe with Whisper;
+>   `BestClipsAsked` carries the count; the row is How many, Duration, Size,
+>   Analyse.
 
 > **Built 2026-11-23/24 (piece 4: Clip it from a card, step 0's question,
 > steps 3 to 5 after it).** `4d898b0`, then `08875ea` after two critics.
@@ -25162,6 +25195,12 @@ another, with the helper or without it: piece 3's note below.)
 >   put to you: with no model, the why on all three harness cards read "ends
 >   on a full stop" (`endingReason`, a line that stands out): true and plain,
 >   but a weak reason to post.
+> - **Changed 2026-11-28/29** (lane 2, §10a): `cardClipPlan(project, size,
+>   choice, pendingHere)` takes the Size in place of `vertical`;
+>   `bestClipsVertical`, `MAKE_IT_VERTICAL` and the fixed 9:16 question
+>   lines are gone (the lines are templates of the size); a project already
+>   the size's shape is not asked; a file's card places its stretch with no
+>   download (`placeFileCard`).
 
 ### 7.6 Transcript → Clip it (sheet 26) — now M0, §3b
 
@@ -25250,7 +25289,8 @@ rows.
 - **Census rows:** step 4's are "Best clips", "1 min", "2 min", "3 min",
   "4 min", "Analyse", "Make it vertical"; "Get transcript", "Clip it",
   chapter chips and the Transcript tile's row selection hint are M0's
-  (§3b.8).
+  (§3b.8). Changed 2026-11-28/29 (lane 2, §10a): "Make it vertical" and its
+  title are retired; How many, Custom, Size and their lists are rowed.
 
 > **Built 2026-11-25 (piece 5: the checks).** `131cefe`, then `d6000ed`
 > after two critics (run B; the first builder was stopped at 00:30 on
@@ -27496,7 +27536,7 @@ its decisions are §16.106-111.)
 
 ---
 
-## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27)
+## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29)
 
 **What you asked for and drew (2026-11-27).** Back from try-out 3 you
 asked for the URL section's Best clips to be one place with all the
@@ -27530,7 +27570,11 @@ session's estimate:
 2. **Source and count** (about 1.5 days). Choose, for your own video;
    Analyse on the app's own transcription; Best clips 1 to 4 or custom
    (`PICKS = 3` is fixed in `src/shared/bestclips/schema.ts` today); Size
-   16:9 / 9:16 / 1:1.
+   16:9 / 9:16 / 1:1. **Built 2026-11-28/29**, below ("Lane 2 — source
+   and count, as built"). Your go, 2026-11-28, after trying lane 1 and
+   `8c7aff5`: "hey hi how are you i tried on both devices with model,now
+   lets next peice of this cource and count". The design it was built to
+   is the session's, told to you that day and not answered.
 3. **Captions** (about 2 days). Sheet 9's sets as the sketch names them:
    Smart 2, Smart 3, and Custom (font, size, placement).
 4. **Music and transitions** (about 1.5 days). A BGM upload with ducking
@@ -27540,7 +27584,8 @@ session's estimate:
    saved template, as you defined it on 2026-11-25: a recipe for Clip it
    only (§16.111). (§10 counts it at 2.5; §2's tables keep that figure.)
 
-Lanes 2 to 5 are not built; each starts on your word.
+Lanes 2 to 5 are not built; each starts on your word. (2026-11-29: lane 2
+is built, below; lanes 3 to 5 are not built and not started.)
 
 **Your rule for the lanes' controls (later on 2026-11-27).** Asked whether
 Duration and Make it vertical should move above Analyse, you answered:
@@ -27562,7 +27607,9 @@ analyse buttoon for beside the transcript should work with the wispher  so
 here we will make it clear as wispher transcribe some thing like that",
 which the session reads as Get transcript working with the speech model,
 with a label that says so (the session's reading): §16.120, not built, on
-your go.
+your go. (Built 2026-11-29 as the session read it: a separate button,
+**Transcribe with Whisper**, in Get transcript's row, for your own video
+and for any link; lane 2's pieces 2 and 3, below. You have not seen it.)
 
 ### Lane 1 — the layout, as built
 
@@ -28309,6 +28356,765 @@ half were answered, and 118's (10) to (12) and 120 were added):
   clean), the stale `store.ts` census line (`7e7bfa5`), `GET_TITLE`'s
   missing row (`7e7bfa5`), the census base of `foldtranscript`
   (`3d19ea0`), every check's first run on a page (the readings above).
+
+### Lane 2 — source and count, as built
+
+Eight commits on main, 2026-11-28/29: seven of a workflow run
+(`wf_fff69500-f7c`, fifteen Opus agents, three pieces each a builder, two
+critics and a fixer, then two whole-lane critics and a fixer; no agent
+errored) and one of the session's. From `e104ef4` (docs only; the code
+under it `8c7aff5`): `42fefb1`, `fe21ae8` (piece 1), `30c4d84`, `542ca27`
+(piece 2), `096006e`, `fce2b40` (piece 3), `3824bdd` (the whole-lane
+review), `8e66756` (the session's). Pushed once, `e104ef4..8e66756`.
+`git diff --stat e104ef4..3824bdd`: 52 files, 7570 insertions, 728
+deletions (32 under `src/`: 3466 insertions, 446 deletions); with the
+session's commit, `e104ef4..8e66756`: 53 files, 7704 insertions, 739
+deletions. Nothing under `docs/` was changed by any of the eight.
+Described from the code at `8e66756`.
+
+**The design is the session's**, told to you on 2026-11-28 when the lane
+started ("say if you want any different") and not answered on any point:
+How many (1 to 4, Custom to 10), Duration and Size (16:9, 9:16, 1:1, in
+place of Make it vertical) in Best clips' row before Analyse; Choose beside
+Download for one file of your own; Transcribe with Whisper in Get
+transcript's row, for that file and for any link, a link's press
+downloading its sound only; your file's words beside the picture with Clip
+it; Best clips on your file's words. Your rules it follows are yours (one
+row ending in Analyse, every chosen choice lit, §16.112, and the button's
+word, §16.120); every other choice below is the session's or an agent's.
+**Code names**: the file as the tile's source is `tileFile` in the store;
+a link's press is "listen" in code (`listen.ts`, `LISTEN_CHANNELS`). Below,
+each is described by what you see.
+
+> **Built 2026-11-28 (piece 1: How many and Size in Best clips' row).**
+> `42fefb1`, then `fe21ae8` after two critics.
+> - **`src/shared/bestclips/schema.ts`**: `PICKS` 3 (the default), `PICKS_MIN`
+>   1, `PICKS_MAX` 10 (all picks go to the model in one call, each with its
+>   title and why), `PICKS_LISTED` `[1, 2, 3, 4]` (sheet 30's list before
+>   Custom), `validPicks(n)` (a whole number from 1 to 10), `picksWanted(
+>   candidates, picks = PICKS)` (the count asked, or every candidate when
+>   fewer; it was min(3, n)), and `bestClipsSchema(ids, { constrained, picks
+>   })`, `minItems` = `maxItems` = `picksWanted(ids.length, picks)`.
+> - **The count's cost** (`prompt.ts`): `bestClipsPrompt(c, lang, picks)`
+>   asks for the count; the answer's room, `maxTokensForBestClips(wanted)` =
+>   200 + 250 × wanted, is 950 at 3 and 2,700 at 10 (2.8×). Showing all
+>   `MAX_CANDIDATES` (24) at 10 would break the budget test's
+>   one-character-a-token rule (about 9,900 against `NUM_CTX` 8,192) and
+>   `PROMPT_BUDGET_TOKENS` (about 5,100 against 4,096): the builder's
+>   arithmetic. So **`menuSize(picks)`**: the most candidates, up to 24 and
+>   never fewer than the count, for which that many rows of the longest
+>   condensed text (ids as wide as `w100`, the Telugu language line) still
+>   hold the three rules the budget test holds for three (`menuFits(n,
+>   wanted)`): within `PROMPT_BUDGET_TOKENS` at `CHARS_PER_TOKEN` 3.0, with
+>   `THINKING_EXTRA_TOKENS` within `NUM_CTX`, and at one character a token
+>   within `NUM_CTX`. `tests/bestClipsCount.test.ts` holds 24 for 1 to 3 (the
+>   default request unchanged: its sha256 as computed at `e104ef4`,
+>   `101db899…f357`, pinned since `fe21ae8`), the three rules for 1 to 10, one
+>   row more breaking a rule, the menu never growing with the count, 2,700
+>   and **11 at 10**; the builder read 23, 22, 21, 20, 17, 14 and 11 for 4 to
+>   10, and the longest request at most 4,025 tokens at 3 characters a
+>   token. The time at 10 is unknown: the code holds no measured tokens a
+>   second; `BEST_CLIPS_TIMEOUT_MS` (3 min) is unchanged.
+> - **The rest of the path takes the count**: `run.ts`
+>   `bestClipsRequest(c, lang, picks)` and `bestClips(…, { timeoutMs, picks
+>   })` (candidates over `menuSize(picks)`); `validate.ts`
+>   `validateBestClips(answer, c, t, count)`; `signals.ts` `candidatesFor(t,
+>   targetMs, heatmap, max, picks)` and `signalsPicks(c, picks)` (the
+>   no-model route takes the top `picks`); `windows.ts` `shortfallNote(t,
+>   targetMs, found, wanted)`, null once `found >= wanted`, each line saying
+>   what was found, never the count asked. Every default is `PICKS`, not a
+>   bare 3, since `fe21ae8`. The eval calls `bestClips` with no count, so it
+>   stays at 3.
+> - **`session.ts`**: `BestClipsAsked`, `BestClipsState` and `BestClipsNow`
+>   carry `picks`, and `bestClipsBelongs` compares it, so an answer for
+>   another count is neither kept nor shown; `withPicks(state, picks)` (an
+>   invalid or unchanged count changes nothing; another clears `last`, as a
+>   length does); `parsePicks(text)`: ASCII digits, spaces around allowed;
+>   "4.0", "3x", "0" and "11" refused, not rounded or clamped (the builder's
+>   report said "4.0" was taken; the code and its test refuse it, as both
+>   critics read); `BEST_CLIPS_CUSTOM_RANGE` "Type a whole number from 1 to
+>   10.".
+> - **`cardClip.ts`, step 0 by the size**: `cardClipPlan(project, size,
+>   choice, pendingHere = 0)` gives `{ kind: 'ask' }` or `{ kind: 'go', size,
+>   newProject, aspect, reframe, captions, shape }`. Its routes: an empty
+>   timeline with no card's download on its way in: this project, set to the
+>   size unless already that shape (shape `'set'` or `'already'`), captions
+>   on, the follow tried when the size is narrower than 16:9; clips there (or
+>   a card's download on its way) and the project ALREADY the size's shape,
+>   no answer given: the clip added, nothing asked, the aspect untouched,
+>   `'already'` (what Make it vertical off did; on asked here, open item 1
+>   below); another shape: it asks, and **"Start a new <size> project for
+>   this clip"** opens a new project of that size (`'new'`, captions on),
+>   **"Add it to this project"** keeps the aspect (`'kept'`, captions only on
+>   an empty timeline, the follow only on a canvas narrower than 16:9). Since
+>   `fe21ae8` an answer given is honoured BEFORE the shape is read (`same &&
+>   choice === null`): Size stays live while the question is open, and a
+>   Start new pressed after Size was changed to the project's own shape
+>   still starts one, as its words said. **`isShape(settings, size)`** is an
+>   exact ratio (720×1280 is 9:16), not `aspectOf`'s nearest: a 4:3 project
+>   is another shape, and 16:9 chosen over it asks. **`narrowerThan(canvas,
+>   picture)`** and `narrowerThanLandscape(canvas)`: `reframe` now means the
+>   canvas the clip lands on is narrower than a 16:9 video (9:16 or 1:1), and
+>   step 3 (`cardReframeStep`) compares the canvas with the clip's own
+>   picture, skipping with `STEP_TEXT.reframeNotNarrower` "skipped: the
+>   canvas is not narrower than the clip, so the clip keeps its frame." (it
+>   read "…the project is not portrait…"); a store test holds that re-read
+>   since `fe21ae8`. The strings with the size are templates:
+>   `startNewProject(size)`, `startNewSaves(size)`, `startNewSaved(size)`,
+>   `shapeLine(shape, size)` ("this project set to 1:1.", "already 9:16.",
+>   "a new 16:9 project.", and for `'kept'` `STEP_TEXT.shapeKept`);
+>   `ADD_FOLLOWS` (was `ADD_PORTRAIT`, the same words) under Add whenever the
+>   canvas is narrower than 16:9. **Removed**: `MAKE_IT_VERTICAL` and its
+>   title, the constants `START_NEW_PROJECT`, `START_NEW_SAVES` and
+>   `START_NEW_SAVED`, `shapeSet`, `shapeAlready`, `shapeNew`,
+>   `shapeKeptOff`, the shape `'kept-off'`, `isPortrait` and
+>   `isNineBySixteen`. `newCardRecord`'s plan takes an optional `size`
+>   (9:16 when not given).
+> - **The store**: `bestClipsSize` (`'9:16'` at first, what Make it vertical
+>   on was) with `setBestClipsSize` (anything not an `ASPECTS` key refused,
+>   tested since `fe21ae8`); `setBestClipsPicks` (`withPicks`);
+>   `bestClipsPicksText` (the Custom box's draft, null while it is shut) with
+>   `setBestClipsPicksText`. **`bestClipsVertical` and
+>   `setBestClipsVertical` are gone**; it was never saved (only the store and
+>   the harness held it). All three are session state: never in a project or
+>   a saved look, and newProject and loadProject leave them alone.
+>   `setBestClipsLength` and `setBestClipsPicks` close an open card question
+>   when they clear the cards (not while an answer is carried out;
+>   `fe21ae8`). Analyse asks with the count, and an answer arriving after the
+>   count changed is dropped.
+> - **The row** (`BestClips.tsx`): the heading row as before ("Best clips",
+>   `ClipsToggle`), then `data-best-row`, no longer itself a fold-down root.
+>   Each chip goes through **`rowChip({ id, name, chosen, title, data, open,
+>   disabled, fold, list })`**, in a `[data-fold-down=<id>]` box of its own
+>   whose class is `contents` (`display: contents`), so the chip stays a
+>   member of the row's wrapping line and a choice or Escape gives the
+>   keyboard back to THAT chip; its list is `order-last basis-full`: a line
+>   of its own under the whole row, after Analyse, in the flow. The chips,
+>   each reading "<name> · <chosen>" with a chevron and always `LIT`:
+>   **How many** (`BEST_CLIPS_HOW_MANY`, title "How many clips Analyse
+>   finds", `data-best-how-many`; list `best-count`: 1, 2, 3, 4, Custom,
+>   `data-best-picks` "1" to "4" or "custom"; not named "Clips", which the
+>   heading's toggle already reads with the number found), **Duration** (as
+>   before, `data-best-duration`, `best-length`), **Size**
+>   (`BEST_CLIPS_SIZE`, title "The shape each clip is made: on an empty
+>   timeline Clip it sets this project to it; a project of another shape
+>   with clips on it is asked about first", `data-best-size-chip`; list
+>   `best-size`: 16:9, 9:16, 1:1, the bare keys, `data-best-size`); then
+>   `AnalyseButton`, last, `ml-auto`. How many and Duration are greyed and
+>   folded while Analyse runs; Size stays live (it is read at Clip it).
+>   Analyse folds whichever list of `BEST_CLIPS_ROW_LISTS` is open (all three
+>   tested since `fe21ae8`) and clears the draft. **Custom**
+>   (`BEST_CLIPS_CUSTOM`): pressed, the list stays open (`keepOpen`) and a
+>   box (`data-best-custom`, title "Type how many clips, from 1 to 10",
+>   label "How many clips, 1 to 10", `inputMode="numeric"`) shows on the
+>   list's line holding the count; Custom is lit while the box is open or
+>   the count is 5 to 10. Enter with a count it takes commits, folds the list
+>   and puts the keyboard on the chip; a blur commits too; a refused entry
+>   stays in the box, `aria-invalid`, the range line beside it
+>   (`data-best-custom-range`, `role="alert"`); an empty one reverts; Escape
+>   throws the draft away and folds the list (`fe21ae8`: the draft cleared
+>   first and `commit` reading the store's live draft, because the blur that
+>   Escape's refocus causes used to commit what was typed, as both critics
+>   found). Other keys are kept out of the window's shortcuts. The question
+>   on a card names the size ("Start a new 1:1 project for this clip"); the
+>   card's face is still drawn 9:16.
+> - **`ui/FoldDown.tsx`**: `foldDownChoices` gained `keepOpen` (a choice
+>   that leaves the list open) and `after` (drawn after the choices on the
+>   list's line); `refocus` is exported.
+> - **The harness**: `__forgeBestClipsCheck` 36 → 38 cases: Size 1:1
+>   pressed, Clip it on an empty 16:9 project (this project 1:1, "this
+>   project set to 1:1."), a second card while the first downloads (no
+>   question, "already 1:1."); How many pressed on the stub's nine-minute
+>   talk: 4 (the request's `minItems` 4, four model cards), Custom "11" and
+>   Enter refused with the range line, "5" and Escape thrown away, "7" and
+>   Enter (folded, the keyboard on the chip) and Analyse: seven cards over
+>   `menuSize(7)` ids. `__forgeClipsLayout()` gains `row` `{ width, lines,
+>   chips, analyseLast, listUnder }`. Overlap states `url-counts`,
+>   `url-count-custom`, `url-count-refused`, `url-sizes`,
+>   `panel-card-question-square`. Census: the chips and lists rowed; "Make
+>   it vertical", its title and the two 9:16 question lines retired; "this
+>   project set to 9:16." became the part row "this project set to".
+> - **The agents' readings**: suite 6659 → 6818 tests (builder) → 6824
+>   (fixer); 33 + 11 mutations, each caught, each anchor counted once.
+
+> **Built 2026-11-29 (piece 2: your own video as the URL tile's
+> source).** `30c4d84`, then `542ca27` after two critics.
+> - **`src/shared/tileSource.ts`** (new, pure): the source key
+>   `fileSourceKey(assetId)`, `file:<assetId>`, and `fileOfSourceKey(key)`.
+>   A link's key (`linkCacheKey`) is only letters, digits, `-` and `_`, so
+>   the colon keeps the two apart: no file's key can be a link's (a test
+>   holds it). Best clips' answers and a card's record are keyed on the
+>   source; `BestClipsAsked.linkKey` and `cardKey` keep their names and hold
+>   the source key. `tileSourceRefusal(asset)`: a picture is
+>   `CHOOSE_NOT_A_PICTURE` "Choose a video or a sound file: a picture has no
+>   words to clip.", a video whose probe found no sound `CHOOSE_NO_SOUND`
+>   "That video has no sound, so it has no words to clip."; `canBeTileSource`
+>   (read only by a test). `fileRunStretch(t, run)`: the run's first word's
+>   start to its last word's end, nothing added either side, as Cut to these
+>   words reads a run; `FILE_STRETCH_OUTSIDE` "Those words are not in this
+>   file, so nothing was placed."
+> - **The store**: `TileFile` `{ assetId, words, run, anchorRow, clipped,
+>   clipId?, failed }`: `words` is the transcript the run was picked over (by
+>   identity), `clipId` (`542ca27`) the clip Clip it placed, `failed` that
+>   the last Transcribe with Whisper of the file failed. Session state, like
+>   `urlSource`: not in the project, no undo step, never dirty; newProject
+>   and loadProject clear it, and so does a store subscription the moment
+>   its file leaves the project (Remove, an undo of its import); an undo that
+>   brings the file back does not make it the source again.
+>   `urlSourceFor(s)` now reads `{ urlSource, ingest, tileFile, project }`:
+>   with a file chosen it is `fileSourceView`, a `UrlSource` with `linkKey`
+>   `file:<assetId>`, `url` '', no details and no tracks, the project's own
+>   transcript of the file (never a copy, so an undo, a corrected word or a
+>   new transcription are read live), status `'ready'` or `'none'`, the run
+>   only over the words it was picked in, `clipped` only while the placed
+>   clip is still on the timeline (`542ca27`), and `file: { assetId, name,
+>   kind }`; a new object each call, so it is read outside selectors.
+>   `linkSourceFor(s)` is the old link-only body, `sourceIsFile(s)` the
+>   boolean for selectors, and `wordsShown(s)` covers a file. **Actions**:
+>   `chooseSourceFile` (`pickMedia({ one: true })`; a file already in the
+>   project is used as it is, and refused if it is a picture or a silent
+>   video; a new one is probed, refused the same way with its line as a
+>   notice and nothing imported, or imported in one undo step as the Upload
+>   tile imports one; a file the importer refuses shows the importer's own
+>   "<name>: <error>"; then the box's link is cleared, Just a part of it
+>   turned off, and an open card question closed, `542ca27`);
+>   `leaveSourceFile` (back to the empty link box, the file staying in the
+>   project; the question closed); `transcribeSourceFile` (`transcribeAsset`
+>   on the file; `failed` set only on 'failed', not on 'cancelled');
+>   `clipItFromFile` (`placeAssetRange`: where a link's clip lands,
+>   `addAssetToTimeline`'s rule, cut to the stretch, in ONE undo step;
+>   nothing downloaded or copied); `setUrlRun` and `addAnotherClip` branch on
+>   the file. `transcribeAsset` now resolves `'done' | 'cancelled' |
+>   'failed' | 'refused'` (its other callers ignore it). **A file's card**
+>   (`placeFileCard`): no download; the aspect set first when the plan says
+>   (an empty timeline), so the clip is cropped for the canvas it lands on;
+>   the stretch placed as Clip it places one; the record's download step
+>   done with `STEP_TEXT.notNeeded` "not needed: placed from your own
+>   video.", or failed with `STEP_TEXT.placeFailed` "the stretch is not in
+>   your video, so nothing was placed."; then steps 3 to 5 as a link card's
+>   (`jobId` `file-card-<n>`). A file's card is not held by a link's
+>   download (`ingest.busy`), tested in the store and the panel since
+>   `542ca27`. Its **"Start a new … project"** carries the file into the new
+>   project (loose, `withoutFolder`, no `relativeTo`; its transcript the same
+>   object, so the cards stay theirs) and keeps it as the source; since
+>   `542ca27` the file is carried even if the way back was pressed during the
+>   Save dialog, the tile then staying on the link box. File > New Project
+>   clears the source.
+> - **Main and preload**: `dialog:pickMedia` takes `{ one: true }`:
+>   `['openFile']` only, the filters "Video or sound" (`VIDEO_EXT` and
+>   `AUDIO_EXT`) first and "All files" second, one path back; without it the
+>   picker is as before (several files, "Media" then "All files"). Preload:
+>   `pickMedia(options?)`.
+> - **`IngestPanel.tsx`**: `LinkBox` gains **Choose** before Download, quiet
+>   (`bg-ink-850`, a `FolderOpen` icon), titled "Choose a video or sound file
+>   of your own to clip instead of a link — it is added to this project",
+>   `data-choose`; the two sit in one `shrink-0` group
+>   (`data-source-buttons`), so a narrow column wraps them together under the
+>   box. With a file as the source **`SourceFileBox`** (`data-source-file`)
+>   replaces the link box: "Your video" (`SOURCE_FILE_LABEL`), the file's
+>   name (`data-source-name`, cut with an ellipsis, its title the whole
+>   name) and an icon-only `Link2` button titled and labelled "Paste a link
+>   instead — your video stays in the project" (`data-source-back`). Not
+>   drawn for a file: Download, the link's problem line, the kinds, Just a
+>   part of it and its range, Get transcript and the yt-dlp note. The speech
+>   model's status (status only, never a download) is asked once when a file
+>   is the source and the AI helper can transcribe.
+> - **`LinkTranscript.tsx`, for a file**: `TranscribeWithWhisper` in
+>   `data-transcript-row` after Get transcript (which draws nothing for a
+>   file): **Transcribe with Whisper** (`WHISPER_BUTTON`, `data-whisper`,
+>   quiet, an `AudioLines` icon), titled `whisperTitle(model)` "Transcribe
+>   your video’s sound on this computer with the <model> speech model chosen
+>   in Settings, listening for the project’s Listen for words" or, with
+>   words, `whisperAgainTitle(model)` "Transcribe your video again with the
+>   <model> speech model chosen in Settings — the words it has now are
+>   replaced", the model by its Settings name (small, medium, large-v3);
+>   greyed while it runs and while the gate is shut, its title then the
+>   gate's reason. `FileWordsStatus` (`data-whisper-status`, `aria-live`)
+>   under the row: running, "Whisper is transcribing your video…" with its
+>   per cent and an X titled "Stop transcribing" (`data-whisper-running`,
+>   `data-whisper-stop`); failed, "Whisper could not transcribe your video.
+>   Press Transcribe with Whisper to try again." (`data-whisper-failed`;
+>   only while the gate is ready since `542ca27`); the gate's reason
+>   (`WhisperWhy`: "Transcribe with Whisper" with the **needs the AI helper**
+>   pointer to Settings, `data-whisper-why`; "the AI helper is starting"; or
+>   the speech model's sized press); with the gate ready and no words "Your
+>   video has no words yet. Transcribe with Whisper to pick a clip from
+>   them." (`data-file-no-words`). The panel opens on the words only on the
+>   outcome 'done', and only while the tile's source is still the one the
+>   press was for (`openOnArrival`, `542ca27`, used by Get transcript too).
+> - **The panel's Transcript tab on your file's words**: `LinkWords` draws
+>   them as a link's (the rows, the run's length "selected", From and To
+>   read-only, "set by the words you picked"; no chapter chips: a file has
+>   none) with **Clip it** (`CLIP_IT_CARD`, `data-file-clip-it`, solid,
+>   titled "Put just the words you picked of your video on the timeline —
+>   nothing is downloaded") in place of Clip download; then "It is on the
+>   timeline." (`FILE_CLIPPED`) and **Add another clip**; an undo of Clip it
+>   offers Clip it again over the same run (`542ca27`). The switch's first
+>   side reads **Your video** (title "The words of your own video, chosen in
+>   the URL tile") where it reads The link; with no words, "Your video has
+>   no words yet. Press Transcribe with Whisper in the URL tile."
+>   (`FOLDOUT_FILE_EMPTY`). The tile's Transcript toggle is titled "Show or
+>   hide your video’s words, beside the picture"; the tabs' titles are "The
+>   best clips found in the link or your video" and "The words of the link
+>   or your video, or of the selected clip".
+> - **Best clips on your file**: the pointer `BEST_CLIPS_NEEDS_WHISPER`
+>   "Best clips reads your video’s words: press Transcribe with Whisper
+>   first."; the Clips tab's `FOLDOUT_CLIPS_NO_FILE_WORDS` "No clips yet.
+>   Press Transcribe with Whisper in the URL tile, then Analyse.", and with
+>   no source `FOLDOUT_CLIPS_NO_LINK` "No clips yet. Paste a video link, or
+>   Choose your own video, in the URL tile to find its best clips.";
+>   `ANALYSE_TITLE` now ends "from its words — nothing is downloaded"; a
+>   file card's Clip it is titled `CLIP_IT_CARD_FILE_TITLE` "Put just this
+>   stretch of your video on the timeline, with its words — nothing is
+>   downloaded", and its steps read Download "not needed: placed from your
+>   own video.", then Shape, Follow the subject, Captions and Graphics as a
+>   link card's. A file transcribed again drops the shown run and the cards
+>   (both are asked by transcript identity). `bestClips.last` is one slot:
+>   Analyse on a file replaces a link's result, as between two links before.
+> - **The harness**: the bridge's `pickMedia({ one: true })` records a 2 s
+>   counter video, "talk recording.webm", known as 150 s
+>   (`HARNESS_TALK_FILE_SECONDS`, the one deliberate length fiction, said in
+>   `bridge.ts`), and a transcription stub (`harnessTranscribe`) that refuses
+>   as main does and answers the talk's twelve rows. New
+>   **`window.__forgeTileFileCheck()`** (`harness/tileFileCheck.ts`), eleven
+>   steps then (seventeen since piece 3). Overlap states `url-file`,
+>   `url-file-ready`, `url-file-no-model`, `url-file-starting`,
+>   `url-file-transcribing`, `url-file-failed`, `panel-file-words`,
+>   `panel-file-clipped`, `panel-file-both-words`, `panel-file-clips`,
+>   `panel-file-card-steps`; census recipes named `file-…`.
+>   `bestClipsCheck` and `clipItCheck` start with `tileFile: null`
+>   (`542ca27`). The notices `CHOOSE_NOT_A_PICTURE`, `CHOOSE_NO_SOUND` and
+>   `FILE_STRETCH_OUTSIDE` and the card line `STEP_TEXT.placeFailed` have no
+>   census row (the census's rule for notices and failure lines).
+> - **The agents' readings**: suite 6824 → 6853 (builder) → 6860 (fixer); 23
+>   + 16 mutations, all caught but one the fixer showed equivalent
+>   (`sourceAsked`'s check that the file is still in the project: removing
+>   it drops its transcript in the same update).
+
+> **Built 2026-11-29 (piece 3: "Transcribe with Whisper" for a link).**
+> `096006e`, then `fce2b40` after two critics.
+> - **`src/shared/ingest/listen.ts`** (new, pure): `LISTEN_CHANNELS` `{
+>   listen: 'ingest:listen', cancel: 'ingest:listenCancel', progress:
+>   'ingest:listenProgress' }`; `ListenStage` `'sound' | 'words'`;
+>   `ListenProgress` `{ linkKey, stage, progress }`; `LISTEN_BUSY` "Whisper
+>   is already transcribing another link. Stop it, or wait for it to
+>   finish."; `LISTEN_STAGING_PREFIX` `'.listen-'`; **`SOUND_MB_PER_HOUR`
+>   58**, an estimate (YouTube's m4a, format 140, about 129.5 kbit/s:
+>   129.5 × 3600 / 8 ≈ 58 MB; reasoned from the format's published rate,
+>   not measured); `listenRequest(payload)` (a link `parseLink` reads, the
+>   Listen for words cut to `VOCABULARY_MAX_CHARS`) and
+>   `listenCancelRequest`; **`listenSoundRequest(link)`**: the Audio kind,
+>   `audioFormat: 'm4a'`, `range: null`, the WHOLE video even with Just a
+>   part of it set, so the rows are in the video's own clock and Clip
+>   download cuts by them; `heardTranscript(heard, linkKey)`
+>   (`joinSplitNumbers`, then `segmentIntoSentences`, as `asr:transcribe`
+>   makes a file's; keyed `url:<linkKey>`; `model` the speech model's own
+>   name, so the graphics pass reads the words as Whisper's, with their
+>   confidences); `LISTEN_NO_WORDS` "The speech model heard no words in
+>   it."; `LISTEN_NOT_KEPT` "The speech model finished, but another link’s
+>   words are in the tile now, so they were not kept. Paste that link again
+>   and press Transcribe with Whisper."; `HEARD_WORDS_GONE` "the words the
+>   speech model made for it are no longer in the tile" (the last two
+>   reworded in `fce2b40`, where they named Whisper).
+> - **`src/main/ingest/listen.ts`** (new): `listenHandler(runs, {
+>   findTool, ready, transcribe, onProgress, dirFor? })`. One press, each
+>   step only after the one before: (1) **the gate**, `ready(signal)`,
+>   before anything is fetched; (2) **the sound**,
+>   `downloadMedia(listenSoundRequest(link), …, { destDir: staging })` into
+>   a fresh `mkdtemp` folder `.listen-XXXXXX` inside the link's cache folder,
+>   `userData/url/<linkKey>/`, the file named by `outputStem` (`<link
+>   key>.audio-m4a.<ext>`), never by the title; (3) **the words**,
+>   `transcribe({ path, initialPrompt })`; (4) **the staging folder
+>   removed**, sound and all, before the promise settles, whether the words
+>   were made, a step failed or it was stopped (`rm` with `maxRetries: 10,
+>   retryDelay: 300` since `fce2b40`: Windows may hold the file a moment
+>   after a Stop during the words). Not the downloads folder: an earlier
+>   Audio download of the same link would be a cache hit there, and removing
+>   "the sound" afterwards would delete that file of yours (the builder's
+>   reason); no caption track is touched either. A Stop reaches whichever
+>   step runs (the download's process group killed, the transcription's
+>   signal aborted) and rejects `CancelledError` after the cleanup; the
+>   checks after the gate and between the stages are tested since
+>   `fce2b40`, and a gate that gives up because of the Stop is a stop. **One
+>   press at a time**: a press for another link while one runs rejects
+>   `LISTEN_BUSY`; the same link's second press supersedes through `LinkRuns`
+>   (slot `listen:<linkKey>`; `LinkRuns.abort(slot)` is new in `meta.ts`).
+>   Before each press the link's own `.listen-*` folders are swept; and
+>   since `fce2b40` **`sweepAllListen(userData/url)`** runs once at every app
+>   start, from `registerIpc`, removing every `<link>/.listen-*` folder and
+>   leaving caption tracks and other files.
+> - **`ipc.ts`**: `ingest:listen` and `ingest:listenCancel`. The gate asks
+>   `getSidecar()`, then `asr.model` for the chosen model
+>   (`chosenSpeechModel()`) under the press's signal with `timeoutMs: 30_000`
+>   (`fce2b40`), then `helperCan(…, transcribe)` (a failed ask while the
+>   helper cannot transcribe says `helperStatusReason` or
+>   `HELPER_NOT_INSTALLED`, not a raw RPC error), then `present`, else
+>   `SPEECH_MODEL_NOT_DOWNLOADED`; nothing on this path fetches a model. The
+>   words are the helper's `asr.transcribe` with the path, the chosen model
+>   and the prompt; progress goes out on `ingest:listenProgress`. A quit
+>   aborts a press with the other link runs. Preload:
+>   `ingestListen({ url, initialPrompt? })`, `cancelListen(url)`,
+>   `onListenProgress(cb)`, which `App.tsx` subscribes.
+> - **The store**: `linkListen` (`LinkListen` `{ linkKey, url, stage:
+>   'meta' | 'sound' | 'words', progress }`) and `linkListenFailed`
+>   (`LinkListenFailed` `{ linkKey, error }`), session state: New Project
+>   and Open leave a press running. **`transcribeLink()`**: refused with a
+>   file as the source, with the gate shut, while any press runs (for
+>   another link `LISTEN_BUSY` as a notice) and while that link's captions
+>   are being read; it reads the link's details first when Get transcript
+>   has not (stage 'meta': the credit, the chapters, the heatmap), then
+>   calls `ingestListen` with the project's Listen for words; no words is a
+>   failure, `LISTEN_NO_WORDS`; the words land as the link's record exactly
+>   as captions' words do (`status: 'ready'`, `tracks: []`, `bySpeechModel:
+>   true`, the run cleared and with it any cards made on the old words, an
+>   open card question closed), unless `heardWordsLand` finds another link's
+>   WORDS on screen or its captions being read (`fce2b40`: a record with no
+>   words, a failure or a language to choose is replaced), when
+>   `LISTEN_NOT_KEPT` is the notice. A failure's text goes through
+>   `helperErrorText` (Electron's "Error invoking remote method …" wrapper
+>   stripped, `fce2b40`); a stop is exactly 'Cancelled'; a model gone from
+>   disk brings the sized press back. `cancelListen()` during 'meta' is local
+>   (the read finishes in main and its answer is dropped), else main's
+>   cancel. `setListenProgress` follows its own link only; `getTranscript`
+>   refuses while that link's press runs. **`UrlSource.bySpeechModel`**: a
+>   Clip download of heard words sends `keys: []` with `bySpeechModel: true`
+>   (`checkLinkClip` takes empty keys only with the mark); at collect the
+>   words on screen are used while they are still the speech model's words
+>   of that link, else the clip lands without them and the notice ends with
+>   `HEARD_WORDS_GONE`. Get transcript over heard words replaces them and
+>   drops the mark.
+> - **`LinkTranscript.tsx`, for a link**: the same button
+>   (`data-whisper-link`), pressable with captions or without. Its three
+>   titles: no words, `whisperLinkTitle(model)` "Download this video’s sound
+>   (about 58 MB an hour, the whole video) and transcribe it on this
+>   computer with the <model> speech model chosen in Settings, listening for
+>   the project’s Listen for words. Nothing is downloaded before you
+>   press."; over captions' words, `whisperLinkOverCaptionsTitle(model)`
+>   "Download this video’s sound (about 58 MB an hour, the whole video) and
+>   transcribe it on this computer with the <model> speech model chosen in
+>   Settings — the captions’ words it has now are replaced" (`fce2b40`;
+>   before, captions' words got the "again" title, which named no size);
+>   over the speech model's words, `whisperLinkAgainTitle(model)` "Download
+>   this video’s sound again (about 58 MB an hour, the whole video) and
+>   transcribe it with the <model> speech model chosen in Settings — the
+>   words it made before are replaced". The gate's reason and `LISTEN_BUSY`
+>   take precedence; greyed while its own press runs, another runs, or the
+>   captions are being fetched. `LinkWhisperStatus` (`data-listen-status`):
+>   "Reading the link…", "Downloading the sound…", "Transcribing with
+>   Whisper…" (`data-listen-running` meta, sound, words), each with its per
+>   cent where main says and an X titled "Stop downloading and transcribing"
+>   (`data-listen-stop`); another link's press, "Whisper is still
+>   transcribing another link." with its X (`data-listen-elsewhere`); the
+>   last press failed, "Whisper could not transcribe this video." and the
+>   reason (`data-listen-failed`, only while the gate is ready); else
+>   `WhisperWhy`, so with the gate shut every pasted link shows the pointer,
+>   "the AI helper is starting" or the sized press under its row.
+>   `NoCaptions`: "This video has no captions" and "Transcribe with Whisper
+>   makes its words from the sound." (`data-no-captions-whisper`). **M0's
+>   "Listen to it", its title `LISTEN_TITLE` and its "soon" are gone**, with
+>   their census rows. Get transcript's title over heard words,
+>   `GET_TRANSCRIPT_OVER_HEARD_TITLE`, "Fetch the video’s captions as words
+>   to pick a clip from — the words the speech model made are replaced;
+>   nothing else is downloaded". `IngestPanel` asks the speech model's
+>   status (status only) when a link is pasted and the helper can transcribe;
+>   at `e104ef4` a link alone never asked.
+> - **Reworded** (`src/shared/bestclips/session.ts`):
+>   `BEST_CLIPS_CANNOT_LISTEN` "This video has no captions: press Transcribe
+>   with Whisper to make its words first." (was "…and Best clips cannot
+>   listen to a video yet."); `BEST_CLIPS_NEEDS_TRANSCRIPT` "Best clips
+>   reads the video’s words: press Get transcript or Transcribe with Whisper
+>   first."; and `FOLDOUT_CLIPS_NO_WORDS` "No clips yet. Press Get
+>   transcript or Transcribe with Whisper in the URL tile, then Analyse.",
+>   `FOLDOUT_LINK_EMPTY` "No words from a link yet. Paste a link in the URL
+>   tile and press Get transcript or Transcribe with Whisper.".
+>   `BestClipsPointer` says neither press while Whisper runs for the box's
+>   link (`fce2b40`).
+> - **The harness**: `harnessListen` (nothing downloaded; refuses as main
+>   does; both stages; the talk's twelve rows keyed `url:<linkKey>`, model
+>   "harness speech model"). `__forgeTileFileCheck` steps 12 to 17 on the
+>   no-captions link (the line pointing at Whisper; held at the sound and
+>   stopped; failing at the words; held at the words, then twelve rows; Clip
+>   download one job carrying the speech model's words; again, the words
+>   replaced and the run cleared): 60 checks. `__forgeClipItCheck`'s step 8
+>   expects the no-captions line, Whisper greyed with one helper pointer, no
+>   Listen to it. Overlap states `url-whisper-link-ready`,
+>   `url-listen-reading`, `url-listen-sound`, `url-listen-words`,
+>   `url-listen-failed`, `url-listen-elsewhere`, `panel-heard-words`. No
+>   new yt-dlp option, no ffmpeg option and no new spawn: the argv is the
+>   Audio kind's (`INGEST.md`), the spawn `downloadMedia`'s (`windowsHide`,
+>   process group, tree kill); `tests/oldestFfmpeg.test.ts` is untouched.
+>   `tests/integration/ingestListen.int.test.ts` runs the main path against
+>   the fake yt-dlp and a fake transcription.
+> - **The agents' readings**: suite 6860 → 6894 (builder) → 6906 (fixer);
+>   21 + 16 mutations, each caught.
+
+> **Built 2026-11-29 (the whole-lane review).** `3824bdd`, after two
+> critics over the lane ("accept", "accept-after-fixes").
+> - **`questionLive(question, source)`** (`store.ts`, exported): a card's
+>   question is open only while its link key and transcript are the
+>   source's. `BestClipsCards` reads it for `asking` and `blocked`, so a
+>   question asked over words no longer shown is drawn on no card and greys
+>   none; `clipItFromCard` says `QUESTION_OPEN_NOTE` only for a live one (or
+>   while an answer runs), else closes the stale one and goes on; Whisper's
+>   words landing and a new Analyse's result close it. Before, Whisper over
+>   captions, a file transcribed again or an undo of the words left a
+>   question that greyed every Clip it with nothing on screen to answer.
+> - **`ListenElsewhere`** (`LinkTranscript.tsx`, exported): "Whisper is
+>   still transcribing another link." with its X whenever a link's press
+>   runs and the box does not hold that link: at the top of
+>   `FileWordsStatus`, and as all of `LinkWhisperStatus` on an empty box.
+>   Before, Choose during a press left it running with no line and no Stop.
+> - **One press at a time across the two sources, one way**: while a link's
+>   press runs, your file's Transcribe with Whisper is greyed with
+>   `LISTEN_BUSY` as its title and `transcribeSourceFile` refuses with it as
+>   a notice. A file's transcription does not grey a link's press (declined:
+>   `transcribing` also holds the Upload and Transcript tiles' work, which
+>   never held a link before).
+> - `BestClipsPointer` is silent while your file's own Whisper runs; a store
+>   test that a link card's Clip it and Add start nothing while
+>   `ingest.busy`.
+> - **The harness**: census recipes `file-listen-elsewhere`,
+>   `file-best-clips-question`, `link-best-count-custom-wide` (How many 10
+>   with the box holding "10"), three rows; overlap states
+>   `url-count-custom-wide`, `url-file-listen-elsewhere`, `panel-file-empty`,
+>   `panel-file-clips-no-words`, `panel-file-card-question`.
+> - **The agents' readings**: suite 6906 → 6914; 12 mutations, each caught.
+
+> **Built 2026-11-29 (the session's: what the first runs on the page
+> found).** `8e66756`. Two faults, both in the harness's own checks, none
+> in the app; neither check can run without a browser, so no agent could
+> have found them.
+> - **The census** read the row "Get" (home `url`, recipe
+>   `file-speech-press`: the speech model's sized press, "Get the speech
+>   model · 464 MB") absent while it was on screen. The empty tile shows
+>   "Get transcript"; with a file as the source that button is not drawn and
+>   the press is: one "Get" before, one after, so the state added nothing to
+>   the empty project's count. **Fix**: what only a LINK draws carries
+>   `data-link-only` (`IngestPanel.tsx`: the link box's row, the link's
+>   problem line, the kinds' row, Just a part of it's row, its range box,
+>   the yt-dlp note; `LinkTranscript.tsx`: Get transcript's button), and
+>   `census.ts` leaves those out of the empty project's count for the rows of
+>   a file's recipe: `LINK_ONLY` `'[data-link-only]'` and `fileIsSource(need)`
+>   (a recipe named `file-…`), the same reason as `FOLDOUT_NOTHING_YET` one
+>   home over. On the kinds' row the mark sits after `data-open`: the first
+>   placement broke `ingestPanel.test.tsx`, which pins that row's opening
+>   tag as starting `<div data-fold-down=…`.
+> - **`__forgeBestClipsCheck`'s Size 1:1 case** stopped twice: first
+>   "expected the fold-out panel's Clips tab, found 0 (the panel is open on
+>   transcript)" (case 6 leaves the panel on its Transcript tab), then "no
+>   card 3’s Clip it on screen" (case 3 leaves card 3 with a download that
+>   nothing on the page collects, so it has no Clip it). **Fix**
+>   (`bestClipsCheck.ts`): the case opens the Clips tab and starts from no
+>   card records.
+> - **Tests**: `tests/renderer/tileFilePanel.test.tsx` (the marks, and none
+>   of them drawn for a file) and `tests/renderer/censusHomes.test.ts` (the
+>   rule, every file recipe choosing a file first, the subtraction; the older
+>   `FOLDOUT_NOTHING_YET` shape test moved to the new `replaced` helper). Ten
+>   mutations, all caught, each restored and compared.
+
+**The session's verification, the development Mac, 2026-11-29.** Each run
+written to a file and its exit code read
+(`tests/output/_session-keep/verify-source/`). At `3824bdd`, before any
+change of the session's: typecheck 0; `npm test` 0, Test Files 412 passed |
+6 skipped (418), Tests 6914 passed | 67 skipped (6981); build 0. At
+`8e66756`: typecheck 0; Test Files 412 passed | 6 skipped (418), Tests 6918
+passed | 67 skipped (6985); build 0. Before the lane (`8c7aff5`): 405
+files, 6659 tests; the lane added 7 test files and 259 tests (255 the
+workflow's, 4 the session's).
+
+**The harness page, the Mac, 2026-11-29** (the Browser pane, the harness's
+recipes and its stand-in bridge; not the development app, not the Surface;
+no network, no AI helper, no model):
+- `__forgeCensus()`: first run at `3824bdd` `{ checked: 1165, skipped: 12 }`
+  with one missing (the "Get" row above); after the fix `{ checked: 1165,
+  skipped: 12, missing: [] }` (1093 checked before the lane). The fixture
+  `tests/fixtures/ui-census.json` has 1177 rows. The builders expected
+  1111, then 1146, 1158 and 1162: predictions; 1165 is the reading.
+- `__forgeOverlapCheck()`, each from a freshly loaded page: "74 states read
+  at 1100×680, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways",
+  and the same line at 1440×900 and at 1920×1080 (46 states before the
+  lane). The planted run at 1100×680: ok true, overlap, covered, cut and
+  grown found, touch, scrolled and icon not named.
+- `__forgeBestClipsCheck()`: first run ok false, 38 cases, one failing (the
+  1:1 case above); after the fix ok true, 38 cases, none failing, the 1:1
+  case seeing aspect 1:1, the chip "Size · 1:1" and 2 downloads asked.
+- `__forgeTileFileCheck()`: ok true, checked 60, failures [], 17 steps.
+- `__forgeClipItCheck()`: failures []. `__forgeFoldoutCheck()`: ok true, 8
+  cases. `__forgeLookCheck()`: ok true. `__forgeGraphicCheck({ find:
+  ['timeline', 'before-after', 'versus'] })`: the summary lines read PASS
+  (timeline and before-after read in full; the line for versus was cut off
+  in the read).
+- `__forgeClipsLayout()` at 1100×680 with `url-sizes` stood up (the Size
+  list unfolded, the left column at 240 px, the tile's row 216 px wide): the
+  row wraps to 3 lines, How many (103 px) on the first, Duration (113.5 px)
+  and Size (86.4 px) on the second, Analyse (61.7 px) on the third;
+  `analyseLast` true, `listUnder` true. Its `ok` was false only because that
+  state does not open the Clips tab ("no Clips tab on screen").
+- By eye (four screenshots kept outside the repo): the row with "How many ·
+  10" and the Custom box holding 10; the tile with a file as the source
+  ("Your video", the name cut with an ellipsis, the way back, Transcribe
+  with Whisper, the file's no-words line, Analyse greyed, the pointer
+  "Best clips reads your video’s words: press Transcribe with Whisper
+  first."); the file's words beside the picture with a run picked, "0:39.6
+  selected", From and To, "set by the words you picked" and Clip it; a
+  link's press at "Downloading the sound… 40%" with its X, Get transcript
+  and Transcribe with Whisper greyed while it runs.
+
+**CI at `8e66756`** (pushed 2026-11-29, `e104ef4..8e66756  main -> main`;
+read through api.github.com, jobs and annotations only; the logs need a
+sign-in and were not read, so the runners' own test totals are not known):
+run 46275434173 completed, success; job 141385511253 `windows-latest`
+success; job 141385511443 `macos-15` success; the installer job
+(141389649619) skipped, as on every push (manual run or `v*` tag only); no
+annotations. So the seven workflow commits and the session's one passed
+typecheck, the full suite with the ffmpeg integration tests, the build and
+the AI helper's pack steps on both runners, in that one run (the seven were
+never pushed on their own).
+
+**Not read for real** (lane 2):
+- Nothing was read in the development app, and nothing on the Surface.
+- No real link was pressed, no sound was downloaded, the AI helper did not
+  run, no speech model transcribed anything, and no real file went through
+  the system's file picker: the harness's bridge stood in for all of them.
+  The main path is tested with fakes (`ingestListen.int.test.ts`: a fake
+  yt-dlp and a fake transcription); `ipc.ts`'s gate (`getSidecar`,
+  `asr.model` with the signal, `helperCan`) against a real helper is
+  untested.
+- The 58 MB an hour is the code's estimate (`SOUND_MB_PER_HOUR`), not a
+  measurement; nor is the time an hour's press takes.
+- How many 10 was not run with a real model: at 10 the model is offered 11
+  candidates (`menuSize(10)`), and how long it takes is unknown.
+- The follow on a 1:1 canvas was not looked at with a real face track, nor
+  with two faces (`cropPath` allows two-up on the x axis, so two halves may
+  stack on a square: critic 1 of piece 1).
+- No language is passed to a link's transcription (the model detects it);
+  what it detects on Hinglish is unread.
+- Windows: the suite ran on the Windows runner; nothing else. The rows at
+  240 px in Segoe UI, Choose beside Download at 240 px, and the staging
+  folder's removal after a Stop while the helper holds the file are
+  unmeasured there.
+- You have not seen any of it. No exit is met.
+
+**Left open** (every builder's and fixer's open item and every critic's
+item a fixer declined, unless the code at `8e66756` closed it, then the
+session's own; numbered so they can be pointed at; 1 to 6 are the choices
+for you):
+1. **Yours: same shape, nothing asked.** With the Size equal to the
+   project's shape and clips on the timeline (or a card still downloading),
+   Clip it adds the clip and asks nothing; Make it vertical on asked there
+   (each card a separate short). Keep: three cards pressed in a row with
+   9:16 land on ONE 9:16 timeline. Change: one line in `cardClipPlan` (the
+   `same && choice === null` route) brings the question back, asked again on
+   every card after the first; its table test and two store tests change
+   with it.
+2. **Yours: "Whisper" in lines that point at the button.** The session's
+   design put the word only on the button, its titles and its status lines;
+   these also name it, as the button's name: `FOLDOUT_LINK_EMPTY`,
+   `FOLDOUT_FILE_EMPTY`, `FOLDOUT_CLIPS_NO_WORDS`,
+   `FOLDOUT_CLIPS_NO_FILE_WORDS`, `NO_CAPTIONS_WHISPER`,
+   `BEST_CLIPS_CANNOT_LISTEN`, `BEST_CLIPS_NEEDS_TRANSCRIPT`,
+   `BEST_CLIPS_NEEDS_WHISPER`, `LISTEN_NOT_KEPT`, and `LISTEN_BUSY` (a title
+   and a notice). Keep: each line names the button to press. Reword to "the
+   speech model": ten strings and their census rows, and the lines would no
+   longer name a button on screen.
+3. **Yours: Choose clears the link box.** The way back shows an empty box
+   (the link's words come back when it is pasted again). Restoring the link
+   that was there: keep `ingest.url` and Just a part of it in `TileFile` and
+   put them back on the way back, a small change.
+4. **Yours: heard words lost.** Words that finish while another link's
+   words are on screen are not kept (`LISTEN_NOT_KEPT`); the press has to be
+   made again. A one-slot keep for heard words would fix it, at the cost of
+   a second record beside `urlSource`, which holds one link at a time.
+5. **Yours: one press at a time, one way only.** A link's press greys your
+   file's Whisper; your file's transcription does not grey a link's press,
+   so both can share the one AI helper. Greying it too: refuse on
+   `transcribing`, which also holds the Upload and Transcript tiles' work,
+   so those would hold a link's press as well.
+6. **Yours: the card's face** is still a 9:16 tall box whatever Size is
+   chosen; drawing it in the Size's shape is a class per size, or it stays a
+   placeholder (it could mislead at 16:9).
+7. A file card's "Start a new … project" carries the file into the new
+   project and keeps it as the source; File > New Project clears it.
+8. Custom: pressed from the keyboard, the focus stays on Custom (one more
+   Tab to the box; moving it into the box must come from the press, not
+   `autoFocus`); Escape in the box folds the list as well as throwing the
+   draft away; decimals ("4.0") are refused; Tab order in the row differs
+   from the visual order while a list is unfolded (a list is drawn under
+   Analyse but comes right after its chip; since lane 1).
+9. A transcription of your file that finds no words still says "Your video
+   has no words yet…", as if nothing had run (only the notice, "— 0
+   segments", says otherwise); a truthful line needs a new string, census
+   row, recipe and overlap state.
+10. A reload of the window mid-press orphans a link's press: main keeps
+    going and nothing on screen can stop it, and another link's press is
+    refused until it ends (fixes: main aborting `listen:*` on navigation,
+    or the tile asking main on mount; declined as a lifecycle change). A
+    press for another link is refused, not queued. Neither stage has a time
+    limit: a stalled one waits for Stop.
+11. Heard words carry no on-screen mark, only `bySpeechModel` in data; they
+    are session state, so a Clip download collected after a reload lands
+    without its words.
+12. With no AI helper, the panel's `FOLDOUT_FILE_EMPTY` points at
+    Transcribe with Whisper while that button is greyed (the tile's own line
+    says why); the panel's lines are not silenced while your file's Whisper
+    runs (declined: the tab would be blank, and a link's panel lines are not
+    silenced during its press either).
+13. The always-lit value chips (§16.118's (11)): unchanged, now three.
+14. `__forgeTileFileCheck` does not walk an undo after Clip it, Whisper
+    again with cards on screen, Choose while a link's press runs, the
+    failure line, Start new, a refused picture or the file's removal, and
+    its `finally` does not put back `transcribing`, `notices`,
+    `lastGraphics` or `reframe` (declined twice: an unrun walk could break
+    the page's read; store and panel tests hold the behaviour).
+15. §16.120 (the transcript button with the speech model): built as the
+    session read your sentence, a separate button, "Transcribe with
+    Whisper", beside Get transcript, for your file and for any link. You
+    have not seen it: built to the session's reading, waiting for your
+    look, not answered.
+16. The greyed link button keeps its download title while Get transcript
+    fetches (no reason of its own; declined as needing a census row and a
+    recipe, cheap).
+17. With the link's details already read, the tile says "Downloading the
+    sound…" while main is still at the gate (the store sets 'sound' itself);
+    a neutral line needs a new string (declined).
+18. Words that land over another link's record with no words replace it:
+    that link needs Get transcript again when pasted back.
+19. The gate's reason line (the pointer, the sized press, "the AI helper is
+    starting") is drawn under every pasted link while the gate is shut: the
+    one always-visible change a link gets at the default settings.
+20. Pasting a link while the helper can transcribe asks it for the speech
+    model's status (status only, never a download); at `e104ef4` a link
+    alone never asked.
+21. `sweepAllListen` runs at every app start and removes `.listen-*`
+    folders one level inside each `userData/url/<link>/` (caption files and
+    other files kept): no design line asked for it.
+22. "Your video" is said for a sound-only file too.
+23. At 10 picks the model sees 11 candidates (the prompt budget); raising
+    `PROMPT_BUDGET_TOKENS` or measuring Indic token density would allow
+    more.
+24. A Size change while a card's question is open changes the question's
+    words and what Start new makes, both reading the live size (critic 2's
+    two other fixes, keeping the asked size in the question or closing it
+    on a Size change, declined: the first was not needed once the answer is
+    honoured first, the second would drop a question you may still want).
+25. `bestClips.last` is one slot: Analyse on your file replaces a link's
+    result, and back on the link it says to press Analyse again.
+26. On-screen words with no census row: `CHOOSE_NOT_A_PICTURE`,
+    `CHOOSE_NO_SOUND`, `FILE_STRETCH_OUTSIDE`, `STEP_TEXT.placeFailed`, the
+    failure's reason, `LISTEN_NOT_KEPT` and `HEARD_WORDS_GONE` (the census's
+    rule for notices and failure lines).
+27. `canBeTileSource` is exported and read only by a test.
+28. `transcribeAsset`, which your file's Whisper uses, still treats any
+    failure whose text holds "cancel" as a stop (`/cancel/i`); the link's
+    press matches exactly 'Cancelled' since `fce2b40`. Older than the lane.
+- Closed since they were raised: a quit's leftover sound swept only by the
+  same link's next press (`fce2b40`, `sweepAllListen`); the basename test
+  that could not fail (`fce2b40`, a link whose path holds Windows-illegal
+  pieces); a stop matched loosely on a link's press (`fce2b40`); Escape in
+  Custom committing what was typed (`fe21ae8`); an open question surviving a
+  source change (`542ca27`) and a change of the source's words (`3824bdd`);
+  a link's press left with no Stop after Choose (`3824bdd`); every check's
+  first run on a page (the readings above, `8e66756`).
 
 ---
 

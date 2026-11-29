@@ -732,7 +732,11 @@ build side, step 4, `e354cd8` … `d6000ed`; its exit open, `docs/CLIPS.md` §7.
 see sheet 27.) (2026-11-27: the URL tile's rows are re-ordered to sheet 30,
 the link's button reads **Download**, the kinds' quality and format fold
 down under them, and the link's rows are drawn in the panel beside the
-picture; sheets 30 and 31, `docs/CLIPS.md` §10a.)
+picture; sheets 30 and 31, `docs/CLIPS.md` §10a.) (2026-11-28/29, lane 2,
+`docs/CLIPS.md` §10a: the panel also takes your own video, chosen with
+**Choose** beside Download, and **Transcribe with Whisper** beside Get
+transcript makes words with the speech model, a link's from its sound
+downloaded on the press.)
 
 ---
 
@@ -756,7 +760,9 @@ is a selection and one cut.
 selected clip's with Cut to these words, are drawn in the panel beside the
 picture, its Transcript tab, opened by a Transcript toggle in the URL tile
 or the Transcript tile; sheets 30 and 31, `docs/CLIPS.md` §10a. Built
-before that: `docs/CLIPS.md` §3b.)
+before that: `docs/CLIPS.md` §3b.) (2026-11-28/29, lane 2, `docs/CLIPS.md`
+§10a: the same rows for your own video's words, whose Clip it places the
+picked stretch of the file with no download.)
 
 ---
 
@@ -789,7 +795,11 @@ eval and the ten-links recorder, outside the panel; the exit stays open:
 (2026-11-27: the cards are drawn in the panel beside the picture, its Clips
 tab, one to a row in a narrow panel and more in a wide one (two to a row
 not read); the lengths are one "Duration" list, and Analyse sits beside Get
-transcript; sheets 30 and 31, `docs/CLIPS.md` §10a.)
+transcript; sheets 30 and 31, `docs/CLIPS.md` §10a.) (2026-11-28/29, lane 2,
+`docs/CLIPS.md` §10a: no longer a fixed three: How many asks 1 to 4 or
+Custom to 10; Size (16:9, 9:16, 1:1) replaces Make it vertical; Best clips
+also reads your own video's words, and a link's made by Transcribe with
+Whisper.)
 
 ---
 
@@ -942,6 +952,12 @@ only, not yet by you):
 - The tiles, OUTPUT and EXPORT: as they were.
 - "url / upload": the link box, as it was ("Paste a video link"). Upload
   and **"choose"**: not built, lane 2.
+  (2026-11-28/29: built in lane 2, `docs/CLIPS.md` §10a, as **Choose**, a
+  quiet button before Download: ONE video or sound file from the computer,
+  imported into the project and made the tile's source, the box then
+  reading "Your video" and the file's name with a way back to a link. One
+  file at a time, and no dragging a pool file onto the tile: the
+  session's choice, not yet seen by you.)
 - **"Download"**: built. The link's button reads **Download** (it read
   "Get"), and **Full download** while the link's words are shown.
 - Mp4 and its list: built as the **Video** chip, which reads "Video ·
@@ -967,6 +983,13 @@ only, not yet by you):
   Get transcript working with the speech model and saying so (the
   session's reading): lane 2's first piece, not built, `docs/CLIPS.md`
   §16.120.)
+  (2026-11-28/29: built in lane 2, `docs/CLIPS.md` §10a, as a button of
+  its own, **Transcribe with Whisper**, beside Get transcript (which still
+  fetches captions): your own video's words by the speech model chosen in
+  Settings, or any link's, its sound downloaded on the press and removed
+  after; Analyse reads those words too. A second button rather than Get
+  transcript itself is the session's reading of your sentence, not yet
+  seen by you.)
 - "Just at part": as it was, **Just a part of it**, on the row with the
   toggles. (Later on 2026-11-27, `8c7aff5`: on a row of its own, above
   Get transcript; lit while on.)
@@ -978,6 +1001,11 @@ only, not yet by you):
   shows.)
 - Best clips 1, 2, 3, 4, Custom: not built, lane 2 (three clips are fixed
   in code today). The heading "Best clips" is there.
+  (2026-11-28/29: built in lane 2, `docs/CLIPS.md` §10a, as the chip **How
+  many** (1, 2, 3, 4, Custom; Custom a typed whole number from 1 to 10;
+  three at first) in Best clips' row. Named "How many", not the drawn
+  "Best clips" (the heading's Clips toggle already says "Clips"), and
+  Custom capped at 10: the session's choices, not yet seen by you.)
 - Duration: built, a fold-down list **Duration**, 1 min to 4 min, under
   Best clips. It sits below Analyse, the sketch's order; flagged to you as
   something you may want moved (set by the session). (Later on 2026-11-27,
@@ -989,9 +1017,18 @@ only, not yet by you):
   session's reading; you did not name them. Built so far: the row with the
   Duration chip, Make it vertical and Analyse last; the rest join it,
   before Analyse, with lanes 2 to 5.)
+  (2026-11-28/29, lane 2, `docs/CLIPS.md` §10a: the row is now How many,
+  Duration, Size, then Analyse; Make it vertical is gone.)
 - Size 16:9, 9:16, 1:1: not built, lane 2. **Make it vertical** stays,
   under Duration. (Later on 2026-11-27, `8c7aff5`: beside Duration in
   Best clips' row, lit while on.)
+  (2026-11-28/29: built in lane 2, `docs/CLIPS.md` §10a, as the chip
+  **Size**, 16:9, 9:16, 1:1 (9:16 at first), in place of Make it
+  vertical, which is gone: Clip it on a card sets an empty timeline to the
+  size, adds to a project already that shape without asking, and asks on
+  another shape. The drawn first ratio, "19:6", is read as 16:9, the canvas
+  bar's; that and the no-question case are the session's, not yet seen by
+  you.)
 - Captions Smart 2, Smart 3, Custom: not built, lane 3. (Later on
   2026-11-27: your answer that evening names them "smart1,2", the sketch
   "smart - 2" and "smat - 3"; the difference is noted, not resolved.)
@@ -1044,6 +1081,10 @@ harness page only, not yet by you):
   tab, opened by the Transcript toggle in the URL tile (the link's words)
   or in the Transcript tile (the selected clip's, with Find graphics and
   Listen for), and by itself when Get transcript's words arrive.
+  (2026-11-28/29, lane 2, `docs/CLIPS.md` §10a: it also shows your own
+  video's words, the switch reading "Your video", with Clip it placing the
+  picked stretch with no download; and the Clips tab holds as many cards
+  as How many asks, a file's card placing its stretch with no download.)
 - The Play marks: no Play button, as you said.
 
 **Later on 2026-11-27** (`8c7aff5`, `docs/CLIPS.md` §10a): your answers

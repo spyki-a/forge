@@ -388,6 +388,67 @@ words; a transcript that no longer matches the run's word count and first
 and last words (a later fetch replaced the files) lands the words that start
 inside the range instead.
 
+## A link's sound, for "Transcribe with Whisper" (2026-11-28/29)
+
+`docs/CLIPS.md` §10a, lane 2, piece 3 (`096006e`, `fce2b40`; described from
+the code at `8e66756`). The button **Transcribe with Whisper** in the URL
+tile is the one press that downloads a link's sound for the app's own
+speech model; it downloads nothing before it is pressed. The pure half is
+`src/shared/ingest/listen.ts`, the main half `src/main/ingest/listen.ts`;
+in code the press is "listen".
+
+- **The channels**: `ingest:listen` (`{ url, initialPrompt? }` → a
+  Transcript in the link's own time), `ingest:listenCancel` (`{ url }`),
+  and `ingest:listenProgress` (`{ linkKey, stage: 'sound' | 'words',
+  progress }`), as `LISTEN_CHANNELS`. A plain invoke, not a job: nothing is
+  placed as media.
+- **What is downloaded**: `listenSoundRequest(link)`, the Audio kind's own
+  request (`kind: 'audio'`, `audioFormat: 'm4a'`, the stream the site
+  stores, copied out), with `range: null`: the WHOLE video, even with Just
+  a part of it set, so the words are in the video's clock and a Clip
+  download cuts by them. The argv is `buildYtDlpArgs`' for that request,
+  through `downloadMedia` (its `windowsHide`, process group and tree kill):
+  no new yt-dlp option and no new spawn. Its size is said on the button's
+  tooltip as about 58 MB an hour (`SOUND_MB_PER_HOUR`, reasoned from
+  YouTube's format 140 at about 129.5 kbit/s; not measured).
+- **The order**: the gate first (the AI helper able to transcribe and the
+  chosen speech model on disk, asked in `ipc.ts` through `asr.model`, which
+  never downloads here), and nothing is fetched for a press that fails it;
+  then the sound; then the helper's `asr.transcribe` of that file with the
+  chosen model and the project's Listen for words; then the removal.
+- **Where it goes**: a staging folder of the press's own, made with
+  `mkdtemp` inside the link's cache folder:
+  `userData/url/<linkKey>/.listen-XXXXXX` (`LISTEN_STAGING_PREFIX`). Never
+  `<userData>/downloads/`: an earlier Audio download of the same link would
+  be a cache hit there, and removing the sound afterwards would delete that
+  download. The caption tracks beside it are not touched.
+- **Named**: by `outputStem`, the link's key and the kind
+  (`<key>.audio-m4a.<ext>`), never the video's title.
+- **Removed**: the staging folder, sound and all, before the press's
+  promise settles, whether the words were made, a step failed or it was
+  stopped; `rm` retries ten times, 300 ms apart, because on Windows the
+  helper may hold the file a moment after a Stop during the words. A Stop
+  reaches whichever step runs (the download's process group killed, the
+  transcription's signal aborted) and rejects `CancelledError` after the
+  cleanup. The sound is never an asset and never reaches the project or the
+  pool; only the words come back.
+- **Swept**: a link's own `.listen-*` folders before each press of it, and,
+  once at every app start (`sweepAllListen` from `registerIpc`), every
+  `.listen-*` folder one level inside each `userData/url/<linkKey>/`;
+  caption tracks and other files stay. A quit aborts a running press with
+  the other link runs (`abortLinkRuns`).
+- **One press at a time**: a press for another link while one runs is
+  refused, "Whisper is already transcribing another link. Stop it, or wait
+  for it to finish."; the same link's second press supersedes the first
+  (`LinkRuns`, slot `listen:<linkKey>`).
+- Tested with the fake yt-dlp and a fake transcription
+  (`tests/integration/ingestListen.int.test.ts`); no real link, sound or
+  helper has gone through it.
+
+A video of your own chosen with **Choose** (lane 2, piece 2) downloads
+nothing: it is imported as the Upload tile imports a file, and its words
+are the helper's transcription of the file itself.
+
 ## Instrumental and vocal are inside the job
 
 The sketch's four buttons are the request's four `kind`s: `video`, `audio`,

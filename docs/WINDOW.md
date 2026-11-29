@@ -385,6 +385,36 @@ on the Mac, 2026-11-27, at 1440×900 with the tile 245 px wide: the row 221
 Analyse 62 × 25 at its end. Not read in the development app or on the
 Surface; the user has not seen it.)
 
+(2026-11-28/29 (lane 2, `8e66756`), the clip maker's lane 2, source and
+count (`docs/CLIPS.md` §10a, "Lane 2 — source and count, as built";
+`42fefb1` … `8e66756`). **Choose**: `LinkBox` holds Choose (quiet,
+`data-choose`) before Download in one `shrink-0` group
+(`data-source-buttons`), so they wrap together under a narrow box; it
+picks ONE video or sound file (`pickMedia({ one: true })`, main's
+`dialog:pickMedia` with "Video or sound" first), imports it as the Upload
+tile does and makes it the tile's source. **The file as the source**:
+`SourceFileBox` (`data-source-file`; "Your video", the name truncated, a
+`Link2` button back to an empty link box) replaces `LinkBox`, and nothing
+a link alone draws is drawn (the box, its problem line, `KindsRow`, Just a
+part of it and its range, Get transcript, the yt-dlp note: each carries
+`data-link-only` since `8e66756`). **Transcribe with Whisper**
+(`TranscribeWithWhisper`, `data-whisper`, `data-whisper-link` for a link)
+sits in `data-transcript-row` after Get transcript; its lines are
+`FileWordsStatus` for a file and `LinkWhisperStatus` for a link, under
+`LinkTranscriptStatus`, with `ListenElsewhere` for a link's press running
+away from the box; M0's greyed "Listen to it" is gone. **Best clips' row**
+is three chips and Analyse: How many (`best-count`), Duration
+(`best-length`), Size (`best-size`), each through `rowChip` in a
+`[data-fold-down]` box of its own (`display: contents`), each list
+`order-last basis-full` under the whole row; Make it vertical is gone.
+Read on the harness page on the Mac, 2026-11-29, at 1100×680 with the Size
+list unfolded and the tile's row 216 px wide: three lines, How many 103 px,
+Duration 113.5 px and Size 86.4 px, Analyse 61.7 px last; by eye, the tile
+with a file as the source and a link's press at "Downloading the sound…
+40%". Not read in the development app or on the Surface; Choose beside
+Download at the 240 px column not measured, on either machine; the user
+has not seen it.)
+
 ### 3.5 Narration tile
 
 | control | today | new home | how | note |
@@ -478,6 +508,18 @@ graphic, so the dock keeps the graphic's settings; a graphic over no
 footage, a title or a card stays itself. Read on the harness page on the
 Mac, 2026-11-27, in the states `dock-graphic` and `panel-clip-drops`; not
 in the development app or on the Surface.)
+
+(2026-11-28/29 (lane 2, `8e66756`). The panel's Transcript tab draws the
+URL tile's own video's words when a file is its source: `LinkWords` with
+the file's rows and **Clip it** (`data-file-clip-it`, one undo step,
+nothing downloaded) in place of Clip download, then "It is on the
+timeline." and Add another clip. The "Whose words" switch's first side
+reads **Your video** (`FOLDOUT_FILE_WORDS`) where it reads The link, and
+the empty face `FOLDOUT_FILE_EMPTY` "Your video has no words yet. Press
+Transcribe with Whisper in the URL tile.". The Transcript tile itself is
+unchanged. Read on the harness page on the Mac, 2026-11-29 (a run picked,
+"0:39.6 selected", Clip it), not in the development app or on the
+Surface.)
 
 ### 3.8 Director tile
 
@@ -962,6 +1004,26 @@ project and call the second after, because each, pressed with a graphic's
 footage face on screen, can take the selected graphic away or leave it
 over nothing (the session's review's must-fix). What the two helpers
 change is the selection only; nothing of it is saved in a project.)
+
+(2026-11-28/29 (lane 2, `8e66756`), the store state the clip maker's lane
+2 added (`docs/CLIPS.md` §10a): `tileFile` (`TileFile`, `{ assetId, words,
+run, anchorRow, clipped, clipId?, failed }`: the URL tile's own video and
+the run picked over its words) with `chooseSourceFile`, `leaveSourceFile`,
+`transcribeSourceFile` and `clipItFromFile`; `bestClipsSize` (`'9:16'` at
+first) with `setBestClipsSize`, in place of `bestClipsVertical` and
+`setBestClipsVertical` (gone; never saved); the count in `bestClips.picks`
+with `setBestClipsPicks`, and the Custom box's draft `bestClipsPicksText`
+with `setBestClipsPicksText`; `linkListen` (a link's Transcribe with
+Whisper running: link, stage, progress) and `linkListenFailed`, with
+`transcribeLink`, `cancelListen` and `setListenProgress`; `UrlSource`
+gained `bySpeechModel`. Exported helpers: `urlSourceFor` (now reading
+`tileFile` and the project), `linkSourceFor`, `sourceIsFile`,
+`fileSourceView`, `heardWordsLand`, `questionLive`. None of it is saved in
+a project, none is in the undo history (what Choose imports and Clip it
+places are, through the project), and none is dirty. newProject and
+loadProject clear `tileFile` (and so does the file leaving the project);
+they leave `bestClipsSize`, the count, the draft, `linkListen` and
+`linkListenFailed` alone, so a link's press runs on across them.)
 
 ---
 
@@ -1794,6 +1856,57 @@ harness page, the Mac, 2026-11-27): the planted run ok; "46 states read at
 same at 1100×680 and at 1920×1080 (the 1920 run before the review's fixes,
 1440 and 1100 read again after them, clean); the census `{ checked: 1093,
 skipped: 12, missing: [] }`.
+
+**2026-11-28/29 (lane 2, `8e66756`): the harness checks after source and
+count** (`docs/CLIPS.md` §10a). **`window.__forgeTileFileCheck()`** (new,
+`src/renderer/src/harness/tileFileCheck.ts`) presses the tile through
+against the bridge's stand-ins (its one-file picker, a 2 s recording known
+as 150 s; its AI helper and transcription stubs; its `ingest:listen`
+stub, which downloads nothing), in seventeen steps: Choose (the file the
+source, no Download, no Get transcript, no kinds); no helper (greyed, the
+pointer); no speech model (greyed, the sized press, not pressed); pressed
+and stopped; transcribed (the panel opens on twelve rows); rows 3 to 6
+picked; Clip it (one clip of the file, one undo step, nothing
+downloaded); Add another clip; Analyse (three cards); a card asked on a
+16:9 project, added from the file ("not needed"); back to a link; then a
+link with no captions (the line pointing at Whisper, pressable); held at
+the sound and stopped (nothing kept); failing at the words; held at the
+words, then twelve rows; Clip download (one job, the speech model's words);
+Whisper again (the words replaced, the run cleared). All is well at `ok:
+true`, `checked: 60`, `failures: []`; it runs in the fronted tab. **The
+overlap check** reads 74 states (46 before): Best clips' row
+(`url-counts`, `url-count-custom`, `url-count-refused`,
+`url-count-custom-wide`, `url-sizes`), your own video in the tile
+(`url-file`, `url-file-ready`, `url-file-no-model`, `url-file-starting`,
+`url-file-transcribing`, `url-file-failed`, `url-file-listen-elsewhere`),
+a link's Whisper press (`url-whisper-link-ready`, `url-listen-reading`,
+`url-listen-sound`, `url-listen-words`, `url-listen-failed`,
+`url-listen-elsewhere`), the panel (`panel-card-question-square`,
+`panel-file-words`, `panel-file-clipped`, `panel-file-both-words`,
+`panel-file-clips`, `panel-file-card-steps`, `panel-file-empty`,
+`panel-file-clips-no-words`, `panel-file-card-question`,
+`panel-heard-words`). **The census** gains `LINK_ONLY`
+(`'[data-link-only]'`) beside `FOLDOUT_NOTHING_YET`: a recipe named
+`file-…` (`fileIsSource`) has the person's own video as the source, where
+nothing a link alone draws is drawn, so those controls are left out of
+the empty project's count for its rows (found on the page: the row "Get",
+the speech model's sized press, read absent because the empty tile's "Get
+transcript" had held the one "Get"). **`__forgeBestClipsCheck`** has 38
+cases (29 cards cases, 9 Clip it and row cases: two new, Size 1:1 and How
+many with Custom). **`__forgeClipsLayout()`** gains its row part, `row: {
+width, lines, chips, analyseLast, listUnder }`: a chip wider than the
+row, Analyse not last on the last line, or an open list not under the
+whole row is a problem. **The session's readings** (the harness page, the
+Mac, 2026-11-29): the census `{ checked: 1165, skipped: 12, missing: [] }`
+after `8e66756` (one missing at `3824bdd`, the "Get" row); "74 states read
+at 1100×680, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways", the
+same at 1440×900 and 1920×1080, each from a fresh page, and the planted
+run ok; `__forgeBestClipsCheck()` ok, 38 cases (the 1:1 case failing on
+the first run, fixed in the check); `__forgeTileFileCheck()` ok, checked
+60, failures []; `__forgeClipsLayout()` with `url-sizes` at 1100×680: 3
+lines, `analyseLast` true, `listUnder` true (its `ok` false only for the
+Clips tab that state does not open). Not read: the development app, the
+Surface, Windows' fonts.
 
 ---
 

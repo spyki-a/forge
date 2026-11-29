@@ -341,62 +341,89 @@ grouped by kind (sheet 21), image presets (sheet 23) and per-item audio trim
 
 ### URL
 
-Paste a link and press **Download** (`IngestPanel.tsx`; `docs/INGEST.md`).
-Since 2026-11-27 (the clip maker's layout, `docs/CLIPS.md` §10a, and its
-follow-up `8c7aff5` on your answer that evening) the tile's long things —
-the link's rows and Best clips' cards — are in the panel beside the
-picture (below), and Best clips ends the tile as one row of choices with
-Analyse last. **A choice that is on is lit** (`ui/lit.ts`): a pale blue
-tint, deep blue words, a thin blue ring and a soft glow around it, so what
-is chosen is told from what is not at a glance; the solid blue is kept for
-buttons that act (Download, Analyse, a card's Clip it). Top to bottom:
+Paste a link and press **Download** (`IngestPanel.tsx`; `docs/INGEST.md`),
+or press **Choose** and clip a video of your own. Since 2026-11-27 (the clip
+maker's layout, `docs/CLIPS.md` §10a, and its follow-up `8c7aff5` on your
+answer that evening) the tile's long things — the words' rows and Best
+clips' cards — are in the panel beside the picture (below), and Best clips
+ends the tile as one row of choices with Analyse last; since 2026-11-28/29
+(lane 2 of §10a, source and count) the tile takes your own video as its
+source, Best clips' row has How many and Size, and **Transcribe with
+Whisper** makes words with the speech model. **A choice that is on is
+lit** (`ui/lit.ts`): a pale blue tint, deep blue words, a thin blue ring
+and a soft glow around it, so what is chosen is told from what is not at a
+glance; the solid blue is kept for buttons that act (Download, Analyse, a
+card's Clip it, Clip it on your video's words). Top to bottom:
 
-- **The link box** ("Paste a video link") and **Download** (its tooltip
-  "Download and put it on the timeline"; it read **Get** until 2026-11-27).
-  While the link's words are shown it reads **Full download** and is no
-  longer the blue button — it downloads the whole video, not a pick (its
-  tooltip: "Download the whole video and put it on the timeline") — and
-  Enter in the link box does not press it. If the box would be squeezed
-  under 5.5rem the button goes under it. A link pastes into the box with ⌘V
-  / Ctrl+V, Edit → Paste, or a right-click's **Paste** (since 2026-11-25;
-  the header's note above). What is wrong with a link is said under it as
-  it is typed.
-- **The kinds**, one row: **Video**, **Audio**, **Instrumental**,
-  **Vocal**. The chosen one is lit (below) and says its choice — **Video · 1080p**
-  (2160p reads 4K), or **Audio · m4a** (shown upper case) — with a small chevron: press it and
-  its list unfolds on a line under the row (under the row's last line when
-  the row wraps), pushing what is below down: the quality for video (**4K**,
-  **1080p**, **720p**, **480p**) or the format for sound (**m4a**, which
-  copies what the site stores, or **mp3**, shown upper case). A choice folds it, and so do
-  Escape and pressing another kind; only one such list is open in the window
-  at a time. With Instrumental or Vocal chosen, **split after downloading**
-  on a line of its own.
-- **Just a part of it** (not shown while the link's words are), lit while
-  on. It opens **From** and **To** — typed, not dragged, because the
-  video's length is unknown until it is fetched — with **Fast cut** or
-  **Exact cut — slower**, the chosen one lit.
-- **Get transcript** on a row of its own, with the **Transcript** toggle
-  at the row's right end once the link's words are ready; under it, what
-  Get transcript is doing.
+- **The link box** ("Paste a video link"), then **Choose** and
+  **Download**, side by side. **Choose** (quiet, a folder icon; its tooltip
+  "Choose a video or sound file of your own to clip instead of a link — it
+  is added to this project") opens the file picker for ONE file, "Video or
+  sound" listed first and "All files" second; the file is imported into the
+  project as the Upload tile imports one (one undo step; a file already in
+  the project is used as it is) and becomes the tile's source. A picture is
+  refused with "Choose a video or a sound file: a picture has no words to
+  clip.", a video with no sound with "That video has no sound, so it has no
+  words to clip.", and nothing is imported for either. **Download** (its
+  tooltip "Download and put it on the timeline"; it read **Get** until
+  2026-11-27): while the link's words are shown it reads **Full download**
+  and is no longer the blue button — it downloads the whole video, not a
+  pick (its tooltip: "Download the whole video and put it on the
+  timeline") — and Enter in the link box does not press it. If the box
+  would be squeezed under 5.5rem, Choose and Download go under it together.
+  A link pastes into the box with ⌘V / Ctrl+V, Edit → Paste, or a
+  right-click's **Paste** (since 2026-11-25; the header's note above). What
+  is wrong with a link is said under it as it is typed.
+- **With your own video as the source**, the box is replaced by **Your
+  video** and the file's name (cut with an ellipsis when long; its tooltip
+  the whole name), and a small link button ("Paste a link instead — your
+  video stays in the project") that goes back to an empty link box (the
+  link that was there is not put back; its words come back when it is
+  pasted again). Nothing to download, so no Download, no kinds, no Just a
+  part of it, no Get transcript and no yt-dlp note. New Project and Open
+  clear the source, and so does removing the file from the project.
+- **The kinds** (a link only), one row: **Video**, **Audio**,
+  **Instrumental**, **Vocal**. The chosen one is lit and says its choice —
+  **Video · 1080p** (2160p reads 4K), or **Audio · m4a** (shown upper case)
+  — with a small chevron: press it and its list unfolds on a line under the
+  row (under the row's last line when the row wraps), pushing what is below
+  down: the quality for video (**4K**, **1080p**, **720p**, **480p**) or the
+  format for sound (**m4a**, which copies what the site stores, or **mp3**,
+  shown upper case). A choice folds it, and so do Escape and pressing
+  another kind; only one such list is open in the window at a time. With
+  Instrumental or Vocal chosen, **split after downloading** on a line of its
+  own.
+- **Just a part of it** (a link only; not shown while the link's words
+  are), lit while on. It opens **From** and **To** — typed, not dragged,
+  because the video's length is unknown until it is fetched — with **Fast
+  cut** or **Exact cut — slower**, the chosen one lit.
+- **Get transcript** (a link only) and **Transcribe with Whisper** on one
+  row, with the **Transcript** toggle at the row's right end once the words
+  are ready; under it, what each is doing.
 - **Best clips** (below): its heading with the **Clips** toggle at that
   row's right end, then one row of choices read like a check list —
-  **Duration**, **Make it vertical**, and **Analyse** last at the row's
+  **How many**, **Duration**, **Size**, and **Analyse** last at the row's
   end — then its pointer line.
 - While downloads run, a line says how many and that the progress is under
   EXPORT, at the bottom left. The first download fetches yt-dlp (about 30
   MB) and says so beforehand.
 
-**Get transcript** is greyed until the box holds a link
-(`tools/LinkTranscript.tsx`; `docs/CLIPS.md` §3b). It reads the video's
-details and then its own captions — YouTube's track, no media, no model, no
-AI helper — saying **Reading the link…** and **Fetching the captions…**
-under its row meanwhile. When the words arrive, the panel beside the
-picture opens on them by itself, on its Transcript tab; the **Transcript**
-toggle ("Show or hide the link’s words, beside the picture"), lit while
-the panel shows them, opens and closes it there. In the Transcript tab, top to bottom:
+**Get transcript** is greyed until the box holds a link, and while that
+link's Whisper press runs (`tools/LinkTranscript.tsx`; `docs/CLIPS.md`
+§3b). It reads the video's details and then its own captions — YouTube's
+track, no media, no model, no AI helper — saying **Reading the link…** and
+**Fetching the captions…** under its row meanwhile. Over words the speech
+model made, its tooltip says those words are replaced. When the words
+arrive, the panel beside the picture opens on them by itself, on its
+Transcript tab (only if the tile still shows what was pressed for); the
+**Transcript** toggle ("Show or hide the link’s words, beside the picture";
+for your video "Show or hide your video’s words, beside the picture"), lit
+while the panel shows them, opens and closes it there. In the Transcript
+tab, top to bottom:
 
 - **Chapter chips**, one per chapter the video has, each named by its title;
-  pressing one picks the words that start inside that chapter.
+  pressing one picks the words that start inside that chapter (a link's
+  only: your own video has none).
 - **The rows** (`tools/TranscriptRows.tsx`): each is `time | text`. Click a
   row's time or any word to pick that row; shift-click another row's time to
   extend the pick over every row between it and the row last clicked; shift-click
@@ -415,118 +442,207 @@ the panel shows them, opens and closes it there. In the Transcript tab, top to b
 - **"0:39.6 selected"**, the picked span's length, and under it **From** and
   **To** as read-only fields with **set by the words you picked** — sheet 12's
   fields, mirroring the run.
-- **Clip download** (Clip it; its tooltip: "Download only the words you picked
-  and put them on the timeline") downloads exactly the picked words' span (an
-  exact cut) — the
-  video, or with **Audio** chosen just its sound; a song's Instrumental or
-  Vocal left chosen is not what it takes — and
-  the clip lands at the end of the timeline with those words as its
-  transcript — so captions can be switched on in OUTPUT at once — and the
-  video's credit (title, channel, page) in its pool tile's tooltip. One undo
-  takes the whole clip back. After it, a line says it lands when the download
-  is done, and **Add another clip** keeps the rows and clears the pick for the
-  next one; each clip is its own download.
+- For a link, **Clip download** (Clip it; its tooltip: "Download only the
+  words you picked and put them on the timeline") downloads exactly the
+  picked words' span (an exact cut) — the video, or with **Audio** chosen
+  just its sound; a song's Instrumental or Vocal left chosen is not what it
+  takes — and the clip lands at the end of the timeline with those words as
+  its transcript — so captions can be switched on in OUTPUT at once — and
+  the video's credit (title, channel, page) in its pool tile's tooltip. One
+  undo takes the whole clip back. After it, a line says it lands when the
+  download is done, and **Add another clip** keeps the rows and clears the
+  pick for the next one; each clip is its own download.
+- For your own video, **Clip it** (solid blue; its tooltip "Put just the
+  words you picked of your video on the timeline — nothing is downloaded")
+  puts that stretch of the file on the timeline, where a link's clip would
+  land, in one undo step; then **It is on the timeline.** and **Add another
+  clip**. An undo of it offers Clip it again over the same pick.
+
+**Transcribe with Whisper** (quiet, beside Get transcript) makes words with
+the speech model chosen in Settings (small, medium or large-v3; its tooltip
+names it), listening for the project's Listen for words. Nothing in it ever
+downloads a model. For **your own video** its tooltip is "Transcribe your
+video’s sound on this computer with the <model> speech model chosen in
+Settings, listening for the project’s Listen for words" (with words already
+there: "Transcribe your video again … — the words it has now are
+replaced"); the words become the project's transcript of the file (one
+undo step). For **a link**, with captions or without, the press downloads
+the link's SOUND only, the whole video, transcribes it, and removes the
+sound however the press ends; nothing is downloaded before the press, and
+the tooltip says what will be: "Download this video’s sound (about 58 MB an
+hour, the whole video) and transcribe it on this computer with the <model>
+speech model chosen in Settings, listening for the project’s Listen for
+words. Nothing is downloaded before you press." (over the captions' words:
+"… — the captions’ words it has now are replaced"; over words it made
+before: "Download this video’s sound again …"). It first reads the link's
+details when Get transcript has not. The words land as the link's (as
+captions' words do, marked in data as the speech model's) and the panel
+opens on them. One press at a time: while a link's press runs, the button
+is greyed for any other link and for your own video ("Whisper is already
+transcribing another link. Stop it, or wait for it to finish.").
+
+**Under Get transcript's row**, one thing at a time:
+- For your video: **Whisper is transcribing your video…** with its per cent
+  and an **X** ("Stop transcribing"); **Whisper could not transcribe your
+  video. Press Transcribe with Whisper to try again.** after a failed press
+  (only while it could be pressed again); with nothing yet, **Your video has
+  no words yet. Transcribe with Whisper to pick a clip from them.**
+- For a link, first what Get transcript is doing (above), then Whisper's
+  line: **Reading the link…**, **Downloading the sound…** or **Transcribing
+  with Whisper…**, each with its per cent where known and an **X** ("Stop
+  downloading and transcribing"; a Stop is not a failure); **Whisper could
+  not transcribe this video.** with the reason after a failed press (only
+  while it could be pressed again).
+- **Whisper is still transcribing another link.** with its **X**, whenever
+  a link's press runs and the box does not hold that link: under another
+  link, under your video's row, or under an empty box.
+- When Transcribe with Whisper cannot be pressed, why: **Transcribe with
+  Whisper needs the AI helper** (the small underlined button opens Settings
+  at the AI helper's row), **the AI helper is starting**, or the speech
+  model's own press with its size (**Get the speech model · 464 MB** for
+  small), the only thing that fetches it. This line shows under every
+  pasted link, and under your video, while it holds.
 
 In the tile, under Get transcript's row: when the details name no language,
-**Choose the language** offers English,
-Hindi, Telugu, Tamil and Spanish — unless the video has no caption track at
-all, which is said at once instead. A video with no captions says **This video
-has no captions**, its chapter chips set From and To instead, and **Listen to
-it** is greyed. Beside it: **needs the AI helper**, a small underlined button
-that opens Settings at the AI helper's row; or "needs the speech model"
-(the one chosen in Settings); or
-"the AI helper is starting"; or **soon** when the helper can transcribe and
-the chosen speech model is here — transcribing a link's sound is not built yet. If the fetch fails —
-offline, say — **Could not get the transcript.** with the reason, and From
-and To stay typed fields.
+**Choose the language** offers English, Hindi, Telugu, Tamil and Spanish —
+unless the video has no caption track at all, which is said at once
+instead. A video with no captions says **This video has no captions** and
+**Transcribe with Whisper makes its words from the sound.**; its chapter
+chips set From and To instead. If the fetch fails — offline, say — **Could
+not get the transcript.** with the reason, and From and To stay typed
+fields.
 
-**Best clips** (sheet 27; `tools/BestClips.tsx`, `docs/CLIPS.md` §7.5,
-built 2026-11-23 to 25, split in two 2026-11-27, one row since `8c7aff5`)
-is there whenever the box holds a link, the last thing in the tile before
-the download lines. **In the tile**, top to bottom:
+**What needs the AI helper and the speech model.** Transcribe with Whisper,
+for your video and for a link, needs both: the AI helper able to transcribe
+(installed in Settings) and the chosen speech model on this computer. With
+the helper missing or starting, or the model not downloaded, the button is
+greyed and the line above says why; nothing downloads unless you press the
+speech model's own press. Without them you can still choose your own video,
+see its name, and use Get transcript, Best clips and Clip download on a
+link with captions; your video has no words to pick or analyse until it is
+transcribed. Pasting a link while the helper can transcribe asks it whether
+the speech model is there (status only, never a download).
+
+**Best clips** (sheet 27; `tools/BestClips.tsx`, `docs/CLIPS.md` §7.5 and
+§10a; built 2026-11-23 to 25, split in two 2026-11-27, one row since
+`8c7aff5`, How many and Size since 2026-11-28) is there whenever the box
+holds a link or your own video is the source, the last thing in the tile
+before the download lines. **In the tile**, top to bottom:
 
 - The heading **Best clips**, and at that row's right end the **Clips**
   toggle ("Show or hide the clips Analyse found, beside the picture"),
   lit while the Clips tab shows, with the number of clips found on it.
 - One row of choices, read left to right like a check list and wrapping
-  when the column is narrow: **Duration**, a chip reading the word and the
-  chosen length ("Duration · 1 min") with a chevron (its tooltip "How long
-  each clip should be"), always lit since a length is always chosen; it
-  unfolds **1 min · 2 min · 3 min · 4 min** on a line of its own under the
-  row, the chosen one lit (greyed and folded while Analyse looks). Then
-  **Make it vertical** (on by default, lit while on; its tooltip says what
-  it does). Then **Analyse**, last, at the row's right end ("Find the
-  stretches of this video most worth posting, from its captions — nothing
-  is downloaded"), the one solid blue button. The clip maker's later
-  choices (lanes 2 to 5, `docs/CLIPS.md` §10a) will go into this row,
-  before Analyse. At the 240 px column the row takes two lines: Duration
-  on the first, Make it vertical and Analyse on the second (read on the
-  harness page on the Mac at 1440×900, the tile 245 px wide: the row 221 ×
-  55 px, Duration 113 × 25, Make it vertical 113 × 25, Analyse 62 × 25 at
-  the second line's end).
-- Under the row the pointer, one line saying why Analyse is greyed:
-  **Best clips reads the video’s captions: press Get transcript first.**,
-  or for a video with no captions **This video has no captions, and Best
-  clips cannot listen to a video yet.** (with the AI helper or without it),
-  or **Best clips is still looking at another video.** while another
-  link's run goes on (one Analyse at a time: Analyse stays greyed until it
-  ends, at most three minutes, after which the talk's own signals pick).
+  when the column is narrow. Each choice is a chip reading its name and
+  what is chosen, with a chevron, always lit since a value is always
+  chosen; pressed, its list unfolds on a line of its own under the whole
+  row (after Analyse), the chosen one lit, and a choice or Escape folds it
+  and puts the keyboard back on that chip:
+  - **How many** ("How many · 3"; its tooltip "How many clips Analyse
+    finds"): **1 · 2 · 3 · 4 · Custom**. Custom keeps the list open and
+    shows a small box holding the count (its tooltip "Type how many clips,
+    from 1 to 10"): Enter, or leaving the box, takes a whole number from 1
+    to 10; anything else stays in the box, outlined, with **Type a whole
+    number from 1 to 10.** beside it; Escape throws it away. A count of 5 to
+    10 reads on the chip and lights Custom. Changing the count clears the
+    cards.
+  - **Duration** ("Duration · 1 min"; its tooltip "How long each clip
+    should be"): **1 min · 2 min · 3 min · 4 min**.
+  - **Size** ("Size · 9:16"; its tooltip "The shape each clip is made: on
+    an empty timeline Clip it sets this project to it; a project of another
+    shape with clips on it is asked about first"): **16:9 · 9:16 · 1:1**.
+  - **Analyse**, last, at the row's right end ("Find the stretches of this
+    video most worth posting, from its words — nothing is downloaded"), the
+    one solid blue button.
 
-Analyse reads the transcript Get transcript fetched and downloads nothing;
-pressed, it folds the Duration list and opens the panel beside the picture
-on its Clips tab.
+  How many and Duration are greyed and folded while Analyse looks; Size
+  stays live. The clip maker's later choices (lanes 3 to 5, `docs/CLIPS.md`
+  §10a) will go into this row, before Analyse. At the 240 px column the row
+  takes three lines: How many on the first, Duration and Size on the
+  second, Analyse on the third (read on the harness page on the Mac at
+  1100×680 with the Size list unfolded, the row 216 px wide: How many 103
+  px, Duration 113.5 px, Size 86.4 px, Analyse 61.7 px).
+- Under the row the pointer, one line saying why Analyse is greyed:
+  **Best clips reads the video’s words: press Get transcript or Transcribe
+  with Whisper first.**, or for a video with no captions **This video has
+  no captions: press Transcribe with Whisper to make its words first.**,
+  or for your own video **Best clips reads your video’s words: press
+  Transcribe with Whisper first.** (none of the three while Whisper is
+  making those words), or **Best clips is still looking at another
+  video.** while another run goes on (one Analyse at a time: Analyse stays
+  greyed until it ends, at most three minutes, after which the talk's own
+  signals pick).
+
+Analyse reads the words already there (captions, the speech model's, or
+your video's) and downloads nothing; pressed, it folds whichever list of
+the row is open and opens the panel beside the picture on its Clips tab.
 
 **In the Clips tab**: **Looking for the best stretches…** while it looks
-(or **Best clips is still looking at another video.**), then up to three
-cards in the video's order, one to a row in a narrow panel and two or more
-in a wide one (no card under 15rem). Each card: a tall 9:16 face with the
-stretch's length on it (no thumbnail), the title, the why, the range
-("0:01.0 – 1:04.6") and the word count, who picked it (**Picked by the
-model** or **Picked from the talk's own signals**), a note when the model's
-pick, title or reason was not used, and **Clip it** ("Download just this
-stretch and put it on the timeline, with its words and the link’s credit").
-Under the cards, why there are fewer than three, and how the model did
-(with no model: **Picked without a model, from the talk's own signals.**).
-A model is the one set up in Settings; with none, the talk's own signals
-pick. With nothing found yet the tab says what to press, one line: **No
-clips yet. Paste a video link in the URL tile to find its best clips.**,
-**No clips yet. Press Get transcript in the URL tile, then Analyse.**,
-**No clips yet. Press Analyse in the URL tile, at the end of Best clips’ row.**,
-or, for a video with no captions, the cannot-listen line.
+(or **Best clips is still looking at another video.**), then as many cards
+as How many asked for (fewer when the video has fewer good stretches), in
+the video's order, one to a row in a narrow panel and two or more in a
+wide one (no card under 15rem). Each card: a tall 9:16 face with the
+stretch's length on it (no thumbnail; the face is 9:16 whatever Size is
+chosen), the title, the why, the range ("0:01.0 – 1:04.6") and the word
+count, who picked it (**Picked by the model** or **Picked from the talk's
+own signals**), a note when the model's pick, title or reason was not
+used, and **Clip it** ("Download just this stretch and put it on the
+timeline, with its words and the link’s credit"; on your own video "Put
+just this stretch of your video on the timeline, with its words — nothing
+is downloaded"). Under the cards, why there are fewer than asked, and how
+the model did (with no model: **Picked without a model, from the talk's
+own signals.**). A model is the one set up in Settings; with none, the
+talk's own signals pick. With nothing found yet the tab says what to
+press, one line: **No clips yet. Paste a video link, or Choose your own
+video, in the URL tile to find its best clips.**, **No clips yet. Press
+Get transcript or Transcribe with Whisper in the URL tile, then
+Analyse.**, for your video **No clips yet. Press Transcribe with Whisper
+in the URL tile, then Analyse.**, **No clips yet. Press Analyse in the URL
+tile, at the end of Best clips’ row.**, or, for a video with no captions,
+the no-captions pointer above.
 
-**Clip it on a card** downloads exactly the card's stretch (an exact cut)
-with its words and credit, as Clip download does. With Make it vertical on
-and nothing on the timeline, this project is set to 9:16; with clips already
-there, the card asks in place: **This project already has clips on its
-timeline.**, **Start a new 9:16 project for this clip** (under it **Saves
-this project first, then opens a new 9:16 project with just this clip.**, or
-**This project is saved and stays as it is; a new 9:16 project opens with
-just this clip.**; greyed with **Waits until the clip downloading now has
-landed in this project.** while another card's clip is on its way into it),
-**Add it to this project** (under it **Adds it to this timeline as it is.
-The project keeps its shape, so nothing is reframed.**, or on a portrait
-canvas **Adds it to this timeline and follows faces. The project keeps its
-shape.**) and **Not now**. With Make it vertical off it never asks and
-never changes the shape. Once sent, the card lists in place of Clip it what
-ran and what was skipped, and why, under **Download**, **Shape**, **Follow
-the subject**, **Captions** and **Graphics** (for example "on the timeline.",
-"this project set to 9:16.", "skipped: the AI helper is not installed, so
-the crop is centred.", "on.", "none found in this stretch."); a failed line
-is red. Captions are turned on only in a new project or on an empty
-timeline; graphics wait until no face finding is running. The other cards
-stay pressable, three separate shorts, except that every card's Clip it is
-greyed while a card's question is open or a download is being asked for. A
-card whose clip was undone or removed offers Clip it again.
+**Clip it on a card**, for a link, downloads exactly the card's stretch
+(an exact cut) with its words and credit, as Clip download does; for your
+own video it puts the stretch of the file on the timeline with nothing
+downloaded. Where it goes follows **Size**: with nothing on the timeline,
+this project is set to that size; with clips already there (or another
+card's clip on its way in) and the project already that shape, the clip
+is added and nothing is asked; on a project of another shape, the card
+asks in place: **This project already has clips on its timeline.**,
+**Start a new 9:16 project for this clip** (the size chosen in its words;
+under it **Saves this project first, then opens a new 9:16 project with
+just this clip.**, or **This project is saved and stays as it is; a new
+9:16 project opens with just this clip.**; greyed with **Waits until the
+clip downloading now has landed in this project.** while another card's
+clip is on its way into it), **Add it to this project** (under it **Adds
+it to this timeline as it is. The project keeps its shape, so nothing is
+reframed.**, or on a canvas narrower than a landscape video, 9:16 or 1:1,
+**Adds it to this timeline and follows faces. The project keeps its
+shape.**) and **Not now**. On your own video, Start new takes the file
+into the new project and keeps it as the tile's source. Once sent, the
+card lists in place of Clip it what ran and what was skipped, and why,
+under **Download**, **Shape**, **Follow the subject**, **Captions** and
+**Graphics** (for example "on the timeline." or, on your video, "not
+needed: placed from your own video.", "this project set to 9:16.",
+"skipped: the AI helper is not installed, so the crop is centred.", "on.",
+"none found in this stretch."); a failed line is red. The follow runs only
+when the canvas is narrower than the clip's picture. Captions are turned on
+only in a new project or on an empty timeline; graphics wait until no face
+finding is running. Every card's Clip it is greyed while a card's question
+is open over the words on screen, and a link's card while a download is
+being asked for (your video's cards download nothing, so they are not
+held). A card whose clip was undone or removed offers Clip it again.
 
-**Not there:** no thumbnail on a card; nothing listens to a video without
-captions (Listen to it is not built); no button for the face finder on a
+**Not there:** no thumbnail on a card; no button for the face finder on a
 card: a missing one is a line pointing at the Trimmer's **Follow the
-subject**, which fetches it; no choice of how many clips, no size, caption
-set, music or transition option yet (the clip maker's lanes 2 to 5,
-`docs/CLIPS.md` §10a). Picking rows of a clip already on the timeline is
-in the panel's Transcript tab, opened from the Transcript tile (below). **Read where**: the tile's rows and the
-panel were read on the harness page on the Mac on 2026-11-27, not in the
-app or on the Surface.
+subject**, which fetches it; no caption set, music or transition option
+yet (the clip maker's lanes 3 to 5, `docs/CLIPS.md` §10a); no dragging a
+pool file onto the tile, and one file at a time. Picking rows of a clip
+already on the timeline is in the panel's Transcript tab, opened from the
+Transcript tile (below). **Read where**: the tile's rows and the panel
+were read on the harness page on the Mac (lane 1 on 2026-11-27, lane 2 on
+2026-11-29), not in the app or on the Surface; no real link was pressed
+for Whisper and no real file went through Choose.
 
 ### Narration
 
@@ -1404,27 +1520,40 @@ border cannot be grabbed. It opens:
 - on **Clips** with the **Clips** toggle in the URL tile, and when
   **Analyse** is pressed;
 - on **Transcript** with the **Transcript** toggle in the URL tile (the
-  link's words) or in the Transcript tile (the selected clip's words), when
-  Get transcript's words arrive, and when the Transcript tile is pressed.
+  link's words, or your own video's) or in the Transcript tile (the
+  selected clip's words), when Get transcript's or Transcribe with
+  Whisper's words arrive, and when the Transcript tile is pressed.
 
 A toggle is lit while the panel shows what it opens, and pressed then it
 closes the panel. Across the top, a bar with the two tabs, **Clips** ("The
-best clips found in the link") and **Transcript** ("The words of the link,
-or of the selected clip"), the open one blue, and at its right an **X**
+best clips found in the link or your video") and **Transcript** ("The words
+of the link or your video, or of the selected clip"), the open one blue,
+and at its right an **X**
 ("Close and give the picture its room back"). Under it the open tab, which
 scrolls inside the panel:
 
 - **Clips**: Best clips' running line, cards and notes, or the line saying
-  what to press (the URL tile's Best clips, above).
+  what to press (the URL tile's Best clips, above). With your own video as
+  the source: before its words, **No clips yet. Press Transcribe with
+  Whisper in the URL tile, then Analyse.**; its cards' Clip it downloads
+  nothing, and a card's question names the size chosen ("Start a new 1:1
+  project for this clip").
 - **Transcript**: the link's words (chapter chips, rows, the pick, Clip
-  download, Add another clip; the URL tile, above) or the selected clip's
-  whole transcript (rows, Edit, Cut to these words, Graphics with Find
-  graphics, Listen for; the Transcript tile, above; with a graphic
-  selected, the footage clip's under it, with its one line). With both
-  there, a switch at the top, **The link** / **The selected clip**, says
-  whose words show, the side showing lit, and changes them. With neither, one line: **No words from a link
-  yet. Paste a link in the URL tile and press Get transcript.** or **Select
-  a clip on the timeline to see its words here.**
+  download, Add another clip; the URL tile, above), your own video's words
+  (rows, the pick, **Clip it**, then **It is on the timeline.** and **Add
+  another clip**) or the selected clip's whole transcript (rows, Edit, Cut
+  to these words, Graphics with Find graphics, Listen for; the Transcript
+  tile, above; with a graphic selected, the footage clip's under it, with
+  its one line). With both there, a switch at the top, **The link** (or
+  **Your video**, "The words of your own video, chosen in the URL tile",
+  when your video is the source) / **The selected clip**, says whose words
+  show, the side showing lit, and changes them. With neither, one line:
+  **No words from a link yet. Paste a link in the URL tile and press Get
+  transcript or Transcribe with Whisper.**, for your video **Your video has
+  no words yet. Press Transcribe with Whisper in the URL tile.** (said even
+  while that button is greyed for want of the AI helper; the tile's own
+  line says why), or **Select a clip on the timeline to see its words
+  here.**
 
 **Its border drags**, between 280 px and 60 % of the row, and the picture
 never goes under 35 %: the picture shrinks beside the panel and is never
@@ -1787,10 +1916,14 @@ unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the front
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
-or cut off, or make a column scroll sideways, read state by state (46
-states); start it with `void`, read `__forgeOverlapLast` until `running` is
-false; `{ plant: true }` proves it on made-up faults first —
-**`__forgeFoldoutCheck()`** (the panel beside the picture opened, switched
-and shut, and the Preview the same element after) and
+or cut off, or make a column scroll sideways, read state by state (74
+states since 2026-11-29); start it with `void`, read `__forgeOverlapLast`
+until `running` is false; `{ plant: true }` proves it on made-up faults
+first — **`__forgeFoldoutCheck()`** (the panel beside the picture opened,
+switched and shut, and the Preview the same element after),
 **`__forgeClipsLayout()`** (the URL tile and the Clips tab measured for
-anything past their edge).
+anything past their edge, and Best clips' row: each chip's line, Analyse
+last, an open list under the row) and, since 2026-11-29,
+**`__forgeTileFileCheck()`** (your own video chosen, transcribed, picked,
+clipped and analysed, then a link's Transcribe with Whisper, pressed
+through against the bridge's stand-ins; 60 checks in 17 steps).
