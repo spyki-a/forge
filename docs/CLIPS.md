@@ -850,6 +850,57 @@
 > wording; then lanes 3 to 5 and `BETA.md`'s R list, as above. The
 > deadline is unchanged: 25 December 2026.
 >
+> **2026-11-28/29: lane 2, source and count, is built and pushed.** Your
+> go, 2026-11-28: "hey hi how are you i tried on both devices with
+> model,now lets next peice of this cource and count" and "thank you for
+> keep pusing and couting days im prettty sure we will make it bore that".
+> So you had tried the layout and `8c7aff5` on the Mac and the Surface with
+> a model on and reported no fault; that is not an exit reading of any
+> figure. On 2026-11-29 you asked for a hold once the workflow completed
+> ("Please hold the work when the work flow is complete, we will continue
+> in a hour?"), and the session started nothing after it until your "im
+> back lets do it now, thank you". **What it built** (§10a's "Lane 2 —
+> source and count, as built"; the map is `WHERE-THINGS-ARE.md`): Best
+> clips' row is now How many (1 to 4, or Custom to 10), Duration and Size
+> (16:9, 9:16, 1:1, in place of Make it vertical), then Analyse. **Choose**
+> beside Download makes one video or sound file of yours the URL tile's
+> source; its words open beside the picture, and Clip it places a picked
+> stretch with no download; Best clips works on them. **Transcribe with
+> Whisper**, beside Get transcript, makes words with the speech model for
+> your video or any link, a link's sound downloaded on the press and
+> removed after; Listen to it is gone (§16.120). Eight commits, seven of a
+> workflow run (`42fefb1..3824bdd`) and the session's `8e66756`; pushed
+> once, `e104ef4..8e66756`; origin = main = `8e66756`. **The design is the
+> session's**, told to you on 2026-11-28 and not answered on any point;
+> its choices are §16.120-128, all open. **The session's readings, on the
+> Mac**: at `8e66756` typecheck 0, the suite 412 files passed and 6
+> skipped (418), 6918 tests passed and 67 skipped (6985), build 0 (6659
+> tests before the lane). On the harness page: the census 1165 checked, 12
+> skipped, missing []; the overlap check "74 states read at 1100×680, 0
+> skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways", the same at
+> 1440×900 and 1920×1080; `__forgeBestClipsCheck()` ok, 38 cases;
+> `__forgeTileFileCheck()` ok, checked 60, failures []; `__forgeClipItCheck()`
+> failures []. **What the first page runs found**, both in the harness's
+> own checks and none in the app, fixed in `8e66756`: the census read the
+> speech model's sized press as missing while it was on screen (a file's
+> recipes now leave out what only a link draws), and the Best clips
+> check's new 1:1 case stopped on what earlier cases left (it now opens
+> the Clips tab and starts from no card records). **CI at `8e66756`** (run
+> 46275434173): job 141385511253 `windows-latest` and job 141385511443
+> `macos-15` success; the installer job (141389649619) skipped: **green on
+> both runners** (read through api.github.com, jobs and annotations only;
+> the runners' own totals not known). **Not read for real**: nothing in
+> the development app and nothing on the Surface. No real link was
+> pressed, no sound downloaded, the AI helper did not run, no speech model
+> transcribed anything and no real file went through the system's file
+> picker: the harness's bridge stood in for all of them. **You have not
+> seen any of it**, and nothing is marked met. **Next**: your try of §10a's
+> lane 2 list, the Mac first, then the Surface; then lane 3 (caption
+> sets) on your word, then lanes 4 and 5, each on your word, then
+> `BETA.md`'s R list. This supersedes the "Next" lines above that wait
+> for your go on lane 2. The day sum is `BETA.md`'s note of 2026-11-28/29.
+> The deadline is unchanged: 25 December 2026.
+>
 > **As written, 2026-10-05, when nothing here was built.** This is the plan for the
 > piece agreed with the user on 2026-10-04/05: the reframe engine, caption
 > free space, the motion-graphics engine with the Director's third pass, Best
@@ -1321,7 +1372,10 @@ this and will get back to the beta". **This plan comes first**, then
   and every chosen choice lit, §10a; no day figure changes. Also after the
   beta, not a step of this plan and with no day figure: the MP3 320 / 128
   bitrate choice, your word of 2026-11-27, "not required will do it later
-  after beta", §16.113.)
+  after beta", §16.113.) (2026-11-29: lane 2, source and count, built
+  2026-11-28/29 and pushed, green on both runners at `8e66756`, §10a; lanes
+  3 to 5 not started, about 5.5 days by the session's estimates; no day
+  figure here changes.)
 - **Step 7 is gated on `MARKET.md` Stage 0** (`MARKET.md:94-103`): Phase C
   measured and finished (it is paused), and a music library with
   redistribution rights or the `filler-supplies` policy alone for paid
@@ -28144,7 +28198,9 @@ the code's for the Python process (on screen "the AI helper").
 > - **Not built**: the transcript button with the speech model and its
 >   wording (§16.120); the later choices of the row (lanes 2 to 5); the
 >   320 / 128 choice (after the beta, §16.113). **You have not seen it**,
->   nor lane 1 before it; nothing here is marked met.
+>   nor lane 1 before it; nothing here is marked met. (Built 2026-11-28/29,
+>   lane 2 below: the transcript button and the count and Size; lanes 3 to
+>   5 not started.)
 
 **The session's verification, the development Mac, 2026-11-27.** Each run
 written to a file and its exit code read first. At `3d19ea0`'s tree:
@@ -28251,6 +28307,7 @@ read from the code at `3d19ea0`):
    beta, your word, "not required will do it later after beta", §16.113;
    the names are still open.)
 3. No Choose button yet: it arrives with lane 2, so no button does nothing.
+   (Built 2026-11-28/29, lane 2 below: Choose beside Download.)
 4. The options that do not work yet (count, size, captions, graphics, BGM,
    transitions, B-roll) are not drawn.
 5. Lists fold open IN the flow and push what is below down; none floats.
@@ -28350,7 +28407,7 @@ half were answered, and 118's (10) to (12) and 120 were added):
   look; and the transcript button with the speech model, what it does and
   its wording ("wispher transcribe some thing like that", your words; the
   session's proposal "Transcribe with Whisper"), lane 2's first piece, not
-  built.
+  built. (Built 2026-11-28/29, lane 2 below; still open, §16.120.)
 - Closed since they were raised: the reopen width after a drag shut
   (`3d19ea0`), the transport with the column at 45 % (`7e7bfa5`, read
   clean), the stale `store.ts` census line (`7e7bfa5`), `GET_TITLE`'s
@@ -28999,35 +29056,45 @@ never pushed on their own).
 - You have not seen any of it. No exit is met.
 
 **What you are asked to try** (the session's list, in order; the
-development app, the Mac first, then the Surface):
+development app, the Mac first, then the Surface; each line says what a
+pass looks like; the §16 entry each decides is in brackets). These are
+tries, not exits: lane 2 has no exit bar of its own, and none is met.
 1. How many 1, 4 and Custom 10 with a Duration and a Size, then Analyse on
-   a long video with the model on: how long 10 takes, and whether the cards
-   make sense.
-2. Size 1:1 and Clip it on an empty project: the square canvas and the
-   follow.
+   a long video with the model on: pass is that many cards, each sensible,
+   and the time 10 takes noted (§16.126, §16.128).
+2. Size 1:1 and Clip it on an empty project: pass is a square canvas with
+   the subject followed in it (§16.126).
 3. Clip it on three cards in a row with 9:16: they join one timeline with
-   no question (Left open 1: is that wanted?).
-4. Choose a real video: its name in the box; a picture and a silent video
-   are refused in words.
+   no question; pass is your word on whether that is wanted (§16.121; Left
+   open 1).
+4. Choose a real video: pass is its name in the box, and a picture and a
+   silent video refused in words (§16.123, §16.127).
 5. Transcribe with Whisper on that video (small, then medium or large-v3 on
-   Telugu or Hindi); Stop once while it runs; then pick words and Clip it;
-   undo, and Clip it is offered again.
-6. Analyse on the file's words; a card's Clip it (no download).
-7. A link with captions: Get transcript, then Transcribe with Whisper (the
-   title says about 58 MB an hour and that the captions' words are
-   replaced); compare the words. A link with no captions: the same press.
+   Telugu or Hindi), Stop once while it runs, then pick words and Clip it,
+   then undo: pass is the words beside the picture, the stretch on the
+   timeline, and Clip it offered again after the undo (§16.120, §16.122,
+   §16.125, §16.127).
+6. Analyse on the file's words, then a card's Clip it: pass is cards from
+   your video's words and a clip placed with nothing downloaded.
+7. A link with captions: Get transcript, then Transcribe with Whisper; then
+   a link with no captions, the same press: pass is the title saying about
+   58 MB an hour and that the captions' words are replaced, and the speech
+   model's words replacing them (§16.120, §16.122, §16.124, §16.125).
 8. Stop during "Downloading the sound…" and during "Transcribing with
-   Whisper…": no failure line, and the app's `url/<link>/` folder holds no
-   `.listen-…` folder afterwards.
-9. With the AI helper off, and with the speech model not downloaded: the
-   button greyed and the reason under it; nothing downloads but the sized
-   press.
-10. The rows at the narrowest left column on the Surface.
+   Whisper…": pass is no failure line and no `.listen-…` folder left in the
+   app's `url/<link>/` folder (§16.120).
+9. With the AI helper off, and with the speech model not downloaded: pass
+   is the button greyed with the reason under it, and nothing downloaded
+   but the speech model's own sized press (§16.120, §16.127).
+10. The rows at the narrowest left column on the Surface: pass is How many,
+    Duration, Size and Analyse wrapping cleanly, Analyse last, and Choose
+    beside Download.
 
 **Left open** (every builder's and fixer's open item and every critic's
 item a fixer declined, unless the code at `8e66756` closed it, then the
 session's own; numbered so they can be pointed at; 1 to 6 are the choices
-for you):
+for you, put as §16.121-126 in that order; 7 is with 3 in §16.123, 8, 9,
+12 and 22 are in §16.127, 23 is §16.128, 15 is §16.120):
 1. **Yours: same shape, nothing asked.** With the Size equal to the
    project's shape and clips on the timeline (or a card still downloading),
    Clip it adds the clip and asks nothing; Make it vertical on asked there
@@ -29040,12 +29107,12 @@ for you):
    design put the word only on the button, its titles and its status lines;
    these also name it, as the button's name: `FOLDOUT_LINK_EMPTY`,
    `FOLDOUT_FILE_EMPTY`, `FOLDOUT_CLIPS_NO_WORDS`,
-   `FOLDOUT_CLIPS_NO_FILE_WORDS`, `NO_CAPTIONS_WHISPER`,
+   `FOLDOUT_CLIPS_NO_FILE_WORDS`, `NO_CAPTIONS_WHISPER`, `FILE_NO_WORDS`,
    `BEST_CLIPS_CANNOT_LISTEN`, `BEST_CLIPS_NEEDS_TRANSCRIPT`,
    `BEST_CLIPS_NEEDS_WHISPER`, `LISTEN_NOT_KEPT`, and `LISTEN_BUSY` (a title
    and a notice). Keep: each line names the button to press. Reword to "the
-   speech model": ten strings and their census rows, and the lines would no
-   longer name a button on screen.
+   speech model": eleven strings and their census rows, and the lines would
+   no longer name a button on screen.
 3. **Yours: Choose clears the link box.** The way back shows an empty box
    (the link's words come back when it is pasted again). Restoring the link
    that was there: keep `ingest.url` and Just a part of it in `TileFile` and
@@ -32043,7 +32110,10 @@ or on the Surface. Every size and line below is a proposal, unrated.
      2026-11-27 bullet, `BETA.md` §3). The other half of this entry, the
      kinds' names, "Video" and "Audio" against your sketch's MP4 and MP3,
      was not asked that evening and is not answered: still OPEN, yours, as
-     costed above.
+     costed above. (2026-11-29: lane 2 was built without the bitrate, as
+     your answer has it, §10a; its link press, Transcribe with Whisper,
+     downloads the Audio kind as m4a, copied, not encoded, and the kinds
+     and their names are as above.)
 114. **A graphic selected on the timeline, in the Transcript tab.** As
      built, older than this lane and easier to see now: the tab's clip face
      is the selected clip's (`clipSelected`), so selecting a graphic, one
@@ -32220,6 +32290,11 @@ or on the Surface. Every size and line below is a proposal, unrated.
      Curve tray's tabs then differing from the fold-out's unless they are
      changed too. No recommendation by the session; the critic's
      suggestion for (11) is given above.
+
+     (2026-11-29, lane 2, §10a: (11)'s always-lit value chips are now
+     three, **How many**, **Duration** and **Size**, each `LIT` through
+     `rowChip`; no on / off toggle has joined the row yet. Unchanged
+     otherwise; (1) to (12) still OPEN.)
 119. **The lanes after this one, and what is in none.** As agreed on
      2026-11-27 (§10a): lane 2, source and count (Choose for your own
      video, Analyse on the app's own transcription, Best clips 1 to 4 or
@@ -32253,6 +32328,12 @@ or on the Surface. Every size and line below is a proposal, unrated.
      Smart 2 / Smart 3: noted, not resolved. Lane 2 gains new content, the
      transcript button with the speech model and its wording (§16.120), for
      which the session gives no day figure of its own. Still OPEN.)
+
+     (2026-11-29: lane 2, source and count, is built, 2026-11-28/29, on your
+     go of 2026-11-28, with the transcript button inside it (§10a, §16.120);
+     you have not seen it, and its choices are §16.120-128. Lanes 3 to 5
+     are not built and not started, each on your word: about 5.5 days by
+     the session's estimates (2, 1.5, 2). Still OPEN.)
 
 **Added later on 2026-11-27 (after `8c7aff5`); OPEN.**
 
@@ -32309,6 +32390,180 @@ or on the Surface. Every size and line below is a proposal, unrated.
      **Not built and not started: it waits for your go.**
 
      **Answer (2026-11-27): OPEN.** Yours.
+
+     **Built 2026-11-28/29 to the session's reading of your sentence; not
+     answered** (lane 2's pieces 2 and 3 and the whole-lane review, §10a's
+     "Lane 2 — source and count, as built"). Your sentence, "the analyse
+     buttoon for beside the transcript should work with the wispher  so
+     here we will make it clear as wispher transcribe some thing like
+     that", was built as (c)'s two presses and (d)'s "any link": a button
+     of its own, **Transcribe with Whisper** (`WHISPER_BUTTON`), in Get
+     transcript's row after it, for your own video (chosen with Choose) and
+     for any link, with captions or without. Get transcript still reads
+     captions only, `GET_TRANSCRIPT_TITLE` unchanged. For a link, a press
+     downloads the video's sound only (the Audio kind, m4a, the whole video
+     even with Just a part of it set; about 58 MB an hour by the code's
+     estimate, `SOUND_MB_PER_HOUR`, not a measurement) into a fresh
+     `.listen-…` folder inside the link's cache folder; the speech model
+     chosen in Settings transcribes it in the AI helper; the folder is
+     removed, sound and all, however the press ends (words, a failure or
+     Stop). Nothing is downloaded before the press, and nothing on this
+     path fetches a model (only the speech model's own sized press does).
+     For your own video the press transcribes the file in the project.
+     **Listen to it is gone**, with `LISTEN_TITLE` and its "soon";
+     `NoCaptions` reads "Transcribe with Whisper makes its words from the
+     sound.", and `BEST_CLIPS_CANNOT_LISTEN` "This video has no captions:
+     press Transcribe with Whisper to make its words first." Analyse reads
+     the words either press makes. Read on the harness page only, with its
+     stand-in bridge: no real link was pressed, no sound downloaded, no
+     speech model run (§10a's "Not read for real"); you have not seen it.
+     **What stays open, yours**: (a) the button: read as Get transcript's
+     row, Analyse unchanged. (b) The wording: "Transcribe with Whisper",
+     the session's proposal, on the button, its five titles (`whisperTitle`,
+     `whisperAgainTitle`, `whisperLinkTitle`,
+     `whisperLinkOverCaptionsTitle`, `whisperLinkAgainTitle`) and its status
+     lines ("Whisper is transcribing your video…", "Whisper could not
+     transcribe your video. Press Transcribe with Whisper to try again.",
+     "Transcribing with Whisper…", "Whisper could not transcribe this
+     video.", "Whisper is still transcribing another link."); "Whisper" in
+     the lines that point at the button is §16.122. Rewording to "the
+     speech model" is the strings, their census rows and the tests that
+     read them. (c) One button or two: built as two. One button (Get
+     transcript falling back to the speech model where a link has no
+     captions) is `GetTranscriptButton` taking the fallback and the second
+     button, its states, census rows, recipes and overlap states gone; a
+     link WITH captions would then have no way to the speech model's words.
+     (d) When: built for any link; for links with no captions only, a
+     condition on the link's button (`data-whisper-link`) and its titles
+     and tests. Decided by §10a's tries 5, 7, 8 and 9. The session's
+     recommendation: keep the two presses as built (a link's captions stay
+     free and instant; the press that downloads says so in its title).
+
+     **Answer (2026-11-29): OPEN.** Built to the session's reading, waiting
+     for your look.
+
+**Added 2026-11-29, from the clip maker section's lane 2, source and count
+(§10a, `e104ef4..8e66756`); OPEN.** Each is a choice the session's design
+(told to you on 2026-11-28, not answered) or the lane's agents left to
+you; you have not seen the lane. What was read was read in the session's
+suite on the Mac, on the harness page on the Mac with the harness's
+recipes and its stand-in bridge, and in CI at `8e66756`; nothing in the
+development app or on the Surface. The recommendations are the session's,
+made in this record and not yet put to you. The smaller items the lane
+left are §10a's lane 2 "Left open" list, numbered there; each entry below
+names the try in §10a's lane 2 list that decides it.
+
+121. **The same shape: Clip it asks nothing.** As built (`cardClipPlan`,
+     `src/shared/bestclips/cardClip.ts`): with the Size chosen equal to the
+     project's shape (`isShape`, an exact ratio) and clips already on the
+     timeline, or a card's download still on its way in, a card's Clip it
+     adds its clip to this project and asks nothing (`same && choice ===
+     null`, shape `'already'`). **This changes what Make it vertical on
+     did**: on, over a 9:16 project with clips, it asked "Start a new 9:16
+     project for this clip" or "Add it to this project", each card a
+     separate short (the function's own comment still says "the cards are
+     separate shorts"). Now three cards pressed in a row with 9:16 land on
+     ONE 9:16 timeline. On an empty timeline, and on a project of another
+     shape, nothing changed: set to the size, or asked. The choices: as
+     built; or the question back on the same shape, asked on every card
+     after the first. What bringing it back costs: that one line removed
+     from `cardClipPlan`, its table test and two store tests turned, and
+     the harness's 1:1 case ("already 1:1." for a second card) changed
+     with them. Decided by try 3. The session's
+     recommendation: bring the question back, since a card is a short of
+     its own and Make it vertical asked there.
+122. **"Whisper" in the lines that point at the button.** The session's
+     design (2026-11-28) put the word only on the button, its titles and
+     its status lines. The lane also wrote it, as the button's name, into
+     lines that tell you to press it: `BEST_CLIPS_CANNOT_LISTEN`,
+     `BEST_CLIPS_NEEDS_TRANSCRIPT`, `BEST_CLIPS_NEEDS_WHISPER`
+     (`src/shared/bestclips/session.ts`); `FOLDOUT_LINK_EMPTY`,
+     `FOLDOUT_FILE_EMPTY` (`Foldout.tsx`); `FOLDOUT_CLIPS_NO_WORDS`,
+     `FOLDOUT_CLIPS_NO_FILE_WORDS` (`BestClips.tsx`); `NO_CAPTIONS_WHISPER`
+     and `FILE_NO_WORDS` (`LinkTranscript.tsx`); `LISTEN_NOT_KEPT` and
+     `LISTEN_BUSY` (`src/shared/ingest/listen.ts`; `LISTEN_BUSY` is a title
+     and a notice). The gate's pointer line, with no AI helper, also reads
+     "Transcribe with Whisper" before its **needs the AI helper** (`WhisperWhy`).
+     The choices: keep (each line names a button you can see); or reword
+     each to "the speech model". What rewording costs: eleven strings,
+     their census rows and the tests that read them; the lines
+     would then no longer name the button they send you to. Decided by tries
+     5 and 7, reading the lines. The session's recommendation: keep, by your
+     own "make it clear as wispher transcribe".
+123. **Choose and the link box; Start new with your video.** As built: (1)
+     Choose clears the link box and turns Just a part of it off (`ingest`'s
+     `url: ''`, `useRange: false`), so the way back shows an empty box; the
+     link's words come back when it is pasted again. (2) A file card's
+     "Start a new … project" carries your video into the new project and
+     keeps it as the tile's source; File > New Project clears the source.
+     The choices for (1): as built; or the way back restoring the link and
+     its range (both kept in `TileFile` and put back by
+     `leaveSourceFile`, with a store test). For (2): as built; or
+     the source cleared there too. Decided by try 4. The session's
+     recommendation: restore the link on the way back; keep (2).
+124. **A link's heard words that cannot land.** As built: words the speech
+     model finishes while another link's WORDS are in the tile are not
+     kept (`LISTEN_NOT_KEPT`, a notice; the press must be made again),
+     since the tile holds one link at a time (`urlSource`); words that land
+     over another link's record with no words replace it, so that link
+     needs Get transcript again. The choices: as built; or a one-slot keep
+     for heard words, a second record beside `urlSource`, read when that
+     link is pasted again (a store field, its tests, a census recipe).
+     Decided by try 7. The session's recommendation:
+     keep for the beta; the notice says what happened.
+125. **One press at a time, one way only.** As built (`3824bdd`): while a
+     link's press runs, your video's Transcribe with Whisper is greyed with
+     `LISTEN_BUSY` as its title and refused with it as a notice; your
+     video's transcription does not grey a link's press, so both can run on
+     the one AI helper at once. The choices: as built; or both ways.
+     What both ways costs: a link's press refused on `transcribing`, which
+     also holds the Upload and Transcript tiles' transcriptions, so those
+     would hold a link's press too (the reason the whole-lane fixer
+     declined it); or a new flag for your video's press alone, with its
+     title and tests. Decided by tries 5 and 7. The session's
+     recommendation: keep as built.
+126. **The card's face in the Size's shape.** As built: each card's face
+     is a tall 9:16 box (`aspect-[9/16]` in `BestClips.tsx`) whatever Size
+     is chosen; at 16:9 or 1:1 it shows a shape the clip will not have.
+     The choices: as built, a placeholder; or the face drawn in the
+     Size's shape, a class per size, its test and the overlap check read
+     again at three sizes (the cards' row height changes). Decided by tries
+     1 and 2. The session's recommendation: draw it in the Size's shape.
+127. **Small things the lane left, for your eye.** As built: (1) Custom
+     pressed from the keyboard leaves the focus on Custom (one more Tab to
+     the box); (2) "4.0" and other decimals are refused, not rounded; (3)
+     a transcription of your video that finds no words still says "Your
+     video has no words yet. Transcribe with Whisper to pick a clip from
+     them.", as if nothing had run; (4) with no AI helper, the panel's
+     `FOLDOUT_FILE_EMPTY` points at a greyed button (the tile's line says
+     why); (5) "Your video" is said for a sound-only file too. What each
+     costs: (1) the focus moved into the box on that press; (2) nothing,
+     or a rounding rule and its tests; (3) a new line, a named constant, a
+     census row, a recipe and an overlap state; (4) the panel's line
+     pointing at the tile's instead; (5) a second label by the file's kind,
+     a census row. Decided by tries 1, 4, 5 and 9. The session's
+     recommendation: fix (3) before the beta; leave the rest as built.
+128. **The count's cap: 10.** As built: How many lists 1 to 4, and Custom
+     takes a whole number from 1 to 10 (`PICKS_MAX`,
+     `src/shared/bestclips/schema.ts`), because every pick goes to the
+     model in one call, each with its title and why, and each pick asks
+     250 more tokens of answer room (`maxTokensForBestClips`, 950 at 3,
+     2,700 at 10). To keep the request inside its budget a larger count
+     shows the model fewer candidates (`menuSize` in
+     `src/shared/bestclips/prompt.ts`): 24 for 1 to 3, then 23, 22, 21, 20,
+     17, 14 and 11 for 4 to 10 (computed from the code at `8e66756` for
+     this record; the test pins 24 for 1 to 3 and 11 at 10), so at 10 the
+     model chooses from 11 stretches. Above 10 no menu fits: `menuFits(n,
+     n)` is false from 11, so raising the cap is not a constant alone. What
+     raising it would take: a larger `PROMPT_BUDGET_TOKENS` (4,096) and
+     `NUM_CTX` (8,192), measured on your model server first (the context
+     the model runs with, and the time); or shorter digests than
+     `CONDENSED_MAX_CHARS`; or the picks asked over two calls, with a
+     merge and its validation. The time at 10 is unknown (no measured
+     tokens a second in the code; `BEST_CLIPS_TIMEOUT_MS` 3 min,
+     unchanged). Decided by try 1. The session's recommendation: keep 10
+     until try 1 says how long 10 takes and whether the 11-stretch menu
+     gives sensible cards.
 
 ---
 
@@ -32391,7 +32646,8 @@ or on the Surface. Every size and line below is a proposal, unrated.
   The cards' half of the exit stays after the beta.) (2026-11-27: 1g,
   Florence-2's caption placement, after the beta by your decision, with
   §5.3's OCR half; before the beta, the clip maker section's lanes 2 to 5
-  come before the R list: §10a, §2's 2026-11-27 note.)
+  come before the R list: §10a, §2's 2026-11-27 note.) (2026-11-29: lane 2
+  built 2026-11-28/29, §10a; lanes 3 to 5 before the R list.)
 - Every row of §14 has a rendered output in `tests/output/` and a test.
 - Every "dated" row of §13 has become "in CI" on the Windows build.
 - Every regression test above has had its bug put back and failed.

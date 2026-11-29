@@ -149,7 +149,8 @@
 > and other checks green on the Mac, the checks on the harness page): the
 > user has not seen it, nothing of it was read in the development app or
 > on the Surface, and its decisions are `CLIPS.md` §16.112-119. Lanes 2 to
-> 5 are not started; each starts on the user's word. **Florence-2's
+> 5 are not started; each starts on the user's word. (2026-11-29: lane 2
+> built 2026-11-28/29, below; lanes 3 to 5 not started.) **Florence-2's
 > caption placement (1g) moves to after the beta: the user's decision of
 > 2026-11-27**, on the session's recommendation ("i agree with you and will
 > move the folerance 2 after beta"; `CLIPS.md` §16.96). This supersedes the
@@ -183,7 +184,41 @@
 > later after beta"; §3 below). The user has not seen the layout or the
 > follow-up. Next, as before: the user's look, then lane 2 on their word,
 > lane 2 now beginning with the speech-model transcription (`CLIPS.md`
-> §16.120).
+> §16.120). (Built 2026-11-28/29, below.)
+>
+> **2026-11-28/29: lane 2, source and count, built and pushed.** On the
+> user's go of 2026-11-28 ("now lets next peice of this cource and count"),
+> after they had tried the layout on both machines with a model on and
+> reported no fault (not an exit reading), lane 2 was built on 28 and 29
+> November: How many (1 to 4, or Custom to 10) and Size (16:9, 9:16, 1:1,
+> in place of Make it vertical) in Best clips' row; Choose, for the user's
+> own video as the URL tile's source; Transcribe with Whisper, for that
+> video and for any link, a link's sound downloaded on the press and
+> removed after (`CLIPS.md` §10a, §16.120). Eight commits, pushed once as
+> `e104ef4..8e66756`; **CI green on both runners at `8e66756`** (run
+> 46275434173: job 141385511253 `windows-latest` and job 141385511443
+> `macos-15` success, the installer job skipped; read through
+> api.github.com, the runners' own totals not known). The session's suite
+> and checks green on the Mac, the checks on the harness page; nothing was
+> read in the development app or on the Surface, no real link, download,
+> AI helper run or speech model went through it, and **the user has not
+> seen it**. Its design is the session's and not answered; its choices
+> are `CLIPS.md` §16.120-128. The user's try of it is `CLIPS.md` §10a's
+> lane 2 list (ten tries, the Mac first, then the Surface; tries, not
+> exits). Lanes 3 to 5 are not started; each starts on the user's word.
+> **The day sum, the session's arithmetic**: the block of 2026-11-27 above
+> has lanes 2 to 5 at about 7 days (1.5 + 2 + 1.5 + 2) and R1–R12 at 11.5
+> to 13.5, 18.5 to 20.5 working days against the 20 weekdays from Monday
+> 30 November to Friday 25 December. Lane 2 (the 1.5) was built on
+> Saturday 28 and Sunday 29 November, before that count starts. What is
+> left of the lanes is 3 to 5: 2 + 1.5 + 2 = 5.5 days. So the sum is now
+> 17 to 19 working days against the same 20 weekdays: 3 to spare at the
+> low end, 1 at the high end, before whatever the user's try of lane 2
+> finds, the exit readings and R12's smoke test; R13 and R14 (4.5 to 7.5
+> days) still do not fit before 25 December. The R list and every
+> estimate in it are unchanged, and so are the lanes' own estimates. The
+> deadline is unchanged, 25 December 2026; a feature freeze about 10
+> December is the session's suggestion, not confirmed by the user.
 
 ## 0. What "beta" means
 

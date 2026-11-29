@@ -477,7 +477,8 @@ already works. (2026-11-25: Best clips is built on the build side, step 4 of
 (2026-11-27: the URL tile is becoming a clip maker, sheets 30 and 31,
 `docs/CLIPS.md` §10a: five lanes, the first, the layout, built; the other
 four each start on the author's word, an upload beside the link ("choose")
-in lane 2.)
+in lane 2.) (2026-11-28/29: lane 2 built, `docs/CLIPS.md` §10a; lanes 3 to 5
+not started.)
 
 **Models not yet added.** Scene detection, matting, object tracking, and the
 deciding half of auto-flip. The sidecar already hosts three models (speech,
@@ -914,7 +915,8 @@ Transcript; the picture shrinks beside it and is never covered, the border
 between them dragging; the Transcript tile's rows move there too, with Find
 graphics. The section is five lanes (`docs/CLIPS.md` §10a): the layout;
 source and count; captions; music and transitions; save as my recipe. Only
-the first is built.
+the first is built. (2026-11-28/29: the second, source and count, is built
+too, `docs/CLIPS.md` §10a; lanes 3 to 5 are not started.)
 
 ---
 
@@ -1096,7 +1098,8 @@ on the harness page only, and not yet seen by you. Of the choices below,
 `docs/CLIPS.md` §16.112, §16.114 and §16.113's bitrate half are answered;
 §16.113's names half, §16.115-119 (with §16.118's new (10) to (12)) and
 the new §16.120 are open. Next: your look at the layout, then lane 2 on
-your go, beginning with the speech-model transcription (§16.120). The
+your go, beginning with the speech-model transcription (§16.120). (Lane 2
+built 2026-11-28/29, below.) The
 paragraph below is as written before your answers.
 
 **Where this leaves things** (2026-11-27). Lane 1 is built, read in the
@@ -1107,3 +1110,13 @@ music and transitions, save as my recipe), about 7 days by the session's
 estimate, each start on your word, in that order, then `docs/BETA.md`'s R
 list. Florence-2 (`docs/CLIPS.md` 1g) comes after the beta, by your
 decision the same day. The beta's deadline is 25 December 2026.
+
+**2026-11-28/29** (`docs/CLIPS.md` §10a, lane 2): on your go of
+2026-11-28, lane 2, source and count, was built and pushed (`8e66756`,
+green on both runners): How many and Size in Best clips' row, Choose for
+your own video, and Transcribe with Whisper for that video and any link,
+as the dated notes under sheet 30 above say. Read in the session's suite,
+in CI and on the harness page only; you have not seen it, and its choices
+are `docs/CLIPS.md` §16.120-128. Lanes 3 to 5 (captions, music and
+transitions, save as my recipe), about 5.5 days by the session's
+estimates, each start on your word, then `docs/BETA.md`'s R list.
