@@ -11556,14 +11556,14 @@
     "note": "The line under the row while two or three looks are chosen and captions are on, for a plain style on a track with no Hindi or Telugu word (LOOKS_LINE_PLAIN)."
   },
   {
-    "label": "The captions change look every 5 lines: font and size. The text style keeps its own colours.",
+    "label": "The captions change look every 5 lines: font, size and the spoken word’s colour.",
     "match": "text",
     "home": "output",
     "needs": "captions-looks-text-style",
     "file": "src/renderer/src/components/OutputStrip.tsx",
     "line": 136,
     "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
-    "note": "The line when the caption style names a text style, which draws its own fill (LOOKS_LINE_TEXT_STYLE)."
+    "note": "The line when the caption style names a text style, which draws its own fill for the other words while the spoken word takes the look's colour (LOOKS_LINE_TEXT_STYLE)."
   },
   {
     "label": "The captions change look every 5 lines: size and colour. Hindi and Telugu letters keep their own font.",
@@ -11576,7 +11576,7 @@
     "note": "The line when captionRoute answers indic for the track (LOOKS_LINE_INDIC): the recipe's transcript is the harness's cluster fixture (graphicCheck.ts INDIC_CLUSTERS) on a video clip."
   },
   {
-    "label": "The captions change size every 5 lines. Hindi and Telugu letters keep their own font, and the text style keeps its own colours.",
+    "label": "The captions change look every 5 lines: size and the spoken word’s colour. Hindi and Telugu letters keep their own font.",
     "match": "text",
     "home": "output",
     "needs": "captions-looks-indic-text-style",

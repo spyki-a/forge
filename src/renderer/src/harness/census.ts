@@ -2496,6 +2496,12 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setCaptionLooks('smart2')
     return { ids }
   },
+  /* Two looks chosen, then captions turned off: the row greyed with Smart 2 lit, its line hidden (the face a person sees on a project saved with looks). */
+  'captions-looks-off': async () => {
+    editor().setCaptionLooks('smart2')
+    editor().setCaptionsEnabled(false)
+    return {}
+  },
   'captions-placement-no-track': async () => {
     editor().setHelperStatus(harnessReadyHelper())
     return {}

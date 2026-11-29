@@ -404,7 +404,6 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
 /** Two animation frames: React has drawn what the store holds. */
 const frames = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
 
-/** The "My look" rows marked as chosen on the page, by their full names (the row's title). */
 /** The caption block's lit Looks choice on the page, or null when the row is not drawn. */
 async function looksOnPage(): Promise<string | null> {
   await frames()
@@ -414,6 +413,7 @@ async function looksOnPage(): Promise<string | null> {
   return lit.map((b) => b.getAttribute('data-caption-looks-choice') ?? '').join(',')
 }
 
+/** The "My look" rows marked as chosen on the page, by their full names (the row's title). */
 async function chosenOnPage(): Promise<string[] | null> {
   await frames()
   const section = document.querySelector('[data-look-section]')

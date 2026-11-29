@@ -159,6 +159,23 @@ describe('applying a look', () => {
     expect(state().project.graphics).toStrictEqual(source.graphics)
   })
 
+  it('a look of one look applied onto a project with looks in turn clears them in one undo step, and undo brings them back', () => {
+    const graphics: Project['graphics'] = { styleId: 'neon', sound: true }
+    const source = projectWith({ styleId: 'clean', looks: 'smart3' }, graphics)
+    const plain = look('Plain', { styleId: 'clean' }, graphics)
+    expect('looks' in plain.captions).toBe(false)
+    start(source, [plain])
+    useEditor.setState({ dirty: false })
+    state().applySavedLook('Plain')
+    expect('looks' in state().project.captions).toBe(false)
+    expect(state().past).toHaveLength(1)
+    expect(state().dirty).toBe(true)
+    state().undo()
+    expect(state().project.captions.looks).toBe('smart3')
+    state().redo()
+    expect('looks' in state().project.captions).toBe(false)
+  })
+
   it('rebakes when only the graphic OVERRIDES change, the preset the same', async () => {
     const rebaked: string[] = []
     const rebakeGraphic = async (clipId: string): Promise<void> => {

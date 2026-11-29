@@ -11,6 +11,7 @@ import {
   LOOK_NOT_A_LOOK,
   LOOK_TOO_LARGE,
   LOOK_UNREADABLE,
+  lookDroppedNote,
   lookFromProject,
   serializeLook,
   type LookRead
@@ -136,6 +137,25 @@ describe('look:export', () => {
     expect(text).not.toMatch(/sk-live|project\.forge|huge/)
   })
 
+  it('carries the looks in turn through the real handlers: a Smart 3 look written and read back is the look, a bad value writes no key', async () => {
+    const turning = lookFromProject(
+      { ...emptyProject(), captions: { enabled: true, styleId: 'pop', overrides: {}, placement: 'smart', looks: 'smart3' }, graphics: { styleId: 'neon', sound: true } },
+      { name: 'Turning' }
+    )
+    expect(turning.captions.looks).toBe('smart3')
+    const target = join(dir, 'Turning.forgelook')
+    electron.save = { canceled: false, filePath: target }
+    await (await handler(LOOK_CHANNELS.export))(turning)
+    expect(JSON.parse(readFileSync(target, 'utf8')).captions.looks).toBe('smart3')
+    electron.open = { canceled: false, filePaths: [target] }
+    expect(await (await handler(LOOK_CHANNELS.import))()).toStrictEqual({ ok: true, look: turning, notes: [] })
+    // The window sends a value that is not one of the two: main writes no "looks" key at all.
+    const bad = join(dir, 'Bad.forgelook')
+    electron.save = { canceled: false, filePath: bad }
+    await (await handler(LOOK_CHANNELS.export))({ ...turning, captions: { ...turning.captions, looks: 'smart9' } })
+    expect(Object.keys(JSON.parse(readFileSync(bad, 'utf8')).captions)).not.toContain('looks')
+  })
+
   it('a cancelled dialog is null and writes nothing', async () => {
     electron.save = { canceled: true }
     expect(await (await handler(LOOK_CHANNELS.export))(LOOK)).toBeNull()
@@ -163,6 +183,17 @@ describe('look:import', () => {
     choose(path)
     const read = (await (await handler(LOOK_CHANNELS.import))()) as LookRead
     expect(read).toStrictEqual({ ok: true, look: LOOK, notes: [] })
+  })
+
+  it('a hand-edited file whose looks in turn are not one of the two reads as one look, with the dropped-settings note', async () => {
+    const path = join(dir, 'Edited.forgelook')
+    const file = JSON.parse(serializeLook(LOOK))
+    writeFileSync(path, JSON.stringify({ ...file, captions: { ...file.captions, looks: 'smart9' } }))
+    choose(path)
+    const read = (await (await handler(LOOK_CHANNELS.import))()) as LookRead
+    if (!read.ok) throw new Error('refused')
+    expect('looks' in read.look.captions).toBe(false)
+    expect(read.notes).toContain(lookDroppedNote(1))
   })
 
   it('a cancelled dialog is null, never an error', async () => {

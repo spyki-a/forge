@@ -839,7 +839,7 @@ describe('a look carries the captions’ looks in turn (Smart 2, Smart 3)', () =
     expect(serializeLook(tampered)).toBe(serializeLook(look))
   })
 
-  it('LOOK_SCHEMA stays 1: the file is still read by the rule an older app has, which keeps only the caption keys it knows', () => {
+  it('LOOK_SCHEMA stays 1: an unknown caption key is dropped without a note, the rule 880f9f9 also had (read against that app by hand: see the docs record)', () => {
     expect(LOOK_SCHEMA).toBe(1)
     // A caption key this app does not know (as "looks" is to an app from before) is left out without a note.
     const file = goodFile()

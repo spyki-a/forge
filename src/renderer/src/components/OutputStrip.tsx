@@ -126,17 +126,19 @@ export const LOOKS_CHOICES: readonly { id: CaptionLooks | null; label: string }[
 /*
  * The one line under the row while two or three looks are on, true for the
  * track: looks 2 and 3 change the family, the size and the two colours
- * (LOOK_CHANGES); a text style draws its own fill, so there the colours may
- * not show; a Hindi or Telugu word is drawn in the app's Noto face whatever
+ * (LOOK_CHANGES); a text style draws its own fill for the other words, but
+ * the spoken word is painted in the look's colour on top of it
+ * (render/textPaint.ts), so there the font, the size and the spoken word's
+ * colour change; a Hindi or Telugu word is drawn in the app's Noto face whatever
  * family a look names (indicFontsFor), so there the font does not show.
  * The number is LOOK_EVERY's, written out so the census finds each line
  * whole (tests/renderer/captionLooksRow.test.tsx holds the two equal).
  */
 export const LOOKS_LINE_PLAIN = 'The captions change look every 5 lines: font, size and colour.'
-export const LOOKS_LINE_TEXT_STYLE = 'The captions change look every 5 lines: font and size. The text style keeps its own colours.'
+export const LOOKS_LINE_TEXT_STYLE = 'The captions change look every 5 lines: font, size and the spoken word’s colour.'
 export const LOOKS_LINE_INDIC = 'The captions change look every 5 lines: size and colour. Hindi and Telugu letters keep their own font.'
 export const LOOKS_LINE_INDIC_TEXT_STYLE =
-  'The captions change size every 5 lines. Hindi and Telugu letters keep their own font, and the text style keeps its own colours.'
+  'The captions change look every 5 lines: size and the spoken word’s colour. Hindi and Telugu letters keep their own font.'
 
 /**
  * Which line is true: `indic` is `captionRoute`'s answer for the track (never
@@ -157,14 +159,17 @@ export function looksLine(indic: boolean, textStyle: boolean): string {
  * per edit. Works with nothing transcribed: it is a setting, kept for when
  * there are words. No state of its own, so a test can call it.
  */
+/** The heading's id, naming the row's group for a screen reader (one row in the window, so a fixed id). */
+const LOOKS_LABEL_ID = 'caption-looks-label'
+
 export function CaptionLooksRow({ indic, textStyle }: { indic: boolean; textStyle: boolean }): ReactNode {
   const enabled = useEditor((s) => s.project.captions.enabled)
   const looks = useEditor((s) => s.project.captions.looks)
   const setCaptionLooks = useEditor((s) => s.setCaptionLooks)
   const chosen = looks === 'smart2' || looks === 'smart3' ? looks : null
   return (
-    <div data-caption-looks="" className="mt-1.5">
-      <div className="mb-1 text-[10.5px] text-ink-400">{LOOKS_LABEL}</div>
+    <div data-caption-looks="" role="group" aria-labelledby={LOOKS_LABEL_ID} className="mt-1.5">
+      <div id={LOOKS_LABEL_ID} className="mb-1 text-[10.5px] text-ink-400">{LOOKS_LABEL}</div>
       <div className="grid grid-cols-3 gap-1">
         {LOOKS_CHOICES.map((choice) => {
           const on = chosen === choice.id

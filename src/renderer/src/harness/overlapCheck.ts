@@ -177,6 +177,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'output-looks', needs: 'captions-looks-two', homes: ['output'] },
   { state: 'output-looks-longest', needs: 'captions-looks-indic-text-style', homes: ['output'] },
   { state: 'output-captions-off', needs: 'captions-flipped', homes: ['output'] },
+  { state: 'output-looks-off', needs: 'captions-looks-off', homes: ['output'] },
   { state: 'export-open', needs: 'none', homes: ['export'] }
 ]
 
