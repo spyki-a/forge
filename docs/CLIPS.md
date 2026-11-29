@@ -32472,9 +32472,11 @@ names the try in §10a's lane 2 list that decides it.
      after the first. What bringing it back costs: that one line removed
      from `cardClipPlan`, its table test and two store tests turned, and
      the harness's 1:1 case ("already 1:1." for a second card) changed
-     with them. Decided by try 3. The session's
-     recommendation: bring the question back, since a card is a short of
-     its own and Make it vertical asked there.
+     with them. Decided by try 3. No recommendation before it: the
+     session designed it as built (2026-11-28: ask only when the shapes
+     differ, fewer questions for cards meant for one edit); the case for
+     the question is that each card is a short of its own, one timeline
+     exports as one video, and Make it vertical asked there.
 122. **"Whisper" in the lines that point at the button.** The session's
      design (2026-11-28) put the word only on the button, its titles and
      its status lines. The lane also wrote it, as the button's name, into
