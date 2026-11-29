@@ -2,7 +2,7 @@ import type { Project } from '../timeline'
 import { clipsOnTrack, framesToSeconds, projectDuration, secondsToFrames } from '../timeline'
 import { groupWords } from '../captions/ass'
 import { captionSpec } from '../captions/line'
-import { captionLookStyles, lookOfLine } from '../captions/looks'
+import { captionLookStyles, isCaptionLooks, lookOfLine } from '../captions/looks'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../captions/style'
 import type { CaptionLayer, CaptionLayersSpec } from './spec'
 import { captionTrack } from '../captions/timeline'
@@ -15,10 +15,10 @@ import { indicFontsFor } from '../render/textPaint'
  * Compile a timeline into a graphics spec for the frame server.
  *
  * Only the captions `captionRoute` sends to the canvas end up here: a look ASS
- * cannot draw, or a track whose words hold a shaped script, which the 2018
- * Windows build's libass draws unshaped (docs/CLIPS.md §16.66 (a)). Every other
- * track stays on tier 1, where libass renders it during the normal encode at
- * no extra cost. See docs/research/architecture-plan-2026-09-11.md §3b.
+ * cannot draw, a track with caption looks in turn, or a track whose words hold
+ * a shaped script, which the 2018 Windows build's libass draws unshaped
+ * (docs/CLIPS.md §16.66 (a)). Every other track stays on tier 1, where libass
+ * renders it during the normal encode at no extra cost. See docs/research/architecture-plan-2026-09-11.md §3b.
  */
 
 export interface GraphicsBuildOptions {
@@ -66,16 +66,30 @@ export interface CaptionRouting {
  * The route for the whole caption track, asked by the export, the preview's
  * placement and the OUTPUT strip alike (docs/CLIPS.md §6.20, §16.66 (a)).
  *
- * The canvas when the style needs one (`captionNeedsCanvas`, the style's half)
- * or when the words the captions would show (`captionWords`, over every clip
- * on the caption track and only inside each clip's window) hold a shaped
- * script (`shapedScript`, D8's one script rule): the 2018 Windows build's
- * libass draws Devanagari and Telugu unshaped, measured (EFFECTS.md §61), and
- * the bake shapes through Chromium's HarfBuzz on both machines. The whole
- * track, never per word or per line: libass draws a face at about 0.57× the
- * painter's size (EFFECTS.md §60), so a split track would change size
+ * The canvas when the style needs one (`captionNeedsCanvas`, the style's half),
+ * when the captions have looks in turn (`isCaptionLooks`, captions/looks.ts's
+ * rule), or when the words the captions would show (`captionWords`, over
+ * every clip on the caption track and only inside each clip's window) hold a
+ * shaped script (`shapedScript`, D8's one script rule): the 2018 Windows
+ * build's libass draws Devanagari and Telugu unshaped, measured (EFFECTS.md
+ * §61), and the bake shapes through Chromium's HarfBuzz on both machines. The
+ * whole track, never per word or per line: libass draws a face at about 0.57×
+ * the painter's size (EFFECTS.md §60), so a split track would change size
  * mid-line. Not the transcript's `language`, which a mixed or mislabelled
  * transcript would get wrong.
+ *
+ * Looks in turn go to the canvas because only the painter draws every look in
+ * the face and at the size the preview shows: libass finds a fonts-folder face
+ * only by the name its file holds (measured 2026-11-29: the library's
+ * Montserrat drew as Helvetica), and it sizes each family against the painter
+ * by a different amount (Anton 0.577, Bebas Neue 0.768, Paytone One 0.614 of
+ * the painter's size, measured the same day), so on libass look 3 came out a
+ * third larger against look 1 than the preview showed it; a per-family table
+ * for libass could not be measured on the 2018 Windows build, whose runners
+ * have no font files. The track is drawn by the canvas whole, every look of
+ * it, never split. One look keeps the route it always had. The libass file
+ * for looks (one Style line a look) is what a failed or empty bake's fallback
+ * burns (`captionBakeOrFallback`, main's `captionsForExport`).
  */
 export function captionRoute(project: Project): CaptionRouting {
   const style = resolveStyle(
@@ -85,7 +99,7 @@ export function captionRoute(project: Project): CaptionRouting {
   const words = captionWords(project)
   const shaped = shapedScript(words)
   const indic = indicFontsFor(words).length > 0
-  return { route: captionNeedsCanvas(style) || shaped ? 'canvas' : 'libass', shaped, indic }
+  return { route: captionNeedsCanvas(style) || isCaptionLooks(project.captions.looks) || shaped ? 'canvas' : 'libass', shaped, indic }
 }
 
 /**

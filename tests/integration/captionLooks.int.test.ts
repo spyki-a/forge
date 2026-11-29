@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { buildRenderPlan, type RenderRequest } from '@shared/render/plan'
-import { buildCaptionLayers, captionRoute } from '@shared/graphics/fromTimeline'
+import { buildCaptionLayers, captionRoute, captionsNeedBaking } from '@shared/graphics/fromTimeline'
 import { captionBand, concatList, planBakeOf } from '@shared/captions/bake'
 import { LOOK_EVERY, lookStyles, type CaptionLooks } from '@shared/captions/looks'
 import { resolveStyle } from '@shared/captions/style'
@@ -16,7 +16,13 @@ import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
 
 /*
  * THE RENDER CHECK for caption looks in turn (the clip maker's lane 3,
- * piece 1), on BOTH caption routes, into tests/output/caption-looks/.
+ * piece 1, and "looks that fit"), on BOTH caption routes, into
+ * tests/output/caption-looks/. A track with looks is the canvas bake's
+ * (graphics/fromTimeline.ts `captionRoute`): the libass renders here burn the
+ * file a failed or empty bake's fallback burns (main's `captionsForExport`
+ * with no overlay → `prepareCaptions`), and `canvas-plain` is a plain Pop
+ * project, no text style, that the app's own routing (`captionsNeedBaking`)
+ * sends to the bake.
  *
  * A dark grey shot (made here, 540×960, 30 fps, 11 s) with a made-up
  * transcript: 15 lines of Pop's three words, each line 600 ms (200 ms a
@@ -26,12 +32,14 @@ import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
  * in the middle of each line's FIRST word, when that word is the spoken one.
  *
  * Pop's looks (captions/looks.ts, tests/captionLooks.test.ts's table):
- *   look 1  words white,  spoken yellow (#FFD400)
- *   look 2  words yellow, spoken white  — 1.15× the size
- *   look 3  words white,  spoken red    (#FF4D2E) — 0.9× the size
- * So on the frame read, look 1 has yellow LEFT of white (the spoken word is
- * the first), look 2 white left of yellow, look 3 red and white and no
- * yellow. And look 2's ink is taller than look 1's.
+ *   look 1  words white,  spoken yellow (#FFD400) — Anton 84
+ *   look 2  words yellow, spoken white            — Paytone One 60
+ *   look 3  words white,  spoken red    (#FF4D2E) — Bebas Neue 77
+ * (sized to fit, looks.ts `lookSize`: no look wider than look 1's line by
+ * the width table, none larger). So on the frame read, look 1 has yellow
+ * LEFT of white (the spoken word is the first), look 2 white left of yellow,
+ * look 3 red and white and no yellow. And where the face is held still, look
+ * 2's ink is the shortest and look 3's between it and look 1's.
  *
  *   libass        main's `prepareCaptions` writes the .ass (one Style line a
  *                 look, each event naming its line's), the plan burns it
@@ -51,7 +59,9 @@ import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
  *                 captions/looks.ts `LOOK_FAMILIES` and
  *                 captionLookFonts.int.test.ts have the measurement);
  *   canvas bake   the same plus a gradient look (`gradient-sunset`), so
- *                 `captionRoute` sends it to the bake: buildCaptionLayers →
+ *                 `captionRoute` sends it to the bake even with one look (the
+ *                 control); and `canvas-plain`, Pop with no text style, sent
+ *                 there by looks alone: buildCaptionLayers →
  *                 planBakeOf → main's writeCaptionFrame / writeCaptionList →
  *                 `captionOverlay`. The painting is stood in, as
  *                 captionsFree.int's is: each picture is the block
@@ -97,7 +107,7 @@ const savedUserData = process.env.FORGE_TEST_USERDATA
 const savedFontsDir = process.env.FORGE_FONTS_DIR
 const notes: string[] = []
 
-function projectFor(looks: CaptionLooks | undefined, canvasRoute: boolean): Project {
+function projectFor(looks: CaptionLooks | undefined, gradient: boolean): Project {
   const asset: MediaAsset = {
     id: 'v', path: source, name: 'grey.mp4', kind: 'video', durationFrames: SECONDS * FPS,
     width: SIZE.width, height: SIZE.height, fps: FPS, hasVideo: true, hasAudio: false, size: 0
@@ -118,7 +128,7 @@ function projectFor(looks: CaptionLooks | undefined, canvasRoute: boolean): Proj
         segments: [{ id: 's0', text: WORDS.map((w) => w.text).join(' '), startMs: WORDS[0].startMs, endMs: WORDS[WORDS.length - 1].endMs, wordStart: 0, wordEnd: WORDS.length - 1 }]
       }
     },
-    captions: { enabled: true, styleId: 'pop', overrides: canvasRoute ? { textStyleId: GRADIENT_LOOK } : {}, ...(looks ? { looks } : {}) }
+    captions: { enabled: true, styleId: 'pop', overrides: gradient ? { textStyleId: GRADIENT_LOOK } : {}, ...(looks ? { looks } : {}) }
   }
 }
 
@@ -245,7 +255,12 @@ function lookOf(r: Reading): number {
 
 const said = (r: Reading | undefined): string => (r ? `y${r.yellow}@${Math.round(r.yellowX)} w${r.white}@${Math.round(r.whiteX)} r${r.red} rows ${r.top}-${r.bottom}` : 'not read')
 
-type Route = 'libass' | 'libass-no-fonts' | 'canvas'
+/**
+ * `libass` and `libass-no-fonts` burn what main's prepareCaptions writes (for a track with looks, the failed
+ * bake's fallback); `canvas` bakes a gradient-look project; `canvas-plain` takes whichever route the app's own
+ * `captionsNeedBaking` picks for a plain Pop project, and is only rendered with looks on, where that is the bake.
+ */
+type Route = 'libass' | 'libass-no-fonts' | 'canvas' | 'canvas-plain'
 interface Rendered {
   name: string
   readings: Map<number, Reading>
@@ -257,14 +272,18 @@ const rendered = new Map<string, Promise<Rendered>>()
 async function render(route: Route, looks: CaptionLooks | undefined): Promise<Rendered> {
   const name = `${route}-${looks ?? 'one-look'}`
   const project = projectFor(looks, route === 'canvas')
-  expect(captionRoute(project).route, `${name}: the app's route`).toBe(route === 'canvas' ? 'canvas' : 'libass')
+  // The app's route: the canvas for the gradient look and for any track with looks; libass only for one plain look.
+  expect(captionRoute(project).route, `${name}: the app's route`).toBe(route === 'canvas' || looks ? 'canvas' : 'libass')
   process.env.FORGE_TEST_USERDATA = join(dir, 'userData', name)
   process.env.FORGE_FONTS_DIR = route === 'libass-no-fonts' ? emptyFonts : fontsDir
   const out = join(dir, `${name}.mp4`)
   let request: Partial<RenderRequest>
   let cleanup = async (): Promise<void> => undefined
   let ass: string | undefined
-  if (route === 'canvas') {
+  // canvas-plain: the app's own routing decides, nothing here forces the bake.
+  const toBake = route === 'canvas' || (route === 'canvas-plain' && captionsNeedBaking(project))
+  if (route === 'canvas-plain') expect(toBake, `${name}: the app's routing sends a plain Pop project with looks to the bake`).toBe(true)
+  if (toBake) {
     const baked = await bake(project, name)
     request = { captionOverlay: baked }
   } else {
@@ -321,7 +340,8 @@ afterAll(async () => {
   await writeNote(
     dir,
     [
-      'Caption looks in turn (the clip maker\'s lane 3, piece 1): the render check.',
+      'Caption looks in turn (the clip maker\'s lane 3, piece 1, and looks that fit): the render check.',
+      'A track with looks is the canvas bake\'s: the libass renders burn the failed bake\'s fallback file; canvas-plain is Pop with no text style, sent to the bake by the app\'s own routing.',
       '',
       `Pop's looks: ${lookStyles(style, 'smart3').map((l, i) => `look ${i + 1} ${l.fontFamily} ${l.fontSize} words ${l.primaryColor} spoken ${l.highlightColor}`).join('; ')}.`,
       `Each line's first word is read at its middle frame (${READ.map((n) => `line ${n} frame ${frameOfLine(n)}`).join(', ')}).`,
@@ -357,24 +377,46 @@ describe('caption looks in turn, burned through the real export path', () => {
   }
 
   /*
-   * Look 2 is 1.15× look 1's size. Compared where the face is held still:
-   * libass with no fonts folder (one fallback face for every look) and the canvas
-   * stand-in (the block's height is layoutText's, from the spec's size). With
-   * the app's fonts folder each look is its own face, whose letters differ in
-   * height (Bebas Neue at 0.9× drew as tall as Anton on the Mac: 44 rows
-   * each), so that render's rows are recorded in README, not judged.
+   * Pop's look 2 is 60 to look 1's 84 (0.71), look 3 77 (0.92): look 2 the
+   * shortest, look 3 between. Compared where the face is held still: libass
+   * with no fonts folder (one fallback face for every look) and the canvas
+   * stand-ins (the block's height is layoutText's, from the spec's size).
+   * With the app's fonts folder each look is its own face, whose letters
+   * differ in height, so that render's rows are recorded in README, not
+   * judged. The margins, against the heights read on the Mac 2026-11-29
+   * (README): libass-no-fonts look 1 56 rows, look 2 40, look 3 51 (look 2
+   * 0.78 of look 3, look 3 0.91 of look 1); the canvas stand-ins, gradient
+   * and plain alike, 89, 63 and 80 (0.79 and 0.90). So "look 2 under 0.9 of
+   * look 3" and "look 3 under 0.98 of look 1" clear by about a tenth and
+   * seven hundredths, with room for the Windows build's fallback face.
    */
-  for (const route of ['libass-no-fonts', 'canvas'] as const) {
-    it(`${route}: look 2's ink is taller than look 1's, and look 3's shorter`, async () => {
+  for (const route of ['libass-no-fonts', 'canvas', 'canvas-plain'] as const) {
+    it(`${route}: look 2's ink is the shortest, look 3's between it and look 1's`, async () => {
       const r = await rendering(route, 'smart3')
       const h = (n: number): number => {
         const x = r.readings.get(frameOfLine(n))!
         return x.bottom - x.top + 1
       }
-      expect(h(LOOK_EVERY), why(r)).toBeGreaterThan(h(0) * 1.06)
-      expect(h(2 * LOOK_EVERY), why(r)).toBeLessThan(h(0))
+      expect(h(LOOK_EVERY), why(r)).toBeLessThan(h(2 * LOOK_EVERY) * 0.9)
+      expect(h(2 * LOOK_EVERY), why(r)).toBeLessThan(h(0) * 0.98)
     }, 180_000)
   }
+
+  it('canvas-plain: a plain Pop project with Smart 3, no text style, is sent to the bake by the app’s own routing and draws looks 1, 2, 3', async () => {
+    const project = projectFor('smart3', false)
+    expect(project.captions.overrides, 'no text style: nothing but looks sends it to the canvas').toEqual({})
+    expect(captionRoute(project).route).toBe('canvas')
+    expect(captionsNeedBaking(project)).toBe(true)
+    const r = await rendering('canvas-plain', 'smart3')
+    expect(r.ass, 'baked, so no caption file was written').toBeUndefined()
+    expect(READ.map((n) => lookOf(r.readings.get(frameOfLine(n))!)), why(r)).toEqual([1, 2, 3, 3])
+  }, 180_000)
+
+  it('canvas-plain: Smart 2 too, line 10 in look 1 again', async () => {
+    const r = await rendering('canvas-plain', 'smart2')
+    expect(r.ass).toBeUndefined()
+    expect(READ.map((n) => lookOf(r.readings.get(frameOfLine(n))!)), why(r)).toEqual([1, 2, 1, 1])
+  }, 180_000)
 
   it("libass: the file names each line's look in its events", async () => {
     const r = await rendering('libass', 'smart3')

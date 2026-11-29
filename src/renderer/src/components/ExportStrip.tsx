@@ -192,7 +192,8 @@ export function ExportStrip(): ReactNode {
        *
        * The route is the exported copy's (`captionRoute`, of the project, the
        * one the preview and the OUTPUT strip ask): a look libass cannot burn
-       * in, or a track whose words hold a shaped script, which the Windows
+       * in, caption looks in turn (each look in the painter's face and size),
+       * or a track whose words hold a shaped script, which the Windows
        * build's libass draws unshaped (docs/CLIPS.md §16.66 (a)). Only the
        * pictures that actually differ get drawn — a still caption is one file
        * held for as long as it is on screen. Everything else about the export

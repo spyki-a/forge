@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { buildAss, groupWords } from '@shared/captions/ass'
 import {
   CAPTION_LOOKS,
+  FAMILY_WIDTH,
   LOOK_ASS_NAMES,
   LOOK_CHANGES,
   LOOK_EVERY,
   LOOK_FAMILIES,
+  OTHER_FAMILY_WIDTH,
   captionLookStyles,
+  familyWidth,
   isCaptionLooks,
   lookIndexOf,
   lookOfLine,
@@ -14,7 +17,7 @@ import {
 } from '@shared/captions/looks'
 import { CAPTION_STYLES, resolveStyle, styleById, type CaptionStyle } from '@shared/captions/style'
 import { buildTimelineCaptions } from '@shared/captions/timeline'
-import { buildCaptionLayers, captionNeedsCanvas, captionRoute } from '@shared/graphics/fromTimeline'
+import { buildCaptionLayers, captionNeedsCanvas, captionRoute, captionsNeedBaking } from '@shared/graphics/fromTimeline'
 import type { CaptionLayer } from '@shared/graphics/spec'
 import { deserializeProject, serializeProject } from '@shared/project'
 import { DEFAULT_COLOR, DEFAULT_TRANSFORM, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -75,23 +78,34 @@ describe('the looks of a set, from the style', () => {
       const [one, two, three] = lookStyles(preset, 'smart3')
       expect(without(two), `${preset.id} look 2`).toEqual(without(one))
       expect(without(three), `${preset.id} look 3`).toEqual(without(one))
-      // A set never changes the route: the canvas question has the same answer for every look.
+      // A look never changes the STYLE's half of the route (captionNeedsCanvas): the same answer for every look.
+      // The track's route with looks on is the canvas, whole ("a track with looks is drawn by the canvas" below).
       expect(captionNeedsCanvas(two), preset.id).toBe(captionNeedsCanvas(one))
       expect(captionNeedsCanvas(three), preset.id).toBe(captionNeedsCanvas(one))
     }
   })
 
   /*
-   * The table, worked by hand from LOOK_CHANGES for each preset:
-   * the next family after the style's in Anton, Paytone One, Bebas Neue (a style in none of them, as Clean's Montserrat, starts at the first); 1.15× and 0.9× the size, rounded by hand (90 × 1.15 = 103.5 → 104, not the float's 103);
-   * look 2 the colours swapped (#FFD400 for the spoken word when both are one colour); look 3 white with
+   * The table, worked by hand from LOOK_CHANGES and FAMILY_WIDTH (W) for each preset:
+   * the next family after the style's in Anton, Paytone One, Bebas Neue (a style in none of them, as Clean's
+   * Montserrat, starts at the first); the size the style's times min(wide × W(style) / W(look), most), look 2
+   * wide 1 most 1, look 3 wide 0.9 most 0.92, rounded by hand. W: Anton 1, Paytone One 1.4, Bebas Neue 0.84,
+   * Montserrat 1.53.
+   *   pop (Anton 84)          look 2 Paytone One 84 × min(1/1.4 = 0.714, 1) = 60.0 → 60
+   *                           look 3 Bebas Neue  84 × min(0.9/0.84 = 1.071, 0.92) = 77.28 → 77
+   *   kinetic (Anton 90)      look 2 90 × 0.714 = 64.29 → 64; look 3 90 × 0.92 = 82.8 → 83
+   *   clean (Montserrat 62)   look 2 Anton       62 × min(1.53, 1) = 62
+   *                           look 3 Paytone One 62 × min(0.9 × 1.53 / 1.4 = 0.984, 0.92) = 57.04 → 57
+   *   bold-center (Bebas 110) look 2 Anton       110 × min(0.84, 1) = 92.4 → 92
+   *                           look 3 Paytone One 110 × min(0.9 × 0.84 / 1.4 = 0.54, 0.92) = 59.4 → 59
+   * Look 2 the colours swapped (#FFD400 for the spoken word when both are one colour); look 3 white with
    * #FF4D2E spoken (#35C2FF when the style's own spoken colour is #FF4D2E).
    */
   const TABLE: Record<string, [string, number, string, string][]> = {
-    pop: [['Anton', 84, '#FFFFFF', '#FFD400'], ['Paytone One', 97, '#FFD400', '#FFFFFF'], ['Bebas Neue', 76, '#FFFFFF', '#FF4D2E']],
-    kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Paytone One', 104, '#FFD400', '#FFFFFF'], ['Bebas Neue', 81, '#FFFFFF', '#FF4D2E']],
-    clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Anton', 71, '#FFFFFF', '#FFD400'], ['Paytone One', 56, '#FFFFFF', '#FF4D2E']],
-    'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 127, '#FF4D2E', '#FFFFFF'], ['Paytone One', 99, '#FFFFFF', '#35C2FF']]
+    pop: [['Anton', 84, '#FFFFFF', '#FFD400'], ['Paytone One', 60, '#FFD400', '#FFFFFF'], ['Bebas Neue', 77, '#FFFFFF', '#FF4D2E']],
+    kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Paytone One', 64, '#FFD400', '#FFFFFF'], ['Bebas Neue', 83, '#FFFFFF', '#FF4D2E']],
+    clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Anton', 62, '#FFFFFF', '#FFD400'], ['Paytone One', 57, '#FFFFFF', '#FF4D2E']],
+    'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 92, '#FF4D2E', '#FFFFFF'], ['Paytone One', 59, '#FFFFFF', '#35C2FF']]
   }
   for (const [id, rows] of Object.entries(TABLE)) {
     it(`${id}: each look's family, size and colours`, () => {
@@ -104,6 +118,60 @@ describe('the looks of a set, from the style', () => {
     expect(LOOK_FAMILIES).toEqual(['Anton', 'Paytone One', 'Bebas Neue'])
     const looks = lookStyles(resolveStyle('clean', { fontFamily: 'Georgia' }), 'smart3')
     expect(looks.map((l) => l.fontFamily)).toEqual(['Georgia', 'Anton', 'Paytone One'])
+  })
+
+  it('a family outside the width table takes the middle width: Clean in a made-up family at 62 gives Anton 62 and Paytone One 56', () => {
+    // W 1.4 for the made-up family: look 2 Anton 62 × min(1.4 / 1, 1) = 62; look 3 Paytone One 62 × min(0.9 × 1.4 / 1.4, 0.92) = 55.8 → 56.
+    expect(OTHER_FAMILY_WIDTH).toBe(1.4)
+    expect(familyWidth('Made Up Face')).toBe(OTHER_FAMILY_WIDTH)
+    const looks = lookStyles(resolveStyle('clean', { fontFamily: 'Made Up Face' }), 'smart3')
+    expect(looks.map((l) => [l.fontFamily, l.fontSize])).toEqual([['Made Up Face', 62], ['Anton', 62], ['Paytone One', 56]])
+  })
+
+  it('the width table is looked up as the file compares names: case and edge spaces aside', () => {
+    expect(familyWidth('Bebas Neue')).toBe(0.84)
+    expect(familyWidth('  bebas neue ')).toBe(0.84)
+    expect(familyWidth('PAYTONE ONE')).toBe(1.4)
+    expect(familyWidth('Anton')).toBe(1)
+    // The three families looks walk through are each in the table, not the middle width by default.
+    for (const family of LOOK_FAMILIES) expect(Object.keys(FAMILY_WIDTH), family).toContain(family)
+  })
+
+  /*
+   * THE GUARANTEE of sizing to fit (looks.ts lookSize), over the four presets with every family of the width
+   * table as the style's own: (a) look k's line in its own face is never wider than wide_k times look 1's line
+   * in look 1's face, by the table — size_k × W(look k) ≤ size_1 × W(style) × wide_k, plus what rounding to a
+   * whole point can add (half a point, × W(look k)); (b) no look is larger than look 1. W is read here straight
+   * from FAMILY_WIDTH by the exact name, not through familyWidth, so a lookup that misses is caught.
+   */
+  it('no look is wider than wide_k times look 1 by the width table, and none is larger than look 1, for every family', () => {
+    const W = (family: string): number => {
+      const w = (FAMILY_WIDTH as Record<string, number>)[family]
+      if (w === undefined) throw new Error(`${family} is not in the width table`)
+      return w
+    }
+    const families = Object.keys(FAMILY_WIDTH)
+    expect(families.length).toBe(79)
+    let checked = 0
+    for (const preset of CAPTION_STYLES) {
+      for (const family of families) {
+        const style = resolveStyle(preset.id, { fontFamily: family })
+        const looks = lookStyles(style, 'smart3')
+        expect(looks[0], `${preset.id} ${family}: look 1 is the style itself`).toBe(style)
+        for (const [k, change] of [[1, LOOK_CHANGES.two], [2, LOOK_CHANGES.three]] as const) {
+          const look = looks[k]
+          const at = `${preset.id} in ${family} (${style.fontSize}): look ${k + 1} ${look.fontFamily} ${look.fontSize}`
+          expect(look.fontSize * W(look.fontFamily), `${at}: wider than ${change.wide} × look 1`).toBeLessThanOrEqual(
+            style.fontSize * W(family) * change.wide + 0.5 * W(look.fontFamily) + 1e-9
+          )
+          expect(look.fontSize, `${at}: larger than look 1`).toBeLessThanOrEqual(style.fontSize)
+          checked++
+        }
+      }
+    }
+    expect(checked).toBe(CAPTION_STYLES.length * families.length * 2)
+    expect(LOOK_CHANGES.two.most).toBeLessThanOrEqual(1)
+    expect(LOOK_CHANGES.three.most).toBeLessThanOrEqual(1)
   })
 
   it('one colour twice: the spoken word takes #FFD400 on look 2, or #FFFFFF when the words are #FFD400', () => {
@@ -308,18 +376,31 @@ describe('the timeline: a line keeps its look however the clip is cut', () => {
     )
   })
 
-  it("the route for a set is its route for one look, on every preset and a text-style look", () => {
-    // captionRoute never reads `looks`, so this cannot fail for a change in looks.ts: it records the answer.
-    // The guard that a set never changes the route is "looks 2 and 3 change ... nothing else" above (a look
-    // that changed words per line, outline, text style or animation fails it).
-    for (const [styleId, overrides] of [['pop', {}], ['kinetic', {}], ['clean', {}], ['bold-center', {}], ['pop', { textStyleId: 'chrome' }]] as const) {
+  it('a track with looks is drawn by the canvas, whole, never split, on every preset and a text-style look; one look keeps its route', () => {
+    /*
+     * Looks in turn send the whole track to the bake (fromTimeline.ts captionRoute): only the painter draws every
+     * look in the face and at the size the preview shows (libass finds a fonts-folder face only by its file's
+     * own name, and sizes each family against the painter by a different amount). Whole: every line of the
+     * track is a layer of the bake ("a set keeps the lines" above holds the same layers as one look's). The
+     * script fields are the track's words', unchanged by looks. One look's route is what it always was: libass
+     * for the flat presets, the canvas for Kinetic and a text style.
+     */
+    const ONE_LOOK: Record<string, 'libass' | 'canvas'> = { pop: 'libass', kinetic: 'canvas', clean: 'libass', 'bold-center': 'libass', 'pop + chrome': 'canvas' }
+    for (const [styleId, overrides, name] of [['pop', {}, 'pop'], ['kinetic', {}, 'kinetic'], ['clean', {}, 'clean'], ['bold-center', {}, 'bold-center'], ['pop', { textStyleId: 'chrome' }, 'pop + chrome']] as const) {
+      const withOver = (p: Project): Project => ({ ...p, captions: { ...p.captions, overrides: { ...overrides } } })
+      const one = withOver(timeline(undefined, styleId))
+      expect(captionRoute(one).route, `${name}, one look`).toBe(ONE_LOOK[name])
       for (const looks of ['smart2', 'smart3'] as const) {
-        const one = timeline(undefined, styleId)
-        const set = timeline(looks, styleId)
-        const withOver = (p: Project): Project => ({ ...p, captions: { ...p.captions, overrides: { ...overrides } } })
-        expect(captionRoute(withOver(set)), `${styleId} ${looks}`).toEqual(captionRoute(withOver(one)))
+        const set = withOver(timeline(looks, styleId))
+        expect(captionRoute(set), `${name} ${looks}`).toEqual({ ...captionRoute(one), route: 'canvas' })
+        expect(captionsNeedBaking(set), `${name} ${looks}: sent to the bake`).toBe(true)
+        const layers = buildCaptionLayers(set, CANVAS)!.layers
+        expect(layers.length, `${name} ${looks}: the bake holds every line`).toBe(buildCaptionLayers(one, CANVAS)!.layers.length)
       }
     }
+    // A value that is not one of the two choices is one look: its route too.
+    const odd = { ...timeline(), captions: { ...timeline().captions, looks: 'smart4' } } as unknown as Project
+    expect(captionRoute(odd).route).toBe('libass')
   })
 })
 

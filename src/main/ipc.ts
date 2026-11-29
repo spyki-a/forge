@@ -1219,7 +1219,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * Captions take one path or the other, never both.
      *
      * A track the renderer's route sent to the canvas (a look libass cannot
-     * draw, or a shaped script) arrives already baked, and burning the same
+     * draw, caption looks in turn, or a shaped script) arrives already baked, and burning the same
      * words in again with libass would render every caption twice, on top of
      * itself. No overlay is libass: a plain track, or a bake that failed or
      * drew nothing (captions.ts `captionsForExport`, where a test reaches it).

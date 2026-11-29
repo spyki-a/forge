@@ -112,8 +112,8 @@ export function libassLineFrame(clip: Pick<Clip, 'start' | 'inPoint' | 'duration
 
 /**
  * The export route that draws the captions, the whole track's: the canvas
- * bake for a look libass cannot express or for words in a shaped script,
- * libass for the rest (graphics/fromTimeline.ts `captionRoute`). The two show
+ * bake for a look libass cannot express, for caption looks in turn or for
+ * words in a shaped script, libass for the rest (graphics/fromTimeline.ts `captionRoute`). The two show
  * a line from different frames when it starts part-way through one
  * (`libassLineFrame`, `captionLineFrame`).
  */

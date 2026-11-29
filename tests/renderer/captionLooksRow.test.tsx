@@ -211,9 +211,12 @@ describe('the Looks row in the caption block', () => {
      * Tied to the drawing, not to the constants: under a text style the other
      * words take the text style's fill (spec.styleId), but the spoken word is
      * painted in spec.highlight.color on top of it (render/textPaint.ts), and
-     * looks 2 and 3 change that colour, the family and the size on every
-     * preset. So the two text-style lines must name the spoken word's colour
-     * and must not say the text style keeps its colours.
+     * looks 2 and 3 change that colour and the family on every preset, and the
+     * size in at least one look of Smart 3 on every preset (sized to fit,
+     * looks.ts lookSize: never larger than look 1, and Clean's look 2 in Anton
+     * fits at look 1's own size, so there only look 3's size differs). So the
+     * two text-style lines must name the spoken word's colour and must not say
+     * the text style keeps its colours.
      */
     const said = words(['Shop', 'the', 'sale', 'today.'])
     for (const preset of CAPTION_STYLES) {
@@ -221,14 +224,17 @@ describe('the Looks row in the caption block', () => {
       for (const looks of ['smart2', 'smart3'] as const) {
         const set = captionLookStyles({ looks }, style)
         const first = captionSpec(lookOfLine(set, 0), said, 1)
+        const sizes = new Set<number>()
         for (const line of [LOOK_EVERY, 2 * LOOK_EVERY].filter((n) => lookOfLine(set, n) !== set[0])) {
           const later = captionSpec(lookOfLine(set, line), said, 1)
           expect(later.styleId, `${preset.id} ${looks} line ${line}`).toBe(first.styleId)
           expect(first.styleId).toBe(TEXT_STYLES[0].id)
           expect(later.highlight!.color, `${preset.id} ${looks} line ${line}`).not.toBe(first.highlight!.color)
-          expect(later.size).not.toBe(first.size)
+          expect(later.size, `${preset.id} ${looks} line ${line}: never larger than look 1`).toBeLessThanOrEqual(first.size)
+          if (later.size !== first.size) sizes.add(later.size)
           expect(later.font).not.toBe(first.font)
         }
+        if (looks === 'smart3') expect(sizes.size, `${preset.id}: some look of Smart 3 changes the size`).toBeGreaterThan(0)
       }
     }
     for (const line of [LOOKS_LINE_TEXT_STYLE, LOOKS_LINE_INDIC_TEXT_STYLE]) {

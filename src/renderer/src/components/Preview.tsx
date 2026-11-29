@@ -489,7 +489,7 @@ export function Preview(): ReactNode {
 
   /*
    * The route the export will take for the captions (`captionRoute`: the
-   * style's half, or a shaped script in the track's words, docs/CLIPS.md
+   * style's half, caption looks in turn, or a shaped script in the track's words, docs/CLIPS.md
    * §16.66 (a)), worked out once per edit as the thirds are: a transcript's
    * words are not joined on every painted frame. The whole track's, never the
    * line at the playhead's, as the export's is.

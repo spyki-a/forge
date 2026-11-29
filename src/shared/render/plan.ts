@@ -94,7 +94,7 @@ export interface RenderRequest {
    * Only the band of the frame the captions touch, replayed through the concat
    * demuxer: a still caption is one file held for as long as it is on screen.
    * This is the alternative to `subtitlesPath` for looks libass cannot draw,
-   * or a track whose words hold a shaped script (`captionRoute`, docs/CLIPS.md
+   * caption looks in turn, or a track whose words hold a shaped script (`captionRoute`, docs/CLIPS.md
    * §16.66 (a)) — and it stays inside the single pass, which the frame server
    * did not.
    */

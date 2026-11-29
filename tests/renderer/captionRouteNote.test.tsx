@@ -103,6 +103,15 @@ describe('the OUTPUT strip’s note on drawn captions', () => {
     expect(html).not.toContain(JOIN)
   })
 
+  it('shows for a plain style with looks in turn on a Latin track, which the canvas draws, without the third sentence', () => {
+    for (const looks of ['smart2', 'smart3'] as const) {
+      const html = scene(['Shop', 'the', 'sale.'], { styleId: 'pop', looks })
+      expect(html, looks).toContain(FIRST)
+      expect(html, looks).toContain(COST)
+      expect(html, looks).not.toContain(JOIN)
+    }
+  })
+
   it('is not there for a plain style on a Latin track, which libass burns in', () => {
     const html = scene(['Shop', 'the', 'sale.'], { styleId: 'pop' })
     expect(html).not.toContain(FIRST)

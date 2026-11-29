@@ -13,15 +13,18 @@
  *   preview  the look Preview.tsx draws the line in — captionSourceClip →
  *            captionAt → captionLineStyle → previewCaptionSpec at a frame
  *            inside the line, the same calls its draw makes;
- *   layers   the canvas bake's layer for the same line (buildCaptionLayers);
- *   file     the libass file's Style named by the line's events
- *            (buildTimelineCaptions, as main's prepareCaptions builds it),
- *            and what the file draws the line in: that Style line's family
- *            and size, and the words' and spoken word's colour tags on the
- *            event where the second word is spoken.
+ *   layers   the canvas bake's layer for the same line (buildCaptionLayers):
+ *            what the export draws, since a track with looks is the bake's
+ *            (graphics/fromTimeline.ts captionRoute);
+ *   file     the FALLBACK's libass file — what a failed or empty bake burns
+ *            instead (main's captionsForExport with no overlay →
+ *            prepareCaptions, buildTimelineCaptions): the Style named by the
+ *            line's events, and what the file draws the line in: that Style
+ *            line's family and size, and the words' and spoken word's colour
+ *            tags on the event where the second word is spoken.
  *
  * A line passes when the preview's font, size, words' colour and spoken
- * colour equal the layer's, the file names the look's Style, and the file's
+ * colour equal the layer's, the fallback's file names the look's Style, and the file's
  * family, size and two colours are the preview's (the size at the file's
  * scale, height / 1080, as buildAss writes it). It calls the captionPreview
  * helpers Preview.tsx calls, not Preview.tsx itself: that Preview draws the

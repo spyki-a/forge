@@ -280,7 +280,9 @@ describe('caption looks in turn on a Hindi track (captions/looks.ts)', () => {
     expect(line6.spec.font).toBe(two.fontFamily)
     expect(line6.spec.color).toBe(two.primaryColor)
     expect(line6.highlight?.color).toBe(two.highlightColor)
-    expect(line6.spec.size).toBeGreaterThan(line0.spec.size)
+    // Look 2's own size, sized to fit (looks.ts lookSize): smaller than look 1's, never larger, so a Hindi line never grows.
+    expect(line6.spec.size).toBeCloseTo(two.fontSize / 1080, 9)
+    expect(line6.spec.size).toBeLessThan(line0.spec.size)
     expect(line0.spec.font).toBe(one.fontFamily)
     expect(line0.spec.color).toBe(one.primaryColor)
     // The line's words hold the script, so the painter's chain puts the Noto face to them whatever family it names.

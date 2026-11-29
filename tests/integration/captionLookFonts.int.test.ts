@@ -12,7 +12,11 @@ import { FFMPEG, outputDir, run, writeNote } from './output'
 
 /*
  * THE FONT CHECK for caption looks in turn (the clip maker's lane 3): the
- * libass export must draw each look in the face the preview draws it in.
+ * libass file must draw each look in the face the preview draws it in. A
+ * track with looks is the canvas bake's since "looks that fit"
+ * (graphics/fromTimeline.ts captionRoute), so the libass file is what a
+ * failed or empty bake's fallback burns; this keeps that fallback's faces
+ * true.
  *
  * The preview and the canvas bake load a face from its FILE (the catalog
  * names a family from the file's name, assets/catalog.ts
