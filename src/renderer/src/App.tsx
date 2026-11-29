@@ -247,6 +247,9 @@ export default function App(): ReactNode {
     []
   )
 
+  // "Transcribe with Whisper" for a link: its two stages' progress (shared/ingest/listen.ts).
+  useEffect(() => window.forge.onListenProgress((update) => useEditor.getState().setListenProgress(update)), [])
+
   useEffect(
     () =>
       window.forge.onParallaxProgress(({ assetId, progress, message }) =>

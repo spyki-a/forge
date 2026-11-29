@@ -58,17 +58,16 @@ export const SCORED_BY_LABEL: Readonly<Record<BestClipCard['scoredBy'], string>>
 }
 
 /**
- * With no caption track, the AI helper there or not. M0's Listen to it is
- * still greyed ("soon"), so this line names no button the user cannot press
- * and promises nothing the helper cannot do: §7.5's "needs the AI helper to
- * listen" was true only once Listen to it is built, and installing the helper
- * for it would have led to this line anyway. When Listen to it is built, it
- * can point there (tests/renderer/bestClipsPanel.test.tsx holds the two
- * together).
+ * With no caption track: Best clips reads words, and Transcribe with Whisper
+ * makes a link's words from its sound (the clip maker's lane 2, piece 3), so
+ * the line points there, the AI helper there or not — with no helper the
+ * button is greyed and its own pointer, under it, sends the owner to
+ * Settings (tests/renderer/bestClipsPanel.test.tsx holds the line and the
+ * button together).
  */
-export const BEST_CLIPS_CANNOT_LISTEN = 'This video has no captions, and Best clips cannot listen to a video yet.'
-/** Before Get transcript has words: Analyse downloads nothing, so it points there. */
-export const BEST_CLIPS_NEEDS_TRANSCRIPT = 'Best clips reads the video’s captions: press Get transcript first.'
+export const BEST_CLIPS_CANNOT_LISTEN = 'This video has no captions: press Transcribe with Whisper to make its words first.'
+/** Before the link has words: Analyse downloads nothing, so it points at the two presses that make them (captions, or the speech model's, piece 3). */
+export const BEST_CLIPS_NEEDS_TRANSCRIPT = 'Best clips reads the video’s words: press Get transcript or Transcribe with Whisper first.'
 /** The person's own video before it has words: Transcribe with Whisper makes them (the clip maker's lane 2). */
 export const BEST_CLIPS_NEEDS_WHISPER = 'Best clips reads your video’s words: press Transcribe with Whisper first.'
 /** Said while the model or the signals are at work on the link on screen. */

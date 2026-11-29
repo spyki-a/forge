@@ -37,7 +37,23 @@
  *      from the file, no download, the card's Download step "not needed".
  *  11. Back to a link → the empty link box again, the file still in the project.
  *
- * All is well when it returns `ok: true`, `failures: []` and `checked: 40`
+ * Then a LINK through "Transcribe with Whisper" (piece 3), against the
+ * bridge's stubbed `ingest:listen` (`harnessListen`: nothing is downloaded):
+ *
+ *  12. The no-caption link, Get transcript → "This video has no captions",
+ *      the line pointing at Transcribe with Whisper, no Listen to it, and the
+ *      button pressable (the helper ready, the model on disk since step 4).
+ *  13. Held at the sound → "Downloading the sound…", Get transcript greyed;
+ *      Stop → no words, no failure line, the sound removed.
+ *  14. Failing at the words → the failure line.
+ *  15. Held at the words → "Transcribing with Whisper…"; let go → the link's
+ *      words, the speech model's (no track), the project's Listen for words as
+ *      the prompt, the panel opening by itself on twelve rows.
+ *  16. Rows 3–6, Clip download → one download job, of exactly the run's
+ *      range, its words carried as the speech model's.
+ *  17. Whisper again → the words replaced, the run cleared.
+ *
+ * All is well when it returns `ok: true`, `failures: []` and `checked: 60`
  * (each line of `steps` says what that step saw). The store and the bridge's
  * helper and transcription are put back afterwards. Run it in the FRONTED tab:
  * the picker records its video with requestAnimationFrame.
@@ -48,12 +64,14 @@ import { rowsOf, runFromRows, type WordRun } from '@shared/ingest/wordRun'
 import { fileRunStretch } from '@shared/tileSource'
 import { CLIP_IT_CARD_FILE_TITLE, STEP_TEXT } from '@shared/bestclips/cardClip'
 import { useEditor } from '../store'
-import { FILE_CLIPPED, WHISPER_BUTTON, WHISPER_RUNNING } from '../components/tools/LinkTranscript'
-import { harnessHelper, harnessIngests, harnessTranscribe } from './bridge'
+import { FILE_CLIPPED, LISTEN_FAILED, LISTEN_SOUND, LISTEN_WORDS, NO_CAPTIONS_WHISPER, WHISPER_BUTTON, WHISPER_RUNNING } from '../components/tools/LinkTranscript'
+import { linkCacheKey, parseLink } from '@shared/ingest/url'
+import { runRange } from '@shared/ingest/wordRun'
+import { HARNESS_LINKS, harnessHelper, harnessIngests, harnessListen, harnessTranscribe } from './bridge'
 
 export interface TileFileReport {
   ok: boolean
-  /** How many expectations were checked; 40 when every step ran. */
+  /** How many expectations were checked; 60 when every step ran. */
   checked: number
   failures: string[]
   /** What each step saw, in order. */
@@ -126,6 +144,8 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     dirty: before.dirty,
     aspect: before.aspect,
     urlSource: before.urlSource,
+    linkListen: before.linkListen,
+    linkListenFailed: before.linkListenFailed,
     tileFile: before.tileFile,
     ingest: before.ingest,
     shelfTool: before.shelfTool,
@@ -152,6 +172,8 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     editor().setHelperStatus(harnessHelper.status)
     harnessTranscribe.hold = false
     harnessTranscribe.fail = false
+    harnessListen.hold = false
+    harnessListen.fail = false
     await frames()
 
     /* 1. Choose */
@@ -279,17 +301,102 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     expect(tile().querySelector('[data-choose]') !== null, 'Choose is not back beside Download')
     expect(editor().project.assets.some((a) => a.id === id), 'the way back took the file out of the project')
     steps.push('11. back to a link: the file stays')
+
+    /* 12. a link with no captions: the line pointing at Whisper, the button pressable */
+    const noCaptions = parseLink(HARNESS_LINKS.noCaptions)!
+    editor().setIngest({ url: noCaptions.url })
+    await frames()
+    press(tile(), 'Get transcript')
+    await until(() => editor().urlSource?.status === 'none', 3000, 'the no-caption link reading as no captions')
+    await frames()
+    const tileText = tile().textContent ?? ''
+    expect(tileText.includes(NO_CAPTIONS_WHISPER), 'the no-caption link does not point at Transcribe with Whisper')
+    expect(buttonIn(tile(), 'Listen to it') === null, 'M0’s Listen to it is still drawn')
+    expect(buttonIn(tile(), WHISPER_BUTTON)?.disabled === false, 'Transcribe with Whisper is greyed for the link with the helper ready and the model on disk')
+    steps.push('12. no captions: pointing at Whisper, pressable')
+
+    /* 13. held at the sound, then stopped */
+    const removedBefore = harnessListen.removed
+    harnessListen.hold = true
+    harnessListen.holdAt = 'sound'
+    press(tile(), WHISPER_BUTTON)
+    await until(() => tile().querySelector('[data-listen-running="sound"]'), 3000, 'the sound line')
+    expect((tile().querySelector('[data-listen-running]')?.textContent ?? '').includes(LISTEN_SOUND), 'the running line does not say the sound is downloading')
+    expect(buttonIn(tile(), 'Get transcript')?.disabled === true, 'Get transcript is pressable while Whisper makes the link’s words')
+    tile().querySelector<HTMLButtonElement>('[data-listen-stop]')?.click()
+    await until(() => editor().linkListen === null, 3000, 'Stop ending the press')
+    await frames()
+    harnessListen.hold = false
+    expect(editor().urlSource?.transcript === null, 'a stopped press left words')
+    expect(tile().querySelector('[data-listen-failed]') === null, 'Stop is said as a failure')
+    expect(harnessListen.removed === removedBefore + 1, `the stopped press's sound was removed ${harnessListen.removed - removedBefore} times, not once`)
+    steps.push('13. the sound, stopped: nothing kept')
+
+    /* 14. failing at the words */
+    harnessListen.fail = true
+    press(tile(), WHISPER_BUTTON)
+    await until(() => editor().linkListenFailed, 5000, 'the press failing')
+    await frames()
+    expect((tile().querySelector('[data-listen-failed]')?.textContent ?? '').includes(LISTEN_FAILED), 'no failure line after the press failed')
+    steps.push('14. failed: the failure line')
+
+    /* 15. held at the words, then the words */
+    editor().closeFoldout()
+    const listenAsked = harnessListen.asked.length
+    harnessListen.hold = true
+    harnessListen.holdAt = 'words'
+    press(tile(), WHISPER_BUTTON)
+    await until(() => tile().querySelector('[data-listen-running="words"]'), 5000, 'the words line')
+    expect((tile().querySelector('[data-listen-running]')?.textContent ?? '').includes(LISTEN_WORDS), 'the running line does not say Whisper is transcribing')
+    expect(tile().querySelector('[data-listen-failed]') === null, 'the old failure line stays while a new press runs')
+    harnessListen.hold = false
+    const heard: Transcript = await until(() => (editor().urlSource?.bySpeechModel ? editor().urlSource?.transcript : null), 5000, 'the heard words landing')
+    const heardRows = await until(() => body('transcript')?.querySelectorAll('[data-row]').length, 3000, 'the panel opening on the link’s heard rows')
+    const listened = harnessListen.asked[listenAsked]
+    expect(heardRows === 12 && heardRows === rowsOf(heard).length, `the panel shows ${heardRows} rows of the heard words, not 12`)
+    expect(listened?.url === noCaptions.url && (listened?.initialPrompt ?? '').includes('Zorvath'), `the press asked ${JSON.stringify(listened)}, not the link with the project's Listen for words`)
+    expect(editor().urlSource?.linkKey === linkCacheKey(noCaptions) && editor().urlSource?.tracks.length === 0, 'the heard words are not the link’s, with no caption track')
+    expect(!heard.model.startsWith('youtube-'), `the heard words are marked as a site's track (${heard.model})`)
+    steps.push(`15. the words: ${heardRows} rows beside the picture`)
+
+    /* 16. Clip download on the heard words */
+    const jobs = harnessIngests.length
+    const htime = (i: number): HTMLElement | null => body('transcript')?.querySelector<HTMLElement>(`[data-row-time="${i}"]`) ?? null
+    htime(2)?.click()
+    await frames()
+    htime(5)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }))
+    await frames()
+    const heardRun = runFromRows(heard, 2, 5)
+    expect(same(editor().urlSource?.run, heardRun), `rows 3–6 of the heard words picked ${JSON.stringify(editor().urlSource?.run)}`)
+    press(body('transcript'), 'Clip download')
+    await until(() => harnessIngests.length > jobs, 3000, 'Clip download starting a job')
+    const job = harnessIngests[jobs]
+    const range = runRange(heard, heardRun)
+    expect(harnessIngests.length === jobs + 1, `Clip download started ${harnessIngests.length - jobs} jobs`)
+    expect(job?.request.range?.startMs === range.startMs && job?.request.range?.endMs === range.endMs, `the job's range is ${JSON.stringify(job?.request.range)}, not the run's`)
+    expect(job?.clip?.transcriptFrom.bySpeechModel === true && job.clip.transcriptFrom.keys.length === 0, 'the job does not carry its words as the speech model’s')
+    steps.push('16. Clip download: one job of the run, the speech model’s words')
+
+    /* 17. a second press replaces the words */
+    editor().addAnotherClip()
+    editor().setUrlRun(heardRun)
+    press(tile(), WHISPER_BUTTON)
+    await until(() => editor().urlSource?.transcript !== heard && editor().linkListen === null && editor().urlSource?.bySpeechModel, 5000, 'the second press landing')
+    expect(editor().urlSource?.run === null, 'the second press left the run over the old words')
+    steps.push('17. again: the words replaced, the run cleared')
   } catch (err) {
     failures.push(err instanceof Error ? err.message : String(err))
   } finally {
     harnessTranscribe.hold = false
     harnessTranscribe.fail = false
+    harnessListen.hold = false
+    harnessListen.fail = false
     harnessHelper.reset()
     useEditor.setState(kept)
     await frames().catch(() => undefined)
   }
 
-  return { ok: failures.length === 0 && checked === 40, checked, failures, steps, ms: Math.round(performance.now() - started) }
+  return { ok: failures.length === 0 && checked === 60, checked, failures, steps, ms: Math.round(performance.now() - started) }
 }
 
 export function installTileFileCheck(): void {

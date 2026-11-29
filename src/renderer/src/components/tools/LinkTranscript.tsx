@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AudioLines, Ear, FileText, Loader2, PanelLeftClose, PanelLeftOpen, Plus, Scissors, X } from 'lucide-react'
+import { AudioLines, FileText, Loader2, PanelLeftClose, PanelLeftOpen, Plus, Scissors, X } from 'lucide-react'
 import { foldoutShowsWords } from '@shared/foldout'
 import { clipSelected, linkSourceFor, sourceIsFile, useEditor, urlSourceFor, wordsShown, type UrlSource } from '../../store'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
@@ -8,7 +8,8 @@ import { formatMark } from '@shared/ingest/section'
 import { runOfChapter, runRange } from '@shared/ingest/wordRun'
 import type { LinkChapter } from '@shared/ingest/args'
 import { TranscriptRows } from './TranscriptRows'
-import { NEEDS_SPEECH_MODEL, speechModelName } from '@shared/asr/speechModel'
+import { speechModelName } from '@shared/asr/speechModel'
+import { LISTEN_BUSY, SOUND_MB_PER_HOUR } from '@shared/ingest/listen'
 import { transcribeGate } from '@shared/sidecar/row'
 import { CLIP_IT_CARD } from '@shared/bestclips/cardClip'
 import { HelperPointer } from '../SettingsPanel'
@@ -45,11 +46,16 @@ import { lit } from '../ui/lit'
  *
  * YouTube's own caption track, fetched by yt-dlp with no media and no model:
  * none of this needs the AI helper. A video with no captions says so, and its
- * From and To fields (IngestPanel's) stay how a range is set; **Listen to it**
- * would transcribe it with the helper, and is greyed until that is built.
- * Its reason is honest (docs/CLIPS.md §3a.4): by `asr.transcribe` and the
- * speech model, "needs the AI helper" (a pointer to Settings), "needs the
- * speech model", or, with both, "soon".
+ * From and To fields (IngestPanel's) stay how a range is set; it points at
+ * **Transcribe with Whisper** (the clip maker's lane 2, piece 3), which makes
+ * a link's words from its sound for ANY link, with captions or without: the
+ * owner's press downloads the sound only (store `transcribeLink`, main's
+ * ingest/listen.ts), the speech model chosen in Settings transcribes it, and
+ * the words land as the link's exactly as captions' words do, marked as the
+ * speech model's (`bySpeechModel`). Its lines (`LinkWhisperStatus`): reading
+ * the link, downloading the sound, transcribing, with how far and Stop; the
+ * failure; another link's press running; and why it is greyed (the pointer
+ * to Settings, the speech model's sized press, the helper starting).
  *
  * YOUR OWN VIDEO (the clip maker's lane 2, piece 2): when the tile's source
  * is a file of the project (store `tileFile`, chosen with Choose), Get
@@ -67,7 +73,6 @@ import { lit } from '../ui/lit'
 export const GET_TRANSCRIPT_TITLE = 'Fetch the video’s captions as words to pick a clip from — nothing else is downloaded'
 export const CLIP_DOWNLOAD_TITLE = 'Download only the words you picked and put them on the timeline'
 export const ADD_ANOTHER_TITLE = 'Keep the transcript and pick another run'
-export const LISTEN_TITLE = 'Transcribe the sound with the AI helper — downloads the audio and the speech model'
 export const PICK_CHAPTER_TITLE = 'Pick this chapter’s words'
 export const RANGE_CHAPTER_TITLE = 'Set From and To to this chapter'
 /** The toggle that opens and closes the panel beside the picture on the link's words (the Clips toggle's way). */
@@ -97,6 +102,31 @@ export const STOP_WHISPER = 'Stop transcribing'
 export const WHISPER_FAILED = 'Whisper could not transcribe your video. Press Transcribe with Whisper to try again.'
 /** The video has no words yet, and Whisper can be pressed. */
 export const FILE_NO_WORDS = 'Your video has no words yet. Transcribe with Whisper to pick a clip from them.'
+/*
+ * "Transcribe with Whisper" for a LINK (piece 3): the same button, its own
+ * titles and lines. The press is the download's consent, so its title says
+ * what it fetches before it does.
+ */
+/** Its title for a link: what is downloaded (the sound, the whole video, about how much) and which speech model transcribes it. */
+export const whisperLinkTitle = (model: string): string =>
+  `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings, listening for the project’s Listen for words. Nothing is downloaded before you press.`
+/** Its title for a link that has words already: a press downloads the sound again and the words are replaced. */
+export const whisperLinkAgainTitle = (model: string): string =>
+  `Download this video’s sound again and transcribe it with the ${model} speech model chosen in Settings — the words it has now are replaced`
+/** Under the row while it runs: reading the link's details (as Get transcript's line says it), the sound, then the words (the per cent follows where known). */
+export const READING_LINK = 'Reading the link…'
+export const LISTEN_SOUND = 'Downloading the sound…'
+export const LISTEN_WORDS = 'Transcribing with Whisper…'
+/** The X beside those lines. */
+export const STOP_LISTEN = 'Stop downloading and transcribing'
+/** The last press for this link failed: this, then the reason in its own words. */
+export const LISTEN_FAILED = 'Whisper could not transcribe this video.'
+/** A press for another link is running: its line, with its X, under this link's row. */
+export const LISTEN_ELSEWHERE = 'Whisper is still transcribing another link.'
+/** A video with no caption track: the line under "This video has no captions", pointing at the button. */
+export const NO_CAPTIONS = 'This video has no captions'
+export const NO_CAPTIONS_WHISPER = 'Transcribe with Whisper makes its words from the sound.'
+
 /** Clip it on the video's words, the panel's one button in place of Clip download. */
 export const CLIP_IT_FILE_TITLE = 'Put just the words you picked of your video on the timeline — nothing is downloaded'
 /** Clip it placed the run. */
@@ -237,9 +267,6 @@ function Words({ source }: { source: UrlSource }): ReactNode {
 
 function NoCaptions({ source }: { source: UrlSource }): ReactNode {
   const setIngest = useEditor((s) => s.setIngest)
-  const helperStatus = useEditor((s) => s.helperStatus)
-  const speechModel = useEditor((s) => s.speechModel)
-  const gate = transcribeGate(helperStatus, speechModel)
   return (
     <>
       {/* With no words, a chapter sets the From and To fields instead (§3b.3). */}
@@ -250,29 +277,11 @@ function NoCaptions({ source }: { source: UrlSource }): ReactNode {
           setIngest({ useRange: true, startMs: Math.round(chapter.start_time * 1000), endMs: Math.round(chapter.end_time * 1000) })
         }
       />
-      <p className="mt-2 text-[11px] text-ink-300">This video has no captions</p>
-      <div className="mt-1.5 flex items-center gap-2">
-        {/*
-          Whisper on the downloaded sound, through the AI helper (§3b.5, §3a).
-          Not built in M0: greyed, and it never downloads anything.
-        */}
-        <button
-          type="button"
-          disabled
-          title={LISTEN_TITLE}
-          className="flex items-center gap-1.5 rounded bg-ink-850 px-2.5 py-1 text-[11px] text-ink-400 disabled:opacity-50"
-        >
-          <Ear size={12} />
-          Listen to it
-        </button>
-        {gate === 'no-helper' ? (
-          <HelperPointer className="text-[10px] text-ink-600" />
-        ) : (
-          <span className="text-[10px] text-ink-600">
-            {gate === 'ready' ? 'soon' : gate === 'no-model' ? NEEDS_SPEECH_MODEL : 'the AI helper is starting'}
-          </span>
-        )}
-      </div>
+      <p className="mt-2 text-[11px] text-ink-300">{NO_CAPTIONS}</p>
+      {/* Whisper makes the words from the sound (§3b.5, piece 3): its button is in the row above; why it is greyed, if it is, follows. */}
+      <p data-no-captions-whisper="" className="mt-0.5 text-[10.5px] text-ink-500">
+        {NO_CAPTIONS_WHISPER}
+      </p>
     </>
   )
 }
@@ -357,13 +366,15 @@ export function GetTranscriptButton(): ReactNode {
   const file = useEditor((s) => sourceIsFile(s))
   const link = parseLink(ingest.url)
   const source = linkSourceFor({ urlSource, ingest })
+  // Whisper making this link's words: they land in the same record, so not both at once.
+  const listening = useEditor((s) => s.linkListen !== null && link !== null && s.linkListen.linkKey === linkCacheKey(link))
   if (file) return null
   const fetching = source?.status === 'meta' || source?.status === 'captions'
   return (
     <button
       type="button"
       onClick={() => void fetchWords()}
-      disabled={!link || fetching}
+      disabled={!link || fetching || listening}
       title={GET_TRANSCRIPT_TITLE}
       className="flex items-center gap-1.5 rounded bg-ink-850 px-2.5 py-1 text-[11px] text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-40"
     >
@@ -422,11 +433,13 @@ export function LinkTranscriptStatus(): ReactNode {
   // A language chosen by hand is offered again when it had nothing — unless
   // the video has no caption track in any language.
   const chosen = source !== null && source.meta !== null && source.meta.language === null && source.meta.hasCaptions !== false
-  if (!source) return null
+  // Whisper's own lines for the link in the box come after the captions' (with no record yet, alone).
+  if (!source) return <LinkWhisperStatus />
 
   return (
+    <>
     <div data-link-status="">
-      {source.status === 'meta' && <p className="mt-1.5 text-[10.5px] text-ink-500">Reading the link…</p>}
+      {source.status === 'meta' && <p className="mt-1.5 text-[10.5px] text-ink-500">{READING_LINK}</p>}
       {source.status === 'captions' && <p className="mt-1.5 text-[10.5px] text-ink-500">Fetching the captions…</p>}
       {source.status === 'failed' && (
         <div className="mt-1.5 text-[10.5px] leading-snug">
@@ -443,6 +456,8 @@ export function LinkTranscriptStatus(): ReactNode {
       )}
       {/* Ready: the words are the fold-out's Transcript tab (`LinkWords`), not drawn here. */}
     </div>
+    <LinkWhisperStatus />
+    </>
   )
 }
 
@@ -463,16 +478,25 @@ async function transcribeAndShow(transcribe: () => Promise<string>): Promise<voi
 }
 
 /**
- * "Transcribe with Whisper" (design 7), in Get transcript's row after it:
- * the speech model transcribes the tile's own video (`transcribeSourceFile`,
- * the store's `transcribeAsset` on its file), and its words become the
- * project's transcript of it. Piece 2 draws it for the person's own video
- * only. Gated as every transcription in the app is (`transcribeGate`): greyed,
- * its title saying why, while the AI helper is not installed or starting or
- * the speech model is not on this computer; the lines under the row say the
- * rest (`FileWordsStatus`). Drawn quiet, as Get transcript is: an action, not
- * a choice, and not the solid accent. Nothing here ever downloads a model:
- * the speech model's own sized press does.
+ * "Transcribe with Whisper" (design 7), in Get transcript's row after it.
+ *
+ * For the person's own video (piece 2): the speech model transcribes the
+ * tile's file (`transcribeSourceFile`, the store's `transcribeAsset` on it),
+ * and its words become the project's transcript of it.
+ *
+ * For a link (piece 3), with captions or without: the press downloads the
+ * link's sound only — the press is the download's consent, and the title
+ * says what is fetched — and the speech model transcribes it
+ * (`transcribeLink`); the words land as the link's, as captions' words do.
+ * Greyed while the link's captions are being read, while a press runs for
+ * this link (its line says how far) or for another (its title says so).
+ *
+ * Gated as every transcription in the app is (`transcribeGate`): greyed, its
+ * title saying why, while the AI helper is not installed or starting or the
+ * speech model is not on this computer; the lines under the row say the rest
+ * (`FileWordsStatus`, `LinkWhisperStatus`). Drawn quiet, as Get transcript
+ * is: an action, not a choice, and not the solid accent. Nothing here ever
+ * downloads a model: the speech model's own sized press does.
  */
 export function TranscribeWithWhisper(): ReactNode {
   const file = useEditor((s) => s.tileFile)
@@ -482,32 +506,93 @@ export function TranscribeWithWhisper(): ReactNode {
   const speechModel = useEditor((s) => s.speechModel)
   const choice = useEditor((s) => s.speechChoice)
   const transcribe = useEditor((s) => s.transcribeSourceFile)
-  if (!file || !project.assets.some((a) => a.id === file.assetId)) return null
-  const busy = Boolean(transcribing[file.assetId])
+  const ingest = useEditor((s) => s.ingest)
+  const urlSource = useEditor((s) => s.urlSource)
+  const listen = useEditor((s) => s.linkListen)
+  const transcribeLink = useEditor((s) => s.transcribeLink)
   const why = transcribeWhy(transcribeGate(helperStatus, speechModel))
   const model = chosenModel(choice, speechModel)
-  const has = (project.transcripts[file.assetId]?.words.length ?? 0) > 0
+  const className =
+    'flex items-center gap-1.5 rounded bg-ink-850 px-2.5 py-1 text-[11px] text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-40'
+
+  if (file && project.assets.some((a) => a.id === file.assetId)) {
+    const busy = Boolean(transcribing[file.assetId])
+    const has = (project.transcripts[file.assetId]?.words.length ?? 0) > 0
+    return (
+      <button
+        type="button"
+        data-whisper=""
+        onClick={() => void transcribeAndShow(transcribe)}
+        disabled={busy || why !== null}
+        title={!busy && why !== null ? why : has ? whisperAgainTitle(model) : whisperTitle(model)}
+        className={className}
+      >
+        {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <AudioLines size={12} aria-hidden />}
+        {WHISPER_BUTTON}
+      </button>
+    )
+  }
+
+  const link = parseLink(ingest.url)
+  if (file || !link) return null
+  const linkKey = linkCacheKey(link)
+  const source = linkSourceFor({ urlSource, ingest })
+  const here = listen?.linkKey === linkKey
+  const elsewhere = listen !== null && !here
+  const fetching = source?.status === 'meta' || source?.status === 'captions'
+  const has = source?.status === 'ready' && source.transcript !== null
   return (
     <button
       type="button"
       data-whisper=""
-      onClick={() => void transcribeAndShow(transcribe)}
-      disabled={busy || why !== null}
-      title={!busy && why !== null ? why : has ? whisperAgainTitle(model) : whisperTitle(model)}
-      className="flex items-center gap-1.5 rounded bg-ink-850 px-2.5 py-1 text-[11px] text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-40"
+      data-whisper-link=""
+      onClick={() => void transcribeAndShow(transcribeLink)}
+      disabled={here || elsewhere || fetching || why !== null}
+      title={!here && why !== null ? why : elsewhere ? LISTEN_BUSY : has ? whisperLinkAgainTitle(model) : whisperLinkTitle(model)}
+      className={className}
     >
-      {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <AudioLines size={12} aria-hidden />}
+      {here ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <AudioLines size={12} aria-hidden />}
       {WHISPER_BUTTON}
     </button>
   )
 }
 
 /**
+ * Why "Transcribe with Whisper" is greyed, under its row, for a file or a
+ * link alike: the pointer to Settings (no AI helper), the helper starting,
+ * or the speech model's own sized press (the model not on this computer:
+ * NOTHING else fetches it). Nothing when it can be pressed.
+ */
+function WhisperWhy(): ReactNode {
+  const helperStatus = useEditor((s) => s.helperStatus)
+  const speechModel = useEditor((s) => s.speechModel)
+  const gate = transcribeGate(helperStatus, speechModel)
+  return (
+    <>
+      {gate === 'no-helper' && (
+        <p data-whisper-why="" className="mt-1.5 text-[10px] text-ink-600">
+          {WHISPER_BUTTON} <HelperPointer />
+        </p>
+      )}
+      {gate === 'starting' && (
+        <p data-whisper-why="" className="mt-1.5 text-[10px] text-ink-600">
+          {transcribeWhy(gate)}
+        </p>
+      )}
+      {gate === 'no-model' && (
+        <div className="mt-1.5">
+          <SpeechModelPress inline />
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
  * What Whisper is doing for the person's own video, under Get transcript's
  * row: transcribing (with how far, and Stop), that the last press failed, why
- * the button is greyed (the pointer to Settings, the speech model's sized
- * press, the AI helper starting), or — with none of that and no words yet —
- * that the video has none yet. The words themselves are the fold-out's
+ * the button is greyed (`WhisperWhy`), or — with none of that and no words
+ * yet — that the video has none yet. The words themselves are the fold-out's
  * Transcript tab (`LinkWords`).
  */
 export function FileWordsStatus(): ReactNode {
@@ -548,22 +633,77 @@ export function FileWordsStatus(): ReactNode {
               {WHISPER_FAILED}
             </p>
           )}
-          {gate === 'no-helper' && (
-            <p data-whisper-why="" className="mt-1.5 text-[10px] text-ink-600">
-              {WHISPER_BUTTON} <HelperPointer />
-            </p>
-          )}
-          {gate === 'starting' && (
-            <p data-whisper-why="" className="mt-1.5 text-[10px] text-ink-600">
-              {transcribeWhy(gate)}
-            </p>
-          )}
-          {gate === 'no-model' && (
-            <div className="mt-1.5">
-              <SpeechModelPress inline />
+          <WhisperWhy />
+          {gate === 'ready' && !has && !file.failed && <p data-file-no-words="" className="mt-1.5 text-[10.5px] text-ink-500">{FILE_NO_WORDS}</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** A press's stage, as its line says it. */
+const LISTEN_STAGE_TEXT: Record<'meta' | 'sound' | 'words', string> = {
+  meta: READING_LINK,
+  sound: LISTEN_SOUND,
+  words: LISTEN_WORDS
+}
+
+/**
+ * What Whisper is doing for the LINK in the box (piece 3), under Get
+ * transcript's row and its captions' lines: reading the link, downloading the
+ * sound, transcribing (with how far where main says, and Stop); another
+ * link's press running (with its Stop: one press at a time); the last press
+ * for this link failed, with the reason; or why the button is greyed
+ * (`WhisperWhy`). The words themselves are the fold-out's Transcript tab.
+ */
+export function LinkWhisperStatus(): ReactNode {
+  const ingest = useEditor((s) => s.ingest)
+  const listen = useEditor((s) => s.linkListen)
+  const failed = useEditor((s) => s.linkListenFailed)
+  const helperStatus = useEditor((s) => s.helperStatus)
+  const speechModel = useEditor((s) => s.speechModel)
+  const cancel = useEditor((s) => s.cancelListen)
+  const link = parseLink(ingest.url)
+  if (!link) return null
+  const linkKey = linkCacheKey(link)
+  const gate = transcribeGate(helperStatus, speechModel)
+  const stop = (
+    <button
+      type="button"
+      data-listen-stop=""
+      onClick={() => cancel()}
+      title={STOP_LISTEN}
+      aria-label={STOP_LISTEN}
+      className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+    >
+      <X size={10} />
+    </button>
+  )
+  return (
+    <div data-listen-status="" aria-live="polite">
+      {listen && listen.linkKey === linkKey ? (
+        <div data-listen-running={listen.stage} className="mt-1.5 flex items-center gap-2 text-[10.5px] text-ink-500">
+          <span className="min-w-0 flex-1">
+            {LISTEN_STAGE_TEXT[listen.stage]}
+            {listen.progress !== null && <span className="tabular-nums"> {Math.round(listen.progress * 100)}%</span>}
+          </span>
+          {stop}
+        </div>
+      ) : listen ? (
+        <div data-listen-elsewhere="" className="mt-1.5 flex items-center gap-2 text-[10.5px] text-ink-500">
+          <span className="min-w-0 flex-1">{LISTEN_ELSEWHERE}</span>
+          {stop}
+        </div>
+      ) : (
+        <>
+          {/* "Try again" only while it can be, as for a file: with the helper or the model gone, the lines below say what is missing. */}
+          {failed && failed.linkKey === linkKey && gate === 'ready' && (
+            <div data-listen-failed="" className="mt-1.5 text-[10.5px] leading-snug">
+              <p className="text-amber-800">{LISTEN_FAILED}</p>
+              <p className="text-ink-500">{failed.error}</p>
             </div>
           )}
-          {gate === 'ready' && !has && !file.failed && <p data-file-no-words="" className="mt-1.5 text-[10.5px] text-ink-500">{FILE_NO_WORDS}</p>}
+          <WhisperWhy />
         </>
       )}
     </div>

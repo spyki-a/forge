@@ -368,7 +368,8 @@ import { clipFrameAtPlayhead } from '@shared/reframe/playback'
 import { cropAt } from '@shared/render/crop'
 import { KEYED_PROPERTIES, MASK_PROPERTIES } from '@shared/render/keyframes'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { helperErrorText, helperJobFrom, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
+import { helperErrorText, helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
+import { HEARD_WORDS_GONE, LISTEN_BUSY, LISTEN_NOT_KEPT, LISTEN_NO_WORDS, type ListenProgress, type ListenStage } from '@shared/ingest/listen'
 import {
   SPEECH_MODEL_LABEL,
   SPEECH_MODEL_NAMES,
@@ -484,6 +485,49 @@ export interface UrlSource {
    * file (`project.transcripts[assetId]`), never a copy.
    */
   file?: { assetId: string; name: string; kind: MediaAsset['kind'] }
+  /**
+   * The words were made by the app's own speech model from the link's sound
+   * ("Transcribe with Whisper", the clip maker's lane 2, piece 3), not read
+   * from a site's caption track: `tracks` is then empty and `transcript.model`
+   * is the speech model's own name, so the graphics pass trusts them as it
+   * trusts a file's Whisper words (director/run.ts `wordSourceOf`). Absent for
+   * captions' words.
+   */
+  bySpeechModel?: true
+}
+
+/**
+ * "Transcribe with Whisper" running for a link (piece 3): which link, and how
+ * far — reading its details first when Get transcript has not, then main's
+ * two stages, the sound and the words (shared/ingest/listen.ts). One at a
+ * time, for any link. Session state, like `urlSource`: no undo, never dirty,
+ * and New Project or Open leave it running (its words are the link's, not
+ * the project's).
+ */
+export interface LinkListen {
+  linkKey: string
+  /** The canonical link: what its X stops. */
+  url: string
+  stage: 'meta' | ListenStage
+  /** 0–1 where main says how far, else null. */
+  progress: number | null
+}
+
+/** The last "Transcribe with Whisper" for a link that failed: which link, and the reason in its own words. */
+export interface LinkListenFailed {
+  linkKey: string
+  error: string
+}
+
+/**
+ * Whether words heard for `linkKey` land as the link's record: the record is
+ * that link's or there is none, or the box's link has no words of its own on
+ * screen. Never over another link's words the box shows (urlSource holds one
+ * link at a time): those are the ones the owner is looking at.
+ */
+export function heardWordsLand(s: Pick<TileSourceState, 'urlSource' | 'ingest'>, linkKey: string): boolean {
+  if (!s.urlSource || s.urlSource.linkKey === linkKey) return true
+  return linkSourceFor(s) === null
 }
 
 /**
@@ -1202,6 +1246,29 @@ interface EditorState {
   clipItFromLink: () => Promise<void>
   /** Add another clip: the rows stay, the run is cleared. Starts nothing. */
   addAnotherClip: () => void
+
+  /** "Transcribe with Whisper" running for a link, or null (piece 3). */
+  linkListen: LinkListen | null
+  /** The last one that failed, or null: cleared by the next press. */
+  linkListenFailed: LinkListenFailed | null
+  /**
+   * "Transcribe with Whisper" for the link in the box (design 7): ONLY from
+   * the owner's press, which is the download's consent. Refused before
+   * anything is fetched unless the AI helper can transcribe and the chosen
+   * speech model is on disk (`transcribeGate`), while a press runs for any
+   * link, and while the link's captions are being read. Reads the link's
+   * details first when Get transcript has not (the credit, the chapters, the
+   * heatmap), then main downloads the sound and the helper transcribes it with
+   * the project's Listen for words. The words land as the link's, exactly as
+   * captions' words do (`heardWordsLand`), marked `bySpeechModel`; a second
+   * press replaces them, and with them the run and any Best clips result made
+   * on the old ones.
+   */
+  transcribeLink: () => Promise<TranscribeOutcome>
+  /** Its X: stops the press at whichever stage it is in; a stop is not a failure. */
+  cancelListen: () => void
+  /** Main's progress for the press running (`onListenProgress`); another link's is ignored. */
+  setListenProgress: (update: ListenProgress) => void
 
   /** The URL tile's source when it is the person's own video (design 6), or null for a link. */
   tileFile: TileFile | null
@@ -2161,6 +2228,8 @@ const collecting = new Set<string>()
 const reported = new Set<string>()
 /** Each Get transcript's turn: an answer that arrives after a newer ask is dropped. */
 let urlFetchSeq = 0
+/** Which "Transcribe with Whisper" press for a link is the one on screen: a stop during its details' read, or a later press, makes an earlier answer late. */
+let listenSeq = 0
 /** Each choice of speech model's turn: a status ask of the chosen model begun before a choice does not set the choice back. */
 let speechChoiceSeq = 0
 
@@ -2187,6 +2256,16 @@ function speechStatusIs(set: (fn: (s: EditorState) => Partial<EditorState>) => v
  * exactly as the fetch merged them, so the run's indices mean the same words.
  */
 async function linkTranscript(from: TranscriptFrom, source: UrlSource | null): Promise<Transcript> {
+  /*
+   * Words the speech model made from the link's sound have no caption track
+   * to read again: the link's words on screen, when they are still the
+   * speech model's of that link (`runIn` finds the run in them, as after a
+   * re-fetch of a track), and otherwise none.
+   */
+  if (from.bySpeechModel) {
+    if (source && source.linkKey === from.linkKey && source.bySpeechModel && source.transcript) return source.transcript
+    throw new Error(HEARD_WORDS_GONE)
+  }
   const sameTracks =
     source !== null &&
     source.tracks.length === from.keys.length &&
@@ -2566,6 +2645,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const linkKey = linkCacheKey(link)
+    // Whisper is making this link's words: they land in the same record, so not both at once.
+    if (get().linkListen?.linkKey === linkKey) return
     const seq = ++urlFetchSeq
     /** Still the ask on screen: a later Get transcript, or another link's, wins. */
     const current = (): boolean => seq === urlFetchSeq && get().urlSource?.linkKey === linkKey
@@ -2652,13 +2733,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   clipItFromLink: async () => {
     const source = urlSourceFor(get())
     if (!source || source.status !== 'ready' || !source.transcript || !source.run || source.clipped) return
-    if (source.tracks.length === 0 || get().ingest.busy) return
+    // A link's words come from its caption tracks, or from the speech model (no track to re-read).
+    if ((source.tracks.length === 0 && !source.bySpeechModel) || get().ingest.busy) return
     const t = source.transcript
     const run = clampRun(t, source.run)
     const range = runRange(t, run)
     const transcriptFrom: TranscriptFrom = {
       linkKey: source.linkKey,
-      keys: source.tracks.map((track) => track.key),
+      keys: source.bySpeechModel ? [] : source.tracks.map((track) => track.key),
+      ...(source.bySpeechModel ? { bySpeechModel: true as const } : {}),
       range,
       run,
       headOffsetMs: CLIP_IT_EXACT ? 0 : offsetIntoDownload(range),
@@ -2682,6 +2765,109 @@ export const useEditor = create<EditorState>((set, get) => ({
         : s.urlSource
           ? { urlSource: { ...s.urlSource, run: null, anchorRow: null, clipped: false } }
           : {}
+    ),
+
+  linkListen: null,
+  linkListenFailed: null,
+
+  transcribeLink: async () => {
+    const { ingest, notify } = get()
+    const link = parseLink(ingest.url)
+    if (!link || get().tileFile) return 'refused'
+    const linkKey = linkCacheKey(link)
+    // The gate, before anything is fetched: the AI helper able to transcribe and the chosen speech model on disk.
+    if (transcribeGate(get().helperStatus, get().speechModel) !== 'ready') return 'refused'
+    const running = get().linkListen
+    if (running) {
+      // One at a time: a press for another link is refused in plain words (its own line says it runs).
+      if (running.linkKey !== linkKey) notify(LISTEN_BUSY, 'info')
+      return 'refused'
+    }
+    // The link's captions being read write the same record: one or the other.
+    const prior = get().urlSource?.linkKey === linkKey ? get().urlSource : null
+    if (prior?.status === 'meta' || prior?.status === 'captions') return 'refused'
+
+    const press = ++listenSeq
+    const ours = (): boolean => press === listenSeq
+    set({
+      linkListen: { linkKey, url: link.url, stage: prior?.meta ? 'sound' : 'meta', progress: null },
+      linkListenFailed: null
+    })
+    try {
+      // The details once per link, as Get transcript reads them: the credit, the chapters and the heatmap.
+      let meta = prior?.meta ?? null
+      let fetchedAt = prior?.fetchedAt ?? null
+      if (!meta) {
+        meta = await window.forge.ingestMeta(link.url)
+        fetchedAt = new Date().toISOString()
+        if (!ours()) return 'cancelled'
+        set((s) => (s.linkListen && ours() ? { linkListen: { ...s.linkListen, stage: 'sound', progress: null } } : {}))
+      }
+      const heard = await window.forge.ingestListen({ url: link.url, initialPrompt: vocabularyPrompt(get().project.vocabulary) })
+      if (!ours()) return 'cancelled'
+      if (heard.words.length === 0) {
+        set({ linkListenFailed: { linkKey, error: LISTEN_NO_WORDS } })
+        return 'failed'
+      }
+      if (!heardWordsLand(get(), linkKey)) {
+        notify(LISTEN_NOT_KEPT, 'info')
+        return 'cancelled'
+      }
+      // Exactly as captions' words land (getTranscript): the link's record, rows to pick from, no run yet.
+      set({
+        urlSource: {
+          linkKey,
+          url: link.url,
+          meta,
+          fetchedAt,
+          transcript: heard,
+          tracks: [],
+          language: heard.language,
+          status: 'ready',
+          error: null,
+          run: null,
+          anchorRow: null,
+          clipped: false,
+          bySpeechModel: true
+        }
+      })
+      return 'done'
+    } catch (err) {
+      if (!ours()) return 'cancelled'
+      const message = err instanceof Error ? err.message : String(err)
+      if (/cancel/i.test(message)) return 'cancelled'
+      // The model went from disk since it was asked: ask again, and its sized press comes back (as transcribeAsset does).
+      if (message.includes(SPEECH_MODEL_NOT_DOWNLOADED)) {
+        set((s) => {
+          const speechModels = { ...s.speechModels }
+          if (s.speechChoice) delete speechModels[s.speechChoice]
+          return { speechModel: null, speechModels }
+        })
+      }
+      set({ linkListenFailed: { linkKey, error: message } })
+      return 'failed'
+    } finally {
+      if (ours()) set({ linkListen: null })
+    }
+  },
+
+  cancelListen: () => {
+    const running = get().linkListen
+    if (!running) return
+    if (running.stage === 'meta') {
+      // Nothing of main's has started: the details' read is let finish and its answer dropped.
+      listenSeq++
+      set({ linkListen: null })
+      return
+    }
+    void window.forge.cancelListen(running.url)
+  },
+
+  setListenProgress: (update) =>
+    set((s) =>
+      s.linkListen && s.linkListen.linkKey === update.linkKey
+        ? { linkListen: { ...s.linkListen, stage: update.stage, progress: update.progress } }
+        : {}
     ),
 
   tileFile: null,
@@ -8260,7 +8446,8 @@ async function sendCard(card: BestClipCard, source: UrlSource, shown: BestClipsR
   const range = runRange(t, run)
   const transcriptFrom: TranscriptFrom = {
     linkKey: source.linkKey,
-    keys: source.tracks.map((track) => track.key),
+    keys: source.bySpeechModel ? [] : source.tracks.map((track) => track.key),
+    ...(source.bySpeechModel ? { bySpeechModel: true as const } : {}),
     range,
     run,
     headOffsetMs: CLIP_IT_EXACT ? 0 : offsetIntoDownload(range),

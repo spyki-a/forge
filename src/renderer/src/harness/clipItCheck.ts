@@ -40,9 +40,11 @@
  *   6. Add another clip → the rows kept, the run cleared, no job started.
  *   7. Rows 8–9, Clip download → a second job, its argv holding one
  *      `--download-sections`, and that one is rows 8–9's, not the first's.
- *   8. The no-caption link → "This video has no captions", Listen to it greyed
+ *   8. The no-caption link → "This video has no captions" and the line
+ *      pointing at Transcribe with Whisper; that button greyed (no AI helper)
  *      with its one "needs the AI helper" pointer titled "install it in
- *      Settings", and a chapter chip setting From and To,
+ *      Settings"; no "Listen to it" (piece 3 of the clip maker's lane 2
+ *      built the press it stood for); and a chapter chip setting From and To,
  *      which are typed fields again.
  *   9. The Transcript tile, opened by its tile in the Shelf's strip: a clip of
  *      the same talk's words on the timeline at 2× (an offline asset — the
@@ -76,6 +78,7 @@ import { sourceFrameFor, timelineFrameAt, type Clip, type MediaAsset } from '@sh
 import { useEditor } from '../store'
 import { NEEDS_THE_HELPER, POINTER_TITLE, THIS_PACK } from '../components/SettingsPanel'
 import { rowStamp } from '../components/tools/TranscriptRows'
+import { NO_CAPTIONS_WHISPER, WHISPER_BUTTON } from '../components/tools/LinkTranscript'
 import { HARNESS_LINKS, harnessIngests, type HarnessIngest } from './bridge'
 
 export interface ClipItJobSeen {
@@ -113,7 +116,7 @@ export interface ClipItReport {
   first: ClipItJobSeen | null
   another: { rows: number; run: WordRun | null; jobsStarted: number } | null
   second: ClipItJobSeen | null
-  noCaptions: { notice: boolean; listenDisabled: boolean; reason: string | null; fieldsEditable: boolean } | null
+  noCaptions: { notice: boolean; pointsAtWhisper: boolean; whisperDisabled: boolean; noListen: boolean; reason: string | null; fieldsEditable: boolean } | null
   /** The Transcript tile's half (§3b.6). */
   tile: {
     rows: number
@@ -314,7 +317,7 @@ export async function runClipItCheck(): Promise<ClipItReport> {
   try {
     tool = 'url'
     editor().setShelfTool('url')
-    // No AI helper: Listen to it says it needs one (a pointer to Settings).
+    // No AI helper: Transcribe with Whisper says it needs one (a pointer to Settings).
     editor().setHelperStatus({
       state: 'absent',
       offer: { supported: true, kind: 'install', bytes: THIS_PACK.bytes, bytesOnDisk: THIS_PACK.bytesOnDisk, hosts: THIS_PACK.hosts }
@@ -543,7 +546,7 @@ export async function runClipItCheck(): Promise<ClipItReport> {
     await until(() => editor().urlSource?.status === 'none', 3000, 'the no-caption link reading as no captions')
     await frames()
     const texts = [...panel().querySelectorAll('p, span')].map((el) => (el.textContent ?? '').trim())
-    const listen = button('Listen to it')
+    const whisper = button(WHISPER_BUTTON)
     // The reason is a pointer to Settings now (00e431b), a button, not a span: one, with its words and its title.
     const pointers = [...panel().querySelectorAll<HTMLElement>('[data-helper-pointer]')]
     const pointer = pointers.length === 1 ? pointers[0] : null
@@ -553,14 +556,18 @@ export async function runClipItCheck(): Promise<ClipItReport> {
     const from = panel().querySelector<HTMLInputElement>('input[aria-label^="From"]')
     const noCaptions = {
       notice: texts.includes('This video has no captions'),
-      listenDisabled: listen?.disabled === true,
+      pointsAtWhisper: texts.includes(NO_CAPTIONS_WHISPER),
+      whisperDisabled: whisper?.disabled === true,
+      noListen: [...panel().querySelectorAll('button')].every((b) => (b.textContent ?? '').trim() !== 'Listen to it'),
       reason,
       fieldsEditable: Boolean(from && !from.readOnly && editor().ingest.useRange)
     }
     report.noCaptions = noCaptions
     expect(noCaptions.notice, 'the no-caption link does not say "This video has no captions"')
-    expect(noCaptions.listenDisabled, 'Listen to it is not greyed')
-    expect(reason !== null, `Listen to it does not point to Settings with "${NEEDS_THE_HELPER}" titled "${POINTER_TITLE}" (${pointers.length} pointers)`)
+    expect(noCaptions.pointsAtWhisper, `the no-caption link does not say "${NO_CAPTIONS_WHISPER}"`)
+    expect(noCaptions.whisperDisabled, 'Transcribe with Whisper is not greyed with no AI helper')
+    expect(noCaptions.noListen, 'M0’s Listen to it is still drawn')
+    expect(reason !== null, `Transcribe with Whisper does not point to Settings with "${NEEDS_THE_HELPER}" titled "${POINTER_TITLE}" (${pointers.length} pointers)`)
     expect(noCaptions.fieldsEditable, 'From and To are not typed fields for the no-caption link')
     expect(document.querySelector('[data-foldout-words="link"] [data-transcript-rows]') === null, 'the no-caption link shows rows beside the picture')
     expect(panel().querySelector('[data-transcript-rows]') === null, 'the no-caption link shows rows in the URL tile')

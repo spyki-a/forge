@@ -52,7 +52,7 @@ export const FOLDOUT_TRANSCRIPT_TAB_TITLE = 'The words of the link or your video
 export const FOLDOUT_CLOSE_TITLE = 'Close and give the picture its room back'
 
 /** The Transcript tab asked for the link's words, with none ready and no clip selected. */
-export const FOLDOUT_LINK_EMPTY = 'No words from a link yet. Paste a link in the URL tile and press Get transcript.'
+export const FOLDOUT_LINK_EMPTY = 'No words from a link yet. Paste a link in the URL tile and press Get transcript or Transcribe with Whisper.'
 /** The same, while the URL tile's source is the person's own video with no words yet. */
 export const FOLDOUT_FILE_EMPTY = 'Your video has no words yet. Press Transcribe with Whisper in the URL tile.'
 /** The Transcript tab asked for the selected clip's words, with no clip selected and no link words ready. */

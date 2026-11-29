@@ -64,6 +64,7 @@ export function installFallbackBridge(): void {
     saveVoiceOver: unavailable,
     // App's mount subscribes to these progress channels and to the AI helper's status, and asks for it once.
     onTranscribeProgress: () => () => undefined,
+    onListenProgress: () => () => undefined,
     onParallaxProgress: () => () => undefined,
     onSidecarStatus: () => () => undefined,
     sidecarStatus: async () => noHelper,

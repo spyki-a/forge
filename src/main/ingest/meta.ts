@@ -376,6 +376,11 @@ export class LinkRuns {
     return done
   }
 
+  /** Abort the run in one slot, if any: a press's own X ("Transcribe with Whisper" for a link, listen.ts). */
+  abort(slot: string): void {
+    this.runs.get(slot)?.controller.abort()
+  }
+
   /**
    * Abort every run, for a quit. yt-dlp runs in a process group of its own,
    * so without this a fetch running at Cmd+Q carries on after the app is gone.

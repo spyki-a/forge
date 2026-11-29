@@ -37,6 +37,7 @@ import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import {
   SPEECH_MODEL_BUSY,
   SPEECH_MODEL_CHANNELS,
+  SPEECH_MODEL_NOT_DOWNLOADED,
   SPEECH_MODEL_SETTING,
   isSpeechModelName,
   speechModelName,
@@ -92,6 +93,10 @@ import { CancelledError } from './ffmpeg/run'
 import { needsStems, outputStem } from '@shared/ingest/args'
 import { parseLink } from '@shared/ingest/url'
 import { startRequest } from './ingest/start'
+import { listenHandler } from './ingest/listen'
+import { LISTEN_CHANNELS, type HeardWords } from '@shared/ingest/listen'
+import { helperCan } from '@shared/sidecar/helperCan'
+import { HELPER_NOT_INSTALLED, helperStatusReason } from '@shared/sidecar/status'
 import { collectDownload, type IngestEntry } from '@shared/ingest/collect'
 import { REFRAME_CHANNELS } from '@shared/reframe/job'
 import { createReframeJobs, type ReframeJobs } from './reframe/analyse'
@@ -1347,6 +1352,36 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    */
   const captionTrack = captionTrackHandler()
   ipcMain.handle('ingest:captionTrack', (_e, payload: unknown) => captionTrack(payload))
+
+  /*
+   * "Transcribe with Whisper" for a link (the clip maker's lane 2, piece 3;
+   * ingest/listen.ts): the owner's press downloads the link's sound only,
+   * the AI helper transcribes it with the speech model chosen in Settings
+   * and the project's Listen for words, and the sound is removed however it
+   * ends. The gate — the helper able to transcribe, the chosen model on disk
+   * — is asked BEFORE anything is downloaded; the model is never fetched
+   * here (only the speech model's own sized press does that). A link run, so
+   * a quit aborts it with the others (`abortLinkRuns`).
+   */
+  const listen = listenHandler(linkRuns, {
+    findTool: findYtDlp,
+    ready: async () => {
+      const helper = getSidecar()
+      const model = await helper.request<SpeechModelStatus>(SIDECAR_METHODS.asrModel, { model: chosenSpeechModel() }, { timeoutMs: 30_000 })
+      const status = sidecarStatus()
+      if (!helperCan(status, SIDECAR_METHODS.transcribe)) throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+      if (model.present !== true) throw new Error(SPEECH_MODEL_NOT_DOWNLOADED)
+    },
+    transcribe: (request, signal, onProgress) =>
+      getSidecar().request<HeardWords>(
+        SIDECAR_METHODS.transcribe,
+        { path: request.path, model: chosenSpeechModel(), initialPrompt: request.initialPrompt },
+        { signal, onProgress: (progress) => onProgress(progress) }
+      ),
+    onProgress: (update) => getWindow()?.webContents.send(LISTEN_CHANNELS.progress, update)
+  })
+  ipcMain.handle(LISTEN_CHANNELS.listen, (_e, payload: unknown) => listen.listen(payload))
+  ipcMain.handle(LISTEN_CHANNELS.cancel, (_e, payload: unknown) => listen.cancel(payload))
 
   /**
    * The finished download as an asset. Pulled by the renderer once the job

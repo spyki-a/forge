@@ -123,6 +123,13 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-file-starting', needs: 'file-starting', homes: ['url'] },
   { state: 'url-file-transcribing', needs: 'file-transcribing', homes: ['url'] },
   { state: 'url-file-failed', needs: 'file-failed', homes: ['url'] },
+  // "Transcribe with Whisper" for a link (the clip maker's lane 2, piece 3): each of its lines under the row, and the button pressable on a link with no captions.
+  { state: 'url-whisper-link-ready', needs: 'link-no-captions-helper', homes: ['url'] },
+  { state: 'url-listen-reading', needs: 'link-listen-reading', homes: ['url'] },
+  { state: 'url-listen-sound', needs: 'link-listen-sound', homes: ['url'] },
+  { state: 'url-listen-words', needs: 'link-listen-words', homes: ['url'] },
+  { state: 'url-listen-failed', needs: 'link-listen-failed', homes: ['url'] },
+  { state: 'url-listen-elsewhere', needs: 'link-listen-elsewhere', homes: ['url'] },
   // The panel beside the picture: the cards, the link's words, the selected clip's words with Find graphics' results.
   { state: 'panel-clips', needs: 'link-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-words', needs: 'link-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
@@ -143,6 +150,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'panel-file-both-words', needs: 'file-both-words', dock: true, foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   { state: 'panel-file-clips', needs: 'file-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-file-card-steps', needs: 'file-best-clips-clipped', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // A link's words the speech model made, a run picked: the same rows and Clip download as captions' words.
+  { state: 'panel-heard-words', needs: 'link-heard-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   { state: 'url-no-captions', needs: 'link-no-captions', homes: ['url'] },
   { state: 'url-no-language', needs: 'link-no-language', homes: ['url'] },
   { state: 'panel-clip-editing', needs: 'transcript-editing', dock: true, foldout: 'transcript', words: 'clip', homes: ['transcript', 'foldtranscript'] },

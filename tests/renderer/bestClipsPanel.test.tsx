@@ -79,6 +79,7 @@ const {
   FOLDOUT_CLIPS_NO_WORDS
 } = await import('../../src/renderer/src/components/tools/BestClips')
 const { IngestPanel } = await import('../../src/renderer/src/components/IngestPanel')
+const { TranscribeWithWhisper, WHISPER_BUTTON } = await import('../../src/renderer/src/components/tools/LinkTranscript')
 
 const URL = 'https://www.youtube.com/watch?v=MadeUpTalk6'
 const LINK_KEY = linkCacheKey(parseLink(URL)!)
@@ -284,40 +285,47 @@ describe('the Best clips section', () => {
     expect(buttonNamed('Analyse')!.props.disabled).toBe(true)
   })
 
-  it('on a video with no captions says Best clips cannot listen yet, with the AI helper or without it: it never sends the user to install the helper for it', () => {
+  it('on a video with no captions points at Transcribe with Whisper, with the AI helper or without it: the line itself never sends the user to install the helper', () => {
     onLink(null, 'none')
     for (const helperStatus of [NO_HELPER, HELPER, null]) {
       useEditor.setState({ helperStatus })
       const pointer = withAttr('data-best-pointer').map((h) => textOf(h.props.children as ReactNode))
       expect(pointer, JSON.stringify(helperStatus?.state ?? null)).toEqual([BEST_CLIPS_CANNOT_LISTEN])
-      // Nothing on the section names the helper as what Best clips needs (Listen to it is not built).
+      expect(pointer[0]).toContain(WHISPER_BUTTON)
+      // The section names no helper: with none, the Whisper button's own pointer, in the row above, does.
       expect(markup()).not.toMatch(/needs the AI helper/u)
       expect(buttonNamed('Analyse')!.props.disabled).toBe(true)
     }
   })
 
-  it('never sends the user to Listen to it while LinkTranscript renders that button greyed for good', () => {
-    // LinkTranscript's Listen to it, parsed: a bare `disabled` means it can never be pressed.
+  it('names, on a video with no captions, a button the tile draws for that link and that can be pressed once the helper and the speech model are there', () => {
+    // LinkTranscript's Whisper button, parsed: a bare `disabled` would mean it can never be pressed, and the line would point at nothing.
     const file = resolve(__dirname, '../../src/renderer/src/components/tools/LinkTranscript.tsx')
     const sf = ts.createSourceFile('LinkTranscript.tsx', readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-    const listen: ts.JsxElement[] = []
+    const whisper: ts.JsxElement[] = []
     const visit = (node: ts.Node): void => {
-      if (ts.isJsxElement(node) && node.openingElement.tagName.getText(sf) === 'button' && node.children.some((c) => ts.isJsxText(c) && c.text.trim() === 'Listen to it')) listen.push(node)
+      if (
+        ts.isJsxElement(node) &&
+        node.openingElement.tagName.getText(sf) === 'button' &&
+        node.children.some((c) => ts.isJsxExpression(c) && c.expression?.getText(sf) === 'WHISPER_BUTTON')
+      ) {
+        whisper.push(node)
+      }
       ts.forEachChild(node, visit)
     }
     visit(sf)
-    expect(listen).toHaveLength(1)
-    const disabled = listen[0].openingElement.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === 'disabled')
-    const greyedForGood = disabled !== undefined && ts.isJsxAttribute(disabled) && disabled.initializer === undefined
-    onLink(null, 'none')
-    for (const helperStatus of [HELPER, null]) {
-      useEditor.setState({ helperStatus })
-      const pointer = withAttr('data-best-pointer').map((h) => textOf(h.props.children as ReactNode))
-      expect(pointer).toHaveLength(1)
-      if (greyedForGood) expect(pointer[0]).not.toContain('Listen to it')
+    // The file's and the link's (the line under the row says the button's name as text, not as a button).
+    expect(whisper.length).toBeGreaterThanOrEqual(2)
+    for (const button of whisper) {
+      const disabled = button.openingElement.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === 'disabled')
+      expect(disabled !== undefined && ts.isJsxAttribute(disabled) && disabled.initializer !== undefined, 'a Whisper button greyed for good').toBe(true)
     }
-    // Today it is greyed for good, so the check above is not vacuous.
-    expect(greyedForGood).toBe(true)
+    // Rendered for the link with no captions: drawn, and pressable with the helper and the model on this computer.
+    onLink(null, 'none')
+    useEditor.setState({ helperStatus: HELPER, speechModel: { present: true, bytes: 486_539_264, label: 'the speech model', host: 'huggingface.co', model: 'small' } })
+    const drawn = hosts(createElement(TranscribeWithWhisper)).find((h) => h.type === 'button' && textOf(h.props.children as ReactNode).trim() === WHISPER_BUTTON)
+    expect(drawn, 'no Transcribe with Whisper for a link with no captions').toBeTruthy()
+    expect(drawn!.props.disabled).toBe(false)
   })
 
   it('shows a running state while Analyse runs (in the Clips tab), with Analyse and the length list greyed, and the list folded', () => {

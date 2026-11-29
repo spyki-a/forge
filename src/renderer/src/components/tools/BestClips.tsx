@@ -255,7 +255,7 @@ export const CLIPS_TOGGLE_TITLE = 'Show or hide the clips Analyse found, beside 
 /** The Clips tab with no link in the box and no video of your own chosen. */
 export const FOLDOUT_CLIPS_NO_LINK = 'No clips yet. Paste a video link, or Choose your own video, in the URL tile to find its best clips.'
 /** The Clips tab with a link that has no words yet (a video with no captions says so instead). */
-export const FOLDOUT_CLIPS_NO_WORDS = 'No clips yet. Press Get transcript in the URL tile, then Analyse.'
+export const FOLDOUT_CLIPS_NO_WORDS = 'No clips yet. Press Get transcript or Transcribe with Whisper in the URL tile, then Analyse.'
 /** The Clips tab with the person's own video, no words yet. */
 export const FOLDOUT_CLIPS_NO_FILE_WORDS = 'No clips yet. Press Transcribe with Whisper in the URL tile, then Analyse.'
 /** The Clips tab with the link's words, nothing analysed yet. */
@@ -332,8 +332,8 @@ export function AnalyseButton(): ReactNode {
 }
 
 /**
- * The pointer under Best clips' row of choices: what to press first, that Best clips
- * cannot listen to a video with no captions, or that Analyse waits for
+ * The pointer under Best clips' row of choices: what to press first (for a
+ * video with no captions, Transcribe with Whisper), or that Analyse waits for
  * another video's run — so a greyed Analyse always says why, whether the
  * panel is open or not.
  */
@@ -348,8 +348,7 @@ export function BestClipsPointer(): ReactNode {
     // The person's own video with no words yet: Transcribe with Whisper makes them.
     source?.file && noWords
       ? BEST_CLIPS_NEEDS_WHISPER
-      : // No captions: Best clips cannot listen yet with the AI helper or without it (Listen to it is not built), so
-        // no line sends the user to install the helper for it.
+      : // No captions: Transcribe with Whisper makes the words (piece 3); with no AI helper its own pointer says what to install.
         source?.status === 'none'
         ? BEST_CLIPS_CANNOT_LISTEN
       : noWords && !fetching

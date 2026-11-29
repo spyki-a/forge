@@ -21,7 +21,9 @@ import type { SidecarStatus } from '@shared/sidecar/status'
  * `--download-sections`; Add another clip starts nothing and clears the run;
  * From and To mirror the run, read-only, while there are words, and are typed
  * when there are none — no captions, or a fetch that failed — where "This
- * video has no captions" and a greyed Listen to it say why.
+ * video has no captions" says why and points at Transcribe with Whisper,
+ * which makes the link's words from its sound (the clip maker's lane 2,
+ * piece 3; its own walk is tests/renderer/linkWhisper.test.tsx).
  *
  * Since the clip maker's layout (2026-11-27) the link's transcript is in two
  * places: the URL tile keeps Get transcript, its status lines, the languages
@@ -54,14 +56,25 @@ const { useEditor } = await import('../../src/renderer/src/store')
 const { IngestPanel, KindsRow, LinkBox, DOWNLOAD, FULL_DOWNLOAD, FULL_DOWNLOAD_TITLE, QUALITY_LIST, FORMAT_LIST } = await import('../../src/renderer/src/components/IngestPanel')
 const { QUALITIES } = await import('@shared/ingest/format')
 const { FOLDOUT_CLIPS_EMPTY } = await import('../../src/renderer/src/components/tools/BestClips')
-const { GetTranscriptButton, LinkTranscriptStatus, LinkTranscriptToggle, LinkWords, CLIP_DOWNLOAD_TITLE } = await import('../../src/renderer/src/components/tools/LinkTranscript')
+const { GetTranscriptButton, LinkTranscriptStatus, LinkTranscriptToggle, LinkWords, CLIP_DOWNLOAD_TITLE, TranscribeWithWhisper, NO_CAPTIONS_WHISPER, WHISPER_BUTTON } = await import('../../src/renderer/src/components/tools/LinkTranscript')
 /**
  * The link's transcript in the URL tile: since piece 4 of the clip maker's layout, three parts the tile
  * places apart (Get transcript in a row with Analyse, the status lines under it, the toggle beside Clips).
  * Walked together, so every assertion that read the tile's half still reads all of it.
  */
 const LinkTranscript = (): ReactNode =>
-  createElement(Fragment, null, createElement(GetTranscriptButton), createElement(LinkTranscriptStatus), createElement(LinkTranscriptToggle))
+  createElement(
+    Fragment,
+    null,
+    createElement(GetTranscriptButton),
+    createElement(TranscribeWithWhisper),
+    createElement(LinkTranscriptStatus),
+    createElement(LinkTranscriptToggle)
+  )
+/** Transcribe with Whisper for the link in the box, as the tile draws it in Get transcript's row. */
+const whisperButton = (): Host | undefined => buttonNamed(WHISPER_BUTTON)
+/** No "Listen to it" anywhere: the greyed button of M0 is gone, Transcribe with Whisper is its press (piece 3). */
+const LISTEN_TO_IT = 'Listen to it'
 
 const URL = 'https://www.youtube.com/watch?v=MadeUpTalk2'
 const NO_CAPTIONS = 'https://www.youtube.com/watch?v=MadeUpTalk3'
@@ -655,14 +668,17 @@ const helloWith = (capabilities: string[]): SidecarStatus => ({
 const SPEECH = { present: false, bytes: 486_539_264, label: 'the speech model', host: 'huggingface.co', model: 'small' as const }
 
 describe('a video with no captions', () => {
-  it('says so, greys Listen to it with "needs the AI helper", and keeps From and To typed', async () => {
+  it('says so, points at Transcribe with Whisper, gates it as every transcription is, and keeps From and To typed', async () => {
     state().setHelperStatus(NO_HELPER)
     state().setIngest({ useRange: true })
     await getTranscript(NO_CAPTIONS)
     expect(state().urlSource?.status).toBe('none')
     const html = panel()
     expect(html).toContain('This video has no captions')
-    expect(html).toMatch(/<button type="button" disabled="" title="[^"]*"[^>]*>(?:(?!<\/button>).)*Listen to it<\/button>/)
+    expect(html).toContain(NO_CAPTIONS_WHISPER)
+    expect(html).not.toContain(LISTEN_TO_IT)
+    // Greyed with no AI helper, and the pointer to Settings under it.
+    expect(whisperButton()?.props.disabled).toBe(true)
     expect(html).toContain('needs the AI helper')
     expect(html).toContain('aria-label="From — minutes and seconds"')
     expect(html).not.toMatch(/readonly/i)
@@ -671,21 +687,22 @@ describe('a video with no captions', () => {
     // A helper up without the method is no helper for this: the reason is the method's, not the process's.
     state().setHelperStatus(helloWith([SIDECAR_METHODS.beats]))
     expect(panel()).toContain('needs the AI helper')
+    expect(whisperButton()?.props.disabled).toBe(true)
 
-    // With the method and no speech model, it says so.
+    // With the method and no speech model, it says so, and offers the model's own sized press.
     state().setHelperStatus(helloWith([SIDECAR_METHODS.transcribe]))
     useEditor.setState({ speechModel: { ...SPEECH } })
     expect(panel()).toContain('needs the speech model')
+    expect(panel()).toContain('data-speech-press')
     expect(panel()).not.toContain('needs the AI helper')
+    expect(whisperButton()?.props.disabled).toBe(true)
 
-    // With both it is still greyed: listening is not built yet, and never downloads here.
+    // With both it can be pressed; rendering it downloads nothing.
     useEditor.setState({ speechModel: { ...SPEECH, present: true } })
-    const listen = transcriptHosts().find((h) => h.type === 'button' && textOf(h.props.children as ReactNode).trim() === 'Listen to it')
-    expect(listen?.props.disabled).toBe(true)
-    expect(listen?.props.onClick).toBeUndefined()
+    expect(whisperButton()?.props.disabled).toBe(false)
     expect(panel()).not.toContain('needs the AI helper')
     expect(panel()).not.toContain('needs the speech model')
-    expect(panel()).toContain('>soon<')
+    expect(panel()).not.toContain('>soon<')
     expect(started).toHaveLength(0)
 
     // The CHOSEN model's: Medium chosen and not here, though Small is, says so again.
@@ -693,7 +710,7 @@ describe('a video with no captions', () => {
     vi.stubGlobal('window', { ...window, forge: { ...window.forge, setSetting: async () => ({}), speechModel: async () => ({ ...SPEECH, bytes: 1_530_571_735, model: 'medium' }) } })
     await state().chooseSpeechModel('medium')
     expect(panel()).toContain('needs the speech model')
-    expect(panel()).not.toContain('>soon<')
+    expect(whisperButton()?.props.disabled).toBe(true)
   })
 
   it('makes "needs the AI helper" a pointer that opens Settings at the AI helper row, its words unchanged', async () => {
@@ -708,14 +725,16 @@ describe('a video with no captions', () => {
     expect(state().settingsFocus).toBe('helper')
   })
 
-  it('with no language and no caption track of any kind, says so at once — no language to choose, From and To typed, Listen to it greyed', async () => {
+  it('with no language and no caption track of any kind, says so at once — no language to choose, From and To typed, Transcribe with Whisper pointed at and greyed without the helper', async () => {
     state().setHelperStatus(NO_HELPER)
     state().setIngest({ useRange: true })
     await getTranscript(NO_TRACKS)
     expect(state().urlSource?.status).toBe('none')
     const html = panel()
     expect(html).toContain('This video has no captions')
-    expect(html).toMatch(/<button type="button" disabled="" title="[^"]*"[^>]*>(?:(?!<\/button>).)*Listen to it<\/button>/)
+    expect(html).toContain(NO_CAPTIONS_WHISPER)
+    expect(html).not.toContain(LISTEN_TO_IT)
+    expect(whisperButton()?.props.disabled).toBe(true)
     expect(html).toContain('needs the AI helper')
     expect(html).toContain('aria-label="From — minutes and seconds"')
     expect(html).toContain('aria-label="To — minutes and seconds"')

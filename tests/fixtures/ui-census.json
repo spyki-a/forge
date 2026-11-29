@@ -5760,25 +5760,6 @@
     "note": "CLIPS.md §3b.5: the stub link NoCaptions1 has details and chapters and no caption track."
   },
   {
-    "label": "Listen to it",
-    "match": "text",
-    "home": "url",
-    "needs": "link-no-captions",
-    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 212,
-    "newHome": "Shelf tile URL",
-    "note": "Greyed in M0: it would download the sound for the AI helper to transcribe (Step P), and never downloads anything yet."
-  },
-  {
-    "label": "Transcribe the sound with the AI helper — downloads the audio and the speech model",
-    "match": "title",
-    "home": "url",
-    "needs": "link-no-captions",
-    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 58,
-    "newHome": "Shelf tile URL"
-  },
-  {
     "label": "needs the AI helper",
     "match": "text",
     "home": "url",
@@ -5786,17 +5767,7 @@
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 91,
     "newHome": "Shelf tile URL",
-    "note": "Beside the greyed Listen to it, on a video with no captions, while the AI helper cannot transcribe (the harness page's own helper fails, bridge.ts `harnessHelper`). Since 00e431b a pointer (HelperPointer, NEEDS_THE_HELPER): a small button that opens Settings with the AI helper row in view (§3a.4, §16.41); its title is the \"install it in Settings\" row."
-  },
-  {
-    "label": "soon",
-    "match": "text",
-    "home": "url",
-    "needs": "link-no-captions-helper",
-    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 218,
-    "newHome": "Shelf tile URL",
-    "note": "With the AI helper able to transcribe AND the speech model on disk, Listen to it is still greyed: listening is not built in M0. Without the model it says \"needs the speech model\"; without the helper, the pointer."
+    "note": "Under Transcribe with Whisper's row for a link (LinkTranscript.tsx WhisperWhy, piece 3; it was beside M0's greyed Listen to it), while the AI helper cannot transcribe (the harness page's own helper fails). A pointer (HelperPointer, NEEDS_THE_HELPER) that opens Settings at the AI helper row."
   },
   {
     "label": "Set From and To to this chapter",
@@ -5910,34 +5881,34 @@
     "note": "Since the clip maker's lane 2 (piece 2) \"from its words\": Analyse reads a link's captions or your own video's words."
   },
   {
-    "label": "Best clips reads the video’s captions: press Get transcript first.",
+    "label": "Best clips reads the video’s words: press Get transcript or Transcribe with Whisper first.",
     "match": "text",
     "home": "url",
     "needs": "link-failed",
     "file": "src/shared/bestclips/session.ts",
-    "line": 71,
+    "line": 70,
     "newHome": "Shelf tile URL",
     "note": "Before the link has words (here the fetch failed), Analyse is greyed and points at Get transcript."
   },
   {
-    "label": "This video has no captions, and Best clips cannot listen to a video yet.",
+    "label": "This video has no captions: press Transcribe with Whisper to make its words first.",
     "match": "text",
     "home": "url",
     "needs": "link-no-captions",
     "file": "src/shared/bestclips/session.ts",
-    "line": 69,
+    "line": 68,
     "newHome": "Shelf tile URL",
-    "note": "CLIPS.md §7.5: no caption track and the AI helper not there (the harness page’s own helper fails). The same line as with the helper: Listen to it is not built, so no line sends the user to install the helper for Best clips."
+    "note": "CLIPS.md §7.5, the clip maker's lane 2, piece 3: no caption track, so the line points at Transcribe with Whisper, which makes the link's words from its sound; with no AI helper the button's own pointer, under it, says what to install. State link-no-captions, home url."
   },
   {
-    "label": "This video has no captions, and Best clips cannot listen to a video yet.",
+    "label": "This video has no captions: press Transcribe with Whisper to make its words first.",
     "match": "text",
     "home": "url",
     "needs": "link-no-captions-helper",
     "file": "src/shared/bestclips/session.ts",
-    "line": 69,
+    "line": 68,
     "newHome": "Shelf tile URL",
-    "note": "No caption track while the AI helper is there: M0’s Listen to it is still greyed, so the line names no button."
+    "note": "CLIPS.md §7.5, the clip maker's lane 2, piece 3: no caption track, so the line points at Transcribe with Whisper, which makes the link's words from its sound; with no AI helper the button's own pointer, under it, says what to install. State link-no-captions-helper, home url."
   },
   {
     "label": "Looking for the best stretches…",
@@ -6448,24 +6419,24 @@
     "note": "The Clips tab with no link in the box: how a window starts."
   },
   {
-    "label": "No clips yet. Press Get transcript in the URL tile, then Analyse.",
+    "label": "No clips yet. Press Get transcript or Transcribe with Whisper in the URL tile, then Analyse.",
     "match": "text",
     "home": "foldclips",
     "needs": "link-failed",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 253,
+    "line": 258,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The Clips tab on a link with no words (here the fetch failed). Not BEST_CLIPS_NEEDS_TRANSCRIPT: beside the picture, \"press Get transcript first\" would not say where it is."
   },
   {
-    "label": "This video has no captions, and Best clips cannot listen to a video yet.",
+    "label": "This video has no captions: press Transcribe with Whisper to make its words first.",
     "match": "text",
     "home": "foldclips",
     "needs": "link-no-captions",
     "file": "src/shared/bestclips/session.ts",
-    "line": 69,
+    "line": 68,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
-    "note": "The Clips tab on a video with no caption track: the same words as the URL tile's pointer, which names no button."
+    "note": "CLIPS.md §7.5, the clip maker's lane 2, piece 3: no caption track, so the line points at Transcribe with Whisper, which makes the link's words from its sound; with no AI helper the button's own pointer, under it, says what to install. State link-no-captions, home foldclips."
   },
   {
     "label": "Best clips is still looking at another video.",
@@ -8952,10 +8923,10 @@
     "match": "text",
     "home": "url",
     "needs": "link-no-captions-starting",
-    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 218,
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 103,
     "newHome": "Shelf tile URL",
-    "note": "Beside the greyed Listen to it while the helper has not answered."
+    "note": "Under Transcribe with Whisper's row for a link while the helper has not answered (WhisperWhy, transcribeWhy; it was beside M0's greyed Listen to it)."
   },
   {
     "label": "Repair ·",
@@ -9467,7 +9438,7 @@
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 93,
     "newHome": "Shelf tile URL",
-    "note": "The \"needs the AI helper\" pointer's title beside the greyed Listen to it (HelperPointer, §16.41)."
+    "note": "The \"needs the AI helper\" pointer's title under Transcribe with Whisper's row for a link (HelperPointer, §16.41)."
   },
   {
     "label": "Graphics",
@@ -10827,7 +10798,7 @@
     "note": "The Clips tab with the link's words and nothing analysed yet (piece 2; piece 1's empty line, moved to BestClips.tsx with Best clips' other words). Reworded in piece 4 (Analyse then sat beside Get transcript, the sketch's order) and again on 2026-11-27 evening, when the user moved Analyse to the end of Best clips' row of choices."
   },
   {
-    "label": "No words from a link yet. Paste a link in the URL tile and press Get transcript.",
+    "label": "No words from a link yet. Paste a link in the URL tile and press Get transcript or Transcribe with Whisper.",
     "match": "text",
     "home": "foldtranscript",
     "needs": "none",
@@ -11306,5 +11277,159 @@
     "line": 261,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "A file card's download step once Clip it placed its stretch: \"Download not needed: …\"."
+  },
+  {
+    "label": "Transcribe with Whisper makes its words from the sound.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-no-captions",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 128,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "Under \"This video has no captions\": the line pointing at the button in the row above (NO_CAPTIONS_WHISPER)."
+  },
+  {
+    "label": "Transcribe with Whisper",
+    "match": "text",
+    "home": "url",
+    "needs": "link-no-captions",
+    "count": 2,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 91,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "Count 2: the button in Get transcript's row for the link, greyed, and the line under the row naming it before the pointer to Settings (WhisperWhy)."
+  },
+  {
+    "label": "needs the AI helper — install it in Settings",
+    "match": "title",
+    "home": "url",
+    "needs": "link-no-captions",
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 93,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The greyed Transcribe with Whisper's title for a link while the AI helper cannot transcribe (transcribeWhy)."
+  },
+  {
+    "label": "Transcribe with Whisper",
+    "match": "text",
+    "home": "url",
+    "needs": "link-no-captions-helper",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 91,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The button for a link, pressable: the helper able to transcribe and the speech model on disk; no line under the row."
+  },
+  {
+    "label": "Download this video’s sound (about",
+    "match": "title",
+    "home": "url",
+    "needs": "link-no-captions-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 112,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The static head of whisperLinkTitle: the press is the download's consent, so the title says what is fetched (about SOUND_MB_PER_HOUR MB an hour, the whole video) before it is."
+  },
+  {
+    "label": "speech model chosen in Settings, listening for the project’s Listen for words. Nothing is downloaded before you press.",
+    "match": "title",
+    "home": "url",
+    "needs": "link-no-captions-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 112,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The static tail of whisperLinkTitle (the chosen model's name, small, medium or large-v3, is data before it)."
+  },
+  {
+    "label": "the AI helper is starting",
+    "match": "title",
+    "home": "url",
+    "needs": "link-no-captions-starting-title",
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 103,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "Transcribe with Whisper's title for a link while the helper has not answered (transcribeWhy): the same state as link-no-captions-starting, an alias recipe, since one state holds one row per label (the file-starting-line convention)."
+  },
+  {
+    "label": "Reading the link…",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-reading",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 117,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "A press for a link whose details Get transcript had not read: they are read first (the credit, chapters, heatmap), said as Get transcript says it. Held through the store."
+  },
+  {
+    "label": "Downloading the sound…",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-sound",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 118,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "Main's first stage, held at 40 % through the store (the per cent after it is data)."
+  },
+  {
+    "label": "Stop downloading and transcribing",
+    "match": "title",
+    "home": "url",
+    "needs": "link-listen-sound",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 121,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The X beside the running line (its aria-label is the same words, not rowed, as FOLDOUT_CLOSE's convention)."
+  },
+  {
+    "label": "Transcribing with Whisper…",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-words",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 119,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "Main's second stage, held at 25 % through the store."
+  },
+  {
+    "label": "Whisper could not transcribe this video.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-failed",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 123,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The last press for this link failed; the reason under it is its own words (data). Shown only while the press can be retried."
+  },
+  {
+    "label": "Whisper is still transcribing another link.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-elsewhere",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 125,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "A press for another link runs (one at a time): its line and X under this link's row."
+  },
+  {
+    "label": "Whisper is already transcribing another link. Stop it, or wait for it to finish.",
+    "match": "title",
+    "home": "url",
+    "needs": "link-listen-elsewhere",
+    "file": "src/shared/ingest/listen.ts",
+    "line": 43,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The greyed button's title while another link's press runs (LISTEN_BUSY, also main's refusal and the store's notice)."
+  },
+  {
+    "label": "Download this video’s sound again and transcribe it with the",
+    "match": "title",
+    "home": "url",
+    "needs": "link-heard",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 115,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The static head of whisperLinkAgainTitle: the link has words (here the speech model's), so a press downloads the sound again and replaces them."
   }
 ]

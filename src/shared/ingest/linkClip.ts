@@ -27,6 +27,15 @@ export interface TranscriptFrom {
    * word indices would point at other words.
    */
   keys: string[]
+  /**
+   * The words were made by the app's own speech model from the link's sound
+   * ("Transcribe with Whisper", the clip maker's lane 2, piece 3): there is
+   * no caption track to read again, so `keys` is empty and the words are the
+   * ones on screen while they are still the speech model's of this link
+   * (store `linkTranscript`). Absent for captions' words, whose `keys` are
+   * never empty.
+   */
+  bySpeechModel?: true
   /** What was downloaded, in the video's clock. */
   range: Range
   /** The words picked, by index into the link's transcript. */
@@ -143,7 +152,10 @@ export function checkLinkClip(raw: unknown): LinkClip | null {
   if (!isObject(raw) || !isObject(raw.transcriptFrom)) bad('words')
   const f = raw.transcriptFrom
   if (!isLinkKey(f.linkKey)) bad('link')
-  if (!Array.isArray(f.keys) || f.keys.length === 0 || f.keys.length > 4 || !f.keys.every((k) => typeof k === 'string' && isCaptionKey(k))) {
+  // Captions' words name one to four tracks; the speech model's name none, and say so.
+  if (f.bySpeechModel !== undefined && f.bySpeechModel !== true) bad('words')
+  const heard = f.bySpeechModel === true
+  if (heard ? !Array.isArray(f.keys) || f.keys.length !== 0 : !Array.isArray(f.keys) || f.keys.length === 0 || f.keys.length > 4 || !f.keys.every((k) => typeof k === 'string' && isCaptionKey(k))) {
     bad('caption tracks')
   }
   const range = f.range
@@ -193,6 +205,7 @@ export function checkLinkClip(raw: unknown): LinkClip | null {
     transcriptFrom: {
       linkKey: f.linkKey,
       keys: [...(f.keys as string[])],
+      ...(heard ? { bySpeechModel: true as const } : {}),
       range: { startMs: range.startMs as number, endMs: range.endMs as number },
       run: { from: run.from, to: run.to },
       headOffsetMs: f.headOffsetMs as number,

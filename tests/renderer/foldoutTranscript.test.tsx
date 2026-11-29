@@ -50,7 +50,7 @@ const { useEditor } = await import('../../src/renderer/src/store')
 const F = await import('../../src/renderer/src/components/Foldout')
 const { Foldout, FoldoutTranscript, FoldoutTranscriptFace, WordsSwitch } = F
 const LT = await import('../../src/renderer/src/components/tools/LinkTranscript')
-const { LinkWords } = LT
+const { LinkWords, NO_CAPTIONS_WHISPER } = LT
 /**
  * The link's transcript in the URL tile: since piece 4 of the clip maker's layout, three parts the tile
  * places apart (Get transcript in a row with Analyse, the status lines under it, the toggle beside Clips).
@@ -225,7 +225,9 @@ describe('the URL tile, once the link’s words are ready', () => {
     expect(at('language')).toContain('Choose the language')
     const none = at('none')
     expect(none).toContain('This video has no captions')
-    expect(none).toContain('Listen to it')
+    // It points at Transcribe with Whisper (piece 3); M0's greyed Listen to it is gone.
+    expect(none).toContain(NO_CAPTIONS_WHISPER)
+    expect(none).not.toContain('Listen to it')
     // Its chips are the tile's, and set the tile's From and To.
     const chips = hosts(createElement(LinkTranscript)).filter((h) => h.props['data-chapter'] !== undefined)
     expect(chips).toHaveLength(1)

@@ -1331,6 +1331,33 @@ async function linkWords(): Promise<Transcript> {
   return t
 }
 
+/**
+ * "Transcribe with Whisper" held for `url` (the talk's by default) at `stage`
+ * through the store, the talk's link in the box, the helper able to
+ * transcribe and the speech model on disk: what the stub passes through too
+ * fast to look at. Nothing is pressed and nothing is downloaded.
+ */
+async function linkListening(stage: 'meta' | 'sound' | 'words', progress: number | null = null, url: string = HARNESS_LINKS.talk): Promise<void> {
+  const link = parseLink(url)!
+  await youtube({ url: link.url })
+  fileCanTranscribe()
+  useEditor.setState({ linkListen: { linkKey: linkCacheKey(link), url: link.url, stage, progress } })
+}
+
+/**
+ * The talk's link with words the speech model made, as `transcribeLink`'s
+ * landing writes them: the talk's twelve made-up rows (fetched from the
+ * bridge's captions for their shape), the speech model's name, no track,
+ * `bySpeechModel`. The helper able to transcribe and the model on disk.
+ */
+async function linkHeard(): Promise<Transcript> {
+  const talk = await linkWords()
+  const heard: Transcript = { ...talk, model: 'harness speech model' }
+  fileCanTranscribe()
+  useEditor.setState((s) => (s.urlSource ? { urlSource: { ...s.urlSource, transcript: heard, tracks: [], bySpeechModel: true, run: null, anchorRow: null, clipped: false } } : {}))
+  return heard
+}
+
 /** The talk's link in the box with its fetch held at `status` — the states the stubs pass through too fast to look at. */
 async function linkAt(status: UrlSourceStatus, error: string | null = null): Promise<void> {
   const link = parseLink(HARNESS_LINKS.talk)!
@@ -2861,24 +2888,26 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     if (!editor().urlSource?.clipped) throw new Error('census: Clip it did not send the run')
     return {}
   },
-  /* a link with no caption track: the notice, Listen to it greyed, the chips setting From and To */
+  /* a link with no caption track: the notice pointing at Transcribe with Whisper, greyed with the pointer to Settings (the page's own helper fails), the chips setting From and To */
   'link-no-captions': async () => {
     await linkFetched(HARNESS_LINKS.noCaptions, 'none')
     return {}
   },
-  /* the same, with the AI helper up and the speech model on disk: Listen to it is still not built, and Best clips says it cannot listen yet */
+  /* the same, with the AI helper up and the speech model on disk: Transcribe with Whisper pressable, its title saying what it downloads; Best clips points at it */
   'link-no-captions-helper': async () => {
     editor().setHelperStatus(harnessReadyHelper())
     speechModelIs(true)
     await linkFetched(HARNESS_LINKS.noCaptions, 'none')
     return {}
   },
-  /* the same link before the AI helper has answered: "the AI helper is starting" beside Listen to it */
+  /* the same link before the AI helper has answered: "the AI helper is starting" under Transcribe with Whisper's row, and as its title */
   'link-no-captions-starting': async () => {
     editor().setHelperStatus(null)
     await linkFetched(HARNESS_LINKS.noCaptions, 'none')
     return {}
   },
+  /* the same state again, for Transcribe with Whisper's title (the line under its row is the same words) */
+  'link-no-captions-starting-title': async (env) => RECIPES['link-no-captions-starting'](env),
   /* details that name no language: the user chooses one */
   'link-no-language': async () => {
     await linkFetched(HARNESS_LINKS.noLanguage, 'language')
@@ -2886,6 +2915,48 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   'link-reading': async () => {
     await linkAt('meta')
+    return {}
+  },
+  /*
+   * "Transcribe with Whisper" for a link (the clip maker's lane 2, piece 3),
+   * each stage held through the store (the bridge's stub passes through them
+   * too fast to look at; __forgeTileFileCheck presses it through the stub):
+   * reading the details, the sound at 40 %, the words at 25 %, the failure,
+   * another link's press running.
+   */
+  'link-listen-reading': async () => {
+    await linkListening('meta')
+    return {}
+  },
+  'link-listen-sound': async () => {
+    await linkListening('sound', 0.4)
+    return {}
+  },
+  'link-listen-words': async () => {
+    await linkListening('words', 0.25)
+    return {}
+  },
+  'link-listen-failed': async () => {
+    const link = parseLink(HARNESS_LINKS.talk)!
+    await youtube({ url: link.url })
+    fileCanTranscribe()
+    useEditor.setState({ linkListenFailed: { linkKey: linkCacheKey(link), error: 'census: offline' } })
+    return {}
+  },
+  'link-listen-elsewhere': async () => {
+    await linkListening('words', 0.25, HARNESS_LINKS.noCaptions)
+    await youtube({ url: parseLink(HARNESS_LINKS.talk)!.url })
+    return {}
+  },
+  /* the words Whisper made for the talk's link landed (written through the store as its landing writes them): the button's title says a press replaces them */
+  'link-heard': async () => {
+    await linkHeard()
+    return {}
+  },
+  /* rows 3–6 of those words picked: Clip download, as for captions' words */
+  'link-heard-run': async () => {
+    editor().setUrlRun(runFromRows(await linkHeard(), 2, 5))
+    if (!editor().urlSource?.run) throw new Error('census: the run over the heard words was not picked')
     return {}
   },
   'link-fetching': async () => {

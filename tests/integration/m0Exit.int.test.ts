@@ -987,7 +987,7 @@ describe.skipIf(!ENABLED)('M0’s exit check on the user’s ten links (docs/CLI
       summary.push(row)
 
       if (!spec.captions) {
-        // No caption track of any kind: the app says so at once, with From, To and Listen to it — no language asked.
+        // No caption track of any kind: the app says so at once, with From, To and Transcribe with Whisper pointed at — no language asked.
         const first = { status: source.status, language: source.meta?.language ?? null, hasCaptions: source.meta?.hasCaptions ?? null }
         const fetchedFirst = asked.captions.has(source.url)
         /*
@@ -1008,7 +1008,8 @@ describe.skipIf(!ENABLED)('M0’s exit check on the user’s ten links (docs/CLI
           rangeToggle: opened.includes('Just a part of it') && !rangeWasOn,
           from: panel.includes('aria-label="From — minutes and seconds"'),
           to: panel.includes('aria-label="To — minutes and seconds"'),
-          listenGreyed: /<button type="button" disabled="" title="[^"]*"[^>]*>(?:(?!<\/button>).)*Listen to it<\/button>/.test(panel),
+          // Transcribe with Whisper (the clip maker's lane 2, piece 3) replaced M0's greyed Listen to it: greyed here with no AI helper.
+          whisperGreyed: /<button type="button" data-whisper=""[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Transcribe with Whisper<\/button>/.test(panel),
           needsHelper: panel.includes('needs the AI helper'),
           askedLanguage: opened.includes('Choose the language') || panel.includes('Choose the language')
         }
@@ -1041,8 +1042,8 @@ describe.skipIf(!ENABLED)('M0’s exit check on the user’s ten links (docs/CLI
         expect(first.hasCaptions, 'yt-dlp lists no caption track of either kind').toBe(false)
         expect(first.status, '"This video has no captions", at once').toBe('none')
         expect(fetchedFirst, 'nothing to fetch, so no caption fetch').toBe(false)
-        expect(shows, 'the URL tile: the notice, From and To (behind "Just a part of it"), Listen to it greyed without the helper, no language asked').toEqual({
-          noCaptions: true, rangeToggle: true, from: true, to: true, listenGreyed: true, needsHelper: true, askedLanguage: false
+        expect(shows, 'the URL tile: the notice, From and To (behind "Just a part of it"), Transcribe with Whisper greyed without the helper, no language asked').toEqual({
+          noCaptions: true, rangeToggle: true, from: true, to: true, whisperGreyed: true, needsHelper: true, askedLanguage: false
         })
         expect(source.tracks, 'no caption track in English either').toEqual([])
         expect(source.status, 'and still "This video has no captions"').toBe('none')

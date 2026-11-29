@@ -7,6 +7,7 @@ import { buildYtDlpArgs, captionKeys, outputStem, type IngestRequest, type LinkM
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { parseJson3, type CaptionFetch } from '@shared/ingest/captions'
 import type { LinkClip } from '@shared/ingest/linkClip'
+import { LISTEN_BUSY, listenRequest, type ListenProgress, type ListenStage } from '@shared/ingest/listen'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { helperCan } from '@shared/sidecar/helperCan'
 import type { Transcript } from '@shared/transcript'
@@ -1315,6 +1316,70 @@ async function harnessTranscribeFile(request: { assetId: string; path: string; i
   return { ...parseJson3(harnessJson3(), request.assetId, 'youtube-asr', 'en'), model: 'harness speech model' }
 }
 
+/**
+ * "Transcribe with Whisper" for a LINK (the clip maker's lane 2, piece 3),
+ * STUBBED as main's `ingest:listen` behaves, with nothing downloaded and no
+ * helper: refused as main refuses it (the helper unable to transcribe, the
+ * chosen speech model not on disk, another link's press running), then the
+ * two stages broadcast as main's are — the sound, then the words — and the
+ * harness talk's twelve made-up rows as the link's words, keyed and named as
+ * main's are (`url:<linkKey>`, the speech model's own name, never
+ * `youtube-…`). `hold` keeps it at its stage (`holdAt`) until it is cancelled
+ * or `hold` goes false; `fail` makes the next one fail at its words (then goes
+ * false). `asked` records each ask; `removed` counts the sound files main
+ * would have removed (one per ask that reached the sound, however it ended).
+ */
+export const harnessListen = {
+  stepMs: 30,
+  hold: false,
+  holdAt: 'sound' as ListenStage,
+  fail: false,
+  asked: [] as { url: string; initialPrompt?: string }[],
+  removed: 0
+}
+const listenListeners = new Set<(update: ListenProgress) => void>()
+const listenCancels = new Set<string>()
+let listenRunning: string | null = null
+
+async function harnessIngestListen(request: { url: string; initialPrompt?: string }): Promise<Transcript> {
+  const { link, initialPrompt } = listenRequest(request)
+  harnessListen.asked.push({ url: link.url, ...(initialPrompt ? { initialPrompt } : {}) })
+  const linkKey = linkCacheKey(link)
+  if (listenRunning !== null && listenRunning !== linkKey) throw new Error(LISTEN_BUSY)
+  // The gate, before anything is "downloaded".
+  const status = harnessHelper.status
+  if (!helperCan(status, SIDECAR_METHODS.transcribe)) throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+  const model = speechModelName(harnessSettings[SPEECH_MODEL_SETTING])
+  if (!harnessHelper.speechOnDisk[model]) throw new Error(SPEECH_MODEL_NOT_DOWNLOADED)
+  listenRunning = linkKey
+  listenCancels.delete(linkKey)
+  const tell = (stage: ListenStage, progress: number | null): void => {
+    for (const listener of listenListeners) listener({ linkKey, stage, progress })
+  }
+  try {
+    for (const stage of ['sound', 'words'] as const) {
+      for (let step = 0; step < 4; step++) {
+        tell(stage, step / 4)
+        await new Promise((r) => setTimeout(r, harnessListen.stepMs))
+        while (harnessListen.hold && harnessListen.holdAt === stage && !listenCancels.has(linkKey)) {
+          await new Promise((r) => setTimeout(r, harnessListen.stepMs))
+        }
+        if (listenCancels.has(linkKey)) throw new Error('Cancelled')
+        if (harnessListen.fail && stage === 'words' && step === 1) {
+          harnessListen.fail = false
+          throw new Error('harness: the speech model stopped')
+        }
+      }
+    }
+    return { ...parseJson3(harnessJson3(), `url:${linkKey}`, 'youtube-asr', 'en'), model: 'harness speech model' }
+  } finally {
+    // Main removes the sound however the press ends.
+    harnessListen.removed++
+    listenCancels.delete(linkKey)
+    if (listenRunning === linkKey) listenRunning = null
+  }
+}
+
 export function installHarnessBridge(): void {
   let sampleCount = 0
 
@@ -1588,6 +1653,16 @@ export function installHarnessBridge(): void {
     ingestMeta: async (url: string) => harnessMeta(url),
     ingestCaptions: async (url: string, language: string) => harnessCaptions(url, language),
     ingestCaptionTrack: async (linkKey: string, key: string) => harnessCaptionTrack(linkKey, key),
+    // "Transcribe with Whisper" for a link, stubbed (see `harnessListen`): nothing is downloaded here.
+    ingestListen: (request: { url: string; initialPrompt?: string }) => harnessIngestListen(request),
+    cancelListen: async (url: string) => {
+      const link = parseLink(url)
+      if (link) listenCancels.add(linkCacheKey(link))
+    },
+    onListenProgress: (cb: (update: ListenProgress) => void) => {
+      listenListeners.add(cb)
+      return () => listenListeners.delete(cb)
+    },
 
     // The reframe's job, stubbed (see `harnessReframe`): §4.9's shots and faces, broadcast like the app's.
     analyseSubjects: async (request: ReframeAnalyseRequest) => harnessAnalyse(request),

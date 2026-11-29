@@ -27,6 +27,7 @@ import type { IngestRequest, LinkMeta } from '@shared/ingest/args'
 import type { CaptionFetch } from '@shared/ingest/captions'
 import type { LinkClip } from '@shared/ingest/linkClip'
 import type { CollectResult } from '@shared/ingest/collect'
+import { LISTEN_CHANNELS, type ListenProgress } from '@shared/ingest/listen'
 import type {
   CompletionRequest,
   CompletionResult,
@@ -425,6 +426,24 @@ const api = {
     key: string
   ): Promise<{ key: string; kind: 'asr' | 'lines'; json: unknown }> =>
     ipcRenderer.invoke('ingest:captionTrack', { linkKey, key }),
+
+  /**
+   * "Transcribe with Whisper" for a link — ONLY from the owner's press of
+   * that button, which is the download's consent: main downloads the link's
+   * sound (the whole video, m4a), the AI helper transcribes it with the
+   * speech model chosen in Settings, and the sound is removed however it
+   * ends. The words come back in the link's own time. Progress comes on
+   * `onListenProgress`. Channels: shared/ingest/listen.ts LISTEN_CHANNELS.
+   */
+  ingestListen: (request: { url: string; initialPrompt?: string }): Promise<Transcript> =>
+    ipcRenderer.invoke(LISTEN_CHANNELS.listen, request),
+  /** Its X: stops that link's press at whichever stage it is in; the press's own call rejects "Cancelled". */
+  cancelListen: (url: string): Promise<void> => ipcRenderer.invoke(LISTEN_CHANNELS.cancel, { url }),
+  onListenProgress: (cb: (update: ListenProgress) => void): (() => void) => {
+    const listener = (_e: unknown, update: ListenProgress): void => cb(update)
+    ipcRenderer.on(LISTEN_CHANNELS.progress, listener)
+    return () => ipcRenderer.removeListener(LISTEN_CHANNELS.progress, listener)
+  },
 
   /* ------------------------------------------------- the reframe (§4.7) */
 

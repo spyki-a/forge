@@ -43,7 +43,10 @@ import { lit } from './ui/lit'
  * The box then shows the file's name, read-only, with a small button back to
  * a link (`SourceFileBox`); Download, the kinds row, Just a part of it and
  * Get transcript are not drawn (there is nothing to download), Transcribe
- * with Whisper is, and Best clips is drawn as for a link.
+ * with Whisper is, and Best clips is drawn as for a link. For a link,
+ * Transcribe with Whisper is drawn after Get transcript too (piece 3): it
+ * downloads the link's sound only, on the owner's press, and makes the
+ * link's words from it with the speech model chosen in Settings.
  *
  * Get transcript (sheets 25–26, docs/CLIPS.md §3b) was `LinkTranscript`'s: rows
  * of the link's words, a run picked from them, and Clip it — its button
@@ -376,10 +379,12 @@ export function IngestPanel(): ReactNode {
   const speechKnown = useEditor((s) => s.speechModel !== null)
   const refreshSpeechModel = useEditor((s) => s.refreshSpeechModel)
 
-  // Is the speech model on disk? Asked once a file is the source and the helper can transcribe; never downloads.
+  // Is the speech model on disk? Asked once a file or a link is the source and the helper can transcribe
+  // (Transcribe with Whisper's gate); never downloads.
+  const linked = parseLink(ingest.url) !== null
   useEffect(() => {
-    if (file && canTranscribe && !speechKnown) void refreshSpeechModel()
-  }, [file, canTranscribe, speechKnown, refreshSpeechModel])
+    if ((file || linked) && canTranscribe && !speechKnown) void refreshSpeechModel()
+  }, [file, linked, canTranscribe, speechKnown, refreshSpeechModel])
 
   const [tool, setTool] = useState<{ ready: boolean; reason: string | null } | null>(null)
 
