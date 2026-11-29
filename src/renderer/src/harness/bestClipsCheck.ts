@@ -927,7 +927,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     }
     editor().closeFoldout()
     editor().setIngest({ url: HARNESS_LINKS.talk, useRange: false, busy: false })
-    useEditor.setState({ urlSource: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
+    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
     const talk = async (): Promise<void> => {
       useEditor.setState({ urlSource: null, bestClips: initialBestClips() })
       await editor().getTranscript()

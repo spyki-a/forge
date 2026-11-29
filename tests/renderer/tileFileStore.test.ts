@@ -405,3 +405,163 @@ describe('Best clips on your own video (design 9)', () => {
     expect(store.urlSourceFor(state())?.transcript).toBe(words)
   })
 })
+
+/*
+ * The seams between the two sources (the critics of piece 2): what one source
+ * leaves behind must not hold or hide the other's.
+ */
+describe('the seams between a link and your own video', () => {
+  const SECOND_PATH = '/media/second take.mp4'
+
+  async function cardsOfChosen(path: string): Promise<BestClipCard[]> {
+    pickAnswer = [path]
+    await state().chooseSourceFile()
+    helperReady()
+    expect(await state().transcribeSourceFile()).toBe('done')
+    await state().analyseBestClips()
+    const cards = state().bestClips.last?.result.cards ?? []
+    expect(state().bestClips.last?.linkKey).toBe(fileSourceKey(fileId()))
+    expect(cards.length).toBeGreaterThan(0)
+    return cards
+  }
+
+  it('a card’s open question closes when the source changes (the way back, or Choose), so the new source’s cards can be pressed', async () => {
+    const a = await cardsOfChosen(TALK_PATH)
+    const aId = fileId()
+    state().placeAssetRange(aId, 0, 4000)
+    await state().clipItFromCard(a[0])
+    expect(state().bestClipsQuestion?.linkKey).toBe(fileSourceKey(aId))
+    state().leaveSourceFile()
+    expect(state().bestClipsQuestion).toBeNull()
+
+    const b = await cardsOfChosen(SECOND_PATH)
+    const bId = fileId()
+    expect(bId).not.toBe(aId)
+    await state().clipItFromCard(b[0])
+    // B's own card asks (the edit is 16:9 with a clip on it), and 'add' places it.
+    expect(state().bestClipsQuestion?.linkKey).toBe(fileSourceKey(bId))
+    await state().answerBestClipsQuestion('add')
+    expect(state().project.clips.filter((c) => c.assetId === bId && !c.graphic)).toHaveLength(1)
+
+    // Choose (here straight over the file, as the store allows) closes an open question too.
+    await state().clipItFromCard(b[1])
+    expect(state().bestClipsQuestion?.linkKey).toBe(fileSourceKey(bId))
+    pickAnswer = [TALK_PATH]
+    await state().chooseSourceFile()
+    expect(state().tileFile?.assetId).toBe(aId)
+    expect(state().bestClipsQuestion).toBeNull()
+  })
+
+  it('a link’s words, run and Best clips result survive Choose → the way back → the link pasted again; Choose turns Just a part of it off', async () => {
+    state().setIngest({ url: harness.HARNESS_LINKS.talk })
+    await state().getTranscript()
+    state().setUrlRun(runFromRows(state().urlSource!.transcript!, 2, 4))
+    await state().analyseBestClips()
+    const link = state().urlSource
+    const last = state().bestClips.last
+    expect(link?.run).not.toBeNull()
+    expect(last?.linkKey).toBe(link?.linkKey)
+    state().setIngest({ useRange: true })
+
+    await state().chooseSourceFile()
+    expect(state().ingest).toMatchObject({ url: '', useRange: false })
+    state().leaveSourceFile()
+    state().setIngest({ url: harness.HARNESS_LINKS.talk })
+    expect(state().urlSource).toBe(link)
+    expect(view()).toBe(link)
+    expect(view()?.run).toEqual(link?.run)
+    expect(state().bestClips.last).toBe(last)
+  })
+
+  it('a card of your own video is not held by a link’s download being asked for (Clip it, and the question’s answer)', async () => {
+    const cards = await cardsOfChosen(TALK_PATH)
+    const id = fileId()
+    editor.setState((s) => ({ ingest: { ...s.ingest, busy: true } }))
+    // Empty timeline: placed at once.
+    await state().clipItFromCard(cards[0])
+    expect(state().project.clips.filter((c) => c.assetId === id && !c.graphic)).toHaveLength(1)
+    // Clips on it, the edit now 9:16: choose 16:9 so the next card asks, then answer it while the download is still asked for.
+    state().setBestClipsSize('16:9')
+    await state().clipItFromCard(cards[1])
+    expect(state().bestClipsQuestion?.card.windowId).toBe(cards[1].windowId)
+    await state().answerBestClipsQuestion('add')
+    expect(state().bestClipsQuestion).toBeNull()
+    expect(state().project.clips.filter((c) => c.assetId === id && !c.graphic)).toHaveLength(2)
+  })
+
+  it('an Analyse in flight on your own video shows nothing when its file left the project before the answer', async () => {
+    await chosenWithWords()
+    let release: () => void = () => undefined
+    const held = new Promise<void>((r) => (release = r))
+    const status = bridge.directorStatus
+    Object.assign(bridge, { directorStatus: async () => (await held, (status as () => Promise<unknown>)()) })
+    const running = state().analyseBestClips()
+    await until('the Analyse to start', () => state().bestClips.running !== null)
+    state().removeAsset(fileId())
+    expect(state().tileFile).toBeNull()
+    release()
+    await running
+    expect(state().bestClips.last).toBeNull()
+  })
+
+  it('a picture or a silent video already in the project is refused through Choose too, with no undo step', async () => {
+    await state().importAssets([PHOTO_PATH, SILENT_PATH])
+    expect(state().project.assets).toHaveLength(2)
+    const depth = state().past.length
+    pickAnswer = [PHOTO_PATH]
+    await state().chooseSourceFile()
+    expect(state().tileFile).toBeNull()
+    expect(state().notices.map((n) => n.text)).toContain(CHOOSE_NOT_A_PICTURE)
+    pickAnswer = [SILENT_PATH]
+    await state().chooseSourceFile()
+    expect(state().tileFile).toBeNull()
+    expect(state().notices.map((n) => n.text)).toContain(CHOOSE_NO_SOUND)
+    expect(state().past.length).toBe(depth)
+    expect(state().project.assets).toHaveLength(2)
+  })
+
+  it('an undo of Clip it takes the clip off and Clip it is offered again (not "It is on the timeline")', async () => {
+    const id = await chosenWithWords()
+    state().setUrlRun(runFromRows(view()!.transcript!, 2, 4))
+    state().clipItFromFile()
+    expect(view()?.clipped).toBe(true)
+    state().undo()
+    expect(state().project.clips.filter((c) => c.assetId === id)).toHaveLength(0)
+    expect(view()?.run).not.toBeNull()
+    expect(view()?.clipped).toBe(false)
+    state().clipItFromFile()
+    expect(state().project.clips.filter((c) => c.assetId === id)).toHaveLength(1)
+    expect(view()?.clipped).toBe(true)
+  })
+
+  it('"Start a new project" carries the file loose (no folder, no path relative to the old project), even when the way back was pressed during the Save dialog', async () => {
+    const cards = await cardsOfChosen(TALK_PATH)
+    const id = fileId()
+    editor.setState((s) => ({
+      project: { ...s.project, assets: s.project.assets.map((a) => (a.id === id ? { ...a, folder: 'Day one', relativeTo: 'media/talk recording.mp4' } : a)) }
+    }))
+    state().placeAssetRange(id, 0, 4000)
+    await state().clipItFromCard(cards[0])
+    expect(state().bestClipsQuestion).not.toBeNull()
+    let release: ((path: string) => void) | null = null
+    Object.assign(bridge, { saveProject: () => new Promise<string>((r) => (release = r)) })
+    const answering = state().answerBestClipsQuestion('new')
+    await until('the Save dialog', () => release !== null)
+    // The way back while the dialog is up: the answer is being carried out, so the question stays.
+    state().leaveSourceFile()
+    expect(state().bestClipsQuestion).not.toBeNull()
+    ;(release as unknown as (path: string) => void)('/projects/saved.forge')
+    await answering
+    const carried = state().project.assets.find((a) => a.id === id)
+    expect(carried).toBeDefined()
+    expect(carried && 'folder' in carried).toBe(false)
+    expect(carried && 'relativeTo' in carried).toBe(false)
+    // Placed in the new project, and the tile stays on the link box it was sent back to.
+    const placed = state().project.clips.filter((c) => c.assetId === id && !c.graphic)
+    expect(placed).toHaveLength(1)
+    expect(state().tileFile).toBeNull()
+    expect(stepOf(recordOfCard(cards[0])!, 'download')).toMatchObject({ state: 'done', text: STEP_TEXT.notNeeded })
+  })
+
+  const recordOfCard = (card: BestClipCard): CardClipRecord | undefined => Object.values(state().bestClipsClipped).find((r) => r.windowId === card.windowId)
+})

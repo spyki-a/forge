@@ -320,7 +320,7 @@ export async function runClipItCheck(): Promise<ClipItReport> {
       offer: { supported: true, kind: 'install', bytes: THIS_PACK.bytes, bytesOnDisk: THIS_PACK.bytesOnDisk, hosts: THIS_PACK.hosts }
     })
     editor().setIngest({ url: HARNESS_LINKS.talk, useRange: false, busy: false })
-    useEditor.setState({ urlSource: null })
+    useEditor.setState({ urlSource: null, tileFile: null })
     // Shut, so step 1 sees the words arriving open it.
     editor().closeFoldout()
     await frames()

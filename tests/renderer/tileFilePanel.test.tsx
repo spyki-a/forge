@@ -7,9 +7,10 @@ import { runFromRows } from '@shared/ingest/wordRun'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { NEEDS_SPEECH_MODEL } from '@shared/asr/speechModel'
-import { CLIP_IT_CARD, CLIP_IT_CARD_FILE_TITLE, CLIP_IT_CARD_TITLE } from '@shared/bestclips/cardClip'
+import { CLIP_IT_CARD, CLIP_IT_CARD_FILE_TITLE, CLIP_IT_CARD_TITLE, cardKey } from '@shared/bestclips/cardClip'
 import { BEST_CLIPS_NEEDS_TRANSCRIPT, BEST_CLIPS_NEEDS_WHISPER } from '@shared/bestclips/session'
 import { fileSourceKey } from '@shared/tileSource'
+import { linkCacheKey, parseLink } from '@shared/ingest/url'
 
 /*
  * The URL tile and the fold-out with the person's OWN video as the source
@@ -225,6 +226,21 @@ describe('Transcribe with Whisper (design 7), gated as every transcription is', 
     answer = 'done'
     await press()
     expect(state().foldout).toMatchObject({ open: true, tab: 'transcript', words: 'link' })
+
+    // Pressed for the file, ended after the way back to a link that has words: the panel is not opened on the link's.
+    state().closeFoldout()
+    const url = 'https://www.youtube.com/watch?v=madeupvid01'
+    useEditor.setState((s) => ({
+      ingest: { ...s.ingest, url },
+      urlSource: { linkKey: linkCacheKey(parseLink(url)!), url, meta: null, fetchedAt: null, transcript: words(), tracks: [{ key: 'en', kind: 'manual' }], language: 'en', status: 'ready', error: null, run: null, anchorRow: null, clipped: false } as never,
+      transcribeSourceFile: async () => {
+        useEditor.setState({ tileFile: null })
+        return 'done' as never
+      }
+    }))
+    await press()
+    expect(state().tileFile).toBeNull()
+    expect(state().foldout.open).toBe(false)
   })
 
   it('while it runs: the running line with its per cent and a Stop that cancels this file; after a failure, the failure line', () => {
@@ -240,8 +256,11 @@ describe('Transcribe with Whisper (design 7), gated as every transcription is', 
     expect(cancelled).toEqual([ASSET.id])
     expect(named(LT.TranscribeWithWhisper, LT.WHISPER_BUTTON)!.props.disabled).toBe(true)
 
-    useEditor.setState({ transcribing: {}, tileFile: { ...state().tileFile!, failed: true } })
+    useEditor.setState({ transcribing: {}, tileFile: { ...state().tileFile!, failed: true }, speechModel: { present: true, bytes: 1, label: 'x', host: 'x', model: 'small' } as never })
     expect(html(LT.FileWordsStatus)).toContain(LT.WHISPER_FAILED)
+    // The speech model gone since (a failure can take it): no "try again" beside a greyed button; the sized press says what is missing.
+    useEditor.setState({ speechModel: null })
+    expect(html(LT.FileWordsStatus)).not.toContain(LT.WHISPER_FAILED)
   })
 })
 
@@ -301,5 +320,13 @@ describe('Best clips on your own video (design 9)', () => {
     const clip = named(BestClipsCards, CLIP_IT_CARD)!
     expect(clip.props.title).toBe(CLIP_IT_CARD_FILE_TITLE)
     expect(clip.props.title).not.toBe(CLIP_IT_CARD_TITLE)
+
+    // A link's download being asked for does not hold a card of your own video: Clip it pressable, the question's answers too.
+    useEditor.setState((s) => ({ ingest: { ...s.ingest, busy: true } }))
+    expect(named(BestClipsCards, CLIP_IT_CARD)!.props.disabled).toBe(false)
+    useEditor.setState({ bestClipsQuestion: { key: cardKey(fileSourceKey(ASSET.id), card), card, linkKey: fileSourceKey(ASSET.id), transcript: t } })
+    const choices = hosts(createElement(BestClipsCards)).filter((h) => h.props['data-best-choice'] === 'new' || h.props['data-best-choice'] === 'add')
+    expect(choices).toHaveLength(2)
+    expect(choices.every((c) => c.props.disabled === false)).toBe(true)
   })
 })

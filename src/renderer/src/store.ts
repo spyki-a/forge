@@ -63,7 +63,8 @@ import {
   makeFolder as makeProjectFolder,
   moveToFolder,
   removeFolder as removeProjectFolder,
-  renameFolder as renameProjectFolder
+  renameFolder as renameProjectFolder,
+  withoutFolder
 } from '@shared/edit/folders'
 import { droppedNotices } from '@shared/dropped'
 import { footageOf } from '@shared/graphics/sound'
@@ -507,6 +508,8 @@ export interface TileFile {
   anchorRow: number | null
   /** Clip it placed this run; Add another clip (or a new pick) clears it. */
   clipped: boolean
+  /** The clip Clip it placed: "It is on the timeline" only while it is (an undo takes it off). */
+  clipId?: string | null
   /** The last "Transcribe with Whisper" of this file failed (its own words were a notice); a new press clears it. */
   failed: boolean
 }
@@ -570,7 +573,7 @@ export interface TileSourceState {
   urlSource: UrlSource | null
   ingest: { url: string }
   tileFile: TileFile | null
-  project: Pick<Project, 'assets' | 'transcripts'>
+  project: Pick<Project, 'assets' | 'transcripts' | 'clips'>
 }
 
 /**
@@ -580,7 +583,7 @@ export interface TileSourceState {
  * 'none' with none yet (a reader that says "no captions" for 'none' checks
  * `file` first: a file has no captions to have).
  */
-export function fileSourceView(file: TileFile, project: Pick<Project, 'assets' | 'transcripts'>): UrlSource | null {
+export function fileSourceView(file: TileFile, project: Pick<Project, 'assets' | 'transcripts' | 'clips'>): UrlSource | null {
   const asset = project.assets.find((a) => a.id === file.assetId)
   if (!asset) return null
   const t = project.transcripts[asset.id] ?? null
@@ -599,7 +602,8 @@ export function fileSourceView(file: TileFile, project: Pick<Project, 'assets' |
     error: null,
     run: picked ? file.run : null,
     anchorRow: picked ? file.anchorRow : null,
-    clipped: picked ? file.clipped : false,
+    // Placed, and still on the timeline: an undo of Clip it offers Clip it again.
+    clipped: picked && file.clipped && (file.clipId == null || project.clips.some((c) => c.id === file.clipId)),
     file: { assetId: asset.id, name: asset.name, kind: asset.kind }
   }
 }
@@ -2527,18 +2531,21 @@ export const useEditor = create<EditorState>((set, get) => ({
          * source. New Project clears the source; this is not that menu's
          * New Project but the card's, whose clip is of that file.
          */
-        const carried = source.file ? get().project.assets.find((a) => a.id === source.file?.assetId) : undefined
-        const carriedWords = carried ? get().project.transcripts[carried.id] : undefined
-        const carriedFile = get().tileFile
+        const found = source.file ? get().project.assets.find((a) => a.id === source.file?.assetId) : undefined
+        const carriedWords = found ? get().project.transcripts[found.id] : undefined
+        // Whatever the tile holds now (the way back may have been pressed during the Save dialog): the clip still needs its file.
+        const carriedFile = found && get().tileFile?.assetId === found.id ? get().tileFile : null
         get().newProject({ name: NEW_PROJECT_DEFAULT.name, aspect: plan.size, fps: get().project.settings.fps })
-        if (carried && carriedFile) {
+        if (found) {
+          // Loose in the new project (it has no folders), and with no path relative to the old project's folder.
+          const { relativeTo: _old, ...carried } = withoutFolder(found)
           set((s) => ({
             project: {
               ...s.project,
               assets: [...s.project.assets, carried],
               transcripts: carriedWords ? { ...s.project.transcripts, [carried.id]: carriedWords } : s.project.transcripts
             },
-            tileFile: { ...carriedFile, run: null, anchorRow: null, clipped: false, words: null }
+            ...(carriedFile ? { tileFile: { ...carriedFile, run: null, anchorRow: null, clipped: false, clipId: null, words: null } } : {})
           }))
         }
       }
@@ -2718,11 +2725,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((s) => ({
       tileFile: { assetId: chosen.id, words: null, run: null, anchorRow: null, clipped: false, failed: false },
       // The box holds the file's name now; the link it held comes back with its words when pasted again.
-      ingest: { ...s.ingest, url: '', useRange: false }
+      ingest: { ...s.ingest, url: '', useRange: false },
+      // Another source's cards are shown now: an open question about the old one's card would grey them all with nothing to answer.
+      ...(answeringQuestion ? {} : { bestClipsQuestion: null })
     }))
   },
 
-  leaveSourceFile: () => set((s) => (s.tileFile ? { tileFile: null } : {})),
+  leaveSourceFile: () => set((s) => (s.tileFile ? { tileFile: null, ...(answeringQuestion ? {} : { bestClipsQuestion: null }) } : {})),
 
   transcribeSourceFile: async () => {
     const file = get().tileFile
@@ -2747,7 +2756,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const assetId = view.file.assetId
-    set((now) => (now.tileFile && now.tileFile.assetId === assetId ? { tileFile: { ...now.tileFile, clipped: true } } : {}))
+    set((now) => (now.tileFile && now.tileFile.assetId === assetId ? { tileFile: { ...now.tileFile, clipped: true, clipId: placed } } : {}))
   },
 
   clipRun: null,

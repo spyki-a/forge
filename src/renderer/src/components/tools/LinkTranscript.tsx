@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { AudioLines, Ear, FileText, Loader2, PanelLeftClose, PanelLeftOpen, Plus, Scissors, X } from 'lucide-react'
 import { foldoutShowsWords } from '@shared/foldout'
 import { clipSelected, linkSourceFor, sourceIsFile, useEditor, urlSourceFor, wordsShown, type UrlSource } from '../../store'
-import { parseLink } from '@shared/ingest/url'
+import { linkCacheKey, parseLink } from '@shared/ingest/url'
+import { fileSourceKey } from '@shared/tileSource'
 import { formatMark } from '@shared/ingest/section'
 import { runOfChapter, runRange } from '@shared/ingest/wordRun'
 import type { LinkChapter } from '@shared/ingest/args'
@@ -318,8 +319,29 @@ export function LinkWords(): ReactNode {
  * lists share it with no hook of their own; `getTranscript` is left as it was.
  */
 async function fetchWords(language?: string): Promise<void> {
+  const pressedFor = tileSourceKey()
   await useEditor.getState().getTranscript(language)
-  if (wordsShown(useEditor.getState())) useEditor.getState().openFoldout('transcript', 'link')
+  openOnArrival(pressedFor)
+}
+
+/** The tile's source right now, by key: the file chosen, else the link in the box (null with neither). */
+function tileSourceKey(): string | null {
+  const s = useEditor.getState()
+  if (s.tileFile) return fileSourceKey(s.tileFile.assetId)
+  const link = parseLink(s.ingest.url)
+  return link ? linkCacheKey(link) : null
+}
+
+/**
+ * The words that arrived unfold beside the picture, but only while the tile's
+ * source is still the one the press was for: a Get transcript that ends after
+ * Choose, or a Whisper press that ends after the way back to a link, would
+ * otherwise open the panel on the other source's words.
+ */
+function openOnArrival(pressedFor: string | null): void {
+  if (pressedFor !== null && tileSourceKey() === pressedFor && wordsShown(useEditor.getState())) {
+    useEditor.getState().openFoldout('transcript', 'link')
+  }
 }
 
 /**
@@ -435,8 +457,9 @@ function chosenModel(choice: string | null, model: { model?: unknown } | null): 
  * a press that failed or was stopped leaves the panel as it was.
  */
 async function transcribeAndShow(transcribe: () => Promise<string>): Promise<void> {
+  const pressedFor = tileSourceKey()
   const outcome = await transcribe()
-  if (outcome === 'done' && wordsShown(useEditor.getState())) useEditor.getState().openFoldout('transcript', 'link')
+  if (outcome === 'done') openOnArrival(pressedFor)
 }
 
 /**
@@ -519,7 +542,8 @@ export function FileWordsStatus(): ReactNode {
         </div>
       ) : (
         <>
-          {file.failed && (
+          {/* "Try again" only while it can be: with the helper or the speech model gone, the lines below say what is missing. */}
+          {file.failed && gate === 'ready' && (
             <p data-whisper-failed="" className="mt-1.5 text-[10.5px] leading-snug text-amber-800">
               {WHISPER_FAILED}
             </p>
