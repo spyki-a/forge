@@ -172,6 +172,38 @@ describe('Analyse', () => {
     expect(state().bestClips.last!.result.targetMs).toBe(120_000)
   })
 
+  it('at the count picked: the model is asked for that many, the result kept for that count (lane 2)', async () => {
+    status = READY
+    complete = async (r) => answerFor(r, 10)
+    state().setBestClipsPicks(2)
+    await state().analyseBestClips()
+    const schema = asks[0].schema as { properties: { picks: { minItems: number; maxItems: number } } }
+    // MUTATION (analyseBestClips not passing the count to bestClips): fails this toEqual (3 asked).
+    expect([schema.properties.picks.minItems, schema.properties.picks.maxItems]).toEqual([2, 2])
+    expect(state().bestClips.last!.picks).toBe(2)
+    expect(state().bestClips.last!.result.cards).toHaveLength(2)
+    // An unknown count is ignored, and a count changed clears the cards.
+    state().setBestClipsPicks(11)
+    expect(state().bestClips.picks).toBe(2)
+    expect(state().bestClips.last).not.toBeNull()
+    state().setBestClipsPicks(1)
+    expect(state().bestClips.last).toBeNull()
+  })
+
+  it('drops an answer that arrives after the count changed', async () => {
+    status = READY
+    const answer = held<CompletionResult>()
+    complete = () => answer.promise
+    const first = state().analyseBestClips()
+    await asked(1)
+    state().setBestClipsPicks(4)
+    answer.resolve(answerFor(asks[0]))
+    await first
+    // MUTATION (the store's arrival check not reading the count, `picks: asked.picks` in the now object): fails this toBeNull.
+    expect(state().bestClips.last).toBeNull()
+    expect(state().bestClips.running).toBeNull()
+  })
+
   it('with no words yet starts nothing and asks nothing', async () => {
     onLink(URL_A, null)
     let looked = 0

@@ -293,6 +293,7 @@ import {
   initialBestClips,
   modelReady,
   withLength,
+  withPicks,
   type BestClipsAsked,
   type BestClipsState
 } from '@shared/bestclips/session'
@@ -309,7 +310,7 @@ import {
   cardRun,
   graphicsMayStart,
   graphicsResultText,
-  isPortrait,
+  narrowerThan,
   newCardRecord,
   NOT_SAVED_NOTE,
   notLanded,
@@ -1112,6 +1113,15 @@ interface EditorState {
   bestClips: BestClipsState
   /** Pick a length (1, 2, 3 or 4 min); a different one clears the cards. */
   setBestClipsLength: (targetMs: number) => void
+  /** Pick how many clips to find (1 to 10, `validPicks`); a different count clears the cards, as a length does. */
+  setBestClipsPicks: (picks: number) => void
+  /**
+   * The "How many" list's Custom box, while it is open: the text typed so far
+   * (refused in place until it is a whole number from 1 to 10), or null when
+   * the box is not open. Session state; never in the project.
+   */
+  bestClipsPicksText: string | null
+  setBestClipsPicksText: (text: string | null) => void
   /**
    * Analyse: the link's transcript, already fetched, through `bestClips` —
    * the model when one would answer, else the talk's own signals. Downloads
@@ -1120,12 +1130,14 @@ interface EditorState {
    */
   analyseBestClips: () => Promise<void>
   /**
-   * "Make it vertical" (§7.5 step 0): on, Clip it from a card makes a 9:16
-   * short (an empty timeline's project set to 9:16, else the question); off,
-   * the clip is added as it is. Session state, on by default.
+   * The size each card's clip is made (§7.5 step 0, Best clips' "Size" chip):
+   * 16:9, 9:16 or 1:1. An empty timeline's project is set to it; a project
+   * already that shape takes the clip with nothing asked; another shape with
+   * clips on it asks first (`cardClipPlan`). Session state, 9:16 by default
+   * (what "Make it vertical" on was); never in the project or a saved look.
    */
-  bestClipsVertical: boolean
-  setBestClipsVertical: (on: boolean) => void
+  bestClipsSize: AspectKey
+  setBestClipsSize: (size: AspectKey) => void
   /** The question step 0 asks when the timeline already has clips; null when none is open. One at a time. */
   bestClipsQuestion: BestClipsQuestion | null
   /** What Clip it did for each card, by `cardKey` (the link and the stretch): shared/bestclips/cardClip.ts. Session state. */
@@ -1134,10 +1146,10 @@ interface EditorState {
    * Clip it on a card (§7.5 steps 0 to 5): the card's window as the run, then
    * M0's path (`startIngest`, exact), then — once the clip lands — follow the
    * subject, captions and graphics, each its own undo step. Asks first when
-   * the timeline already has clips and Make it vertical is on.
+   * the timeline already has clips and the project is not the size chosen.
    */
   clipItFromCard: (card: BestClipCard) => Promise<void>
-  /** The question's answer: a new 9:16 project (this one saved first), add to this one, or null to close it. */
+  /** The question's answer: a new project of the size chosen (this one saved first), add to this one, or null to close it. */
   answerBestClipsQuestion: (choice: CardClipChoice | null) => Promise<void>
 
   /** The Transcript tile's pick of a clip's words (§3b.6). */
@@ -2201,6 +2213,11 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   setBestClipsLength: (targetMs) => set((s) => ({ bestClips: withLength(s.bestClips, targetMs) })),
 
+  setBestClipsPicks: (picks) => set((s) => ({ bestClips: withPicks(s.bestClips, picks) })),
+
+  bestClipsPicksText: null,
+  setBestClipsPicksText: (bestClipsPicksText) => set({ bestClipsPicksText }),
+
   analyseBestClips: async () => {
     const { notify } = get()
     const source = urlSourceFor(get())
@@ -2211,7 +2228,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     // No words yet: the panel says to press Get transcript; nothing is fetched here.
     if (refusal !== null || !source || !source.transcript) return
-    const asked: BestClipsAsked = { linkKey: source.linkKey, targetMs: get().bestClips.targetMs, transcript: source.transcript }
+    const asked: BestClipsAsked = { linkKey: source.linkKey, targetMs: get().bestClips.targetMs, picks: get().bestClips.picks, transcript: source.transcript }
     set((s) => ({ bestClips: { ...s.bestClips, running: asked } }))
     try {
       /*
@@ -2253,10 +2270,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         : ready
           ? bestClipsAskOver((request) => window.forge.directorComplete(request))
           : undefined
-      const result = await bestClips(asked.transcript, source.meta, asked.targetMs, ask, { timeoutMs: Math.max(1, deadline - Date.now()) })
-      // Kept only while it is still about the store's link, length and words.
+      const result = await bestClips(asked.transcript, source.meta, asked.targetMs, ask, { timeoutMs: Math.max(1, deadline - Date.now()), picks: asked.picks })
+      // Kept only while it is still about the store's link, length, count and words.
       const now = get().urlSource
-      if (!bestClipsBelongs(asked, now ? { linkKey: now.linkKey, transcript: now.transcript, targetMs: get().bestClips.targetMs } : null)) return
+      const { targetMs, picks } = get().bestClips
+      if (!bestClipsBelongs(asked, now ? { linkKey: now.linkKey, transcript: now.transcript, targetMs, picks } : null)) return
       set((s) => ({ bestClips: { ...s.bestClips, last: { ...asked, result } } }))
     } catch {
       // Never the error's text: it could name a server or carry a key.
@@ -2266,8 +2284,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  bestClipsVertical: true,
-  setBestClipsVertical: (bestClipsVertical) => set({ bestClipsVertical }),
+  bestClipsSize: '9:16',
+  setBestClipsSize: (size) => {
+    if (size in ASPECTS) set({ bestClipsSize: size })
+  },
   bestClipsQuestion: null,
   bestClipsClipped: {},
 
@@ -2289,7 +2309,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     if (get().ingest.busy) return
     const pendingHere = cardDownloadsIn(get().bestClipsClipped, get().project.id ?? null)
-    const plan = cardClipPlan(get().project, get().bestClipsVertical, null, pendingHere)
+    const plan = cardClipPlan(get().project, get().bestClipsSize, null, pendingHere)
     if (plan.kind === 'ask') {
       set({ bestClipsQuestion: { key, card, linkKey: source.linkKey, transcript: source.transcript } })
       return
@@ -2315,7 +2335,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const pendingHere = cardDownloadsIn(get().bestClipsClipped, get().project.id ?? null)
-    const plan = cardClipPlan(get().project, get().bestClipsVertical, choice, pendingHere)
+    const plan = cardClipPlan(get().project, get().bestClipsSize, choice, pendingHere)
     if (plan.kind !== 'go') return
     answeringQuestion = true
     try {
@@ -2353,7 +2373,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
         // The question may have been closed, or the cards changed, while the Save dialog was up.
         if (get().bestClipsQuestion !== question) return
-        get().newProject({ name: NEW_PROJECT_DEFAULT.name, aspect: '9:16', fps: get().project.settings.fps })
+        get().newProject({ name: NEW_PROJECT_DEFAULT.name, aspect: plan.size, fps: get().project.settings.fps })
       }
       set({ bestClipsQuestion: null })
       if (!cardClippable(get().bestClipsClipped[question.key], get().project.clips)) return
@@ -8016,7 +8036,7 @@ function cardClip(chain: CardChain): Clip | null {
 }
 
 /**
- * Step 3: follow the subject, when the canvas is portrait, the AI helper is
+ * Step 3: follow the subject, when the canvas is narrower than the clip's own picture (9:16 or 1:1 over a landscape video), the AI helper is
  * there and the face finder is ON DISK — asked of main without fetching it;
  * a missing one is named, never fetched (the Trimmer's Follow the subject is
  * the press that gets it, with its size). Else the crop stays centred, said.
@@ -8032,8 +8052,13 @@ async function cardReframeStep(chain: CardChain): Promise<void> {
   const clip = cardClip(chain)
   if (!record) return
   if (!clip) return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.clipGone)
-  if (!record.reframe || !isPortrait(editor().project.settings)) return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.reframeNotPortrait)
+  if (!record.reframe) return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.reframeNotNarrower)
   if (!followCandidates(editor().project).some((c) => c.id === clip.id)) return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.reframeNothing)
+  // A canvas narrower than the clip's own picture (a landscape video on 9:16 or 1:1): the crop has room to follow (reframe/path.ts, x axis).
+  const asset = editor().project.assets.find((a) => a.id === clip.assetId)
+  if (!asset || !narrowerThan(editor().project.settings, { width: asset.width ?? 0, height: asset.height ?? 0 })) {
+    return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.reframeNotNarrower)
+  }
   const helper = editor().reframe.helper
   if (helper === 'missing') return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.reframeNoHelper)
   if (helper !== 'ready') return markCardStep(chain, 'reframe', 'skipped', STEP_TEXT.reframeStarting)

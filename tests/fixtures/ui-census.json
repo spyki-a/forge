@@ -5845,7 +5845,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 400,
+    "line": 554,
     "newHome": "Shelf tile URL",
     "note": "CLIPS.md §7.5, sheet 27: the section’s heading, under the link’s rows and Clip download, on screen whenever the box holds a link."
   },
@@ -5855,7 +5855,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/shared/bestclips/session.ts",
-    "line": 34,
+    "line": 36,
     "newHome": "Shelf tile URL",
     "note": "The four lengths are one fold-down list, \"Duration\" (the clip maker's layout, piece 2); folded, the chosen one is on its button: 1 min, the default. The four choices are counted unfolded (link-best-lengths)."
   },
@@ -5865,7 +5865,7 @@
     "home": "url",
     "needs": "link-best-lengths",
     "file": "src/shared/bestclips/session.ts",
-    "line": 35,
+    "line": 37,
     "newHome": "Shelf tile URL",
     "note": "A choice of the length list, on screen only unfolded (link-best-lengths)."
   },
@@ -5875,7 +5875,7 @@
     "home": "url",
     "needs": "link-best-lengths",
     "file": "src/shared/bestclips/session.ts",
-    "line": 36,
+    "line": 38,
     "newHome": "Shelf tile URL",
     "note": "A choice of the length list, on screen only unfolded (link-best-lengths)."
   },
@@ -5885,7 +5885,7 @@
     "home": "url",
     "needs": "link-best-lengths",
     "file": "src/shared/bestclips/session.ts",
-    "line": 37,
+    "line": 39,
     "newHome": "Shelf tile URL",
     "note": "A choice of the length list, on screen only unfolded (link-best-lengths)."
   },
@@ -5905,7 +5905,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 91,
+    "line": 95,
     "newHome": "Shelf tile URL"
   },
   {
@@ -5914,7 +5914,7 @@
     "home": "url",
     "needs": "link-failed",
     "file": "src/shared/bestclips/session.ts",
-    "line": 68,
+    "line": 71,
     "newHome": "Shelf tile URL",
     "note": "Before the link has words (here the fetch failed), Analyse is greyed and points at Get transcript."
   },
@@ -5924,7 +5924,7 @@
     "home": "url",
     "needs": "link-no-captions",
     "file": "src/shared/bestclips/session.ts",
-    "line": 66,
+    "line": 69,
     "newHome": "Shelf tile URL",
     "note": "CLIPS.md §7.5: no caption track and the AI helper not there (the harness page’s own helper fails). The same line as with the helper: Listen to it is not built, so no line sends the user to install the helper for Best clips."
   },
@@ -5934,7 +5934,7 @@
     "home": "url",
     "needs": "link-no-captions-helper",
     "file": "src/shared/bestclips/session.ts",
-    "line": 66,
+    "line": 69,
     "newHome": "Shelf tile URL",
     "note": "No caption track while the AI helper is there: M0’s Listen to it is still greyed, so the line names no button."
   },
@@ -5944,7 +5944,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-running",
     "file": "src/shared/bestclips/session.ts",
-    "line": 70,
+    "line": 73,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "An Analyse in flight; the recipe holds it there through the store (the no-model run answers at once)."
   },
@@ -5955,7 +5955,7 @@
     "needs": "link-best-clips",
     "count": 3,
     "file": "src/shared/bestclips/session.ts",
-    "line": 54,
+    "line": 57,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Who picked each card (scoredBy ‘signals’). Count 3: Analyse at 1 min on the twelve-row talk with no model (the bridge’s director status has none) gives three cards."
   },
@@ -5966,7 +5966,7 @@
     "needs": "link-best-clips-model",
     "count": 3,
     "file": "src/shared/bestclips/session.ts",
-    "line": 53,
+    "line": 56,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Who picked each card (scoredBy ‘model’). Count 3: Analyse at 1 min on the twelve-row talk with the harness’s model stub (bestClipsStub.ts, 'good') answering for the press: three cards, all the model’s."
   },
@@ -5976,29 +5976,153 @@
     "home": "foldclips",
     "needs": "link-best-clips",
     "file": "src/shared/bestclips/run.ts",
-    "line": 83,
+    "line": 85,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The result’s modelNote with no model configured (NO_MODEL_NOTE), under the cards."
   },
   {
-    "label": "Make it vertical",
+    "label": "How many",
     "match": "text",
     "home": "url",
     "needs": "link-transcript",
-    "file": "src/shared/bestclips/cardClip.ts",
-    "line": 154,
-    "newHome": "Shelf tile URL",
-    "note": "§7.5 step 0's switch (aria-pressed, on by default), in the URL tile before Analyse as well as after since the clip maker's layout, piece 2: chosen before the cards exist; Clip it reads the same store value."
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 232,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The count chip (the clip maker's lane 2), first in Best clips' row; reads \"How many · 3\" folded, its list unfolding on a line of its own under the row (link-best-counts). Lit always: a count is always chosen."
   },
   {
-    "label": "Clip it makes each card a 9:16 short: on an empty timeline it sets this project to 9:16; with clips already there, it asks first. Off, the clip is added as it is.",
+    "label": "How many clips Analyse finds",
     "match": "title",
     "home": "url",
     "needs": "link-transcript",
-    "file": "src/shared/bestclips/cardClip.ts",
-    "line": 156,
-    "newHome": "Shelf tile URL",
-    "note": "Make it vertical's tooltip."
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 233,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The count chip's tooltip."
+  },
+  {
+    "label": "Size",
+    "match": "text",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 240,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The size chip (lane 2), after Duration and before Analyse; it replaced Make it vertical. Reads \"Size · 9:16\" folded (9:16 by default)."
+  },
+  {
+    "label": "The shape each clip is made: on an empty timeline Clip it sets this project to it; a project of another shape with clips on it is asked about first",
+    "match": "title",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 242,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The size chip's tooltip."
+  },
+  {
+    "label": "9:16",
+    "match": "text",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/shared/render/aspect.ts",
+    "line": 11,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The size chip's value, the default size (ASPECTS' key), on the chip folded."
+  },
+  {
+    "label": "How many",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-counts",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 232,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The unfolded count list's group name (foldDownChoices' aria-label)."
+  },
+  {
+    "label": "Custom",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-counts",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 235,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The count list's last choice, after 1, 2, 3 and 4 (the numbers are values, not rowed): pressed, it shows the number box on the list's line (link-best-count-custom)."
+  },
+  {
+    "label": "Type how many clips, from",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-count-custom",
+    "part": true,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 236,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The Custom box's tooltip, \"Type how many clips, from 1 to 10\" (a template over PICKS_MIN and PICKS_MAX: its static part)."
+  },
+  {
+    "label": "How many clips,",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-count-custom",
+    "part": true,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 238,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The Custom box's name for a screen reader, \"How many clips, 1 to 10\" (its static part)."
+  },
+  {
+    "label": "Type a whole number from",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-count-refused",
+    "part": true,
+    "file": "src/shared/bestclips/session.ts",
+    "line": 151,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Under the Custom box when what is typed is not a whole number from 1 to 10: \"Type a whole number from 1 to 10.\" (its static part); the recipe types 11."
+  },
+  {
+    "label": "Size",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-sizes",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 240,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The unfolded size list's group name."
+  },
+  {
+    "label": "16:9",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-sizes",
+    "file": "src/shared/render/aspect.ts",
+    "line": 10,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "A choice of the size list, on screen only unfolded."
+  },
+  {
+    "label": "9:16",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-sizes",
+    "count": 2,
+    "file": "src/shared/render/aspect.ts",
+    "line": 11,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Count 2: the chip's value and the list's chosen choice, unfolded."
+  },
+  {
+    "label": "1:1",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-sizes",
+    "file": "src/shared/render/aspect.ts",
+    "line": 12,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "A choice of the size list, on screen only unfolded."
   },
   {
     "label": "Clip it",
@@ -6007,7 +6131,7 @@
     "needs": "link-best-clips",
     "count": 3,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 157,
+    "line": 188,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Clip it at the foot of each card (§7.5). Count 3: the three cards of Analyse at 1 min on the twelve-row talk; M0’s button over the rows reads “Clip download”, not this."
   },
@@ -6018,7 +6142,7 @@
     "needs": "link-best-clips",
     "count": 3,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 158,
+    "line": 189,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Each card’s Clip it tooltip. Count 3, one a card."
   },
@@ -6028,29 +6152,97 @@
     "home": "foldclips",
     "needs": "link-best-clips-question",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 159,
+    "line": 190,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Step 0’s question, open on the first card; the recipe sets it through the store (bestClipsQuestion) with the fresh 16:9 project marked unsaved."
   },
   {
-    "label": "Start a new 9:16 project for this clip",
+    "label": "Start a new",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-question",
+    "part": true,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 160,
+    "line": 192,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
-    "note": "The question’s first answer (§7.5, §7.7’s census row)."
+    "note": "The question's first answer, \"Start a new 9:16 project for this clip\", since lane 2 a template over the Size chosen (startNewProject): its first static part."
   },
   {
-    "label": "Saves this project first, then opens a new 9:16 project with just this clip.",
+    "label": "project for this clip",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-question",
+    "part": true,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 162,
+    "line": 192,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
-    "note": "Under Start a new, with unsaved changes (the recipe marks the project dirty)."
+    "note": "The same answer's last static part."
+  },
+  {
+    "label": "Saves this project first, then opens a new",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-question",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 194,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Under Start a new, with unsaved changes (the recipe marks the project dirty): \"Saves this project first, then opens a new 9:16 project with just this clip.\" (startNewSaves), its first static part."
+  },
+  {
+    "label": "project with just this clip.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-question",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 194,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The same line's last static part."
+  },
+  {
+    "label": "Start a new",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-question-square",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 192,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The question with 1:1 chosen as the Size: \"Start a new 1:1 project for this clip\"."
+  },
+  {
+    "label": "project for this clip",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-question-square",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 192,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The same answer's last static part, with 1:1 chosen."
+  },
+  {
+    "label": "This project is saved and stays as it is; a new",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-question-square",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 196,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Under Start a new when this project is saved (the recipe gives it a file and no changes): \"This project is saved and stays as it is; a new 1:1 project opens with just this clip.\" (startNewSaved), its first static part."
+  },
+  {
+    "label": "project opens with just this clip.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-question-square",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 196,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The same line's last static part."
   },
   {
     "label": "Add it to this project",
@@ -6058,7 +6250,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-question",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 167,
+    "line": 199,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The question’s second answer (§7.5, §7.7’s census row)."
   },
@@ -6068,7 +6260,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-question",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 171,
+    "line": 203,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Under Add, on the fresh project’s 16:9 canvas."
   },
@@ -6078,7 +6270,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-question",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 172,
+    "line": 204,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Closes the question; nothing is sent."
   },
@@ -6088,7 +6280,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 220,
+    "line": 252,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The first card’s record, written through the store (the harness’s downloads never land): each step’s name."
   },
@@ -6098,7 +6290,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 221,
+    "line": 253,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The record’s shape line."
   },
@@ -6108,7 +6300,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 222,
+    "line": 254,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The record’s step 3 (the Trimmer’s button of the same name is in the dock, not this home)."
   },
@@ -6118,7 +6310,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 223,
+    "line": 255,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The record’s step 4."
   },
@@ -6128,7 +6320,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 224,
+    "line": 256,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The record’s step 5."
   },
@@ -6138,19 +6330,20 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 229,
+    "line": 261,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The download landed."
   },
   {
-    "label": "this project set to 9:16.",
+    "label": "this project set to",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
+    "part": true,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 235,
+    "line": 327,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
-    "note": "Step 0 on an empty timeline."
+    "note": "Step 0's shape line on the clipped card. Since the clip maker's lane 2 it names the Size chosen (shapeLine: \"this project set to <size>.\"), so the row is its static part; the recipe's record is 9:16."
   },
   {
     "label": "skipped: the AI helper is not installed, so the crop is centred.",
@@ -6158,7 +6351,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 244,
+    "line": 272,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Step 3 skipped without the AI helper."
   },
@@ -6168,7 +6361,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 250,
+    "line": 278,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Step 4: captions on, with no subject track to keep them off."
   },
@@ -6178,7 +6371,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 258,
+    "line": 286,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Step 5 ran and found nothing in the stretch: the line says what is there (graphicsResultText), never that graphics are listed when none are."
   },
@@ -6188,7 +6381,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 212,
+    "line": 244,
     "newHome": "Shelf tile URL",
     "note": "Best clips' length list, folded (components/ui/FoldDown.tsx, the sketch's word): its button, with the chosen length beside it."
   },
@@ -6198,7 +6391,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 213,
+    "line": 245,
     "newHome": "Shelf tile URL",
     "note": "The length list's button's tooltip."
   },
@@ -6209,7 +6402,7 @@
     "needs": "link-best-lengths",
     "count": 2,
     "file": "src/shared/bestclips/session.ts",
-    "line": 34,
+    "line": 36,
     "newHome": "Shelf tile URL",
     "note": "Unfolded: the chosen 1 min on the button and as a choice under it. Count 2."
   },
@@ -6219,7 +6412,7 @@
     "home": "url",
     "needs": "link-best-lengths",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 212,
+    "line": 244,
     "newHome": "Shelf tile URL",
     "note": "The unfolded choices' group, named for a screen reader by the list's label."
   },
@@ -6229,7 +6422,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 215,
+    "line": 247,
     "newHome": "Shelf tile URL",
     "note": "The toggle that opens and closes the fold-out panel on its Clips tab (aria-pressed); with a result it carries the number of clips found, a number and not a label. The tab of the same words is the panel's own, counted in foldclips."
   },
@@ -6239,7 +6432,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 216,
+    "line": 248,
     "newHome": "Shelf tile URL",
     "note": "The Clips toggle's tooltip."
   },
@@ -6249,7 +6442,7 @@
     "home": "foldclips",
     "needs": "none",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 219,
+    "line": 251,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The Clips tab with no link in the box: how a window starts."
   },
@@ -6259,7 +6452,7 @@
     "home": "foldclips",
     "needs": "link-failed",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 221,
+    "line": 253,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The Clips tab on a link with no words (here the fetch failed). Not BEST_CLIPS_NEEDS_TRANSCRIPT: beside the picture, \"press Get transcript first\" would not say where it is."
   },
@@ -6269,7 +6462,7 @@
     "home": "foldclips",
     "needs": "link-no-captions",
     "file": "src/shared/bestclips/session.ts",
-    "line": 66,
+    "line": 69,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The Clips tab on a video with no caption track: the same words as the URL tile's pointer, which names no button."
   },
@@ -6279,7 +6472,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-elsewhere",
     "file": "src/shared/bestclips/session.ts",
-    "line": 72,
+    "line": 75,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "An Analyse of another link held in flight through the store: the Clips tab's running line (it had no row before piece 2)."
   },
@@ -6289,7 +6482,7 @@
     "home": "url",
     "needs": "link-best-clips-elsewhere",
     "file": "src/shared/bestclips/session.ts",
-    "line": 72,
+    "line": 75,
     "newHome": "Shelf tile URL",
     "note": "The URL tile's pointer under a greyed Analyse while another link's run goes on (piece 2's critics' fixes): the tile says why whether the panel is open or not. The Clips tab's running line is its own row (foldclips)."
   },
@@ -10628,7 +10821,7 @@
     "home": "foldclips",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 223,
+    "line": 255,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The Clips tab with the link's words and nothing analysed yet (piece 2; piece 1's empty line, moved to BestClips.tsx with Best clips' other words). Reworded in piece 4 (Analyse then sat beside Get transcript, the sketch's order) and again on 2026-11-27 evening, when the user moved Analyse to the end of Best clips' row of choices."
   },

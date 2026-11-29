@@ -141,7 +141,8 @@ describe('bestClipsSchema: one flat comparative call (§7.4)', () => {
 
   it('asks for no more picks than there are candidates, and cannot be built for none', () => {
     // MUTATION (picksWanted returns PICKS whatever the count): fails "toEqual([0, 1, 2, 3, 3])" and the two-candidate minItems.
-    expect([0, 1, 2, 3, 24].map(picksWanted)).toEqual([0, 1, 2, 3, 3])
+    // Called with the candidates alone: `.map(picksWanted)` would pass each index as the count asked for (lane 2's second argument).
+    expect([0, 1, 2, 3, 24].map((n) => picksWanted(n))).toEqual([0, 1, 2, 3, 3])
     const s = bestClipsSchema(['w1', 'w4'])
     expect(s.properties.picks).toMatchObject({ minItems: 2, maxItems: 2 })
     expect(() => bestClipsSchema([])).toThrow('at least one candidate')

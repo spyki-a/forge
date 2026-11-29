@@ -2701,10 +2701,39 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setFoldDownOpen('best-length')
     return {}
   },
+  /*
+   * Best clips' count list unfolded (the clip maker's lane 2): 1 to 4 and
+   * Custom under "How many", opened through the store as its chip opens it.
+   */
+  'link-best-counts': async () => {
+    await linkWords()
+    editor().setFoldDownOpen('best-count')
+    return {}
+  },
+  /* Custom pressed: the number box on the list's line, holding the count (3) */
+  'link-best-count-custom': async () => {
+    await linkWords()
+    editor().setFoldDownOpen('best-count')
+    editor().setBestClipsPicksText('3')
+    return {}
+  },
+  /* a count out of range typed in the Custom box: refused in place, the range said */
+  'link-best-count-refused': async () => {
+    await linkWords()
+    editor().setFoldDownOpen('best-count')
+    editor().setBestClipsPicksText('11')
+    return {}
+  },
+  /* Best clips' size list unfolded: 16:9, 9:16 and 1:1 under "Size" */
+  'link-best-sizes': async () => {
+    await linkWords()
+    editor().setFoldDownOpen('best-size')
+    return {}
+  },
   /* an Analyse of ANOTHER link held in flight: the Clips tab says Best clips is still looking at another video */
   'link-best-clips-elsewhere': async () => {
     const transcript = await linkWords()
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'census-another-link', targetMs: s.bestClips.targetMs, transcript } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'census-another-link', targetMs: s.bestClips.targetMs, picks: 3, transcript } } }))
     return {}
   },
   /* an Analyse held in flight through the store: the no-model run answers too fast to look at */
@@ -2712,7 +2741,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     const transcript = await linkWords()
     const source = editor().urlSource
     if (!source) throw new Error('census: the talk has no transcript on screen')
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: source.linkKey, targetMs: s.bestClips.targetMs, transcript } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: source.linkKey, targetMs: s.bestClips.targetMs, picks: 3, transcript } } }))
     return {}
   },
   /*
@@ -2729,6 +2758,26 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     if (!source?.transcript || !card) throw new Error('census: Analyse on the bridge’s talk gave no card to ask about')
     useEditor.setState({
       dirty: true,
+      bestClipsQuestion: { key: cardKey(source.linkKey, card), card, linkKey: source.linkKey, transcript: source.transcript }
+    })
+    return {}
+  },
+  /*
+   * The same question with 1:1 chosen as the Size and the 16:9 project saved
+   * (a file of its own, nothing changed): the card reads "Start a new 1:1
+   * project for this clip" and "This project is saved and stays as it is; a
+   * new 1:1 project opens with just this clip."
+   */
+  'link-best-clips-question-square': async () => {
+    await linkWords()
+    await editor().analyseBestClips()
+    const source = editor().urlSource
+    const card = editor().bestClips.last?.result.cards[0]
+    if (!source?.transcript || !card) throw new Error('census: Analyse on the bridge’s talk gave no card to ask about')
+    useEditor.setState({
+      dirty: false,
+      projectPath: '/census/saved.forge',
+      bestClipsSize: '1:1',
       bestClipsQuestion: { key: cardKey(source.linkKey, card), card, linkKey: source.linkKey, transcript: source.transcript }
     })
     return {}

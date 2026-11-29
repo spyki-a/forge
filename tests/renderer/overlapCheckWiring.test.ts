@@ -71,7 +71,13 @@ describe('what it stands up', () => {
       ['link-no-language', ['url']],
       ['transcript-editing', ['foldtranscript']],
       ['transcript-graphics-drops', ['foldtranscript']],
-      ['graphic-lower-third', ['transcript', 'foldtranscript']]
+      ['graphic-lower-third', ['transcript', 'foldtranscript']],
+      // Lane 2's faces: each unfolded list of Best clips' row, the Custom box holding and refusing a count, the question in a size's words.
+      ['link-best-counts', ['url']],
+      ['link-best-count-custom', ['url']],
+      ['link-best-count-refused', ['url']],
+      ['link-best-sizes', ['url']],
+      ['link-best-clips-question-square', ['foldclips']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)
     // The left column at its limit, with the URL tile and with the dock: only window size was varied before.
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')

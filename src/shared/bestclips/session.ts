@@ -3,18 +3,19 @@ import { chooseProvider, type CompletionRequest, type CompletionResult, type Llm
 import { formatMark } from '../ingest/section'
 import type { Transcript } from '../transcript'
 import type { BestClipCard, BestClipsAsk, BestClipsResult } from './run'
+import { PICKS, PICKS_MAX, PICKS_MIN, validPicks } from './schema'
 
 /**
  * Best clips in the URL tile (docs/CLIPS.md §7.5's first half, sheet 27): the
  * rules the store's Analyse and the panel's cards follow, kept out of the
  * store so a test can hold them. Pure: no `window`, no clock, no `node:`.
  *
- * WHAT A RESULT BELONGS TO. An Analyse is asked for one link, one length and
- * one transcript of that link (`BestClipsAsked`). Its answer is kept only if
- * all three are still what the store holds when it arrives, and shown only
- * while they are what the panel shows (`bestClipsBelongs`): a link changed, a
- * length changed or the captions fetched again in between, and the answer is
- * dropped, not shown. The transcript is compared by identity: Get transcript
+ * WHAT A RESULT BELONGS TO. An Analyse is asked for one link, one length, one
+ * count of clips and one transcript of that link (`BestClipsAsked`). Its
+ * answer is kept only if all four are still what the store holds when it
+ * arrives, and shown only while they are what the panel shows
+ * (`bestClipsBelongs`): a link changed, a length or a count changed or the
+ * captions fetched again in between, and the answer is dropped, not shown. The transcript is compared by identity: Get transcript
  * always builds a new one, so a re-fetch is a change even with the same words.
  *
  * ONE ANALYSE AT A TIME (`analyseRefusal`): a second press while one runs is
@@ -26,7 +27,8 @@ import type { BestClipCard, BestClipsAsk, BestClipsResult } from './run'
  *
  * A LENGTH CHANGE CLEARS THE CARDS (`withLength`): cards of 2 min under a
  * picked "1 min" would read as 1-minute cards. Picking the length already
- * shown keeps them.
+ * shown keeps them. A COUNT CHANGE CLEARS THEM THE SAME WAY (`withPicks`):
+ * three cards under "How many · 5" would read as all there is.
  */
 
 /** The four lengths of sheet 27, as one choice. The labels are the census rows' (§7.7). */
@@ -42,7 +44,8 @@ export const DEFAULT_BEST_CLIPS_MS = 60_000
 /**
  * How long Analyse waits for the model before the signals' three are shown:
  * three minutes. A CPU model answers this prompt (about 3.3k tokens in, up to
- * 950 out, prompt.ts) in tens of seconds; three minutes leaves room for a slow
+ * 950 out for three picks, prompt.ts; up to 2,700 out for ten, with a smaller
+ * menu, `menuSize`) in tens of seconds; three minutes leaves room for a slow
  * machine's first load of the model, and is not so long that a hung server
  * holds the panel. Unmeasured on a real model (run A's eval could not run).
  */
@@ -79,6 +82,8 @@ export const BEST_CLIPS_FAILED = 'Best clips could not finish. Press Analyse to 
 export interface BestClipsAsked {
   linkKey: string
   targetMs: number
+  /** How many clips were asked for (the URL tile's "How many"). */
+  picks: number
   transcript: Transcript
 }
 
@@ -86,6 +91,8 @@ export interface BestClipsAsked {
 export interface BestClipsState {
   /** The length picked, one of `BEST_CLIPS_LENGTHS`. */
   targetMs: number
+  /** How many clips to find: PICKS_MIN to PICKS_MAX, PICKS (three) at first. */
+  picks: number
   /** The Analyse in flight, or null. */
   running: BestClipsAsked | null
   /** The last answer kept, with what it was asked for. */
@@ -93,28 +100,36 @@ export interface BestClipsState {
 }
 
 export function initialBestClips(): BestClipsState {
-  return { targetMs: DEFAULT_BEST_CLIPS_MS, running: null, last: null }
+  return { targetMs: DEFAULT_BEST_CLIPS_MS, picks: PICKS, running: null, last: null }
 }
 
-/** What is on screen or in the store now: the link's key and transcript, and the length picked. */
+/** What is on screen or in the store now: the link's key and transcript, and the length and count picked. */
 export interface BestClipsNow {
   linkKey: string
   transcript: Transcript | null
   targetMs: number
+  picks: number
 }
 
-/** Whether an answer asked as `asked` is still about `now`: the same link, the same length, the same transcript. */
+/** Whether an answer asked as `asked` is still about `now`: the same link, length, count and transcript. */
 export function bestClipsBelongs(asked: BestClipsAsked, now: BestClipsNow | null): boolean {
-  return now !== null && asked.linkKey === now.linkKey && asked.targetMs === now.targetMs && now.transcript !== null && asked.transcript === now.transcript
+  return (
+    now !== null &&
+    asked.linkKey === now.linkKey &&
+    asked.targetMs === now.targetMs &&
+    asked.picks === now.picks &&
+    now.transcript !== null &&
+    asked.transcript === now.transcript
+  )
 }
 
-/** The result to show for this link and length, or null. */
+/** The result to show for this link, length and count, or null. */
 export function shownBestClips(state: BestClipsState, source: { linkKey: string; transcript: Transcript | null } | null): BestClipsResult | null {
   if (!state.last || !source) return null
-  return bestClipsBelongs(state.last, { ...source, targetMs: state.targetMs }) ? state.last.result : null
+  return bestClipsBelongs(state.last, { ...source, targetMs: state.targetMs, picks: state.picks }) ? state.last.result : null
 }
 
-/** Whether the Analyse in flight is about this link and its transcript (any length: the lengths are greyed while it runs). */
+/** Whether the Analyse in flight is about this link and its transcript (any length or count: both are greyed while it runs). */
 export function runningHere(state: BestClipsState, source: { linkKey: string; transcript: Transcript | null } | null): boolean {
   return state.running !== null && source !== null && state.running.linkKey === source.linkKey && state.running.transcript === source.transcript
 }
@@ -130,6 +145,27 @@ export function analyseRefusal(state: BestClipsState, source: { transcript: Tran
 export function withLength(state: BestClipsState, targetMs: number): BestClipsState {
   if (!BEST_CLIPS_LENGTHS.some((l) => l.ms === targetMs) || targetMs === state.targetMs) return state
   return { ...state, targetMs, last: null }
+}
+
+/** Under the Custom box when what is typed is not a count it takes: the range, said in place. */
+export const BEST_CLIPS_CUSTOM_RANGE = `Type a whole number from ${PICKS_MIN} to ${PICKS_MAX}.`
+
+/** The state after picking a count: one outside PICKS_MIN to PICKS_MAX, or not whole, is ignored; a different one clears the cards. */
+export function withPicks(state: BestClipsState, picks: number): BestClipsState {
+  if (!validPicks(picks) || picks === state.picks) return state
+  return { ...state, picks, last: null }
+}
+
+/**
+ * The Custom box's text as a count, or null: a whole number from PICKS_MIN
+ * to PICKS_MAX, written in ASCII digits, spaces around it allowed. "4.0",
+ * "3x", "0" and "11" are refused, not rounded or clamped.
+ */
+export function parsePicks(text: string): number | null {
+  const t = text.trim()
+  if (!/^\d{1,3}$/u.test(t)) return null
+  const n = Number(t)
+  return validPicks(n) ? n : null
 }
 
 /**

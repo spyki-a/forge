@@ -7,11 +7,12 @@ import { LIT } from './lit'
  * with a chevron, and under it — IN THE FLOW, pushing what is below down —
  * the choices as a row of buttons that wraps.
  *
- * The user's sketch calls it "collapsable" (2026-11-27). Its two users today
- * — the URL tile's quality and format under the chosen kind, and Best clips'
- * "Duration" — are each a CHIP IN A ROW with the choices on a line of their
- * own under that row, so they are built from this file's parts
- * (`foldDownChoices`, `foldDownKeyDown`) with the row as the root; the
+ * The user's sketch calls it "collapsable" (2026-11-27). Its users today —
+ * the URL tile's quality and format under the chosen kind, and Best clips'
+ * "How many", "Duration" and "Size" — are each a CHIP IN A ROW with the
+ * choices on a line of their own under that row, so they are built from this
+ * file's parts (`foldDownChoices`, `foldDownKeyDown`): the kinds row is its
+ * own root, and each of Best clips' chips sits in a root box of its own; the
  * `FoldDown` component below is the same thing as one full-width button, for
  * a list that stands alone, and is drawn by nothing at the moment. Never
  * a floating menu: a floating menu is one more thing that can cover another,
@@ -34,7 +35,7 @@ import { LIT } from './lit'
  * the page, so the next Tab would start again at the top of the window. Read
  * from the event, not a ref, so the list still has no hook of its own.
  */
-function refocus(event: { currentTarget?: unknown }): void {
+export function refocus(event: { currentTarget?: unknown }): void {
   const at = event.currentTarget as HTMLElement | null | undefined
   at?.closest?.('[data-fold-down]')?.querySelector<HTMLButtonElement>(':scope > button[aria-expanded]')?.focus()
 }
@@ -140,7 +141,9 @@ export function foldDownChoices<T extends string | number>({
   onChoose,
   choiceData,
   className = 'mt-1',
-  choiceClassName = ''
+  choiceClassName = '',
+  keepOpen,
+  after
 }: {
   id: string
   label: string
@@ -153,6 +156,13 @@ export function foldDownChoices<T extends string | number>({
   className?: string
   /** Added to every choice: the formats are written lowercase and shown uppercase, as their buttons were. */
   choiceClassName?: string
+  /**
+   * A choice that leaves the list open (and the keyboard where it is): Best
+   * clips' "Custom", whose number box then shows on the list's own line.
+   */
+  keepOpen?: (value: T) => boolean
+  /** Drawn after the choices, on the list's line: the Custom number box. */
+  after?: ReactNode
 }): ReactNode {
   return (
     <div id={`fold-down-${id}`} role="group" aria-label={label} className={`flex flex-wrap gap-1 ${className}`}>
@@ -165,6 +175,7 @@ export function foldDownChoices<T extends string | number>({
           title={choice.title}
           onClick={(event) => {
             onChoose(choice.value)
+            if (keepOpen?.(choice.value)) return
             refocus(event)
             onOpenChange(false)
           }}
@@ -175,6 +186,7 @@ export function foldDownChoices<T extends string | number>({
           {choice.label}
         </button>
       ))}
+      {after}
     </div>
   )
 }

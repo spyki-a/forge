@@ -1,6 +1,6 @@
 import { CLAUSE_BREAK, FUNCTION_WORDS_EN, claimTokens, isQuantityWord, numberSpans, type CanonNumber } from '../director/claims'
 import { conforms, type Problem } from '../director/conforms'
-import { bestClipsSchema, picksWanted, TITLE_KEPT_GRAPHEMES, WHY_KEPT_GRAPHEMES, type ClipPickAnswer } from './schema'
+import { bestClipsSchema, picksWanted, PICKS, TITLE_KEPT_GRAPHEMES, WHY_KEPT_GRAPHEMES, type ClipPickAnswer } from './schema'
 import { cutText, overlapShare, windowText, MAX_OVERLAP, type Candidates, type ClipCandidate } from './signals'
 import type { Transcript } from '../transcript'
 
@@ -24,7 +24,8 @@ import type { Transcript } from '../transcript'
  *   candidate pair at most half shared, so this cannot fire on a menu from
  *   `candidatesFor`; it is kept so no menu built another way can put two
  *   cards on one stretch;
- * - picks beyond `picksWanted` are dropped.
+ * - picks beyond `picksWanted` (the count asked for, or every candidate when
+ *   fewer) are dropped.
  * `run.ts` fills the places left from the signals' candidates.
  *
  * THE TITLE, kept to TITLE_KEPT_GRAPHEMES (cut between words, `cutText`), is
@@ -235,13 +236,13 @@ const hasContent = (text: string): boolean => CONTENT.test(text)
  * pick dropped and every title or why replaced, with its path, for the eval;
  * the messages may quote the model's words and are never shown on a card.
  */
-export function validateBestClips(answer: unknown, c: Pick<Candidates, 'candidates'>, t: Transcript): BestClipsVerdict {
+export function validateBestClips(answer: unknown, c: Pick<Candidates, 'candidates'>, t: Transcript, count: number = PICKS): BestClipsVerdict {
   const ids = c.candidates.map((x) => x.id)
   const shape = conforms(bestClipsSchema(ids, { constrained: false }), answer)
   if (shape.length > 0) return { rejected: `the answer is not the shape asked for: ${problemsLine(shape)}` }
   const picks = (answer as { picks: ClipPickAnswer[] }).picks
   const byId = new Map(c.candidates.map((x) => [x.id, x]))
-  const wanted = picksWanted(ids.length)
+  const wanted = picksWanted(ids.length, count)
   const problems: Problem[] = []
   const kept: ValidPick[] = []
 

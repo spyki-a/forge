@@ -15,7 +15,7 @@ import type { LinkClip } from '@shared/ingest/linkClip'
 import { buildRenderPlan } from '@shared/render/plan'
 import { captionsNeedBaking } from '@shared/graphics/fromTimeline'
 import { resolveStyle, type StyleOverrides } from '@shared/captions/style'
-import { STEP_TEXT, graphicsResultText, type CardClipRecord } from '@shared/bestclips/cardClip'
+import { STEP_TEXT, graphicsResultText, shapeLine, type CardClipRecord } from '@shared/bestclips/cardClip'
 import type { BestClipCard, BestClipsResult } from '@shared/bestclips/run'
 import type { MediaAsset, Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
@@ -506,7 +506,7 @@ describe('Clip it from a card, exported: portrait, the centred crop, the card’
     }
     notes.push(`- the card’s lines: ${record.steps.map((s) => `${s.name} ${s.state} “${s.text}”`).join('; ')}`)
     expect.soft(line('download')).toBe(`done: ${STEP_TEXT.landed}`)
-    expect.soft(line('shape')).toBe(`done: ${STEP_TEXT.shapeSet}`)
+    expect.soft(line('shape')).toBe(`done: ${shapeLine('set', '9:16')}`)
     expect.soft(line('reframe')).toBe(`skipped: ${STEP_TEXT.reframeNoHelper}`)
     expect.soft(line('captions')).toBe(`done: ${STEP_TEXT.captionsOn}`)
     // The line says what is THERE: counted here independently, every graphic clip being over the one footage clip. The talk has

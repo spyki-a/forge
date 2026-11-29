@@ -32,25 +32,25 @@ const T = transcriptOf(talk(sentencesOf(40, latin, 31)), 'en')
 /** The same words, fetched again: Get transcript always builds a new transcript. */
 const T_AGAIN = transcriptOf(talk(sentencesOf(40, latin, 31)), 'en')
 
-const asked = { linkKey: 'yt-a', targetMs: 60_000, transcript: T }
+const asked = { linkKey: 'yt-a', targetMs: 60_000, picks: 3, transcript: T }
 
 describe('what an answer belongs to', () => {
   it('is the same link, the same length and the same transcript', () => {
-    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 60_000, transcript: T })).toBe(true)
+    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 60_000, picks: 3, transcript: T })).toBe(true)
   })
 
   it('is dropped when the link changed', () => {
-    expect(bestClipsBelongs(asked, { linkKey: 'yt-b', targetMs: 60_000, transcript: T })).toBe(false)
+    expect(bestClipsBelongs(asked, { linkKey: 'yt-b', targetMs: 60_000, picks: 3, transcript: T })).toBe(false)
   })
 
   it('is dropped when the length changed', () => {
-    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 120_000, transcript: T })).toBe(false)
+    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 120_000, picks: 3, transcript: T })).toBe(false)
   })
 
   it('is dropped when the captions were fetched again, even with the same words', () => {
     expect(T_AGAIN.words.map((w) => w.text)).toEqual(T.words.map((w) => w.text))
-    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 60_000, transcript: T_AGAIN })).toBe(false)
-    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 60_000, transcript: null })).toBe(false)
+    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 60_000, picks: 3, transcript: T_AGAIN })).toBe(false)
+    expect(bestClipsBelongs(asked, { linkKey: 'yt-a', targetMs: 60_000, picks: 3, transcript: null })).toBe(false)
     expect(bestClipsBelongs(asked, null)).toBe(false)
   })
 

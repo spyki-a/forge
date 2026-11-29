@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react'
-import { ChevronDown, ChevronUp, Loader2, PanelLeftClose, PanelLeftOpen, Scissors, Smartphone, Sparkles } from 'lucide-react'
+import type { KeyboardEvent } from 'react'
+import { ChevronDown, ChevronUp, Loader2, PanelLeftClose, PanelLeftOpen, Scissors, Sparkles } from 'lucide-react'
 import { foldoutShowing } from '@shared/foldout'
+import { ASPECTS, type AspectKey } from '@shared/render/aspect'
+import { PICKS_LISTED, PICKS_MAX, PICKS_MIN } from '@shared/bestclips/schema'
 import { useEditor, urlSourceFor } from '../../store'
-import { foldDownChoices, foldDownKeyDown } from '../ui/FoldDown'
+import { foldDownChoices, foldDownKeyDown, refocus } from '../ui/FoldDown'
 import { LIT, lit } from '../ui/lit'
 import { parseLink } from '@shared/ingest/url'
 import { formatMark } from '@shared/ingest/section'
 import type { BestClipCard } from '@shared/bestclips/run'
 import {
+  ADD_FOLLOWS,
   ADD_KEEPS_SHAPE,
-  ADD_PORTRAIT,
   ADD_TO_PROJECT,
   cardClipGone,
   cardClippable,
@@ -17,14 +20,12 @@ import {
   cardKey,
   CLIP_IT_CARD,
   CLIP_IT_CARD_TITLE,
-  isPortrait,
-  MAKE_IT_VERTICAL,
-  MAKE_IT_VERTICAL_TITLE,
+  narrowerThanLandscape,
   NOT_NOW,
   QUESTION_HEAD,
-  START_NEW_PROJECT,
-  START_NEW_SAVED,
-  START_NEW_SAVES,
+  startNewProject,
+  startNewSaved,
+  startNewSaves,
   START_NEW_WAITS,
   STEP_LABEL,
   unsavedWork,
@@ -32,6 +33,7 @@ import {
 } from '@shared/bestclips/cardClip'
 import {
   analyseRefusal,
+  BEST_CLIPS_CUSTOM_RANGE,
   BEST_CLIPS_LENGTHS,
   BEST_CLIPS_CANNOT_LISTEN,
   BEST_CLIPS_NEEDS_TRANSCRIPT,
@@ -39,6 +41,7 @@ import {
   BEST_CLIPS_RUNNING_ELSEWHERE,
   cardRange,
   cardWords,
+  parsePicks,
   runningHere,
   SCORED_BY_LABEL,
   shownBestClips
@@ -57,9 +60,10 @@ import {
  * press first, or that Analyse waits for another video's run, so a greyed
  * Analyse always says why here); the "Clips" toggle (`ClipsToggle`), beside
  * Transcript, that opens and closes the panel on its Clips tab, saying how
- * many clips were found; and the options (`BestClips`): the heading, the
- * length as one fold-down list, "Duration" (1 to 4 min), and Make it
- * vertical, a choice made before Analyse as well as after. Nothing long: no
+ * many clips were found; and the options (`BestClips`): the heading, then
+ * one row of chips — "How many" (1 to 4, or a typed 1 to 10), "Duration" (1
+ * to 4 min) and "Size" (16:9, 9:16, 1:1), each a fold-down list — ending in
+ * Analyse. Nothing long: no
  * card and no note is drawn here, because the 240 px column also holds the
  * Trimmer dock.
  *
@@ -78,12 +82,12 @@ import {
  * shown (`note`, `modelNote`, a card's `note`).
  *
  * CLIP IT on a card (§7.5 steps 0 to 5) sits at the foot of its text column.
- * When the timeline already has clips and Make it vertical is on, the card
- * asks first, in place: "Start a new 9:16 project for this clip" or "Add it
- * to this project", each with a line saying what it does. Once pressed, the
- * card lists what ran and what was skipped, and why (the store's
- * `bestClipsClipped` record, shared/bestclips/cardClip.ts); the other cards
- * stay pressable: three separate shorts.
+ * When the timeline already has clips and the project is not the Size
+ * chosen, the card asks first, in place: "Start a new <size> project for this
+ * clip" or "Add it to this project", each with a line saying what it does.
+ * Once pressed, the card lists what ran and what was skipped, and why (the
+ * store's `bestClipsClipped` record, shared/bestclips/cardClip.ts); the other
+ * cards stay pressable: separate shorts.
  *
  * No hook but the store's, so a test can call each part as a function.
  */
@@ -104,7 +108,10 @@ interface CardFoot {
   unsaved: boolean
   /** A card's clip is still downloading into this project: Start new waits for it. */
   pendingHere: boolean
-  portrait: boolean
+  /** This project's canvas is narrower than a landscape video: Add follows faces. */
+  follows: boolean
+  /** The size chosen in Best clips' row: what Start new makes. */
+  size: AspectKey
   clipIt: () => void
   answer: (choice: 'new' | 'add' | null) => void
 }
@@ -123,20 +130,27 @@ function Steps({ record }: { record: CardClipRecord }): ReactNode {
   )
 }
 
-function Question({ busy, unsaved, pendingHere, portrait, answer }: Pick<CardFoot, 'busy' | 'unsaved' | 'pendingHere' | 'portrait' | 'answer'>): ReactNode {
+function Question({
+  busy,
+  unsaved,
+  pendingHere,
+  follows,
+  size,
+  answer
+}: Pick<CardFoot, 'busy' | 'unsaved' | 'pendingHere' | 'follows' | 'size' | 'answer'>): ReactNode {
   const choice = 'w-full rounded bg-ink-850 px-2 py-1 text-left text-[11px] text-ink-100 transition-colors hover:bg-ink-800 disabled:opacity-50'
   return (
     <div data-best-question="" role="group" aria-label={QUESTION_HEAD} className="space-y-1 rounded border border-accent-500/40 bg-accent-500/5 p-1.5">
       <p className="text-[10.5px] leading-snug text-ink-300">{QUESTION_HEAD}</p>
       <button type="button" data-best-choice="new" onClick={() => answer('new')} disabled={busy || pendingHere} className={choice}>
-        <span className="block font-medium">{START_NEW_PROJECT}</span>
+        <span className="block font-medium">{startNewProject(size)}</span>
         <span className="block text-[10px] leading-snug text-ink-500">
-          {pendingHere ? START_NEW_WAITS : unsaved ? START_NEW_SAVES : START_NEW_SAVED}
+          {pendingHere ? START_NEW_WAITS : unsaved ? startNewSaves(size) : startNewSaved(size)}
         </span>
       </button>
       <button type="button" data-best-choice="add" onClick={() => answer('add')} disabled={busy} className={choice}>
         <span className="block font-medium">{ADD_TO_PROJECT}</span>
-        <span className="block text-[10px] leading-snug text-ink-500">{portrait ? ADD_PORTRAIT : ADD_KEEPS_SHAPE}</span>
+        <span className="block text-[10px] leading-snug text-ink-500">{follows ? ADD_FOLLOWS : ADD_KEEPS_SHAPE}</span>
       </button>
       <button type="button" data-best-choice="cancel" onClick={() => answer(null)} className="rounded px-2 py-0.5 text-[10.5px] text-ink-500 hover:text-ink-200">
         {NOT_NOW}
@@ -145,8 +159,8 @@ function Question({ busy, unsaved, pendingHere, portrait, answer }: Pick<CardFoo
   )
 }
 
-function Foot({ record, clips, asking, blocked, busy, unsaved, pendingHere, portrait, clipIt, answer }: CardFoot): ReactNode {
-  if (asking) return <Question busy={busy} unsaved={unsaved} pendingHere={pendingHere} portrait={portrait} answer={answer} />
+function Foot({ record, clips, asking, blocked, busy, unsaved, pendingHere, follows, size, clipIt, answer }: CardFoot): ReactNode {
+  if (asking) return <Question busy={busy} unsaved={unsaved} pendingHere={pendingHere} follows={follows} size={size} answer={answer} />
   return (
     <>
       {/* A clip undone, deleted or in another project: what the record says no longer holds here. */}
@@ -208,6 +222,24 @@ function Card({ card, foot }: { card: BestClipCard; foot: CardFoot }): ReactNode
 
 /** The length list's id: one fold-down open at a time (the store's `foldDownOpen`). */
 export const BEST_CLIPS_LENGTH_LIST = 'best-length'
+/** The count list's id. */
+export const BEST_CLIPS_COUNT_LIST = 'best-count'
+/** The size list's id. */
+export const BEST_CLIPS_SIZE_LIST = 'best-size'
+/** Every list of Best clips' row: Analyse folds whichever is open. */
+export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST]
+/** The count chip's name. Not "Clips": the heading row's toggle already reads that, with the number found. */
+export const BEST_CLIPS_HOW_MANY = 'How many'
+export const BEST_CLIPS_HOW_MANY_TITLE = 'How many clips Analyse finds'
+/** The count list's last choice: a number box on the list's line. */
+export const BEST_CLIPS_CUSTOM = 'Custom'
+export const BEST_CLIPS_CUSTOM_TITLE = `Type how many clips, from ${PICKS_MIN} to ${PICKS_MAX}`
+/** The Custom box's name for a screen reader. */
+export const BEST_CLIPS_CUSTOM_LABEL = `How many clips, ${PICKS_MIN} to ${PICKS_MAX}`
+/** The size chip's name, the sketch's word, and its tooltip. */
+export const BEST_CLIPS_SIZE = 'Size'
+export const BEST_CLIPS_SIZE_TITLE =
+  'The shape each clip is made: on an empty timeline Clip it sets this project to it; a project of another shape with clips on it is asked about first'
 /** The length list's name, the sketch's word. */
 export const BEST_CLIPS_DURATION = 'Duration'
 export const BEST_CLIPS_DURATION_TITLE = 'How long each clip should be'
@@ -260,6 +292,7 @@ export function AnalyseButton(): ReactNode {
   const openFoldout = useEditor((s) => s.openFoldout)
   const foldDownOpen = useEditor((s) => s.foldDownOpen)
   const setFoldDownOpen = useEditor((s) => s.setFoldDownOpen)
+  const setPicksText = useEditor((s) => s.setBestClipsPicksText)
   const { link, here, refusal } = useBestClipsHere()
   if (!link) return null
   return (
@@ -267,9 +300,10 @@ export function AnalyseButton(): ReactNode {
       type="button"
       data-best-analyse=""
       onClick={() => {
-        // What it finds unfolds beside the picture; the store's Analyse is left as it was. The length
-        // list folds for good: left open, it would unfold again by itself when the run ends.
-        if (foldDownOpen === BEST_CLIPS_LENGTH_LIST) setFoldDownOpen(null)
+        // What it finds unfolds beside the picture; the store's Analyse is left as it was. The row's
+        // lists fold for good: left open, one would unfold again by itself when the run ends.
+        if (foldDownOpen !== null && BEST_CLIPS_ROW_LISTS.includes(foldDownOpen)) setFoldDownOpen(null)
+        setPicksText(null)
         openFoldout('clips')
         void analyse()
       }}
@@ -347,6 +381,61 @@ export function ClipsToggle(): ReactNode {
   )
 }
 
+/** One chip of Best clips' row: its own `[data-fold-down]` box, laid out as the row's own (`contents`), the chip and, open, its list. */
+interface RowChip {
+  id: string
+  /** The chip's name: "How many", "Duration", "Size". */
+  name: string
+  /** What is chosen, shown after a dot: "3", "1 min", "9:16". */
+  chosen: string
+  title: string
+  /** The chip's own data attribute, for the tests and the harness. */
+  data: `data-${string}`
+  open: boolean
+  disabled?: boolean
+  fold: (open: boolean) => void
+  /** The unfolded list (`foldDownChoices`), drawn only while open. */
+  list: () => ReactNode
+}
+
+/**
+ * A chip and its list in a box of their own. The box is the `[data-fold-down]`
+ * root `refocus` looks in (FoldDown.tsx: the FIRST direct-child
+ * `button[aria-expanded]` of the nearest root), so each chip gets the
+ * keyboard back from its own list; and it is `display: contents`, so the chip
+ * stays a member of the row's wrapping flex line. The list is `basis-full
+ * order-last`: a line of its own UNDER the row, after Analyse, in the flow —
+ * never floating over anything. Called as a function, so a test walking the
+ * tree holds its buttons as `BestClips`' own.
+ */
+function rowChip({ id, name, chosen, title, data, open, disabled, fold, list }: RowChip): ReactNode {
+  const Chevron = open ? ChevronUp : ChevronDown
+  return (
+    <div key={id} data-fold-down={id} data-open={open} onKeyDown={foldDownKeyDown(open, fold)} className="contents">
+      <button
+        type="button"
+        {...{ [data]: '' }}
+        aria-expanded={open}
+        // Only while the list is in the page: folded, its id names nothing.
+        aria-controls={open ? `fold-down-${id}` : undefined}
+        title={title}
+        disabled={disabled}
+        onClick={() => fold(!open)}
+        className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${LIT}`}
+      >
+        <span>{name}</span>
+        <span aria-hidden>·</span>
+        <span>{chosen}</span>
+        <Chevron size={11} className="shrink-0" aria-hidden />
+      </button>
+      {open && list()}
+    </div>
+  )
+}
+
+/** The count list's value for Custom (the list's choices are the numbers and this). */
+const CUSTOM = 'custom'
+
 /**
  * Best clips in the URL tile: its heading with the Clips toggle at the row's
  * end, then ONE row of choices that wraps, read left to right like a check
@@ -361,23 +450,29 @@ export function ClipsToggle(): ReactNode {
  * after all the toggeles like a check listing kind of so every toggele
  * selected get highlight".
  *
- * So the row is: **Duration** (a chip that says the length chosen and is its
- * fold-down list's button; the list unfolds on a line of its own under the
- * row, in the flow), **Make it vertical**, — the clip maker's later choices
- * go HERE, before Analyse — and **Analyse** last, at the row's end. A choice
- * that is on is lit (ui/lit.ts): Duration always is, a length being always
- * chosen; Make it vertical while it is on. Analyse is the one solid button.
+ * So the row is: **How many** (1, 2, 3, 4 or Custom, a typed 1 to 10; three
+ * at first), **Duration** (1 to 4 min) and **Size** (16:9, 9:16, 1:1, 9:16 at
+ * first; what Clip it makes of a card, `cardClipPlan`), each a chip that says
+ * what is chosen and is its fold-down list's button — the clip maker's later
+ * choices go HERE, before Analyse — and **Analyse** last, at the row's end.
+ * A value chip always has a value, so it is always lit (ui/lit.ts); Analyse
+ * is the one solid button. One list open at a time (the store's
+ * `foldDownOpen`); How many and Duration are greyed and folded while Analyse
+ * runs (a count or a length changed mid-run would drop its answer without a
+ * word); Size is read at Clip it, so it stays live.
  *
- * The row itself is the `[data-fold-down]` root, with the Duration chip as
- * its direct-child `button[aria-expanded]`, as the kinds row is
- * (IngestPanel.tsx `KindsRow`): that is where a choice or Escape puts the
- * keyboard back.
+ * Each chip is in a `[data-fold-down]` box of its own (`rowChip`); the row
+ * itself is not a fold-down root, and no bare `button[aria-expanded]` is its
+ * direct child.
  */
 export function BestClips(): ReactNode {
   const state = useEditor((s) => s.bestClips)
   const setLength = useEditor((s) => s.setBestClipsLength)
-  const vertical = useEditor((s) => s.bestClipsVertical)
-  const setVertical = useEditor((s) => s.setBestClipsVertical)
+  const setPicks = useEditor((s) => s.setBestClipsPicks)
+  const picksText = useEditor((s) => s.bestClipsPicksText)
+  const setPicksText = useEditor((s) => s.setBestClipsPicksText)
+  const size = useEditor((s) => s.bestClipsSize)
+  const setSize = useEditor((s) => s.setBestClipsSize)
   const foldDownOpen = useEditor((s) => s.foldDownOpen)
   const setFoldDownOpen = useEditor((s) => s.setFoldDownOpen)
   const { link, running } = useBestClipsHere()
@@ -385,12 +480,71 @@ export function BestClips(): ReactNode {
   // On screen whenever the box holds a link; its words are the link's own, or none yet.
   if (!link) return null
 
+  const isOpen = (id: string): boolean => foldDownOpen === id && !(running && id !== BEST_CLIPS_SIZE_LIST)
+  const folder =
+    (id: string) =>
+    (next: boolean): void => {
+      setFoldDownOpen(next ? id : null)
+      // A half-typed count goes with its list.
+      if (picksText !== null) setPicksText(null)
+    }
+
+  /* How many: the listed counts, then Custom with its box once chosen (or while the count is not a listed one). */
+  const customShown = picksText !== null || !PICKS_LISTED.includes(state.picks)
+  const counts: { value: number | typeof CUSTOM; label: string }[] = [
+    ...PICKS_LISTED.map((n) => ({ value: n, label: String(n) })),
+    { value: CUSTOM, label: BEST_CLIPS_CUSTOM }
+  ]
+  const typed = picksText ?? String(state.picks)
+  const refused = picksText !== null && picksText.trim() !== '' && parsePicks(picksText) === null
+  const commit = (): boolean => {
+    if (picksText === null) return true
+    const n = parsePicks(picksText)
+    if (n === null) return picksText.trim() === '' ? (setPicksText(null), true) : false
+    setPicks(n)
+    setPicksText(null)
+    return true
+  }
+  const customBox = customShown ? (
+    <span className="flex basis-full flex-wrap items-center gap-1.5">
+      <input
+        data-best-custom=""
+        value={typed}
+        onChange={(event) => setPicksText(event.target.value)}
+        onFocus={() => {
+          if (picksText === null) setPicksText(String(state.picks))
+        }}
+        onBlur={() => void commit()}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+          // Escape is the list's (it folds, and the keyboard goes back to the chip); every other key stays here:
+          // the URL tile's own Enter would otherwise start a download with a half-typed count in the box.
+          if (event.key === 'Escape') return
+          event.stopPropagation()
+          if (event.key === 'Enter' && commit()) {
+            refocus(event)
+            setFoldDownOpen(null)
+          }
+        }}
+        spellCheck={false}
+        inputMode="numeric"
+        title={BEST_CLIPS_CUSTOM_TITLE}
+        aria-label={BEST_CLIPS_CUSTOM_LABEL}
+        aria-invalid={refused}
+        className={`w-12 rounded border bg-ink-950 px-1.5 py-0.5 text-center text-[11px] tabular-nums outline-none ${
+          refused ? 'border-amber-500/70 text-amber-800' : 'border-ink-750 text-ink-200 focus:border-accent-500'
+        }`}
+      />
+      {refused && (
+        <span data-best-custom-range="" role="alert" className="text-[10.5px] leading-snug text-amber-800">
+          {BEST_CLIPS_CUSTOM_RANGE}
+        </span>
+      )}
+    </span>
+  ) : null
+
   const lengths = BEST_CLIPS_LENGTHS.map((length) => ({ value: length.ms, label: length.label }))
-  const chosen = lengths.find((length) => length.value === state.targetMs)
-  // Greyed, and folded, while Analyse runs: a length changed mid-run would drop its answer without a word.
-  const open = foldDownOpen === BEST_CLIPS_LENGTH_LIST && !running
-  const fold = (next: boolean): void => setFoldDownOpen(next ? BEST_CLIPS_LENGTH_LIST : null)
-  const Chevron = open ? ChevronUp : ChevronDown
+  const sizes = (Object.keys(ASPECTS) as AspectKey[]).map((key) => ({ value: key, label: key }))
+  const listAt = 'order-last basis-full'
 
   return (
     <section data-best-clips="" className="mt-3 border-t border-ink-850 pt-2.5">
@@ -402,62 +556,84 @@ export function BestClips(): ReactNode {
         <ClipsToggle />
       </div>
 
-      <div
-        data-best-row=""
-        data-fold-down={BEST_CLIPS_LENGTH_LIST}
-        data-open={open}
-        onKeyDown={foldDownKeyDown(open, fold)}
-        className="mt-2 flex flex-wrap items-center gap-1.5"
-      >
-        <button
-          type="button"
-          data-best-duration=""
-          aria-expanded={open}
-          // Only while the list is in the page: folded, its id names nothing.
-          aria-controls={open ? `fold-down-${BEST_CLIPS_LENGTH_LIST}` : undefined}
-          title={BEST_CLIPS_DURATION_TITLE}
-          disabled={running}
-          onClick={() => fold(!open)}
-          className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${LIT}`}
-        >
-          <span>{BEST_CLIPS_DURATION}</span>
-          {chosen && (
-            <>
-              <span aria-hidden>·</span>
-              <span>{chosen.label}</span>
-            </>
-          )}
-          <Chevron size={11} className="shrink-0" aria-hidden />
-        </button>
+      <div data-best-row="" className="mt-2 flex flex-wrap items-center gap-1.5">
+        {rowChip({
+          id: BEST_CLIPS_COUNT_LIST,
+          name: BEST_CLIPS_HOW_MANY,
+          chosen: String(state.picks),
+          title: BEST_CLIPS_HOW_MANY_TITLE,
+          data: 'data-best-how-many',
+          open: isOpen(BEST_CLIPS_COUNT_LIST),
+          disabled: running,
+          fold: folder(BEST_CLIPS_COUNT_LIST),
+          list: () =>
+            foldDownChoices<number | typeof CUSTOM>({
+              id: BEST_CLIPS_COUNT_LIST,
+              label: BEST_CLIPS_HOW_MANY,
+              value: customShown ? CUSTOM : state.picks,
+              choices: counts,
+              onOpenChange: folder(BEST_CLIPS_COUNT_LIST),
+              onChoose: (value) => {
+                if (value === CUSTOM) {
+                  if (picksText === null) setPicksText(String(state.picks))
+                  return
+                }
+                setPicks(value)
+              },
+              keepOpen: (value) => value === CUSTOM,
+              choiceData: 'data-best-picks',
+              className: listAt,
+              after: customBox
+            })
+        })}
 
-        {/* §7.5 step 0's switch, chosen before Analyse as well: on, a card's clip is a 9:16 short; it never changes an edit's aspect without asking. */}
-        <button
-          type="button"
-          data-best-vertical=""
-          aria-pressed={vertical}
-          onClick={() => setVertical(!vertical)}
-          title={MAKE_IT_VERTICAL_TITLE}
-          className={`flex items-center gap-1.5 rounded px-2 py-1 text-[11px] transition-colors ${lit(vertical)}`}
-        >
-          <Smartphone size={12} aria-hidden />
-          {MAKE_IT_VERTICAL}
-        </button>
+        {rowChip({
+          id: BEST_CLIPS_LENGTH_LIST,
+          name: BEST_CLIPS_DURATION,
+          chosen: lengths.find((length) => length.value === state.targetMs)?.label ?? '',
+          title: BEST_CLIPS_DURATION_TITLE,
+          data: 'data-best-duration',
+          open: isOpen(BEST_CLIPS_LENGTH_LIST),
+          disabled: running,
+          fold: folder(BEST_CLIPS_LENGTH_LIST),
+          list: () =>
+            foldDownChoices({
+              id: BEST_CLIPS_LENGTH_LIST,
+              label: BEST_CLIPS_DURATION,
+              value: state.targetMs,
+              choices: lengths,
+              onOpenChange: folder(BEST_CLIPS_LENGTH_LIST),
+              onChoose: setLength,
+              choiceData: 'data-best-length',
+              className: listAt
+            })
+        })}
 
-        {/* The clip maker's later choices (the count, the size, captions, graphics, music, transitions) go here, before Analyse. */}
+        {/* §7.5 step 0's size, chosen before Analyse as well: a card's clip is made this shape; an edit's shape is never changed without asking. */}
+        {rowChip({
+          id: BEST_CLIPS_SIZE_LIST,
+          name: BEST_CLIPS_SIZE,
+          chosen: size,
+          title: BEST_CLIPS_SIZE_TITLE,
+          data: 'data-best-size-chip',
+          open: isOpen(BEST_CLIPS_SIZE_LIST),
+          fold: folder(BEST_CLIPS_SIZE_LIST),
+          list: () =>
+            foldDownChoices<AspectKey>({
+              id: BEST_CLIPS_SIZE_LIST,
+              label: BEST_CLIPS_SIZE,
+              value: size,
+              choices: sizes,
+              onOpenChange: folder(BEST_CLIPS_SIZE_LIST),
+              onChoose: setSize,
+              choiceData: 'data-best-size',
+              className: listAt
+            })
+        })}
+
+        {/* The clip maker's later choices (captions, graphics, music, transitions) go here, before Analyse. */}
 
         <AnalyseButton />
-
-        {open &&
-          foldDownChoices({
-            id: BEST_CLIPS_LENGTH_LIST,
-            label: BEST_CLIPS_DURATION,
-            value: state.targetMs,
-            choices: lengths,
-            onOpenChange: fold,
-            onChoose: setLength,
-            choiceData: 'data-best-length',
-            className: 'basis-full'
-          })}
       </div>
 
       <BestClipsPointer />
@@ -482,6 +658,7 @@ export function BestClipsCards(): ReactNode {
   const settings = useEditor((s) => s.project.settings)
   const clips = useEditor((s) => s.project.clips)
   const projectId = useEditor((s) => s.project.id ?? null)
+  const size = useEditor((s) => s.bestClipsSize)
 
   const link = parseLink(ingest.url)
   const source = link ? urlSourceFor({ urlSource, ingest }) : null
@@ -533,7 +710,8 @@ export function BestClipsCards(): ReactNode {
                       busy: ingest.busy,
                       unsaved: unsavedWork({ dirty, projectPath }),
                       pendingHere: cardDownloadsIn(clipped, projectId) > 0,
-                      portrait: isPortrait(settings),
+                      follows: narrowerThanLandscape(settings),
+                      size,
                       clipIt: () => void clipItFromCard(card),
                       answer: (choice) => void answer(choice)
                     }}

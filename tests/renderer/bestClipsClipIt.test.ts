@@ -6,7 +6,7 @@ import { runFromRows } from '@shared/ingest/wordRun'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { BestClipCard } from '@shared/bestclips/run'
 import { clipSegments } from '@shared/bestclips/windows'
-import { NOT_SAVED_NOTE, START_NEW_WAITS, STEP_TEXT, stepOf, type CardClipRecord } from '@shared/bestclips/cardClip'
+import { NOT_SAVED_NOTE, shapeLine, START_NEW_WAITS, STEP_TEXT, stepOf, type CardClipRecord } from '@shared/bestclips/cardClip'
 
 /** The moments' and graphics' bakes, as recorders: there is no WebGL or canvas here, and what is under test is the order. */
 vi.mock('../../src/renderer/src/momentCanvas', async (importOriginal) => ({
@@ -257,35 +257,45 @@ describe('step 0 — where the clip goes', () => {
     expect(from.words).toEqual({ count: t.words.length, first: t.words[from.run.from].text, last: t.words[from.run.to].text })
     expect(started[0].request.exact).toBe(true)
     expect(started[0].request.range).toEqual({ startMs: card.startMs, endMs: card.endMs })
-    expect(stepOf(recordOf(card)!, 'shape')?.text).toBe(STEP_TEXT.shapeSet)
+    expect(stepOf(recordOf(card)!, 'shape')?.text).toBe(shapeLine('set', '9:16'))
   })
 
-  it('a card clipped is not sent twice; a second card pressed while the first still downloads ASKS (three separate shorts)', async () => {
+  it('a card clipped is not sent twice; a second card while the first still downloads joins it when the project is the size chosen, and ASKS when it is not (separate shorts)', async () => {
     const shown = await cards()
     open(empty16x9(), '/projects/a.forge')
     await state().clipItFromCard(shown[0])
     await state().clipItFromCard(shown[0])
     expect(started).toHaveLength(1)
-    // The timeline is still empty, but the first card's clip is on its way into it: that is somebody's short.
+    expect(state().aspect).toBe('9:16')
+    // The project is now the size chosen (9:16) and the first card's clip is on its way into it: the second joins that
+    // short unasked (design 5: a project already that shape takes the clip; "Make it vertical" on asked here).
+    await state().clipItFromCard(shown[1])
+    expect(state().bestClipsQuestion).toBeNull()
+    expect(started).toHaveLength(2)
+    expect(stepOf(recordOf(shown[1])!, 'shape')?.text).toBe(shapeLine('already', '9:16'))
+    // Another size chosen: the timeline is still empty, but two cards' clips are on their way into it — somebody's short.
+    state().setBestClipsSize('1:1')
     await state().clipItFromCard(shown[2])
-    expect(started).toHaveLength(1)
+    expect(started).toHaveLength(2)
     expect(state().bestClipsQuestion?.card.windowId).toBe(shown[2].windowId)
 
-    // Start new waits: the first clip would land nowhere once another project is open.
+    // Start new waits: the first clips would land nowhere once another project is open.
     const project = state().project
     await state().answerBestClipsQuestion('new')
     expect(state().project).toBe(project)
     expect(state().bestClipsQuestion).not.toBeNull()
-    expect(started).toHaveLength(1)
+    expect(started).toHaveLength(2)
     expect(state().notices.map((n) => n.text)).toContain(START_NEW_WAITS)
 
-    // Add joins it to that short, said.
+    // Add joins it to that short, said; the project keeps its 9:16.
     await state().answerBestClipsQuestion('add')
     expect(started.map((s) => s.request.range)).toEqual([
       { startMs: shown[0].startMs, endMs: shown[0].endMs },
+      { startMs: shown[1].startMs, endMs: shown[1].endMs },
       { startMs: shown[2].startMs, endMs: shown[2].endMs }
     ])
     expect(stepOf(recordOf(shown[2])!, 'shape')?.text).toBe(STEP_TEXT.shapeKept)
+    expect(state().aspect).toBe('9:16')
   })
 
   it('"Add it to this project" into an edit with captions OFF lands the clip and leaves the project’s captions exactly as they were', async () => {
@@ -302,11 +312,12 @@ describe('step 0 — where the clip goes', () => {
     expect(state().project.captions).toMatchObject({ enabled: false, placement: 'style' })
   })
 
-  it('Clip it with Make it vertical off into an edit with captions ON never changes their placement', async () => {
+  it('Clip it with the project’s own shape (16:9) chosen into an edit with captions ON never changes their placement', async () => {
     const shown = await cards()
     open(edit16x9(), '/projects/edit.forge')
     editor.setState((s) => ({ project: { ...s.project, captions: { ...s.project.captions, enabled: true, placement: 'style' } } }))
-    state().setBestClipsVertical(false)
+    // The project's own shape chosen: what Make it vertical off was (added as it is, never asking).
+    state().setBestClipsSize('16:9')
     await state().clipItFromCard(shown[1])
     expect(state().bestClipsQuestion).toBeNull()
     await state().collectIngest(started[0].id)
@@ -391,7 +402,7 @@ describe('"Start a new 9:16 project for this clip" — the work is saved first, 
     expect(state().aspect).toBe('9:16')
     expect(state().bestClips.last?.result.cards).toHaveLength(3)
     expect(started).toHaveLength(1)
-    expect(stepOf(recordOf(shown[0])!, 'shape')?.text).toBe(STEP_TEXT.shapeNew)
+    expect(stepOf(recordOf(shown[0])!, 'shape')?.text).toBe(shapeLine('new', '9:16'))
   })
 
   it('a project recovered from autosave (clean, but never saved to a file of its own) is saved first, never dropped', async () => {
@@ -429,6 +440,20 @@ describe('"Start a new 9:16 project for this clip" — the work is saved first, 
     expect(saves).toEqual([])
     expect(state().project.clips).toEqual([])
     expect(started).toHaveLength(1)
+  })
+
+  it('the new project is the Size chosen: 1:1 chosen over a 16:9 edit, "Start a new" opens a 1:1 project', async () => {
+    const shown = await cards()
+    open(edit16x9(), '/projects/edit.forge')
+    state().setBestClipsSize('1:1')
+    await state().clipItFromCard(shown[1])
+    expect(state().bestClipsQuestion).not.toBeNull()
+    await state().answerBestClipsQuestion('new')
+    // MUTATION (answerBestClipsQuestion's new project at '9:16' whatever the size): fails this toBe.
+    expect(state().aspect).toBe('1:1')
+    expect(state().project.settings).toMatchObject({ width: 1080, height: 1080 })
+    expect(started).toHaveLength(1)
+    expect(stepOf(recordOf(shown[1])!, 'shape')?.text).toBe(shapeLine('new', '1:1'))
   })
 })
 
@@ -544,7 +569,8 @@ describe('steps 3 to 5 after a card’s clip lands (§7.5, §12.1)', () => {
     const shown = await cards()
     open(empty16x9(), null)
     state().setReframeHelper('missing')
-    state().setBestClipsVertical(false)
+    // The project's own shape chosen: what Make it vertical off was (added as it is, never asking).
+    state().setBestClipsSize('16:9')
     // A Find graphics run already out (the user's own press in the Transcript tile).
     editor.setState({ findingGraphics: 'someone-else' })
     for (const card of shown) await state().clipItFromCard(card)
@@ -557,6 +583,52 @@ describe('steps 3 to 5 after a card’s clip lands (§7.5, §12.1)', () => {
     await until('all three graphics steps to end', () => shown.every((c) => ['done', 'skipped', 'failed'].includes(stepOf(recordOf(c)!, 'graphics')!.state)))
     expect(shown.map((c) => stepOf(recordOf(c)!, 'graphics')?.state)).toEqual(['done', 'done', 'done'])
     expect(state().notices.map((n) => n.text)).not.toContain('Graphics are still being found — wait for that run to finish')
+  })
+
+  it('1:1 chosen: the empty project set to 1:1, and a landscape clip on the square canvas is FOLLOWED (lane 2: the reframe solves landscape to square)', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('ready')
+    state().setBestClipsSize('1:1')
+    await state().clipItFromCard(shown[0])
+    expect(state().aspect).toBe('1:1')
+    // Written out, not through shapeLine: the line must name the size chosen.
+    expect(stepOf(recordOf(shown[0])!, 'shape')?.text).toBe('this project set to 1:1.')
+    await state().collectIngest(started[0].id)
+    const record = (): CardClipRecord => recordOf(shown[0])!
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    // MUTATION (step 3 back to "the canvas is portrait", settings.height > settings.width): fails this toMatchObject (skipped on the square canvas).
+    expect(stepOf(record(), 'reframe')).toMatchObject({ state: 'done', text: STEP_TEXT.reframeDone })
+    expect(analyses).toBe(1)
+    expect(state().project.clips.find((c) => c.id === record().clipId)?.follow).toBeTruthy()
+  })
+
+  it('16:9 chosen over an empty 16:9 project: added as it is, nothing followed, said in plain words', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('ready')
+    state().setBestClipsSize('16:9')
+    await state().clipItFromCard(shown[1])
+    expect(state().aspect).toBe('16:9')
+    expect(stepOf(recordOf(shown[1])!, 'shape')?.text).toBe(shapeLine('already', '16:9'))
+    await state().collectIngest(started[0].id)
+    const record = (): CardClipRecord => recordOf(shown[1])!
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    expect(stepOf(record(), 'reframe')).toMatchObject({ state: 'skipped', text: STEP_TEXT.reframeNotNarrower })
+    expect(analyses).toBe(0)
+  })
+
+  it('a portrait clip on a 9:16 canvas has nothing to follow: said as such, not as a canvas too wide', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('ready')
+    await state().clipItFromCard(shown[2])
+    portrait.add(started[0].id)
+    await state().collectIngest(started[0].id)
+    const record = (): CardClipRecord => recordOf(shown[2])!
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    expect(stepOf(record(), 'reframe')).toMatchObject({ state: 'skipped', text: STEP_TEXT.reframeNothing })
+    expect(analyses).toBe(0)
   })
 
   it('without the AI helper, the crop stays centred, said; captions and graphics still run', async () => {

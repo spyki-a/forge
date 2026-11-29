@@ -586,13 +586,16 @@ export function condense(sentences: readonly Sentence[], max: number = CONDENSED
 
 /**
  * The windows, their signals, the prefilter and each candidate's text, for a
- * transcript, a length and the link's heatmap (null when it has none).
+ * transcript, a length and the link's heatmap (null when it has none). `max`
+ * is the most candidates kept (the model's menu); `picks` the count asked
+ * for, three by default, which the shortfall note is measured against.
  */
 export function candidatesFor(
   t: Transcript,
   targetMs: number,
   heatmap: readonly LinkHeat[] | null,
-  max: number = MAX_CANDIDATES
+  max: number = MAX_CANDIDATES,
+  picks = 3
 ): Candidates {
   const p = prepare(t)
   const windows = targetMs > 0 ? windowsOver(p.segs, p.position, targetMs, DEFAULT_TOLERANCE) : []
@@ -609,18 +612,19 @@ export function candidatesFor(
       condensed: condense(sentences)
     }
   })
-  return { targetMs, windows, candidates, note: shortfallNote(t, targetMs, Math.min(3, candidates.length)) }
+  return { targetMs, windows, candidates, note: shortfallNote(t, targetMs, Math.min(picks, candidates.length), picks) }
 }
 
 /**
- * The no-model answer's three (§7.4): the top three candidates (already best
- * first and none overlapping another by more than half), each titled with its
- * first sentence cut to TITLE_MAX_GRAPHEMES, its strongest reason as the why.
- * Fewer when there are fewer, with the candidates' note saying why.
+ * The no-model answer (§7.4): the top `picks` candidates (three by default;
+ * already best first and none overlapping another by more than half), each
+ * titled with its first sentence cut to TITLE_MAX_GRAPHEMES, its strongest
+ * reason as the why. Fewer when there are fewer, with the candidates' note
+ * saying why.
  */
-export function signalsPicks(c: Candidates): { picks: SignalsPick[]; note: string | null } {
+export function signalsPicks(c: Candidates, picks = 3): { picks: SignalsPick[]; note: string | null } {
   return {
-    picks: c.candidates.slice(0, 3).map((x) => ({ id: x.id, window: x.window, title: x.title, why: x.why })),
+    picks: c.candidates.slice(0, picks).map((x) => ({ id: x.id, window: x.window, title: x.title, why: x.why })),
     note: c.note
   }
 }

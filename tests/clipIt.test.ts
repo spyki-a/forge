@@ -4,6 +4,7 @@ import { detachAudio } from '@shared/edit/recipes'
 import { clipEnd, emptyProject, sourceFrameFor, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { PAUSE_BOUNDARY_MS, segmentIntoSentences, withWordText, type Transcript, type Word } from '@shared/transcript'
 import { cardClipPlan, type CardClipChoice } from '@shared/bestclips/cardClip'
+import { ASPECTS, type AspectKey } from '@shared/render/aspect'
 
 /*
  * A clip already on the timeline cut to a run of its words (docs/CLIPS.md
@@ -344,28 +345,40 @@ describe('clipWords — the words a clip plays', () => {
 
 /*
  * Step 0 of Clip it from a Best clips card (docs/CLIPS.md §7.5, §7.7): where
- * the clip goes. The first draft's "Make it vertical" called setAspect, which
- * re-solves every clip's crop: a Clip it into a 16:9 edit would have flipped
- * and re-cropped the whole edit. The store's half — the same project through
- * clipItFromCard, its clips' crops read before and after — is
- * tests/renderer/bestClipsClipIt.test.ts.
+ * the clip goes, for the Size chosen in Best clips' row (16:9, 9:16 or 1:1;
+ * it replaced "Make it vertical" in lane 2 of the clip maker). The first
+ * draft's "Make it vertical" called setAspect, which re-solves every clip's
+ * crop: a Clip it into a 16:9 edit would have flipped and re-cropped the
+ * whole edit. The store's half — the same project through clipItFromCard, its
+ * clips' crops read before and after — is tests/renderer/bestClipsClipIt.test.ts.
+ *
+ * The old cases, mapped: 9:16 chosen is what "Make it vertical" on was; the
+ * project's own shape chosen is what it off was (added as it is, never
+ * asking). Where the two meet — 9:16 chosen over a 9:16 project with clips —
+ * the size's rule holds: the project is already that shape, so the clip is
+ * added and nothing is asked (the old "on" asked there).
  */
+const TALL = { width: 1080, height: 1920 }
+const WIDE = { width: 1920, height: 1080 }
+const SQUARE = { width: 1080, height: 1080 }
+
 describe('Clip it from a card — where the clip goes (§7.5 step 0)', () => {
   /** A 16:9 edit: the two clips of `project()`, each with a crop of its own. */
   const edit = (): Project => {
     const p = project()
     return { ...p, clips: p.clips.map((c, i) => ({ ...c, crop: { x: 10 * (i + 1), y: 0, width: 1600, height: 900 } })) }
   }
+  const shaped = (p: Project, canvas: { width: number; height: number }): Project => ({ ...p, settings: { ...p.settings, ...canvas } })
 
-  it('into a project with a 16:9 edit on its timeline, ASKS, and no answer touches the aspect or any clip’s crop', () => {
+  it('9:16 chosen over a project with a 16:9 edit on its timeline ASKS, and no answer touches the aspect or any clip’s crop', () => {
     const p = edit()
     expect(p.settings.width / p.settings.height).toBeCloseTo(16 / 9, 6)
     const crops = p.clips.map((c) => ({ id: c.id, crop: { ...c.crop! } }))
     const settings = { ...p.settings }
 
-    expect(cardClipPlan(p, true, null)).toEqual({ kind: 'ask' })
+    expect(cardClipPlan(p, '9:16', null)).toEqual({ kind: 'ask' })
     for (const choice of ['new', 'add'] as CardClipChoice[]) {
-      const plan = cardClipPlan(p, true, choice)
+      const plan = cardClipPlan(p, '9:16', choice)
       if (plan.kind !== 'go') throw new Error(`${choice}: asked again`)
       // Neither answer sets an aspect on THIS project: "new" makes another one, "add" keeps this one's shape.
       expect(plan.aspect, choice).toBeNull()
@@ -377,43 +390,105 @@ describe('Clip it from a card — where the clip goes (§7.5 step 0)', () => {
     expect(p.settings).toEqual(settings)
   })
 
-  it('"Add it to this project" follows faces only on a canvas that is already portrait; "Start a new" always does, in a new project', () => {
+  it('"Add it to this project" follows faces only on a canvas narrower than a landscape video (9:16 or 1:1); "Start a new" follows when the size is', () => {
     const wide = edit()
-    expect(cardClipPlan(wide, true, 'add')).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: false, captions: false, shape: 'kept' })
-    const tall = { ...wide, settings: { ...wide.settings, width: 1080, height: 1920 } }
-    expect(cardClipPlan(tall, true, 'add')).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: true, shape: 'kept' })
-    expect(cardClipPlan(wide, true, 'new')).toMatchObject({ kind: 'go', newProject: true, aspect: null, reframe: true, captions: true, shape: 'new' })
+    expect(cardClipPlan(wide, '9:16', 'add')).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: false, captions: false, shape: 'kept' })
+    // A square edit, 9:16 chosen: asked, and Add follows (a landscape clip is wider than a square canvas).
+    expect(cardClipPlan(shaped(wide, SQUARE), '9:16', null)).toEqual({ kind: 'ask' })
+    expect(cardClipPlan(shaped(wide, SQUARE), '9:16', 'add')).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: true, shape: 'kept' })
+    expect(cardClipPlan(wide, '9:16', 'new')).toMatchObject({ kind: 'go', size: '9:16', newProject: true, aspect: null, reframe: true, captions: true, shape: 'new' })
+    expect(cardClipPlan(wide, '1:1', 'new')).toMatchObject({ kind: 'go', size: '1:1', newProject: true, reframe: true, shape: 'new' })
+    // A new 16:9 project over a square edit: nothing to follow on a landscape canvas.
+    expect(cardClipPlan(shaped(wide, SQUARE), '16:9', 'new')).toMatchObject({ kind: 'go', size: '16:9', newProject: true, reframe: false, shape: 'new' })
   })
 
-  it('with nothing on the timeline, uses this project, and sets 9:16 only when it is not already', () => {
+  it('with nothing on the timeline, uses this project, and sets the size only when it is not already that shape', () => {
     const empty = { ...edit(), clips: [] }
-    expect(cardClipPlan(empty, true, null)).toEqual({ kind: 'go', newProject: false, aspect: '9:16', reframe: true, captions: true, shape: 'set' })
-    const tall = { ...empty, settings: { ...empty.settings, width: 1080, height: 1920 } }
-    expect(cardClipPlan(tall, true, null)).toEqual({ kind: 'go', newProject: false, aspect: null, reframe: true, captions: true, shape: 'already' })
+    expect(cardClipPlan(empty, '9:16', null)).toEqual({ kind: 'go', size: '9:16', newProject: false, aspect: '9:16', reframe: true, captions: true, shape: 'set' })
+    expect(cardClipPlan(shaped(empty, TALL), '9:16', null)).toEqual({ kind: 'go', size: '9:16', newProject: false, aspect: null, reframe: true, captions: true, shape: 'already' })
+    expect(cardClipPlan(empty, '1:1', null)).toEqual({ kind: 'go', size: '1:1', newProject: false, aspect: '1:1', reframe: true, captions: true, shape: 'set' })
+    expect(cardClipPlan(shaped(empty, TALL), '16:9', null)).toEqual({ kind: 'go', size: '16:9', newProject: false, aspect: '16:9', reframe: false, captions: true, shape: 'set' })
+    // The same shape at another resolution is that shape: nothing set.
+    expect(cardClipPlan(shaped(empty, { width: 720, height: 1280 }), '9:16', null)).toMatchObject({ aspect: null, shape: 'already' })
   })
 
-  it('an empty timeline with another card’s clip still downloading into it is somebody’s short: it asks (three separate shorts)', () => {
-    const tall = { ...edit(), clips: [], settings: { ...edit().settings, width: 1080, height: 1920 } }
-    expect(cardClipPlan(tall, true, null, 1)).toEqual({ kind: 'ask' })
-    // "Add" there joins that short: followed on its portrait canvas, captions its own (no edit of the user's on it).
-    expect(cardClipPlan(tall, true, 'add', 1)).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: true, captions: true })
+  it('an empty timeline with another card’s clip still downloading into it is somebody’s short: another shape asks (separate shorts)', () => {
+    const empty = { ...edit(), clips: [] }
+    expect(cardClipPlan(empty, '9:16', null, 1)).toEqual({ kind: 'ask' })
+    // "Add" there joins that short: its captions its own (no edit of the user's on it), followed only on a narrow canvas.
+    expect(cardClipPlan(empty, '9:16', 'add', 1)).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: false, captions: true })
+    expect(cardClipPlan(shaped(empty, SQUARE), '9:16', 'add', 1)).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: true, captions: true })
+    // Already the size's shape: the short being made there is that shape, and the clip joins it unasked.
+    expect(cardClipPlan(shaped(empty, TALL), '9:16', null, 1)).toMatchObject({ kind: 'go', newProject: false, aspect: null, reframe: true, captions: true, shape: 'already' })
   })
 
   it('captions are step 4’s to switch on only where there is no edit of the user’s: into an existing edit they are left alone', () => {
     const p = edit()
-    expect(cardClipPlan(p, true, 'add')).toMatchObject({ captions: false })
-    expect(cardClipPlan(p, false, null)).toMatchObject({ captions: false })
-    expect(cardClipPlan({ ...p, clips: [] }, false, null)).toMatchObject({ captions: true })
+    expect(cardClipPlan(p, '9:16', 'add')).toMatchObject({ captions: false })
+    // The project's own shape chosen (the old "Make it vertical" off): into the edit, captions left alone; onto an empty timeline, step 4's.
+    expect(cardClipPlan(p, '16:9', null)).toMatchObject({ captions: false })
+    expect(cardClipPlan({ ...p, clips: [] }, '16:9', null)).toMatchObject({ captions: true })
   })
 
-  it('a single clip on the timeline is still somebody’s edit: it asks', () => {
+  it('a single clip on the timeline is still somebody’s edit: another shape asks', () => {
     const p = edit()
-    expect(cardClipPlan({ ...p, clips: [p.clips[0]] }, true, null)).toEqual({ kind: 'ask' })
+    expect(cardClipPlan({ ...p, clips: [p.clips[0]] }, '9:16', null)).toEqual({ kind: 'ask' })
   })
 
-  it('with Make it vertical off, never asks and never sets an aspect, edit or none', () => {
+  it('the project’s own shape chosen never asks and never sets an aspect, edit or none (what Make it vertical off did)', () => {
     for (const p of [edit(), { ...edit(), clips: [] }]) {
-      expect(cardClipPlan(p, false, null)).toMatchObject({ kind: 'go', newProject: false, aspect: null, shape: 'kept-off' })
+      expect(cardClipPlan(p, '16:9', null)).toMatchObject({ kind: 'go', newProject: false, aspect: null, shape: 'already' })
+      expect(cardClipPlan(shaped(p, SQUARE), '1:1', null)).toMatchObject({ kind: 'go', newProject: false, aspect: null, shape: 'already' })
     }
+  })
+
+  /*
+   * Every case, against the rule written out in the design's own words (lane 2, design 5). Each row names
+   * the size chosen, the project's shape, the timeline (empty, clips on it, or empty with a card's clip
+   * still downloading into it) and the question's answer (none yet, Start new, Add).
+   */
+  describe('every (size, project shape, timeline, answer) case follows design 5', () => {
+    const SIZES = Object.keys(ASPECTS) as AspectKey[]
+    const SHAPES: [string, { width: number; height: number }][] = [
+      ['16:9', WIDE],
+      ['9:16', TALL],
+      ['1:1', SQUARE],
+      ['9:16 at 720×1280', { width: 720, height: 1280 }],
+      ['4:3', { width: 1440, height: 1080 }]
+    ]
+    const TIMELINES = ['empty', 'clips', 'empty, a card downloading'] as const
+    const ANSWERS: (CardClipChoice | null)[] = [null, 'new', 'add']
+    const sameShape = (canvas: { width: number; height: number }, size: AspectKey): boolean =>
+      canvas.width * ASPECTS[size].height === canvas.height * ASPECTS[size].width
+    // Narrower than a landscape (16:9) video: a crop of one has room to follow.
+    const narrow = (canvas: { width: number; height: number }): boolean => canvas.width / canvas.height < 16 / 9
+
+    for (const size of SIZES)
+      for (const [shapeName, canvas] of SHAPES)
+        for (const timeline of TIMELINES)
+          for (const answer of ANSWERS) {
+            it(`${size} chosen, a ${shapeName} project, ${timeline}, answer ${answer ?? 'none'}`, () => {
+              const base = shaped(edit(), canvas)
+              const p = timeline === 'clips' ? base : { ...base, clips: [] }
+              const pending = timeline === 'empty, a card downloading' ? 1 : 0
+              const plan = cardClipPlan(p, size, answer, pending)
+              const already = sameShape(canvas, size)
+              if (timeline === 'empty') {
+                // Nothing on the timeline: this project, set to the size if it is not already that shape; nothing asked.
+                expect(plan).toEqual({ kind: 'go', size, newProject: false, aspect: already ? null : size, reframe: narrow(ASPECTS[size]), captions: true, shape: already ? 'already' : 'set' })
+                return
+              }
+              const noEdit = timeline !== 'clips'
+              if (already) {
+                // Already that shape, with clips (or a card's clip coming): added, nothing asked, the shape untouched, whatever was answered.
+                expect(plan).toEqual({ kind: 'go', size, newProject: false, aspect: null, reframe: narrow(canvas), captions: noEdit, shape: 'already' })
+                return
+              }
+              // Another shape with clips: it asks, and never changes this project's shape without the answer.
+              if (answer === null) expect(plan).toEqual({ kind: 'ask' })
+              else if (answer === 'new') expect(plan).toEqual({ kind: 'go', size, newProject: true, aspect: null, reframe: narrow(ASPECTS[size]), captions: true, shape: 'new' })
+              else expect(plan).toEqual({ kind: 'go', size, newProject: false, aspect: null, reframe: narrow(canvas), captions: noEdit, shape: 'kept' })
+            })
+          }
   })
 })

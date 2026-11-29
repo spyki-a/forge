@@ -2,6 +2,7 @@ import type { WordRun } from '../ingest/captions'
 import type { Clip, Project, ProjectSettings } from '../timeline'
 import type { Transcript } from '../transcript'
 import { CLIPS_GRAPHIC_RULE } from '../graphics/apply'
+import { ASPECTS, type AspectKey } from '../render/aspect'
 import { footageOf } from '../graphics/sound'
 import { clipSegments, type ClipWindow } from './windows'
 
@@ -10,25 +11,29 @@ import { clipSegments, type ClipWindow } from './windows'
  * rules the store follows, kept pure so a test can hold them. No `window`,
  * no clock, no `node:`.
  *
- * STEP 0, WHERE THE CLIP GOES (`cardClipPlan`). The three cards are three
- * separate shorts. The first draft's "Make it vertical" called `setAspect`,
- * which re-solves EVERY clip's crop, so a Clip it into an existing 16:9 edit
- * would have flipped and re-cropped that whole edit. So:
+ * STEP 0, WHERE THE CLIP GOES (`cardClipPlan`). The cards are separate
+ * shorts, each made the SIZE chosen in Best clips' row (16:9, 9:16 or 1:1,
+ * the canvas bar's three; 9:16 by default). The first draft's "Make it
+ * vertical" called `setAspect`, which re-solves EVERY clip's crop, so a Clip
+ * it into an existing 16:9 edit would have flipped and re-cropped that whole
+ * edit. So:
  *
  *   - with nothing on the timeline, the clip goes into this project, which is
- *     set to 9:16 if it is not already (setting the aspect then touches no
- *     clip: there is none);
- *   - otherwise it ASKS, naming what each answer does: "Start a new 9:16
- *     project for this clip" (the File > New Project route, after saving this
- *     one) or "Add it to this project" (the aspect unchanged; the clip
- *     followed only if the canvas is already portrait);
- *   - with "Make it vertical" off, it never asks and never changes the
- *     aspect: the clip is added as M0's Clip it adds one.
+ *     set to the size if it is not already that shape (setting the aspect then
+ *     touches no clip: there is none);
+ *   - with clips on the timeline and the project ALREADY that shape, the clip
+ *     is added and nothing is asked (what "Make it vertical" off did: choosing
+ *     the project's own shape adds the clip as M0's Clip it adds one);
+ *   - with clips on the timeline and another shape, it ASKS, naming what each
+ *     answer does: "Start a new <size> project for this clip" (the File > New
+ *     Project route, after saving this one) or "Add it to this project" (the
+ *     aspect unchanged; the clip followed only if the canvas is narrower than
+ *     a landscape video).
  *
- * So "Make it vertical" never changes an existing project's aspect without
- * saying so: the only aspect it sets unasked is an empty timeline's. A
- * timeline another card's clip is still downloading into is not empty (three
- * separate shorts), and Start new waits until that clip has landed. Nor does
+ * So the size never changes an existing project's aspect without asking: the
+ * only aspect it sets unasked is an empty timeline's. A timeline another
+ * card's clip is still downloading into is not empty (separate shorts), and
+ * Start new waits until that clip has landed. Nor does
  * a card change an existing edit's CAPTIONS: step 4 switches them on only in
  * a new project or on an empty timeline (`CardClipPlan.captions`).
  *
@@ -75,18 +80,24 @@ export function cardRun(t: Transcript, window: Pick<ClipWindow, 'segFrom' | 'seg
 export type CardClipChoice = 'new' | 'add'
 
 /** What happened to the project's shape, said on the card. */
-export type CardShape = 'set' | 'already' | 'new' | 'kept' | 'kept-off'
+export type CardShape = 'set' | 'already' | 'new' | 'kept'
 
 /** Step 0's answer: ask, or go with what the answer means. */
 export type CardClipPlan =
   | { kind: 'ask' }
   | {
       kind: 'go'
-      /** Start a new 9:16 project first (the File > New Project route). */
+      /** The size chosen in Best clips' row: a new project's shape, and what the card's shape line names. */
+      size: AspectKey
+      /** Start a new project of `size` first (the File > New Project route). */
       newProject: boolean
       /** Set this aspect on THIS project before the clip lands: only ever with nothing on its timeline. */
-      aspect: '9:16' | null
-      /** Follow the subject once the clip lands: the canvas it lands on is portrait. */
+      aspect: AspectKey | null
+      /**
+       * Try to follow the subject once the clip lands: the canvas it lands on
+       * is narrower than a landscape (16:9) video, 9:16 or 1:1. Step 3 then
+       * checks the clip's own picture (`narrowerThan`) before it follows.
+       */
       reframe: boolean
       /**
        * Step 4 may switch the project's captions on (and to Smart placement):
@@ -98,44 +109,57 @@ export type CardClipPlan =
       shape: CardShape
     }
 
-/** A portrait canvas: taller than wide. */
-export function isPortrait(settings: Pick<ProjectSettings, 'width' | 'height'>): boolean {
-  return settings.height > settings.width
+/**
+ * A canvas of exactly this size's shape, by its ratio (so a 720×1280 project
+ * is 9:16). Exact, not `aspectOf`'s nearest: a 4:3 project is not 16:9 here,
+ * so choosing 16:9 over it asks before anything is added.
+ */
+export function isShape(settings: Pick<ProjectSettings, 'width' | 'height'>, size: AspectKey): boolean {
+  const a = ASPECTS[size]
+  return settings.width * a.height === settings.height * a.width
 }
 
-/** A 9:16 canvas, by its ratio (as `aspectOf` reads a project's shape). */
-export function isNineBySixteen(settings: Pick<ProjectSettings, 'width' | 'height'>): boolean {
-  return settings.width * 16 === settings.height * 9
+/** A canvas narrower (width over height) than a picture: a crop of the picture has room to follow on x. */
+export function narrowerThan(canvas: { width: number; height: number }, picture: { width: number; height: number }): boolean {
+  return canvas.width > 0 && canvas.height > 0 && picture.width > 0 && picture.height > 0 && canvas.width * picture.height < picture.width * canvas.height
+}
+
+/** The canvas is narrower than a landscape (16:9) video: 9:16 and 1:1 are, 16:9 is not. Step 0's guess before the clip's picture is known. */
+export function narrowerThanLandscape(canvas: { width: number; height: number }): boolean {
+  return narrowerThan(canvas, ASPECTS['16:9'])
 }
 
 /**
- * Step 0 (§7.5). `choice` is the question's answer, or null before it is
- * asked. Any clip on the timeline, sound included, makes the timeline not
- * empty: it is somebody’s edit. So does a card's download still on its way
- * into this project (`pendingHere`, `cardDownloadsIn`): the three cards are
- * three separate shorts, and a second card pressed while the first downloads
- * would otherwise land on the same timeline unasked.
+ * Step 0 (§7.5) for the size chosen (`size`). `choice` is the question's
+ * answer, or null before it is asked. Any clip on the timeline, sound
+ * included, makes the timeline not empty: it is somebody’s edit. So does a
+ * card's download still on its way into this project (`pendingHere`,
+ * `cardDownloadsIn`): the cards are separate shorts, and a second card
+ * pressed while the first downloads would otherwise land on the same
+ * timeline unasked — unless the project is already the size's shape, where
+ * adding is what was chosen.
  */
 export function cardClipPlan(
   project: { clips: readonly Pick<Clip, 'id'>[]; settings: Pick<ProjectSettings, 'width' | 'height'> },
-  vertical: boolean,
+  size: AspectKey,
   choice: CardClipChoice | null,
   pendingHere = 0
 ): CardClipPlan {
-  const portrait = isPortrait(project.settings)
+  const narrowHere = narrowerThanLandscape(project.settings)
+  const narrowNew = narrowerThanLandscape(ASPECTS[size])
   const noEdit = project.clips.length === 0
-  if (!vertical) return { kind: 'go', newProject: false, aspect: null, reframe: portrait, captions: noEdit, shape: 'kept-off' }
+  const same = isShape(project.settings, size)
   if (noEdit && pendingHere === 0) {
-    const already = isNineBySixteen(project.settings)
-    return { kind: 'go', newProject: false, aspect: already ? null : '9:16', reframe: true, captions: true, shape: already ? 'already' : 'set' }
+    return { kind: 'go', size, newProject: false, aspect: same ? null : size, reframe: narrowNew, captions: true, shape: same ? 'already' : 'set' }
   }
-  if (choice === 'new') return { kind: 'go', newProject: true, aspect: null, reframe: true, captions: true, shape: 'new' }
-  if (choice === 'add') return { kind: 'go', newProject: false, aspect: null, reframe: portrait, captions: noEdit, shape: 'kept' }
+  if (same) return { kind: 'go', size, newProject: false, aspect: null, reframe: narrowHere, captions: noEdit, shape: 'already' }
+  if (choice === 'new') return { kind: 'go', size, newProject: true, aspect: null, reframe: narrowNew, captions: true, shape: 'new' }
+  if (choice === 'add') return { kind: 'go', size, newProject: false, aspect: null, reframe: narrowHere, captions: noEdit, shape: 'kept' }
   return { kind: 'ask' }
 }
 
 /**
- * Whether "Start a new 9:16 project" must save this one first: unsaved
+ * Whether "Start a new … project" must save this one first: unsaved
  * changes, or a project that has never been written to a file of its own (one
  * recovered from autosave opens clean but with no path: newProject would
  * leave it only in the autosave folder).
@@ -151,23 +175,21 @@ export function cardDownloadsIn(records: Readonly<Record<string, CardClipRecord>
 
 /* --------------------------------------------- the question's words */
 
-export const MAKE_IT_VERTICAL = 'Make it vertical'
-export const MAKE_IT_VERTICAL_TITLE =
-  'Clip it makes each card a 9:16 short: on an empty timeline it sets this project to 9:16; with clips already there, it asks first. Off, the clip is added as it is.'
 export const CLIP_IT_CARD = 'Clip it'
 export const CLIP_IT_CARD_TITLE = 'Download just this stretch and put it on the timeline, with its words and the link’s credit'
 export const QUESTION_HEAD = 'This project already has clips on its timeline.'
-export const START_NEW_PROJECT = 'Start a new 9:16 project for this clip'
+/** The question's first answer, for the size chosen: "Start a new 9:16 project for this clip". */
+export const startNewProject = (size: AspectKey): string => `Start a new ${size} project for this clip`
 /** Under Start new, when this project has unsaved changes. */
-export const START_NEW_SAVES = 'Saves this project first, then opens a new 9:16 project with just this clip.'
+export const startNewSaves = (size: AspectKey): string => `Saves this project first, then opens a new ${size} project with just this clip.`
 /** Under Start new, when this project is saved. */
-export const START_NEW_SAVED = 'This project is saved and stays as it is; a new 9:16 project opens with just this clip.'
+export const startNewSaved = (size: AspectKey): string => `This project is saved and stays as it is; a new ${size} project opens with just this clip.`
 /** Under Start new (greyed), while a card's clip is still downloading into this project: it would land nowhere. */
 export const START_NEW_WAITS = 'Waits until the clip downloading now has landed in this project.'
 export const ADD_TO_PROJECT = 'Add it to this project'
-/** Under Add, on a portrait canvas. */
-export const ADD_PORTRAIT = 'Adds it to this timeline and follows faces. The project keeps its shape.'
-/** Under Add, on a landscape or square canvas. */
+/** Under Add, on a canvas narrower than a landscape video (9:16 or 1:1): the clip's faces are followed. */
+export const ADD_FOLLOWS = 'Adds it to this timeline and follows faces. The project keeps its shape.'
+/** Under Add, on a landscape (or wider) canvas. */
 export const ADD_KEEPS_SHAPE = 'Adds it to this timeline as it is. The project keeps its shape, so nothing is reframed.'
 export const NOT_NOW = 'Not now'
 /** The Save dialog was closed: nothing was dropped and nothing started. */
@@ -232,14 +254,10 @@ export const STEP_TEXT = {
   notLanded: 'skipped: the clip did not land.',
   waiting: 'waits for the one before.',
   waitingOther: 'waits for other work to finish first.',
-  shapeSet: 'this project set to 9:16.',
-  shapeAlready: 'already 9:16.',
-  shapeNew: 'a new 9:16 project.',
   shapeKept: 'kept as it is, as you chose.',
-  shapeKeptOff: 'kept as it is: Make it vertical is off.',
   reframeRunning: 'finding the faces…',
   reframeDone: 'the crop follows the faces.',
-  reframeNotPortrait: 'skipped: the project is not portrait, so the clip keeps its frame.',
+  reframeNotNarrower: 'skipped: the canvas is not narrower than the clip, so the clip keeps its frame.',
   reframeNothing: 'skipped: the clip is not a landscape video, so there is nothing to follow.',
   reframeNoHelper: 'skipped: the AI helper is not installed, so the crop is centred.',
   reframeStarting: 'skipped: the AI helper was still starting, so the crop is centred.',
@@ -292,12 +310,18 @@ export function cardKey(linkKey: string, card: { startMs: number; endMs: number 
   return `${linkKey}|${card.startMs}-${card.endMs}`
 }
 
-const SHAPE_TEXT: Readonly<Record<CardShape, string>> = {
-  set: STEP_TEXT.shapeSet,
-  already: STEP_TEXT.shapeAlready,
-  new: STEP_TEXT.shapeNew,
-  kept: STEP_TEXT.shapeKept,
-  'kept-off': STEP_TEXT.shapeKeptOff
+/** The shape step's line for what step 0 did, naming the size chosen: "this project set to 1:1.", "already 9:16.", "a new 16:9 project.". */
+export function shapeLine(shape: CardShape, size: AspectKey): string {
+  switch (shape) {
+    case 'set':
+      return `this project set to ${size}.`
+    case 'already':
+      return `already ${size}.`
+    case 'new':
+      return `a new ${size} project.`
+    case 'kept':
+      return STEP_TEXT.shapeKept
+  }
 }
 
 /** A record as the download is asked for: the shape said, every later step waiting. */
@@ -305,7 +329,8 @@ export function newCardRecord(
   key: string,
   linkKey: string,
   card: { windowId: string; startMs: number; endMs: number },
-  plan: { reframe: boolean; shape: CardShape; captions?: boolean; projectId?: string | null }
+  /** `size` names the shape in the shape step's line; 9:16 when not given (the size chosen by default). */
+  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null }
 ): CardClipRecord {
   return {
     key,
@@ -321,7 +346,7 @@ export function newCardRecord(
     reframeJobId: null,
     steps: [
       { name: 'download', state: 'running', text: STEP_TEXT.downloading },
-      { name: 'shape', state: 'done', text: SHAPE_TEXT[plan.shape] },
+      { name: 'shape', state: 'done', text: shapeLine(plan.shape, plan.size ?? '9:16') },
       { name: 'reframe', state: 'waiting', text: STEP_TEXT.waiting },
       { name: 'captions', state: 'waiting', text: STEP_TEXT.waiting },
       // Not "waits for the faces": no face may ever be looked for (the line changes when the follow starts).

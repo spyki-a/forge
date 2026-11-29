@@ -110,6 +110,11 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-qualities', needs: 'link-qualities', homes: ['url'] },
   { state: 'url-formats', needs: 'link-formats', homes: ['url'] },
   { state: 'url-lengths', needs: 'link-best-lengths', homes: ['url'] },
+  // Best clips' row since the clip maker's lane 2: the count list, its Custom box (holding a count, and refusing one), the size list.
+  { state: 'url-counts', needs: 'link-best-counts', homes: ['url'] },
+  { state: 'url-count-custom', needs: 'link-best-count-custom', homes: ['url'] },
+  { state: 'url-count-refused', needs: 'link-best-count-refused', homes: ['url'] },
+  { state: 'url-sizes', needs: 'link-best-sizes', homes: ['url'] },
   { state: 'url-range', needs: 'ingest-range', homes: ['url'] },
   // The panel beside the picture: the cards, the link's words, the selected clip's words with Find graphics' results.
   { state: 'panel-clips', needs: 'link-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
@@ -121,6 +126,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // link's words after Clip download, the short blocks the URL tile keeps (no captions, the language choice),
   // Edit's words and Find graphics' dropped list in the clip's transcript.
   { state: 'panel-card-question', needs: 'link-best-clips-question', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // The question in a size's words (lane 2): 1:1 chosen, the project saved, so its longest line is on the card.
+  { state: 'panel-card-question-square', needs: 'link-best-clips-question-square', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps', needs: 'link-best-clips-clipped', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-clipped', needs: 'link-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   { state: 'url-no-captions', needs: 'link-no-captions', homes: ['url'] },

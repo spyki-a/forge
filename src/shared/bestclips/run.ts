@@ -4,7 +4,7 @@ import type { LinkMeta } from '../ingest/args'
 import type { Transcript } from '../transcript'
 import { candidatesFor, overlapShare, MAX_OVERLAP, type Candidates, type ClipCandidate } from './signals'
 import { bestClipsSchema, picksWanted, PICKS } from './schema'
-import { bestClipsPrompt, maxTokensForBestClips } from './prompt'
+import { bestClipsPrompt, maxTokensForBestClips, menuSize } from './prompt'
 import { validateBestClips, type ValidPick } from './validate'
 
 /**
@@ -13,7 +13,9 @@ import { validateBestClips, type ValidPick } from './validate'
  * (piece 1, `candidatesFor`), ONE comparative ask through an injected `ask`
  * (the app's `askStructured` over its `complete`, in main; the eval's over
  * saved answers; no provider code and no key here), the answer settled by
- * `validateBestClips`, and at most three cards.
+ * `validateBestClips`, and at most the count asked for (`options.picks`, the
+ * URL tile's "How many", three by default) of cards. A larger count shows the
+ * model fewer candidates (`menuSize`), so the request stays within its budget.
  *
  * TIME COMES FROM THE WINDOWS. A card's `startMs`, `endMs` and `words` are
  * read from the window its id names (`Candidates.windows`), never from the
@@ -22,9 +24,9 @@ import { validateBestClips, type ValidPick } from './validate'
  *
  * THE ORDER of the cards: by start time, model picks and filled ones alike
  * (ties to the earlier id). The model is asked to pick, not to rank, and the
- * three are three separate shorts; in time order they read as the video goes.
+ * cards are separate shorts; in time order they read as the video goes.
  *
- * WHEN THE MODEL'S ANSWER IS NOT USED, the signals' three (`scoredBy:
+ * WHEN THE MODEL'S ANSWER IS NOT USED, the signals' best (`scoredBy:
  * 'signals'`, titled with their first sentence, their reason line as the why)
  * with a plain `modelNote` that never carries an error's text, since a thrown
  * error could hold a server's address or a key: no ask given
@@ -62,9 +64,9 @@ export interface BestClipCard {
 
 export interface BestClipsResult {
   targetMs: number
-  /** At most three, by start time. */
+  /** At most the count asked for, by start time. */
   cards: BestClipCard[]
-  /** Why there are fewer than three (`shortfallNote`), or null. */
+  /** Why there are fewer than the count asked for (`shortfallNote`), or null. */
   note: string | null
   /** Why the model's answer is not (wholly) on the cards, in plain words, or null. Never an error's text. */
   modelNote: string | null
@@ -119,28 +121,30 @@ function fillFrom(c: Candidates, taken: readonly ClipCandidate[], room: number):
   return out
 }
 
-/** The request the app sends for these candidates (the eval builds the same through `bestClips`). */
-export function bestClipsRequest(candidates: Candidates['candidates'], lang: string): CompletionRequest {
-  const { system, user } = bestClipsPrompt(candidates, lang)
-  const wanted = picksWanted(candidates.length)
-  return { system, user, schema: bestClipsSchema(candidates.map((x) => x.id)), maxTokens: maxTokensForBestClips(wanted) }
+/** The request the app sends for these candidates and the count asked for (the eval builds the same through `bestClips`). */
+export function bestClipsRequest(candidates: Candidates['candidates'], lang: string, picks: number = PICKS): CompletionRequest {
+  const { system, user } = bestClipsPrompt(candidates, lang, picks)
+  const wanted = picksWanted(candidates.length, picks)
+  return { system, user, schema: bestClipsSchema(candidates.map((x) => x.id), { picks }), maxTokens: maxTokensForBestClips(wanted) }
 }
 
 /**
  * Best clips for a transcript, the link's meta (its heatmap and language; null
  * when there is none) and a length in ms (60_000 … 240_000). `ask` absent
  * means no model. `options.timeoutMs`, when given, is how long the ask may
- * take before the signals' three are used.
+ * take before the signals' picks are used. `options.picks` is the count asked
+ * for (PICKS, three, when not given).
  */
 export async function bestClips(
   t: Transcript,
   meta: Pick<LinkMeta, 'heatmap' | 'language'> | null,
   targetMs: number,
   ask?: BestClipsAsk,
-  options: { timeoutMs?: number } = {}
+  options: { timeoutMs?: number; picks?: number } = {}
 ): Promise<BestClipsResult> {
-  const c = candidatesFor(t, targetMs, meta?.heatmap ?? null)
-  const wanted = Math.min(PICKS, c.candidates.length)
+  const picks = options.picks ?? PICKS
+  const c = candidatesFor(t, targetMs, meta?.heatmap ?? null, menuSize(picks), picks)
+  const wanted = picksWanted(c.candidates.length, picks)
   const base = { targetMs, note: c.note, candidates: c, askNotes: [] as string[], problems: [] as Problem[] }
   const signalsOnly = (fallback: BestClipsResult['fallback'], modelNote: string | null, extra: Partial<BestClipsResult> = {}): BestClipsResult => ({
     ...base,
@@ -158,7 +162,7 @@ export async function bestClips(
   if (!ask) return signalsOnly('no-model', NO_MODEL_NOTE)
 
   const lang = (meta?.language ?? '') || t.language || ''
-  const request = bestClipsRequest(c.candidates, lang)
+  const request = bestClipsRequest(c.candidates, lang, picks)
   let asked: Awaited<ReturnType<BestClipsAsk>>
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -180,7 +184,7 @@ export async function bestClips(
   }
   const askNotes = [...(asked.notes ?? [])]
   if ('error' in asked.answer) return signalsOnly('unusable', MODEL_UNUSABLE_NOTE, { askNotes })
-  const verdict = validateBestClips(asked.answer.value, c, t)
+  const verdict = validateBestClips(asked.answer.value, c, t, picks)
   if ('rejected' in verdict) return signalsOnly('unusable', MODEL_UNUSABLE_NOTE, { askNotes, problems: [{ path: '$', message: verdict.rejected }] })
 
   const modelCards = verdict.picks.map((p: ValidPick) => {

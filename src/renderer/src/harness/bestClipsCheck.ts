@@ -58,23 +58,36 @@
  *     download;
  *   - M0's Clip download from picked rows (captions off first): one undo step
  *     on landing and no step after it — no follow, captions still off, no
- *     graphics, no record.
+ *     graphics, no record;
+ *   - the row's Size, PRESSED: 1:1 chosen in its list, Clip it on an empty
+ *     16:9 timeline → this project 1:1, the card's shape line "this project
+ *     set to 1:1."; a second card while the first downloads → no question
+ *     (the project is already 1:1), "already 1:1.";
+ *   - the row's How many, PRESSED, on the stub's nine-minute talk with the
+ *     "good" stub model: 4 from the list → the request asks exactly 4
+ *     (its schema's minItems), the store keeps 4, four model cards on
+ *     screen; then Custom, "11" typed and Enter → refused in place with the
+ *     range said, the count still 4 and the cards kept; then "7" and Enter →
+ *     the list folds saying 7, the cards cleared, Analyse → 7 asked over a
+ *     menu of `menuSize(7)` ids, seven cards.
  *
  * WHEN ALL IS WELL: `ok: true` and every case `ok: true` — 29 cards cases
- * and 7 Clip it cases, 36 in all (BEST_CLIPS_CHECK_CASES). The store, the
+ * and 9 Clip it and row cases, 38 in all (BEST_CLIPS_CHECK_CASES). The store, the
  * bridge's switches, the Shelf and the fold-out panel are put back afterwards; the bridge's
  * record of the downloads asked stays.
  */
 
 import { bestClips } from '@shared/bestclips/run'
-import { BEST_CLIPS_LENGTHS, bestClipsAskOver, initialBestClips } from '@shared/bestclips/session'
+import { menuSize } from '@shared/bestclips/prompt'
+import { BEST_CLIPS_CUSTOM_RANGE, BEST_CLIPS_LENGTHS, bestClipsAskOver, initialBestClips } from '@shared/bestclips/session'
 import { candidatesFor } from '@shared/bestclips/signals'
 import {
   ADD_TO_PROJECT,
   cardGraphicsCount,
   cardKey,
   graphicsResultText,
-  START_NEW_PROJECT,
+  shapeLine,
+  startNewProject,
   STEP_LABEL,
   STEP_TEXT,
   stepEnded,
@@ -95,6 +108,9 @@ import {
   CLIP_IT_CASE_NAMES,
   seenOf,
   stubComplete,
+  stubCount,
+  stubIds,
+  stubTalk,
   STUB_READY,
   STUB_SECRET_KEY,
   STUB_SECRET_URL,
@@ -179,6 +195,32 @@ async function pickLength(ms: number, failures: string[]): Promise<void> {
   if (editor().bestClips.targetMs !== ms) failures.push(`the length chosen is ${editor().bestClips.targetMs} ms, not ${ms}`)
 }
 
+/** A chip of Best clips' row by its list's id: its own box's direct-child button. */
+function rowChip(id: string): { box: Element; chip: HTMLButtonElement } {
+  const box = section().querySelector(`[data-best-row] [data-fold-down="${id}"]`)
+  const chip = box?.querySelector(':scope > button[aria-expanded]')
+  if (!box || !(chip instanceof HTMLButtonElement)) throw new Error(`no ${id} chip in Best clips' row`)
+  return { box, chip }
+}
+
+/** Unfold a chip's list as a person does (a press on the chip), unless it is open already. */
+async function unfold(id: string): Promise<void> {
+  const { box, chip } = rowChip(id)
+  if (box.getAttribute('data-open') !== 'true') {
+    click(chip, `the ${id} chip`)
+    await frames()
+  }
+}
+
+/** Type into a box as a keyboard would reach React: the native value setter, then an input event; Enter as a key press. */
+function typeInto(input: HTMLInputElement, value: string, enter: boolean): void {
+  input.focus()
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  set?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  if (enter) input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+}
+
 function click(el: Element | null, what: string): void {
   if (!(el instanceof HTMLElement)) throw new Error(`no ${what} on screen`)
   if (el instanceof HTMLButtonElement && el.disabled) throw new Error(`${what} is greyed`)
@@ -240,7 +282,7 @@ async function cardCase(k: StubCase, base: UrlSource, original: Forge): Promise<
 
     if (k.model === 'never') {
       // Analyse's own deadline is three minutes: bestClips is called with 300 ms, and its result written as Analyse writes it.
-      const asked = { linkKey: source.linkKey, targetMs: link.targetMs, transcript: link.transcript }
+      const asked = { linkKey: source.linkKey, targetMs: link.targetMs, picks: editor().bestClips.picks, transcript: link.transcript }
       const result = await bestClips(link.transcript, source.meta, link.targetMs, bestClipsAskOver(stubComplete('never', link, calls)), { timeoutMs: 300 })
       useEditor.setState((s) => ({ bestClips: { ...s.bestClips, last: { ...asked, result } } }))
       // Not pressed, so the panel is opened as the Clips toggle opens it.
@@ -479,7 +521,7 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     }
     const steps = stepsOn(cards[0].windowId)
     line(steps, 'download', 'running', STEP_TEXT.downloading, failures)
-    line(steps, 'shape', 'done', STEP_TEXT.shapeSet, failures)
+    line(steps, 'shape', 'done', shapeLine('set', '9:16'), failures)
     return { aspect: editor().aspect, range: job.request.range, steps }
   })
 
@@ -619,7 +661,7 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     const question = clipsTab().querySelector(`li[data-best-card="${cards[2].windowId}"] [data-best-question]`)
     if (!question) throw new Error('no question on the card')
     const labels = [...question.querySelectorAll('button')].map((b) => (b.querySelector('span')?.textContent ?? b.textContent ?? '').trim())
-    if (!labels.includes(START_NEW_PROJECT) || !labels.includes(ADD_TO_PROJECT)) failures.push(`the question's answers read ${JSON.stringify(labels)}`)
+    if (!labels.includes(startNewProject('9:16')) || !labels.includes(ADD_TO_PROJECT)) failures.push(`the question's answers read ${JSON.stringify(labels)}`)
     if (harnessIngests.length !== before) failures.push('asking sent a download')
     click(question.querySelector('button[data-best-choice="cancel"]'), 'Not now')
     await frames()
@@ -664,7 +706,7 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     if (editor().aspect !== '9:16' || s.height <= s.width) failures.push(`the new project is ${editor().aspect}`)
     if (editor().project.clips.length !== 0) failures.push(`the new project has ${editor().project.clips.length} clips before the download lands`)
     if (lastJob()?.request.range?.startMs !== cards[0].startMs) failures.push('the download is not card 1’s')
-    line(stepsOn(cards[0].windowId), 'shape', 'done', STEP_TEXT.shapeNew, failures)
+    line(stepsOn(cards[0].windowId), 'shape', 'done', shapeLine('new', '9:16'), failures)
     return { saves, aspect: editor().aspect }
   })
 
@@ -713,6 +755,104 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     if (editor().aspect !== '16:9') failures.push(`the aspect is ${editor().aspect}`)
     return { undoSteps: editor().past.length - depth }
   })
+
+  /* 7. the row's Size: 1:1 */
+  await run(CLIP_IT_CASE_NAMES[7], async (failures) => {
+    fresh()
+    editor().setReframeHelper('missing')
+    await frames()
+    await unfold('best-size')
+    click(section().querySelector('button[data-best-size="1:1"]'), 'the 1:1 size')
+    await frames()
+    const { box, chip } = rowChip('best-size')
+    if (box.getAttribute('data-open') !== 'false') failures.push('the size list did not fold after a choice')
+    if (!(chip.textContent ?? '').includes('1:1')) failures.push(`the size chip reads "${chip.textContent}"`)
+    if (editor().bestClipsSize !== '1:1') failures.push(`the size chosen is ${editor().bestClipsSize}`)
+    const before = harnessIngests.length
+    click(clipItButton(cards[1].windowId), 'card 2’s Clip it')
+    await until(() => harnessIngests.length > before, 3000, 'the card’s download being asked')
+    await frames()
+    const s = editor().project.settings
+    if (editor().aspect !== '1:1' || s.width !== s.height) failures.push(`the project is ${editor().aspect} ${s.width}×${s.height}, not 1:1`)
+    if (editor().bestClipsQuestion !== null) failures.push('the empty timeline was asked about')
+    line(stepsOn(cards[1].windowId), 'shape', 'done', shapeLine('set', '1:1'), failures)
+    // A second card while the first still downloads into this 1:1 project: already the size's shape, so it joins unasked.
+    click(clipItButton(cards[2].windowId), 'card 3’s Clip it')
+    await until(() => harnessIngests.length > before + 1 || editor().bestClipsQuestion !== null, 3000, 'the second card going')
+    await frames()
+    if (editor().bestClipsQuestion !== null) failures.push('the second card asked, on a project already 1:1')
+    if (harnessIngests.length !== before + 2) failures.push(`${harnessIngests.length - before} downloads asked, not 2`)
+    line(stepsOn(cards[2].windowId), 'shape', 'done', shapeLine('already', '1:1'), failures)
+    if (editor().aspect !== '1:1') failures.push(`the aspect changed to ${editor().aspect}`)
+    return { aspect: editor().aspect, chip: chip.textContent, downloads: harnessIngests.length - before }
+  })
+
+  /* 8. the row's How many: 4 from the list, 11 refused, 7 typed */
+  await run(CLIP_IT_CASE_NAMES[8], async (failures) => {
+    fresh()
+    const link = { transcript: stubTalk(), heatmap: null, language: 'en', targetMs: 60_000 }
+    const asked: { count: number; ids: number }[] = []
+    const good = stubComplete('good', link)
+    Object.assign(forge(), {
+      directorStatus: async () => STUB_READY,
+      directorComplete: async (request: CompletionRequest) => {
+        asked.push({ count: stubCount(request), ids: stubIds(request).length })
+        return good(request)
+      }
+    })
+    useEditor.setState((st) => ({
+      urlSource: st.urlSource ? { ...st.urlSource, transcript: link.transcript, status: 'ready', run: null, anchorRow: null, clipped: false } : st.urlSource,
+      bestClips: initialBestClips(),
+      bestClipsPicksText: null
+    }))
+    await frames()
+    const analyse = async (what: string): Promise<void> => {
+      click(panel().querySelector('button[data-best-analyse]'), 'Analyse')
+      await until(() => editor().bestClips.running === null && editor().bestClips.last !== null, 8000, what)
+      await frames()
+    }
+    // 4, from the list (it holds 1 to 4 and Custom).
+    await unfold('best-count')
+    const listed = [...section().querySelectorAll('button[data-best-picks]')].map((b) => b.getAttribute('data-best-picks'))
+    if (JSON.stringify(listed) !== JSON.stringify(['1', '2', '3', '4', 'custom'])) failures.push(`the count list holds ${JSON.stringify(listed)}`)
+    click(section().querySelector('button[data-best-picks="4"]'), 'the count 4')
+    await frames()
+    if (editor().bestClips.picks !== 4) failures.push(`after pressing 4 the count is ${editor().bestClips.picks}`)
+    if (rowChip('best-count').box.getAttribute('data-open') !== 'false') failures.push('the count list did not fold after a choice')
+    if (!(rowChip('best-count').chip.textContent ?? '').includes('4')) failures.push(`the chip reads "${rowChip('best-count').chip.textContent}"`)
+    const box = (): HTMLInputElement => {
+      const input = section().querySelector('input[data-best-custom]')
+      if (!(input instanceof HTMLInputElement)) throw new Error('no Custom box after pressing Custom')
+      return input
+    }
+    await analyse('Analyse with 4')
+    const four = readCards()
+    if (asked[asked.length - 1]?.count !== 4) failures.push(`the request asked for ${asked[asked.length - 1]?.count} picks, not 4`)
+    if (editor().bestClips.last?.picks !== 4) failures.push(`the store kept a result for ${editor().bestClips.last?.picks}`)
+    if (four.cards.length !== 4 || four.cards.some((c) => c.by !== 'model')) failures.push(`4 asked: ${four.cards.length} cards, by ${four.cards.map((c) => c.by).join(',')}`)
+    // 11, refused in place.
+    await unfold('best-count')
+    click(section().querySelector('button[data-best-picks="custom"]'), 'Custom')
+    await frames()
+    typeInto(box(), '11', true)
+    await frames()
+    const range = text(section().querySelector('[data-best-custom-range]'))
+    if (range !== BEST_CLIPS_CUSTOM_RANGE) failures.push(`11 typed: the range line reads ${JSON.stringify(range)}`)
+    if (box().getAttribute('aria-invalid') !== 'true') failures.push('11 typed: the box is not marked refused')
+    if (editor().bestClips.picks !== 4 || editor().bestClips.last === null) failures.push('11 was taken, or the cards went')
+    // 7, typed.
+    typeInto(box(), '7', true)
+    await frames()
+    if (editor().bestClips.picks !== 7) failures.push(`after typing 7 the count is ${editor().bestClips.picks}`)
+    if (editor().bestClips.last !== null || clipsTab().querySelector('li[data-best-card]')) failures.push('the 4 cards were not cleared when the count changed')
+    await analyse('Analyse with 7')
+    const seven = readCards()
+    const last = asked[asked.length - 1]
+    if (last?.count !== 7) failures.push(`the request asked for ${last?.count} picks, not 7`)
+    if (last?.ids !== Math.min(menuSize(7), editor().bestClips.last?.result.candidates.candidates.length ?? -1)) failures.push(`the menu offered ${last?.ids} ids; menuSize(7) is ${menuSize(7)}`)
+    if (seven.cards.length !== 7) failures.push(`7 asked: ${seven.cards.length} cards`)
+    return { asked, four: four.cards.length, seven: seven.cards.length, range }
+  })
   return out
 }
 
@@ -727,7 +867,8 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     ingest: s.ingest,
     pendingIngests: s.pendingIngests,
     bestClips: s.bestClips,
-    bestClipsVertical: s.bestClipsVertical,
+    bestClipsSize: s.bestClipsSize,
+    bestClipsPicksText: s.bestClipsPicksText,
     bestClipsQuestion: s.bestClipsQuestion,
     bestClipsClipped: s.bestClipsClipped,
     project: s.project,
@@ -771,7 +912,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     }
     editor().closeFoldout()
     editor().setIngest({ url: HARNESS_LINKS.talk, useRange: false, busy: false })
-    useEditor.setState({ urlSource: null, bestClips: initialBestClips(), bestClipsVertical: true, bestClipsQuestion: null, bestClipsClipped: {} })
+    useEditor.setState({ urlSource: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
     const talk = async (): Promise<void> => {
       useEditor.setState({ urlSource: null, bestClips: initialBestClips() })
       await editor().getTranscript()
@@ -793,7 +934,8 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
       ingest: kept.ingest,
       pendingIngests: kept.pendingIngests,
       bestClips: kept.bestClips,
-      bestClipsVertical: kept.bestClipsVertical,
+      bestClipsSize: kept.bestClipsSize,
+      bestClipsPicksText: kept.bestClipsPicksText,
       bestClipsQuestion: kept.bestClipsQuestion,
       bestClipsClipped: kept.bestClipsClipped,
       project: kept.project,

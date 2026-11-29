@@ -16,11 +16,12 @@ import { MAX_REASONING_CHARS } from '../director/schema'
  * declaration order, `reasoning` first; no `oneOf`, `$ref` or `uniqueItems`
  * (not in the subset), so "no id twice" is the validator's.
  *
- * HOW MANY PICKS: `picksWanted(n)`, three, or every candidate when there are
- * fewer (`minItems` = `maxItems` = that number): the model is never asked for
- * more picks than there are windows to pick. With no candidate at all there
- * is nothing to ask, and the constrained schema refuses to be built
- * (`run.ts` never asks then).
+ * HOW MANY PICKS: `picksWanted(n, picks)`, the count asked for (the URL
+ * tile's "How many": 1 to 4, or a typed 1 to 10; three by default), or every
+ * candidate when there are fewer (`minItems` = `maxItems` = that number): the
+ * model is never asked for more picks than there are windows to pick. With no
+ * candidate at all there is nothing to ask, and the constrained schema refuses
+ * to be built (`run.ts` never asks then).
  *
  * What the decoder allows is looser than what is kept (§7.4, "with decode
  * headroom"; §6.6: a grammar cut-off mid-string made Gemma 4 E2B close a whole
@@ -35,8 +36,20 @@ import { MAX_REASONING_CHARS } from '../director/schema'
 
 export const BEST_CLIPS_PASS = 'bestclips@1'
 
-/** The cards Best clips shows (sheet 27). */
+/** The cards Best clips shows by default (sheet 27): the count asked for until another is chosen. */
 export const PICKS = 3
+
+/** The fewest and the most picks a person may ask for (the Custom box's range). 10: one call carries every pick's title and why. */
+export const PICKS_MIN = 1
+export const PICKS_MAX = 10
+
+/** The counts listed under "How many" before Custom (the owner's sketch, sheet 30: 1, 2, 3, 4, custom). */
+export const PICKS_LISTED: readonly number[] = [1, 2, 3, 4]
+
+/** A count a person may ask for: a whole number from PICKS_MIN to PICKS_MAX. */
+export function validPicks(n: number): boolean {
+  return Number.isInteger(n) && n >= PICKS_MIN && n <= PICKS_MAX
+}
 
 /** The kept lengths, in graphemes (§7.4): a card's title and why. */
 export const TITLE_KEPT_GRAPHEMES = 60
@@ -65,22 +78,22 @@ export interface BestClipsAnswer {
   picks: ClipPickAnswer[]
 }
 
-/** How many picks to ask for from `candidates` candidates: three, or all of them when fewer. */
-export function picksWanted(candidates: number): number {
-  return Math.max(0, Math.min(PICKS, Math.floor(candidates)))
+/** How many picks to ask for from `candidates` candidates: the count asked for (`picks`, three by default), or all of them when fewer. */
+export function picksWanted(candidates: number, picks: number = PICKS): number {
+  return Math.max(0, Math.min(Math.floor(picks), Math.floor(candidates)))
 }
 
 /**
  * The answer schema for a menu of candidate ids. `constrained` (the default)
  * is the decoder's: `id` an enum of the ids, the decoded lengths, exactly
- * `picksWanted(ids.length)` picks. `constrained: false` is the validator's
+ * `picksWanted(ids.length, picks)` picks. `constrained: false` is the validator's
  * shape check: no enum, no length, no item count, so an id off the menu, a
- * fourth pick or a long title is repaired or dropped one pick at a time
- * (`validate.ts`) rather than failing the whole answer.
+ * pick beyond the count or a long title is repaired or dropped one pick at a
+ * time (`validate.ts`) rather than failing the whole answer.
  */
-export function bestClipsSchema(ids: readonly string[], options: { constrained?: boolean } = {}): ObjectSchema {
+export function bestClipsSchema(ids: readonly string[], options: { constrained?: boolean; picks?: number } = {}): ObjectSchema {
   const constrained = options.constrained ?? true
-  const wanted = picksWanted(ids.length)
+  const wanted = picksWanted(ids.length, options.picks ?? PICKS)
   if (constrained && wanted === 0) throw new Error('Best clips needs at least one candidate to ask about')
   const limit = (n: number): Pick<StringSchema, 'maxLength'> => (constrained ? { maxLength: n } : {})
   const d = BEST_CLIPS_DECODE_CHARS

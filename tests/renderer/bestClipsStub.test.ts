@@ -64,12 +64,13 @@ describe('every harness case holds on bestClips’ own result', () => {
 })
 
 describe('what the page check runs', () => {
-  it('is 29 card cases and 7 Clip it cases, 36 in all: the number the session reads', () => {
+  it('is 29 card cases and 9 Clip it and row cases, 38 in all: the number the session reads', () => {
     // Pinned here, not derived on the page from the same arrays (emptied arrays would read { ok: true, cases: [] } there).
     expect(BEST_CLIPS_STUB_CASES).toHaveLength(29)
-    expect(CLIP_IT_CASE_NAMES).toHaveLength(7)
-    expect(BEST_CLIPS_CHECK_CASES).toBe(36)
-    expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(36)
+    // Lane 2 added two: the row's Size pressed through to Clip it, and its How many through to the request and the cards.
+    expect(CLIP_IT_CASE_NAMES).toHaveLength(9)
+    expect(BEST_CLIPS_CHECK_CASES).toBe(38)
+    expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(38)
   })
 
   it('the stub’s status is a ready model whatever the director setting is', () => {

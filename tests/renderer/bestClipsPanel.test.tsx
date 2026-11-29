@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Children, createElement, isValidElement, type ReactNode } from 'react'
+import { Children, createElement, Fragment, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { FOLDOUT_START } from '@shared/foldout'
@@ -21,19 +21,19 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import { PAUSE_BOUNDARY_MS, segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
 import { CAP_MS, CAP_WORDS } from '@shared/bestclips/windows'
 import {
+  ADD_FOLLOWS,
   ADD_KEEPS_SHAPE,
-  ADD_PORTRAIT,
   ADD_TO_PROJECT,
   cardKey,
   CLIP_IT_CARD,
-  MAKE_IT_VERTICAL,
   newCardRecord,
   notLanded,
   NOT_NOW,
   QUESTION_HEAD,
-  START_NEW_PROJECT,
-  START_NEW_SAVED,
-  START_NEW_SAVES,
+  shapeLine,
+  startNewProject,
+  startNewSaved,
+  startNewSaves,
   START_NEW_WAITS,
   STEP_LABEL,
   STEP_TEXT
@@ -131,7 +131,7 @@ function onLink(transcript: Transcript | null, status: 'ready' | 'none' | 'faile
 }
 
 function withResult(result: BestClipsResult, targetMs = 60_000, transcript: Transcript = T): void {
-  useEditor.setState((s) => ({ bestClips: { ...s.bestClips, targetMs, last: { linkKey: LINK_KEY, targetMs, transcript, result } } }))
+  useEditor.setState((s) => ({ bestClips: { ...s.bestClips, targetMs, last: { linkKey: LINK_KEY, targetMs, picks: s.bestClips.picks, transcript, result } } }))
 }
 
 /** No AI helper on this machine, and one that can transcribe (ingestPanel.test.tsx's shapes). */
@@ -324,7 +324,7 @@ describe('the Best clips section', () => {
     onLink(T)
     // The list left open when Analyse was pressed: it folds, so no length can be picked mid-run.
     useEditor.getState().setFoldDownOpen('best-length')
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, transcript: T } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
     expect(tabMarkup()).toContain(BEST_CLIPS_RUNNING)
     expect(tabMarkup()).not.toContain(BEST_CLIPS_RUNNING_ELSEWHERE)
     expect(inTab('data-best-running').map((h) => h.props['data-best-running'])).toEqual(['here'])
@@ -340,14 +340,14 @@ describe('the Best clips section', () => {
 
   it('says a run is another video’s when it is not this link’s or these captions’, and still points at Get transcript', () => {
     onLink(T)
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'yt-another', targetMs: 60_000, transcript: T } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'yt-another', targetMs: 60_000, picks: 3, transcript: T } } }))
     expect(tabMarkup()).toContain(BEST_CLIPS_RUNNING_ELSEWHERE)
     expect(tabMarkup()).not.toContain(BEST_CLIPS_RUNNING)
     expect(buttonNamed('Analyse')!.props.disabled).toBe(true)
     // The tile says why Analyse is greyed, whether the panel is open or not: the pointer, never the running line.
     expect(withAttr('data-best-pointer').map((h) => textOf(h.props.children as ReactNode))).toEqual([BEST_CLIPS_RUNNING_ELSEWHERE])
     // The same link, captions fetched again since: also not this panel's run.
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, transcript: madeUpTalk(60, 51) } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: madeUpTalk(60, 51) } } }))
     expect(tabMarkup()).toContain(BEST_CLIPS_RUNNING_ELSEWHERE)
     expect(withAttr('data-best-pointer').map((h) => textOf(h.props.children as ReactNode))).toEqual([BEST_CLIPS_RUNNING_ELSEWHERE])
     // No words on this link: the pointer still shows while another link's run goes on.
@@ -355,7 +355,7 @@ describe('the Best clips section', () => {
     expect(markup()).toContain(BEST_CLIPS_NEEDS_TRANSCRIPT)
     // This link's own run: the spinner on Analyse and the tab's line, no pointer.
     onLink(T)
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, transcript: T } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
     expect(withAttr('data-best-pointer')).toHaveLength(0)
   })
 
@@ -368,11 +368,11 @@ describe('the Best clips section', () => {
       ['words', () => onLink(T)],
       ['running here', () => {
         onLink(T)
-        useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, transcript: T } } }))
+        useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
       }],
       ['running elsewhere', () => {
         onLink(T)
-        useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'yt-another', targetMs: 60_000, transcript: T } } }))
+        useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'yt-another', targetMs: 60_000, picks: 3, transcript: T } } }))
       }],
       ['a result', () => {
         onLink(T)
@@ -407,52 +407,76 @@ describe('the Best clips section', () => {
     expect(inTab('data-best-note')).toHaveLength(1)
   })
 
-  it('the row of choices has exactly one fold-down button of its own: where a choice or Escape puts the keyboard back', () => {
+  it('every fold-down button in the row is the direct-child button of a [data-fold-down] box of its own: where a choice or Escape puts the keyboard back', () => {
     onLink(T)
     openLengths()
-    // FoldDown.tsx `refocus` takes the row's FIRST direct-child button[aria-expanded]. A second one put straight into
-    // the row by a later choice would steal or lose the focus: a choice with a list brings its own [data-fold-down] box.
+    // FoldDown.tsx `refocus` takes the FIRST direct-child button[aria-expanded] of the NEAREST [data-fold-down]. With
+    // several chips in the row, each chip and its list sit in a box of their own; a chip put bare into the row would
+    // have no root of its own (or, were the row a root, would steal or lose another chip's focus).
+    // MUTATION (the How many chip's button rendered straight into the row, its box gone): fails "bare in the row".
+    // CHECK THE OTHER WAY: a fourth chip added through rowChip (a box of its own) leaves this test green.
     const section = (BestClips as () => ReactNode)()
-    const rows: { props: { children?: ReactNode } }[] = []
-    const find = (node: ReactNode): void => {
-      if (Array.isArray(node)) return node.forEach((n) => find(n as ReactNode))
-      if (!isValidElement(node)) return
-      const props = node.props as Record<string, unknown> & { children?: ReactNode }
-      if (props['data-best-row'] !== undefined) rows.push({ props })
-      find(props.children)
+    interface El {
+      props: Record<string, unknown> & { children?: ReactNode }
+      type: unknown
     }
-    find(section)
+    const rows: El[] = []
+    const folding: { el: El; parent: El | null }[] = []
+    const walk = (node: ReactNode, parent: El | null, insideRow: boolean): void => {
+      if (Array.isArray(node)) return node.forEach((n) => walk(n as ReactNode, parent, insideRow))
+      if (!isValidElement(node)) return
+      const el = node as unknown as El
+      const row = el.props['data-best-row'] !== undefined
+      if (row) rows.push(el)
+      if (insideRow && el.type === 'button' && el.props['aria-expanded'] !== undefined) folding.push({ el, parent })
+      walk(el.props.children, el, insideRow || row)
+    }
+    walk(section, null, false)
     expect(rows).toHaveLength(1)
-    const direct = Children.toArray(rows[0].props.children).filter(isValidElement)
-    const folding = direct.filter((c) => c.type === 'button' && (c.props as Record<string, unknown>)['aria-expanded'] !== undefined)
-    expect(folding).toHaveLength(1)
-    expect((folding[0].props as Record<string, unknown>)['data-best-duration']).toBeDefined()
-    expect((rows[0].props as Record<string, unknown>)['data-fold-down']).toBe('best-length')
+    const row = rows[0]
+    /** The elements the DOM will hold as direct children: a fragment adds no element, so its children are the parent's own. */
+    const kids = (children: ReactNode): El[] =>
+      Children.toArray(children)
+        .filter(isValidElement)
+        .flatMap((c) => (c.type === Fragment ? kids((c.props as { children?: ReactNode }).children) : [c as unknown as El]))
+    const chipsIn = (children: ReactNode): El[] => kids(children).filter((c) => c.type === 'button' && c.props['aria-expanded'] !== undefined)
+    // The row itself is not a fold-down root, and no bare chip is its direct child.
+    expect(row.props['data-fold-down']).toBeUndefined()
+    expect(chipsIn(row.props.children).map((c) => String(c.props.title)), 'bare in the row').toEqual([])
+    // Every fold-down button is the direct child of a [data-fold-down] box, and each box holds exactly one.
+    expect(folding.length).toBeGreaterThanOrEqual(3)
+    const boxes = new Set<El>()
+    for (const { el, parent } of folding) {
+      expect(parent?.props['data-fold-down'], String(el.props.title)).toBeDefined()
+      expect(chipsIn(parent!.props.children), String(parent!.props['data-fold-down'])).toHaveLength(1)
+      boxes.add(parent!)
+    }
+    expect(boxes.size).toBe(folding.length)
+    // Membership: this lane's three chips are among them (a later lane's chip may join).
+    const ids = [...boxes].map((b) => b.props['data-fold-down'])
+    expect(ids).toEqual(expect.arrayContaining(['best-count', 'best-length', 'best-size']))
+    // And each box is laid out as the row's own, so the chip stays a member of the row's flex line.
+    for (const box of boxes) expect(String(box.props.className)).toMatch(/(^|\s)contents(\s|$)/)
   })
 
-  it('offers Make it vertical before any result, on the same store value Clip it reads', () => {
+  it('reads How many, Duration, Size, then Analyse, in ONE row: the choices first and Analyse last', () => {
     for (const status of ['failed', 'ready'] as const) {
       useEditor.setState(useEditor.getInitialState())
       onLink(status === 'ready' ? T : null, status)
-      const vertical = buttonNamed(MAKE_IT_VERTICAL)
-      expect(vertical?.props['aria-pressed'], status).toBe(true)
-      expect(withAttr('data-best-vertical'), status).toHaveLength(1)
-      ;(vertical!.props.onClick as () => void)()
-      expect(useEditor.getState().bestClipsVertical, status).toBe(false)
-      expect(buttonNamed(MAKE_IT_VERTICAL)?.props['aria-pressed'], status).toBe(false)
+      // Before any result, as after: the count and the size are chosen before Analyse.
+      expect(withAttr('data-best-how-many'), status).toHaveLength(1)
+      expect(withAttr('data-best-size-chip'), status).toHaveLength(1)
     }
-    // In the row's order since the user's word of 2026-11-27 ("put the analyse button after all the toggeles like
-    // a check listing"): the choices first (Duration, Make it vertical), Analyse LAST — in ONE row, nothing
-    // opening or closing a box between them. (Piece 4 had Analyse above them, beside Get transcript.)
-    const order = shown().filter((h) => ['data-best-duration', 'data-best-vertical', 'data-best-analyse'].some((a) => h.props[a] !== undefined))
-    expect(order.map((h) => ['duration', 'vertical', 'analyse'].find((a) => h.props[`data-best-${a}`] !== undefined))).toEqual(['duration', 'vertical', 'analyse'])
+    const order = shown().filter((h) => ['data-best-how-many', 'data-best-duration', 'data-best-size-chip', 'data-best-analyse'].some((a) => h.props[a] !== undefined))
+    expect(order.map((h) => ['how-many', 'duration', 'size-chip', 'analyse'].find((a) => h.props[`data-best-${a}`] !== undefined))).toEqual(['how-many', 'duration', 'size-chip', 'analyse'])
     const tile = renderToStaticMarkup(createElement(IngestPanel))
-    for (const mark of ['data-best-row', 'data-best-duration', 'data-best-vertical', 'data-best-analyse']) expect([...tile.matchAll(new RegExp(`${mark}=`, 'g'))], mark).toHaveLength(1)
+    for (const mark of ['data-best-row', 'data-best-how-many', 'data-best-duration', 'data-best-size-chip', 'data-best-analyse']) expect([...tile.matchAll(new RegExp(`${mark}=`, 'g'))], mark).toHaveLength(1)
     const at = (mark: string): number => tile.indexOf(`${mark}=`)
-    expect(at('data-best-duration')).toBeGreaterThan(at('data-best-row'))
-    expect(at('data-best-vertical')).toBeGreaterThan(at('data-best-duration'))
-    expect(at('data-best-analyse')).toBeGreaterThan(at('data-best-vertical'))
-    // Analyse is IN the row (a later lane's choice may bring a box of its own into it; the row is never closed before Analyse).
+    expect(at('data-best-how-many')).toBeGreaterThan(at('data-best-row'))
+    expect(at('data-best-duration')).toBeGreaterThan(at('data-best-how-many'))
+    expect(at('data-best-size-chip')).toBeGreaterThan(at('data-best-duration'))
+    expect(at('data-best-analyse')).toBeGreaterThan(at('data-best-size-chip'))
+    // Analyse is IN the row (each chip's box opens and closes inside it; the row is never closed before Analyse).
     expect(stillInside(tile, at('data-best-row'), at('data-best-analyse'))).toBe(true)
     // And the walk can say no: the section's own end is past the row's.
     expect(stillInside(tile, at('data-best-row'), tile.indexOf('</section>', at('data-best-row')))).toBe(false)
@@ -460,11 +484,108 @@ describe('the Best clips section', () => {
     const analyse = shown().find((h) => h.props['data-best-analyse'] !== undefined)!
     expect(String(analyse.props.className)).toMatch(/(^|\s)ml-auto(\s|$)/)
     expect(String(analyse.props.className)).toMatch(/(^|\s)bg-accent-500(\s|$)/)
-    for (const choice of order.slice(0, 2)) expect(String(choice.props.className)).not.toMatch(/(^|\s)bg-accent-500(\s|$)/)
-    // Clip it plans from that same value: both of the store's plans read it.
+    for (const choice of order.slice(0, 3)) expect(String(choice.props.className)).not.toMatch(/(^|\s)bg-accent-500(\s|$)/)
+    // Make it vertical is gone: Size replaced it.
+    expect(tile).not.toContain('Make it vertical')
+    expect(tile).not.toContain('data-best-vertical')
+  })
+
+  it('Size: a chip reading the size chosen, its list 16:9, 9:16, 1:1 on a line of its own; a choice sets the value both Clip it plans read', () => {
+    onLink(T)
+    const chip = (): Host => withAttr('data-best-size-chip')[0]
+    expect(textOf(chip().props.children as ReactNode)).toBe('Size·9:16')
+    expect(chip().props['aria-expanded']).toBe(false)
+    expect(withAttr('data-best-size')).toHaveLength(0)
+    ;(chip().props.onClick as () => void)()
+    expect(useEditor.getState().foldDownOpen).toBe('best-size')
+    const sizes = withAttr('data-best-size')
+    expect(sizes.map((h) => h.props['data-best-size'])).toEqual(['16:9', '9:16', '1:1'])
+    expect(sizes.map((h) => h.props['aria-pressed'])).toEqual([false, true, false])
+    // The list is in the flow, on a line of its own under the row (after Analyse): never floating.
+    const group = shown().find((h) => h.props.id === 'fold-down-best-size')!
+    expect(String(group.props.className)).toMatch(/(^|\s)basis-full(\s|$)/)
+    expect(String(group.props.className)).toMatch(/(^|\s)order-last(\s|$)/)
+    expect(String(group.props.className)).not.toMatch(/absolute|fixed/)
+    ;(sizes[2].props.onClick as (e: unknown) => void)(NO_EVENT)
+    expect(useEditor.getState().bestClipsSize).toBe('1:1')
+    expect(useEditor.getState().foldDownOpen).toBe(null)
+    expect(textOf(chip().props.children as ReactNode)).toBe('Size·1:1')
+    // Size is read at Clip it, not by Analyse: it stays live while Analyse runs.
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
+    expect(chip().props.disabled).toBeFalsy()
+    // Clip it plans from that same value: both of the store's plans read it, and nothing reads the retired switch.
     const store = readFileSync(resolve(__dirname, '../../src/renderer/src/store.ts'), 'utf8')
-    expect([...store.matchAll(/cardClipPlan\(get\(\)\.project, get\(\)\.bestClipsVertical,/g)]).toHaveLength(2)
+    expect([...store.matchAll(/cardClipPlan\(get\(\)\.project, get\(\)\.bestClipsSize,/g)]).toHaveLength(2)
     expect([...store.matchAll(/cardClipPlan\(/g)]).toHaveLength(2)
+    expect(store).not.toContain('bestClipsVertical')
+  })
+
+  it('How many: a chip reading the count (3 at first), its list 1, 2, 3, 4 and Custom; a number chooses and folds; the count changed clears the cards', async () => {
+    onLink(T)
+    const chip = (): Host => withAttr('data-best-how-many')[0]
+    expect(textOf(chip().props.children as ReactNode)).toBe('How many·3')
+    ;(chip().props.onClick as () => void)()
+    const picks = (): Host[] => withAttr('data-best-picks')
+    expect(picks().map((h) => textOf(h.props.children as ReactNode))).toEqual(['1', '2', '3', '4', 'Custom'])
+    expect(picks().map((h) => h.props['aria-pressed'])).toEqual([false, false, true, false, false])
+    // A result for 3 on screen: a count changed drops it, as a length changed does.
+    withResult(await bestClips(T, null, 60_000))
+    expect(useEditor.getState().bestClips.last).not.toBeNull()
+    ;(picks()[3].props.onClick as (e: unknown) => void)(NO_EVENT)
+    expect(useEditor.getState().bestClips.picks).toBe(4)
+    expect(useEditor.getState().bestClips.last).toBeNull()
+    expect(useEditor.getState().foldDownOpen).toBe(null)
+    expect(textOf(chip().props.children as ReactNode)).toBe('How many·4')
+    // Greyed and folded while Analyse runs, as Duration is.
+    useEditor.getState().setFoldDownOpen('best-count')
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 4, transcript: T } } }))
+    expect(chip().props.disabled).toBe(true)
+    expect(chip().props['aria-expanded']).toBe(false)
+    expect(picks()).toHaveLength(0)
+  })
+
+  it('How many’s Custom shows a number box on the list’s line: a whole number from 1 to 10 is taken on Enter or leaving the box; anything else is refused in place, the range said', () => {
+    onLink(T)
+    useEditor.getState().setFoldDownOpen('best-count')
+    const custom = (): Host | undefined => withAttr('data-best-picks').find((h) => h.props['data-best-picks'] === 'custom')
+    const box = (): Host | undefined => withAttr('data-best-custom')[0]
+    expect(box()).toBeUndefined()
+    ;(custom()!.props.onClick as (e: unknown) => void)(NO_EVENT)
+    // Custom keeps the list open (it is not a count yet) and shows the box holding the count, Custom lit.
+    expect(useEditor.getState().foldDownOpen).toBe('best-count')
+    expect(box()!.props.value).toBe('3')
+    expect(custom()!.props['aria-pressed']).toBe(true)
+    expect(box()!.props['aria-invalid']).toBe(false)
+    const type = (text: string): void => (box()!.props.onChange as (e: unknown) => void)({ target: { value: text } })
+    const key = (k: string): void => (box()!.props.onKeyDown as (e: unknown) => void)({ key: k, stopPropagation: () => undefined, currentTarget: null })
+    for (const refused of ['11', '0', '4.5', 'seven', '-2']) {
+      type(refused)
+      expect(box()!.props['aria-invalid'], refused).toBe(true)
+      expect(withAttr('data-best-custom-range').map((h) => textOf(h.props.children as ReactNode)), refused).toEqual(['Type a whole number from 1 to 10.'])
+      key('Enter')
+      // Refused in place: the count unchanged, the box and its words still there.
+      expect(useEditor.getState().bestClips.picks, refused).toBe(3)
+      expect(box()!.props.value, refused).toBe(refused)
+    }
+    type('10')
+    expect(withAttr('data-best-custom-range')).toHaveLength(0)
+    key('Enter')
+    expect(useEditor.getState().bestClips.picks).toBe(10)
+    expect(useEditor.getState().foldDownOpen).toBe(null)
+    expect(textOf(withAttr('data-best-how-many')[0].props.children as ReactNode)).toBe('How many·10')
+    // Opened again on a count not listed, Custom is the lit choice and the box shows it.
+    useEditor.getState().setFoldDownOpen('best-count')
+    expect(custom()!.props['aria-pressed']).toBe(true)
+    expect(box()!.props.value).toBe('10')
+    // Leaving the box takes a good count too.
+    type('7')
+    ;(box()!.props.onBlur as () => void)()
+    expect(useEditor.getState().bestClips.picks).toBe(7)
+    // A listed number pressed: the box goes, the number lit.
+    ;(withAttr('data-best-picks').find((h) => h.props['data-best-picks'] === '2')!.props.onClick as (e: unknown) => void)(NO_EVENT)
+    useEditor.getState().setFoldDownOpen('best-count')
+    expect(box()).toBeUndefined()
+    expect(withAttr('data-best-picks').map((h) => h.props['aria-pressed'])).toEqual([false, true, false, false, false])
   })
 
   it('opens the panel on Clips when Analyse is pressed, and still runs the store’s Analyse once', () => {
@@ -549,9 +670,9 @@ describe('the Clips tab with nothing to show', () => {
 
   it('says nothing of the kind while a run goes on, or once there is a result', async () => {
     onLink(T)
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, transcript: T } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
     expect(line()).toEqual([])
-    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'yt-another', targetMs: 60_000, transcript: T } } }))
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'yt-another', targetMs: 60_000, picks: 3, transcript: T } } }))
     expect(line()).toEqual([])
     useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: null } }))
     withResult(await bestClips(T, null, 60_000))
@@ -701,15 +822,13 @@ describe('Clip it on a card (§7.5 steps 0 to 5)', () => {
     withResult(fakeResult([A, B, C]))
   })
 
-  it('puts Clip it at the foot of every card, and Make it vertical in the URL tile, on by default', () => {
+  it('puts Clip it at the foot of every card, and Size in the URL tile, 9:16 by default', () => {
     for (const card of [A, B, C]) expect(buttonsIn(footOf(card.windowId)), card.windowId).toEqual([CLIP_IT_CARD])
-    // The switch is the tile's, never the tab's.
-    expect(inTab('data-best-vertical')).toHaveLength(0)
-    const vertical = buttonNamed(MAKE_IT_VERTICAL)
-    expect(vertical?.props['aria-pressed']).toBe(true)
-    ;(vertical!.props.onClick as () => void)()
-    expect(useEditor.getState().bestClipsVertical).toBe(false)
-    expect(buttonNamed(MAKE_IT_VERTICAL)?.props['aria-pressed']).toBe(false)
+    // The size is the tile's, never the tab's.
+    expect(inTab('data-best-size-chip')).toHaveLength(0)
+    expect(inTab('data-best-size')).toHaveLength(0)
+    expect(useEditor.getState().bestClipsSize).toBe('9:16')
+    expect(withAttr('data-best-size-chip')).toHaveLength(1)
   })
 
   it('asks on the card pressed, in these words, saying what each answer does; the other cards wait', () => {
@@ -719,8 +838,9 @@ describe('Clip it on a card (§7.5 steps 0 to 5)', () => {
       project: { ...s.project, settings: { ...s.project.settings, width: 1920, height: 1080 } }
     }))
     const foot = footOf(B.windowId)
-    expect(buttonsIn(foot)).toEqual([`${START_NEW_PROJECT}${START_NEW_SAVES}`, `${ADD_TO_PROJECT}${ADD_KEEPS_SHAPE}`, NOT_NOW])
-    expect(textsIn(foot)).toEqual(expect.arrayContaining([QUESTION_HEAD, START_NEW_PROJECT, START_NEW_SAVES, ADD_TO_PROJECT, ADD_KEEPS_SHAPE, NOT_NOW]))
+    expect(buttonsIn(foot)).toEqual([`${startNewProject('9:16')}${startNewSaves('9:16')}`, `${ADD_TO_PROJECT}${ADD_KEEPS_SHAPE}`, NOT_NOW])
+    expect(textsIn(foot)).toEqual(expect.arrayContaining([QUESTION_HEAD, startNewProject('9:16'), startNewSaves('9:16'), ADD_TO_PROJECT, ADD_KEEPS_SHAPE, NOT_NOW]))
+    expect(startNewProject('9:16')).toBe('Start a new 9:16 project for this clip')
     expect(foot.filter((h) => h.props['data-best-choice'] !== undefined).map((h) => h.props['data-best-choice'])).toEqual(['new', 'add', 'cancel'])
     for (const other of [A, C]) {
       const clipIt = footOf(other.windowId).find((h) => h.type === 'button')
@@ -738,21 +858,36 @@ describe('Clip it on a card (§7.5 steps 0 to 5)', () => {
     }
   })
 
-  it('says a saved project stays as it is, and that Add follows faces on a portrait canvas', () => {
+  it('says a saved project stays as it is, and that Add follows faces on a canvas narrower than a landscape video (9:16 or 1:1)', () => {
+    for (const canvas of [{ width: 1080, height: 1920 }, { width: 1080, height: 1080 }]) {
+      useEditor.setState((s) => ({
+        dirty: false,
+        projectPath: '/projects/a.forge',
+        bestClipsQuestion: { key: cardKey(LINK_KEY, A), card: A, linkKey: LINK_KEY, transcript: T },
+        project: { ...s.project, settings: { ...s.project.settings, ...canvas } }
+      }))
+      expect(textsIn(footOf(A.windowId)), JSON.stringify(canvas)).toEqual(expect.arrayContaining([startNewSaved('9:16'), ADD_FOLLOWS]))
+      expect(textsIn(footOf(A.windowId)), JSON.stringify(canvas)).not.toContain(startNewSaves('9:16'))
+      expect(textsIn(footOf(A.windowId)), JSON.stringify(canvas)).not.toContain(ADD_KEEPS_SHAPE)
+    }
+  })
+
+  it('names the Size chosen in the question’s words: 1:1 chosen, "Start a new 1:1 project", and no 9:16 anywhere on the card', () => {
     useEditor.setState((s) => ({
-      dirty: false,
-      projectPath: '/projects/a.forge',
+      dirty: true,
+      bestClipsSize: '1:1',
       bestClipsQuestion: { key: cardKey(LINK_KEY, A), card: A, linkKey: LINK_KEY, transcript: T },
-      project: { ...s.project, settings: { ...s.project.settings, width: 1080, height: 1920 } }
+      project: { ...s.project, settings: { ...s.project.settings, width: 1920, height: 1080 } }
     }))
-    expect(textsIn(footOf(A.windowId))).toEqual(expect.arrayContaining([START_NEW_SAVED, ADD_PORTRAIT]))
-    expect(textsIn(footOf(A.windowId))).not.toContain(START_NEW_SAVES)
+    // MUTATION (Question given startNewProject('9:16') whatever the size): fails this arrayContaining.
+    expect(textsIn(footOf(A.windowId))).toEqual(expect.arrayContaining(['Start a new 1:1 project for this clip', startNewSaves('1:1'), ADD_KEEPS_SHAPE]))
+    expect(textsIn(footOf(A.windowId)).join(' ')).not.toContain('9:16')
   })
 
   it('says a project never saved to a file of its own (recovered from autosave, clean) is saved first', () => {
     useEditor.setState({ dirty: false, projectPath: null, bestClipsQuestion: { key: cardKey(LINK_KEY, A), card: A, linkKey: LINK_KEY, transcript: T } })
-    expect(textsIn(footOf(A.windowId))).toContain(START_NEW_SAVES)
-    expect(textsIn(footOf(A.windowId))).not.toContain(START_NEW_SAVED)
+    expect(textsIn(footOf(A.windowId))).toContain(startNewSaves('9:16'))
+    expect(textsIn(footOf(A.windowId))).not.toContain(startNewSaved('9:16'))
   })
 
   it('greys Start new, saying why, while another card’s clip is still downloading into this project', () => {
@@ -788,7 +923,7 @@ describe('Clip it on a card (§7.5 steps 0 to 5)', () => {
       ['captions', 'waiting'],
       ['graphics', 'waiting']
     ])
-    expect(textsIn(foot)).toEqual(expect.arrayContaining([STEP_LABEL.download, STEP_TEXT.landed, STEP_LABEL.reframe, STEP_TEXT.reframeNoHelper, STEP_TEXT.shapeSet]))
+    expect(textsIn(foot)).toEqual(expect.arrayContaining([STEP_LABEL.download, STEP_TEXT.landed, STEP_LABEL.reframe, STEP_TEXT.reframeNoHelper, shapeLine('set', '9:16')]))
     for (const other of [B, C]) expect(buttonsIn(footOf(other.windowId)), other.windowId).toEqual([CLIP_IT_CARD])
   })
 

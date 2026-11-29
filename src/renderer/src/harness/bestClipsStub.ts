@@ -735,7 +735,9 @@ export const CLIP_IT_CASE_NAMES = [
   'the AI helper there, the face finder not on disk: named, never fetched; the crop centred; captions turned on, graphics still run',
   'a 16:9 edit on the timeline: the card asks; Not now sends nothing; Add it to this project keeps the aspect and every crop',
   'unsaved work: Start a new 9:16 project saves first, then a new 9:16 project and the download',
-  'M0’s Clip download from picked rows: one undo step on landing and nothing after it, captions left off'
+  'M0’s Clip download from picked rows: one undo step on landing and nothing after it, captions left off',
+  'Size 1:1 chosen in the row: Clip it on an empty 16:9 timeline sets this project to 1:1 and says so; a second card joins it unasked',
+  'How many chosen as a person does: 4 from the list, then 11 typed in Custom and refused in place, then 7: each count reaches the request, the store and the cards'
 ] as const
 
 /** What the session reads from `window.__forgeBestClipsCheck()` when all is well: every case, each `ok`. */

@@ -799,8 +799,9 @@ describe('the URL tile’s rows, in the order of the user’s sketch (2026-11-27
       'data-best-clips="',
       'data-best-toggle',
       'data-best-row',
+      'data-best-how-many',
       'data-best-duration',
-      'data-best-vertical',
+      'data-best-size-chip',
       'data-best-analyse',
       'data-best-pointer'
     ]
@@ -823,7 +824,7 @@ describe('the URL tile’s rows, in the order of the user’s sketch (2026-11-27
   it('draws every part of the link’s transcript and of Best clips once: the Transcript toggle in Get transcript’s row, the Clips toggle in Best clips’ heading row', async () => {
     await getTranscript()
     const html = panel()
-    for (const mark of ['>Get transcript<', 'data-best-analyse', 'data-link-transcript-toggle', 'data-best-toggle', 'data-best-clips=', 'data-best-vertical', 'data-fold-down="best-length"', 'data-transcript-row="', 'data-best-row']) {
+    for (const mark of ['>Get transcript<', 'data-best-analyse', 'data-link-transcript-toggle', 'data-best-toggle', 'data-best-clips=', 'data-best-how-many', 'data-best-size-chip', 'data-fold-down="best-count"', 'data-fold-down="best-length"', 'data-fold-down="best-size"', 'data-transcript-row="', 'data-best-row']) {
       expect([...html.matchAll(new RegExp(mark, 'g'))], mark).toHaveLength(1)
     }
     const transcriptRow = html.slice(html.indexOf('data-transcript-row="'), html.indexOf('data-best-clips='))
@@ -1089,13 +1090,18 @@ describe('what is selected in the URL tile is lit, and what is not is not', asyn
     expect(cuts().map(isLit)).toEqual([false, true])
   })
 
-  it('in Best clips’ row Duration is lit (a length is always chosen), Make it vertical while it is on, and Analyse is the solid button', () => {
+  it('in Best clips’ row How many, Duration and Size are lit (each always has a value), and Analyse is the solid button', () => {
     state().setIngest({ url: URL })
-    useEditor.setState({ bestClipsVertical: true })
-    expect(isLit(one('data-best-duration'))).toBe(true)
-    expect(isLit(one('data-best-vertical'))).toBe(true)
-    useEditor.setState({ bestClipsVertical: false })
-    expect(isUnlit(one('data-best-vertical'))).toBe(true)
+    for (const size of ['16:9', '9:16', '1:1'] as const) {
+      useEditor.setState({ bestClipsSize: size })
+      for (const chip of ['data-best-how-many', 'data-best-duration', 'data-best-size-chip']) expect(isLit(one(chip)), `${chip} at ${size}`).toBe(true)
+    }
+    // The chosen count and the chosen size are the lit ones in their unfolded lists.
+    state().setFoldDownOpen('best-count')
+    expect(buttons().filter((b) => b.attrs.includes('data-best-picks=')).map(isLit)).toEqual([false, false, true, false, false])
+    state().setFoldDownOpen('best-size')
+    expect(buttons().filter((b) => b.attrs.includes('data-best-size=')).map(isLit)).toEqual([false, false, true])
+    state().setFoldDownOpen(null)
     const analyse = one('data-best-analyse')
     expect(isLit(analyse)).toBe(false)
     expect(analyse.cls.split(' ')).toContain('bg-accent-500')

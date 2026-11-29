@@ -156,11 +156,13 @@ function talkLength(ms: number): string {
 }
 
 /**
- * Why there are fewer than three windows, in words a card can show; null when
- * nothing is short. `found` is how many non-overlapping picks there are.
+ * Why there are fewer windows than the `wanted` asked for (three by default),
+ * in words a card can show; null when nothing is short. `found` is how many
+ * non-overlapping picks there are. Each line says what was found, never the
+ * count asked for, so it stays true for any count.
  */
-export function shortfallNote(t: Transcript, targetMs: number, found: number): string | null {
-  if (found >= 3) return null
+export function shortfallNote(t: Transcript, targetMs: number, found: number, wanted = 3): string | null {
+  if (found >= wanted) return null
   const segs = t.segments
   if (t.words.length === 0 || segs.length === 0) return "This video's transcript has no words to pick a clip from."
   const talkMs = segs[segs.length - 1].endMs - segs[0].startMs

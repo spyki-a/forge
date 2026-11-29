@@ -1,6 +1,6 @@
 import { graphicsLanguageLine } from '../director/promptGraphics'
 import { THINKING_EXTRA_TOKENS } from '../director/ask'
-import type { ClipCandidate } from './signals'
+import { CONDENSED_MAX_CHARS, MAX_CANDIDATES, type ClipCandidate } from './signals'
 import { PICKS, TITLE_KEPT_GRAPHEMES, WHY_KEPT_GRAPHEMES, picksWanted } from './schema'
 
 /**
@@ -71,13 +71,17 @@ export function pickLine(wanted: number): string {
  * first) and the link's language (a code such as 'te' or 'hi-IN', a name, or
  * '' / 'und' when none is known).
  */
-export function bestClipsPrompt(candidates: readonly Pick<ClipCandidate, 'id' | 'condensed'>[], lang: string): { system: string; user: string } {
+export function bestClipsPrompt(
+  candidates: readonly Pick<ClipCandidate, 'id' | 'condensed'>[],
+  lang: string,
+  picks: number = PICKS
+): { system: string; user: string } {
   const lines: string[] = []
   lines.push('CANDIDATES (id, then a few of its sentences)')
   // JSON.stringify quotes the text and escapes a quote or a backslash in it, so a candidate's words cannot close its row.
   for (const c of candidates) lines.push(`${c.id}  ${JSON.stringify(c.condensed)}`)
   lines.push('')
-  lines.push(pickLine(picksWanted(candidates.length)))
+  lines.push(pickLine(picksWanted(candidates.length, picks)))
   lines.push('')
   lines.push(graphicsLanguageLine(lang))
   return { system: BEST_CLIPS_SYSTEM, user: lines.join('\n') }
@@ -99,6 +103,36 @@ export function maxTokensForBestClips(wanted: number = PICKS): number {
 /** The whole request's tokens at most: the prompts at `CHARS_PER_TOKEN` and the answer's room (the thinking retry's extra not counted). */
 export function requestTokensAtMost(prompt: { system: string; user: string }, wanted: number): number {
   return promptTokensAtMost(prompt.system) + promptTokensAtMost(prompt.user) + maxTokensForBestClips(wanted)
+}
+
+/**
+ * How many candidates the model may be shown when `picks` are asked for: the
+ * most, up to MAX_CANDIDATES, for which a request of that many rows of the
+ * longest condensed text (ids as wide as `w100`, the Telugu language line)
+ * still holds the three rules the budget test holds for three picks: within
+ * PROMPT_BUDGET_TOKENS at CHARS_PER_TOKEN; with the thinking retry, within
+ * NUM_CTX; and at a worst-case one character a token, within NUM_CTX. Each
+ * pick asks 250 more tokens of answer room, so a larger count shows the model
+ * fewer candidates rather than overrunning the context. For three or fewer it
+ * is MAX_CANDIDATES (tests/bestClipsModel.test.ts holds it), so the default
+ * request is the one it always was. Never fewer than the picks asked for.
+ */
+export function menuSize(picks: number = PICKS): number {
+  const wanted = Math.max(1, Math.floor(picks))
+  for (let n = MAX_CANDIDATES; n > wanted; n--) if (menuFits(n, wanted)) return n
+  return wanted
+}
+
+/** Whether `n` rows of the longest condensed text and the answer room for `wanted` picks hold the budget's three rules. */
+export function menuFits(n: number, wanted: number): boolean {
+  const longest = Array.from({ length: n }, (_, i) => ({ id: `w${100 + i}`, condensed: 'x'.repeat(CONDENSED_MAX_CHARS) }))
+  const prompt = bestClipsPrompt(longest, 'te', wanted)
+  const total = requestTokensAtMost(prompt, wanted)
+  return (
+    total <= PROMPT_BUDGET_TOKENS &&
+    total + THINKING_EXTRA_TOKENS <= NUM_CTX &&
+    prompt.system.length + prompt.user.length + maxTokensForBestClips(wanted) <= NUM_CTX
+  )
 }
 
 export { THINKING_EXTRA_TOKENS }
