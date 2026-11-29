@@ -909,6 +909,23 @@ describe('Clip it on a card (§7.5 steps 0 to 5)', () => {
     }
   })
 
+  it('a question asked over OTHER words (the link’s words replaced since) is drawn on no card and greys no Clip it; over these words it is shown and greys the rest', () => {
+    // Asked over a transcript no longer on screen, on card A's own stretch (the worst case: the same key).
+    const old = madeUpTalk(60, 51)
+    useEditor.setState({ bestClipsQuestion: { key: cardKey(LINK_KEY, A), card: A, linkKey: LINK_KEY, transcript: old } })
+    expect(inTab('data-best-question')).toEqual([])
+    for (const card of [A, B, C]) {
+      const clipIt = footOf(card.windowId).filter((h) => h.type === 'button')
+      expect(buttonsIn(clipIt), card.windowId).toEqual([CLIP_IT_CARD])
+      // MUTATION (blocked: question !== null): every Clip it greyed with nothing to answer.
+      expect(clipIt[0].props.disabled, card.windowId).toBe(false)
+    }
+    // The same question over the words on screen: shown on A, and B and C wait for it.
+    useEditor.setState({ bestClipsQuestion: { key: cardKey(LINK_KEY, A), card: A, linkKey: LINK_KEY, transcript: T } })
+    expect(inTab('data-best-question')).toHaveLength(1)
+    for (const card of [B, C]) expect(footOf(card.windowId).find((h) => h.type === 'button')?.props.disabled, card.windowId).toBe(true)
+  })
+
   it('says a saved project stays as it is, and that Add follows faces on a canvas narrower than a landscape video (9:16 or 1:1)', () => {
     for (const canvas of [{ width: 1080, height: 1920 }, { width: 1080, height: 1080 }]) {
       useEditor.setState((s) => ({

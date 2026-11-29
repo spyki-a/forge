@@ -11422,6 +11422,36 @@
     "note": "The greyed button's title while another link's press runs (LISTEN_BUSY, also main's refusal and the store's notice)."
   },
   {
+    "label": "Whisper is still transcribing another link.",
+    "match": "text",
+    "home": "url",
+    "needs": "file-listen-elsewhere",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 130,
+    "newHome": "Shelf tile URL (your own video as the source, with a link's \"Transcribe with Whisper\" press still running: the whole-lane review of the clip maker's lane 2)",
+    "note": "A link's press begun before Choose: its line and X under the file's row, so it can still be stopped (ListenElsewhere; also drawn under an empty link box)."
+  },
+  {
+    "label": "Stop downloading and transcribing",
+    "match": "title",
+    "home": "url",
+    "needs": "file-listen-elsewhere",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 126,
+    "newHome": "Shelf tile URL (your own video as the source, with a link's \"Transcribe with Whisper\" press still running: the whole-lane review of the clip maker's lane 2)",
+    "note": "The X beside that line (its aria-label is the same words, not rowed)."
+  },
+  {
+    "label": "Whisper is already transcribing another link. Stop it, or wait for it to finish.",
+    "match": "title",
+    "home": "url",
+    "needs": "file-listen-elsewhere",
+    "file": "src/shared/ingest/listen.ts",
+    "line": 43,
+    "newHome": "Shelf tile URL (your own video as the source, with a link's \"Transcribe with Whisper\" press still running: the whole-lane review of the clip maker's lane 2)",
+    "note": "The file's Transcribe with Whisper greyed while a link's press runs (one press at a time on the one AI helper); transcribeSourceFile refuses with it as a notice."
+  },
+  {
     "label": "Download this video’s sound again (about",
     "match": "title",
     "home": "url",

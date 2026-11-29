@@ -237,6 +237,62 @@ describe('step 0 — where the clip goes', () => {
     expect(state().bestClipsClipped).toEqual({})
   })
 
+  it('a question left open when the link’s words are replaced is closed by the next Analyse, and a card’s Clip it on the new cards asks afresh', async () => {
+    const shown = await cards()
+    open(edit16x9(), '/projects/edit.forge')
+    await state().clipItFromCard(shown[0])
+    expect(state().bestClipsQuestion?.card.windowId).toBe(shown[0].windowId)
+    // The link's words replaced (Get transcript read again: a new transcript), the question NOT answered.
+    await state().getTranscript()
+    const words = state().urlSource!.transcript!
+    expect(state().bestClipsQuestion?.transcript).not.toBe(words)
+    await state().analyseBestClips()
+    const fresh = state().bestClips.last!.result.cards
+    expect(fresh.length).toBeGreaterThan(0)
+    // MUTATION (Analyse's new result leaves the question): the old one survives here.
+    expect(state().bestClipsQuestion).toBeNull()
+    await state().clipItFromCard(fresh[0])
+    expect(state().bestClipsQuestion).toMatchObject({ card: { windowId: fresh[0].windowId }, transcript: words })
+    await state().answerBestClipsQuestion('add')
+    expect(started).toHaveLength(1)
+  })
+
+  it('Clip it is not held by a question asked over words no longer on screen: that question is closed and the card goes', async () => {
+    const shown = await cards()
+    const words = state().urlSource!.transcript!
+    // A question over other words, on this very card's stretch (the stale one a change of words leaves).
+    const stale = { ...words, words: [...words.words] }
+    editor.setState({ bestClipsQuestion: { key: `${state().urlSource!.linkKey}|${shown[0].startMs}-${shown[0].endMs}`, card: shown[0], linkKey: state().urlSource!.linkKey, transcript: stale } })
+    const notes: string[] = []
+    const notify = state().notify
+    editor.setState({ notify: (text: string, ...rest: never[]) => { notes.push(text); return (notify as (...a: unknown[]) => unknown)(text, ...rest) } } as never)
+    await state().clipItFromCard(shown[0])
+    // MUTATION (clipItFromCard's check back to bestClipsQuestion !== null): QUESTION_OPEN_NOTE and nothing sent.
+    expect(notes).not.toContain('Answer the question on the card first.')
+    expect(state().bestClipsQuestion).toBeNull()
+    expect(started).toHaveLength(1)
+  })
+
+  it('a LINK’s card waits while a download is being asked for: neither Clip it nor Add starts one or leaves a record', async () => {
+    const shown = await cards()
+    editor.setState((s) => ({ ingest: { ...s.ingest, busy: true } }))
+    // MUTATION (clipItFromCard's busy guard removed): a second download starts and a record is kept.
+    await state().clipItFromCard(shown[0])
+    expect(started).toHaveLength(0)
+    expect(state().bestClipsClipped).toEqual({})
+    // The question asked while free, answered while busy: Add waits too.
+    editor.setState((s) => ({ ingest: { ...s.ingest, busy: false } }))
+    open(edit16x9(), '/projects/edit.forge')
+    await state().clipItFromCard(shown[1])
+    expect(state().bestClipsQuestion).not.toBeNull()
+    editor.setState((s) => ({ ingest: { ...s.ingest, busy: true } }))
+    // MUTATION (answerBestClipsQuestion's busy guard removed): Add sends the card.
+    await state().answerBestClipsQuestion('add')
+    expect(started).toHaveLength(0)
+    expect(state().bestClipsClipped).toEqual({})
+    expect(state().bestClipsQuestion).not.toBeNull()
+  })
+
   it('on an empty timeline, sets this project to 9:16 and sends exactly the card’s window as the run, exact', async () => {
     const shown = await cards()
     open(empty16x9(), null)

@@ -114,6 +114,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-counts', needs: 'link-best-counts', homes: ['url'] },
   { state: 'url-count-custom', needs: 'link-best-count-custom', homes: ['url'] },
   { state: 'url-count-refused', needs: 'link-best-count-refused', homes: ['url'] },
+  // "How many · 10" with its Custom box: the widest chip, the row's tightest case (the whole-lane review).
+  { state: 'url-count-custom-wide', needs: 'link-best-count-custom-wide', homes: ['url'] },
   { state: 'url-sizes', needs: 'link-best-sizes', homes: ['url'] },
   { state: 'url-range', needs: 'ingest-range', homes: ['url'] },
   // Your own video as the source (the clip maker's lane 2, piece 2): the tile with the file and each of Whisper's lines.
@@ -123,6 +125,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-file-starting', needs: 'file-starting', homes: ['url'] },
   { state: 'url-file-transcribing', needs: 'file-transcribing', homes: ['url'] },
   { state: 'url-file-failed', needs: 'file-failed', homes: ['url'] },
+  // A link's Whisper press still running after Choose: its line and Stop under the file's row (the whole-lane review).
+  { state: 'url-file-listen-elsewhere', needs: 'file-listen-elsewhere', homes: ['url'] },
   // "Transcribe with Whisper" for a link (the clip maker's lane 2, piece 3): each of its lines under the row, and the button pressable on a link with no captions.
   { state: 'url-whisper-link-ready', needs: 'link-no-captions-helper', homes: ['url'] },
   { state: 'url-listen-reading', needs: 'link-listen-reading', homes: ['url'] },
@@ -150,6 +154,10 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'panel-file-both-words', needs: 'file-both-words', dock: true, foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   { state: 'panel-file-clips', needs: 'file-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-file-card-steps', needs: 'file-best-clips-clipped', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // The whole-lane review's faces of a file: the Transcript tab and the Clips tab before its words, and a file card's question.
+  { state: 'panel-file-empty', needs: 'file-source', foldout: 'transcript', homes: ['url', 'foldtranscript'] },
+  { state: 'panel-file-clips-no-words', needs: 'file-source', foldout: 'clips', homes: ['url', 'foldclips'] },
+  { state: 'panel-file-card-question', needs: 'file-best-clips-question', foldout: 'clips', homes: ['url', 'foldclips'] },
   // A link's words the speech model made, a run picked: the same rows and Clip download as captions' words.
   { state: 'panel-heard-words', needs: 'link-heard-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   { state: 'url-no-captions', needs: 'link-no-captions', homes: ['url'] },

@@ -446,6 +446,20 @@ describe('Transcribe with Whisper for a link, through the store', () => {
     expect(sent?.bySpeechModel).toBeUndefined()
   })
 
+  it('closes a card’s question asked over the captions’ words when the speech model’s words land over them', async () => {
+    gateOpen()
+    captionsAnswer(URL)
+    await state().getTranscript()
+    const captions = state().urlSource!.transcript!
+    const card = { windowId: 'w1', startMs: 1_000, endMs: 6_000, words: 8, title: 'zor plim', why: 'Made up.', scoredBy: 'signals' as const }
+    useEditor.setState({ bestClipsQuestion: { key: `${LINK_KEY}|1000-6000`, card, linkKey: LINK_KEY, transcript: captions } })
+    const { outcome, press } = await pressed()
+    press.resolve(heard(URL))
+    expect(await outcome).toBe('done')
+    // MUTATION (the landing set without bestClipsQuestion: null): the question over the old words stays open.
+    expect(state().bestClipsQuestion).toBeNull()
+  })
+
   it('says a failure from main in plain words, without Electron’s "Error invoking remote method" wrapper', async () => {
     gateOpen()
     const { outcome, press } = await pressed()

@@ -584,6 +584,19 @@ export interface BestClipsQuestion {
   transcript: Transcript
 }
 
+/**
+ * The question still open over the words on screen: the same source and the
+ * same words it was asked over. Once the source's words change (Whisper's words
+ * over captions, a file transcribed again, an undo of the words), the cards it
+ * was asked on are gone, so it blocks nothing and is shown on no card.
+ */
+export function questionLive(
+  question: BestClipsQuestion | null,
+  source: { linkKey: string; transcript: Transcript | null } | null
+): question is BestClipsQuestion {
+  return question !== null && source !== null && question.linkKey === source.linkKey && question.transcript === source.transcript
+}
+
 /** A download this window started, waiting to be collected. */
 export interface PendingIngest {
   projectPath: string | null
@@ -2506,7 +2519,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       const now = sourceAsked(asked.linkKey)
       const { targetMs, picks } = get().bestClips
       if (!bestClipsBelongs(asked, now ? { linkKey: now.linkKey, transcript: now.transcript, targetMs, picks } : null)) return
-      set((s) => ({ bestClips: { ...s.bestClips, last: { ...asked, result } } }))
+      // New cards: a question asked on the old ones is closed with them.
+      set((s) => ({ bestClips: { ...s.bestClips, last: { ...asked, result } }, ...(answeringQuestion ? {} : { bestClipsQuestion: null }) }))
     } catch {
       // Never the error's text: it could name a server or carry a key.
       notify(BEST_CLIPS_FAILED)
@@ -2534,10 +2548,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     const key = cardKey(source.linkKey, card)
     // Clipped already (and still on this timeline): the card shows what it did. The other cards stay pressable (three separate shorts).
     if (!cardClippable(get().bestClipsClipped[key], get().project.clips)) return
-    if (get().bestClipsQuestion !== null) {
+    const open = get().bestClipsQuestion
+    if (questionLive(open, source) || (open !== null && answeringQuestion)) {
       notify(QUESTION_OPEN_NOTE, 'info')
       return
     }
+    // A question over words no longer shown is closed (its cards are gone).
+    if (open !== null) set({ bestClipsQuestion: null })
     // A link's card waits while a download is being asked for; a file's downloads nothing.
     if (!source.file && get().ingest.busy) return
     const pendingHere = cardDownloadsIn(get().bestClipsClipped, get().project.id ?? null)
@@ -2833,7 +2850,9 @@ export const useEditor = create<EditorState>((set, get) => ({
           anchorRow: null,
           clipped: false,
           bySpeechModel: true
-        }
+        },
+        // New words: a card question asked over the old ones is closed.
+        ...(answeringQuestion ? {} : { bestClipsQuestion: null })
       })
       return 'done'
     } catch (err) {
@@ -2928,6 +2947,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   transcribeSourceFile: async () => {
     const file = get().tileFile
     if (!file || !get().project.assets.some((a) => a.id === file.assetId)) return 'refused'
+    // One press at a time on the one AI helper: a link's Whisper press still running is said, and this one waits for it.
+    if (get().linkListen) {
+      get().notify(LISTEN_BUSY, 'info')
+      return 'refused'
+    }
     set((s) => (s.tileFile && s.tileFile.assetId === file.assetId ? { tileFile: { ...s.tileFile, failed: false } } : {}))
     const outcome = await get().transcribeAsset(file.assetId)
     if (outcome === 'failed') set((s) => (s.tileFile && s.tileFile.assetId === file.assetId ? { tileFile: { ...s.tileFile, failed: true } } : {}))

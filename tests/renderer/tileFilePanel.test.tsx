@@ -11,6 +11,7 @@ import { CLIP_IT_CARD, CLIP_IT_CARD_FILE_TITLE, CLIP_IT_CARD_TITLE, cardKey } fr
 import { BEST_CLIPS_NEEDS_TRANSCRIPT, BEST_CLIPS_NEEDS_WHISPER } from '@shared/bestclips/session'
 import { fileSourceKey } from '@shared/tileSource'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
+import { LISTEN_BUSY } from '@shared/ingest/listen'
 
 /*
  * The URL tile and the fold-out with the person's OWN video as the source
@@ -261,6 +262,52 @@ describe('Transcribe with Whisper (design 7), gated as every transcription is', 
     // The speech model gone since (a failure can take it): no "try again" beside a greyed button; the sized press says what is missing.
     useEditor.setState({ speechModel: null })
     expect(html(LT.FileWordsStatus)).not.toContain(LT.WHISPER_FAILED)
+  })
+})
+
+describe('a link’s Whisper press still running once the box no longer holds that link', () => {
+  const LISTEN = { linkKey: 'MadeUpTalkQ', url: 'https://www.youtube.com/watch?v=MadeUpTalkQ', stage: 'words' as const, progress: 0.3 }
+
+  it('with your own video as the source: the line and its Stop under the row, and the file’s Whisper greyed, saying why; its press refused', async () => {
+    fileSource(false)
+    useEditor.setState({ helperStatus: ready(), speechModel: { present: true, bytes: 1, label: 'x', host: 'x', model: 'small' } as never, linkListen: LISTEN })
+    const tile = html(IngestPanel)
+    // MUTATION (FileWordsStatus without ListenElsewhere): neither the line nor a Stop is anywhere.
+    expect(tile).toContain(LT.LISTEN_ELSEWHERE)
+    const cancels: number[] = []
+    useEditor.setState({ cancelListen: () => void cancels.push(1) })
+    const stop = hosts(createElement(LT.LinkTranscriptStatus)).find((h) => h.props['data-listen-stop'] !== undefined)!
+    expect(stop.props.title).toBe(LT.STOP_LISTEN)
+    ;(stop.props.onClick as () => void)()
+    expect(cancels).toEqual([1])
+    // One press at a time on the one AI helper.
+    const whisper = named(LT.TranscribeWithWhisper, LT.WHISPER_BUTTON)!
+    expect(whisper.props.disabled).toBe(true)
+    expect(whisper.props.title).toBe(LISTEN_BUSY)
+    const transcribed: string[] = []
+    useEditor.setState({ transcribeAsset: async (id: string) => (transcribed.push(id), 'done') } as never)
+    expect(await state().transcribeSourceFile()).toBe('refused')
+    expect(transcribed).toEqual([])
+  })
+
+  it('with the box empty (Choose, then the way back): the line and its Stop still there', () => {
+    useEditor.setState({ linkListen: LISTEN })
+    state().setIngest({ url: '' })
+    // MUTATION (LinkWhisperStatus returning null on an empty box): the press runs on unseen and unstoppable.
+    expect(html(LT.LinkTranscriptStatus)).toContain(LT.LISTEN_ELSEWHERE)
+    expect(hosts(createElement(LT.LinkTranscriptStatus)).some((h) => h.props['data-listen-stop'] !== undefined)).toBe(true)
+    // Nothing running: nothing drawn.
+    useEditor.setState({ linkListen: null })
+    expect(html(LT.LinkTranscriptStatus)).not.toContain(LT.LISTEN_ELSEWHERE)
+  })
+
+  it('while your own video’s Whisper runs, Best clips’ pointer does not send the owner to the greyed button', () => {
+    fileSource(false)
+    useEditor.setState({ helperStatus: ready(), transcribing: { [ASSET.id]: { progress: 0.4 } } })
+    // MUTATION (the pointer ignoring the file's running press): BEST_CLIPS_NEEDS_WHISPER drawn.
+    expect(html(BestClipsPointer)).not.toContain(BEST_CLIPS_NEEDS_WHISPER)
+    useEditor.setState({ transcribing: {} })
+    expect(html(BestClipsPointer)).toContain(BEST_CLIPS_NEEDS_WHISPER)
   })
 })
 

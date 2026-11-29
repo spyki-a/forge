@@ -528,8 +528,9 @@ export function TranscribeWithWhisper(): ReactNode {
         type="button"
         data-whisper=""
         onClick={() => void transcribeAndShow(transcribe)}
-        disabled={busy || why !== null}
-        title={!busy && why !== null ? why : has ? whisperAgainTitle(model) : whisperTitle(model)}
+        // One press at a time on the one AI helper: a link's press still running holds this one too.
+        disabled={busy || listen !== null || why !== null}
+        title={!busy && why !== null ? why : listen !== null ? LISTEN_BUSY : has ? whisperAgainTitle(model) : whisperTitle(model)}
         className={className}
       >
         {busy ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <AudioLines size={12} aria-hidden />}
@@ -614,6 +615,8 @@ export function FileWordsStatus(): ReactNode {
   const has = (project.transcripts[file.assetId]?.words.length ?? 0) > 0
   return (
     <div data-whisper-status="" aria-live="polite">
+      {/* A link's press still running (begun before Choose): its line and its Stop. */}
+      <ListenElsewhere />
       {job ? (
         <div data-whisper-running="" className="mt-1.5 flex items-center gap-2 text-[10.5px] text-ink-500">
           <span className="min-w-0 flex-1">
@@ -655,6 +658,33 @@ const LISTEN_STAGE_TEXT: Record<'meta' | 'sound' | 'words', string> = {
 }
 
 /**
+ * A link's Whisper press still running while the box does not hold that link:
+ * the person's own video is the source, or the box is empty (Choose, then the
+ * way back). Its line and its Stop stay in reach wherever the tile is, so a
+ * press is never left running with nothing on screen to stop it.
+ */
+export function ListenElsewhere(): ReactNode {
+  const listen = useEditor((s) => s.linkListen)
+  const cancel = useEditor((s) => s.cancelListen)
+  if (!listen) return null
+  return (
+    <div data-listen-elsewhere="" className="mt-1.5 flex items-center gap-2 text-[10.5px] text-ink-500">
+      <span className="min-w-0 flex-1">{LISTEN_ELSEWHERE}</span>
+      <button
+        type="button"
+        data-listen-stop=""
+        onClick={() => cancel()}
+        title={STOP_LISTEN}
+        aria-label={STOP_LISTEN}
+        className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+      >
+        <X size={10} />
+      </button>
+    </div>
+  )
+}
+
+/**
  * What Whisper is doing for the LINK in the box (piece 3), under Get
  * transcript's row and its captions' lines: reading the link, downloading the
  * sound, transcribing (with how far where main says, and Stop); another
@@ -670,7 +700,8 @@ export function LinkWhisperStatus(): ReactNode {
   const speechModel = useEditor((s) => s.speechModel)
   const cancel = useEditor((s) => s.cancelListen)
   const link = parseLink(ingest.url)
-  if (!link) return null
+  // An empty box: only a link's press still running, with its Stop.
+  if (!link) return <ListenElsewhere />
   const linkKey = linkCacheKey(link)
   const gate = transcribeGate(helperStatus, speechModel)
   const stop = (

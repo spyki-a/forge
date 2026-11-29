@@ -2782,6 +2782,14 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setBestClipsPicksText('3')
     return {}
   },
+  /* the Custom box holding 10, the widest count: "How many · 10" is the row's tightest case at the 240 px column (the whole-lane review) */
+  'link-best-count-custom-wide': async () => {
+    await linkWords()
+    editor().setBestClipsPicks(10)
+    editor().setFoldDownOpen('best-count')
+    editor().setBestClipsPicksText('10')
+    return {}
+  },
   /* a count out of range typed in the Custom box: refused in place, the range said */
   'link-best-count-refused': async () => {
     await linkWords()
@@ -2948,6 +2956,14 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     await youtube({ url: parseLink(HARNESS_LINKS.talk)!.url })
     return {}
   },
+  /* a link's press still running when Choose made the person's own video the source (the whole-lane review): its line and Stop under the file's row, the file's Whisper greyed with LISTEN_BUSY */
+  'file-listen-elsewhere': async () => {
+    await linkListening('words', 0.25, HARNESS_LINKS.noCaptions)
+    await fileChosen()
+    fileCanTranscribe()
+    if (!editor().linkListen) throw new Error('census: the link press was not held through Choose')
+    return {}
+  },
   /* the words Whisper made for the talk's link landed (written through the store as its landing writes them): the button's title says a press downloads the sound again and replaces them, and Get transcript's that the captions would */
   'link-heard': async () => {
     await linkHeard()
@@ -3059,6 +3075,19 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     await editor().analyseBestClips()
     const shown = editor().bestClips.last?.result.cards.length ?? 0
     if (shown !== 3) throw new Error(`census: Analyse on the file’s words gave ${shown} cards, not 3`)
+    return {}
+  },
+  /* a FILE card's question (the whole-lane review): the file's cards, a 16:9 project with unsaved work, the question set through the store as 'link-best-clips-question' sets a link card's */
+  'file-best-clips-question': async () => {
+    await fileWords()
+    await editor().analyseBestClips()
+    const source = urlSourceFor(editor())
+    const card = editor().bestClips.last?.result.cards[0]
+    if (!source?.file || !source.transcript || !card) throw new Error('census: Analyse on the file’s words gave no card to ask about')
+    useEditor.setState({
+      dirty: true,
+      bestClipsQuestion: { key: cardKey(source.linkKey, card), card, linkKey: source.linkKey, transcript: source.transcript }
+    })
     return {}
   },
   /*

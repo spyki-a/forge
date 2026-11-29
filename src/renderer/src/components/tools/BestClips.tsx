@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp, Loader2, PanelLeftClose, PanelLeftOpen, Scissor
 import { foldoutShowing } from '@shared/foldout'
 import { ASPECTS, type AspectKey } from '@shared/render/aspect'
 import { PICKS_LISTED, PICKS_MAX, PICKS_MIN } from '@shared/bestclips/schema'
-import { useEditor, urlSourceFor } from '../../store'
+import { questionLive, useEditor, urlSourceFor } from '../../store'
 import { foldDownChoices, foldDownKeyDown, refocus } from '../ui/FoldDown'
 import { LIT, lit } from '../ui/lit'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
@@ -346,6 +346,8 @@ export function BestClipsPointer(): ReactNode {
     const boxLink = parseLink(s.ingest.url)
     return boxLink !== null && s.linkListen.linkKey === linkCacheKey(boxLink)
   })
+  // The same for the person's own video: its Whisper running, the button greyed.
+  const fileListening = useEditor((s) => s.tileFile !== null && Boolean(s.transcribing[s.tileFile.assetId]))
   if (!link) return null
   // Whether the link on screen has words, whatever runs elsewhere.
   const noWords = analyseRefusal({ ...state, running: null }, source) === 'no-transcript'
@@ -353,7 +355,9 @@ export function BestClipsPointer(): ReactNode {
   const pointer =
     // The person's own video with no words yet: Transcribe with Whisper makes them.
     source?.file && noWords
-      ? BEST_CLIPS_NEEDS_WHISPER
+      ? fileListening
+        ? null
+        : BEST_CLIPS_NEEDS_WHISPER
       : // No captions: Transcribe with Whisper makes the words (piece 3); with no AI helper its own pointer says what to install.
         source?.status === 'none' && !listening
         ? BEST_CLIPS_CANNOT_LISTEN
@@ -699,6 +703,8 @@ export function BestClipsCards(): ReactNode {
   const running = state.running !== null
   const here = runningHere(state, source)
   const result = shownBestClips(state, source)
+  // A question asked over other words (they changed since) is open on no card and blocks none.
+  const live = questionLive(question, source)
   const noWords = analyseRefusal({ ...state, running: null }, source) === 'no-transcript'
   // Nothing to show and nothing running: one line saying what to press.
   const empty =
@@ -741,9 +747,9 @@ export function BestClipsCards(): ReactNode {
                     foot={{
                       record: clipped[key],
                       clips,
-                      asking: question?.key === key,
+                      asking: live && question.key === key,
                       // A file's card downloads nothing: a download being asked for does not hold it.
-                      blocked: question !== null || (!file && ingest.busy),
+                      blocked: live || (!file && ingest.busy),
                       busy: !file && ingest.busy,
                       unsaved: unsavedWork({ dirty, projectPath }),
                       pendingHere: cardDownloadsIn(clipped, projectId) > 0,
