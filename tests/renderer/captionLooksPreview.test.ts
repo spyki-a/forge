@@ -3,7 +3,7 @@ import { lookIndexOf, lookStyles } from '@shared/captions/looks'
 import { captionSourceClip } from '@shared/captions/timeline'
 import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
 import type { CaptionLayer } from '@shared/graphics/spec'
-import { facesFor, indicFontsFor } from '@shared/render/textPaint'
+import { facesFor } from '@shared/render/textPaint'
 import { captionWords } from '@shared/graphics/fromTimeline'
 import { emptyProject, type Project } from '@shared/timeline'
 import { activeCaptionStyle, captionAt, captionFaces, captionLineStyle, previewCaptionSpec } from '../../src/renderer/src/captionPreview'
@@ -92,12 +92,8 @@ describe("captionFaces lists every look's face", () => {
     expect(captionFaces(looksProject(CASES[0], { looks: 'smart3', enabled: false }))).toEqual([])
   })
 
-  it("a shaped script's face follows the looks' faces (the words drawn in the app's own face whatever the family)", () => {
-    const project = looksProject(CASES[0], { looks: 'smart3' })
-    // The words are Latin here, so no script face: the rule is the one facesFor applies, asked of the same words.
-    expect(indicFontsFor(captionWords(project))).toEqual([])
-    expect(captionFaces(project).slice(0, 3)).toEqual(['Anton', 'Montserrat', 'Bebas Neue'])
-  })
+  // A Hindi track with Smart 3 keeps its Noto face beside every look's family, stays on the canvas route and
+  // draws line 5 in look 2: tests/renderer/indicFontSites.test.ts, beside the shaped-script fixtures it uses.
 })
 
 const start = (captions?: Partial<Project['captions']>): void => {
@@ -116,6 +112,16 @@ describe('setCaptionLooks, the store setter', () => {
     expect(useEditor.getState().dirty).toBe(true)
     useEditor.getState().undo()
     expect('looks' in captions()).toBe(false)
+    useEditor.getState().redo()
+    expect(captions().looks).toBe('smart3')
+  })
+
+  it('an unchanged choice on a changed project leaves it marked changed', () => {
+    start({ looks: 'smart3' })
+    useEditor.setState({ dirty: true })
+    useEditor.getState().setCaptionLooks('smart3')
+    expect(useEditor.getState().past).toHaveLength(0)
+    expect(useEditor.getState().dirty).toBe(true)
   })
 
   it('one look is no key at all, and an unchanged choice writes nothing', () => {
@@ -142,8 +148,17 @@ describe('the harness check (captionLooksCheck.ts), in node on the real store', 
     vi.stubGlobal('window', {})
     const run = await import('../../src/renderer/src/harness/captionLooksCheck')
     start()
+    // The URL tile holding the owner's own video (lane 2's file source): a store subscriber clears it while
+    // the made-up project lacks its asset, and the check must put it back.
+    const base = useEditor.getState().project
+    const own = { id: 'own-a', path: '/made-up/own.mp4', name: 'own.mp4', kind: 'video' as const, durationFrames: 300, width: 1080, height: 1920, fps: 30, hasVideo: true, hasAudio: true, size: 1 }
+    const tileFile = { assetId: 'own-a', words: null, run: null, anchorRow: null, clipped: false, clipId: null, failed: false }
+    useEditor.setState({ project: { ...base, assets: [own] }, tileFile })
+    const ids: (string | undefined)[] = []
+    const stop = useEditor.subscribe((s) => ids.push(s.project.id))
     const before = useEditor.getState()
     const result = run.runCaptionLooksCheck()
+    stop()
     expect(result.lines.map((l) => [l.line, l.look, l.file, l.pass])).toEqual([
       [0, 1, 'Default', true],
       [5, 2, 'Look2', true],
@@ -154,6 +169,17 @@ describe('the harness check (captionLooksCheck.ts), in node on the real store', 
     expect(useEditor.getState().project).toBe(before.project)
     expect(useEditor.getState().past).toBe(before.past)
     expect(useEditor.getState().dirty).toBe(before.dirty)
+    expect(useEditor.getState().tileFile).toBe(tileFile)
+    // No subscriber saw another project open (a voice-over in progress stops on one).
+    expect(ids.length).toBeGreaterThan(0)
+    expect(new Set(ids)).toEqual(new Set([before.project.id]))
+    // The file's own drawing of each line was read and matched, not only its Style name.
+    expect(result.lines.map((l) => l.fileDraws)).toEqual([
+      expect.stringMatching(/^Anton 149 &H00FFFFFF\/&H0000D4FF$/),
+      expect.stringMatching(/^Montserrat \d+ /),
+      expect.stringMatching(/^Bebas Neue \d+ &H00FFFFFF\//)
+    ])
+    useEditor.setState({ tileFile: null })
     vi.unstubAllGlobals()
   })
 })

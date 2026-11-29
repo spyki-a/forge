@@ -41,8 +41,8 @@ export function activeCaptionStyle(project: Project): CaptionStyle {
  * look, the style's, unless the project has looks in turn: captions/looks.ts),
  * then the Hindi or Telugu one the track's words need (`facesFor`'s rule over
  * `captionWords`, docs/CLIPS.md §6.20). Empty with captions off. The
- * Preview's caption font effect ensures each, so a look's face is loaded
- * before its first line is drawn.
+ * Preview's caption font effect ensures each and repaints when they land, so
+ * a line drawn before its look's face arrived is drawn again in it.
  */
 export function captionFaces(project: Project): string[] {
   if (!project.captions.enabled) return []

@@ -1,4 +1,4 @@
-import { CAPTION_STYLES, type CaptionStyle } from './style'
+import type { CaptionStyle } from './style'
 
 /**
  * Caption looks in turn (the clip maker's lane 3, "Caption sets"): two or
@@ -38,10 +38,13 @@ export function isCaptionLooks(value: unknown): value is CaptionLooks {
 export const LOOK_EVERY = 5
 
 /**
- * The families looks 2 and 3 walk through, in order: the three CAPTION_STYLES
- * names. A style whose family is none of them starts at the first.
+ * The families looks 2 and 3 walk through, in order: the three the presets
+ * use today, written out rather than read from CAPTION_STYLES, so a preset
+ * added later never changes what looks 2 and 3 are in the owner's existing
+ * projects without anyone deciding it. A style whose family is none of them
+ * starts at the first.
  */
-export const LOOK_FAMILIES: readonly string[] = [...new Set(CAPTION_STYLES.map((s) => s.fontFamily))]
+export const LOOK_FAMILIES: readonly string[] = ['Anton', 'Montserrat', 'Bebas Neue']
 
 /**
  * What looks 2 and 3 change from the project's style, and nothing else: the
@@ -71,8 +74,14 @@ function nextFamily(family: string): string {
   return at < 0 ? LOOK_FAMILIES[0] : LOOK_FAMILIES[(at + 1) % LOOK_FAMILIES.length]
 }
 
+/**
+ * The size times `by`, rounded as worked by hand: 90 x 1.15 is 103.5 and
+ * rounds to 104, though the float product is 103.49999999999999. The product
+ * is cut to six decimals before rounding, so the float's last bit never
+ * decides a point of size.
+ */
 function sized(style: CaptionStyle, by: number): number {
-  return Math.max(MIN_SIZE, Math.round(style.fontSize * by))
+  return Math.max(MIN_SIZE, Math.round(Number((style.fontSize * by).toFixed(6))))
 }
 
 /** Look 2 of `style` (`LOOK_CHANGES.two`). */

@@ -83,15 +83,15 @@ describe('the looks of a set, from the style', () => {
 
   /*
    * The table, worked by hand from LOOK_CHANGES for each preset:
-   * the next family after the style's in Anton, Montserrat, Bebas Neue; 1.15× and 0.9× the size, rounded;
+   * the next family after the style's in Anton, Montserrat, Bebas Neue; 1.15× and 0.9× the size, rounded by hand (90 × 1.15 = 103.5 → 104, not the float's 103);
    * look 2 the colours swapped (#FFD400 for the spoken word when both are one colour); look 3 white with
    * #FF4D2E spoken (#35C2FF when the style's own spoken colour is #FF4D2E).
    */
   const TABLE: Record<string, [string, number, string, string][]> = {
     pop: [['Anton', 84, '#FFFFFF', '#FFD400'], ['Montserrat', 97, '#FFD400', '#FFFFFF'], ['Bebas Neue', 76, '#FFFFFF', '#FF4D2E']],
-    kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Montserrat', 103, '#FFD400', '#FFFFFF'], ['Bebas Neue', 81, '#FFFFFF', '#FF4D2E']],
+    kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Montserrat', 104, '#FFD400', '#FFFFFF'], ['Bebas Neue', 81, '#FFFFFF', '#FF4D2E']],
     clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Bebas Neue', 71, '#FFFFFF', '#FFD400'], ['Anton', 56, '#FFFFFF', '#FF4D2E']],
-    'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 126, '#FF4D2E', '#FFFFFF'], ['Montserrat', 99, '#FFFFFF', '#35C2FF']]
+    'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 127, '#FF4D2E', '#FFFFFF'], ['Montserrat', 99, '#FFFFFF', '#35C2FF']]
   }
   for (const [id, rows] of Object.entries(TABLE)) {
     it(`${id}: each look's family, size and colours`, () => {
@@ -100,7 +100,7 @@ describe('the looks of a set, from the style', () => {
     })
   }
 
-  it('walks the three families CAPTION_STYLES names; a family that is none of them starts at the first', () => {
+  it('walks the three families written in looks.ts, in order; a family that is none of them starts at the first', () => {
     expect(LOOK_FAMILIES).toEqual(['Anton', 'Montserrat', 'Bebas Neue'])
     const looks = lookStyles(resolveStyle('clean', { fontFamily: 'Georgia' }), 'smart3')
     expect(looks.map((l) => l.fontFamily)).toEqual(['Georgia', 'Anton', 'Montserrat'])
@@ -194,6 +194,9 @@ describe('libass: one Style line per look, each event naming its line', () => {
   })
 
   it("Smart placement's tag and MarginV come from the line's look", () => {
+    // Looks keep the style's position and marginV (the "nothing else" test above), so this holds the tag and
+    // the margin on every event through that invariant: it would pass as well with placedStyle(style), and
+    // is not a guard of placedStyle(look) over placedStyle(style).
     const looks = lookStyles(STYLE, 'smart3')
     const ass = buildAss(T.segments, T.words, { width: 1080, height: 1920, style: STYLE, looks, thirdAt: () => 'top' })
     for (const e of events(ass)) {
@@ -306,6 +309,9 @@ describe('the timeline: a line keeps its look however the clip is cut', () => {
   })
 
   it("the route for a set is its route for one look, on every preset and a text-style look", () => {
+    // captionRoute never reads `looks`, so this cannot fail for a change in looks.ts: it records the answer.
+    // The guard that a set never changes the route is "looks 2 and 3 change ... nothing else" above (a look
+    // that changed words per line, outline, text style or animation fails it).
     for (const [styleId, overrides] of [['pop', {}], ['kinetic', {}], ['clean', {}], ['bold-center', {}], ['pop', { textStyleId: 'chrome' }]] as const) {
       for (const looks of ['smart2', 'smart3'] as const) {
         const one = timeline(undefined, styleId)

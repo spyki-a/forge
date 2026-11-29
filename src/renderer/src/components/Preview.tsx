@@ -458,11 +458,23 @@ export function Preview(): ReactNode {
   const assetsRoot = useCatalog((s) => s.root)
 
   // Canvas silently falls back to a default face for a font it does not have.
-  // The Hindi or Telugu face the track's words need with the caption face
-  // (`captionFaces`: `facesFor` over `captionWords`, docs/CLIPS.md §6.20).
+  // Every caption look's face (captions/looks.ts) and the Hindi or Telugu face
+  // the track's words need (`captionFaces`: `facesFor` over `captionWords`,
+  // docs/CLIPS.md §6.20), and a repaint when they land: looks 2 and 3's faces
+  // are first asked for when looks in turn are turned on, and a paused
+  // preview would keep drawing their lines in the fallback face until
+  // something else repainted. Keyed on the faces, worked out once per edit.
+  const captionFonts = useMemo(() => captionFaces(project).join('|'), [project])
   useEffect(() => {
-    for (const face of captionFaces(project)) void ensureFont(face)
-  }, [project, ensureFont, catalogReady])
+    if (!captionFonts) return
+    let alive = true
+    void Promise.all(captionFonts.split('|').map((f) => ensureFont(f))).then(() => {
+      if (alive) repaint()
+    })
+    return () => {
+      alive = false
+    }
+  }, [captionFonts, ensureFont, repaint, catalogReady])
 
   /*
    * Smart placement's thirds (docs/CLIPS.md §5.4), worked out once per edit

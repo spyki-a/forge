@@ -14,23 +14,34 @@
  *            captionAt → captionLineStyle → previewCaptionSpec at a frame
  *            inside the line, the same calls its draw makes;
  *   layers   the canvas bake's layer for the same line (buildCaptionLayers);
- *   file     the libass file's Style for the line's events
- *            (buildTimelineCaptions, as main's prepareCaptions builds it).
+ *   file     the libass file's Style named by the line's events
+ *            (buildTimelineCaptions, as main's prepareCaptions builds it),
+ *            and what the file draws the line in: that Style line's family
+ *            and size, and the words' and spoken word's colour tags on the
+ *            event where the second word is spoken.
  *
  * A line passes when the preview's font, size, words' colour and spoken
- * colour equal the layer's, and the file names the look's Style. When all is
+ * colour equal the layer's, the file names the look's Style, and the file's
+ * family, size and two colours are the preview's (the size at the file's
+ * scale, height / 1080, as buildAss writes it). It calls the captionPreview
+ * helpers Preview.tsx calls, not Preview.tsx itself: that Preview draws the
+ * line through captionLineStyle is held by tests/captionPlacement.test.ts. When all is
  * well it returns ok true and the summary
  *
  *   "lines 0, 5 and 10 drawn in looks 1, 2 and 3; the preview equals the export's layers and caption file for each"
  *
- * The page's project, undo and redo and unsaved mark are put back before it
- * returns, synchronously, before React draws: the made-up project is never on
- * screen. It reads the spec the preview paints, not the canvas's pixels: the
+ * The page's project, undo and redo, unsaved mark and the URL tile's own
+ * video (`tileFile`, which a store subscriber clears while the made-up
+ * project lacks its asset) are put back before it returns, synchronously,
+ * before React draws: the made-up project is never on screen. The made-up
+ * project carries the page project's id, so nothing that watches for another
+ * project opening (a voice-over in progress stops on one) sees one. It reads the spec the preview paints, not the canvas's pixels: the
  * pixels' font depends on what the machine has installed, the spec does not.
  */
 
 import { groupWords } from '@shared/captions/ass'
 import { LOOK_ASS_NAMES, LOOK_EVERY, lookIndexOf } from '@shared/captions/looks'
+import { toAssColor } from '@shared/captions/ass'
 import { buildTimelineCaptions, captionSourceClip } from '@shared/captions/timeline'
 import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
 import type { CaptionLayer } from '@shared/graphics/spec'
@@ -45,7 +56,10 @@ export interface CaptionLooksLine {
   look: number
   preview: string
   layers: string
+  /** The Style name the line's events give. */
   file: string
+  /** What the file draws the line in, said as `preview` is: its Style line's family and size, the events' colours. */
+  fileDraws: string
   pass: boolean
 }
 
@@ -62,8 +76,8 @@ const FPS = 30
 const CANVAS = { width: 1080, height: 1920 }
 
 /** 48 made-up words, 300 ms apart, one segment. */
-function madeUpProject(): Project {
-  const base = emptyProject('caption looks check')
+function madeUpProject(id: Project['id']): Project {
+  const base = { ...emptyProject('caption looks check'), id }
   const trackId = base.tracks.find((t) => t.kind === 'video')!.id
   const words: Word[] = Array.from({ length: 48 }, (_, i) => ({ index: i, text: `word${i}`, startMs: 100 + i * 300, endMs: 100 + i * 300 + 280, confidence: 1 }))
   return {
@@ -101,8 +115,18 @@ export function readCaptionLooks(project: Project): CaptionLooksLine[] {
     const preview = spec ? said(spec.font, spec.size, spec.color, spec.highlight?.color) : 'nothing drawn'
     const exported = layer ? said(layer.spec.font, layer.spec.size, layer.spec.color, layer.highlight?.color) : 'no layer'
     const text = group[0].text.toUpperCase()
-    const named = events.filter((e) => e.includes(`}${text} `)).map((e) => e.split(',')[3])
+    const lineEvents = events.filter((e) => e.includes(`}${text} `))
+    const named = lineEvents.map((e) => e.split(',')[3])
     const want = LOOK_ASS_NAMES[lookIndexOf(line, 3)]
+    // The file's own drawing of the line: the named Style line's family and size, and the colour tags of the
+    // event where the second word is spoken (the first word's tag is the words' colour, the second's the spoken).
+    const styleFields = file.split('\n').find((l) => l.startsWith(`Style: ${named[0] ?? ''},`))?.split(',')
+    const tags = [...(lineEvents[1] ?? '').matchAll(/\\c(&H[0-9A-F]{8})/g)].map((m) => m[1])
+    const fileDraws = styleFields && tags.length >= 2 ? `${styleFields[1]} ${styleFields[2]} ${tags[0]}/${tags[1]}` : 'no style or tags'
+    const fileWants =
+      spec && lineStyle
+        ? `${spec.font} ${Math.round(lineStyle.fontSize * (CANVAS.height / 1080))} ${toAssColor(spec.color)}/${spec.highlight?.color ? toAssColor(spec.highlight.color) : '-'}`
+        : 'nothing drawn'
     const look = lineStyle && caption ? lookIndexOf(caption.lineNumber, 3) + 1 : 0
     const fileSaid = named.length === 0 ? 'no events' : [...new Set(named)].join('/')
     return {
@@ -111,17 +135,18 @@ export function readCaptionLooks(project: Project): CaptionLooksLine[] {
       preview,
       layers: exported,
       file: fileSaid,
-      pass: caption?.lineNumber === line && preview === exported && fileSaid === want && look === lookIndexOf(line, 3) + 1
+      fileDraws,
+      pass: caption?.lineNumber === line && preview === exported && fileSaid === want && fileDraws === fileWants && look === lookIndexOf(line, 3) + 1
     }
   })
 }
 
 export function runCaptionLooksCheck(): CaptionLooksCheckResult {
   const page = useEditor.getState()
-  const kept = { project: page.project, past: page.past, future: page.future, dirty: page.dirty }
+  const kept = { project: page.project, past: page.past, future: page.future, dirty: page.dirty, tileFile: page.tileFile }
   let lines: CaptionLooksLine[]
   try {
-    useEditor.setState({ project: madeUpProject(), past: [], future: [] })
+    useEditor.setState({ project: madeUpProject(page.project.id), past: [], future: [] })
     // Smart 3 through the store's own action, as the OUTPUT strip and Clip it will press it.
     useEditor.getState().setCaptionLooks('smart3')
     const project = useEditor.getState().project

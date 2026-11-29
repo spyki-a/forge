@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_TEXT, emptyProject, type Clip, type MediaAsset, type Project, type TextSpec } from '@shared/timeline'
 import { segmentIntoSentences, type Segment, type Word } from '@shared/transcript'
-import { captionWords } from '@shared/graphics/fromTimeline'
+import { buildCaptionLayers, captionRoute, captionWords } from '@shared/graphics/fromTimeline'
+import type { CaptionLayer } from '@shared/graphics/spec'
+import { lookStyles } from '@shared/captions/looks'
 import { indicFontsFor, textClipFaceKey } from '@shared/render/textPaint'
 import { useCatalog } from '../../src/renderer/src/catalog'
 import { bakeTextSequence, renderTextPng, textPreviewCanvas } from '../../src/renderer/src/textCanvas'
@@ -250,6 +252,42 @@ const LATE_HINDI = words([
   ['Shop', 0, 300], ['now', 300, 600], ['today', 600, 900], ['किताब', 900, 1400], ['मित्र', 1400, 2000]
 ])
 
+/** The project with caption looks in turn (captions/looks.ts). */
+const looksOn = (project: Project, looks: 'smart2' | 'smart3'): Project => ({ ...project, captions: { ...project.captions, looks } })
+
+/**
+ * Six of the kinetic style's three-word lines or more, the fixture's own words over and over (no new Hindi
+ * string): LATE_HINDI's five words repeated, 300 ms apart. Lines 0 to 4 take look 1 and lines 5 and 6 look 2; line 6 holds Hindi.
+ */
+const LONG_HINDI = words(Array.from({ length: 21 }, (_, i): [string, number, number] => [LATE_HINDI[i % LATE_HINDI.length].text, i * 300, i * 300 + 280]))
+
+describe('caption looks in turn on a Hindi track (captions/looks.ts)', () => {
+  it('stays on the canvas route with Smart 2 and Smart 3, as with one look', () => {
+    expect(captionRoute(captioned(LONG_HINDI)).route).toBe('canvas')
+    for (const looks of ['smart2', 'smart3'] as const) expect(captionRoute(looksOn(captioned(LONG_HINDI), looks)).route, looks).toBe('canvas')
+  })
+
+  it('the bake draws line 6 in look 2’s size and colours (the family named, the letters in the Noto face)', () => {
+    const project = looksOn(captioned(LONG_HINDI, { duration: 300 }), 'smart3')
+    const style = activeCaptionStyle(project)
+    const [one, two] = lookStyles(style, 'smart3')
+    const layers = buildCaptionLayers(project, { width: 1080, height: 1920 })!.layers.filter((l): l is CaptionLayer => l.kind === 'caption')
+    expect(layers.length).toBeGreaterThan(6)
+    // Each line's first word starts at (line × 3 words × 300 ms): line 0 at frame 0, line 6 at frame 162.
+    const at = (frame: number): CaptionLayer => layers.find((l) => frame >= l.startFrame && frame < l.endFrame)!
+    const line0 = at(1)
+    const line6 = at(163)
+    expect(line6.spec.font).toBe(two.fontFamily)
+    expect(line6.spec.color).toBe(two.primaryColor)
+    expect(line6.highlight?.color).toBe(two.highlightColor)
+    expect(line6.spec.size).toBeGreaterThan(line0.spec.size)
+    expect(line0.spec.font).toBe(one.fontFamily)
+    expect(line0.spec.color).toBe(one.primaryColor)
+    // The line's words hold the script, so the painter's chain puts the Noto face to them whatever family it names.
+    expect(indicFontsFor(line6.spec.content)).toContain(DEVANAGARI)
+  })
+})
+
 describe('the caption bake', () => {
   it('bakeCaptions loads the Devanagari face for a track whose words hold Hindi, with the caption face', async () => {
     noContextDocument()
@@ -341,6 +379,14 @@ describe('the faces the Preview’s font effects ensure', () => {
     expect(captionFaces({ ...project, captions: { ...project.captions, enabled: false } })).toEqual([])
   })
 
+  it('captionFaces with Smart 3 on a Hindi track: every look’s family AND the Devanagari face', () => {
+    const project = looksOn(captioned(LATE_HINDI), 'smart3')
+    const faces = captionFaces(project)
+    for (const family of ['Anton', 'Montserrat', 'Bebas Neue']) expect(faces).toContain(family)
+    expect(faces).toContain(DEVANAGARI)
+    expect(faces).not.toContain(TELUGU)
+  })
+
   it('textClipFaceKey: each text clip’s face and its script’s, moved by a script and not by typing', () => {
     const clips = [
       CLIP({ id: 't1', text: text({ content: HINDI }) }),
@@ -361,7 +407,11 @@ describe('the faces the Preview’s font effects ensure', () => {
   it('Preview.tsx’s two font effects ensure exactly these', () => {
     const source = readFileSync(join(__dirname, '../../src/renderer/src/components/Preview.tsx'), 'utf8')
     const calls = (s: string): number => [...source.matchAll(new RegExp(s.replace(/[()[\].|]/g, '\\$&'), 'g'))].length
-    expect(calls('for (const face of captionFaces(project)) void ensureFont(face)')).toBe(1)
+    expect(calls("const captionFonts = useMemo(() => captionFaces(project).join('|'), [project])")).toBe(1)
+    // The caption faces' effect ensures each and repaints when they land, as the text faces' does: a look's
+    // face turned on while the preview is paused would otherwise stay in the fallback until the next repaint.
+    expect(source).toMatch(/Promise\.all\(captionFonts\.split\('\|'\)\.map\(\(f\) => ensureFont\(f\)\)\)\.then\(\(\) => \{\s*if \(alive\) repaint\(\)/)
+    expect([...source.matchAll(/captionFonts\.split\('\|'\)/g)]).toHaveLength(1)
     expect(calls('const textFonts = textClipFaceKey(project.clips)')).toBe(1)
   })
 })

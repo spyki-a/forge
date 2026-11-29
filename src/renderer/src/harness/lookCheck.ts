@@ -136,7 +136,9 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
     savedLooks: page.savedLooks,
     lookNotes: page.lookNotes,
     lookDraft: page.lookDraft,
-    outputOpen: page.outputOpen
+    outputOpen: page.outputOpen,
+    // The URL tile's own video: a store subscriber clears it while the check's project lacks its asset.
+    tileFile: page.tileFile
   }
   const settingBefore = await savedSetting()
   const fileBefore = { text: env.file.text, name: env.file.name, writes: env.file.writes, cancel: env.file.cancel }
