@@ -199,8 +199,8 @@
 > 46275434173: job 141385511253 `windows-latest` and job 141385511443
 > `macos-15` success, the installer job skipped; read through
 > api.github.com, the runners' own totals not known). The session's suite
-> and checks green on the Mac, the checks on the harness page; nothing was
-> read in the development app or on the Surface, no real link, download,
+> and checks were green on the Mac, the checks read on the harness page;
+> nothing was read in the development app or on the Surface, no real link, download,
 > AI helper run or speech model went through it, and **the user has not
 > seen it**. Its design is the session's and not answered; its choices
 > are `CLIPS.md` §16.120-128. The user's try of it is `CLIPS.md` §10a's

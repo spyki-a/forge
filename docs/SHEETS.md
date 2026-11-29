@@ -1117,6 +1117,8 @@ green on both runners): How many and Size in Best clips' row, Choose for
 your own video, and Transcribe with Whisper for that video and any link,
 as the dated notes under sheet 30 above say. Read in the session's suite,
 in CI and on the harness page only; you have not seen it, and its choices
-are `docs/CLIPS.md` §16.120-128. Lanes 3 to 5 (captions, music and
-transitions, save as my recipe), about 5.5 days by the session's
-estimates, each start on your word, then `docs/BETA.md`'s R list.
+are `docs/CLIPS.md` §16.120-128. Next: your try of `docs/CLIPS.md`
+§10a's lane 2 list (the Mac first, then the Surface); then lanes 3 to 5
+(captions, music and transitions, save as my recipe), about 5.5 days by
+the session's estimates, each start on your word, then `docs/BETA.md`'s R
+list.

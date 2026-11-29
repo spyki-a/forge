@@ -869,7 +869,7 @@
 > Whisper**, beside Get transcript, makes words with the speech model for
 > your video or any link, a link's sound downloaded on the press and
 > removed after; Listen to it is gone (§16.120). Eight commits, seven of a
-> workflow run (`42fefb1..3824bdd`) and the session's `8e66756`; pushed
+> workflow run (`e104ef4..3824bdd`) and the session's `8e66756`; pushed
 > once, `e104ef4..8e66756`; origin = main = `8e66756`. **The design is the
 > session's**, told to you on 2026-11-28 and not answered on any point;
 > its choices are §16.120-128, all open. **The session's readings, on the
@@ -29061,7 +29061,7 @@ pass looks like; the §16 entry each decides is in brackets). These are
 tries, not exits: lane 2 has no exit bar of its own, and none is met.
 1. How many 1, 4 and Custom 10 with a Duration and a Size, then Analyse on
    a long video with the model on: pass is that many cards, each sensible,
-   and the time 10 takes noted (§16.126, §16.128).
+   and the time 10 takes noted (§16.126, §16.127, §16.128).
 2. Size 1:1 and Clip it on an empty project: pass is a square canvas with
    the subject followed in it (§16.126).
 3. Clip it on three cards in a row with 9:16: they join one timeline with
@@ -29093,8 +29093,9 @@ tries, not exits: lane 2 has no exit bar of its own, and none is met.
 **Left open** (every builder's and fixer's open item and every critic's
 item a fixer declined, unless the code at `8e66756` closed it, then the
 session's own; numbered so they can be pointed at; 1 to 6 are the choices
-for you, put as §16.121-126 in that order; 7 is with 3 in §16.123, 8, 9,
-12 and 22 are in §16.127, 23 is §16.128, 15 is §16.120):
+for you, put as §16.121-126 in that order; 7 is with 3 in §16.123, 18 is
+with 4 in §16.124, 8's focus and decimals parts (its Escape and Tab order
+stay here), 9, 12 and 22 are in §16.127, 23 is §16.128, 15 is §16.120):
 1. **Yours: same shape, nothing asked.** With the Size equal to the
    project's shape and clips on the timeline (or a card still downloading),
    Clip it adds the clip and asks nothing; Make it vertical on asked there
@@ -32417,12 +32418,14 @@ or on the Surface. Every size and line below is a proposal, unrated.
      the words either press makes. Read on the harness page only, with its
      stand-in bridge: no real link was pressed, no sound downloaded, no
      speech model run (§10a's "Not read for real"); you have not seen it.
-     **What stays open, yours**: (a) the button: read as Get transcript's
-     row, Analyse unchanged. (b) The wording: "Transcribe with Whisper",
-     the session's proposal, on the button, its five titles (`whisperTitle`,
-     `whisperAgainTitle`, `whisperLinkTitle`,
-     `whisperLinkOverCaptionsTitle`, `whisperLinkAgainTitle`) and its status
-     lines ("Whisper is transcribing your video…", "Whisper could not
+     **What stays open, yours**: (a) Which button: built on the reading that
+     it is Get transcript's, as a second button in that row; Analyse is
+     unchanged. Still yours to correct. (b) The wording: "Transcribe with
+     Whisper", the session's proposal, on the button and its status lines
+     (its five titles, `whisperTitle`, `whisperAgainTitle`,
+     `whisperLinkTitle`, `whisperLinkOverCaptionsTitle` and
+     `whisperLinkAgainTitle`, name the model as "the <model> speech model
+     chosen in Settings", with no "Whisper"); the status lines ("Whisper is transcribing your video…", "Whisper could not
      transcribe your video. Press Transcribe with Whisper to try again.",
      "Transcribing with Whisper…", "Whisper could not transcribe this
      video.", "Whisper is still transcribing another link."); "Whisper" in
@@ -32461,8 +32464,8 @@ names the try in §10a's lane 2 list that decides it.
      null`, shape `'already'`). **This changes what Make it vertical on
      did**: on, over a 9:16 project with clips, it asked "Start a new 9:16
      project for this clip" or "Add it to this project", each card a
-     separate short (the function's own comment still says "the cards are
-     separate shorts"). Now three cards pressed in a row with 9:16 land on
+     separate short (the function's comment calls the cards separate shorts
+     and names the same-shape exception to the question). Now three cards pressed in a row with 9:16 land on
      ONE 9:16 timeline. On an empty timeline, and on a project of another
      shape, nothing changed: set to the size, or asked. The choices: as
      built; or the question back on the same shape, asked on every card
