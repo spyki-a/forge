@@ -57,7 +57,7 @@ import { graphicStyleOf } from '@shared/graphics/style'
 import { graphicTargetsAt } from '@shared/graphics/targets'
 import { momentTextures } from '@shared/render/momentTextures'
 import { clipRateAt, clipSpeed } from '@shared/render/speed'
-import { activeCaptionStyle, captionAt, captionFaces, drawCaptions } from '../captionPreview'
+import { activeCaptionStyle, captionAt, captionFaces, captionLineStyle, drawCaptions } from '../captionPreview'
 import { captionSourceClip } from '@shared/captions/timeline'
 import { smartPlacement } from '@shared/captions/smart'
 import { lineThird } from '@shared/captions/placement'
@@ -1887,7 +1887,8 @@ export function Preview(): ReactNode {
           // Smart placement: the line's third as the export's route for these captions asks it (§5.4) — libass and the
           // bake first show a line that starts part-way through a frame on different frames (placement.ts).
           const route = captionRouting.route
-          if (caption) drawCaptions(ctx, frame, style, caption, fps, lineThird(captionPlacement, source, fps, caption.words, route))
+          // The line's look (captions/looks.ts: one look unless the project has looks in turn), as the export draws the same line.
+          if (caption) drawCaptions(ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route))
         }
       }
       ctx.restore()

@@ -1,0 +1,134 @@
+{
+  "tree": "880f9f9",
+  "note": "sha256 of each route output for tests/fixtures/captionLooksProjects.ts plainOutputs, computed at 880f9f9 (before caption looks). ass/assDirect: the file text (null kept). layers: JSON.stringify of each canvas spec. preview: JSON.stringify of the sample list.",
+  "cases": {
+    "pop": {
+      "ass": [
+        "ed6a3207033c70648c88af3be854e80048c181925874afd917fa2cf787cbdb84",
+        "31e7a13c6eb9e9ddd6387ed50c99c5acecd8dac0b86459d40e773cad13183367"
+      ],
+      "assDirect": [
+        "8714327fc9d83fb7c3896feb606b5d18a28cc57d2022cde304f9105927acca56",
+        "bc4d48190d5bb4afa5e9bf7f19cf01a0f2a75ed96873724fe5c47e1bc6320a47"
+      ],
+      "layers": [
+        "4000073973a76e635e2a500e19da3ccb66238acd5356f7d85c976003ccf2bd30",
+        "7fafc7b808fdf6cf779cd24bb06370b6e033aa0fffe02f8a6b5e88541a46cead"
+      ],
+      "preview": "e0622f2a833219f10b759fce3d90c7c8771fc60fd307a6aeb45c5332dbf98cc5",
+      "previewCount": 103
+    },
+    "kinetic": {
+      "ass": [
+        "a68f371bcc156364dc8691efb1bda48a95a251d92758966c3260486c3f9ca787",
+        "bbd2c050bc9de466f802e99933026ecb72d5c1f90da04792975098d799575f68"
+      ],
+      "assDirect": [
+        "c86cb52f6846e3cbe90818fdc2b074ab60330ba2973d88f3fbfdcb59478cd7bf",
+        "bdd381465905d42c19d39e277d21bb0bcd2ab3761cef7d6ffd303590a16d0fe3"
+      ],
+      "layers": [
+        "0eab0704d751362cff372d515a0c8dc7dd2421f08c6484dd56233597e69b6fa6",
+        "07f6b6f4b3186c692187e8652cdd957db5a9161e5f06223a3074bdc806c21185"
+      ],
+      "preview": "1036b492109d53be2c54c784d363d5ab3ca9abe8ea7229e190e214152fa91e67",
+      "previewCount": 103
+    },
+    "clean": {
+      "ass": [
+        "618f13711097088c9c9e26fbea0f863b6c72bb93b4997807fcc043c5fede21e1",
+        "8589e58fd004b9484e48c074f46a2536d86b288fc7dd9ac41341cf35f92e1c1e"
+      ],
+      "assDirect": [
+        "c3c52192cb172c0fdc3e4c519a4fd7845931f09057474cdbd3b9f3616f827f20",
+        "ea0fbb574ef4d9bf8e19d54f959258546651059df6c797efa6621c8d6019154f"
+      ],
+      "layers": [
+        "8b5a71569f22fe85dbbf515840a4846ce361c7c5f6a6d3a5350c3af690841e44",
+        "fbe66511b1b6792f9f55b029c29f5a50c0303022010b7f226b2ec27805472bdf"
+      ],
+      "preview": "c07b7c8d448c7d0bd02d0ff5bc4a6697ea7506b606d21d0bc029b45d84bb6e57",
+      "previewCount": 103
+    },
+    "bold-center": {
+      "ass": [
+        "a84e6f8bdef3119d30becfece906174dea868e5415ba4ddd5445e067e636f3be",
+        "01642b531e28603206d3740f11486b69a88702dfcc75dd3025be2c9fa6dd589c"
+      ],
+      "assDirect": [
+        "9613f8fb7116bdf6b71cc48926e7c75ac9e17d7c602a95d6604bd54ad177086f",
+        "7c6891920c0f30fc8782b5b983cafeaf405de4d45ad928fc8803b48d245a4680"
+      ],
+      "layers": [
+        "9f2d06fcb3ff12decf631eacf799e969e5f51ea0968ee97fbc36fc21361e897c",
+        "08091f0f7a3ba67ceaadec4aa0681596f14a8eabcf676930176925315e77ef5f"
+      ],
+      "preview": "f3454bb7bd17c2121a6ac0b4ec6e44358f2073feeac7675d9f5e3fc95babd43e",
+      "previewCount": 103
+    },
+    "pop + text style": {
+      "ass": [
+        "ed6a3207033c70648c88af3be854e80048c181925874afd917fa2cf787cbdb84",
+        "31e7a13c6eb9e9ddd6387ed50c99c5acecd8dac0b86459d40e773cad13183367"
+      ],
+      "assDirect": [
+        "8714327fc9d83fb7c3896feb606b5d18a28cc57d2022cde304f9105927acca56",
+        "bc4d48190d5bb4afa5e9bf7f19cf01a0f2a75ed96873724fe5c47e1bc6320a47"
+      ],
+      "layers": [
+        "e60f449f72652272d20f4d3306455620c4ddb3b73f32b16f8ee802ab1ca1b867",
+        "84a308a6f08375c64c194a85c0c21875a2b0553944724308164f710a6dae5230"
+      ],
+      "preview": "26c5584a3f3ba484a29349eecaab468049195332b7b1b2e34afca8af6bd2e349",
+      "previewCount": 103
+    },
+    "clean + overrides": {
+      "ass": [
+        "220247d589a0aff5ceea29e937db5d2236b792b25960f05acbcd77963e76e945",
+        "37b53556139daae4767c837746e867efcb36e407a2485f26b3074dd6d7e6aef0"
+      ],
+      "assDirect": [
+        "3d09706c95604e9515ddeef5cf4b3d4d4d0f4bd26457e7ef8498c696d2a51b7d",
+        "d4e311a41dde9534c6f894aa583a671e46a3f90fd885e3cee8a8827a5665b092"
+      ],
+      "layers": [
+        "b40434f74cda125567eb26839fa1bb1f7f74aa7e25a630911eec8978df65483a",
+        "e181c1207977ca1f23b9d485773773dacb43a0dcffcfc4a6827b15e874b4e058"
+      ],
+      "preview": "9377e0b67bac0e78de0a8e4af5f32ac84d0a0e0be947126b84eece721100472c",
+      "previewCount": 103
+    },
+    "pop + smart": {
+      "ass": [
+        "da73034977a075165a966870e4538019f36e41f5d6ca97379ac57c3b828ba67c",
+        "31e7a13c6eb9e9ddd6387ed50c99c5acecd8dac0b86459d40e773cad13183367"
+      ],
+      "assDirect": [
+        "8714327fc9d83fb7c3896feb606b5d18a28cc57d2022cde304f9105927acca56",
+        "bc4d48190d5bb4afa5e9bf7f19cf01a0f2a75ed96873724fe5c47e1bc6320a47"
+      ],
+      "layers": [
+        "54cd06af312d554dbcaf4068e1a46acd414b37d002bf9f723c16b2a94db954c6",
+        "7fafc7b808fdf6cf779cd24bb06370b6e033aa0fffe02f8a6b5e88541a46cead"
+      ],
+      "preview": "cc883aa9a42bcc49b3c0f1096c751b69e0e3669e3ecdb980a196ae338dfb6988",
+      "previewCount": 103
+    },
+    "bold-center + smart": {
+      "ass": [
+        "a84e6f8bdef3119d30becfece906174dea868e5415ba4ddd5445e067e636f3be",
+        "01642b531e28603206d3740f11486b69a88702dfcc75dd3025be2c9fa6dd589c"
+      ],
+      "assDirect": [
+        "9613f8fb7116bdf6b71cc48926e7c75ac9e17d7c602a95d6604bd54ad177086f",
+        "7c6891920c0f30fc8782b5b983cafeaf405de4d45ad928fc8803b48d245a4680"
+      ],
+      "layers": [
+        "9f2d06fcb3ff12decf631eacf799e969e5f51ea0968ee97fbc36fc21361e897c",
+        "08091f0f7a3ba67ceaadec4aa0681596f14a8eabcf676930176925315e77ef5f"
+      ],
+      "preview": "f3454bb7bd17c2121a6ac0b4ec6e44358f2073feeac7675d9f5e3fc95babd43e",
+      "previewCount": 103
+    }
+  }
+}

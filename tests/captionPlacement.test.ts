@@ -326,7 +326,7 @@ describe('each route is handed the lookup', () => {
     const preview = source('src/renderer/src/components/Preview.tsx')
     const draws = [...preview.matchAll(/drawCaptions\(([^\n]*)\)\n/g)]
     expect(draws).toHaveLength(1)
-    expect(draws[0][1]).toBe('ctx, frame, style, caption, fps, lineThird(captionPlacement, source, fps, caption.words, route)')
+    expect(draws[0][1]).toBe('ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route)')
     // As the export's route for these captions draws the line (a line starting part-way through a frame is first shown on different frames):
     // the memoised route of the whole track, the one the export takes (captionRoute, docs/CLIPS.md §16.66 (a)).
     expect([...preview.matchAll(/const route = captionRouting\.route\n/g)]).toHaveLength(1)

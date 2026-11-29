@@ -1,6 +1,7 @@
 import type { Segment, Word } from '../transcript'
 import type { CaptionStyle } from './style'
 import { assTimeMs, placedStyle, type Third } from './placement'
+import { LOOK_ASS_NAMES, lookIndexOf } from './looks'
 
 /**
  * Generate an ASS subtitle file with word-level highlighting.
@@ -30,6 +31,14 @@ export interface AssOptions {
    * project frame libass first draws the cue on (placement.ts `libassLineFrame`).
    */
   thirdAt?: (sourceMs: number) => Third | null
+  /**
+   * Caption looks in turn (captions/looks.ts `captionLookStyles`): the looks,
+   * look 1 being `style` itself. Each gets a Style line (`LOOK_ASS_NAMES`) and
+   * each line's events name its look's (`lookIndexOf` over the line's number
+   * among the groups of these words). Absent, or one look: the one "Default"
+   * style, the file as it always was.
+   */
+  looks?: readonly CaptionStyle[]
 }
 
 /**
@@ -104,11 +113,36 @@ export function buildAss(segments: Segment[], words: Word[], options: AssOptions
   // One scale factor drives every dimension, so a style holds its proportions
   // whether it renders into 1080x1920 or 1920x1080.
   const scale = height / REFERENCE_HEIGHT
-  const fontSize = Math.round(style.fontSize * scale)
-  const outline = Math.max(0, Math.round(style.outlineWidth * scale))
-  const shadow = Math.max(0, Math.round(style.shadowDepth * scale))
-  const marginV = Math.round(style.marginV * scale)
   const marginH = Math.round(width * CAPTION_MARGIN)
+  const looks = [style, ...(options.looks ?? []).slice(1, LOOK_ASS_NAMES.length)]
+
+  /** One look's Style line: every dimension through the one scale factor. */
+  const styleLine = (name: string, look: CaptionStyle): string => {
+    const fontSize = Math.round(look.fontSize * scale)
+    const outline = Math.max(0, Math.round(look.outlineWidth * scale))
+    const shadow = Math.max(0, Math.round(look.shadowDepth * scale))
+    const marginV = Math.round(look.marginV * scale)
+    return [
+      `Style: ${name}`,
+      look.fontFamily,
+      String(fontSize),
+      toAssColor(look.primaryColor),
+      toAssColor(look.highlightColor),
+      toAssColor(look.outlineColor),
+      toAssColor('#000000', 0x80),
+      look.bold ? '-1' : '0',
+      '0', '0', '0',
+      '100', '100', '0', '0',
+      '1',
+      String(outline),
+      String(shadow),
+      String(alignment(look.position)),
+      String(marginH),
+      String(marginH),
+      String(marginV),
+      '1'
+    ].join(',')
+  }
 
   const header = [
     '[Script Info]',
@@ -132,39 +166,24 @@ export function buildAss(segments: Segment[], words: Word[], options: AssOptions
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour,' +
       ' Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline,' +
       ' Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    [
-      'Style: Default',
-      style.fontFamily,
-      String(fontSize),
-      toAssColor(style.primaryColor),
-      toAssColor(style.highlightColor),
-      toAssColor(style.outlineColor),
-      toAssColor('#000000', 0x80),
-      style.bold ? '-1' : '0',
-      '0', '0', '0',
-      '100', '100', '0', '0',
-      '1',
-      String(outline),
-      String(shadow),
-      String(alignment(style.position)),
-      String(marginH),
-      String(marginH),
-      String(marginV),
-      '1'
-    ].join(','),
+    ...looks.map((look, i) => styleLine(LOOK_ASS_NAMES[i], look)),
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'
   ]
 
-  const highlight = toAssColor(style.highlightColor)
-  const primary = toAssColor(style.primaryColor)
   const events: string[] = []
   const range = options.rangeMs
   // A word the clip shows: inside `rangeMs` when there is one.
   const shown = (w: Word): boolean => !range || (w.endMs > range.startMs && w.startMs < range.endMs)
 
-  for (const group of groupWords(segments, words, style.wordsPerLine)) {
+  for (const [lineNumber, group] of groupWords(segments, words, style.wordsPerLine).entries()) {
+    // The line's look (captions/looks.ts): its number among every line of these words, never of the clip's.
+    const lookIndex = lookIndexOf(lineNumber, looks.length)
+    const look = looks[lookIndex]
+    const styleName = LOOK_ASS_NAMES[lookIndex]
+    const highlight = toAssColor(look.highlightColor)
+    const primary = toAssColor(look.primaryColor)
     /*
      * Smart placement, one answer per LINE: every event of a group is the
      * same line with another word lit, so they all sit where its first shown
@@ -180,8 +199,8 @@ export function buildAss(segments: Segment[], words: Word[], options: AssOptions
      */
     const ask = options.thirdAt
     const first = ask ? group.find(shown) : undefined
-    const placed = placedStyle(style, ask && first ? ask(first.startMs) : null)
-    const moved = placed.position !== style.position
+    const placed = placedStyle(look, ask && first ? ask(first.startMs) : null)
+    const moved = placed.position !== look.position
     const tag = moved ? `{\\an${alignment(placed.position)}}` : ''
     const eventMarginV = moved && placed.position !== 'center' ? Math.round(placed.marginV * scale) : 0
 
@@ -201,16 +220,16 @@ export function buildAss(segments: Segment[], words: Word[], options: AssOptions
 
       const text = group
         .map((word, index) => {
-          const raw = style.uppercase ? word.text.toUpperCase() : word.text
+          const raw = look.uppercase ? word.text.toUpperCase() : word.text
           const safe = escapeText(raw)
           if (index !== i) return `{\\c${primary}\\fscx100\\fscy100}${safe}`
-          const pop = Math.round(style.highlightScale * 100)
+          const pop = Math.round(look.highlightScale * 100)
           return `{\\c${highlight}\\fscx${pop}\\fscy${pop}}${safe}`
         })
         .join(' ')
 
       events.push(
-        `Dialogue: 0,${toAssTime(Math.max(0, startMs))},${toAssTime(endMs)},Default,,0,0,${eventMarginV},,${tag}${text}`
+        `Dialogue: 0,${toAssTime(Math.max(0, startMs))},${toAssTime(endMs)},${styleName},,0,0,${eventMarginV},,${tag}${text}`
       )
     }
   }

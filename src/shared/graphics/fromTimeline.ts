@@ -2,6 +2,7 @@ import type { Project } from '../timeline'
 import { clipsOnTrack, framesToSeconds, projectDuration, secondsToFrames } from '../timeline'
 import { groupWords } from '../captions/ass'
 import { captionSpec } from '../captions/line'
+import { captionLookStyles, lookOfLine } from '../captions/looks'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../captions/style'
 import type { CaptionLayer, CaptionLayersSpec } from './spec'
 import { captionTrack } from '../captions/timeline'
@@ -181,6 +182,12 @@ export function buildCaptionLayers(
    * the style's: every spec below is then what it always was.
    */
   const placement = smartPlacement(project, style, { width: options.width, height: options.height })
+  /*
+   * Caption looks in turn (captions/looks.ts): each line's spec and highlight
+   * from its look, by its number among every line of its file's transcript —
+   * the number libass and the preview give it. One look: the style itself.
+   */
+  const looks = captionLookStyles(project.captions, style)
 
   const layers: CaptionLayer[] = []
 
@@ -200,7 +207,8 @@ export function buildCaptionLayers(
     const at = (ms: number): number =>
       clip.start + secondsToFrames((ms - clipStartMs) / 1000, fps)
 
-    for (const group of groupWords(transcript.segments, transcript.words, style.wordsPerLine)) {
+    for (const [lineNumber, group] of groupWords(transcript.segments, transcript.words, style.wordsPerLine).entries()) {
+      const look = lookOfLine(looks, lineNumber)
       // A line the clip does not actually show is not a line.
       const visible = group.filter((w) => w.endMs > clipStartMs && w.startMs < clipEndMs)
       if (visible.length === 0) continue
@@ -218,9 +226,9 @@ export function buildCaptionLayers(
         startFrame,
         endFrame,
         // The highlight is left off: it moves, so the page sets it per frame.
-        spec: captionSpec(style, visible, -1, placement ? placement(startFrame) : null),
+        spec: captionSpec(look, visible, -1, placement ? placement(startFrame) : null),
         wordFrames: visible.map((w) => at(w.startMs)),
-        highlight: { color: style.highlightColor, scale: style.highlightScale }
+        highlight: { color: look.highlightColor, scale: look.highlightScale }
       })
     }
   }

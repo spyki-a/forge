@@ -1,10 +1,11 @@
-import type { Clip, Project } from '@shared/timeline'
+import type { Clip, Project, TextSpec } from '@shared/timeline'
 import { framesToSeconds, secondsToFrames, sourceFrameFor } from '@shared/timeline'
 import { groupWords } from '@shared/captions/ass'
 import { activeWordAt, captionSpec } from '@shared/captions/line'
 import type { Third } from '@shared/captions/placement'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '@shared/captions/style'
-import { drawTextOnto, facesFor } from '@shared/render/textPaint'
+import { captionLookStyles, lookOfLine } from '@shared/captions/looks'
+import { drawTextOnto, indicFontsFor } from '@shared/render/textPaint'
 import { captionWords } from '@shared/graphics/fromTimeline'
 import type { Word } from '@shared/transcript'
 
@@ -36,14 +37,27 @@ export function activeCaptionStyle(project: Project): CaptionStyle {
 }
 
 /**
- * Every face the preview's captions draw in: the caption style's face, then
- * the Hindi or Telugu one the track's words need (`facesFor` over
+ * Every face the preview's captions draw in: each caption look's face (one
+ * look, the style's, unless the project has looks in turn: captions/looks.ts),
+ * then the Hindi or Telugu one the track's words need (`facesFor`'s rule over
  * `captionWords`, docs/CLIPS.md §6.20). Empty with captions off. The
- * Preview's caption font effect ensures each.
+ * Preview's caption font effect ensures each, so a look's face is loaded
+ * before its first line is drawn.
  */
 export function captionFaces(project: Project): string[] {
   if (!project.captions.enabled) return []
-  return facesFor(activeCaptionStyle(project).fontFamily, captionWords(project))
+  const looks = captionLookStyles(project.captions, activeCaptionStyle(project))
+  return [...new Set([...looks.map((look) => look.fontFamily), ...indicFontsFor(captionWords(project))])]
+}
+
+/**
+ * The style the line on screen is drawn in: its look (captions/looks.ts), by
+ * its number among every line of its file's transcript (`captionAt`'s
+ * `lineNumber`) — the look the export's routes give the same line. `style` is
+ * the project's resolved style; one look returns it.
+ */
+export function captionLineStyle(project: Project, style: CaptionStyle, caption: Pick<PreviewCaption, 'lineNumber'>): CaptionStyle {
+  return lookOfLine(captionLookStyles(project.captions, style), caption.lineNumber)
 }
 
 export interface PreviewCaption {
@@ -51,6 +65,8 @@ export interface PreviewCaption {
   activeIndex: number
   /** Frames since this line appeared, so its animation plays as it arrives. */
   sinceStart: number
+  /** The line's number among every line groupWords makes of its file's whole transcript: which look it takes (captions/looks.ts). */
+  lineNumber: number
 }
 
 /** The words on screen at a playhead frame, and which of them is being spoken. */
@@ -67,20 +83,26 @@ export function captionAt(
   const sourceMs = framesToSeconds(sourceFrameFor(clip, frame), fps) * 1000
   const groups = groupWords(transcript.segments, transcript.words, style.wordsPerLine)
 
-  for (const group of groups) {
+  for (const [lineNumber, group] of groups.entries()) {
     const activeIndex = activeWordAt(group, sourceMs)
     if (activeIndex < 0) continue
     return {
       words: group,
       activeIndex,
-      sinceStart: secondsToFrames((sourceMs - group[0].startMs) / 1000, fps)
+      sinceStart: secondsToFrames((sourceMs - group[0].startMs) / 1000, fps),
+      lineNumber
     }
   }
   return null
 }
 
+/** The spec the preview paints for a line: `style` is the line's look (`captionLineStyle`). */
+export function previewCaptionSpec(style: CaptionStyle, caption: PreviewCaption, third?: Third | null): TextSpec {
+  return captionSpec(style, caption.words, caption.activeIndex, third)
+}
+
 /**
- * `third` is Smart placement's for this line (docs/CLIPS.md §5.4), from the
+ * `style` is the line's look (`captionLineStyle`). `third` is Smart placement's for this line (docs/CLIPS.md §5.4), from the
  * lookup the export uses (captions/smart.ts) asked the way the export asks it
  * (placement.ts `lineThird`): Preview.tsx works it out, so the line sits
  * where the export puts it. Null or absent: where the style puts it.
@@ -93,7 +115,7 @@ export function drawCaptions(
   fps: number,
   third?: Third | null
 ): void {
-  const spec = captionSpec(style, caption.words, caption.activeIndex, third)
+  const spec = previewCaptionSpec(style, caption, third)
 
   /*
    * Drawn into the target box directly, rather than at output size and scaled.

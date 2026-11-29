@@ -294,7 +294,9 @@ export default function App(): ReactNode {
   /**
    * The caption face, resolved exactly as the Preview draws it — the style's
    * preset with the project's overrides on top. Selected as a string so the
-   * shell re-renders when the family changes, not on every edit.
+   * shell re-renders when the family changes, not on every edit. With caption
+   * looks in turn (captions/looks.ts) this is look 1's; the other looks'
+   * faces are the Preview's caption font effect's (`captionFaces`).
    */
   const captionFont = useEditor((s) => activeCaptionStyle(s.project).fontFamily)
 

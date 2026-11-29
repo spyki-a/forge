@@ -17,6 +17,7 @@ import { installFoldoutCheck } from './foldoutCheck'
 import { installClipsLayoutCheck } from './clipsLayoutCheck'
 import { installTileFileCheck } from './tileFileCheck'
 import { installOverlapCheck } from './overlapCheck'
+import { installCaptionLooksCheck } from './captionLooksCheck'
 import { useEditor } from '../store'
 import { useCatalog } from '../catalog'
 import '../styles.css'
@@ -72,6 +73,9 @@ installTileFileCheck()
 
 /* Controls that sit on one another, are covered, cut off or scroll sideways, read state by state (the clip maker's layout, piece 4). */
 installOverlapCheck()
+
+/* Caption looks in turn: the look the preview draws lines 0, 5 and 10 in, against the export's layers and caption file (the clip maker's lane 3, piece 1). */
+installCaptionLooksCheck()
 
 /*
  * The store, reachable from a driving script.

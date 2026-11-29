@@ -8,6 +8,7 @@ import type { PaperSpec } from './render/paper'
 import type { CarouselClipSpec } from './render/carousel'
 import type { Mask } from './render/mask'
 import type { Transcript } from './transcript'
+import type { CaptionLooks } from './captions/looks'
 import type { VoiceEffect } from './render/voice'
 import type { AssetVision } from './director/eyes'
 import type { SubjectTrack } from './reframe/types'
@@ -58,6 +59,13 @@ export interface CaptionSettings {
    * route — libass, the canvas bake and the preview (captions/smart.ts).
    */
   placement?: 'style' | 'smart'
+  /**
+   * Caption looks in turn (the clip maker's lane 3): absent is one look, the
+   * style's, as every project before it had; 'smart2' or 'smart3' is two or
+   * three looks made from the style, changing every 5 lines
+   * (captions/looks.ts, the one reader, asked by every route).
+   */
+  looks?: CaptionLooks
 }
 
 export interface MediaAsset {

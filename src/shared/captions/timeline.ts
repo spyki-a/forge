@@ -3,6 +3,7 @@ import { clipsOnTrack, framesToSeconds } from '../timeline'
 import type { CaptionStyle } from './style'
 import { buildAss, toAssTime } from './ass'
 import { libassLineFrame, type ThirdLookup } from './placement'
+import { captionLookStyles } from './looks'
 import type { Segment, Word } from '../transcript'
 
 /**
@@ -64,6 +65,11 @@ export function captionSourceClip(project: Project, frame: number): Clip | null 
  * cue's own shift and centiseconds, rounded up to a frame as the `ass` filter
  * draws it (measured) — and buildAss writes the third onto its events.
  * Absent or null, every line is where the style puts it.
+ *
+ * The project's caption looks (captions/looks.ts `captionLookStyles`, the
+ * one reader of `captions.looks`) go to buildAss for every clip: each file's
+ * lines are numbered over its whole transcript there, so every clip of one
+ * file gives a line the same look, and every clip's header is the same.
  */
 export function buildTimelineCaptions(
   project: Project,
@@ -77,6 +83,7 @@ export function buildTimelineCaptions(
 
   const blocks: string[] = []
   let header: string | null = null
+  const looks = captionLookStyles(project.captions, style)
 
   for (const clip of clipsOnTrack(project, videoTrack.id)) {
     const transcript = project.transcripts[clip.assetId]
@@ -99,6 +106,7 @@ export function buildTimelineCaptions(
         width: canvas.width,
         height: canvas.height,
         style,
+        ...(looks.length > 1 ? { looks } : {}),
         offsetMs,
         rangeMs: { startMs: inPointMs, endMs: inPointMs + clipDurationMs },
         ...(placement ? { thirdAt: (ms: number) => placement(libassLineFrame(clip, fps, ms)) } : {})

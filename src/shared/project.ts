@@ -3,6 +3,7 @@ import { emptyProject, newProjectId } from './timeline'
 import { relativeToProject } from './project/relink'
 import { checkSubjectTrack } from './reframe/reduce'
 import { repairFolders } from './edit/folders'
+import { isCaptionLooks } from './captions/looks'
 
 /**
  * The on-disk project format.
@@ -211,6 +212,16 @@ export function deserializeProject(raw: unknown): ProjectFile {
   const placement: unknown = merged.captions.placement
   if (placement !== undefined && placement !== 'style' && placement !== 'smart') {
     const { placement: _dropped, ...captions } = merged.captions
+    merged.captions = captions
+  }
+
+  /*
+   * Caption looks in turn (captions/looks.ts): 'smart2' or 'smart3', or
+   * absent, which is one look. Another value is dropped here, never thrown
+   * on, as a placement is, so a save does not carry it on.
+   */
+  if ('looks' in merged.captions && !isCaptionLooks(merged.captions.looks)) {
+    const { looks: _dropped, ...captions } = merged.captions
     merged.captions = captions
   }
 

@@ -331,6 +331,7 @@ import {
   type CardWorld
 } from '@shared/bestclips/cardClip'
 import { captionsHaveSubjects } from '@shared/captions/smart'
+import { isCaptionLooks, type CaptionLooks } from '@shared/captions/looks'
 import { eyesOf, needsLook, needsMeasure, withVision } from '@shared/director/eyes'
 import { gate, type Measure } from '@shared/director/gate'
 import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
@@ -1951,6 +1952,8 @@ interface EditorState {
   setCaptionsEnabled: (enabled: boolean) => void
   /** Smart placement (docs/CLIPS.md §5.4): 'smart' keeps the captions off faces, one third per shot; 'style' is the style's own place. */
   setCaptionPlacement: (placement: 'style' | 'smart') => void
+  /** Caption looks in turn (captions/looks.ts): 'smart2' or 'smart3', or null for one look (the key removed). One undo; nothing when unchanged. */
+  setCaptionLooks: (looks: CaptionLooks | null) => void
   setCaptionOverride: (key: string, value: unknown) => void
   clearCaptionOverrides: () => void
   /** The project's graphic style (docs/CLIPS.md §6.5): keeps the text style and the accent colour, as `setCaptionStyle` keeps the look. One undo. */
@@ -6852,6 +6855,22 @@ export const useEditor = create<EditorState>((set, get) => ({
       const { placement: _was, ...captions } = p.captions
       return { ...p, captions: placement === 'smart' ? { ...captions, placement } : captions }
     }),
+
+  /*
+   * Smart placement's twin: one look is written as no field at all, so
+   * turning looks off leaves the project as one saved before they existed
+   * (shared/timeline.ts CaptionSettings: absent is one look). A value that is
+   * not one of the two is one look too. Unchanged writes nothing, so it costs
+   * no undo step and does not dirty the project.
+   */
+  setCaptionLooks: (looks) => {
+    const next = isCaptionLooks(looks) ? looks : undefined
+    if (get().project.captions.looks === next) return
+    get().update((p) => {
+      const { looks: _was, ...captions } = p.captions
+      return { ...p, captions: next ? { ...captions, looks: next } : captions }
+    })
+  },
 
   /*
    * The graphic style's two setters (docs/CLIPS.md §6.5), the captions' twins.
