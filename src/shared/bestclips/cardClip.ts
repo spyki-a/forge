@@ -5,6 +5,7 @@ import { CLIPS_GRAPHIC_RULE } from '../graphics/apply'
 import { ASPECTS, type AspectKey } from '../render/aspect'
 import { footageOf } from '../graphics/sound'
 import { clipSegments, type ClipWindow } from './windows'
+import { choiceEffect, frozenChoice, ONE_LOOK, type CaptionsChange, type CardCaptions } from './captionChoice'
 
 /**
  * Clip it from a Best clips card (docs/CLIPS.md §7.5 steps 0 to 5): the
@@ -239,6 +240,12 @@ export interface CardClipRecord {
   reframe: boolean
   /** Step 0's answer: step 4 may switch the project's captions on (`CardClipPlan.captions`). */
   captions: boolean
+  /**
+   * Best clips' captions choice as it was when this card's record was made
+   * (the Clip it press, or the question's answer): step 4 writes it, so the
+   * chip changed while the card is being clipped does not change this card.
+   */
+  captionChoice: CardCaptions
   /** The reframe's analysis job, while it runs. */
   reframeJobId: string | null
   /** In order: download, shape, reframe, captions, graphics. */
@@ -282,6 +289,16 @@ export const STEP_TEXT = {
   captionsNoWords: 'skipped: the clip landed without its words.',
   captionsAlready: 'already on in this project, left as they are.',
   captionsLeftOff: 'skipped: this project has captions off, and they are left off.',
+  /** Smart 2 chosen in Best clips' row (the clip maker's lane 3): two looks, changing every 5 lines. */
+  captionsLooks2: 'on, 2 looks in turn.',
+  captionsLooks2Smart: 'on, 2 looks in turn, kept off the faces.',
+  /** Smart 3 chosen. */
+  captionsLooks3: 'on, 3 looks in turn.',
+  captionsLooks3Smart: 'on, 3 looks in turn, kept off the faces.',
+  /** Custom chosen with a font, a size or a place changed: one look of the owner's own. */
+  captionsCustom: 'on, in your own look.',
+  /** Custom with no place chosen, over a clip with a subject track. */
+  captionsCustomSmart: 'on, in your own look, kept off the faces.',
   graphicsWaiting: 'waits for the faces to be found.',
   graphicsRunning: 'finding graphics…',
   /** The run ended and placed nothing and proposed nothing (`graphicsResultText(0, 0)`). */
@@ -342,7 +359,7 @@ export function newCardRecord(
   linkKey: string,
   card: { windowId: string; startMs: number; endMs: number },
   /** `size` names the shape in the shape step's line; 9:16 when not given (the size chosen by default). */
-  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null }
+  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null; captionChoice?: CardCaptions }
 ): CardClipRecord {
   return {
     key,
@@ -355,6 +372,7 @@ export function newCardRecord(
     projectId: plan.projectId ?? null,
     reframe: plan.reframe,
     captions: plan.captions ?? false,
+    captionChoice: frozenChoice(plan.captionChoice),
     reframeJobId: null,
     steps: [
       { name: 'download', state: 'running', text: STEP_TEXT.downloading },
@@ -438,24 +456,66 @@ export function cardClippable(record: CardClipRecord | undefined, clips: readonl
   return record === undefined || stepOf(record, 'download')?.state === 'failed' || cardClipGone(record, clips)
 }
 
+/** Step 4's line for what was written for a choice other than One look (whose lines are captionsOn and captionsSmart), and whether the captions are kept off the faces. */
+const CAPTIONS_LINE = {
+  smart2: { plain: STEP_TEXT.captionsLooks2, smart: STEP_TEXT.captionsLooks2Smart },
+  smart3: { plain: STEP_TEXT.captionsLooks3, smart: STEP_TEXT.captionsLooks3Smart },
+  custom: { plain: STEP_TEXT.captionsCustom, smart: STEP_TEXT.captionsCustomSmart }
+} as const
+
 /**
  * Step 4's change to the project's captions (§7.5), or none. Into a new
  * project or onto an empty timeline (`mayChange`), captions go on, with Smart
- * placement when a subject track exists to keep them off. Into an existing
+ * placement when a subject track exists to keep them off, and with Best
+ * clips' captions choice (`choice`, captionChoice.ts) in the SAME change, so
+ * one update and one undo step:
+ *
+ *   - One look (and Custom with nothing changed): exactly the change step 4
+ *     wrote before the choice existed; a project's looks in turn already
+ *     there are left as they are (One look is the chip's first reading, so it
+ *     is not a choice to undo the project's own);
+ *   - Smart 2 / Smart 3: the looks in turn written, whatever the project had;
+ *   - Custom: the looks in turn cleared, the changed font, size and place
+ *     merged into the overrides; with a place chosen, Smart placement is not
+ *     switched on, and a project's Smart placement is set back to the style's
+ *     place (the owner said where the captions go, and Smart placement would
+ *     move them).
+ *
+ * Already as the choice wants: no change, so no undo step. Into an existing
  * edit, the project's captions are its own: left exactly as they are, on or
- * off, placement included.
+ * off, placement, looks and overrides included, whatever was chosen.
  */
 export function captionsStep(
   mayChange: boolean,
-  captions: Pick<Project['captions'], 'enabled' | 'placement'>,
-  smart: boolean
-): { change: { enabled: true; placement?: 'smart' } | null; state: CardStepState; text: string } {
+  captions: Pick<Project['captions'], 'enabled' | 'placement' | 'looks' | 'overrides'>,
+  smart: boolean,
+  choice: CardCaptions = ONE_LOOK
+): { change: CaptionsChange | null; state: CardStepState; text: string } {
   if (!mayChange) {
     return captions.enabled
       ? { change: null, state: 'done', text: STEP_TEXT.captionsAlready }
       : { change: null, state: 'skipped', text: STEP_TEXT.captionsLeftOff }
   }
-  const text = smart ? STEP_TEXT.captionsSmart : STEP_TEXT.captionsOn
-  if (captions.enabled && (!smart || captions.placement === 'smart')) return { change: null, state: 'done', text }
-  return { change: smart ? { enabled: true, placement: 'smart' } : { enabled: true }, state: 'done', text }
+  const effect = choiceEffect(choice)
+  if (effect.kind === 'one') {
+    const text = smart ? STEP_TEXT.captionsSmart : STEP_TEXT.captionsOn
+    if (captions.enabled && (!smart || captions.placement === 'smart')) return { change: null, state: 'done', text }
+    return { change: smart ? { enabled: true, placement: 'smart' } : { enabled: true }, state: 'done', text }
+  }
+  const placed = effect.kind === 'custom' && effect.overrides.position !== undefined
+  const offFaces = smart && !placed
+  const placement: CaptionsChange['placement'] = offFaces ? (captions.placement === 'smart' ? undefined : 'smart') : placed && captions.placement === 'smart' ? 'style' : undefined
+  const line = CAPTIONS_LINE[effect.kind === 'looks' ? effect.looks : 'custom']
+  const text = offFaces ? line.smart : line.plain
+  const overrides = captions.overrides ?? {}
+  const sameLooks = effect.kind === 'looks' ? captions.looks === effect.looks : captions.looks === undefined
+  const sameOverrides = effect.kind !== 'custom' || (Object.keys(effect.overrides) as (keyof typeof effect.overrides)[]).every((k) => overrides[k] === effect.overrides[k])
+  if (captions.enabled && placement === undefined && sameLooks && sameOverrides) return { change: null, state: 'done', text }
+  const change: CaptionsChange = {
+    enabled: true,
+    ...(placement !== undefined ? { placement } : {}),
+    ...(sameLooks ? {} : { looks: effect.kind === 'looks' ? effect.looks : null }),
+    ...(effect.kind === 'custom' && !sameOverrides ? { overrides: effect.overrides } : {})
+  }
+  return { change, state: 'done', text }
 }

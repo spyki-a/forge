@@ -73,8 +73,20 @@
  *     the list folds saying 7, the cards cleared, Analyse → 7 asked over a
  *     menu of `menuSize(7)` ids, seven cards.
  *
+ *   - the row's Captions (the clip maker's lane 3), PRESSED, on the talk's
+ *     three cards again (no model): Smart 2 from its list → Clip it on an
+ *     empty project, landed → captions on with two looks in turn, the card's
+ *     line "on, 2 looks in turn.", one undo step for step 4; Custom from the
+ *     list (the list stays open, Font, Size and Place under it), "+" once and
+ *     Top pressed → Clip it with the AI helper and the face finder (so a
+ *     subject track exists) → the overrides hold that size and Top, Smart
+ *     placement is NOT on, the line "on, in your own look."; Size 16:9 and
+ *     Smart 3 pressed over a 16:9 edit with captions on → no question, and
+ *     after the landing the project's captions are JSON for JSON what they
+ *     were, the line "already on in this project, left as they are.".
+ *
  * WHEN ALL IS WELL: `ok: true` and every case `ok: true` — 29 cards cases
- * and 9 Clip it and row cases, 38 in all (BEST_CLIPS_CHECK_CASES). The store, the
+ * and 12 Clip it and row cases, 41 in all (BEST_CLIPS_CHECK_CASES). The store, the
  * bridge's switches, the Shelf and the fold-out panel are put back afterwards; the bridge's
  * record of the downloads asked stays.
  */
@@ -102,6 +114,7 @@ import type { LinkClip } from '@shared/ingest/linkClip'
 import { runFromRows } from '@shared/ingest/wordRun'
 import type { MediaAsset } from '@shared/timeline'
 import { useEditor, type UrlSource } from '../store'
+import { ONE_LOOK } from '@shared/bestclips/captionChoice'
 import { HARNESS_LINKS, harnessIngests, harnessReframe } from './bridge'
 import {
   BEST_CLIPS_CHECK_CASES,
@@ -874,6 +887,132 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     if (seven.cards.length !== 7) failures.push(`7 asked: ${seven.cards.length} cards`)
     return { asked, four: four.cards.length, seven: seven.cards.length, range }
   })
+
+  /*
+   * The row's Captions (lane 3). Case 8 left the stub's talk and model in place: the talk's own three cards
+   * again, no model, as at the start.
+   */
+  Object.assign(forge(), { directorStatus: original.directorStatus, directorComplete: original.directorComplete })
+  fresh()
+  useEditor.setState({ bestClipsPicksText: null, bestClipsClipped: {}, bestClipsCaptions: ONE_LOOK })
+  await talk()
+  const again: string[] = []
+  await pickLength(60_000, again)
+  if (again.length > 0) throw new Error(again.join('; '))
+  click(panel().querySelector('button[data-best-analyse]'), 'Analyse')
+  await until(() => editor().bestClips.running === null && (editor().bestClips.last?.result.cards.length ?? 0) === 3, 5000, 'three cards on the talk, again')
+  await frames()
+  const talkCards = editor().bestClips.last!.result.cards
+  /** Choose a captions choice as a person does: unfold "Captions", press it. */
+  const pickCaptions = async (value: string, failures: string[]): Promise<void> => {
+    await unfold('best-captions')
+    click(section().querySelector(`button[data-best-captions="${value}"]`), `the captions choice ${value}`)
+    await frames()
+    if (editor().bestClipsCaptions.choice !== value) failures.push(`the captions choice is ${editor().bestClipsCaptions.choice}, not ${value}`)
+  }
+  /** A card clipped and landed: its steps watched, the download collected, the graphics line waited for. */
+  const clipAndLand = async (windowId: string, card: (typeof talkCards)[number]): Promise<{ at: Partial<Record<CardStepName, number>>; depth: number; jobId: string }> => {
+    const before = harnessIngests.length
+    click(clipItButton(windowId), 'the card’s Clip it')
+    await until(() => harnessIngests.length > before || editor().bestClipsQuestion !== null, 3000, 'the card’s download being asked')
+    if (editor().bestClipsQuestion !== null) throw new Error('the card asked a question')
+    const job = lastJob()!
+    const depth = editor().past.length
+    const watch = watchSteps(cardKey(editor().urlSource!.linkKey, card))
+    try {
+      await editor().collectIngest(job.id)
+      await until(() => ended(windowId), 10_000, 'the graphics line ending')
+    } finally {
+      watch.stop()
+    }
+    await frames()
+    return { at: watch.at, depth, jobId: job.id }
+  }
+
+  /* 9. Captions Smart 2 */
+  await run(CLIP_IT_CASE_NAMES[9], async (failures) => {
+    fresh()
+    editor().setReframeHelper('missing')
+    editor().openFoldout('clips')
+    useEditor.setState({ bestClipsClipped: {} })
+    // A new project's captions are on already: off first, so step 4's one update shows.
+    editor().setCaptionsEnabled(false)
+    await frames()
+    await pickCaptions('smart2', failures)
+    const { box, chip } = rowChip('best-captions')
+    if (box.getAttribute('data-open') !== 'false') failures.push('the captions list did not fold after Smart 2')
+    if (document.activeElement !== chip) failures.push('after Smart 2 the keyboard is not back on the Captions chip')
+    if (!(chip.textContent ?? '').includes('Smart 2')) failures.push(`the captions chip reads "${chip.textContent}"`)
+    const { at, depth } = await clipAndLand(talkCards[0].windowId, talkCards[0])
+    const steps = stepsOn(talkCards[0].windowId)
+    line(steps, 'captions', 'done', STEP_TEXT.captionsLooks2, failures)
+    const captions = editor().project.captions
+    if (!captions.enabled || captions.looks !== 'smart2') failures.push(`the captions read ${JSON.stringify(captions)}, not on with two looks in turn`)
+    const undo = undoSteps(at, depth, { reframe: 0, captions: 1 }, failures)
+    return { chip: chip.textContent, captions, steps, undo }
+  })
+
+  /* 10. Captions Custom: a larger size and Top */
+  await run(CLIP_IT_CASE_NAMES[10], async (failures) => {
+    fresh()
+    editor().setReframeHelper('ready')
+    editor().setReframeModel(null)
+    harnessReframe.modelPresent = true
+    editor().openFoldout('clips')
+    useEditor.setState({ bestClipsClipped: {} })
+    editor().setCaptionsEnabled(false)
+    await frames()
+    await pickCaptions('custom', failures)
+    if (rowChip('best-captions').box.getAttribute('data-open') !== 'true') failures.push('Custom folded the captions list')
+    const controls = section().querySelector('[data-best-captions-custom]')
+    if (!controls) throw new Error('no Font, Size and Place under Custom')
+    if (!controls.querySelector('select[data-best-captions-font]')) failures.push('no font list under Custom')
+    const sizeBefore = (controls.querySelector('[data-best-captions-size]')?.textContent ?? '').trim()
+    click(controls.querySelector('button[data-best-captions-larger]'), 'Custom’s Larger')
+    await frames()
+    click(section().querySelector('button[data-best-captions-place="top"]'), 'Custom’s Top')
+    await frames()
+    const sizeAfter = (section().querySelector('[data-best-captions-size]')?.textContent ?? '').trim()
+    if (parseInt(sizeAfter, 10) !== parseInt(sizeBefore, 10) + 1) failures.push(`Larger took the size from ${sizeBefore} to ${sizeAfter}`)
+    if (section().querySelector('button[data-best-captions-place="top"]')?.getAttribute('aria-pressed') !== 'true') failures.push('Top is not lit after pressing it')
+    const chosen = { ...editor().bestClipsCaptions.custom }
+    if (chosen.position !== 'top' || chosen.fontSize === undefined || chosen.fontFamily !== undefined) failures.push(`Custom keeps ${JSON.stringify(chosen)}`)
+    const { at, depth } = await clipAndLand(talkCards[1].windowId, talkCards[1])
+    const steps = stepsOn(talkCards[1].windowId)
+    line(steps, 'reframe', 'done', STEP_TEXT.reframeDone, failures)
+    line(steps, 'captions', 'done', STEP_TEXT.captionsCustom, failures)
+    const captions = editor().project.captions
+    const overrides = (captions.overrides ?? {}) as Record<string, unknown>
+    if (overrides.fontSize !== chosen.fontSize || overrides.position !== 'top') failures.push(`the overrides read ${JSON.stringify(overrides)}`)
+    if (captions.placement === 'smart') failures.push('Smart placement was switched on over a place chosen')
+    if (!captions.enabled || captions.looks !== undefined) failures.push(`the captions read ${JSON.stringify(captions)}`)
+    const undo = undoSteps(at, depth, { reframe: 1, captions: 1 }, failures)
+    return { sizeBefore, sizeAfter, chosen, captions, steps, undo }
+  })
+
+  /* 11. Captions Smart 3 into an existing edit */
+  await run(CLIP_IT_CASE_NAMES[11], async (failures) => {
+    fresh()
+    placeEdit()
+    editor().setReframeHelper('missing')
+    editor().openFoldout('clips')
+    useEditor.setState({ bestClipsClipped: {} })
+    editor().update((p) => ({ ...p, captions: { ...p.captions, enabled: true, placement: 'style', overrides: { fontSize: 99 } } }))
+    await frames()
+    await unfold('best-size')
+    click(section().querySelector('button[data-best-size="16:9"]'), 'the 16:9 size')
+    await frames()
+    await pickCaptions('smart3', failures)
+    const before = JSON.stringify(editor().project.captions)
+    const { at, depth } = await clipAndLand(talkCards[2].windowId, talkCards[2])
+    const steps = stepsOn(talkCards[2].windowId)
+    line(steps, 'shape', 'done', shapeLine('already', '16:9'), failures)
+    line(steps, 'captions', 'done', STEP_TEXT.captionsAlready, failures)
+    const after = JSON.stringify(editor().project.captions)
+    if (after !== before) failures.push(`the captions changed: ${before} → ${after}`)
+    const undo = undoSteps(at, depth, { reframe: 0, captions: 0 }, failures)
+    return { captions: editor().project.captions, steps, undo }
+  })
   return out
 }
 
@@ -889,6 +1028,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     pendingIngests: s.pendingIngests,
     bestClips: s.bestClips,
     bestClipsSize: s.bestClipsSize,
+    bestClipsCaptions: s.bestClipsCaptions,
     bestClipsPicksText: s.bestClipsPicksText,
     bestClipsQuestion: s.bestClipsQuestion,
     bestClipsClipped: s.bestClipsClipped,
@@ -933,7 +1073,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     }
     editor().closeFoldout()
     editor().setIngest({ url: HARNESS_LINKS.talk, useRange: false, busy: false })
-    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
+    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsCaptions: ONE_LOOK, bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
     const talk = async (): Promise<void> => {
       useEditor.setState({ urlSource: null, bestClips: initialBestClips() })
       await editor().getTranscript()
@@ -956,6 +1096,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
       pendingIngests: kept.pendingIngests,
       bestClips: kept.bestClips,
       bestClipsSize: kept.bestClipsSize,
+      bestClipsCaptions: kept.bestClipsCaptions,
       bestClipsPicksText: kept.bestClipsPicksText,
       bestClipsQuestion: kept.bestClipsQuestion,
       bestClipsClipped: kept.bestClipsClipped,

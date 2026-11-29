@@ -9,7 +9,7 @@ import { LIT } from './lit'
  *
  * The user's sketch calls it "collapsable" (2026-11-27). Its users today —
  * the URL tile's quality and format under the chosen kind, and Best clips'
- * "How many", "Duration" and "Size" — are each a CHIP IN A ROW with the
+ * "How many", "Duration", "Size" and "Captions" — are each a CHIP IN A ROW with the
  * choices on a line of their own under that row, so they are built from this
  * file's parts (`foldDownChoices`, `foldDownKeyDown`): the kinds row is its
  * own root, and each of Best clips' chips sits in a root box of its own; the

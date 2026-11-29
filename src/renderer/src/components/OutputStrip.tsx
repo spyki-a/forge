@@ -3,6 +3,7 @@ import { Download, Sparkles, X } from 'lucide-react'
 import type { TextSpec } from '@shared/timeline'
 import { CAPTION_STYLES, resolveStyle, type StyleOverrides } from '@shared/captions/style'
 import { REFERENCE_HEIGHT } from '@shared/captions/ass'
+import { CAPTION_SIZE_PERCENT, fontSizeOfPercent, sizePercentOf } from '@shared/bestclips/captionChoice'
 import { captionSpec } from '@shared/captions/line'
 import { captionRoute } from '@shared/graphics/fromTimeline'
 import { LOUDNESS_TARGETS } from '@shared/render/loudness'
@@ -875,15 +876,15 @@ export function OutputStrip(): ReactNode {
                 the panel reads the way its neighbour does.
               */}
               <div className="mt-1.5 space-y-1.5">
+                {/* Its range and step are Best clips' Custom size's too (captionChoice.ts CAPTION_SIZE_PERCENT). */}
                 <Slider
                   label="Size"
-                  value={Math.round((style.fontSize / REFERENCE_HEIGHT) * 100)}
-                  min={2}
-                  max={30}
+                  value={sizePercentOf(style.fontSize)}
+                  min={CAPTION_SIZE_PERCENT.min}
+                  max={CAPTION_SIZE_PERCENT.max}
+                  step={CAPTION_SIZE_PERCENT.step}
                   suffix="%"
-                  onChange={(v) =>
-                    setCaptionOverride('fontSize', Math.round((v / 100) * REFERENCE_HEIGHT))
-                  }
+                  onChange={(v) => setCaptionOverride('fontSize', fontSizeOfPercent(v))}
                 />
                 <Slider
                   label="Words"

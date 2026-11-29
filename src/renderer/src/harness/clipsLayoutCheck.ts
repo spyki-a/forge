@@ -15,22 +15,29 @@
  *   past the tile's right edge, and the Shelf's panel does not scroll
  *   sideways. Shown whenever the URL tile is open; the session puts a link in
  *   the box to see Best clips' parts in it.
- * - ROW (lane 2): Best clips' row of choices in the URL tile — How many,
- *   Duration, Size, then Analyse — each chip's width and the line it sits
- *   on (`lines`, how many lines the row wraps to), whether Analyse is the
- *   last thing on the last line, and, with a chip's list unfolded, whether
- *   the list sits under the whole row (below every chip and Analyse), in the
- *   flow. A chip wider than the row, Analyse not last, or an open list not
- *   under the row is a problem.
+ * - ROW (lane 2; lane 3 added Captions): Best clips' row of choices in the
+ *   URL tile — How many, Duration, Size, Captions, then Analyse — each
+ *   chip's width and the line it sits on (`lines`, how many lines the row
+ *   wraps to), whether Analyse is the last thing on the last line, and, with
+ *   a chip's list unfolded, whether the list sits under the whole row (below
+ *   every chip and Analyse), in the flow. A chip wider than the row, Analyse
+ *   not last, an open list not under the row, or the Captions chip missing or
+ *   not after Size is a problem (membership and order of these, not the
+ *   whole row: lanes 4 and 5 add chips before Analyse).
  * - TAB: the fold-out's Clips tab. Nothing in it reaches past the tab's right
  *   edge, the tab does not scroll sideways, no card title is cut, and every
  *   card is at least 15rem (240 px) wide, or as wide as the tab when the tab
  *   is narrower; `perRow` says how many cards sit on the first row.
  *
  * WHEN ALL IS WELL: `ok: true`, `problems: []`; `row.analyseLast` true, and
- * `row.listUnder` true or null (no list open); at the 240 px column `row.lines`
- * 2 or 3 (the session's reckoning: How many and Duration share the first
- * line when they fit in it, Size and Analyse the next); at a 280 px panel `perRow` 1,
+ * `row.listUnder` true or null (no list open); at the 240 px column (the row
+ * 216 px wide) `row.lines` 3, or 4 (reckoned from the classes, 11 px text
+ * and px-2 chips: How many alone on line 1, since How many and Duration
+ * together come to the row's width; Duration and Size on line 2; Captions,
+ * about 125 to 130 px reading "Captions · One look" or "· Smart 2", and
+ * Analyse, about 60 px, on line 3 with room to spare; a fourth line only if
+ * Analyse does not fit beside Captions, as with the spinner while it runs
+ * and a wider face than reckoned); at a 280 px panel `perRow` 1,
  * and at a panel of 520 px or more `perRow` 2 or more (when there are two or
  * more cards). A part that is not on screen is reported as null, and is a
  * problem only for the part the session asked to see (both, by default).
@@ -108,6 +115,9 @@ export function measureClipsLayout(want: { left?: boolean; tab?: boolean } = {})
     const listUnder = list ? list.getBoundingClientRect().top >= bottom - 0.5 : null
     row = { width: round(rowBox.width), lines: tops.length, chips, analyseLast, listUnder }
     for (const c of chips) if (c.width > row.width + 0.5) problems.push(`row: the ${c.name} chip is ${c.width} px, wider than the row's ${row.width}`)
+    const at = (name: string): number => chips.findIndex((c) => c.name === name)
+    if (at('best-captions') < 0) problems.push('row: no Captions chip')
+    else if (at('best-captions') < at('best-size')) problems.push('row: the Captions chip is not after Size')
     if (!analyseLast) problems.push('row: Analyse is not the last thing on the row’s last line')
     if (listUnder === false) problems.push('row: an unfolded list is not under the whole row')
   } else if (wantLeft && section) problems.push('no Best clips row in the URL tile (a link in the box shows it)')

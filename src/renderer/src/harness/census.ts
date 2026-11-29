@@ -1372,6 +1372,34 @@ async function fileWordsId(): Promise<string> {
 }
 
 /** The twelve-row talk's transcript, fetched. */
+/**
+ * The talk's three cards each clipped, their records filled in as
+ * 'link-best-clips-clipped' fills one, with step 4 reading `lines` in turn
+ * (the captions choice's lines, the clip maker's lane 3). Each record's clip
+ * is a real clip on the timeline: a record whose clip is not there is not
+ * shown.
+ */
+async function clippedWithCaptionLines(env: Env, lines: readonly string[]): Promise<Built> {
+  const { video } = await media(env)
+  await linkWords()
+  await editor().analyseBestClips()
+  const source = editor().urlSource
+  const cards = editor().bestClips.last?.result.cards ?? []
+  if (!source || cards.length < lines.length) throw new Error(`census: Analyse on the bridge’s talk gave ${cards.length} cards, not ${lines.length}`)
+  const records: Record<string, ReturnType<typeof newCardRecord>> = {}
+  lines.forEach((line, i) => {
+    const clipId = place(video.id)
+    let record = newCardRecord(cardKey(source.linkKey, cards[i]), source.linkKey, cards[i], { reframe: true, shape: 'set', captions: true, projectId: editor().project.id ?? null })
+    record = { ...withStep(record, 'download', 'done', STEP_TEXT.landed), clipId }
+    record = withStep(record, 'reframe', 'skipped', STEP_TEXT.reframeNoHelper)
+    record = withStep(record, 'captions', 'done', line)
+    record = withStep(record, 'graphics', 'done', STEP_TEXT.graphicsNone)
+    records[record.key] = record
+  })
+  useEditor.setState({ bestClipsClipped: records })
+  return {}
+}
+
 async function linkWords(): Promise<Transcript> {
   const t = await linkFetched(HARNESS_LINKS.talk, 'ready')
   if (!t) throw new Error('census: the bridge’s talk has no transcript')
@@ -2883,6 +2911,47 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setFoldDownOpen('best-size')
     return {}
   },
+  /*
+   * Best clips' captions list unfolded (the clip maker's lane 3, piece 3):
+   * One look (chosen), Smart 2, Smart 3 and Custom under "Captions", opened
+   * through the store as its chip opens it.
+   */
+  'link-best-captions': async () => {
+    await linkWords()
+    editor().setBestClipsCaptionChoice('one')
+    editor().setFoldDownOpen('best-captions')
+    return {}
+  },
+  /* the chip folded, reading "Captions · Smart 2" */
+  'link-best-captions-smart2': async () => {
+    await linkWords()
+    editor().setBestClipsCaptionChoice('smart2')
+    return {}
+  },
+  /* the chip folded, reading "Captions · Smart 3" */
+  'link-best-captions-smart3': async () => {
+    await linkWords()
+    editor().setBestClipsCaptionChoice('smart3')
+    return {}
+  },
+  /* the chip folded, reading "Captions · Custom" */
+  'link-best-captions-custom-folded': async () => {
+    await linkWords()
+    editor().setBestClipsCaptionChoice('custom')
+    return {}
+  },
+  /* Custom chosen, the list open: Font, Size with its "-" and "+", Place with Top, Middle and Bottom on the list's line */
+  'link-best-captions-custom': async () => {
+    await linkWords()
+    editor().setBestClipsCaptionChoice('custom')
+    editor().setFoldDownOpen('best-captions')
+    return {}
+  },
+  /* three cards clipped, their captions steps reading the choice's lines: two looks, three looks, your own look */
+  'link-best-clips-clipped-looks': async (env) => clippedWithCaptionLines(env, [STEP_TEXT.captionsLooks2, STEP_TEXT.captionsLooks3, STEP_TEXT.captionsCustom]),
+  /* the same, each kept off the faces: the three longest of step 4's lines */
+  'link-best-clips-clipped-looks-smart': async (env) =>
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsLooks2Smart, STEP_TEXT.captionsLooks3Smart, STEP_TEXT.captionsCustomSmart]),
   /* an Analyse of ANOTHER link held in flight: the Clips tab says Best clips is still looking at another video */
   'link-best-clips-elsewhere': async () => {
     const transcript = await linkWords()

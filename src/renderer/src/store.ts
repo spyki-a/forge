@@ -301,6 +301,15 @@ import {
 import { shownBestClips } from '@shared/bestclips/session'
 import type { BestClipCard, BestClipsResult } from '@shared/bestclips/run'
 import {
+  applyCaptionsChange,
+  isCardCaptionChoice,
+  ONE_LOOK,
+  withCustom,
+  type CardCaptionChoice,
+  type CardCaptionCustomPatch,
+  type CardCaptions
+} from '@shared/bestclips/captionChoice'
+import {
   CARD_GONE_NOTE,
   captionsStep,
   cardClipPlan,
@@ -1350,6 +1359,19 @@ interface EditorState {
    */
   bestClipsSize: AspectKey
   setBestClipsSize: (size: AspectKey) => void
+  /**
+   * How the captions look when Clip it's step 4 turns them on (the clip
+   * maker's lane 3, Best clips' "Captions" chip): One look, Smart 2, Smart 3
+   * or Custom, and Custom's font, size and place, each kept only once the
+   * owner changes it (shared/bestclips/captionChoice.ts). Session state with
+   * the Size's lifetime: never in the project or a saved look, no undo, not
+   * dirty, and New Project and Open leave it alone. Not part of what Analyse
+   * asks: read when a card's record is made.
+   */
+  bestClipsCaptions: CardCaptions
+  setBestClipsCaptionChoice: (choice: CardCaptionChoice) => void
+  /** One of Custom's values changed, or `null` to show the style's again. */
+  setBestClipsCaptionCustom: (patch: CardCaptionCustomPatch) => void
   /** The question step 0 asks when the timeline already has clips; null when none is open. One at a time. */
   bestClipsQuestion: BestClipsQuestion | null
   /** What Clip it did for each card, by `cardKey` (the link and the stretch): shared/bestclips/cardClip.ts. Session state. */
@@ -2536,6 +2558,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   setBestClipsSize: (size) => {
     if (size in ASPECTS) set({ bestClipsSize: size })
   },
+  bestClipsCaptions: ONE_LOOK,
+  setBestClipsCaptionChoice: (choice) => {
+    if (!isCardCaptionChoice(choice) || get().bestClipsCaptions.choice === choice) return
+    set((s) => ({ bestClipsCaptions: { ...s.bestClipsCaptions, choice } }))
+  },
+  setBestClipsCaptionCustom: (patch) => set((s) => ({ bestClipsCaptions: { ...s.bestClipsCaptions, custom: withCustom(s.bestClipsCaptions.custom, patch) } })),
   bestClipsQuestion: null,
   bestClipsClipped: {},
 
@@ -8505,7 +8533,7 @@ async function sendCard(card: BestClipCard, source: UrlSource, shown: BestClipsR
   const credit = linkCredit(source.meta, source.url, source.fetchedAt ?? new Date().toISOString())
   const key = cardKey(source.linkKey, card)
   const projectId = editor().project.id ?? null
-  putCardRecord(newCardRecord(key, source.linkKey, card, { ...plan, projectId }))
+  putCardRecord(newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions }))
   const id = await editor().startIngest({ url: source.url, range, exact: CLIP_IT_EXACT, clip: { transcriptFrom, credit } })
   if (!id) {
     // Refused or failed to queue (startIngest said why): nothing was sent, nothing changed, and the card can be pressed again.
@@ -8546,7 +8574,7 @@ function placeFileCard(card: BestClipCard, source: UrlSource, shown: BestClipsRe
   const key = cardKey(source.linkKey, card)
   const projectId = editor().project.id ?? null
   const jobId = `file-card-${++fileCardPlacings}`
-  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId }), jobId }
+  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions }), jobId }
   if (plan.aspect !== null && editor().project.clips.length === 0) editor().setAspect(plan.aspect)
   const clipId = editor().placeAssetRange(source.file.assetId, range.startMs, range.endMs)
   if (clipId === null) {
@@ -8667,7 +8695,9 @@ async function cardReframeStep(chain: CardChain): Promise<void> {
 /**
  * Step 4 (`captionsStep`): into a new project or onto an empty timeline,
  * captions on in ONE update (one undo step), with Smart placement when a clip
- * the captions come from has a subject track (§5.4, `captionsHaveSubjects`);
+ * the captions come from has a subject track (§5.4, `captionsHaveSubjects`)
+ * and the captions choice the card's record took at the press (Smart 2 or 3,
+ * or Custom's font, size and place: captionChoice.ts) in that same update;
  * already so, no step at all. Into an existing edit, the project's captions
  * are left exactly as they are.
  */
@@ -8678,10 +8708,10 @@ function cardCaptionsStep(chain: CardChain): void {
   if (!clip) return markCardStep(chain, 'captions', 'skipped', STEP_TEXT.clipGone)
   if (!editor().project.transcripts[clip.assetId]) return markCardStep(chain, 'captions', 'skipped', STEP_TEXT.captionsNoWords)
   const p = editor().project
-  const step = captionsStep(record.captions, p.captions, captionsHaveSubjects({ ...p, captions: { ...p.captions, enabled: true } }))
+  const step = captionsStep(record.captions, p.captions, captionsHaveSubjects({ ...p, captions: { ...p.captions, enabled: true } }), record.captionChoice)
   if (step.change) {
     const change = step.change
-    editor().update((q) => ({ ...q, captions: { ...q.captions, ...change } }))
+    editor().update((q) => ({ ...q, captions: applyCaptionsChange(q.captions, change) }))
   }
   markCardStep(chain, 'captions', step.state, step.text)
 }

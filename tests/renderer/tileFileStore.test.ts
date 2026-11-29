@@ -404,6 +404,29 @@ describe('Best clips on your own video (design 9)', () => {
     // The other cards are still the ones on screen: their words are the same transcript.
     expect(store.urlSourceFor(state())?.transcript).toBe(words)
   })
+  it('a card of your own video goes through the same captions step: Custom’s place written, Smart placement not switched on; the next card, onto a timeline no longer empty, leaves them as they are', async () => {
+    const cards = await fileCards()
+    state().setReframeHelper('ready')
+    state().setBestClipsCaptionChoice('custom')
+    state().setBestClipsCaptionCustom({ position: 'top' })
+    await state().clipItFromCard(cards[0])
+    const first = (): CardClipRecord => recordOf(cards[0])!
+    await until('the first card’s graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(first(), 'graphics')!.state))
+    expect(stepOf(first(), 'reframe')?.state).toBe('done')
+    expect(stepOf(first(), 'captions')).toMatchObject({ state: 'done', text: STEP_TEXT.captionsCustom })
+    // MUTATION (placeFileCard's record made without the choice): the overrides absent and placement 'smart'.
+    expect(state().project.captions).toMatchObject({ enabled: true, overrides: { position: 'top' } })
+    expect(state().project.captions.placement).not.toBe('smart')
+    const after = JSON.stringify(state().project.captions)
+    // A file card is placed at once, so the next press finds clips on the timeline: its captions are this short's own.
+    state().setBestClipsCaptionChoice('smart2')
+    await state().clipItFromCard(cards[1])
+    const second = (): CardClipRecord => recordOf(cards[1])!
+    await until('the second card’s graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(second(), 'graphics')!.state))
+    expect(second().captions).toBe(false)
+    expect(stepOf(second(), 'captions')).toMatchObject({ state: 'done', text: STEP_TEXT.captionsAlready })
+    expect(JSON.stringify(state().project.captions)).toBe(after)
+  })
 })
 
 /*

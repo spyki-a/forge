@@ -117,6 +117,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // "How many · 10" with its Custom box: the widest chip, the row's tightest case (the whole-lane review).
   { state: 'url-count-custom-wide', needs: 'link-best-count-custom-wide', homes: ['url'] },
   { state: 'url-sizes', needs: 'link-best-sizes', homes: ['url'] },
+  // The captions chip (the clip maker's lane 3, piece 3): its list unfolded, and Custom's Font, Size and Place on the list's line.
+  { state: 'url-captions', needs: 'link-best-captions', homes: ['url'] },
+  { state: 'url-captions-custom', needs: 'link-best-captions-custom', homes: ['url'] },
   { state: 'url-range', needs: 'ingest-range', homes: ['url'] },
   // Your own video as the source (the clip maker's lane 2, piece 2): the tile with the file and each of Whisper's lines.
   { state: 'url-file', needs: 'file-source', homes: ['url'] },
@@ -147,6 +150,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The question in a size's words (lane 2): 1:1 chosen, the project saved, so its longest line is on the card.
   { state: 'panel-card-question-square', needs: 'link-best-clips-question-square', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps', needs: 'link-best-clips-clipped', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // Three cards' captions steps in the choice's words (lane 3, piece 3), and the three longest of them (kept off the faces).
+  { state: 'panel-card-steps-looks', needs: 'link-best-clips-clipped-looks', foldout: 'clips', homes: ['url', 'foldclips'] },
+  { state: 'panel-card-steps-looks-smart', needs: 'link-best-clips-clipped-looks-smart', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-clipped', needs: 'link-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   // Your own video's words beside the picture (a run picked; after Clip it; with a clip of it selected and the switch), its cards and a card's steps.
   { state: 'panel-file-words', needs: 'file-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },

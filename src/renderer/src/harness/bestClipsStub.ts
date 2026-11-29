@@ -737,7 +737,10 @@ export const CLIP_IT_CASE_NAMES = [
   'unsaved work: Start a new 9:16 project saves first, then a new 9:16 project and the download',
   'M0’s Clip download from picked rows: one undo step on landing and nothing after it, captions left off',
   'Size 1:1 chosen in the row: Clip it on an empty 16:9 timeline sets this project to 1:1 and says so; a second card joins it unasked',
-  'How many chosen as a person does: 4 from the list, then 11 typed in Custom and refused in place, then 7: each count reaches the request, the store and the cards'
+  'How many chosen as a person does: 4 from the list, then 11 typed in Custom and refused in place, then 7: each count reaches the request, the store and the cards',
+  'Captions Smart 2 chosen in the row as a person does: Clip it into an empty project turns captions on with two looks in turn, said on the card, in one undo step',
+  'Captions Custom with a larger size and Top chosen: Clip it over a followed clip writes them into the overrides, says your own look, and does not switch Smart placement on',
+  'Captions Smart 3 chosen, Clip it into an existing 16:9 edit: the project’s captions are left exactly as they were, and the card says so'
 ] as const
 
 /** What the session reads from `window.__forgeBestClipsCheck()` when all is well: every case, each `ok`. */

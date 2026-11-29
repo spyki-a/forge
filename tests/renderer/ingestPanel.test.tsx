@@ -1110,12 +1110,19 @@ describe('what is selected in the URL tile is lit, and what is not is not', asyn
     expect(cuts().map(isLit)).toEqual([false, true])
   })
 
-  it('in Best clips’ row How many, Duration and Size are lit (each always has a value), and Analyse is the solid button', () => {
+  it('in Best clips’ row How many, Duration, Size and Captions are lit (each always has a value), and Analyse is the solid button', () => {
     state().setIngest({ url: URL })
     for (const size of ['16:9', '9:16', '1:1'] as const) {
       useEditor.setState({ bestClipsSize: size })
-      for (const chip of ['data-best-how-many', 'data-best-duration', 'data-best-size-chip']) expect(isLit(one(chip)), `${chip} at ${size}`).toBe(true)
+      for (const chip of ['data-best-how-many', 'data-best-duration', 'data-best-size-chip', 'data-best-captions-chip']) expect(isLit(one(chip)), `${chip} at ${size}`).toBe(true)
     }
+    // The chosen captions choice is the lit one in its unfolded list, whichever it is.
+    for (const [i, choice] of (['one', 'smart2', 'smart3', 'custom'] as const).entries()) {
+      state().setBestClipsCaptionChoice(choice)
+      state().setFoldDownOpen('best-captions')
+      expect(buttons().filter((b) => b.attrs.includes('data-best-captions=')).map(isLit), choice).toEqual([0, 1, 2, 3].map((k) => k === i))
+    }
+    state().setBestClipsCaptionChoice('one')
     // The chosen count and the chosen size are the lit ones in their unfolded lists.
     state().setFoldDownOpen('best-count')
     expect(buttons().filter((b) => b.attrs.includes('data-best-picks=')).map(isLit)).toEqual([false, false, true, false, false])

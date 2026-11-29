@@ -1,9 +1,19 @@
 import type { ReactNode } from 'react'
 import type { KeyboardEvent } from 'react'
-import { ChevronDown, ChevronUp, Loader2, PanelLeftClose, PanelLeftOpen, Scissors, Sparkles } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2, Minus, PanelLeftClose, PanelLeftOpen, Plus, Scissors, Sparkles } from 'lucide-react'
 import { foldoutShowing } from '@shared/foldout'
 import { ASPECTS, type AspectKey } from '@shared/render/aspect'
 import { PICKS_LISTED, PICKS_MAX, PICKS_MIN } from '@shared/bestclips/schema'
+import { resolveStyle, type CaptionPosition, type StyleOverrides } from '@shared/captions/style'
+import {
+  CAPTION_POSITIONS,
+  CAPTION_SIZE_PERCENT,
+  CARD_CAPTION_CHOICES,
+  fontSizeOfPercent,
+  sizePercentOf,
+  type CardCaptionChoice
+} from '@shared/bestclips/captionChoice'
+import { fontFamilies, useCatalog } from '../../catalog'
 import { questionLive, useEditor, urlSourceFor } from '../../store'
 import { foldDownChoices, foldDownKeyDown, refocus } from '../ui/FoldDown'
 import { LIT, lit } from '../ui/lit'
@@ -64,8 +74,9 @@ import {
  * Transcript, that opens and closes the panel on its Clips tab, saying how
  * many clips were found; and the options (`BestClips`): the heading, then
  * one row of chips — "How many" (1 to 4, or a typed 1 to 10), "Duration" (1
- * to 4 min) and "Size" (16:9, 9:16, 1:1), each a fold-down list — ending in
- * Analyse. Nothing long: no
+ * to 4 min), "Size" (16:9, 9:16, 1:1) and "Captions" (One look, Smart 2,
+ * Smart 3, Custom: lane 3), each a fold-down list — ending in Analyse.
+ * Nothing long: no
  * card and no note is drawn here, because the 240 px column also holds the
  * Trimmer dock.
  *
@@ -231,8 +242,10 @@ export const BEST_CLIPS_LENGTH_LIST = 'best-length'
 export const BEST_CLIPS_COUNT_LIST = 'best-count'
 /** The size list's id. */
 export const BEST_CLIPS_SIZE_LIST = 'best-size'
+/** The captions list's id (the clip maker's lane 3). */
+export const BEST_CLIPS_CAPTIONS_LIST = 'best-captions'
 /** Every list of Best clips' row: Analyse folds whichever is open. */
-export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST]
+export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST]
 /** The count chip's name. Not "Clips": the heading row's toggle already reads that, with the number found. */
 export const BEST_CLIPS_HOW_MANY = 'How many'
 export const BEST_CLIPS_HOW_MANY_TITLE = 'How many clips Analyse finds'
@@ -245,6 +258,42 @@ export const BEST_CLIPS_CUSTOM_LABEL = `How many clips, ${PICKS_MIN} to ${PICKS_
 export const BEST_CLIPS_SIZE = 'Size'
 export const BEST_CLIPS_SIZE_TITLE =
   'The shape each clip is made: on an empty timeline Clip it sets this project to it; a project of another shape with clips on it is asked about first'
+/** The captions chip's name (the clip maker's lane 3, sheet 30's "Captions"), and its tooltip. */
+export const BEST_CLIPS_CAPTIONS = 'Captions'
+export const BEST_CLIPS_CAPTIONS_TITLE =
+  'How the captions look when Clip it turns them on in a new project or on an empty timeline: one look, two or three looks in turn, or your own'
+/** The captions list's choices: the OUTPUT strip's words for the first three (its Looks row), and the count list's Custom. */
+export const BEST_CLIPS_ONE_LOOK = 'One look'
+export const BEST_CLIPS_SMART2 = 'Smart 2'
+export const BEST_CLIPS_SMART3 = 'Smart 3'
+export const BEST_CLIPS_SMART2_TITLE = 'Two looks in turn, changing every 5 lines: font, size and colour'
+export const BEST_CLIPS_SMART3_TITLE = 'Three looks in turn, changing every 5 lines: font, size and colour'
+export const BEST_CLIPS_CAPTIONS_CUSTOM_TITLE = 'One look of your own: choose the font, the size and the place'
+/** Each choice as the chip and the list show it. */
+export const CAPTION_CHOICE_LABEL: Readonly<Record<CardCaptionChoice, string>> = {
+  one: BEST_CLIPS_ONE_LOOK,
+  smart2: BEST_CLIPS_SMART2,
+  smart3: BEST_CLIPS_SMART3,
+  custom: BEST_CLIPS_CUSTOM
+}
+const CAPTION_CHOICE_TITLE: Readonly<Partial<Record<CardCaptionChoice, string>>> = {
+  smart2: BEST_CLIPS_SMART2_TITLE,
+  smart3: BEST_CLIPS_SMART3_TITLE,
+  custom: BEST_CLIPS_CAPTIONS_CUSTOM_TITLE
+}
+/** Custom's three controls (sheet 30: font, size, placement; sheet 9: "font +" / "font -"), in the OUTPUT strip's words. */
+export const CAPTIONS_FONT = 'Font'
+export const CAPTIONS_FONT_TITLE = 'The captions’ font'
+export const CAPTIONS_SIZE = 'Size'
+export const CAPTIONS_SMALLER = 'Smaller'
+export const CAPTIONS_SMALLER_TITLE = 'Make the captions smaller'
+export const CAPTIONS_LARGER = 'Larger'
+export const CAPTIONS_LARGER_TITLE = 'Make the captions larger'
+export const CAPTIONS_PLACE = 'Place'
+export const CAPTIONS_TOP = 'Top'
+export const CAPTIONS_MIDDLE = 'Middle'
+export const CAPTIONS_BOTTOM = 'Bottom'
+export const CAPTION_PLACE_LABEL: Readonly<Record<CaptionPosition, string>> = { top: CAPTIONS_TOP, center: CAPTIONS_MIDDLE, bottom: CAPTIONS_BOTTOM }
 /** The length list's name, the sketch's word. */
 export const BEST_CLIPS_DURATION = 'Duration'
 export const BEST_CLIPS_DURATION_TITLE = 'How long each clip should be'
@@ -410,9 +459,9 @@ export function ClipsToggle(): ReactNode {
 /** One chip of Best clips' row: its own `[data-fold-down]` box, laid out as the row's own (`contents`), the chip and, open, its list. */
 interface RowChip {
   id: string
-  /** The chip's name: "How many", "Duration", "Size". */
+  /** The chip's name: "How many", "Duration", "Size", "Captions". */
   name: string
-  /** What is chosen, shown after a dot: "3", "1 min", "9:16". */
+  /** What is chosen, shown after a dot: "3", "1 min", "9:16", "Smart 2". */
   chosen: string
   title: string
   /** The chip's own data attribute, for the tests and the harness. */
@@ -463,6 +512,103 @@ function rowChip({ id, name, chosen, title, data, open, disabled, fold, list }: 
 const CUSTOM = 'custom'
 
 /**
+ * Custom's three controls, on the captions list's own line, under its four
+ * choices (sheet 30: font, size, placement): each starts as the project's
+ * caption style has it, and only what the owner changes is kept
+ * (`setBestClipsCaptionCustom`); Clip it's step 4 writes those into the
+ * caption overrides (captionChoice.ts).
+ *
+ * - Font: a native select over the families the OUTPUT strip's font picker
+ *   lists (the catalog's, `fontFamilies`), the style's own first when the
+ *   catalog does not hold it. Native, so its open list is the system's own
+ *   and covers nothing on the page; no face is loaded here (the preview
+ *   loads the caption's face once it draws it).
+ * - Size: "-" and "+" either side of the per cent, in the OUTPUT strip's
+ *   Size step and range (`CAPTION_SIZE_PERCENT`), each greyed at its end.
+ * - Place: Top, Middle, Bottom, the chosen one lit (ui/lit.ts).
+ *
+ * Each control is a group that does not break, and the three wrap as whole
+ * groups: at the 240 px column, Font on one line, Size on the next, Place on
+ * a third. A component of its own, drawn only while Custom is chosen and the
+ * list open, so the catalog is read only then.
+ */
+function CaptionsCustom(): ReactNode {
+  const custom = useEditor((s) => s.bestClipsCaptions.custom)
+  const setCustom = useEditor((s) => s.setBestClipsCaptionCustom)
+  const styleId = useEditor((s) => s.project.captions.styleId)
+  const overrides = useEditor((s) => s.project.captions.overrides)
+  const catalog = useCatalog((s) => s.catalog)
+  const style = resolveStyle(styleId, overrides as StyleOverrides | undefined)
+  const family = custom.fontFamily ?? style.fontFamily
+  const listed = fontFamilies(catalog).map((entry) => (entry.meta as { family: string }).family)
+  const families = [...new Set([family, style.fontFamily, ...listed])]
+  const percent = sizePercentOf(custom.fontSize ?? style.fontSize)
+  const place = custom.position ?? style.position
+  const step = (by: number): void => {
+    const next = Math.min(CAPTION_SIZE_PERCENT.max, Math.max(CAPTION_SIZE_PERCENT.min, percent + by))
+    if (next !== percent) setCustom({ fontSize: fontSizeOfPercent(next) })
+  }
+  const label = 'text-[10.5px] text-ink-400'
+  const small = 'flex h-5 w-5 items-center justify-center rounded bg-ink-850 text-ink-300 hover:text-ink-100 disabled:opacity-40'
+  return (
+    <span data-best-captions-custom="" className="mt-0.5 flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="flex items-center gap-1.5">
+        <label htmlFor="best-captions-font" className={label}>
+          {CAPTIONS_FONT}
+        </label>
+        <select
+          id="best-captions-font"
+          data-best-captions-font=""
+          value={family}
+          title={CAPTIONS_FONT_TITLE}
+          onChange={(event) => setCustom({ fontFamily: event.target.value })}
+          // Escape is the list's (it folds); every other key stays here, out of the window's own shortcuts.
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') event.stopPropagation()
+          }}
+          className="w-36 min-w-0 rounded border border-ink-750 bg-ink-950 px-1 py-0.5 text-[11px] text-ink-200 outline-none focus:border-accent-500"
+        >
+          {families.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </span>
+      <span className="flex items-center gap-1">
+        <span className={label}>{CAPTIONS_SIZE}</span>
+        <button type="button" data-best-captions-smaller="" aria-label={CAPTIONS_SMALLER} title={CAPTIONS_SMALLER_TITLE} disabled={percent <= CAPTION_SIZE_PERCENT.min} onClick={() => step(-CAPTION_SIZE_PERCENT.step)} className={small}>
+          <Minus size={11} aria-hidden />
+        </button>
+        <span data-best-captions-size="" aria-live="polite" className="w-8 text-center text-[11px] tabular-nums text-ink-200">
+          {`${percent}%`}
+        </span>
+        <button type="button" data-best-captions-larger="" aria-label={CAPTIONS_LARGER} title={CAPTIONS_LARGER_TITLE} disabled={percent >= CAPTION_SIZE_PERCENT.max} onClick={() => step(CAPTION_SIZE_PERCENT.step)} className={small}>
+          <Plus size={11} aria-hidden />
+        </button>
+      </span>
+      <span role="group" aria-labelledby="best-captions-place" className="flex items-center gap-1">
+        <span id="best-captions-place" className={label}>
+          {CAPTIONS_PLACE}
+        </span>
+        {CAPTION_POSITIONS.map((position) => (
+          <button
+            key={position}
+            type="button"
+            data-best-captions-place={position}
+            aria-pressed={place === position}
+            onClick={() => setCustom({ position })}
+            className={`rounded px-1.5 py-0.5 text-[10.5px] transition-colors ${lit(place === position)}`}
+          >
+            {CAPTION_PLACE_LABEL[position]}
+          </button>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/**
  * Best clips in the URL tile: its heading with the Clips toggle at the row's
  * end, then ONE row of choices that wraps, read left to right like a check
  * list and ending in Analyse, then the pointer line. The cards are
@@ -477,15 +623,21 @@ const CUSTOM = 'custom'
  * selected get highlight".
  *
  * So the row is: **How many** (1, 2, 3, 4 or Custom, a typed 1 to 10; three
- * at first), **Duration** (1 to 4 min) and **Size** (16:9, 9:16, 1:1, 9:16 at
- * first; what Clip it makes of a card, `cardClipPlan`), each a chip that says
+ * at first), **Duration** (1 to 4 min), **Size** (16:9, 9:16, 1:1, 9:16 at
+ * first; what Clip it makes of a card, `cardClipPlan`) and **Captions** (One
+ * look at first, Smart 2, Smart 3, or Custom with its font, size and place:
+ * how step 4 turns the captions on, captionChoice.ts), each a chip that says
  * what is chosen and is its fold-down list's button — the clip maker's later
  * choices go HERE, before Analyse — and **Analyse** last, at the row's end.
  * A value chip always has a value, so it is always lit (ui/lit.ts); Analyse
  * is the one solid button. One list open at a time (the store's
  * `foldDownOpen`); How many and Duration are greyed and folded while Analyse
  * runs (a count or a length changed mid-run would drop its answer without a
- * word); Size is read at Clip it, so it stays live.
+ * word); Size and Captions are read at Clip it, so they stay live.
+ *
+ * At the 240 px column the row wraps to three lines: How many; Duration and
+ * Size; Captions and Analyse (or a fourth line for Analyse alone when the
+ * Captions chip and Analyse do not fit side by side). Analyse is last.
  *
  * Each chip is in a `[data-fold-down]` box of its own (`rowChip`); the row
  * itself is not a fold-down root, and no bare `button[aria-expanded]` is its
@@ -499,6 +651,8 @@ export function BestClips(): ReactNode {
   const setPicksText = useEditor((s) => s.setBestClipsPicksText)
   const size = useEditor((s) => s.bestClipsSize)
   const setSize = useEditor((s) => s.setBestClipsSize)
+  const captionChoice = useEditor((s) => s.bestClipsCaptions.choice)
+  const setCaptionChoice = useEditor((s) => s.setBestClipsCaptionChoice)
   const foldDownOpen = useEditor((s) => s.foldDownOpen)
   const setFoldDownOpen = useEditor((s) => s.setFoldDownOpen)
   const { link, running } = useBestClipsHere()
@@ -506,7 +660,8 @@ export function BestClips(): ReactNode {
   // On screen whenever the box holds a link; its words are the link's own, or none yet.
   if (!link) return null
 
-  const isOpen = (id: string): boolean => foldDownOpen === id && !(running && id !== BEST_CLIPS_SIZE_LIST)
+  // Size and Captions are read at Clip it, not by Analyse: their lists stay open while it runs.
+  const isOpen = (id: string): boolean => foldDownOpen === id && !(running && id !== BEST_CLIPS_SIZE_LIST && id !== BEST_CLIPS_CAPTIONS_LIST)
   const folder =
     (id: string) =>
     (next: boolean): void => {
@@ -577,6 +732,7 @@ export function BestClips(): ReactNode {
 
   const lengths = BEST_CLIPS_LENGTHS.map((length) => ({ value: length.ms, label: length.label }))
   const sizes = (Object.keys(ASPECTS) as AspectKey[]).map((key) => ({ value: key, label: key }))
+  const captionChoices = CARD_CAPTION_CHOICES.map((choice) => ({ value: choice, label: CAPTION_CHOICE_LABEL[choice], title: CAPTION_CHOICE_TITLE[choice] }))
   const listAt = 'order-last basis-full'
 
   return (
@@ -664,7 +820,35 @@ export function BestClips(): ReactNode {
             })
         })}
 
-        {/* The clip maker's later choices (captions, graphics, music, transitions) go here, before Analyse. */}
+        {/*
+          The clip maker's lane 3: how the captions look when Clip it turns them on (captionChoice.ts). A value chip,
+          always lit; read at Clip it, so it stays live while Analyse runs. Custom keeps the list open and shows its
+          three controls on the list's line.
+        */}
+        {rowChip({
+          id: BEST_CLIPS_CAPTIONS_LIST,
+          name: BEST_CLIPS_CAPTIONS,
+          chosen: CAPTION_CHOICE_LABEL[captionChoice],
+          title: BEST_CLIPS_CAPTIONS_TITLE,
+          data: 'data-best-captions-chip',
+          open: isOpen(BEST_CLIPS_CAPTIONS_LIST),
+          fold: folder(BEST_CLIPS_CAPTIONS_LIST),
+          list: () =>
+            foldDownChoices<CardCaptionChoice>({
+              id: BEST_CLIPS_CAPTIONS_LIST,
+              label: BEST_CLIPS_CAPTIONS,
+              value: captionChoice,
+              choices: captionChoices,
+              onOpenChange: folder(BEST_CLIPS_CAPTIONS_LIST),
+              onChoose: setCaptionChoice,
+              keepOpen: (value) => value === 'custom',
+              choiceData: 'data-best-captions',
+              className: listAt,
+              after: captionChoice === 'custom' ? <CaptionsCustom /> : null
+            })
+        })}
+
+        {/* The clip maker's later choices (graphics, music, transitions) go here, before Analyse. */}
 
         <AnalyseButton />
       </div>

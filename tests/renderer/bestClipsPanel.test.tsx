@@ -67,6 +67,19 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
   return { ...real, useEditor }
 })
 
+/** The catalog's hook, as the store's: a plain selector over the real catalog store, so Custom's font list can be walked as a function. */
+vi.mock('../../src/renderer/src/catalog', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/renderer/src/catalog')>()
+  const store = real.useCatalog
+  const useCatalog = Object.assign((select: (s: unknown) => unknown) => select(store.getState()), {
+    getState: store.getState,
+    setState: store.setState,
+    getInitialState: store.getInitialState,
+    subscribe: store.subscribe
+  })
+  return { ...real, useCatalog }
+})
+
 const { useEditor } = await import('../../src/renderer/src/store')
 const {
   BestClips,
@@ -79,6 +92,10 @@ const {
   FOLDOUT_CLIPS_NO_WORDS
 } = await import('../../src/renderer/src/components/tools/BestClips')
 const { IngestPanel } = await import('../../src/renderer/src/components/IngestPanel')
+const { BEST_CLIPS_CAPTIONS_TITLE } = await import('../../src/renderer/src/components/tools/BestClips')
+const { LIT } = await import('../../src/renderer/src/components/ui/lit')
+const { useCatalog } = await import('../../src/renderer/src/catalog')
+const { fontSizeOfPercent } = await import('@shared/bestclips/captionChoice')
 const { TranscribeWithWhisper, WHISPER_BUTTON } = await import('../../src/renderer/src/components/tools/LinkTranscript')
 
 const URL = 'https://www.youtube.com/watch?v=MadeUpTalk6'
@@ -183,7 +200,7 @@ function textOf(node: ReactNode): string {
 /**
  * The URL tile's part: `BestClips`, which since the user's re-ordering of 2026-11-27 ("a row of selection
  * and in the end anallyse … like a check listing") draws all of it itself — the heading with the Clips
- * toggle, the row of choices (How many, Duration, Size) ending in Analyse, and the pointer under it.
+ * toggle, the row of choices (How many, Duration, Size, Captions) ending in Analyse, and the pointer under it.
  * (Piece 4 of the layout had the tile place four separate parts, Analyse beside Get transcript.) Walked
  * whole, so every assertion that read the section still reads all of what the tile shows of Best clips.
  */
@@ -460,9 +477,9 @@ describe('the Best clips section', () => {
       boxes.add(parent!)
     }
     expect(boxes.size).toBe(folding.length)
-    // Membership: this lane's three chips are among them (a later lane's chip may join).
+    // Membership: lane 2's three chips and lane 3's Captions are among them (a later lane's chip may join).
     const ids = [...boxes].map((b) => b.props['data-fold-down'])
-    expect(ids).toEqual(expect.arrayContaining(['best-count', 'best-length', 'best-size']))
+    expect(ids).toEqual(expect.arrayContaining(['best-count', 'best-length', 'best-size', 'best-captions']))
     // And each box is laid out as the row's own, so the chip stays a member of the row's flex line.
     for (const box of boxes) expect(String(box.props.className)).toMatch(/(^|\s)contents(\s|$)/)
   })
@@ -650,12 +667,13 @@ describe('the Best clips section', () => {
     expect(useEditor.getState().foldDownOpen).toBe('another-list')
   })
 
-  it('folds EVERY list of the row for good when Analyse is pressed: How many, Duration and Size each', () => {
+  it('folds EVERY list of the row for good when Analyse is pressed: How many, Duration, Size and Captions each', () => {
     // Written out, not read from BEST_CLIPS_ROW_LISTS: a list dropped from that constant must fail here.
     const lists: [string, string][] = [
       ['best-count', 'data-best-picks'],
       ['best-length', 'data-best-length'],
-      ['best-size', 'data-best-size']
+      ['best-size', 'data-best-size'],
+      ['best-captions', 'data-best-captions']
     ]
     onLink(T)
     useEditor.setState({ analyseBestClips: vi.fn(async () => undefined) })
@@ -702,6 +720,145 @@ describe('the Best clips section', () => {
     withResult(result)
     useEditor.setState((s) => ({ bestClips: { ...s.bestClips, targetMs: 120_000 } }))
     expect(withAttr('data-best-count')).toHaveLength(0)
+  })
+})
+
+/*
+ * The Captions chip (the clip maker's lane 3, piece 3, design 7 and 8): after
+ * Size, before Analyse, always lit; One look, Smart 2, Smart 3 and Custom on
+ * a line of its own; Custom's font, size and place under them. Session
+ * state: never Analyse's, never the project's.
+ */
+describe('the Captions chip in Best clips’ row', () => {
+  const chip = (): Host => {
+    const found = withAttr('data-best-captions-chip')
+    expect(found).toHaveLength(1)
+    return found[0]
+  }
+  const choices = (): Host[] => withAttr('data-best-captions')
+  const press = (h: Host | undefined, event: unknown = NO_EVENT): void => (h!.props.onClick as (e: unknown) => void)(event)
+  const choice = (value: string): Host | undefined => choices().find((h) => h.props['data-best-captions'] === value)
+
+  it('sits after Size and before Analyse, in the row, reading "Captions · One look", lit as a chosen value always is', () => {
+    onLink(T)
+    expect(textOf(chip().props.children as ReactNode)).toBe('Captions·One look')
+    expect(String(chip().props.className)).toContain(LIT)
+    expect(chip().props.title).toBe(BEST_CLIPS_CAPTIONS_TITLE)
+    const tile = renderToStaticMarkup(createElement(IngestPanel))
+    const at = (mark: string): number => tile.indexOf(`${mark}=`)
+    expect([...tile.matchAll(/data-best-captions-chip=/g)]).toHaveLength(1)
+    // MUTATION (the chip drawn after Analyse): fails the second order check.
+    expect(at('data-best-captions-chip')).toBeGreaterThan(at('data-best-size-chip'))
+    expect(at('data-best-analyse')).toBeGreaterThan(at('data-best-captions-chip'))
+    expect(stillInside(tile, at('data-best-row'), at('data-best-analyse'))).toBe(true)
+  })
+
+  it('unfolds One look, Smart 2, Smart 3 and Custom on a line of its own; a choice folds the list and the chip says it; nothing is asked again or undone', async () => {
+    onLink(T)
+    withResult(await bestClips(T, null, 60_000))
+    const result = useEditor.getState().bestClips.last
+    const depth = useEditor.getState().past.length
+    press(chip())
+    expect(useEditor.getState().foldDownOpen).toBe('best-captions')
+    expect(choices().map((h) => textOf(h.props.children as ReactNode))).toEqual(['One look', 'Smart 2', 'Smart 3', 'Custom'])
+    expect(choices().map((h) => h.props['aria-pressed'])).toEqual([true, false, false, false])
+    const group = shown().find((h) => h.props.id === 'fold-down-best-captions')!
+    expect(String(group.props.className)).toMatch(/(^|\s)basis-full(\s|$)/)
+    expect(String(group.props.className)).toMatch(/(^|\s)order-last(\s|$)/)
+    expect(String(group.props.className)).not.toMatch(/absolute|fixed/)
+    press(choice('smart2'))
+    expect(useEditor.getState().bestClipsCaptions.choice).toBe('smart2')
+    expect(useEditor.getState().foldDownOpen).toBeNull()
+    expect(textOf(chip().props.children as ReactNode)).toBe('Captions·Smart 2')
+    // Not part of what Analyse asks: the cards stay, and nothing went on the history or marked the project changed.
+    expect(useEditor.getState().bestClips.last).toBe(result)
+    expect(useEditor.getState().past.length).toBe(depth)
+    expect(useEditor.getState().dirty).toBe(false)
+    expect('looks' in useEditor.getState().project.captions).toBe(false)
+  })
+
+  it('stays live while Analyse runs: the chip pressable and its list open (Size’s rule, not How many’s)', () => {
+    onLink(T)
+    useEditor.getState().setFoldDownOpen('best-captions')
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
+    expect(chip().props.disabled).toBeFalsy()
+    // MUTATION (isOpen without the captions list's exception): the list folds while Analyse runs.
+    expect(chip().props['aria-expanded']).toBe(true)
+    expect(choices()).toHaveLength(4)
+  })
+
+  it('Custom keeps the list open and shows Font, Size and Place as the project’s style has them; only what is changed is kept', () => {
+    onLink(T)
+    useEditor.getState().setFoldDownOpen('best-captions')
+    expect(withAttr('data-best-captions-custom')).toHaveLength(0)
+    press(choice('custom'))
+    expect(useEditor.getState().foldDownOpen).toBe('best-captions')
+    expect(textOf(chip().props.children as ReactNode)).toBe('Captions·Custom')
+    expect(withAttr('data-best-captions-custom')).toHaveLength(1)
+    // Pop, the empty project's style: Anton, 84 points (8 % of the frame), at the bottom.
+    const font = withAttr('data-best-captions-font')[0]
+    expect(font.type).toBe('select')
+    expect(font.props.value).toBe('Anton')
+    expect(font.props.id).toBe('best-captions-font')
+    expect(shown().some((h) => h.type === 'label' && h.props.htmlFor === 'best-captions-font' && textOf(h.props.children as ReactNode) === 'Font')).toBe(true)
+    const size = (): string => textOf(withAttr('data-best-captions-size')[0].props.children as ReactNode)
+    expect(size()).toBe('8%')
+    const places = (): Host[] => withAttr('data-best-captions-place')
+    expect(places().map((h) => textOf(h.props.children as ReactNode))).toEqual(['Top', 'Middle', 'Bottom'])
+    expect(places().map((h) => h.props['aria-pressed'])).toEqual([false, false, true])
+    // Nothing changed yet: nothing kept.
+    expect(useEditor.getState().bestClipsCaptions.custom).toEqual({})
+
+    press(withAttr('data-best-captions-larger')[0])
+    expect(useEditor.getState().bestClipsCaptions.custom).toEqual({ fontSize: fontSizeOfPercent(9) })
+    expect(size()).toBe('9%')
+    press(places()[0])
+    expect(useEditor.getState().bestClipsCaptions.custom).toEqual({ fontSize: fontSizeOfPercent(9), position: 'top' })
+    expect(places().map((h) => h.props['aria-pressed'])).toEqual([true, false, false])
+    expect(String(places()[0].props.className)).toContain(LIT)
+    ;(font.props.onChange as (e: unknown) => void)({ target: { value: 'Montserrat' } })
+    expect(useEditor.getState().bestClipsCaptions.custom.fontFamily).toBe('Montserrat')
+    expect(withAttr('data-best-captions-font')[0].props.value).toBe('Montserrat')
+    // Custom's values belong to Best clips' row only: the project's style is untouched.
+    expect(useEditor.getState().project.captions.overrides).toBeUndefined()
+  })
+
+  it('Size steps a whole per cent inside the OUTPUT strip’s 2 to 30, each end greyed', () => {
+    onLink(T)
+    useEditor.getState().setBestClipsCaptionChoice('custom')
+    useEditor.getState().setFoldDownOpen('best-captions')
+    useEditor.getState().setBestClipsCaptionCustom({ fontSize: fontSizeOfPercent(30) })
+    expect(withAttr('data-best-captions-larger')[0].props.disabled).toBe(true)
+    expect(withAttr('data-best-captions-smaller')[0].props.disabled).toBe(false)
+    useEditor.getState().setBestClipsCaptionCustom({ fontSize: fontSizeOfPercent(2) })
+    expect(withAttr('data-best-captions-smaller')[0].props.disabled).toBe(true)
+    press(withAttr('data-best-captions-smaller')[0])
+    expect(useEditor.getState().bestClipsCaptions.custom.fontSize).toBe(fontSizeOfPercent(2))
+    for (const name of ['data-best-captions-smaller', 'data-best-captions-larger']) {
+      const b = withAttr(name)[0]
+      expect(b.type, name).toBe('button')
+      expect(b.props['aria-label'], name).toBeTruthy()
+    }
+  })
+
+  it('the font list is the catalog’s families, with the style’s own first when the catalog does not hold it; nothing floats', () => {
+    onLink(T)
+    useEditor.getState().setBestClipsCaptionChoice('custom')
+    useEditor.getState().setFoldDownOpen('best-captions')
+    const options = (): string[] => shown().filter((h) => h.type === 'option').map((h) => String(h.props.value))
+    expect(options()).toEqual(['Anton'])
+    const entry = (family: string) => ({ id: `font-${family}`, kind: 'font', name: family, path: `fonts/${family}.ttf`, meta: { family } })
+    const catalogState = (useCatalog as unknown as { getState: () => { catalog: unknown }; setState: (p: unknown) => void })
+    const kept = catalogState.getState().catalog
+    catalogState.setState({ catalog: { version: 1, entries: [entry('Made Up Sans'), entry('Anton'), entry('Made Up Serif')] } })
+    try {
+      expect(options()).toEqual(['Anton', 'Made Up Sans', 'Made Up Serif'])
+    } finally {
+      catalogState.setState({ catalog: kept })
+    }
+    const custom = withAttr('data-best-captions-custom')[0]
+    expect(String(custom.props.className)).toMatch(/(^|\s)flex-wrap(\s|$)/)
+    for (const h of shown().filter((x) => x.props['data-best-captions-custom'] !== undefined || x.type === 'select')) expect(String(h.props.className)).not.toMatch(/absolute|fixed/)
   })
 })
 

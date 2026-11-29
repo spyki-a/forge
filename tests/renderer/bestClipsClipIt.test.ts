@@ -786,3 +786,126 @@ describe('M0’s Clip it from picked rows is as it was', () => {
     for (const { id, crop } of crops) expect(state().project.clips.find((c) => c.id === id)?.crop, id).toEqual(crop)
   })
 })
+
+/*
+ * Best clips' captions choice at Clip it (the clip maker's lane 3, piece 3,
+ * design 9), through the real store over the harness's made-up talk: the
+ * choice as a person sets it (the store's setters the chip and Custom's
+ * controls call), the card's clip landing, and step 4's one update.
+ */
+describe('step 4 with the captions choice', () => {
+  const settle = async (card: BestClipCard): Promise<CardClipRecord> => {
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(recordOf(card)!, 'graphics')!.state))
+    return recordOf(card)!
+  }
+
+  it('Smart 2 into an empty project: captions on with two looks in turn, said, in ONE undo step that takes both back', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('missing')
+    state().setBestClipsCaptionChoice('smart2')
+    expect(state().dirty).toBe(false)
+    await state().clipItFromCard(shown[0])
+    await state().collectIngest(started[0].id)
+    const record = await settle(shown[0])
+    // MUTATION (sendCard's record made without the choice: `{ ...plan, projectId }`): looks absent, the line "on.".
+    expect(stepOf(record, 'captions')).toMatchObject({ state: 'done', text: STEP_TEXT.captionsLooks2 })
+    expect(state().project.captions).toMatchObject({ enabled: true, looks: 'smart2' })
+    const clipId = record.clipId!
+    state().undo()
+    expect(state().project.captions.enabled).toBe(false)
+    expect('looks' in state().project.captions).toBe(false)
+    expect(state().project.clips.map((c) => c.id)).toContain(clipId)
+  })
+
+  it('Custom with a size and a place: written into the overrides, the looks in turn cleared, and Smart placement NOT switched on over a subject track', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setCaptionLooks('smart3')
+    state().setReframeHelper('ready')
+    state().setBestClipsCaptionChoice('custom')
+    state().setBestClipsCaptionCustom({ fontSize: 130 })
+    state().setBestClipsCaptionCustom({ position: 'top' })
+    await state().clipItFromCard(shown[0])
+    await state().collectIngest(started[0].id)
+    const record = await settle(shown[0])
+    // A subject track was found (the follow landed), so One look would have switched Smart placement on.
+    expect(stepOf(record, 'reframe')).toMatchObject({ state: 'done', text: STEP_TEXT.reframeDone })
+    expect(stepOf(record, 'captions')).toMatchObject({ state: 'done', text: STEP_TEXT.captionsCustom })
+    const captions = state().project.captions
+    // MUTATION (captionsStep's `offFaces = smart && !placed` back to `smart`): placement 'smart', the line "…kept off the faces."
+    expect(captions.placement).not.toBe('smart')
+    expect(captions.overrides).toEqual({ fontSize: 130, position: 'top' })
+    expect(captions.enabled).toBe(true)
+    expect('looks' in captions).toBe(false)
+  })
+
+  it('into an existing edit nothing of the captions changes, whatever is chosen', async () => {
+    const shown = await cards()
+    open(edit16x9(), '/projects/edit.forge')
+    editor.setState((s) => ({ project: { ...s.project, captions: { ...s.project.captions, enabled: true, placement: 'style', overrides: { fontSize: 99 } } } }))
+    const before = JSON.stringify(state().project.captions)
+    state().setBestClipsSize('16:9')
+    state().setBestClipsCaptionChoice('smart3')
+    await state().clipItFromCard(shown[1])
+    expect(state().bestClipsQuestion).toBeNull()
+    await state().collectIngest(started[0].id)
+    const record = await settle(shown[1])
+    expect(stepOf(record, 'captions')).toMatchObject({ state: 'done', text: STEP_TEXT.captionsAlready })
+    expect(JSON.stringify(state().project.captions)).toBe(before)
+  })
+
+  it('the record keeps the choice as it was at the press: the chip changed while the card downloads does not change that card', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('missing')
+    state().setBestClipsCaptionChoice('smart2')
+    await state().clipItFromCard(shown[0])
+    state().setBestClipsCaptionChoice('smart3')
+    expect(recordOf(shown[0])!.captionChoice).toEqual({ choice: 'smart2', custom: {} })
+    await state().collectIngest(started[0].id)
+    await settle(shown[0])
+    // MUTATION (step 4 reading the store's chip, `editor().bestClipsCaptions`, not the record's): smart3 here.
+    expect(state().project.captions.looks).toBe('smart2')
+  })
+
+  it('a second card pressed while the first still downloads into the same new project writes ITS choice when it lands; one pressed after the first landed leaves the captions as they are', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('missing')
+    state().setBestClipsCaptionChoice('smart2')
+    await state().clipItFromCard(shown[0])
+    state().setBestClipsCaptionChoice('smart3')
+    // Still empty (the first is on its way, the project already 9:16): the second joins unasked, and may change the captions.
+    await state().clipItFromCard(shown[1])
+    expect(recordOf(shown[1])!.captions).toBe(true)
+    await state().collectIngest(started[0].id)
+    await settle(shown[0])
+    expect(state().project.captions.looks).toBe('smart2')
+    await state().collectIngest(started[1].id)
+    expect(stepOf(await settle(shown[1]), 'captions')?.text).toBe(STEP_TEXT.captionsLooks3)
+    expect(state().project.captions.looks).toBe('smart3')
+    // After both landed the timeline is somebody's short: a third card leaves its captions alone, whatever is chosen.
+    state().setBestClipsCaptionChoice('custom')
+    state().setBestClipsCaptionCustom({ position: 'center' })
+    await state().clipItFromCard(shown[2])
+    expect(recordOf(shown[2])!.captions).toBe(false)
+    await state().collectIngest(started[2].id)
+    expect(stepOf(await settle(shown[2]), 'captions')?.text).toBe(STEP_TEXT.captionsAlready)
+    expect(state().project.captions.looks).toBe('smart3')
+    expect(state().project.captions.overrides?.position).toBeUndefined()
+  })
+
+  it('is session state with the Size’s lifetime: New Project and Open leave it, and no undo step or unsaved mark comes of it', async () => {
+    await cards()
+    const depth = state().past.length
+    state().setBestClipsCaptionChoice('custom')
+    state().setBestClipsCaptionCustom({ fontFamily: 'Made Up Sans' })
+    expect(state().past.length).toBe(depth)
+    expect(state().dirty).toBe(false)
+    state().newProject()
+    open(edit16x9(), '/projects/edit.forge')
+    expect(state().bestClipsCaptions).toEqual({ choice: 'custom', custom: { fontFamily: 'Made Up Sans' } })
+    expect('bestClipsCaptions' in state().project).toBe(false)
+  })
+})

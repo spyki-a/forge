@@ -6097,6 +6097,269 @@
     "note": "A choice of the size list, on screen only unfolded."
   },
   {
+    "label": "Captions",
+    "match": "text",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 262,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The captions chip (the clip maker's lane 3, piece 3), after Size and before Analyse; reads \"Captions · One look\" folded. Lit always: a choice is always made. Count 1 reasoned from the code: no other whole \"Captions\" text in the URL tile."
+  },
+  {
+    "label": "How the captions look when Clip it turns them on in a new project or on an empty timeline: one look, two or three looks in turn, or your own",
+    "match": "title",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 263,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The captions chip's tooltip."
+  },
+  {
+    "label": "One look",
+    "match": "text",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 266,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The captions chip's first reading (One look, the default and the page's own unless a check left another: the size chip's 9:16 rows rest on the same)."
+  },
+  {
+    "label": "Captions",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 262,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The unfolded captions list's group name (foldDownChoices' aria-label)."
+  },
+  {
+    "label": "One look",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions",
+    "count": 2,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 266,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Count 2: the chip's value and the list's chosen choice, unfolded."
+  },
+  {
+    "label": "Smart 2",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 267,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Two looks in turn (sheet 30's \"smart - 2\"; the OUTPUT strip's Looks row's word). In the URL home only while the list is unfolded or chosen."
+  },
+  {
+    "label": "Smart 3",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 268,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Three looks in turn (sheet 30's \"smat - 3\")."
+  },
+  {
+    "label": "Custom",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 253,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The captions list's last choice (BEST_CLIPS_CUSTOM, the count list's word too): pressed, it keeps the list open and shows Font, Size and Place on the list's line (link-best-captions-custom). The count list is folded here, so its own Custom is not drawn."
+  },
+  {
+    "label": "Two looks in turn, changing every 5 lines: font, size and colour",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 269,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Smart 2's tooltip."
+  },
+  {
+    "label": "Three looks in turn, changing every 5 lines: font, size and colour",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 270,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Smart 3's tooltip."
+  },
+  {
+    "label": "One look of your own: choose the font, the size and the place",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 271,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Custom's tooltip in the captions list (not the count list's)."
+  },
+  {
+    "label": "Smart 2",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-smart2",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 267,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip folded with Smart 2 chosen: \"Captions · Smart 2\", the chip's longest reading at the 240 px column."
+  },
+  {
+    "label": "Smart 3",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-smart3",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 268,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip folded with Smart 3 chosen."
+  },
+  {
+    "label": "Custom",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom-folded",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 253,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip folded with Custom chosen: \"Captions · Custom\"."
+  },
+  {
+    "label": "Custom",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "count": 2,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 253,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Count 2: the chip's value and the list's chosen choice, with Custom's controls shown."
+  },
+  {
+    "label": "Font",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 285,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Custom's font control's label (a <label> for its native select)."
+  },
+  {
+    "label": "The captions’ font",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 286,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The font select's tooltip; its options are the catalog's families (values, not rowed)."
+  },
+  {
+    "label": "Size",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "count": 2,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 287,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Count 2: the Size chip's name and Custom's size control's label (sheet 9's \"font +\" / \"font -\"); the per cent between \"-\" and \"+\" is a value."
+  },
+  {
+    "label": "Smaller",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 288,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Custom's \"-\": one per cent smaller, inside the OUTPUT strip's 2 to 30."
+  },
+  {
+    "label": "Make the captions smaller",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 289,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Its tooltip."
+  },
+  {
+    "label": "Larger",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 290,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Custom's \"+\"."
+  },
+  {
+    "label": "Make the captions larger",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 291,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Its tooltip."
+  },
+  {
+    "label": "Place",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 292,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Custom's place control's label (the OUTPUT strip's word); names its group."
+  },
+  {
+    "label": "Top",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 293,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "A place, lit when chosen (the style's own at first)."
+  },
+  {
+    "label": "Middle",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 294,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "A place (the OUTPUT strip's word for 'center')."
+  },
+  {
+    "label": "Bottom",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions-custom",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 295,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "A place: Pop, the empty project's style, is lit here."
+  },
+  {
     "label": "Clip it",
     "match": "text",
     "home": "foldclips",
@@ -6346,6 +6609,66 @@
     "line": 286,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Step 5 ran and found nothing in the stretch: the line says what is there (graphicsResultText), never that graphics are listed when none are."
+  },
+  {
+    "label": "on, 2 looks in turn.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-looks",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 293,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Step 4's line with Smart 2 chosen (the clip maker's lane 3)."
+  },
+  {
+    "label": "on, 3 looks in turn.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-looks",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 296,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Step 4's line with Smart 3 chosen."
+  },
+  {
+    "label": "on, in your own look.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-looks",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 299,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Step 4's line with Custom chosen and a font, a size or a place changed."
+  },
+  {
+    "label": "on, 2 looks in turn, kept off the faces.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-looks-smart",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 294,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Smart 2 over a clip with a subject track."
+  },
+  {
+    "label": "on, 3 looks in turn, kept off the faces.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-looks-smart",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 297,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Smart 3 over a clip with a subject track."
+  },
+  {
+    "label": "on, in your own look, kept off the faces.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-looks-smart",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 301,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Custom with no place chosen, over a clip with a subject track."
   },
   {
     "label": "Duration",

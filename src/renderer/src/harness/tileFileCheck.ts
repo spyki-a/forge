@@ -156,6 +156,7 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     foldout: before.foldout,
     bestClips: before.bestClips,
     bestClipsSize: before.bestClipsSize,
+    bestClipsCaptions: before.bestClipsCaptions,
     bestClipsClipped: before.bestClipsClipped,
     bestClipsQuestion: before.bestClipsQuestion,
     selectedClipIds: before.selectedClipIds,

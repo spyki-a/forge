@@ -77,7 +77,12 @@ describe('what it stands up', () => {
       ['link-best-count-custom', ['url']],
       ['link-best-count-refused', ['url']],
       ['link-best-sizes', ['url']],
-      ['link-best-clips-question-square', ['foldclips']]
+      ['link-best-clips-question-square', ['foldclips']],
+      // Lane 3's faces: the captions list unfolded, Custom's three controls, the captions steps in the choice's words.
+      ['link-best-captions', ['url']],
+      ['link-best-captions-custom', ['url']],
+      ['link-best-clips-clipped-looks', ['foldclips']],
+      ['link-best-clips-clipped-looks-smart', ['foldclips']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)
     // The left column at its limit, with the URL tile and with the dock: only window size was varied before.
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')
