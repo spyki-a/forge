@@ -11326,7 +11326,7 @@
     "needs": "link-no-captions-helper",
     "part": true,
     "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 112,
+    "line": 114,
     "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
     "note": "The static head of whisperLinkTitle: the press is the download's consent, so the title says what is fetched (about SOUND_MB_PER_HOUR MB an hour, the whole video) before it is."
   },
@@ -11422,14 +11422,57 @@
     "note": "The greyed button's title while another link's press runs (LISTEN_BUSY, also main's refusal and the store's notice)."
   },
   {
-    "label": "Download this video’s sound again and transcribe it with the",
+    "label": "Download this video’s sound again (about",
     "match": "title",
     "home": "url",
     "needs": "link-heard",
     "part": true,
     "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 115,
+    "line": 120,
     "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
-    "note": "The static head of whisperLinkAgainTitle: the link has words (here the speech model's), so a press downloads the sound again and replaces them."
+    "note": "The static head of whisperLinkAgainTitle: the link's words are the speech model's, so a press downloads the sound again (the size said again: about SOUND_MB_PER_HOUR MB an hour, the whole video) and replaces them."
+  },
+  {
+    "label": "speech model chosen in Settings — the words it made before are replaced",
+    "match": "title",
+    "home": "url",
+    "needs": "link-heard",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 120,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The static tail of whisperLinkAgainTitle (the chosen model's name is data before it)."
+  },
+  {
+    "label": "Fetch the video’s captions as words to pick a clip from — the words the speech model made are replaced; nothing else is downloaded",
+    "match": "title",
+    "home": "url",
+    "needs": "link-heard",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 75,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "Get transcript's title while the link's words are the speech model's: the captions' words would replace them (GET_TRANSCRIPT_OVER_HEARD_TITLE)."
+  },
+  {
+    "label": "Download this video’s sound (about",
+    "match": "title",
+    "home": "url",
+    "needs": "link-captions-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 117,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The static head of whisperLinkOverCaptionsTitle: the link's words are its captions', so the sound was never downloaded and the title says what is (the size, the whole video) before the press."
+  },
+  {
+    "label": "speech model chosen in Settings — the captions’ words it has now are replaced",
+    "match": "title",
+    "home": "url",
+    "needs": "link-captions-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 117,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "The static tail of whisperLinkOverCaptionsTitle: over captions' words a press replaces them (never \"again\": nothing was downloaded before)."
   }
 ]

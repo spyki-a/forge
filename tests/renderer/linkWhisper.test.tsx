@@ -9,7 +9,7 @@ import { HEARD_WORDS_GONE, LISTEN_BUSY, LISTEN_NOT_KEPT, LISTEN_NO_WORDS, heardT
 import { SPEECH_MODEL_NOT_DOWNLOADED } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { shownBestClips } from '@shared/bestclips/session'
+import { BEST_CLIPS_CANNOT_LISTEN, BEST_CLIPS_NEEDS_TRANSCRIPT, shownBestClips } from '@shared/bestclips/session'
 import type { BestClipsResult } from '@shared/bestclips/run'
 import { wordSourceOf } from '@shared/director/run'
 import type { MediaAsset } from '@shared/timeline'
@@ -45,6 +45,7 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 const { useEditor, heardWordsLand } = await import('../../src/renderer/src/store')
 const { IngestPanel } = await import('../../src/renderer/src/components/IngestPanel')
 const LT = await import('../../src/renderer/src/components/tools/LinkTranscript')
+const { BestClipsPointer } = await import('../../src/renderer/src/components/tools/BestClips')
 const {
   GetTranscriptButton,
   LinkTranscriptStatus,
@@ -57,7 +58,10 @@ const {
   READING_LINK,
   STOP_LISTEN,
   whisperLinkTitle,
-  whisperLinkAgainTitle
+  whisperLinkAgainTitle,
+  whisperLinkOverCaptionsTitle,
+  GET_TRANSCRIPT_TITLE,
+  GET_TRANSCRIPT_OVER_HEARD_TITLE
 } = LT
 
 const URL = 'https://www.youtube.com/watch?v=MadeUpTalkA'
@@ -219,6 +223,17 @@ const whisper = (): Host | undefined => button(WHISPER_BUTTON)
 const tile = (): string => renderToStaticMarkup(createElement(IngestPanel))
 
 /* ---------------------------------------------------------------- tests */
+
+/** The link's caption track, as main answers Get transcript: the same eight made-up words, a site's automatic track. */
+function captionsAnswer(url: string): void {
+  const linkKey = linkCacheKey(parseLink(url)!)
+  ;(window.forge as unknown as { ingestCaptions: (u: string) => Promise<unknown> }).ingestCaptions = async () => ({
+    linkKey,
+    keys: ['en', 'en-orig'],
+    tracks: [{ key: 'en-orig', kind: 'asr', path: '/made-up/track.json3' }],
+    transcript: { ...heard(url), model: 'youtube-asr' }
+  })
+}
 
 describe('Transcribe with Whisper for a link, through the store', () => {
   it('is refused before anything is fetched unless the AI helper can transcribe and the chosen speech model is on disk', async () => {
@@ -391,6 +406,91 @@ describe('Transcribe with Whisper for a link, through the store', () => {
     expect(shownBestClips(state().bestClips, state().urlSource)).toBeNull()
   })
 
+  it('replaces CAPTIONS’ words with the speech model’s (marked, no track, the run, clipped and the cards gone), and Get transcript after it takes the mark off again', async () => {
+    gateOpen()
+    captionsAnswer(URL)
+    await state().getTranscript()
+    const captions = state().urlSource!
+    expect(captions).toMatchObject({ status: 'ready', tracks: [{ key: 'en-orig', kind: 'asr' }] })
+    expect(captions.bySpeechModel).toBeUndefined()
+    state().setUrlRun(runFromRows(captions.transcript!, 1, 2))
+    useEditor.setState((s) => ({ urlSource: { ...s.urlSource!, clipped: true } }))
+    const result = { cards: [], candidates: { windows: [] } } as unknown as BestClipsResult
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, last: { linkKey: LINK_KEY, targetMs: s.bestClips.targetMs, picks: s.bestClips.picks, transcript: captions.transcript!, result } } }))
+    expect(shownBestClips(state().bestClips, state().urlSource)).toBe(result)
+
+    // Whisper over the captions: pressable, and it replaces them.
+    expect(whisper()!.props.disabled).toBe(false)
+    const { outcome, press } = await pressed()
+    const words = heard(URL)
+    press.resolve(words)
+    expect(await outcome).toBe('done')
+    const after = state().urlSource!
+    expect(after.transcript).toBe(words)
+    expect(after).toMatchObject({ tracks: [], bySpeechModel: true, run: null, clipped: false })
+    expect(shownBestClips(state().bestClips, state().urlSource)).toBeNull()
+    state().setUrlRun(runFromRows(words, 1, 1))
+    await state().clipItFromLink()
+    expect(started.at(-1)?.clip?.transcriptFrom).toMatchObject({ keys: [], bySpeechModel: true })
+
+    // Get transcript again: the captions' words, their track, no mark.
+    await state().getTranscript()
+    const back = state().urlSource!
+    expect(back.status).toBe('ready')
+    expect(back.tracks.map((t) => t.key)).toEqual(['en-orig'])
+    expect(back.bySpeechModel).toBeUndefined()
+    state().setUrlRun(runFromRows(back.transcript!, 1, 1))
+    await state().clipItFromLink()
+    const sent = started.at(-1)?.clip?.transcriptFrom
+    expect(sent?.keys).toEqual(['en-orig'])
+    expect(sent?.bySpeechModel).toBeUndefined()
+  })
+
+  it('says a failure from main in plain words, without Electron’s "Error invoking remote method" wrapper', async () => {
+    gateOpen()
+    const { outcome, press } = await pressed()
+    press.reject(new Error("Error invoking remote method 'ingest:listen': Error: made-up: the video is private"))
+    expect(await outcome).toBe('failed')
+    expect(state().linkListenFailed).toEqual({ linkKey: LINK_KEY, error: 'made-up: the video is private' })
+    // The same wrapper round a Stop is still a stop, and a failure that merely mentions cancelling is still a failure.
+    let next = await pressed()
+    next.press.reject(new Error("Error invoking remote method 'ingest:listen': CancelledError: Cancelled"))
+    expect(await next.outcome).toBe('cancelled')
+    expect(state().linkListenFailed).toBeNull()
+    next = await pressed()
+    next.press.reject(new Error('made-up: the upload was cancelled by its owner'))
+    expect(await next.outcome).toBe('failed')
+    expect(state().linkListenFailed?.error).toBe('made-up: the upload was cancelled by its owner')
+  })
+
+  it('lands over another link that shows NO words (no captions, a failure, a language to pick), but not over one whose captions are being read', async () => {
+    gateOpen()
+    const otherKey = linkCacheKey(parseLink(OTHER)!)
+    const otherRecord = (status: 'none' | 'failed' | 'language' | 'captions' | 'meta') => ({
+      linkKey: otherKey, url: parseLink(OTHER)!.url, meta: null, fetchedAt: null, transcript: null, tracks: [], language: null, status, error: status === 'failed' ? 'made-up' : null, run: null, anchorRow: null, clipped: false
+    })
+    state().setIngest({ url: OTHER })
+    for (const status of ['none', 'failed', 'language'] as const) {
+      useEditor.setState({ urlSource: otherRecord(status) })
+      expect(heardWordsLand(state(), LINK_KEY)).toBe(true)
+    }
+    for (const status of ['captions', 'meta'] as const) {
+      useEditor.setState({ urlSource: otherRecord(status) })
+      expect(heardWordsLand(state(), LINK_KEY)).toBe(false)
+    }
+    // End to end: the press finishes while the other link says it has no captions — the words are kept, no notice.
+    state().setIngest({ url: URL })
+    const { outcome, press } = await pressed()
+    state().setIngest({ url: OTHER })
+    useEditor.setState({ urlSource: otherRecord('none') })
+    const words = heard(URL)
+    press.resolve(words)
+    expect(await outcome).toBe('done')
+    expect(state().urlSource?.linkKey).toBe(LINK_KEY)
+    expect(state().urlSource?.transcript).toBe(words)
+    expect(state().notices.map((n) => n.text)).not.toContain(LISTEN_NOT_KEPT)
+  })
+
   it('never lands over another link’s words the box shows: the finished words are not kept, and a notice says so', async () => {
     gateOpen()
     const { outcome, press } = await pressed()
@@ -408,6 +508,14 @@ describe('Transcribe with Whisper for a link, through the store', () => {
     // With no words of its own on screen (an empty box), the record is free to take them.
     state().setIngest({ url: '' })
     expect(heardWordsLand(state(), LINK_KEY)).toBe(true)
+  })
+})
+
+describe('the word "Whisper" on screen', () => {
+  it('is written in a notice only as the button’s own name: elsewhere the thing is "the speech model"', () => {
+    for (const notice of [HEARD_WORDS_GONE, LISTEN_NOT_KEPT, LISTEN_NO_WORDS]) {
+      expect(notice.split(WHISPER_BUTTON).join('')).not.toMatch(/whisper/i)
+    }
   })
 })
 
@@ -474,12 +582,61 @@ describe('the URL tile for a link', () => {
     expect(whisper()).toBeUndefined()
   })
 
-  it('says a press replaces the words once the link has some', async () => {
+  it('says a press replaces the words once the link has some, and says again what it downloads', async () => {
     gateOpen()
     const { outcome, press } = await pressed()
     press.resolve(heard(URL))
     await outcome
     expect(whisper()!.props.title).toBe(whisperLinkAgainTitle('small'))
+    expect(String(whisper()!.props.title)).toContain('MB an hour, the whole video')
+    // Get transcript now says its captions would replace the speech model's words.
+    expect(button('Get transcript')!.props.title).toBe(GET_TRANSCRIPT_OVER_HEARD_TITLE)
+  })
+
+  it('over CAPTIONS’ words, says what it downloads (the size, the whole video) and that the captions’ words go — never "again"', async () => {
+    gateOpen()
+    captionsAnswer(URL)
+    await state().getTranscript()
+    expect(state().urlSource?.status).toBe('ready')
+    const title = String(whisper()!.props.title)
+    expect(title).toBe(whisperLinkOverCaptionsTitle('small'))
+    expect(title).toContain('MB an hour, the whole video')
+    expect(title).toContain('captions’ words')
+    expect(title).not.toContain('again')
+    expect(button('Get transcript')!.props.title).toBe(GET_TRANSCRIPT_TITLE)
+  })
+
+  it('opens the words beside the picture when the press it made lands them, and not when it fails', async () => {
+    gateOpen()
+    useEditor.setState({ foldout: { open: false, tab: 'clips', words: 'link' } })
+    ;(whisper()!.props.onClick as () => void)()
+    await until('main asked', () => presses.length === 1)
+    presses[0].reject(new Error('made-up: offline'))
+    await until('the press ended', () => state().linkListen === null)
+    await new Promise((r) => setTimeout(r, 5))
+    expect(state().foldout.open).toBe(false)
+    ;(whisper()!.props.onClick as () => void)()
+    await until('main asked again', () => presses.length === 2)
+    presses[1].resolve(heard(URL))
+    await until('the panel opened', () => state().foldout.open)
+    expect(state().foldout).toMatchObject({ open: true, tab: 'transcript', words: 'link' })
+  })
+
+  it('Best clips points at no press while Whisper makes the words of the link in the box (both presses are greyed)', async () => {
+    gateOpen()
+    const pointer = (): string => renderToStaticMarkup(createElement(BestClipsPointer))
+    expect(pointer()).toContain(BEST_CLIPS_NEEDS_TRANSCRIPT)
+    const { outcome, press } = await pressed()
+    expect(pointer()).not.toContain(BEST_CLIPS_NEEDS_TRANSCRIPT)
+    // A no-captions link being transcribed: not the "no captions, press Whisper" line either.
+    useEditor.setState({ urlSource: { linkKey: LINK_KEY, url: LINK.url, meta: meta(URL), fetchedAt: null, transcript: null, tracks: [], language: null, status: 'none', error: null, run: null, anchorRow: null, clipped: false } })
+    expect(pointer()).not.toContain(BEST_CLIPS_CANNOT_LISTEN)
+    // Another link in the box while it runs: that link's pointer is said as ever.
+    state().setIngest({ url: OTHER })
+    expect(pointer()).toContain(BEST_CLIPS_NEEDS_TRANSCRIPT)
+    state().setIngest({ url: URL })
+    press.resolve(heard(URL))
+    await outcome
   })
 
   it('draws each stage’s line with how far and its stop, greys itself and Get transcript, and stops through the store', async () => {

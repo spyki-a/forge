@@ -93,7 +93,7 @@ import { CancelledError } from './ffmpeg/run'
 import { needsStems, outputStem } from '@shared/ingest/args'
 import { parseLink } from '@shared/ingest/url'
 import { startRequest } from './ingest/start'
-import { listenHandler } from './ingest/listen'
+import { listenHandler, sweepAllListen } from './ingest/listen'
 import { LISTEN_CHANNELS, type HeardWords } from '@shared/ingest/listen'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { HELPER_NOT_INSTALLED, helperStatusReason } from '@shared/sidecar/status'
@@ -1365,11 +1365,24 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    */
   const listen = listenHandler(linkRuns, {
     findTool: findYtDlp,
-    ready: async () => {
+    ready: async (signal) => {
       const helper = getSidecar()
-      const model = await helper.request<SpeechModelStatus>(SIDECAR_METHODS.asrModel, { model: chosenSpeechModel() }, { timeoutMs: 30_000 })
-      const status = sidecarStatus()
-      if (!helperCan(status, SIDECAR_METHODS.transcribe)) throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+      /** Why the helper cannot transcribe, in its own plain words, or null when it can. */
+      const cannot = (): string | null => {
+        const status = sidecarStatus()
+        return helperCan(status, SIDECAR_METHODS.transcribe) ? null : (helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+      }
+      let model: SpeechModelStatus
+      try {
+        // Under the press's own signal: a Stop while the helper starts or answers ends the ask at once.
+        model = await helper.request<SpeechModelStatus>(SIDECAR_METHODS.asrModel, { model: chosenSpeechModel() }, { signal, timeoutMs: 30_000 })
+      } catch (err) {
+        // A helper whose speech module was withdrawn says why in plain words, not as a raw "method not found".
+        const why = signal.aborted ? null : cannot()
+        throw why ? new Error(why) : err
+      }
+      const why = cannot()
+      if (why) throw new Error(why)
       if (model.present !== true) throw new Error(SPEECH_MODEL_NOT_DOWNLOADED)
     },
     transcribe: (request, signal, onProgress) =>
@@ -1382,6 +1395,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
   ipcMain.handle(LISTEN_CHANNELS.listen, (_e, payload: unknown) => listen.listen(payload))
   ipcMain.handle(LISTEN_CHANNELS.cancel, (_e, payload: unknown) => listen.cancel(payload))
+  // What a quit mid-press left (no press can be running yet): swept once, now.
+  void (async () => sweepAllListen(join(app.getPath('userData'), 'url')))().catch(() => undefined)
 
   /**
    * The finished download as an asset. Pulled by the renderer once the job

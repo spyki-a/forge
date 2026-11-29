@@ -71,6 +71,8 @@ import { lit } from '../ui/lit'
  */
 
 export const GET_TRANSCRIPT_TITLE = 'Fetch the video’s captions as words to pick a clip from — nothing else is downloaded'
+/** The same press while the link's words are the speech model's: the captions' words replace them. */
+export const GET_TRANSCRIPT_OVER_HEARD_TITLE = 'Fetch the video’s captions as words to pick a clip from — the words the speech model made are replaced; nothing else is downloaded'
 export const CLIP_DOWNLOAD_TITLE = 'Download only the words you picked and put them on the timeline'
 export const ADD_ANOTHER_TITLE = 'Keep the transcript and pick another run'
 export const PICK_CHAPTER_TITLE = 'Pick this chapter’s words'
@@ -110,9 +112,12 @@ export const FILE_NO_WORDS = 'Your video has no words yet. Transcribe with Whisp
 /** Its title for a link: what is downloaded (the sound, the whole video, about how much) and which speech model transcribes it. */
 export const whisperLinkTitle = (model: string): string =>
   `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings, listening for the project’s Listen for words. Nothing is downloaded before you press.`
-/** Its title for a link that has words already: a press downloads the sound again and the words are replaced. */
+/** Its title for a link whose words are its CAPTIONS': the sound was never downloaded, so the title says what is (the size, the whole video), and that the captions' words go. */
+export const whisperLinkOverCaptionsTitle = (model: string): string =>
+  `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings — the captions’ words it has now are replaced`
+/** Its title for a link whose words the speech model made: a press downloads the sound again (the size said again) and those words are replaced. */
 export const whisperLinkAgainTitle = (model: string): string =>
-  `Download this video’s sound again and transcribe it with the ${model} speech model chosen in Settings — the words it has now are replaced`
+  `Download this video’s sound again (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it with the ${model} speech model chosen in Settings — the words it made before are replaced`
 /** Under the row while it runs: reading the link's details (as Get transcript's line says it), the sound, then the words (the per cent follows where known). */
 export const READING_LINK = 'Reading the link…'
 export const LISTEN_SOUND = 'Downloading the sound…'
@@ -375,7 +380,7 @@ export function GetTranscriptButton(): ReactNode {
       type="button"
       onClick={() => void fetchWords()}
       disabled={!link || fetching || listening}
-      title={GET_TRANSCRIPT_TITLE}
+      title={source?.bySpeechModel && source.transcript ? GET_TRANSCRIPT_OVER_HEARD_TITLE : GET_TRANSCRIPT_TITLE}
       className="flex items-center gap-1.5 rounded bg-ink-850 px-2.5 py-1 text-[11px] text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-40"
     >
       {fetching ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} />}
@@ -541,6 +546,7 @@ export function TranscribeWithWhisper(): ReactNode {
   const elsewhere = listen !== null && !here
   const fetching = source?.status === 'meta' || source?.status === 'captions'
   const has = source?.status === 'ready' && source.transcript !== null
+  const title = !has ? whisperLinkTitle(model) : source?.bySpeechModel ? whisperLinkAgainTitle(model) : whisperLinkOverCaptionsTitle(model)
   return (
     <button
       type="button"
@@ -548,7 +554,7 @@ export function TranscribeWithWhisper(): ReactNode {
       data-whisper-link=""
       onClick={() => void transcribeAndShow(transcribeLink)}
       disabled={here || elsewhere || fetching || why !== null}
-      title={!here && why !== null ? why : elsewhere ? LISTEN_BUSY : has ? whisperLinkAgainTitle(model) : whisperLinkTitle(model)}
+      title={!here && why !== null ? why : elsewhere ? LISTEN_BUSY : title}
       className={className}
     >
       {here ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <AudioLines size={12} aria-hidden />}

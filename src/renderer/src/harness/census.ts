@@ -2948,9 +2948,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     await youtube({ url: parseLink(HARNESS_LINKS.talk)!.url })
     return {}
   },
-  /* the words Whisper made for the talk's link landed (written through the store as its landing writes them): the button's title says a press replaces them */
+  /* the words Whisper made for the talk's link landed (written through the store as its landing writes them): the button's title says a press downloads the sound again and replaces them, and Get transcript's that the captions would */
   'link-heard': async () => {
     await linkHeard()
+    return {}
+  },
+  /* the talk's link with its CAPTIONS' words, the AI helper up and the speech model on disk: Transcribe with Whisper's title says what it downloads and that the captions' words go (never "again") */
+  'link-captions-helper': async () => {
+    await linkWords()
+    fileCanTranscribe()
     return {}
   },
   /* rows 3–6 of those words picked: Clip download, as for captions' words */

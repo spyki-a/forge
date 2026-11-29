@@ -7,7 +7,7 @@ import { PICKS_LISTED, PICKS_MAX, PICKS_MIN } from '@shared/bestclips/schema'
 import { useEditor, urlSourceFor } from '../../store'
 import { foldDownChoices, foldDownKeyDown, refocus } from '../ui/FoldDown'
 import { LIT, lit } from '../ui/lit'
-import { parseLink } from '@shared/ingest/url'
+import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { formatMark } from '@shared/ingest/section'
 import type { BestClipCard } from '@shared/bestclips/run'
 import {
@@ -340,6 +340,12 @@ export function AnalyseButton(): ReactNode {
 export function BestClipsPointer(): ReactNode {
   const { link, source, running, here } = useBestClipsHere()
   const state = useEditor((s) => s.bestClips)
+  // Whisper making the words of the link in the box: both presses are greyed, so pointing at them would send the owner nowhere.
+  const listening = useEditor((s) => {
+    if (s.linkListen === null || s.tileFile) return false
+    const boxLink = parseLink(s.ingest.url)
+    return boxLink !== null && s.linkListen.linkKey === linkCacheKey(boxLink)
+  })
   if (!link) return null
   // Whether the link on screen has words, whatever runs elsewhere.
   const noWords = analyseRefusal({ ...state, running: null }, source) === 'no-transcript'
@@ -349,9 +355,9 @@ export function BestClipsPointer(): ReactNode {
     source?.file && noWords
       ? BEST_CLIPS_NEEDS_WHISPER
       : // No captions: Transcribe with Whisper makes the words (piece 3); with no AI helper its own pointer says what to install.
-        source?.status === 'none'
+        source?.status === 'none' && !listening
         ? BEST_CLIPS_CANNOT_LISTEN
-      : noWords && !fetching
+      : noWords && !fetching && !listening
         ? BEST_CLIPS_NEEDS_TRANSCRIPT
         : // Analyse greyed by another link's run: the tile says why, whether the panel is open or not.
           running && !here

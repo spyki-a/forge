@@ -115,11 +115,11 @@ export const LISTEN_NO_WORDS = 'The speech model heard no words in it.'
  * not replaced under the owner's eyes (the store holds one link's words at a
  * time), and this notice says the finished words were not kept.
  */
-export const LISTEN_NOT_KEPT = 'Whisper finished, but another link’s words are in the tile now, so they were not kept. Paste that link again and press Transcribe with Whisper.'
+export const LISTEN_NOT_KEPT = 'The speech model finished, but another link’s words are in the tile now, so they were not kept. Paste that link again and press Transcribe with Whisper.'
 
 /**
  * A Clip download of words the speech model made, collected when those words
  * are no longer on screen (a reload, or the link's captions fetched over
  * them): the clip lands without them, and the notice says why.
  */
-export const HEARD_WORDS_GONE = 'the words Whisper made for it are no longer in the tile'
+export const HEARD_WORDS_GONE = 'the words the speech model made for it are no longer in the tile'

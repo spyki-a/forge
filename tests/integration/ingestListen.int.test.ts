@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { LinkRuns } from '../../src/main/ingest/meta'
-import { listenHandler, type ListenDeps } from '../../src/main/ingest/listen'
+import { listenHandler, sweepAllListen, type ListenDeps } from '../../src/main/ingest/listen'
 import type { IngestTool } from '../../src/main/ingest/download'
 import { CancelledError } from '../../src/main/ffmpeg/run'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
@@ -248,6 +248,91 @@ describe('ingest:listen through the fake yt-dlp', () => {
     expect(await leftIn()).toEqual([])
   }, 60_000)
 
+  it('stops during the gate: nothing fetched once the gate answers, no sound stage, CancelledError', async () => {
+    let entered: () => void = () => undefined
+    const inGate = new Promise<void>((r) => (entered = r))
+    let release: () => void = () => undefined
+    const held = new Promise<void>((r) => (release = r))
+    const { handler, seen } = harness({
+      ready: async () => {
+        entered()
+        await held
+      }
+    })
+    const outcome = handler.listen({ url: URL }).then(
+      () => 'resolved',
+      (err: unknown) => err
+    )
+    await inGate
+    handler.cancel({ url: URL })
+    // The gate answers "ready" AFTER the Stop: the press must still not go on.
+    release()
+    expect(await outcome).toBeInstanceOf(CancelledError)
+    expect(seen.tools).toBe(0)
+    expect(await argvs()).toEqual([])
+    expect(seen.progress.some((p) => p.stage === 'sound')).toBe(false)
+    expect(seen.transcribed).toEqual([])
+    expect(await leftIn()).toEqual([])
+  }, 60_000)
+
+  it('a gate that gives up because of the Stop (the helper’s own "Cancelled") is a stop, not a failure', async () => {
+    let entered: () => void = () => undefined
+    const inGate = new Promise<void>((r) => (entered = r))
+    let fail: (e: Error) => void = () => undefined
+    const { handler, seen } = harness({
+      ready: () =>
+        new Promise<void>((_r, reject) => {
+          fail = reject
+          entered()
+        })
+    })
+    const outcome = handler.listen({ url: URL }).then(
+      () => 'resolved',
+      (err: unknown) => err
+    )
+    await inGate
+    handler.cancel({ url: URL })
+    fail(new Error('Cancelled'))
+    expect(await outcome).toBeInstanceOf(CancelledError)
+    expect(seen.tools).toBe(0)
+    expect(await argvs()).toEqual([])
+  }, 60_000)
+
+  it('stops between the stages: the sound downloaded, the Stop before the words, nothing transcribed, the sound gone', async () => {
+    /*
+     * The download reports 1 three times with two steps (download.ts and
+     * shared/ingest/progress.ts): the last step's line, the "finished" line
+     * (the high-water mark, 1), and the close handler's own onProgress(1)
+     * just before it resolves, after the process has exited. The Stop lands
+     * on that third one, so the download's promise resolves anyway and only
+     * the check between the stages stands between the Stop and the words.
+     * (A Stop on an earlier one would kill a live process and test the
+     * download's own cancel instead: the count is asserted below.)
+     */
+    let ones = 0
+    let handler: ReturnType<typeof listenHandler> | null = null
+    const made = harness({ env: { FAKE_STEPS: '2' } })
+    handler = made.handler
+    const seen = made.seen
+    const original = seen.progress.push.bind(seen.progress)
+    seen.progress.push = (...updates: ListenProgress[]): number => {
+      for (const u of updates) {
+        if (u.stage === 'sound' && u.progress === 1 && ++ones === 3) handler?.cancel({ url: URL })
+      }
+      return original(...updates)
+    }
+    const outcome = await handler.listen({ url: URL }).then(
+      () => 'resolved',
+      (err: unknown) => err
+    )
+    expect(ones).toBe(3)
+    expect(outcome).toBeInstanceOf(CancelledError)
+    expect(seen.transcribed).toEqual([])
+    expect(seen.progress.some((p) => p.stage === 'words')).toBe(false)
+    expect((await argvs()).length).toBe(1)
+    expect(await leftIn()).toEqual([])
+  }, 60_000)
+
   it('stops during the words: the transcription’s signal aborted, the sound gone, CancelledError', async () => {
     let aborted = false
     let reached: () => void = () => undefined
@@ -315,6 +400,40 @@ describe('ingest:listen through the fake yt-dlp', () => {
     await until(() => releases.length === 3, 20_000, 'the other link’s press reaching the words')
     releases[2]()
     expect((await other).assetId).toBe(`url:${linkCacheKey(parseLink(OTHER)!)}`)
+  }, 60_000)
+
+  it('names the sound from the link’s key on a generic link whose path holds Windows’ forbidden and reserved pieces', async () => {
+    const odd = 'https://example.com/CON/a:b?c="d"'
+    const parsed = parseLink(odd)!
+    const { handler, seen } = harness({ env: { FAKE_EXT: 'm4a' } })
+    await handler.listen({ url: odd })
+    expect(seen.transcribed).toHaveLength(1)
+    const name = basename(seen.transcribed[0].path)
+    expect(windowsLegal(name)).toBe(true)
+    expect(name).toBe(`${parsed.key}.audio-m4a.m4a`)
+    expect(await leftIn(linkCacheKey(parsed))).toEqual([])
+  }, 60_000)
+
+  it('sweeps, at start, every press’s leftover sound in every link’s folder, and nothing else', async () => {
+    const urlRoot = join(root, 'url')
+    const keep: string[] = []
+    for (const key of ['made-up-link-a', 'made-up-link-b']) {
+      const leftover = join(urlRoot, key, `${LISTEN_STAGING_PREFIX}abc123`)
+      await mkdir(leftover, { recursive: true })
+      await writeFile(join(leftover, `${key}.audio-m4a.m4a`), 'made-up sound')
+      const track = join(urlRoot, key, `${key}.captions.en-orig.json3`)
+      await writeFile(track, '{}')
+      keep.push(track)
+    }
+    // A stray file at the root is not a link's folder: left alone, and no failure.
+    await writeFile(join(urlRoot, 'stray.txt'), 'x')
+    await sweepAllListen(urlRoot)
+    for (const key of ['made-up-link-a', 'made-up-link-b']) {
+      expect(await readdir(join(urlRoot, key))).toEqual([`${key}.captions.en-orig.json3`])
+    }
+    expect((await readdir(urlRoot)).sort()).toEqual(['made-up-link-a', 'made-up-link-b', 'stray.txt'])
+    // A missing root is nothing to sweep.
+    await expect(sweepAllListen(join(root, 'no-such-folder'))).resolves.toBeUndefined()
   }, 60_000)
 
   it('sweeps what an earlier press of the link left (a quit mid-press) before it downloads', async () => {

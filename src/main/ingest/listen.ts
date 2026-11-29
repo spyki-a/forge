@@ -78,6 +78,24 @@ async function sweepListen(dir: string): Promise<void> {
   )
 }
 
+/**
+ * Remove every press's staging folder under every link's cache folder
+ * (`root` is `userData/url`): run once when the app starts, before any press
+ * can run, so the sound a quit mid-press left (or one Windows would not let go
+ * of) does not sit there until that same link is pressed again. Only
+ * `.listen-*` folders one level inside a link's folder are touched: caption
+ * tracks and anything else stay.
+ */
+export async function sweepAllListen(root: string): Promise<void> {
+  let links: string[]
+  try {
+    links = await readdir(root)
+  } catch {
+    return
+  }
+  await Promise.all(links.map((name) => sweepListen(join(root, name))))
+}
+
 export interface ListenHandler {
   /** The body of `ingest:listen`. */
   listen: (payload: unknown) => Promise<Transcript>
@@ -104,7 +122,13 @@ export function listenHandler(runs: LinkRuns, deps: ListenDeps): ListenHandler {
         if (signal.aborted) throw new CancelledError()
       }
       // 1. The gate: nothing is fetched for a press that could not be transcribed.
-      await deps.ready(signal)
+      // A Stop while it is asked (the helper starting, the model's status) is a stop, not a failure.
+      try {
+        await deps.ready(signal)
+      } catch (err) {
+        stopped()
+        throw err
+      }
       stopped()
       // 2. The sound.
       tell('sound', null)
@@ -142,7 +166,10 @@ export function listenHandler(runs: LinkRuns, deps: ListenDeps): ListenHandler {
         return heardTranscript(heard, linkKey)
       } finally {
         // 4. The sound goes, whatever the ending, before the press settles.
-        await rm(staging, { recursive: true, force: true }).catch(() => undefined)
+        // Retried: on Windows the helper may still hold the file open for a
+        // moment after a Stop during the words (EBUSY/EPERM until it lets go);
+        // whatever still stays is swept at the next start (sweepAllListen).
+        await rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => undefined)
       }
     })
     const release = (): void => {

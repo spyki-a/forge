@@ -527,7 +527,11 @@ export interface LinkListenFailed {
  */
 export function heardWordsLand(s: Pick<TileSourceState, 'urlSource' | 'ingest'>, linkKey: string): boolean {
   if (!s.urlSource || s.urlSource.linkKey === linkKey) return true
-  return linkSourceFor(s) === null
+  const shown = linkSourceFor(s)
+  // Only another link's WORDS on screen, or its captions being read, hold the finished ones back:
+  // a line that it has no captions, a failure or a language to choose is not worth an hour's press.
+  if (!shown) return true
+  return !((shown.status === 'ready' && shown.transcript !== null) || shown.status === 'meta' || shown.status === 'captions')
 }
 
 /**
@@ -2834,8 +2838,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       return 'done'
     } catch (err) {
       if (!ours()) return 'cancelled'
-      const message = err instanceof Error ? err.message : String(err)
-      if (/cancel/i.test(message)) return 'cancelled'
+      // In plain words: a rejection from main crosses invoke as "Error invoking remote method …: Error: <reason>".
+      const message = helperErrorText(err)
+      // A Stop, at whichever stage (main's CancelledError, the helper's own cancel): exactly its word, so a failure that merely mentions cancelling is still said.
+      if (message === 'Cancelled') return 'cancelled'
       // The model went from disk since it was asked: ask again, and its sized press comes back (as transcribeAsset does).
       if (message.includes(SPEECH_MODEL_NOT_DOWNLOADED)) {
         set((s) => {
