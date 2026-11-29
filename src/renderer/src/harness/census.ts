@@ -189,6 +189,21 @@ type FoldoutHome = keyof typeof FOLDOUT_FACES
  */
 export const FOLDOUT_NOTHING_YET = '[data-foldout-empty], [data-best-empty]'
 /**
+ * The URL tile's controls that are a LINK's only (IngestPanel marks each:
+ * the box and its buttons, the kinds, Just a part of it, Get transcript…).
+ * With the person's own video as the tile's source none of them is drawn, so
+ * what they say is not there for a file's state to add to, and the
+ * empty-project count leaves them out for the rows of a file's recipe
+ * (`fileIsSource`). The same reason as FOLDOUT_NOTHING_YET, one home over.
+ *
+ * Found on the page, 2026-11-29: the empty tile shows "Get transcript", a file
+ * with no speech model shows "Get the speech model · 464 MB" in its place, and
+ * the row ("Get", a part) was read absent: one "Get" before, one after.
+ */
+export const LINK_ONLY = '[data-link-only]'
+/** A recipe whose state has the person's own video as the URL tile's source: every one is named 'file-…', and each starts from `fileChosen()`. */
+export const fileIsSource = (need: string): boolean => need.startsWith('file-')
+/**
  * The OUTPUT and EXPORT strips under the Shelf (step 7), each a home in
  * two faces, as the tray is: open (`output`, `export`) — the body, the settings
  * themselves — and closed (`outputbar`, `exportbar`) — the header row, and what
@@ -3648,11 +3663,15 @@ export async function runCensus(options: CensusOptions = {}): Promise<CensusResu
           const count = screen(homeRoots(home))
           // A fold-out home's lines for nothing yet are replaced by any state's face: not counted (FOLDOUT_NOTHING_YET).
           const gone = home in FOLDOUT_FACES ? screen(homeRoots(home).flatMap((root) => [...root.querySelectorAll(FOLDOUT_NOTHING_YET)])) : null
+          // A link's own controls are not drawn with a file as the source: not counted for a file's rows (LINK_ONLY).
+          const linkOnly = screen(homeRoots(home).flatMap((root) => [...root.querySelectorAll(LINK_ONLY)]))
           for (const row of needBase.filter((r) => r.home === home)) {
             const was = base.get(row) ?? { own: 0, other: 0 }
+            const replaced = (part: boolean): number =>
+              (gone ? gone(row, part).shown : 0) + (fileIsSource(row.needs) ? linkOnly(row, part).shown : 0)
             base.set(row, {
-              own: Math.max(was.own, count(row, Boolean(row.part)).shown - (gone ? gone(row, Boolean(row.part)).shown : 0)),
-              other: Math.max(was.other, count(row, !row.part).shown - (gone ? gone(row, !row.part).shown : 0))
+              own: Math.max(was.own, count(row, Boolean(row.part)).shown - replaced(Boolean(row.part))),
+              other: Math.max(was.other, count(row, !row.part).shown - replaced(!row.part))
             })
           }
         }

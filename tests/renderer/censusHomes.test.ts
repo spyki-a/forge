@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
-import { FOLDOUT_NOTHING_YET, HOMES, TOOL_HOMES, toolHomeOf } from '../../src/renderer/src/harness/census'
+import { FOLDOUT_NOTHING_YET, HOMES, LINK_ONLY, TOOL_HOMES, fileIsSource, toolHomeOf } from '../../src/renderer/src/harness/census'
 
 /**
  * The UI census's Shelf homes (src/renderer/src/harness/census.ts, docs/WINDOW.md
@@ -115,7 +115,70 @@ describe('the census’s empty-project count of a fold-out home', () => {
     const census = src('harness', 'census.ts')
     const gone = [...census.matchAll(/const gone = home in FOLDOUT_FACES \? screen\(homeRoots\(home\)\.flatMap\(\(root\) => \[\.\.\.root\.querySelectorAll\(FOLDOUT_NOTHING_YET\)\]\)\) : null/g)]
     expect(gone).toHaveLength(1)
-    expect([...census.matchAll(/count\(row, Boolean\(row\.part\)\)\.shown - \(gone \? gone\(row, Boolean\(row\.part\)\)\.shown : 0\)/g)]).toHaveLength(1)
-    expect([...census.matchAll(/count\(row, !row\.part\)\.shown - \(gone \? gone\(row, !row\.part\)\.shown : 0\)/g)]).toHaveLength(1)
+    // Through `replaced`, which adds the two kinds of thing a state takes away (the other is LINK_ONLY, below).
+    expect([...census.matchAll(/\(gone \? gone\(row, part\)\.shown : 0\) \+ /g)]).toHaveLength(1)
+    expect([...census.matchAll(/count\(row, Boolean\(row\.part\)\)\.shown - replaced\(Boolean\(row\.part\)\)/g)]).toHaveLength(1)
+    expect([...census.matchAll(/count\(row, !row\.part\)\.shown - replaced\(!row\.part\)/g)]).toHaveLength(1)
+  })
+})
+
+/*
+ * The URL tile's controls that only a LINK draws are left out of the
+ * empty-project count for the rows of a file's recipe (census.ts LINK_ONLY,
+ * fileIsSource): with the person's own video as the source they are not
+ * drawn, so what they say is not there to add to. Found on the page,
+ * 2026-11-29: "Get transcript" before, "Get the speech model · 464 MB" after,
+ * and the press's row ("Get", a part) was read absent. The page's census
+ * proves the count; tests/renderer/tileFilePanel.test.tsx holds the marks to
+ * the tile (none of them drawn for a file); this holds the subtraction to the
+ * loop and the rule for which rows it is for.
+ */
+describe('the census’s empty-project count for a file as the URL tile’s source', () => {
+  const src = (...parts: string[]): string => readFileSync(resolve(__dirname, '..', '..', 'src', 'renderer', 'src', ...parts), 'utf8')
+  const rows = JSON.parse(readFileSync(resolve(__dirname, '../fixtures/ui-census.json'), 'utf8')) as { label: string; home: string; needs: string }[]
+
+  it('is for a file’s recipes only: the row it was found on, and no link’s', () => {
+    expect(LINK_ONLY).toBe('[data-link-only]')
+    expect(fileIsSource('file-speech-press')).toBe(true)
+    expect(fileIsSource('link-best-count-custom-wide')).toBe(false)
+    expect(fileIsSource('none')).toBe(false)
+    expect(fileIsSource('profile-file-x')).toBe(false)
+    // The row that was read absent is one of a file's.
+    const press = rows.filter((row) => row.label === 'Get' && row.home === 'url')
+    expect(press.length).toBeGreaterThan(0)
+    expect(press.every((row) => fileIsSource(row.needs))).toBe(true)
+  })
+
+  it('every recipe named as a file’s chooses a file first, directly or through another of them', () => {
+    const census = src('harness', 'census.ts')
+    const recipes = [...census.matchAll(/^ {2}'(file-[a-z-]+)': async \((?:env)?\) =>(?: \{\n([\s\S]*?)\n {2}\}| ([^\n]+)),$/gm)]
+    expect(recipes.length).toBeGreaterThanOrEqual(16)
+    const body = new Map(recipes.map((m) => [m[1], m[2] ?? m[3]]))
+    // Each `fileRecipe-like` helper the bodies start from, read from the source rather than listed here.
+    const helpers = [...census.matchAll(/^(?:async )?function (\w+)\([^)]*\)[^{]*\{\n([\s\S]*?)\n\}/gm)]
+    const choosing = new Set(['fileChosen'])
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const [, name, text] of helpers) {
+        if (!choosing.has(name) && [...choosing].some((c) => text.includes(`${c}(`))) {
+          choosing.add(name)
+          grew = true
+        }
+      }
+    }
+    const chooses = (name: string, seen: string[] = []): boolean => {
+      const text = body.get(name)
+      if (text === undefined || seen.includes(name)) return false
+      if ([...choosing].some((c) => text.includes(`${c}(`))) return true
+      const through = /RECIPES\['(file-[a-z-]+)'\]/.exec(text)
+      return through !== null && chooses(through[1], [...seen, name])
+    }
+    expect([...body.keys()].filter((name) => !chooses(name))).toEqual([])
+  })
+
+  it('takes a link’s own controls out of both counts, for those rows only', () => {
+    const census = src('harness', 'census.ts')
+    expect([...census.matchAll(/const linkOnly = screen\(homeRoots\(home\)\.flatMap\(\(root\) => \[\.\.\.root\.querySelectorAll\(LINK_ONLY\)\]\)\)/g)]).toHaveLength(1)
+    expect([...census.matchAll(/ \+ \(fileIsSource\(row\.needs\) \? linkOnly\(row, part\)\.shown : 0\)/g)]).toHaveLength(1)
   })
 })

@@ -378,6 +378,7 @@ export function GetTranscriptButton(): ReactNode {
   return (
     <button
       type="button"
+      data-link-only=""
       onClick={() => void fetchWords()}
       disabled={!link || fetching || listening}
       title={source?.bySpeechModel && source.transcript ? GET_TRANSCRIPT_OVER_HEARD_TITLE : GET_TRANSCRIPT_TITLE}

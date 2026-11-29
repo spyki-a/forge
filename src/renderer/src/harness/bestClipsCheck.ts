@@ -762,6 +762,12 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
   await run(CLIP_IT_CASE_NAMES[7], async (failures) => {
     fresh()
     editor().setReframeHelper('missing')
+    // Case 6 left the panel on its Transcript tab (Clip download is there); the cards are in the Clips tab.
+    // Found on the page, 2026-11-29: this case stopped at "expected the fold-out panel's Clips tab, found 0".
+    editor().openFoldout('clips')
+    // And case 3 left card 3 with a download that never lands here (nothing collects it), so it has no Clip it:
+    // this case starts from no records ("stopped: no card 3’s Clip it on screen", the same day).
+    useEditor.setState({ bestClipsClipped: {} })
     await frames()
     await unfold('best-size')
     click(section().querySelector('button[data-best-size="1:1"]'), 'the 1:1 size')

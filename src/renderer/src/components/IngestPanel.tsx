@@ -143,7 +143,7 @@ export function KindsRow(): ReactNode {
   const Chevron = open ? ChevronUp : ChevronDown
 
   return (
-    <div data-fold-down={list} data-open={open} onKeyDown={foldDownKeyDown(open, fold)} className="mt-2.5 flex flex-wrap items-center gap-1.5">
+    <div data-fold-down={list} data-open={open} data-link-only="" onKeyDown={foldDownKeyDown(open, fold)} className="mt-2.5 flex flex-wrap items-center gap-1.5">
       {WANTS.map((want) => {
         const on = ingest.kind === want.id
         return (
@@ -290,7 +290,7 @@ export function LinkBox(): ReactNode {
 
   return (
     // Wraps only when the box would be squeezed under 5.5rem: the button then goes under it.
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-link-only="" className="flex flex-wrap items-center gap-2">
       <input
         value={ingest.url}
         onChange={(e) => setIngest({ url: e.target.value })}
@@ -404,6 +404,13 @@ export function IngestPanel(): ReactNode {
 
   return (
     <div data-url-tile="" className="px-3 py-2.5">
+      {/*
+       * Everything drawn only for a LINK carries `data-link-only` (the box and
+       * its buttons, the link's problem, the kinds, Just a part of it and its
+       * range, Get transcript, the yt-dlp note): with the person's own video as
+       * the source none of it is drawn, and the census leaves it out of what a
+       * file's state is counted against (harness/census.ts LINK_ONLY).
+       */}
       {/* ------------------------------------------------- link, or your own video */}
       {file ? <SourceFileBox /> : <LinkBox />}
 
@@ -415,7 +422,7 @@ export function IngestPanel(): ReactNode {
        * "nothing happened" would be a terrible way to learn that.
        */}
       {!file && problem && problem !== 'empty' && (
-        <p className="mt-1.5 text-[10.5px] leading-snug text-amber-800">
+        <p data-link-only="" className="mt-1.5 text-[10.5px] leading-snug text-amber-800">
           {LINK_PROBLEM_TEXT[problem]}
         </p>
       )}
@@ -425,7 +432,7 @@ export function IngestPanel(): ReactNode {
 
       {/* ------------------------------------------------- Just a part of it */}
       {!file && !words && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <div data-link-only="" className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             data-just-a-part=""
@@ -441,7 +448,7 @@ export function IngestPanel(): ReactNode {
 
       {/* ----------------------------------------------------------- range */}
       {!file && !words && ingest.useRange && (
-        <div className="mt-2 rounded border border-ink-800 bg-ink-950/60 px-2.5 py-2">
+        <div data-link-only="" className="mt-2 rounded border border-ink-800 bg-ink-950/60 px-2.5 py-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <MarkField
               label="From"
@@ -512,7 +519,7 @@ export function IngestPanel(): ReactNode {
       )}
 
       {!file && tool && !tool.ready && (
-        <p className="mt-2 text-[10.5px] leading-snug text-ink-600">
+        <p data-link-only="" className="mt-2 text-[10.5px] leading-snug text-ink-600">
           The first download fetches yt-dlp (about 30MB). After that it is instant.
         </p>
       )}

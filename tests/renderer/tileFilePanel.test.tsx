@@ -176,6 +176,33 @@ describe('the tile with your own video as its source (design 6)', () => {
     expect(tile).not.toContain('data-source-file')
     expect(tile).toContain('Get transcript')
   })
+
+  /*
+   * What only a LINK draws carries `data-link-only`, and the page's census
+   * leaves it out of what a file's state is counted against (harness/census.ts
+   * LINK_ONLY). Found on the page, 2026-11-29: the empty tile shows "Get
+   * transcript", a file with no speech model shows "Get the speech model" in
+   * its place, and that press's row ("Get", a part) was read absent. The rule
+   * the census leans on is the second half here: with a file, NOTHING marked
+   * is drawn.
+   */
+  it('marks what only a link draws (the box, the kinds, Just a part of it and its range, Get transcript), and draws none of it for a file', () => {
+    const marked = (tile: string): string[] => [...tile.matchAll(/<\w+(?=[^>]*\sdata-link-only="")[^>]*>/g)].map((m) => m[0])
+    state().setIngest({ url: 'https://example.com/watch?v=made-up', useRange: true })
+    const tile = html(IngestPanel)
+    // Get transcript's own button is one of them: the label the census tripped on.
+    expect(tile).toMatch(/<button(?=[^>]*\sdata-link-only="")[^>]*>(?:(?!<\/button>)[\s\S])*Get transcript<\/button>/)
+    // The box's row, the kinds' row, Just a part of it's row and the range's box: each root is marked.
+    expect(hosts(createElement(LinkBox))[0].props['data-link-only']).toBe('')
+    expect(marked(tile).some((tag) => tag.includes('data-fold-down='))).toBe(true)
+    const part = tile.indexOf('data-just-a-part=""')
+    expect(part).toBeGreaterThan(-1)
+    expect(tile.lastIndexOf('data-link-only=""', part)).toBeGreaterThan(tile.lastIndexOf('data-fold-down=', part))
+    expect(marked(tile).length).toBeGreaterThanOrEqual(5)
+
+    fileSource(false)
+    expect(marked(html(IngestPanel))).toEqual([])
+  })
 })
 
 describe('Transcribe with Whisper (design 7), gated as every transcription is', () => {
