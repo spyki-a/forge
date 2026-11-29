@@ -974,7 +974,9 @@ export function OutputStrip(): ReactNode {
                   It shows for a plain style on a Hindi or Telugu track too
                   (docs/CLIPS.md §16.66 (a)), so the cost is against burning
                   them in, not against a plain style, and the third sentence
-                  says why such a track is drawn.
+                  says why such a track is drawn. It shows for any track with
+                  looks in turn as well (captionRoute sends such a track to the
+                  canvas whole), where the first two sentences hold as written.
                 */}
                 These captions are drawn rather than burned in. They are painted once
                 before the export and composited in the same pass, so it costs a little

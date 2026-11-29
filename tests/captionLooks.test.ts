@@ -137,6 +137,9 @@ describe('the looks of a set, from the style', () => {
     for (const family of LOOK_FAMILIES) expect(Object.keys(FAMILY_WIDTH), family).toContain(family)
   })
 
+  /** The widths measured 2026-11-29 in Chromium's canvas (the brief's M4), as read: 79 families. */
+  const M4_WIDTHS: Record<string, number> = {"Teko":0.81,"Chalcker":0.83,"Emoria Brush":0.84,"Bebas Neue":0.84,"Bangers":0.9,"Staatliches":0.95,"Squada One":0.96,"Koulen":0.98,"Anton":1,"Oswald":1.05,"Impact":1.08,"Kids Rainy":1.11,"Cinbrows":1.11,"Super Bouncer":1.14,"Passion One":1.15,"Super Stamped":1.22,"Changa One":1.23,"League Spartan":1.24,"Bricolage Grotesque":1.24,"Taste Bread":1.27,"Lilita One":1.28,"Impact Label SWL":1.31,"Impact Label SWL Reversed":1.31,"Secular One":1.34,"Syne":1.35,"Trebuchet MS":1.36,"Righteous":1.37,"Kanit":1.37,"Rubik":1.38,"Playfair Display":1.38,"Fugaz One":1.38,"Faster Break":1.38,"Anak Cakep":1.38,"Paytone One":1.4,"Fredoka":1.4,"Courier New":1.41,"Abril Fatface":1.41,"Poppins":1.44,"Yeseva One":1.46,"Titan One":1.46,"Cinzel":1.46,"Brew Today":1.46,"Permanent Marker":1.47,"Russo One":1.48,"Taste Bread HD":1.49,"Tahoma":1.49,"Bungee Inline":1.49,"Bungee":1.49,"Rubik Wet Paint":1.5,"Rubik Glitch":1.5,"Fruity Kiwi":1.51,"Dunker":1.51,"Brew Today HW":1.52,"Black Ops One":1.52,"Shrikhand":1.53,"Salted Fries":1.53,"Montserrat":1.53,"Loop Line":1.54,"Comic Sans MS":1.55,"Matcha Mint":1.56,"Prata":1.59,"Rowdies":1.6,"Georgia":1.63,"Verdana":1.66,"Snasm Lt":1.66,"Snasm Lt It":1.66,"Arial":1.66,"Alfa Slab One":1.66,"Pacifico":1.69,"ERFNeot":1.72,"Bungee Shade":1.72,"Unbounded":1.77,"Robocode":1.78,"Gridbox":1.83,"Dela Gothic One":1.89,"Mooligat Demo":1.91,"Blize":1.91,"First Encounter":2.07,"Blade Knight":2.66}
+
   /*
    * THE GUARANTEE of sizing to fit (looks.ts lookSize), over the four presets with every family of the width
    * table as the style's own: (a) look k's line in its own face is never wider than wide_k times look 1's line
@@ -151,7 +154,10 @@ describe('the looks of a set, from the style', () => {
       return w
     }
     const families = Object.keys(FAMILY_WIDTH)
-    expect(families.length).toBe(79)
+    // Membership, not the table's size: every family measured 2026-11-29 (M4) is in it at its reading, so a
+    // family measured later and added is no failure.
+    for (const [family, width] of Object.entries(M4_WIDTHS)) expect(FAMILY_WIDTH[family], family).toBe(width)
+    expect(families.length).toBeGreaterThanOrEqual(Object.keys(M4_WIDTHS).length)
     let checked = 0
     for (const preset of CAPTION_STYLES) {
       for (const family of families) {

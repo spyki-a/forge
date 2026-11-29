@@ -388,7 +388,13 @@ describe('caption looks in turn, burned through the real export path', () => {
    * 0.78 of look 3, look 3 0.91 of look 1); the canvas stand-ins, gradient
    * and plain alike, 89, 63 and 80 (0.79 and 0.90). So "look 2 under 0.9 of
    * look 3" and "look 3 under 0.98 of look 1" clear by about a tenth and
-   * seven hundredths, with room for the Windows build's fallback face.
+   * seven hundredths, with room for the Windows build's fallback face. Why
+   * that room holds: the reader counts only fill-coloured pixels (yellow,
+   * white, red), never the black outline, and every line is the same "GO UP
+   * ON", so where one face draws every look (the no-fonts route, whatever
+   * face that build falls back to) ink height goes with font size: 60/84 =
+   * 0.71 and 77/84 = 0.92, against the limits 0.9 and 0.98, about 6 and 3.5
+   * rows at 540x960, more than the one row rounding can lose.
    */
   for (const route of ['libass-no-fonts', 'canvas', 'canvas-plain'] as const) {
     it(`${route}: look 2's ink is the shortest, look 3's between it and look 1's`, async () => {

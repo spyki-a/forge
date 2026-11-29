@@ -140,7 +140,10 @@ function nextFamily(family: string): string {
  * drawn in the Noto face whatever the family, never grows and never wraps
  * more than look 1's). Rounded as worked by hand: the product is cut to six
  * decimals before rounding, so the float's last bit never decides a point of
- * size; then resolveStyle's floor.
+ * size; then resolveStyle's floor. The floor wins over "never wider": a
+ * style at 8 in a narrow face gives a look of 8 where the rule asks less (no
+ * preset comes near it: the smallest look over every family of the table is
+ * about 32), and "never larger" still holds there.
  */
 export function lookSize(style: CaptionStyle, family: string, change: { wide: number; most: number }): number {
   const by = Math.min((change.wide * familyWidth(style.fontFamily)) / familyWidth(family), change.most)
@@ -185,7 +188,8 @@ export function lookStyles(style: CaptionStyle, looks: unknown): CaptionStyle[] 
 /**
  * THE reader of the setting: the looks a project's captions take, from its
  * resolved style. Every route calls this, and no route reads `looks` any
- * other way.
+ * other way; the router (graphics/fromTimeline.ts captionRoute) asks
+ * isCaptionLooks only to pick the route.
  */
 export function captionLookStyles(captions: { looks?: unknown } | null | undefined, style: CaptionStyle): CaptionStyle[] {
   return lookStyles(style, captions?.looks)
