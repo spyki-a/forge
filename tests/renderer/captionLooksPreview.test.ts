@@ -75,8 +75,8 @@ describe('the preview draws each line in its look, as the export does', () => {
     const set = plainOutputs(CASES[0], { looks: 'smart3' }, { lineNumbers: true })
     expect(set.preview.map((p) => p.frame)).toEqual(plain.preview.map((p) => p.frame))
     const fonts = new Set(set.preview.map((p) => p.spec.font))
-    expect(fonts).toEqual(new Set(['Anton', 'Montserrat', 'Bebas Neue']))
-    for (const p of set.preview) expect(p.spec.font).toBe(['Anton', 'Montserrat', 'Bebas Neue'][lookIndexOf(p.lineNumber!, 3)])
+    expect(fonts).toEqual(new Set(['Anton', 'Paytone One', 'Bebas Neue']))
+    for (const p of set.preview) expect(p.spec.font).toBe(['Anton', 'Paytone One', 'Bebas Neue'][lookIndexOf(p.lineNumber!, 3)])
   })
 })
 
@@ -87,8 +87,8 @@ describe("captionFaces lists every look's face", () => {
   })
 
   it("Smart 2 and Smart 3: each look's family, once", () => {
-    expect(captionFaces(looksProject(CASES[0], { looks: 'smart2' }))).toEqual(['Anton', 'Montserrat'])
-    expect(captionFaces(looksProject(CASES[0], { looks: 'smart3' }))).toEqual(['Anton', 'Montserrat', 'Bebas Neue'])
+    expect(captionFaces(looksProject(CASES[0], { looks: 'smart2' }))).toEqual(['Anton', 'Paytone One'])
+    expect(captionFaces(looksProject(CASES[0], { looks: 'smart3' }))).toEqual(['Anton', 'Paytone One', 'Bebas Neue'])
     expect(captionFaces(looksProject(CASES[0], { looks: 'smart3', enabled: false }))).toEqual([])
   })
 
@@ -176,7 +176,7 @@ describe('the harness check (captionLooksCheck.ts), in node on the real store', 
     // The file's own drawing of each line was read and matched, not only its Style name.
     expect(result.lines.map((l) => l.fileDraws)).toEqual([
       expect.stringMatching(/^Anton 149 &H00FFFFFF\/&H0000D4FF$/),
-      expect.stringMatching(/^Montserrat \d+ /),
+      expect.stringMatching(/^Paytone One \d+ /),
       expect.stringMatching(/^Bebas Neue \d+ &H00FFFFFF\//)
     ])
     useEditor.setState({ tileFile: null })

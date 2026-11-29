@@ -382,7 +382,7 @@ describe('the faces the Preview’s font effects ensure', () => {
   it('captionFaces with Smart 3 on a Hindi track: every look’s family AND the Devanagari face', () => {
     const project = looksOn(captioned(LATE_HINDI), 'smart3')
     const faces = captionFaces(project)
-    for (const family of ['Anton', 'Montserrat', 'Bebas Neue']) expect(faces).toContain(family)
+    for (const family of ['Anton', 'Paytone One', 'Bebas Neue']) expect(faces).toContain(family)
     expect(faces).toContain(DEVANAGARI)
     expect(faces).not.toContain(TELUGU)
   })

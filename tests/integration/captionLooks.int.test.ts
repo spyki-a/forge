@@ -37,16 +37,19 @@ import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
  *                 look, each event naming its line's), the plan burns it
  *                 (`subtitlesPath`) — twice: with the app's fonts folder
  *                 (assets/fonts: on the owner's Mac it holds Anton,
- *                 Montserrat and Bebas Neue; on CI only the two Noto faces,
+ *                 Paytone One and Bebas Neue; on CI only the two Noto faces,
  *                 git tracks nothing else), and with an EMPTY one, where
- *                 libass finds a family only among the system's fonts. On
- *                 the CI runners none of the three is a system font, so every
- *                 look is drawn in one fallback face there and the size is
- *                 compared with the face held still (the session's rule C:
- *                 never the shape of a face). On the owner's Mac, measured
- *                 2026-11-29, Montserrat IS a system font, so look 2 is drawn
- *                 in it even then (its rows are the same in both runs); look
- *                 2 was still the taller there (65 rows to look 1's 56);
+ *                 libass finds a family only among the system's fonts. None
+ *                 of the three is a system font on the CI runners or on the
+ *                 owner's Mac, so every look is drawn in one fallback face
+ *                 there and the size is compared with the face held still
+ *                 (the session's rule C: never the shape of a face). (Look 2
+ *                 was Montserrat until 2026-11-29, and its rows were the same
+ *                 with and without the fonts folder: not a system Montserrat,
+ *                 as first written here, but Helvetica both times — libass
+ *                 does not find the library's Montserrat file by that name;
+ *                 captions/looks.ts `LOOK_FAMILIES` and
+ *                 captionLookFonts.int.test.ts have the measurement);
  *   canvas bake   the same plus a gradient look (`gradient-sunset`), so
  *                 `captionRoute` sends it to the bake: buildCaptionLayers →
  *                 planBakeOf → main's writeCaptionFrame / writeCaptionList →
@@ -355,8 +358,7 @@ describe('caption looks in turn, burned through the real export path', () => {
 
   /*
    * Look 2 is 1.15× look 1's size. Compared where the face is held still:
-   * libass with no fonts folder (on CI one fallback face for every look; on
-   * the Mac a system Montserrat for look 2, the header says) and the canvas
+   * libass with no fonts folder (one fallback face for every look) and the canvas
    * stand-in (the block's height is layoutText's, from the spec's size). With
    * the app's fonts folder each look is its own face, whose letters differ in
    * height (Bebas Neue at 0.9× drew as tall as Anton on the Mac: 44 rows

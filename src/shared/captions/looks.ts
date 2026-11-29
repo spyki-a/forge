@@ -40,13 +40,23 @@ export function isCaptionLooks(value: unknown): value is CaptionLooks {
 export const LOOK_EVERY = 5
 
 /**
- * The families looks 2 and 3 walk through, in order: the three the presets
- * use today, written out rather than read from CAPTION_STYLES, so a preset
- * added later never changes what looks 2 and 3 are in the owner's existing
- * projects without anyone deciding it. A style whose family is none of them
- * starts at the first.
+ * The families looks 2 and 3 walk through, in order, written out rather than
+ * read from CAPTION_STYLES, so a preset added later never changes what looks
+ * 2 and 3 are in the owner's existing projects without anyone deciding it. A
+ * style whose family is none of them starts at the first.
+ *
+ * Every one of them must be a face BOTH export routes draw, and the libass
+ * route finds a face in the fonts folder only by the family or full name its
+ * file holds (its name table), never by the file's name. So the middle one is
+ * NOT Montserrat, the Clean preset's family: measured 2026-11-29 on the Mac,
+ * libass's own log says `fontselect: (Montserrat, 400, 0) ->
+ * /System/Library/Fonts/Helvetica.ttc`, because the library's
+ * Montserrat-ExtraBold.ttf names itself "Montserrat Thin" — the preview and
+ * the canvas bake drew Montserrat while the libass export drew Helvetica.
+ * Anton, Paytone One and Bebas Neue are each found by name
+ * (tests/integration/captionLookFonts.int.test.ts reads the same log).
  */
-export const LOOK_FAMILIES: readonly string[] = ['Anton', 'Montserrat', 'Bebas Neue']
+export const LOOK_FAMILIES: readonly string[] = ['Anton', 'Paytone One', 'Bebas Neue']
 
 /**
  * What looks 2 and 3 change from the project's style, and nothing else: the

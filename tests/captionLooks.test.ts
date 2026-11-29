@@ -83,15 +83,15 @@ describe('the looks of a set, from the style', () => {
 
   /*
    * The table, worked by hand from LOOK_CHANGES for each preset:
-   * the next family after the style's in Anton, Montserrat, Bebas Neue; 1.15× and 0.9× the size, rounded by hand (90 × 1.15 = 103.5 → 104, not the float's 103);
+   * the next family after the style's in Anton, Paytone One, Bebas Neue (a style in none of them, as Clean's Montserrat, starts at the first); 1.15× and 0.9× the size, rounded by hand (90 × 1.15 = 103.5 → 104, not the float's 103);
    * look 2 the colours swapped (#FFD400 for the spoken word when both are one colour); look 3 white with
    * #FF4D2E spoken (#35C2FF when the style's own spoken colour is #FF4D2E).
    */
   const TABLE: Record<string, [string, number, string, string][]> = {
-    pop: [['Anton', 84, '#FFFFFF', '#FFD400'], ['Montserrat', 97, '#FFD400', '#FFFFFF'], ['Bebas Neue', 76, '#FFFFFF', '#FF4D2E']],
-    kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Montserrat', 104, '#FFD400', '#FFFFFF'], ['Bebas Neue', 81, '#FFFFFF', '#FF4D2E']],
-    clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Bebas Neue', 71, '#FFFFFF', '#FFD400'], ['Anton', 56, '#FFFFFF', '#FF4D2E']],
-    'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 127, '#FF4D2E', '#FFFFFF'], ['Montserrat', 99, '#FFFFFF', '#35C2FF']]
+    pop: [['Anton', 84, '#FFFFFF', '#FFD400'], ['Paytone One', 97, '#FFD400', '#FFFFFF'], ['Bebas Neue', 76, '#FFFFFF', '#FF4D2E']],
+    kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Paytone One', 104, '#FFD400', '#FFFFFF'], ['Bebas Neue', 81, '#FFFFFF', '#FF4D2E']],
+    clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Anton', 71, '#FFFFFF', '#FFD400'], ['Paytone One', 56, '#FFFFFF', '#FF4D2E']],
+    'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 127, '#FF4D2E', '#FFFFFF'], ['Paytone One', 99, '#FFFFFF', '#35C2FF']]
   }
   for (const [id, rows] of Object.entries(TABLE)) {
     it(`${id}: each look's family, size and colours`, () => {
@@ -101,9 +101,9 @@ describe('the looks of a set, from the style', () => {
   }
 
   it('walks the three families written in looks.ts, in order; a family that is none of them starts at the first', () => {
-    expect(LOOK_FAMILIES).toEqual(['Anton', 'Montserrat', 'Bebas Neue'])
+    expect(LOOK_FAMILIES).toEqual(['Anton', 'Paytone One', 'Bebas Neue'])
     const looks = lookStyles(resolveStyle('clean', { fontFamily: 'Georgia' }), 'smart3')
-    expect(looks.map((l) => l.fontFamily)).toEqual(['Georgia', 'Anton', 'Montserrat'])
+    expect(looks.map((l) => l.fontFamily)).toEqual(['Georgia', 'Anton', 'Paytone One'])
   })
 
   it('one colour twice: the spoken word takes #FFD400 on look 2, or #FFFFFF when the words are #FFD400', () => {
