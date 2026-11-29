@@ -183,6 +183,8 @@ export function cardDownloadsIn(records: Readonly<Record<string, CardClipRecord>
 
 export const CLIP_IT_CARD = 'Clip it'
 export const CLIP_IT_CARD_TITLE = 'Download just this stretch and put it on the timeline, with its words and the link’s credit'
+/** A card of the person's own video (the clip maker's lane 2, design 9): nothing is downloaded, and there is no link to credit. */
+export const CLIP_IT_CARD_FILE_TITLE = 'Put just this stretch of your video on the timeline, with its words — nothing is downloaded'
 export const QUESTION_HEAD = 'This project already has clips on its timeline.'
 /** The question's first answer, for the size chosen: "Start a new 9:16 project for this clip". */
 export const startNewProject = (size: AspectKey): string => `Start a new ${size} project for this clip`
@@ -255,6 +257,10 @@ export const STEP_LABEL: Readonly<Record<CardStepName, string>> = {
 export const STEP_TEXT = {
   downloading: 'downloading this stretch…',
   landed: 'on the timeline.',
+  /** A card of the person's own video: the download step, which has nothing to fetch (design 9). */
+  notNeeded: 'not needed: placed from your own video.',
+  /** A card of the person's own video whose stretch could not be placed from the file. */
+  placeFailed: 'the stretch is not in your video, so nothing was placed.',
   otherProject: 'it finished under another project, so it was not placed there.',
   downloadFailed: 'the download did not finish.',
   notLanded: 'skipped: the clip did not land.',

@@ -5900,13 +5900,14 @@
     "note": "Reads the transcript Get transcript fetched; downloads nothing. Greyed until there are words, and while one runs."
   },
   {
-    "label": "Find the stretches of this video most worth posting, from its captions — nothing is downloaded",
+    "label": "Find the stretches of this video most worth posting, from its words — nothing is downloaded",
     "match": "title",
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 95,
-    "newHome": "Shelf tile URL"
+    "line": 98,
+    "newHome": "Shelf tile URL",
+    "note": "Since the clip maker's lane 2 (piece 2) \"from its words\": Analyse reads a link's captions or your own video's words."
   },
   {
     "label": "Best clips reads the video’s captions: press Get transcript first.",
@@ -6437,12 +6438,12 @@
     "note": "The Clips toggle's tooltip."
   },
   {
-    "label": "No clips yet. Paste a video link in the URL tile to find its best clips.",
+    "label": "No clips yet. Paste a video link, or Choose your own video, in the URL tile to find its best clips.",
     "match": "text",
     "home": "foldclips",
     "needs": "none",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 251,
+    "line": 256,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The Clips tab with no link in the box: how a window starts."
   },
@@ -10779,7 +10780,7 @@
     "note": "The bar's second tab. Counted on the Clips face, where nothing else says Transcript."
   },
   {
-    "label": "The best clips found in the link",
+    "label": "The best clips found in the link or your video",
     "match": "title",
     "home": "foldclips",
     "needs": "none",
@@ -10788,7 +10789,7 @@
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), between the tool strip and the picture, the Clips tab's tooltip"
   },
   {
-    "label": "The words of the link, or of the selected clip",
+    "label": "The words of the link or your video, or of the selected clip",
     "match": "title",
     "home": "foldclips",
     "needs": "none",
@@ -10948,5 +10949,362 @@
     "line": 66,
     "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), over the rows of the selected clip's transcript (TranscriptPanel.tsx)",
     "note": "A graphic selected: the tab shows the words of the footage clip under it (shared/wordsClip.ts, the user's word of 2026-11-27), and this line says whose they are. The recipe selects a lower third over the census video."
+  },
+  {
+    "label": "Choose",
+    "match": "text",
+    "home": "url",
+    "needs": "none",
+    "file": "src/renderer/src/components/IngestPanel.tsx",
+    "line": 79,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The quiet button beside Download (the sketch's \"url / upload\" box with Choose and Download, 2026-11-27): the app's own file picker for ONE video or sound file, imported into the project and made the tile's source."
+  },
+  {
+    "label": "Choose a video or sound file of your own to clip instead of a link — it is added to this project",
+    "match": "title",
+    "home": "url",
+    "needs": "none",
+    "file": "src/renderer/src/components/IngestPanel.tsx",
+    "line": 80,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Choose's tooltip."
+  },
+  {
+    "label": "Your video",
+    "match": "text",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/IngestPanel.tsx",
+    "line": 82,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The box while your own video is the source: this label and the file's name (data, not rowed), read-only."
+  },
+  {
+    "label": "Paste a link instead — your video stays in the project",
+    "match": "title",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/IngestPanel.tsx",
+    "line": 83,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The small button back to a link, beside the file's name (an icon: its title and its name are this)."
+  },
+  {
+    "label": "Transcribe with Whisper",
+    "match": "text",
+    "home": "url",
+    "needs": "file-source",
+    "count": 2,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 76,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The owner's word (2026-11-27). Count 2 here: the button in Get transcript's row, and the status line under it that says it needs the AI helper (the page's own helper fails), beside the pointer to Settings."
+  },
+  {
+    "label": "needs the AI helper — install it in Settings",
+    "match": "title",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 93,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Transcribe with Whisper's title while greyed for want of the AI helper (transcribeWhy, as every Transcribe)."
+  },
+  {
+    "label": "needs the AI helper",
+    "match": "text",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 95,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The pointer (HelperPointer) on Whisper's status line: it opens Settings at the AI helper row."
+  },
+  {
+    "label": "install it in Settings",
+    "match": "title",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 97,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The pointer's title on Whisper's status line."
+  },
+  {
+    "label": "Best clips reads your video’s words: press Transcribe with Whisper first.",
+    "match": "text",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/shared/bestclips/session.ts",
+    "line": 73,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Best clips' pointer while your own video has no words yet."
+  },
+  {
+    "label": "No clips yet. Press Transcribe with Whisper in the URL tile, then Analyse.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 260,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The Clips tab while your own video has no words yet."
+  },
+  {
+    "label": "Your video has no words yet. Press Transcribe with Whisper in the URL tile.",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/Foldout.tsx",
+    "line": 57,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "The Transcript tab asked for the URL tile's words while your own video has none yet, no clip selected."
+  },
+  {
+    "label": "needs the speech model",
+    "match": "title",
+    "home": "url",
+    "needs": "file-no-model",
+    "file": "src/shared/asr/speechModel.ts",
+    "line": 128,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Transcribe with Whisper's title while the speech model is not on this computer."
+  },
+  {
+    "label": "needs the speech model",
+    "match": "text",
+    "home": "url",
+    "needs": "file-speech-press",
+    "file": "src/shared/asr/speechModel.ts",
+    "line": 128,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The speech model's own sized press under Whisper's row (SpeechModelPress inline): \"Transcribe needs the speech model\" and its Get button. Nothing downloads but that press."
+  },
+  {
+    "label": "Get",
+    "match": "text",
+    "home": "url",
+    "needs": "file-speech-press",
+    "part": true,
+    "file": "src/shared/asr/speechModel.ts",
+    "line": 172,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The press's button, \"Get the speech model · 464 MB\" (its first word: the size is the model's)."
+  },
+  {
+    "label": "the AI helper is starting",
+    "match": "title",
+    "home": "url",
+    "needs": "file-starting",
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 103,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Transcribe with Whisper's title before the AI helper has answered."
+  },
+  {
+    "label": "the AI helper is starting",
+    "match": "text",
+    "home": "url",
+    "needs": "file-starting-line",
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 103,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Whisper's status line before the AI helper has answered."
+  },
+  {
+    "label": "Transcribe your video’s sound on this computer with the",
+    "match": "title",
+    "home": "url",
+    "needs": "file-ready",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 78,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Whisper's title when it can be pressed, naming the speech model chosen in Settings (\"… with the small speech model chosen in Settings, …\"): its first static part."
+  },
+  {
+    "label": "speech model chosen in Settings, listening for the project’s Listen for words",
+    "match": "title",
+    "home": "url",
+    "needs": "file-ready",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 78,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The same title's last static part."
+  },
+  {
+    "label": "Your video has no words yet. Transcribe with Whisper to pick a clip from them.",
+    "match": "text",
+    "home": "url",
+    "needs": "file-ready",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 89,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Whisper's status line when it can be pressed and your video has no words yet."
+  },
+  {
+    "label": "Whisper is transcribing your video…",
+    "match": "text",
+    "home": "url",
+    "needs": "file-transcribing",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 84,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "While Whisper runs (the per cent after it is its own text: data)."
+  },
+  {
+    "label": "Stop transcribing",
+    "match": "title",
+    "home": "url",
+    "needs": "file-transcribing",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 85,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The X on the running line: cancels this file's transcription."
+  },
+  {
+    "label": "Whisper could not transcribe your video. Press Transcribe with Whisper to try again.",
+    "match": "text",
+    "home": "url",
+    "needs": "file-failed",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 87,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "After a press that failed (its reason was its own notice); the next press clears it."
+  },
+  {
+    "label": "Transcribe your video again with the",
+    "match": "title",
+    "home": "url",
+    "needs": "file-words",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 81,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "Whisper's title when your video has words already: its first static part."
+  },
+  {
+    "label": "speech model chosen in Settings — the words it has now are replaced",
+    "match": "title",
+    "home": "url",
+    "needs": "file-words",
+    "part": true,
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 81,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The same title's last static part."
+  },
+  {
+    "label": "Transcript",
+    "match": "text",
+    "home": "url",
+    "needs": "file-words",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 64,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The Transcript toggle at the end of Get transcript's row, on your own video's words as on a link's."
+  },
+  {
+    "label": "Show or hide your video’s words, beside the picture",
+    "match": "title",
+    "home": "url",
+    "needs": "file-words",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 67,
+    "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
+    "note": "The toggle's tooltip while your own video is the source."
+  },
+  {
+    "label": "Clip it",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "file-run",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 184,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Your own video's words: the one button in place of Clip download (the card's word), which places the picked stretch of the file with no download."
+  },
+  {
+    "label": "Put just the words you picked of your video on the timeline — nothing is downloaded",
+    "match": "title",
+    "home": "foldtranscript",
+    "needs": "file-run",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 91,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Clip it's tooltip on your own video's words."
+  },
+  {
+    "label": "It is on the timeline.",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "file-clipped",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 93,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "After Clip it on your own video's words: placed at once (a link's says it lands when the download is done)."
+  },
+  {
+    "label": "Add another clip",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "file-clipped",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 196,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "As on a link's words: keeps the rows, clears the run, starts nothing."
+  },
+  {
+    "label": "Keep the transcript and pick another run",
+    "match": "title",
+    "home": "foldtranscript",
+    "needs": "file-clipped",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 59,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Add another clip's tooltip."
+  },
+  {
+    "label": "Your video",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "file-both-words",
+    "file": "src/renderer/src/components/Foldout.tsx",
+    "line": 66,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "The Transcript tab's two-way switch while your own video is the source: it says this where it says \"The link\"."
+  },
+  {
+    "label": "The words of your own video, chosen in the URL tile",
+    "match": "title",
+    "home": "foldtranscript",
+    "needs": "file-both-words",
+    "file": "src/renderer/src/components/Foldout.tsx",
+    "line": 67,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), your own video's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "That side's tooltip."
+  },
+  {
+    "label": "Put just this stretch of your video on the timeline, with its words — nothing is downloaded",
+    "match": "title",
+    "home": "foldclips",
+    "needs": "file-best-clips",
+    "count": 3,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 187,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Clip it on a card of your own video (design 9): no download and no link's credit. Count 3: the three cards of Analyse at 1 min on the talk's words."
+  },
+  {
+    "label": "not needed: placed from your own video.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "file-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 261,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "A file card's download step once Clip it placed its stretch: \"Download not needed: …\"."
   }
 ]

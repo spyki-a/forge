@@ -69,6 +69,8 @@ export const SCORED_BY_LABEL: Readonly<Record<BestClipCard['scoredBy'], string>>
 export const BEST_CLIPS_CANNOT_LISTEN = 'This video has no captions, and Best clips cannot listen to a video yet.'
 /** Before Get transcript has words: Analyse downloads nothing, so it points there. */
 export const BEST_CLIPS_NEEDS_TRANSCRIPT = 'Best clips reads the video’s captions: press Get transcript first.'
+/** The person's own video before it has words: Transcribe with Whisper makes them (the clip maker's lane 2). */
+export const BEST_CLIPS_NEEDS_WHISPER = 'Best clips reads your video’s words: press Transcribe with Whisper first.'
 /** Said while the model or the signals are at work on the link on screen. */
 export const BEST_CLIPS_RUNNING = 'Looking for the best stretches…'
 /** Said while an Analyse runs for another link, or for this link's earlier captions: its answer will not be shown here. */

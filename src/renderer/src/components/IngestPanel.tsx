@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp, DownloadCloud, Loader2, Scissors } from 'lucide-react'
-import { useEditor, wordsShown } from '../store'
+import { ChevronDown, ChevronUp, DownloadCloud, FolderOpen, Link2, Loader2, Scissors } from 'lucide-react'
+import { sourceIsFile, useEditor, wordsShown } from '../store'
 import { QUALITIES, type Quality } from '@shared/ingest/format'
 import { linkProblem, LINK_PROBLEM_TEXT, parseLink } from '@shared/ingest/url'
 import { formatMark, MIN_RANGE_MS, parseMark } from '@shared/ingest/section'
 import type { IngestWant } from '@shared/ingest/args'
-import { GetTranscriptButton, LinkTranscriptStatus, LinkTranscriptToggle } from './tools/LinkTranscript'
+import { GetTranscriptButton, LinkTranscriptStatus, LinkTranscriptToggle, TranscribeWithWhisper } from './tools/LinkTranscript'
+import { helperCan } from '@shared/sidecar/helperCan'
+import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { BestClips } from './tools/BestClips'
 import { foldDownChoices, foldDownKeyDown, type FoldDownChoice } from './ui/FoldDown'
 import { lit } from './ui/lit'
@@ -34,6 +36,14 @@ import { lit } from './ui/lit'
  * is ON is lit the same way (ui/lit.ts), so what is selected is told from
  * what is not at a glance; only a button that acts (Download, Analyse) is the
  * solid accent.
+ *
+ * The SOURCE is a link or the person's own video (the clip maker's lane 2,
+ * piece 2): **Choose**, a quiet button beside Download, imports one video or
+ * sound file into the project and makes it the source (store `tileFile`).
+ * The box then shows the file's name, read-only, with a small button back to
+ * a link (`SourceFileBox`); Download, the kinds row, Just a part of it and
+ * Get transcript are not drawn (there is nothing to download), Transcribe
+ * with Whisper is, and Best clips is drawn as for a link.
  *
  * Get transcript (sheets 25–26, docs/CLIPS.md §3b) was `LinkTranscript`'s: rows
  * of the link's words, a run picked from them, and Clip it — its button
@@ -66,6 +76,19 @@ const GET_TITLE = 'Download and put it on the timeline'
 export const DOWNLOAD = 'Download'
 export const FULL_DOWNLOAD = 'Full download'
 export const FULL_DOWNLOAD_TITLE = 'Download the whole video and put it on the timeline'
+
+/*
+ * The tile's other source (the clip maker's lane 2, piece 2; the user,
+ * 2026-11-27: "add the upolad button too beside the get download wection for
+ * the user video"; the sketch's box "url / upload" with Choose and Download):
+ * the person's own video, chosen from the disk.
+ */
+/** The quiet button beside Download: the app's own file picker for one video or sound file. */
+export const CHOOSE = 'Choose'
+export const CHOOSE_TITLE = 'Choose a video or sound file of your own to clip instead of a link — it is added to this project'
+/** The box while a file is the source: its name, read-only, and the small button back to a link. */
+export const SOURCE_FILE_LABEL = 'Your video'
+export const BACK_TO_LINK_TITLE = 'Paste a link instead — your video stays in the project'
 
 const WANTS: { id: IngestWant; label: string; hint: string }[] = [
   { id: 'video', label: 'Video', hint: 'The picture and its sound' },
@@ -252,6 +275,7 @@ export function LinkBox(): ReactNode {
   const startIngest = useEditor((s) => s.startIngest)
   // The link's words are on screen: the button takes the whole video, and says so — "Full download".
   const words = useEditor((s) => wordsShown(s))
+  const chooseSourceFile = useEditor((s) => s.chooseSourceFile)
   const link = parseLink(ingest.url)
   const problem = linkProblem(ingest.url)
 
@@ -275,19 +299,65 @@ export function LinkBox(): ReactNode {
         autoComplete="off"
         className="min-w-[5.5rem] flex-1 basis-[5.5rem] rounded border border-ink-750 bg-ink-950 px-2 py-1.5 text-[11.5px] text-ink-200 outline-none placeholder:text-ink-600 focus:border-accent-500"
       />
+      {/* The sketch's two buttons, Choose then Download, kept together: when the column is narrow they go under the box as one. */}
+      <div data-source-buttons="" className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          data-choose=""
+          onClick={() => void chooseSourceFile()}
+          title={CHOOSE_TITLE}
+          className="flex shrink-0 items-center gap-1.5 rounded bg-ink-850 px-2.5 py-1.5 text-[11px] text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100"
+        >
+          <FolderOpen size={12} aria-hidden />
+          {CHOOSE}
+        </button>
+        <button
+          onClick={submit}
+          disabled={ingest.busy || !link}
+          title={link ? (words ? FULL_DOWNLOAD_TITLE : GET_TITLE) : LINK_PROBLEM_TEXT[problem ?? 'not-a-link']}
+          data-get={words ? 'full' : 'plain'}
+          className={`flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-[11px] transition-colors disabled:opacity-40 ${
+            words
+              ? 'bg-ink-850 text-ink-300 hover:bg-ink-800 hover:text-ink-100'
+              : 'bg-accent-500 font-medium text-ink-950 hover:bg-accent-400'
+          }`}
+        >
+          {ingest.busy ? <Loader2 size={12} className="animate-spin" /> : <DownloadCloud size={12} />}
+          {words ? FULL_DOWNLOAD : DOWNLOAD}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The box while the person's own video is the tile's source (design 6): the
+ * file's name, read-only, and a small button back to a link. There is nothing
+ * to download, so no Download. No hook but the store's.
+ */
+export function SourceFileBox(): ReactNode {
+  const file = useEditor((s) => s.tileFile)
+  const assets = useEditor((s) => s.project.assets)
+  const leave = useEditor((s) => s.leaveSourceFile)
+  const asset = file ? assets.find((a) => a.id === file.assetId) : undefined
+  if (!asset) return null
+  return (
+    <div data-source-file={asset.id} className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded border border-ink-800 bg-ink-900 px-2 py-1.5 text-[11.5px]">
+        <span className="shrink-0 text-[10.5px] text-ink-500">{SOURCE_FILE_LABEL}</span>
+        <span data-source-name="" className="min-w-0 truncate text-ink-200" title={asset.name}>
+          {asset.name}
+        </span>
+      </div>
       <button
-        onClick={submit}
-        disabled={ingest.busy || !link}
-        title={link ? (words ? FULL_DOWNLOAD_TITLE : GET_TITLE) : LINK_PROBLEM_TEXT[problem ?? 'not-a-link']}
-        data-get={words ? 'full' : 'plain'}
-        className={`flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-[11px] transition-colors disabled:opacity-40 ${
-          words
-            ? 'bg-ink-850 text-ink-300 hover:bg-ink-800 hover:text-ink-100'
-            : 'bg-accent-500 font-medium text-ink-950 hover:bg-accent-400'
-        }`}
+        type="button"
+        data-source-back=""
+        onClick={leave}
+        title={BACK_TO_LINK_TITLE}
+        aria-label={BACK_TO_LINK_TITLE}
+        className="flex size-7 shrink-0 items-center justify-center rounded bg-ink-850 text-ink-400 transition-colors hover:bg-ink-800 hover:text-ink-100"
       >
-        {ingest.busy ? <Loader2 size={12} className="animate-spin" /> : <DownloadCloud size={12} />}
-        {words ? FULL_DOWNLOAD : DOWNLOAD}
+        <Link2 size={13} aria-hidden />
       </button>
     </div>
   )
@@ -300,6 +370,16 @@ export function IngestPanel(): ReactNode {
   const pending = useEditor((s) => s.pendingIngests)
   // The link's words are on screen: the run sets the range, not the fields.
   const words = useEditor((s) => wordsShown(s))
+  // The person's own video is the source: nothing to download, so no kinds, no range, no Get transcript.
+  const file = useEditor((s) => sourceIsFile(s))
+  const canTranscribe = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.transcribe))
+  const speechKnown = useEditor((s) => s.speechModel !== null)
+  const refreshSpeechModel = useEditor((s) => s.refreshSpeechModel)
+
+  // Is the speech model on disk? Asked once a file is the source and the helper can transcribe; never downloads.
+  useEffect(() => {
+    if (file && canTranscribe && !speechKnown) void refreshSpeechModel()
+  }, [file, canTranscribe, speechKnown, refreshSpeechModel])
 
   const [tool, setTool] = useState<{ ready: boolean; reason: string | null } | null>(null)
 
@@ -319,8 +399,8 @@ export function IngestPanel(): ReactNode {
 
   return (
     <div data-url-tile="" className="px-3 py-2.5">
-      {/* ------------------------------------------------------------ link */}
-      <LinkBox />
+      {/* ------------------------------------------------- link, or your own video */}
+      {file ? <SourceFileBox /> : <LinkBox />}
 
       {/*
        * What is wrong with the link, while it is being typed.
@@ -329,17 +409,17 @@ export function IngestPanel(): ReactNode {
        * yt-dlp downloading a whole channel, so these are refused outright, and
        * "nothing happened" would be a terrible way to learn that.
        */}
-      {problem && problem !== 'empty' && (
+      {!file && problem && problem !== 'empty' && (
         <p className="mt-1.5 text-[10.5px] leading-snug text-amber-800">
           {LINK_PROBLEM_TEXT[problem]}
         </p>
       )}
 
       {/* ------------------------------------------------------------ what */}
-      <KindsRow />
+      {!file && <KindsRow />}
 
       {/* ------------------------------------------------- Just a part of it */}
-      {!words && (
+      {!file && !words && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -355,7 +435,7 @@ export function IngestPanel(): ReactNode {
       )}
 
       {/* ----------------------------------------------------------- range */}
-      {!words && ingest.useRange && (
+      {!file && !words && ingest.useRange && (
         <div className="mt-2 rounded border border-ink-800 bg-ink-950/60 px-2.5 py-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <MarkField
@@ -408,6 +488,7 @@ export function IngestPanel(): ReactNode {
       {/* -------------------------------- Get transcript, and the Transcript toggle */}
       <div data-transcript-row="" className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <GetTranscriptButton />
+        <TranscribeWithWhisper />
         <div data-url-toggles="" className="ml-auto flex items-center">
           <LinkTranscriptToggle />
         </div>
@@ -425,7 +506,7 @@ export function IngestPanel(): ReactNode {
         </p>
       )}
 
-      {tool && !tool.ready && (
+      {!file && tool && !tool.ready && (
         <p className="mt-2 text-[10.5px] leading-snug text-ink-600">
           The first download fetches yt-dlp (about 30MB). After that it is instant.
         </p>

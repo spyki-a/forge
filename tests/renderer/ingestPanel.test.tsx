@@ -266,10 +266,11 @@ function pressKey(which: string, key: string): { stopped: boolean; focused: stri
   return seen
 }
 
-/** The link box and Get, as host elements. */
+/** The link box, Choose and Download, as host elements. */
 const linkBox = (): Host[] => hosts(createElement(LinkBox))
+/** The link's Download button: the box's one button that downloads (`data-get`; beside it, since lane 2, the quiet Choose). */
 const getButton = (): Host => {
-  const found = linkBox().filter((h) => h.type === 'button')
+  const found = linkBox().filter((h) => h.type === 'button' && h.props['data-get'] !== undefined)
   expect(found).toHaveLength(1)
   return found[0]
 }

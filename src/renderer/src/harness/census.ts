@@ -22,7 +22,7 @@ import { runFromRows } from '@shared/ingest/wordRun'
 import { cardKey, newCardRecord, STEP_TEXT, withStep } from '@shared/bestclips/cardClip'
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
 import type { Transcript } from '@shared/transcript'
-import { useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
+import { urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
 import { FROM_WORDS_LISTED_NOTE } from '@shared/director/fromWords'
 import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
@@ -1284,6 +1284,44 @@ async function linkFetched(url: string, status: UrlSourceStatus): Promise<Transc
     throw new Error(`census: Get transcript on ${url} came to ${source?.status ?? 'nothing'}, not ${status}`)
   }
   return source.transcript
+}
+
+/**
+ * Choose pressed through the store: the bridge's picker answers with one
+ * "talk recording" (bridge.ts `talkFile`), imported and made the URL tile's
+ * source. The file's id.
+ */
+async function fileChosen(): Promise<string> {
+  await withTimeout(editor().chooseSourceFile(), 30_000, "the bridge's one-file pickMedia")
+  const id = editor().tileFile?.assetId
+  if (!id || !editor().project.assets.some((a) => a.id === id)) throw new Error('census: Choose made no file the URL tile’s source')
+  return id
+}
+
+/** The helper able to transcribe and the small speech model on disk, as the store hears it (nothing is transcribed). */
+function fileCanTranscribe(): void {
+  editor().setHelperStatus(harnessReadyHelper())
+  speechModelIs(true)
+}
+
+/**
+ * The chosen file with words: the harness talk's twelve made-up rows (fetched
+ * from the bridge's link, as `linkWords`) written as the project's transcript
+ * of the file, as Whisper's landing writes one; the box's link cleared again.
+ * Whisper itself through the bridge's stub is `__forgeTileFileCheck`'s.
+ */
+async function fileWords(): Promise<Transcript> {
+  const talk = await linkWords()
+  const id = await fileChosen()
+  const words: Transcript = { ...talk, assetId: id, model: 'harness speech model' }
+  editor().update((p) => ({ ...p, transcripts: { ...p.transcripts, [id]: words } }))
+  return words
+}
+
+/** `fileWords`, answering the file's id. */
+async function fileWordsId(): Promise<string> {
+  const words = await fileWords()
+  return words.assetId
 }
 
 /** The twelve-row talk's transcript, fetched. */
@@ -2856,6 +2894,117 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   'link-failed': async () => {
     await linkAt('failed', 'census: offline')
+    return {}
+  },
+  /*
+   * The person's OWN video as the URL tile's source (the clip maker's lane 2,
+   * piece 2): Choose pressed through the store, the bridge's picker answering
+   * with its one "talk recording" (bridge.ts `talkFile`). The page's own AI
+   * helper fails, so Transcribe with Whisper is greyed with the pointer to
+   * Settings, and Best clips points at Whisper.
+   */
+  'file-source': async () => {
+    await fileChosen()
+    return {}
+  },
+  /* the same, the helper able to transcribe and the speech model not on disk: Whisper greyed, the sized press under it */
+  'file-no-model': async () => {
+    await fileChosen()
+    editor().setHelperStatus(harnessReadyHelper())
+    speechModelIs(false)
+    return {}
+  },
+  /* the same state again, for the press's text under Whisper's row: its title and the press's text are both "needs the speech model" */
+  'file-speech-press': async (env) => RECIPES['file-no-model'](env),
+  /* the same before the AI helper has answered: "the AI helper is starting" */
+  'file-starting': async () => {
+    await fileChosen()
+    editor().setHelperStatus(null)
+    return {}
+  },
+  /* the same state again, for the status line's text (the button's title is the same words) */
+  'file-starting-line': async (env) => RECIPES['file-starting'](env),
+  /* pressable: the helper able to transcribe, the speech model on disk, no words yet */
+  'file-ready': async () => {
+    await fileChosen()
+    fileCanTranscribe()
+    return {}
+  },
+  /* Whisper running, held at 25 % through the store (the stub answers too fast to look at): the running line and Stop */
+  'file-transcribing': async () => {
+    const id = await fileChosen()
+    fileCanTranscribe()
+    useEditor.setState({ transcribing: { [id]: { progress: 0.25 } } })
+    return {}
+  },
+  /* the last press failed: the failure line */
+  'file-failed': async () => {
+    await fileChosen()
+    fileCanTranscribe()
+    useEditor.setState((s) => (s.tileFile ? { tileFile: { ...s.tileFile, failed: true } } : {}))
+    return {}
+  },
+  /* the file with its words (the harness talk's, written as the project's transcript of it): the Transcript toggle, Whisper again */
+  'file-words': async () => {
+    await fileWords()
+    fileCanTranscribe()
+    return {}
+  },
+  /* rows 3–6 of the file's words picked: Clip it, the run's line */
+  'file-run': async () => {
+    const t = await fileWords()
+    editor().setUrlRun(runFromRows(t, 2, 5))
+    if (!editor().tileFile?.run) throw new Error('census: the run over the file’s words was not picked')
+    return {}
+  },
+  /* Clip it pressed: the stretch on the timeline, the line and Add another clip */
+  'file-clipped': async () => {
+    const t = await fileWords()
+    editor().setUrlRun(runFromRows(t, 2, 5))
+    editor().clipItFromFile()
+    if (!editor().tileFile?.clipped || editor().project.clips.length !== 1) throw new Error('census: Clip it on the file’s words placed nothing')
+    return {}
+  },
+  /* the file's words and a clip of it selected: the Transcript tab's switch, "Your video" pressed */
+  'file-both-words': async () => {
+    const t = await fileWords()
+    editor().setUrlRun(runFromRows(t, 2, 5))
+    editor().clipItFromFile()
+    const placed = editor().project.clips[0]
+    if (!placed) throw new Error('census: no clip of the file to select')
+    focus(placed.id, 0)
+    editor().openFoldout('transcript', 'link')
+    return { ids: { V: placed.id } }
+  },
+  /* Analyse on the file's words with no model: three cards, each with Clip it titled for your video */
+  'file-best-clips': async () => {
+    await fileWords()
+    await editor().analyseBestClips()
+    const shown = editor().bestClips.last?.result.cards.length ?? 0
+    if (shown !== 3) throw new Error(`census: Analyse on the file’s words gave ${shown} cards, not 3`)
+    return {}
+  },
+  /*
+   * A file card clipped, its record written through the store as
+   * 'link-best-clips-clipped' writes a link card's (pressing it would start
+   * the follow and Find graphics running under the count): the card's stretch
+   * placed from the file, the download step "not needed", the follow skipped
+   * for want of the AI helper, captions on, graphics none found.
+   */
+  'file-best-clips-clipped': async () => {
+    const id = await fileWordsId()
+    await editor().analyseBestClips()
+    const source = urlSourceFor(editor())
+    const card = editor().bestClips.last?.result.cards[0]
+    if (!source?.file || !card) throw new Error('census: Analyse on the file’s words gave no card')
+    const clipId = editor().placeAssetRange(id, card.startMs, card.endMs)
+    if (!clipId) throw new Error('census: the card’s stretch could not be placed from the file')
+    let record = newCardRecord(cardKey(source.linkKey, card), source.linkKey, card, { reframe: true, shape: 'set', captions: true, projectId: editor().project.id ?? null })
+    record = { ...withStep(record, 'download', 'done', STEP_TEXT.notNeeded), clipId, jobId: 'census-file-card' }
+    record = withStep(record, 'reframe', 'skipped', STEP_TEXT.reframeNoHelper)
+    record = withStep(record, 'captions', 'done', STEP_TEXT.captionsOn)
+    record = withStep(record, 'graphics', 'done', STEP_TEXT.graphicsNone)
+    useEditor.setState({ bestClipsClipped: { [record.key]: record } })
     return {}
   },
   'ingest-running': async () => {

@@ -7,7 +7,9 @@ import { buildYtDlpArgs, captionKeys, outputStem, type IngestRequest, type LinkM
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { parseJson3, type CaptionFetch } from '@shared/ingest/captions'
 import type { LinkClip } from '@shared/ingest/linkClip'
-import type { ModelStatus } from '@shared/sidecar/protocol'
+import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
+import { helperCan } from '@shared/sidecar/helperCan'
+import type { Transcript } from '@shared/transcript'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { packBytes, packPlatform, type PackPlatform, type PlatformUnsupported } from '@shared/sidecar/pack'
 import {
@@ -44,6 +46,7 @@ import {
   SPEECH_MODEL_HOST,
   SPEECH_MODEL_LABEL,
   SPEECH_MODEL_NAMES,
+  SPEECH_MODEL_NOT_DOWNLOADED,
   SPEECH_MODEL_SETTING,
   isSpeechModelName,
   speechModelName,
@@ -1163,6 +1166,43 @@ async function videoSeconds(url: string): Promise<number> {
 const videoFiles = new Map<string, number>()
 
 /**
+ * The URL tile's Choose (the clip maker's lane 2, piece 2): ONE video, "a
+ * recording of the harness talk". Two seconds of the counter are recorded,
+ * and the file is known to the bridge as the talk's own length, so the
+ * talk's words (`harnessTranscribe`) fit it and Best clips has a minute's
+ * stretches to find in it. A deliberate fiction, and the only one about a
+ * length here: playing the file past its second second shows nothing new.
+ * What is under examination with it is the tile, the words and Clip it.
+ */
+export const HARNESS_TALK_FILE_SECONDS = 150
+const talkFiles = new Set<string>()
+
+async function talkFile(): Promise<string> {
+  const url = await sampleVideo(2)
+  videoFiles.set(url, HARNESS_TALK_FILE_SECONDS)
+  talkFiles.add(url)
+  return url
+}
+
+/**
+ * The AI helper's transcription, STUBBED for the talk file: the harness talk's
+ * twelve rows (made up, never anyone's speech) as the file's words, after a
+ * few progress steps broadcast as main's are. Refused as main refuses it when
+ * the helper cannot transcribe, or the chosen speech model is not on disk
+ * (the helper's own sentence). `hold` keeps it at its first step until it is
+ * cancelled or `hold` goes false, for a check to read "transcribing" still;
+ * `fail` makes the next one fail (then goes false). `asked` records each ask.
+ */
+export const harnessTranscribe = {
+  stepMs: 30,
+  hold: false,
+  fail: false,
+  asked: [] as { assetId: string; path: string; initialPrompt?: string }[]
+}
+const transcribeListeners = new Set<(update: { assetId: string; progress: number | null; message?: string }) => void>()
+const transcribeCancels = new Set<string>()
+
+/**
  * The same length the asset record claims.
  *
  * A waveform is indexed by the peaks' own duration, so a stub that disagreed
@@ -1248,6 +1288,33 @@ const titleFrames = new Map<string, number>()
 const captionFrames: number[] = []
 const captionList = { text: '' }
 
+/** `harnessTranscribe`'s job: see there. */
+async function harnessTranscribeFile(request: { assetId: string; path: string; initialPrompt?: string }): Promise<Transcript> {
+  harnessTranscribe.asked.push({ assetId: request.assetId, path: request.path, ...(request.initialPrompt ? { initialPrompt: request.initialPrompt } : {}) })
+  const status = harnessHelper.status
+  if (!helperCan(status, SIDECAR_METHODS.transcribe)) throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+  const model = speechModelName(harnessSettings[SPEECH_MODEL_SETTING])
+  if (!harnessHelper.speechOnDisk[model]) throw new Error(SPEECH_MODEL_NOT_DOWNLOADED)
+  transcribeCancels.delete(request.assetId)
+  const tell = (progress: number | null): void => {
+    for (const listener of transcribeListeners) listener({ assetId: request.assetId, progress })
+  }
+  for (let step = 0; step < 4; step++) {
+    tell(step / 4)
+    await new Promise((r) => setTimeout(r, harnessTranscribe.stepMs))
+    while (harnessTranscribe.hold && !transcribeCancels.has(request.assetId)) await new Promise((r) => setTimeout(r, harnessTranscribe.stepMs))
+    if (transcribeCancels.has(request.assetId)) {
+      transcribeCancels.delete(request.assetId)
+      throw new Error('Cancelled')
+    }
+    if (harnessTranscribe.fail && step === 1) {
+      harnessTranscribe.fail = false
+      throw new Error('harness: the speech model stopped')
+    }
+  }
+  return { ...parseJson3(harnessJson3(), request.assetId, 'youtube-asr', 'en'), model: 'harness speech model' }
+}
+
 export function installHarnessBridge(): void {
   let sampleCount = 0
 
@@ -1257,15 +1324,19 @@ export function installHarnessBridge(): void {
     getPathForFile: () => '',
 
     probe: async (paths: string[], fps: number) => ({
-      assets: paths.map((p, i) =>
-        asset(p, videoFiles.has(p) ? `clip ${i + 1}.webm` : `sample ${i + 1}`, fps,
+      assets: paths.map((p, i) => {
+        const probed = asset(p, talkFiles.has(p) ? 'talk recording.webm' : videoFiles.has(p) ? `clip ${i + 1}.webm` : `sample ${i + 1}`, fps,
           videoFiles.has(p) ? 'video' : 'image')
-      ),
+        // The talk's recording is a talk: it has sound to transcribe (the URL tile's Choose refuses a silent video).
+        return talkFiles.has(p) ? { ...probed, hasAudio: true } : probed
+      }),
       failed: []
     }),
 
     /** Stands in for the file dialog: makes pictures rather than opening any. */
-    pickMedia: async () => {
+    pickMedia: async (options?: { one?: boolean }) => {
+      // The URL tile's Choose: one video, the talk's recording.
+      if (options?.one) return [await talkFile()]
       const files: string[] = []
       for (let i = 0; i < 3; i++) files.push(await samplePhoto(sampleCount++))
       // One real recorded clip alongside the stills, so anything that only
@@ -1563,8 +1634,10 @@ export function installHarnessBridge(): void {
     },
     directorComplete: unsupported('Directing with a model'),
 
-    transcribe: unsupported('Transcription'),
-    cancelTranscribe: async () => undefined,
+    transcribe: (request: { assetId: string; path: string; initialPrompt?: string }) => harnessTranscribeFile(request),
+    cancelTranscribe: async (assetId: string) => {
+      transcribeCancels.add(assetId)
+    },
     // The AI helper, stubbed (see `harnessHelper`): the page's own failed helper until a check moves it.
     sidecarStatus: async () => harnessHelper.status,
     installHelper: async (options?: unknown) => harnessInstallHelper(options ?? {}),
@@ -1579,7 +1652,10 @@ export function installHarnessBridge(): void {
       speechListeners.add(cb)
       return () => speechListeners.delete(cb)
     },
-    onTranscribeProgress: () => () => undefined,
+    onTranscribeProgress: (cb: (update: { assetId: string; progress: number | null; message?: string }) => void) => {
+      transcribeListeners.add(cb)
+      return () => transcribeListeners.delete(cb)
+    },
     onSidecarStatus: (cb: (status: SidecarStatus) => void) => {
       sidecarListeners.add(cb)
       return () => sidecarListeners.delete(cb)

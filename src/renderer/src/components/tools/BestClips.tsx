@@ -19,6 +19,7 @@ import {
   cardDownloadsIn,
   cardKey,
   CLIP_IT_CARD,
+  CLIP_IT_CARD_FILE_TITLE,
   CLIP_IT_CARD_TITLE,
   narrowerThanLandscape,
   NOT_NOW,
@@ -37,6 +38,7 @@ import {
   BEST_CLIPS_LENGTHS,
   BEST_CLIPS_CANNOT_LISTEN,
   BEST_CLIPS_NEEDS_TRANSCRIPT,
+  BEST_CLIPS_NEEDS_WHISPER,
   BEST_CLIPS_RUNNING,
   BEST_CLIPS_RUNNING_ELSEWHERE,
   cardRange,
@@ -93,7 +95,7 @@ import {
  * No hook but the store's, so a test can call each part as a function.
  */
 
-export const ANALYSE_TITLE = 'Find the stretches of this video most worth posting, from its captions — nothing is downloaded'
+export const ANALYSE_TITLE = 'Find the stretches of this video most worth posting, from its words — nothing is downloaded'
 
 /** What a card shows under its text: Clip it, the question, or what Clip it did. */
 interface CardFoot {
@@ -113,6 +115,8 @@ interface CardFoot {
   follows: boolean
   /** The size chosen in Best clips' row: what Start new makes. */
   size: AspectKey
+  /** The card is of the person's own video: Clip it downloads nothing and has no link to credit (its title says so). */
+  file: boolean
   clipIt: () => void
   answer: (choice: 'new' | 'add' | null) => void
 }
@@ -160,7 +164,7 @@ function Question({
   )
 }
 
-function Foot({ record, clips, asking, blocked, busy, unsaved, pendingHere, follows, size, clipIt, answer }: CardFoot): ReactNode {
+function Foot({ record, clips, asking, blocked, busy, unsaved, pendingHere, follows, size, file, clipIt, answer }: CardFoot): ReactNode {
   if (asking) return <Question busy={busy} unsaved={unsaved} pendingHere={pendingHere} follows={follows} size={size} answer={answer} />
   return (
     <>
@@ -171,7 +175,7 @@ function Foot({ record, clips, asking, blocked, busy, unsaved, pendingHere, foll
           type="button"
           onClick={clipIt}
           disabled={blocked}
-          title={CLIP_IT_CARD_TITLE}
+          title={file ? CLIP_IT_CARD_FILE_TITLE : CLIP_IT_CARD_TITLE}
           className="mt-1 flex items-center gap-1.5 rounded bg-accent-500 px-2.5 py-1 text-[11px] font-medium text-ink-950 transition-colors hover:bg-accent-400 disabled:opacity-40"
         >
           <Scissors size={12} aria-hidden />
@@ -248,14 +252,21 @@ export const BEST_CLIPS_DURATION_TITLE = 'How long each clip should be'
 export const CLIPS_TOGGLE = 'Clips'
 export const CLIPS_TOGGLE_TITLE = 'Show or hide the clips Analyse found, beside the picture'
 
-/** The Clips tab with no link in the box. */
-export const FOLDOUT_CLIPS_NO_LINK = 'No clips yet. Paste a video link in the URL tile to find its best clips.'
+/** The Clips tab with no link in the box and no video of your own chosen. */
+export const FOLDOUT_CLIPS_NO_LINK = 'No clips yet. Paste a video link, or Choose your own video, in the URL tile to find its best clips.'
 /** The Clips tab with a link that has no words yet (a video with no captions says so instead). */
 export const FOLDOUT_CLIPS_NO_WORDS = 'No clips yet. Press Get transcript in the URL tile, then Analyse.'
+/** The Clips tab with the person's own video, no words yet. */
+export const FOLDOUT_CLIPS_NO_FILE_WORDS = 'No clips yet. Press Transcribe with Whisper in the URL tile, then Analyse.'
 /** The Clips tab with the link's words, nothing analysed yet. */
 export const FOLDOUT_CLIPS_EMPTY = 'No clips yet. Press Analyse in the URL tile, at the end of Best clips’ row.'
 
-/** What the URL tile's Best clips parts read: the link's source, and whether Analyse can run on it. */
+/**
+ * What the URL tile's Best clips parts read: the tile's source (the link's,
+ * or the person's own video's), and whether Analyse can run on it. `link` is
+ * true while there IS a source to show Best clips for: a link in the box, or a
+ * video of the person's own.
+ */
 function useBestClipsHere(): {
   link: boolean
   source: ReturnType<typeof urlSourceFor>
@@ -266,10 +277,12 @@ function useBestClipsHere(): {
 } {
   const ingest = useEditor((s) => s.ingest)
   const urlSource = useEditor((s) => s.urlSource)
+  const tileFile = useEditor((s) => s.tileFile)
+  const project = useEditor((s) => s.project)
   const state = useEditor((s) => s.bestClips)
-  const source = urlSourceFor({ urlSource, ingest })
+  const source = urlSourceFor({ urlSource, ingest, tileFile, project })
   return {
-    link: parseLink(ingest.url) !== null,
+    link: parseLink(ingest.url) !== null || source?.file !== undefined,
     source,
     running: state.running !== null,
     here: runningHere(state, source),
@@ -332,10 +345,13 @@ export function BestClipsPointer(): ReactNode {
   const noWords = analyseRefusal({ ...state, running: null }, source) === 'no-transcript'
   const fetching = source?.status === 'meta' || source?.status === 'captions'
   const pointer =
-    // No captions: Best clips cannot listen yet with the AI helper or without it (Listen to it is not built), so
-    // no line sends the user to install the helper for it.
-    source?.status === 'none'
-      ? BEST_CLIPS_CANNOT_LISTEN
+    // The person's own video with no words yet: Transcribe with Whisper makes them.
+    source?.file && noWords
+      ? BEST_CLIPS_NEEDS_WHISPER
+      : // No captions: Best clips cannot listen yet with the AI helper or without it (Listen to it is not built), so
+        // no line sends the user to install the helper for it.
+        source?.status === 'none'
+        ? BEST_CLIPS_CANNOT_LISTEN
       : noWords && !fetching
         ? BEST_CLIPS_NEEDS_TRANSCRIPT
         : // Analyse greyed by another link's run: the tile says why, whether the panel is open or not.
@@ -656,6 +672,8 @@ export function BestClips(): ReactNode {
 export function BestClipsCards(): ReactNode {
   const ingest = useEditor((s) => s.ingest)
   const urlSource = useEditor((s) => s.urlSource)
+  const tileFile = useEditor((s) => s.tileFile)
+  const project = useEditor((s) => s.project)
   const state = useEditor((s) => s.bestClips)
   const question = useEditor((s) => s.bestClipsQuestion)
   const clipped = useEditor((s) => s.bestClipsClipped)
@@ -668,8 +686,11 @@ export function BestClipsCards(): ReactNode {
   const projectId = useEditor((s) => s.project.id ?? null)
   const size = useEditor((s) => s.bestClipsSize)
 
-  const link = parseLink(ingest.url)
-  const source = link ? urlSourceFor({ urlSource, ingest }) : null
+  const typed = urlSourceFor({ urlSource, ingest, tileFile, project })
+  const file = typed?.file !== undefined
+  // A source to show cards for: a link in the box, or the person's own video.
+  const link = file || parseLink(ingest.url) !== null
+  const source = link ? typed : null
   const running = state.running !== null
   const here = runningHere(state, source)
   const result = shownBestClips(state, source)
@@ -680,11 +701,13 @@ export function BestClipsCards(): ReactNode {
       ? null
       : !link
         ? FOLDOUT_CLIPS_NO_LINK
-        : source?.status === 'none'
-          ? BEST_CLIPS_CANNOT_LISTEN
-          : noWords
-            ? FOLDOUT_CLIPS_NO_WORDS
-            : FOLDOUT_CLIPS_EMPTY
+        : file && noWords
+          ? FOLDOUT_CLIPS_NO_FILE_WORDS
+          : source?.status === 'none'
+            ? BEST_CLIPS_CANNOT_LISTEN
+            : noWords
+              ? FOLDOUT_CLIPS_NO_WORDS
+              : FOLDOUT_CLIPS_EMPTY
 
   return (
     <div data-best-clips-tab="" className="space-y-2">
@@ -714,12 +737,14 @@ export function BestClipsCards(): ReactNode {
                       record: clipped[key],
                       clips,
                       asking: question?.key === key,
-                      blocked: question !== null || ingest.busy,
-                      busy: ingest.busy,
+                      // A file's card downloads nothing: a download being asked for does not hold it.
+                      blocked: question !== null || (!file && ingest.busy),
+                      busy: !file && ingest.busy,
                       unsaved: unsavedWork({ dirty, projectPath }),
                       pendingHere: cardDownloadsIn(clipped, projectId) > 0,
                       follows: narrowerThanLandscape(settings),
                       size,
+                      file,
                       clipIt: () => void clipItFromCard(card),
                       answer: (choice) => void answer(choice)
                     }}

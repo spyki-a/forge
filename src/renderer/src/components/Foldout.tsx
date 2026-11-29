@@ -9,7 +9,7 @@ import {
   type FoldoutTab,
   type FoldoutWords
 } from '@shared/foldout'
-import { clipSelected, useEditor, wordsShown } from '../store'
+import { clipSelected, sourceIsFile, useEditor, wordsShown } from '../store'
 import { ErrorBoundary } from './ErrorBoundary'
 import { BestClipsCards } from './tools/BestClips'
 import { LinkWords } from './tools/LinkTranscript'
@@ -47,12 +47,14 @@ import { lit } from './ui/lit'
 export const FOLDOUT_TABS_LABEL = 'Clips and transcript'
 export const FOLDOUT_CLIPS_TAB = 'Clips'
 export const FOLDOUT_TRANSCRIPT_TAB = 'Transcript'
-export const FOLDOUT_CLIPS_TAB_TITLE = 'The best clips found in the link'
-export const FOLDOUT_TRANSCRIPT_TAB_TITLE = 'The words of the link, or of the selected clip'
+export const FOLDOUT_CLIPS_TAB_TITLE = 'The best clips found in the link or your video'
+export const FOLDOUT_TRANSCRIPT_TAB_TITLE = 'The words of the link or your video, or of the selected clip'
 export const FOLDOUT_CLOSE_TITLE = 'Close and give the picture its room back'
 
 /** The Transcript tab asked for the link's words, with none ready and no clip selected. */
 export const FOLDOUT_LINK_EMPTY = 'No words from a link yet. Paste a link in the URL tile and press Get transcript.'
+/** The same, while the URL tile's source is the person's own video with no words yet. */
+export const FOLDOUT_FILE_EMPTY = 'Your video has no words yet. Press Transcribe with Whisper in the URL tile.'
 /** The Transcript tab asked for the selected clip's words, with no clip selected and no link words ready. */
 export const FOLDOUT_CLIP_EMPTY = 'Select a clip on the timeline to see its words here.'
 
@@ -60,6 +62,9 @@ export const FOLDOUT_CLIP_EMPTY = 'Select a clip on the timeline to see its word
 export const FOLDOUT_WORDS_LABEL = 'Whose words'
 export const FOLDOUT_LINK_WORDS = 'The link'
 export const FOLDOUT_LINK_WORDS_TITLE = 'The words of the video whose link is in the URL tile'
+/** The switch's first side while the URL tile's source is the person's own video. */
+export const FOLDOUT_FILE_WORDS = 'Your video'
+export const FOLDOUT_FILE_WORDS_TITLE = 'The words of your own video, chosen in the URL tile'
 export const FOLDOUT_CLIP_WORDS = 'The selected clip'
 export const FOLDOUT_CLIP_WORDS_TITLE = 'The words of the clip selected on the timeline'
 
@@ -155,13 +160,14 @@ export function FoldoutTranscript(): ReactNode {
   const asked = useEditor((s) => s.foldout.words)
   const link = useEditor((s) => wordsShown(s))
   const clip = useEditor((s) => clipSelected(s))
+  const file = useEditor((s) => sourceIsFile(s))
   const openFoldout = useEditor((s) => s.openFoldout)
   const shown = foldoutTranscript(asked, { link, clip })
   return (
     <div data-foldout-transcript="" className="flex h-full min-h-0 flex-col">
-      {link && clip && <WordsSwitch shown={shown.words} onPick={(words) => openFoldout('transcript', words)} />}
+      {link && clip && <WordsSwitch shown={shown.words} file={file} onPick={(words) => openFoldout('transcript', words)} />}
       <ErrorBoundary key={`transcript:${shown.words}`}>
-        <FoldoutTranscriptFace words={shown.words} ready={shown.ready} />
+        <FoldoutTranscriptFace words={shown.words} ready={shown.ready} file={file} />
       </ErrorBoundary>
     </div>
   )
@@ -172,11 +178,17 @@ const WORDS_SIDES = [
   { id: 'clip', label: FOLDOUT_CLIP_WORDS, title: FOLDOUT_CLIP_WORDS_TITLE }
 ] as const satisfies readonly { id: FoldoutWords; label: string; title: string }[]
 
-/** The two-way switch: the side showing pressed and lit (ui/lit.ts, as every chosen choice is), the other one click away. */
-export function WordsSwitch({ shown, onPick }: { shown: FoldoutWords; onPick: (words: FoldoutWords) => void }): ReactNode {
+/**
+ * The two-way switch: the side showing pressed and lit (ui/lit.ts, as every
+ * chosen choice is), the other one click away. Its first side says "Your
+ * video" where it says "The link" while the URL tile's source is the
+ * person's own video (`file`).
+ */
+export function WordsSwitch({ shown, file = false, onPick }: { shown: FoldoutWords; file?: boolean; onPick: (words: FoldoutWords) => void }): ReactNode {
+  const sides = WORDS_SIDES.map((side) => (file && side.id === 'link' ? { ...side, label: FOLDOUT_FILE_WORDS, title: FOLDOUT_FILE_WORDS_TITLE } : side))
   return (
     <div role="group" aria-label={FOLDOUT_WORDS_LABEL} data-foldout-switch="" className="mb-2 flex shrink-0 flex-wrap gap-1.5 px-0.5 pt-0.5">
-      {WORDS_SIDES.map(({ id, label, title }) => (
+      {sides.map(({ id, label, title }) => (
         <button
           key={id}
           type="button"
@@ -201,7 +213,7 @@ export function WordsSwitch({ shown, onPick }: { shown: FoldoutWords; onPick: (w
  * Cut to these words, Graphics with Find graphics, Listen for and Transcribe),
  * or the asked one's empty line.
  */
-export function FoldoutTranscriptFace({ words, ready }: { words: FoldoutWords; ready: boolean }): ReactNode {
+export function FoldoutTranscriptFace({ words, ready, file = false }: { words: FoldoutWords; ready: boolean; file?: boolean }): ReactNode {
   if (ready && words === 'link') {
     return (
       <div data-foldout-words="link">
@@ -219,7 +231,7 @@ export function FoldoutTranscriptFace({ words, ready }: { words: FoldoutWords; r
   // `data-foldout-empty`: the line for nothing yet, which words replace (the census leaves it out of what a state adds to).
   return (
     <div data-foldout-words={words} data-foldout-empty="">
-      <Line>{words === 'link' ? FOLDOUT_LINK_EMPTY : FOLDOUT_CLIP_EMPTY}</Line>
+      <Line>{words === 'link' ? (file ? FOLDOUT_FILE_EMPTY : FOLDOUT_LINK_EMPTY) : FOLDOUT_CLIP_EMPTY}</Line>
     </div>
   )
 }

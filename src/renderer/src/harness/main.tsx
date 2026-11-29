@@ -15,6 +15,7 @@ import { installGraphicCheck } from './graphicCheck'
 import { installLookCheck } from './lookCheck'
 import { installFoldoutCheck } from './foldoutCheck'
 import { installClipsLayoutCheck } from './clipsLayoutCheck'
+import { installTileFileCheck } from './tileFileCheck'
 import { installOverlapCheck } from './overlapCheck'
 import { useEditor } from '../store'
 import { useCatalog } from '../catalog'
@@ -65,6 +66,9 @@ installFoldoutCheck()
 
 /* Best clips' two parts measured where they are: the URL tile's choices and the panel's cards, nothing cut or past an edge (the clip maker's layout, piece 2). */
 installClipsLayoutCheck()
+
+/* Your own video as the URL tile's source: Choose, Transcribe with Whisper, a run, Clip it, Analyse and a card's Clip it, pressed through on screen (the clip maker's lane 2, piece 2). */
+installTileFileCheck()
 
 /* Controls that sit on one another, are covered, cut off or scroll sideways, read state by state (the clip maker's layout, piece 4). */
 installOverlapCheck()

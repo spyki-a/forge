@@ -67,7 +67,12 @@ const api = {
 
   probe: (paths: string[], fps: number): Promise<ProbeResult> =>
     ipcRenderer.invoke('media:probe', { paths, fps }),
-  pickMedia: (): Promise<string[]> => ipcRenderer.invoke('dialog:pickMedia'),
+  /**
+   * The file picker for media. `one` (the URL tile's Choose): a single file,
+   * videos and sounds listed first; otherwise several files of any media kind
+   * (the Upload tile).
+   */
+  pickMedia: (options?: { one?: boolean }): Promise<string[]> => ipcRenderer.invoke('dialog:pickMedia', options ?? {}),
   /** A drop onto the Upload panel, read in main: each dropped folder's name and media files, the rest as loose files (main/dropFolder.ts). */
   listDropped: (paths: string[]): Promise<DroppedMedia> => ipcRenderer.invoke('media:listDropped', paths),
   /** Choose a .cube 3D LUT. Null when the dialog was cancelled. */

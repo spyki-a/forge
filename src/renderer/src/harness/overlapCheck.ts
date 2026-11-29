@@ -116,6 +116,13 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-count-refused', needs: 'link-best-count-refused', homes: ['url'] },
   { state: 'url-sizes', needs: 'link-best-sizes', homes: ['url'] },
   { state: 'url-range', needs: 'ingest-range', homes: ['url'] },
+  // Your own video as the source (the clip maker's lane 2, piece 2): the tile with the file and each of Whisper's lines.
+  { state: 'url-file', needs: 'file-source', homes: ['url'] },
+  { state: 'url-file-ready', needs: 'file-ready', homes: ['url'] },
+  { state: 'url-file-no-model', needs: 'file-no-model', homes: ['url'] },
+  { state: 'url-file-starting', needs: 'file-starting', homes: ['url'] },
+  { state: 'url-file-transcribing', needs: 'file-transcribing', homes: ['url'] },
+  { state: 'url-file-failed', needs: 'file-failed', homes: ['url'] },
   // The panel beside the picture: the cards, the link's words, the selected clip's words with Find graphics' results.
   { state: 'panel-clips', needs: 'link-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-words', needs: 'link-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
@@ -130,6 +137,12 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'panel-card-question-square', needs: 'link-best-clips-question-square', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps', needs: 'link-best-clips-clipped', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-clipped', needs: 'link-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
+  // Your own video's words beside the picture (a run picked; after Clip it; with a clip of it selected and the switch), its cards and a card's steps.
+  { state: 'panel-file-words', needs: 'file-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
+  { state: 'panel-file-clipped', needs: 'file-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
+  { state: 'panel-file-both-words', needs: 'file-both-words', dock: true, foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
+  { state: 'panel-file-clips', needs: 'file-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
+  { state: 'panel-file-card-steps', needs: 'file-best-clips-clipped', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'url-no-captions', needs: 'link-no-captions', homes: ['url'] },
   { state: 'url-no-language', needs: 'link-no-language', homes: ['url'] },
   { state: 'panel-clip-editing', needs: 'transcript-editing', dock: true, foldout: 'transcript', words: 'clip', homes: ['transcript', 'foldtranscript'] },

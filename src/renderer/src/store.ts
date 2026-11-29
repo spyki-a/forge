@@ -343,6 +343,7 @@ import {
 } from '@shared/director/provider'
 import type { Brief, Tone } from '@shared/director/schema'
 import { vocabularyPrompt, withWordText, type Transcript } from '@shared/transcript'
+import { FILE_STRETCH_OUTSIDE, fileOfSourceKey, fileRunStretch, fileSourceKey, tileSourceRefusal } from '@shared/tileSource'
 import {
   REFRAME_FAILURES,
   REFRAME_PRESET,
@@ -473,7 +474,45 @@ export interface UrlSource {
   anchorRow: number | null
   /** Clip it has sent this run; Add another clip clears it. */
   clipped: boolean
+  /**
+   * Set only on the view `urlSourceFor` builds while the tile's source is the
+   * person's own video (`TileFile`): the file's asset, its name and its kind.
+   * Never on the link's record in the store. Then `linkKey` is the file's
+   * source key (shared/tileSource.ts `fileSourceKey`), `url` is empty, there is
+   * no `meta`, no `tracks`, and `transcript` is the project's transcript of the
+   * file (`project.transcripts[assetId]`), never a copy.
+   */
+  file?: { assetId: string; name: string; kind: MediaAsset['kind'] }
 }
+
+/**
+ * The URL tile's source when it is the person's own video (the clip maker's
+ * lane 2, piece 2; design 6): a video or sound file of the project, chosen
+ * with Choose. Session state, like `urlSource`: not in the project, no undo
+ * step, never dirty; New Project and Open clear it, and so does the file
+ * leaving the project (Remove from project, an undo of its import).
+ *
+ * Its words are the project's own transcript of the file — "Transcribe with
+ * Whisper" is `transcribeAsset` on it, one undo step as anywhere — so this
+ * holds only what is picked from them: the run, with the transcript it was
+ * picked over (`words`, by identity, as the Transcript tile's `ClipRun`
+ * does). Words made again (a second transcription, an undo, a corrected word)
+ * are another transcript: the run is then not shown and the rows start clean.
+ */
+export interface TileFile {
+  assetId: string
+  /** The transcript `run` indexes, or null when nothing is picked. */
+  words: Transcript | null
+  run: WordRun | null
+  anchorRow: number | null
+  /** Clip it placed this run; Add another clip (or a new pick) clears it. */
+  clipped: boolean
+  /** The last "Transcribe with Whisper" of this file failed (its own words were a notice); a new press clears it. */
+  failed: boolean
+}
+
+/** What `transcribeAsset` came to. */
+export type TranscribeOutcome = 'done' | 'cancelled' | 'failed' | 'refused'
 
 /**
  * Clip it's request override (§3b.4): the link, the run's range, the cut, and
@@ -526,23 +565,79 @@ export function clipItKind(kind: IngestWant): 'video' | 'audio' {
   return kind === 'audio' ? 'audio' : 'video'
 }
 
+/** What `urlSourceFor` reads: the link's record and the box, and the file source with the project it is a file of. */
+export interface TileSourceState {
+  urlSource: UrlSource | null
+  ingest: { url: string }
+  tileFile: TileFile | null
+  project: Pick<Project, 'assets' | 'transcripts'>
+}
+
 /**
- * The URL tile's transcript for the link in the box, or null when there is
- * none or it belongs to another link.
+ * The file source as the tile's readers read a link's (`UrlSource`'s shape,
+ * `file` set): null when its file has left the project. Its words are the
+ * project's transcript of the file when it has any; status 'ready' then, and
+ * 'none' with none yet (a reader that says "no captions" for 'none' checks
+ * `file` first: a file has no captions to have).
  */
-export function urlSourceFor(s: { urlSource: UrlSource | null; ingest: { url: string } }): UrlSource | null {
+export function fileSourceView(file: TileFile, project: Pick<Project, 'assets' | 'transcripts'>): UrlSource | null {
+  const asset = project.assets.find((a) => a.id === file.assetId)
+  if (!asset) return null
+  const t = project.transcripts[asset.id] ?? null
+  const words = t && t.words.length > 0 ? t : null
+  // The run only over the words it was picked in.
+  const picked = words !== null && file.words === words
+  return {
+    linkKey: fileSourceKey(asset.id),
+    url: '',
+    meta: null,
+    fetchedAt: null,
+    transcript: words,
+    tracks: [],
+    language: words?.language ?? null,
+    status: words ? 'ready' : 'none',
+    error: null,
+    run: picked ? file.run : null,
+    anchorRow: picked ? file.anchorRow : null,
+    clipped: picked ? file.clipped : false,
+    file: { assetId: asset.id, name: asset.name, kind: asset.kind }
+  }
+}
+
+/**
+ * The URL tile's source, as its readers read it: the person's own video when
+ * one is chosen (`fileSourceView`), else the link in the box's transcript, or
+ * null when there is none or it belongs to another link. A link's record is
+ * returned as it is in the store, exactly as before files could be a source.
+ *
+ * A new object for a file each call: read it OUTSIDE a store selector (a
+ * selector returning a new object every time re-renders for ever).
+ */
+export function urlSourceFor(s: TileSourceState): UrlSource | null {
+  if (s.tileFile) return fileSourceView(s.tileFile, s.project)
+  return linkSourceFor(s)
+}
+
+/** The link in the box's transcript only, whatever file may be the source: what was `urlSourceFor` before files could be one. */
+export function linkSourceFor(s: Pick<TileSourceState, 'urlSource' | 'ingest'>): UrlSource | null {
   const link = parseLink(s.ingest.url)
   if (!link || !s.urlSource || s.urlSource.linkKey !== linkCacheKey(link)) return null
   return s.urlSource
 }
 
+/** Whether the tile's source is the person's own video, still in the project. */
+export function sourceIsFile(s: Pick<TileSourceState, 'tileFile' | 'project'>): boolean {
+  return s.tileFile !== null && s.project.assets.some((a) => a.id === s.tileFile?.assetId)
+}
+
 /**
- * Whether the box's link has rows to pick from. Then the From and To fields
- * mirror the run instead of being typed (§3b.5), and a plain Get — labelled
- * "Full download" then — takes the whole video; the run is Clip it's (its
- * button: "Clip download").
+ * Whether the tile's source has rows to pick from: the box's link, or the
+ * person's own video. For a link, the From and To fields then mirror the run
+ * instead of being typed (§3b.5), and a plain Get — labelled "Full download"
+ * then — takes the whole video; the run is Clip it's (its button: "Clip
+ * download").
  */
-export function wordsShown(s: { urlSource: UrlSource | null; ingest: { url: string } }): boolean {
+export function wordsShown(s: TileSourceState): boolean {
   const source = urlSourceFor(s)
   return source !== null && source.status === 'ready' && source.transcript !== null
 }
@@ -1103,6 +1198,34 @@ interface EditorState {
   clipItFromLink: () => Promise<void>
   /** Add another clip: the rows stay, the run is cleared. Starts nothing. */
   addAnotherClip: () => void
+
+  /** The URL tile's source when it is the person's own video (design 6), or null for a link. */
+  tileFile: TileFile | null
+  /**
+   * Choose: the app's own file picker for ONE video or sound file, imported
+   * into the project as the Upload tile imports one (one undo step; a file
+   * already in the project is used as it is), and made the tile's source. The
+   * box's link is cleared (its words, if fetched, come back with the link). A
+   * picture, a file the importer refuses, or a closed picker changes nothing
+   * but a notice.
+   */
+  chooseSourceFile: () => Promise<void>
+  /** Back to a link: the tile's source is the empty link box again. The file stays in the project. */
+  leaveSourceFile: () => void
+  /**
+   * "Transcribe with Whisper" on the person's own video: `transcribeAsset` on
+   * its file (progress, cancel and failure as that action has them); the
+   * words are the project's transcript of it, one undo step. Gated by the
+   * caller as every transcription is (`transcribeGate`).
+   */
+  transcribeSourceFile: () => Promise<TranscribeOutcome>
+  /**
+   * Clip it on the person's own video's words: the picked run's stretch of the
+   * file put on the timeline (`placeAssetRange`: placed where a link's clip
+   * lands, `addAssetToTimeline`'s rule, and cut to the run) in ONE undo step.
+   * Nothing is downloaded or copied.
+   */
+  clipItFromFile: () => void
 
   /**
    * Best clips for the link in the box (docs/CLIPS.md §7.5, sheet 27): the
@@ -1982,7 +2105,13 @@ interface EditorState {
   setZoom: (zoom: number) => void
 
   setJobs: (jobs: Job[]) => void
-  transcribeAsset: (assetId: string) => Promise<void>
+  /**
+   * Transcribe one file with the AI helper's speech model. Resolves with what
+   * became of it: 'done' (the words landed, one undo step), 'cancelled',
+   * 'failed' (said in a notice), or 'refused' (no such file, a picture, or one
+   * already running): callers that only start it may ignore the answer.
+   */
+  transcribeAsset: (assetId: string) => Promise<TranscribeOutcome>
   /** Correct one word of an asset's transcript; empty text takes it out. */
   editTranscriptWord: (assetId: string, index: number, text: string) => void
   /** The names and words the transcriber is told to listen for. */
@@ -2173,8 +2302,9 @@ export const useEditor = create<EditorState>((set, get) => ({
      * whole video — which the panel's button then says, as "Full download":
      * the run's range is Clip it's ("Clip download") to take, not Get's.
      */
+    // The LINK's words: a download is only ever of a link, whatever file was the source before.
     const typedRange =
-      ingest.useRange && !wordsShown(get()) ? { startMs: ingest.startMs, endMs: ingest.endMs } : null
+      ingest.useRange && !wordsShown({ ...get(), tileFile: null }) ? { startMs: ingest.startMs, endMs: ingest.endMs } : null
     const request: IngestRequest = {
       url: link.url,
       kind: override ? clipItKind(ingest.kind) : ingest.kind,
@@ -2285,8 +2415,8 @@ export const useEditor = create<EditorState>((set, get) => ({
           ? bestClipsAskOver((request) => window.forge.directorComplete(request))
           : undefined
       const result = await bestClips(asked.transcript, source.meta, asked.targetMs, ask, { timeoutMs: Math.max(1, deadline - Date.now()), picks: asked.picks })
-      // Kept only while it is still about the store's link, length, count and words.
-      const now = get().urlSource
+      // Kept only while it is still about the store's link (or the file asked of, with its words now), length, count and words.
+      const now = sourceAsked(asked.linkKey)
       const { targetMs, picks } = get().bestClips
       if (!bestClipsBelongs(asked, now ? { linkKey: now.linkKey, transcript: now.transcript, targetMs, picks } : null)) return
       set((s) => ({ bestClips: { ...s.bestClips, last: { ...asked, result } } }))
@@ -2321,14 +2451,16 @@ export const useEditor = create<EditorState>((set, get) => ({
       notify(QUESTION_OPEN_NOTE, 'info')
       return
     }
-    if (get().ingest.busy) return
+    // A link's card waits while a download is being asked for; a file's downloads nothing.
+    if (!source.file && get().ingest.busy) return
     const pendingHere = cardDownloadsIn(get().bestClipsClipped, get().project.id ?? null)
     const plan = cardClipPlan(get().project, get().bestClipsSize, null, pendingHere)
     if (plan.kind === 'ask') {
       set({ bestClipsQuestion: { key, card, linkKey: source.linkKey, transcript: source.transcript } })
       return
     }
-    await sendCard(card, source, shown, plan)
+    if (source.file) placeFileCard(card, source, shown, plan)
+    else await sendCard(card, source, shown, plan)
   },
 
   answerBestClipsQuestion: async (choice) => {
@@ -2339,9 +2471,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     // One answer at a time: a second press while the Save dialog is up would save twice and send the card twice.
-    if (answeringQuestion || get().ingest.busy) return
+    if (answeringQuestion) return
     const { notify } = get()
     const source = urlSourceFor(get())
+    if (!source?.file && get().ingest.busy) return
     const shown = shownBestClips(get().bestClips, source)
     if (!source || source.linkKey !== question.linkKey || source.transcript !== question.transcript || !shown) {
       set({ bestClipsQuestion: null })
@@ -2387,11 +2520,32 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
         // The question may have been closed, or the cards changed, while the Save dialog was up.
         if (get().bestClipsQuestion !== question) return
+        /*
+         * The person's own video goes with its clip: the new project gets the
+         * file and its words (the same transcript, so the cards on screen stay
+         * theirs), as its first undo-less state, and the tile keeps it as its
+         * source. New Project clears the source; this is not that menu's
+         * New Project but the card's, whose clip is of that file.
+         */
+        const carried = source.file ? get().project.assets.find((a) => a.id === source.file?.assetId) : undefined
+        const carriedWords = carried ? get().project.transcripts[carried.id] : undefined
+        const carriedFile = get().tileFile
         get().newProject({ name: NEW_PROJECT_DEFAULT.name, aspect: plan.size, fps: get().project.settings.fps })
+        if (carried && carriedFile) {
+          set((s) => ({
+            project: {
+              ...s.project,
+              assets: [...s.project.assets, carried],
+              transcripts: carriedWords ? { ...s.project.transcripts, [carried.id]: carriedWords } : s.project.transcripts
+            },
+            tileFile: { ...carriedFile, run: null, anchorRow: null, clipped: false, words: null }
+          }))
+        }
       }
       set({ bestClipsQuestion: null })
       if (!cardClippable(get().bestClipsClipped[question.key], get().project.clips)) return
-      await sendCard(question.card, source, shown, plan)
+      if (source.file) placeFileCard(question.card, source, shown, plan)
+      else await sendCard(question.card, source, shown, plan)
     } finally {
       answeringQuestion = false
     }
@@ -2466,6 +2620,13 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   setUrlRun: (run, anchorRow) =>
     set((s) => {
+      // The person's own video: the run over the project's words of it, held with those words.
+      if (s.tileFile) {
+        const view = fileSourceView(s.tileFile, s.project)
+        if (!view || !view.transcript) return {}
+        if (!run) return { tileFile: { ...s.tileFile, words: null, run: null, anchorRow: null, clipped: false } }
+        return { tileFile: { ...s.tileFile, words: view.transcript, run: clampRun(view.transcript, run), anchorRow: anchorRow ?? null, clipped: false } }
+      }
       const source = s.urlSource
       if (!source || !source.transcript) return {}
       if (!run) return { urlSource: { ...source, run: null, anchorRow: null, clipped: false } }
@@ -2508,7 +2669,86 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   addAnotherClip: () =>
-    set((s) => (s.urlSource ? { urlSource: { ...s.urlSource, run: null, anchorRow: null, clipped: false } } : {})),
+    set((s) =>
+      s.tileFile
+        ? { tileFile: { ...s.tileFile, words: null, run: null, anchorRow: null, clipped: false } }
+        : s.urlSource
+          ? { urlSource: { ...s.urlSource, run: null, anchorRow: null, clipped: false } }
+          : {}
+    ),
+
+  tileFile: null,
+
+  chooseSourceFile: async () => {
+    const { notify } = get()
+    let paths: string[]
+    try {
+      paths = await window.forge.pickMedia({ one: true })
+    } catch (err) {
+      notify(err instanceof Error ? err.message : String(err))
+      return
+    }
+    const path = paths[0]
+    if (!path) return
+    // A file already in the project is used as it is (a converted still is known by the file the person chose).
+    let asset = get().project.assets.find((a) => samePath(a.source ?? a.path, path))
+    if (!asset) {
+      try {
+        const { assets, failed } = await window.forge.probe([path], get().project.settings.fps)
+        failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${f.error}`))
+        asset = assets[0]
+      } catch (err) {
+        notify(err instanceof Error ? err.message : String(err))
+        return
+      }
+      if (!asset) return
+      const refused = tileSourceRefusal(asset)
+      if (refused !== null) {
+        notify(refused, 'info')
+        return
+      }
+      const fresh = asset
+      // As the Upload tile imports it: one undo step, an ordinary file of the project.
+      get().update((p) => ({ ...p, assets: [...p.assets, fresh] }))
+    } else if (tileSourceRefusal(asset) !== null) {
+      notify(tileSourceRefusal(asset) as string, 'info')
+      return
+    }
+    const chosen = asset
+    set((s) => ({
+      tileFile: { assetId: chosen.id, words: null, run: null, anchorRow: null, clipped: false, failed: false },
+      // The box holds the file's name now; the link it held comes back with its words when pasted again.
+      ingest: { ...s.ingest, url: '', useRange: false }
+    }))
+  },
+
+  leaveSourceFile: () => set((s) => (s.tileFile ? { tileFile: null } : {})),
+
+  transcribeSourceFile: async () => {
+    const file = get().tileFile
+    if (!file || !get().project.assets.some((a) => a.id === file.assetId)) return 'refused'
+    set((s) => (s.tileFile && s.tileFile.assetId === file.assetId ? { tileFile: { ...s.tileFile, failed: false } } : {}))
+    const outcome = await get().transcribeAsset(file.assetId)
+    if (outcome === 'failed') set((s) => (s.tileFile && s.tileFile.assetId === file.assetId ? { tileFile: { ...s.tileFile, failed: true } } : {}))
+    return outcome
+  },
+
+  clipItFromFile: () => {
+    const s = get()
+    if (!s.tileFile) return
+    const view = fileSourceView(s.tileFile, s.project)
+    if (!view?.file || !view.transcript || !view.run || view.clipped) return
+    const stretch = fileRunStretch(view.transcript, clampRun(view.transcript, view.run))
+    if (!stretch) return
+    // The asset, the clip and the cut: one action, one undo step (placeAssetRange's begin and commit).
+    const placed = get().placeAssetRange(view.file.assetId, stretch.startMs, stretch.endMs)
+    if (placed === null) {
+      s.notify(FILE_STRETCH_OUTSIDE, 'info')
+      return
+    }
+    const assetId = view.file.assetId
+    set((now) => (now.tileFile && now.tileFile.assetId === assetId ? { tileFile: { ...now.tileFile, clipped: true } } : {}))
+  },
 
   clipRun: null,
   setClipRun: (clipId, words, run, anchorRow) =>
@@ -7368,13 +7608,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   transcribeAsset: async (assetId) => {
     const { project, notify } = get()
     const asset = project.assets.find((a) => a.id === assetId)
-    if (!asset) return
+    if (!asset) return 'refused'
     if (asset.kind === 'image') {
       notify('Images have no audio to transcribe', 'info')
-      return
+      return 'refused'
     }
-    if (get().transcribing[assetId]) return
+    if (get().transcribing[assetId]) return 'refused'
 
+    let outcome: TranscribeOutcome = 'failed'
     set((s) => ({ transcribing: { ...s.transcribing, [assetId]: { progress: null } } }))
     try {
       const transcript: Transcript = await window.forge.transcribe({
@@ -7384,12 +7625,16 @@ export const useEditor = create<EditorState>((set, get) => ({
         initialPrompt: vocabularyPrompt(project.vocabulary)
       })
       // Removed from the project while it ran (its cancel arriving too late): no record for a file that is not there.
-      if (!get().project.assets.some((a) => a.id === assetId)) return
+      if (!get().project.assets.some((a) => a.id === assetId)) {
+        outcome = 'cancelled'
+        return outcome
+      }
       get().update((p) => ({
         ...p,
         transcripts: { ...p.transcripts, [assetId]: transcript }
       }))
       notify(`Transcribed ${asset.name} — ${transcript.segments.length} segments`, 'info')
+      outcome = 'done'
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       // The model went from disk since it was asked (Remove with its box ticked, a cleaned folder): the helper's own
@@ -7401,7 +7646,8 @@ export const useEditor = create<EditorState>((set, get) => ({
           return { speechModel: null, speechModels }
         })
       }
-      if (!/cancel/i.test(message)) notify(message)
+      if (/cancel/i.test(message)) outcome = 'cancelled'
+      else notify(message)
     } finally {
       set((s) => {
         const next = { ...s.transcribing }
@@ -7409,6 +7655,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         return { transcribing: next }
       })
     }
+    return outcome
   },
 
   editTranscriptWord: (assetId, index, text) => {
@@ -7459,6 +7706,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       rangeIn: null,
       rangeOut: null,
       clipRun: null,
+      // The URL tile's own video is a file of the project being closed.
+      tileFile: null,
       // The Upload panel's tile menu and its question name a file of the project being closed.
       poolMenu: null,
       removingAsset: null,
@@ -7489,6 +7738,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       rangeIn: null,
       rangeOut: null,
       clipRun: null,
+      // The URL tile's own video is a file of the project being closed.
+      tileFile: null,
       poolMenu: null,
       removingAsset: null,
       folderMenu: null,
@@ -7513,6 +7764,26 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   markSaved: (path) => set({ projectPath: path, dirty: false })
 }))
+
+/*
+ * The URL tile's own video leaves with its file (design 6): Remove from
+ * project, an undo of its import, anything that takes the asset out. The
+ * tile goes back to the empty link box; an undo that brings the file back
+ * does not make it the source again (Choose does).
+ */
+useEditor.subscribe((s) => {
+  if (s.tileFile && !s.project.assets.some((a) => a.id === s.tileFile?.assetId)) useEditor.setState({ tileFile: null })
+})
+
+/** The source an Analyse was asked of, as it is now: the link's record, or the file (still in the project) with its words now. */
+function sourceAsked(key: string): { linkKey: string; transcript: Transcript | null } | null {
+  const s = useEditor.getState()
+  const assetId = fileOfSourceKey(key)
+  if (assetId === null) return s.urlSource
+  if (!s.project.assets.some((a) => a.id === assetId)) return null
+  const t = s.project.transcripts[assetId] ?? null
+  return { linkKey: key, transcript: t && t.words.length > 0 ? t : null }
+}
 
 /**
  * A moment's asset pointed at its frames drawn again: the sequence's first
@@ -8004,6 +8275,41 @@ async function sendCard(card: BestClipCard, source: UrlSource, shown: BestClipsR
   if (record) putCardRecord({ ...record, jobId: id })
   // Only ever on an empty timeline of the project it was asked in (cardClipPlan): no clip's crop can change.
   if (plan.aspect !== null && (editor().project.id ?? null) === projectId && editor().project.clips.length === 0) editor().setAspect(plan.aspect)
+}
+
+/** A file card's chain id: there is no download job, but a chain is told apart from a later one by its id (`CardChain`). */
+let fileCardPlacings = 0
+
+/**
+ * Step 0's answer carried out for a card of the person's OWN video (design
+ * 9): no download. The aspect is set first, only when `cardClipPlan` says (an
+ * empty timeline), so the clip is cropped for the canvas it lands on; then
+ * the card's stretch of the file is placed as Clip it on the file's words
+ * places one (`placeAssetRange`: where a link's clip lands, cut to the
+ * stretch, one undo step), and steps 3 to 5 follow it through the same
+ * record. The record's download step says it was not needed.
+ */
+function placeFileCard(card: BestClipCard, source: UrlSource, shown: BestClipsResult, plan: Extract<CardClipPlan, { kind: 'go' }>): void {
+  const t = source.transcript
+  const stretch = shown.candidates.windows.find((w) => w.id === card.windowId)
+  const run = t && stretch ? cardRun(t, stretch) : null
+  const range = t && run ? fileRunStretch(t, run) : null
+  if (!source.file || !t || !run || !range) {
+    editor().notify(CARD_GONE_NOTE, 'info')
+    return
+  }
+  const key = cardKey(source.linkKey, card)
+  const projectId = editor().project.id ?? null
+  const jobId = `file-card-${++fileCardPlacings}`
+  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId }), jobId }
+  if (plan.aspect !== null && editor().project.clips.length === 0) editor().setAspect(plan.aspect)
+  const clipId = editor().placeAssetRange(source.file.assetId, range.startMs, range.endMs)
+  if (clipId === null) {
+    putCardRecord(notLanded(record, STEP_TEXT.placeFailed))
+    return
+  }
+  putCardRecord({ ...withStep(record, 'download', 'done', STEP_TEXT.notNeeded), clipId })
+  void runCardSteps({ key, jobId })
 }
 
 /**

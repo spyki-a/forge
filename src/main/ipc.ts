@@ -4,7 +4,7 @@ import { constants as fsConstants } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Job } from '@shared/types'
 import type { MediaAsset, ParallaxBake, Project } from '@shared/timeline'
-import { ALL_EXTENSIONS } from '@shared/media'
+import { ALL_EXTENSIONS, AUDIO_EXT, VIDEO_EXT } from '@shared/media'
 import { deserializeProject, serializeProject, type DecisionRecord } from '@shared/project'
 import {
   autosaveName,
@@ -420,17 +420,25 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     return listDropped(paths as string[])
   })
 
-  ipcMain.handle('dialog:pickMedia', async () => {
+  ipcMain.handle('dialog:pickMedia', async (_e, options: unknown) => {
     const window = getWindow()
     if (!window) return []
+    // The URL tile's Choose: one video or sound file (a picture has no words to clip), its own media listed first.
+    const one = typeof options === 'object' && options !== null && (options as { one?: unknown }).one === true
     const result = await dialog.showOpenDialog(window, {
-      properties: ['openFile', 'multiSelections'],
-      filters: [
-        { name: 'Media', extensions: ALL_EXTENSIONS },
-        { name: 'All files', extensions: ['*'] }
-      ]
+      properties: one ? ['openFile'] : ['openFile', 'multiSelections'],
+      filters: one
+        ? [
+            { name: 'Video or sound', extensions: [...VIDEO_EXT, ...AUDIO_EXT] },
+            { name: 'All files', extensions: ['*'] }
+          ]
+        : [
+            { name: 'Media', extensions: ALL_EXTENSIONS },
+            { name: 'All files', extensions: ['*'] }
+          ]
     })
-    return result.canceled ? [] : result.filePaths
+    if (result.canceled) return []
+    return one ? result.filePaths.slice(0, 1) : result.filePaths
   })
 
   /** The looks that ship with the app, generated to disk on first use. */

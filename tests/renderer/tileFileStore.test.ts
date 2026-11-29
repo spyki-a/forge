@@ -1,0 +1,407 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Job } from '@shared/types'
+import type { IngestRequest } from '@shared/ingest/args'
+import { runFromRows } from '@shared/ingest/wordRun'
+import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import type { BestClipCard } from '@shared/bestclips/run'
+import { STEP_TEXT, stepOf, type CardClipRecord } from '@shared/bestclips/cardClip'
+import { CHOOSE_NO_SOUND, CHOOSE_NOT_A_PICTURE, fileOfSourceKey, fileRunStretch, fileSourceKey } from '@shared/tileSource'
+import { linkCacheKey, parseLink } from '@shared/ingest/url'
+
+/** The moments' and graphics' bakes, as recorders: there is no WebGL or canvas here. */
+vi.mock('../../src/renderer/src/momentCanvas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/renderer/src/momentCanvas')>()),
+  bakeMomentSequence: async (_spec: unknown, clipId: string) => ({ pattern: `/frames/${clipId}/%05d.png`, frames: 12 })
+}))
+vi.mock('../../src/renderer/src/graphicCanvas', () => ({
+  bakeGraphicSequence: async () => null,
+  forgetGraphicPreview: () => undefined,
+  graphicPreviewCanvas: () => null
+}))
+
+/*
+ * The URL tile's OWN-VIDEO source through the store (the clip maker's lane 2,
+ * piece 2, designs 6 to 9), with the HARNESS BRIDGE as window.forge — its
+ * director status (no model, so the talk's signals pick), its stubbed
+ * transcription (the harness talk's twelve made-up rows as the file's words,
+ * once the stub's AI helper is ready and its small speech model "on disk"),
+ * and its stubbed reframe job — and a file picker and probe of the test's own.
+ * Every word is made up; no media file exists.
+ */
+
+const FPS = 30
+const TALK_PATH = '/media/talk recording.mp4'
+const PHOTO_PATH = '/media/photo.jpg'
+const SILENT_PATH = '/media/silent.mp4'
+type Bridge = Record<string, (...args: never[]) => unknown> & { onJobsChanged: (cb: (jobs: Job[]) => void) => () => void }
+type Editor = (typeof import('../../src/renderer/src/store'))['useEditor']
+type Store = typeof import('../../src/renderer/src/store')
+
+let editor: Editor
+let store: Store
+let bridge: Bridge
+let harness: typeof import('../../src/renderer/src/harness/bridge')
+let listening: (() => void) | null = null
+let picked: { options: unknown; answer: string[] }[] = []
+let pickAnswer: string[] = []
+let probeFails = false
+let probed: string[][] = []
+let started: IngestRequest[] = []
+
+const state = () => editor.getState()
+
+const talkAsset = (path: string): MediaAsset => ({
+  id: `asset-${path.length}`,
+  path,
+  name: 'talk recording.mp4',
+  kind: 'video',
+  durationFrames: 150 * FPS,
+  width: 1920,
+  height: 1080,
+  fps: FPS,
+  hasVideo: true,
+  hasAudio: true,
+  size: 1
+})
+
+const photoAsset = (path: string): MediaAsset => ({ ...talkAsset(path), id: 'asset-photo', name: 'photo.jpg', kind: 'image', durationFrames: 5 * FPS, fps: null, hasAudio: false })
+
+async function until(what: string, ok: () => boolean, ms = 4000): Promise<void> {
+  const end = Date.now() + ms
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((r) => setTimeout(r, 2))
+  }
+}
+
+function empty16x9(): Project {
+  const base = emptyProject()
+  return { ...base, settings: { ...base.settings, fps: FPS }, captions: { ...base.captions, enabled: false } }
+}
+
+beforeEach(async () => {
+  listening = null
+  picked = []
+  pickAnswer = [TALK_PATH]
+  probeFails = false
+  probed = []
+  started = []
+  vi.resetModules()
+  vi.stubGlobal('window', {})
+  harness = await import('../../src/renderer/src/harness/bridge')
+  harness.installHarnessBridge()
+  harness.harnessReframe.stageMs = 15
+  harness.harnessReframe.modelPresent = true
+  harness.harnessTranscribe.stepMs = 2
+  harness.harnessTranscribe.hold = false
+  harness.harnessTranscribe.fail = false
+  harness.harnessTranscribe.asked.length = 0
+  bridge = (window as unknown as { forge: Bridge }).forge
+  Object.assign(bridge, {
+    pickMedia: async (options?: unknown) => {
+      picked.push({ options, answer: pickAnswer })
+      return pickAnswer
+    },
+    probe: async (paths: string[]) => {
+      probed.push(paths)
+      if (probeFails) return { assets: [], failed: paths.map((path) => ({ path, error: 'not a media file' })) }
+      return { assets: paths.map((p) => (p === PHOTO_PATH ? photoAsset(p) : p === SILENT_PATH ? { ...talkAsset(p), hasAudio: false } : talkAsset(p))), failed: [] }
+    },
+    startIngest: async (request: IngestRequest) => {
+      started.push(request)
+      return { id: `dl-${started.length}`, presetId: 'ingest', status: 'queued' }
+    },
+    saveProject: async () => '/projects/saved.forge',
+    rememberRecent: () => undefined,
+    clearAutosave: async () => undefined
+  })
+  store = await import('../../src/renderer/src/store')
+  editor = store.useEditor
+  state().loadProject(empty16x9(), '/projects/a.forge', [])
+  listening = bridge.onJobsChanged((jobs) => state().setJobs(jobs))
+})
+
+afterEach(() => {
+  listening?.()
+  vi.unstubAllGlobals()
+})
+
+/** The stub's AI helper ready and its small speech model on disk, as the store hears it. */
+function helperReady(): void {
+  harness.harnessHelper.speechOnDisk.small = true
+  state().setHelperStatus(harness.harnessHelper.set('ready'))
+}
+
+const view = () => store.urlSourceFor(state())
+const fileId = (): string => state().tileFile!.assetId
+
+/** Choose the talk recording and transcribe it with the stub's speech model: the file's words. */
+async function chosenWithWords(): Promise<string> {
+  await state().chooseSourceFile()
+  helperReady()
+  expect(await state().transcribeSourceFile()).toBe('done')
+  expect(view()?.status).toBe('ready')
+  return fileId()
+}
+
+describe('Choose — the tile’s source is your own video (design 6)', () => {
+  it('asks the picker for ONE file, imports it as the Upload tile does (one undo step), makes it the source and clears the link box', async () => {
+    state().setIngest({ url: harness.HARNESS_LINKS.talk })
+    const depth = state().past.length
+    await state().chooseSourceFile()
+    expect(picked.map((p) => p.options)).toEqual([{ one: true }])
+    expect(state().project.assets.map((a) => a.path)).toEqual([TALK_PATH])
+    expect(state().past.length).toBe(depth + 1)
+    expect(state().tileFile).toMatchObject({ assetId: state().project.assets[0].id, run: null, clipped: false, failed: false })
+    expect(state().ingest.url).toBe('')
+    expect(store.sourceIsFile(state())).toBe(true)
+    const source = view()!
+    expect(source.file).toEqual({ assetId: fileId(), name: 'talk recording.mp4', kind: 'video' })
+    expect(source.linkKey).toBe(fileSourceKey(fileId()))
+    expect(source.url).toBe('')
+    expect(source.meta).toBeNull()
+    // No words yet: not "ready", and nothing to show beside the picture.
+    expect(source.transcript).toBeNull()
+    expect(store.wordsShown(state())).toBe(false)
+  })
+
+  it('a file already in the project is used as it is: no second import, no undo step', async () => {
+    await state().chooseSourceFile()
+    const assets = state().project.assets
+    state().leaveSourceFile()
+    const depth = state().past.length
+    await state().chooseSourceFile()
+    expect(state().project.assets).toBe(assets)
+    expect(state().past.length).toBe(depth)
+    expect(probed).toHaveLength(1)
+    expect(state().tileFile?.assetId).toBe(assets[0].id)
+  })
+
+  it('a picture is refused with the words said, and nothing is imported; a refused file and a closed picker change nothing', async () => {
+    pickAnswer = [PHOTO_PATH]
+    await state().chooseSourceFile()
+    expect(state().project.assets).toEqual([])
+    expect(state().tileFile).toBeNull()
+    expect(state().notices.map((n) => n.text)).toContain(CHOOSE_NOT_A_PICTURE)
+
+    // A video with no sound has no words to clip: refused the same way.
+    pickAnswer = [SILENT_PATH]
+    await state().chooseSourceFile()
+    expect(state().project.assets).toEqual([])
+    expect(state().tileFile).toBeNull()
+    expect(state().notices.map((n) => n.text)).toContain(CHOOSE_NO_SOUND)
+
+    pickAnswer = [TALK_PATH]
+    probeFails = true
+    await state().chooseSourceFile()
+    expect(state().project.assets).toEqual([])
+    expect(state().tileFile).toBeNull()
+    expect(state().notices.map((n) => n.text)).toContain('talk recording.mp4: not a media file')
+
+    pickAnswer = []
+    const before = state().project
+    await state().chooseSourceFile()
+    expect(state().project).toBe(before)
+    expect(state().tileFile).toBeNull()
+  })
+
+  it('is session state: Back to a link keeps the file; New Project, Open, Remove from project and an undo of the import each clear it', async () => {
+    await state().chooseSourceFile()
+    const id = fileId()
+    state().leaveSourceFile()
+    expect(state().tileFile).toBeNull()
+    expect(state().project.assets.map((a) => a.id)).toEqual([id])
+
+    await state().chooseSourceFile()
+    state().newProject()
+    expect(state().tileFile).toBeNull()
+
+    state().loadProject(empty16x9(), '/projects/b.forge', [])
+    await state().chooseSourceFile()
+    state().loadProject(empty16x9(), '/projects/c.forge', [])
+    expect(state().tileFile).toBeNull()
+
+    await state().chooseSourceFile()
+    state().removeAsset(fileId())
+    expect(state().project.assets).toEqual([])
+    expect(state().tileFile).toBeNull()
+    // Back with an undo, the file is not the source again by itself.
+    state().undo()
+    expect(state().project.assets).toHaveLength(1)
+    expect(state().tileFile).toBeNull()
+
+    state().loadProject(empty16x9(), '/projects/d.forge', [])
+    await state().chooseSourceFile()
+    state().undo()
+    expect(state().project.assets).toEqual([])
+    expect(state().tileFile).toBeNull()
+  })
+})
+
+describe('Transcribe with Whisper on your own video (design 7)', () => {
+  it('runs transcribeAsset on the file with the project’s Listen for words, and the words are the project’s transcript of it, one undo step', async () => {
+    await state().chooseSourceFile()
+    state().setVocabulary('Zorvath, Quillon')
+    helperReady()
+    const depth = state().past.length
+    expect(await state().transcribeSourceFile()).toBe('done')
+    expect(harness.harnessTranscribe.asked).toEqual([{ assetId: fileId(), path: TALK_PATH, initialPrompt: expect.stringContaining('Zorvath') }])
+    const words = state().project.transcripts[fileId()]
+    expect(words?.words.length).toBeGreaterThan(0)
+    expect(state().past.length).toBe(depth + 1)
+    expect(view()?.transcript).toBe(words)
+    expect(store.wordsShown(state())).toBe(true)
+    // Nothing was downloaded.
+    expect(started).toEqual([])
+  })
+
+  it('a failed press is said in the tile until the next press; a stopped one is not a failure', async () => {
+    await state().chooseSourceFile()
+    helperReady()
+    harness.harnessTranscribe.fail = true
+    expect(await state().transcribeSourceFile()).toBe('failed')
+    expect(state().tileFile?.failed).toBe(true)
+    expect(state().project.transcripts[fileId()]).toBeUndefined()
+
+    harness.harnessTranscribe.hold = true
+    const running = state().transcribeSourceFile()
+    expect(state().tileFile?.failed).toBe(false)
+    await until('the transcription to start', () => Boolean(state().transcribing[fileId()]))
+    state().cancelTranscribe(fileId())
+    expect(await running).toBe('cancelled')
+    expect(state().tileFile?.failed).toBe(false)
+  })
+
+  it('new words drop the run picked over the old ones: the rows start clean', async () => {
+    const id = await chosenWithWords()
+    state().setUrlRun(runFromRows(view()!.transcript!, 2, 4))
+    expect(view()?.run).not.toBeNull()
+    expect(await state().transcribeSourceFile()).toBe('done')
+    expect(state().project.transcripts[id]).not.toBe(state().tileFile?.words)
+    expect(view()?.run).toBeNull()
+    expect(view()?.clipped).toBe(false)
+  })
+})
+
+describe('the words of your own video, and Clip it (design 8)', () => {
+  it('a run is the file’s, not the link’s; Clip it places just that stretch of the same file, where a link’s clip lands, in ONE undo step', async () => {
+    const id = await chosenWithWords()
+    // A clip already on the timeline: the stretch lands after it, as addAssetToTimeline places a link's download.
+    const first = state().placeAssetRange(id, 0, 4000)!
+    const firstEnd = ((c: Clip) => c.start + c.duration)(state().project.clips.find((c) => c.id === first)!)
+    const linkBefore = state().urlSource
+
+    const t = view()!.transcript!
+    state().setUrlRun(runFromRows(t, 2, 4))
+    expect(state().urlSource).toBe(linkBefore)
+    const run = view()!.run!
+    const stretch = fileRunStretch(t, run)!
+    expect(stretch).toEqual({ startMs: t.words[run.from].startMs, endMs: t.words[run.to].endMs })
+
+    const depth = state().past.length
+    const clipsBefore = state().project.clips.length
+    state().clipItFromFile()
+    expect(state().past.length).toBe(depth + 1)
+    expect(state().project.clips).toHaveLength(clipsBefore + 1)
+    const placed = state().project.clips[state().project.clips.length - 1]
+    expect(placed.assetId).toBe(id)
+    expect(state().project.assets).toHaveLength(1)
+    expect(placed.start).toBe(firstEnd)
+    expect(placed.inPoint).toBe(Math.round((stretch.startMs / 1000) * FPS))
+    expect(placed.duration).toBe(Math.round((stretch.endMs / 1000) * FPS) - placed.inPoint)
+    expect(view()?.clipped).toBe(true)
+    expect(started).toEqual([])
+
+    // Pressed again it places nothing; Add another clip clears the run and starts nothing.
+    state().clipItFromFile()
+    expect(state().project.clips).toHaveLength(clipsBefore + 1)
+    state().addAnotherClip()
+    expect(view()?.run).toBeNull()
+    expect(view()?.clipped).toBe(false)
+    expect(state().project.clips).toHaveLength(clipsBefore + 1)
+
+    // One undo takes the clip and leaves the file and its words.
+    state().undo()
+    expect(state().project.clips).toHaveLength(clipsBefore)
+    expect(state().project.transcripts[id]).toBe(t)
+  })
+
+  it('a link’s run and Clip download are as they were while no file is the source', async () => {
+    state().setIngest({ url: harness.HARNESS_LINKS.talk })
+    await state().getTranscript()
+    const linkKey = linkCacheKey(parseLink(harness.HARNESS_LINKS.talk)!)
+    expect(view()?.linkKey).toBe(linkKey)
+    expect(view()?.file).toBeUndefined()
+    state().setUrlRun(runFromRows(state().urlSource!.transcript!, 2, 4))
+    expect(state().urlSource?.run).not.toBeNull()
+    await state().clipItFromLink()
+    expect(started).toHaveLength(1)
+    expect(state().urlSource?.clipped).toBe(true)
+  })
+})
+
+describe('Best clips on your own video (design 9)', () => {
+  const recordOf = (card: BestClipCard): CardClipRecord | undefined => Object.values(state().bestClipsClipped).find((r) => r.windowId === card.windowId)
+
+  async function fileCards(): Promise<BestClipCard[]> {
+    await chosenWithWords()
+    await state().analyseBestClips()
+    const last = state().bestClips.last
+    expect(last?.linkKey).toBe(fileSourceKey(fileId()))
+    expect(fileOfSourceKey(last!.linkKey)).toBe(fileId())
+    const cards = last?.result.cards ?? []
+    expect(cards).toHaveLength(3)
+    return cards
+  }
+
+  it('Analyse reads the file’s words (no captions, no site details), and the cards are shown for it', async () => {
+    const cards = await fileCards()
+    expect(cards.every((c) => c.scoredBy === 'signals')).toBe(true)
+    expect(started).toEqual([])
+  })
+
+  it('a card’s Clip it on an empty timeline sets the size, places the stretch with NO download, and runs steps 3 to 5 through the same record', async () => {
+    const cards = await fileCards()
+    const card = cards[1]
+    state().setReframeHelper('ready')
+    await state().clipItFromCard(card)
+    expect(started).toEqual([])
+    expect(state().aspect).toBe('9:16')
+    expect(state().project.settings).toMatchObject({ width: 1080, height: 1920 })
+    const placed = state().project.clips.filter((c) => c.assetId === fileId())
+    expect(placed).toHaveLength(1)
+    expect(placed[0].inPoint).toBe(Math.round((card.startMs / 1000) * FPS))
+    const record = (): CardClipRecord => recordOf(card)!
+    expect(stepOf(record(), 'download')).toMatchObject({ state: 'done', text: STEP_TEXT.notNeeded })
+    expect(record().clipId).toBe(placed[0].id)
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    // A landscape file on a 9:16 canvas is followed (the bridge's stubbed reframe), captions go on with the file's words.
+    expect(stepOf(record(), 'reframe')).toMatchObject({ state: 'done', text: STEP_TEXT.reframeDone })
+    expect(stepOf(record(), 'captions')?.state).toBe('done')
+    expect(state().project.captions.enabled).toBe(true)
+    // Clipped already: pressed again, nothing more is placed.
+    await state().clipItFromCard(card)
+    expect(state().project.clips.filter((c) => c.assetId === fileId() && !c.graphic)).toHaveLength(1)
+  })
+
+  it('into an edit of another shape it ASKS; "Start a new project" carries the file and its words with the clip, and the file stays the source', async () => {
+    const cards = await fileCards()
+    const id = fileId()
+    const words = state().project.transcripts[id]
+    state().placeAssetRange(id, 0, 4000)
+    await state().clipItFromCard(cards[0])
+    expect(state().bestClipsQuestion?.card.windowId).toBe(cards[0].windowId)
+    const oldProject = state().project.id
+    await state().answerBestClipsQuestion('new')
+    expect(state().project.id).not.toBe(oldProject)
+    expect(state().project.settings).toMatchObject({ width: 1080, height: 1920 })
+    expect(state().project.assets.map((a) => a.id)).toEqual([id])
+    expect(state().project.transcripts[id]).toBe(words)
+    expect(state().tileFile?.assetId).toBe(id)
+    const placed = state().project.clips.filter((c) => c.assetId === id && !c.graphic)
+    expect(placed).toHaveLength(1)
+    expect(started).toEqual([])
+    // The other cards are still the ones on screen: their words are the same transcript.
+    expect(store.urlSourceFor(state())?.transcript).toBe(words)
+  })
+})
