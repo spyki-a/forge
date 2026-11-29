@@ -89,14 +89,14 @@ describe('the looks of a set, from the style', () => {
    * The table, worked by hand from LOOK_CHANGES and FAMILY_WIDTH (W) for each preset:
    * the next family after the style's in Anton, Paytone One, Bebas Neue (a style in none of them, as Clean's
    * Montserrat, starts at the first); the size the style's times min(wide × W(style) / W(look), most), look 2
-   * wide 1 most 1, look 3 wide 0.9 most 0.92, rounded by hand. W: Anton 1, Paytone One 1.4, Bebas Neue 0.84,
+   * wide 1 most 0.9, look 3 wide 0.9 most 0.92, rounded by hand. W: Anton 1, Paytone One 1.4, Bebas Neue 0.84,
    * Montserrat 1.53.
-   *   pop (Anton 84)          look 2 Paytone One 84 × min(1/1.4 = 0.714, 1) = 60.0 → 60
+   *   pop (Anton 84)          look 2 Paytone One 84 × min(1/1.4 = 0.714, 0.9) = 60.0 → 60
    *                           look 3 Bebas Neue  84 × min(0.9/0.84 = 1.071, 0.92) = 77.28 → 77
    *   kinetic (Anton 90)      look 2 90 × 0.714 = 64.29 → 64; look 3 90 × 0.92 = 82.8 → 83
-   *   clean (Montserrat 62)   look 2 Anton       62 × min(1.53, 1) = 62
+   *   clean (Montserrat 62)   look 2 Anton       62 × min(1.53, 0.9) = 55.8 → 56
    *                           look 3 Paytone One 62 × min(0.9 × 1.53 / 1.4 = 0.984, 0.92) = 57.04 → 57
-   *   bold-center (Bebas 110) look 2 Anton       110 × min(0.84, 1) = 92.4 → 92
+   *   bold-center (Bebas 110) look 2 Anton       110 × min(0.84, 0.9) = 92.4 → 92
    *                           look 3 Paytone One 110 × min(0.9 × 0.84 / 1.4 = 0.54, 0.92) = 59.4 → 59
    * Look 2 the colours swapped (#FFD400 for the spoken word when both are one colour); look 3 white with
    * #FF4D2E spoken (#35C2FF when the style's own spoken colour is #FF4D2E).
@@ -104,7 +104,7 @@ describe('the looks of a set, from the style', () => {
   const TABLE: Record<string, [string, number, string, string][]> = {
     pop: [['Anton', 84, '#FFFFFF', '#FFD400'], ['Paytone One', 60, '#FFD400', '#FFFFFF'], ['Bebas Neue', 77, '#FFFFFF', '#FF4D2E']],
     kinetic: [['Anton', 90, '#FFFFFF', '#FFD400'], ['Paytone One', 64, '#FFD400', '#FFFFFF'], ['Bebas Neue', 83, '#FFFFFF', '#FF4D2E']],
-    clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Anton', 62, '#FFFFFF', '#FFD400'], ['Paytone One', 57, '#FFFFFF', '#FF4D2E']],
+    clean: [['Montserrat', 62, '#FFFFFF', '#FFFFFF'], ['Anton', 56, '#FFFFFF', '#FFD400'], ['Paytone One', 57, '#FFFFFF', '#FF4D2E']],
     'bold-center': [['Bebas Neue', 110, '#FFFFFF', '#FF4D2E'], ['Anton', 92, '#FF4D2E', '#FFFFFF'], ['Paytone One', 59, '#FFFFFF', '#35C2FF']]
   }
   for (const [id, rows] of Object.entries(TABLE)) {
@@ -120,12 +120,12 @@ describe('the looks of a set, from the style', () => {
     expect(looks.map((l) => l.fontFamily)).toEqual(['Georgia', 'Anton', 'Paytone One'])
   })
 
-  it('a family outside the width table takes the middle width: Clean in a made-up family at 62 gives Anton 62 and Paytone One 56', () => {
-    // W 1.4 for the made-up family: look 2 Anton 62 × min(1.4 / 1, 1) = 62; look 3 Paytone One 62 × min(0.9 × 1.4 / 1.4, 0.92) = 55.8 → 56.
+  it('a family outside the width table takes the middle width: Clean in a made-up family at 62 gives Anton 56 and Paytone One 56', () => {
+    // W 1.4 for the made-up family: look 2 Anton 62 × min(1.4 / 1, 0.9) = 55.8 → 56; look 3 Paytone One 62 × min(0.9 × 1.4 / 1.4, 0.92) = 55.8 → 56.
     expect(OTHER_FAMILY_WIDTH).toBe(1.4)
     expect(familyWidth('Made Up Face')).toBe(OTHER_FAMILY_WIDTH)
     const looks = lookStyles(resolveStyle('clean', { fontFamily: 'Made Up Face' }), 'smart3')
-    expect(looks.map((l) => [l.fontFamily, l.fontSize])).toEqual([['Made Up Face', 62], ['Anton', 62], ['Paytone One', 56]])
+    expect(looks.map((l) => [l.fontFamily, l.fontSize])).toEqual([['Made Up Face', 62], ['Anton', 56], ['Paytone One', 56]])
   })
 
   it('the width table is looked up as the file compares names: case and edge spaces aside', () => {
@@ -176,8 +176,9 @@ describe('the looks of a set, from the style', () => {
       }
     }
     expect(checked).toBe(CAPTION_STYLES.length * families.length * 2)
-    expect(LOOK_CHANGES.two.most).toBeLessThanOrEqual(1)
-    expect(LOOK_CHANGES.three.most).toBeLessThanOrEqual(1)
+    // Under 1, both: the size changes on EVERY look, whatever its face (the OUTPUT strip's lines say "size").
+    expect(LOOK_CHANGES.two.most).toBeLessThan(1)
+    expect(LOOK_CHANGES.three.most).toBeLessThan(1)
   })
 
   it('one colour twice: the spoken word takes #FFD400 on look 2, or #FFFFFF when the words are #FFD400', () => {

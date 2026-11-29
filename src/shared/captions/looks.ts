@@ -67,8 +67,11 @@ export const LOOK_FAMILIES: readonly string[] = ['Anton', 'Paytone One', 'Bebas 
  * (sized to fit, `lookSize`: `wide` and `most`), and the two colours. Small
  * and in one place, to be tuned by eye. Look 1 is the style, untouched.
  *
- *   look 2   no wider than look 1's line (`wide` 1) and never larger than
- *            look 1 (`most` 1); the style's two colours swapped (the words in
+ *   look 2   no wider than look 1's line (`wide` 1) and at most 0.9 of its
+ *            size (`most`: under 1, as look 3's is, so the size changes on
+ *            every look even where the look's face would fit at look 1's own
+ *            size — Clean's look 2 in Anton — and on a Hindi or Telugu line,
+ *            whose face no look changes); the style's two colours swapped (the words in
  *            the spoken word's colour, the spoken word in the words'); when
  *            the two are one colour, the spoken word takes `sameSpoken`, or
  *            `sameSpokenElse` when that too is the words' colour.
@@ -77,7 +80,7 @@ export const LOOK_FAMILIES: readonly string[] = ['Anton', 'Paytone One', 'Bebas 
  *            `spokenElse` when the style's own spoken colour is `spoken`.
  */
 export const LOOK_CHANGES = {
-  two: { wide: 1, most: 1, sameSpoken: '#FFD400', sameSpokenElse: '#FFFFFF' },
+  two: { wide: 1, most: 0.9, sameSpoken: '#FFD400', sameSpokenElse: '#FFFFFF' },
   three: { wide: 0.9, most: 0.92, words: '#FFFFFF', spoken: '#FF4D2E', spokenElse: '#35C2FF' }
 } as const
 
@@ -136,7 +139,7 @@ function nextFamily(family: string): string {
  * A look's size, sized to fit as look 1 fits: the style's size times the
  * lesser of `wide` x W(the style's family) / W(the look's family) — so the
  * look's line, by the table, is never wider than `wide` times look 1's — and
- * `most`, at most 1, so no look is larger than look 1 (a Hindi or Telugu line,
+ * `most`, under 1, so every look is smaller than look 1 (a Hindi or Telugu line,
  * drawn in the Noto face whatever the family, never grows and never wraps
  * more than look 1's). Rounded as worked by hand: the product is cut to six
  * decimals before rounding, so the float's last bit never decides a point of

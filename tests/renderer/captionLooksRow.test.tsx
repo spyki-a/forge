@@ -211,10 +211,9 @@ describe('the Looks row in the caption block', () => {
      * Tied to the drawing, not to the constants: under a text style the other
      * words take the text style's fill (spec.styleId), but the spoken word is
      * painted in spec.highlight.color on top of it (render/textPaint.ts), and
-     * looks 2 and 3 change that colour and the family on every preset, and the
-     * size in at least one look of Smart 3 on every preset (sized to fit,
-     * looks.ts lookSize: never larger than look 1, and Clean's look 2 in Anton
-     * fits at look 1's own size, so there only look 3's size differs). So the
+     * looks 2 and 3 change that colour, the family and the size on every
+     * preset (sized to fit, looks.ts lookSize: every look smaller than look 1,
+     * LOOK_CHANGES' `most` under 1 for both). So the
      * two text-style lines must name the spoken word's colour and must not say
      * the text style keeps its colours.
      */
@@ -230,8 +229,8 @@ describe('the Looks row in the caption block', () => {
           expect(later.styleId, `${preset.id} ${looks} line ${line}`).toBe(first.styleId)
           expect(first.styleId).toBe(TEXT_STYLES[0].id)
           expect(later.highlight!.color, `${preset.id} ${looks} line ${line}`).not.toBe(first.highlight!.color)
-          expect(later.size, `${preset.id} ${looks} line ${line}: never larger than look 1`).toBeLessThanOrEqual(first.size)
-          if (later.size !== first.size) sizes.add(later.size)
+          expect(later.size, `${preset.id} ${looks} line ${line}: smaller than look 1`).toBeLessThan(first.size)
+          sizes.add(later.size)
           expect(later.font).not.toBe(first.font)
         }
         if (looks === 'smart3') expect(sizes.size, `${preset.id}: some look of Smart 3 changes the size`).toBeGreaterThan(0)
