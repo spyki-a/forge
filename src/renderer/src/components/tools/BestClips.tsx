@@ -55,7 +55,7 @@ import {
  * IN THE URL TILE, four parts IngestPanel places in the sketch's order
  * (2026-11-27), each on screen whenever the box holds a link, so it can be
  * found before there are words: **Analyse** (`AnalyseButton`) in a row with
- * Get transcript — it downloads nothing, folds the length list and opens the
+ * Get transcript — it downloads nothing, folds the row's lists and opens the
  * panel on Clips; the pointer under that row (`BestClipsPointer`: what to
  * press first, or that Analyse waits for another video's run, so a greyed
  * Analyse always says why here); the "Clips" toggle (`ClipsToggle`), beside
@@ -87,7 +87,8 @@ import {
  * clip" or "Add it to this project", each with a line saying what it does.
  * Once pressed, the card lists what ran and what was skipped, and why (the
  * store's `bestClipsClipped` record, shared/bestclips/cardClip.ts); the other
- * cards stay pressable: separate shorts.
+ * cards stay pressable: on a project already the Size chosen they join its
+ * timeline without a question (design 5), on another shape each asks.
  *
  * No hook but the store's, so a test can call each part as a function.
  */
@@ -284,7 +285,7 @@ function useBestClipsHere(): {
  * like a check listing". (It sat beside Get transcript, as the sketch of that
  * morning drew it, until then.) On screen whenever the box holds a link;
  * greyed until there are words, and while one runs. It downloads nothing,
- * folds the length list and opens the panel on Clips. The solid accent fill
+ * folds every list of the row and opens the panel on Clips. The solid accent fill
  * is an ACTION's; a chosen choice is lit instead (ui/lit.ts).
  */
 export function AnalyseButton(): ReactNode {
@@ -498,9 +499,12 @@ export function BestClips(): ReactNode {
   const typed = picksText ?? String(state.picks)
   const refused = picksText !== null && picksText.trim() !== '' && parsePicks(picksText) === null
   const commit = (): boolean => {
-    if (picksText === null) return true
-    const n = parsePicks(picksText)
-    if (n === null) return picksText.trim() === '' ? (setPicksText(null), true) : false
+    // The store's draft as it is NOW, not this render's: Escape clears it, and the blur that follows (the
+    // keyboard going back to the chip) must then find nothing to take.
+    const draft = useEditor.getState().bestClipsPicksText
+    if (draft === null) return true
+    const n = parsePicks(draft)
+    if (n === null) return draft.trim() === '' ? (setPicksText(null), true) : false
     setPicks(n)
     setPicksText(null)
     return true
@@ -516,9 +520,13 @@ export function BestClips(): ReactNode {
         }}
         onBlur={() => void commit()}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-          // Escape is the list's (it folds, and the keyboard goes back to the chip); every other key stays here:
-          // the URL tile's own Enter would otherwise start a download with a half-typed count in the box.
-          if (event.key === 'Escape') return
+          // Escape throws the typed count away (as MarkField's does) and is then the list's: it folds, and the
+          // keyboard goes back to the chip. The draft goes FIRST: that move blurs the box, and the blur commits.
+          if (event.key === 'Escape') {
+            setPicksText(null)
+            return
+          }
+          // Every other key stays here, out of the window's own shortcuts.
           event.stopPropagation()
           if (event.key === 'Enter' && commit()) {
             refocus(event)

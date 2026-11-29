@@ -5895,7 +5895,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 281,
+    "line": 316,
     "newHome": "Shelf tile URL, the last thing in Best clips' row of choices",
     "note": "Reads the transcript Get transcript fetched; downloads nothing. Greyed until there are words, and while one runs."
   },

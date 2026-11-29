@@ -67,7 +67,9 @@
  *     "good" stub model: 4 from the list → the request asks exactly 4
  *     (its schema's minItems), the store keeps 4, four model cards on
  *     screen; then Custom, "11" typed and Enter → refused in place with the
- *     range said, the count still 4 and the cards kept; then "7" and Enter →
+ *     range said, the count still 4 and the cards kept; "5" then Escape →
+ *     thrown away (count 4, cards kept, list folded, keyboard on the chip);
+ *     then Custom again, "7" and Enter (list folded, keyboard on the chip) →
  *     the list folds saying 7, the cards cleared, Analyse → 7 asked over a
  *     menu of `menuSize(7)` ids, seven cards.
  *
@@ -766,6 +768,7 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     await frames()
     const { box, chip } = rowChip('best-size')
     if (box.getAttribute('data-open') !== 'false') failures.push('the size list did not fold after a choice')
+    if (document.activeElement !== chip) failures.push('after a size choice the keyboard is not back on the Size chip')
     if (!(chip.textContent ?? '').includes('1:1')) failures.push(`the size chip reads "${chip.textContent}"`)
     if (editor().bestClipsSize !== '1:1') failures.push(`the size chosen is ${editor().bestClipsSize}`)
     const before = harnessIngests.length
@@ -840,10 +843,22 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     if (range !== BEST_CLIPS_CUSTOM_RANGE) failures.push(`11 typed: the range line reads ${JSON.stringify(range)}`)
     if (box().getAttribute('aria-invalid') !== 'true') failures.push('11 typed: the box is not marked refused')
     if (editor().bestClips.picks !== 4 || editor().bestClips.last === null) failures.push('11 was taken, or the cards went')
+    // 5 typed, then Escape: thrown away, as MarkField's Escape is; the count and the cards stay, the list folds.
+    typeInto(box(), '5', false)
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await frames()
+    if (editor().bestClips.picks !== 4 || editor().bestClips.last === null) failures.push(`Escape took the typed 5 (count ${editor().bestClips.picks}) or the cards went`)
+    if (rowChip('best-count').box.getAttribute('data-open') !== 'false') failures.push('Escape in the Custom box did not fold the list')
+    if (document.activeElement !== rowChip('best-count').chip) failures.push('after Escape the keyboard is not back on the How many chip')
     // 7, typed.
+    await unfold('best-count')
+    click(section().querySelector('button[data-best-picks="custom"]'), 'Custom')
+    await frames()
     typeInto(box(), '7', true)
     await frames()
     if (editor().bestClips.picks !== 7) failures.push(`after typing 7 the count is ${editor().bestClips.picks}`)
+    if (rowChip('best-count').box.getAttribute('data-open') !== 'false') failures.push('the count list did not fold after 7 and Enter')
+    if (document.activeElement !== rowChip('best-count').chip) failures.push('after 7 and Enter the keyboard is not back on the How many chip')
     if (editor().bestClips.last !== null || clipsTab().querySelector('li[data-best-card]')) failures.push('the 4 cards were not cleared when the count changed')
     await analyse('Analyse with 7')
     const seven = readCards()

@@ -455,6 +455,22 @@ describe('"Start a new 9:16 project for this clip" — the work is saved first, 
     expect(started).toHaveLength(1)
     expect(stepOf(recordOf(shown[1])!, 'shape')?.text).toBe(shapeLine('new', '1:1'))
   })
+  it('Size changed to the project’s own shape while the question is open: "Start a new" still starts a new project (the answer is honoured before the shape)', async () => {
+    const shown = await cards()
+    open(edit16x9(), '/projects/edit.forge')
+    const work = state().project
+    await state().clipItFromCard(shown[0])
+    expect(state().bestClipsQuestion).not.toBeNull()
+    // The card now reads "Start a new 16:9 project for this clip": pressing it must do that.
+    state().setBestClipsSize('16:9')
+    await state().answerBestClipsQuestion('new')
+    // MUTATION (cardClipPlan reads the shape before the answer: `if (same)`): fails here, the clip goes into THIS project.
+    expect(state().project).not.toBe(work)
+    expect(state().project.clips).toEqual([])
+    expect(state().project.settings).toMatchObject({ width: 1920, height: 1080 })
+    expect(started).toHaveLength(1)
+    expect(stepOf(recordOf(shown[0])!, 'shape')?.text).toBe(shapeLine('new', '16:9'))
+  })
 })
 
 describe('steps 3 to 5 after a card’s clip lands (§7.5, §12.1)', () => {
@@ -601,6 +617,22 @@ describe('steps 3 to 5 after a card’s clip lands (§7.5, §12.1)', () => {
     expect(stepOf(record(), 'reframe')).toMatchObject({ state: 'done', text: STEP_TEXT.reframeDone })
     expect(analyses).toBe(1)
     expect(state().project.clips.find((c) => c.id === record().clipId)?.follow).toBeTruthy()
+  })
+
+  it('the canvas is read again when the clip lands: switched to 16:9 while a 9:16 card downloads, the landscape clip is not followed', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('ready')
+    await state().clipItFromCard(shown[0])
+    expect(state().aspect).toBe('9:16')
+    expect(recordOf(shown[0])!.reframe).toBe(true)
+    state().setAspect('16:9')
+    await state().collectIngest(started[0].id)
+    const record = (): CardClipRecord => recordOf(shown[0])!
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    // MUTATION (cardReframeStep without the narrowerThan check: `if (!asset)`): fails here, the follow runs on a 16:9 canvas.
+    expect(stepOf(record(), 'reframe')).toMatchObject({ state: 'skipped', text: STEP_TEXT.reframeNotNarrower })
+    expect(analyses).toBe(0)
   })
 
   it('16:9 chosen over an empty 16:9 project: added as it is, nothing followed, said in plain words', async () => {

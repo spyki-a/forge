@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { ObjectSchema } from '@shared/director/conforms'
 import { THINKING_EXTRA_TOKENS } from '@shared/director/ask'
@@ -64,6 +65,11 @@ describe('the count asked for: the default is the old request, byte for byte', (
     expect(r.maxTokens).toBe(950)
     expect((r.schema as ObjectSchema).properties.picks).toMatchObject({ minItems: 3, maxItems: 3 })
     expect(r.user.split('\n')).toContain('Pick the 3 candidates a viewer would most want to watch on their own, each a different id.')
+
+    // The request at e104ef4 (before the count existed), as a digest: computed there from these very fixtures with
+    // that tree's own bestClipsRequest, and the same here, so a change common to the default and to an explicit 3
+    // is caught too.
+    expect(createHash('sha256').update(JSON.stringify(r)).digest('hex')).toBe('101db8995a034f618e4bb995a1a88dec9d69d0442c75e8ebb2f5641b3506f357')
   })
 })
 

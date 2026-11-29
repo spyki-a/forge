@@ -2211,9 +2211,23 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   bestClips: initialBestClips(),
 
-  setBestClipsLength: (targetMs) => set((s) => ({ bestClips: withLength(s.bestClips, targetMs) })),
+  /*
+   * A length or count changed clears the cards, and with them a card's open
+   * question: left open, it would be drawn on no card while every Clip it press
+   * said "Answer the question on the card first." (Not while an answer is being
+   * carried out: that one closes the question itself.)
+   */
+  setBestClipsLength: (targetMs) =>
+    set((s) => {
+      const bestClips = withLength(s.bestClips, targetMs)
+      return bestClips === s.bestClips ? {} : { bestClips, ...(answeringQuestion ? {} : { bestClipsQuestion: null }) }
+    }),
 
-  setBestClipsPicks: (picks) => set((s) => ({ bestClips: withPicks(s.bestClips, picks) })),
+  setBestClipsPicks: (picks) =>
+    set((s) => {
+      const bestClips = withPicks(s.bestClips, picks)
+      return bestClips === s.bestClips ? {} : { bestClips, ...(answeringQuestion ? {} : { bestClipsQuestion: null }) }
+    }),
 
   bestClipsPicksText: null,
   setBestClipsPicksText: (bestClipsPicksText) => set({ bestClipsPicksText }),

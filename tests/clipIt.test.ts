@@ -479,12 +479,13 @@ describe('Clip it from a card — where the clip goes (§7.5 step 0)', () => {
                 return
               }
               const noEdit = timeline !== 'clips'
-              if (already) {
-                // Already that shape, with clips (or a card's clip coming): added, nothing asked, the shape untouched, whatever was answered.
+              if (already && answer === null) {
+                // Already that shape, with clips (or a card's clip coming): added, nothing asked, the shape untouched.
                 expect(plan).toEqual({ kind: 'go', size, newProject: false, aspect: null, reframe: narrow(canvas), captions: noEdit, shape: 'already' })
                 return
               }
-              // Another shape with clips: it asks, and never changes this project's shape without the answer.
+              // Another shape with clips: it asks, and never changes this project's shape without the answer. An answer
+              // given is honoured on the same shape too (Size changed while the question was open): Start new starts one.
               if (answer === null) expect(plan).toEqual({ kind: 'ask' })
               else if (answer === 'new') expect(plan).toEqual({ kind: 'go', size, newProject: true, aspect: null, reframe: narrow(ASPECTS[size]), captions: true, shape: 'new' })
               else expect(plan).toEqual({ kind: 'go', size, newProject: false, aspect: null, reframe: narrow(canvas), captions: noEdit, shape: 'kept' })

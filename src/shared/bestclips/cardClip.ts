@@ -152,7 +152,13 @@ export function cardClipPlan(
   if (noEdit && pendingHere === 0) {
     return { kind: 'go', size, newProject: false, aspect: same ? null : size, reframe: narrowNew, captions: true, shape: same ? 'already' : 'set' }
   }
-  if (same) return { kind: 'go', size, newProject: false, aspect: null, reframe: narrowHere, captions: noEdit, shape: 'already' }
+  /*
+   * An answer given is honoured before the shape is read: Size stays live while
+   * the question is open, so it can be changed to the project's own shape
+   * between the question and the answer, and "Start a new … project" must then
+   * still start one (it said so on the card when pressed).
+   */
+  if (same && choice === null) return { kind: 'go', size, newProject: false, aspect: null, reframe: narrowHere, captions: noEdit, shape: 'already' }
   if (choice === 'new') return { kind: 'go', size, newProject: true, aspect: null, reframe: narrowNew, captions: true, shape: 'new' }
   if (choice === 'add') return { kind: 'go', size, newProject: false, aspect: null, reframe: narrowHere, captions: noEdit, shape: 'kept' }
   return { kind: 'ask' }

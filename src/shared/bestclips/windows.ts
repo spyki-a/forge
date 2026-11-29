@@ -38,6 +38,7 @@
  *   (docs/DIRECTOR.md §1).
  */
 
+import { PICKS } from './schema'
 import { capSegments, endsSentence, type Segment, type Transcript, type Word } from '../transcript'
 
 /** §7.2's cap: every Best clips stretch is built from segments no longer than this. */
@@ -161,7 +162,7 @@ function talkLength(ms: number): string {
  * non-overlapping picks there are. Each line says what was found, never the
  * count asked for, so it stays true for any count.
  */
-export function shortfallNote(t: Transcript, targetMs: number, found: number, wanted = 3): string | null {
+export function shortfallNote(t: Transcript, targetMs: number, found: number, wanted = PICKS): string | null {
   if (found >= wanted) return null
   const segs = t.segments
   if (t.words.length === 0 || segs.length === 0) return "This video's transcript has no words to pick a clip from."

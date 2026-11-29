@@ -43,7 +43,7 @@ import {
  * Best clips, rendered (docs/CLIPS.md §7.5's first half), in its two parts
  * since the clip maker's layout (2026-11-27):
  * - in the URL tile (`BestClips`): the heading, the four lengths as one
- *   fold-down list, Make it vertical, Analyse (which opens the panel on
+ *   fold-down list, How many and Size, Analyse (which opens the panel on
  *   Clips), the "Clips" toggle with the count, the no-captions line and the
  *   pointer to Get transcript — and never a card or a note;
  * - in the fold-out's Clips tab (`BestClipsCards`): the running line, the
@@ -182,7 +182,7 @@ function textOf(node: ReactNode): string {
 /**
  * The URL tile's part: `BestClips`, which since the user's re-ordering of 2026-11-27 ("a row of selection
  * and in the end anallyse … like a check listing") draws all of it itself — the heading with the Clips
- * toggle, the row of choices (Duration, Make it vertical) ending in Analyse, and the pointer under it.
+ * toggle, the row of choices (How many, Duration, Size) ending in Analyse, and the pointer under it.
  * (Piece 4 of the layout had the tile place four separate parts, Analyse beside Get transcript.) Walked
  * whole, so every assertion that read the section still reads all of what the tile shows of Best clips.
  */
@@ -401,7 +401,7 @@ describe('the Best clips section', () => {
         expect(tile, `${name}: the URL tile says ${words}`).not.toContain(words)
       }
     }
-    // The last state is not vacuous: the tab draws them (Make it vertical's tooltip says "Clip it" too, so the button's own text is looked for).
+    // The last state is not vacuous: the tab draws them (Size's tooltip says "Clip it" too, so the button's own text is looked for).
     expect(inTab('data-best-card')).toHaveLength(result.cards.length)
     expect(tabMarkup()).toContain(`${CLIP_IT_CARD}</button>`)
     expect(inTab('data-best-note')).toHaveLength(1)
@@ -588,6 +588,29 @@ describe('the Best clips section', () => {
     expect(withAttr('data-best-picks').map((h) => h.props['aria-pressed'])).toEqual([false, true, false, false, false])
   })
 
+  it('Escape in the Custom box throws the typed count away: the count and the cards stay, the list folds', async () => {
+    onLink(T)
+    withResult(await bestClips(T, null, 60_000))
+    const before = useEditor.getState().bestClips.last
+    expect(before).not.toBeNull()
+    useEditor.getState().setFoldDownOpen('best-count')
+    ;(withAttr('data-best-picks').find((h) => h.props['data-best-picks'] === 'custom')!.props.onClick as (e: unknown) => void)(NO_EVENT)
+    ;(withAttr('data-best-custom')[0].props.onChange as (e: unknown) => void)({ target: { value: '5' } })
+    // One render's handlers, fired as the browser fires them: the box's keydown, then the list's (bubbled), whose
+    // refocus moves the keyboard to the chip and so blurs the box (its onBlur, same closure) before the list folds.
+    const box = withAttr('data-best-custom')[0]
+    const root = shown().find((h) => h.props['data-fold-down'] === 'best-count')!
+    const escape = { key: 'Escape', stopPropagation: () => undefined, currentTarget: null }
+    ;(box.props.onKeyDown as (e: unknown) => void)(escape)
+    ;(box.props.onBlur as () => void)()
+    ;(root.props.onKeyDown as (e: unknown) => void)(escape)
+    // MUTATION (Escape returns without clearing the draft, commit reads the render's draft): picks 5, the cards gone.
+    expect(useEditor.getState().bestClips.picks).toBe(3)
+    expect(useEditor.getState().bestClips.last).toBe(before)
+    expect(useEditor.getState().bestClipsPicksText).toBeNull()
+    expect(useEditor.getState().foldDownOpen).toBeNull()
+  })
+
   it('opens the panel on Clips when Analyse is pressed, and still runs the store’s Analyse once', () => {
     onLink(T)
     const analyse = vi.fn(async () => undefined)
@@ -617,6 +640,26 @@ describe('the Best clips section', () => {
     useEditor.getState().setFoldDownOpen('another-list')
     ;(buttonNamed('Analyse')!.props.onClick as () => void)()
     expect(useEditor.getState().foldDownOpen).toBe('another-list')
+  })
+
+  it('folds EVERY list of the row for good when Analyse is pressed: How many, Duration and Size each', () => {
+    // Written out, not read from BEST_CLIPS_ROW_LISTS: a list dropped from that constant must fail here.
+    const lists: [string, string][] = [
+      ['best-count', 'data-best-picks'],
+      ['best-length', 'data-best-length'],
+      ['best-size', 'data-best-size']
+    ]
+    onLink(T)
+    useEditor.setState({ analyseBestClips: vi.fn(async () => undefined) })
+    for (const [id, choice] of lists) {
+      useEditor.getState().setFoldDownOpen(id)
+      expect(withAttr(choice).length, id).toBeGreaterThan(0)
+      ;(buttonNamed('Analyse')!.props.onClick as () => void)()
+      useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: null } }))
+      // MUTATION (an id dropped from BEST_CLIPS_ROW_LISTS): that list is still open and its choices drawn.
+      expect(useEditor.getState().foldDownOpen, id).toBe(null)
+      expect(withAttr(choice), id).toHaveLength(0)
+    }
   })
 
   it('has a Clips toggle that opens and closes the panel on Clips, pressed while it shows, saying how many were found', async () => {

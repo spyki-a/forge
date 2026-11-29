@@ -56,6 +56,7 @@
  */
 
 import type { LinkHeat } from '../ingest/args'
+import { PICKS } from './schema'
 import { endsSentence, type Segment, type Transcript, type Word } from '../transcript'
 import {
   clipSegments,
@@ -185,7 +186,7 @@ export interface Candidates {
   windows: ClipWindow[]
   /** At most MAX_CANDIDATES, best first, none overlapping another by more than MAX_OVERLAP. */
   candidates: ClipCandidate[]
-  /** Why there are fewer than three, in plain words; null when there are three or more. */
+  /** Why there are fewer than the count asked for, in plain words; null when there are that many or more. */
   note: string | null
 }
 
@@ -595,7 +596,7 @@ export function candidatesFor(
   targetMs: number,
   heatmap: readonly LinkHeat[] | null,
   max: number = MAX_CANDIDATES,
-  picks = 3
+  picks = PICKS
 ): Candidates {
   const p = prepare(t)
   const windows = targetMs > 0 ? windowsOver(p.segs, p.position, targetMs, DEFAULT_TOLERANCE) : []
@@ -622,7 +623,7 @@ export function candidatesFor(
  * reason as the why. Fewer when there are fewer, with the candidates' note
  * saying why.
  */
-export function signalsPicks(c: Candidates, picks = 3): { picks: SignalsPick[]; note: string | null } {
+export function signalsPicks(c: Candidates, picks = PICKS): { picks: SignalsPick[]; note: string | null } {
   return {
     picks: c.candidates.slice(0, picks).map((x) => ({ id: x.id, window: x.window, title: x.title, why: x.why })),
     note: c.note

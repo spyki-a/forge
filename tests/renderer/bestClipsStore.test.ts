@@ -278,6 +278,29 @@ describe('Analyse', () => {
     expect(state().bestClips.last!.targetMs).toBe(120_000)
   })
 
+  it('a length or count changed closes a card’s open question with the cards; the same value again leaves it (lane 2)', () => {
+    const question = { key: 'made-up-card' } as never
+    for (const change of [() => state().setBestClipsLength(120_000), () => state().setBestClipsPicks(5)]) {
+      useEditor.setState({ bestClipsQuestion: question })
+      // MUTATION (setBestClipsLength / setBestClipsPicks leave bestClipsQuestion alone): fails here.
+      change()
+      expect(state().bestClipsQuestion).toBeNull()
+      // The same value again clears nothing, so the question stays.
+      useEditor.setState({ bestClipsQuestion: question })
+      change()
+      expect(state().bestClipsQuestion).toBe(question)
+    }
+  })
+
+  it('setBestClipsSize takes only the canvas bar’s three sizes', () => {
+    expect(state().bestClipsSize).toBe('9:16')
+    // MUTATION (setBestClipsSize without its `size in ASPECTS` guard): fails here.
+    state().setBestClipsSize('4:3' as never)
+    expect(state().bestClipsSize).toBe('9:16')
+    state().setBestClipsSize('1:1')
+    expect(state().bestClipsSize).toBe('1:1')
+  })
+
   it('stops waiting after the timeout: the signals pick, and the next press is not blocked by the late answer', async () => {
     vi.useFakeTimers()
     status = READY
