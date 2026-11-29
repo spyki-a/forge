@@ -11504,5 +11504,85 @@
     "line": 117,
     "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
     "note": "The static tail of whisperLinkOverCaptionsTitle: over captions' words a press replaces them (never \"again\": nothing was downloaded before)."
+  },
+  {
+    "label": "Looks",
+    "match": "text",
+    "home": "output",
+    "needs": "none",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 115,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "The row's heading (LOOKS_LABEL), always drawn, greyed with the presets while captions are off. Count 1 reasoned from the code: no other whole 'Looks' text in OUTPUT ('My look' is another whole text)."
+  },
+  {
+    "label": "One look",
+    "match": "text",
+    "home": "output",
+    "needs": "none",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 116,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "The first choice (LOOKS_ONE): no looks in turn, the project's key removed (setCaptionLooks(null)). Lit (ui/lit.ts) on an empty project."
+  },
+  {
+    "label": "Smart 2",
+    "match": "text",
+    "home": "output",
+    "needs": "none",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 117,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "Two looks in turn, changing every 5 lines (LOOKS_SMART2, the owner's sheet 30 'smart - 2'). Count 1 in OUTPUT; Best clips' own chip (piece 3) is in the URL home."
+  },
+  {
+    "label": "Smart 3",
+    "match": "text",
+    "home": "output",
+    "needs": "none",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 118,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "Three looks in turn (LOOKS_SMART3, sheet 30 'smat - 3')."
+  },
+  {
+    "label": "The captions change look every 5 lines: font, size and colour.",
+    "match": "text",
+    "home": "output",
+    "needs": "captions-looks-two",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 135,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "The line under the row while two or three looks are chosen and captions are on, for a plain style on a track with no Hindi or Telugu word (LOOKS_LINE_PLAIN)."
+  },
+  {
+    "label": "The captions change look every 5 lines: font and size. The text style keeps its own colours.",
+    "match": "text",
+    "home": "output",
+    "needs": "captions-looks-text-style",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 136,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "The line when the caption style names a text style, which draws its own fill (LOOKS_LINE_TEXT_STYLE)."
+  },
+  {
+    "label": "The captions change look every 5 lines: size and colour. Hindi and Telugu letters keep their own font.",
+    "match": "text",
+    "home": "output",
+    "needs": "captions-looks-indic",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 137,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "The line when captionRoute answers indic for the track (LOOKS_LINE_INDIC): the recipe's transcript is the harness's cluster fixture (graphicCheck.ts INDIC_CLUSTERS) on a video clip."
+  },
+  {
+    "label": "The captions change size every 5 lines. Hindi and Telugu letters keep their own font, and the text style keeps its own colours.",
+    "match": "text",
+    "home": "output",
+    "needs": "captions-looks-indic-text-style",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 139,
+    "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
+    "note": "Both: a Hindi or Telugu track and a text style (LOOKS_LINE_INDIC_TEXT_STYLE)."
   }
 ]

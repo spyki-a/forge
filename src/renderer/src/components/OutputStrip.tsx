@@ -9,6 +9,7 @@ import { LOUDNESS_TARGETS } from '@shared/render/loudness'
 import { FRAME_RATES } from '@shared/project/frameRate'
 import { outputSummary } from '@shared/project/outputSummary'
 import { smartPlacementState } from '@shared/captions/smart'
+import type { CaptionLooks } from '@shared/captions/looks'
 import { GRAPHIC_STYLES, GRAPHIC_TEXT_STYLES, graphicStyleOf, resolveGraphicStyle, type GraphicStyle } from '@shared/graphics/style'
 import type { GraphicSpec } from '@shared/graphics/template'
 import { textSpecOf, type DrawList, type TextMeasure } from '@shared/graphics/items'
@@ -25,6 +26,7 @@ import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
 import { Slider } from './Slider'
 import { Strip } from './ui/Strip'
+import { lit } from './ui/lit'
 
 /**
  * OUTPUT: what the file will be — its frame rate, its loudness, and the
@@ -96,6 +98,94 @@ export function SmartPlacementToggle(): ReactNode {
         <p className="mt-0.5 text-[9.5px] leading-snug text-ink-600">
           {/* No helper: a pointer to the one Install, in Settings (§3a.4, §16.41). Starting is said as starting. */}
           {state === 'needs-helper' ? <HelperPointer /> : HELPER_STARTING}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------ caption looks */
+
+/**
+ * The caption block's "Looks" row (the clip maker's lane 3, piece 2; the
+ * owner's sheet 30: "smart - 2", "smart - 3"): the captions in one look, or
+ * changing look every LOOK_EVERY lines through two or three looks made from
+ * the style above (captions/looks.ts). The census rows match these words.
+ */
+export const LOOKS_LABEL = 'Looks'
+export const LOOKS_ONE = 'One look'
+export const LOOKS_SMART2 = 'Smart 2'
+export const LOOKS_SMART3 = 'Smart 3'
+/** The three choices, in order; null is one look (no key in the project). */
+export const LOOKS_CHOICES: readonly { id: CaptionLooks | null; label: string }[] = Object.freeze([
+  { id: null, label: LOOKS_ONE },
+  { id: 'smart2', label: LOOKS_SMART2 },
+  { id: 'smart3', label: LOOKS_SMART3 }
+])
+
+/*
+ * The one line under the row while two or three looks are on, true for the
+ * track: looks 2 and 3 change the family, the size and the two colours
+ * (LOOK_CHANGES); a text style draws its own fill, so there the colours may
+ * not show; a Hindi or Telugu word is drawn in the app's Noto face whatever
+ * family a look names (indicFontsFor), so there the font does not show.
+ * The number is LOOK_EVERY's, written out so the census finds each line
+ * whole (tests/renderer/captionLooksRow.test.tsx holds the two equal).
+ */
+export const LOOKS_LINE_PLAIN = 'The captions change look every 5 lines: font, size and colour.'
+export const LOOKS_LINE_TEXT_STYLE = 'The captions change look every 5 lines: font and size. The text style keeps its own colours.'
+export const LOOKS_LINE_INDIC = 'The captions change look every 5 lines: size and colour. Hindi and Telugu letters keep their own font.'
+export const LOOKS_LINE_INDIC_TEXT_STYLE =
+  'The captions change size every 5 lines. Hindi and Telugu letters keep their own font, and the text style keeps its own colours.'
+
+/**
+ * Which line is true: `indic` is `captionRoute`'s answer for the track (never
+ * the transcript's language), `textStyle` whether the style draws a text
+ * style's fill.
+ */
+export function looksLine(indic: boolean, textStyle: boolean): string {
+  if (indic) return textStyle ? LOOKS_LINE_INDIC_TEXT_STYLE : LOOKS_LINE_INDIC
+  return textStyle ? LOOKS_LINE_TEXT_STYLE : LOOKS_LINE_PLAIN
+}
+
+/**
+ * The row: three choices lit as the clip maker's are (ui/lit.ts), calling
+ * `setCaptionLooks` (one undo step; the same choice again writes nothing).
+ * Greyed with the style tiles while captions are off; its line shows only
+ * while captions are on and two or three looks are chosen. `indic` and
+ * `textStyle` come from the strip, which already asks `captionRoute` once
+ * per edit. Works with nothing transcribed: it is a setting, kept for when
+ * there are words. No state of its own, so a test can call it.
+ */
+export function CaptionLooksRow({ indic, textStyle }: { indic: boolean; textStyle: boolean }): ReactNode {
+  const enabled = useEditor((s) => s.project.captions.enabled)
+  const looks = useEditor((s) => s.project.captions.looks)
+  const setCaptionLooks = useEditor((s) => s.setCaptionLooks)
+  const chosen = looks === 'smart2' || looks === 'smart3' ? looks : null
+  return (
+    <div data-caption-looks="" className="mt-1.5">
+      <div className="mb-1 text-[10.5px] text-ink-400">{LOOKS_LABEL}</div>
+      <div className="grid grid-cols-3 gap-1">
+        {LOOKS_CHOICES.map((choice) => {
+          const on = chosen === choice.id
+          return (
+            <button
+              key={choice.label}
+              type="button"
+              data-caption-looks-choice={choice.id ?? 'one'}
+              aria-pressed={on}
+              disabled={!enabled}
+              onClick={() => setCaptionLooks(choice.id)}
+              className={`whitespace-nowrap rounded px-1.5 py-1 text-[10px] transition-colors disabled:opacity-40 ${lit(on)}`}
+            >
+              {choice.label}
+            </button>
+          )
+        })}
+      </div>
+      {enabled && chosen !== null && (
+        <p data-caption-looks-line="" className="mt-1 text-[10px] leading-snug text-ink-600">
+          {looksLine(indic, textStyle)}
         </p>
       )}
     </div>
@@ -706,6 +796,13 @@ export function OutputStrip(): ReactNode {
               </button>
             ))}
           </div>
+          {/*
+            Looks in turn, under the presets they are made from: what look the
+            captions take, before the controls that edit look 1. Always drawn,
+            greyed with the presets while captions are off, so a project saved
+            with two or three looks can always be set back to one.
+          */}
+          <CaptionLooksRow indic={captionRouting.indic} textStyle={style.textStyleId !== undefined} />
           {project.captions.enabled && (
             <div className="mt-1.5">
               {/*

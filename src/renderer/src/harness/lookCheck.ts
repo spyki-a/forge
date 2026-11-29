@@ -9,7 +9,10 @@
  * (`window.__forgeLookFile`), in a project of its own (`emptyProject('look
  * check')`, no clips, so no graphic clip is rebaked behind the page's back).
  * On the page it also reads the OUTPUT strip's "My look" rows: which one is
- * marked as chosen (`aria-pressed`), so the mark is seen, not inferred. When
+ * marked as chosen (`aria-pressed`), so the mark is seen, not inferred; and
+ * the caption block's Looks row, which choice is lit, after a look saved
+ * with Smart 3 is applied to a fresh project (the clip maker's lane 3,
+ * piece 2). When
  * it is done it puts back the page's project, its undo history, its saved
  * looks and notes, the save form, the strip's open state, the settings entry
  * and the look file, and its last case says whether it did.
@@ -59,6 +62,7 @@ export const LOOK_CHECK_CASES = [
   'one undo restores both',
   'the chosen mark follows the project',
   'export then import round trip',
+  'the looks in turn come back on a fresh project',
   'import under a taken name',
   'refuses a damaged file',
   'refuses a newer file',
@@ -85,6 +89,12 @@ export interface LookCheckEnv {
    * has drawn the store's state; null where there is no page (node).
    */
   chosenOnScreen?: () => Promise<string[] | null>
+  /**
+   * The caption block's Looks row's lit choice on screen ('one', 'smart2' or
+   * 'smart3', its `data-caption-looks-choice`), after React has drawn; null
+   * where there is no page (node).
+   */
+  looksOnScreen?: () => Promise<string | null>
 }
 
 /** The look the check saves: a name with a colon in it, as wedding names have. */
@@ -168,6 +178,8 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
       state().setCaptionStyle('bold-center')
       state().setCaptionOverride('primaryColor', '#ff40c0')
       state().setCaptionOverride('position', 'top')
+      // Three looks in turn: the look carries them (the clip maker's lane 3, piece 2).
+      state().setCaptionLooks('smart3')
       state().setGraphicsStyle('neon')
       state().setGraphicsOverride('palette.accent', '#40e0ff')
       styleA = drawn(state().project)
@@ -182,16 +194,18 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
         look.version === 1 &&
         look.author === 'Check' &&
         look.licence === 'Check licence line' &&
+        look.captions.looks === 'smart3' &&
         Array.isArray(setting) &&
         setting.length === 1 &&
         lookIsApplied(state().project, look) &&
         screen.pass
-      return { pass, detail: `saved ${saved}; ${state().savedLooks.length} saved, version ${look?.version}; settings holds ${Array.isArray(setting) ? setting.length : 'no list'}; ${screen.detail}` }
+      return { pass, detail: `saved ${saved}; ${state().savedLooks.length} saved, version ${look?.version}, looks in turn ${JSON.stringify(look?.captions.looks)}; settings holds ${Array.isArray(setting) ? setting.length : 'no list'}; ${screen.detail}` }
     })
 
     await attempt('change both styles', async () => {
       state().setCaptionStyle('clean')
       state().setGraphicsStyle('mono')
+      state().setCaptionLooks(null)
       styleB = drawn(state().project)
       const look = at()!
       const screen = await onScreen()
@@ -208,21 +222,22 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
       const pass =
         now.caption === styleA.caption &&
         now.graphic === styleA.graphic &&
+        p.captions.looks === 'smart3' &&
         state().past.length === steps + 1 &&
         p.captions.enabled === true &&
         p.graphics?.sound === false &&
         screen.pass
       return {
         pass,
-        detail: `caption style ${now.caption === styleA.caption ? 'equal' : 'DIFFERS'}, graphic style ${now.graphic === styleA.graphic ? 'equal' : 'DIFFERS'}; undo steps +${state().past.length - steps}; captions on ${p.captions.enabled}, sounds ${p.graphics?.sound}; ${screen.detail}`
+        detail: `caption style ${now.caption === styleA.caption ? 'equal' : 'DIFFERS'}, looks in turn ${JSON.stringify(p.captions.looks)}, graphic style ${now.graphic === styleA.graphic ? 'equal' : 'DIFFERS'}; undo steps +${state().past.length - steps}; captions on ${p.captions.enabled}, sounds ${p.graphics?.sound}; ${screen.detail}`
       }
     })
 
     await attempt('one undo restores both', async () => {
       state().undo()
       const now = drawn(state().project)
-      const pass = now.caption === styleB.caption && now.graphic === styleB.graphic
-      return { pass, detail: `after one undo: caption ${now.caption === styleB.caption ? 'as before' : 'NOT as before'}, graphic ${now.graphic === styleB.graphic ? 'as before' : 'NOT as before'}` }
+      const pass = now.caption === styleB.caption && now.graphic === styleB.graphic && state().project.captions.looks === undefined
+      return { pass, detail: `after one undo: looks in turn ${JSON.stringify(state().project.captions.looks)}, caption ${now.caption === styleB.caption ? 'as before' : 'NOT as before'}, graphic ${now.graphic === styleB.graphic ? 'as before' : 'NOT as before'}` }
     })
 
     await attempt('the chosen mark follows the project', async () => {
@@ -246,6 +261,11 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
       await step('the accent changed', false)
       state().undo()
       await step('that undone', true)
+      // The looks in turn are part of what the mark compares.
+      state().setCaptionLooks('smart2')
+      await step('two looks instead of three', false)
+      state().undo()
+      await step('that undone', true)
       return { pass, detail: readings.join('; ') }
     })
 
@@ -261,6 +281,23 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
       const back = at()
       const pass = name === CHECK_LOOK_FILE && text.endsWith('}\n') && exportedNote && gone && back !== undefined && same(back, original) && same(state().lookNotes, [])
       return { pass, detail: `file ${JSON.stringify(name)}, ends with a newline ${text.endsWith('}\n')}; note ${JSON.stringify(state().lookNotes)}; read back ${back && same(back, original) ? 'equal' : 'NOT equal'}` }
+    })
+
+    await attempt('the looks in turn come back on a fresh project', async () => {
+      // A project that never had looks in turn, captions on: the saved look (Smart 3, read back from its file above) applied.
+      const fresh = emptyProject('look check fresh')
+      useEditor.setState({ project: { ...fresh, captions: { ...fresh.captions, enabled: true } }, past: [], future: [] })
+      const had = state().project.captions.looks
+      state().applySavedLook(CHECK_LOOK_NAME)
+      const got = state().project.captions.looks
+      const marked = lookIsApplied(state().project, at()!)
+      const seen = env.looksOnScreen ? await env.looksOnScreen() : null
+      const screenPass = seen === null || seen === 'smart3'
+      const pass = had === undefined && got === 'smart3' && marked && screenPass
+      return {
+        pass,
+        detail: `before ${JSON.stringify(had)}, after applying ${JSON.stringify(got)}; marked ${marked}; ${seen === null ? 'the Looks row not read: no page' : `the Looks row lights ${JSON.stringify(seen)}`}`
+      }
     })
 
     await attempt('import under a taken name', async () => {
@@ -368,6 +405,15 @@ export async function runLookCheck(env: LookCheckEnv): Promise<LookCheckResult> 
 const frames = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
 
 /** The "My look" rows marked as chosen on the page, by their full names (the row's title). */
+/** The caption block's lit Looks choice on the page, or null when the row is not drawn. */
+async function looksOnPage(): Promise<string | null> {
+  await frames()
+  const row = document.querySelector('[data-caption-looks]')
+  if (!row) return null
+  const lit = [...row.querySelectorAll<HTMLElement>('[data-caption-looks-choice][aria-pressed="true"]')]
+  return lit.map((b) => b.getAttribute('data-caption-looks-choice') ?? '').join(',')
+}
+
 async function chosenOnPage(): Promise<string[] | null> {
   await frames()
   const section = document.querySelector('[data-look-section]')
@@ -383,6 +429,11 @@ export function installLookCheck(): void {
         const seen = await chosenOnPage()
         // The strip is opened by the check; a page with no section is a failure to read, said as such.
         if (seen === null) throw new Error('the OUTPUT strip has no "My look" section on screen')
+        return seen
+      },
+      looksOnScreen: async () => {
+        const seen = await looksOnPage()
+        if (seen === null) throw new Error('the OUTPUT strip has no Looks row on screen')
         return seen
       }
     })

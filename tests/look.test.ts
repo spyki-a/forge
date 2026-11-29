@@ -742,3 +742,109 @@ describe('saneSavedLooks on a settings value of many refused entries', () => {
     expect(saneSavedLooks([...raw.slice(1)]).map((l) => l.name)).toEqual(['Late'])
   })
 })
+
+/* ------------------------------------------- looks in turn (lane 3, piece 2) */
+
+describe('a look carries the captions’ looks in turn (Smart 2, Smart 3)', () => {
+  it('saving takes the project’s, and only one of the two', () => {
+    expect(lookFromProject(projectWith({ styleId: 'pop', looks: 'smart2' }), HEADER).captions.looks).toBe('smart2')
+    expect(lookFromProject(projectWith({ styleId: 'pop', looks: 'smart3' }), HEADER).captions.looks).toBe('smart3')
+    // One look is no key at all, as the project writes it.
+    expect('looks' in lookFromProject(projectWith({ styleId: 'pop' }), HEADER).captions).toBe(false)
+    // A project holding a value that is not one of the two (a hand-edited file) saves one look.
+    const odd = projectWith({ styleId: 'pop', looks: 'smart9' as unknown as 'smart2' })
+    expect('looks' in lookFromProject(odd, HEADER).captions).toBe(false)
+  })
+
+  it('the file writes it after the placement and reads it back; applied to a fresh project it gives the looks back, marked', () => {
+    for (const looks of ['smart2', 'smart3'] as const) {
+      const source = projectWith({ styleId: 'kinetic', overrides: { fontSize: 70 }, placement: 'smart', looks }, { styleId: 'neon', sound: true })
+      const look = lookFromProject(source, HEADER)
+      const text = serializeLook(look)
+      const file = JSON.parse(text) as Record<string, Record<string, unknown>>
+      expect(Object.keys(file.captions)).toEqual(['styleId', 'overrides', 'placement', 'looks'])
+      expect(file.captions.looks).toBe(looks)
+      const read = ok(readLookText(text))
+      expect(read.notes).toEqual([])
+      expect(read.look.captions.looks).toBe(looks)
+      const fresh = emptyProject()
+      expect(fresh.captions.looks).toBeUndefined()
+      const landed = applyLook(fresh, read.look)
+      expect(landed.captions.looks).toBe(looks)
+      expect(lookIsApplied(landed, read.look)).toBe(true)
+      expect(lookIsApplied(source, look)).toBe(true)
+    }
+  })
+
+  it('a look of one look sets a project with looks in turn back to one look, and that is a change', () => {
+    const plain = lookFromProject(projectWith({ styleId: 'pop' }), HEADER)
+    const turning = projectWith({ styleId: 'pop', looks: 'smart3' })
+    const after = applyLook(turning, plain)
+    expect(after).not.toBe(turning)
+    expect('looks' in after.captions).toBe(false)
+    // Otherwise the same styles: only the looks differed.
+    expect(after.captions.styleId).toBe('pop')
+  })
+
+  it('the mark compares the looks in turn: the same styles with other looks is not the look applied', () => {
+    const look = lookFromProject(projectWith({ styleId: 'clean', looks: 'smart2' }), HEADER)
+    expect(lookIsApplied(projectWith({ styleId: 'clean', looks: 'smart2' }), look)).toBe(true)
+    expect(lookIsApplied(projectWith({ styleId: 'clean', looks: 'smart3' }), look)).toBe(false)
+    expect(lookIsApplied(projectWith({ styleId: 'clean' }), look)).toBe(false)
+    const one = lookFromProject(projectWith({ styleId: 'clean' }), HEADER)
+    expect(lookIsApplied(projectWith({ styleId: 'clean', looks: 'smart2' }), one)).toBe(false)
+    expect(lookIsApplied(projectWith({ styleId: 'clean' }), one)).toBe(true)
+  })
+
+  it('a stranger’s value that is not one of the two is dropped and counted, never thrown on', () => {
+    const toStringer = { toString: () => 'smart2', valueOf: () => 'smart2' }
+    for (const looks of ['smart4', 'Smart2', 'smart2 ', '', 2, 0, true, null, ['smart2'], {}, toStringer]) {
+      const file = goodFile()
+      const read = parseLook({ ...file, captions: { ...(file.captions as object), looks } })
+      const where = String(JSON.stringify(looks))
+      expect(read.ok, where).toBe(true)
+      if (!read.ok) continue
+      expect('looks' in read.look.captions, where).toBe(false)
+      expect(read.notes, where).toEqual([lookDroppedNote(1)])
+      expect(serializeLook(read.look), where).not.toMatch(/"looks"/)
+    }
+    // Absent is one look, no note.
+    expect(ok(parseLook(goodFile())).notes).toEqual([])
+  })
+
+  it('a __proto__ key beside it is never read: an own value counts, an inherited one is not there', () => {
+    const file = goodFile()
+    const captions = JSON.stringify(file.captions)
+    // A bad own value with a __proto__ offering a good one: dropped, counted once, nothing polluted.
+    const beside = JSON.parse(captions.replace(/^\{/, '{"__proto__":{"looks":"smart3"},"looks":"bogus",'))
+    expect(Object.hasOwn(beside, '__proto__')).toBe(true)
+    const read = ok(parseLook({ ...file, captions: beside }))
+    expect('looks' in read.look.captions).toBe(false)
+    expect(read.notes).toEqual([lookDroppedNote(1)])
+    // Only the __proto__ offering one: not an own key, so one look and no note.
+    const only = JSON.parse(captions.replace(/^\{/, '{"__proto__":{"looks":"smart3"},'))
+    const read2 = ok(parseLook({ ...file, captions: only }))
+    expect('looks' in read2.look.captions).toBe(false)
+    expect(read2.notes).toEqual([])
+    expect(Object.prototype).not.toHaveProperty('looks')
+    expect(Object.getPrototypeOf(read2.look.captions)).toBe(Object.prototype)
+    // A good own value beside a __proto__ is kept.
+    const good = JSON.parse(captions.replace(/^\{/, '{"__proto__":{"looks":"smart2"},"looks":"smart3",'))
+    expect(ok(parseLook({ ...file, captions: good })).look.captions.looks).toBe('smart3')
+  })
+
+  it('a tampered look object writes no value a file read would drop', () => {
+    const look = lookFromProject(projectWith({ styleId: 'pop' }), HEADER)
+    const tampered = { ...look, captions: { ...look.captions, looks: 'smart9' } } as unknown as Look
+    expect(serializeLook(tampered)).toBe(serializeLook(look))
+  })
+
+  it('LOOK_SCHEMA stays 1: the file is still read by the rule an older app has, which keeps only the caption keys it knows', () => {
+    expect(LOOK_SCHEMA).toBe(1)
+    // A caption key this app does not know (as "looks" is to an app from before) is left out without a note.
+    const file = goodFile()
+    const read = ok(parseLook({ ...file, captions: { ...(file.captions as object), later: 'something' } }))
+    expect(read.notes).toEqual([])
+    expect(Object.keys(read.look.captions)).not.toContain('later')
+  })
+})

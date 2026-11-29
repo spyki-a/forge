@@ -5,7 +5,8 @@
  * and applied in one click.
  *
  * What a look holds is the two styles and nothing else: the caption preset
- * with its overrides and placement, the graphic preset with its overrides.
+ * with its overrides, placement and looks in turn (Smart 2 or Smart 3, the
+ * clip maker's lane 3), the graphic preset with its overrides.
  * NOT whether captions are on, not the graphics' sound switch, no text, no
  * clip, no media, no path, no font FILE (a font is named by its family), no
  * key and nothing from Settings.
@@ -30,6 +31,7 @@ import {
   type CaptionStyle,
   type StyleOverrides
 } from './captions/style'
+import { isCaptionLooks, type CaptionLooks } from './captions/looks'
 import {
   CLEAN_GRAPHIC_STYLE,
   GRAPHIC_OVERRIDE_KEYS,
@@ -98,6 +100,14 @@ export interface LookCaptions {
   overrides?: StyleOverrides
   /** 'smart' or absent (the style's own place), as CaptionSettings writes it. */
   placement?: 'smart'
+  /**
+   * The looks in turn (captions/looks.ts): 'smart2', 'smart3', or absent (one
+   * look), as CaptionSettings writes it. Optional, so LOOK_SCHEMA stays 1: an
+   * app from before reads only the keys it knows (`readLook` builds its
+   * captions from styleId, overrides and placement), so it drops this key
+   * without a note and applies the rest as one look.
+   */
+  looks?: CaptionLooks
 }
 
 export interface LookGraphics {
@@ -374,6 +384,7 @@ export function lookFromProject(project: Pick<Project, 'captions' | 'graphics'>,
   const co = sortedOrNone(captions.kept)
   if (co) look.captions.overrides = co as StyleOverrides
   if (project.captions.placement === 'smart') look.captions.placement = 'smart'
+  if (isCaptionLooks(project.captions.looks)) look.captions.looks = project.captions.looks
   const go = sortedOrNone(graphics.kept)
   if (go) look.graphics.overrides = go
   return look
@@ -397,10 +408,16 @@ export function lookCaptionStyle(look: Look): CaptionStyle {
   return resolveStyle(look.captions.styleId, look.captions.overrides)
 }
 
+/** The looks in turn a project or a look holds, as one value: absent, or anything not one of the two, is one look. */
+function looksOf(captions: { looks?: unknown }): CaptionLooks | undefined {
+  return isCaptionLooks(captions.looks) ? captions.looks : undefined
+}
+
 /**
- * The project with the look's two styles: the caption preset, overrides and
- * placement, the graphic preset and overrides, each REPLACED (a look without
- * overrides clears the project's). Whether captions are on and the graphics'
+ * The project with the look's two styles: the caption preset, overrides,
+ * placement and looks in turn, the graphic preset and overrides, each
+ * REPLACED (a look without overrides clears the project's, and one without
+ * looks in turn sets the project to one look). Whether captions are on and the graphics'
  * sound switch are left as they are (absent graphics means sounds on, and is
  * written so); no clip, transcript or caption word is touched. The same
  * project back when it already holds exactly these styles.
@@ -412,18 +429,21 @@ export function applyLook(project: Project, look: Look): Project {
     project.captions.styleId === look.captions.styleId &&
     canonical(project.captions.overrides ?? {}) === canonical(captionOverrides) &&
     (project.captions.placement === 'smart') === (look.captions.placement === 'smart') &&
+    looksOf(project.captions) === looksOf(look.captions) &&
     // Absent graphics draw as clean with none, so a clean look without overrides changes nothing there.
     (project.graphics?.styleId ?? CLEAN_GRAPHIC_STYLE.id) === look.graphics.styleId &&
     canonical(project.graphics?.overrides ?? {}) === canonical(graphicOverrides)
   if (same) return project
-  const { placement: _was, ...captions } = project.captions
+  const { placement: _was, looks: _wasLooks, ...captions } = project.captions
+  const looks = looksOf(look.captions)
   return {
     ...project,
     captions: {
       ...captions,
       styleId: look.captions.styleId,
       overrides: captionOverrides,
-      ...(look.captions.placement === 'smart' ? { placement: 'smart' as const } : {})
+      ...(look.captions.placement === 'smart' ? { placement: 'smart' as const } : {}),
+      ...(looks ? { looks } : {})
     },
     // Spread as the setters do, so a field GraphicsSettings gains later is kept; absent means sounds on.
     graphics: {
@@ -445,8 +465,9 @@ export function graphicsStyleChanged(before: Pick<Project, 'graphics'>, after: P
 
 /**
  * Whether this look is the one the project shows: its caption style and its
- * graphic style resolve to the same as the project's, and its placement is
- * the project's. A comparison of what is drawn, not a stored flag.
+ * graphic style resolve to the same as the project's, and its placement and
+ * its looks in turn are the project's. A comparison of what is drawn, not a
+ * stored flag.
  */
 export function lookIsApplied(project: Pick<Project, 'captions' | 'graphics'>, look: Look): boolean {
   const projectCaption = resolveStyle(project.captions.styleId, project.captions.overrides as StyleOverrides | undefined)
@@ -454,7 +475,8 @@ export function lookIsApplied(project: Pick<Project, 'captions' | 'graphics'>, l
   return (
     canonical(projectCaption) === canonical(lookCaptionStyle(look)) &&
     canonical(projectGraphic) === canonical(resolveGraphicStyle(look.graphics.styleId, look.graphics.overrides)) &&
-    (project.captions.placement === 'smart') === (look.captions.placement === 'smart')
+    (project.captions.placement === 'smart') === (look.captions.placement === 'smart') &&
+    looksOf(project.captions) === looksOf(look.captions)
   )
 }
 
@@ -541,6 +563,9 @@ function readLook(value: unknown): LookRead {
   dropped += captions.dropped + graphics.dropped
   const placement = own(rawCaptions, 'placement')
   if (placement !== undefined && placement !== 'smart' && placement !== 'style') dropped++
+  // A stranger's looks in turn: kept only as one of the two, anything else a counted setting.
+  const looks = own(rawCaptions, 'looks')
+  if (looks !== undefined && !isCaptionLooks(looks)) dropped++
 
   const look: Look = {
     kind: LOOK_KIND,
@@ -555,6 +580,7 @@ function readLook(value: unknown): LookRead {
   const co = sortedOrNone(captions.kept)
   if (co) look.captions.overrides = co as StyleOverrides
   if (placement === 'smart') look.captions.placement = 'smart'
+  if (isCaptionLooks(looks)) look.captions.looks = looks
   const go = sortedOrNone(graphics.kept)
   if (go) look.graphics.overrides = go
 
@@ -601,6 +627,8 @@ export function serializeLook(look: Look): string {
   const co = sortedOrNone(sortCaptionOverrides(look.captions.overrides).kept)
   if (co) captions.overrides = co
   if (look.captions.placement === 'smart') captions.placement = 'smart'
+  const looks = looksOf(look.captions)
+  if (looks) captions.looks = looks
   const graphics: Record<string, unknown> = { styleId: look.graphics.styleId }
   const go = sortedOrNone(sortGraphicOverrides(look.graphics.overrides).kept)
   if (go) graphics.overrides = go

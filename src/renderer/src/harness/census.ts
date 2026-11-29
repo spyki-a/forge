@@ -27,9 +27,12 @@ import { FROM_WORDS_LISTED_NOTE } from '@shared/director/fromWords'
 import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
+import { captionRoute } from '@shared/graphics/fromTimeline'
 import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile } from './bridge'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
+import { INDIC_CLUSTERS } from './graphicCheck'
+import { TEXT_STYLES } from '@shared/render/textStyle'
 import { harnessDropsTranscript, harnessGraphicsRun, type HarnessWordSource } from './graphicsStub'
 import { stubComplete, STUB_READY } from './bestClipsStub'
 import { useCatalog } from '../catalog'
@@ -1313,6 +1316,35 @@ async function fileChosen(): Promise<string> {
   return id
 }
 
+/**
+ * A video clip whose transcript is the harness's Hindi and Telugu clusters
+ * (graphicCheck.ts INDIC_CLUSTERS), one word each, inside the clip's window:
+ * a track captionRoute answers `indic` for. Throws when it does not, so a
+ * state read without it is never clean for the wrong reason.
+ */
+async function indicCaptionTrack(env: Env): Promise<{ V: string }> {
+  const { m, V } = await videoClip(env)
+  const assetId = m.video.id
+  const words = INDIC_CLUSTERS.map((text, index) => ({ index, text, startMs: index * 150, endMs: index * 150 + 140, confidence: 1 }))
+  const last = words[words.length - 1]
+  editor().update((p) => ({
+    ...p,
+    transcripts: {
+      ...p.transcripts,
+      [assetId]: {
+        assetId,
+        language: 'hi',
+        model: 'census',
+        durationMs: last.endMs,
+        words,
+        segments: [{ id: 's0', startMs: 0, endMs: last.endMs, text: INDIC_CLUSTERS.join(' '), wordStart: 0, wordEnd: words.length - 1 }]
+      }
+    }
+  }))
+  if (!captionRoute(editor().project).indic) throw new Error('census: the cluster transcript is not read as a Hindi or Telugu caption track')
+  return { V }
+}
+
 /** The helper able to transcribe and the small speech model on disk, as the store hears it (nothing is transcribed). */
 function fileCanTranscribe(): void {
   editor().setHelperStatus(harnessReadyHelper())
@@ -2437,6 +2469,33 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * other two states: a helper that can find faces ("reframe a clip first"
    * on the tooltip), and one that has not answered yet.
    */
+  /*
+   * The caption block's Looks row (the clip maker's lane 3, piece 2) with two
+   * looks chosen: its line, in each of its four cases. A text style named in
+   * the overrides; a Hindi or Telugu track made of the harness's own cluster
+   * fixture (graphicCheck.ts INDIC_CLUSTERS, EFFECTS §51's), so captionRoute
+   * answers indic. The row and its three choices are on an empty project.
+   */
+  'captions-looks-two': async () => {
+    editor().setCaptionLooks('smart2')
+    return {}
+  },
+  'captions-looks-text-style': async () => {
+    editor().setCaptionOverride('textStyleId', TEXT_STYLES[0].id)
+    editor().setCaptionLooks('smart2')
+    return {}
+  },
+  'captions-looks-indic': async (env) => {
+    const ids = await indicCaptionTrack(env)
+    editor().setCaptionLooks('smart2')
+    return { ids }
+  },
+  'captions-looks-indic-text-style': async (env) => {
+    const ids = await indicCaptionTrack(env)
+    editor().setCaptionOverride('textStyleId', TEXT_STYLES[0].id)
+    editor().setCaptionLooks('smart2')
+    return { ids }
+  },
   'captions-placement-no-track': async () => {
     editor().setHelperStatus(harnessReadyHelper())
     return {}

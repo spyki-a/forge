@@ -172,6 +172,11 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'wide-left-dock', needs: 'video-clip', dock: true, left: 'widest', homes: ['transcript'] },
   // The strips at the foot of the left column.
   { state: 'output-open', needs: 'none', homes: ['output'] },
+  // The caption block's Looks row (the clip maker's lane 3, piece 2): One look is output-open's; Smart 2 with its line,
+  // the longest of its four lines (a Hindi or Telugu track with a text style), and captions off with the row greyed.
+  { state: 'output-looks', needs: 'captions-looks-two', homes: ['output'] },
+  { state: 'output-looks-longest', needs: 'captions-looks-indic-text-style', homes: ['output'] },
+  { state: 'output-captions-off', needs: 'captions-flipped', homes: ['output'] },
   { state: 'export-open', needs: 'none', homes: ['export'] }
 ]
 

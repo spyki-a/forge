@@ -63,7 +63,8 @@ export interface CaptionSettings {
    * Caption looks in turn (the clip maker's lane 3): absent is one look, the
    * style's, as every project before it had; 'smart2' or 'smart3' is two or
    * three looks made from the style, changing every 5 lines
-   * (captions/looks.ts, the one reader, asked by every route).
+   * (captions/looks.ts, the one reader that draws, asked by every route;
+   * My look, shared/look.ts, saves and applies it with the caption style).
    */
   looks?: CaptionLooks
 }

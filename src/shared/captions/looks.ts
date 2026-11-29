@@ -4,9 +4,11 @@ import type { CaptionStyle } from './style'
  * Caption looks in turn (the clip maker's lane 3, "Caption sets"): two or
  * three looks, made from the project's own caption style, changing every
  * `LOOK_EVERY` lines. One project setting, `project.captions.looks`
- * (timeline.ts `CaptionSettings`), and this file is the only reader of it:
- * every route asks `captionLookStyles` for the looks and `lookOfLine` for a
- * line's.
+ * (timeline.ts `CaptionSettings`), and this file is the only reader of it
+ * that draws: every route asks `captionLookStyles` for the looks and
+ * `lookOfLine` for a line's. (The project file's reader, project.ts, My look,
+ * look.ts, and the OUTPUT strip's Looks row only check, copy or show the
+ * value, with `isCaptionLooks`; none of them draws from it.)
  *
  *   libass        buildTimelineCaptions → buildAss: one Style line per look
  *                 (`LOOK_ASS_NAMES`), each event names its line's;
@@ -119,7 +121,8 @@ export function lookStyles(style: CaptionStyle, looks: unknown): CaptionStyle[] 
 
 /**
  * THE reader of the setting: the looks a project's captions take, from its
- * resolved style. Every route calls this and nothing else reads `looks`.
+ * resolved style. Every route calls this, and no route reads `looks` any
+ * other way.
  */
 export function captionLookStyles(captions: { looks?: unknown } | null | undefined, style: CaptionStyle): CaptionStyle[] {
   return lookStyles(style, captions?.looks)

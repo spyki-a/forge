@@ -31,7 +31,7 @@ describe('the look check (harness lookCheck.ts), in node on the harness bridge',
     expect(result.cases.map((c) => c.name)).toEqual([...run.LOOK_CHECK_CASES])
     expect(result.ok).toBe(true)
     expect(result.summary).toBe(`${run.LOOK_CHECK_CASES.length} of ${run.LOOK_CHECK_CASES.length} cases pass`)
-    expect(run.LOOK_CHECK_CASES).toHaveLength(14)
+    expect(run.LOOK_CHECK_CASES).toHaveLength(15)
   })
 
   it('puts the page back: the project, undo and redo, the unsaved mark, the saved looks, notes, form, OUTPUT, the setting and the file as they were', async () => {
