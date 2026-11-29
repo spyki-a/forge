@@ -81,6 +81,8 @@ describe('what it stands up', () => {
       // Lane 3's faces: the captions list unfolded, Custom's three controls, the captions steps in the choice's words.
       ['link-best-captions', ['url']],
       ['link-best-captions-custom', ['url']],
+      ['link-best-captions-smart2', ['url']],
+      ['link-best-captions-custom-running', ['url']],
       ['link-best-clips-clipped-looks', ['foldclips']],
       ['link-best-clips-clipped-looks-smart', ['foldclips']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)

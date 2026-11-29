@@ -2947,6 +2947,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setFoldDownOpen('best-captions')
     return {}
   },
+  /*
+   * Custom's three controls open WHILE an Analyse of this link runs (the
+   * whole-lane review): the captions list stays open in a run, How many and
+   * Duration greyed, the spinner in Analyse, the row at its most lines.
+   */
+  'link-best-captions-custom-running': async () => {
+    const transcript = await linkWords()
+    const source = editor().urlSource
+    if (!source) throw new Error('census: the talk has no transcript on screen')
+    editor().setBestClipsCaptionChoice('custom')
+    editor().setFoldDownOpen('best-captions')
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: source.linkKey, targetMs: s.bestClips.targetMs, picks: 3, transcript } } }))
+    return {}
+  },
   /* three cards clipped, their captions steps reading the choice's lines: two looks, three looks, your own look */
   'link-best-clips-clipped-looks': async (env) => clippedWithCaptionLines(env, [STEP_TEXT.captionsLooks2, STEP_TEXT.captionsLooks3, STEP_TEXT.captionsCustom]),
   /* the same, each kept off the faces: the three longest of step 4's lines */

@@ -2,6 +2,7 @@ import { REFERENCE_HEIGHT } from '../captions/ass'
 import { isCaptionLooks, type CaptionLooks } from '../captions/looks'
 import type { CaptionPosition, StyleOverrides } from '../captions/style'
 import type { CaptionSettings } from '../timeline'
+import { FONT_FAMILY_OK } from '../look'
 
 /**
  * The captions choice in Best clips' row (the clip maker's lane 3, piece 3;
@@ -70,8 +71,9 @@ export function withCustom(custom: CardCaptionCustom, patch: CardCaptionCustomPa
   const next: CardCaptionCustom = { ...custom }
   if ('fontFamily' in patch) {
     const family = typeof patch.fontFamily === 'string' ? patch.fontFamily.trim() : ''
+    // The caption file's Style line writes the family raw: a family a look file would refuse (a comma, braces, a backslash) is dropped here too.
     if (patch.fontFamily === null) delete next.fontFamily
-    else if (family) next.fontFamily = family
+    else if (family && FONT_FAMILY_OK.test(family)) next.fontFamily = family
   }
   if ('fontSize' in patch) {
     if (patch.fontSize === null) delete next.fontSize

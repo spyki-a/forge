@@ -894,6 +894,29 @@ describe('the Captions chip in Best clips’ row', () => {
     expect(useEditor.getState().project.captions.overrides).toBeUndefined()
   })
 
+  it('Custom put back to what the style shows keeps nothing, so Clip it writes One look’s change', async () => {
+    const { choiceEffect } = await import('@shared/bestclips/captionChoice')
+    onLink(T)
+    useEditor.getState().setFoldDownOpen('best-captions')
+    press(choice('custom'))
+    const size = (): string => textOf(withAttr('data-best-captions-size')[0].props.children as ReactNode)
+    // Pop: 84 points, shown as 8 %. 8 % back as points is 86, so a stored number here would be a change the owner never made.
+    expect(size()).toBe('8%')
+    press(withAttr('data-best-captions-larger')[0])
+    expect(useEditor.getState().bestClipsCaptions.custom.fontSize).toBe(fontSizeOfPercent(9))
+    press(withAttr('data-best-captions-smaller')[0])
+    expect(size()).toBe('8%')
+    expect('fontSize' in useEditor.getState().bestClipsCaptions.custom).toBe(false)
+    const font = (): Host => withAttr('data-best-captions-font')[0]
+    ;(font().props.onChange as (e: unknown) => void)({ target: { value: 'Montserrat' } })
+    expect(useEditor.getState().bestClipsCaptions.custom.fontFamily).toBe('Montserrat')
+    ;(font().props.onChange as (e: unknown) => void)({ target: { value: 'Anton' } })
+    expect(font().props.value).toBe('Anton')
+    expect('fontFamily' in useEditor.getState().bestClipsCaptions.custom).toBe(false)
+    expect(useEditor.getState().bestClipsCaptions.custom).toEqual({})
+    expect(choiceEffect(useEditor.getState().bestClipsCaptions)).toEqual({ kind: 'one' })
+  })
+
   it('Size steps a whole per cent inside the OUTPUT strip’s 2 to 30, each end greyed', () => {
     onLink(T)
     useEditor.getState().setBestClipsCaptionChoice('custom')

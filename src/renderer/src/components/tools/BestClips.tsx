@@ -549,7 +549,8 @@ function CaptionsCustom(): ReactNode {
   const step = (by: number, from: unknown): void => {
     const next = Math.min(CAPTION_SIZE_PERCENT.max, Math.max(CAPTION_SIZE_PERCENT.min, percent + by))
     if (next === percent) return
-    setCustom({ fontSize: fontSizeOfPercent(next) })
+    // Back at the style's own size is unset again: only what the owner changed is kept (else '+' then '-' writes 86 pt for Pop's 84).
+    setCustom({ fontSize: next === sizePercentOf(style.fontSize) ? null : fontSizeOfPercent(next) })
     if (next === CAPTION_SIZE_PERCENT.min || next === CAPTION_SIZE_PERCENT.max) {
       const other = next === CAPTION_SIZE_PERCENT.min ? '[data-best-captions-larger]' : '[data-best-captions-smaller]'
       const group = (from as { parentElement?: { querySelector?: (q: string) => { focus?: () => void } | null } | null } | null)?.parentElement
@@ -569,7 +570,7 @@ function CaptionsCustom(): ReactNode {
           data-best-captions-font=""
           value={family}
           title={CAPTIONS_FONT_TITLE}
-          onChange={(event) => setCustom({ fontFamily: event.target.value })}
+          onChange={(event) => setCustom({ fontFamily: event.target.value === style.fontFamily ? null : event.target.value })}
           // Escape is the list's (it folds); every other key stays here, out of the window's own shortcuts.
           onKeyDown={(event) => {
             if (event.key !== 'Escape') event.stopPropagation()

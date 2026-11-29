@@ -222,7 +222,7 @@ function cleanText(value: string, max: number): { text: string; shortened: boole
  * project's own reads, because this is a stranger's file.
  */
 // eslint-disable-next-line no-control-regex
-const FONT_FAMILY_OK = /^[^\u0000-\u001f\u007f,;"{}\\<>]+$/
+export const FONT_FAMILY_OK = /^[^\u0000-\u001f\u007f,;"{}\\<>]+$/
 
 function isFontFamily(value: unknown): value is string {
   return (

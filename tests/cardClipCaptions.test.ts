@@ -180,6 +180,12 @@ describe('Custom’s values', () => {
     expect(withCustom({}, {})).toEqual({})
     expect(withCustom({}, { fontFamily: '  Made Up Sans ' })).toEqual({ fontFamily: 'Made Up Sans' })
     expect(withCustom({}, { fontFamily: '   ' })).toEqual({})
+    // The caption file's Style line writes the family raw: what a look file refuses never reaches the overrides.
+    for (const bad of ['Comic, Sans', 'A{x}', 'B\\N', 'C;D', 'E"F']) {
+      expect(withCustom({}, { fontFamily: bad }), bad).toEqual({})
+      expect(customOverrides({ fontFamily: bad }), bad).toEqual({})
+    }
+    expect(withCustom({}, { fontFamily: 'Bebas Neue' })).toEqual({ fontFamily: 'Bebas Neue' })
     // Sizes snap to a whole per cent of the frame, inside 2 to 30 per cent.
     expect(CAPTION_SIZE_PERCENT).toEqual({ min: 2, max: 30, step: 1 })
     expect(withCustom({}, { fontSize: 2000 })).toEqual({ fontSize: fontSizeOfPercent(30) })

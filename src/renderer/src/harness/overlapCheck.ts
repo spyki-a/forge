@@ -120,6 +120,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The captions chip (the clip maker's lane 3, piece 3): its list unfolded, and Custom's Font, Size and Place on the list's line.
   { state: 'url-captions', needs: 'link-best-captions', homes: ['url'] },
   { state: 'url-captions-custom', needs: 'link-best-captions-custom', homes: ['url'] },
+  // The whole-lane review: the folded chip at its longest text ("Captions · Smart 2"), and Custom open while Analyse runs.
+  { state: 'url-captions-smart2', needs: 'link-best-captions-smart2', homes: ['url'] },
+  { state: 'url-captions-running', needs: 'link-best-captions-custom-running', homes: ['url'] },
   { state: 'url-range', needs: 'ingest-range', homes: ['url'] },
   // Your own video as the source (the clip maker's lane 2, piece 2): the tile with the file and each of Whisper's lines.
   { state: 'url-file', needs: 'file-source', homes: ['url'] },
