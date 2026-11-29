@@ -266,8 +266,8 @@ export const BEST_CLIPS_CAPTIONS_TITLE =
 export const BEST_CLIPS_ONE_LOOK = 'One look'
 export const BEST_CLIPS_SMART2 = 'Smart 2'
 export const BEST_CLIPS_SMART3 = 'Smart 3'
-export const BEST_CLIPS_SMART2_TITLE = 'Two looks in turn, changing every 5 lines: font, size and colour'
-export const BEST_CLIPS_SMART3_TITLE = 'Three looks in turn, changing every 5 lines: font, size and colour'
+export const BEST_CLIPS_SMART2_TITLE = 'Two looks in turn, changing every 5 lines'
+export const BEST_CLIPS_SMART3_TITLE = 'Three looks in turn, changing every 5 lines'
 export const BEST_CLIPS_CAPTIONS_CUSTOM_TITLE = 'One look of your own: choose the font, the size and the place'
 /** Each choice as the chip and the list show it. */
 export const CAPTION_CHOICE_LABEL: Readonly<Record<CardCaptionChoice, string>> = {
@@ -544,9 +544,17 @@ function CaptionsCustom(): ReactNode {
   const families = [...new Set([family, style.fontFamily, ...listed])]
   const percent = sizePercentOf(custom.fontSize ?? style.fontSize)
   const place = custom.position ?? style.position
-  const step = (by: number): void => {
+  // `from` is the button pressed. Landing on an end greys it, and a greyed button drops the keyboard to the page,
+  // where Escape no longer reaches the list's box: so the keyboard moves to the other button first.
+  const step = (by: number, from: unknown): void => {
     const next = Math.min(CAPTION_SIZE_PERCENT.max, Math.max(CAPTION_SIZE_PERCENT.min, percent + by))
-    if (next !== percent) setCustom({ fontSize: fontSizeOfPercent(next) })
+    if (next === percent) return
+    setCustom({ fontSize: fontSizeOfPercent(next) })
+    if (next === CAPTION_SIZE_PERCENT.min || next === CAPTION_SIZE_PERCENT.max) {
+      const other = next === CAPTION_SIZE_PERCENT.min ? '[data-best-captions-larger]' : '[data-best-captions-smaller]'
+      const group = (from as { parentElement?: { querySelector?: (q: string) => { focus?: () => void } | null } | null } | null)?.parentElement
+      group?.querySelector?.(other)?.focus?.()
+    }
   }
   const label = 'text-[10.5px] text-ink-400'
   const small = 'flex h-5 w-5 items-center justify-center rounded bg-ink-850 text-ink-300 hover:text-ink-100 disabled:opacity-40'
@@ -577,13 +585,13 @@ function CaptionsCustom(): ReactNode {
       </span>
       <span className="flex items-center gap-1">
         <span className={label}>{CAPTIONS_SIZE}</span>
-        <button type="button" data-best-captions-smaller="" aria-label={CAPTIONS_SMALLER} title={CAPTIONS_SMALLER_TITLE} disabled={percent <= CAPTION_SIZE_PERCENT.min} onClick={() => step(-CAPTION_SIZE_PERCENT.step)} className={small}>
+        <button type="button" data-best-captions-smaller="" aria-label={CAPTIONS_SMALLER} title={CAPTIONS_SMALLER_TITLE} disabled={percent <= CAPTION_SIZE_PERCENT.min} onClick={(event) => step(-CAPTION_SIZE_PERCENT.step, event.currentTarget)} className={small}>
           <Minus size={11} aria-hidden />
         </button>
         <span data-best-captions-size="" aria-live="polite" className="w-8 text-center text-[11px] tabular-nums text-ink-200">
           {`${percent}%`}
         </span>
-        <button type="button" data-best-captions-larger="" aria-label={CAPTIONS_LARGER} title={CAPTIONS_LARGER_TITLE} disabled={percent >= CAPTION_SIZE_PERCENT.max} onClick={() => step(CAPTION_SIZE_PERCENT.step)} className={small}>
+        <button type="button" data-best-captions-larger="" aria-label={CAPTIONS_LARGER} title={CAPTIONS_LARGER_TITLE} disabled={percent >= CAPTION_SIZE_PERCENT.max} onClick={(event) => step(CAPTION_SIZE_PERCENT.step, event.currentTarget)} className={small}>
           <Plus size={11} aria-hidden />
         </button>
       </span>

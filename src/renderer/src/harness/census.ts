@@ -1371,7 +1371,6 @@ async function fileWordsId(): Promise<string> {
   return words.assetId
 }
 
-/** The twelve-row talk's transcript, fetched. */
 /**
  * The talk's three cards each clipped, their records filled in as
  * 'link-best-clips-clipped' fills one, with step 4 reading `lines` in turn
@@ -1400,6 +1399,7 @@ async function clippedWithCaptionLines(env: Env, lines: readonly string[]): Prom
   return {}
 }
 
+/** The twelve-row talk's transcript, fetched. */
 async function linkWords(): Promise<Transcript> {
   const t = await linkFetched(HARNESS_LINKS.talk, 'ready')
   if (!t) throw new Error('census: the bridge’s talk has no transcript')

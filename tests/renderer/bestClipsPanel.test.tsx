@@ -92,7 +92,7 @@ const {
   FOLDOUT_CLIPS_NO_WORDS
 } = await import('../../src/renderer/src/components/tools/BestClips')
 const { IngestPanel } = await import('../../src/renderer/src/components/IngestPanel')
-const { BEST_CLIPS_CAPTIONS_TITLE } = await import('../../src/renderer/src/components/tools/BestClips')
+const { BEST_CLIPS_CAPTIONS_TITLE, CAPTIONS_PLACE } = await import('../../src/renderer/src/components/tools/BestClips')
 const { LIT } = await import('../../src/renderer/src/components/ui/lit')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { fontSizeOfPercent } = await import('@shared/bestclips/captionChoice')
@@ -785,6 +785,77 @@ describe('the Captions chip in Best clips’ row', () => {
     // MUTATION (isOpen without the captions list's exception): the list folds while Analyse runs.
     expect(chip().props['aria-expanded']).toBe(true)
     expect(choices()).toHaveLength(4)
+    // A choice pressed mid-run leaves the run, its last result, the history and the unsaved mark alone.
+    // MUTATION (setBestClipsCaptionChoice also clearing bestClips.running): the run is dropped and this fails.
+    const running = useEditor.getState().bestClips.running
+    const last = useEditor.getState().bestClips.last
+    const depth = useEditor.getState().past.length
+    const untouched = (): void => {
+      expect(useEditor.getState().bestClips.running).toBe(running)
+      expect(useEditor.getState().bestClips.last).toBe(last)
+      expect(useEditor.getState().past.length).toBe(depth)
+      expect(useEditor.getState().dirty).toBe(false)
+    }
+    press(choice('smart2'))
+    expect(useEditor.getState().bestClipsCaptions.choice).toBe('smart2')
+    untouched()
+    press(chip())
+    press(choice('custom'))
+    expect(useEditor.getState().bestClipsCaptions.choice).toBe('custom')
+    expect(chip().props['aria-expanded']).toBe(true)
+    untouched()
+    press(withAttr('data-best-captions-larger')[0])
+    expect(useEditor.getState().bestClipsCaptions.custom.fontSize).toBeDefined()
+    untouched()
+  })
+
+  it('folds from the Font control on Escape, while every other key stays in the select', () => {
+    onLink(T)
+    useEditor.getState().setBestClipsCaptionChoice('custom')
+    useEditor.getState().setFoldDownOpen('best-captions')
+    const select = withAttr('data-best-captions-font')[0]
+    const keyed = (key: string): { stopped: boolean; event: unknown } => {
+      const out = { stopped: false, event: null as unknown }
+      out.event = { key, target: select, currentTarget: null, stopPropagation: () => (out.stopped = true) }
+      return out
+    }
+    // MUTATION (the select swallowing Escape too): Escape no longer reaches the list's box.
+    const escape = keyed('Escape')
+    ;(select.props.onKeyDown as (e: unknown) => void)(escape.event)
+    expect(escape.stopped).toBe(false)
+    const letter = keyed('a')
+    ;(select.props.onKeyDown as (e: unknown) => void)(letter.event)
+    expect(letter.stopped).toBe(true)
+    // The Escape the select let through is the captions box's: the list folds.
+    const box = shown().find((h) => h.props['data-fold-down'] === 'best-captions')!
+    ;(box.props.onKeyDown as (e: unknown) => void)(keyed('Escape').event)
+    expect(useEditor.getState().foldDownOpen).toBeNull()
+  })
+
+  it('names Place’s group by its word, and moves the keyboard off a size button that its press greys', () => {
+    onLink(T)
+    useEditor.getState().setBestClipsCaptionChoice('custom')
+    useEditor.getState().setFoldDownOpen('best-captions')
+    // MUTATION (aria-labelledby dropped from the Place group): the group has no name.
+    const group = shown().find((h) => h.props.role === 'group' && h.props['aria-labelledby'] === 'best-captions-place')
+    expect(group).toBeDefined()
+    const named = shown().filter((h) => h.props.id === 'best-captions-place')
+    expect(named.map((h) => textOf(h.props.children as ReactNode))).toEqual([CAPTIONS_PLACE])
+    // A greyed button drops the keyboard to the page, where Escape folds nothing: landing on an end moves it to the other button.
+    // MUTATION (step() never moving the keyboard): neither focus is called.
+    const pressFrom = (name: string): string[] => {
+      const asked: string[] = []
+      const from = { parentElement: { querySelector: (q: string) => ({ focus: () => asked.push(q) }) } }
+      press(withAttr(name)[0], { currentTarget: from })
+      return asked
+    }
+    useEditor.getState().setBestClipsCaptionCustom({ fontSize: fontSizeOfPercent(29) })
+    expect(pressFrom('data-best-captions-larger')).toEqual(['[data-best-captions-smaller]'])
+    expect(useEditor.getState().bestClipsCaptions.custom.fontSize).toBe(fontSizeOfPercent(30))
+    useEditor.getState().setBestClipsCaptionCustom({ fontSize: fontSizeOfPercent(3) })
+    expect(pressFrom('data-best-captions-smaller')).toEqual(['[data-best-captions-larger]'])
+    // Not at an end: the keyboard stays where it is.
+    expect(pressFrom('data-best-captions-larger')).toEqual([])
   })
 
   it('Custom keeps the list open and shows Font, Size and Place as the project’s style has them; only what is changed is kept', () => {

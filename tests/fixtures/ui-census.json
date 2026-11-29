@@ -6178,7 +6178,7 @@
     "note": "The captions list's last choice (BEST_CLIPS_CUSTOM, the count list's word too): pressed, it keeps the list open and shows Font, Size and Place on the list's line (link-best-captions-custom). The count list is folded here, so its own Custom is not drawn."
   },
   {
-    "label": "Two looks in turn, changing every 5 lines: font, size and colour",
+    "label": "Two looks in turn, changing every 5 lines",
     "match": "title",
     "home": "url",
     "needs": "link-best-captions",
@@ -6188,7 +6188,7 @@
     "note": "Smart 2's tooltip."
   },
   {
-    "label": "Three looks in turn, changing every 5 lines: font, size and colour",
+    "label": "Three looks in turn, changing every 5 lines",
     "match": "title",
     "home": "url",
     "needs": "link-best-captions",

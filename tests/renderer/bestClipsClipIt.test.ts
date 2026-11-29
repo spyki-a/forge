@@ -805,6 +805,7 @@ describe('step 4 with the captions choice', () => {
     state().setReframeHelper('missing')
     state().setBestClipsCaptionChoice('smart2')
     expect(state().dirty).toBe(false)
+    const captionsBefore = JSON.stringify(state().project.captions)
     await state().clipItFromCard(shown[0])
     await state().collectIngest(started[0].id)
     const record = await settle(shown[0])
@@ -815,7 +816,44 @@ describe('step 4 with the captions choice', () => {
     state().undo()
     expect(state().project.captions.enabled).toBe(false)
     expect('looks' in state().project.captions).toBe(false)
+    // The one undo step gives the captions back exactly as they were, key for key.
+    expect(JSON.stringify(state().project.captions)).toBe(captionsBefore)
     expect(state().project.clips.map((c) => c.id)).toContain(clipId)
+  })
+
+  it('through the size question, "Start a new" lands with the choice; the chip changed while the question is open is read at the ANSWER, as the Size is', async () => {
+    const shown = await cards()
+    open(edit16x9(), '/projects/edit.forge')
+    state().setReframeHelper('missing')
+    state().setBestClipsSize('9:16')
+    state().setBestClipsCaptionChoice('smart2')
+    await state().clipItFromCard(shown[0])
+    expect(state().bestClipsQuestion).not.toBeNull()
+    // Changed while the question is open: the record is made at the answer, so it takes Smart 3.
+    // MUTATION (the choice read at the Clip it press and carried through the question): smart2 here.
+    state().setBestClipsCaptionChoice('smart3')
+    await state().answerBestClipsQuestion('new')
+    expect(recordOf(shown[0])!.captionChoice).toEqual({ choice: 'smart3', custom: {} })
+    await state().collectIngest(started[0].id)
+    const record = await settle(shown[0])
+    expect(stepOf(record, 'captions')).toMatchObject({ state: 'done', text: STEP_TEXT.captionsLooks3 })
+    expect(state().project.captions).toMatchObject({ enabled: true, looks: 'smart3' })
+  })
+
+  it('through the size question, "Add to this project" leaves the captions exactly as they were, whatever is chosen', async () => {
+    const shown = await cards()
+    open(edit16x9(), '/projects/edit.forge')
+    state().setReframeHelper('missing')
+    state().setBestClipsSize('9:16')
+    state().setBestClipsCaptionChoice('smart2')
+    const before = JSON.stringify(state().project.captions)
+    await state().clipItFromCard(shown[0])
+    expect(state().bestClipsQuestion).not.toBeNull()
+    await state().answerBestClipsQuestion('add')
+    await state().collectIngest(started[0].id)
+    const record = await settle(shown[0])
+    expect([STEP_TEXT.captionsAlready, STEP_TEXT.captionsLeftOff]).toContain(stepOf(record, 'captions')!.text)
+    expect(JSON.stringify(state().project.captions)).toBe(before)
   })
 
   it('Custom with a size and a place: written into the overrides, the looks in turn cleared, and Smart placement NOT switched on over a subject track', async () => {
