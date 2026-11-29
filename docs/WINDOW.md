@@ -1905,8 +1905,9 @@ run ok; `__forgeBestClipsCheck()` ok, 38 cases (the 1:1 case failing on
 the first run, fixed in the check); `__forgeTileFileCheck()` ok, checked
 60, failures []; `__forgeClipsLayout()` with `url-sizes` at 1100×680: 3
 lines, `analyseLast` true, `listUnder` true (its `ok` false only for the
-Clips tab that state does not open). Not read: the development app, the
-Surface, Windows' fonts.
+Clips tab that state does not open; read in that one state only, not in
+`url-counts` or `url-count-custom-wide`). Not read: the development app,
+the Surface, Windows' fonts.
 
 ---
 

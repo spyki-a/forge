@@ -426,8 +426,9 @@ in code the press is "listen".
   (`<key>.audio-m4a.<ext>`), never the video's title.
 - **Removed**: the staging folder, sound and all, before the press's
   promise settles, whether the words were made, a step failed or it was
-  stopped; `rm` retries ten times, 300 ms apart, because on Windows the
-  helper may hold the file a moment after a Stop during the words. A Stop
+  stopped; `rm` runs with `maxRetries: 10, retryDelay: 300` (Node's
+  linear backoff), because on Windows the helper may hold the file a
+  moment after a Stop during the words. A Stop
   reaches whichever step runs (the download's process group killed, the
   transcription's signal aborted) and rejects `CancelledError` after the
   cleanup. The sound is never an asset and never reaches the project or the

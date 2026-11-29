@@ -28933,8 +28933,8 @@ no network, no AI helper, no model):
 - `__forgeOverlapCheck()`, each from a freshly loaded page: "74 states read
   at 1100×680, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways",
   and the same line at 1440×900 and at 1920×1080 (46 states before the
-  lane). The planted run at 1100×680: ok true, overlap, covered, cut and
-  grown found, touch, scrolled and icon not named.
+  lane). The planted run at 1100×680: ok true; overlap, covered, cut and
+  grown found; touch, scrolled and icon clean.
 - `__forgeBestClipsCheck()`: first run ok false, 38 cases, one failing (the
   1:1 case above); after the fix ok true, 38 cases, none failing, the 1:1
   case seeing aspect 1:1, the chip "Size · 1:1" and 2 downloads asked.
@@ -28989,11 +28989,40 @@ never pushed on their own).
   stack on a square: critic 1 of piece 1).
 - No language is passed to a link's transcription (the model detects it);
   what it detects on Hinglish is unread.
+- `__forgeClipsLayout()` was read in `url-sizes` only; not in `url-counts`
+  or `url-count-custom-wide` (How many · 10, the widest chip, about 220 of
+  221 px by piece 1's critic's arithmetic), which was seen only by eye.
 - Windows: the suite ran on the Windows runner; nothing else. The rows at
   240 px in Segoe UI, Choose beside Download at 240 px, and the staging
   folder's removal after a Stop while the helper holds the file are
   unmeasured there.
 - You have not seen any of it. No exit is met.
+
+**What you are asked to try** (the session's list, in order; the
+development app, the Mac first, then the Surface):
+1. How many 1, 4 and Custom 10 with a Duration and a Size, then Analyse on
+   a long video with the model on: how long 10 takes, and whether the cards
+   make sense.
+2. Size 1:1 and Clip it on an empty project: the square canvas and the
+   follow.
+3. Clip it on three cards in a row with 9:16: they join one timeline with
+   no question (Left open 1: is that wanted?).
+4. Choose a real video: its name in the box; a picture and a silent video
+   are refused in words.
+5. Transcribe with Whisper on that video (small, then medium or large-v3 on
+   Telugu or Hindi); Stop once while it runs; then pick words and Clip it;
+   undo, and Clip it is offered again.
+6. Analyse on the file's words; a card's Clip it (no download).
+7. A link with captions: Get transcript, then Transcribe with Whisper (the
+   title says about 58 MB an hour and that the captions' words are
+   replaced); compare the words. A link with no captions: the same press.
+8. Stop during "Downloading the sound…" and during "Transcribing with
+   Whisper…": no failure line, and the app's `url/<link>/` folder holds no
+   `.listen-…` folder afterwards.
+9. With the AI helper off, and with the speech model not downloaded: the
+   button greyed and the reason under it; nothing downloads but the sized
+   press.
+10. The rows at the narrowest left column on the Surface.
 
 **Left open** (every builder's and fixer's open item and every critic's
 item a fixer declined, unless the code at `8e66756` closed it, then the
@@ -29062,10 +29091,13 @@ for you):
 13. The always-lit value chips (§16.118's (11)): unchanged, now three.
 14. `__forgeTileFileCheck` does not walk an undo after Clip it, Whisper
     again with cards on screen, Choose while a link's press runs, the
-    failure line, Start new, a refused picture or the file's removal, and
-    its `finally` does not put back `transcribing`, `notices`,
-    `lastGraphics` or `reframe` (declined twice: an unrun walk could break
-    the page's read; store and panel tests hold the behaviour).
+    failure line, Start new, a refused picture or the file's removal, a
+    card's Clip it on an empty timeline (the size set, the follow, captions
+    and graphics on the page), or picking rows by keyboard; its `finally`
+    does not put back `transcribing`, `notices`, `lastGraphics` or
+    `reframe`, and step 10's card chain keeps running after the restore
+    (declined twice: an unrun walk could break the page's read; store and
+    panel tests hold the behaviour).
 15. §16.120 (the transcript button with the speech model): built as the
     session read your sentence, a separate button, "Transcribe with
     Whisper", beside Get transcript, for your file and for any link. You
@@ -29107,6 +29139,10 @@ for you):
 28. `transcribeAsset`, which your file's Whisper uses, still treats any
     failure whose text holds "cancel" as a stop (`/cancel/i`); the link's
     press matches exactly 'Cancelled' since `fce2b40`. Older than the lane.
+29. The panel opening only for the source pressed for (`openOnArrival` in
+    `LinkTranscript.tsx`) is tested for your file's Whisper and a link's
+    Whisper press; a link's Get transcript ending after Choose goes through
+    the same function with no test of its own.
 - Closed since they were raised: a quit's leftover sound swept only by the
   same link's next press (`fce2b40`, `sweepAllListen`); the basename test
   that could not fail (`fce2b40`, a link whose path holds Windows-illegal
@@ -29164,6 +29200,11 @@ What each step needs:
 | own-footage transcript | **none**: own footage has no captions | Whisper | faster-whisper small 464 MB on disk (measured), its own Get press |
 | 4 Best clips | **all of it over YouTube's captions**; Clip it from a card with centred crops | Whisper for links without captions and for Clip it's re-transcription; the reframe | as above |
 | 5 B-roll | **all of it**, but every picture that might show a person asks (no face check) | the face check that clears a picture of people (§8.6) | — |
+
+Changed 2026-11-28/29 (lane 2, §10a): Listen to it is gone; Transcribe with
+Whisper, in Get transcript's row, transcribes your own video or a link's
+downloaded sound with the speech model (both need the AI helper and the
+model); without them it is greyed with the reason under its row.
 
 **The pack's contents.** `requirements.txt`, plus the optional files this plan
 adds: `requirements-faces.txt` and `requirements-faces-nodeps.txt`

@@ -561,7 +561,8 @@ before the download lines. **In the tile**, top to bottom:
   takes three lines: How many on the first, Duration and Size on the
   second, Analyse on the third (read on the harness page on the Mac at
   1100×680 with the Size list unfolded, the row 216 px wide: How many 103
-  px, Duration 113.5 px, Size 86.4 px, Analyse 61.7 px).
+  px, Duration 113.5 px, Size 86.4 px, Analyse 61.7 px; in that one state:
+  How many · 10 was seen only by eye).
 - Under the row the pointer, one line saying why Analyse is greyed:
   **Best clips reads the video’s words: press Get transcript or Transcribe
   with Whisper first.**, or for a video with no captions **This video has
