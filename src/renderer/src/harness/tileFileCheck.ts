@@ -59,6 +59,7 @@
  * the picker records its video with requestAnimationFrame.
  */
 
+import { MUSIC_OFF } from '@shared/bestclips/music'
 import type { Transcript } from '@shared/transcript'
 import { rowsOf, runFromRows, type WordRun } from '@shared/ingest/wordRun'
 import { fileRunStretch } from '@shared/tileSource'
@@ -157,6 +158,8 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     bestClips: before.bestClips,
     bestClipsSize: before.bestClipsSize,
     bestClipsCaptions: before.bestClipsCaptions,
+    bestClipsMusic: before.bestClipsMusic,
+    bestClipsMusicRefused: before.bestClipsMusicRefused,
     bestClipsClipped: before.bestClipsClipped,
     bestClipsQuestion: before.bestClipsQuestion,
     selectedClipIds: before.selectedClipIds,
@@ -167,6 +170,8 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
 
   try {
     editor().newProject()
+    // Music Off (the clip maker's lane 4): a song another check left chosen would lay itself under step 10's card.
+    useEditor.setState({ bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false })
     editor().setShelfTool('url')
     editor().closeFoldout()
     harnessHelper.set('harness')

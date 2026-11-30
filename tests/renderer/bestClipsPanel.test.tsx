@@ -93,7 +93,9 @@ const {
 } = await import('../../src/renderer/src/components/tools/BestClips')
 const { IngestPanel } = await import('../../src/renderer/src/components/IngestPanel')
 const { BEST_CLIPS_CAPTIONS_TITLE, CAPTIONS_PLACE } = await import('../../src/renderer/src/components/tools/BestClips')
-const { LIT } = await import('../../src/renderer/src/components/ui/lit')
+const { LIT, UNLIT } = await import('../../src/renderer/src/components/ui/lit')
+const { BEST_CLIPS_MUSIC_TITLE, BEST_CLIPS_MUSIC_REFUSED, BEST_CLIPS_CHOOSE_SONG } = await import('../../src/renderer/src/components/tools/BestClips')
+const { chipName } = await import('@shared/bestclips/music')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { fontSizeOfPercent } = await import('@shared/bestclips/captionChoice')
 const { TranscribeWithWhisper, WHISPER_BUTTON } = await import('../../src/renderer/src/components/tools/LinkTranscript')
@@ -667,13 +669,14 @@ describe('the Best clips section', () => {
     expect(useEditor.getState().foldDownOpen).toBe('another-list')
   })
 
-  it('folds EVERY list of the row for good when Analyse is pressed: How many, Duration, Size and Captions each', () => {
+  it('folds EVERY list of the row for good when Analyse is pressed: How many, Duration, Size, Captions and Music each', () => {
     // Written out, not read from BEST_CLIPS_ROW_LISTS: a list dropped from that constant must fail here.
     const lists: [string, string][] = [
       ['best-count', 'data-best-picks'],
       ['best-length', 'data-best-length'],
       ['best-size', 'data-best-size'],
-      ['best-captions', 'data-best-captions']
+      ['best-captions', 'data-best-captions'],
+      ['best-music', 'data-best-music']
     ]
     onLink(T)
     useEditor.setState({ analyseBestClips: vi.fn(async () => undefined) })
@@ -956,6 +959,99 @@ describe('the Captions chip in Best clips’ row', () => {
   })
 })
 
+/*
+ * The Music chip (the clip maker's lane 4, piece 1): after Captions, before
+ * Analyse; an on / off chip, lit only with a song chosen; Off, Choose a song…
+ * and the song on a line of its own; the refusal under them. Session state:
+ * never Analyse's, never the project's.
+ */
+describe('the Music chip in Best clips’ row', () => {
+  const SONG = { path: '/music/our first dance at the lake, final mix.mp3', name: 'our first dance at the lake, final mix.mp3', durationMs: 20_000 }
+  const chip = (): Host => {
+    const found = withAttr('data-best-music-chip')
+    expect(found).toHaveLength(1)
+    return found[0]
+  }
+  const choices = (): Host[] => withAttr('data-best-music')
+  const press = (h: Host | undefined, event: unknown = NO_EVENT): void => (h!.props.onClick as (e: unknown) => void)(event)
+  const choice = (value: string): Host | undefined => choices().find((h) => h.props['data-best-music'] === value)
+
+  it('sits after Captions and before Analyse, reading "Music · Off" UNLIT; with a song chosen, its name cut in the middle, LIT, the whole name in the tooltip', () => {
+    onLink(T)
+    expect(textOf(chip().props.children as ReactNode)).toBe('Music·Off')
+    // MUTATION (rowChip's `on` ignored, every chip LIT): Off reads as chosen.
+    expect(String(chip().props.className)).toContain(UNLIT)
+    expect(String(chip().props.className)).not.toContain(LIT)
+    expect(chip().props.title).toBe(BEST_CLIPS_MUSIC_TITLE)
+    const tile = renderToStaticMarkup(createElement(IngestPanel))
+    const at = (mark: string): number => tile.indexOf(`${mark}=`)
+    expect([...tile.matchAll(/data-best-music-chip=/g)]).toHaveLength(1)
+    expect(at('data-best-music-chip')).toBeGreaterThan(at('data-best-captions-chip'))
+    expect(at('data-best-analyse')).toBeGreaterThan(at('data-best-music-chip'))
+    expect(stillInside(tile, at('data-best-row'), at('data-best-analyse'))).toBe(true)
+
+    useEditor.setState({ bestClipsMusic: { song: SONG, known: SONG } })
+    expect(textOf(chip().props.children as ReactNode)).toBe(`Music·${chipName(SONG.name)}`)
+    expect(chipName(SONG.name)).not.toBe(SONG.name)
+    expect(String(chip().props.className)).toContain(LIT)
+    expect(chip().props.title).toBe(`${BEST_CLIPS_MUSIC_TITLE}: ${SONG.name}`)
+  })
+
+  it('unfolds Off, Choose a song… and, once one is chosen, the song, on a line of its own; Off and back is one press each; nothing undone or asked again', async () => {
+    onLink(T)
+    withResult(await bestClips(T, null, 60_000))
+    const result = useEditor.getState().bestClips.last
+    const depth = useEditor.getState().past.length
+    press(chip())
+    expect(useEditor.getState().foldDownOpen).toBe('best-music')
+    expect(choices().map((h) => textOf(h.props.children as ReactNode))).toEqual(['Off', BEST_CLIPS_CHOOSE_SONG])
+    expect(choices().map((h) => h.props['aria-pressed'])).toEqual([true, false])
+    const group = shown().find((h) => h.props.id === 'fold-down-best-music')!
+    expect(String(group.props.className)).toMatch(/(^|\s)basis-full(\s|$)/)
+    expect(String(group.props.className)).toMatch(/(^|\s)order-last(\s|$)/)
+    useEditor.setState({ bestClipsMusic: { song: SONG, known: SONG } })
+    expect(choices().map((h) => [h.props['data-best-music'], h.props['aria-pressed']])).toEqual([['off', false], ['choose', false], ['song', true]])
+    expect(choice('song')!.props.title).toBe(SONG.name)
+    press(choice('off'))
+    expect(useEditor.getState().bestClipsMusic).toEqual({ song: null, known: SONG })
+    expect(useEditor.getState().foldDownOpen).toBeNull()
+    press(chip())
+    press(choice('song'))
+    expect(useEditor.getState().bestClipsMusic.song).toEqual(SONG)
+    // Not part of what Analyse asks, never the project's: the cards stay, nothing on the history, not changed.
+    expect(useEditor.getState().bestClips.last).toBe(result)
+    expect(useEditor.getState().past.length).toBe(depth)
+    expect(useEditor.getState().dirty).toBe(false)
+  })
+
+  it('Choose a song… asks for the file and keeps the list open; a refused file is said under the list, and folding the list takes the line away', () => {
+    onLink(T)
+    const asked = vi.fn(async () => undefined)
+    useEditor.setState({ chooseBestClipsSong: asked })
+    useEditor.getState().setFoldDownOpen('best-music')
+    press(choice('choose'))
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(useEditor.getState().foldDownOpen).toBe('best-music')
+    useEditor.setState({ bestClipsMusicRefused: true })
+    const refusal = withAttr('data-best-music-refused')
+    expect(refusal.map((h) => textOf(h.props.children as ReactNode))).toEqual([BEST_CLIPS_MUSIC_REFUSED])
+    expect(refusal[0].props.role).toBe('alert')
+    press(chip())
+    expect(useEditor.getState().foldDownOpen).toBeNull()
+    expect(useEditor.getState().bestClipsMusicRefused).toBe(false)
+  })
+
+  it('stays live while Analyse runs: the chip pressable and its list open', () => {
+    onLink(T)
+    useEditor.getState().setFoldDownOpen('best-music')
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: LINK_KEY, targetMs: 60_000, picks: 3, transcript: T } } }))
+    expect(chip().props.disabled).toBeFalsy()
+    // MUTATION (the music list dropped from LIVE_IN_A_RUN): the list folds while Analyse runs.
+    expect(chip().props['aria-expanded']).toBe(true)
+    expect(choices().length).toBeGreaterThan(0)
+  })
+})
+
 describe('the Clips tab with nothing to show', () => {
   const line = (): string[] => inTab('data-best-empty').map((h) => textOf(h.props.children as ReactNode))
 
@@ -1235,12 +1331,17 @@ describe('Clip it on a card (§7.5 steps 0 to 5)', () => {
     const foot = footOf(A.windowId)
     expect(buttonsIn(foot)).toEqual([])
     const steps = foot.filter((h) => h.props['data-card-step'] !== undefined)
-    expect(steps.map((h) => [h.props['data-card-step'], h.props['data-step-state']])).toEqual([
+    // Every step of the record, in the record's order: the drawn list is the record's, so a later lane's step joins it
+    // without this changing. The steps known today, with what this record says of each, are its first ones.
+    const drawn = steps.map((h) => [h.props['data-card-step'], h.props['data-step-state']])
+    expect(drawn).toEqual(record.steps.map((st) => [st.name, st.state]))
+    expect(drawn.slice(0, 6)).toEqual([
       ['download', 'done'],
       ['shape', 'done'],
       ['reframe', 'skipped'],
       ['captions', 'waiting'],
-      ['graphics', 'waiting']
+      ['graphics', 'waiting'],
+      ['music', 'waiting']
     ])
     expect(textsIn(foot)).toEqual(expect.arrayContaining([STEP_LABEL.download, STEP_TEXT.landed, STEP_LABEL.reframe, STEP_TEXT.reframeNoHelper, shapeLine('set', '9:16')]))
     for (const other of [B, C]) expect(buttonsIn(footOf(other.windowId)), other.windowId).toEqual([CLIP_IT_CARD])

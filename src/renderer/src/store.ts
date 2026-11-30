@@ -320,6 +320,7 @@ import {
   cardRun,
   graphicsMayStart,
   graphicsResultText,
+  musicStepLine,
   narrowerThan,
   newCardRecord,
   NOT_SAVED_NOTE,
@@ -339,6 +340,7 @@ import {
   type CardStepState,
   type CardWorld
 } from '@shared/bestclips/cardClip'
+import { bedSignature, layMusic, MUSIC_OFF, musicClips, songAsset, songUsable, type BedSignature, type CardMusic } from '@shared/bestclips/music'
 import { captionsHaveSubjects } from '@shared/captions/smart'
 import { isCaptionLooks, type CaptionLooks } from '@shared/captions/looks'
 import { eyesOf, needsLook, needsMeasure, withVision } from '@shared/director/eyes'
@@ -1375,6 +1377,24 @@ interface EditorState {
   setBestClipsCaptionChoice: (choice: CardCaptionChoice) => void
   /** One of Custom's values changed, or `null` to show the style's again. */
   setBestClipsCaptionCustom: (patch: CardCaptionCustomPatch) => void
+  /**
+   * The song Clip it lays under the clips it places (the clip maker's lane 4,
+   * Best clips' "Music" chip; shared/bestclips/music.ts): Off, or a song of
+   * the owner's own, by its PATH, name and length (never an asset id, so it
+   * survives New Project and Open), and the last one chosen, so Off and back
+   * is one press. Session state with the captions choice's lifetime: never
+   * in the project, no undo, not dirty, not part of what Analyse asks: read
+   * when a card's record is made.
+   */
+  bestClipsMusic: CardMusic
+  /** A file chosen as a song was refused (no sound we can use): the Music list says so until its next choice or fold. */
+  bestClipsMusicRefused: boolean
+  /** "Choose a song…": a sound file from the computer, probed (nothing imported or copied); a file with no usable sound is refused and the choice left as it was. */
+  chooseBestClipsSong: () => Promise<void>
+  /** Off (false), or the last song chosen back on (true; nothing when none was ever chosen). */
+  setBestClipsMusicOn: (on: boolean) => void
+  /** The refusal line taken away (the Music list folded). */
+  clearBestClipsMusicRefused: () => void
   /** The question step 0 asks when the timeline already has clips; null when none is open. One at a time. */
   bestClipsQuestion: BestClipsQuestion | null
   /** What Clip it did for each card, by `cardKey` (the link and the stretch): shared/bestclips/cardClip.ts. Session state. */
@@ -1382,7 +1402,8 @@ interface EditorState {
   /**
    * Clip it on a card (§7.5 steps 0 to 5): the card's window as the run, then
    * M0's path (`startIngest`, exact), then — once the clip lands — follow the
-   * subject, captions and graphics, each its own undo step. Asks first when
+   * subject, captions, graphics and the music (the clip maker's lane 4),
+   * each its own undo step. Asks first when
    * the timeline already has clips and the project is not the size chosen.
    */
   clipItFromCard: (card: BestClipCard) => Promise<void>
@@ -2567,6 +2588,44 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((s) => ({ bestClipsCaptions: { ...s.bestClipsCaptions, choice } }))
   },
   setBestClipsCaptionCustom: (patch) => set((s) => ({ bestClipsCaptions: { ...s.bestClipsCaptions, custom: withCustom(s.bestClipsCaptions.custom, patch) } })),
+  bestClipsMusic: MUSIC_OFF,
+  bestClipsMusicRefused: false,
+  chooseBestClipsSong: async () => {
+    set({ bestClipsMusicRefused: false })
+    let paths: string[]
+    try {
+      paths = await window.forge.pickMedia({ one: true, sound: true })
+    } catch {
+      return
+    }
+    const path = paths[0]
+    if (!path) return
+    const fps = get().project.settings.fps
+    // A song already in this project is used as it is; otherwise the file is only read (probed), never imported or copied here.
+    let asset = songAsset(get().project, path)
+    if (!asset) {
+      try {
+        const { assets } = await window.forge.probe([path], fps)
+        asset = assets[0]
+      } catch {
+        asset = undefined
+      }
+    }
+    if (!songUsable(asset)) {
+      set({ bestClipsMusicRefused: true })
+      return
+    }
+    const song = { path, name: asset!.name, durationMs: Math.round((asset!.durationFrames / fps) * 1000) }
+    set({ bestClipsMusic: { song, known: song }, bestClipsMusicRefused: false })
+  },
+  setBestClipsMusicOn: (on) =>
+    set((s) => {
+      const song = on ? s.bestClipsMusic.known : null
+      if (on && !song) return {}
+      if (s.bestClipsMusic.song === song && !s.bestClipsMusicRefused) return {}
+      return { bestClipsMusic: { ...s.bestClipsMusic, song }, bestClipsMusicRefused: false }
+    }),
+  clearBestClipsMusicRefused: () => set((s) => (s.bestClipsMusicRefused ? { bestClipsMusicRefused: false } : {})),
   bestClipsQuestion: null,
   bestClipsClipped: {},
 
@@ -8537,7 +8596,7 @@ async function sendCard(card: BestClipCard, source: UrlSource, shown: BestClipsR
   const credit = linkCredit(source.meta, source.url, source.fetchedAt ?? new Date().toISOString())
   const key = cardKey(source.linkKey, card)
   const projectId = editor().project.id ?? null
-  putCardRecord(newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions }))
+  putCardRecord(newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions, musicChoice: editor().bestClipsMusic.song }))
   const id = await editor().startIngest({ url: source.url, range, exact: CLIP_IT_EXACT, clip: { transcriptFrom, credit } })
   if (!id) {
     // Refused or failed to queue (startIngest said why): nothing was sent, nothing changed, and the card can be pressed again.
@@ -8563,8 +8622,8 @@ let fileCardPlacings = 0
  * empty timeline), so the clip is cropped for the canvas it lands on; then
  * the card's stretch of the file is placed as Clip it on the file's words
  * places one (`placeAssetRange`: where a link's clip lands, cut to the
- * stretch, one undo step), and steps 3 to 5 follow it through the same
- * record. The record's download step says it was not needed.
+ * stretch, one undo step), and steps 3 to 5 and the music follow it
+ * through the same record. The record's download step says it was not needed.
  */
 function placeFileCard(card: BestClipCard, source: UrlSource, shown: BestClipsResult, plan: Extract<CardClipPlan, { kind: 'go' }>): void {
   const t = source.transcript
@@ -8578,7 +8637,7 @@ function placeFileCard(card: BestClipCard, source: UrlSource, shown: BestClipsRe
   const key = cardKey(source.linkKey, card)
   const projectId = editor().project.id ?? null
   const jobId = `file-card-${++fileCardPlacings}`
-  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions }), jobId }
+  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions, musicChoice: editor().bestClipsMusic.song }), jobId }
   if (plan.aspect !== null && editor().project.clips.length === 0) editor().setAspect(plan.aspect)
   const clipId = editor().placeAssetRange(source.file.assetId, range.startMs, range.endMs)
   if (clipId === null) {
@@ -8608,7 +8667,7 @@ function settleCardDownload(
   void runCardSteps({ key: record.key, jobId })
 }
 
-/** Steps 3, 4 and 5 in turn (§7.5). Each ends its own line whatever happens, so the next one still runs. */
+/** Steps 3, 4 and 5 in turn (§7.5), then the music (the clip maker's lane 4). Each ends its own line whatever happens, so the next one still runs. */
 async function runCardSteps(chain: CardChain): Promise<void> {
   try {
     await cardReframeStep(chain)
@@ -8625,6 +8684,78 @@ async function runCardSteps(chain: CardChain): Promise<void> {
   } catch {
     markCardStep(chain, 'graphics', 'failed', STEP_TEXT.graphicsFailed)
   }
+  try {
+    await cardMusicStep(chain)
+  } catch {
+    markCardStep(chain, 'music', 'failed', STEP_TEXT.musicFailed)
+  }
+}
+
+/**
+ * The music this session laid into each project (by project id), every
+ * version, as `bedSignature`s: the music step tells music it laid (an undo
+ * back to an earlier version included) from music changed by hand
+ * (music.ts `bedState`).
+ */
+const musicLaid = new Map<string, BedSignature[]>()
+
+/** The clips a card placed in the project open now: its records' clips that are on this timeline. */
+function cardClipsHere(): string[] {
+  const p = editor().project
+  const here = p.id ?? null
+  const ids = new Set(p.clips.map((c) => c.id))
+  return Object.values(editor().bestClipsClipped)
+    .filter((r) => r.projectId === here && r.clipId !== null && ids.has(r.clipId))
+    .map((r) => r.clipId as string)
+}
+
+/**
+ * The music step (the clip maker's lane 4, design 2; music.ts `layMusic`):
+ * with a song chosen at the press, ONE song under every clip a card placed in
+ * this project, on a lane of its own the export and the preview duck under
+ * speech, laid again to the new end by a later card — the song imported
+ * into the project (when it is not there) in the SAME update, one undo step.
+ * Off: skipped, nothing touched. A project with music of its own, or music
+ * this step laid and the owner changed: left exactly as it is, said.
+ */
+async function cardMusicStep(chain: CardChain): Promise<void> {
+  const record = chainRecord(chain)
+  if (!record) return
+  const song = record.musicChoice
+  if (!song) return markCardStep(chain, 'music', 'skipped', STEP_TEXT.musicOff)
+  if (!cardClip(chain)) return markCardStep(chain, 'music', 'skipped', STEP_TEXT.clipGone)
+  let asset = songAsset(editor().project, song.path)
+  let fresh = false
+  if (!asset) {
+    try {
+      const { assets } = await window.forge.probe([song.path], editor().project.settings.fps)
+      asset = assets[0]
+    } catch {
+      asset = undefined
+    }
+    if (!songUsable(asset)) return markCardStep(chain, 'music', 'failed', STEP_TEXT.musicUnreadable)
+    fresh = true
+  }
+  // Read again after the probe: the chain, the clip and the project may have moved on.
+  if (!chainRecord(chain)) return
+  if (!cardClip(chain)) return markCardStep(chain, 'music', 'skipped', STEP_TEXT.clipGone)
+  const project = editor().project
+  const known = fresh ? songAsset(project, song.path) : project.assets.find((a) => a.id === asset!.id)
+  const use = known ?? asset!
+  const withSong = known ? project : { ...project, assets: [...project.assets, use] }
+  const key = project.id ?? ''
+  const out = layMusic(withSong, { asset: use, placed: cardClipsHere(), laid: musicLaid.get(key) ?? [] })
+  const line = musicStepLine(out.kind)
+  if ((out.kind === 'laid' || out.kind === 'again') && out.project !== withSong) {
+    const next = out.project
+    editor().update(() => next)
+    musicLaid.set(key, [...(musicLaid.get(key) ?? []), bedSignature(musicClips(next))])
+  } else if (out.kind === 'laid' || out.kind === 'again') {
+    // Unchanged: remembered all the same (a bed laid in an earlier session is now this session's).
+    const signature = bedSignature(musicClips(withSong))
+    if (!(musicLaid.get(key) ?? []).includes(signature)) musicLaid.set(key, [...(musicLaid.get(key) ?? []), signature])
+  }
+  markCardStep(chain, 'music', line.state, line.text)
 }
 
 function cardClip(chain: CardChain): Clip | null {

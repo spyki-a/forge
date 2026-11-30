@@ -6,6 +6,7 @@ import { ASPECTS, type AspectKey } from '../render/aspect'
 import { footageOf } from '../graphics/sound'
 import { clipSegments, type ClipWindow } from './windows'
 import { choiceEffect, frozenChoice, ONE_LOOK, type CaptionsChange, type CardCaptions } from './captionChoice'
+import { frozenSong, type MusicOutcome, type MusicSong } from './music'
 
 /**
  * Clip it from a Best clips card (docs/CLIPS.md §7.5 steps 0 to 5): the
@@ -44,8 +45,9 @@ import { choiceEffect, frozenChoice, ONE_LOOK, type CaptionsChange, type CardCap
  * last word of `segTo`.
  *
  * STEPS 3 TO 5 AFTER THE CLIP LANDS (`CardClipRecord`): follow the subject,
- * captions, graphics, each its own undo step, each listed with what it did or
- * why it was skipped. The ORDER is a rule (§12.1: the local model and the AI
+ * captions, graphics, then the clip maker's later steps (lane 4: music,
+ * music.ts), each its own undo step, each listed with what it did or why it
+ * was skipped. The ORDER is a rule (§12.1: the local model and the AI
  * helper's models are never resident together on the 8 GB machine):
  * graphics starts only once this clip's reframe has ended or was never
  * started, and no reframe analysis is running for any clip
@@ -212,7 +214,7 @@ export const QUESTION_OPEN_NOTE = 'Answer the question on the card first.'
 
 /* --------------------------------------------------- the per-card record */
 
-export type CardStepName = 'download' | 'shape' | 'reframe' | 'captions' | 'graphics'
+export type CardStepName = 'download' | 'shape' | 'reframe' | 'captions' | 'graphics' | 'music'
 export type CardStepState = 'waiting' | 'running' | 'done' | 'skipped' | 'failed'
 
 export interface CardStep {
@@ -246,9 +248,14 @@ export interface CardClipRecord {
    * chip changed while the card is being clipped does not change this card.
    */
   captionChoice: CardCaptions
+  /**
+   * Best clips' Music choice as it was at the press (the clip maker's lane 4,
+   * music.ts): the owner's song, or null for Off. The music step lays it.
+   */
+  musicChoice: MusicSong | null
   /** The reframe's analysis job, while it runs. */
   reframeJobId: string | null
-  /** In order: download, shape, reframe, captions, graphics. */
+  /** In order: download, shape, reframe, captions, graphics, music. */
   steps: CardStep[]
 }
 
@@ -258,7 +265,8 @@ export const STEP_LABEL: Readonly<Record<CardStepName, string>> = {
   shape: 'Shape',
   reframe: 'Follow the subject',
   captions: 'Captions',
-  graphics: 'Graphics'
+  graphics: 'Graphics',
+  music: 'Music'
 }
 
 export const STEP_TEXT = {
@@ -306,8 +314,39 @@ export const STEP_TEXT = {
   /** After the counts (`graphicsResultText`): where the graphics placed or waiting for Keep are listed. */
   graphicsListed: ': listed under the clip’s words, beside the picture.',
   graphicsNoWords: 'skipped: the clip has no words to read.',
-  graphicsFailed: 'could not be found.'
+  graphicsFailed: 'could not be found.',
+  /** The music step (the clip maker's lane 4, music.ts): Music was Off at the press. */
+  musicOff: 'skipped: Music is off.',
+  /** The owner's song laid under the clip, the first time in this project. */
+  musicLaid: 'your song plays under the clip, softer while anyone speaks.',
+  /** Laid again over the music an earlier card laid, to the new last clip's end. */
+  musicAgain: 'your song now runs under every clip, to the new end.',
+  /** The project already has music that is not this step's: its sound is left alone. */
+  musicOwn: 'skipped: this project has music of its own, left as it is.',
+  /** The music an earlier card laid was changed on the timeline. */
+  musicChanged: 'skipped: you changed the song on the timeline, so it is left as you made it.',
+  musicNoRoom: 'could not be added: there is no room for another track.',
+  musicUnreadable: 'could not be added: the song could not be read.',
+  musicFailed: 'could not be added.'
 } as const
+
+/** The music step's state and line for what `layMusic` did. */
+export function musicStepLine(outcome: MusicOutcome): { state: CardStepState; text: string } {
+  switch (outcome) {
+    case 'laid':
+      return { state: 'done', text: STEP_TEXT.musicLaid }
+    case 'again':
+      return { state: 'done', text: STEP_TEXT.musicAgain }
+    case 'own':
+      return { state: 'skipped', text: STEP_TEXT.musicOwn }
+    case 'changed':
+      return { state: 'skipped', text: STEP_TEXT.musicChanged }
+    case 'no-room':
+      return { state: 'failed', text: STEP_TEXT.musicNoRoom }
+    case 'nothing':
+      return { state: 'skipped', text: STEP_TEXT.clipGone }
+  }
+}
 
 /**
  * Step 5's line once Find graphics ended over the card's clip: what is THERE,
@@ -359,7 +398,7 @@ export function newCardRecord(
   linkKey: string,
   card: { windowId: string; startMs: number; endMs: number },
   /** `size` names the shape in the shape step's line; 9:16 when not given (the size chosen by default). */
-  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null; captionChoice?: CardCaptions }
+  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null; captionChoice?: CardCaptions; musicChoice?: MusicSong | null }
 ): CardClipRecord {
   return {
     key,
@@ -373,6 +412,7 @@ export function newCardRecord(
     reframe: plan.reframe,
     captions: plan.captions ?? false,
     captionChoice: frozenChoice(plan.captionChoice),
+    musicChoice: frozenSong(plan.musicChoice),
     reframeJobId: null,
     steps: [
       { name: 'download', state: 'running', text: STEP_TEXT.downloading },
@@ -380,7 +420,8 @@ export function newCardRecord(
       { name: 'reframe', state: 'waiting', text: STEP_TEXT.waiting },
       { name: 'captions', state: 'waiting', text: STEP_TEXT.waiting },
       // Not "waits for the faces": no face may ever be looked for (the line changes when the follow starts).
-      { name: 'graphics', state: 'waiting', text: STEP_TEXT.waiting }
+      { name: 'graphics', state: 'waiting', text: STEP_TEXT.waiting },
+      { name: 'music', state: 'waiting', text: STEP_TEXT.waiting }
     ]
   }
 }

@@ -1211,7 +1211,7 @@ const transcribeCancels = new Set<string>()
  * would look like a bug in the mapping rather than a bug in the fixture.
  */
 function fakeDurationMs(path: string): number {
-  return Math.round((videoFiles.get(path) ?? 12) * 1000)
+  return Math.round((videoFiles.get(path) ?? soundFiles.get(path)?.seconds ?? 12) * 1000)
 }
 
 function asset(path: string, name: string, fps: number, kind: MediaAsset['kind']): MediaAsset {
@@ -1233,6 +1233,57 @@ function asset(path: string, name: string, fps: number, kind: MediaAsset['kind']
     hasAudio: kind === 'audio',
     size: 1024
   }
+}
+
+/**
+ * Best clips' Music (the clip maker's lane 4): the song the file dialog
+ * "chooses" when asked for one sound file. A real WAV the bridge writes (a
+ * quiet tone, never anyone's music), known to the probe as a sound file of
+ * `seconds` called `name` — so a song shorter than a card's clip is laid
+ * again after itself. `unreadable` makes the next one a file with no sound
+ * (refused, as a video or a silent file is), then goes false. `chosen`
+ * records each path given out.
+ */
+export const harnessSong = {
+  seconds: 20,
+  name: 'harness song.wav',
+  unreadable: false,
+  chosen: [] as string[]
+}
+/** The sound files the bridge made, by path: their names and lengths for the probe. */
+const soundFiles = new Map<string, { name: string; seconds: number; sound: boolean }>()
+
+/** A second of a quiet 440 Hz tone as a WAV blob URL (made here, never anyone's music), so the preview's mixer has a file it can open. */
+function toneWav(seconds = 1, rate = 8000): string {
+  const samples = seconds * rate
+  const view = new DataView(new ArrayBuffer(44 + samples * 2))
+  const ascii = (at: number, text: string): void => {
+    for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i))
+  }
+  ascii(0, 'RIFF')
+  view.setUint32(4, 36 + samples * 2, true)
+  ascii(8, 'WAVE')
+  ascii(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  ascii(36, 'data')
+  view.setUint32(40, samples * 2, true)
+  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 1600), true)
+  return URL.createObjectURL(new Blob([view.buffer], { type: 'audio/wav' }))
+}
+
+function songFile(): string {
+  const url = toneWav()
+  const sound = !harnessSong.unreadable
+  harnessSong.unreadable = false
+  soundFiles.set(url, { name: harnessSong.name, seconds: harnessSong.seconds, sound })
+  harnessSong.chosen.push(url)
+  return url
 }
 
 /** Steady 120 BPM, so beat-driven planning has something plausible to chew. */
@@ -1390,6 +1441,9 @@ export function installHarnessBridge(): void {
 
     probe: async (paths: string[], fps: number) => ({
       assets: paths.map((p, i) => {
+        // A song the Music chip chose: a sound file of its own length, or (unreadable) one with no sound in it.
+        const song = soundFiles.get(p)
+        if (song) return { ...asset(p, song.name, fps, 'audio'), durationFrames: Math.round(song.seconds * fps), hasAudio: song.sound }
         const probed = asset(p, talkFiles.has(p) ? 'talk recording.webm' : videoFiles.has(p) ? `clip ${i + 1}.webm` : `sample ${i + 1}`, fps,
           videoFiles.has(p) ? 'video' : 'image')
         // The talk's recording is a talk: it has sound to transcribe (the URL tile's Choose refuses a silent video).
@@ -1399,7 +1453,9 @@ export function installHarnessBridge(): void {
     }),
 
     /** Stands in for the file dialog: makes pictures rather than opening any. */
-    pickMedia: async (options?: { one?: boolean }) => {
+    pickMedia: async (options?: { one?: boolean; sound?: boolean }) => {
+      // Best clips' Music: one sound file, the harness song.
+      if (options?.one && options.sound) return [songFile()]
       // The URL tile's Choose: one video, the talk's recording.
       if (options?.one) return [await talkFile()]
       const files: string[] = []

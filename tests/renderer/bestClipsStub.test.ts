@@ -75,15 +75,19 @@ describe('every harness case holds on bestClips’ own result', () => {
 })
 
 describe('what the page check runs', () => {
-  it('is 30 card cases and 12 Clip it and row cases, 42 in all: the number the session reads', () => {
+  it('is 30 card cases and at least 15 Clip it and row cases (45 since lane 4, piece 1): the number the session reads is their sum', () => {
     // Pinned here, not derived on the page from the same arrays (emptied arrays would read { ok: true, cases: [] } there).
     // The model-ask fix (2026-11-30) added one: an answer cut off twice, the ran-out-of-room note.
     expect(BEST_CLIPS_STUB_CASES).toHaveLength(30)
     // Lane 2 added two: the row's Size pressed through to Clip it, and its How many through to the request and the cards.
     // Lane 3 added three: the row's Captions (Smart 2, Custom, and an existing edit left alone) pressed through to step 4.
-    expect(CLIP_IT_CASE_NAMES).toHaveLength(12)
-    expect(BEST_CLIPS_CHECK_CASES).toBe(42)
-    expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(42)
+    // Lane 4, piece 1, added three: the row's Music chosen and laid, laid again by a second card, refused and Off.
+    // A floor and the lane's cases by name, not an exact count: a later piece adds its cases without breaking this, and an
+    // emptied or shortened list still fails.
+    expect(CLIP_IT_CASE_NAMES.length).toBeGreaterThanOrEqual(15)
+    for (const name of CLIP_IT_CASE_NAMES.slice(12, 15)) expect(name.startsWith('Music: ')).toBe(true)
+    expect(BEST_CLIPS_CHECK_CASES).toBe(BEST_CLIPS_STUB_CASES.length + CLIP_IT_CASE_NAMES.length)
+    expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(BEST_CLIPS_CHECK_CASES)
   })
 
   it('the stub’s status is a ready model whatever the director setting is', () => {

@@ -16,7 +16,8 @@ import {
 import { fontFamilies, useCatalog } from '../../catalog'
 import { questionLive, useEditor, urlSourceFor } from '../../store'
 import { foldDownChoices, foldDownKeyDown, refocus } from '../ui/FoldDown'
-import { LIT, lit } from '../ui/lit'
+import { LIT, lit, UNLIT } from '../ui/lit'
+import { chipName } from '@shared/bestclips/music'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { formatMark } from '@shared/ingest/section'
 import type { BestClipCard } from '@shared/bestclips/run'
@@ -74,8 +75,9 @@ import {
  * Transcript, that opens and closes the panel on its Clips tab, saying how
  * many clips were found; and the options (`BestClips`): the heading, then
  * one row of chips — "How many" (1 to 4, or a typed 1 to 10), "Duration" (1
- * to 4 min), "Size" (16:9, 9:16, 1:1) and "Captions" (One look, Smart 2,
- * Smart 3, Custom: lane 3), each a fold-down list — ending in Analyse.
+ * to 4 min), "Size" (16:9, 9:16, 1:1), "Captions" (One look, Smart 2,
+ * Smart 3, Custom: lane 3) and "Music" (Off or a song of yours: lane 4),
+ * each a fold-down list — ending in Analyse.
  * Nothing long: no
  * card and no note is drawn here, because the 240 px column also holds the
  * Trimmer dock.
@@ -244,8 +246,12 @@ export const BEST_CLIPS_COUNT_LIST = 'best-count'
 export const BEST_CLIPS_SIZE_LIST = 'best-size'
 /** The captions list's id (the clip maker's lane 3). */
 export const BEST_CLIPS_CAPTIONS_LIST = 'best-captions'
+/** The music list's id (the clip maker's lane 4). */
+export const BEST_CLIPS_MUSIC_LIST = 'best-music'
 /** Every list of Best clips' row: Analyse folds whichever is open. */
-export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST]
+export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST, BEST_CLIPS_MUSIC_LIST]
+/** The lists read at Clip it, not by Analyse: they stay open and live while it runs. */
+const LIVE_IN_A_RUN: readonly string[] = [BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST, BEST_CLIPS_MUSIC_LIST]
 /** The count chip's name. Not "Clips": the heading row's toggle already reads that, with the number found. */
 export const BEST_CLIPS_HOW_MANY = 'How many'
 export const BEST_CLIPS_HOW_MANY_TITLE = 'How many clips Analyse finds'
@@ -294,6 +300,19 @@ export const CAPTIONS_TOP = 'Top'
 export const CAPTIONS_MIDDLE = 'Middle'
 export const CAPTIONS_BOTTOM = 'Bottom'
 export const CAPTION_PLACE_LABEL: Readonly<Record<CaptionPosition, string>> = { top: CAPTIONS_TOP, center: CAPTIONS_MIDDLE, bottom: CAPTIONS_BOTTOM }
+/**
+ * The music chip's name (the clip maker's lane 4, sheet 30's "BGM" in a plain
+ * word), its tooltip, and its list: Off, Choose a song…, and the song once
+ * one is chosen. A song's whole name is in the chip's tooltip, after this one.
+ */
+export const BEST_CLIPS_MUSIC = 'Music'
+export const BEST_CLIPS_MUSIC_TITLE = 'A song of yours under the clips Clip it makes, softer while anyone speaks'
+export const BEST_CLIPS_MUSIC_OFF = 'Off'
+export const BEST_CLIPS_MUSIC_OFF_TITLE = 'No song: Clip it leaves the sound as it is'
+export const BEST_CLIPS_CHOOSE_SONG = 'Choose a song…'
+export const BEST_CLIPS_CHOOSE_SONG_TITLE = 'Choose a sound file of yours from your computer'
+/** Under the music list, when the file chosen has no sound to use (a video, a silent or unreadable file). */
+export const BEST_CLIPS_MUSIC_REFUSED = 'That file has no sound to play under the clips, so the song was not changed.'
 /** The length list's name, the sketch's word. */
 export const BEST_CLIPS_DURATION = 'Duration'
 export const BEST_CLIPS_DURATION_TITLE = 'How long each clip should be'
@@ -468,6 +487,11 @@ interface RowChip {
   data: `data-${string}`
   open: boolean
   disabled?: boolean
+  /**
+   * Lit (ui/lit.ts): a value chip always is (a value is always chosen); an
+   * on / off chip (Music) only while it is on, so Off reads as not chosen.
+   */
+  on?: boolean
   fold: (open: boolean) => void
   /** The unfolded list (`foldDownChoices`), drawn only while open. */
   list: () => ReactNode
@@ -483,7 +507,7 @@ interface RowChip {
  * never floating over anything. Called as a function, so a test walking the
  * tree holds its buttons as `BestClips`' own.
  */
-function rowChip({ id, name, chosen, title, data, open, disabled, fold, list }: RowChip): ReactNode {
+function rowChip({ id, name, chosen, title, data, open, disabled, on = true, fold, list }: RowChip): ReactNode {
   const Chevron = open ? ChevronUp : ChevronDown
   return (
     <div key={id} data-fold-down={id} data-open={open} onKeyDown={foldDownKeyDown(open, fold)} className="contents">
@@ -491,12 +515,13 @@ function rowChip({ id, name, chosen, title, data, open, disabled, fold, list }: 
         type="button"
         {...{ [data]: '' }}
         aria-expanded={open}
+        data-lit={on}
         // Only while the list is in the page: folded, its id names nothing.
         aria-controls={open ? `fold-down-${id}` : undefined}
         title={title}
         disabled={disabled}
         onClick={() => fold(!open)}
-        className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${LIT}`}
+        className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${on ? LIT : UNLIT}`}
       >
         <span>{name}</span>
         <span aria-hidden>·</span>
@@ -510,6 +535,9 @@ function rowChip({ id, name, chosen, title, data, open, disabled, fold, list }: 
 
 /** The count list's value for Custom (the list's choices are the numbers and this). */
 const CUSTOM = 'custom'
+
+/** The music list's values: Off, the song chosen, and the dialog. */
+type MusicListValue = 'off' | 'song' | 'choose'
 
 /**
  * Custom's three controls, on the captions list's own line, under its four
@@ -635,18 +663,23 @@ function CaptionsCustom(): ReactNode {
  * at first), **Duration** (1 to 4 min), **Size** (16:9, 9:16, 1:1, 9:16 at
  * first; what Clip it makes of a card, `cardClipPlan`) and **Captions** (One
  * look at first, Smart 2, Smart 3, or Custom with its font, size and place:
- * how step 4 turns the captions on, captionChoice.ts), each a chip that says
+ * how step 4 turns the captions on, captionChoice.ts) and **Music** (Off, or
+ * a song of yours that Clip it lays under the clips it places: music.ts),
+ * each a chip that says
  * what is chosen and is its fold-down list's button — the clip maker's later
  * choices go HERE, before Analyse — and **Analyse** last, at the row's end.
- * A value chip always has a value, so it is always lit (ui/lit.ts); Analyse
- * is the one solid button. One list open at a time (the store's
- * `foldDownOpen`); How many and Duration are greyed and folded while Analyse
- * runs (a count or a length changed mid-run would drop its answer without a
- * word); Size and Captions are read at Clip it, so they stay live.
+ * A value chip always has a value, so it is always lit (ui/lit.ts); an on /
+ * off chip (Music) is lit only while on, so "Music · Off" reads as not
+ * chosen. Analyse is the one solid button. One list open at a time (the
+ * store's `foldDownOpen`); How many and Duration are greyed and folded while
+ * Analyse runs (a count or a length changed mid-run would drop its answer
+ * without a word); Size, Captions and Music are read at Clip it, so they
+ * stay live.
  *
- * At the 240 px column the row wraps to three lines: How many; Duration and
- * Size; Captions and Analyse (or a fourth line for Analyse alone when the
- * Captions chip and Analyse do not fit side by side). Analyse is last.
+ * At the 240 px column the row wraps to four lines: How many; Duration and
+ * Size; Captions; Music and Analyse (or a fifth line for Analyse alone when
+ * a song's name and Analyse do not fit side by side, as with the spinner
+ * while it runs). Analyse is last.
  *
  * Each chip is in a `[data-fold-down]` box of its own (`rowChip`); the row
  * itself is not a fold-down root, and no bare `button[aria-expanded]` is its
@@ -662,6 +695,11 @@ export function BestClips(): ReactNode {
   const setSize = useEditor((s) => s.setBestClipsSize)
   const captionChoice = useEditor((s) => s.bestClipsCaptions.choice)
   const setCaptionChoice = useEditor((s) => s.setBestClipsCaptionChoice)
+  const music = useEditor((s) => s.bestClipsMusic)
+  const musicRefused = useEditor((s) => s.bestClipsMusicRefused)
+  const chooseSong = useEditor((s) => s.chooseBestClipsSong)
+  const setMusicOn = useEditor((s) => s.setBestClipsMusicOn)
+  const clearMusicRefused = useEditor((s) => s.clearBestClipsMusicRefused)
   const foldDownOpen = useEditor((s) => s.foldDownOpen)
   const setFoldDownOpen = useEditor((s) => s.setFoldDownOpen)
   const { link, running } = useBestClipsHere()
@@ -669,8 +707,8 @@ export function BestClips(): ReactNode {
   // On screen whenever the box holds a link; its words are the link's own, or none yet.
   if (!link) return null
 
-  // Size and Captions are read at Clip it, not by Analyse: their lists stay open while it runs.
-  const isOpen = (id: string): boolean => foldDownOpen === id && !(running && id !== BEST_CLIPS_SIZE_LIST && id !== BEST_CLIPS_CAPTIONS_LIST)
+  // Size, Captions and Music are read at Clip it, not by Analyse: their lists stay open while it runs.
+  const isOpen = (id: string): boolean => foldDownOpen === id && !(running && !LIVE_IN_A_RUN.includes(id))
   const folder =
     (id: string) =>
     (next: boolean): void => {
@@ -743,6 +781,16 @@ export function BestClips(): ReactNode {
   const sizes = (Object.keys(ASPECTS) as AspectKey[]).map((key) => ({ value: key, label: key }))
   const captionChoices = CARD_CAPTION_CHOICES.map((choice) => ({ value: choice, label: CAPTION_CHOICE_LABEL[choice], title: CAPTION_CHOICE_TITLE[choice] }))
   const listAt = 'order-last basis-full'
+  /* Music: Off, Choose a song… (the dialog; the list stays open), and the last song chosen, so Off and back is one press. */
+  const musicChoices: { value: MusicListValue; label: string; title: string }[] = [
+    { value: 'off', label: BEST_CLIPS_MUSIC_OFF, title: BEST_CLIPS_MUSIC_OFF_TITLE },
+    { value: 'choose', label: BEST_CLIPS_CHOOSE_SONG, title: BEST_CLIPS_CHOOSE_SONG_TITLE },
+    ...(music.known ? [{ value: 'song' as const, label: chipName(music.known.name), title: music.known.name }] : [])
+  ]
+  const foldMusic = (next: boolean): void => {
+    folder(BEST_CLIPS_MUSIC_LIST)(next)
+    clearMusicRefused()
+  }
 
   return (
     <section data-best-clips="" className="mt-3 border-t border-ink-850 pt-2.5">
@@ -857,7 +905,43 @@ export function BestClips(): ReactNode {
             })
         })}
 
-        {/* The clip maker's later choices (graphics, music, transitions) go here, before Analyse. */}
+        {/*
+          The clip maker's lane 4: a song of the owner's under what Clip it places (music.ts). An on / off chip: lit only
+          with a song chosen. Read at Clip it, so it stays live while Analyse runs. The song's name is cut in the middle
+          to keep the chip inside the 240 px column; its whole name is in the tooltip.
+        */}
+        {rowChip({
+          id: BEST_CLIPS_MUSIC_LIST,
+          name: BEST_CLIPS_MUSIC,
+          chosen: music.song ? chipName(music.song.name) : BEST_CLIPS_MUSIC_OFF,
+          title: music.song ? `${BEST_CLIPS_MUSIC_TITLE}: ${music.song.name}` : BEST_CLIPS_MUSIC_TITLE,
+          data: 'data-best-music-chip',
+          open: isOpen(BEST_CLIPS_MUSIC_LIST),
+          on: music.song !== null,
+          fold: foldMusic,
+          list: () =>
+            foldDownChoices<MusicListValue>({
+              id: BEST_CLIPS_MUSIC_LIST,
+              label: BEST_CLIPS_MUSIC,
+              value: music.song ? 'song' : 'off',
+              choices: musicChoices,
+              onOpenChange: foldMusic,
+              onChoose: (value) => {
+                if (value === 'choose') void chooseSong()
+                else setMusicOn(value === 'song')
+              },
+              keepOpen: (value) => value === 'choose',
+              choiceData: 'data-best-music',
+              className: listAt,
+              after: musicRefused ? (
+                <span data-best-music-refused="" role="alert" className="basis-full text-[10.5px] leading-snug text-amber-800">
+                  {BEST_CLIPS_MUSIC_REFUSED}
+                </span>
+              ) : null
+            })
+        })}
+
+        {/* The clip maker's later choices (transitions) go here, before Analyse. */}
 
         <AnalyseButton />
       </div>

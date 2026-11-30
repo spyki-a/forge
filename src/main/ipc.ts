@@ -430,9 +430,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (!window) return []
     // The URL tile's Choose: one video or sound file (a picture has no words to clip), its own media listed first.
     const one = typeof options === 'object' && options !== null && (options as { one?: unknown }).one === true
+    // Best clips' Music (the clip maker's lane 4): one SOUND file, the song laid under the clips. Sound files only.
+    const sound = one && (options as { sound?: unknown }).sound === true
     const result = await dialog.showOpenDialog(window, {
       properties: one ? ['openFile'] : ['openFile', 'multiSelections'],
-      filters: one
+      filters: sound
+        ? [{ name: 'Sound', extensions: [...AUDIO_EXT] }]
+        : one
         ? [
             { name: 'Video or sound', extensions: [...VIDEO_EXT, ...AUDIO_EXT] },
             { name: 'All files', extensions: ['*'] }

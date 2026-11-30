@@ -13,6 +13,7 @@ import { steadyDetectFilter } from '@shared/render/steady'
 import { voiceOverArgs } from '@shared/render/voiceover'
 import { PRESETS, defaultParams } from '@shared/presets'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { layMusic, musicClips } from '@shared/bestclips/music'
 import { graphicExitKeys } from '@shared/graphics/frame'
 import { HELPER_PYTHON, SIDECAR_DIR as SIDECAR } from './integration/venv'
 import { FFMPEG } from './integration/output'
@@ -188,6 +189,24 @@ const SEVERAL = 'music and a second clip both off zero, so two clips are delayed
 
 /** The shape with zoom keys on footage. */
 const ZOOMED = 'zoom keys on a video clip, at speed 1'
+
+/**
+ * The clip maker's music (lane 4, piece 1, bestclips/music.ts `layMusic`):
+ * one song repeated as three clips of one file crossing on a lane marked to
+ * duck, the first faded in, the last faded out, every join's fade derived from
+ * the overlap, under a card's clip. The same filters as the music-under-
+ * dialogue shape, more of them: no aloop, no -stream_loop. clipMusic.int is
+ * the render, in Windows CI.
+ */
+const SONG_UNDER_CARD = 'the clip maker’s song under a card’s clip: one song repeated, crossing, ducked, faded at both ends'
+
+function songUnderCard(): Project {
+  const p = project({
+    assets: [asset('v'), { ...asset('m'), kind: 'audio', hasVideo: false, width: null, height: null, durationFrames: 120 }],
+    clips: [clip({ id: 'card', duration: 300 })]
+  })
+  return layMusic(p, { asset: p.assets[1], placed: ['card'], newId: (() => { let n = 0; return () => `song-${++n}` })() }).project
+}
 
 /**
  * A graphic as the export hands it to the plan (docs/CLIPS.md §6.3, §6.11
@@ -387,6 +406,10 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
     captionOverlay: BAKE
   },
   {
+    name: SONG_UNDER_CARD,
+    project: songUnderCard()
+  },
+  {
     // Every other shape delays one clip at most (b at 60); this one delays
     // two, at different offsets and on different tracks.
     name: SEVERAL,
@@ -562,6 +585,18 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
     expect(graph).toMatch(/amix=inputs=2:duration=longest:dropout_transition=0,volume=2/)
     expect(graph).toContain('apad,atrim=end=')
     expect(graph).toContain('sidechaincompress')
+  })
+
+  it('reaches the clip maker’s song: three clips of it delayed, faded and ducked, so the scan above is not of a graph without them', () => {
+    const shape = SHAPES.find((s) => s.name === SONG_UNDER_CARD)!
+    expect(musicClips(shape.project)).toHaveLength(3)
+    const graph = graphOf(shape.project)
+    expect(graph).toContain('sidechaincompress')
+    // The head's fade in, two crossfades (each an out and an in) and the tail's fade out: six afades, every one qsin.
+    const fades = [...graph.matchAll(/afade=t=(in|out)[^,;[\]]*/g)].map((m) => m[0])
+    expect(fades).toHaveLength(6)
+    for (const f of fades) expect(f).toContain('curve=qsin')
+    expect(graph).not.toMatch(/\baloop\b/)
   })
 
   it('reaches a delayed clip, and every delay in every shape is in samples', () => {

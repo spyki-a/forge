@@ -85,8 +85,27 @@
  *     after the landing the project's captions are JSON for JSON what they
  *     were, the line "already on in this project, left as they are.".
  *
+ *   - the row's Music (the clip maker's lane 4, piece 1), PRESSED: "Music ·
+ *     Off" unlit; Choose a song… in its list (the bridge's file dialog hands
+ *     its 20 s tone, "harness song.wav") → the list stays open, the chip lit
+ *     and reading the name cut in the middle, the song lit in the list,
+ *     nothing imported; Clip it on an empty project → the card's Music line
+ *     "your song plays under the clip, softer while anyone speaks.", the song
+ *     on a lane named Music marked to duck, from the card's clip's first frame
+ *     to its end, at the music level, the project no longer, the music step
+ *     ONE undo step; a second card into the same project → no question, "your
+ *     song now runs under every clip, to the new end.", one lane, the song to
+ *     the second clip's end, one undo step; then a file with no sound chosen
+ *     → the refusal line under the list, the song kept; Off → "Music · Off",
+ *     unlit, the line gone; the song pressed in the list → back on, lit.
+ *
+ * Every Clip it case waits for the LAST step (`AFTER`'s last) before it reads
+ * the card, and counts each step's undo steps on its own (`undoSteps`): the
+ * music step none with Music Off (every case before lane 4's), one when it
+ * lays the song.
+ *
  * WHEN ALL IS WELL: `ok: true` and every case `ok: true` — 30 cards cases
- * and 12 Clip it and row cases, 42 in all (BEST_CLIPS_CHECK_CASES); the
+ * and 15 Clip it and row cases, 45 in all (BEST_CLIPS_CHECK_CASES); the
  * cut-off case's `stubAsked` is 2 (the first answer and the retry with more
  * room). The store, the
  * bridge's switches, the Shelf and the fold-out panel are put back afterwards; the bridge's
@@ -114,10 +133,12 @@ import type { IngestRequest } from '@shared/ingest/args'
 import type { CollectedDownload } from '@shared/ingest/collect'
 import type { LinkClip } from '@shared/ingest/linkClip'
 import { runFromRows } from '@shared/ingest/wordRun'
-import type { MediaAsset } from '@shared/timeline'
+import { clipEnd, projectDuration, type MediaAsset } from '@shared/timeline'
 import { useEditor, type UrlSource } from '../store'
 import { ONE_LOOK } from '@shared/bestclips/captionChoice'
-import { HARNESS_LINKS, harnessIngests, harnessReframe } from './bridge'
+import { chipName, MUSIC_LANE_NAME, MUSIC_LEVEL, MUSIC_OFF, musicClips } from '@shared/bestclips/music'
+import { BEST_CLIPS_MUSIC_OFF, BEST_CLIPS_MUSIC_REFUSED } from '../components/tools/BestClips'
+import { HARNESS_LINKS, harnessIngests, harnessReframe, harnessSong } from './bridge'
 import {
   BEST_CLIPS_CHECK_CASES,
   BEST_CLIPS_STUB_CASES,
@@ -383,7 +404,8 @@ function graphicsLine(jobId: string): string {
   return graphicsResultText(placed, waiting)
 }
 
-const ended = (windowId: string): boolean => ['done', 'skipped', 'failed'].includes(stepsOn(windowId).graphics?.state ?? '')
+/** The card's LAST step has ended on screen (the music, since lane 4), so every step's line and undo step is in. */
+const ended = (windowId: string): boolean => ['done', 'skipped', 'failed'].includes(stepsOn(windowId)[AFTER[AFTER.length - 1]]?.state ?? '')
 
 function clipItButton(windowId: string): HTMLButtonElement | null {
   const foot = clipsTab().querySelector(`li[data-best-card="${windowId}"] [data-best-clip-it]`)
@@ -438,8 +460,8 @@ function placeEdit(): void {
 
 const lastJob = (): { id: string; request: IngestRequest } | undefined => harnessIngests[harnessIngests.length - 1]
 
-/** The steps in the order they run after the download. */
-const AFTER: readonly CardStepName[] = ['reframe', 'captions', 'graphics']
+/** The steps in the order they run after the download: the clip maker's lane 4 added the music, after graphics. */
+const AFTER: readonly CardStepName[] = ['reframe', 'captions', 'graphics', 'music']
 
 /**
  * The undo stack's depth at the moment each of a card's steps ended, read on
@@ -461,13 +483,14 @@ function watchSteps(key: string): { at: Partial<Record<CardStepName, number>>; s
 /**
  * Each step's own undo steps: the landing exactly one; the follow one when it
  * landed a track and none when skipped; captions one exactly when the
- * project's captions changed; graphics none or one. A step never takes the
- * clip back (`clipLeft`).
+ * project's captions changed; graphics none or one; the music none when Off
+ * (the default) and one when it lays the song. A step never takes the clip
+ * back (`clipLeft`).
  */
 function undoSteps(
   at: Partial<Record<CardStepName, number>>,
   depth: number,
-  want: { reframe: 0 | 1; captions: 0 | 1 },
+  want: { reframe: 0 | 1; captions: 0 | 1; music?: 0 | 1 },
   failures: string[]
 ): Record<string, number | null> {
   const order: CardStepName[] = ['download', ...AFTER]
@@ -487,6 +510,7 @@ function undoSteps(
   if (out.reframe !== want.reframe) failures.push(`the follow made ${out.reframe} undo steps, not ${want.reframe}`)
   if (out.captions !== want.captions) failures.push(`captions made ${out.captions} undo steps, not ${want.captions}`)
   if (out.graphics !== null && out.graphics !== 0 && out.graphics !== 1) failures.push(`graphics made ${out.graphics} undo steps`)
+  if (out.music !== (want.music ?? 0)) failures.push(`the music made ${out.music} undo steps, not ${want.music ?? 0}`)
   return out
 }
 
@@ -1022,6 +1046,104 @@ async function clipItCases(original: Forge, talk: () => Promise<void>): Promise<
     const undo = undoSteps(at, depth, { reframe: 0, captions: 0 }, failures)
     return { captions: editor().project.captions, steps, undo }
   })
+
+  /* 12. Music: a song chosen as a person chooses it, laid under the card's clip at Clip it */
+  let songPath = ''
+  await run(CLIP_IT_CASE_NAMES[12], async (failures) => {
+    fresh()
+    editor().setReframeHelper('missing')
+    editor().openFoldout('clips')
+    useEditor.setState({ bestClipsClipped: {}, bestClipsSize: '9:16', bestClipsCaptions: ONE_LOOK, bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false })
+    harnessSong.seconds = 20
+    harnessSong.unreadable = false
+    await frames()
+    const off = rowChip('best-music').chip
+    if (off.getAttribute('data-lit') !== 'false') failures.push('"Music · Off" is lit')
+    if (!(off.textContent ?? '').includes(BEST_CLIPS_MUSIC_OFF)) failures.push(`the Music chip reads "${off.textContent}" with nothing chosen`)
+    await unfold('best-music')
+    const given = harnessSong.chosen.length
+    click(section().querySelector('button[data-best-music="choose"]'), 'Choose a song…')
+    await until(() => editor().bestClipsMusic.song !== null, 3000, 'the song being chosen')
+    await frames()
+    if (harnessSong.chosen.length !== given + 1) failures.push(`the file dialog was asked ${harnessSong.chosen.length - given} times, not once`)
+    songPath = harnessSong.chosen[harnessSong.chosen.length - 1] ?? ''
+    const { box, chip } = rowChip('best-music')
+    if (box.getAttribute('data-open') !== 'true') failures.push('Choose a song… folded the list')
+    if (chip.getAttribute('data-lit') !== 'true') failures.push('the Music chip is not lit with a song chosen')
+    if (!(chip.textContent ?? '').includes(chipName(harnessSong.name))) failures.push(`the Music chip reads "${chip.textContent}", not the song's name cut to "${chipName(harnessSong.name)}"`)
+    if (!chip.title.includes(harnessSong.name)) failures.push('the song’s whole name is not in the chip’s tooltip')
+    if (section().querySelector('button[data-best-music="song"]')?.getAttribute('aria-pressed') !== 'true') failures.push('the song is not lit in the list')
+    if (editor().project.assets.some((a) => a.path === songPath)) failures.push('choosing the song imported it')
+    const { at, depth, jobId } = await clipAndLand(talkCards[0].windowId, talkCards[0])
+    const steps = stepsOn(talkCards[0].windowId)
+    line(steps, 'music', 'done', STEP_TEXT.musicLaid, failures)
+    const p = editor().project
+    const card = p.clips.find((c) => c.assetId === `harness-best-${jobId}`)
+    const music = musicClips(p)
+    const lane = p.tracks.find((t) => t.id === music[0]?.trackId)
+    if (!card) failures.push('the card’s clip is not on the timeline')
+    if (music.length === 0) failures.push('no song on the timeline')
+    if (!lane || lane.name !== MUSIC_LANE_NAME || lane.kind !== 'audio' || !lane.duck) failures.push(`the song’s lane is ${JSON.stringify(lane)}, not an audio track named ${MUSIC_LANE_NAME} marked to duck`)
+    if (music.some((c) => c.volume !== MUSIC_LEVEL || c.trackId !== lane?.id)) failures.push('the song is not all on its lane at the music level')
+    if (card && music.length > 0 && (music[0].start !== card.start || Math.max(...music.map(clipEnd)) !== clipEnd(card))) {
+      failures.push(`the song runs ${music[0].start}–${Math.max(...music.map(clipEnd))}, not under the card’s clip ${card.start}–${clipEnd(card)}`)
+    }
+    if (card && projectDuration(p) !== clipEnd(card)) failures.push('the song made the project longer')
+    if (p.assets.filter((a) => a.path === songPath).length !== 1) failures.push('the song is not in the project once')
+    const undo = undoSteps(at, depth, { reframe: 0, captions: 0, music: 1 }, failures)
+    return { chip: chip.textContent, steps, undo, music: music.map((c) => [c.start, c.duration, c.inPoint]) }
+  })
+
+  /* 13. a second card into the same project: the song laid again to the new end */
+  await run(CLIP_IT_CASE_NAMES[13], async (failures) => {
+    if (!songPath) throw new Error('case 12 chose no song')
+    const lanes = editor().project.tracks.filter((t) => t.name === MUSIC_LANE_NAME).map((t) => t.id)
+    const { at, depth, jobId } = await clipAndLand(talkCards[1].windowId, talkCards[1])
+    const steps = stepsOn(talkCards[1].windowId)
+    line(steps, 'shape', 'done', shapeLine('already', '9:16'), failures)
+    line(steps, 'music', 'done', STEP_TEXT.musicAgain, failures)
+    const p = editor().project
+    const second = p.clips.find((c) => c.assetId === `harness-best-${jobId}`)
+    const music = musicClips(p)
+    const first = p.clips.filter((c) => c.trackId === second?.trackId).sort((a, b) => a.start - b.start)[0]
+    if (!second) failures.push('the second card’s clip is not on the timeline')
+    else if (music.length === 0 || Math.max(...music.map(clipEnd)) !== clipEnd(second) || music[0].start !== first.start) {
+      failures.push(`the song runs ${music[0]?.start}–${Math.max(...music.map(clipEnd))}, not ${first?.start}–${clipEnd(second)}`)
+    }
+    const nowLanes = p.tracks.filter((t) => t.name === MUSIC_LANE_NAME).map((t) => t.id)
+    if (nowLanes.length !== 1 || nowLanes[0] !== lanes[0] || music.some((c) => c.trackId !== lanes[0])) failures.push('the song moved to another lane, or a second lane was added')
+    if (p.assets.filter((a) => a.path === songPath).length !== 1) failures.push('the song was imported twice')
+    const undo = undoSteps(at, depth, { reframe: 0, captions: 0, music: 1 }, failures)
+    return { steps, undo, music: music.map((c) => [c.start, c.duration, c.inPoint]) }
+  })
+
+  /* 14. a file with no sound refused, then Off and back */
+  await run(CLIP_IT_CASE_NAMES[14], async (failures) => {
+    const song = editor().bestClipsMusic.song
+    if (!song) throw new Error('no song chosen to keep')
+    harnessSong.unreadable = true
+    await unfold('best-music')
+    click(section().querySelector('button[data-best-music="choose"]'), 'Choose a song…')
+    await until(() => editor().bestClipsMusicRefused, 3000, 'the file being refused')
+    await frames()
+    const refusal = section().querySelector('[data-best-music-refused]')
+    if ((refusal?.textContent ?? '') !== BEST_CLIPS_MUSIC_REFUSED) failures.push(`the refusal reads "${refusal?.textContent ?? '(nothing)'}"`)
+    if (editor().bestClipsMusic.song?.path !== song.path) failures.push('the refused file replaced the song')
+    if (!(rowChip('best-music').chip.textContent ?? '').includes(chipName(song.name))) failures.push('the chip no longer names the song after the refusal')
+    click(section().querySelector('button[data-best-music="off"]'), 'Off')
+    await frames()
+    const { box, chip } = rowChip('best-music')
+    if (box.getAttribute('data-open') !== 'false') failures.push('Off did not fold the list')
+    if (document.activeElement !== chip) failures.push('after Off the keyboard is not back on the Music chip')
+    if (chip.getAttribute('data-lit') !== 'false' || !(chip.textContent ?? '').includes(BEST_CLIPS_MUSIC_OFF)) failures.push(`after Off the chip reads "${chip.textContent}", lit ${chip.getAttribute('data-lit')}`)
+    if (section().querySelector('[data-best-music-refused]')) failures.push('the refusal line stayed after Off')
+    await unfold('best-music')
+    click(section().querySelector('button[data-best-music="song"]'), 'the song in the list')
+    await frames()
+    const back = rowChip('best-music').chip
+    if (editor().bestClipsMusic.song?.path !== song.path || back.getAttribute('data-lit') !== 'true') failures.push('the song pressed in the list did not come back on, lit')
+    return { chip: back.textContent }
+  })
   return out
 }
 
@@ -1038,6 +1160,8 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     bestClips: s.bestClips,
     bestClipsSize: s.bestClipsSize,
     bestClipsCaptions: s.bestClipsCaptions,
+    bestClipsMusic: s.bestClipsMusic,
+    bestClipsMusicRefused: s.bestClipsMusicRefused,
     bestClipsPicksText: s.bestClipsPicksText,
     bestClipsQuestion: s.bestClipsQuestion,
     bestClipsClipped: s.bestClipsClipped,
@@ -1082,7 +1206,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     }
     editor().closeFoldout()
     editor().setIngest({ url: HARNESS_LINKS.talk, useRange: false, busy: false })
-    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsCaptions: ONE_LOOK, bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
+    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsCaptions: ONE_LOOK, bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false, bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
     const talk = async (): Promise<void> => {
       useEditor.setState({ urlSource: null, bestClips: initialBestClips() })
       await editor().getTranscript()
@@ -1106,6 +1230,8 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
       bestClips: kept.bestClips,
       bestClipsSize: kept.bestClipsSize,
       bestClipsCaptions: kept.bestClipsCaptions,
+      bestClipsMusic: kept.bestClipsMusic,
+      bestClipsMusicRefused: kept.bestClipsMusicRefused,
       bestClipsPicksText: kept.bestClipsPicksText,
       bestClipsQuestion: kept.bestClipsQuestion,
       bestClipsClipped: kept.bestClipsClipped,

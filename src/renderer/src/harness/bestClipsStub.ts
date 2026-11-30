@@ -762,7 +762,10 @@ export const CLIP_IT_CASE_NAMES = [
   'How many chosen as a person does: 4 from the list, then 11 typed in Custom and refused in place, then 7: each count reaches the request, the store and the cards',
   'Captions Smart 2 chosen in the row as a person does: Clip it into an empty project turns captions on with two looks in turn, said on the card, in one undo step',
   'Captions Custom with a larger size and Top chosen: Clip it over a followed clip writes them into the overrides, says your own look, and does not switch Smart placement on',
-  'Captions Smart 3 chosen, Clip it into an existing 16:9 edit: the project’s captions are left exactly as they were, and the card says so'
+  'Captions Smart 3 chosen, Clip it into an existing 16:9 edit: the project’s captions are left exactly as they were, and the card says so',
+  'Music: a song chosen in the row as a person does (lit, its name in the chip, nothing imported); Clip it lays it under the card’s clip on a lane that ducks, in one undo step',
+  'Music: a second card into the same project lays the song again to the new end, on the same lane, in one undo step',
+  'Music: a file with no sound is refused in place and the song kept; Off unlights the chip, and the song comes back with one press'
 ] as const
 
 /** What the session reads from `window.__forgeBestClipsCheck()` when all is well: every case, each `ok`. */

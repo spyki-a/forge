@@ -123,6 +123,14 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The whole-lane review: the folded chip at its longest text ("Captions · Smart 2"), and Custom open while Analyse runs.
   { state: 'url-captions-smart2', needs: 'link-best-captions-smart2', homes: ['url'] },
   { state: 'url-captions-running', needs: 'link-best-captions-custom-running', homes: ['url'] },
+  // The music chip (the clip maker's lane 4, piece 1): folded Off, its list with nothing chosen, a song chosen folded at
+  // the chip's longest reading and unfolded, the refusal line, and the list open while Analyse runs (the row's most lines).
+  { state: 'url-music-off', needs: 'link-best-music-off', homes: ['url'] },
+  { state: 'url-music', needs: 'link-best-music', homes: ['url'] },
+  { state: 'url-music-song', needs: 'link-best-music-song', homes: ['url'] },
+  { state: 'url-music-song-open', needs: 'link-best-music-song-open', homes: ['url'] },
+  { state: 'url-music-refused', needs: 'link-best-music-refused', homes: ['url'] },
+  { state: 'url-music-running', needs: 'link-best-music-running', homes: ['url'] },
   { state: 'url-range', needs: 'ingest-range', homes: ['url'] },
   // Your own video as the source (the clip maker's lane 2, piece 2): the tile with the file and each of Whisper's lines.
   { state: 'url-file', needs: 'file-source', homes: ['url'] },
@@ -158,6 +166,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Three cards' captions steps in the choice's words (lane 3, piece 3), and the three longest of them (kept off the faces).
   { state: 'panel-card-steps-looks', needs: 'link-best-clips-clipped-looks', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps-looks-smart', needs: 'link-best-clips-clipped-looks-smart', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // Three cards' music steps (lane 4, piece 1): laid, laid again, left as changed; and the project's own music, no room, unreadable.
+  { state: 'panel-card-steps-music', needs: 'link-best-clips-clipped-music', foldout: 'clips', homes: ['url', 'foldclips'] },
+  { state: 'panel-card-steps-music-skips', needs: 'link-best-clips-clipped-music-skips', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-clipped', needs: 'link-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   // Your own video's words beside the picture (a run picked; after Clip it; with a clip of it selected and the switch), its cards and a card's steps.
   { state: 'panel-file-words', needs: 'file-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },

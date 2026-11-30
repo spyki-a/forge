@@ -22,6 +22,7 @@ export function installFallbackBridge(): void {
   window.forge = {
     getPathForFile: () => '',
     probe: async () => ({ assets: [], failed: [] }),
+    // Every picker, Best clips' song included: nothing to pick without the bridge.
     pickMedia: async () => [],
     // A drop reaches this only with a path, which getPathForFile above never gives.
     listDropped: async (paths: string[]) => ({ loose: paths, folders: [] }),

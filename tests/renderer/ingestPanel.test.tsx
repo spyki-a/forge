@@ -1116,6 +1116,12 @@ describe('what is selected in the URL tile is lit, and what is not is not', asyn
       useEditor.setState({ bestClipsSize: size })
       for (const chip of ['data-best-how-many', 'data-best-duration', 'data-best-size-chip', 'data-best-captions-chip']) expect(isLit(one(chip)), `${chip} at ${size}`).toBe(true)
     }
+    // The Music chip is an on / off chip (the clip maker's lane 4): unlit while Off, lit with a song chosen.
+    expect(isUnlit(one('data-best-music-chip'))).toBe(true)
+    const song = { path: '/music/a made-up song.mp3', name: 'a made-up song.mp3', durationMs: 20_000 }
+    useEditor.setState({ bestClipsMusic: { song, known: song } })
+    expect(isLit(one('data-best-music-chip'))).toBe(true)
+    useEditor.setState({ bestClipsMusic: { song: null, known: song } })
     // The chosen captions choice is the lit one in its unfolded list, whichever it is.
     for (const [i, choice] of (['one', 'smart2', 'smart3', 'custom'] as const).entries()) {
       state().setBestClipsCaptionChoice(choice)

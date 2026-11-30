@@ -6380,6 +6380,108 @@
     "note": "A place: Pop, the empty project's style, is lit here."
   },
   {
+    "label": "Music",
+    "match": "text",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 308,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The music chip (the clip maker's lane 4, piece 1), after Captions and before Analyse. Count 1 reasoned from the code: no other whole \"Music\" text in the URL tile (the list's group name is an attribute, rowed below)."
+  },
+  {
+    "label": "Off",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-music-off",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 310,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip folded with nothing chosen: \"Music · Off\", UNLIT (an on / off chip is lit only when on). Its own recipe sets Off, since the choice is session state a check may have left."
+  },
+  {
+    "label": "A song of yours under the clips Clip it makes, softer while anyone speaks",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-music-off",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 309,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip's tooltip with nothing chosen."
+  },
+  {
+    "label": "Music",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "link-best-music",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 308,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The unfolded music list's group name (foldDownChoices' aria-label)."
+  },
+  {
+    "label": "Off",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-music",
+    "count": 2,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 310,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Count 2: the chip's value and the list's chosen choice, unfolded."
+  },
+  {
+    "label": "No song: Clip it leaves the sound as it is",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-music",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 311,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Off's tooltip in the list."
+  },
+  {
+    "label": "Choose a song…",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-music",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 312,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The list's second choice: the file dialog, sound files only; the list stays open. Not a value: never lit."
+  },
+  {
+    "label": "Choose a sound file of yours from your computer",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-music",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 313,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Choose a song…'s tooltip."
+  },
+  {
+    "label": "A song of yours under the clips Clip it makes, softer while anyone speaks",
+    "match": "title",
+    "home": "url",
+    "needs": "link-best-music-song",
+    "part": true,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 309,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip's tooltip with a song chosen: this, then the song's whole name (data, so the row is a part)."
+  },
+  {
+    "label": "That file has no sound to play under the clips, so the song was not changed.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-music-refused",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 315,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The refusal under the music list: a file with no sound in it (a video, a silent or unreadable file); the song chosen before is kept."
+  },
+  {
     "label": "Clip it",
     "match": "text",
     "home": "foldclips",
@@ -6689,6 +6791,96 @@
     "line": 301,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Custom with no place chosen, over a clip with a subject track."
+  },
+  {
+    "label": "Music",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 269,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The record's music step (the clip maker's lane 4), after Graphics."
+  },
+  {
+    "label": "skipped: Music is off.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 319,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The music step when Music was Off at the press: nothing touched."
+  },
+  {
+    "label": "your song plays under the clip, softer while anyone speaks.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 321,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The music step laid the owner's song under the clip."
+  },
+  {
+    "label": "your song now runs under every clip, to the new end.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 323,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "A later card laid the song again, to the new last clip's end."
+  },
+  {
+    "label": "skipped: you changed the song on the timeline, so it is left as you made it.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 327,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The song an earlier card laid was changed by hand: left."
+  },
+  {
+    "label": "skipped: this project has music of its own, left as it is.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-skips",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 325,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Into an edit with music of its own: its sound left exactly as it is."
+  },
+  {
+    "label": "could not be added: there is no room for another track.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-skips",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 328,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "No free lane and the track limit reached: nothing changed."
+  },
+  {
+    "label": "could not be added: the song could not be read.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-skips",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 329,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The song's file could not be read at Clip it (moved, deleted, or no sound)."
+  },
+  {
+    "label": "could not be added.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "file-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 330,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The music step itself failed (its reason is never shown): on a file card's record in the census."
   },
   {
     "label": "Duration",
