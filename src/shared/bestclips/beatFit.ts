@@ -84,25 +84,36 @@ export function fitBeats(o: { beats: SongBeats; joins: readonly number[]; fps: n
   const beats = [...o.beats.beats].filter((t) => Number.isFinite(t)).sort((a, b) => a - b)
   const downs = new Set(o.beats.downbeats)
   const bar = barMs(o.beats)
-  const joins = o.joins.filter((j) => j >= o.start && j < o.end)
-  if (beats.length === 0 || bar === null || joins.length === 0 || !(o.fps > 0) || !(o.songFrames > 0)) return null
-  const most = Math.max(0, Math.min(Math.round((bar / 1000) * o.fps), Math.floor(o.songFrames) - 1))
+  if (beats.length === 0 || bar === null || !(o.fps > 0) || !(o.songFrames > 0)) return null
+  // Where the song ends unslid: a song too short to repeat (music.ts lays it once) ends before the span does.
+  const unslid = bedPieces({ songFrames: o.songFrames, start: o.start, end: o.end, fps: o.fps, slide: 0 })
+  if (unslid.length === 0) return null
+  const ends = Math.max(...unslid.map((p) => p.start + p.duration))
+  // Only the joins the song is under.
+  const joins = o.joins.filter((j) => j >= o.start && j < Math.min(o.end, ends))
+  if (joins.length === 0) return null
+  // At most one bar: floored, so a bar of 59.94 frames (120 BPM at 29.97 fps) allows 59, never 60.
+  const most = Math.max(0, Math.min(Math.floor((bar / 1000) * o.fps), Math.floor(o.songFrames) - 1))
   const frameMs = 1000 / o.fps
   let best: { slide: number; total: number; onDown: number; distancesMs: number[] } | null = null
-  for (let slide = 0; slide <= most; slide++) {
+  slides: for (let slide = 0; slide <= most; slide++) {
     const pieces = bedPieces({ songFrames: o.songFrames, start: o.start, end: o.end, fps: o.fps, slide })
     if (pieces.length === 0) continue
+    // The slide never moves where the music ends (a song laid once, slid, would end sooner).
+    if (Math.max(...pieces.map((p) => p.start + p.duration)) !== ends) continue
     const distancesMs: number[] = []
     let onDown = 0
     for (const j of joins) {
       // In a repeat's crossfade two pieces sound: the later one, which carries on after it, is the one heard on.
-      const piece = [...pieces].reverse().find((p) => p.start <= j && j < p.start + p.duration) ?? pieces[pieces.length - 1]
+      const piece = [...pieces].reverse().find((p) => p.start <= j && j < p.start + p.duration)
+      if (!piece) continue slides
       const songMs = (piece.inPoint + (j - piece.start)) * frameMs
       const near = nearest(beats, songMs)
       distancesMs.push(near.distance)
       if (downs.has(near.at)) onDown++
     }
-    // Compared in whole frames: a difference under a frame is no difference to the eye.
+    // Compared rounded to whole frames, so slides whose totals differ by much less than a frame usually tie (two
+    // totals either side of a half frame do not: the boundary is fixed, and what it can cost is under a frame).
     const total = Math.round(distancesMs.reduce((a, b) => a + b, 0) / frameMs)
     if (!best || total < best.total || (total === best.total && onDown > best.onDown)) best = { slide, total, onDown, distancesMs }
   }

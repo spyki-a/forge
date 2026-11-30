@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { clipEnd, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import { barMs, BEATS_PER_BAR, fitBeats, type SongBeats } from '@shared/bestclips/beatFit'
+import { barMs, fitBeats, type SongBeats } from '@shared/bestclips/beatFit'
 import { layMusic, musicClips } from '@shared/bestclips/music'
 import { CARD_TRANSITION_ID, laneJoins } from '@shared/bestclips/transitions'
 
@@ -16,7 +16,8 @@ function steady(bpm: number, ms: number, phase = 0): SongBeats {
   const step = 60_000 / bpm
   const beats: number[] = []
   for (let t = 0; t < ms; t += step) beats.push(Math.round(t))
-  return { bpm, beats, downbeats: beats.filter((_, i) => i % BEATS_PER_BAR === phase) }
+  // Every fourth, written out: not BEATS_PER_BAR, the constant under test, so the fixture does not move with a mutation.
+  return { bpm, beats, downbeats: beats.filter((_, i) => i % 4 === phase) }
 }
 
 /** Distance (ms) from a song moment to the nearest of a steady 120 BPM's beats, worked out by hand: every 500 ms. */
@@ -27,6 +28,13 @@ describe('the bar', () => {
     expect(barMs(steady(120, 20_000))).toBe(2000)
     expect(barMs({ bpm: 90, beats: [0, 667], downbeats: [] })).toBeCloseTo(2666.67, 1)
     expect(barMs({ bpm: 0, beats: [0, 500], downbeats: [0] })).toBeNull()
+  })
+
+  it('is the MEDIAN of uneven downbeat gaps, not the largest or the smallest', () => {
+    // Gaps 2000, 2000, 3000: the median 2000. MUTATION (the largest gap): 3000.
+    expect(barMs({ bpm: 0, beats: [], downbeats: [0, 2000, 4000, 7000] })).toBe(2000)
+    // Gaps 1000, 2000, 2000 (given out of order): 2000. The smallest would be 1000.
+    expect(barMs({ bpm: 0, beats: [], downbeats: [5000, 0, 3000, 2000] })).toBe(2000)
   })
 })
 
@@ -51,6 +59,37 @@ describe('fitting the song’s beat to the cuts (fitBeats)', () => {
     // And what it reports is what it chose.
     expect(fit.distancesMs.map((d) => Math.round(d))).toEqual(joins.map((j) => Math.round(offBeat120(((j + fit.slide) * 1000) / FPS))))
     expect(fit.worstMs).toBe(Math.max(...fit.distancesMs))
+  })
+
+  it('exact cases worked by hand (30 fps, 120 BPM: a beat every 15 frames, a downbeat every 60)', () => {
+    const beats = steady(120, 120_000)
+    // Two joins a bar and a half apart (frames 30 and 120): slide 0 puts both on beats (song frames 30 and 120), and
+    // every slide that puts both on a beat puts exactly one on a downbeat, so the tie goes to the smaller slide.
+    expect(fitBeats({ beats, joins: [30, 120], fps: FPS, songFrames: long, start: 0, end: 300 })).toEqual({ slide: 0, distancesMs: [0, 0], worstMs: 0 })
+    // Joins 7 frames apart (100 and 107): no slide puts both on beats 15 frames apart. Slide 13 puts 107 on the
+    // downbeat at song frame 120 and leaves 100 at 113, 7 frames (233.333 ms) from 120.
+    expect(fitBeats({ beats, joins: [100, 107], fps: FPS, songFrames: long, start: 0, end: 300 })).toEqual({ slide: 13, distancesMs: [233.333, 0], worstMs: 233.333 })
+    // A first beat 400 ms in (song frame 12), then every 500 ms, downbeats every 2 s from it: the join at frame 2
+    // lands on the first beat (a downbeat) with a slide of 10.
+    const late: SongBeats = { bpm: 120, beats: [400, 900, 1400, 1900, 2400], downbeats: [400, 2400] }
+    expect(fitBeats({ beats: late, joins: [2], fps: FPS, songFrames: long, start: 0, end: 300 })?.slide).toBe(10)
+  })
+
+  it('a bar that is not a whole number of frames: never past it (120 BPM at 29.97 fps, a bar of 59.94 frames)', () => {
+    // One beat only, at 3 s: the join at frame 0 wants as far as it can go. MUTATION (rounded): 60, 2002 ms, past the bar.
+    const fit = fitBeats({ beats: { bpm: 120, beats: [3000], downbeats: [] }, joins: [0], fps: 29.97, songFrames: long, start: 0, end: 300 })!
+    expect(fit.slide).toBe(59)
+    expect((fit.slide * 1000) / 29.97).toBeLessThanOrEqual(2000)
+  })
+
+  it('a song too short to repeat is never slid shorter: where the music ends does not move', () => {
+    // 50 frames (under 2 s: laid once, no repeat) under a 300-frame span. A slide of 40 would put the join at frame 20
+    // on the downbeat at song frame 60, but leave only 10 frames of song. MUTATION (no such check): 40.
+    const fit = fitBeats({ beats: steady(120, 120_000), joins: [20], fps: FPS, songFrames: 50, start: 0, end: 300 })!
+    expect(fit.slide).toBe(0)
+    expect(fit.distancesMs[0]).toBeCloseTo(166.667, 2)
+    // A join past where that song ends has no music under it: nothing to fit.
+    expect(fitBeats({ beats: steady(120, 120_000), joins: [100], fps: FPS, songFrames: 50, start: 0, end: 300 })).toBeNull()
   })
 
   it('never slides more than one bar, even when a later beat would fit better', () => {

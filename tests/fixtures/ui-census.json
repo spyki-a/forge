@@ -7026,7 +7026,7 @@
     "needs": "link-best-clips-clipped-music-beat",
     "part": true,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 355,
+    "line": 357,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "After the plain laid line: the sync was wanted but the AI helper cannot read beats here (absent, starting, or the method missing); the song is laid as without it."
   },
@@ -7037,9 +7037,19 @@
     "needs": "link-best-clips-clipped-music-beat-unread",
     "part": true,
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 357,
+    "line": 359,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "After the plain laid-again line: the helper failed, took longer than BEATS_WAIT_MS, or found no beats; never the error's own words."
+  },
+  {
+    "label": "reading your song’s beat…",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat-unread",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 355,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The music step while the AI helper reads the song's beat for the sync (lane 4, piece 3), up to BEATS_WAIT_MS; while it waits for a graphics run to end first, the step reads 'waits for other work to finish first.'"
   },
   {
     "label": "could not be added.",

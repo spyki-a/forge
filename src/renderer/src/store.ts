@@ -8799,12 +8799,14 @@ async function cardMusicStep(chain: CardChain): Promise<void> {
   let fit: { slide: number; worstMs: number } | { miss: BeatMiss } | null = null
   const wanted = beatsWanted(chain, record, asset!)
   if (wanted) {
-    const beats = await songBeats(song.path, asset!)
+    const beats = await songBeats(chain, song.path, asset!)
     if (beats.kind === 'miss') fit = { miss: beats.miss }
     else {
       const now = musicPlan(chain, asset!)
-      const found = now ? fitBeats({ beats: beats.beats, joins: now.joins, fps: now.fps, songFrames: asset!.durationFrames, start: now.start, end: now.end }) : null
-      fit = found ? { slide: found.slide, worstMs: found.worstMs } : { miss: 'unread' }
+      // The plan moved on while the beats were read (a blend or a clip gone): nothing to fit, so the plain line, not a miss.
+      const joins = now ? now.joins.filter((j) => j >= now.start && j < now.end) : []
+      const found = now && joins.length > 0 ? fitBeats({ beats: beats.beats, joins, fps: now.fps, songFrames: asset!.durationFrames, start: now.start, end: now.end }) : null
+      fit = found ? { slide: found.slide, worstMs: found.worstMs } : joins.length > 0 ? { miss: 'unread' } : null
     }
   }
   // Read again after the probe and the beats: the chain, the clip and the project may have moved on.
@@ -8815,8 +8817,10 @@ async function cardMusicStep(chain: CardChain): Promise<void> {
   const use = known ?? asset!
   const withSong = known ? project : { ...project, assets: [...project.assets, use] }
   const key = project.id ?? ''
-  // No fit (not wanted, or not to be had): the slide the music already has is kept, so an earlier card's fit stays.
-  const slide = fit && 'slide' in fit ? fit.slide : (musicClips(withSong)[0]?.inPoint ?? 0)
+  // No fit (not wanted, or not to be had): the slide the music already has is kept, so an earlier card's fit stays —
+  // but only when it is this song's: another song chosen since starts from its own start, not from the old one's fit.
+  const before = musicClips(withSong)[0]
+  const slide = fit && 'slide' in fit ? fit.slide : before && before.assetId === use.id ? before.inPoint : 0
   const out = layMusic(withSong, { asset: use, placed: cardClipsHere(), laid: musicLaid.get(key) ?? [], slide })
   const plain = musicStepLine(out.kind)
   const laidNow = out.kind === 'laid' || out.kind === 'again'
@@ -8890,15 +8894,25 @@ let cardBeatsRunning = 0
  * helper answers (even after the step stopped waiting), so no card's graphics
  * start meanwhile.
  */
-async function songBeats(path: string, asset: MediaAsset): Promise<{ kind: 'beats'; beats: SongBeats } | { kind: 'miss'; miss: BeatMiss }> {
+async function songBeats(chain: CardChain, path: string, asset: MediaAsset): Promise<{ kind: 'beats'; beats: SongBeats } | { kind: 'miss'; miss: BeatMiss }> {
   const endMs = Math.round((asset.durationFrames / editor().project.settings.fps) * 1000)
   const key = `${path}|0-${endMs}`
   const kept = songBeatsRead.get(key)
   if (kept) return kept.beats.length > 0 ? { kind: 'beats', beats: kept } : { kind: 'miss', miss: 'unread' }
   if (!helperCan(editor().helperStatus, SIDECAR_METHODS.beats)) return { kind: 'miss', miss: 'no-helper' }
-  while (!beatsMayStart(cardWorld())) await storeUntil(() => beatsMayStart(cardWorld()))
+  // A chain whose record or clip is gone (undone, New Project, Open) asks the helper for nothing.
+  const alive = (): boolean => Boolean(chainRecord(chain) && cardClip(chain))
+  while (!beatsMayStart(cardWorld())) {
+    if (!alive()) return { kind: 'miss', miss: 'unread' }
+    waitLine(chain, 'music', STEP_TEXT.waitingOther)
+    await storeUntil(() => beatsMayStart(cardWorld()) || !alive())
+  }
+  if (!alive()) return { kind: 'miss', miss: 'unread' }
+  // Asked again after the wait: the helper may have stopped or restarted meanwhile.
+  if (!helperCan(editor().helperStatus, SIDECAR_METHODS.beats)) return { kind: 'miss', miss: 'no-helper' }
   // The check passed in this synchronous turn: claim it now, before any await.
   cardBeatsRunning++
+  markCardStep(chain, 'music', 'running', STEP_TEXT.musicBeatReading)
   let released = false
   const release = (): void => {
     if (released) return
@@ -8907,8 +8921,9 @@ async function songBeats(path: string, asset: MediaAsset): Promise<{ kind: 'beat
     // A store change, so a card's graphics waiting on `graphicsMayStart` reads the world again.
     useEditor.setState({})
   }
-  const asked = window.forge
-    .analyseBeats(path, { startMs: 0, endMs })
+  // Through a resolved promise, so a bridge that throws at once still ends in the catch and the release below.
+  const asked = Promise.resolve()
+    .then(() => window.forge.analyseBeats(path, { startMs: 0, endMs }))
     .then((analysis): SongBeats | null => {
       const beats: SongBeats = {
         bpm: Number(analysis?.bpm) || 0,

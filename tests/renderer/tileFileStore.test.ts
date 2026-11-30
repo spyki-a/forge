@@ -712,6 +712,8 @@ describe('Transitions between cards of your own video (the clip maker’s lane 4
 describe('Sync: the song slid so its beat falls on the blends (the clip maker’s lane 4, piece 3)', () => {
   const SONG_PATH = '/music/our song.mp3'
   const SONG = { path: SONG_PATH, name: 'our song.mp3', durationMs: 20_000 }
+  const SONG_B_PATH = '/music/another song.mp3'
+  const SONG_B = { path: SONG_B_PATH, name: 'another song.mp3', durationMs: 20_000 }
   const recordOf = (card: BestClipCard): CardClipRecord => Object.values(state().bestClipsClipped).find((r) => r.windowId === card.windowId)!
   const ended = (card: BestClipCard, step: 'music' | 'transitions' | 'graphics' = 'transitions'): boolean => ['done', 'skipped', 'failed'].includes(stepOf(recordOf(card), step)?.state ?? '')
   const songOf = (path: string): MediaAsset => ({ ...talkAsset(path), id: 'asset-song', name: 'our song.mp3', kind: 'audio', durationFrames: 20 * FPS, width: null, height: null, hasVideo: false })
@@ -723,6 +725,7 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
   async function ready(music: boolean): Promise<BestClipCard[]> {
     beatsAsked = []
     holdProbe = false
+    probeHeld = null
     const fake = bridge.analyseBeats as unknown as (path: string, range?: { startMs?: number; endMs?: number }) => Promise<unknown>
     bridge.analyseBeats = (async (path: string, range?: { startMs?: number; endMs?: number }) => {
       beatsAsked.push({ path, range })
@@ -731,7 +734,7 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
     bridge.probe = (async (paths: string[]) => {
       probed.push(paths)
       if (holdProbe && paths.includes(SONG_PATH)) await new Promise<void>((resolve) => (probeHeld = resolve))
-      return { assets: paths.map((p) => (p === SONG_PATH ? songOf(p) : talkAsset(p))), failed: [] }
+      return { assets: paths.map((p) => (p === SONG_PATH ? songOf(p) : p === SONG_B_PATH ? { ...songOf(p), id: 'asset-song-b', name: 'another song.mp3' } : talkAsset(p))), failed: [] }
     }) as never
     await chosenWithWords()
     await state().analyseBestClips()
@@ -828,9 +831,10 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
     expect(stepOf(second, 'music')?.text).toBe(`${STEP_TEXT.musicAgain} ${STEP_TEXT.musicBeatNoHelper}`)
   })
 
-  it('the helper failing to read the beats: laid without the sync, said in fixed words (never the error’s, which could name a path)', async () => {
+  it('the helper failing to read the beats: laid without the sync, said in fixed words (never the error’s, which could name a path); the failure is not kept, so the next card asks again', async () => {
     const cards = await ready(true)
     await clip(cards[0])
+    const working = bridge.analyseBeats
     bridge.analyseBeats = (async () => {
       throw new Error('could not open /Users/someone/secret/our song.mp3')
     }) as never
@@ -838,6 +842,111 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
     expect(stepOf(second, 'music')).toMatchObject({ state: 'done', text: `${STEP_TEXT.musicAgain} ${STEP_TEXT.musicBeatUnread}` })
     expect(stepOf(second, 'music')?.text).not.toContain('secret')
     expect(musicClips(state().project)[0].inPoint).toBe(0)
+    // MUTATION (a failure kept as a reading with no beats): the third card asks nothing and says the beats could not be read.
+    bridge.analyseBeats = working
+    const third = await clip(cards[2])
+    expect(beatsAsked).toHaveLength(1)
+    expect(stepOf(third, 'music')?.text.startsWith(STEP_TEXT.musicBeatAgain)).toBe(true)
+  })
+
+  it('a bridge that throws at once (not a rejected promise): said as unread, and the claim on the helper is let go, so later cards’ graphics still run', async () => {
+    const cards = await ready(true)
+    await clip(cards[0])
+    bridge.analyseBeats = (() => {
+      throw new Error('no such method')
+    }) as never
+    const second = await clip(cards[1])
+    expect(stepOf(second, 'music')?.text).toBe(`${STEP_TEXT.musicAgain} ${STEP_TEXT.musicBeatUnread}`)
+    // MUTATION (the call made outside the promise chain): the claim is never released and the third card's graphics wait forever.
+    await clip(cards[2])
+    expect(['done', 'skipped', 'failed']).toContain(stepOf(recordOf(cards[2]), 'graphics')?.state)
+  })
+
+  it('another song chosen between cards starts from ITS OWN start when the next card has no fit (the old song’s slide is not carried over)', async () => {
+    const cards = await ready(true)
+    await clip(cards[0])
+    await clip(cards[1])
+    const slide = musicClips(state().project)[0].inPoint
+    expect(slide).toBeGreaterThan(0)
+    // Song B chosen, and the third card with Transitions Off: nothing to fit, so no beats asked.
+    editor.setState({ bestClipsMusic: { song: SONG_B, known: SONG_B } })
+    state().setBestClipsTransitions(false)
+    const third = await clip(cards[2])
+    expect(stepOf(third, 'music')).toMatchObject({ state: 'done', text: STEP_TEXT.musicAgain })
+    const laid = musicClips(state().project)
+    expect(laid.length).toBeGreaterThan(0)
+    expect(laid.every((c) => c.assetId === 'asset-song-b')).toBe(true)
+    // MUTATION (the first music clip's in point kept whatever its song): B starts at A's fitted frame.
+    expect(laid[0].inPoint).toBe(0)
+  })
+
+  it('another song chosen between cards: its own beats are asked for when the next card fits', async () => {
+    const cards = await ready(true)
+    await clip(cards[0])
+    await clip(cards[1])
+    editor.setState({ bestClipsMusic: { song: SONG_B, known: SONG_B } })
+    const third = await clip(cards[2])
+    expect(beatsAsked.map((a) => a.path)).toEqual([SONG_PATH, SONG_B_PATH])
+    expect(stepOf(third, 'music')?.text.startsWith(STEP_TEXT.musicBeatAgain)).toBe(true)
+    expect(musicClips(state().project).every((c) => c.assetId === 'asset-song-b')).toBe(true)
+  })
+
+  it('the blends gone while the beats were read: the plain line, not “could not be read” (the beats were read)', async () => {
+    const cards = await ready(true)
+    const first = await clip(cards[0])
+    let answer: (() => void) | null = null
+    const fake = bridge.analyseBeats as unknown as (path: string, range?: unknown) => Promise<unknown>
+    bridge.analyseBeats = (async (path: string, range?: unknown) => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return fake(path, range)
+    }) as never
+    await state().clipItFromCard(cards[1])
+    await until('the beats being asked', () => answer !== null, 6000)
+    // The first card's clip removed: the second card has no clip before it, so there is no blend to fit.
+    state().removeClip(first.clipId!)
+    answer!()
+    await until('the second card to end', () => ended(cards[1]), 6000)
+    const line = stepOf(recordOf(cards[1]), 'music')?.text ?? ''
+    // MUTATION (a fit of nothing said as a miss): the line ends with the unread sentence.
+    expect([STEP_TEXT.musicAgain, STEP_TEXT.musicLaid]).toContain(line)
+  })
+
+  it('beats that take longer than BEATS_WAIT_MS: the song laid without them, said; the claim held until the helper answers, holding later graphics back; the late answer kept', async () => {
+    const cards = await ready(true)
+    await clip(cards[0])
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      let answer: (() => void) | null = null
+      const fake = bridge.analyseBeats as unknown as (path: string, range?: unknown) => Promise<unknown>
+      bridge.analyseBeats = (async (path: string, range?: unknown) => {
+        await new Promise<void>((resolve) => (answer = resolve))
+        return fake(path, range)
+      }) as never
+      await state().clipItFromCard(cards[1])
+      await until('the beats being asked', () => answer !== null, 6000)
+      // While they are read the card says so. MUTATION (no running mark): 'waits for the one before.'
+      expect(stepOf(recordOf(cards[1]), 'music')).toMatchObject({ state: 'running', text: STEP_TEXT.musicBeatReading })
+      await vi.advanceTimersByTimeAsync(store.BEATS_WAIT_MS)
+      // (a) MUTATION (no race with the wait): the second card never ends.
+      await until('the second card to end', () => ended(cards[1]), 6000)
+      const second = recordOf(cards[1])
+      expect(stepOf(second, 'music')).toMatchObject({ state: 'done', text: `${STEP_TEXT.musicAgain} ${STEP_TEXT.musicBeatUnread}` })
+      expect(musicClips(state().project)[0].inPoint).toBe(0)
+      expect(stepOf(second, 'transitions')).toMatchObject({ state: 'done', text: STEP_TEXT.transitionsJoined })
+      // (b) The helper has not answered: a third card's graphics wait. MUTATION (the claim let go at the wait's end): they run.
+      await state().clipItFromCard(cards[2])
+      await until('the third card’s follow to end', () => ['done', 'skipped', 'failed'].includes(stepOf(recordOf(cards[2]), 'reframe')?.state ?? ''), 6000)
+      await new Promise((r) => setTimeout(r, 60))
+      expect(stepOf(recordOf(cards[2]), 'graphics')?.state).toBe('waiting')
+      answer!()
+      await until('the third card to end', () => ended(cards[2]), 6000)
+      expect(['done', 'skipped', 'failed']).toContain(stepOf(recordOf(cards[2]), 'graphics')?.state)
+      // (c) The late answer was kept: the third card fitted with it and asked nothing.
+      expect(beatsAsked).toHaveLength(1)
+      expect(stepOf(recordOf(cards[2]), 'music')?.text.startsWith(STEP_TEXT.musicBeatAgain)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('Transitions Off: no blend, so no beats asked, and the line is the plain one', async () => {
@@ -862,6 +971,8 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
     await new Promise((r) => setTimeout(r, 60))
     // MUTATION (beatsMayStart not asked): the beats are asked beside a graphics run.
     expect(beatsAsked).toEqual([])
+    // And the card says what it waits for. MUTATION (no wait line): 'waits for the one before.'
+    expect(stepOf(recordOf(cards[1]), 'music')).toMatchObject({ state: 'waiting', text: STEP_TEXT.waitingOther })
     // The beats held now, once the graphics run is over: asked; and the third card's graphics wait for them.
     let answer: (() => void) | null = null
     const fake = bridge.analyseBeats as unknown as (path: string, range?: unknown) => Promise<unknown>
@@ -881,5 +992,65 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
     await until('the third card to end', () => ended(cards[2]), 6000)
     expect(stepOf(recordOf(cards[1]), 'music')?.text.startsWith(STEP_TEXT.musicBeatAgain) || stepOf(recordOf(cards[1]), 'music')?.text.startsWith(STEP_TEXT.musicBeatLaid)).toBe(true)
     expect(['done', 'skipped', 'failed']).toContain(stepOf(recordOf(cards[2]), 'graphics')?.state)
+  })
+
+  /** The second card brings the song and its music step waits on a graphics run (the probe held, then let go under it). */
+  async function waitingOnGraphics(cards: BestClipCard[]): Promise<void> {
+    await clip(cards[0])
+    editor.setState({ bestClipsMusic: { song: SONG, known: SONG } })
+    holdProbe = true
+    await state().clipItFromCard(cards[1])
+    await until('the song being read', () => probeHeld !== null, 6000)
+    editor.setState({ findingGraphics: 'someone else’s clip' })
+    probeHeld!()
+    await until('the music step waiting', () => stepOf(recordOf(cards[1]), 'music')?.text === STEP_TEXT.waitingOther, 6000)
+  }
+
+  it('New Project while the music step waits on a graphics run: the helper is asked nothing, the new project untouched', async () => {
+    const cards = await ready(false)
+    await waitingOnGraphics(cards)
+    state().newProject()
+    const fresh = state().project
+    editor.setState({ findingGraphics: null })
+    await until('the second card to end', () => ended(cards[1], 'music'), 6000)
+    // MUTATION (the wait not stopping for a chain whose clip is gone): the whole song's beats asked for nothing.
+    expect(beatsAsked).toEqual([])
+    expect(stepOf(recordOf(cards[1]), 'music')?.text).toBe(STEP_TEXT.clipGone)
+    expect(state().project).toBe(fresh)
+  })
+
+  it('New Project while the beats are read: their answer writes nothing into the new project', async () => {
+    const cards = await ready(true)
+    await clip(cards[0])
+    let answer: (() => void) | null = null
+    const fake = bridge.analyseBeats as unknown as (path: string, range?: unknown) => Promise<unknown>
+    bridge.analyseBeats = (async (path: string, range?: unknown) => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return fake(path, range)
+    }) as never
+    await state().clipItFromCard(cards[1])
+    await until('the beats being asked', () => answer !== null, 6000)
+    state().newProject()
+    const fresh = state().project
+    answer!()
+    await until('the second card’s music to end', () => ended(cards[1], 'music'), 6000)
+    expect(state().project).toBe(fresh)
+    expect(musicClips(state().project)).toEqual([])
+    // Two routes reach this, both held here: the music step's re-check after the beats, and, without it, layMusic's
+    // 'nothing' for a project with no card clips (which reads as the same line). Removing the re-check alone passes.
+    expect(stepOf(recordOf(cards[1]), 'music')?.text).toBe(STEP_TEXT.clipGone)
+  })
+
+  it('the helper gone while the music step waited for a graphics run: said as wanting the helper, nothing asked', async () => {
+    const cards = await ready(false)
+    // Transitions On, the song chosen at the second card's press (waitingOnGraphics), and a blend foreseen.
+    await waitingOnGraphics(cards)
+    state().setHelperStatus(harness.harnessHelper.set('absent'))
+    editor.setState({ findingGraphics: null })
+    await until('the second card’s music to end', () => ended(cards[1], 'music'), 6000)
+    expect(beatsAsked).toEqual([])
+    // MUTATION (helperCan read only before the wait): the call is made and fails, said as unread.
+    // (The song is laid first by this card, so the head is the first-time line.)
+    expect(stepOf(recordOf(cards[1]), 'music')?.text).toBe(`${STEP_TEXT.musicLaid} ${STEP_TEXT.musicBeatNoHelper}`)
   })
 })

@@ -351,6 +351,8 @@ export const STEP_TEXT = {
   musicBeatFarthest: 'the farthest cut is',
   /** After it. */
   musicBeatFrom: 's from a beat.',
+  /** While the AI helper reads the song's beat for the sync (up to BEATS_WAIT_MS). */
+  musicBeatReading: 'reading your song’s beat…',
   /** After the laid line, when the beat could not be fitted for want of the AI helper (absent, starting, or unable to read beats here). */
   musicBeatNoHelper: 'Its beat is not fitted to your cuts: that needs the AI helper.',
   /** After the laid line, when the helper could not read the song's beats (it failed, took too long, or found none). */

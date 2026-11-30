@@ -3122,9 +3122,12 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       { state: 'done', text: musicBeatLine(true, { worstMs: 0, fps: 30 }) },
       { state: 'done', text: musicBeatLine(false, { miss: 'no-helper' }) }
     ]),
-  /* and laid again without the beat because the helper could not read it: the longest of the sync's lines */
+  /* and laid again without the beat because the helper could not read it (the longest of the sync's lines); and a second card's song whose beat is being read */
   'link-best-clips-clipped-music-beat-unread': async (env) =>
-    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn], [{ state: 'done', text: musicBeatLine(true, { miss: 'unread' }) }]),
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [
+      { state: 'done', text: musicBeatLine(true, { miss: 'unread' }) },
+      { state: 'running', text: STEP_TEXT.musicBeatReading }
+    ]),
   /* three cards clipped, their captions steps reading the choice's lines: two looks, three looks, your own look */
   'link-best-clips-clipped-looks': async (env) => clippedWithCaptionLines(env, [STEP_TEXT.captionsLooks2, STEP_TEXT.captionsLooks3, STEP_TEXT.captionsCustom]),
   /* the same, each kept off the faces: the three longest of step 4's lines */
