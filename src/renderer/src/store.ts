@@ -318,8 +318,10 @@ import {
   cardGraphicsCount,
   cardKey,
   cardRun,
+  beatsMayStart,
   graphicsMayStart,
   graphicsResultText,
+  musicBeatLine,
   musicStepLine,
   narrowerThan,
   transitionsStepLine,
@@ -338,10 +340,12 @@ import {
   type CardClipPlan,
   type CardClipRecord,
   type CardStepName,
+  type BeatMiss,
   type CardStepState,
   type CardWorld
 } from '@shared/bestclips/cardClip'
-import { joinCard, transitionsApply } from '@shared/bestclips/transitions'
+import { joinCard, laneJoins, transitionsApply } from '@shared/bestclips/transitions'
+import { fitBeats, type SongBeats } from '@shared/bestclips/beatFit'
 import { bedSignature, layMusic, MUSIC_OFF, musicClips, songAsset, songUsable, type BedSignature, type CardMusic } from '@shared/bestclips/music'
 import { captionsHaveSubjects } from '@shared/captions/smart'
 import { isCaptionLooks, type CaptionLooks } from '@shared/captions/looks'
@@ -382,6 +386,8 @@ import { clipFrameAtPlayhead } from '@shared/reframe/playback'
 import { cropAt } from '@shared/render/crop'
 import { KEYED_PROPERTIES, MASK_PROPERTIES } from '@shared/render/keyframes'
 import type { SidecarStatus } from '@shared/sidecar/status'
+import { helperCan } from '@shared/sidecar/helperCan'
+import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { helperErrorText, helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
 import { HEARD_WORDS_GONE, LISTEN_BUSY, LISTEN_NOT_KEPT, LISTEN_NO_WORDS, type ListenProgress, type ListenStage } from '@shared/ingest/listen'
 import {
@@ -8539,7 +8545,11 @@ let cardReframesStarting = 0
 
 function cardWorld(): CardWorld {
   const s = editor()
-  return { reframesRunning: Object.keys(s.reframe.pending).length + cardReframesStarting, graphicsRunning: s.findingGraphics !== null }
+  return {
+    reframesRunning: Object.keys(s.reframe.pending).length + cardReframesStarting,
+    graphicsRunning: s.findingGraphics !== null,
+    beatsRunning: cardBeatsRunning
+  }
 }
 
 /** Resolves once `test` holds, read again after every store change. Re-check after it: another waiter may have gone first. */
@@ -8779,7 +8789,25 @@ async function cardMusicStep(chain: CardChain): Promise<void> {
     if (!songUsable(asset)) return markCardStep(chain, 'music', 'failed', STEP_TEXT.musicUnreadable)
     fresh = true
   }
-  // Read again after the probe: the chain, the clip and the project may have moved on.
+  /*
+   * The sync (lane 4, piece 3): wanted when Transitions was On at the press for
+   * a card of the owner's own video and the project (with this card's join,
+   * which the next step lays, foreseen) has a blended join of this lane, and
+   * only when the song is going to be laid. The beats are asked between the
+   * probe and the lay, so everything below is read again after them.
+   */
+  let fit: { slide: number; worstMs: number } | { miss: BeatMiss } | null = null
+  const wanted = beatsWanted(chain, record, asset!)
+  if (wanted) {
+    const beats = await songBeats(song.path, asset!)
+    if (beats.kind === 'miss') fit = { miss: beats.miss }
+    else {
+      const now = musicPlan(chain, asset!)
+      const found = now ? fitBeats({ beats: beats.beats, joins: now.joins, fps: now.fps, songFrames: asset!.durationFrames, start: now.start, end: now.end }) : null
+      fit = found ? { slide: found.slide, worstMs: found.worstMs } : { miss: 'unread' }
+    }
+  }
+  // Read again after the probe and the beats: the chain, the clip and the project may have moved on.
   if (!chainRecord(chain)) return
   if (!cardClip(chain)) return markCardStep(chain, 'music', 'skipped', STEP_TEXT.clipGone)
   const project = editor().project
@@ -8787,18 +8815,119 @@ async function cardMusicStep(chain: CardChain): Promise<void> {
   const use = known ?? asset!
   const withSong = known ? project : { ...project, assets: [...project.assets, use] }
   const key = project.id ?? ''
-  const out = layMusic(withSong, { asset: use, placed: cardClipsHere(), laid: musicLaid.get(key) ?? [] })
-  const line = musicStepLine(out.kind)
-  if ((out.kind === 'laid' || out.kind === 'again') && out.project !== withSong) {
+  // No fit (not wanted, or not to be had): the slide the music already has is kept, so an earlier card's fit stays.
+  const slide = fit && 'slide' in fit ? fit.slide : (musicClips(withSong)[0]?.inPoint ?? 0)
+  const out = layMusic(withSong, { asset: use, placed: cardClipsHere(), laid: musicLaid.get(key) ?? [], slide })
+  const plain = musicStepLine(out.kind)
+  const laidNow = out.kind === 'laid' || out.kind === 'again'
+  const text = laidNow && fit ? musicBeatLine(out.kind === 'again', 'slide' in fit ? { worstMs: fit.worstMs, fps: withSong.settings.fps } : fit) : plain.text
+  if (laidNow && out.project !== withSong) {
     const next = out.project
     editor().update(() => next)
     musicLaid.set(key, [...(musicLaid.get(key) ?? []), bedSignature(musicClips(next))])
-  } else if (out.kind === 'laid' || out.kind === 'again') {
+  } else if (laidNow) {
     // Unchanged: remembered all the same (a bed laid in an earlier session is now this session's).
     const signature = bedSignature(musicClips(withSong))
     if (!(musicLaid.get(key) ?? []).includes(signature)) musicLaid.set(key, [...(musicLaid.get(key) ?? []), signature])
   }
-  markCardStep(chain, 'music', line.state, line.text)
+  markCardStep(chain, 'music', plain.state, text)
+}
+
+/**
+ * What the music step would lay now, for the sync: the song's span under the
+ * cards' clips and the joins of this lane it is fitted to (`laneJoins`, plus
+ * this card's own join when the transitions step after this one will blend it:
+ * `joinCard` asked of the project as it stands, which is what that step will
+ * ask, since laying the song moves no picture). Null when the song would not
+ * be laid (music of the project's own, changed by hand, no card clip).
+ */
+function musicPlan(chain: CardChain, asset: MediaAsset): { start: number; end: number; fps: number; joins: number[] } | null {
+  const record = chainRecord(chain)
+  const clip = cardClip(chain)
+  if (!record || !clip) return null
+  const p = editor().project
+  const project = p.assets.some((a) => a.id === asset.id) ? p : { ...p, assets: [...p.assets, asset] }
+  const placed = cardClipsHere()
+  const dry = layMusic(project, { asset, placed, laid: musicLaid.get(project.id ?? '') ?? [], newId: () => 'dry' })
+  if ((dry.kind !== 'laid' && dry.kind !== 'again') || dry.pieces.length === 0) return null
+  const joins = laneJoins(project, placed)
+  if (record.transitionsChoice && transitionsApply(record.linkKey)) {
+    const own = joinCard(project, { clipId: clip.id, placed })
+    if (own.kind === 'joined') joins.push(clip.start + Math.floor(own.frames / 2))
+  }
+  const first = dry.pieces[0]
+  const last = dry.pieces[dry.pieces.length - 1]
+  return { start: first.start, end: last.start + last.duration, fps: project.settings.fps, joins: joins.sort((a, b) => a - b) }
+}
+
+/** The sync is wanted for this card: Transitions On for the owner's own video, the song to be laid, and a blended join to fit. */
+function beatsWanted(chain: CardChain, record: CardClipRecord, asset: MediaAsset): boolean {
+  if (!record.transitionsChoice || !transitionsApply(record.linkKey)) return false
+  return (musicPlan(chain, asset)?.joins.length ?? 0) > 0
+}
+
+/** How long the music step waits for the helper's beats before it lays the song without them (the analysis of a song takes seconds). */
+export const BEATS_WAIT_MS = 120_000
+
+/**
+ * The beats of each song this session (by its path and the window asked: the
+ * whole song), kept once read: the analysis takes seconds, and every later
+ * card fits the same song again. Only a reading is kept (one with no beats in
+ * it included); a failure is not, so a later card asks again.
+ */
+const songBeatsRead = new Map<string, SongBeats>()
+
+/** Beat analyses the music step asked for and the helper has not yet answered: they hold every card's graphics back (§12.1). */
+let cardBeatsRunning = 0
+
+/**
+ * The song's beats for the sync, from the AI helper (`audio.beats`), or why
+ * not: the helper cannot read beats here (absent, starting, the method missing
+ * or degraded: `helperCan`), or it failed, took longer than `BEATS_WAIT_MS`,
+ * or found none. Never an error's text (it could name a path). The ORDER
+ * (§12.1): asked only while no graphics run is out (`beatsMayStart`), and
+ * counted as running from the same synchronous turn as that check until the
+ * helper answers (even after the step stopped waiting), so no card's graphics
+ * start meanwhile.
+ */
+async function songBeats(path: string, asset: MediaAsset): Promise<{ kind: 'beats'; beats: SongBeats } | { kind: 'miss'; miss: BeatMiss }> {
+  const endMs = Math.round((asset.durationFrames / editor().project.settings.fps) * 1000)
+  const key = `${path}|0-${endMs}`
+  const kept = songBeatsRead.get(key)
+  if (kept) return kept.beats.length > 0 ? { kind: 'beats', beats: kept } : { kind: 'miss', miss: 'unread' }
+  if (!helperCan(editor().helperStatus, SIDECAR_METHODS.beats)) return { kind: 'miss', miss: 'no-helper' }
+  while (!beatsMayStart(cardWorld())) await storeUntil(() => beatsMayStart(cardWorld()))
+  // The check passed in this synchronous turn: claim it now, before any await.
+  cardBeatsRunning++
+  let released = false
+  const release = (): void => {
+    if (released) return
+    released = true
+    cardBeatsRunning--
+    // A store change, so a card's graphics waiting on `graphicsMayStart` reads the world again.
+    useEditor.setState({})
+  }
+  const asked = window.forge
+    .analyseBeats(path, { startMs: 0, endMs })
+    .then((analysis): SongBeats | null => {
+      const beats: SongBeats = {
+        bpm: Number(analysis?.bpm) || 0,
+        beats: Array.isArray(analysis?.beats) ? analysis.beats.filter((t) => Number.isFinite(t)) : [],
+        downbeats: Array.isArray(analysis?.downbeats) ? analysis.downbeats.filter((t) => Number.isFinite(t)) : []
+      }
+      songBeatsRead.set(key, beats)
+      return beats
+    })
+    .catch(() => null)
+    .finally(release)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), BEATS_WAIT_MS)
+  })
+  const answer = await Promise.race([asked, late])
+  clearTimeout(timer)
+  if (answer === 'late' || answer === null || answer.beats.length === 0) return { kind: 'miss', miss: 'unread' }
+  return { kind: 'beats', beats: answer }
 }
 
 function cardClip(chain: CardChain): Clip | null {

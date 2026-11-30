@@ -28,7 +28,7 @@ import { clearGenerated } from '../automation/apply'
  * `MUSIC_RULE`, so a later card clears and lays it again in the same single
  * update, to the new end.
  *
- *   - It starts at the song's start (`slide`, piece 3's, moves that), with a
+ *   - It starts at the song's start (`slide`: the sync, beatFit.ts, moves it by up to a bar), with a
  *     short fade in (`MUSIC_FADE_IN_SECONDS`) and the Director's fade out at
  *     the end (`MUSIC_FADE_SECONDS`, director/apply.ts, the one constant).
  *   - A song shorter than the clips is REPEATED: another clip of the same
@@ -133,7 +133,7 @@ export interface BedPiece {
 
 /**
  * The clips of a song of `songFrames` under [start, end): the first from the
- * song's frame `slide` (0 unless piece 3 moved it), each later one from the
+ * song's frame `slide` (0 unless the sync moved it), each later one from the
  * song's start, overlapping the one before by the repeat overlap (no more
  * than half the one before), until `end`. Fades: the first piece's head, the
  * last piece's tail; every join's fade is left to the overlap. Empty when

@@ -6,7 +6,9 @@ import {
   cardDownloadsIn,
   cardKey,
   cardRun,
+  beatsMayStart,
   graphicsMayStart,
+  musicBeatLine,
   newCardRecord,
   notLanded,
   reframeMayStart,
@@ -110,7 +112,7 @@ function landed(reframe: CardStepState, captions: CardStepState = 'done'): CardC
 }
 
 describe('the order of the steps after the clip lands (§12.1)', () => {
-  const idle = { reframesRunning: 0, graphicsRunning: false }
+  const idle = { reframesRunning: 0, graphicsRunning: false, beatsRunning: 0 }
 
   it('graphics never starts while this clip’s reframe is waiting or running', () => {
     expect(graphicsMayStart(landed('waiting'), idle)).toBe(false)
@@ -122,8 +124,8 @@ describe('the order of the steps after the clip lands (§12.1)', () => {
   })
 
   it('and never while ANY reframe analysis runs, or another graphics run is out', () => {
-    expect(graphicsMayStart(landed('done'), { reframesRunning: 1, graphicsRunning: false })).toBe(false)
-    expect(graphicsMayStart(landed('done'), { reframesRunning: 0, graphicsRunning: true })).toBe(false)
+    expect(graphicsMayStart(landed('done'), { reframesRunning: 1, graphicsRunning: false, beatsRunning: 0 })).toBe(false)
+    expect(graphicsMayStart(landed('done'), { reframesRunning: 0, graphicsRunning: true, beatsRunning: 0 })).toBe(false)
   })
 
   it('nor before the clip has landed, before captions, or a second time', () => {
@@ -134,8 +136,31 @@ describe('the order of the steps after the clip lands (§12.1)', () => {
   })
 
   it('a reframe never starts while a graphics run is out', () => {
-    expect(reframeMayStart({ reframesRunning: 0, graphicsRunning: true })).toBe(false)
-    expect(reframeMayStart({ reframesRunning: 2, graphicsRunning: false })).toBe(true)
+    expect(reframeMayStart({ reframesRunning: 0, graphicsRunning: true, beatsRunning: 0 })).toBe(false)
+    expect(reframeMayStart({ reframesRunning: 2, graphicsRunning: false, beatsRunning: 0 })).toBe(true)
+  })
+
+  it('the music step’s beat analysis (lane 4’s sync) is the AI helper’s work too: it never starts while a graphics run is out, and no graphics start while one runs', () => {
+    expect(beatsMayStart({ reframesRunning: 0, graphicsRunning: true, beatsRunning: 0 })).toBe(false)
+    expect(beatsMayStart({ reframesRunning: 1, graphicsRunning: false, beatsRunning: 1 })).toBe(true)
+    // MUTATION (graphicsMayStart not reading beatsRunning): graphics would start beside the helper's beat analysis.
+    expect(graphicsMayStart(landed('done'), { reframesRunning: 0, graphicsRunning: false, beatsRunning: 1 })).toBe(false)
+    expect(graphicsMayStart(landed('done'), { reframesRunning: 0, graphicsRunning: false, beatsRunning: 0 })).toBe(true)
+  })
+})
+
+describe('the music step’s line when the beat was wanted (lane 4, piece 3)', () => {
+  it('says the song was slid onto the cuts, and how close the farthest cut is; within half a frame it is on a beat', () => {
+    expect(musicBeatLine(false, { worstMs: 120, fps: 30 })).toBe(`${STEP_TEXT.musicBeatLaid} ${STEP_TEXT.musicBeatFarthest} 0.12 ${STEP_TEXT.musicBeatFrom}`)
+    expect(musicBeatLine(true, { worstMs: 40, fps: 30 })).toBe(`${STEP_TEXT.musicBeatAgain} ${STEP_TEXT.musicBeatFarthest} 0.04 ${STEP_TEXT.musicBeatFrom}`)
+    // Half a frame at 30 fps is 16.7 ms.
+    expect(musicBeatLine(false, { worstMs: 16, fps: 30 })).toBe(`${STEP_TEXT.musicBeatLaid} ${STEP_TEXT.musicBeatExact}`)
+    expect(musicBeatLine(false, { worstMs: 17, fps: 30 })).toContain(STEP_TEXT.musicBeatFarthest)
+  })
+
+  it('without beats it is the plain laid line and why, never an error’s text', () => {
+    expect(musicBeatLine(false, { miss: 'no-helper' })).toBe(`${STEP_TEXT.musicLaid} ${STEP_TEXT.musicBeatNoHelper}`)
+    expect(musicBeatLine(true, { miss: 'unread' })).toBe(`${STEP_TEXT.musicAgain} ${STEP_TEXT.musicBeatUnread}`)
   })
 })
 

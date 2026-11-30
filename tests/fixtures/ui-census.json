@@ -6503,7 +6503,7 @@
     "note": "The transitions chip's tooltip on a link, where it is greyed: the reason."
   },
   {
-    "label": "A short blend between the clips Clip it places from your own video, one after another",
+    "label": "A short blend between the clips Clip it places from your own video, one after another; with a song, the song is moved so its beat falls on the blends",
     "match": "title",
     "home": "url",
     "needs": "file-source",
@@ -6963,6 +6963,83 @@
     "line": 329,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The song's file could not be read at Clip it (moved, deleted, or no sound)."
+  },
+  {
+    "label": "your song plays under the clips, softer while anyone speaks, slid so its beat falls on your cuts:",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 345,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The sync (lane 4, piece 3): the song laid and slid by up to a bar so its beat falls on the blends; the farthest cut's distance or 'every cut is on a beat.' follows it (musicBeatLine)."
+  },
+  {
+    "label": "your song now runs under every clip, to the new end, slid so its beat falls on your cuts:",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 347,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The same, laid again to the new end by a later card and fitted again over every blend."
+  },
+  {
+    "label": "every cut is on a beat.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 349,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "After the sync's head: every blend within half a frame of a beat."
+  },
+  {
+    "label": "the farthest cut is",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 351,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "After the sync's head, before the farthest blend's distance in seconds."
+  },
+  {
+    "label": "s from a beat.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 353,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "After the farthest blend's distance in seconds."
+  },
+  {
+    "label": "Its beat is not fitted to your cuts: that needs the AI helper.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 355,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "After the plain laid line: the sync was wanted but the AI helper cannot read beats here (absent, starting, or the method missing); the song is laid as without it."
+  },
+  {
+    "label": "Its beat is not fitted to your cuts: the beats could not be read.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-music-beat-unread",
+    "part": true,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 357,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "After the plain laid-again line: the helper failed, took longer than BEATS_WAIT_MS, or found no beats; never the error's own words."
   },
   {
     "label": "could not be added.",

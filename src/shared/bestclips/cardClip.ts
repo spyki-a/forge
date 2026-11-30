@@ -51,9 +51,10 @@ import type { TransitionOutcome } from './transitions'
  * listed with what it did or why it was skipped. The ORDER is a rule (§12.1: the local model and the AI
  * helper's models are never resident together on the 8 GB machine):
  * graphics starts only once this clip's reframe has ended or was never
- * started, and no reframe analysis is running for any clip
- * (`graphicsMayStart`); a reframe starts only while no graphics run is out
- * (`reframeMayStart`). A step that is skipped or fails never undoes the clip
+ * started, and no reframe analysis or beat analysis is running for any clip
+ * (`graphicsMayStart`); a reframe, and the music step's beat analysis (its
+ * sync, lane 4's piece 3), start only while no graphics run is out
+ * (`reframeMayStart`, `beatsMayStart`). A step that is skipped or fails never undoes the clip
  * and never stops the next one that can run.
  */
 
@@ -336,6 +337,24 @@ export const STEP_TEXT = {
   musicNoRoom: 'could not be added: there is no room for another track.',
   musicUnreadable: 'could not be added: the song could not be read.',
   musicFailed: 'could not be added.',
+  /**
+   * The song laid with its beat fitted to the cuts (lane 4, piece 3, beatFit.ts:
+   * the song slid by up to a bar). `musicBeatLine` follows it with how close
+   * the farthest cut is.
+   */
+  musicBeatLaid: 'your song plays under the clips, softer while anyone speaks, slid so its beat falls on your cuts:',
+  /** The same, laid again to the new end by a later card. */
+  musicBeatAgain: 'your song now runs under every clip, to the new end, slid so its beat falls on your cuts:',
+  /** Every cut within half a frame of a beat. */
+  musicBeatExact: 'every cut is on a beat.',
+  /** Before the farthest cut's distance in seconds ("… the farthest cut is 0.12 s from a beat."). */
+  musicBeatFarthest: 'the farthest cut is',
+  /** After it. */
+  musicBeatFrom: 's from a beat.',
+  /** After the laid line, when the beat could not be fitted for want of the AI helper (absent, starting, or unable to read beats here). */
+  musicBeatNoHelper: 'Its beat is not fitted to your cuts: that needs the AI helper.',
+  /** After the laid line, when the helper could not read the song's beats (it failed, took too long, or found none). */
+  musicBeatUnread: 'Its beat is not fitted to your cuts: the beats could not be read.',
   /** The transitions step (lane 4, piece 2, transitions.ts): Transitions was Off at the press. */
   transitionsOff: 'skipped: Transitions is off.',
   /** A link's card: its clip is one continuous shot, and the choice is for the owner's own videos. */
@@ -381,6 +400,26 @@ export function transitionsStepLine(outcome: TransitionOutcome): { state: CardSt
     case 'nothing':
       return { state: 'skipped', text: STEP_TEXT.clipGone }
   }
+}
+
+/** Why the beat was not fitted, when it was wanted (`musicBeatLine`). */
+export type BeatMiss = 'no-helper' | 'unread'
+
+/**
+ * The music step's line when the beat was WANTED (a song, Transitions On for
+ * the owner's own video, a blended join of this lane): laid or laid again
+ * (`again`), with how close the farthest cut is to a beat (`worstMs`), or with
+ * why the beat is not fitted (`miss`: everything else was done as without it).
+ * `fps` says what "on a beat" means: within half a frame.
+ */
+export function musicBeatLine(again: boolean, fit: { worstMs: number; fps: number } | { miss: BeatMiss }): string {
+  if ('miss' in fit) {
+    const base = again ? STEP_TEXT.musicAgain : STEP_TEXT.musicLaid
+    return `${base} ${fit.miss === 'no-helper' ? STEP_TEXT.musicBeatNoHelper : STEP_TEXT.musicBeatUnread}`
+  }
+  const head = again ? STEP_TEXT.musicBeatAgain : STEP_TEXT.musicBeatLaid
+  if (fit.worstMs <= 500 / fit.fps) return `${head} ${STEP_TEXT.musicBeatExact}`
+  return [head, STEP_TEXT.musicBeatFarthest, (fit.worstMs / 1000).toFixed(2), STEP_TEXT.musicBeatFrom].join(' ')
 }
 
 /** The music step's state and line for what `layMusic` did. */
@@ -511,6 +550,8 @@ export interface CardWorld {
   reframesRunning: number
   /** A Find graphics run is out (`findingGraphics`). */
   graphicsRunning: boolean
+  /** The AI helper's beat analyses asked by the music step and not yet ended (lane 4, piece 3's sync). */
+  beatsRunning: number
 }
 
 /**
@@ -527,12 +568,24 @@ export function graphicsMayStart(record: CardClipRecord, world: CardWorld): bool
     stepEnded(stepOf(record, 'reframe')) &&
     stepEnded(stepOf(record, 'captions')) &&
     world.reframesRunning === 0 &&
+    world.beatsRunning === 0 &&
     !world.graphicsRunning
   )
 }
 
 /** A reframe may start: no graphics run is out, so the local model is not resident while the helper's models load (§12.1). */
 export function reframeMayStart(world: CardWorld): boolean {
+  return !world.graphicsRunning
+}
+
+/**
+ * The music step may ask the AI helper for a song's beats (lane 4, piece 3):
+ * as a reframe, only while no graphics run is out, so the local model and the
+ * helper are never at work together (§12.1). A beat analysis asked and not yet
+ * ended counts in `beatsRunning`, which holds every card's graphics back
+ * (`graphicsMayStart`) until it has.
+ */
+export function beatsMayStart(world: CardWorld): boolean {
   return !world.graphicsRunning
 }
 

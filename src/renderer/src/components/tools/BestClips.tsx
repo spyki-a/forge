@@ -325,7 +325,7 @@ export const BEST_CLIPS_MUSIC_REFUSED = 'That file has no sound to play under th
  * tooltip.
  */
 export const BEST_CLIPS_TRANSITIONS = 'Transitions'
-export const BEST_CLIPS_TRANSITIONS_TITLE = 'A short blend between the clips Clip it places from your own video, one after another'
+export const BEST_CLIPS_TRANSITIONS_TITLE = 'A short blend between the clips Clip it places from your own video, one after another; with a song, the song is moved so its beat falls on the blends'
 export const BEST_CLIPS_TRANSITIONS_LINK_TITLE = 'For your own videos: a clip from a link is one shot, so it needs no blend'
 export const BEST_CLIPS_TRANSITIONS_OFF = 'Off'
 export const BEST_CLIPS_TRANSITIONS_OFF_TITLE = 'Clip it puts each clip straight after the one before'

@@ -43,6 +43,13 @@
  *      the second's start and the project's length unchanged, the captions
  *      at the blend the incoming clip's; one undo takes the blend alone off,
  *      a redo puts it back.
+ *  10c. Music: "Choose a song…" pressed in the row (the bridge's song), a
+ *      third card, added → the beats asked ONCE, for the whole song (the
+ *      bridge's steady 120 BPM, its AI helper ready since step 3); the card
+ *      blended into the second; its Music step "…slid so its beat falls on
+ *      your cuts:"; the song slid by at most a bar, and no slide within a bar
+ *      puts the two blends nearer the beat (each read off the clips laid)
+ *      (lane 4, piece 3).
  *  11. Back to a link → the empty link box again, the file still in the project.
  *
  * Then a LINK through "Transcribe with Whisper" (piece 3), against the
@@ -63,20 +70,20 @@
  *      range, its words carried as the speech model's.
  *  17. Whisper again → the words replaced, the run cleared.
  *
- * All is well when it returns `ok: true`, `failures: []` and `checked: 71`
- * (`CHECKED`), with 18 lines in `steps` (each says what that step saw). The store and the bridge's
+ * All is well when it returns `ok: true`, `failures: []` and `checked: 77`
+ * (`CHECKED`), with 19 lines in `steps` (each says what that step saw). The store and the bridge's
  * helper and transcription are put back afterwards. Run it in the FRONTED tab:
  * the picker records its video with requestAnimationFrame.
  */
 
-import { MUSIC_OFF } from '@shared/bestclips/music'
+import { layMusic, MUSIC_OFF, musicClips } from '@shared/bestclips/music'
 import type { Transcript } from '@shared/transcript'
 import { rowsOf, runFromRows, type WordRun } from '@shared/ingest/wordRun'
 import { fileRunStretch } from '@shared/tileSource'
 import { CLIP_IT_CARD_FILE_TITLE, STEP_TEXT, stepEnded } from '@shared/bestclips/cardClip'
-import { CARD_TRANSITION_ID, cardTransitionFrames } from '@shared/bestclips/transitions'
+import { CARD_TRANSITION_ID, cardTransitionFrames, laneJoins } from '@shared/bestclips/transitions'
 import { captionSourceClip } from '@shared/captions/timeline'
-import { clipEnd, projectDuration } from '@shared/timeline'
+import { clipEnd, projectDuration, type Project } from '@shared/timeline'
 import { BEST_CLIPS_TRANSITIONS_LINK_TITLE, BEST_CLIPS_TRANSITIONS_OFF, BEST_CLIPS_TRANSITIONS_ON } from '../components/tools/BestClips'
 import { useEditor } from '../store'
 import { FILE_CLIPPED, LISTEN_FAILED, LISTEN_SOUND, LISTEN_WORDS, NO_CAPTIONS_WHISPER, WHISPER_BUTTON, WHISPER_RUNNING } from '../components/tools/LinkTranscript'
@@ -84,8 +91,8 @@ import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { runRange } from '@shared/ingest/wordRun'
 import { HARNESS_LINKS, harnessHelper, harnessIngests, harnessListen, harnessTranscribe } from './bridge'
 
-/** The expectations when every step runs: 60 until the clip maker's lane 4, piece 2 added 12 (step 10's line, 10b's nine, 12's two). */
-export const CHECKED = 72
+/** The expectations when every step runs: 60 until the clip maker's lane 4, piece 2 added 12 (step 10's line, 10b's nine, 12's two); piece 3 added 10c's five. */
+export const CHECKED = 77
 
 export interface TileFileReport {
   ok: boolean
@@ -365,6 +372,59 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     editor().redo()
     expect(editor().project.clips.find((c) => c.id === second.clipId)?.transitionIn?.id === CARD_TRANSITION_ID, 'the redo did not put the blend back')
     steps.push(`10b. Transitions On, a second card: blended over ${blend} frames, nothing moved`)
+
+    /* 10c. a song chosen as a person chooses it, a third card: the song laid, slid so its beat falls on the blends (lane 4, piece 3) */
+    const musicChip = (): HTMLButtonElement | null => tile().querySelector<HTMLButtonElement>('[data-best-music-chip]')
+    musicChip()?.click()
+    await frames()
+    tile().querySelector<HTMLButtonElement>('button[data-best-music="choose"]')?.click()
+    await until(() => editor().bestClipsMusic.song !== null, 3000, 'the song being chosen')
+    const beatsAsked: { path: string; range?: { startMs?: number; endMs?: number } }[] = []
+    const realBeats = window.forge.analyseBeats
+    window.forge.analyseBeats = (path, range) => {
+      beatsAsked.push({ path, range })
+      return realBeats(path, range)
+    }
+    let thirdLine = ''
+    try {
+      const thirdCard = body('clips')?.querySelectorAll('[data-best-card]')[2] ?? null
+      const thirdKey = thirdCard?.getAttribute('data-best-card') ?? ''
+      press(thirdCard, 'Clip it')
+      await until(() => body('clips')?.querySelector('[data-best-question]') || Object.values(editor().bestClipsClipped).some((r) => r.windowId === thirdKey), 3000, 'the third card asking or going on')
+      body('clips')?.querySelector<HTMLButtonElement>('[data-best-question] [data-best-choice="add"]')?.click()
+      const third = await until(() => Object.values(editor().bestClipsClipped).find((r) => r.windowId === thirdKey && stepEnded(r.steps.find((x) => x.name === 'transitions'))), 10_000, 'the third card’s steps to end')
+      await frames()
+      thirdLine = body('clips')?.querySelectorAll('[data-best-card]')[2]?.querySelector('[data-card-step="music"]')?.textContent ?? ''
+      const q = editor().project
+      const song = musicClips(q)
+      const songAssetHere = q.assets.find((a) => a.id === song[0]?.assetId)
+      expect(beatsAsked.length === 1 && beatsAsked[0].path === editor().bestClipsMusic.song?.path && beatsAsked[0].range?.startMs === 0, `the beats were asked ${JSON.stringify(beatsAsked)}, not once for the whole song`)
+      expect(third.steps.find((x) => x.name === 'transitions')?.text === STEP_TEXT.transitionsJoined, 'the third card did not blend into the second')
+      expect(thirdLine.includes(STEP_TEXT.musicBeatLaid), `the third card's Music step reads "${thirdLine}", not that the song was slid onto the cuts`)
+      // The blends of this lane, and where in the song each one plays (read off the clips laid, not the fit).
+      const joins = laneJoins(q, Object.values(editor().bestClipsClipped).map((r) => r.clipId ?? ''))
+      const fpsHere = q.settings.fps
+      const songMs = (on: Project, j: number): number => {
+        const playing = [...musicClips(on)].reverse().find((c) => c.start <= j && j < clipEnd(c))
+        return playing ? ((playing.inPoint + j - playing.start) * 1000) / fpsHere : NaN
+      }
+      // The bridge's beats are a steady 120 BPM: one every 500 ms, a bar every 2 s.
+      const off = (ms: number): number => Math.abs(ms - Math.round(ms / 500) * 500)
+      const total = (on: Project): number => joins.reduce((sum, j) => sum + off(songMs(on, j)), 0)
+      const slide = song[0]?.inPoint ?? -1
+      expect(joins.length === 2 && slide >= 0 && slide <= Math.round(2 * fpsHere), `${joins.length} blends, the song slid ${slide} frames (at most a bar, ${Math.round(2 * fpsHere)})`)
+      let better = -1
+      if (songAssetHere) {
+        const placedHere = Object.values(editor().bestClipsClipped).map((r) => r.clipId ?? '')
+        for (let s2 = 0; s2 <= Math.round(2 * fpsHere) && better < 0; s2++) {
+          if (total(layMusic(q, { asset: songAssetHere, placed: placedHere, slide: s2 }).project) + 1000 / fpsHere < total(q)) better = s2
+        }
+      }
+      expect(songAssetHere !== undefined && better < 0, `a slide of ${better} frames puts the blends nearer the beat than the ${slide} laid`)
+    } finally {
+      window.forge.analyseBeats = realBeats
+    }
+    steps.push(`10c. a song and a third card: "${thirdLine}"`)
 
     /* 11. back to a link */
     tile().querySelector<HTMLButtonElement>('[data-source-back]')?.click()

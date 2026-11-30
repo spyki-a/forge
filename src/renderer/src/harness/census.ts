@@ -19,7 +19,7 @@ import { TRAY_MIN, TRAY_RAIL } from '@shared/curveTray'
 import { FOLDOUT_MIN, FOLDOUT_START, type FoldoutTab } from '@shared/foldout'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { runFromRows } from '@shared/ingest/wordRun'
-import { cardKey, musicStepLine, newCardRecord, STEP_TEXT, transitionsStepLine, withStep, type CardStepState } from '@shared/bestclips/cardClip'
+import { cardKey, musicBeatLine, musicStepLine, newCardRecord, STEP_TEXT, transitionsStepLine, withStep, type CardStepState } from '@shared/bestclips/cardClip'
 import type { TransitionOutcome } from '@shared/bestclips/transitions'
 import { MUSIC_OFF, type MusicOutcome, type MusicSong } from '@shared/bestclips/music'
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
@@ -3112,6 +3112,19 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   /* and when it did not: the project's own music, no room for a track, a song that could not be read */
   'link-best-clips-clipped-music-skips': async (env) =>
     clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [...musicLines(['own', 'no-room']), { state: 'failed', text: STEP_TEXT.musicUnreadable }]),
+  /*
+   * The music step's lines when the beat was wanted (lane 4, piece 3's sync): laid with the farthest cut said, laid
+   * again with every cut on a beat, and laid without the beat for want of the AI helper.
+   */
+  'link-best-clips-clipped-music-beat': async (env) =>
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [
+      { state: 'done', text: musicBeatLine(false, { worstMs: 120, fps: 30 }) },
+      { state: 'done', text: musicBeatLine(true, { worstMs: 0, fps: 30 }) },
+      { state: 'done', text: musicBeatLine(false, { miss: 'no-helper' }) }
+    ]),
+  /* and laid again without the beat because the helper could not read it: the longest of the sync's lines */
+  'link-best-clips-clipped-music-beat-unread': async (env) =>
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn], [{ state: 'done', text: musicBeatLine(true, { miss: 'unread' }) }]),
   /* three cards clipped, their captions steps reading the choice's lines: two looks, three looks, your own look */
   'link-best-clips-clipped-looks': async (env) => clippedWithCaptionLines(env, [STEP_TEXT.captionsLooks2, STEP_TEXT.captionsLooks3, STEP_TEXT.captionsCustom]),
   /* the same, each kept off the faces: the three longest of step 4's lines */

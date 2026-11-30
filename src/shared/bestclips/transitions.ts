@@ -86,6 +86,28 @@ export function hasHeadroom(previous: Clip, asset: Pick<MediaAsset, 'durationFra
 }
 
 /**
+ * The joins of this lane in the project, as the frames the song's beat is
+ * fitted to (beatFit.ts): every clip that came in with Clip it's dissolve
+ * (`CARD_TRANSITION_ID`) from a clip before it on its track, both of them
+ * clips a card placed (`placed`). Each is the MIDDLE frame of the blend (the
+ * incoming clip's start plus half its length: anchored, the blend is the
+ * incoming clip's first frames), in time order. A join left a cut (no footage,
+ * a ramp, Transitions Off) is not one: the owner asked for the beat on the
+ * transitions.
+ */
+export function laneJoins(project: Project, placed: readonly string[]): number[] {
+  const ours = new Set(placed)
+  return project.clips
+    .filter((c) => ours.has(c.id) && c.transitionIn?.id === CARD_TRANSITION_ID)
+    .filter((c) => {
+      const previous = clipBefore(project, c)
+      return previous !== null && ours.has(previous.id)
+    })
+    .map((c) => c.start + Math.floor((c.transitionIn?.durationFrames ?? 0) / 2))
+    .sort((a, b) => a - b)
+}
+
+/**
  * The transitions step's change for the card clip `clipId` (`placed`: every
  * clip a card placed in this project). The project comes back as the same
  * object unless the outcome is 'joined', so the caller makes one undo step or
