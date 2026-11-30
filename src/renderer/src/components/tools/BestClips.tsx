@@ -312,7 +312,7 @@ export const BEST_CLIPS_MUSIC_OFF_TITLE = 'No song: Clip it leaves the sound as 
 export const BEST_CLIPS_CHOOSE_SONG = 'Choose a song…'
 export const BEST_CLIPS_CHOOSE_SONG_TITLE = 'Choose a sound file of yours from your computer'
 /** Under the music list, when the file chosen has no sound to use (a video, a silent or unreadable file). */
-export const BEST_CLIPS_MUSIC_REFUSED = 'That file has no sound to play under the clips, so the song was not changed.'
+export const BEST_CLIPS_MUSIC_REFUSED = 'That file has no sound to play under the clips, so nothing was changed.'
 /** The length list's name, the sketch's word. */
 export const BEST_CLIPS_DURATION = 'Duration'
 export const BEST_CLIPS_DURATION_TITLE = 'How long each clip should be'
@@ -521,11 +521,12 @@ function rowChip({ id, name, chosen, title, data, open, disabled, on = true, fol
         title={title}
         disabled={disabled}
         onClick={() => fold(!open)}
-        className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${on ? LIT : UNLIT}`}
+        // max-w-full and the value's truncate: a backstop, so a value wider than the column (a long name in a wide script) ends in an ellipsis inside it rather than past it; the whole value is in the title.
+        className={`flex min-w-0 max-w-full items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${on ? LIT : UNLIT}`}
       >
-        <span>{name}</span>
+        <span className="shrink-0">{name}</span>
         <span aria-hidden>·</span>
-        <span>{chosen}</span>
+        <span className="min-w-0 truncate">{chosen}</span>
         <Chevron size={11} className="shrink-0" aria-hidden />
       </button>
       {open && list()}

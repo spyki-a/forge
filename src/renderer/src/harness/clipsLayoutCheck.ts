@@ -35,15 +35,18 @@
  *
  * WHEN ALL IS WELL: `ok: true`, `problems: []`; `row.analyseLast` true, and
  * `row.listUnder` true or null (no list open); at the 240 px column (the row
- * 216 px wide) `row.lines` 4, or 5 (reckoned from the classes, 11 px text
- * and px-2 chips: How many alone on line 1, since How many and Duration
- * together come to the row's width; Duration and Size on line 2; Captions,
- * about 125 to 130 px reading "Captions · One look" or "· Smart 2", alone on
- * line 3, since "Music · Off" (about 85 px) beside it comes to more than
- * 216; Music and Analyse, about 60 px, on line 4 — "Music · Off" about 85 px,
- * a song's name cut to 14 characters (`chipName`) about 140 to 150 px; a
- * fifth line, Analyse alone, when a song's name and Analyse do not fit side
- * by side, as with the spinner while it runs); at a 280 px panel `perRow` 1,
+ * 216 px wide) `row.lines` 3 to 5 (RECKONED from the classes, 11 px text
+ * and px-2 chips, NOT measured: How many alone on line 1, since How many and
+ * Duration together come to the row's width; Duration and Size on line 2;
+ * then Captions, about 120 to 130 px reading "Captions · One look" or
+ * "· Smart 2", and "Music · Off", about 85 px, come to about 205 to 215 px
+ * with the gap, so they may share line 3 or not, by the caption choice: the
+ * session reads `row.chips`' lines at One look and at Smart 2 and records
+ * what it measures; a song's name cut to 14 characters (`chipName`) is about
+ * 140 to 150 px, so Music then sits on a line of its own or with Analyse,
+ * about 60 px, and Analyse may take a line alone, as with the spinner while
+ * it runs). `lines` is not asserted: membership and order are (Music after
+ * Captions, Analyse last) and that no chip passes the column; at a 280 px panel `perRow` 1,
  * and at a panel of 520 px or more `perRow` 2 or more (when there are two or
  * more cards). A part that is not on screen is reported as null, and is a
  * problem only for the part the session asked to see (both, by default).

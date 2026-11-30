@@ -109,6 +109,23 @@ describe('the song’s clips (bedPieces)', () => {
     expect(bedPieces({ songFrames: 0, start: 0, end: 100, fps: FPS })).toEqual([])
   })
 
+  it('a short tail after a whole song: the last repeat starts earlier, so it holds its whole crossfade in AND its fade out, untouched', () => {
+    // A song of 300 frames under 301: laid naively the last repeat would be 31 frames, too short for a 30-frame crossfade in plus an 18-frame fade out.
+    const pieces = bedPieces({ songFrames: 300, start: 0, end: 301, fps: FPS })
+    expect(pieces).toHaveLength(2)
+    const [before, last] = pieces
+    // Still covered with no gap, the overlap still exactly the repeat overlap, the end still the end, no piece longer than the song.
+    expect(before.start + before.duration - last.start).toBe(OVERLAP)
+    expect(last.start + last.duration).toBe(301)
+    expect(pieces.every((p) => p.inPoint + p.duration <= 300)).toBe(true)
+    expect(last.duration).toBeGreaterThanOrEqual(OVERLAP + FADE_OUT + 1)
+    // So audioFade's clipFades shrinks neither fade: the join is the matched crossfade, the tail the Director's fade out.
+    const asClips = pieces.map((p, i) => clip({ id: `p${i}`, trackId: 'a', ...p }))
+    const lastFades = fadesWithNeighbours(asClips[1], asClips[0], null)
+    expect(clipFades({ ...asClips[1], ...lastFades })).toEqual({ in: OVERLAP, out: FADE_OUT })
+    expect(clipFades({ ...asClips[0], ...fadesWithNeighbours(asClips[0], null, asClips[1]) }).out).toBe(OVERLAP)
+  })
+
   it('fades never take the whole of a short clip', () => {
     const [only] = bedPieces({ songFrames: 600, start: 0, end: 10, fps: FPS })
     expect(only).toMatchObject({ duration: 10, fadeIn: 9, fadeOut: 9 })
@@ -136,6 +153,14 @@ describe('music of the project’s own (hasOwnMusic)', () => {
     expect(
       hasOwnMusic(withTracks([clip({ id: 'ours', assetId: 'song', trackId: 'x', duration: 60 * FPS, generatedBy: { rule: MUSIC_RULE, reason: 'r' } })], [audio('x', { duck: true })]))
     ).toBe(false)
+  })
+
+  it('a clip a card placed is not music of the owner’s, though it is a long sound on a plain audio track (a talk saved as a sound file)', () => {
+    const p = withTracks([clip({ id: 'card', assetId: 'song', trackId: 'a1', duration: 30 * FPS })], [audio('a1')])
+    expect(hasOwnMusic(p, ['card'])).toBe(false)
+    // The same clip NOT placed by a card is still the owner's music.
+    expect(hasOwnMusic(p)).toBe(true)
+    expect(hasOwnMusic(p, ['another'])).toBe(true)
   })
 })
 
@@ -259,6 +284,59 @@ describe('laying the song (layMusic)', () => {
     expect(out.project.tracks.find((t) => t.id === 'mine')?.duck).toBe(true)
     const locked = layMusic({ ...base, tracks: [...base.tracks, { ...named, locked: true }] }, { asset: SONG, placed: ['card1'], newId })
     expect(musicClips(locked.project).every((c) => c.trackId !== 'mine')).toBe(true)
+  })
+
+  it('a card of the owner’s SOUND file into a new project: the song is laid, and the card’s track is marked as speech so the song steps back under the talk', () => {
+    // A recorded talk (a sound file) lands on the empty project's first audio track (store: placeAssetRange -> buildTrack 'audio').
+    const talk = song('talk-mp3', 120, '/media/talk.mp3')
+    const base = project([clip({ id: 'card', assetId: talk.id, trackId: 'a1', start: 0, duration: 30 * FPS })])
+    const p = { ...base, assets: [...base.assets, talk] }
+    expect(audioRole(p.tracks.find((t) => t.id === 'a1')!)).toBe('other')
+    const out = layMusic(p, { asset: SONG, placed: ['card'], newId })
+    expect(out.kind).toBe('laid')
+    const a1 = out.project.tracks.find((t) => t.id === 'a1')!
+    expect(a1.dialogue).toBe(true)
+    expect(audioRole(a1)).toBe('dialogue')
+    // The song is on a lane of its own, not the talk's, and that lane is the music.
+    const ours = musicClips(out.project)
+    expect(ours.length).toBeGreaterThan(0)
+    expect(ours.every((c) => c.trackId !== 'a1')).toBe(true)
+    expect(audioRole(out.project.tracks.find((t) => t.id === ours[0].trackId)!)).toBe('music')
+    // Nothing else changed on the other tracks.
+    expect(out.project.tracks.filter((t) => t.id !== 'a1' && t.id !== ours[0].trackId)).toEqual(p.tracks.filter((t) => t.id !== 'a1'))
+    // A second card of it, after: laid again, the talk still speech, its line not 'own'.
+    const p2 = { ...out.project, clips: [...out.project.clips, clip({ id: 'card2', assetId: talk.id, trackId: 'a1', start: 30 * FPS, duration: 20 * FPS })] }
+    const two = layMusic(p2, { asset: SONG, placed: ['card', 'card2'], laid: [bedSignature(musicClips(out.project))], newId })
+    expect(two.kind).toBe('again')
+    expect(Math.max(...musicClips(two.project).map((c) => c.start + c.duration))).toBe(50 * FPS)
+  })
+
+  it('music that is not laid leaves the card’s track as it is (own music: nothing marked)', () => {
+    const talk = song('talk-mp3', 120, '/media/talk.mp3')
+    const base = project([clip({ id: 'card', assetId: talk.id, trackId: 'a1', duration: 30 * FPS }), clip({ id: 'theirs', assetId: 'song', trackId: 'a2', duration: 30 * FPS })])
+    const out = layMusic({ ...base, assets: [...base.assets, talk] }, { asset: SONG, placed: ['card'], newId })
+    expect(out.kind).toBe('own')
+    expect(out.project.tracks.find((t) => t.id === 'a1')?.dialogue).toBeUndefined()
+  })
+
+  it('a track named for the music that holds clips of the owner’s is not taken (marking it to duck would make them music)', () => {
+    const base = project([clip({ id: 'card1', start: 300, duration: 450 }), clip({ id: 'hit', assetId: 'song', trackId: 'mine', start: 0, duration: 2 * FPS })])
+    const named: Track = { id: 'mine', kind: 'audio', name: MUSIC_LANE_NAME, muted: false, hidden: false, locked: false }
+    const out = layMusic({ ...base, tracks: [...base.tracks, named] }, { asset: SONG, placed: ['card1'], newId })
+    expect(out.kind).toBe('laid')
+    expect(musicClips(out.project).every((c) => c.trackId !== 'mine')).toBe(true)
+    expect(out.project.tracks.find((t) => t.id === 'mine')?.duck).toBeUndefined()
+  })
+
+  it('a change to ANY field of a laid clip — even one this step never writes, such as a voice — counts as changed by hand', () => {
+    const one = layMusic(project([clip({ id: 'card1', start: 0, duration: 450 })]), { asset: SONG, placed: ['card1'], newId })
+    const laid = [bedSignature(musicClips(one.project))]
+    const first = musicClips(one.project)[0]
+    const voiced = { ...one.project, clips: one.project.clips.map((c) => (c.id === first.id ? { ...c, voice: { id: 'radio' as const } } : c)) }
+    expect(bedState(voiced, laid).kind).toBe('changed')
+    // The signature does not depend on key order or on the ids.
+    const reordered = musicClips(one.project).map((c) => Object.fromEntries(Object.entries(c).reverse()) as unknown as Clip).map((c) => ({ ...c, id: `${c.id}x` }))
+    expect(bedSignature(reordered)).toBe(laid[0])
   })
 
   it('no placed clip on the timeline: nothing', () => {

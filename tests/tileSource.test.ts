@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { canBeTileSource, CHOOSE_NO_SOUND, CHOOSE_NOT_A_PICTURE, fileOfSourceKey, fileRunStretch, fileSourceKey, tileSourceRefusal } from '@shared/tileSource'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
+import { kindForExt } from '@shared/media'
 
 /*
  * The URL tile's own-video source, the pure part (shared/tileSource.ts; the
@@ -52,5 +53,23 @@ describe('main’s file picker', () => {
     expect(body).toMatch(/properties: one \? \['openFile'\] : \['openFile', 'multiSelections'\]/)
     expect(body).toContain('return one ? result.filePaths.slice(0, 1) : result.filePaths')
     expect(body).toContain('[...VIDEO_EXT, ...AUDIO_EXT]')
+  })
+
+  it('its SOUND mode (Best clips’ Music) lists sound files only, with no All files', () => {
+    const start = ipc.indexOf("ipcMain.handle('dialog:pickMedia'")
+    const body = ipc.slice(start, ipc.indexOf('\n  })\n', start))
+    // Sound mode is a one-file mode, and its filters are exactly one list: the sound extensions.
+    expect(body).toMatch(/const sound = one && \(options as \{ sound\?: unknown \}\)\.sound === true/)
+    const filters = body.slice(body.indexOf('filters: sound'))
+    const soundBranch = filters.slice(filters.indexOf('?') + 1, filters.indexOf(': one'))
+    expect(soundBranch.replace(/\s+/g, ' ').trim()).toBe("[{ name: 'Sound', extensions: [...AUDIO_EXT] }]")
+    expect(soundBranch).not.toContain("'*'")
+  })
+})
+
+describe('sound files by extension', () => {
+  it('an .aif is a sound file, as .aiff is (the Music dialog lists sound files only, so a missing extension cannot be chosen)', () => {
+    expect(kindForExt('aif')).toBe('audio')
+    expect(kindForExt('aiff')).toBe('audio')
   })
 })

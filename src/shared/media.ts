@@ -1,7 +1,7 @@
 import type { MediaKind } from './types'
 
 export const VIDEO_EXT = ['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', '3gp']
-export const AUDIO_EXT = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opus', 'wma', 'aiff']
+export const AUDIO_EXT = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opus', 'wma', 'aiff', 'aif']
 export const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'gif', 'bmp', 'heic']
 
 export const SUPPORTED_EXTENSIONS = { video: VIDEO_EXT, audio: AUDIO_EXT, image: IMAGE_EXT }

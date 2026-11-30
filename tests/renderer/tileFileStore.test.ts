@@ -7,6 +7,8 @@ import type { BestClipCard } from '@shared/bestclips/run'
 import { STEP_TEXT, stepOf, type CardClipRecord } from '@shared/bestclips/cardClip'
 import { CHOOSE_NO_SOUND, CHOOSE_NOT_A_PICTURE, fileOfSourceKey, fileRunStretch, fileSourceKey } from '@shared/tileSource'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
+import { musicClips } from '@shared/bestclips/music'
+import { audioRole } from '@shared/render/audibility'
 
 /** The moments' and graphics' bakes, as recorders: there is no WebGL or canvas here. */
 vi.mock('../../src/renderer/src/momentCanvas', async (importOriginal) => ({
@@ -587,4 +589,57 @@ describe('the seams between a link and your own video', () => {
   })
 
   const recordOfCard = (card: BestClipCard): CardClipRecord | undefined => Object.values(state().bestClipsClipped).find((r) => r.windowId === card.windowId)
+})
+
+describe('Music under a card of your own file (the clip maker’s lane 4, piece 1)', () => {
+  const SOUND_PATH = '/media/talk recording.mp3'
+  const SONG_PATH = '/music/our song.mp3'
+  const recordOf = (card: BestClipCard): CardClipRecord | undefined => Object.values(state().bestClipsClipped).find((r) => r.windowId === card.windowId)
+  const soundTalk = (path: string): MediaAsset => ({ ...talkAsset(path), id: 'asset-sound', name: 'talk recording.mp3', kind: 'audio', width: null, height: null, hasVideo: false })
+  const songOf = (path: string): MediaAsset => ({ ...talkAsset(path), id: 'asset-song', name: 'our song.mp3', kind: 'audio', durationFrames: 20 * FPS, width: null, height: null, hasVideo: false })
+
+  async function clippedWithSong(path: string) {
+    bridge.probe = (async (paths: string[]) => {
+      probed.push(paths)
+      return { assets: paths.map((p) => (p === SONG_PATH ? songOf(p) : p === SOUND_PATH ? soundTalk(p) : talkAsset(p))), failed: [] }
+    }) as never
+    pickAnswer = [path]
+    await chosenWithWords()
+    await state().analyseBestClips()
+    const card = state().bestClips.last!.result.cards[1]
+    editor.setState({ bestClipsMusic: { song: { path: SONG_PATH, name: 'our song.mp3', durationMs: 20_000 }, known: null } })
+    await state().clipItFromCard(card)
+    await until('the music step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(recordOf(card)!, 'music')!.state))
+    return recordOf(card)!
+  }
+
+  it('a card of your own SOUND file (a talk saved as a sound file) into a new project: the song is laid, and the talk’s track is speech, so the song steps back under it', async () => {
+    const record = await clippedWithSong(SOUND_PATH)
+    // MUTATION (the card's clip counted as the project's own music): 'skipped: this project has music of its own'.
+    expect(stepOf(record, 'music')).toMatchObject({ state: 'done', text: STEP_TEXT.musicLaid })
+    const p = state().project
+    const card = p.clips.find((c) => c.id === record.clipId)!
+    const talkTrack = p.tracks.find((t) => t.id === card.trackId)!
+    expect(talkTrack.kind).toBe('audio')
+    // MUTATION (the talk's track not marked as speech): its role is 'other', and nothing ducks under it.
+    expect(audioRole(talkTrack)).toBe('dialogue')
+    const ours = musicClips(p)
+    expect(ours.length).toBeGreaterThan(0)
+    expect(ours.every((c) => c.trackId !== card.trackId)).toBe(true)
+    expect(audioRole(p.tracks.find((t) => t.id === ours[0].trackId)!)).toBe('music')
+    // One undo takes the song, its lane and the speech mark back together; the card's clip stays.
+    state().undo()
+    expect(musicClips(state().project)).toEqual([])
+    expect(state().project.tracks.find((t) => t.id === card.trackId)?.dialogue).toBeUndefined()
+    expect(state().project.clips.some((c) => c.id === record.clipId)).toBe(true)
+  })
+
+  it('a card of your own VIDEO into a new project: the song is laid under it (a video’s own sound is speech already)', async () => {
+    const record = await clippedWithSong(TALK_PATH)
+    expect(stepOf(record, 'music')).toMatchObject({ state: 'done', text: STEP_TEXT.musicLaid })
+    const p = state().project
+    const card = p.clips.find((c) => c.id === record.clipId)!
+    expect(p.tracks.find((t) => t.id === card.trackId)?.kind).toBe('video')
+    expect(musicClips(p).length).toBeGreaterThan(0)
+  })
 })

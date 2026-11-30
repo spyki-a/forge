@@ -2,7 +2,7 @@ import type { BuildContext, MediaKind, ParamValues, Preset } from './types'
 import { parseTime } from './time'
 
 const VIDEO_IN = ['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', '3gp']
-const AUDIO_IN = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opus', 'wma', 'aiff']
+const AUDIO_IN = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opus', 'wma', 'aiff', 'aif']
 const IMAGE_IN = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'gif', 'bmp', 'heic']
 
 const str = (p: ParamValues, k: string): string => String(p[k] ?? '')

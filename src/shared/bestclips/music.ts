@@ -2,6 +2,7 @@ import { addTrack, clipEnd, secondsToFrames, trackLimitReached, type Clip, type 
 import { MUSIC_FADE_SECONDS } from '../director/apply'
 import { SFX_MAX_SECONDS } from '../edit/clipKind'
 import { samePath } from '../assetPath'
+import { clearGenerated } from '../automation/apply'
 
 /**
  * Music under what Clip it places (the clip maker's lane 4, piece 1; the
@@ -155,10 +156,31 @@ export function bedPieces(o: { songFrames: number; start: number; end: number; f
     at = end - Math.min(overlap, Math.floor(duration / 2))
     inPoint = 0
   }
+  const fadeOut = secondsToFrames(MUSIC_FADE_SECONDS, o.fps)
+  /*
+   * A short tail after a whole song would make a last repeat too short to
+   * hold both its crossfade in and its fade out: audioFade.ts clipFades then
+   * shrinks both, and the join is no longer an equal-power crossfade. So the
+   * last repeat starts earlier, by what it lacks, and the one before it ends
+   * earlier by as much (the overlap between them is unchanged), when the one
+   * before can spare it.
+   */
+  if (pieces.length >= 2) {
+    const last = pieces[pieces.length - 1]
+    const before = pieces[pieces.length - 2]
+    const join = before.start + before.duration - last.start
+    const least = join + fadeOut + 1
+    const lacks = least - last.duration
+    if (lacks > 0 && before.duration - lacks >= least && last.inPoint + last.duration + lacks <= songFrames) {
+      before.duration -= lacks
+      last.start -= lacks
+      last.duration += lacks
+    }
+  }
   const first = pieces[0]
   const last = pieces[pieces.length - 1]
   first.fadeIn = Math.max(0, Math.min(secondsToFrames(MUSIC_FADE_IN_SECONDS, o.fps), first.duration - 1))
-  last.fadeOut = Math.max(0, Math.min(secondsToFrames(MUSIC_FADE_SECONDS, o.fps), last.duration - 1))
+  last.fadeOut = Math.max(0, Math.min(fadeOut, last.duration - 1))
   return pieces
 }
 
@@ -173,13 +195,17 @@ export function musicClips(project: Pick<Project, 'clips'>): Clip[] {
  * `SFX_MAX_SECONDS` on an audio track that is not marked as speech (the
  * timeline's own music-or-effect line, clipKind.ts; a speech lane, such as
  * the sound a clip's detach put there, is not music). This step's own clips
- * are not counted.
+ * are not counted, and nor are the clips a card placed (`placed`): a card of
+ * the owner's own sound file (a talk saved as an mp3) lands on an audio
+ * track, and it is the speech the song goes under, not music.
  */
-export function hasOwnMusic(project: Pick<Project, 'clips' | 'tracks' | 'settings'>): boolean {
+export function hasOwnMusic(project: Pick<Project, 'clips' | 'tracks' | 'settings'>, placed: readonly string[] = []): boolean {
   const fps = project.settings.fps
   const tracks = new Map(project.tracks.map((t) => [t.id, t]))
+  const cards = new Set(placed)
   return project.clips.some((c) => {
     if (c.generatedBy?.rule === MUSIC_RULE) return false
+    if (cards.has(c.id)) return false
     const track = tracks.get(c.trackId)
     if (!track || track.kind !== 'audio') return false
     if (track.duck) return true
@@ -187,15 +213,37 @@ export function hasOwnMusic(project: Pick<Project, 'clips' | 'tracks' | 'setting
   })
 }
 
-/** What a laid bed is, for telling it from one changed by hand: each clip's place in time, in the song, its level and fades, its track and file. */
+/**
+ * What a laid bed is, for telling it from one changed by hand: each clip
+ * WHOLE but for its id (its place in time and in the song, its level, fades,
+ * track and file, and any field the owner can set that this step does not
+ * write), with its keys in a fixed order, so a change to any of them counts.
+ */
 export type BedSignature = string
 
 export function bedSignature(clips: readonly Clip[]): BedSignature {
   return JSON.stringify(
     [...clips]
       .sort((a, b) => a.start - b.start)
-      .map((c) => [c.trackId, c.assetId, c.start, c.duration, c.inPoint, c.volume, c.fadeIn ?? null, c.fadeOut ?? null, c.speed ?? 1, c.keyframes ? 1 : 0])
+      .map((c) => {
+        const { id: _id, ...rest } = c
+        return canonical(rest)
+      })
   )
+}
+
+/** A value with every object's keys sorted, absent (undefined) fields dropped, so two equal clips stringify the same. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+        .sort()
+        .map((k) => [k, canonical((value as Record<string, unknown>)[k])])
+    )
+  }
+  return value
 }
 
 /**
@@ -219,7 +267,7 @@ export function bedState(project: Pick<Project, 'clips' | 'tracks' | 'assets' | 
   const trackId = first.trackId
   const track = project.tracks.find((t) => t.id === trackId)
   const asset = project.assets.find((a) => a.id === first.assetId)
-  if (!track || track.kind !== 'audio' || !track.duck || !asset) return { kind: 'changed' }
+  if (!track || track.kind !== 'audio' || !track.duck || track.dialogue || !asset) return { kind: 'changed' }
   if (ours.some((c) => c.trackId !== trackId || c.assetId !== first.assetId || c.volume !== MUSIC_LEVEL || (c.speed ?? 1) !== 1 || c.keyframes !== undefined)) return { kind: 'changed' }
   const start = first.start
   const end = Math.max(...ours.map(clipEnd))
@@ -253,7 +301,11 @@ export type MusicOutcome = 'laid' | 'again' | 'own' | 'changed' | 'no-room' | 'n
  *     before (cleared and laid afresh, in the one change).
  *
  * The span runs from the first placed clip's first frame to the last one's
- * end. A bed of this step's from an earlier session (not `remembered`)
+ * end. A placed clip on an audio track (a card of the owner's own sound file)
+ * has its track marked as speech (`Track.dialogue`) in the same change, so
+ * the song steps back under that talk as it does under a video's own sound
+ * (audibility.ts `audioRole`: a plain audio track is 'other', and nothing
+ * ducks under it). A bed of this step's from an earlier session (not `remembered`)
  * that starts earlier keeps its start: those cards' records are gone, and
  * shortening it would take the music from under clips that had it.
  */
@@ -268,7 +320,7 @@ export function layMusic(
   }
 ): { kind: MusicOutcome; project: Project; pieces: BedPiece[] } {
   const none = (kind: MusicOutcome): { kind: MusicOutcome; project: Project; pieces: BedPiece[] } => ({ kind, project, pieces: [] })
-  if (hasOwnMusic(project)) return none('own')
+  if (hasOwnMusic(project, o.placed)) return none('own')
   const state = bedState(project, o.laid)
   if (state.kind === 'changed') return none('changed')
   const ids = new Set(o.placed)
@@ -281,7 +333,10 @@ export function layMusic(
   const pieces = bedPieces({ songFrames: o.asset.durationFrames, start, end, fps, slide: o.slide })
   if (pieces.length === 0) return none('nothing')
 
-  const cleared: Project = { ...project, clips: project.clips.filter((c) => c.generatedBy?.rule !== MUSIC_RULE) }
+  const speech = new Set(cards.map((c) => c.trackId))
+  const marks = project.tracks.some((t) => speech.has(t.id) && t.kind === 'audio' && !t.dialogue)
+  const spoken: Project = marks ? { ...project, tracks: project.tracks.map((t) => (speech.has(t.id) && t.kind === 'audio' && !t.dialogue ? { ...t, dialogue: true } : t)) } : project
+  const cleared: Project = clearGenerated(spoken, MUSIC_RULE)
   const lane = musicLane(cleared, start, end, state.kind === 'ours' ? state.trackId : null)
   if (!lane) return none('no-room')
   const newId = o.newId ?? (() => `music-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`)
@@ -301,20 +356,23 @@ export function layMusic(
   }))
   const kind: MusicOutcome = state.kind === 'ours' ? 'again' : 'laid'
   // Laid again exactly as it was (a later card that changed nothing it covers): no change, no undo step.
-  if (state.kind === 'ours' && lane.project === cleared && bedSignature(musicClips(project)) === bedSignature(clips)) return { kind, project, pieces }
+  if (state.kind === 'ours' && !marks && lane.project === cleared && bedSignature(musicClips(project)) === bedSignature(clips)) return { kind, project, pieces }
   return { kind, project: { ...lane.project, clips: [...lane.project.clips, ...clips] }, pieces }
 }
 
 /**
  * The music's lane over [start, end): the track it was on (`prefer`), else an
- * audio track named `MUSIC_LANE_NAME`, not locked, not the Director's, free
- * over the span; else a new one so named, at the foot of the audio tracks.
- * Marked to duck either way. Null at the track limit.
+ * EMPTY audio track named `MUSIC_LANE_NAME` (one holding clips of the owner's
+ * is not taken: marking it to duck would make those clips music), not
+ * locked, not the Director's, not speech, free over the span; else a new one
+ * so named, at the foot of the audio tracks. Marked to duck either way. Null
+ * at the track limit. `project` comes with this step's own clips cleared.
  */
 export function musicLane(project: Project, start: number, end: number, prefer: string | null): { project: Project; trackId: string } | null {
   const free = (t: Track): boolean => !project.clips.some((c) => c.trackId === t.id && start < clipEnd(c) && end > c.start)
-  const usable = (t: Track): boolean => t.kind === 'audio' && !t.locked && !t.director && free(t)
-  const found = project.tracks.find((t) => t.id === prefer && usable(t)) ?? project.tracks.find((t) => t.name === MUSIC_LANE_NAME && usable(t))
+  const empty = (t: Track): boolean => !project.clips.some((c) => c.trackId === t.id)
+  const usable = (t: Track): boolean => t.kind === 'audio' && !t.locked && !t.director && !t.dialogue && free(t)
+  const found = project.tracks.find((t) => t.id === prefer && usable(t)) ?? project.tracks.find((t) => t.name === MUSIC_LANE_NAME && usable(t) && empty(t))
   if (found) {
     if (found.duck) return { project, trackId: found.id }
     return { project: { ...project, tracks: project.tracks.map((t) => (t.id === found.id ? { ...t, duck: true } : t)) }, trackId: found.id }

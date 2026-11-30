@@ -86,6 +86,22 @@ describe('what the page check runs', () => {
     // emptied or shortened list still fails.
     expect(CLIP_IT_CASE_NAMES.length).toBeGreaterThanOrEqual(15)
     for (const name of CLIP_IT_CASE_NAMES.slice(12, 15)) expect(name.startsWith('Music: ')).toBe(true)
+    // The earlier lanes' twelve stay first and in their order (a later lane adds after them, never in among them).
+    const earlier = [
+      'Clip it on an empty timeline',
+      'landed without the AI helper',
+      'landed with the AI helper',
+      'the AI helper there, the face finder not on disk',
+      'a 16:9 edit on the timeline',
+      'unsaved work',
+      'M0’s Clip download',
+      'Size 1:1 chosen in the row',
+      'How many chosen as a person does',
+      'Captions Smart 2 chosen in the row',
+      'Captions Custom with a larger size',
+      'Captions Smart 3 chosen'
+    ]
+    earlier.forEach((start, i) => expect(CLIP_IT_CASE_NAMES[i].startsWith(start), `${i}: ${CLIP_IT_CASE_NAMES[i]}`).toBe(true))
     expect(BEST_CLIPS_CHECK_CASES).toBe(BEST_CLIPS_STUB_CASES.length + CLIP_IT_CASE_NAMES.length)
     expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(BEST_CLIPS_CHECK_CASES)
   })

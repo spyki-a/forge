@@ -6472,7 +6472,7 @@
     "note": "The chip's tooltip with a song chosen: this, then the song's whole name (data, so the row is a part)."
   },
   {
-    "label": "That file has no sound to play under the clips, so the song was not changed.",
+    "label": "That file has no sound to play under the clips, so nothing was changed.",
     "match": "text",
     "home": "url",
     "needs": "link-best-music-refused",
@@ -6833,7 +6833,7 @@
     "note": "A later card laid the song again, to the new last clip's end."
   },
   {
-    "label": "skipped: you changed the song on the timeline, so it is left as you made it.",
+    "label": "skipped: the song on the timeline has changed since it was laid, so it is left as it is.",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music",

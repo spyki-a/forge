@@ -324,7 +324,7 @@ export const STEP_TEXT = {
   /** The project already has music that is not this step's: its sound is left alone. */
   musicOwn: 'skipped: this project has music of its own, left as it is.',
   /** The music an earlier card laid was changed on the timeline. */
-  musicChanged: 'skipped: you changed the song on the timeline, so it is left as you made it.',
+  musicChanged: 'skipped: the song on the timeline has changed since it was laid, so it is left as it is.',
   musicNoRoom: 'could not be added: there is no room for another track.',
   musicUnreadable: 'could not be added: the song could not be read.',
   musicFailed: 'could not be added.'
