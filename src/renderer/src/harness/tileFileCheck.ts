@@ -47,7 +47,7 @@
  *      third card, added → the beats asked ONCE, for the whole song (the
  *      bridge's steady 120 BPM, its AI helper ready since step 3); the card
  *      blended into the second; its Music step "…slid so its beat falls on
- *      your cuts:"; the song slid by at most a bar, and no slide within a bar
+ *      your blends:"; the song slid by at most a bar, and no slide within a bar
  *      puts the two blends nearer the beat (each read off the clips laid)
  *      (lane 4, piece 3).
  *  11. Back to a link → the empty link box again, the file still in the project.
@@ -400,7 +400,7 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
       const songAssetHere = q.assets.find((a) => a.id === song[0]?.assetId)
       expect(beatsAsked.length === 1 && beatsAsked[0].path === editor().bestClipsMusic.song?.path && beatsAsked[0].range?.startMs === 0, `the beats were asked ${JSON.stringify(beatsAsked)}, not once for the whole song`)
       expect(third.steps.find((x) => x.name === 'transitions')?.text === STEP_TEXT.transitionsJoined, 'the third card did not blend into the second')
-      expect(thirdLine.includes(STEP_TEXT.musicBeatLaid), `the third card's Music step reads "${thirdLine}", not that the song was slid onto the cuts`)
+      expect(thirdLine.includes(STEP_TEXT.musicBeatLaid), `the third card's Music step reads "${thirdLine}", not that the song was slid onto the blends`)
       // The blends of this lane, and where in the song each one plays (read off the clips laid, not the fit).
       const joins = laneJoins(q, Object.values(editor().bestClipsClipped).map((r) => r.clipId ?? ''))
       const fpsHere = q.settings.fps

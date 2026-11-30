@@ -155,6 +155,14 @@ describe('music of the project’s own (hasOwnMusic)', () => {
     ).toBe(false)
   })
 
+  it('a graphic’s own sound is not music, however long (a pack’s whoosh past four seconds)', () => {
+    const p = withTracks([clip({ id: 'whoosh', assetId: 'song', trackId: 'a1', duration: 6 * FPS, forGraphic: 'g1' })], [audio('a1')])
+    // MUTATION (the forGraphic clause removed): card 1's own graphics step would turn its music step into 'own'.
+    expect(hasOwnMusic(p)).toBe(false)
+    // The same clip with no graphic behind it is still the owner's music.
+    expect(hasOwnMusic(withTracks([clip({ id: 'whoosh', assetId: 'song', trackId: 'a1', duration: 6 * FPS })], [audio('a1')]))).toBe(true)
+  })
+
   it('a clip a card placed is not music of the owner’s, though it is a long sound on a plain audio track (a talk saved as a sound file)', () => {
     const p = withTracks([clip({ id: 'card', assetId: 'song', trackId: 'a1', duration: 30 * FPS })], [audio('a1')])
     expect(hasOwnMusic(p, ['card'])).toBe(false)
@@ -245,6 +253,23 @@ describe('laying the song (layMusic)', () => {
     expect(bedState(moved, laid).kind).toBe('changed')
     // With no memory of what was laid (another session), a changed level is still told apart by the shape alone.
     expect(bedState({ ...one.project, clips: one.project.clips.map((c) => (c.id === first.id ? { ...c, volume: 0.6 } : c)) }).kind).toBe('changed')
+  })
+
+  it('music on a lane the owner LOCKED is left as it is: nothing cleared from the locked lane, no second lane added', () => {
+    const one = layMusic(project([clip({ id: 'card1', start: 0, duration: 450 })]), { asset: SONG, placed: ['card1'], newId })
+    const laid = [bedSignature(musicClips(one.project))]
+    const lane = musicClips(one.project)[0].trackId
+    const locked = { ...one.project, tracks: one.project.tracks.map((t) => (t.id === lane ? { ...t, locked: true } : t)) }
+    // Remembered or not (this session's memory, or another session's bed), a locked lane is the owner's.
+    expect(bedState(locked, laid).kind).toBe('changed')
+    expect(bedState(locked).kind).toBe('changed')
+    const p = { ...locked, clips: [...locked.clips, clip({ id: 'card2', start: 450, duration: 300 })] }
+    const two = layMusic(p, { asset: SONG, placed: ['card1', 'card2'], laid, newId })
+    expect(two.kind).toBe('changed')
+    expect(two.project).toBe(p)
+    expect(two.project.tracks.filter((t) => t.name === MUSIC_LANE_NAME)).toHaveLength(1)
+    // Unlocked again, the same bed is this step's own once more (the lock alone made it the owner's).
+    expect(bedState(one.project, laid).kind).toBe('ours')
   })
 
   it('an undo back to an earlier version this step laid still counts as its own', () => {

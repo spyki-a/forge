@@ -3113,8 +3113,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'link-best-clips-clipped-music-skips': async (env) =>
     clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [...musicLines(['own', 'no-room']), { state: 'failed', text: STEP_TEXT.musicUnreadable }]),
   /*
-   * The music step's lines when the beat was wanted (lane 4, piece 3's sync): laid with the farthest cut said, laid
-   * again with every cut on a beat, and laid without the beat for want of the AI helper.
+   * The music step's lines when the beat was wanted (lane 4, piece 3's sync): laid with the farthest blend said, laid
+   * again with every blend on a beat, and laid without the beat for want of the AI helper.
    */
   'link-best-clips-clipped-music-beat': async (env) =>
     clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [

@@ -958,6 +958,24 @@ describe('Sync: the song slid so its beat falls on the blends (the clip maker’
     expect(stepOf(second, 'music')).toMatchObject({ state: 'done', text: STEP_TEXT.musicAgain })
   })
 
+  it('a join left a cut (a card pressed with Transitions Off) is not fitted, and the line claims nothing about cuts: it speaks of blends only', async () => {
+    const cards = await ready(true)
+    state().setBestClipsTransitions(false)
+    await clip(cards[0])
+    const second = await clip(cards[1])
+    expect(stepOf(second, 'transitions')).toMatchObject({ state: 'skipped', text: STEP_TEXT.transitionsOff })
+    state().setBestClipsTransitions(true)
+    const third = await clip(cards[2])
+    expect(stepOf(third, 'transitions')).toMatchObject({ state: 'done', text: STEP_TEXT.transitionsJoined })
+    // One blend (2 into 3) was fitted; the join of 1 and 2 is a hard cut nobody fitted.
+    expect(laneJoins(state().project, Object.values(state().bestClipsClipped).map((r) => r.clipId!))).toHaveLength(1)
+    const line = stepOf(third, 'music')?.text ?? ''
+    expect(line.startsWith(STEP_TEXT.musicBeatAgain)).toBe(true)
+    // MUTATION (the line back to "…falls on your cuts: every cut is on a beat."): it would claim the hard cut too.
+    expect(line).not.toMatch(/\bcuts?\b/)
+    expect(line).toMatch(/\bblends?\b/)
+  })
+
   it('the order (§12.1): the beats are not asked while a graphics run is out, and no card’s graphics start while they are being read', async () => {
     const cards = await ready(false)
     await clip(cards[0])

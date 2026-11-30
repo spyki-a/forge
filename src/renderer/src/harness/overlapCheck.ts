@@ -175,7 +175,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Three cards' music steps (lane 4, piece 1): laid, laid again, left as changed; and the project's own music, no room, unreadable.
   { state: 'panel-card-steps-music', needs: 'link-best-clips-clipped-music', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps-music-skips', needs: 'link-best-clips-clipped-music-skips', foldout: 'clips', homes: ['url', 'foldclips'] },
-  // The sync's lines (lane 4, piece 3): slid onto the cuts with the farthest said, every cut on a beat, no helper; and the beats unread, beside a card whose song's beat is being read.
+  // The sync's lines (lane 4, piece 3): slid onto the blends with the farthest said, every blend on a beat, no helper; and the beats unread, beside a card whose song's beat is being read.
   { state: 'panel-card-steps-music-beat', needs: 'link-best-clips-clipped-music-beat', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps-music-beat-unread', needs: 'link-best-clips-clipped-music-beat-unread', foldout: 'clips', homes: ['url', 'foldclips'] },
   // Cards' transitions steps (lane 4, piece 2): blended, the first, a link's; no footage, not Clip it's, a gap; already, no picture.

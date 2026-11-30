@@ -342,21 +342,21 @@ export const STEP_TEXT = {
    * the song slid by up to a bar). `musicBeatLine` follows it with how close
    * the farthest cut is.
    */
-  musicBeatLaid: 'your song plays under the clips, softer while anyone speaks, slid so its beat falls on your cuts:',
+  musicBeatLaid: 'your song plays under the clips, softer while anyone speaks, slid so its beat falls on your blends:',
   /** The same, laid again to the new end by a later card. */
-  musicBeatAgain: 'your song now runs under every clip, to the new end, slid so its beat falls on your cuts:',
-  /** Every cut within half a frame of a beat. */
-  musicBeatExact: 'every cut is on a beat.',
-  /** Before the farthest cut's distance in seconds ("… the farthest cut is 0.12 s from a beat."). */
-  musicBeatFarthest: 'the farthest cut is',
+  musicBeatAgain: 'your song now runs under every clip, to the new end, slid so its beat falls on your blends:',
+  /** Every blend within half a frame of a beat. Only blends are fitted (a join left a cut is not), so the line speaks of blends. */
+  musicBeatExact: 'every blend is on a beat.',
+  /** Before the farthest cut's distance in seconds ("… the farthest blend is 0.12 s from a beat."). */
+  musicBeatFarthest: 'the farthest blend is',
   /** After it. */
   musicBeatFrom: 's from a beat.',
   /** While the AI helper reads the song's beat for the sync (up to BEATS_WAIT_MS). */
   musicBeatReading: 'reading your song’s beat…',
   /** After the laid line, when the beat could not be fitted for want of the AI helper (absent, starting, or unable to read beats here). */
-  musicBeatNoHelper: 'Its beat is not fitted to your cuts: that needs the AI helper.',
+  musicBeatNoHelper: 'Its beat is not fitted to your blends: that needs the AI helper.',
   /** After the laid line, when the helper could not read the song's beats (it failed, took too long, or found none). */
-  musicBeatUnread: 'Its beat is not fitted to your cuts: the beats could not be read.',
+  musicBeatUnread: 'Its beat is not fitted to your blends: the beats could not be read.',
   /** The transitions step (lane 4, piece 2, transitions.ts): Transitions was Off at the press. */
   transitionsOff: 'skipped: Transitions is off.',
   /** A link's card: its clip is one continuous shot, and the choice is for the owner's own videos. */

@@ -6965,7 +6965,7 @@
     "note": "The song's file could not be read at Clip it (moved, deleted, or no sound)."
   },
   {
-    "label": "your song plays under the clips, softer while anyone speaks, slid so its beat falls on your cuts:",
+    "label": "your song plays under the clips, softer while anyone speaks, slid so its beat falls on your blends:",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music-beat",
@@ -6973,10 +6973,10 @@
     "file": "src/shared/bestclips/cardClip.ts",
     "line": 345,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
-    "note": "The sync (lane 4, piece 3): the song laid and slid by up to a bar so its beat falls on the blends; the farthest cut's distance or 'every cut is on a beat.' follows it (musicBeatLine)."
+    "note": "The sync (lane 4, piece 3): the song laid and slid by up to a bar so its beat falls on the blends; the farthest blend's distance or 'every blend is on a beat.' follows it (only blends are fitted, so the line names blends, never cuts) (musicBeatLine)."
   },
   {
-    "label": "your song now runs under every clip, to the new end, slid so its beat falls on your cuts:",
+    "label": "your song now runs under every clip, to the new end, slid so its beat falls on your blends:",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music-beat",
@@ -6987,7 +6987,7 @@
     "note": "The same, laid again to the new end by a later card and fitted again over every blend."
   },
   {
-    "label": "every cut is on a beat.",
+    "label": "every blend is on a beat.",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music-beat",
@@ -6998,7 +6998,7 @@
     "note": "After the sync's head: every blend within half a frame of a beat."
   },
   {
-    "label": "the farthest cut is",
+    "label": "the farthest blend is",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music-beat",
@@ -7020,7 +7020,7 @@
     "note": "After the farthest blend's distance in seconds."
   },
   {
-    "label": "Its beat is not fitted to your cuts: that needs the AI helper.",
+    "label": "Its beat is not fitted to your blends: that needs the AI helper.",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music-beat",
@@ -7031,7 +7031,7 @@
     "note": "After the plain laid line: the sync was wanted but the AI helper cannot read beats here (absent, starting, or the method missing); the song is laid as without it."
   },
   {
-    "label": "Its beat is not fitted to your cuts: the beats could not be read.",
+    "label": "Its beat is not fitted to your blends: the beats could not be read.",
     "match": "text",
     "home": "foldclips",
     "needs": "link-best-clips-clipped-music-beat-unread",

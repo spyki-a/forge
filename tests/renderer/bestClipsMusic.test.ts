@@ -251,6 +251,31 @@ describe('the music step', () => {
     expect(state().project.tracks.some((t) => t.name === MUSIC_LANE_NAME || t.duck)).toBe(false)
   })
 
+  it('Off (a song known, then switched Off) with Transitions Off: the project after the graphics step is the project after the last step, the same object, no undo step', async () => {
+    const shown = await cards()
+    state().loadProject(empty9x16(), '/projects/a.forge', [])
+    await state().chooseBestClipsSong()
+    state().setBestClipsMusicOn(false)
+    state().setBestClipsTransitions(false)
+    // The project and undo depth at the moment the graphics step ends, caught as the store changes (the music step follows at once).
+    let atGraphics: { project: Project; depth: number } | null = null
+    const stop = editor.subscribe((s) => {
+      const r = Object.values(s.bestClipsClipped).find((x) => x.windowId === shown[0].windowId)
+      if (!atGraphics && r && stepEnded(stepOf(r, 'graphics'))) atGraphics = { project: s.project, depth: s.past.length }
+    })
+    try {
+      await clipped(shown[0])
+      await until('the transitions step to end', () => stepEnded(stepOf(recordOf(shown[0]), 'transitions')))
+    } finally {
+      stop()
+    }
+    expect(stepOf(recordOf(shown[0]), 'music')).toMatchObject({ state: 'skipped', text: STEP_TEXT.musicOff })
+    expect(atGraphics).not.toBeNull()
+    // MUTATION (the Off path laying the known song, importing it, or marking the card's track as speech): a new project, a deeper undo.
+    expect(state().project).toBe(atGraphics!.project)
+    expect(state().past.length).toBe(atGraphics!.depth)
+  })
+
   it('into an edit with music of its own, the edit’s sound is left exactly as it is', async () => {
     const shown = await cards()
     const base = empty9x16()

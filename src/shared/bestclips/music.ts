@@ -206,6 +206,8 @@ export function hasOwnMusic(project: Pick<Project, 'clips' | 'tracks' | 'setting
   return project.clips.some((c) => {
     if (c.generatedBy?.rule === MUSIC_RULE) return false
     if (cards.has(c.id)) return false
+    // A graphic's own sound (the 'Graphic sounds' lane) is a sound effect, however long a pack's whoosh is.
+    if (c.forGraphic) return false
     const track = tracks.get(c.trackId)
     if (!track || track.kind !== 'audio') return false
     if (track.duck) return true
@@ -256,7 +258,7 @@ function canonical(value: unknown): unknown {
  *     laid music into this project (`laid`, every version, so an undo back to
  *     an earlier one still counts), one of those. `remembered` says which;
  *   - 'changed': anything else — moved, trimmed, its level changed, a clip
- *     deleted or added — so the owner has made it their own.
+ *     deleted or added, or its track locked — so the owner has made it their own.
  */
 export type BedState = { kind: 'none' } | { kind: 'ours'; start: number; end: number; trackId: string; remembered: boolean } | { kind: 'changed' }
 
@@ -267,7 +269,8 @@ export function bedState(project: Pick<Project, 'clips' | 'tracks' | 'assets' | 
   const trackId = first.trackId
   const track = project.tracks.find((t) => t.id === trackId)
   const asset = project.assets.find((a) => a.id === first.assetId)
-  if (!track || track.kind !== 'audio' || !track.duck || track.dialogue || !asset) return { kind: 'changed' }
+  // A locked lane is the owner's way of saying 'keep this as it is': never cleared or laid again.
+  if (!track || track.kind !== 'audio' || !track.duck || track.dialogue || track.locked || !asset) return { kind: 'changed' }
   if (ours.some((c) => c.trackId !== trackId || c.assetId !== first.assetId || c.volume !== MUSIC_LEVEL || (c.speed ?? 1) !== 1 || c.keyframes !== undefined)) return { kind: 'changed' }
   const start = first.start
   const end = Math.max(...ours.map(clipEnd))

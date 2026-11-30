@@ -672,6 +672,8 @@ describe('the Best clips section', () => {
 
   it('folds EVERY list of the row for good when Analyse is pressed: How many, Duration, Size, Captions and Music each', () => {
     // Written out, not read from BEST_CLIPS_ROW_LISTS: a list dropped from that constant must fail here.
+    // Transitions is not here: on a link (this test's source) its chip is greyed and its list never opens; its own
+    // Analyse-folds test in the Transitions block below, on your own video, holds 'best-transitions' in that constant.
     const lists: [string, string][] = [
       ['best-count', 'data-best-picks'],
       ['best-length', 'data-best-length'],
