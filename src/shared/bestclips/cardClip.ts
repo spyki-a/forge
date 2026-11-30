@@ -346,6 +346,8 @@ export const STEP_TEXT = {
   transitionsFirst: 'skipped: there is no clip before this one to blend from yet.',
   /** The clip before has too little of its video past its end for the whole blend. */
   transitionsNoFootage: 'skipped: the clip before has no more of its video to blend with, so it stays a cut.',
+  /** The clip before has a speed ramp: lengthening it would re-time all of it. */
+  transitionsRamped: 'skipped: the clip before changes speed as it plays, so it stays a cut.',
   /** The clip before is the owner's own edit, never lengthened. */
   transitionsNotOurs: 'skipped: the clip before is not one Clip it made, so the cut is left as it is.',
   /** The clip before does not end where this one starts. */
@@ -366,6 +368,8 @@ export function transitionsStepLine(outcome: TransitionOutcome): { state: CardSt
       return { state: 'skipped', text: STEP_TEXT.transitionsFirst }
     case 'no-footage':
       return { state: 'skipped', text: STEP_TEXT.transitionsNoFootage }
+    case 'ramped':
+      return { state: 'skipped', text: STEP_TEXT.transitionsRamped }
     case 'not-ours':
       return { state: 'skipped', text: STEP_TEXT.transitionsNotOurs }
     case 'apart':

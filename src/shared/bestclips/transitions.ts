@@ -23,17 +23,27 @@ import { fileOfSourceKey } from '../tileSource'
  * later clip, EFFECTS.md §23), `cardTransitionFrames` long. Only when the
  * clip before has footage left past its out point for the whole length (the
  * Director's headroom guard, apply2.ts, its arithmetic: render/speed.ts
- * `sourceFramesFor`, speed and ramp included); with less, the join stays a
- * cut, said. The sound across the overlap is the equal-power crossfade every
+ * `sourceFramesFor`, speed included); with less, the join stays a cut,
+ * said. A clip before with a speed RAMP is never lengthened: its ramp spans
+ * its whole length (render/speed.ts `rampSourceAt`), so ten frames more would
+ * re-time every frame of it, not add a tail ('ramped'; the Director's j-cut
+ * refuses re-timed clips the same way). A hold is fine: one frame held longer. The sound across the overlap is the equal-power crossfade every
  * overlap already gets (render/audioFade.ts `fadesWithNeighbours`). The
  * captions over the overlap are the incoming clip's alone
- * (captions/timeline.ts `captionEndFrame`).
+ * (captions/timeline.ts `captionEnds`).
  *
  * WHICH CLIP BEFORE: only one a card placed (`placed`). A clip of the owner's
  * own edit is never lengthened: its tail past the out point is footage they
  * did not pick, and nothing in the card's press asked to touch it. The card
  * clip before has picked words to its last frame, and the lengthened tail is
  * a third of a second the captions rule hides and the crossfade fades.
+ *
+ * A LINK card's clip before passes `placed` too, and is kept from being
+ * lengthened only by the headroom guard: Clip it downloads a link's window
+ * exactly (store.ts `CLIP_IT_EXACT`), so the clip is its whole file and has
+ * no footage past its out point ('no-footage'). Should a download ever take
+ * padding, a link's tail would be blended: the step reaches a link's card
+ * only when its clip before is one (transitionsApply reads the incoming card).
  */
 
 /** The transition Clip it anchors: the built-in dissolve (transitions/registry.ts), in every install. */
@@ -54,11 +64,12 @@ export function cardTransitionFrames(fps: number): number {
  *   - 'not-ours': the clip before is not one a card placed;
  *   - 'apart': the clip before does not end where this one starts (a gap, or already overlapping);
  *   - 'no-footage': the clip before has too little footage past its out point;
+ *   - 'ramped': the clip before has a speed ramp, which lengthening would re-time;
  *   - 'already': the clip already has a transition in, left as it is;
  *   - 'no-picture': the card's clip or the clip before has no picture (a sound file);
  *   - 'nothing': the card's clip is not on the timeline.
  */
-export type TransitionOutcome = 'joined' | 'first' | 'not-ours' | 'apart' | 'no-footage' | 'already' | 'no-picture' | 'nothing'
+export type TransitionOutcome = 'joined' | 'first' | 'not-ours' | 'apart' | 'no-footage' | 'ramped' | 'already' | 'no-picture' | 'nothing'
 
 /** Whether the choice applies to a card of this source: never to a link's (`linkKey` is the record's source key). */
 export function transitionsApply(linkKey: string): boolean {
@@ -95,6 +106,8 @@ export function joinCard(project: Project, o: { clipId: string; placed: readonly
   if (clipEnd(previous) !== clip.start) return none('apart')
   const before = assetOf(previous)
   if (!before || before.kind !== 'video') return none('no-picture')
+  // A ramp spans the whole clip: a longer clip is a re-timed clip, not one with a tail.
+  if (previous.ramp) return none('ramped')
   // anchorTransition's own clamp, so the footage asked for is the footage it takes.
   const frames = Math.max(1, Math.min(cardTransitionFrames(project.settings.fps), maxTransitionFrames(previous, clip)))
   if (!hasHeadroom(previous, before, frames)) return none('no-footage')

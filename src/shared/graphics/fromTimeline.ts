@@ -291,7 +291,12 @@ export function captionWords(project: Project): string {
   if (!track) return ''
   const fps = project.settings.fps
   const words: string[] = []
-  for (const clip of clipsOnTrack(project, track.id)) {
+  const onTrack = clipsOnTrack(project, track.id)
+  const ends = captionEnds(onTrack)
+  for (const [i, whole] of onTrack.entries()) {
+    // Only the words a route captions (captions/timeline.ts `captionEnds`): an anchored tail under the next clip adds none.
+    const clip = captionedPart(whole, ends[i])
+    if (clip !== whole && !(clip.duration > 0)) continue
     const transcript = project.transcripts[clip.assetId]
     if (!transcript) continue
     const clipStartMs = framesToSeconds(clip.inPoint, fps) * 1000

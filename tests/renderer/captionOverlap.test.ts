@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildTimelineCaptions, captionedPart, captionEnds, captionSourceClip } from '@shared/captions/timeline'
 import { resolveStyle, type StyleOverrides } from '@shared/captions/style'
-import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
+import { buildCaptionLayers, captionWords } from '@shared/graphics/fromTimeline'
 import { captionThirds } from '@shared/reframe/freeSpace'
 import { anchorTransition, DEFAULT_COLOR, DEFAULT_TRANSFORM, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { segmentIntoSentences } from '@shared/transcript'
@@ -17,7 +17,7 @@ import { madeUpWords } from './captionLooksProjects'
  * `captionAt`) and Smart placement's thirds (`captionThirds`). With no
  * overlap every route draws what it drew before: tests/renderer/
  * captionLooksPlain.test.ts holds that against the old code's own output.
- * The rendered frames are tests/integration/captionOverlap.int.test.ts.
+ * The rendered frames are tests/integration/clipTransitions.int.test.ts.
  *
  * One made-up file: 43 words, 300 ms apart from 200 ms. Clip A shows its
  * first 4 s from frame 0; clip B its 7 s to 11 s from frame 120. The Clip it
@@ -85,6 +85,69 @@ describe('the rule (captionEnds)', () => {
     expect(captionEnds([A, B, apart])).toEqual([CUT, CUT + 120, 450])
     expect(captionEnds([])).toEqual([])
     for (const c of [A, B, apart]) expect(captionedPart(c, c.start + c.duration)).toBe(c)
+  })
+
+  it('only the CAPTION track counts: a picture on the track above, starting mid-talk, changes no route', () => {
+    // The commonest overlap in an edit is not a transition: a sticker, title or photo on V2 over the talk on V1.
+    // A rule that looked at every track would end the talk's line where that picture begins.
+    const photo: MediaAsset = { id: 'p', path: '/media/p.jpg', name: 'p.jpg', kind: 'image', durationFrames: 300, width: 1080, height: 1920, fps: null, hasVideo: true, hasAudio: false, size: 1 }
+    const upper: Clip = { ...clip('U', 60, 0, 120), assetId: 'p', trackId: 'v2' }
+    const withUpper = (p: Project): Project => ({ ...p, assets: [...p.assets, photo], clips: [...p.clips, upper] })
+    for (const looks of [undefined, 'smart2'] as const) {
+      for (const base of [butted(looks), blended(looks)]) {
+        const over = withUpper(base)
+        expect(buildTimelineCaptions(over, style(over), CANVAS)).toBe(buildTimelineCaptions(base, style(base), CANVAS))
+        expect(buildCaptionLayers(over, CANVAS)).toEqual(buildCaptionLayers(base, CANVAS))
+        expect(captionThirds(over, style(over), CANVAS)).toEqual(captionThirds(base, style(base), CANVAS))
+        for (let frame = 0; frame < CUT + 120; frame++) {
+          const source = captionSourceClip(over, frame)
+          expect(source?.id, `frame ${frame}`).toBe(captionSourceClip(base, frame)?.id)
+          if (source) expect(captionAt(over, source, frame, style(over))).toEqual(captionAt(base, source, frame, style(base)))
+        }
+      }
+    }
+  })
+
+  it('three clips of two files, two overlaps: the short middle clip is cut at its end and nothing else moves', () => {
+    // A (file a) → B (file b, 60 frames) → C (file a), a dissolve anchored at each join.
+    const fileB: MediaAsset = { ...asset, id: 'b', path: '/media/b.mp4', name: 'b.mp4' }
+    const A3 = clip('A', 0, 0, CUT)
+    const B3: Clip = { ...clip('B', CUT, 30, 60), assetId: 'b' }
+    const C3 = clip('C', CUT + 60, 300, 90)
+    const base = project([A3, B3, C3])
+    const two: Project = { ...base, assets: [asset, fileB], transcripts: { ...base.transcripts, b: { ...base.transcripts.a, assetId: 'b' } } }
+    const p = anchorTransition(anchorTransition(two, 'B', 'dissolve', BLEND), 'C', 'dissolve', BLEND)
+    const byId = (id: string): Clip => p.clips.find((c) => c.id === id)!
+    expect([byId('A').duration, byId('B').start, byId('B').duration, byId('C').start]).toEqual([CUT + BLEND, CUT, 60 + BLEND, CUT + 60])
+    expect(captionEnds([byId('A'), byId('B'), byId('C')])).toEqual([CUT, CUT + 60, CUT + 150])
+    // The preview: A to the first cut, B to the second, C after it.
+    for (let frame = 0; frame < CUT + 150; frame++) {
+      expect(captionSourceClip(p, frame)?.id, `frame ${frame}`).toBe(frame < CUT ? 'A' : frame < CUT + 60 ? 'B' : 'C')
+    }
+    // The canvas: every layer of a clip inside its own stretch.
+    const layers = buildCaptionLayers(p, CANVAS)!.layers
+    for (const [id, from, to] of [['A', 0, CUT], ['B', CUT, CUT + 60], ['C', CUT + 60, CUT + 150]] as const) {
+      const own = layers.filter((l) => l.id.startsWith(`cap-${id}-`))
+      expect(own.length, id).toBeGreaterThan(0)
+      for (const l of own) {
+        expect(l.startFrame, l.id).toBeGreaterThanOrEqual(from)
+        expect(l.endFrame, l.id).toBeLessThanOrEqual(to)
+      }
+    }
+    // libass: the events are those of the three clips butted, unlengthened (the lengthened tails add none), each
+    // ending no later than it did butted: an outgoing clip's last line is held to its cut (butted, a word straddling
+    // the clip's end still runs past it, as it always has; the rule clamps it only in an overlap).
+    const lines = dialogue(buildTimelineCaptions(p, style(p), CANVAS)).map(times)
+    const butt = dialogue(buildTimelineCaptions(two, style(two), CANVAS)).map(times)
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.map((t) => t.start)).toEqual(butt.map((t) => t.start))
+    for (const [i, t] of lines.entries()) expect(t.end).toBeLessThanOrEqual(butt[i].end)
+    // (An incoming clip's word straddling its in point is still cued from that word's start, a little before the
+    // clip, at a butt join and at a blend alike: the routes differ there, the canvas clamping it to the clip's start.)
+  })
+
+  it('the words a route is chosen by (captionWords) are the captioned words: an anchored tail adds none', () => {
+    expect(captionWords(blended())).toBe(captionWords(butted()))
   })
 })
 

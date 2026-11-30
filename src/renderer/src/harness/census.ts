@@ -3104,9 +3104,9 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   /* and when it did not blend: no footage to spare, not a clip Clip it made, a gap */
   'link-best-clips-clipped-transitions-skips': async (env) =>
     clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [], blendLines(['no-footage', 'not-ours', 'apart'])),
-  /* the last two: a blend already there, no picture */
+  /* the last three: a blend already there, no picture, a clip before with a speed ramp */
   'link-best-clips-clipped-transitions-more': async (env) =>
-    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [], blendLines(['already', 'no-picture'])),
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [], blendLines(['already', 'no-picture', 'ramped'])),
   /* three cards clipped, the music step's lines when it laid the song: laid, laid again, left as you changed it */
   'link-best-clips-clipped-music': async (env) => clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], musicLines(['laid', 'again', 'changed'])),
   /* and when it did not: the project's own music, no room for a track, a song that could not be read */

@@ -69,6 +69,8 @@ describe('the transitions step (joinCard)', () => {
     const b = out.project.clips.find((c) => c.id === 'b')!
     expect(b.transitionIn).toEqual({ id: CARD_TRANSITION_ID, durationFrames: 10 })
     expect(b.start).toBe(300)
+    expect(b.inPoint).toBe(900)
+    expect(b.duration).toBe(300)
     expect(a.start).toBe(0)
     expect(a.duration).toBe(310)
     expect(a.inPoint).toBe(300)
@@ -108,6 +110,24 @@ describe('the transitions step (joinCard)', () => {
     expect(joinCard(fast(1800 - 619), { clipId: 'b', placed: ['a', 'b'] }).kind).toBe('no-footage')
     expect(hasHeadroom(clip({ id: 'x', inPoint: 0, duration: 100, speed: 2 }), { durationFrames: 220 }, 10)).toBe(true)
     expect(hasHeadroom(clip({ id: 'x', inPoint: 0, duration: 100, speed: 2 }), { durationFrames: 219 }, 10)).toBe(false)
+  })
+
+  it('and at half speed: 300 frames eat 150 of footage, 310 eat 155, so the last 5 frames of the file are enough', () => {
+    const slow = (inPoint: number): Project =>
+      project([clip({ id: 'a', start: 0, inPoint, duration: 300, speed: 0.5 }), clip({ id: 'b', start: 300, inPoint: 0, duration: 300 })])
+    expect(joinCard(slow(1800 - 155), { clipId: 'b', placed: ['a', 'b'] }).kind).toBe('joined')
+    expect(joinCard(slow(1800 - 154), { clipId: 'b', placed: ['a', 'b'] }).kind).toBe('no-footage')
+  })
+
+  it('a clip before with a speed ramp is never lengthened (it would be re-timed all through); a hold is', () => {
+    // Footage to spare either way: 300 of 1800 frames from 300.
+    const ramped = project([clip({ id: 'a', start: 0, inPoint: 300, duration: 300, ramp: { from: 1, to: 0.3 } }), clip({ id: 'b', start: 300, inPoint: 900, duration: 300 })])
+    const out = joinCard(ramped, { clipId: 'b', placed: ['a', 'b'] })
+    expect(out.kind).toBe<TransitionOutcome>('ramped')
+    expect(out.project).toBe(ramped)
+    expect(transitionsStepLine('ramped')).toEqual({ state: 'skipped', text: STEP_TEXT.transitionsRamped })
+    const held = project([clip({ id: 'a', start: 0, inPoint: 300, duration: 300, hold: true }), clip({ id: 'b', start: 300, inPoint: 900, duration: 300 })])
+    expect(joinCard(held, { clipId: 'b', placed: ['a', 'b'] }).kind).toBe('joined')
   })
 
   it('the first clip of a project has nothing before it to join', () => {
@@ -172,7 +192,7 @@ describe('the transitions step’s record and lines', () => {
   })
 
   it('every outcome has its own plain line, none of them a word the owner should not see', () => {
-    const outcomes: TransitionOutcome[] = ['joined', 'first', 'not-ours', 'apart', 'no-footage', 'already', 'no-picture', 'nothing']
+    const outcomes: TransitionOutcome[] = ['joined', 'first', 'not-ours', 'apart', 'no-footage', 'ramped', 'already', 'no-picture', 'nothing']
     const lines = outcomes.map(transitionsStepLine)
     expect(lines[0]).toEqual({ state: 'done', text: STEP_TEXT.transitionsJoined })
     expect(lines.slice(1).every((l) => l.state === 'skipped')).toBe(true)

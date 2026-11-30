@@ -84,8 +84,8 @@ import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { runRange } from '@shared/ingest/wordRun'
 import { HARNESS_LINKS, harnessHelper, harnessIngests, harnessListen, harnessTranscribe } from './bridge'
 
-/** The expectations when every step runs: 60 until the clip maker's lane 4, piece 2 added 11 (step 10's line, 10b's eight, 12's two). */
-export const CHECKED = 71
+/** The expectations when every step runs: 60 until the clip maker's lane 4, piece 2 added 12 (step 10's line, 10b's nine, 12's two). */
+export const CHECKED = 72
 
 export interface TileFileReport {
   ok: boolean
@@ -354,6 +354,14 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     editor().undo()
     const undone = editor().project.clips.find((c) => c.id === second.clipId)
     expect(!!undone && !undone.transitionIn, 'one undo did not take the blend off, or took the clip with it')
+    // The undo is the clips as they were before the blend: so NOTHING MOVED is a fact here. The incoming clip sat
+    // where it sits now (a ripple would have pulled it earlier by the blend), and the outgoing clip was the blend
+    // shorter (a ripple leaves its length and moves the next clip instead).
+    const undoneOutgoing = editor().project.clips.find((c) => c.id === firstRecord?.clipId)
+    expect(
+      !!undone && !!incoming && !!outgoing && !!undoneOutgoing && undone.start === incoming.start && undone.inPoint === incoming.inPoint && undoneOutgoing.start === outgoing.start && undoneOutgoing.duration === outgoing.duration - blend,
+      `before the blend the clips were ${undoneOutgoing?.start}+${undoneOutgoing?.duration} and ${undone?.start}; after it ${outgoing?.start}+${outgoing?.duration} and ${incoming?.start}: something moved`
+    )
     editor().redo()
     expect(editor().project.clips.find((c) => c.id === second.clipId)?.transitionIn?.id === CARD_TRANSITION_ID, 'the redo did not put the blend back')
     steps.push(`10b. Transitions On, a second card: blended over ${blend} frames, nothing moved`)

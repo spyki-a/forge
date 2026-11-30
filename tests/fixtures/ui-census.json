@@ -7040,7 +7040,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped-transitions-skips",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 350,
+    "line": 352,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The clip before is the owner's own edit: never lengthened."
   },
@@ -7050,7 +7050,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped-transitions-skips",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 352,
+    "line": 354,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "A gap (or an overlap) before the card's clip."
   },
@@ -7060,7 +7060,7 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped-transitions-more",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 354,
+    "line": 356,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The card's clip already came in with a transition."
   },
@@ -7070,9 +7070,19 @@
     "home": "foldclips",
     "needs": "link-best-clips-clipped-transitions-more",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 356,
+    "line": 358,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "A card of a sound file, or a clip before with no picture."
+  },
+  {
+    "label": "skipped: the clip before changes speed as it plays, so it stays a cut.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions-more",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 350,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The clip before has a speed ramp: a longer clip would be re-timed all through, so it is not lengthened."
   },
   {
     "label": "could not be blended.",
@@ -7080,7 +7090,7 @@
     "home": "foldclips",
     "needs": "file-best-clips-clipped",
     "file": "src/shared/bestclips/cardClip.ts",
-    "line": 357,
+    "line": 359,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The transitions step itself failed (its reason is never shown): on a file card's record in the census."
   },
