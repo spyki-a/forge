@@ -14,6 +14,7 @@ import { voiceOverArgs } from '@shared/render/voiceover'
 import { PRESETS, defaultParams } from '@shared/presets'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { layMusic, musicClips } from '@shared/bestclips/music'
+import { joinCard } from '@shared/bestclips/transitions'
 import { graphicExitKeys } from '@shared/graphics/frame'
 import { HELPER_PYTHON, SIDECAR_DIR as SIDECAR } from './integration/venv'
 import { FFMPEG } from './integration/output'
@@ -206,6 +207,23 @@ function songUnderCard(): Project {
     clips: [clip({ id: 'card', duration: 300 })]
   })
   return layMusic(p, { asset: p.assets[1], placed: ['card'], newId: (() => { let n = 0; return () => `song-${++n}` })() }).project
+}
+
+/**
+ * The clip maker's dissolve (lane 4, piece 2, bestclips/transitions.ts
+ * `joinCard`): two cards' clips of one file, butted, the built-in dissolve
+ * anchored at the join — the first clip lengthened under the second, the
+ * second's alpha `fade` (registry.ts, 2011), its sound crossing the first's
+ * by the overlap's derived qsin afades. No xfade (TOO_NEW). clipTransitions.int
+ * is the render, in Windows CI.
+ */
+const CARDS_BLENDED = 'the clip maker’s dissolve between two cards’ clips of one file, anchored at the join'
+
+function cardsBlended(): Project {
+  const p = project({ clips: [clip({ id: 'a', start: 0, inPoint: 0, duration: 60 }), clip({ id: 'b', start: 60, inPoint: 150, duration: 60 })] })
+  const out = joinCard(p, { clipId: 'b', placed: ['a', 'b'] })
+  if (out.kind !== 'joined') throw new Error(`the blend was not laid: ${out.kind}`)
+  return out.project
 }
 
 /**
@@ -410,6 +428,10 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
     project: songUnderCard()
   },
   {
+    name: CARDS_BLENDED,
+    project: cardsBlended()
+  },
+  {
     // Every other shape delays one clip at most (b at 60); this one delays
     // two, at different offsets and on different tracks.
     name: SEVERAL,
@@ -597,6 +619,19 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
     expect(fades).toHaveLength(6)
     for (const f of fades) expect(f).toContain('curve=qsin')
     expect(graph).not.toMatch(/\baloop\b/)
+  })
+
+  it('reaches the clip maker’s dissolve: the second clip fades in over the first, their sounds crossing, so the scan above is not of a graph without it', () => {
+    const shape = SHAPES.find((s) => s.name === CARDS_BLENDED)!
+    expect(shape.project.clips.find((c) => c.id === 'b')?.transitionIn).toEqual({ id: 'dissolve', durationFrames: 10 })
+    const graph = graphOf(shape.project)
+    expect(graph).toMatch(/fade=t=in:st=0:d=[\d.]+:alpha=1/)
+    // The overlap's sound: an out on the first clip and an in on the second, both equal-power.
+    const fades = [...graph.matchAll(/afade=t=(in|out)[^,;[\]]*/g)].map((m) => m[0])
+    expect(fades.filter((f) => f.startsWith('afade=t=out'))).toHaveLength(1)
+    expect(fades.filter((f) => f.startsWith('afade=t=in'))).toHaveLength(1)
+    for (const f of fades) expect(f).toContain('curve=qsin')
+    expect(graph).not.toMatch(/\bxfade\b/)
   })
 
   it('reaches a delayed clip, and every delay in every shape is in samples', () => {

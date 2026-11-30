@@ -19,7 +19,8 @@ import { TRAY_MIN, TRAY_RAIL } from '@shared/curveTray'
 import { FOLDOUT_MIN, FOLDOUT_START, type FoldoutTab } from '@shared/foldout'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { runFromRows } from '@shared/ingest/wordRun'
-import { cardKey, musicStepLine, newCardRecord, STEP_TEXT, withStep, type CardStepState } from '@shared/bestclips/cardClip'
+import { cardKey, musicStepLine, newCardRecord, STEP_TEXT, transitionsStepLine, withStep, type CardStepState } from '@shared/bestclips/cardClip'
+import type { TransitionOutcome } from '@shared/bestclips/transitions'
 import { MUSIC_OFF, type MusicOutcome, type MusicSong } from '@shared/bestclips/music'
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
 import type { Transcript } from '@shared/transcript'
@@ -1376,11 +1377,17 @@ async function fileWordsId(): Promise<string> {
 /**
  * The talk's three cards each clipped, their records filled in as
  * 'link-best-clips-clipped' fills one, with step 4 reading `lines` in turn
- * (the captions choice's lines, the clip maker's lane 3) and the music step
- * `music`'s lines in turn (lane 4; Off when not given). Each record's clip is
+ * (the captions choice's lines, the clip maker's lane 3), the music step
+ * `music`'s lines in turn (lane 4; Off when not given) and the transitions
+ * step `blends`' (lane 4, piece 2; Off when not given). Each record's clip is
  * a real clip on the timeline: a record whose clip is not there is not shown.
  */
-async function clippedWithCaptionLines(env: Env, lines: readonly string[], music: readonly { state: CardStepState; text: string }[] = []): Promise<Built> {
+async function clippedWithCaptionLines(
+  env: Env,
+  lines: readonly string[],
+  music: readonly { state: CardStepState; text: string }[] = [],
+  blends: readonly { state: CardStepState; text: string }[] = []
+): Promise<Built> {
   const { video } = await media(env)
   await linkWords()
   await editor().analyseBestClips()
@@ -1397,6 +1404,8 @@ async function clippedWithCaptionLines(env: Env, lines: readonly string[], music
     record = withStep(record, 'graphics', 'done', STEP_TEXT.graphicsNone)
     const tune = music[i] ?? { state: 'skipped', text: STEP_TEXT.musicOff }
     record = withStep(record, 'music', tune.state, tune.text)
+    const blend = blends[i] ?? { state: 'skipped', text: STEP_TEXT.transitionsOff }
+    record = withStep(record, 'transitions', blend.state, blend.text)
     records[record.key] = record
   })
   useEditor.setState({ bestClipsClipped: records })
@@ -1412,6 +1421,9 @@ const CENSUS_SONG: MusicSong = { path: '/harness/census/MMWW MMWW WEDDING MEDLEY
 
 /** The music step's lines for these outcomes, as the step writes them. */
 const musicLines = (outcomes: readonly MusicOutcome[]): { state: CardStepState; text: string }[] => outcomes.map((o) => musicStepLine(o))
+
+/** The transitions step's lines for these outcomes, as the step writes them (the clip maker's lane 4, piece 2). */
+const blendLines = (outcomes: readonly TransitionOutcome[]): { state: CardStepState; text: string }[] => outcomes.map((o) => transitionsStepLine(o))
 
 /** The twelve-row talk's transcript, fetched. */
 async function linkWords(): Promise<Transcript> {
@@ -3055,6 +3067,46 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: source.linkKey, targetMs: s.bestClips.targetMs, picks: 3, transcript } } }))
     return {}
   },
+  /*
+   * Best clips' Transitions (the clip maker's lane 4, piece 2), on the owner's
+   * own video (on a link it is greyed, reading Off: every link state shows
+   * that): its list unfolded, Off chosen (each recipe sets the choice: session
+   * state a check may leave); the chip On, folded (its lit reading); and the
+   * list open while Analyse runs (the row at its most lines with a file).
+   */
+  'file-best-transitions': async () => {
+    await fileChosen()
+    useEditor.setState({ bestClipsTransitions: false })
+    editor().setFoldDownOpen('best-transitions')
+    return {}
+  },
+  'file-best-transitions-on': async () => {
+    await fileChosen()
+    useEditor.setState({ bestClipsTransitions: true })
+    return {}
+  },
+  'file-best-transitions-running': async () => {
+    await fileWordsId()
+    const source = urlSourceFor(editor())
+    if (!source?.file || !source.transcript) throw new Error('census: the file has no words to analyse')
+    useEditor.setState({ bestClipsTransitions: true, bestClipsMusic: { song: CENSUS_SONG, known: CENSUS_SONG }, bestClipsMusicRefused: false })
+    editor().setFoldDownOpen('best-transitions')
+    const transcript = source.transcript
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: source.linkKey, targetMs: s.bestClips.targetMs, picks: 3, transcript } } }))
+    return {}
+  },
+  /* three cards clipped, the transitions step's lines: blended, the first clip, a link's */
+  'link-best-clips-clipped-transitions': async (env) =>
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [], [
+      ...blendLines(['joined', 'first']),
+      { state: 'skipped', text: STEP_TEXT.transitionsLink }
+    ]),
+  /* and when it did not blend: no footage to spare, not a clip Clip it made, a gap */
+  'link-best-clips-clipped-transitions-skips': async (env) =>
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [], blendLines(['no-footage', 'not-ours', 'apart'])),
+  /* the last two: a blend already there, no picture */
+  'link-best-clips-clipped-transitions-more': async (env) =>
+    clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], [], blendLines(['already', 'no-picture'])),
   /* three cards clipped, the music step's lines when it laid the song: laid, laid again, left as you changed it */
   'link-best-clips-clipped-music': async (env) => clippedWithCaptionLines(env, [STEP_TEXT.captionsOn, STEP_TEXT.captionsOn, STEP_TEXT.captionsOn], musicLines(['laid', 'again', 'changed'])),
   /* and when it did not: the project's own music, no room for a track, a song that could not be read */
@@ -3143,8 +3195,9 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     record = withStep(record, 'reframe', 'skipped', STEP_TEXT.reframeNoHelper)
     record = withStep(record, 'captions', 'done', STEP_TEXT.captionsOn)
     record = withStep(record, 'graphics', 'done', STEP_TEXT.graphicsNone)
-    // Music Off at the press (the clip maker's lane 4): the step's line for that.
+    // Music Off at the press (the clip maker's lane 4): the step's line for that; and the transitions step on a link's card (piece 2).
     record = withStep(record, 'music', 'skipped', STEP_TEXT.musicOff)
+    record = withStep(record, 'transitions', 'skipped', STEP_TEXT.transitionsOff)
     useEditor.setState({ bestClipsClipped: { [record.key]: record } })
     return {}
   },
@@ -3374,8 +3427,9 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     record = withStep(record, 'reframe', 'skipped', STEP_TEXT.reframeNoHelper)
     record = withStep(record, 'captions', 'done', STEP_TEXT.captionsOn)
     record = withStep(record, 'graphics', 'done', STEP_TEXT.graphicsNone)
-    // The music step's line when the step itself threw (lane 4): the plainest failure, on a file's card.
+    // The music step's line when the step itself threw (lane 4): the plainest failure, on a file's card; the transitions step's too (piece 2).
     record = withStep(record, 'music', 'failed', STEP_TEXT.musicFailed)
+    record = withStep(record, 'transitions', 'failed', STEP_TEXT.transitionsFailed)
     useEditor.setState({ bestClipsClipped: { [record.key]: record } })
     return {}
   },

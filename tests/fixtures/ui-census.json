@@ -6397,7 +6397,8 @@
     "file": "src/renderer/src/components/tools/BestClips.tsx",
     "line": 310,
     "newHome": "Shelf tile URL, Best clips’ row of choices",
-    "note": "The chip folded with nothing chosen: \"Music · Off\", UNLIT (an on / off chip is lit only when on). Its own recipe sets Off, since the choice is session state a check may have left."
+    "note": "The chip folded with nothing chosen: \"Music · Off\", UNLIT (an on / off chip is lit only when on). Its own recipe sets Off, since the choice is session state a check may have left. Count 2 since the clip maker's lane 4, piece 2: on a link the Transitions chip beside it is greyed and reads Off too.",
+    "count": 2
   },
   {
     "label": "A song of yours under the clips Clip it makes, softer while anyone speaks",
@@ -6424,11 +6425,11 @@
     "match": "text",
     "home": "url",
     "needs": "link-best-music",
-    "count": 2,
+    "count": 3,
     "file": "src/renderer/src/components/tools/BestClips.tsx",
     "line": 310,
     "newHome": "Shelf tile URL, Best clips’ row of choices",
-    "note": "Count 2: the chip's value and the list's chosen choice, unfolded."
+    "note": "Count 3: the chip's value and the list's chosen choice, unfolded, and (since lane 4, piece 2) the greyed Transitions chip beside it, which reads Off on a link."
   },
   {
     "label": "No song: Clip it leaves the sound as it is",
@@ -6480,6 +6481,97 @@
     "line": 315,
     "newHome": "Shelf tile URL, Best clips’ row of choices",
     "note": "The refusal under the music list: a file with no sound in it (a video, a silent or unreadable file); the song chosen before is kept."
+  },
+  {
+    "label": "Transitions",
+    "match": "text",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 326,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The transitions chip (the clip maker's lane 4, piece 2), after Music and before Analyse. On a link it is greyed and reads Off. Count 1 reasoned from the code: no other whole \"Transitions\" text in the URL tile (Beat sync's and the Library's are other homes; the list's group name is an attribute, rowed below)."
+  },
+  {
+    "label": "For your own videos: a clip from a link is one shot, so it needs no blend",
+    "match": "title",
+    "home": "url",
+    "needs": "link-transcript",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 328,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The transitions chip's tooltip on a link, where it is greyed: the reason."
+  },
+  {
+    "label": "A short blend between the clips Clip it places from your own video, one after another",
+    "match": "title",
+    "home": "url",
+    "needs": "file-source",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 327,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The transitions chip's tooltip for the owner's own video, where it is live."
+  },
+  {
+    "label": "Transitions",
+    "match": "aria-label",
+    "home": "url",
+    "needs": "file-best-transitions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 326,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The unfolded transitions list's group name (foldDownChoices' aria-label); only the owner's own video can unfold it."
+  },
+  {
+    "label": "Off",
+    "match": "text",
+    "home": "url",
+    "needs": "file-best-transitions",
+    "count": 3,
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 329,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Count 3: \"Music · Off\", \"Transitions · Off\" (the chip, unlit) and the transitions list's chosen Off, unfolded."
+  },
+  {
+    "label": "Clip it puts each clip straight after the one before",
+    "match": "title",
+    "home": "url",
+    "needs": "file-best-transitions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 330,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "Off's tooltip in the transitions list."
+  },
+  {
+    "label": "On",
+    "match": "text",
+    "home": "url",
+    "needs": "file-best-transitions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 331,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The transitions list's On, unfolded and not chosen."
+  },
+  {
+    "label": "Clip it blends each clip into the one before, when that clip has the video to spare",
+    "match": "title",
+    "home": "url",
+    "needs": "file-best-transitions",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 332,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "On's tooltip in the transitions list."
+  },
+  {
+    "label": "On",
+    "match": "text",
+    "home": "url",
+    "needs": "file-best-transitions-on",
+    "file": "src/renderer/src/components/tools/BestClips.tsx",
+    "line": 331,
+    "newHome": "Shelf tile URL, Best clips’ row of choices",
+    "note": "The chip folded with On chosen: \"Transitions · On\", LIT."
   },
   {
     "label": "Clip it",
@@ -6881,6 +6973,116 @@
     "line": 330,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The music step itself failed (its reason is never shown): on a file card's record in the census."
+  },
+  {
+    "label": "Transitions",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 277,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The record's transitions step (the clip maker's lane 4, piece 2), after Music."
+  },
+  {
+    "label": "skipped: Transitions is off.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 340,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The transitions step when Transitions was Off at the press: nothing touched."
+  },
+  {
+    "label": "blends into the clip before it.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 344,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The dissolve anchored at the join with the card clip before."
+  },
+  {
+    "label": "skipped: there is no clip before this one to blend from yet.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 346,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The first clip of the project: nothing before it to join."
+  },
+  {
+    "label": "skipped: a clip from a link is one shot, so it needs none.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 342,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "A link's card with Transitions set On: it counts as Off."
+  },
+  {
+    "label": "skipped: the clip before has no more of its video to blend with, so it stays a cut.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions-skips",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 348,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Too little footage past the clip before's end for the whole blend."
+  },
+  {
+    "label": "skipped: the clip before is not one Clip it made, so the cut is left as it is.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions-skips",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 350,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The clip before is the owner's own edit: never lengthened."
+  },
+  {
+    "label": "skipped: the clip before does not end where this one starts, so nothing is blended.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions-skips",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 352,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "A gap (or an overlap) before the card's clip."
+  },
+  {
+    "label": "skipped: this cut already has a transition, left as it is.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions-more",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 354,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The card's clip already came in with a transition."
+  },
+  {
+    "label": "skipped: a sound has no picture to blend.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped-transitions-more",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 356,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "A card of a sound file, or a clip before with no picture."
+  },
+  {
+    "label": "could not be blended.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "file-best-clips-clipped",
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 357,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The transitions step itself failed (its reason is never shown): on a file card's record in the census."
   },
   {
     "label": "Duration",

@@ -1,7 +1,7 @@
 import { exportFrameAt } from './keys'
 import { facesOnFrame, nearestSample, shotSpans, sourceMsAt, subjectTrackOf, type ShotSpan } from './frameMap'
 import type { SubjectTrack, UnitRect } from './types'
-import { captionTrack } from '../captions/timeline'
+import { captionEnds, captionTrack } from '../captions/timeline'
 import type { CaptionStyle } from '../captions/style'
 import { assetById, clipsOnTrack, type Clip, type MediaAsset, type Project } from '../timeline'
 
@@ -267,9 +267,14 @@ export function captionThirds(project: Project, style: Pick<CaptionStyle, 'posit
   const track = captionTrack(project)
   if (!track) return []
   const out: CaptionThird[] = []
-  for (const clip of clipsOnTrack(project, track.id)) {
+  const onTrack = clipsOnTrack(project, track.id)
+  const ends = captionEnds(onTrack)
+  for (const [i, clip] of onTrack.entries()) {
     if (!(clip.duration > 0)) continue
-    const whole: CaptionThird = { startFrame: clip.start, endFrame: clip.start + clip.duration, third: own }
+    // In an overlap the incoming clip owns the captions (captions/timeline.ts `captionEnds`), and so the third there.
+    const end = ends[i]
+    if (end <= clip.start) continue
+    const whole: CaptionThird = { startFrame: clip.start, endFrame: end, third: own }
     const asset = assetById(project, clip.assetId)
     const subject = asset ? subjectTrackOf(project, clip, asset) : null
     const spans = asset && subject ? shotSpans(project, clip, subject, canvas) : []
@@ -278,10 +283,11 @@ export function captionThirds(project: Project, style: Pick<CaptionStyle, 'posit
       continue
     }
     for (const span of spans) {
+      if (clip.start + span.from >= end) continue
       const samples = spanSamples(project, clip, asset, canvas, subject, span)
       out.push({
         startFrame: clip.start + span.from,
-        endFrame: clip.start + span.to,
+        endFrame: Math.min(clip.start + span.to, end),
         third: samples.length === 0 ? own : chooseThird(shotOverlap(samples), own)
       })
     }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job } from '@shared/types'
 import type { IngestRequest } from '@shared/ingest/args'
 import { runFromRows } from '@shared/ingest/wordRun'
-import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { BestClipCard } from '@shared/bestclips/run'
 import { STEP_TEXT, stepOf, type CardClipRecord } from '@shared/bestclips/cardClip'
 import { CHOOSE_NO_SOUND, CHOOSE_NOT_A_PICTURE, fileOfSourceKey, fileRunStretch, fileSourceKey } from '@shared/tileSource'
@@ -641,5 +641,69 @@ describe('Music under a card of your own file (the clip maker’s lane 4, piece 
     const card = p.clips.find((c) => c.id === record.clipId)!
     expect(p.tracks.find((t) => t.id === card.trackId)?.kind).toBe('video')
     expect(musicClips(p).length).toBeGreaterThan(0)
+  })
+})
+
+describe('Transitions between cards of your own video (the clip maker’s lane 4, piece 2)', () => {
+  const recordOf = (card: BestClipCard): CardClipRecord => Object.values(state().bestClipsClipped).find((r) => r.windowId === card.windowId)!
+  const ended = (card: BestClipCard): boolean => ['done', 'skipped', 'failed'].includes(stepOf(recordOf(card), 'transitions')?.state ?? '')
+
+  async function twoCards(on: boolean): Promise<{ first: CardClipRecord; second: CardClipRecord }> {
+    await chosenWithWords()
+    await state().analyseBestClips()
+    const cards = state().bestClips.last!.result.cards
+    state().setBestClipsTransitions(on)
+    await state().clipItFromCard(cards[0])
+    await until('the first card’s transitions step to end', () => ended(cards[0]))
+    await state().clipItFromCard(cards[1])
+    await until('the second card’s transitions step to end', () => ended(cards[1]))
+    return { first: recordOf(cards[0]), second: recordOf(cards[1]) }
+  }
+
+  it('On: the second card’s clip blends into the first’s — the first plays a third of a second longer, nothing moves, nothing gets longer, one undo step', async () => {
+    const { first, second } = await twoCards(true)
+    expect(first.transitionsChoice).toBe(true)
+    expect(stepOf(first, 'transitions')).toMatchObject({ state: 'skipped', text: STEP_TEXT.transitionsFirst })
+    expect(stepOf(second, 'transitions')).toMatchObject({ state: 'done', text: STEP_TEXT.transitionsJoined })
+    const p = state().project
+    const a = p.clips.find((c) => c.id === first.clipId)!
+    const b = p.clips.find((c) => c.id === second.clipId)!
+    expect(b.transitionIn).toEqual({ id: 'dissolve', durationFrames: 10 })
+    // One undo step of its own: one undo takes the blend away and nothing else — the first clip back to its words'
+    // length, the second still placed where it was.
+    const end = projectDuration(p)
+    state().undo()
+    const back = state().project
+    const a0 = back.clips.find((c) => c.id === first.clipId)!
+    const b0 = back.clips.find((c) => c.id === second.clipId)!
+    expect(b0).toBeDefined()
+    expect(b0.transitionIn).toBeUndefined()
+    expect(a.duration - a0.duration).toBe(10)
+    expect(b0.start).toBe(b.start)
+    expect(a0.start + a0.duration).toBe(b.start)
+    expect(projectDuration(back)).toBe(end)
+  })
+
+  it('Off (as it starts): each card says so, and the join stays a cut', async () => {
+    expect(state().bestClipsTransitions).toBe(false)
+    const { first, second } = await twoCards(false)
+    for (const r of [first, second]) expect(stepOf(r, 'transitions')).toMatchObject({ state: 'skipped', text: STEP_TEXT.transitionsOff })
+    expect(state().project.clips.some((c) => c.transitionIn)).toBe(false)
+  })
+
+  it('the choice is session state: no undo step, not dirty, never in the project, and New Project and Open leave it as it is', async () => {
+    const depth = state().past.length
+    const dirty = state().dirty
+    const project = state().project
+    state().setBestClipsTransitions(true)
+    expect(state().bestClipsTransitions).toBe(true)
+    expect(state().past.length).toBe(depth)
+    expect(state().dirty).toBe(dirty)
+    expect(state().project).toBe(project)
+    expect(JSON.stringify(state().project)).not.toContain('bestClipsTransitions')
+    state().newProject()
+    expect(state().bestClipsTransitions).toBe(true)
+    state().loadProject(empty16x9(), '/projects/b.forge', [])
+    expect(state().bestClipsTransitions).toBe(true)
   })
 })

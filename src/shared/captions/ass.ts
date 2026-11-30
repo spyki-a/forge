@@ -24,6 +24,13 @@ export interface AssOptions {
   /** Drop cues outside this window (clip bounds in source time). */
   rangeMs?: { startMs: number; endMs: number }
   /**
+   * Source ms no cue may last past: where the next clip on the caption track
+   * begins over this one (captions/timeline.ts `captionEnds`, the incoming
+   * clip owns an overlap). A line cut there ends there. Absent: a cue holds
+   * to the next word's start as it always did.
+   */
+  untilMs?: number
+  /**
    * Smart placement (docs/CLIPS.md §5.4): the third a line takes, asked once
    * per line with the SOURCE ms of its first word in `rangeMs` (§5.2 rule 4:
    * the shot where it starts). Null, or the style's own third, leaves the
@@ -213,7 +220,8 @@ export function buildAss(segments: Segment[], words: Word[], options: AssOptions
       const startMs = active.startMs - offset
       // Hold the last word of a group until the next begins, so the line does
       // not flicker out between words.
-      const endMs = (group[i + 1]?.startMs ?? active.endMs) - offset
+      const held = (group[i + 1]?.startMs ?? active.endMs) - offset
+      const endMs = options.untilMs === undefined ? held : Math.min(held, options.untilMs - offset)
 
       if (!shown(active)) continue
       if (endMs <= 0 || endMs <= startMs) continue

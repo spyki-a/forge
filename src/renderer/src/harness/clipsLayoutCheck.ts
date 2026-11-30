@@ -15,19 +15,20 @@
  *   past the tile's right edge, and the Shelf's panel does not scroll
  *   sideways. Shown whenever the URL tile is open; the session puts a link in
  *   the box to see Best clips' parts in it.
- * - ROW (lane 2; lane 3 added Captions, lane 4 Music): Best clips' row of
- *   choices in the URL tile — How many, Duration, Size, Captions, Music, then
- *   Analyse — each
+ * - ROW (lane 2; lane 3 added Captions, lane 4 Music and Transitions): Best
+ *   clips' row of choices in the URL tile — How many, Duration, Size,
+ *   Captions, Music, Transitions, then Analyse — each
  *   chip's width and the line it sits on (`lines`, how many lines the row
  *   wraps to), whether Analyse is the last thing on the last line, and, with
  *   a chip's list unfolded, whether the list sits under the whole row (below
  *   every chip and Analyse), in the flow. A chip wider than the row, Analyse
  *   not last, an open list not under the row, the Captions chip missing or
- *   not after Size, or the Music chip missing or not after Captions is a
- *   problem (membership and order of these, not the whole row: lane 4's
- *   later pieces and lane 5 add chips before Analyse). The Music chip is an on
- *   / off chip, counted like any other by its `[data-fold-down]` box's
- *   button, whatever it reads.
+ *   not after Size, the Music chip missing or not after Captions, or the
+ *   Transitions chip missing or not after Music is a problem (membership and
+ *   order of these, not the whole row: lane 5 may add chips before Analyse).
+ *   The Music and Transitions chips are on / off chips, counted like any
+ *   other by their `[data-fold-down]` box's button, whatever they read (and
+ *   greyed, as Transitions is for a link).
  * - TAB: the fold-out's Clips tab. Nothing in it reaches past the tab's right
  *   edge, the tab does not scroll sideways, no card title is cut, and every
  *   card is at least 15rem (240 px) wide, or as wide as the tab when the tab
@@ -35,18 +36,20 @@
  *
  * WHEN ALL IS WELL: `ok: true`, `problems: []`; `row.analyseLast` true, and
  * `row.listUnder` true or null (no list open); at the 240 px column (the row
- * 216 px wide) `row.lines` 3 to 5 (RECKONED from the classes, 11 px text
+ * 216 px wide) `row.lines` 4 to 6 (RECKONED from the classes, 11 px text
  * and px-2 chips, NOT measured: How many alone on line 1, since How many and
  * Duration together come to the row's width; Duration and Size on line 2;
  * then Captions, about 120 to 130 px reading "Captions · One look" or
  * "· Smart 2", and "Music · Off", about 85 px, come to about 205 to 215 px
- * with the gap, so they may share line 3 or not, by the caption choice: the
- * session reads `row.chips`' lines at One look and at Smart 2 and records
- * what it measures; a song's name cut to 14 characters (`chipName`) is about
- * 140 to 150 px, so Music then sits on a line of its own or with Analyse,
- * about 60 px, and Analyse may take a line alone, as with the spinner while
- * it runs). `lines` is not asserted: membership and order are (Music after
- * Captions, Analyse last) and that no chip passes the column; at a 280 px panel `perRow` 1,
+ * with the gap, so they may share line 3 or not, by the caption choice;
+ * "Transitions · Off" (its longest reading) is about 115 to 120 px, so it
+ * sits beside "Music · Off" or beside Analyse, about 60 px, but not beside a
+ * song's name cut to 14 characters (`chipName`, about 140 to 150 px), and
+ * Analyse may take a line alone, as with the spinner while it runs: the
+ * session reads `row.chips`' lines at One look and at Smart 2, with Music
+ * Off and with a song, and records what it measures). `lines` is not
+ * asserted: membership and order are (Music after Captions, Transitions
+ * after Music, Analyse last) and that no chip passes the column; at a 280 px panel `perRow` 1,
  * and at a panel of 520 px or more `perRow` 2 or more (when there are two or
  * more cards). A part that is not on screen is reported as null, and is a
  * problem only for the part the session asked to see (both, by default).
@@ -129,6 +132,8 @@ export function measureClipsLayout(want: { left?: boolean; tab?: boolean } = {})
     else if (at('best-captions') < at('best-size')) problems.push('row: the Captions chip is not after Size')
     if (at('best-music') < 0) problems.push('row: no Music chip')
     else if (at('best-music') < at('best-captions')) problems.push('row: the Music chip is not after Captions')
+    if (at('best-transitions') < 0) problems.push('row: no Transitions chip')
+    else if (at('best-transitions') < at('best-music')) problems.push('row: the Transitions chip is not after Music')
     if (!analyseLast) problems.push('row: Analyse is not the last thing on the row’s last line')
     if (listUnder === false) problems.push('row: an unfolded list is not under the whole row')
   } else if (wantLeft && section) problems.push('no Best clips row in the URL tile (a link in the box shows it)')

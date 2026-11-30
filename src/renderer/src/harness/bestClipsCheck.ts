@@ -99,10 +99,12 @@
  *     → the refusal line under the list, the song kept; Off → "Music · Off",
  *     unlit, the line gone; the song pressed in the list → back on, lit.
  *
- * Every Clip it case waits for the LAST step (`AFTER`'s last) before it reads
- * the card, and counts each step's undo steps on its own (`undoSteps`): the
- * music step none with Music Off (every case before lane 4's), one when it
- * lays the song.
+ * Every Clip it case waits for the LAST step (`AFTER`'s last: the
+ * transitions, lane 4's piece 2) before it reads the card, and counts each
+ * step's undo steps on its own (`undoSteps`): the music step none with Music
+ * Off (every case before lane 4's), one when it lays the song; the
+ * transitions step none (Off as the check leaves it, and a link's card
+ * counts as Off).
  *
  * WHEN ALL IS WELL: `ok: true` and every case `ok: true` — 30 cards cases
  * and 15 Clip it and row cases, 45 in all (BEST_CLIPS_CHECK_CASES); the
@@ -404,7 +406,7 @@ function graphicsLine(jobId: string): string {
   return graphicsResultText(placed, waiting)
 }
 
-/** The card's LAST step has ended on screen (the music, since lane 4), so every step's line and undo step is in. */
+/** The card's LAST step has ended on screen (the transitions, since lane 4's piece 2), so every step's line and undo step is in. */
 const ended = (windowId: string): boolean => ['done', 'skipped', 'failed'].includes(stepsOn(windowId)[AFTER[AFTER.length - 1]]?.state ?? '')
 
 function clipItButton(windowId: string): HTMLButtonElement | null {
@@ -460,8 +462,8 @@ function placeEdit(): void {
 
 const lastJob = (): { id: string; request: IngestRequest } | undefined => harnessIngests[harnessIngests.length - 1]
 
-/** The steps in the order they run after the download: the clip maker's lane 4 added the music, after graphics. */
-const AFTER: readonly CardStepName[] = ['reframe', 'captions', 'graphics', 'music']
+/** The steps in the order they run after the download: the clip maker's lane 4 added the music, after graphics, then the transitions. */
+const AFTER: readonly CardStepName[] = ['reframe', 'captions', 'graphics', 'music', 'transitions']
 
 /**
  * The undo stack's depth at the moment each of a card's steps ended, read on
@@ -484,13 +486,15 @@ function watchSteps(key: string): { at: Partial<Record<CardStepName, number>>; s
  * Each step's own undo steps: the landing exactly one; the follow one when it
  * landed a track and none when skipped; captions one exactly when the
  * project's captions changed; graphics none or one; the music none when Off
- * (the default) and one when it lays the song. A step never takes the clip
- * back (`clipLeft`).
+ * (the default) and one when it lays the song; the transitions none on every
+ * case here (Off by default, and a link's cards count as Off: lane 4, piece
+ * 2's file-card blend is tileFileCheck's step 10b). A step never takes the
+ * clip back (`clipLeft`).
  */
 function undoSteps(
   at: Partial<Record<CardStepName, number>>,
   depth: number,
-  want: { reframe: 0 | 1; captions: 0 | 1; music?: 0 | 1 },
+  want: { reframe: 0 | 1; captions: 0 | 1; music?: 0 | 1; transitions?: 0 | 1 },
   failures: string[]
 ): Record<string, number | null> {
   const order: CardStepName[] = ['download', ...AFTER]
@@ -511,6 +515,7 @@ function undoSteps(
   if (out.captions !== want.captions) failures.push(`captions made ${out.captions} undo steps, not ${want.captions}`)
   if (out.graphics !== null && out.graphics !== 0 && out.graphics !== 1) failures.push(`graphics made ${out.graphics} undo steps`)
   if (out.music !== (want.music ?? 0)) failures.push(`the music made ${out.music} undo steps, not ${want.music ?? 0}`)
+  if (out.transitions !== (want.transitions ?? 0)) failures.push(`the transitions made ${out.transitions} undo steps, not ${want.transitions ?? 0}`)
   return out
 }
 
@@ -1162,6 +1167,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     bestClipsCaptions: s.bestClipsCaptions,
     bestClipsMusic: s.bestClipsMusic,
     bestClipsMusicRefused: s.bestClipsMusicRefused,
+    bestClipsTransitions: s.bestClipsTransitions,
     bestClipsPicksText: s.bestClipsPicksText,
     bestClipsQuestion: s.bestClipsQuestion,
     bestClipsClipped: s.bestClipsClipped,
@@ -1206,7 +1212,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
     }
     editor().closeFoldout()
     editor().setIngest({ url: HARNESS_LINKS.talk, useRange: false, busy: false })
-    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsCaptions: ONE_LOOK, bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false, bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
+    useEditor.setState({ urlSource: null, tileFile: null, bestClips: initialBestClips(), bestClipsSize: '9:16', bestClipsCaptions: ONE_LOOK, bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false, bestClipsTransitions: false, bestClipsPicksText: null, bestClipsQuestion: null, bestClipsClipped: {} })
     const talk = async (): Promise<void> => {
       useEditor.setState({ urlSource: null, bestClips: initialBestClips() })
       await editor().getTranscript()
@@ -1232,6 +1238,7 @@ export async function runBestClipsCheck(): Promise<BestClipsCheckReport> {
       bestClipsCaptions: kept.bestClipsCaptions,
       bestClipsMusic: kept.bestClipsMusic,
       bestClipsMusicRefused: kept.bestClipsMusicRefused,
+      bestClipsTransitions: kept.bestClipsTransitions,
       bestClipsPicksText: kept.bestClipsPicksText,
       bestClipsQuestion: kept.bestClipsQuestion,
       bestClipsClipped: kept.bestClipsClipped,

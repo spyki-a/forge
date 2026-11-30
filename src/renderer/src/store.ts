@@ -322,6 +322,7 @@ import {
   graphicsResultText,
   musicStepLine,
   narrowerThan,
+  transitionsStepLine,
   newCardRecord,
   NOT_SAVED_NOTE,
   notLanded,
@@ -340,6 +341,7 @@ import {
   type CardStepState,
   type CardWorld
 } from '@shared/bestclips/cardClip'
+import { joinCard, transitionsApply } from '@shared/bestclips/transitions'
 import { bedSignature, layMusic, MUSIC_OFF, musicClips, songAsset, songUsable, type BedSignature, type CardMusic } from '@shared/bestclips/music'
 import { captionsHaveSubjects } from '@shared/captions/smart'
 import { isCaptionLooks, type CaptionLooks } from '@shared/captions/looks'
@@ -1395,6 +1397,16 @@ interface EditorState {
   setBestClipsMusicOn: (on: boolean) => void
   /** The refusal line taken away (the Music list folded). */
   clearBestClipsMusicRefused: () => void
+  /**
+   * Whether Clip it blends a card's clip into the card clip before it (the
+   * clip maker's lane 4, piece 2, Best clips' "Transitions" chip;
+   * shared/bestclips/transitions.ts). Session state as the Music choice is:
+   * never in the project, no undo, not dirty, not part of what Analyse asks,
+   * survives New Project and Open: read when a card's record is made. Only a
+   * card of the owner's own video uses it; for a link it counts as Off.
+   */
+  bestClipsTransitions: boolean
+  setBestClipsTransitions: (on: boolean) => void
   /** The question step 0 asks when the timeline already has clips; null when none is open. One at a time. */
   bestClipsQuestion: BestClipsQuestion | null
   /** What Clip it did for each card, by `cardKey` (the link and the stretch): shared/bestclips/cardClip.ts. Session state. */
@@ -2626,6 +2638,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       return { bestClipsMusic: { ...s.bestClipsMusic, song }, bestClipsMusicRefused: false }
     }),
   clearBestClipsMusicRefused: () => set((s) => (s.bestClipsMusicRefused ? { bestClipsMusicRefused: false } : {})),
+  bestClipsTransitions: false,
+  setBestClipsTransitions: (on) => set((s) => (s.bestClipsTransitions === (on === true) ? {} : { bestClipsTransitions: on === true })),
   bestClipsQuestion: null,
   bestClipsClipped: {},
 
@@ -8596,7 +8610,7 @@ async function sendCard(card: BestClipCard, source: UrlSource, shown: BestClipsR
   const credit = linkCredit(source.meta, source.url, source.fetchedAt ?? new Date().toISOString())
   const key = cardKey(source.linkKey, card)
   const projectId = editor().project.id ?? null
-  putCardRecord(newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions, musicChoice: editor().bestClipsMusic.song }))
+  putCardRecord(newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions, musicChoice: editor().bestClipsMusic.song, transitionsChoice: editor().bestClipsTransitions }))
   const id = await editor().startIngest({ url: source.url, range, exact: CLIP_IT_EXACT, clip: { transcriptFrom, credit } })
   if (!id) {
     // Refused or failed to queue (startIngest said why): nothing was sent, nothing changed, and the card can be pressed again.
@@ -8637,7 +8651,7 @@ function placeFileCard(card: BestClipCard, source: UrlSource, shown: BestClipsRe
   const key = cardKey(source.linkKey, card)
   const projectId = editor().project.id ?? null
   const jobId = `file-card-${++fileCardPlacings}`
-  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions, musicChoice: editor().bestClipsMusic.song }), jobId }
+  const record = { ...newCardRecord(key, source.linkKey, card, { ...plan, projectId, captionChoice: editor().bestClipsCaptions, musicChoice: editor().bestClipsMusic.song, transitionsChoice: editor().bestClipsTransitions }), jobId }
   if (plan.aspect !== null && editor().project.clips.length === 0) editor().setAspect(plan.aspect)
   const clipId = editor().placeAssetRange(source.file.assetId, range.startMs, range.endMs)
   if (clipId === null) {
@@ -8667,7 +8681,7 @@ function settleCardDownload(
   void runCardSteps({ key: record.key, jobId })
 }
 
-/** Steps 3, 4 and 5 in turn (§7.5), then the music (the clip maker's lane 4). Each ends its own line whatever happens, so the next one still runs. */
+/** Steps 3, 4 and 5 in turn (§7.5), then the music and the transitions (the clip maker's lane 4). Each ends its own line whatever happens, so the next one still runs. */
 async function runCardSteps(chain: CardChain): Promise<void> {
   try {
     await cardReframeStep(chain)
@@ -8689,6 +8703,35 @@ async function runCardSteps(chain: CardChain): Promise<void> {
   } catch {
     markCardStep(chain, 'music', 'failed', STEP_TEXT.musicFailed)
   }
+  try {
+    cardTransitionsStep(chain)
+  } catch {
+    markCardStep(chain, 'transitions', 'failed', STEP_TEXT.transitionsFailed)
+  }
+}
+
+/**
+ * The transitions step (the clip maker's lane 4, piece 2; transitions.ts
+ * `joinCard`), after the music: with Transitions On at the press and a card of
+ * the owner's own video, the built-in dissolve anchored at the join with the
+ * card clip before it — nothing moves, nothing gets longer, one undo step —
+ * when that clip has the footage for it. Off, or a link's card: skipped, said.
+ * No AI helper or model call, so it has no place in the order rule (§12.1).
+ */
+function cardTransitionsStep(chain: CardChain): void {
+  const record = chainRecord(chain)
+  if (!record) return
+  if (!record.transitionsChoice) return markCardStep(chain, 'transitions', 'skipped', STEP_TEXT.transitionsOff)
+  if (!transitionsApply(record.linkKey)) return markCardStep(chain, 'transitions', 'skipped', STEP_TEXT.transitionsLink)
+  const clip = cardClip(chain)
+  if (!clip) return markCardStep(chain, 'transitions', 'skipped', STEP_TEXT.clipGone)
+  const out = joinCard(editor().project, { clipId: clip.id, placed: cardClipsHere() })
+  if (out.kind === 'joined') {
+    const next = out.project
+    editor().update(() => next)
+  }
+  const line = transitionsStepLine(out.kind)
+  markCardStep(chain, 'transitions', line.state, line.text)
 }
 
 /**

@@ -7,6 +7,7 @@ import { footageOf } from '../graphics/sound'
 import { clipSegments, type ClipWindow } from './windows'
 import { choiceEffect, frozenChoice, ONE_LOOK, type CaptionsChange, type CardCaptions } from './captionChoice'
 import { frozenSong, type MusicOutcome, type MusicSong } from './music'
+import type { TransitionOutcome } from './transitions'
 
 /**
  * Clip it from a Best clips card (docs/CLIPS.md §7.5 steps 0 to 5): the
@@ -46,8 +47,8 @@ import { frozenSong, type MusicOutcome, type MusicSong } from './music'
  *
  * STEPS 3 TO 5 AFTER THE CLIP LANDS (`CardClipRecord`): follow the subject,
  * captions, graphics, then the clip maker's later steps (lane 4: music,
- * music.ts), each its own undo step, each listed with what it did or why it
- * was skipped. The ORDER is a rule (§12.1: the local model and the AI
+ * music.ts, then transitions, transitions.ts), each its own undo step, each
+ * listed with what it did or why it was skipped. The ORDER is a rule (§12.1: the local model and the AI
  * helper's models are never resident together on the 8 GB machine):
  * graphics starts only once this clip's reframe has ended or was never
  * started, and no reframe analysis is running for any clip
@@ -214,7 +215,7 @@ export const QUESTION_OPEN_NOTE = 'Answer the question on the card first.'
 
 /* --------------------------------------------------- the per-card record */
 
-export type CardStepName = 'download' | 'shape' | 'reframe' | 'captions' | 'graphics' | 'music'
+export type CardStepName = 'download' | 'shape' | 'reframe' | 'captions' | 'graphics' | 'music' | 'transitions'
 export type CardStepState = 'waiting' | 'running' | 'done' | 'skipped' | 'failed'
 
 export interface CardStep {
@@ -253,9 +254,15 @@ export interface CardClipRecord {
    * music.ts): the owner's song, or null for Off. The music step lays it.
    */
   musicChoice: MusicSong | null
+  /**
+   * Best clips' Transitions choice as it was at the press (lane 4, piece 2,
+   * transitions.ts): On or Off. The step reads it only for a card of the
+   * owner's own video; a link's card counts as Off whatever it says.
+   */
+  transitionsChoice: boolean
   /** The reframe's analysis job, while it runs. */
   reframeJobId: string | null
-  /** In order: download, shape, reframe, captions, graphics, music. */
+  /** In order: download, shape, reframe, captions, graphics, music, transitions. */
   steps: CardStep[]
 }
 
@@ -266,7 +273,8 @@ export const STEP_LABEL: Readonly<Record<CardStepName, string>> = {
   reframe: 'Follow the subject',
   captions: 'Captions',
   graphics: 'Graphics',
-  music: 'Music'
+  music: 'Music',
+  transitions: 'Transitions'
 }
 
 export const STEP_TEXT = {
@@ -327,8 +335,49 @@ export const STEP_TEXT = {
   musicChanged: 'skipped: the song on the timeline has changed since it was laid, so it is left as it is.',
   musicNoRoom: 'could not be added: there is no room for another track.',
   musicUnreadable: 'could not be added: the song could not be read.',
-  musicFailed: 'could not be added.'
+  musicFailed: 'could not be added.',
+  /** The transitions step (lane 4, piece 2, transitions.ts): Transitions was Off at the press. */
+  transitionsOff: 'skipped: Transitions is off.',
+  /** A link's card: its clip is one continuous shot, and the choice is for the owner's own videos. */
+  transitionsLink: 'skipped: a clip from a link is one shot, so it needs none.',
+  /** The dissolve laid over the join with the clip before. */
+  transitionsJoined: 'blends into the clip before it.',
+  /** The first clip of the project: nothing before it on its track. */
+  transitionsFirst: 'skipped: there is no clip before this one to blend from yet.',
+  /** The clip before has too little of its video past its end for the whole blend. */
+  transitionsNoFootage: 'skipped: the clip before has no more of its video to blend with, so it stays a cut.',
+  /** The clip before is the owner's own edit, never lengthened. */
+  transitionsNotOurs: 'skipped: the clip before is not one Clip it made, so the cut is left as it is.',
+  /** The clip before does not end where this one starts. */
+  transitionsApart: 'skipped: the clip before does not end where this one starts, so nothing is blended.',
+  /** The clip already has a transition in. */
+  transitionsAlready: 'skipped: this cut already has a transition, left as it is.',
+  /** A card of a sound file, or a clip before with no picture. */
+  transitionsNoPicture: 'skipped: a sound has no picture to blend.',
+  transitionsFailed: 'could not be blended.'
 } as const
+
+/** The transitions step's state and line for what `joinCard` did. */
+export function transitionsStepLine(outcome: TransitionOutcome): { state: CardStepState; text: string } {
+  switch (outcome) {
+    case 'joined':
+      return { state: 'done', text: STEP_TEXT.transitionsJoined }
+    case 'first':
+      return { state: 'skipped', text: STEP_TEXT.transitionsFirst }
+    case 'no-footage':
+      return { state: 'skipped', text: STEP_TEXT.transitionsNoFootage }
+    case 'not-ours':
+      return { state: 'skipped', text: STEP_TEXT.transitionsNotOurs }
+    case 'apart':
+      return { state: 'skipped', text: STEP_TEXT.transitionsApart }
+    case 'already':
+      return { state: 'skipped', text: STEP_TEXT.transitionsAlready }
+    case 'no-picture':
+      return { state: 'skipped', text: STEP_TEXT.transitionsNoPicture }
+    case 'nothing':
+      return { state: 'skipped', text: STEP_TEXT.clipGone }
+  }
+}
 
 /** The music step's state and line for what `layMusic` did. */
 export function musicStepLine(outcome: MusicOutcome): { state: CardStepState; text: string } {
@@ -398,7 +447,7 @@ export function newCardRecord(
   linkKey: string,
   card: { windowId: string; startMs: number; endMs: number },
   /** `size` names the shape in the shape step's line; 9:16 when not given (the size chosen by default). */
-  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null; captionChoice?: CardCaptions; musicChoice?: MusicSong | null }
+  plan: { reframe: boolean; shape: CardShape; size?: AspectKey; captions?: boolean; projectId?: string | null; captionChoice?: CardCaptions; musicChoice?: MusicSong | null; transitionsChoice?: boolean }
 ): CardClipRecord {
   return {
     key,
@@ -413,6 +462,7 @@ export function newCardRecord(
     captions: plan.captions ?? false,
     captionChoice: frozenChoice(plan.captionChoice),
     musicChoice: frozenSong(plan.musicChoice),
+    transitionsChoice: plan.transitionsChoice === true,
     reframeJobId: null,
     steps: [
       { name: 'download', state: 'running', text: STEP_TEXT.downloading },
@@ -421,7 +471,8 @@ export function newCardRecord(
       { name: 'captions', state: 'waiting', text: STEP_TEXT.waiting },
       // Not "waits for the faces": no face may ever be looked for (the line changes when the follow starts).
       { name: 'graphics', state: 'waiting', text: STEP_TEXT.waiting },
-      { name: 'music', state: 'waiting', text: STEP_TEXT.waiting }
+      { name: 'music', state: 'waiting', text: STEP_TEXT.waiting },
+      { name: 'transitions', state: 'waiting', text: STEP_TEXT.waiting }
     ]
   }
 }

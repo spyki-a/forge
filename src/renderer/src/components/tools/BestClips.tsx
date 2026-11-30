@@ -76,8 +76,9 @@ import {
  * many clips were found; and the options (`BestClips`): the heading, then
  * one row of chips — "How many" (1 to 4, or a typed 1 to 10), "Duration" (1
  * to 4 min), "Size" (16:9, 9:16, 1:1), "Captions" (One look, Smart 2,
- * Smart 3, Custom: lane 3) and "Music" (Off or a song of yours: lane 4),
- * each a fold-down list — ending in Analyse.
+ * Smart 3, Custom: lane 3), "Music" (Off or a song of yours: lane 4) and
+ * "Transitions" (Off or On, for your own video: lane 4, piece 2), each a
+ * fold-down list — ending in Analyse.
  * Nothing long: no
  * card and no note is drawn here, because the 240 px column also holds the
  * Trimmer dock.
@@ -248,10 +249,12 @@ export const BEST_CLIPS_SIZE_LIST = 'best-size'
 export const BEST_CLIPS_CAPTIONS_LIST = 'best-captions'
 /** The music list's id (the clip maker's lane 4). */
 export const BEST_CLIPS_MUSIC_LIST = 'best-music'
+/** The transitions list's id (the clip maker's lane 4, piece 2). */
+export const BEST_CLIPS_TRANSITIONS_LIST = 'best-transitions'
 /** Every list of Best clips' row: Analyse folds whichever is open. */
-export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST, BEST_CLIPS_MUSIC_LIST]
+export const BEST_CLIPS_ROW_LISTS: readonly string[] = [BEST_CLIPS_COUNT_LIST, BEST_CLIPS_LENGTH_LIST, BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST, BEST_CLIPS_MUSIC_LIST, BEST_CLIPS_TRANSITIONS_LIST]
 /** The lists read at Clip it, not by Analyse: they stay open and live while it runs. */
-const LIVE_IN_A_RUN: readonly string[] = [BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST, BEST_CLIPS_MUSIC_LIST]
+const LIVE_IN_A_RUN: readonly string[] = [BEST_CLIPS_SIZE_LIST, BEST_CLIPS_CAPTIONS_LIST, BEST_CLIPS_MUSIC_LIST, BEST_CLIPS_TRANSITIONS_LIST]
 /** The count chip's name. Not "Clips": the heading row's toggle already reads that, with the number found. */
 export const BEST_CLIPS_HOW_MANY = 'How many'
 export const BEST_CLIPS_HOW_MANY_TITLE = 'How many clips Analyse finds'
@@ -313,6 +316,21 @@ export const BEST_CLIPS_CHOOSE_SONG = 'Choose a song…'
 export const BEST_CLIPS_CHOOSE_SONG_TITLE = 'Choose a sound file of yours from your computer'
 /** Under the music list, when the file chosen has no sound to use (a video, a silent or unreadable file). */
 export const BEST_CLIPS_MUSIC_REFUSED = 'That file has no sound to play under the clips, so nothing was changed.'
+/**
+ * The transitions chip (the clip maker's lane 4, piece 2; transitions.ts):
+ * Off or On, a short blend into the clip before at each join of the owner's
+ * own clips. Greyed for a link (its clip is one continuous shot: the owner,
+ * 2026-11-27, transitions are "not for the links but for the users own
+ * videos"), reading Off there whatever it is set to, with the reason in its
+ * tooltip.
+ */
+export const BEST_CLIPS_TRANSITIONS = 'Transitions'
+export const BEST_CLIPS_TRANSITIONS_TITLE = 'A short blend between the clips Clip it places from your own video, one after another'
+export const BEST_CLIPS_TRANSITIONS_LINK_TITLE = 'For your own videos: a clip from a link is one shot, so it needs no blend'
+export const BEST_CLIPS_TRANSITIONS_OFF = 'Off'
+export const BEST_CLIPS_TRANSITIONS_OFF_TITLE = 'Clip it puts each clip straight after the one before'
+export const BEST_CLIPS_TRANSITIONS_ON = 'On'
+export const BEST_CLIPS_TRANSITIONS_ON_TITLE = 'Clip it blends each clip into the one before, when that clip has the video to spare'
 /** The length list's name, the sketch's word. */
 export const BEST_CLIPS_DURATION = 'Duration'
 export const BEST_CLIPS_DURATION_TITLE = 'How long each clip should be'
@@ -664,23 +682,25 @@ function CaptionsCustom(): ReactNode {
  * at first), **Duration** (1 to 4 min), **Size** (16:9, 9:16, 1:1, 9:16 at
  * first; what Clip it makes of a card, `cardClipPlan`) and **Captions** (One
  * look at first, Smart 2, Smart 3, or Custom with its font, size and place:
- * how step 4 turns the captions on, captionChoice.ts) and **Music** (Off, or
- * a song of yours that Clip it lays under the clips it places: music.ts),
- * each a chip that says
+ * how step 4 turns the captions on, captionChoice.ts), **Music** (Off, or
+ * a song of yours that Clip it lays under the clips it places: music.ts) and
+ * **Transitions** (Off or On: a short blend at each join of your own
+ * video's clips, transitions.ts; greyed for a link), each a chip that says
  * what is chosen and is its fold-down list's button — the clip maker's later
  * choices go HERE, before Analyse — and **Analyse** last, at the row's end.
  * A value chip always has a value, so it is always lit (ui/lit.ts); an on /
- * off chip (Music) is lit only while on, so "Music · Off" reads as not
- * chosen. Analyse is the one solid button. One list open at a time (the
- * store's `foldDownOpen`); How many and Duration are greyed and folded while
- * Analyse runs (a count or a length changed mid-run would drop its answer
- * without a word); Size, Captions and Music are read at Clip it, so they
- * stay live.
+ * off chip (Music, Transitions) is lit only while on, so "Music · Off" reads
+ * as not chosen. Analyse is the one solid button. One list open at a time
+ * (the store's `foldDownOpen`); How many and Duration are greyed and folded
+ * while Analyse runs (a count or a length changed mid-run would drop its
+ * answer without a word); Size, Captions, Music and Transitions are read at
+ * Clip it, so they stay live.
  *
- * At the 240 px column the row wraps to four lines: How many; Duration and
- * Size; Captions; Music and Analyse (or a fifth line for Analyse alone when
- * a song's name and Analyse do not fit side by side, as with the spinner
- * while it runs). Analyse is last.
+ * At the 240 px column the row wraps to four to six lines (reckoned from the
+ * classes, not measured): How many; Duration and Size; Captions, with "Music
+ * · Off" beside it at One look; then Music (with a song) or Transitions, and
+ * Analyse last, on a line of its own when it does not fit beside them (as
+ * with the spinner while it runs).
  *
  * Each chip is in a `[data-fold-down]` box of its own (`rowChip`); the row
  * itself is not a fold-down root, and no bare `button[aria-expanded]` is its
@@ -703,12 +723,14 @@ export function BestClips(): ReactNode {
   const clearMusicRefused = useEditor((s) => s.clearBestClipsMusicRefused)
   const foldDownOpen = useEditor((s) => s.foldDownOpen)
   const setFoldDownOpen = useEditor((s) => s.setFoldDownOpen)
-  const { link, running } = useBestClipsHere()
+  const transitions = useEditor((s) => s.bestClipsTransitions)
+  const setTransitions = useEditor((s) => s.setBestClipsTransitions)
+  const { link, running, source } = useBestClipsHere()
 
   // On screen whenever the box holds a link; its words are the link's own, or none yet.
   if (!link) return null
 
-  // Size, Captions and Music are read at Clip it, not by Analyse: their lists stay open while it runs.
+  // Size, Captions, Music and Transitions are read at Clip it, not by Analyse: their lists stay open while it runs.
   const isOpen = (id: string): boolean => foldDownOpen === id && !(running && !LIVE_IN_A_RUN.includes(id))
   const folder =
     (id: string) =>
@@ -792,6 +814,13 @@ export function BestClips(): ReactNode {
     folder(BEST_CLIPS_MUSIC_LIST)(next)
     clearMusicRefused()
   }
+  /* Transitions: live only for the owner's own video; a link's reads Off, greyed, whatever is set. */
+  const ownVideo = source?.file !== undefined
+  const transitionsOn = ownVideo && transitions
+  const transitionChoices: { value: 'off' | 'on'; label: string; title: string }[] = [
+    { value: 'off', label: BEST_CLIPS_TRANSITIONS_OFF, title: BEST_CLIPS_TRANSITIONS_OFF_TITLE },
+    { value: 'on', label: BEST_CLIPS_TRANSITIONS_ON, title: BEST_CLIPS_TRANSITIONS_ON_TITLE }
+  ]
 
   return (
     <section data-best-clips="" className="mt-3 border-t border-ink-850 pt-2.5">
@@ -942,7 +971,35 @@ export function BestClips(): ReactNode {
             })
         })}
 
-        {/* The clip maker's later choices (transitions) go here, before Analyse. */}
+        {/*
+          The clip maker's lane 4, piece 2: a blend at each join of the owner's own clips (transitions.ts). An on / off
+          chip, lit only while On; greyed, folded and reading Off for a link. Read at Clip it, so it stays live while
+          Analyse runs.
+        */}
+        {rowChip({
+          id: BEST_CLIPS_TRANSITIONS_LIST,
+          name: BEST_CLIPS_TRANSITIONS,
+          chosen: transitionsOn ? BEST_CLIPS_TRANSITIONS_ON : BEST_CLIPS_TRANSITIONS_OFF,
+          title: ownVideo ? BEST_CLIPS_TRANSITIONS_TITLE : BEST_CLIPS_TRANSITIONS_LINK_TITLE,
+          data: 'data-best-transitions-chip',
+          open: ownVideo && isOpen(BEST_CLIPS_TRANSITIONS_LIST),
+          disabled: !ownVideo,
+          on: transitionsOn,
+          fold: folder(BEST_CLIPS_TRANSITIONS_LIST),
+          list: () =>
+            foldDownChoices<'off' | 'on'>({
+              id: BEST_CLIPS_TRANSITIONS_LIST,
+              label: BEST_CLIPS_TRANSITIONS,
+              value: transitions ? 'on' : 'off',
+              choices: transitionChoices,
+              onOpenChange: folder(BEST_CLIPS_TRANSITIONS_LIST),
+              onChoose: (value) => setTransitions(value === 'on'),
+              choiceData: 'data-best-transitions',
+              className: listAt
+            })
+        })}
+
+        {/* The clip maker's later choices go here, before Analyse. */}
 
         <AnalyseButton />
       </div>

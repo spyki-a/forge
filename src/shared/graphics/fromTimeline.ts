@@ -5,7 +5,7 @@ import { captionSpec } from '../captions/line'
 import { captionLookStyles, isCaptionLooks, lookOfLine } from '../captions/looks'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../captions/style'
 import type { CaptionLayer, CaptionLayersSpec } from './spec'
-import { captionTrack } from '../captions/timeline'
+import { captionedPart, captionEnds, captionTrack } from '../captions/timeline'
 import { smartPlacement } from '../captions/smart'
 import type { CaptionRoute } from '../captions/placement'
 import { shapedScript } from '../render/textAnimation'
@@ -205,7 +205,12 @@ export function buildCaptionLayers(
 
   const layers: CaptionLayer[] = []
 
-  for (const clip of clipsOnTrack(project, videoTrack.id)) {
+  const onTrack = clipsOnTrack(project, videoTrack.id)
+  const ends = captionEnds(onTrack)
+  for (const [i, whole] of onTrack.entries()) {
+    // In an overlap the incoming clip owns the captions (captions/timeline.ts `captionEnds`): this clip's lines end there.
+    const clip = captionedPart(whole, ends[i])
+    if (clip !== whole && !(clip.duration > 0)) continue
     const transcript = project.transcripts[clip.assetId]
     if (!transcript) continue
 

@@ -34,7 +34,15 @@
  *      video.
  *  10. A card's Clip it on the 16:9 project that now has a clip, the size
  *      9:16 → the card asks; "Add it to this project" → the stretch placed
- *      from the file, no download, the card's Download step "not needed".
+ *      from the file, no download, the card's Download step "not needed",
+ *      its Transitions step "skipped: Transitions is off." (lane 4, piece 2).
+ *  10b. Transitions pressed On in the row (live, lit, reading On for your
+ *      video) → a second card, asked, added → its Transitions step "blends
+ *      into the clip before it.", its clip coming in with the dissolve
+ *      (`cardTransitionFrames`), the first card's clip playing on under it,
+ *      the second's start and the project's length unchanged, the captions
+ *      at the blend the incoming clip's; one undo takes the blend alone off,
+ *      a redo puts it back.
  *  11. Back to a link → the empty link box again, the file still in the project.
  *
  * Then a LINK through "Transcribe with Whisper" (piece 3), against the
@@ -42,7 +50,9 @@
  *
  *  12. The no-caption link, Get transcript → "This video has no captions",
  *      the line pointing at Transcribe with Whisper, no Listen to it, and the
- *      button pressable (the helper ready, the model on disk since step 4).
+ *      button pressable (the helper ready, the model on disk since step 4);
+ *      the Transitions chip greyed, reading Off though On is set, its
+ *      tooltip the reason.
  *  13. Held at the sound → "Downloading the sound…", Get transcript greyed;
  *      Stop → no words, no failure line, the sound removed.
  *  14. Failing at the words → the failure line.
@@ -53,8 +63,8 @@
  *      range, its words carried as the speech model's.
  *  17. Whisper again → the words replaced, the run cleared.
  *
- * All is well when it returns `ok: true`, `failures: []` and `checked: 60`
- * (each line of `steps` says what that step saw). The store and the bridge's
+ * All is well when it returns `ok: true`, `failures: []` and `checked: 71`
+ * (`CHECKED`), with 18 lines in `steps` (each says what that step saw). The store and the bridge's
  * helper and transcription are put back afterwards. Run it in the FRONTED tab:
  * the picker records its video with requestAnimationFrame.
  */
@@ -63,16 +73,23 @@ import { MUSIC_OFF } from '@shared/bestclips/music'
 import type { Transcript } from '@shared/transcript'
 import { rowsOf, runFromRows, type WordRun } from '@shared/ingest/wordRun'
 import { fileRunStretch } from '@shared/tileSource'
-import { CLIP_IT_CARD_FILE_TITLE, STEP_TEXT } from '@shared/bestclips/cardClip'
+import { CLIP_IT_CARD_FILE_TITLE, STEP_TEXT, stepEnded } from '@shared/bestclips/cardClip'
+import { CARD_TRANSITION_ID, cardTransitionFrames } from '@shared/bestclips/transitions'
+import { captionSourceClip } from '@shared/captions/timeline'
+import { clipEnd, projectDuration } from '@shared/timeline'
+import { BEST_CLIPS_TRANSITIONS_LINK_TITLE, BEST_CLIPS_TRANSITIONS_OFF, BEST_CLIPS_TRANSITIONS_ON } from '../components/tools/BestClips'
 import { useEditor } from '../store'
 import { FILE_CLIPPED, LISTEN_FAILED, LISTEN_SOUND, LISTEN_WORDS, NO_CAPTIONS_WHISPER, WHISPER_BUTTON, WHISPER_RUNNING } from '../components/tools/LinkTranscript'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { runRange } from '@shared/ingest/wordRun'
 import { HARNESS_LINKS, harnessHelper, harnessIngests, harnessListen, harnessTranscribe } from './bridge'
 
+/** The expectations when every step runs: 60 until the clip maker's lane 4, piece 2 added 11 (step 10's line, 10b's eight, 12's two). */
+export const CHECKED = 71
+
 export interface TileFileReport {
   ok: boolean
-  /** How many expectations were checked; 60 when every step ran. */
+  /** How many expectations were checked; `CHECKED` when every step ran. */
   checked: number
   failures: string[]
   /** What each step saw, in order. */
@@ -160,6 +177,7 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     bestClipsCaptions: before.bestClipsCaptions,
     bestClipsMusic: before.bestClipsMusic,
     bestClipsMusicRefused: before.bestClipsMusicRefused,
+    bestClipsTransitions: before.bestClipsTransitions,
     bestClipsClipped: before.bestClipsClipped,
     bestClipsQuestion: before.bestClipsQuestion,
     selectedClipIds: before.selectedClipIds,
@@ -171,7 +189,7 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
   try {
     editor().newProject()
     // Music Off (the clip maker's lane 4): a song another check left chosen would lay itself under step 10's card.
-    useEditor.setState({ bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false })
+    useEditor.setState({ bestClipsMusic: MUSIC_OFF, bestClipsMusicRefused: false, bestClipsTransitions: false })
     editor().setShelfTool('url')
     editor().closeFoldout()
     harnessHelper.set('harness')
@@ -297,7 +315,48 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     expect(harnessIngests.length === downloadsBefore, 'a file card’s Clip it asked for a download')
     expect(downloadStep.includes(STEP_TEXT.notNeeded), `the card's Download step reads "${downloadStep}"`)
     expect(editor().aspect === '16:9', 'Add it to this project changed the project’s shape')
+    // Transitions Off as the check starts (the clip maker's lane 4, piece 2): the card says so.
+    const firstKey = firstCard?.getAttribute('data-best-card') ?? ''
+    const firstRecord = Object.values(editor().bestClipsClipped).find((r) => r.windowId === firstKey)
+    await until(() => stepEnded(firstRecord && editor().bestClipsClipped[firstRecord.key]?.steps.find((x) => x.name === 'transitions')), 5000, 'the first card’s Transitions step to end')
+    const firstLine = body('clips')?.querySelector('[data-card-step="transitions"]')?.textContent ?? ''
+    expect(firstLine.includes(STEP_TEXT.transitionsOff), `the first card's Transitions step reads "${firstLine}"`)
     steps.push('10. a card asked, added: placed from the file')
+
+    /* 10b. Transitions On, a second card: blended into the first card's clip, nothing moved (lane 4, piece 2) */
+    const chip = (): HTMLButtonElement | null => tile().querySelector<HTMLButtonElement>('[data-best-transitions-chip]')
+    expect(chip()?.disabled === false && chip()?.getAttribute('data-lit') === 'false' && (chip()?.textContent ?? '').includes(BEST_CLIPS_TRANSITIONS_OFF), `the Transitions chip for your video reads "${chip()?.textContent}", greyed ${chip()?.disabled}, lit ${chip()?.getAttribute('data-lit')}`)
+    chip()?.click()
+    await frames()
+    tile().querySelector<HTMLButtonElement>('button[data-best-transitions="on"]')?.click()
+    await frames()
+    expect(editor().bestClipsTransitions && chip()?.getAttribute('data-lit') === 'true' && (chip()?.textContent ?? '').includes(BEST_CLIPS_TRANSITIONS_ON), `On pressed: the chip reads "${chip()?.textContent}", lit ${chip()?.getAttribute('data-lit')}`)
+    const secondCard = body('clips')?.querySelectorAll('[data-best-card]')[1] ?? null
+    const secondKey = secondCard?.getAttribute('data-best-card') ?? ''
+    press(secondCard, 'Clip it')
+    // The project is still 16:9 with 9:16 chosen: the card asks again, or (an answer kept) goes straight on.
+    await until(() => body('clips')?.querySelector('[data-best-question]') || Object.values(editor().bestClipsClipped).some((r) => r.windowId === secondKey), 3000, 'the second card asking or going on')
+    body('clips')?.querySelector<HTMLButtonElement>('[data-best-question] [data-best-choice="add"]')?.click()
+    const second = await until(() => Object.values(editor().bestClipsClipped).find((r) => r.windowId === secondKey && stepEnded(r.steps.find((x) => x.name === 'transitions'))), 5000, 'the second card’s Transitions step to end')
+    await frames()
+    const p = editor().project
+    const outgoing = p.clips.find((c) => c.id === firstRecord?.clipId)
+    const incoming = p.clips.find((c) => c.id === second.clipId)
+    const blend = cardTransitionFrames(p.settings.fps)
+    const secondLine = secondCard?.querySelector('[data-card-step="transitions"]')?.textContent ?? ''
+    expect(secondLine.includes(STEP_TEXT.transitionsJoined), `the second card's Transitions step reads "${secondLine}"`)
+    expect(incoming?.transitionIn?.id === CARD_TRANSITION_ID && incoming.transitionIn.durationFrames === blend, `the second card's clip came in with ${JSON.stringify(incoming?.transitionIn)}`)
+    // Anchored: the first card's clip plays on under the blend; the second keeps its start; the project is no longer.
+    expect(!!outgoing && !!incoming && clipEnd(outgoing) === incoming.start + blend && projectDuration(p) === clipEnd(incoming), `the clips are ${outgoing?.start}+${outgoing?.duration} and ${incoming?.start}+${incoming?.duration}, the project ${projectDuration(p)}`)
+    // The captions over the blend are the incoming clip's (captions/timeline.ts captionEnds), as the preview asks.
+    expect(!!incoming && captionSourceClip(p, incoming.start)?.id === incoming.id, `the captions at the blend come from ${captionSourceClip(p, incoming?.start ?? 0)?.id}, not the incoming clip`)
+    // One undo step of its own: one undo takes the blend off and leaves the clip; a redo puts it back.
+    editor().undo()
+    const undone = editor().project.clips.find((c) => c.id === second.clipId)
+    expect(!!undone && !undone.transitionIn, 'one undo did not take the blend off, or took the clip with it')
+    editor().redo()
+    expect(editor().project.clips.find((c) => c.id === second.clipId)?.transitionIn?.id === CARD_TRANSITION_ID, 'the redo did not put the blend back')
+    steps.push(`10b. Transitions On, a second card: blended over ${blend} frames, nothing moved`)
 
     /* 11. back to a link */
     tile().querySelector<HTMLButtonElement>('[data-source-back]')?.click()
@@ -319,6 +378,10 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     expect(tileText.includes(NO_CAPTIONS_WHISPER), 'the no-caption link does not point at Transcribe with Whisper')
     expect(buttonIn(tile(), 'Listen to it') === null, 'M0’s Listen to it is still drawn')
     expect(buttonIn(tile(), WHISPER_BUTTON)?.disabled === false, 'Transcribe with Whisper is greyed for the link with the helper ready and the model on disk')
+    // A link's Transitions chip: greyed, reading Off though On is set, the reason in its tooltip.
+    const linkChip = tile().querySelector<HTMLButtonElement>('[data-best-transitions-chip]')
+    expect(linkChip?.disabled === true && (linkChip.textContent ?? '').includes(BEST_CLIPS_TRANSITIONS_OFF) && linkChip.getAttribute('data-lit') === 'false', `a link's Transitions chip reads "${linkChip?.textContent}", greyed ${linkChip?.disabled}`)
+    expect(linkChip?.title === BEST_CLIPS_TRANSITIONS_LINK_TITLE, `a link's Transitions chip says "${linkChip?.title}"`)
     steps.push('12. no captions: pointing at Whisper, pressable')
 
     /* 13. held at the sound, then stopped */
@@ -402,7 +465,7 @@ export async function runTileFileCheck(): Promise<TileFileReport> {
     await frames().catch(() => undefined)
   }
 
-  return { ok: failures.length === 0 && checked === 60, checked, failures, steps, ms: Math.round(performance.now() - started) }
+  return { ok: failures.length === 0 && checked === CHECKED, checked, failures, steps, ms: Math.round(performance.now() - started) }
 }
 
 export function installTileFileCheck(): void {

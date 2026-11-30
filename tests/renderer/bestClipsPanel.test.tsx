@@ -95,6 +95,7 @@ const { IngestPanel } = await import('../../src/renderer/src/components/IngestPa
 const { BEST_CLIPS_CAPTIONS_TITLE, CAPTIONS_PLACE } = await import('../../src/renderer/src/components/tools/BestClips')
 const { LIT, UNLIT } = await import('../../src/renderer/src/components/ui/lit')
 const { BEST_CLIPS_MUSIC_TITLE, BEST_CLIPS_MUSIC_REFUSED, BEST_CLIPS_CHOOSE_SONG } = await import('../../src/renderer/src/components/tools/BestClips')
+const { BEST_CLIPS_ROW_LISTS, BEST_CLIPS_TRANSITIONS_LINK_TITLE, BEST_CLIPS_TRANSITIONS_OFF, BEST_CLIPS_TRANSITIONS_ON, BEST_CLIPS_TRANSITIONS_TITLE } = await import('../../src/renderer/src/components/tools/BestClips')
 const { chipName } = await import('@shared/bestclips/music')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { fontSizeOfPercent } = await import('@shared/bestclips/captionChoice')
@@ -1049,6 +1050,94 @@ describe('the Music chip in Best clips’ row', () => {
     // MUTATION (the music list dropped from LIVE_IN_A_RUN): the list folds while Analyse runs.
     expect(chip().props['aria-expanded']).toBe(true)
     expect(choices().length).toBeGreaterThan(0)
+  })
+})
+
+/*
+ * The Transitions chip (the clip maker's lane 4, piece 2): after Music, before
+ * Analyse; an on / off chip, lit only while On; live for the owner's own video,
+ * greyed for a link, where it reads Off whatever is set, its reason in its
+ * tooltip. Session state, read at Clip it: live while Analyse runs.
+ */
+describe('the Transitions chip in Best clips’ row', () => {
+  const FILE = { id: 'own-talk', path: '/media/own talk.mp4', name: 'own talk.mp4', kind: 'video' as const, durationFrames: 9000, width: 1920, height: 1080, fps: 30, hasVideo: true, hasAudio: true, size: 1 }
+  const chip = (): Host => {
+    const found = withAttr('data-best-transitions-chip')
+    expect(found).toHaveLength(1)
+    return found[0]
+  }
+  const choices = (): Host[] => withAttr('data-best-transitions')
+  const press = (h: Host | undefined, event: unknown = NO_EVENT): void => (h!.props.onClick as (e: unknown) => void)(event)
+  /** The owner's own video as the tile's source, with its words. */
+  const onFile = (): void => {
+    useEditor.setState((s) => ({
+      ingest: { ...s.ingest, url: '' },
+      project: { ...s.project, assets: [FILE], transcripts: { [FILE.id]: { ...T, assetId: FILE.id } } },
+      tileFile: { assetId: FILE.id, words: null, run: null, anchorRow: null, clipped: false, failed: false }
+    }))
+  }
+
+  it('for a link: after Music and before Analyse, greyed, reading "Transitions · Off" UNLIT even when On is set, the reason in its tooltip', () => {
+    onLink(T)
+    useEditor.getState().setBestClipsTransitions(true)
+    expect(textOf(chip().props.children as ReactNode)).toBe('Transitions·Off')
+    // MUTATION (the chip not greyed for a link): pressable, and its list opens.
+    expect(chip().props.disabled).toBe(true)
+    expect(String(chip().props.className)).toContain(UNLIT)
+    expect(chip().props.title).toBe(BEST_CLIPS_TRANSITIONS_LINK_TITLE)
+    useEditor.getState().setFoldDownOpen('best-transitions')
+    expect(chip().props['aria-expanded']).toBe(false)
+    expect(choices()).toEqual([])
+    const tile = renderToStaticMarkup(createElement(IngestPanel))
+    const at = (mark: string): number => tile.indexOf(`${mark}=`)
+    expect([...tile.matchAll(/data-best-transitions-chip=/g)]).toHaveLength(1)
+    expect(at('data-best-transitions-chip')).toBeGreaterThan(at('data-best-music-chip'))
+    expect(at('data-best-analyse')).toBeGreaterThan(at('data-best-transitions-chip'))
+    expect(stillInside(tile, at('data-best-row'), at('data-best-analyse'))).toBe(true)
+  })
+
+  it('for your own video: live, "Transitions · Off" unlit, then On from its list, LIT; Off and On on a line of their own; no undo, not dirty', () => {
+    onFile()
+    expect(useEditor.getState().bestClipsTransitions).toBe(false)
+    expect(chip().props.disabled).toBeFalsy()
+    expect(chip().props.title).toBe(BEST_CLIPS_TRANSITIONS_TITLE)
+    expect(textOf(chip().props.children as ReactNode)).toBe('Transitions·Off')
+    expect(String(chip().props.className)).toContain(UNLIT)
+    const depth = useEditor.getState().past.length
+    press(chip())
+    expect(useEditor.getState().foldDownOpen).toBe('best-transitions')
+    expect(choices().map((h) => [textOf(h.props.children as ReactNode), h.props['aria-pressed']])).toEqual([
+      [BEST_CLIPS_TRANSITIONS_OFF, true],
+      [BEST_CLIPS_TRANSITIONS_ON, false]
+    ])
+    const group = shown().find((h) => h.props.id === 'fold-down-best-transitions')!
+    expect(String(group.props.className)).toMatch(/(^|\s)basis-full(\s|$)/)
+    press(choices().find((h) => h.props['data-best-transitions'] === 'on'))
+    expect(useEditor.getState().bestClipsTransitions).toBe(true)
+    expect(useEditor.getState().foldDownOpen).toBeNull()
+    expect(textOf(chip().props.children as ReactNode)).toBe('Transitions·On')
+    // MUTATION (the chip drawn always unlit, or always lit): On must read as chosen and Off as not.
+    expect(String(chip().props.className)).toContain(LIT)
+    expect(chip().props['data-lit']).toBe(true)
+    expect(useEditor.getState().past.length).toBe(depth)
+    expect(useEditor.getState().dirty).toBe(false)
+  })
+
+  it('stays live while Analyse runs, and pressing Analyse folds its list', () => {
+    onFile()
+    useEditor.setState({ analyseBestClips: vi.fn(async () => undefined) })
+    useEditor.getState().setFoldDownOpen('best-transitions')
+    expect(choices().length).toBeGreaterThan(0)
+    ;(buttonNamed('Analyse')!.props.onClick as () => void)()
+    // MUTATION (the list dropped from BEST_CLIPS_ROW_LISTS): it is still open and its choices drawn.
+    expect(useEditor.getState().foldDownOpen).toBe(null)
+    expect(choices()).toHaveLength(0)
+    expect(BEST_CLIPS_ROW_LISTS).toContain('best-transitions')
+    useEditor.getState().setFoldDownOpen('best-transitions')
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey: 'file:own-talk', targetMs: 60_000, picks: 3, transcript: T } } }))
+    expect(chip().props.disabled).toBeFalsy()
+    // MUTATION (the list dropped from LIVE_IN_A_RUN): it folds while Analyse runs.
+    expect(chip().props['aria-expanded']).toBe(true)
   })
 })
 

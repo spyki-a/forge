@@ -143,20 +143,20 @@ describe('the per-card record', () => {
   it('starts with the download running, the shape said, and every later step waiting, in order', () => {
     const r = newCardRecord(cardKey('lk', WINDOW), 'lk', WINDOW, { reframe: false, shape: 'kept' })
     // The steps known here, in their order, each once: membership and order, so a later lane's step joins without breaking this.
-    const known: CardStepName[] = ['download', 'shape', 'reframe', 'captions', 'graphics', 'music']
+    const known: CardStepName[] = ['download', 'shape', 'reframe', 'captions', 'graphics', 'music', 'transitions']
     const names = r.steps.map((s) => s.name)
     expect(names.filter((n) => known.includes(n))).toEqual(known)
     expect(new Set(names).size).toBe(names.length)
     expect(stepOf(r, 'download')).toMatchObject({ state: 'running', text: STEP_TEXT.downloading })
     expect(stepOf(r, 'shape')).toMatchObject({ state: 'done', text: STEP_TEXT.shapeKept })
-    for (const name of ['reframe', 'captions', 'graphics', 'music'] as const) expect(stepOf(r, name)?.state).toBe('waiting')
+    for (const name of ['reframe', 'captions', 'graphics', 'music', 'transitions'] as const) expect(stepOf(r, name)?.state).toBe('waiting')
     expect(r).toMatchObject({ key: 'lk|12000-70000', windowId: 'w3', jobId: null, clipId: null, reframe: false })
   })
 
   it('a download that did not land skips every waiting step, says why, and lets the card be pressed again', () => {
     const r = notLanded(newCardRecord('k', 'lk', WINDOW, { reframe: true, shape: 'set' }), STEP_TEXT.otherProject)
     expect(stepOf(r, 'download')).toMatchObject({ state: 'failed', text: STEP_TEXT.otherProject })
-    for (const name of ['reframe', 'captions', 'graphics', 'music'] as const) expect(stepOf(r, name)).toMatchObject({ state: 'skipped', text: STEP_TEXT.notLanded })
+    for (const name of ['reframe', 'captions', 'graphics', 'music', 'transitions'] as const) expect(stepOf(r, name)).toMatchObject({ state: 'skipped', text: STEP_TEXT.notLanded })
     // The shape line stays what it said: it happened before the download.
     expect(stepOf(r, 'shape')?.state).toBe('done')
     expect(cardClippable(r, [])).toBe(true)

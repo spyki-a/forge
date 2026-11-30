@@ -267,3 +267,20 @@ describe('the music step', () => {
     expect(p.assets.some((a) => a.path === harness.harnessSong.chosen[0])).toBe(false)
   })
 })
+
+describe('Transitions on a link’s cards (the clip maker’s lane 4, piece 2)', () => {
+  it('On counts as Off for a link: two cards into one project, each says a link’s clip needs none, and the join stays a cut', async () => {
+    const shown = await cards()
+    state().loadProject(empty9x16(), '/projects/a.forge', [])
+    state().setBestClipsTransitions(true)
+    const first = await clipped(shown[0])
+    const second = await clipped(shown[1])
+    await until('the transitions steps to end', () => stepEnded(stepOf(recordOf(shown[1]), 'transitions')))
+    // The record keeps the chip as it was at the press; the step reads the source.
+    expect(first.transitionsChoice).toBe(true)
+    // MUTATION (the link check taken out of the step): the second card says 'skipped: the clip before has no more of its video'.
+    for (const card of shown.slice(0, 2)) expect(stepOf(recordOf(card), 'transitions')).toMatchObject({ state: 'skipped', text: STEP_TEXT.transitionsLink })
+    expect(state().project.clips.some((c) => c.transitionIn)).toBe(false)
+    expect(second.clipId).not.toBeNull()
+  })
+})

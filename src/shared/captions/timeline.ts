@@ -47,15 +47,46 @@ export function captionTrack(project: Project): Track | null {
   return transcribed ?? visible[0]
 }
 
-/** The clip captions come from at one frame, matching what the export builds. */
+/**
+ * Where each clip's captions end on the timeline, for the clips of one track
+ * in `clipsOnTrack`'s order: the clip's own end, or where the next clip on the
+ * track begins when that is sooner.
+ *
+ * THE RULE (the clip maker's lane 4, piece 2): IN AN OVERLAP ON THE CAPTION
+ * TRACK THE INCOMING CLIP OWNS THE CAPTIONS. An overlap is a transition (the
+ * dissolve Clip it anchors, one made by hand, the Director's), and before
+ * this every route cued both clips' lines over it: two lines at once from
+ * libass, the outgoing clip's line in the canvas bake wherever the incoming
+ * one had none yet, and — when the overlap was anchored, the outgoing clip
+ * lengthened past its out point — words nobody picked. Every route asks this
+ * (`buildTimelineCaptions`, graphics/fromTimeline.ts `buildCaptionLayers`,
+ * `captionSourceClip` for the preview, reframe/freeSpace.ts `captionThirds`
+ * for Smart placement), so they cannot disagree. With no overlap every end is
+ * the clip's own and every route's output is what it was.
+ */
+export function captionEnds(onTrack: readonly Clip[]): number[] {
+  return onTrack.map((clip, i) => {
+    const end = clip.start + clip.duration
+    const next = onTrack[i + 1]
+    return next && next.start < end ? Math.max(clip.start, next.start) : end
+  })
+}
+
+/**
+ * The clip as far as its captions go (`captionEnds`): the same object when
+ * nothing cuts it, so a route given it builds exactly what it built before.
+ */
+export function captionedPart(clip: Clip, end: number): Clip {
+  return end < clip.start + clip.duration ? { ...clip, duration: end - clip.start } : clip
+}
+
+/** The clip captions come from at one frame, matching what the export builds: in an overlap, the incoming one (`captionEnds`). */
 export function captionSourceClip(project: Project, frame: number): Clip | null {
   const track = captionTrack(project)
   if (!track) return null
-  return (
-    clipsOnTrack(project, track.id).find(
-      (c) => frame >= c.start && frame < c.start + c.duration
-    ) ?? null
-  )
+  const onTrack = clipsOnTrack(project, track.id)
+  const ends = captionEnds(onTrack)
+  return onTrack.find((c, i) => frame >= c.start && frame < ends[i]) ?? null
 }
 
 /**
@@ -85,7 +116,14 @@ export function buildTimelineCaptions(
   let header: string | null = null
   const looks = captionLookStyles(project.captions, style)
 
-  for (const clip of clipsOnTrack(project, videoTrack.id)) {
+  const onTrack = clipsOnTrack(project, videoTrack.id)
+  const ends = captionEnds(onTrack)
+  for (const [i, whole] of onTrack.entries()) {
+    // In an overlap the incoming clip owns the captions (`captionEnds`): this clip's end there.
+    const clip = captionedPart(whole, ends[i])
+    const cut = clip !== whole
+    // Wholly under the next clip: none of its words are this clip's to show.
+    if (cut && !(clip.duration > 0)) continue
     const transcript = project.transcripts[clip.assetId]
     const clipDurationMs = framesToSeconds(clip.duration, fps) * 1000
 
@@ -109,6 +147,8 @@ export function buildTimelineCaptions(
         ...(looks.length > 1 ? { looks } : {}),
         offsetMs,
         rangeMs: { startMs: inPointMs, endMs: inPointMs + clipDurationMs },
+        // A line cut by the next clip ends at the cut (only then: a whole clip's events are what they were).
+        ...(cut ? { untilMs: inPointMs + clipDurationMs } : {}),
         ...(placement ? { thirdAt: (ms: number) => placement(libassLineFrame(clip, fps, ms)) } : {})
       })
 
