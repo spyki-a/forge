@@ -447,13 +447,20 @@ describe('complete — OpenAI shape, no reasoning (the Surface, 2026-11-30)', ()
       models: [{ id: 'nr-refuses' }],
       chat: (body) => ('reasoning_effort' in body ? refusal("Unrecognized request argument supplied: reasoning_effort") : openaiAnswer('{"reasoning":"ok"}'))
     })
-    const result = await complete({ ...request, maxTokens: 300 })
+    // With a picture, so the data URL in messages[] is part of what is compared.
+    const dir = await mkdtemp(join(tmpdir(), 'forge-nr-'))
+    const pic = join(dir, 'pic.png')
+    await sharp({ create: { width: 32, height: 32, channels: 3, background: '#3a3' } }).png().toFile(pic)
+    const result = await complete({ ...request, maxTokens: 300, images: [pic] }).finally(() => rm(dir, { recursive: true, force: true }))
     expect(result.text).toBe('{"reasoning":"ok"}')
     let sent = chats()
     expect(sent).toHaveLength(2)
     expect(sent[0].reasoning_effort).toBe('none')
     expect('reasoning_effort' in sent[1]).toBe(false)
-    expect(sent[1]).toMatchObject({ model: 'nr-refuses', max_tokens: 300, response_format: { type: 'json_schema' } })
+    expect(JSON.stringify(sent[0].messages)).toContain('data:image/')
+    // The second ask is the first, byte for byte, without the field.
+    const { reasoning_effort: _dropped, ...rest } = sent[0]
+    expect(sent[1]).toEqual(rest)
 
     // The third ask, the same endpoint and model: no field, at once.
     seen = []
@@ -512,6 +519,29 @@ describe('complete — OpenAI shape, no reasoning (the Surface, 2026-11-30)', ()
     await expect(complete({ ...request, think: true })).rejects.toThrow('400')
     expect(chats()).toHaveLength(1)
     expect('reasoning_effort' in chats()[0]).toBe(false)
+  })
+
+  /*
+   * Only 400 and 422 are a refusal of a field. A 401 (a bad key), 403, 404 (a
+   * bad model name) or 429 (a rate limit) is not: asking again would send the
+   * key once more for nothing, and a 429 that cleared would leave the endpoint
+   * wrongly remembered as refusing the field for the rest of the run.
+   */
+  it('never asks again after another 4xx (401, 403, 404, 429), and does not remember the endpoint', async () => {
+    const key = 'sk-nr-4xx-0123456789abcdef'
+    at('nr-4xx', 'https://api.example.com/v1', key)
+    let status = 401
+    serve({ tags: 'down', models: [{ id: 'nr-4xx' }], chat: () => refusal(`status ${status}`, status) })
+    for (status of [401, 403, 404, 429]) {
+      seen = []
+      await expect(complete(request)).rejects.toThrow(String(status))
+      expect(chats(), `status ${status}`).toHaveLength(1)
+    }
+    // Still asked with the field: nothing was remembered.
+    seen = []
+    serve({ tags: 'down', models: [{ id: 'nr-4xx' }], chat: () => openaiAnswer('{}') })
+    await complete(request)
+    expect(chats()[0].reasoning_effort).toBe('none')
   })
 
   it('an empty answer cut off is an answer cut off, not an error; an empty one that stopped is still refused', async () => {

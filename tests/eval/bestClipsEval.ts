@@ -21,7 +21,10 @@ import type { BestClipsEvalFixture } from './bestClipsFixtures'
  * prepare, records the request and stops, and in score, reads the answer the
  * relay (or node) saved. So a request is byte for byte what the app sends
  * (`candidatesFor`, `bestClipsPrompt`, `bestClipsSchema`,
- * `maxTokensForBestClips`, then askStructured's `think: false`), and an answer
+ * `maxTokensForBestClips`, then askStructured's `think: false`) (and `reasoning_effort: "none"` from `openaiRequestBody`
+ * on the OpenAI shape; the main process's ask-again without it after a
+ * 400/422 is not modelled here, so against a server that refuses the field
+ * the eval records the refusal where the app would recover), and an answer
  * is settled by `validateBestClips` and filled from the signals exactly as
  * Analyse settles it.
  */

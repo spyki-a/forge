@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { parseModelJson, type CompletionRequest, type CompletionResult } from '@shared/director/provider'
-import { notJsonRetryNote } from '@shared/director/ask'
+import { THINKING_EXTRA_TOKENS, notJsonRetryNote, outOfRoomRetryNote } from '@shared/director/ask'
+import { GRAPHICS_OUT_OF_ROOM } from '@shared/director/validateGraphics'
 import type { Segment, Transcript, Word } from '@shared/transcript'
 import { GRAPHIC_RULE } from '@shared/director/apply'
 import { GRAPHICS_PASS } from '@shared/director/schemaGraphics'
@@ -218,6 +219,17 @@ describe('Direct runs the graphics pass (§6.6, "Where it runs")', () => {
     const note = (text: string): string => notJsonRetryNote((parseModelJson(text) as { error: string }).error, true)
     expect(note(CUT_JSON)).not.toBe(note(prose().text))
     expect(state().lastDirection!.problems).toContain(note(CUT_JSON))
+  })
+
+  it('graphics cut off twice: asked again with more room, and Direct\'s problems say the graphics ran out of room', async () => {
+    graphicsAnswer = async () => ({ ...prose(), text: '{"graphics": [{"kind": "keyword", "sent', truncated: true })
+    await state().direct()
+    expect(graphicsAsks).toHaveLength(2)
+    expect(graphicsAsks[1].maxTokens).toBe(graphicsAsks[0].maxTokens! + THINKING_EXTRA_TOKENS)
+    expect([graphicsAsks[0].think, graphicsAsks[1].think]).toEqual([false, false])
+    const problems = state().lastDirection!.problems
+    expect(problems).toContain(outOfRoomRetryNote())
+    expect(problems.some((p) => p.includes(GRAPHICS_OUT_OF_ROOM)), problems.join(' | ')).toBe(true)
   })
 
   it('a baseline that throws never fails Direct: the spine stands, no graphic, and the note says why', async () => {

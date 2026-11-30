@@ -27,7 +27,10 @@ import { menuSentencesOf, projectForTranscript, type EvalGraphicsFixture, type N
  * request and stops, and in score, reads the answer the relay (or node) saved.
  * So a request is byte for byte what the app sends (`graphicsMenuFor`,
  * `graphicsPrompt`, `graphicsSchema`, `maxTokensForGraphics`, then
- * `askStructured`'s `think: false`), and an answer is settled by
+ * `askStructured`'s `think: false`) (and `reasoning_effort: "none"`
+ * from `openaiRequestBody` on the OpenAI shape; the main process's ask-again
+ * without it after a 400/422 is not modelled here, so against a server that
+ * refuses the field the eval records the refusal where the app would recover), and an answer is settled by
  * `settleGraphics` with `baselineGraphics` for a window it cannot use, as
  * Find graphics settles it, and then landed as Find lands it
  * (`replaceClipGraphics`, the budget's room included), so the figures count

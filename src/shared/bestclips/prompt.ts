@@ -27,20 +27,20 @@ import { PICKS, TITLE_KEPT_GRAPHEMES, WHY_KEPT_GRAPHEMES, picksWanted } from './
  * characters, 80 tokens) and their framing are 2,071 tokens; this system text
  * 332; the answer `maxTokensForBestClips(3)` = 950. 3,353 in all (measured
  * 2026-11-23, after the critics' rule lines, on 24 rows of 240 characters and the Telugu language line),
- * inside `PROMPT_BUDGET_TOKENS` (4,096), and with askStructured's thinking
- * retry (`THINKING_EXTRA_TOKENS` more) inside `NUM_CTX` (8,192, provider.ts'
+ * inside `PROMPT_BUDGET_TOKENS` (4,096), and with either of askStructured's
+ * retries (`THINKING_EXTRA_TOKENS` more; there is one at most) inside `NUM_CTX` (8,192, provider.ts'
  * `num_ctx`). tests/bestClipsModel.test.ts holds both for 24 candidates of the
  * longest condensed text. Devanagari and Telugu tokenise denser than English
  * and are unmeasured (open); at the worst plausible one character a token the
  * prompts are 7,209 tokens and the answer 950: 8,159, inside 8,192 with 33 to
- * spare, but not the thinking retry's. Every line added to the system text
+ * spare, but not a retry's. Every line added to the system text
  * comes out of those 33 (the test holds it).
  */
 
 /** Ollama's context for every request (provider.ts `ollamaRequestBody`, `num_ctx`). */
 export const NUM_CTX = 8192
 
-/** The prompt and the answer together stay within this (§7.4: "about 3k tokens"), leaving the thinking retry room inside `NUM_CTX`. */
+/** The prompt and the answer together stay within this (§7.4: "about 3k tokens"), leaving a retry's room inside `NUM_CTX`. */
 export const PROMPT_BUDGET_TOKENS = 4096
 
 /** UTF-16 characters a prompt token, the low end of the measured 3.0 to 3.55 (Gemma 4 E2B, English). */
@@ -100,7 +100,7 @@ export function maxTokensForBestClips(wanted: number = PICKS): number {
   return 200 + 250 * Math.max(1, wanted)
 }
 
-/** The whole request's tokens at most: the prompts at `CHARS_PER_TOKEN` and the answer's room (the thinking retry's extra not counted). */
+/** The whole request's tokens at most: the prompts at `CHARS_PER_TOKEN` and the answer's room (a retry's extra not counted). */
 export function requestTokensAtMost(prompt: { system: string; user: string }, wanted: number): number {
   return promptTokensAtMost(prompt.system) + promptTokensAtMost(prompt.user) + maxTokensForBestClips(wanted)
 }
@@ -110,7 +110,7 @@ export function requestTokensAtMost(prompt: { system: string; user: string }, wa
  * most, up to MAX_CANDIDATES, for which a request of that many rows of the
  * longest condensed text (ids as wide as `w100`, the Telugu language line)
  * still holds the three rules the budget test holds for three picks: within
- * PROMPT_BUDGET_TOKENS at CHARS_PER_TOKEN; with the thinking retry, within
+ * PROMPT_BUDGET_TOKENS at CHARS_PER_TOKEN; with a retry's extra, within
  * NUM_CTX; and at a worst-case one character a token, within NUM_CTX. Each
  * pick asks 250 more tokens of answer room, so a larger count shows the model
  * fewer candidates rather than overrunning the context. For three or fewer it

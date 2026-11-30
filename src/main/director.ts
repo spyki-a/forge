@@ -357,7 +357,15 @@ const refusedAField = (status: number): boolean => status === 400 || status === 
  * second ask is answered, the endpoint and model are remembered for this run
  * (`refusesReasoningEffort`) and later asks leave the field out at once; if
  * it is refused too, the error is the second response's. A body without the
- * field is never asked again.
+ * field is never asked again, and no other status is (a 401 or 429 is not a
+ * refusal of a field: asking again would only send the key once more).
+ *
+ * Known, unmeasured: a one-off 400 from the server itself (a model still
+ * loading) followed by a 200 also remembers the endpoint, so a model that
+ * thinks by default thinks again until the app restarts; the cut-off retry
+ * is then what stands. And each of the two posts has its own
+ * COMPLETION_TIMEOUT_MS, so one complete() can run past the renderer's own
+ * timers (Best clips' 3 minutes) if the refusal itself was slow.
  */
 async function completeOpenAi(
   request: CompletionRequest,

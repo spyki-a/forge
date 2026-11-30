@@ -10,7 +10,7 @@ import type { Slot } from '@shared/director/menu'
 import { maxTokensFor2, spine2Prompt } from '@shared/director/prompt2'
 import { SPINE2_PASS, spine2Schema, type Menu2, type SpinePlan2 } from '@shared/director/schema2'
 import type { Brief } from '@shared/director/schema'
-import { headlineCapacity } from '@shared/director/validate'
+import { PLAN_OUT_OF_ROOM, headlineCapacity } from '@shared/director/validate'
 import { applyRecipe } from '@shared/director/apply2'
 import { COPY_RULE, LOOK_RULE, MOMENT_RULE } from '@shared/director/apply'
 import { momentTextures, withFootageFrames, type MomentTextures } from '@shared/render/momentTextures'
@@ -657,7 +657,8 @@ export function settleAnswer(prepared: Prepared, request: EvalRequest, response:
     const json = parseModelJson(answer.text)
     if ('error' in json) {
       verdict = 'rejected'
-      why = json.error
+      // Cut off too far to parse: the words the app gives it (settle2, PLAN_OUT_OF_ROOM), not the parse error.
+      why = answer.truncated ? PLAN_OUT_OF_ROOM : json.error
     } else {
       parsed = true
       raw = json.value

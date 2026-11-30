@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { TRANSITIONS } from '@shared/transitions/registry'
 import { maxTokensFor2 } from '@shared/director/prompt2'
+import { PLAN_OUT_OF_ROOM } from '@shared/director/validate'
 import type { Menu2 } from '@shared/director/schema2'
 import { lookById, type Rgb } from '@shared/render/looks'
 import { ENERGY } from '@shared/director/recipes'
@@ -260,6 +261,14 @@ describe('the eval pipeline', () => {
     expect(result.truncated).toBe(true)
     expect(result.verdict).toBe('rejected')
     expect(result.why).toMatch(/ran out of room/)
+  })
+
+  it('an answer cut off too far to parse, or cut off empty, reads as running out of room, as the app says it', async () => {
+    for (const content of [JSON.stringify(plan()).slice(0, 60), '']) {
+      const result = await scoreFixture(fixture, prepared, request, answer(content, 'length'), { model: 'fake-model', render: null })
+      expect(result.verdict, JSON.stringify(content)).toBe('rejected')
+      expect(result.why, JSON.stringify(content)).toBe(PLAN_OUT_OF_ROOM)
+    }
   })
 
   it('a refusal from the server is an error, with the server’s status', async () => {

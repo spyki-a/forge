@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type MediaAsset } from '@shared/timeline'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
-import { useEditor } from '../../src/renderer/src/store'
+import { THINKING_EXTRA_TOKENS, outOfRoomRetryNote } from '@shared/director/ask'
+import { PLAN_OUT_OF_ROOM } from '@shared/director/validate'
+import { DIRECT_STAGE_MORE_ROOM, useEditor } from '../../src/renderer/src/store'
 
 /**
  * `direct()` end to end through the store, with a fake bridge: the eyes run
@@ -166,6 +168,40 @@ describe('direct() runs spine@2', () => {
     expect(s.lastDirection!.baseline).toBe(false)
     expect(s.lastDirection!.recipe!.id).toBe('energy')
     expect(s.lastDirection!.reasoning).toBe('a fast one')
+  })
+
+  /*
+   * The Surface, 2026-11-30: a thinking model spent the whole room and the
+   * plan was cut off. The store's spine asks once more with more room,
+   * thinking still off, says so on the button, and the run's notes say the
+   * plan ran out of room — not the parse error. Each of these is the store's
+   * own wiring (askStructured's onRetry, answerOf), not the shared code's.
+   */
+  it('a plan cut off twice is asked again with more room, the button says so, and the notes say it ran out of room', async () => {
+    const forge = (window as unknown as { forge: Record<string, unknown> }).forge
+    forge.directorComplete = async (r: CompletionRequest): Promise<CompletionResult> => {
+      if (!r.images) spine.push(r)
+      return { text: r.images ? 'prose' : '{"recipe": "product-reveal", "shots": [', provider: 'openai', model: 'fake', promptTokens: 1, outputTokens: 1, durationMs: 1, truncated: !r.images }
+    }
+    const stages: string[] = []
+    const stop = useEditor.subscribe((s) => {
+      if (s.directStage && stages.at(-1) !== s.directStage) stages.push(s.directStage)
+    })
+    try {
+      await useEditor.getState().direct()
+      await settle()
+    } finally {
+      stop()
+    }
+    expect(spine).toHaveLength(2)
+    expect(spine[1].maxTokens).toBe(spine[0].maxTokens! + THINKING_EXTRA_TOKENS)
+    expect([spine[0].think, spine[1].think]).toEqual([false, false])
+    expect(stages).toContain(DIRECT_STAGE_MORE_ROOM)
+    expect(stages).not.toContain('asking again, thinking on')
+    const s = useEditor.getState()
+    expect(s.lastDirection!.baseline).toBe(true)
+    expect(s.lastDirection!.problems).toContain(`The model's plan could not be used — ${PLAN_OUT_OF_ROOM}. Built the standard cut instead`)
+    expect(s.lastDirection!.problems).toContain(outOfRoomRetryNote())
   })
 
   it('a wedding brief with the length left blank is a sixty-second teaser', async () => {
