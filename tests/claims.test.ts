@@ -1460,6 +1460,16 @@ describe('settleGraphics: the validation half (no spacing since try-out 1, and t
     expect(none.kept).toEqual([])
     expect(none.dropped).toEqual([{ path: '$', message: 'no graphics for sentence s00: no model is set up' }])
   })
+
+  it('an answer too cut off to parse is rejected in the same words as a parsed one that was cut off (GRAPHICS_OUT_OF_ROOM)', async () => {
+    const { GRAPHICS_OUT_OF_ROOM } = await import('@shared/director/validateGraphics')
+    const t = talk(['We signed 40% of clients.'])
+    const cut = settleGraphics({ error: 'The model returned JSON that does not parse', truncated: true }, menuOf(t), t)
+    expect(cut).toMatchObject({ baseline: true, rejected: GRAPHICS_OUT_OF_ROOM })
+    expect(cut.rejected).toBe(settleGraphics({ value: answer(), truncated: true }, menuOf(t), t).rejected)
+    // Not cut off: its own reason, as before.
+    expect(settleGraphics({ error: 'not JSON', truncated: false }, menuOf(t), t).rejected).toBe('not JSON')
+  })
 })
 
 // ---------------------------------------------------------------------------

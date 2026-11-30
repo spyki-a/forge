@@ -407,6 +407,131 @@ describe('complete — OpenAI shape', () => {
   })
 })
 
+describe('complete — OpenAI shape, no reasoning (the Surface, 2026-11-30)', () => {
+  /*
+   * Each case names its own endpoint and model: an endpoint remembered as
+   * refusing the field stays remembered for the module's life, as it does for
+   * the app run.
+   */
+  const at = (model: string, baseUrl = 'http://127.0.0.1:1234/v1', apiKey = ''): void =>
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { baseUrl, model, apiKey } })
+  const chats = (): Record<string, unknown>[] => seen.filter((s) => s.url.endsWith('/chat/completions')).map((s) => s.body!)
+  const refusal = (message: string, status = 400): Response =>
+    new Response(JSON.stringify({ error: { message } }), { status })
+
+  it('asks for no reasoning, and leaves it out when thinking is asked for', async () => {
+    at('nr-plain')
+    serve({ tags: 'down', models: [{ id: 'nr-plain' }], chat: () => openaiAnswer('{"reasoning":"ok"}') })
+    await complete({ ...request, maxTokens: 300 })
+    await complete({ ...request, maxTokens: 300, think: false })
+    await complete({ ...request, maxTokens: 300, think: true })
+    const [first, off, on] = chats()
+    expect(first.reasoning_effort).toBe('none')
+    expect(off.reasoning_effort).toBe('none')
+    expect('reasoning_effort' in on).toBe(false)
+    // The fields it sits beside are as they were.
+    for (const body of [first, on]) expect(body).toMatchObject({ max_tokens: 300, temperature: 0, response_format: { type: 'json_schema' } })
+  })
+
+  it('never sends it to Ollama', async () => {
+    serve({ tags: [{ name: 'gemma4:e2b' }], chat: () => ollamaAnswer('{}') })
+    await complete(request)
+    const chat = seen.find((s) => s.url.endsWith('/api/chat'))!
+    expect('reasoning_effort' in chat.body!).toBe(false)
+  })
+
+  it('asks once more without the field when it is refused, and remembers the endpoint for the next ask', async () => {
+    at('nr-refuses')
+    serve({
+      tags: 'down',
+      models: [{ id: 'nr-refuses' }],
+      chat: (body) => ('reasoning_effort' in body ? refusal("Unrecognized request argument supplied: reasoning_effort") : openaiAnswer('{"reasoning":"ok"}'))
+    })
+    const result = await complete({ ...request, maxTokens: 300 })
+    expect(result.text).toBe('{"reasoning":"ok"}')
+    let sent = chats()
+    expect(sent).toHaveLength(2)
+    expect(sent[0].reasoning_effort).toBe('none')
+    expect('reasoning_effort' in sent[1]).toBe(false)
+    expect(sent[1]).toMatchObject({ model: 'nr-refuses', max_tokens: 300, response_format: { type: 'json_schema' } })
+
+    // The third ask, the same endpoint and model: no field, at once.
+    seen = []
+    await complete({ ...request, maxTokens: 300 })
+    sent = chats()
+    expect(sent).toHaveLength(1)
+    expect('reasoning_effort' in sent[0]).toBe(false)
+  })
+
+  it('takes a 422 as a refusal too; another model on the same server is not remembered', async () => {
+    at('nr-422')
+    serve({ tags: 'down', models: [{ id: 'nr-422' }, { id: 'nr-other' }], chat: (body) => ('reasoning_effort' in body ? refusal('nope', 422) : openaiAnswer('{}')) })
+    await complete(request)
+    expect(chats()).toHaveLength(2)
+    seen = []
+    at('nr-other')
+    await complete(request)
+    expect(chats()[0].reasoning_effort).toBe('none')
+  })
+
+  it('refused twice: the error is the second answer’s, with the key taken out', async () => {
+    const key = 'sk-nr-secret-0123456789abcdef'
+    at('nr-twice', 'https://api.example.com/v1', key)
+    serve({
+      tags: 'down',
+      models: [{ id: 'nr-twice' }],
+      chat: (body) =>
+        'reasoning_effort' in body ? refusal('first refusal: reasoning_effort is not supported') : refusal(`second refusal: bad request for key ${key}`)
+    })
+    let message = ''
+    await complete(request).catch((err: Error) => {
+      message = err.message
+    })
+    expect(chats()).toHaveLength(2)
+    expect(message).toContain('400')
+    expect(message).toContain('second refusal')
+    expect(message).not.toContain('first refusal')
+    expect(message).not.toContain(key)
+    expect(seen.filter((s) => s.url.endsWith('/chat/completions')).every((s) => s.headers.authorization === `Bearer ${key}`)).toBe(true)
+
+    // Not remembered: the second ask failed, so the next one carries the field again.
+    seen = []
+    await complete(request).catch(() => undefined)
+    expect(chats()[0].reasoning_effort).toBe('none')
+  })
+
+  it('never asks again after a 500, or after a refusal of a body without the field', async () => {
+    at('nr-500')
+    serve({ tags: 'down', models: [{ id: 'nr-500' }], chat: () => refusal('server fell over', 500) })
+    await expect(complete(request)).rejects.toThrow('500')
+    expect(chats()).toHaveLength(1)
+
+    seen = []
+    at('nr-thinking')
+    serve({ tags: 'down', models: [{ id: 'nr-thinking' }], chat: () => refusal('bad request') })
+    await expect(complete({ ...request, think: true })).rejects.toThrow('400')
+    expect(chats()).toHaveLength(1)
+    expect('reasoning_effort' in chats()[0]).toBe(false)
+  })
+
+  it('an empty answer cut off is an answer cut off, not an error; an empty one that stopped is still refused', async () => {
+    at('nr-empty')
+    serve({ tags: 'down', models: [{ id: 'nr-empty' }], chat: () => openaiAnswer('', 'length') })
+    const result = await complete(request)
+    expect(result.text).toBe('')
+    expect(result.truncated).toBe(true)
+
+    serve({ tags: 'down', models: [{ id: 'nr-empty' }], chat: () => openaiAnswer('  ', 'stop') })
+    await expect(complete(request)).rejects.toThrow('empty answer')
+  })
+
+  it('the same for Ollama: empty and done_reason length is cut off', async () => {
+    serve({ tags: [{ name: 'gemma4:e2b' }], chat: () => ollamaAnswer('', { done_reason: 'length' }) })
+    const result = await complete(request)
+    expect([result.text, result.truncated]).toEqual(['', true])
+  })
+})
+
 describe('encodeImages', () => {
   let dir: string
   beforeEach(async () => {

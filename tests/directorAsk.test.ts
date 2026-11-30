@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { JSON_ONLY_NUDGE, THINKING_EXTRA_TOKENS, askStructured } from '@shared/director/ask'
+import { JSON_ONLY_NUDGE, THINKING_EXTRA_TOKENS, answerOf, askStructured, outOfRoomRetryNote, type RetryReason } from '@shared/director/ask'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
 
 /**
  * The one retry (shared/director/ask.ts): thinking off first; prose back and
- * not cut off → once more with thinking on and more room. Both the spine and
- * the look pass ask through it, so the Ollama `think: false` bug cannot be
- * handled in one and forgotten in the other.
+ * not cut off → once more with thinking on and more room; cut off and not
+ * parsing → once more with more room, thinking still off and the prompt
+ * untouched (the Surface, 2026-11-30: a thinking model spent the room). Every
+ * pass asks through it, so neither recovery can be handled in one and
+ * forgotten in another.
  */
 
 const result = (text: string, truncated = false, provider: CompletionResult['provider'] = 'ollama'): CompletionResult => ({
@@ -68,10 +70,68 @@ describe('askStructured', () => {
     expect(f.asked[1].user).not.toContain(JSON_ONLY_NUDGE)
   })
 
-  it('does not ask again when the answer was only cut off — more thinking would not fit either', async () => {
-    const f = fake([result('{"a": [1, 2', true)])
+  /*
+   * REPLACES "does not ask again when the answer was only cut off" (to
+   * 2026-11-30), which held that a cut-off answer got no retry at all: the
+   * Surface's Best clips ask then fell to the signals with no second try. What
+   * that case also held, that a cut-off answer never gets the THINKING retry
+   * (more thought would not fit either), is held here: think stays false.
+   */
+  it('asks once more with more room when the answer was cut off, thinking still off and the prompt untouched', async () => {
+    const f = fake([result('{"a": [1, 2', true, 'openai'), result('{"a":5}', false, 'openai')])
+    const why: RetryReason[] = []
+    const out = await askStructured(f.complete, request, (w) => why.push(w))
+    expect(f.asked).toHaveLength(2)
+    expect(f.asked.map((r) => r.think)).toEqual([false, false])
+    expect(f.asked[1].maxTokens).toBe(500 + THINKING_EXTRA_TOKENS)
+    // The model was answering in JSON: no nudge, the caller's prompt as it was.
+    expect(f.asked[1].user).toBe('u')
+    expect(f.asked[1].system).toBe('s')
+    expect(why).toEqual(['no-room'])
+    expect(out.notes).toEqual([outOfRoomRetryNote()])
+    expect(out.notes[0]).toMatch(/ran out of room/)
+    expect(out.parsed).toEqual({ value: { a: 5 } })
+  })
+
+  it('an empty answer cut off (a model that spent the room thinking) gets the same retry', async () => {
+    const f = fake([result('', true), result('{"a":6}')])
+    const out = await askStructured(f.complete, request)
+    expect(f.asked).toHaveLength(2)
+    expect(f.asked[1]).toMatchObject({ maxTokens: 500 + THINKING_EXTRA_TOKENS, think: false })
+    expect(out.parsed).toEqual({ value: { a: 6 } })
+  })
+
+  it('still one retry in all: cut off twice is asked twice, and the answer says it was cut off', async () => {
+    const f = fake([result('{"a": [1', true), result('{"a": [1, 2', true), result('{"a":7}')])
+    const out = await askStructured(f.complete, request)
+    expect(f.asked).toHaveLength(2)
+    expect('error' in out.parsed).toBe(true)
+    expect(answerOf(out)).toMatchObject({ truncated: true })
+    expect('error' in answerOf(out)).toBe(true)
+  })
+
+  it('does not ask again for a cut-off answer when there is no larger room to ask with (no maxTokens, or 0)', async () => {
+    for (const maxTokens of [undefined, 0]) {
+      const f = fake([result('{"a": [1', true)])
+      let retried = 0
+      const out = await askStructured(f.complete, { ...request, maxTokens }, () => retried++)
+      expect(f.asked, String(maxTokens)).toHaveLength(1)
+      expect(retried).toBe(0)
+      expect(out.notes).toEqual([])
+    }
+  })
+
+  it('a cut-off answer that parses is kept as it is, and says it was cut off', async () => {
+    const f = fake([result('{"a":8}', true)])
     const out = await askStructured(f.complete, request)
     expect(f.asked).toHaveLength(1)
-    expect('error' in out.parsed).toBe(true)
+    expect(answerOf(out)).toEqual({ value: { a: 8 }, truncated: true })
+  })
+
+  it('the not-JSON retry tells its caller why, unchanged otherwise', async () => {
+    const f = fake([result('Sure!'), result('{"a":9}')])
+    const why: RetryReason[] = []
+    await askStructured(f.complete, request, (w) => why.push(w))
+    expect(why).toEqual(['not-json'])
   })
 })

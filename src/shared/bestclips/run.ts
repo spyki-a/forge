@@ -1,4 +1,5 @@
 import type { CompletionRequest } from '../director/provider'
+import type { AskAnswer } from '../director/ask'
 import type { Problem } from '../director/conforms'
 import type { LinkMeta } from '../ingest/args'
 import type { Transcript } from '../transcript'
@@ -31,7 +32,9 @@ import { validateBestClips, type ValidPick } from './validate'
  * with a plain `modelNote` that never carries an error's text, since a thrown
  * error could hold a server's address or a key: no ask given
  * (`NO_MODEL_NOTE`), an ask that throws (`MODEL_FAILED_NOTE`), an answer that
- * does not parse or is not the shape asked for (`MODEL_UNUSABLE_NOTE`), no
+ * does not parse or is not the shape asked for (`MODEL_UNUSABLE_NOTE`), an
+ * answer that does not parse because it was cut off at its token cap, after
+ * the ask's retry with more room (`MODEL_NO_ROOM_NOTE`, fallback 'no-room'), no
  * answer within `options.timeoutMs` (`MODEL_SLOW_NOTE`). A model answer with
  * fewer usable picks than asked is filled from the signals' candidates, best
  * first, that do not share more than half their time with a kept pick
@@ -43,7 +46,7 @@ import { validateBestClips, type ValidPick } from './validate'
 
 /** The ask the run is handed: the app's askStructured over its complete, or the eval's over saved answers. */
 export type BestClipsAsk = (request: CompletionRequest) => Promise<{
-  answer: { value: unknown; truncated: boolean } | { error: string }
+  answer: AskAnswer
   model: { id: string; runtime: string } | null
   notes?: string[]
 }>
@@ -77,7 +80,7 @@ export interface BestClipsResult {
   /** The validator's notes, for the eval (they may quote the model; never shown on a card). */
   problems: Problem[]
   /** What was rejected or failed, for the eval: a code, never the error's text. */
-  fallback: 'no-model' | 'ask-failed' | 'unusable' | 'timeout' | null
+  fallback: 'no-model' | 'ask-failed' | 'unusable' | 'no-room' | 'timeout' | null
   /** The candidates the model was (or would have been) shown. */
   candidates: Candidates
 }
@@ -85,6 +88,8 @@ export interface BestClipsResult {
 export const NO_MODEL_NOTE = "Picked without a model, from the talk's own signals."
 export const MODEL_FAILED_NOTE = "The model did not answer, so these are picked from the talk's own signals."
 export const MODEL_UNUSABLE_NOTE = "The model's answer could not be used, so these are picked from the talk's own signals."
+/** The answer could not be parsed because it was cut off at its token cap, after askStructured's retry with more room. */
+export const MODEL_NO_ROOM_NOTE = "The model ran out of room before it finished its answer, so these are picked from the talk's own signals."
 export const MODEL_SLOW_NOTE = "The model took too long, so these are picked from the talk's own signals."
 export const FILLED_NOTE = "Picked from the talk's own signals: the model's pick in its place could not be used."
 export const TITLE_FALLBACK_NOTE = "The title is the clip's first sentence: the model's title said something the clip does not."
@@ -183,7 +188,9 @@ export async function bestClips(
     if (timer !== undefined) clearTimeout(timer)
   }
   const askNotes = [...(asked.notes ?? [])]
-  if ('error' in asked.answer) return signalsOnly('unusable', MODEL_UNUSABLE_NOTE, { askNotes })
+  if ('error' in asked.answer) {
+    return asked.answer.truncated ? signalsOnly('no-room', MODEL_NO_ROOM_NOTE, { askNotes }) : signalsOnly('unusable', MODEL_UNUSABLE_NOTE, { askNotes })
+  }
   const verdict = validateBestClips(asked.answer.value, c, t, picks)
   if ('rejected' in verdict) return signalsOnly('unusable', MODEL_UNUSABLE_NOTE, { askNotes, problems: [{ path: '$', message: verdict.rejected }] })
 

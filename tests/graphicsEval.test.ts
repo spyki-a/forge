@@ -328,6 +328,21 @@ describe('STEP=score: each saved answer settled as the app settles it', () => {
     // A window settled by the baseline is not the model's: nothing proposed.
     expect([figures.proposed, figures.truthHits]).toEqual([0, 0])
   })
+
+  it('an answer cut off that does not parse returns its retry with more room, not counted as prose; cut off again, the out-of-room reason', async () => {
+    const { GRAPHICS_OUT_OF_ROOM } = await import('@shared/director/validateGraphics')
+    const half = JSON.stringify(ANSWER_A).slice(0, 20)
+    const first = await scoreGraphicsFixture(FIXTURE_A, CONFIG, from({ 'eval-a.graphics.s00': saved('eval-a.graphics.s00', half, 'length') }))
+    expect(first.pending.map((p) => p.id)).toEqual(['eval-a.graphics.s00.retry'])
+    expect(JSON.stringify(first.pending[0].body)).not.toContain('Answer with the JSON object only.')
+    expect(first.result.model.map((w) => [w.prose, w.retryPending])).toEqual([[false, true]])
+    const both = await scoreGraphicsFixture(
+      FIXTURE_A,
+      CONFIG,
+      from({ 'eval-a.graphics.s00': saved('eval-a.graphics.s00', half, 'length'), 'eval-a.graphics.s00.retry': saved('eval-a.graphics.s00.retry', half, 'length') })
+    )
+    expect(both.result.model.map((w) => [w.prose, w.parsed, w.truncated, w.baseline, w.rejected])).toEqual([[false, false, true, true, GRAPHICS_OUT_OF_ROOM]])
+  })
 })
 
 describe('the figures of "Recorded per run" (§6.10)', () => {

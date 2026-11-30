@@ -546,6 +546,16 @@
     "newHome": "Shelf tile Director"
   },
   {
+    "label": "asking again with more room",
+    "match": "text",
+    "home": "director",
+    "needs": "director-asking-more-room",
+    "file": "src/renderer/src/store.ts",
+    "line": 1075,
+    "newHome": "Shelf tile Director",
+    "note": "Direct's button while the model is asked again because its first answer ran out of room (askStructured's 'no-room' retry; DIRECT_STAGE_MORE_ROOM). It takes the place of \"Direct\", which the base counts; this label is in no base, so the state adds 1."
+  },
+  {
     "label": "Direct again",
     "match": "text",
     "home": "director",
@@ -5948,9 +5958,19 @@
     "home": "foldclips",
     "needs": "link-best-clips",
     "file": "src/shared/bestclips/run.ts",
-    "line": 85,
+    "line": 88,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The result’s modelNote with no model configured (NO_MODEL_NOTE), under the cards."
+  },
+  {
+    "label": "The model ran out of room before it finished its answer, so these are picked from the talk's own signals.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-no-room",
+    "file": "src/shared/bestclips/run.ts",
+    "line": 92,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "The result’s modelNote when the model's answer was cut off at its token cap and again when asked with more room (MODEL_NO_ROOM_NOTE; the harness stub's 'cut-off'), under the signals' three cards. Count 1: the line is drawn once, and an empty project's Clips tab carries it nowhere (its line for nothing yet is left out of the base, FOLDOUT_NOTHING_YET)."
   },
   {
     "label": "How many",

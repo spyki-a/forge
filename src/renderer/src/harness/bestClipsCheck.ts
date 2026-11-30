@@ -85,8 +85,10 @@
  *     after the landing the project's captions are JSON for JSON what they
  *     were, the line "already on in this project, left as they are.".
  *
- * WHEN ALL IS WELL: `ok: true` and every case `ok: true` — 29 cards cases
- * and 12 Clip it and row cases, 41 in all (BEST_CLIPS_CHECK_CASES). The store, the
+ * WHEN ALL IS WELL: `ok: true` and every case `ok: true` — 30 cards cases
+ * and 12 Clip it and row cases, 42 in all (BEST_CLIPS_CHECK_CASES); the
+ * cut-off case's `stubAsked` is 2 (the first answer and the retry with more
+ * room). The store, the
  * bridge's switches, the Shelf and the fold-out panel are put back afterwards; the bridge's
  * record of the downloads asked stays.
  */
@@ -332,6 +334,8 @@ async function cardCase(k: StubCase, base: UrlSource, original: Forge): Promise<
     }
     if (k.model === null && calls.n !== 0) failures.push(`with no model the stub was asked ${calls.n} times`)
     if (k.model !== null && calls.n === 0) failures.push('the model stub was never asked')
+    // Cut off twice: the first answer, and askStructured's one retry with more room.
+    if (k.model === 'cut-off' && calls.n !== 2) failures.push(`a cut-off answer was asked ${calls.n} times, not 2 (the retry with more room)`)
     if (k.model === 'throws') {
       // The whole document as markup (every text node and every attribute: tooltips, aria labels, data-*, hidden parts, <head>),
       // and every notice: a key in a title= would not be in innerText.

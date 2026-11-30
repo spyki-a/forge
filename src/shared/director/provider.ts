@@ -210,8 +210,26 @@ export function ollamaRequestBody(request: CompletionRequest, images: string[], 
  * `format`, and LM Studio, llama-server and the hosted APIs all take it.
  * Images travel as data URLs inside the user message, which is the one shape
  * every implementation agrees on.
+ *
+ * NO REASONING, unless the caller asks for thinking (`think: true`, the
+ * not-JSON retry): `reasoning_effort: "none"`. Measured 2026-11-30 on LM
+ * Studio with google/gemma-4-e2b: on the Surface, whose copy thinks by
+ * default, a 300-token ask spent 297 tokens thinking and came back empty;
+ * with this field it thought 0 and answered valid JSON in a quarter of the
+ * time. `chat_template_kwargs.enable_thinking`, `reasoning.enabled` and
+ * "/no_think" did nothing there. On the Mac, whose copy does not think by
+ * default, the field was accepted and changed nothing. What a hosted
+ * endpoint answers to it is unmeasured, and some refuse a parameter a model
+ * does not take with a 400, so `options.reasoningEffort: false` leaves it
+ * out, and main's client asks once more that way when the field is refused
+ * (src/main/director.ts `completeOpenAi`).
  */
-export function openaiRequestBody(request: CompletionRequest, images: string[], model: string): object {
+export function openaiRequestBody(
+  request: CompletionRequest,
+  images: string[],
+  model: string,
+  options: { reasoningEffort?: boolean } = {}
+): object {
   const userContent =
     images.length > 0
       ? [
@@ -225,6 +243,7 @@ export function openaiRequestBody(request: CompletionRequest, images: string[], 
     temperature: 0,
     seed: 7,
     max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
+    ...(request.think !== true && options.reasoningEffort !== false ? { reasoning_effort: NO_REASONING_EFFORT } : {}),
     response_format: {
       type: 'json_schema',
       json_schema: { name: 'plan', strict: true, schema: request.schema }
@@ -236,7 +255,28 @@ export function openaiRequestBody(request: CompletionRequest, images: string[], 
   }
 }
 
-/** Ollama's answer, or a throw when it said nothing. */
+/** The OpenAI shape's `reasoning_effort` on every ask that does not ask for thinking (`openaiRequestBody`). */
+export const NO_REASONING_EFFORT = 'none'
+
+/** Whether a body `openaiRequestBody` built carries `reasoning_effort`. */
+export function carriesReasoningEffort(body: object): boolean {
+  return 'reasoning_effort' in body
+}
+
+/**
+ * The answer of a model that spent all its room before it wrote a word: a
+ * thinking model whose trace ate the whole cap (the Surface, 2026-11-29 and
+ * 2026-11-30). Empty, but cut off, so `askStructured` gives it the retry with
+ * more room instead of the ask failing as "an empty answer".
+ */
+const cutOffBeforeAWord = (promptTokens: number | null, outputTokens: number | null): ModelAnswer => ({
+  text: '',
+  promptTokens,
+  outputTokens,
+  truncated: true
+})
+
+/** Ollama's answer, or a throw when it said nothing and was not cut off. */
 export function ollamaAnswer(data: unknown): ModelAnswer {
   const d = (data ?? {}) as {
     message?: { content?: unknown }
@@ -245,7 +285,10 @@ export function ollamaAnswer(data: unknown): ModelAnswer {
     done_reason?: unknown
   }
   const text = typeof d.message?.content === 'string' ? d.message.content : ''
-  if (!text.trim()) throw new Error('The model returned an empty answer')
+  if (!text.trim()) {
+    if (d.done_reason === 'length') return cutOffBeforeAWord(countOf(d.prompt_eval_count), countOf(d.eval_count))
+    throw new Error('The model returned an empty answer')
+  }
   return {
     text,
     promptTokens: countOf(d.prompt_eval_count),
@@ -254,7 +297,7 @@ export function ollamaAnswer(data: unknown): ModelAnswer {
   }
 }
 
-/** An OpenAI-shaped answer, or a throw when it said nothing. */
+/** An OpenAI-shaped answer, or a throw when it said nothing and was not cut off. */
 export function openaiAnswer(data: unknown): ModelAnswer {
   const d = (data ?? {}) as {
     choices?: { message?: { content?: unknown }; finish_reason?: unknown }[]
@@ -262,7 +305,10 @@ export function openaiAnswer(data: unknown): ModelAnswer {
   }
   const choice = d.choices?.[0]
   const text = typeof choice?.message?.content === 'string' ? choice.message.content : ''
-  if (!text.trim()) throw new Error('The model returned an empty answer')
+  if (!text.trim()) {
+    if (choice?.finish_reason === 'length') return cutOffBeforeAWord(countOf(d.usage?.prompt_tokens), countOf(d.usage?.completion_tokens))
+    throw new Error('The model returned an empty answer')
+  }
   return {
     text,
     promptTokens: countOf(d.usage?.prompt_tokens),

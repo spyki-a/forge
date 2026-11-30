@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import {
   COMPLETION_TIMEOUT_MS,
   DEFAULT_DIRECTOR,
+  carriesReasoningEffort,
   STATUS_TIMEOUT_MS,
   chooseProvider,
   hasModel,
@@ -331,30 +332,62 @@ async function completeOllama(
 }
 
 /**
+ * The OpenAI-shaped endpoints that refused `reasoning_effort` and took the
+ * same ask without it, for the rest of this app run: each keyed by its chat
+ * URL and model (`refusalKey`), never by the key. Held in this process only:
+ * never written to disk, never sent to the renderer, never logged.
+ */
+const refusesReasoningEffort = new Set<string>()
+
+const refusalKey = (config: OpenAiConfig): string => `${openaiChatUrl(config.baseUrl)}\n${config.model}`
+
+/** A refusal of a parameter, by status: the two a server answers to a field it does not take. */
+const refusedAField = (status: number): boolean => status === 400 || status === 422
+
+/**
  * One structured completion from an OpenAI-shaped server. The body —
- * `json_schema` strict, images as data URLs — is `openaiRequestBody` in
+ * `json_schema` strict, images as data URLs, `reasoning_effort: "none"`
+ * unless thinking was asked for — is `openaiRequestBody` in
  * shared/director/provider.ts. The key, when there is one, goes only to this
  * endpoint and is stripped from anything that comes back as an error.
+ *
+ * A body that carried `reasoning_effort` and was answered 400 or 422 is asked
+ * ONCE more without it (a hosted endpoint may refuse a field its model does
+ * not take; unmeasured, so nothing depends on any server taking it). If that
+ * second ask is answered, the endpoint and model are remembered for this run
+ * (`refusesReasoningEffort`) and later asks leave the field out at once; if
+ * it is refused too, the error is the second response's. A body without the
+ * field is never asked again.
  */
 async function completeOpenAi(
   request: CompletionRequest,
   images: string[],
   config: OpenAiConfig
 ): Promise<CompletionResult> {
-  const body = openaiRequestBody(request, images, config.model)
-
-  const started = Date.now()
-  try {
-    const response = await fetchWithTimeout(
+  const key = refusalKey(config)
+  const body = openaiRequestBody(request, images, config.model, { reasoningEffort: !refusesReasoningEffort.has(key) })
+  const post = (sent: object): Promise<Response> =>
+    fetchWithTimeout(
       openaiChatUrl(config.baseUrl),
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...authHeaders(config.apiKey) },
-        body: JSON.stringify(body)
+        body: JSON.stringify(sent)
       },
       COMPLETION_TIMEOUT_MS,
       'The model did not answer in time'
     )
+
+  const started = Date.now()
+  try {
+    let response = await post(body)
+
+    if (!response.ok && carriesReasoningEffort(body) && refusedAField(response.status)) {
+      // The refusal's own body is not shown: the second answer is what the user reads.
+      await response.text().catch(() => '')
+      response = await post(openaiRequestBody(request, images, config.model, { reasoningEffort: false }))
+      if (response.ok) refusesReasoningEffort.add(key)
+    }
 
     if (!response.ok) {
       /*

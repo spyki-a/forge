@@ -22,7 +22,8 @@ import { runFromRows } from '@shared/ingest/wordRun'
 import { cardKey, newCardRecord, STEP_TEXT, withStep } from '@shared/bestclips/cardClip'
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
 import type { Transcript } from '@shared/transcript'
-import { urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
+import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
+import { MODEL_NO_ROOM_NOTE } from '@shared/bestclips/run'
 import { FROM_WORDS_LISTED_NOTE } from '@shared/director/fromWords'
 import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
@@ -2862,6 +2863,41 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }
     const cards = editor().bestClips.last?.result.cards ?? []
     if (cards.length !== 3 || cards.some((c) => c.scoredBy !== 'model')) throw new Error(`census: the model stub's Analyse gave ${cards.length} cards, ${cards.filter((c) => c.scoredBy === 'model').length} of them the model's, not 3`)
+    return {}
+  },
+  /*
+   * The same Analyse with the harness's model stub answering cut off
+   * (bestClipsStub.ts 'cut-off': half an object, truncated, and again when
+   * askStructured asks with more room): the signals' three cards and the
+   * ran-out-of-room note (MODEL_NO_ROOM_NOTE) under them.
+   */
+  'link-best-clips-no-room': async () => {
+    const transcript = await linkWords()
+    const meta = editor().urlSource?.meta ?? null
+    const forge = window.forge as unknown as Record<string, unknown>
+    const kept = { directorStatus: forge.directorStatus, directorComplete: forge.directorComplete }
+    Object.assign(forge, {
+      directorStatus: async () => STUB_READY,
+      directorComplete: stubComplete('cut-off', { transcript, heatmap: meta?.heatmap ?? null, language: meta?.language ?? '', targetMs: editor().bestClips.targetMs })
+    })
+    try {
+      await editor().analyseBestClips()
+    } finally {
+      Object.assign(forge, kept)
+    }
+    const result = editor().bestClips.last?.result
+    if (!result || result.modelNote !== MODEL_NO_ROOM_NOTE || result.cards.length !== 3) {
+      throw new Error(`census: the cut-off stub's Analyse gave ${result?.cards.length ?? 0} cards and the note ${JSON.stringify(result?.modelNote ?? null)}`)
+    }
+    return {}
+  },
+  /*
+   * Direct asking again because the model's first answer ran out of room
+   * (askStructured's 'no-room' retry): the button reads the stage. Set
+   * through the store, as a run in flight is; `fresh` puts it back.
+   */
+  'director-asking-more-room': async () => {
+    useEditor.setState({ directing: true, directStage: DIRECT_STAGE_MORE_ROOM })
     return {}
   },
   /*

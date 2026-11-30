@@ -25,6 +25,7 @@ import { ungroundedIn, validateBestClips } from '@shared/bestclips/validate'
 import {
   FILLED_NOTE,
   MODEL_FAILED_NOTE,
+  MODEL_NO_ROOM_NOTE,
   MODEL_SLOW_NOTE,
   MODEL_UNUSABLE_NOTE,
   NO_MODEL_NOTE,
@@ -439,6 +440,18 @@ describe('bestClips: three cards, the times the windows\', the fallbacks plain',
     expect([prose.modelNote, prose.fallback, JSON.stringify(prose).includes('no JSON object')]).toEqual([MODEL_UNUSABLE_NOTE, 'unusable', false])
   })
 
+  it('an answer that could not be parsed because it was cut off says the model ran out of room; a parsed one the validator rejects does not', async () => {
+    const cut = await bestClips(EN, null, 60_000, async () => ({ answer: { error: 'The model returned JSON that does not parse', truncated: true }, model: null }))
+    expect([cut.modelNote, cut.fallback, cut.cards.every((c) => c.scoredBy === 'signals'), cut.cards.length]).toEqual([MODEL_NO_ROOM_NOTE, 'no-room', true, 3])
+    expect(JSON.stringify(cut).includes('does not parse')).toBe(false)
+    // Not cut off: could not be used, as before.
+    const notCut = await bestClips(EN, null, 60_000, async () => ({ answer: { error: 'The model returned JSON that does not parse', truncated: false }, model: null }))
+    expect([notCut.modelNote, notCut.fallback]).toEqual([MODEL_UNUSABLE_NOTE, 'unusable'])
+    // Parsed but cut off, and the wrong shape: the validator rejects it, and that stays could-not-be-used.
+    const parsedCut = await bestClips(EN, null, 60_000, async () => ({ answer: { value: { picks: 'nope' }, truncated: true }, model: null }))
+    expect([parsedCut.modelNote, parsedCut.fallback]).toEqual([MODEL_UNUSABLE_NOTE, 'unusable'])
+  })
+
   it('a talk with fewer than three candidates asks for as many as there are; with none, asks nothing and says why', async () => {
     // MUTATION (bestClipsRequest's maxTokens for PICKS whatever the candidates): fails "toBe(maxTokensForBestClips(c.candidates.length))".
     const short = transcriptOf(talk(sentencesOf(24, latin, 23)), 'en')
@@ -666,6 +679,29 @@ describe('the eval block: prepare sends what the app sends; score settles as the
       agreeWithSignals: one.result.model.cards.filter((x) => x.scoredBy === 'model' && alone.cards.some((y) => y.windowId === x.windowId)).length
     })
     expect(credentialsIn(JSON.stringify([one.result, two.result, three.result]))).toEqual([])
+  })
+
+  it('score: a saved answer cut off asks for its retry with more room (not prose); cut off again, it counts as ran out of room and unusable', async () => {
+    const [f] = fixtures
+    const c = candidatesFor(f.transcript, f.targetMs, f.heatmap)
+    const whole = JSON.stringify(answerOf([{ id: c.candidates[0].id, title: 'plim', why: 'it lands' }]))
+    const cutOff = (id: string): EvalResponse => ({
+      id,
+      status: 200,
+      ms: 5,
+      data: { choices: [{ message: { content: whole.slice(0, whole.length >> 1) }, finish_reason: 'length' }], usage: { prompt_tokens: 900, completion_tokens: 1200 } }
+    })
+    const first = await scoreBestClipsFixture(f, CONFIG, (id) => (id === bestClipsRequestId(f.id) ? cutOff(id) : null))
+    expect(first.pending.map((p) => p.id)).toEqual([`${bestClipsRequestId(f.id)}.retry`])
+    expect(first.result.model.prose).toBe(false)
+    const body = first.pending[0].body as { max_tokens: number; messages: { content: string }[] }
+    expect(body.max_tokens).toBe(bestClipsRequest(c.candidates, f.language || f.transcript.language).maxTokens! + THINKING_EXTRA_TOKENS)
+    expect(JSON.stringify(body)).not.toContain('Answer with the JSON object only.')
+
+    const both = await scoreBestClipsFixture(f, CONFIG, (id) => (id.startsWith(bestClipsRequestId(f.id)) ? cutOff(id) : null))
+    expect(both.pending).toEqual([])
+    expect([both.result.model.fallback, both.result.model.modelNote, both.result.model.truncated, both.result.model.prose]).toEqual(['no-room', MODEL_NO_ROOM_NOTE, true, false])
+    expect(bestClipsFigures([both.result])).toMatchObject({ unusable: 1, truncated: 1, prose: 0 })
   })
 
   it('score refuses an unprepared run, another pass\'s run, and one with no answer saved', () => {

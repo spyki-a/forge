@@ -156,6 +156,22 @@ describe('the clash table', () => {
     expect(settled.composed.intensity).toBeCloseTo(1, 9)
   })
 
+  it('settle2 rejects an answer too cut off to parse in the words a parsed but cut-off plan gets (PLAN_OUT_OF_ROOM)', async () => {
+    const { settle2, gridsFor, menu2For } = await import('@shared/director/run')
+    const { PLAN_OUT_OF_ROOM } = await import('@shared/director/validate')
+    const p: Project = { ...emptyProject(), settings: { ...emptyProject().settings, width: 1080, height: 1920, fps } }
+    const photos = ['a', 'b', 'c', 'd'].map((id): MediaAsset => ({ id, path: `/m/${id}`, name: id, kind: 'image', durationFrames: 150, width: 1080, height: 1350, fps: null, hasVideo: true, hasAudio: false, size: 1 }))
+    const withPhotos = { ...p, assets: photos }
+    const slots = buildSlots(withPhotos)
+    const grids = gridsFor(withPhotos, null, null, 15)
+    const brief: Brief = { product: 'Aura', benefit: '', audience: '', tone: 'energetic', cta: '', seconds: 15, language: 'English' }
+    const m = menu2For(withPhotos, { slots, heroCandidates: slots.map((s) => s.id) }, grids, brief, { pinned: ENERGY })
+    const cut = settle2({ error: 'The model returned JSON that does not parse', truncated: true }, m, brief, grids)
+    expect([cut.baseline, cut.rejected]).toEqual([true, PLAN_OUT_OF_ROOM])
+    expect(settle2({ value: {}, truncated: true }, m, brief, grids).rejected).toBe(PLAN_OUT_OF_ROOM)
+    expect(settle2({ error: 'not JSON', truncated: false }, m, brief, grids).rejected).toBe('not JSON')
+  })
+
   it('never edits the plan it was given', () => {
     const c = composed(WEDDING_HIGHLIGHT, { style: 'neon-green' })
     const before = JSON.stringify(c)

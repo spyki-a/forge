@@ -1006,6 +1006,13 @@ function offered(template: string, sentence: string, menu: GraphicsMenu, root: s
 }
 
 /**
+ * Why graphics cut off at their token cap are not used: `validateGraphics`'
+ * sentence for a parsed answer that was truncated, and `settleGraphics`' for
+ * one too cut off to parse (run.ts). One constant, never two copies.
+ */
+export const GRAPHICS_OUT_OF_ROOM = "The model's graphics ran out of room before it finished"
+
+/**
  * Does a `graphics@1` answer make sense against its menu (§6.7). Rejects only
  * what `validate2.ts` rejects: an answer cut off at the token cap and the wrong
  * shape (checked by `conforms` against `graphicsSchema(menu, { constrained:
@@ -1032,7 +1039,7 @@ export function validateGraphics(
   transcript: Transcript,
   options: { truncated?: boolean; speaker?: string } = {}
 ): { kept: GraphicCandidate[]; dropped: Problem[] } | { rejected: string } {
-  if (options.truncated) return { rejected: "The model's graphics ran out of room before it finished" }
+  if (options.truncated) return { rejected: GRAPHICS_OUT_OF_ROOM }
   const shape = conforms(graphicsSchema(menu, { constrained: false }), answer)
   if (shape.length > 0) return { rejected: `The graphics are not the shape asked for — ${shape[0].path} ${shape[0].message}` }
   const graphics = (answer as GraphicsAnswer).graphics

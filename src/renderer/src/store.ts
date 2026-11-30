@@ -282,7 +282,7 @@ import { FROM_WORDS_LISTED_NOTE, FROM_WORDS_NOT_ADDED_NOTE, fromWordsListedToast
 import { maxTokensFor2, spine2Prompt } from '@shared/director/prompt2'
 import { spine2Schema } from '@shared/director/schema2'
 import { recipeById, type RecipeId } from '@shared/director/recipes'
-import { askStructured } from '@shared/director/ask'
+import { answerOf, askStructured, type RetryReason } from '@shared/director/ask'
 import { bestClips } from '@shared/bestclips/run'
 import {
   analyseRefusal,
@@ -1071,6 +1071,9 @@ export function graphicsRunNote(placed: number, waiting: number, notes: number):
   return `Graphics: ${placed} placed${waiting > 0 ? `, ${waiting} to check` : ''}${notes > 0 ? ` — ${count(notes, 'note')}` : ''}`
 }
 
+/** Direct's button while it asks again because the first answer ran out of room (askStructured's 'no-room' retry). */
+export const DIRECT_STAGE_MORE_ROOM = 'asking again with more room'
+
 /** Direct's note when its graphics pass failed: the spine stands (docs/CLIPS.md §6.6, "Where it runs"; not the plan's words). */
 export function graphicsSkippedNote(why: string): string {
   return `graphics were skipped — ${why}`
@@ -1086,14 +1089,14 @@ export function graphicsSkippedNote(why: string): string {
  * the last model that answered, null when none did. Never throws for a
  * failed ask or a failed baseline.
  */
-function askGraphicsPass(project: Project, clips: readonly Clip[], onRetry?: () => void): ReturnType<typeof runGraphicsPass> {
+function askGraphicsPass(project: Project, clips: readonly Clip[], onRetry?: (why: RetryReason) => void): ReturnType<typeof runGraphicsPass> {
   return runGraphicsPass(
     project,
     clips,
     async (request) => {
       const asked = await askStructured((r) => window.forge.directorComplete(r), request, onRetry)
       return {
-        answer: 'error' in asked.parsed ? { error: asked.parsed.error } : { value: asked.parsed.value, truncated: asked.result.truncated },
+        answer: answerOf(asked),
         model: { id: asked.result.model, runtime: asked.result.provider },
         notes: asked.notes
       }
@@ -4248,17 +4251,18 @@ export const useEditor = create<EditorState>((set, get) => ({
       let runtime = 'baseline'
       try {
         // Thinking off, then once more with it on if prose came back — the
-        // Ollama bug askStructured (shared/director/ask.ts) explains.
+        // Ollama bug askStructured (shared/director/ask.ts) explains — or
+        // with more room if the answer was cut off.
         const asked = await askStructured(
           (request) => window.forge.directorComplete(request),
           { system, user, schema: spine2Schema(menu), maxTokens: maxTokensFor2(menu) },
-          () => set({ directStage: 'asking again, thinking on' })
+          (why) => set({ directStage: why === 'no-room' ? DIRECT_STAGE_MORE_ROOM : 'asking again, thinking on' })
         )
-        const { result, parsed } = asked
+        const { result } = asked
         notes.push(...asked.notes)
         model = result.model
         runtime = result.provider
-        answer = 'error' in parsed ? { error: parsed.error } : { value: parsed.value, truncated: result.truncated }
+        answer = answerOf(asked)
       } catch (err) {
         answer = { error: err instanceof Error ? err.message : String(err) }
       }

@@ -142,6 +142,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-listen-elsewhere', needs: 'link-listen-elsewhere', homes: ['url'] },
   // The panel beside the picture: the cards, the link's words, the selected clip's words with Find graphics' results.
   { state: 'panel-clips', needs: 'link-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // The longest model note under the cards (MODEL_NO_ROOM_NOTE, 105 characters against the no-model note's 52 in panel-clips): more lines under the cards.
+  { state: 'panel-clips-no-room', needs: 'link-best-clips-no-room', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-words', needs: 'link-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   // A clip is selected in these two, so the Trimmer dock is on screen too: panel-both-words is the full URL tile beside the dock.
   { state: 'panel-clip-words', needs: 'transcript-graphics-asr', dock: true, foldout: 'transcript', words: 'clip', homes: ['transcript', 'foldtranscript'] },

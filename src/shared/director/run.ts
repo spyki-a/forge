@@ -9,6 +9,8 @@ import { RECIPES, recipeForTone, type Recipe } from './recipes'
 import { layout, rhythmGrid, type Grid, type ShotIntent } from './rhythm'
 import type { Menu2 } from './schema2'
 import { validateSpine2 } from './validate2'
+import { PLAN_OUT_OF_ROOM } from './validate'
+import type { AskAnswer } from './ask'
 import { baselineSpine2 } from './baseline2'
 import { composeAd } from './compose'
 import { cohere, type Cohered } from './coherence'
@@ -18,7 +20,7 @@ import { captionWindowMs } from '../captions/placement'
 import { subjectTrackOf } from '../reframe/frameMap'
 import { MAX_CANDIDATES } from './menu'
 import { type GraphicCandidate, type GraphicDrop, type GraphicTemplateId, type KeptGraphic } from '../graphics/template'
-import { answerDataForAdd, droppedCandidate, validateBaseline, validateGraphics, type AnswerGraphic } from './validateGraphics'
+import { GRAPHICS_OUT_OF_ROOM, answerDataForAdd, droppedCandidate, validateBaseline, validateGraphics, type AnswerGraphic } from './validateGraphics'
 import { drawnStrings, quoteSpeakerOf } from '../graphics/apply'
 import { GRAPHICS_PASS, graphicsSchema, maxTokensForGraphics } from './schemaGraphics'
 import { stepSixOffered } from './menuGraphics'
@@ -240,13 +242,17 @@ export interface Settled2 {
  * here, so what the eval scores is what the user would have got.
  */
 export function settle2(
-  answer: { value: unknown; truncated: boolean } | { error: string },
+  answer: AskAnswer,
   menu: Menu2,
   brief: Brief,
   grids: (recipe: Recipe) => Grid,
   extras: Parameters<typeof composeAd>[4] = {}
 ): Settled2 {
-  const verdict = 'error' in answer ? { rejected: answer.error, problems: [] } : validateSpine2(answer.value, menu, { truncated: answer.truncated })
+  // An answer too cut off to parse is rejected in the words a parsed but truncated one is (PLAN_OUT_OF_ROOM).
+  const verdict =
+    'error' in answer
+      ? { rejected: answer.truncated ? PLAN_OUT_OF_ROOM : answer.error, problems: [] }
+      : validateSpine2(answer.value, menu, { truncated: answer.truncated })
   const settle = (plan: Parameters<typeof composeAd>[0], recipe: Parameters<typeof composeAd>[1]): Cohered => {
     const grid = grids(recipe)
     return cohere(composeAd(plan, recipe, menu, grid, extras), grid, brief, menu)
@@ -545,14 +551,16 @@ export function quoteSpeakerFor(asset: Pick<MediaAsset, 'speaker' | 'credit'> | 
  * said quote (`quoteSpeakerFor`), trimmed: spaces are no speaker.
  */
 export function settleGraphics(
-  answer: { value: unknown; truncated: boolean } | { error: string },
+  answer: AskAnswer,
   menu: GraphicsMenu,
   transcript: Transcript,
   options: { baseline?: GraphicsBaseline; speaker?: string } = {}
 ): SettledGraphics {
   const speaker = options.speaker?.trim() ?? ''
   const verdict =
-    'error' in answer ? { rejected: answer.error } : validateGraphics(answer.value, menu, transcript, { truncated: answer.truncated, speaker })
+    'error' in answer
+      ? { rejected: answer.truncated ? GRAPHICS_OUT_OF_ROOM : answer.error }
+      : validateGraphics(answer.value, menu, transcript, { truncated: answer.truncated, speaker })
   if (!('rejected' in verdict)) {
     const graphics = (answer as { value: { graphics: AnswerGraphic[] } }).value.graphics
     const drops = dropsOf(
@@ -687,7 +695,7 @@ export function pairSettled(parts: readonly { menu: GraphicsMenu; settled: Settl
 export type GraphicsAsk = (
   request: CompletionRequest,
   menu: GraphicsMenu
-) => Promise<{ answer: { value: unknown; truncated: boolean } | { error: string }; model: { id: string; runtime: string } | null; notes?: string[] }>
+) => Promise<{ answer: AskAnswer; model: { id: string; runtime: string } | null; notes?: string[] }>
 
 /** One window of a run: its menu and transcript, and the answer settled. */
 export interface GraphicsRunPart {

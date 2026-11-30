@@ -1,6 +1,6 @@
 import { conforms, type Problem } from './conforms'
 import { MAX_REASONING_CHARS, MAX_WHY_CHARS } from './schema'
-import { punchIndex } from './validate'
+import { PLAN_OUT_OF_ROOM, punchIndex } from './validate'
 import { recipeById, type Recipe, type Role2 } from './recipes'
 import { SPEEDS, WEIGHTS, movesOf, spine2Schema, type Menu2, type Shot2, type SpinePlan2 } from './schema2'
 
@@ -34,7 +34,7 @@ const clip = (text: string, max: number): string =>
 
 export function validateSpine2(raw: unknown, menu: Menu2, options: { truncated?: boolean } = {}): Spine2Verdict {
   const problems: Problem[] = []
-  if (options.truncated) return { rejected: "The model's plan ran out of room before it finished", problems }
+  if (options.truncated) return { rejected: PLAN_OUT_OF_ROOM, problems }
 
   const shape = conforms(spine2Schema(menu, { constrained: false }), raw)
   if (shape.length > 0) return { rejected: `The plan is not the shape asked for — ${shape[0].path} ${shape[0].message}`, problems: shape }

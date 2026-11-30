@@ -1,4 +1,4 @@
-import { askStructured } from '../director/ask'
+import { answerOf, askStructured } from '../director/ask'
 import { chooseProvider, type CompletionRequest, type CompletionResult, type LlmProviderChoice, type LlmStatus } from '../director/provider'
 import { formatMark } from '../ingest/section'
 import type { Transcript } from '../transcript'
@@ -182,7 +182,9 @@ export function modelReady(status: readonly LlmStatus[], choice: LlmProviderChoi
 /**
  * The ask Analyse hands `bestClips`: `askStructured` over the bridge's
  * `complete`, as the store's graphics ask builds it (the key never leaves the
- * main process). An answer that is not JSON becomes `{ error }`; a `complete`
+ * main process). An answer that is not JSON becomes `{ error, truncated }`
+ * (`answerOf`: truncated, after the retry with more room, is "ran out of
+ * room", MODEL_NO_ROOM_NOTE); a `complete`
  * that throws is left to throw, and `bestClips` turns that into its fixed
  * MODEL_FAILED_NOTE, keeping none of the error's text (it can name a server's
  * address or carry a key).
@@ -191,7 +193,7 @@ export function bestClipsAskOver(complete: (request: CompletionRequest) => Promi
   return async (request) => {
     const asked = await askStructured(complete, request)
     return {
-      answer: 'error' in asked.parsed ? { error: asked.parsed.error } : { value: asked.parsed.value, truncated: asked.result.truncated },
+      answer: answerOf(asked),
       model: { id: asked.result.model, runtime: asked.result.provider },
       notes: asked.notes
     }

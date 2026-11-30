@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestClips, bestClipsRequest } from '@shared/bestclips/run'
+import { bestClips, bestClipsRequest, MODEL_NO_ROOM_NOTE, MODEL_UNUSABLE_NOTE } from '@shared/bestclips/run'
 import { bestClipsAskOver, modelReady } from '@shared/bestclips/session'
 import { candidatesFor } from '@shared/bestclips/signals'
 import {
@@ -37,6 +37,17 @@ describe('the harness model stub', () => {
     expect(stubCount(two)).toBe(2)
   })
 
+  it('a stub cut off is asked twice (the retry with more room) and gives the ran-out-of-room note, not could-not-be-used', async () => {
+    const k = BEST_CLIPS_STUB_CASES.find((x) => x.model === 'cut-off')!
+    const link = k.link()
+    const calls: StubCalls = { n: 0 }
+    const result = await bestClips(link.transcript, { heatmap: link.heatmap, language: link.language }, link.targetMs, bestClipsAskOver(stubComplete('cut-off', link, calls)))
+    expect(calls.n).toBe(2)
+    expect(result.fallback).toBe('no-room')
+    expect(result.modelNote).toBe(MODEL_NO_ROOM_NOTE)
+    expect(result.modelNote).not.toBe(MODEL_UNUSABLE_NOTE)
+  })
+
   it('a stub that throws carries an address and a key; bestClips keeps neither', async () => {
     const k = BEST_CLIPS_STUB_CASES.find((x) => x.model === 'throws')!
     const link = k.link()
@@ -64,14 +75,15 @@ describe('every harness case holds on bestClips’ own result', () => {
 })
 
 describe('what the page check runs', () => {
-  it('is 29 card cases and 12 Clip it and row cases, 41 in all: the number the session reads', () => {
+  it('is 30 card cases and 12 Clip it and row cases, 42 in all: the number the session reads', () => {
     // Pinned here, not derived on the page from the same arrays (emptied arrays would read { ok: true, cases: [] } there).
-    expect(BEST_CLIPS_STUB_CASES).toHaveLength(29)
+    // The model-ask fix (2026-11-30) added one: an answer cut off twice, the ran-out-of-room note.
+    expect(BEST_CLIPS_STUB_CASES).toHaveLength(30)
     // Lane 2 added two: the row's Size pressed through to Clip it, and its How many through to the request and the cards.
     // Lane 3 added three: the row's Captions (Smart 2, Custom, and an existing edit left alone) pressed through to step 4.
     expect(CLIP_IT_CASE_NAMES).toHaveLength(12)
-    expect(BEST_CLIPS_CHECK_CASES).toBe(41)
-    expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(41)
+    expect(BEST_CLIPS_CHECK_CASES).toBe(42)
+    expect(new Set([...BEST_CLIPS_STUB_CASES.map((k) => k.name), ...CLIP_IT_CASE_NAMES]).size).toBe(42)
   })
 
   it('the stub’s status is a ready model whatever the director setting is', () => {

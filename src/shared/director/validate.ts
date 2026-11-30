@@ -104,6 +104,13 @@ function normalise(word: string): string {
 }
 
 /**
+ * Why a plan cut off at its token cap is not used: the spine's validators'
+ * sentence for a parsed answer that was truncated, and settle2's for one too
+ * cut off to parse (run.ts). One constant, so the two can never read apart.
+ */
+export const PLAN_OUT_OF_ROOM = "The model's plan ran out of room before it finished"
+
+/**
  * Check a plan against its menu.
  *
  * `truncated` is the decoder's own report that it stopped at the token cap;
@@ -126,7 +133,7 @@ export function validateSpine(
   const problems: Problem[] = []
 
   if (options.truncated) {
-    return { rejected: "The model's plan ran out of room before it finished", problems }
+    return { rejected: PLAN_OUT_OF_ROOM, problems }
   }
 
   // Shape, with the menu enums and length limits off: an unknown id or a

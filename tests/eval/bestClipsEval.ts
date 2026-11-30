@@ -1,6 +1,6 @@
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
 import { ollamaAnswer, openaiAnswer } from '@shared/director/provider'
-import { askStructured } from '@shared/director/ask'
+import { answerOf, askStructured } from '@shared/director/ask'
 import { conforms, type Problem } from '@shared/director/conforms'
 import { bestClips, type BestClipCard, type BestClipsAsk, type BestClipsResult } from '@shared/bestclips/run'
 import { BEST_CLIPS_PASS, bestClipsSchema } from '@shared/bestclips/schema'
@@ -63,7 +63,7 @@ export interface BestClipsSideRecord {
   truncated: boolean
   /** Parsed, not cut off, and not the shape asked for. */
   wrongShape: boolean
-  /** The first answer was prose, so askStructured asked again. */
+  /** The first answer was prose, so askStructured asked again (not counted when it asked again because the first was cut off). */
   prose: boolean
   retryPending: boolean
   answer: unknown
@@ -108,8 +108,8 @@ const emptySide = (r: BestClipsResult): BestClipsSideRecord => ({
  * STEP=score for one fixture: its request asked again through `bestClips`,
  * the answer read from `responseFor` (the saved `responses/<id>.json`); then
  * the same fixture with no model, for "model against signals". A first answer
- * that was prose has its retry request returned in `pending` until its answer
- * (`<id>.retry`) is saved.
+ * that was prose, or cut off and unparsed, has its retry request returned in
+ * `pending` until its answer (`<id>.retry`) is saved.
  */
 export async function scoreBestClipsFixture(
   fixture: BestClipsEvalFixture,
@@ -123,10 +123,12 @@ export async function scoreBestClipsFixture(
   const ask: BestClipsAsk = async (request) => {
     asked = true
     let calls = 0
+    let firstCutOff = false
     const complete = async (sent: CompletionRequest): Promise<CompletionResult> => {
       calls += 1
       const rid = calls === 1 ? id : `${id}${RETRY_SUFFIX}`
-      if (calls > 1) info.prose = true
+      // A second ask is the not-JSON retry (prose) unless the first answer was cut off (the retry with more room).
+      if (calls > 1) info.prose = !firstCutOff
       const response = responseFor(rid)
       if (!response) {
         if (calls > 1) {
@@ -140,6 +142,7 @@ export async function scoreBestClipsFixture(
       if (response.status !== 200 || response.data === undefined) throw new Error(`${rid}: ${response.error ?? `status ${response.status}`}`)
       if (calls === 1) info.answered = true
       const a = config.provider === 'openai' ? openaiAnswer(response.data) : ollamaAnswer(response.data)
+      if (calls === 1) firstCutOff = a.truncated
       info.promptTokens = a.promptTokens
       info.outputTokens = a.outputTokens
       return { text: a.text, provider: config.provider, model: config.model, promptTokens: a.promptTokens, outputTokens: a.outputTokens, durationMs: response.ms, truncated: a.truncated }
@@ -149,7 +152,7 @@ export async function scoreBestClipsFixture(
     info.parsed = !('error' in got.parsed)
     info.answer = 'error' in got.parsed ? null : got.parsed.value
     return {
-      answer: 'error' in got.parsed ? { error: got.parsed.error } : { value: got.parsed.value, truncated: got.result.truncated },
+      answer: answerOf(got),
       model: { id: got.result.model, runtime: got.result.provider },
       notes: got.notes
     }
@@ -210,7 +213,7 @@ export function bestClipsFigures(results: readonly BestClipsFixtureResult[]): Be
     if (m.prose) f.prose++
     if (m.truncated) f.truncated++
     if (m.wrongShape) f.wrongShape++
-    if (m.fallback === 'unusable' || m.fallback === 'ask-failed' || m.fallback === 'timeout') f.unusable++
+    if (m.fallback === 'unusable' || m.fallback === 'no-room' || m.fallback === 'ask-failed' || m.fallback === 'timeout') f.unusable++
     const signalIds = new Set(r.signals.cards.map((c) => c.windowId))
     for (const c of m.cards) {
       if (c.scoredBy === 'model') {

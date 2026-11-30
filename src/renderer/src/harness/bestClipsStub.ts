@@ -7,6 +7,7 @@ import {
   FILLED_NOTE,
   filledNote,
   MODEL_FAILED_NOTE,
+  MODEL_NO_ROOM_NOTE,
   MODEL_SLOW_NOTE,
   MODEL_UNUSABLE_NOTE,
   NO_MODEL_NOTE,
@@ -275,13 +276,23 @@ export interface StubCalls {
   n: number
 }
 
+/** How a stub `complete` answers besides a mode: it throws, it never answers, or every answer is cut off (`stubCutOff`). */
+export type StubFault = 'throws' | 'never' | 'cut-off'
+
+/** A good answer's JSON cut in half, as a decoder stopped at its token cap leaves it: an object with no end. */
+export function stubCutOff(request: CompletionRequest, link: StubLink): string {
+  const whole = JSON.stringify(stubValue('good', request, link))
+  return whole.slice(0, Math.floor(whole.length / 2))
+}
+
 /**
  * A `complete` (the bridge's `directorComplete`) answering as `mode` for
  * `link`; or one that throws with an address and a key; or one that never
- * answers.
+ * answers; or one whose every answer is cut off (`truncated` true and half an
+ * object), so askStructured's retry with more room is cut off too.
  */
 export function stubComplete(
-  mode: StubMode | 'throws' | 'never',
+  mode: StubMode | StubFault,
   link: StubLink,
   calls: StubCalls = { n: 0 }
 ): (request: CompletionRequest) => Promise<CompletionResult> {
@@ -289,6 +300,7 @@ export function stubComplete(
     calls.n += 1
     if (mode === 'throws') throw new Error(STUB_THROW_MESSAGE)
     if (mode === 'never') return new Promise<never>(() => undefined)
+    if (mode === 'cut-off') return { text: stubCutOff(request, link), provider: 'openai', model: 'harness-stub', promptTokens: null, outputTokens: null, durationMs: 1, truncated: true }
     const text = JSON.stringify(stubValue(mode, request, link))
     return { text, provider: 'openai', model: 'harness-stub', promptTokens: null, outputTokens: null, durationMs: 1, truncated: false }
   }
@@ -338,7 +350,7 @@ export interface StubCase {
   name: string
   link: () => StubLink
   /** null: no model configured (the bridge's own status). */
-  model: StubMode | 'throws' | 'never' | null
+  model: StubMode | StubFault | null
   /** Analyse pressed twice: the second press's cards must be the first's (rule 7). */
   twice?: boolean
   /** Failures, or []: what the screen showed against what the case wants. */
@@ -627,6 +639,16 @@ export const BEST_CLIPS_STUB_CASES: readonly StubCase[] = [
     link: latinTalk(60_000),
     model: 'extra',
     expect: (seen) => fails([seen.cards.length === 3 && allBy(seen, 'signals'), 'not the signals’ three'], [seen.modelNote === MODEL_UNUSABLE_NOTE, `the model note reads ${JSON.stringify(seen.modelNote)}`])
+  },
+  {
+    name: 'an answer cut off at its token cap, and cut off again when asked with more room: the ran-out-of-room note',
+    link: latinTalk(60_000),
+    model: 'cut-off',
+    expect: (seen) =>
+      fails(
+        [seen.cards.length === 3 && allBy(seen, 'signals'), 'not the signals’ three'],
+        [seen.modelNote === MODEL_NO_ROOM_NOTE, `the model note reads ${JSON.stringify(seen.modelNote)}`]
+      )
   },
   {
     name: '21: a short talk with two candidates: two model cards and the shortfall note',
