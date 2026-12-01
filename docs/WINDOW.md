@@ -415,6 +415,22 @@ with a file as the source and a link's press at "Downloading the sound…
 Download at the 240 px column not measured, on either machine; the user
 has not seen it.)
 
+(2026-11-29 (lane 3, `992e684`), the clip maker's lane 3, captions
+(`docs/CLIPS.md` §10a, "Lane 3 — captions, as built"). **Best clips' row**
+gains a fourth chip after Size, **Captions** (`BEST_CLIPS_CAPTIONS`,
+`data-best-captions-chip`, list `best-captions` in `BEST_CLIPS_ROW_LISTS`,
+through `rowChip`, live while Analyse runs): One look, Smart 2, Smart 3,
+Custom (`data-best-captions`). **Custom** keeps the list open and draws
+`CaptionsCustom` on the list's line (`data-best-captions-custom`): Font, a
+native select (`best-captions-font`, 144 px, so its open list is the
+system's and covers nothing); Size, a minus and a plus button
+(`data-best-captions-smaller`, `data-best-captions-larger`) either side of the per cent (`data-best-captions-
+size`); Place, Top, Middle, Bottom (`data-best-captions-place`); three
+groups that wrap whole. A later lane's chip goes after Captions and before
+Analyse. Read on the harness page on the Mac, 2026-11-29, with the left
+column stood up at 240 px: the row on 3 lines, Analyse last, 4 lines while
+Analyse spins. Not read in the development app or on the Surface.)
+
 ### 3.5 Narration tile
 
 | control | today | new home | how | note |
@@ -711,6 +727,18 @@ the rows with their two icons, the long name cut, the two buttons side by
 side, no sideways scroll; not rated. The census: 29 rows in `output`,
 standing for 31 carriers; the session read `__forgeCensus()` there at
 1058 checked, 12 skipped, missing [] (1029 before).)
+
+(2026-11-29 (lane 3, `992e684`), `docs/CLIPS.md` §10a: the caption block
+gains the **Looks** row, `CaptionLooksRow` in `OutputStrip.tsx`, under the
+caption presets and before the Style and Animation pickers: the heading
+"Looks", then One look, Smart 2, Smart 3 in a three-column grid
+(`data-caption-looks`, `role="group"` named by the heading,
+`data-caption-looks-choice`), greyed with the presets while captions are
+off, and one line under it (`data-caption-looks-line`) while captions are
+on with Smart 2 or Smart 3. A track with looks takes the canvas bake, so
+the drawn-captions notice shows for it. "My look" carries the looks in
+turn. The census gained 8 rows for it; overlap states `output-looks`,
+`output-looks-longest`, `output-captions-off`, `output-looks-off`.)
 
 ### 3.17 Export strip
 
@@ -1024,6 +1052,16 @@ places are, through the project), and none is dirty. newProject and
 loadProject clear `tileFile` (and so does the file leaving the project);
 they leave `bestClipsSize`, the count, the draft, `linkListen` and
 `linkListenFailed` alone, so a link's press runs on across them.)
+
+(2026-11-29 (lane 3, `992e684`), `docs/CLIPS.md` §10a: in the project,
+`captions.looks` (`'smart2' | 'smart3'`, absent for one look) with
+`setCaptionLooks`, one undo step. Session state: `bestClipsCaptions` (`{
+choice, custom }`, `ONE_LOOK` at first) with `setBestClipsCaptionChoice`
+and `setBestClipsCaptionCustom`: not saved in a project or a look, not in
+the undo history, never dirty, not asked by Analyse; newProject and
+loadProject leave it alone; an app restart puts it back to One look. A
+card's record takes a copy, `CardClipRecord.captionChoice`, when it is
+made.)
 
 ---
 
@@ -1908,6 +1946,42 @@ lines, `analyseLast` true, `listUnder` true (its `ok` false only for the
 Clips tab that state does not open; read in that one state only, not in
 `url-counts` or `url-count-custom-wide`). Not read: the development app,
 the Surface, Windows' fonts.
+
+**2026-11-29 (lane 3, `992e684`): the harness checks after captions**
+(`docs/CLIPS.md` §10a). **`window.__forgeCaptionLooksCheck()`** (new,
+`src/renderer/src/harness/captionLooksCheck.ts`, synchronous) stands up a
+made-up 48-word transcript (16 lines of Pop's three words) on one clip,
+turns Smart 3 on through `setCaptionLooks`, and for lines 0, 5 and 10
+reads the look the preview draws the line in, the canvas bake's layer for
+it and the libass fallback file's Style and colour tags; a line passes
+when all three agree. It puts back the project, undo and redo, the unsaved
+mark and `tileFile`, and its made-up project carries the page project's
+id. **The overlap check** reads 84 states (74 before): `output-looks`,
+`output-looks-longest`, `output-captions-off`, `output-looks-off`,
+`url-captions`, `url-captions-custom`, `url-captions-smart2`,
+`url-captions-running`, `panel-card-steps-looks`,
+`panel-card-steps-looks-smart`. **`__forgeBestClipsCheck`** has 41 cases
+(Smart 2, Custom and Smart 3 over an existing edit through Clip it), and
+waits a frame before it counts a landing's undo steps (`992e684`).
+**`__forgeLookCheck`** has 15 cases. **The session's readings** (the
+harness page, the Mac, 2026-11-29): the census `{ checked: 1205, skipped:
+12, missing: [] }`; 84 states, 0 overlaps, 0 covered, 0 cut off, 0
+sideways at 1100×680, 1440×900 and 1920×1080; `__forgeBestClipsCheck()`
+ok, 41 cases (after `992e684`); `__forgeTileFileCheck()` ok, checked 60,
+17 steps; `__forgeLookCheck()` and `__forgeFoldoutCheck()` ok;
+`__forgeClipsLayout()` ok with the left column stood up at 240 px, the row
+on 3 lines, Analyse last, 4 lines while Analyse spins;
+`__forgeCaptionLooksCheck()` ok, the Pop style's three looks Anton 84,
+Paytone One 60, Bebas Neue 77, the look changing at lines 0, 5 and 10.
+Not read: the development app, the Surface.
+
+**2026-11-30 (the model ask, `2b663d9`)** (`docs/CLIPS.md` §10a, "The
+model ask"): `__forgeBestClipsCheck` gains a `'cut-off'` stub case (42
+cases), the census two rows (`link-best-clips-no-room`,
+`director-asking-more-room`), the overlap check `panel-clips-no-room` (85
+states). The session's readings (the harness page, the Mac):
+`__forgeBestClipsCheck()` ok, 42 cases; the census 1207 checked, 12
+skipped, missing []; 85 states clean at the three sizes.
 
 ---
 

@@ -349,7 +349,9 @@ clips' cards — are in the panel beside the picture (below), and Best clips
 ends the tile as one row of choices with Analyse last; since 2026-11-28/29
 (lane 2 of §10a, source and count) the tile takes your own video as its
 source, Best clips' row has How many and Size, and **Transcribe with
-Whisper** makes words with the speech model. **A choice that is on is
+Whisper** makes words with the speech model; since 2026-11-29 (lane 3,
+captions) the row has a **Captions** chip, and OUTPUT's caption block a
+**Looks** row. **A choice that is on is
 lit** (`ui/lit.ts`): a pale blue tint, deep blue words, a thin blue ring
 and a soft glow around it, so what is chosen is told from what is not at a
 glance; the solid blue is kept for buttons that act (Download, Analyse, a
@@ -402,8 +404,8 @@ card's Clip it, Clip it on your video's words). Top to bottom:
   are ready; under it, what each is doing.
 - **Best clips** (below): its heading with the **Clips** toggle at that
   row's right end, then one row of choices read like a check list —
-  **How many**, **Duration**, **Size**, and **Analyse** last at the row's
-  end — then its pointer line.
+  **How many**, **Duration**, **Size**, **Captions**, and **Analyse**
+  last at the row's end — then its pointer line.
 - While downloads run, a line says how many and that the progress is under
   EXPORT, at the bottom left. The first download fetches yt-dlp (about 30
   MB) and says so beforehand.
@@ -525,7 +527,8 @@ the speech model is there (status only, never a download).
 
 **Best clips** (sheet 27; `tools/BestClips.tsx`, `docs/CLIPS.md` §7.5 and
 §10a; built 2026-11-23 to 25, split in two 2026-11-27, one row since
-`8c7aff5`, How many and Size since 2026-11-28) is there whenever the box
+`8c7aff5`, How many and Size since 2026-11-28, Captions since 2026-11-29)
+is there whenever the box
 holds a link or your own video is the source, the last thing in the tile
 before the download lines. **In the tile**, top to bottom:
 
@@ -551,18 +554,37 @@ before the download lines. **In the tile**, top to bottom:
   - **Size** ("Size · 9:16"; its tooltip "The shape each clip is made: on
     an empty timeline Clip it sets this project to it; a project of another
     shape with clips on it is asked about first"): **16:9 · 9:16 · 1:1**.
+  - **Captions** ("Captions · One look"; its tooltip "How the captions
+    look when Clip it turns them on in a new project or on an empty
+    timeline: one look, two or three looks in turn, or your own"): **One
+    look · Smart 2** ("Two looks in turn, changing every 5 lines") **·
+    Smart 3** ("Three looks in turn, changing every 5 lines") **· Custom**
+    ("One look of your own: choose the font, the size and the place").
+    Custom keeps the list open and shows three controls on its line,
+    wrapping as whole groups: **Font** (the system's own list of the
+    families the OUTPUT strip's font picker lists, its tooltip "The
+    captions’ font"), **Size** with a minus ("Make the captions smaller")
+    and a plus ("Make the captions larger") either side of the per cent, 2
+    to 30, each greyed at its end, and **Place**: **Top**, **Middle**,
+    **Bottom**, the chosen one lit. Each shows the project's caption style
+    until you change it, and only what you change is kept (put back to the
+    style's own, it is not). The choice is not saved anywhere: New Project
+    and Open leave it as it is, and an app restart puts it back to One
+    look. It is read when a card's Clip it is pressed (or when the size
+    question is answered), so changing it later does not change that card.
   - **Analyse**, last, at the row's right end ("Find the stretches of this
     video most worth posting, from its words — nothing is downloaded"), the
     one solid blue button.
 
   How many and Duration are greyed and folded while Analyse looks; Size
-  stays live. The clip maker's later choices (lanes 3 to 5, `docs/CLIPS.md`
-  §10a) will go into this row, before Analyse. At the 240 px column the row
-  takes three lines: How many on the first, Duration and Size on the
-  second, Analyse on the third (read on the harness page on the Mac at
-  1100×680 with the Size list unfolded, the row 216 px wide: How many 103
-  px, Duration 113.5 px, Size 86.4 px, Analyse 61.7 px; in that one state:
-  How many · 10 was seen only by eye).
+  and Captions stay live. The clip maker's later choices (`docs/CLIPS.md`
+  §10a) go into this row, before Analyse. With How many, Duration, Size,
+  Captions and Analyse, the row takes three lines at the 240 px column:
+  How many on the first, Duration and Size on the second, Captions and
+  Analyse on the third, and four while Analyse spins (read on the harness
+  page on the Mac, 2026-11-29; before Captions, at 1100×680 with the Size
+  list unfolded and the row 216 px wide: How many 103 px, Duration 113.5
+  px, Size 86.4 px, Analyse 61.7 px; How many · 10 was seen only by eye).
 - Under the row the pointer, one line saying why Analyse is greyed:
   **Best clips reads the video’s words: press Get transcript or Transcribe
   with Whisper first.**, or for a video with no captions **This video has
@@ -626,8 +648,20 @@ under **Download**, **Shape**, **Follow the subject**, **Captions** and
 **Graphics** (for example "on the timeline." or, on your video, "not
 needed: placed from your own video.", "this project set to 9:16.",
 "skipped: the AI helper is not installed, so the crop is centred.", "on.",
-"none found in this stretch."); a failed line is red. The follow runs only
-when the canvas is narrower than the clip's picture. Captions are turned on
+"none found in this stretch."); a failed line is red. **Captions**
+follows the Captions chip as it was at the press: One look "on." (or "on,
+kept off the faces." with a subject track), leaving a project's looks in
+turn as they are; Smart 2 "on, 2 looks in turn." (or "on, 2 looks in turn,
+kept off the faces."); Smart 3 "on, 3 looks in turn." (or "on, 3 looks in
+turn, kept off the faces."); Custom with something changed "on, in your
+own look." (or, with no place chosen and a subject track, "on, in your own
+look, kept off the faces."), the looks in turn cleared and, with a place
+chosen, Smart placement set back to the style's; Custom with nothing
+changed reads as One look. Into an existing edit the captions are left as
+they are, whatever was chosen: "already on in this project, left as they
+are." or "skipped: this project has captions off, and they are left
+off." The follow runs only when the canvas is narrower than the clip's
+picture. Captions are turned on
 only in a new project or on an empty timeline; graphics wait until no face
 finding is running. Every card's Clip it is greyed while a card's question
 is open over the words on screen, and a link's card while a download is
@@ -636,13 +670,13 @@ held). A card whose clip was undone or removed offers Clip it again.
 
 **Not there:** no thumbnail on a card; no button for the face finder on a
 card: a missing one is a line pointing at the Trimmer's **Follow the
-subject**, which fetches it; no caption set, music or transition option
-yet (the clip maker's lanes 3 to 5, `docs/CLIPS.md` §10a); no dragging a
+subject**, which fetches it; no music or transition option yet (the clip
+maker's lanes 4 and 5, `docs/CLIPS.md` §10a); no dragging a
 pool file onto the tile, and one file at a time. Picking rows of a clip
 already on the timeline is in the panel's Transcript tab, opened from the
 Transcript tile (below). **Read where**: the tile's rows and the panel
-were read on the harness page on the Mac (lane 1 on 2026-11-27, lane 2 on
-2026-11-29), not in the app or on the Surface; no real link was pressed
+were read on the harness page on the Mac (lane 1 on 2026-11-27, lanes 2
+and 3 on 2026-11-29), not in the app or on the Surface; no real link was pressed
 for Whisper and no real file went through Choose.
 
 ### Narration
@@ -1317,12 +1351,32 @@ EFFECTS.md §28 has the two things `loudnorm` does behind your back, both of
 which are load-bearing.
 
 **Captions** — **On / Off** and **Reset edits**, then four presets (Pop,
-Kinetic, Clean, Bold centre), then the *same* **Style** and **Animation**
+Kinetic, Clean, Bold centre), then **Looks** (**One look**, **Smart 2**,
+**Smart 3**), then the *same* **Style** and **Animation**
 libraries the text clips use: all 42 looks and all 9 animations, previewed on
 tiles showing a real caption with a word highlighted. Then the **Font**,
 **Size**, **Words** per line, **Place** (top / middle / bottom) with a
 **Margin** off the edge, **Smart placement**, and two colours — the words,
 and the word being spoken.
+
+**Looks** (`CaptionLooksRow` in `OutputStrip.tsx`, since 2026-11-29;
+`docs/CLIPS.md` §10a, lane 3) sets the captions in one look, or changing
+look every 5 lines through two (**Smart 2**) or three (**Smart 3**) looks
+made from the style above: each later look another face (Anton, Paytone
+One, Bebas Neue in turn), a smaller size, sized so its line is no wider
+than look 1's, and other colours; the lines are counted over the clip's
+whole file, so a trim never changes which look a line has. The chosen one
+is lit; greyed with the presets while captions are off. With Smart 2 or 3
+on, one line under it says what changes: "The captions change look every
+5 lines: font, size and colour.", under a text style "The captions change
+look every 5 lines: font, size and the spoken word’s colour.", on Hindi or
+Telugu words "The captions change look every 5 lines: size and colour.
+Hindi and Telugu letters keep their own font.", and on both "The captions
+change look every 5 lines: size and the spoken word’s colour. Hindi and
+Telugu letters keep their own font." The
+controls below edit look 1; looks 2 and 3 follow it, look 3's colours
+fixed. Best clips' **Captions** chip (the URL tile) sets the same for what
+Clip it places.
 
 **Smart placement** (`SmartPlacementToggle` in `OutputStrip.tsx`) is a
 switch under Place and Margin that keeps the captions off the speaker's
@@ -1354,7 +1408,10 @@ too, whatever its style, on both platforms (the Windows build's libass
 cannot join them; `docs/CLIPS.md` §16.66 (a), since 2026-10-29): its note
 ends "so it costs a little more than burning them in — not a second
 render." and, for Hindi or Telugu, adds that their letters join, which
-burned-in captions cannot do on Windows. On twenty seconds of
+burned-in captions cannot do on Windows. A track with looks in turn
+(Smart 2 or Smart 3) is painted too, whatever its style, so that every look
+is drawn in the face and at the size the preview shows; the note shows for
+it. On twenty seconds of
 1080×1920 that is about six seconds against the thirty-two the old two-pass
 path took. With nothing transcribed, the strip says the captions will be
 skipped.
@@ -1386,7 +1443,7 @@ them.)
 
 **My look** (`LookSection` in `OutputStrip.tsx`, since 2026-11-25; docs/CLIPS.md
 §10) — the strip's last section, after Graphics. A look is the caption style
-(preset, edits and Smart placement) and the graphic style (preset and edits)
+(preset, edits, Smart placement and the looks in turn) and the graphic style (preset and edits)
 kept together under a name, to use again on any project. With nothing
 saved, one line: "A look is your caption style and graphic style kept
 together, to use again on any project. Set both above, then save them

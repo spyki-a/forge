@@ -306,6 +306,36 @@ three months.
 
 ---
 
+## Built — the model ask, 30 November 2026
+
+What every ask now sends and does (`85ebbfd`, `2b663d9`; docs/CLIPS.md
+§10a, "The model ask", has the whole record). It came from the Surface:
+LM Studio's `google/gemma-4-e2b` thinks by default there, and a Best clips
+answer spent 1019 of its 1200 tokens reasoning and stopped with finish
+"length", its JSON cut off; `askStructured` gave a cut-off answer no retry,
+and the cards fell back to the talk's own signals.
+
+| what | where | now |
+|---|---|---|
+| no reasoning asked | `openaiRequestBody` (`shared/director/provider.ts`) | the OpenAI-shaped body carries `reasoning_effort: "none"` (`NO_REASONING_EFFORT`) unless thinking is asked for (`think: true`, the not-JSON retry) or `options.reasoningEffort` is `false`; Ollama's body is unchanged |
+| a server that refuses the field | `completeOpenAi` (`src/main/director.ts`) | a body carrying it answered 400 or 422 is asked once more without it; if that is answered, the chat URL and model are remembered in the main process for the app run (never the key, never on disk) and later asks leave it out; a body without the field, or any other status, is never asked again |
+| an empty answer cut off | `ollamaAnswer`, `openaiAnswer` | no text with `done_reason` / `finish_reason` `"length"` is a cut-off answer (`truncated`), not "The model returned an empty answer" thrown |
+| the retry with more room | `askStructured` (`ask.ts`) | an answer cut off that does not parse is asked once more with `maxTokens` + `THINKING_EXTRA_TOKENS` (800), thinking off, the prompt untouched, the note "the first answer ran out of room — asked again with more room"; none without a `maxTokens`; still one retry in all |
+| the reason kept | `answerOf`, every caller | Best clips: fallback `'no-room'`, "The model ran out of room before it finished its answer, so these are picked from the talk's own signals."; the spine: "The model's plan ran out of room before it finished" (`PLAN_OUT_OF_ROOM`); the graphics pass: "The model's graphics ran out of room before it finished" (`GRAPHICS_OUT_OF_ROOM`); Direct's button "asking again with more room" during the retry |
+
+So "thinking on" on the OpenAI shape, which reached the server before only
+as more room and the JSON-only line, now also drops `reasoning_effort`. **Read with a real model**
+only before the fix: on the Mac (LM Studio, 127.0.0.1:1235, the same model)
+the copy does not think and accepts the field (HTTP 200, valid JSON). The
+fix itself was not run against a real model by the session; that the
+Surface's Analyse now gives the model's own picks is the user's word.
+Open: the not-JSON retry still lets a thinking model think; one refusal
+remembers the endpoint for the whole run; the look pass has no
+out-of-room words; what a hosted endpoint answers to the field is
+unmeasured.
+
+---
+
 ## Built — `bestclips@1`, 23 November 2026
 
 Best clips in the URL tile (docs/CLIPS.md §7.4; step 4, piece 2, `a1085a0`,

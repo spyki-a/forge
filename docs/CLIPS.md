@@ -1030,6 +1030,11 @@ code composes and checks.** In this piece that means:
 | consent | packs: the button is the ask, `Get · 57 MB` (`shared/assets/pack.ts:367`); the renderer picks an id and main picks the URL (`ipc.ts:588-601`) | the B-roll download flow |
 | the paste fix | `ed7ff0f`: a pasted self-drawn clip gets its own asset record (`edit/recipes.ts:277-284`) | a new self-drawn kind inherits it through `drawsItself` |
 
+Changed 2026-11-29 (lane 3, §10a): the captions row's canvas rule has a
+third reason, looks in turn (`project.captions.looks`, Smart 2 / Smart 3):
+such a track takes the canvas bake whole, and libass burns its file only
+as a failed or empty bake's fallback.
+
 **What bounds the design:**
 
 - **Two ffmpegs, and the scene score is computed differently on each.**
@@ -8612,6 +8617,12 @@ Where it goes, per `WHERE-THINGS-ARE.md`:
 >   and `captionSpec` at `0436d83` and at `04b25ab` (`cmp`: identical), and
 >   lane B 90 of `buildAss` and `captionSpec`. The fix phase's `toAssTime`
 >   formats `assTimeMs`, its output unchanged.
+> - **Changed 2026-11-29** (lane 3, §10a): `CaptionSettings` also holds
+>   `looks?: 'smart2' | 'smart3'` (looks in turn; another value dropped on
+>   load, as a placement is), and a track with looks takes the canvas bake,
+>   whose layers, like libass's fallback file and the preview, take each
+>   line's look; Smart placement's thirds are unchanged by it (looks keep
+>   the style's place and margin).
 > - **The toggle** (`ab49b60`, `96ab85f`). In OUTPUT's caption block, under
 >   Place and Margin: a full-width row, "Smart placement", with a switch
 >   (`role="switch"`, `aria-checked`, `data-smart-placement`) and the
@@ -13047,6 +13058,11 @@ The TEMPLATES table's rows:
   one function. Its test sits in `tests/directorAsk.test.ts`, beside the
   existing retry cases (`:39-48`). The eval counts whether prose ever came
   back.
+  Changed 2026-11-30 (the model ask, §10a): on the OpenAI shape every ask
+  now carries `reasoning_effort: "none"` and "thinking on" (the not-JSON
+  retry) leaves it out; an answer cut off that does not parse gets the one
+  retry too, with the same 800 tokens more, thinking off, the prompt
+  untouched; §10a's "The model ask" has the whole of it.
 
 **What the model never fills.** It never fills any field of a
 `lower-third`; `steps.parent` or `steps.connector`; `callout.shape`;
@@ -13604,6 +13620,11 @@ channel name", read on screen at `d33d5b4`; the Built note below, part
 >   the user line. The function sees only the request and the result;
 >   every pass (the spine, the look, the graphics) gains it. The graphics
 >   ask passes no `onRetry` (§6.12, open).
+> - **Changed 2026-11-30** (the model ask, §10a): `think: true` on the
+>   OpenAI retry now leaves out the `reasoning_effort: "none"` every other
+>   ask carries, so the two retries differ by that field too; a cut-off
+>   answer that does not parse is no longer left without a retry (its own,
+>   with more room and no nudge).
 > - **(e) `settleGraphics` whole** (`run.ts`, `0f28dfa`, `db4b46d`). One
 >   call per menu, so per window. A window cut off or the wrong shape
 >   rejects that window's pass only, never the clip and never another
@@ -24174,6 +24195,13 @@ link and their tests, against the tags' one block and one test.
 >   `slow.pids()[0]` before the list is filled under load, and turned
 >   `6bc8b07`'s first full run red once (load average about 25; passed
 >   alone three times, and the second full run was green).
+>
+> Changed 2026-11-29 (lane 3, §10a, `8166765`): `captionRoute`'s `route` is
+> `'canvas'` also when the captions have looks in turn
+> (`isCaptionLooks(project.captions.looks)`), the whole track, never
+> split; `CaptionRouting` gained no field, and the OUTPUT strip's drawn
+> note shows for such a track. One look keeps its route; libass's file for
+> looks (one Style line a look) is the failed or empty bake's fallback.
 
 ### 6.21 What this revision edits elsewhere
 
@@ -25255,6 +25283,12 @@ the sound is removed; the no-captions line points at it.
 >   lines are gone (the lines are templates of the size); a project already
 >   the size's shape is not asked; a file's card places its stretch with no
 >   download (`placeFileCard`).
+> - **Changed 2026-11-29** (lane 3, §10a): step 4 also writes Best clips'
+>   Captions choice, frozen into the card's record at the press
+>   (`captionsStep(mayChange, captions, smart, choice)`): One look as above;
+>   Smart 2 / Smart 3 the looks in turn ("on, 2 looks in turn." … "on, 3
+>   looks in turn, kept off the faces."); Custom its font, size and place
+>   ("on, in your own look."); into an existing edit still nothing.
 
 ### 7.6 Transcript → Clip it (sheet 26) — now M0, §3b
 
@@ -27349,6 +27383,12 @@ its decisions are §16.106-111.)
 >   unreachable since the strip runs first and kept as a defence. The
 >   agents' suite readings: 388 files and 6428 tests passed at `5ce2cb3`,
 >   6442 at `6ac4db0` (the builder read 6364 before the lane).
+>
+> Changed 2026-11-29 (lane 3, §10a, `1033987`): a look's captions also
+> carry the looks in turn, `LookCaptions.looks?` (Smart 2 or Smart 3),
+> saved, REPLACED on apply (a look without them sets one look), compared
+> for the lit row, written and read back; `LOOK_SCHEMA` stays 1, an older
+> app dropping the key and applying the rest as one look.
 
 > **Built 2026-11-25 (the creator style, piece 2: the OUTPUT strip's "My
 > look" section and its checks).** `00bf867`, then `8730ff7` after two
@@ -27590,7 +27630,7 @@ its decisions are §16.106-111.)
 
 ---
 
-## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29)
+## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29; lane 3, captions, built 2026-11-29)
 
 **What you asked for and drew (2026-11-27).** Back from try-out 3 you
 asked for the URL section's Best clips to be one place with all the
@@ -27630,7 +27670,12 @@ session's estimate:
    lets next peice of this cource and count". The design it was built to
    is the session's, told to you that day and not answered.
 3. **Captions** (about 2 days). Sheet 9's sets as the sketch names them:
-   Smart 2, Smart 3, and Custom (font, size, placement).
+   Smart 2, Smart 3, and Custom (font, size, placement). **Built
+   2026-11-29**, below ("Lane 3 — captions, as built"). Your go, 2026-11-29
+   afternoon, after trying lane 2 on both machines: "hey i tried on both
+   devices, they landed nothing thats bothered me this time, we can go on
+   to the 3pice captions?" The design it was built to is the session's,
+   told to you at the launch and not answered.
 4. **Music and transitions** (about 1.5 days). A BGM upload with ducking
    (`src/shared/render/duck.ts` exists), and transition / music sync for
    your own several-clip footage (a link's clip is one continuous shot).
@@ -27639,7 +27684,8 @@ session's estimate:
    only (§16.111). (§10 counts it at 2.5; §2's tables keep that figure.)
 
 Lanes 2 to 5 are not built; each starts on your word. (2026-11-29: lane 2
-is built, below; lanes 3 to 5 are not built and not started.)
+is built, below; lanes 3 to 5 are not built and not started.) (2026-11-29:
+lane 3 is built too, below.)
 
 **Your rule for the lanes' controls (later on 2026-11-27).** Asked whether
 Duration and Make it vertical should move above Analyse, you answered:
@@ -29219,6 +29265,580 @@ stay here), 9, 12 and 22 are in §16.127, 23 is §16.128, 15 is §16.120):
   source change (`542ca27`) and a change of the source's words (`3824bdd`);
   a link's press left with no Stop after Choose (`3824bdd`); every check's
   first run on a page (the readings above, `8e66756`).
+
+### Lane 3 — captions, as built
+
+Twelve commits on main, 2026-11-29: seven of a workflow run
+(`wf_d9bbcd8c-278`, fifteen Opus agents, three pieces each a builder, two
+critics and a fixer, then two whole-lane critics and a fixer; stopped from
+the app about 13:10, "my bad sry wrong click continue please", and the same
+run resumed), two of a second run (`wf_9953256d-a81`, "looks that fit",
+four Opus agents: a builder, two critics, a fixer) and three of the
+session's. From `880f9f9` (docs only; the code under it `8e66756`):
+`e77e66d`, `0b25b0f` (piece 1), `1033987`, `8364425` (piece 2),
+`685a67c`, `5a41f8a` (piece 3), `5066aeb` (the whole-lane review),
+`eaa4de1` (the session's), `8166765`, `f1cbf7a` (the second run),
+`5ce1934`, `992e684` (the session's). Pushed once, `880f9f9..992e684`.
+`git diff --stat 880f9f9..5066aeb`: 46 files, 4363 insertions, 129
+deletions; `880f9f9..992e684`: 52 files, 4787 insertions, 149 deletions
+(29 under `src/`: 1604 insertions, 133 deletions). Nothing under `docs/`
+was changed by any of the twelve. Described from the code at `42fd5a4`
+(lane 4's changes to the same files, the Music and Transitions chips and
+the captions where two clips overlap, are lane 4's record).
+
+**The design is the session's**, told to you at the launch on 2026-11-29
+and not answered; the sketch names only "smart - 2", "smat - 3" and
+"custom" with "Font, Siz…" and "placement" under it (sheet 30). A caption
+"set" is one project setting, looks 2 and 3 made from the project's own
+caption style, changing every 5 lines in turn; the OUTPUT strip gains a
+Looks row and My look carries it; Best clips' row gains a Captions chip
+(One look, Smart 2, Smart 3, Custom), read at Clip it. **"Look" here** is a
+caption look in turn (Smart 2 / Smart 3), not My look and not the grade's
+colour looks.
+
+> **Built 2026-11-29 (piece 1: caption looks in turn, on all three
+> routes).** `e77e66d`, then `0b25b0f` after two critics.
+> - **The setting**: `CaptionSettings.looks?: CaptionLooks` (`timeline.ts`),
+>   `'smart2' | 'smart3'`; absent is one look, as every project before it.
+>   `project.ts` drops any other value on load, never throwing, as it does
+>   a placement; no schema version change; the frame-rate conversion reads
+>   no caption setting. The store's `setCaptionLooks('smart2' | 'smart3' |
+>   null)`: one undo step, dirty; the same value again writes nothing.
+> - **`src/shared/captions/looks.ts`** (new, a leaf importing only the
+>   caption styles) is the one reader that draws: `captionLookStyles(
+>   captions, style)` → `lookStyles(style, looks)`, `[style]`, `[style,
+>   secondLook(style)]` or `[style, secondLook(style), thirdLook(style)]`.
+>   Look 1 is the project's resolved style, the same object. Looks 2 and 3
+>   change the family, the size and the two colours, nothing else: the
+>   words per line, the place, the margin, outline, shadow, case, animation
+>   and text style are look 1's.
+>   - **Face**: the next in `LOOK_FAMILIES` = `['Anton', 'Paytone One',
+>     'Bebas Neue']` after the look before (written out, not read from
+>     `CAPTION_STYLES`, so a preset added later never changes an existing
+>     project's looks; the middle one was `'Montserrat'` until `eaa4de1`,
+>     below); a style whose family is none of the three starts at the
+>     first. Pop and Kinetic (Anton): Paytone One, then Bebas Neue; Clean
+>     (Montserrat): Anton, then Paytone One; Bold centre (Bebas Neue):
+>     Anton, then Paytone One.
+>   - **Size**: `lookSize`, the rule under "looks that fit" below (as
+>     first built, 1.15× look 1's for look 2 and 0.9× for look 3).
+>   - **Colours** (`LOOK_CHANGES`): look 2 swaps the style's two (the words
+>     in the spoken word's colour, the spoken word in the words'); when the
+>     two are one colour the spoken word takes `#FFD400`, or `#FFFFFF` when
+>     that is the words' colour. Look 3: the words `#FFFFFF`, the spoken
+>     word `#FF4D2E`, or `#35C2FF` when the style's own spoken colour is
+>     `#FF4D2E`. So, words / spoken word: Pop and Kinetic `#FFFFFF` /
+>     `#FFD400`, `#FFD400` / `#FFFFFF`, `#FFFFFF` / `#FF4D2E`; Clean
+>     `#FFFFFF` / `#FFFFFF`, `#FFFFFF` / `#FFD400`, `#FFFFFF` / `#FF4D2E`;
+>     Bold centre `#FFFFFF` / `#FF4D2E`, `#FF4D2E` / `#FFFFFF`, `#FFFFFF` /
+>     `#35C2FF`.
+> - **The turn**: `LOOK_EVERY` = 5; `lookIndexOf(lineNumber, count)` is
+>   floor(lineNumber / 5) mod count, `lookOfLine(looks, lineNumber)` its
+>   style. A line's number is its index among the lines `groupWords` makes
+>   of its FILE's whole transcript, the lines a clip does not show
+>   counted: a trim, a move or a cut never changes which look a line has,
+>   two clips of one file agree, and a second file starts at look 1. Lines
+>   0 to 4 are look 1, 5 to 9 look 2, 10 to 14 look 3 (Smart 3) or look 1
+>   (Smart 2). Nothing is random.
+> - **No style is refused looks.** Under a text style the other words keep
+>   the text style's fill and the spoken word is painted in the look's
+>   colour over it (`render/textPaint.ts`); a Hindi or Telugu word is drawn
+>   in the app's Noto face whatever family a look names, so there the face
+>   does not change.
+> - **The three routes**, each numbering lines the same way. **libass**:
+>   `buildTimelineCaptions` hands the looks to `buildAss`
+>   (`AssOptions.looks`), which writes one Style line per look, named by
+>   `LOOK_ASS_NAMES` = `['Default', 'Look2', 'Look3']` (fixed ASCII, written
+>   by the app alone; look 1 keeps `Default`, so a one-look file is the
+>   file it always was), each event naming its line's Style, the per-word
+>   colour tags carrying the look's colours. **The canvas bake**:
+>   `buildCaptionLayers` takes each line's layer spec and highlight from
+>   `lookOfLine(looks, lineNumber)`; it adds no pictures (a line was
+>   already one layer) and loads at most two more faces an export.
+>   **The preview**: `captionAt` gives the line's `lineNumber`,
+>   `captionLineStyle(project, style, caption)` its look and
+>   `previewCaptionSpec` its spec, as `Preview.tsx` draws it; `captionFaces`
+>   lists every look's face and the track's Noto face, and since `0b25b0f`
+>   the Preview's caption font effect repaints when they land.
+> - **One look unchanged**: `tests/captionLooksPlain.test.ts` compares every
+>   route's output, byte for byte, with sha256 hashes taken at `880f9f9`
+>   (`tests/fixtures/captionLooksBaseline.json`). It does not guard one
+>   look's ROUTE (the second run's mutation): the route test in
+>   `tests/captionLooks.test.ts`, `captionRouteNote.test.tsx` and
+>   `tier2.test.ts` do.
+> - **`window.__forgeCaptionLooksCheck()`** (new,
+>   `harness/captionLooksCheck.ts`): stands up a made-up transcript of 48
+>   words in one segment (16 lines of Pop's three words) on one clip, turns
+>   Smart 3 on through `setCaptionLooks`, and for lines 0, 5 and 10
+>   (`CAPTION_LOOKS_CHECK_LINES`) reads the look the preview draws the line
+>   in (the `captionPreview` calls Preview's draw makes), the canvas bake's
+>   layer for it (`buildCaptionLayers`), and the libass file's Style name,
+>   that Style line's family and size and the colour tags of the event
+>   where the line's second word is spoken (`fileDraws`, `0b25b0f`; since
+>   "looks that fit" that file is the fallback's). A line passes when all
+>   agree; all well, the summary is "lines 0, 5 and 10 drawn in looks 1, 2
+>   and 3; the preview equals the export's layers and caption file for
+>   each". Synchronous; it puts back the project, undo and redo, the
+>   unsaved mark and the URL tile's own video, and its made-up project
+>   carries the page project's id (`0b25b0f`: as first built it dropped
+>   `tileFile` through a store subscriber; `lookCheck.ts` got the same
+>   put-back).
+> - **Render check**: `tests/integration/captionLooks.int.test.ts` (12
+>   tests as first built), libass with the app's fonts folder and with an
+>   empty one (`libass-no-fonts`) and the canvas stand-in; its readings in
+>   `tests/output/caption-looks/README.txt` and the CI notice "caption
+>   looks: the readings". A Hindi track with Smart 3 is tested on the
+>   existing fixture in `tests/renderer/indicFontSites.test.ts` (the faces
+>   listed with Noto Sans Devanagari, the canvas route, line 6 in look 2's
+>   family, size and colours; `0b25b0f`, after a critic showed the first
+>   test held only Latin words).
+> - **The agents' readings**: suite 6918 → 6976 (builder) → 6979 (fixer);
+>   16 + 7 mutations, each caught.
+
+> **Built 2026-11-29 (piece 2: the Looks row in OUTPUT, and My look
+> carrying it).** `1033987`, then `8364425` after two critics.
+> - **The row** (`CaptionLooksRow` in `OutputStrip.tsx`): in the caption
+>   block under the caption presets, before the Style and Animation
+>   pickers. The heading **Looks** (`LOOKS_LABEL`) on its own line, then
+>   three choices in a grid, **One look**, **Smart 2**, **Smart 3**
+>   (`LOOKS_CHOICES`; no titles), `data-caption-looks-choice` `one`,
+>   `smart2`, `smart3`, `aria-pressed`, lit as `ui/lit.ts` lights; the row
+>   `role="group"` named by the heading (`caption-looks-label`, `8364425`).
+>   A press is `setCaptionLooks` (One look removes the key). Always drawn,
+>   greyed with the presets while captions are off, so a project saved with
+>   looks can be set back to one; works with nothing transcribed.
+> - **Its line**, only while captions are on and Smart 2 or Smart 3 is
+>   chosen (`looksLine(indic, textStyle)`; `indic` is `captionRoute`'s
+>   answer for the track, never the transcript's language, `textStyle`
+>   whether the style draws a text style's fill):
+>   `LOOKS_LINE_PLAIN` "The captions change look every 5 lines: font, size
+>   and colour."; `LOOKS_LINE_TEXT_STYLE` "The captions change look every 5
+>   lines: font, size and the spoken word’s colour."; `LOOKS_LINE_INDIC`
+>   "The captions change look every 5 lines: size and colour. Hindi and
+>   Telugu letters keep their own font."; `LOOKS_LINE_INDIC_TEXT_STYLE` "The
+>   captions change look every 5 lines: size and the spoken word’s colour.
+>   Hindi and Telugu letters keep their own font." The two text-style lines
+>   said "The text style keeps its own colours" until `8364425`: a critic
+>   read in `captions/line.ts` and `render/textPaint.ts` that the spoken
+>   word takes the look's colour over the fill. The 5 is written out for the
+>   census; a test holds it equal to `LOOK_EVERY`. The caption block's own
+>   tiles and its Font, Size and Colour controls show and edit look 1.
+> - **My look** (`src/shared/look.ts`): `LookCaptions.looks?:
+>   CaptionLooks`. `lookFromProject` saves the project's value only when it
+>   is one of the two; `applyLook` REPLACES it as it does the overrides and
+>   placement (a look without it sets the project to one look); the row of
+>   a saved look is lit only while the looks are the look's
+>   (`lookIsApplied`); `serializeLook` writes it after `placement`;
+>   `parseLook` keeps one of the two, counts any other value in
+>   `lookDroppedNote`, and reads only the file's own key. **`LOOK_SCHEMA`
+>   stays 1**: an app from before builds its captions from `styleId`,
+>   `overrides` and `placement` only, so it drops the key without a note and
+>   applies the rest as one look (read by running the `880f9f9` `parseLook`
+>   on a file carrying `"looks": "smart3"`, by the builder and by a critic:
+>   ok, notes [], no looks key; the committed test checks only today's
+>   rule). `tests/lookIpc.test.ts` sends a Smart 3 look through main's real
+>   export and import (`8364425`).
+> - **The harness**: `__forgeLookCheck` 14 → 15 cases (the looks come back
+>   on a fresh project); census 8 rows; overlap states `output-looks`,
+>   `output-looks-longest`, `output-captions-off`, `output-looks-off`
+>   (captions off with Smart 2 lit, `8364425`).
+> - **The agents' readings**: suite 6979 → 6997 (builder) → 7003 (fixer);
+>   19 + 8 mutations, each caught.
+
+> **Built 2026-11-29 (piece 3: the Captions chip in Best clips' row,
+> Custom, and Clip it's step 4).** `685a67c`, then `5a41f8a` after two
+> critics.
+> - **The chip** (`BestClips.tsx`): **Captions** (`BEST_CLIPS_CAPTIONS`,
+>   `data-best-captions-chip`, list `best-captions`), after Size, through
+>   `rowChip`, always lit, reading "Captions · One look"; its tooltip "How
+>   the captions look when Clip it turns them on in a new project or on an
+>   empty timeline: one look, two or three looks in turn, or your own". Its
+>   list (`data-best-captions`): **One look** (no tooltip), **Smart 2**
+>   ("Two looks in turn, changing every 5 lines"), **Smart 3** ("Three
+>   looks in turn, changing every 5 lines"), **Custom** ("One look of your
+>   own: choose the font, the size and the place"). The two Smart tooltips
+>   said "font, size and colour" until `5a41f8a`, untrue on a Hindi or
+>   Telugu track. Read at Clip it, so the chip stays live while Analyse runs
+>   (a press then leaves the run alone, tested since `5a41f8a`); Analyse
+>   folds its list.
+> - **Custom** keeps the list open (`keepOpen`) and draws `CaptionsCustom`
+>   on the list's line, three groups that wrap whole: **Font** (a native
+>   select, `best-captions-font`, tooltip "The captions’ font", 144 px, the
+>   families the OUTPUT strip's font picker lists with the style's own
+>   first; Escape folds the list, every other key is kept from the window's
+>   shortcuts); **Size**, a minus button (named "Smaller", tooltip "Make
+>   the captions smaller"), the per cent, a plus button ("Larger", "Make the
+>   captions larger"),
+>   the OUTPUT strip's unit and range (`CAPTION_SIZE_PERCENT` 2 to 30, step
+>   1), each greyed at its end, the keyboard moved to the other button when
+>   one greys (`5a41f8a`); **Place**, **Top**, **Middle**, **Bottom**, the
+>   chosen one lit (a group named "Place"). Each shows the project's caption
+>   style until changed; only what you change is kept, and a value put back
+>   to the style's own size or family is unset again (`5066aeb`: "+" then
+>   "−" on Pop had kept 86 pt for the style's 84).
+> - **`src/shared/bestclips/captionChoice.ts`** (new, pure):
+>   `CardCaptionChoice` `'one' | 'smart2' | 'smart3' | 'custom'`
+>   (`CARD_CAPTION_CHOICES` in that order), `CardCaptions` `{ choice,
+>   custom }`, `ONE_LOOK` the first reading. `withCustom(custom, patch)`:
+>   `null` takes a value back to the style's; a family is trimmed and kept
+>   only when `look.ts`'s `FONT_FAMILY_OK` passes it (`5066aeb`: the Style
+>   line writes it raw); a size is clamped to the per cent range and kept
+>   as points at 1080; a place only `top`, `center` or `bottom`.
+>   `customOverrides` checks each again. `frozenChoice(choice)`: a copy, or
+>   `ONE_LOOK` for anything not a choice. `choiceEffect(choice)`: Smart 2
+>   and Smart 3 their looks; Custom with something changed its overrides;
+>   Custom with nothing changed, and One look, one look.
+>   `applyCaptionsChange(captions, change)`: the change in one update.
+> - **Session state**: the store's `bestClipsCaptions` (`ONE_LOOK` at
+>   first), `setBestClipsCaptionChoice`, `setBestClipsCaptionCustom`. Never
+>   in a project or a saved look, no undo step, never dirty, not part of
+>   what Analyse asks; New Project and Open leave it alone; an app restart
+>   puts it back to One look. It is frozen into the card's record
+>   (`CardClipRecord.captionChoice`) when the record is made: the Clip it
+>   press, or the answer when the size question asks (tested since
+>   `5a41f8a`), so a chip changed later never reaches that card.
+> - **Step 4** (`captionsStep(mayChange, captions, smart, choice)`,
+>   `cardClip.ts`; the store's `cardCaptionsStep` applies the change in ONE
+>   `update()`). Into an existing edit nothing changes, whatever was chosen:
+>   "already on in this project, left as they are." or "skipped: this
+>   project has captions off, and they are left off." Into a new project or
+>   onto an empty timeline (decided at the press): **One look**, and Custom
+>   with nothing changed, writes exactly what step 4 wrote before (a test
+>   compares it with a copy of the old function), leaving a project's looks
+>   in turn as they are: "on." or "on, kept off the faces." **Smart 2 /
+>   Smart 3** write the looks whatever the project had: "on, 2 looks in
+>   turn." or "on, 2 looks in turn, kept off the faces.", "on, 3 looks in
+>   turn." or "on, 3 looks in turn, kept off the faces." **Custom** clears
+>   the looks and merges the changed font, size and place into the caption
+>   overrides; with a place chosen Smart placement is not switched on and a
+>   project's Smart placement is set back to the style's: "on, in your own
+>   look." or, with no place chosen and a subject track, "on, in your own
+>   look, kept off the faces." Already as the choice wants: no change, no
+>   undo step. Two link cards pressed into one new project before the first
+>   lands each write their own choice, the last to land winning (tested).
+> - **The harness**: `__forgeBestClipsCheck` 38 → 41 cases (Smart 2 into an
+>   empty project, "on, 2 looks in turn." and one undo step; Custom one
+>   size up with Top, "on, in your own look."; Size 16:9 with Smart 3 over
+>   a 16:9 edit with captions on, "already on in this project, left as they
+>   are." and no undo step); `__forgeClipsLayout()` reports a missing
+>   Captions chip or one not after Size; census 32 rows; overlap states
+>   `url-captions`, `url-captions-custom`, `panel-card-steps-looks`,
+>   `panel-card-steps-looks-smart`.
+> - **The agents' readings**: suite 7003 → 7024 (builder) → 7028 (fixer);
+>   14 + 6 mutations, each caught.
+
+> **Built 2026-11-29 (the whole-lane review).** `5066aeb`, after two
+> critics ("accept", "accept-after-fixes"). Custom put back to the style's
+> size or family keeps nothing (above); `withCustom` refuses a family
+> `FONT_FAMILY_OK` refuses; overlap states `url-captions-smart2` (the chip
+> at "Captions · Smart 2") and `url-captions-running` (Custom's controls
+> open while Analyse runs). The first critic built one script against the
+> `880f9f9` code and the lane's: with no looks set, every route's output,
+> 1075 preview samples and 864 step-4 cases were the same (the critic's
+> reading). The agents' readings: suite 7029; 4 mutations, each caught.
+
+> **Built 2026-11-29 (the session's: its check, and what came of it).**
+> Three faults, two in the app before any push and one in a page check,
+> found by the session's own check after the first run; no agent's report
+> knows the session's three commits. **D1, D2 and the move of look 2 to Paytone One are the
+> session's decisions, taken after its check and not put to you as
+> choices.**
+> - **Fault 1: the libass export finds a face in the fonts folder only by
+>   the name its file holds.** libass's own log on the Mac: `fontselect:
+>   (Montserrat, 400, 0) -> /System/Library/Fonts/Helvetica.ttc`; the
+>   library's `Montserrat-ExtraBold.ttf` names itself "Montserrat Thin", so
+>   look 2, then Montserrat, exported in Helvetica while the preview drew
+>   Montserrat. 13 of the library's 83 families are not found by their
+>   catalog name (the session's reading). **`eaa4de1`**: look 2 is Paytone
+>   One (`LOOK_FAMILIES`), and `tests/integration/captionLookFonts.int.
+>   test.ts` burns `buildAss`'s Smart 3 file with a style in each of the
+>   three families in turn and reads libass's `fontselect` line: the face
+>   chosen must be the family's; a family with no file in `assets/fonts`
+>   (the CI runners track only the two Noto faces) is recorded, not judged;
+>   it fails with Montserrat put back. **The Clean preset's own Montserrat
+>   is older than the lane and is not fixed**: one-look Clean on libass
+>   still draws Helvetica; flagged to you, and your word on 2026-11-30, "the
+>   font of helvetica is also fine for now".
+> - **Fault 2: the looks did not fit.** Pop's look 2 at 1.15× in Paytone
+>   One drew "QUIET MOMENTS NOBODY" on three stacked lines at 1080×1920,
+>   1.61 times as wide as look 1's line (`looks.ts`); and libass sizes each
+>   family against the canvas painter by its own amount (Anton 0.577, Bebas
+>   Neue 0.768, Paytone One 0.614 of the painter's size), so on libass look
+>   3 came out a third larger against look 1 than the preview showed
+>   (`fromTimeline.ts`). The second run (`8166765`, then `f1cbf7a` after
+>   two critics) built the session's two decisions:
+>   - **D1, a track with looks is drawn by the canvas bake, whole.**
+>     `captionRoute(project)` (`graphics/fromTimeline.ts`) answers
+>     `'canvas'` when `captionNeedsCanvas(style) ||
+>     isCaptionLooks(project.captions.looks) || shaped`; `CaptionRouting`
+>     gained no field. One look keeps its route (a plain Pop, Clean or Bold
+>     centre track stays on libass). The libass file with one Style line a
+>     look stays as what a failed or empty bake's fallback burns
+>     (`captionBakeOrFallback`, main's `captionsForExport`): a bake that
+>     throws says "Captions could not be drawn, so they will be burned in
+>     plain: <reason>" (`captionBakeFailedNotice`; on Windows, for a Hindi
+>     or Telugu track, its unshaped variant), though that fallback keeps
+>     each look's face and colours at libass's own sizes; a bake that comes
+>     back empty on an unshaped (Latin) looks track falls back silently, as
+>     any unshaped track does (`bakeCaptions` returns null also when no ink
+>     is measured or no 2d context is got: a critic's reading). Since a
+>     looks track is on the canvas, the OUTPUT strip's note "These captions
+>     are drawn rather than burned in. …" shows for it. A per-family size
+>     table for libass could not be measured on the 2018 Windows build,
+>     whose runners hold no font files (the code's comment).
+>   - **D2, looks 2 and 3 sized to fit.** `lookSize(style, family,
+>     change)`: the style's size × min(`wide` × W(the style's family) / W(the
+>     look's family), `most`), the product cut to six decimals, rounded,
+>     then the floor `MIN_SIZE` 8 (which wins over "never wider"; no preset
+>     comes near it, the smallest look over the table about 32). W is
+>     `FAMILY_WIDTH`: 79 families, each the greatest width of four
+>     uppercase lines ("QUIET MOMENTS NOBODY", "EVERY WEDDING HAS", "WE FILM
+>     THE SMALL", "CAN KEEP FOREVER") against Anton's, measured 2026-11-29 in
+>     Chromium's canvas; a family not in it is `OTHER_FAMILY_WIDTH` 1.4. Look
+>     2: `wide` 1, `most` 0.9; look 3: `wide` 0.9, `most` 0.92. So no look's
+>     line is wider than look 1's by the table and every look is smaller
+>     than look 1, a Hindi or Telugu line included. Sizes, look 1 / 2 / 3,
+>     worked from the code: Pop 84 / 60 / 77, Kinetic 90 / 64 / 83, Clean 62
+>     / 56 / 57, Bold centre 110 / 92 / 59. The test holds every family of
+>     the table by membership, not by its count (`f1cbf7a`).
+> - **`5ce1934`** (the session's): look 2's `most` was 1 in `8166765`, so
+>   Clean's look 2 (Anton) fitted at look 1's own 62, and on a Hindi or
+>   Telugu line Smart 2 changed the colour alone while the Looks row's line
+>   says "size". `most` 0.9: Clean 62 / 56 / 57; Pop, Kinetic and Bold
+>   centre unchanged.
+> - **Fault 3, `992e684`** (the session's; the harness only, the app
+>   unchanged): with the 1:1 size of an earlier case still chosen,
+>   `__forgeBestClipsCheck`'s Smart 2 and Custom cases said "the landing
+>   made 2 undo steps, not 1": the press sets the project's shape a moment
+>   after the download is asked, and the check read the undo depth before
+>   that had landed. One frame's wait before the depth is read.
+> - The second run's agents' readings: suite 7032 at `eaa4de1` → 7039;
+>   six mutations, each caught; libass with no fonts read 56 / 40 / 51 rows
+>   for looks 1 / 2 / 3 and the canvas 89 / 63 / 80 (the builder's, on the
+>   Mac).
+
+**The session's verification, the development Mac, 2026-11-29.** At
+`992e684`: typecheck 0; the suite 0, 419 test files and 7039 tests passed;
+build 0 (at `eaa4de1`, before the second run: 419 files, 7032 tests).
+Before the lane (`8e66756`): 412 files, 6918 tests; the lane added 7 test
+files and 121 tests (the session's arithmetic).
+
+**The harness page, the Mac, 2026-11-29** (the Browser pane, the harness's
+recipes and its stand-in bridge; not the development app, not the Surface;
+no network, no AI helper, no model):
+- `__forgeCensus()`: checked 1205, skipped 12, missing [] (1165 before the
+  lane).
+- `__forgeOverlapCheck()`: 84 states, 0 overlaps, 0 covered, 0 cut off, 0
+  sideways, at 1100×680, 1440×900 and 1920×1080 (74 before).
+- `__forgeBestClipsCheck()`: ok, 41 cases, after `992e684`.
+- `__forgeTileFileCheck()`: ok, checked 60, 17 steps.
+  `__forgeLookCheck()` ok; `__forgeFoldoutCheck()` ok.
+- `__forgeClipsLayout()` with the left column stood up at 240 px: ok, the
+  row on 3 lines, Analyse last; 4 lines while Analyse spins.
+- `__forgeCaptionLooksCheck()`: ok; the Pop style's three looks read Anton
+  84, Paytone One 60, Bebas Neue 77; the look changes at lines 0, 5 and 10.
+- By eye: pictures of the three looks (kept outside the repo), sent to you.
+  Your word on them, the same afternoon: "perfect, as expected, after this
+  please hold the record okay we will continue the work later and also in
+  the mean while ill check in both the machines?": your word about the
+  pictures, not an exit.
+
+**CI at `992e684`** (read through api.github.com, jobs and annotations
+only; the runners' own test totals are not known): run 46309720426, green
+on both runners (job 141493128084 `windows-latest`, job 141493128423
+`macos-15`). The Windows job's notice "caption looks: the readings": the
+2018 libass draws the three Style lines (look 1 rows 690-747, look 2
+712-751, look 3 697-748), with and without the fonts folder.
+
+**Your try** (2026-11-30): "ive tried in mac worked well awesome". On the
+Surface you reported a fault of the model ask, nothing about lane 3 itself
+(the model ask, below). Your word only, no figure; not an exit. Whether you
+read Smart 2 and Smart 3 by eye in Telugu or Hindi is not known.
+
+**Not read for real** (lane 3): nothing in the development app or on the
+Surface by the session; no real Clip it; the paused preview's repaint when
+a look's face lands; the keyboard moving off a greyed size button in a
+real Chromium; a screen reader naming the Looks group; Custom's native font
+list with the catalog loaded.
+
+**Left open** (lane 3: the session's list, then every open item and every
+declined one of the two runs not closed since; numbered so they can be
+pointed at; 1 to 8 are the session's):
+1. **One look, or Custom with nothing set,** never clears a project's
+   Smart 2 or Smart 3: the project's looks stay. Turning them off is the
+   OUTPUT strip's Looks row.
+2. **Custom's place** sets a project's Smart placement back to the style's
+   own, a step past "not switched on".
+3. **Look 3's colours are fixed** (`#FFFFFF` and `#FF4D2E`, or `#35C2FF`),
+   whatever the style's; look 2's follow look 1's, swapped.
+4. **The Clean preset's Montserrat draws as Helvetica on the libass
+   export** (fault 1): "fine for now", your word; before-the-beta work, not
+   done; the 13 families.
+5. **A failed bake on a looks track** says "Captions could not be drawn, so
+   they will be burned in plain: <reason>", while the fallback keeps the
+   looks' faces and colours at libass's sizes. An empty bake of a Latin
+   looks track is not said at all (warning on it would need a `looks` field
+   in `CaptionRouting`; not built).
+6. **Hindi and Telugu looks are sized from Latin widths** (no Hindi or
+   Telugu width measured); on a Pop track in those scripts look 3 differs
+   from look 1 only by 77 against 84 and the spoken word's colour. You have
+   not read Smart 2 / Smart 3 by eye in Telugu or Hindi.
+7. **D1 and D2 themselves** (a looks track on the canvas route; the sizes):
+   the session's, not seen as choices.
+8. **The row says "Smart 2 / Smart 3"**; you once wrote "smart1,2"
+   (§16.119): noted before, still not resolved.
+9. Random order, and a line count other than 5 (design 10): not built.
+10. On a track mixing Latin with Hindi or Telugu the Latin lines change face
+    while the Looks row's line names only size and colour; on a track of 5
+    lines or fewer nothing changes yet.
+11. Custom's Font changes nothing visible on a Hindi or Telugu track (the
+    letters stay in Noto) and no line under Custom says so (declined: a new
+    line, census row, recipe and overlap state).
+12. Custom's controls show the current project's style even when the size
+    question's answer will open a new project with the default style.
+13. Two link cards into one new project: the last to land wins.
+14. The census's link-transcript "One look" row assumes the page's chip is
+    on One look, as the Size rows assume 9:16.
+15. No harness check PRESSES the OUTPUT Looks row (declined: the check is
+    synchronous by contract); a unit test clicks it.
+16. The harness checks that swap the page's project other than
+    `captionLooksCheck` and `lookCheck` (`bestClipsCheck`, `clipItCheck`
+    and others) were not audited for dropping `tileFile`.
+17. Records: the width table holds 79 families of the library's 83; the
+    floor of 8 wins over "never wider".
+- Closed since they were raised: look 2 exported in Helvetica (`eaa4de1`);
+  look 2 wrapping and libass's per-family sizes (`8166765`, D1 and D2);
+  the "size" in the Looks row's lines untrue under Smart 2 for a wide face
+  (`5ce1934`); the text-style lines saying the colours stay (`8364425`);
+  My look not carrying the looks (`1033987`); the Smart tooltips' "font,
+  size and colour" (`5a41f8a`); Custom put back writing 86 pt and a family
+  written raw (`5066aeb`); the harness check dropping the tile's own video
+  (`0b25b0f`); the libass-no-fonts case never run on the 2018 build (CI at
+  `992e684`); the Best clips check's race (`992e684`).
+
+### The model ask, 2026-11-30 (between lanes 3 and 4)
+
+Two commits on main, 2026-11-30, a workflow run (`build-model-ask-room.js`,
+four Opus agents: a builder, two critics, a fixer): `85ebbfd`, `2b663d9`.
+Pushed as `992e684..2b663d9`. Described from the code at `42fd5a4`.
+
+**How it came.** Your try of lane 3, 2026-11-30 morning: "hey good morning,
+ive tried in mac worked well awesome, in windows this is the case", with a
+report written on the Surface by a session there. What this session kept of
+it: Best clips' Analyse on a 68-minute talk, LM Studio at localhost:1235,
+`google/gemma-4-e2b`, which "thinks by default" there (context 131072); the
+answer used reasoning_tokens 1019 of max_tokens 1200 and ended with finish
+"length", its JSON cut off; the app's ask did not retry a cut-off answer and
+dropped the reason, so the cards fell back to the talk's own signals. That
+session measured that reasoning_effort "none" gave reasoning 0 and valid
+JSON, and that "low", enable_thinking false and /no_think did nothing. Its
+proposal: 'Proposed: send reasoning_effort "none" on the OpenAI-shaped
+route; give a truncated answer its retry with more room; keep the
+truncation reason so the note can say the model ran out of room.' The
+session built it as proposed and added the 400 / 422 fallback.
+
+> **Built 2026-11-30 (the model ask).** `85ebbfd`, then `2b663d9` after two
+> critics.
+> - **F1, no reasoning asked** (`openaiRequestBody`, `provider.ts`): the
+>   OpenAI-shaped body carries `reasoning_effort: "none"`
+>   (`NO_REASONING_EFFORT`) unless thinking is asked for (`think: true`, the
+>   not-JSON retry) or `options.reasoningEffort` is `false`. Ollama's body
+>   is unchanged. So "thinking on" on the OpenAI shape now means the field
+>   is left out (`think` itself is never sent there).
+> - **F2, a refusal of the field** (`completeOpenAi`, `src/main/
+>   director.ts`): a body carrying it answered 400 or 422 (`refusedAField`)
+>   is asked ONCE more without it, the first refusal's body read and not
+>   shown. If that second ask is answered, the chat URL and model
+>   (`refusalKey`) go into `refusesReasoningEffort`, held in the main
+>   process for this app run only (never the key, never written to disk,
+>   never sent to the renderer), and later asks leave the field out at
+>   once; if it is refused too, the error is the second response's,
+>   redacted as before. A body without the field is never asked again, and
+>   no other status is (500, 401, 403, 404, 429: tested since `2b663d9`).
+>   Each of the two posts has its own `COMPLETION_TIMEOUT_MS`.
+> - **F3, an empty answer cut off** (`ollamaAnswer`, `openaiAnswer`): no
+>   text with `done_reason` / `finish_reason` `"length"` is a cut-off answer
+>   with no text (`truncated: true`), not "The model returned an empty
+>   answer" thrown; empty and not cut off still throws.
+> - **F4, the retry with more room** (`askStructured`, `ask.ts`): an answer
+>   that was cut off and does not parse is asked once more with `maxTokens`
+>   + `THINKING_EXTRA_TOKENS` (800), thinking still off, the user prompt
+>   untouched (no `JSON_ONLY_NUDGE`), `onRetry('no-room')` and the note
+>   `outOfRoomRetryNote()`, "the first answer ran out of room — asked again
+>   with more room". None when there is no `maxTokens` or it is 0. Still one
+>   retry in all; a parsed answer that was cut off gets none and goes to its
+>   validator as before.
+> - **F5, the reason kept**: `answerOf(asked)` carries `truncated` into the
+>   error answer at every caller (the spine, the graphics pass, Best clips'
+>   session, both evals). Best clips: cut off after the retry is fallback
+>   `'no-room'` and `MODEL_NO_ROOM_NOTE` "The model ran out of room before it
+>   finished its answer, so these are picked from the talk's own signals."
+>   (it was `MODEL_UNUSABLE_NOTE`, "The model's answer could not be used, so
+>   these are picked from the talk's own signals."). The Director's spine:
+>   `PLAN_OUT_OF_ROOM` "The model's plan ran out of room before it finished",
+>   the same constant for a parsed and an unparsed cut-off plan, in the note
+>   "The model's plan could not be used — The model's plan ran out of room
+>   before it finished. Built the standard cut instead". The graphics pass:
+>   `GRAPHICS_OUT_OF_ROOM` "The model's graphics ran out of room before it
+>   finished". Direct's button reads `DIRECT_STAGE_MORE_ROOM` "asking again
+>   with more room" during that retry ("asking again, thinking on" stays for
+>   the not-JSON one).
+> - **The evals**: the spine eval's `settleAnswer` gives an unparsed cut-off
+>   plan `PLAN_OUT_OF_ROOM`, as the app does (`2b663d9`); a cut-off retry is
+>   no longer counted as prose; `'no-room'` is counted in Best clips'
+>   unusable. The evals send the field through `openaiRequestBody` but do not
+>   model the 400 / 422 ask-again.
+> - **The harness**: `__forgeBestClipsCheck` 41 → 42 cases (a `'cut-off'`
+>   stub, "an answer cut off at its token cap, and cut off again when asked
+>   with more room: the ran-out-of-room note", asked twice); census rows for
+>   `MODEL_NO_ROOM_NOTE` and `DIRECT_STAGE_MORE_ROOM` (recipes
+>   `link-best-clips-no-room`, `director-asking-more-room`); overlap state
+>   `panel-clips-no-room`.
+> - **The agents' readings**: suite 7039 → 7059 (builder) → 7063 (fixer);
+>   22 + 6 mutations, each caught.
+
+**What the session read.** At `2b663d9`: typecheck 0; the suite 0, 419 test
+files and 7063 tests passed; build 0. On the harness page (the Mac, as
+above): `__forgeBestClipsCheck()` ok, 42 cases, the ran-out-of-room case
+among them; `__forgeCensus()` 1207 checked, 12 skipped, missing []; the
+overlap check 85 states, clean at the three sizes. **With a real model,
+before the fix was built** (the Mac, LM Studio at 127.0.0.1:1235,
+`google/gemma-4-e2b`, through the harness with a temporary launch entry,
+removed after): the Mac's copy of the model does not think (reasoning 0)
+and accepts reasoning_effort "none" (HTTP 200, valid JSON). That is all the
+session read with a real model. **The fix itself was not run against a real
+model by the session.**
+
+**CI at `2b663d9`**: run 46403344693, green on both runners (job
+141795204265 `macos-15`, job 141795204644 `windows-latest`).
+
+**Your word after it.** "ill pull on the surface and try now", then later
+that day: "okay then ill try and let you know \nand the before run was
+landed too i forgot to tell me earlier". The session reads "the before run
+was landed too" as: on the Surface, Analyse on that talk now gives the
+model's own picks. Your word and the session's reading of it, no figure;
+not a measurement.
+
+**Left open** (the model ask):
+1. The not-JSON retry (`think: true`) leaves the field out, so on a model
+   that thinks by default it can spend its room thinking again.
+2. One refusal (400 / 422) followed by an answer remembers the endpoint for
+   the whole run; a one-off 400 from the server itself (a model still
+   loading) would too (declined: asking that the refusal's body name the
+   field, refusal wording being unmeasured).
+3. The look pass (the eyes) has no out-of-room words: a cut-off answer
+   after the retry still reads "the model's description could not be
+   read" (declined: a new constant and census row).
+4. An answer cut off with no JSON in it at all (prose to the cap) takes the
+   more-room retry, not the not-JSON one (declined: a design question).
+5. `outOfRoomRetryNote` and `notJsonRetryNote` are shown on screen and are
+   in no census row (the practice for run notes; declined).
+6. `BEST_CLIPS_TIMEOUT_MS` (3 minutes) now covers up to two asks, each of up
+   to two posts with their own timeouts: unmeasured on a slow machine.
+7. What a hosted endpoint answers to reasoning_effort "none" is
+   unmeasured; the 400 / 422 fallback is tested against a stubbed fetch
+   only, and the real Electron path from `directorComplete` to
+   `completeOpenAi` end to end was not exercised.
 
 ---
 

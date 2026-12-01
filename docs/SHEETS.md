@@ -1034,6 +1034,16 @@ only, not yet by you):
 - Captions Smart 2, Smart 3, Custom: not built, lane 3. (Later on
   2026-11-27: your answer that evening names them "smart1,2", the sketch
   "smart - 2" and "smat - 3"; the difference is noted, not resolved.)
+  (2026-11-29: built in lane 3, `docs/CLIPS.md` §10a, as the chip
+  **Captions** in Best clips' row after Size: **One look**, **Smart 2**,
+  **Smart 3** (two or three looks made from the project's caption style,
+  changing every 5 lines) and **Custom** (one look of your own: **Font**,
+  **Size**, **Place** Top / Middle / Bottom), read when a card's Clip it
+  is pressed; and, not drawn, a **Looks** row (One look, Smart 2, Smart 3)
+  in OUTPUT's caption block, carried by My look. The added One look
+  choice, the chip's name, "Place" for "placement" and the Looks row are
+  the session's choices, not put to you as choices; the name "Smart
+  2 / Smart 3" against your "smart1,2" is still not resolved.)
 - Graphics on / off: not drawn in lane 1 (an option that does not work
   yet is not drawn: set by the session); none of the five lanes names it.
   Clip it from a card already runs graphics as one of its steps. (Later on
