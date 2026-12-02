@@ -287,6 +287,62 @@
 > unchanged. The deadline is unchanged, 25 December 2026; a feature freeze
 > about 10 December is the session's suggestion, not confirmed by the
 > user.
+>
+> **2026-12-01, later: the user's decisions for the list below.** Asked
+> what comes after the record, and shown the list with its sums, the user
+> decided, in their own words where quoted; the day figures are the
+> session's estimates and nothing of this is built:
+> (1) **R4's cheap route is dropped** (the 3 days), the session's
+> recommendation: the app installs its own Python since 2026-10-16 and R1
+> lands an ad without beats. In its place the user asked for **a first-run
+> setup screen**: "when installing the app for the first time user should
+> see all the downloading options python, beirfnt, whiper,graphics,llm API
+> or skip for later toglle". The session's reading: one check list on the
+> first launch, a row for each thing the app already offers in Settings
+> (the AI helper, the speech model, the background-removal model, the
+> library pack, the model connection), each with what it unlocks, its size
+> and its own press, and a way to skip; everything stays in Settings; every
+> download is still the user's press. About 1.5 days. Graphics need no
+> download.
+> (2) **R7**: "yes the blue icon beta 0.1 your pick": the blue icon the
+> user chose on 2026-09-27, and the version `0.1.0-beta.1` (the session's
+> pick; this supersedes R7's `0.9.0-beta.1`).
+> (3) **R3's rating** and (4) **R12 on both machines** are the user's to
+> do ("ill do that 45 min check", "done will do that on both").
+> (5) **R13 and R14 only if there is time** ("if we have time for that
+> sure"); the user also wants "some fixes in the current one to in the
+> strip and flashes", to be discussed then: not specified, not scheduled.
+> (6) **Feedback**: R11's log file, and with it a "Report a problem" in
+> the Help menu: the user's message, an optional email, the version, the
+> system and the last log lines, shown before sending and sent on their
+> press; the reports land on the user's own Cloudflare account ("the feed
+> back reports to land on cloud flare"); the session asks before deploying
+> anything there. About 1 day beside R11's 1.
+> (7) **Updates**: for the beta, a notice on both platforms that a newer
+> version is out, with a Download button (R14's version check, moved
+> before the beta; about half a day). No silent self-update: on macOS it
+> depends on Apple's signing, which the user chose not to pay for
+> (2026-09-27), and on Windows the updater checks the installer's
+> signature; neither case was test-built.
+> (8) **R6's pack**: the user will hand-pick the stickers and cut them to
+> "some 2, 3 hundred"; R6 waits for their pick.
+> (9) **A security review before the beta**, the user's ask (they named a
+> tool, Strix; the session advised against it for a desktop app with no
+> server, and the user agreed: "so no use of strix since its not a web
+> app"): the session's own read-only review of the app, started the same
+> day (six attack surfaces, each finding checked by a second reader), then
+> its fixes; about 2 days in all. The session's `npm audit` of that day:
+> 29 advisories, two of them in what ships (Electron 44.3.0, which the
+> advisories want at 44.9.1 or later, and sharp 0.35.4, wanted at 0.35.5);
+> the rest are in build and test tools. Nothing was upgraded yet.
+> **The sum with these, the session's arithmetic**: R1–R12 without R4 is
+> 8.5 to 10.5 days; the setup screen 1.5, the report 1, the update notice
+> 0.5, the security review and its fixes 2, the Clean preset's font 0.5:
+> **14 to 16 working days against the 19 weekdays** from Tuesday 1 December
+> to Friday 25 December, 3 to 5 to spare before what R12 finds. The order
+> the session proposed: R1 to R3; the security fixes with the two updates
+> and the font; the log file, the report and the update notice; the setup
+> screen; R6 to R9; R10; R12.
 
 ## 0. What "beta" means
 
