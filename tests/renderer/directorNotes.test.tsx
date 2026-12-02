@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { NO_BEATS_NOTE } from '@shared/director/run'
+import { BEATS_NEED_HELPER_NOTE, BEATS_UNREAD_NOTE, NO_BEATS_NOTE } from '@shared/director/run'
 import { BRAND_SCRIPT_NOTE } from '@shared/director/validate2'
+import { buildSlots } from '@shared/director/menu'
+import { emptyProject, type MediaAsset } from '@shared/timeline'
 
 /*
  * The Director's result, rendered (docs/BETA.md R1, R2 item 4): an ad cut
@@ -44,6 +46,16 @@ describe('the Director’s result', () => {
     expect(lines(markup)).toContain('1 note')
   })
 
+  it('the unread and install lines are shown the same way, on their own line and out of the fold', () => {
+    for (const note of [BEATS_UNREAD_NOTE, BEATS_NEED_HELPER_NOTE]) {
+      useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [note, BRAND_SCRIPT_NOTE], baseline: true } })
+      const markup = html()
+      expect(lines(markup).filter((l) => l === note), note).toHaveLength(1)
+      expect(markup).toContain('data-no-beats-note')
+      expect(lines(markup), note).toContain('1 note')
+    }
+  })
+
   it('no such line when the ad was cut on its beats', () => {
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [BRAND_SCRIPT_NOTE], baseline: true } })
     const markup = html()
@@ -55,5 +67,27 @@ describe('the Director’s result', () => {
     const markup = html()
     expect(lines(markup)).toContain(RECIPE_AUTO_HINT)
     expect(RECIPE_AUTO_HINT).toMatch(/brief's words, then the tone/)
+    // recipeForTone keeps Energy for an urgent tone whatever the words: the hint says so (the whole-group review).
+    expect(RECIPE_AUTO_HINT).toMatch(/urgent tone is always Energy/)
+  })
+})
+
+describe('the Director’s pictures', () => {
+  // The whole-group review: the row's length is the one the Director is told (buildSlots' tenth of a second),
+  // not a second rounding: 3 frames at 20 fps is 0.15 s, which toFixed(1) alone writes as 0.1.
+  it('a video’s length reads as buildSlots rounds it', () => {
+    const clip: MediaAsset = {
+      id: 'v', path: '/p/v.mov', name: 'v.mov', kind: 'video', durationFrames: 3, width: 1920, height: 1080, fps: 20, hasVideo: true, hasAudio: false, size: 10
+    }
+    const empty = emptyProject()
+    const project = { ...empty, settings: { ...empty.settings, fps: 20 }, assets: [clip] }
+    const before = useEditor.getState().project
+    useEditor.setState({ project })
+    try {
+      expect(buildSlots(project)[0].seconds).toBe(0.2)
+      expect(text(html())).toContain('▶ 0.2s')
+    } finally {
+      useEditor.setState({ project: before })
+    }
   })
 })

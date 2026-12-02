@@ -413,14 +413,14 @@
     "newHome": "Shelf tile Grid split"
   },
   {
-    "label": "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone.",
+    "label": "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone (an urgent tone is always Energy).",
     "match": "text",
     "home": "director",
     "needs": "none",
     "file": "src/renderer/src/components/Director.tsx",
-    "line": 40,
+    "line": 42,
     "newHome": "Shelf tile Director",
-    "note": "Changed for docs/BETA.md R2 item 4 (Director.tsx RECIPE_AUTO_HINT): without a model the recipe follows the brief's words (a wedding, a product, fashion) before the tone; it was \"…without a model, by the tone.\""
+    "note": "Changed for docs/BETA.md R2 item 4 (Director.tsx RECIPE_AUTO_HINT): without a model the recipe follows the brief's words (a wedding, a product, fashion) before the tone; it was \"…without a model, by the tone.\" The whole-group review added that an urgent tone keeps Energy (recipeForTone skips the words for it)."
   },
   {
     "label": "No beats to cut on were found in the song, so the cuts follow the recipe's own tempo.",
@@ -428,9 +428,29 @@
     "home": "director",
     "needs": "director-no-beats",
     "file": "src/shared/director/run.ts",
-    "line": 157,
+    "line": 165,
     "newHome": "Shelf tile Director — under the result",
-    "note": "docs/BETA.md R1 (NO_BEATS_NOTE): an ad landed with no beats to cut on (no AI helper, or a song with none), on its own line under the result; the folded notes leave it out, so the state adds exactly 1."
+    "note": "docs/BETA.md R1 (NO_BEATS_NOTE): an ad landed on a song that was read and has too few beats to cut on, on its own line under the result; the folded notes leave it out, so the state adds exactly 1."
+  },
+  {
+    "label": "The song's beats could not be read, so the cuts follow the recipe's own tempo. To cut on the beats, see the AI helper in Settings.",
+    "match": "text",
+    "home": "director",
+    "needs": "director-beats-unread",
+    "file": "src/shared/director/run.ts",
+    "line": 166,
+    "newHome": "Shelf tile Director — under the result",
+    "note": "docs/BETA.md R1, the whole-group review (BEATS_UNREAD_NOTE): the song's beats were asked for and the ask failed with the AI helper installed (stopped, broken); on its own line under the result, so the state adds exactly 1."
+  },
+  {
+    "label": "Cutting on the song's beats needs the AI helper, so the cuts follow the recipe's own tempo. Install it in Settings, then direct again.",
+    "match": "text",
+    "home": "director",
+    "needs": "director-beats-need-helper",
+    "file": "src/shared/director/run.ts",
+    "line": 167,
+    "newHome": "Shelf tile Director — under the result",
+    "note": "docs/BETA.md R1, the whole-group review (BEATS_NEED_HELPER_NOTE): the ask failed and the AI helper is not installed (a fresh install); on its own line under the result, so the state adds exactly 1."
   },
   {
     "label": "The opening line did not keep the name as you typed it, so the ad opens without it.",

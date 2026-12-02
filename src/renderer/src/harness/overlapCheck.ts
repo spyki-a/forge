@@ -107,6 +107,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // Direct's result with the no-beats note on its own line (docs/BETA.md R1), and with the copy rules' three notes open (R3).
   { state: 'director-no-beats', needs: 'director-no-beats', homes: ['director'] },
+  // The same with the song never read: the AI helper installed but failing, and not installed (the whole-group review).
+  { state: 'director-beats-unread', needs: 'director-beats-unread', homes: ['director'] },
+  { state: 'director-beats-need-helper', needs: 'director-beats-need-helper', homes: ['director'] },
   { state: 'director-copy-notes', needs: 'director-copy-notes', homes: ['director'] },
   // The Director's pictures, each with its "Leave out" switch, and with one left out ("Put back", the header's "3 of 4") (R2 item 3).
   { state: 'director-pool', needs: 'photo-clip', homes: ['director'] },

@@ -87,6 +87,9 @@ describe('what it stands up', () => {
       ['link-best-clips-clipped-looks-smart', ['foldclips']],
       // Beta day one (docs/BETA.md R1, R3): Direct's no-beats note, and the copy rules' notes open.
       ['director-no-beats', ['director']],
+      // The whole-group review: the no-beats line when the song was never read, helper failing and not installed.
+      ['director-beats-unread', ['director']],
+      ['director-beats-need-helper', ['director']],
       ['director-copy-notes', ['director']],
       // Beta day one, piece 2 (R2 item 3): the Director's pictures with their switches, and one left out.
       ['photo-clip', ['director']],

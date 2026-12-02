@@ -181,10 +181,15 @@ export function withoutFolders(text: string): string {
 
 /** Node's and the network's error codes, and the words their messages carry. */
 const DISK_FULL = /\bENOSPC\b|no space left|disk (?:is )?full|not enough (?:free )?(?:disk )?space/i
-/** Surely the network: a name that did not resolve, a network down or unreachable. */
-const NO_NETWORK = /\b(?:ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN)\b|getaddrinfo|nodename nor servname|name or service not known|temporary failure in name resolution|no address associated with hostname|net::ERR_(?:INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED|ADDRESS_UNREACHABLE)\b|networkerror/i
+/**
+ * Surely the network: a name that did not resolve, a network down or unreachable. Python's and Windows' words for a
+ * lost network too, as yt-dlp prints them mid-download ("<urlopen error [Errno 51] Network is unreachable>", "No route
+ * to host", WinError 10050/10051/10065): before LINK_UNREADABLE, whose "Unable to download video data" they come in.
+ */
+const NO_NETWORK = /\b(?:ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN)\b|network is unreachable|no route to host|unreachable (?:network|host)|\bWinError 100(?:50|51|65)\b|getaddrinfo|nodename nor servname|name or service not known|temporary failure in name resolution|no address associated with hostname|net::ERR_(?:INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED|ADDRESS_UNREACHABLE)\b|networkerror/i
 /** Nothing answered: a local model server that is not running gives these as well as a host online (Node's fetch says only "fetch failed"). */
-const NO_ANSWER = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED)\b|connection (?:refused|reset)|socket hang up|fetch failed|failed to fetch|net::ERR_/i
+/** yt-dlp's last words after a download that kept dropping ("Giving up after 10 retries", "fragment 1 not found, unable to continue") are the same. */
+const NO_ANSWER = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED)\b|connection (?:refused|reset)|socket hang up|fetch failed|failed to fetch|net::ERR_|giving up after \d+ retries|fragment \d+ not found, unable to continue/i
 const TIMED_OUT = /\bETIMEDOUT\b|\btimed out\b|\btimeout\b/i
 const FILE_GONE = /\bENOENT\b|no such file or directory/i
 const FILE_LOCKED = /\b(?:EACCES|EPERM|EBUSY|EROFS|EISDIR|ENOTDIR|EMFILE)\b|permission denied|operation not permitted|resource busy|read-only file system/i

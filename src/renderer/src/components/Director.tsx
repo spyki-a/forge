@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Loader2, Settings2, Sparkles } from 'lucide-react'
 import { DIRECTOR_RULES } from '@shared/director/apply'
 import { RECIPES, type RecipeId } from '@shared/director/recipes'
-import { NO_BEATS_NOTE, expectedRecipe } from '@shared/director/run'
+import { BEATS_NOTES, expectedRecipe } from '@shared/director/run'
 import { buildSlots, isLeftOut, labelFor, poolOf } from '@shared/director/menu'
 import type { LlmStatus } from '@shared/director/provider'
 import { TONES } from '@shared/director/schema'
@@ -36,9 +36,10 @@ const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-
 /**
  * Under the Recipe list when it is on Auto: how the recipe is chosen. Without a
  * model the brief's own words come first (a wedding, a product, fashion), then
- * the tone (recipes/index.ts `recipeForTone`, docs/BETA.md R2 item 4).
+ * the tone (recipes/index.ts `recipeForTone`, docs/BETA.md R2 item 4), except
+ * an urgent tone, which keeps Energy whatever the words.
  */
-export const RECIPE_AUTO_HINT = "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone."
+export const RECIPE_AUTO_HINT = "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone (an urgent tone is always Energy)."
 
 /** The Length box's bounds, in seconds. */
 export const LENGTH_MIN = 6
@@ -186,8 +187,9 @@ export function Director(): ReactNode {
   // Every picture the Director could use, each with its switch; the ad is cut from those not left out.
   const pool = poolOf(project)
   const slots = buildSlots(project, slotNotes)
-  // The notes folded under the result: all but the no-beats note, which is shown on its own line.
-  const notes = last ? last.problems.filter((p) => p !== NO_BEATS_NOTE) : []
+  // The notes folded under the result: all but the no-beats note (whichever of the three), which is shown on its own line.
+  const notes = last ? last.problems.filter((p) => !BEATS_NOTES.includes(p)) : []
+  const beatsNote = last ? last.problems.find((p) => BEATS_NOTES.includes(p)) ?? null : null
   // Everything the director made — shots, cards, the black and end card, the look.
   const made = project.clips.filter((c) => c.generatedBy !== undefined && DIRECTOR_RULES.includes(c.generatedBy.rule)).length
   const pinned = recipe === 'auto' ? null : RECIPES.find((r) => r.id === recipe) ?? null
@@ -386,7 +388,7 @@ export function Director(): ReactNode {
                     className={`w-16 shrink-0 truncate text-[10px] ${out ? 'text-ink-700 line-through' : 'text-ink-500'}`}
                     title={label}
                   >
-                    {asset.kind === 'video' ? `▶ ${(asset.durationFrames / fps).toFixed(1)}s` : '▦'} {label}
+                    {asset.kind === 'video' ? `▶ ${(Math.round((asset.durationFrames / fps) * 10) / 10).toFixed(1)}s` : '▦'} {label}
                   </span>
                   <input
                     className={input}
@@ -455,9 +457,9 @@ export function Director(): ReactNode {
           </div>
           {last.hero && <div className="text-[10px] text-ink-500">Built around {last.hero}</div>}
           {/* Not folded among the notes: an ad not cut on its song's beats is the first thing to know about it (R1). */}
-          {last.problems.includes(NO_BEATS_NOTE) && (
+          {beatsNote && (
             <div data-no-beats-note className="text-[10px] leading-snug text-ink-400">
-              {NO_BEATS_NOTE}
+              {beatsNote}
             </div>
           )}
           {last.reasoning && <div className="text-[10.5px] italic leading-snug text-ink-500">{last.reasoning}</div>}

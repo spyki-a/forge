@@ -1091,9 +1091,19 @@ export const DIRECT_STAGE_MORE_ROOM = 'asking again with more room'
 
 /**
  * Grid split's and Strip flashes' toast, after the count, when their song is on the timeline but gave no beats
- * (docs/BETA.md R1): they are built anyway, on their own even pace, as with no song at all.
+ * (docs/BETA.md R1): they are built anyway, on their own even pace, as with no song at all. Which line is by what
+ * happened (`tileBeatsLine`), so it is true of the song: read and with too few beats (NONE), or not read at all
+ * (UNREAD, or NO_HELPER when the AI helper is not installed — the whole-group review).
  */
-export const TILE_BEATS_UNREAD = "no beats to land on were found in the song, so they keep an even pace"
+export const TILE_BEATS_NONE = "no beats to land on were found in the song, so they keep an even pace"
+export const TILE_BEATS_UNREAD = "the song's beats could not be read, so they keep an even pace. To land on the beats, see the AI helper in Settings."
+export const TILE_BEATS_NO_HELPER = "landing on the song's beats needs the AI helper, so they keep an even pace. Install it in Settings, then try again."
+
+/** The tile's line for a song with no beats to land on: whether it was read, and if not, whether the helper is installed. */
+export function tileBeatsLine(unread: boolean, status: SidecarStatus | null): string {
+  if (!unread) return TILE_BEATS_NONE
+  return status?.state === 'absent' ? TILE_BEATS_NO_HELPER : TILE_BEATS_UNREAD
+}
 
 /**
  * Beat sync's and One photo's toast when the song's beats could not be read (docs/BETA.md R1). These two cut on
@@ -4374,7 +4384,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       // Only the part of the song the clip actually keeps, as the reel does. No beats is not no ad (docs/BETA.md R1):
       // a failed ask, or an answer with no beats, cuts at the recipe's tempo and says so — never the error's text.
-      const beats = await beatsFor(music, (path, range) => window.forge.analyseBeats(path, range))
+      // Which note is by the AI helper's state, as the reel's line: "install it" only when it is not installed.
+      const beats = await beatsFor(music, (path, range) => window.forge.analyseBeats(path, range), {
+        helperAbsent: get().helperStatus?.state === 'absent'
+      })
       const analysis = beats.analysis
       const brief = briefFor(directBrief, seconds)
       const notes: string[] = beats.note ? [beats.note] : []
@@ -6481,6 +6494,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * feature behind a step nobody has taken yet.
        */
       let analysis = null
+      let unread = false
       let startFrame = playhead
       let fromMusic = false
       if (musicClip) {
@@ -6490,6 +6504,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
           // Unread beats (no AI helper) are no beats: the even cadence, from where the music starts (R1).
           analysis = await readBeats(musicAsset.path, { startMs, endMs })
+          unread = analysis === null
           // Beat times are relative to the analysed window, so the grid starts
           // where the music does rather than where the playhead happens to be.
           startFrame = musicClip.start
@@ -6549,7 +6564,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         analysis && analysis.beats.length >= 2
           ? `${clips.length} pieces, landing on the beat`
           : fromMusic
-            ? `${clips.length} pieces from the music's start — ${TILE_BEATS_UNREAD}`
+            ? `${clips.length} pieces from the music's start — ${tileBeatsLine(unread, get().helperStatus)}`
             : `${clips.length} pieces at the playhead`,
         'info'
       )
@@ -6666,6 +6681,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ stripsBuilding: true })
     try {
       let analysis = null
+      let unread = false
       if (musicClip) {
         const musicAsset = project.assets.find((a) => a.id === musicClip.assetId)
         if (musicAsset) {
@@ -6673,6 +6689,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
           // Unread beats (no AI helper) are no beats: the even pace (R1).
           analysis = await readBeats(musicAsset.path, { startMs, endMs })
+          unread = analysis === null
         }
       }
 
@@ -6734,7 +6751,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         analysis && analysis.beats.length >= 2
           ? `${clips.length} flashes on the beat grid`
           : musicClip
-            ? `${clips.length} flashes — ${TILE_BEATS_UNREAD}`
+            ? `${clips.length} flashes — ${tileBeatsLine(unread, get().helperStatus)}`
             : `${clips.length} flashes`,
         'info'
       )

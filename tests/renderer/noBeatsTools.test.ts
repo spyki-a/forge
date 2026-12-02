@@ -5,7 +5,16 @@ import { ONE_PHOTO_RULE } from '@shared/automation/onePhoto'
 import { REEL_RULE } from '@shared/automation/reel'
 import { STRIP_RULE } from '@shared/automation/strips'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { REEL_BEATS_NO_HELPER, REEL_BEATS_UNREAD, TILE_BEATS_UNREAD, reelBeatsLine, useEditor } from '../../src/renderer/src/store'
+import {
+  REEL_BEATS_NO_HELPER,
+  REEL_BEATS_UNREAD,
+  TILE_BEATS_NONE,
+  TILE_BEATS_NO_HELPER,
+  TILE_BEATS_UNREAD,
+  reelBeatsLine,
+  tileBeatsLine,
+  useEditor
+} from '../../src/renderer/src/store'
 
 /**
  * The tools that ask a song for its beats, when the ask fails (docs/BETA.md
@@ -173,6 +182,50 @@ describe('the reel’s line says install only when the AI helper is not installe
   })
 })
 
+/*
+ * The whole-group review: a song that was never read must not be said to have
+ * no beats. The tiles' line is by what happened: read with too few beats
+ * (NONE), not read (UNREAD), not read because the helper is not installed
+ * (NO_HELPER). The tests above run with no status known (UNREAD).
+ */
+describe('the tiles’ line is true of the song', () => {
+  const absent = { state: 'absent', offer: {} } as unknown as SidecarStatus
+
+  it('tileBeatsLine: read means none found; unread says the helper, install only when absent', () => {
+    expect(tileBeatsLine(false, absent)).toBe(TILE_BEATS_NONE)
+    expect(tileBeatsLine(true, null)).toBe(TILE_BEATS_UNREAD)
+    expect(tileBeatsLine(true, absent)).toBe(TILE_BEATS_NO_HELPER)
+    expect(TILE_BEATS_UNREAD).not.toMatch(/install/i)
+    expect(TILE_BEATS_NO_HELPER).toMatch(/Install it in Settings/)
+    expect(new Set([TILE_BEATS_NONE, TILE_BEATS_UNREAD, TILE_BEATS_NO_HELPER]).size).toBe(3)
+  })
+
+  it('a song read with no beats: Grid split and Strip flashes say none were found', async () => {
+    ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async (path: string) => {
+      asked.push(path)
+      return { bpm: 0, beats: [], downbeats: [], tiers: [], drops: [], buildups: [], sections: [], durationMs: 30_000 }
+    }
+    await useEditor.getState().buildGrid()
+    expect(notices().some((n) => n.text.endsWith(`pieces from the music's start — ${TILE_BEATS_NONE}`)), JSON.stringify(notices())).toBe(true)
+    useEditor.setState({ notices: [] })
+    await useEditor.getState().buildStrips()
+    expect(notices().some((n) => n.text.endsWith(`flashes — ${TILE_BEATS_NONE}`)), JSON.stringify(notices())).toBe(true)
+  })
+
+  it('with the AI helper not installed: the install line on both', async () => {
+    useEditor.setState({ helperStatus: absent })
+    try {
+      await useEditor.getState().buildGrid()
+      expect(notices().some((n) => n.text.endsWith(`pieces from the music's start — ${TILE_BEATS_NO_HELPER}`)), JSON.stringify(notices())).toBe(true)
+      useEditor.setState({ notices: [] })
+      await useEditor.getState().buildStrips()
+      expect(notices().some((n) => n.text.endsWith(`flashes — ${TILE_BEATS_NO_HELPER}`)), JSON.stringify(notices())).toBe(true)
+    } finally {
+      useEditor.setState({ helperStatus: null })
+    }
+  })
+})
+
 describe('only the beats are caught: a later step that fails still says so', () => {
   it('One photo with beats read and a bake that breaks: the failure is shown, not the beats line', async () => {
     const beatMs = 500
@@ -191,7 +244,7 @@ describe('only the beats are caught: a later step that fails still says so', () 
 
 describe('the on-screen words', () => {
   it('say none of what a person should not have to read', () => {
-    for (const text of [REEL_BEATS_UNREAD, REEL_BEATS_NO_HELPER, TILE_BEATS_UNREAD]) {
+    for (const text of [REEL_BEATS_UNREAD, REEL_BEATS_NO_HELPER, TILE_BEATS_NONE, TILE_BEATS_UNREAD, TILE_BEATS_NO_HELPER]) {
       expect(text).not.toMatch(/sidecar|grid|IPC|invoke|exit code|null|undefined|JSON|slot|fallback/i)
     }
   })

@@ -6,7 +6,7 @@ import { bakeForExport, type Bakers } from '@shared/render/exportBake'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { buildSlots } from '@shared/director/menu'
 import { gate } from '@shared/director/gate'
-import { NO_BEATS_NOTE, adSeconds, beatsFor, briefFor, expectedRecipe, gridsFor, menu2For, musicFor, settle2, type BriefDraft } from '@shared/director/run'
+import { BEATS_NEED_HELPER_NOTE, adSeconds, beatsFor, briefFor, expectedRecipe, gridsFor, menu2For, musicFor, settle2, type BriefDraft } from '@shared/director/run'
 import { applyRecipe } from '@shared/director/apply2'
 import { SPINE_RULE } from '@shared/director/apply'
 import { FFMPEG, makeTone, outputDir, pixelAt, run, saveFrame, writeNote } from './output'
@@ -99,9 +99,14 @@ async function directWithNothing(p: Project): Promise<{ applied: ReturnType<type
   const draft: BriefDraft = { product: 'Aura serum', benefit: '', audience: '', tone: 'energetic', cta: '', seconds: ASKED, language: 'English' }
   const music = musicFor(p)
   const seconds = adSeconds(draft, music, expectedRecipe(draft, null))
-  const beats = await beatsFor(music, async () => {
-    throw new Error(RAW)
-  })
+  // A fresh install: the helper's status says not installed, and the ask rejects.
+  const beats = await beatsFor(
+    music,
+    async () => {
+      throw new Error(RAW)
+    },
+    { helperAbsent: true }
+  )
   const brief = briefFor(draft, seconds)
   const slots = buildSlots(p)
   const gated = gate(slots, {}, {}, { wantsPeople: false })
@@ -132,7 +137,8 @@ const PHOTO = { x: 60, y: 300 }
 
 describe('no AI helper, no model: the ad still lands', () => {
   it('the beats are not read, the note says so, and the standard cut is built at the recipe’s tempo', () => {
-    expect(built.note).toBe(NO_BEATS_NOTE)
+    // The line that is true of a fresh install: the song was not read, and the helper would read it (the whole-group review).
+    expect(built.note).toBe(BEATS_NEED_HELPER_NOTE)
     expect(built.settled.baseline).toBe(true)
     expect(built.seconds).toBe(ASKED)
     expect(built.tempoFrames).toBeCloseTo((60 * fps) / built.settled.composed.recipe.tempo, 5)

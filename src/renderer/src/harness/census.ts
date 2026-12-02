@@ -28,7 +28,7 @@ import type { Transcript } from '@shared/transcript'
 import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
 import { MODEL_NO_ROOM_NOTE } from '@shared/bestclips/run'
 import { FROM_WORDS_LISTED_NOTE } from '@shared/director/fromWords'
-import { NO_BEATS_NOTE } from '@shared/director/run'
+import { BEATS_NEED_HELPER_NOTE, BEATS_UNREAD_NOTE, NO_BEATS_NOTE } from '@shared/director/run'
 import { BRAND_SCRIPT_NOTE, REPEATED_HEADLINE_NOTE } from '@shared/director/validate2'
 import { CTA_REPLACED_NOTE } from '@shared/director/compose'
 import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
@@ -2948,12 +2948,25 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return {}
   },
   /*
-   * An ad Direct landed with no beats to cut on (docs/BETA.md R1: no AI helper,
-   * or a song with none): the note on its own line under the result, never
+   * An ad Direct landed with no beats to cut on (docs/BETA.md R1: a song read
+   * and found to have none): the note on its own line under the result, never
    * folded among the notes. Set through the store, as a run leaves it.
    */
   'director-no-beats': async () => {
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [NO_BEATS_NOTE], baseline: true } })
+    return {}
+  },
+  /*
+   * The same, when the song was never read (the whole-group review): the ask
+   * failed with the AI helper installed (stopped, broken) or not installed —
+   * each its own line, so a fresh install is not told its song has no beats.
+   */
+  'director-beats-unread': async () => {
+    useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [BEATS_UNREAD_NOTE], baseline: true } })
+    return {}
+  },
+  'director-beats-need-helper': async () => {
+    useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [BEATS_NEED_HELPER_NOTE], baseline: true } })
     return {}
   },
   /*

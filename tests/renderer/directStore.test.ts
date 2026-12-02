@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type MediaAsset } from '@shared/timeline'
+import type { SidecarStatus } from '@shared/sidecar/status'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
 import { THINKING_EXTRA_TOKENS, outOfRoomRetryNote } from '@shared/director/ask'
 import { PLAN_OUT_OF_ROOM } from '@shared/director/validate'
-import { NO_BEATS_NOTE } from '@shared/director/run'
+import { BEATS_NEED_HELPER_NOTE, BEATS_NOTES, BEATS_UNREAD_NOTE, NO_BEATS_NOTE } from '@shared/director/run'
 import { PLAIN_MODEL_UNREADABLE, PLAIN_NO_ANSWER } from '@shared/errorText'
 import { DIRECT_STAGE_MORE_ROOM, useEditor } from '../../src/renderer/src/store'
 
@@ -298,12 +299,14 @@ describe('direct() with a song whose beats cannot be read', () => {
     })
   })
 
-  const landed = (): void => {
+  const landed = (note: string): void => {
     const s = useEditor.getState()
     expect(asked, 'the song was asked for its beats').toEqual(['/Users/someone/Music/song.m4a'])
     expect(s.lastDirection, 'the ad landed').not.toBeNull()
     expect(s.project.clips.filter((c) => c.generatedBy?.rule === 'director.spine').length).toBeGreaterThan(0)
-    expect(s.lastDirection!.problems).toContain(NO_BEATS_NOTE)
+    expect(s.lastDirection!.problems).toContain(note)
+    // One no-beats note, the one that is true of the song (the whole-group review: a failed ask read nothing).
+    expect(s.lastDirection!.problems.filter((p) => BEATS_NOTES.includes(p))).toEqual([note])
     for (const n of s.notices) {
       expect(n.tone, n.text).toBe('info')
       expect(n.text).not.toMatch(/remote method|not installed|someone|Error/)
@@ -311,13 +314,27 @@ describe('direct() with a song whose beats cannot be read', () => {
     for (const p of s.lastDirection!.problems) expect(p).not.toMatch(/remote method|someone/)
   }
 
-  it('an analysis that fails still lands an ad, with the note and none of the error', async () => {
+  it('an analysis that fails still lands an ad, with the unread note and none of the error', async () => {
     ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async (path: string) => {
       asked.push(path)
       throw new Error(RAW)
     }
     await useEditor.getState().direct()
-    landed()
+    landed(BEATS_UNREAD_NOTE)
+  })
+
+  it('with the AI helper not installed, the note is the install line', async () => {
+    ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async (path: string) => {
+      asked.push(path)
+      throw new Error(RAW)
+    }
+    useEditor.setState({ helperStatus: { state: 'absent', offer: {} } as unknown as SidecarStatus })
+    try {
+      await useEditor.getState().direct()
+      landed(BEATS_NEED_HELPER_NOTE)
+    } finally {
+      useEditor.setState({ helperStatus: null })
+    }
   })
 
   it('an analysis that finds no beats lands the same ad at the recipe’s tempo, and says so', async () => {
@@ -326,7 +343,7 @@ describe('direct() with a song whose beats cannot be read', () => {
       return { bpm: 0, beats: [], downbeats: [], tiers: [], drops: [], buildups: [], sections: [], durationMs: 20_000 }
     }
     await useEditor.getState().direct()
-    landed()
+    landed(NO_BEATS_NOTE)
   })
 
   it('a song with beats gets no such note', async () => {
@@ -336,7 +353,7 @@ describe('direct() with a song whose beats cannot be read', () => {
       return { bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 1), drops: [], buildups: [], sections: [], durationMs: 20_000 }
     }
     await useEditor.getState().direct()
-    expect(useEditor.getState().lastDirection!.problems).not.toContain(NO_BEATS_NOTE)
+    expect(useEditor.getState().lastDirection!.problems.filter((p) => BEATS_NOTES.includes(p))).toEqual([])
   })
 })
 

@@ -151,32 +151,50 @@ export function menuFor(
 }
 
 /**
- * The note an ad carries when its song is on the timeline but gave no beats to
- * cut on (docs/BETA.md R1): the AI helper is not installed, failed, or found
- * none. The ad still lands, cut at the recipe's own tempo (`rhythmGrid`).
+ * The notes an ad carries when its song is on the timeline but gave no beats
+ * to cut on (docs/BETA.md R1). The ad still lands, cut at the recipe's own
+ * tempo (`rhythmGrid`); the note says which of the two cases it was, because
+ * only one of them is true of the song:
+ *
+ * - NO_BEATS_NOTE: the song was read and has too few beats to cut on.
+ * - BEATS_UNREAD_NOTE / BEATS_NEED_HELPER_NOTE: the ask itself failed, so
+ *   nothing was looked for. The way out is the AI helper; "install" only when
+ *   it is not installed (as the reel's `reelBeatsLine`), so a helper that is
+ *   installed but stopped is not told to install it.
  */
 export const NO_BEATS_NOTE = "No beats to cut on were found in the song, so the cuts follow the recipe's own tempo."
+export const BEATS_UNREAD_NOTE = "The song's beats could not be read, so the cuts follow the recipe's own tempo. To cut on the beats, see the AI helper in Settings."
+export const BEATS_NEED_HELPER_NOTE = "Cutting on the song's beats needs the AI helper, so the cuts follow the recipe's own tempo. Install it in Settings, then direct again."
+
+/** Every no-beats note: the panel shows whichever an ad carries on its own line, never among the folded notes. */
+export const BEATS_NOTES: readonly string[] = [NO_BEATS_NOTE, BEATS_UNREAD_NOTE, BEATS_NEED_HELPER_NOTE]
 
 /**
  * The beats an ad is cut on, asked once — never an error. Without music there
  * is nothing to ask and nothing to say. With music, an ask that fails (no AI
- * helper, a helper that stopped, a bridge with no such call) or an answer the
- * rhythm engine would not cut on (`isMusical`) gives no analysis and the note:
- * the ad is cut at the recipe's tempo, bounded by the music's window as it is
- * with beats. The error's own text is never kept: it can name a folder.
+ * helper, a helper that stopped, a bridge with no such call) gives no analysis
+ * and the unread note — the install line when `options.helperAbsent` — and an
+ * answer the rhythm engine would not cut on (`isMusical`) gives no analysis
+ * and NO_BEATS_NOTE: either way the ad is cut at the recipe's tempo, bounded by
+ * the music's window as it is with beats. The error's own text is never kept:
+ * it can name a folder.
  */
 export async function beatsFor(
   music: MusicChoice | null,
-  ask: (path: string, range: { startMs: number; endMs: number }) => Promise<MusicAnalysis>
+  ask: (path: string, range: { startMs: number; endMs: number }) => Promise<MusicAnalysis>,
+  options: { helperAbsent?: boolean } = {}
 ): Promise<{ analysis: MusicAnalysis | null; note: string | null }> {
   if (!music) return { analysis: null, note: null }
   // Through a resolved promise, so an ask that throws at once lands in the catch too.
+  let unread = false
   const analysis = await Promise.resolve()
     .then(() => ask(music.asset.path, { startMs: music.startMs, endMs: music.endMs }))
     .catch((err: unknown) => {
       console.warn('The beats could not be read', err)
+      unread = true
       return null
     })
+  if (unread) return { analysis: null, note: options.helperAbsent ? BEATS_NEED_HELPER_NOTE : BEATS_UNREAD_NOTE }
   return isMusical(analysis) ? { analysis, note: null } : { analysis: null, note: NO_BEATS_NOTE }
 }
 

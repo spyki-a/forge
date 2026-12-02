@@ -3,7 +3,7 @@ import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { RECIPES, PRODUCT_REVEAL } from '@shared/director/recipes'
 import { isMusical, rhythmGrid } from '@shared/director/rhythm'
-import { NO_BEATS_NOTE, beatsFor, gridsFor, musicFor } from '@shared/director/run'
+import { BEATS_NEED_HELPER_NOTE, BEATS_NOTES, BEATS_UNREAD_NOTE, NO_BEATS_NOTE, beatsFor, gridsFor, musicFor } from '@shared/director/run'
 
 /**
  * No beats is not no ad (docs/BETA.md R1, docs/PLAN.md §9's "no sidecar" and
@@ -72,17 +72,36 @@ describe('beatsFor — asked once, never an error', () => {
     expect(out.analysis!.bpm).toBe(120)
   })
 
-  it('an ask that rejects (no AI helper) gives no analysis and the note — not the error', async () => {
+  // The whole-group review: a failed ask read nothing, so it must not say the song has no beats.
+  it('an ask that rejects gives no analysis and the unread note — not the error, and not "none were found"', async () => {
     const out = await beatsFor(music(), async () => {
       throw new Error("Error invoking remote method 'audio:beats': Error: The AI helper is not installed (/Users/someone/x)")
     })
-    expect(out).toEqual({ analysis: null, note: NO_BEATS_NOTE })
+    expect(out).toEqual({ analysis: null, note: BEATS_UNREAD_NOTE })
+  })
+
+  it('with the AI helper not installed, the unread note is the install line', async () => {
+    const out = await beatsFor(
+      music(),
+      async () => {
+        throw new Error('The AI helper is not installed')
+      },
+      { helperAbsent: true }
+    )
+    expect(out).toEqual({ analysis: null, note: BEATS_NEED_HELPER_NOTE })
+    expect(BEATS_NEED_HELPER_NOTE).toMatch(/Install it in Settings/)
+    expect(BEATS_UNREAD_NOTE).not.toMatch(/install/i)
   })
 
   it('an ask that throws before it answers is the same', async () => {
     const out = await beatsFor(music(), () => {
       throw new Error('window.forge.analyseBeats is not a function')
     })
+    expect(out).toEqual({ analysis: null, note: BEATS_UNREAD_NOTE })
+  })
+
+  it('a song that was read is never given the install line, even with the helper said absent', async () => {
+    const out = await beatsFor(music(), async () => analysis({ beats: [] }), { helperAbsent: true })
     expect(out).toEqual({ analysis: null, note: NO_BEATS_NOTE })
   })
 
@@ -93,8 +112,10 @@ describe('beatsFor — asked once, never an error', () => {
     }
   })
 
-  it('the note is plain words', () => {
-    expect(NO_BEATS_NOTE).not.toMatch(/sidecar|grid|IPC|invoke|exit code|null|undefined|JSON|slot|fallback|Error/i)
+  it('the notes are plain words, three different lines', () => {
+    for (const note of BEATS_NOTES) expect(note).not.toMatch(/sidecar|grid|IPC|invoke|exit code|null|undefined|JSON|slot|fallback|Error/i)
+    expect(new Set(BEATS_NOTES).size).toBe(3)
+    expect(BEATS_NOTES).toEqual(expect.arrayContaining([NO_BEATS_NOTE, BEATS_UNREAD_NOTE, BEATS_NEED_HELPER_NOTE]))
   })
 })
 

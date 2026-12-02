@@ -209,6 +209,20 @@ describe('plainError: the sentence the person needs', () => {
     // yt-dlp offline (humanError's line): the name did not resolve, so the internet, not the link.
     expect(plainError("Unable to download webpage: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by URLError(gaierror(8, 'nodename nor servname provided, or not known')))")).toBe(PLAIN_NO_NETWORK)
     expect(plainError('Unable to download webpage: <urlopen error [Errno -3] Temporary failure in name resolution>')).toBe(PLAIN_NO_NETWORK)
+    // The network lost mid-download (the whole-group review): yt-dlp's "Unable to download video data" line with
+    // Python's or Windows' own words for it is the internet, not a link to check in a browser.
+    for (const text of [
+      'Unable to download video data: <urlopen error [Errno 51] Network is unreachable>',
+      'Unable to download video data: <urlopen error [Errno 65] No route to host>',
+      'Unable to download video data: <urlopen error [WinError 10051] A socket operation was attempted to an unreachable network>',
+      'Unable to download video data: <urlopen error [WinError 10065] A socket operation was attempted to an unreachable host>'
+    ]) {
+      expect(plainError(text), text).toBe(PLAIN_NO_NETWORK)
+    }
+    // yt-dlp giving up on a download that kept dropping: nothing answered, never shown as written.
+    for (const text of ['Giving up after 10 retries', 'fragment 1 not found, unable to continue']) {
+      expect(plainError(text), text).toBe(PLAIN_NO_ANSWER)
+    }
     expect(plainError('connect ECONNREFUSED 127.0.0.1:1235')).toBe(PLAIN_NO_ANSWER)
     // Node's bare "fetch failed", a reset, a browser's refusal: a local model server that is not running gives these too, so not "the internet".
     for (const text of ['fetch failed', new TypeError('Failed to fetch'), 'net::ERR_CONNECTION_REFUSED', 'net::ERR_CONNECTION_RESET', 'read ECONNRESET', 'socket hang up']) {
