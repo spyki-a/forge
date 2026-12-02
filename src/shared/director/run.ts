@@ -1,4 +1,5 @@
 import type { Clip, MediaAsset, Project } from '../timeline'
+import { caughtError, plainError } from '../errorText'
 import type { DecisionRecord } from '../project'
 import { framesToSeconds } from '../timeline'
 import type { MusicAnalysis } from '../automation/cutPlan'
@@ -618,7 +619,7 @@ export function settleGraphics(
     try {
       candidates = options.baseline(transcript, menu)
     } catch (err) {
-      failed = err instanceof Error ? err.message : String(err)
+      failed = caughtError(err, 'graphics baseline')
     }
   }
   const standard = validateBaseline(candidates, menu, transcript, { speaker })
@@ -636,7 +637,7 @@ export function settleGraphics(
   return {
     kept: inOnsetOrder(standard.kept, transcript),
     dropped: [
-      { path: '$', message: `${head}: ${verdict.rejected}` },
+      { path: '$', message: `${head}: ${plainError(verdict.rejected)}` },
       ...(failed === null ? [] : [{ path: '$', message: baselineFailedNote(failed) }]),
       ...standard.dropped
     ],
@@ -769,7 +770,7 @@ export async function runGraphicsPass(
         if (asked.model) model = asked.model
         answer = asked.answer
       } catch (err) {
-        answer = { error: err instanceof Error ? err.message : String(err) }
+        answer = { error: caughtError(err, 'graphics ask') }
       }
       parts.push({ menu, transcript, settled: settleGraphics(answer, menu, transcript, { speaker, baseline: options.baseline }) })
     }

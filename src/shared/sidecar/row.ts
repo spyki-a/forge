@@ -15,6 +15,7 @@
  * helper"; the code's name for it never reaches a sentence here.
  */
 
+import { plainError } from '../errorText'
 import { formatBytes } from '../assets/pack'
 import type { Job } from '../types'
 import { SIDECAR_METHODS, type ModelStatus } from './protocol'
@@ -299,7 +300,8 @@ function damagedRow(reason: string, offer: PackOffer): HelperRow {
 }
 
 /**
- * A helper that will not start, or keeps crashing: red, with main's sentence
+ * A helper that will not start, or keeps crashing: red, with main's sentence in
+ * plain words (`plainError`: never an exit code or the Python's folder)
  * (a spawn Windows' policy refused is `HELPER_BLOCKED_BY_POLICY`). A pack
  * another window is repairing is grey and offers nothing. A pack's is Repair
  * first; someone's own FORGE_PYTHON gets the Install that replaces it; a
@@ -308,7 +310,8 @@ function damagedRow(reason: string, offer: PackOffer): HelperRow {
 function failedRow(error: string, source: HelperSource | undefined, pack: PackFacts, left?: number): HelperRow {
   // Another Forge window holds the pack's lock (§16.53 (a)): nothing is wrong with this one, and every press would be refused.
   if (error === HELPER_REPAIRED_ELSEWHERE) return { word: ROW_WORDS.notRunning, dot: 'grey', line: error, actions: [] }
-  const base = { word: ROW_WORDS.notRunning, dot: 'red' as const, line: error }
+  // Main's failure in plain words (R2 item 5): never an exit code or a Python's folder.
+  const base = { word: ROW_WORDS.notRunning, dot: 'red' as const, line: plainError(error) }
   // A status with no source (the harness bridge's) names no rung: nothing to press.
   if (source?.kind === 'pack') {
     // Repair is the way out here, and it downloads: its hosts under it (§16.40 (a)), as under a damaged pack's.
@@ -480,19 +483,6 @@ export function speechModelLines(
     if (status.present) return { ...base, state: 'present' }
     return fetching ? { ...base, state: 'absent', get: speechModelLabel(status), busy: true } : { ...base, state: 'absent', get: speechModelLabel(status) }
   })
-}
-
-/* ---------------------------------------------------------- the refusals */
-
-/**
- * A rejected press's sentence as main wrote it. Electron's `invoke` rejects
- * with "Error invoking remote method '<channel>': Error: <message>"; the row
- * shows the message (HELPER_WORKING, HELPER_BUSY, HELPER_IN_USE_ELSEWHERE…),
- * and anything else unchanged.
- */
-export function helperErrorText(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err)
-  return text.replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, '')
 }
 
 /* ---------------------------------------------------------- Transcribe */

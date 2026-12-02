@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { caughtError } from '@shared/errorText'
 import type { AssetCatalog, FontMeta } from '@shared/assets/catalog'
 import type { TransitionDef, TransitionFamily } from '@shared/transitions/registry'
 import { TRANSITIONS } from '@shared/transitions/registry'
@@ -124,7 +125,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
     } catch (err) {
       set({
         loading: false,
-        error: err instanceof Error ? err.message : String(err)
+        error: caughtError(err, 'library')
       })
     }
   },
@@ -151,9 +152,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
        * asset library" from "the library failed to load". Reported as the
        * transitions having disappeared, which is exactly what it looks like.
        */
-      const reason = err instanceof Error ? err.message : String(err)
-      set({ transitionsError: reason })
-      console.warn('Transition library failed to load', err)
+      set({ transitionsError: caughtError(err, 'transition library') })
     }
   },
 
@@ -199,9 +198,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         // A font that will not load must not break the picker — but it must not
         // be invisible either. A silent failure here looks exactly like "the
         // preview feature was never built", which cost us two rounds.
-        const reason = err instanceof Error ? err.message : String(err)
-        set((s) => ({ failedFonts: new Map(s.failedFonts).set(family, reason) }))
-        console.warn('Font failed to load', family, entry.file, reason)
+        set((s) => ({ failedFonts: new Map(s.failedFonts).set(family, caughtError(err, `font ${family}`)) }))
         return false
       } finally {
         pending.delete(family)

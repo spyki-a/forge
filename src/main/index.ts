@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
+import { BINARIES_BODY, BINARIES_TITLE, CRASH_BODY, CRASH_TITLE, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
 import { abortLinkRuns, cancelAnalyses, quitHelperJobs, registerIpc } from './ipc'
 import { applyMenu, EMPTY_MENU_STATE, installTextContextMenu, mustAskBeforeClosing, type MenuState } from './menu'
@@ -191,11 +192,8 @@ function createWindow(): void {
    */
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error(`[forge] renderer gone: ${details.reason} (exit ${details.exitCode})`)
-    dialog.showErrorBox(
-      'Forge stopped responding',
-      `The window crashed (${details.reason}). Your project was not saved automatically.\n\n` +
-        'Reopen the app and use Cmd+S early next time.'
-    )
+    // The reason and the exit code are in the log line above; the dialog says what is true and what to do (R2 item 5).
+    dialog.showErrorBox(CRASH_TITLE, CRASH_BODY)
   })
 
   mainWindow.on('unresponsive', () => {
@@ -209,7 +207,7 @@ function createWindow(): void {
     // A preload that throws leaves window.forge undefined, so every IPC call in
     // the UI fails at once and the app looks frozen rather than broken.
     console.error(`[forge] preload failed (${preloadPath}):`, error)
-    dialog.showErrorBox('Forge could not start', `The preload script failed:\n\n${error.message}`)
+    dialog.showErrorBox(PRELOAD_TITLE, PRELOAD_BODY)
   })
 
   // In dev, open the inspector: an exception in the renderer is otherwise
@@ -241,7 +239,9 @@ app.whenReady().then(() => {
 
   const binaries = assertBinaries()
   if (!binaries.ok) {
-    dialog.showErrorBox('Forge cannot start its media engine', binaries.message)
+    // Which binary and where are in the log, never the dialog: the path holds the user's folder.
+    console.error(`[forge] ${binaries.message}`)
+    dialog.showErrorBox(BINARIES_TITLE, BINARIES_BODY)
   }
 
   /*

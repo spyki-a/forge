@@ -17,7 +17,6 @@ import {
   JOB_WAITING,
   OLD_PACK_UNUSED,
   ROW_WORDS,
-  helperErrorText,
   helperJobFrom,
   helperRow,
   hostsSentence,
@@ -28,6 +27,7 @@ import {
   type HelperRow,
   type PackFacts
 } from '@shared/sidecar/row'
+import { PLAIN_HELPER_NO_START, PLAIN_HELPER_STOPPED } from '@shared/errorText'
 
 /*
  * The AI helper's Settings row, state by state (docs/CLIPS.md §3a.4's table,
@@ -320,6 +320,15 @@ describe('Update, Not running, Not available', () => {
     expect([bare.word, bare.dot, bare.line, bare.actions]).toEqual([ROW_WORDS.notRunning, 'red', 'harness: no helper', []])
   })
 
+  it('a failure’s line is in plain words: no exit code, no folder (R2 item 5)', () => {
+    const code = row({ state: 'failed', error: 'The AI helper stopped (code 9009)', source: envSource })
+    expect(code.line).toBe(PLAIN_HELPER_NO_START)
+    const spawn = row({ state: 'failed', error: 'Could not start the AI helper: spawn /Users/someone/forge/.venv/bin/python3 ENOENT', source: venvSource })
+    expect(spawn.line).toBe(PLAIN_HELPER_NO_START)
+    expect(spawn.line).not.toContain('someone')
+    expect(row({ state: 'failed', error: 'The AI helper stopped (signal SIGKILL)', source: packSource }).line).toBe(PLAIN_HELPER_STOPPED)
+  })
+
   it('a pack another Forge window holds is grey and offers nothing: every press would be refused (§16.53)', () => {
     const r = row({ state: 'failed', error: HELPER_REPAIRED_ELSEWHERE, source: packSource })
     expect([r.word, r.dot, r.line, r.actions]).toEqual([ROW_WORDS.notRunning, 'grey', HELPER_REPAIRED_ELSEWHERE, []])
@@ -371,14 +380,6 @@ describe('the words', () => {
     expect(packFactsFor(HELPER_PACK, 'Win32').bytes).toBe(packBytes(WIN))
     expect(packFactsFor(HELPER_PACK, 'MacIntel').bytes).toBe(packBytes(HELPER_PACK.platforms['darwin-arm64']))
     expect(packFactsFor(HELPER_PACK, 'MacIntel').expects).toEqual(HELPER_PACK.platforms['darwin-arm64'].expects)
-  })
-
-  it('show a refusal as main worded it, without Electron’s wrapper', () => {
-    expect(helperErrorText(new Error("Error invoking remote method 'helper:remove': Error: The AI helper is working; remove it once that work has finished"))).toBe(
-      'The AI helper is working; remove it once that work has finished'
-    )
-    expect(helperErrorText(new Error('The AI helper is in use by another Forge window'))).toBe('The AI helper is in use by another Forge window')
-    expect(helperErrorText('plain')).toBe('plain')
   })
 })
 

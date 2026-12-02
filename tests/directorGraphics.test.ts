@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { plainError } from '@shared/errorText'
 import { conforms, flatViolations, unsupportedKeywords, type FlatSchema, type ObjectSchema } from '@shared/director/conforms'
 import {
   GRAPHICS_PASS,
@@ -481,7 +482,9 @@ describe('settleGraphics: one window rejected never takes the clip; the notes sa
       const two = settleGraphics(answered(counterOn(25)), menus[1], t)
       expect(one).toMatchObject({ kept: [], baseline: true })
       expect(one.rejected).toMatch(name === 'the wrong shape' ? /not the shape asked for/u : /ran out of room/u)
-      expect(one.dropped[0]).toEqual({ path: '$', message: `no graphics for sentences s00 to s23: ${one.rejected}` })
+      // The window's note gives the reason in plain words (R2 item 5): a schema path such as "$.graphics" never reaches the screen.
+      expect(one.dropped[0]).toEqual({ path: '$', message: `no graphics for sentences s00 to s23: ${plainError(one.rejected)}` })
+      expect(one.dropped[0].message).not.toContain('$.graphics')
       expect(two).toMatchObject({ baseline: false, rejected: null })
       expect(two.kept.map((k) => k.sentence)).toEqual(['s25'])
 

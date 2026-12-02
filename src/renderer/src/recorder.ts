@@ -20,9 +20,14 @@
  *   voice and there is no undoing them afterwards.
  */
 
+import { caughtError } from '@shared/errorText'
 import { COUNT_IN_SECONDS, recorderType, takeName } from '@shared/render/voiceover'
 import { useEditor } from './store'
 import { clearInput, publishInput } from './levels'
+
+/** The microphone would not open (R2 item 5: never the browser's own words). */
+export const MIC_UNAVAILABLE =
+  "The microphone could not be opened. Check that one is connected and that the app is allowed to use it in the system's privacy settings, then try again."
 
 interface Session {
   trackId: string
@@ -115,7 +120,9 @@ export async function startVoiceOver(trackId: string): Promise<void> {
         audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false }
       })
     } catch (err) {
-      store.notify(`The microphone could not be opened: ${err instanceof Error ? err.message : String(err)}`)
+      // The browser's reason ("Permission denied", "Requested device not found") goes to the log; the screen gets the microphone's own sentence.
+      caughtError(err, 'microphone')
+      store.notify(MIC_UNAVAILABLE)
       return
     }
   } finally {
@@ -211,7 +218,7 @@ export async function stopVoiceOver(): Promise<void> {
     }
     await useEditor.getState().placeVoiceOver(current.trackId, path, current.startFrame)
   } catch (err) {
-    useEditor.getState().notify(`The take could not be saved: ${err instanceof Error ? err.message : String(err)}`)
+    useEditor.getState().notify(`The take could not be saved. ${caughtError(err, 'take')}`)
   } finally {
     useEditor.getState().setRecording(null)
   }

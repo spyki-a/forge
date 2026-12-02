@@ -161,6 +161,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'url-listen-sound', needs: 'link-listen-sound', homes: ['url'] },
   { state: 'url-listen-words', needs: 'link-listen-words', homes: ['url'] },
   { state: 'url-listen-failed', needs: 'link-listen-failed', homes: ['url'] },
+  // The link's words could not be fetched: the failure in plain words where main's raw text stood (R2 item 5).
+  { state: 'url-link-failed', needs: 'link-failed', homes: ['url'] },
   { state: 'url-listen-elsewhere', needs: 'link-listen-elsewhere', homes: ['url'] },
   // The panel beside the picture: the cards, the link's words, the selected clip's words with Find graphics' results.
   { state: 'panel-clips', needs: 'link-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },

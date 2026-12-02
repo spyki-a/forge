@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PLAIN_HELPER_STOPPED } from '@shared/errorText'
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { emptyProject, type MediaAsset } from '@shared/timeline'
@@ -185,7 +186,8 @@ describe('the speech model’s press', () => {
       throw new Error("Error invoking remote method 'asr:model': Error: The AI helper stopped (code 1)")
     })
     await state().getSpeechModel()
-    expect(state().notices.map((n) => n.text)).toEqual(['The AI helper stopped (code 1)'])
+    // In plain words (R2 item 5): main's failure, never its exit code or Electron's wrapping.
+    expect(state().notices.map((n) => n.text)).toEqual([PLAIN_HELPER_STOPPED])
   })
 
   it('is asked about again when a Transcribe finds the model gone, so the press comes back', async () => {

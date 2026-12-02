@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PLAIN_HELPER_NO_START } from '@shared/errorText'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PublicDirectorConfig } from '@shared/director/provider'
@@ -98,11 +99,13 @@ describe('the panel, rendered', () => {
   })
 
   it('shows the AI helper in plain words, with the reason when there is one', () => {
-    fake.state.helperStatus = { state: 'failed', error: 'spawn python3 ENOENT', source: { kind: 'path', python: 'python3' } }
+    fake.state.helperStatus = { state: 'failed', error: 'Could not start the AI helper: spawn python3 ENOENT', source: { kind: 'path', python: 'python3' } }
     const html = render()
     expect(html).toContain('AI helper (Python)')
     expect(html).toContain('>Not running<')
-    expect(html).toContain('spawn python3 ENOENT')
+    // The reason, in plain words (R2 item 5): never the spawn's own text.
+    expect(html).toContain(PLAIN_HELPER_NO_START)
+    expect(html).not.toContain('ENOENT')
     expect(html).toContain(dotClass('red'))
     expect([...html.matchAll(/coming with Narration/g)]).toHaveLength(2)
   })

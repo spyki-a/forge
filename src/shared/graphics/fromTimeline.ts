@@ -1,4 +1,5 @@
 import type { Project } from '../timeline'
+import { caughtError } from '../errorText'
 import { clipsOnTrack, framesToSeconds, projectDuration, secondsToFrames } from '../timeline'
 import { groupWords } from '../captions/ass'
 import { captionSpec } from '../captions/line'
@@ -140,7 +141,7 @@ export async function captionBakeOrFallback<T>(
   try {
     baked = await bake()
   } catch (err) {
-    notify(captionBakeFailedNotice(routing, platform, err instanceof Error ? err.message : String(err)))
+    notify(captionBakeFailedNotice(routing, platform, caughtError(err, 'caption bake')))
     return undefined
   }
   if (baked) return baked

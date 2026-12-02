@@ -1494,6 +1494,17 @@
     "note": "Shown only after a component throws while rendering, and React logs every caught throw as a console error — a census that crashed the window would fail its own clean-console check. A render test with a throwing child is the right guard."
   },
   {
+    "label": "Something went wrong. Try again; if it keeps happening, restart the app.",
+    "match": "text",
+    "home": "header",
+    "needs": "render-crash",
+    "file": "src/shared/errorText.ts",
+    "line": 59,
+    "newHome": "unchanged, plus one boundary per Shelf tool panel (§3.1)",
+    "harnessOnly": false,
+    "note": "Beta day one, piece 3 (R2 item 5): under the crash screen's heading, the error in plain words (plainError; for a render throw almost always this catch-all), where error.message and a component stack in a <pre> stood. tests/renderer/errorBoundary.test.ts renders it."
+  },
+  {
     "label": "Try again",
     "match": "text",
     "home": "header",
@@ -5744,6 +5755,16 @@
     "line": 349,
     "newHome": "Shelf tile URL",
     "note": "CLIPS.md §3b.8: the fetch failed (offline); From and To stay typed fields under it."
+  },
+  {
+    "label": "The AI helper could not start. Repair or install it in Settings, then try again.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-failed",
+    "file": "src/shared/errorText.ts",
+    "line": 44,
+    "newHome": "Shelf tile URL",
+    "note": "Beta day one, piece 3 (docs/BETA.md R2 item 5): the reason under \"Could not get the transcript.\" is the failure in plain words (plainError), where main's raw text stood; the harness state writes it from Electron's wrapping around \"The AI helper stopped (code 9009)\" (census.ts HARNESS_RAW_FAILURE)."
   },
   {
     "label": "Choose the language",
@@ -12274,7 +12295,17 @@
     "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
     "line": 123,
     "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
-    "note": "The last press for this link failed; the reason under it is its own words (data). Shown only while the press can be retried."
+    "note": "The last press for this link failed; the reason under it is the failure in plain words (caughtError, R2 item 5), rowed in its own row. Shown only while the press can be retried."
+  },
+  {
+    "label": "The AI helper could not start. Repair or install it in Settings, then try again.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-failed",
+    "file": "src/shared/errorText.ts",
+    "line": 44,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\")",
+    "note": "Beta day one, piece 3 (R2 item 5): the reason under LISTEN_FAILED, in plain words (caughtError in the store), from the same raw failure as link-failed's."
   },
   {
     "label": "Whisper is still transcribing another link.",

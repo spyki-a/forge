@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { caughtError } from '@shared/errorText'
 import type { PackListing, PackProgress } from '@shared/assets/pack'
 import { orderPacks } from '@shared/assets/pack'
 import { useCatalog } from './catalog'
@@ -43,7 +44,6 @@ interface PacksState {
  */
 const cancelled = new Set<string>()
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /** After a pack lands or leaves, the library on screen is a different library. */
 async function rescanCatalog(): Promise<void> {
@@ -69,7 +69,7 @@ export const usePacks = create<PacksState>((set, get) => ({
       const packs = await window.forge.assetPacks(refresh)
       set({ packs: orderPacks(packs), loaded: true, loading: false })
     } catch (err) {
-      set({ loading: false, loaded: true, error: message(err) })
+      set({ loading: false, loaded: true, error: caughtError(err, 'pack') })
     }
   },
 
@@ -102,7 +102,7 @@ export const usePacks = create<PacksState>((set, get) => ({
         cancelled.delete(id)
         void get().load()
       } else {
-        set((s) => ({ failed: new Map(s.failed).set(id, message(err)) }))
+        set((s) => ({ failed: new Map(s.failed).set(id, caughtError(err, 'pack')) }))
       }
     } finally {
       set((s) => {
@@ -128,7 +128,7 @@ export const usePacks = create<PacksState>((set, get) => ({
       })
       await rescanCatalog()
     } catch (err) {
-      set((s) => ({ failed: new Map(s.failed).set(id, message(err)) }))
+      set((s) => ({ failed: new Map(s.failed).set(id, caughtError(err, 'pack')) }))
     }
   },
 

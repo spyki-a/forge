@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { caughtError } from '@shared/errorText'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { tinykeys } from 'tinykeys'
 import { AlertCircle, Info, Minimize2, Settings, X } from 'lucide-react'
@@ -342,7 +343,7 @@ export default function App(): ReactNode {
         if (project.id) void window.forge.clearAutosave(project.id).catch(() => undefined)
         return true
       } catch (err) {
-        notify(err instanceof Error ? err.message : String(err))
+        notify(caughtError(err))
         return false
       }
     },
@@ -357,7 +358,7 @@ export default function App(): ReactNode {
         useEditor.getState().loadProject(opened.project, opened.path, opened.decisions)
         if (opened.path) window.forge.rememberRecent(opened.path)
       } catch (err) {
-        notify(err instanceof Error ? err.message : String(err))
+        notify(caughtError(err))
       }
     },
     [notify]
@@ -593,7 +594,7 @@ export default function App(): ReactNode {
                   }
                 })
                 .catch((err: unknown) =>
-                  notify(err instanceof Error ? err.message : String(err))
+                  notify(caughtError(err))
                 )
             }}
             className="rounded bg-accent-500 px-2 py-1 font-medium text-ink-950 hover:bg-accent-400"

@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { caughtError } from '@shared/errorText'
 import { AlertTriangle, ScanFace } from 'lucide-react'
 import { orientationMismatch } from '@shared/edit/orientation'
 import { reframeOffer } from '@shared/edit/reframeOffer'
@@ -207,7 +208,7 @@ export function CanvasBar(): ReactNode {
           <span className="truncate text-[11px] text-amber-800">{offerWords.text}</span>
           <button
             onClick={() =>
-              void reframeAll().catch((err) => notify(err instanceof Error ? err.message : String(err)))
+              void reframeAll().catch((err) => notify(caughtError(err)))
             }
             disabled={helperWhy !== null || busy}
             title={

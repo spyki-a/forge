@@ -4,6 +4,7 @@ import type { CompletionRequest, CompletionResult } from '@shared/director/provi
 import { THINKING_EXTRA_TOKENS, outOfRoomRetryNote } from '@shared/director/ask'
 import { PLAN_OUT_OF_ROOM } from '@shared/director/validate'
 import { NO_BEATS_NOTE } from '@shared/director/run'
+import { PLAIN_MODEL_UNREADABLE, PLAIN_NO_ANSWER } from '@shared/errorText'
 import { DIRECT_STAGE_MORE_ROOM, useEditor } from '../../src/renderer/src/store'
 
 /**
@@ -334,5 +335,37 @@ describe('direct() with a song whose beats cannot be read', () => {
     }
     await useEditor.getState().direct()
     expect(useEditor.getState().lastDirection!.problems).not.toContain(NO_BEATS_NOTE)
+  })
+})
+
+/*
+ * R2 item 5: the model's failure reaches Direct's notes in plain words. Before,
+ * "The model's plan could not be used — " was followed by the parse error's
+ * own text ("Unexpected token I in JSON at position 0") or by Electron's
+ * wrapping around main's.
+ */
+describe('direct(): a model that failed is said in plain words', () => {
+  const rejectedNote = (): string | undefined =>
+    useEditor.getState().lastDirection?.problems.find((p) => p.startsWith("The model's plan could not be used — "))
+
+  it('an answer that is not a plan', async () => {
+    await useEditor.getState().direct()
+    expect(rejectedNote()).toBe(`The model's plan could not be used — ${PLAIN_MODEL_UNREADABLE.replace(/\.$/, '')}. Built the standard cut instead`)
+    expect(rejectedNote()).not.toMatch(/JSON|Unexpected token/)
+  })
+
+  it('a call that failed in main, wrapped by Electron', async () => {
+    const forge = (window as unknown as { forge: Record<string, unknown> }).forge
+    forge.directorComplete = async (): Promise<CompletionResult> => {
+      throw new Error("Error invoking remote method 'director:complete': Error: connect ECONNREFUSED 127.0.0.1:1235")
+    }
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await useEditor.getState().direct()
+    log.mockRestore()
+    const note = rejectedNote()
+    expect(note).toBe(`The model's plan could not be used — ${PLAIN_NO_ANSWER.replace(/\.$/, '')}. Built the standard cut instead`)
+    for (const raw of ['remote method', 'ECONNREFUSED', '127.0.0.1', 'Error:']) expect(note, raw).not.toContain(raw)
+    // An ad still landed: the standard cut.
+    expect(useEditor.getState().lastDirection!.baseline).toBe(true)
   })
 })

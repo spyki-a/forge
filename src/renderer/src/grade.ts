@@ -1,4 +1,5 @@
 import type { ColorAdjust } from '@shared/timeline'
+import { caughtError } from '@shared/errorText'
 import { DEFAULT_COLOR, isNeutralGrade } from '@shared/timeline'
 import { isNeutralCurves, sampleCurves } from '@shared/render/colourCurve'
 import { parseCube, type CubeLut } from '@shared/render/cube'
@@ -342,7 +343,7 @@ function ensureLut(file: string, onReady: () => void): boolean {
       uploadLut(file, parseCube(await response.text()))
       onReady()
     } catch (err) {
-      lutFailed.set(file, err instanceof Error ? err.message : String(err))
+      lutFailed.set(file, caughtError(err, 'LUT'))
     } finally {
       loading.delete(file)
     }

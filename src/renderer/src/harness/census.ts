@@ -1,4 +1,5 @@
 import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
+import { plainError } from '@shared/errorText'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { defaultMask } from '@shared/render/mask'
 import { DRAG_MIME } from '@shared/dragPayload'
@@ -1463,6 +1464,14 @@ async function linkHeard(): Promise<Transcript> {
 }
 
 /** The talk's link in the box with its fetch held at `status` — the states the stubs pass through too fast to look at. */
+/**
+ * A failure as it used to reach the screen (docs/BETA.md R2 item 5): Electron's
+ * wrapping, a class name and Windows' exit code for a Python that is not
+ * there. The failed states show it through plainError, the longest plain line
+ * the AI helper's failures give, where the raw one stood.
+ */
+export const HARNESS_RAW_FAILURE = "Error invoking remote method 'asr:transcribe': SidecarError: The AI helper stopped (code 9009)"
+
 async function linkAt(status: UrlSourceStatus, error: string | null = null): Promise<void> {
   const link = parseLink(HARNESS_LINKS.talk)!
   await youtube({ url: link.url })
@@ -3325,7 +3334,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     const link = parseLink(HARNESS_LINKS.talk)!
     await youtube({ url: link.url })
     fileCanTranscribe()
-    useEditor.setState({ linkListenFailed: { linkKey: linkCacheKey(link), error: 'census: offline' } })
+    // The line as the store now writes it: a raw failure through caughtError, in plain words (R2 item 5).
+    useEditor.setState({ linkListenFailed: { linkKey: linkCacheKey(link), error: plainError(HARNESS_RAW_FAILURE) } })
     return {}
   },
   'link-listen-elsewhere': async () => {
@@ -3363,7 +3373,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return {}
   },
   'link-failed': async () => {
-    await linkAt('failed', 'census: offline')
+    await linkAt('failed', plainError(HARNESS_RAW_FAILURE))
     return {}
   },
   /*

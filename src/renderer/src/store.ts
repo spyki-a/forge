@@ -389,7 +389,8 @@ import { KEYED_PROPERTIES, MASK_PROPERTIES } from '@shared/render/keyframes'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
-import { helperErrorText, helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
+import { caughtError, plainError, unwrapError, SOMETHING_WENT_WRONG } from '@shared/errorText'
+import { helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
 import { HEARD_WORDS_GONE, LISTEN_BUSY, LISTEN_NOT_KEPT, LISTEN_NO_WORDS, type ListenProgress, type ListenStage } from '@shared/ingest/listen'
 import {
   SPEECH_MODEL_LABEL,
@@ -2332,7 +2333,7 @@ interface EditorState {
 export interface HelperUi {
   /** The press in flight: every button waits for it. */
   busy: HelperActionKind | null
-  /** The last refusal, as main worded it (HELPER_WORKING, HELPER_BUSY, HELPER_IN_USE_ELSEWHERE…). */
+  /** The last refusal in plain words (caughtError): main's own sentence when it is one (HELPER_WORKING, HELPER_BUSY, HELPER_IN_USE_ELSEWHERE…). */
   error: string | null
   /**
    * Remove's confirm, open, with its box, and what the downloaded models take
@@ -2545,7 +2546,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return job.id
     } catch (err) {
       set((s) => ({ ingest: { ...s.ingest, busy: false } }))
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
       return null
     }
   },
@@ -2882,7 +2883,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     } catch (err) {
       if (!current()) return
       // Said in the panel, where the From and To fields stay as they were.
-      patch({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+      patch({ status: 'failed', error: caughtError(err) })
     }
   },
 
@@ -3016,19 +3017,19 @@ export const useEditor = create<EditorState>((set, get) => ({
       return 'done'
     } catch (err) {
       if (!ours()) return 'cancelled'
-      // In plain words: a rejection from main crosses invoke as "Error invoking remote method …: Error: <reason>".
-      const message = helperErrorText(err)
+      // Main's own words, Electron's wrapping gone, for matching only (R2 item 5: shown only through caughtError).
+      const raw = unwrapError(err)
       // A Stop, at whichever stage (main's CancelledError, the helper's own cancel): exactly its word, so a failure that merely mentions cancelling is still said.
-      if (message === 'Cancelled') return 'cancelled'
+      if (raw === 'Cancelled') return 'cancelled'
       // The model went from disk since it was asked: ask again, and its sized press comes back (as transcribeAsset does).
-      if (message.includes(SPEECH_MODEL_NOT_DOWNLOADED)) {
+      if (raw.includes(SPEECH_MODEL_NOT_DOWNLOADED)) {
         set((s) => {
           const speechModels = { ...s.speechModels }
           if (s.speechChoice) delete speechModels[s.speechChoice]
           return { speechModel: null, speechModels }
         })
       }
-      set({ linkListenFailed: { linkKey, error: message } })
+      set({ linkListenFailed: { linkKey, error: caughtError(err, 'link words') } })
       return 'failed'
     } finally {
       if (ours()) set({ linkListen: null })
@@ -3062,7 +3063,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       paths = await window.forge.pickMedia({ one: true })
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
       return
     }
     const path = paths[0]
@@ -3072,10 +3073,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!asset) {
       try {
         const { assets, failed } = await window.forge.probe([path], get().project.settings.fps)
-        failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${f.error}`))
+        failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${plainError(f.error)}`))
         asset = assets[0]
       } catch (err) {
-        notify(err instanceof Error ? err.message : String(err))
+        notify(caughtError(err))
         return
       }
       if (!asset) return
@@ -3254,7 +3255,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (kind === 'checkAgain') await window.forge.checkHelperAgain()
       else await window.forge.installHelper(kind === 'repair' ? { repair: true } : kind === 'update' ? { update: true } : {})
     } catch (err) {
-      error = helperErrorText(err)
+      error = caughtError(err, 'helper')
     }
     set((s) => ({ helperUi: { ...s.helperUi, busy: null, error } }))
   },
@@ -3272,7 +3273,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // The models folder went with it: Transcribe asks again.
       if (asked.models === true) set({ speechModel: null, speechModels: {} })
     } catch (err) {
-      error = helperErrorText(err)
+      error = caughtError(err, 'helper remove')
     }
     set({ helperUi: { busy: null, error, removing: error === null ? null : asked } })
   },
@@ -3313,7 +3314,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       await window.forge.setSetting(SPEECH_MODEL_SETTING, name)
     } catch (err) {
       // Refused (main names what it refused): the choice stays as it was.
-      get().notify(helperErrorText(err))
+      get().notify(caughtError(err, 'speech model choice'))
       return
     }
     speechChoiceSeq++
@@ -3342,9 +3343,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       speechStatusIs(set, status)
       if (!status.present) get().notify(`${SPEECH_MODEL_LABEL[0].toUpperCase()}${SPEECH_MODEL_LABEL.slice(1)} could not be downloaded`)
     } catch (err) {
-      const message = helperErrorText(err)
-      // Its own X: nothing to tell.
-      if (!/cancel/i.test(message)) get().notify(message)
+      // Its own X: nothing to tell (matched on main's words, shown only through caughtError).
+      if (!/cancel/i.test(unwrapError(err))) get().notify(caughtError(err, 'speech model'))
     } finally {
       stop()
       set({ speechFetch: null })
@@ -3462,9 +3462,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (assets.length > 0) {
         get().update((p) => ({ ...p, assets: [...p.assets, ...assets] }))
       }
-      failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${f.error}`))
+      failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${plainError(f.error)}`))
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -3628,9 +3628,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       const probed = fresh.length > 0 ? await window.forge.probe(fresh, project.settings.fps) : { assets: [], failed: [] }
       // The new files, their folders and any known loose file a dropped folder holds: one undo step.
       get().update((p) => addDroppedMedia(p, probed.assets, filled))
-      probed.failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${f.error}`))
+      probed.failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${plainError(f.error)}`))
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -4138,7 +4138,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       get().revealClip(clipId)
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -4218,7 +4218,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ directorConfig })
       await get().refreshDirector()
     } catch (err) {
-      get().notify(err instanceof Error ? err.message : String(err))
+      get().notify(caughtError(err))
     }
   },
 
@@ -4260,7 +4260,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (toMeasure.length > 0) {
       set({ directStage: 'measuring the pictures' })
       const out = await window.forge.measurePhotos(toMeasure.map((x) => x.path))
-      if (out.unavailable) notes.push(`the pictures were not measured — ${out.unavailable}`)
+      if (out.unavailable) notes.push(`the pictures were not measured — ${plainError(out.unavailable)}`)
       for (const m of out.measures) {
         const x = toMeasure.find((t) => t.path === m.path)
         const key = out.keys[m.path]
@@ -4294,7 +4294,7 @@ export const useEditor = create<EditorState>((set, get) => ({
          * per photo. The Director still runs — on the measurements and the
          * names, as it did before it had eyes.
          */
-        notes.push(`the pictures were not looked at — ${err instanceof Error ? err.message : String(err)}`)
+        notes.push(`the pictures were not looked at — ${caughtError(err)}`)
         break
       }
     }
@@ -4403,7 +4403,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         runtime = result.provider
         answer = answerOf(asked)
       } catch (err) {
-        answer = { error: err instanceof Error ? err.message : String(err) }
+        answer = { error: caughtError(err) }
       }
 
       /* Validated and timed — or, when the plan cannot be used, the standard cut. Never nothing. */
@@ -4420,7 +4420,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       const { composed, baseline } = settled
       if (baseline) {
-        notes.unshift(`The model's plan could not be used — ${settled.rejected}. Built the standard cut instead`)
+        notes.unshift(`The model's plan could not be used — ${plainError(settled.rejected).replace(/\.$/, '')}. Built the standard cut instead`)
         model = BASELINE_MODEL
         runtime = 'baseline'
       }
@@ -4559,7 +4559,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           notes.push(...run.notes, ...run.pair.settled.dropped.map(describeProblem), ...landed.problems.map(describeProblem))
           for (const id of landed.clipIds) void get().rebakeGraphic(id)
         } catch (err) {
-          notes.push(graphicsSkippedNote(err instanceof Error ? err.message : String(err)))
+          notes.push(graphicsSkippedNote(caughtError(err)))
         }
         set((s) => (s.lastDirection ? { lastDirection: { ...s.lastDirection, problems: [...notes] } } : {}))
       }
@@ -4573,7 +4573,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         'info'
       )
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       set({ directing: false, directStage: null })
     }
@@ -4769,7 +4769,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         'info'
       )
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       set({ reelBuilding: false, reelStage: null, reelCancelled: false })
     }
@@ -4941,7 +4941,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         notify('That photo has little room to punch in — the camera carries more of it', 'info')
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       set({ reelBuilding: false, reelStage: null, reelCancelled: false })
     }
@@ -5046,7 +5046,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       get().update(() => working)
       notify(`Placed ${clips.length} prop${clips.length === 1 ? '' : 's'}`, 'info')
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5126,7 +5126,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // History-less: the PNG landing is not a gesture, and an undo step for
       // it is a press of Undo that visibly does nothing.
       .then((path) => get().fillAssetPath(assetId, { path }))
-      .catch((err) => notify(err instanceof Error ? err.message : String(err)))
+      .catch((err) => notify(caughtError(err)))
 
     return clipId
   },
@@ -5237,7 +5237,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         frames: { pattern: baked.pattern, count: baked.frames }
       })
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5430,7 +5430,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         frames: { pattern: baked.pattern, count: baked.frames }
       })
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5524,7 +5524,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         )
       }))
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5657,7 +5657,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       notify('Grading everything on the tracks below it', 'info')
       return clipId
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
       return null
     }
   },
@@ -5707,7 +5707,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       get().revealClip(clipId)
       return clipId
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
       return null
     }
   },
@@ -5730,7 +5730,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         clips: p.clips.map((c) => (c.id === clipId ? { ...c, solid: spec } : c))
       }))
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5780,7 +5780,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       get().revealClip(clipId)
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5811,7 +5811,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         )
       }))
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -5876,7 +5876,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // just dropped has to be the thing on screen.
       get().revealClip(clipId)
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -6339,7 +6339,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       get().setColor(clipId, { lut: { file, name, intensity: 0.8 } })
       notify(`${name} applied`, 'info')
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -6536,7 +6536,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         'info'
       )
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       set({ gridBuilding: false })
     }
@@ -6721,7 +6721,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         'info'
       )
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       set({ stripsBuilding: false })
     }
@@ -7176,7 +7176,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const waiting = (done.project.graphicProposals ?? []).filter((g) => g.clipId === clipId && g.rule === CLIPS_GRAPHIC_RULE).length
       notify(graphicsRunNote(done.clipIds.length, waiting, all.length), 'info')
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       set({ findingGraphics: null })
     }
@@ -7372,7 +7372,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       get().update((p) => applyRelink(p, found))
       notify(`Relinked ${count} file${count === 1 ? '' : 's'}`, 'info')
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     }
   },
 
@@ -7436,8 +7436,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       const written = await window.forge.exportLook(look)
       set({ lookNotes: written === null ? [] : [lookExportedNote(fileNameOf(written))] })
     } catch (err) {
-      // Main's sentence without Electron's "Error invoking remote method 'look:export'" wrapping (rule B).
-      set({ lookNotes: [(err instanceof Error && err.message && helperErrorText(err)) || LOOK_EXPORT_FAILED] })
+      // Main's sentence in plain words (R2 item 5), or this note's own when it has none.
+      const plain = caughtError(err, 'look export')
+      set({ lookNotes: [plain === SOMETHING_WENT_WRONG ? LOOK_EXPORT_FAILED : plain] })
     }
   },
 
@@ -7452,7 +7453,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       read = await window.forge.importLook()
     } catch (err) {
-      set({ lookNotes: [(err instanceof Error && err.message && helperErrorText(err)) || LOOK_UNREADABLE] })
+      const plain = caughtError(err, 'look import')
+      set({ lookNotes: [plain === SOMETHING_WENT_WRONG ? LOOK_UNREADABLE : plain] })
       return
     }
     // Cancelled: nothing happened, so nothing is said.
@@ -7870,7 +7872,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         try {
           picked = await linkTranscript(from, get().urlSource)
         } catch (err) {
-          wordsLost = err instanceof Error ? err.message : String(err)
+          wordsLost = caughtError(err)
         }
       }
 
@@ -7971,7 +7973,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * retry is told `alreadyCollected`, and the file stays in the folder.
        */
       collecting.delete(jobId)
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err))
     } finally {
       if (!repeat) {
         set((st) => {
@@ -8018,8 +8020,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       return bake
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      if (!/cancel/i.test(message)) notify(message)
+      if (!/cancel/i.test(unwrapError(err))) notify(caughtError(err, 'depth'))
       return null
     } finally {
       set((s) => {
@@ -8072,18 +8073,18 @@ export const useEditor = create<EditorState>((set, get) => ({
       notify(`Transcribed ${asset.name} — ${transcript.segments.length} segments`, 'info')
       outcome = 'done'
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
+      const raw = unwrapError(err)
       // The model went from disk since it was asked (Remove with its box ticked, a cleaned folder): the helper's own
       // sentence for it (asr.py NOT_DOWNLOADED), so ask again and the press comes back.
-      if (message.includes(SPEECH_MODEL_NOT_DOWNLOADED)) {
+      if (raw.includes(SPEECH_MODEL_NOT_DOWNLOADED)) {
         set((s) => {
           const speechModels = { ...s.speechModels }
           if (s.speechChoice) delete speechModels[s.speechChoice]
           return { speechModel: null, speechModels }
         })
       }
-      if (/cancel/i.test(message)) outcome = 'cancelled'
-      else notify(message)
+      if (/cancel/i.test(raw)) outcome = 'cancelled'
+      else notify(caughtError(err, 'transcribe'))
     } finally {
       set((s) => {
         const next = { ...s.transcribing }
@@ -8294,7 +8295,6 @@ const reframeAlso = new Map<string, Set<string>>()
 const reframeAskedIn = new Map<string, string | null>()
 
 const editor = (): EditorState => useEditor.getState()
-const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 function setReframe(patch: (r: ReframeStatus) => Partial<ReframeStatus>): void {
   useEditor.setState((s) => ({ reframe: { ...s.reframe, ...patch(s.reframe) } }))
@@ -8344,7 +8344,7 @@ async function ensureFaceModel(): Promise<boolean> {
     return true
   } catch (err) {
     setReframe(() => ({ fetching: null }))
-    editor().notify(errorText(err))
+    editor().notify(caughtError(err))
     return false
   }
 }
@@ -8422,7 +8422,7 @@ async function startReframe(assetId: string, clipIds: string[], phrase?: string)
     if (!reframeFinished.has(job.id)) setReframe((r) => ({ pending: { ...r.pending, [assetId]: job.id } }))
     return { kind: 'job', jobId: job.id }
   } catch (err) {
-    notify(errorText(err))
+    notify(caughtError(err))
     return { kind: 'refused' }
   } finally {
     reframeStarting.delete(assetId)
@@ -8551,7 +8551,7 @@ async function collectReframe(jobId: string): Promise<void> {
     reframeCollecting.delete(jobId)
     if (!reframeReported.has(jobId)) {
       reframeReported.add(jobId)
-      editor().notify(errorText(err))
+      editor().notify(caughtError(err))
     }
     // The job itself has ended in main (only an ended job is collected): what waits on it may go on.
     reframeSettledAs(jobId, 'failed')
@@ -8571,7 +8571,7 @@ function reportReframeFailure(jobId: string, reason: ReframeFailureReason, messa
   const { notify, reframe, setReframeModel, setReframeHelper } = editor()
   if (reason === 'model-missing' && reframe.model) setReframeModel({ ...reframe.model, present: false })
   if (reason === 'no-helper') setReframeHelper('missing')
-  const words = reason === 'failed' ? message || REFRAME_FAILURES.failed : REFRAME_FAILURES[reason]
+  const words = reason === 'failed' ? (message ? plainError(message) : REFRAME_FAILURES.failed) : REFRAME_FAILURES[reason]
   notify(words, reason === 'failed' || reason === 'size-mismatch' ? 'error' : 'info')
 }
 

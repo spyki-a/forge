@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { caughtError } from '@shared/errorText'
 import { ScanFace } from 'lucide-react'
 import { followKeys } from '@shared/reframe/keys'
 import type { ModelStatus, ReframeHelper } from '@shared/reframe/job'
@@ -111,7 +112,7 @@ export function FollowSection({ clipId }: ReframePanelProps): ReactNode {
   const twoUp = clip.follow?.twoUp !== false
 
   const follow = (): void => {
-    void reframeClip(clip.id).catch((err) => notify(err instanceof Error ? err.message : String(err)))
+    void reframeClip(clip.id).catch((err) => notify(caughtError(err)))
   }
 
   const percent = (p: number | null | undefined): string => (typeof p === 'number' ? ` ${Math.round(p * 100)}%` : '')

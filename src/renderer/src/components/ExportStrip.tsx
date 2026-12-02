@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { caughtError, plainError } from '@shared/errorText'
 import { AlertTriangle, CheckCircle2, Download, FolderOpen, Loader2, X } from 'lucide-react'
 import { projectDuration } from '@shared/timeline'
 import { ASPECTS, useEditor, type AspectKey } from '../store'
@@ -164,7 +165,7 @@ export function ExportStrip(): ReactNode {
       takeGraphicBakeNotes()
       const baked = await bakeForExport(useEditor.getState().project, canvas, liveBakers, (clip, err) =>
         notify(
-          `A card could not be redrawn, so its last picture is used: ${err instanceof Error ? err.message : String(err)}`,
+          `A card could not be redrawn, so its last picture is used. ${caughtError(err, 'card redraw')}`,
           'info'
         )
       )
@@ -232,7 +233,7 @@ export function ExportStrip(): ReactNode {
           : undefined
       })
     } catch (err) {
-      notify(err instanceof Error ? err.message : String(err))
+      notify(caughtError(err, 'export'))
     } finally {
       setExporting(false)
     }
@@ -312,7 +313,7 @@ export function ExportStrip(): ReactNode {
             <button
               type="button"
               onClick={() => setExportOpen(true)}
-              title={`Failed: ${headline.job.inputName}${headline.job.error ? ` — ${headline.job.error}` : ''}. Open EXPORT for the details.`}
+              title={`Failed: ${headline.job.inputName}${headline.job.error ? ` — ${plainError(headline.job.error).replace(/\.$/, '')}` : ''}. Open EXPORT for the details.`}
               className="flex shrink-0 items-center gap-1 rounded px-1 py-0.5 text-[10.5px] font-medium text-red-800 hover:bg-ink-850"
             >
               <AlertTriangle size={12} aria-hidden />
@@ -487,7 +488,7 @@ export function ExportStrip(): ReactNode {
                   </span>
                 </div>
                 {job.error && (
-                  <div className="mt-1 line-clamp-3 text-[10px] leading-snug text-red-800">{job.error}</div>
+                  <div className="mt-1 line-clamp-3 text-[10px] leading-snug text-red-800">{plainError(job.error)}</div>
                 )}
               </div>
             ))}

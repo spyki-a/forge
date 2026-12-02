@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { caughtError } from '@shared/errorText'
 import { Loader2 } from 'lucide-react'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import { formatTimecode } from '@shared/timeline'
@@ -114,7 +115,7 @@ export function Waveform(): ReactNode {
         setPeaks(result)
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+        if (!cancelled) setError(caughtError(err, 'waveform'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

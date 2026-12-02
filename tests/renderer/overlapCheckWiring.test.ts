@@ -91,7 +91,10 @@ describe('what it stands up', () => {
       // Beta day one, piece 2 (R2 item 3): the Director's pictures with their switches, and one left out.
       ['photo-clip', ['director']],
       ['director-left-out', ['director']],
-      ['director-all-left-out', ['director']]
+      ['director-all-left-out', ['director']],
+      // Beta day one, piece 3 (R2 item 5): a failure's plain line where the raw one stood, for a link's words and for Whisper's.
+      ['link-failed', ['url']],
+      ['link-listen-failed', ['url']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)
     // The left column at its limit, with the URL tile and with the dock: only window size was varied before.
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')
