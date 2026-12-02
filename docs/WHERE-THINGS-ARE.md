@@ -746,7 +746,12 @@ held). A card whose clip was undone or removed offers Clip it again.
 **Not there:** no thumbnail on a card; no button for the face finder on a
 card: a missing one is a line pointing at the Trimmer's **Follow the
 subject**, which fetches it; no dragging a
-pool file onto the tile, and one file at a time. Picking rows of a clip
+pool file onto the tile, and one file at a time. Best clips' row's
+choices are not saved: an app restart puts each back to its default, and
+no recipe of them can be saved (save as my recipe, the clip maker's lane
+5, is held until after the beta, `docs/CLIPS.md` §16.111); no Graphics on /
+off choice in the row (a card's Clip it runs graphics as one of its
+steps). Picking rows of a clip
 already on the timeline is in the panel's Transcript tab, opened from the
 Transcript tile (below). **Read where**: the tile's rows and the panel
 were read on the harness page on the Mac (lane 1 on 2026-11-27, lanes 2

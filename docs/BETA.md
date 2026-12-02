@@ -150,7 +150,9 @@
 > user has not seen it, nothing of it was read in the development app or
 > on the Surface, and its decisions are `CLIPS.md` §16.112-119. Lanes 2 to
 > 5 are not started; each starts on the user's word. (2026-11-29: lane 2
-> built 2026-11-28/29, below; lanes 3 to 5 not started.) **Florence-2's
+> built 2026-11-28/29, below; lanes 3 to 5 not started.) (2026-12-01:
+> lanes 3 and 4 built; lane 5 held until after the beta, the user's
+> decision, `CLIPS.md` §16.111; below.) **Florence-2's
 > caption placement (1g) moves to after the beta: the user's decision of
 > 2026-11-27**, on the session's recommendation ("i agree with you and will
 > move the folerance 2 after beta"; `CLIPS.md` §16.96). This supersedes the
@@ -159,7 +161,9 @@
 > maker section's lanes 2 to 5 (about 7 days by the session's estimate:
 > 1.5 + 2 + 1.5 + 2), then R1–R12, R13 and R14 here; the parts after the
 > beta are now 21.5 days, 27.5 with phase 4 (`CLIPS.md` §2, was 18.5 and
-> 24.5 above). Beside them, the
+> 24.5 above). (2026-12-01: lanes 2 to 4 built and lane 5 held until after
+> the beta, so none of the lanes is left before it, and the parts after it
+> are 24 days, 30 with phase 4; the block of that date below.) Beside them, the
 > user's exit readings for phase 2, phase 3, step 4 and step 6's 3D half,
 > their try of "My look"'s export and import, and their look at lane 1.
 > **The sum, as it stands**: the lanes' 7 days and R1–R12's 11.5 to 13.5
@@ -206,6 +210,8 @@
 > are `CLIPS.md` §16.120-128. The user's try of it is `CLIPS.md` §10a's
 > lane 2 list (ten tries, the Mac first, then the Surface; tries, not
 > exits). Lanes 3 to 5 are not started; each starts on the user's word.
+> (2026-12-01: lanes 3 and 4 built, `CLIPS.md` §10a; lane 5 held until
+> after the beta, `CLIPS.md` §16.111; below.)
 > **The day sum, the session's arithmetic**: the block of 2026-11-27 above
 > has lanes 2 to 5 at about 7 days (1.5 + 2 + 1.5 + 2) and R1–R12 at 11.5
 > to 13.5, 18.5 to 20.5 working days against the 20 weekdays from Monday
@@ -219,6 +225,67 @@
 > estimate in it are unchanged, and so are the lanes' own estimates. The
 > deadline is unchanged, 25 December 2026; a feature freeze about 10
 > December is the session's suggestion, not confirmed by the user.
+>
+> **2026-11-29 to 2026-12-01: lanes 3 and 4 and the model-ask fix built
+> and pushed; lane 5 held until after the beta.** Lane 3, captions
+> (`CLIPS.md` §10a): Smart 2 and Smart 3, caption looks in turn made from
+> the project's style; a Looks row in OUTPUT; a Captions chip in Best
+> clips' row with Custom. Built 2026-11-29 on the user's go after trying
+> lane 2 on both machines ("hey i tried on both devices, they landed
+> nothing thats bothered me this time, we can go on to the 3pice
+> captions?"; not an exit), twelve commits pushed as `880f9f9..992e684`;
+> **CI green on both runners at `992e684`** (run 46309720426). The
+> model-ask fix (`CLIPS.md` §10a, "The model ask"): no reasoning asked on
+> the OpenAI shape, a cut-off answer retried with more room, "ran out of
+> room" said; built 2026-11-30 after the user's report from the Surface,
+> pushed as `992e684..2b663d9`; **CI green on both runners at `2b663d9`**
+> (run 46403344693); not run against a real model by the session; the
+> user's word from the Surface afterwards: "the before run was landed
+> too". Lane 4, music and transitions: the Music and Transitions chips,
+> Clip it's Music and Transitions steps, captions never doubled where two
+> clips overlap, and sync; built 2026-11-30 on the user's go and four
+> answers, seven commits pushed as `2b663d9..42fd5a4`; CI at `42fd5a4`
+> (run 46477643676): `windows-latest` green, the `macos-15` job cancelled
+> by GitHub before it started, for want of a runner, so **lane 4 has no
+> macOS CI reading** (a re-run, the user's click, or the next code push).
+> The session's suite and checks were green on the Mac, the checks read
+> on the harness page; nothing was read in the development app or on the
+> Surface by the session. The user's tries, their words only: lane 3 on
+> the Mac, "worked well awesome"; lane 4 on both machines, "music was
+> perfectly audible". The choices the lanes left are `CLIPS.md`
+> §16.129-139 (§16.120-128 still open); what the user is asked to try is
+> `CLIPS.md` §10a's lane 4 list and lane 3's "Not read for real", with
+> Smart 2 / Smart 3 by eye in Telugu and Hindi. **Lane 5, save as my
+> recipe (step 7's saved template), is held until after the beta: the
+> user's decision of 2026-12-01**, after the session's read-only map and
+> design ("it is very clumsy now bc its only for the clips im thinking of
+> holding this. feature after beta", then "we will hold it, do the record
+> for the lanes 3,4, and fix please"); nothing of it was built (`CLIPS.md`
+> §16.111; §3 below). **The day sum, the session's arithmetic**: the block
+> above had lanes 3 to 5 at 2 + 1.5 + 2 = 5.5 days and R1–R12 at 11.5 to
+> 13.5, 17 to 19 working days against the 20 weekdays from Monday 30
+> November to Friday 25 December. Lane 3 (the 2) was built on Sunday 29
+> November, before that count starts; the model-ask fix and lane 4 (the
+> 1.5) on Monday 30 November, the first of the 20; lane 5 (the 2) is held
+> until after the beta. So nothing of the clip maker section is left
+> before the beta. What is left is R1–R12: 11.5 to 13.5 working days
+> against the 19 weekdays from Tuesday 1 December to Friday 25 December
+> (Tuesday itself partly spent on lane 5's map and this record): 5.5 to
+> 7.5 to spare, before whatever the user's tries, the exit readings and
+> R12's smoke test find. R13 and R14 (4.5 to 7.5 days) now fit only if
+> both sums run near their low ends: 11.5 + 4.5 = 16 of 19 at the lowest,
+> 13.5 + 7.5 = 21 of 19 at the highest. The parts of `CLIPS.md` after the
+> beta are now 24 days, 30 with phase 4 (`CLIPS.md` §2, the saved
+> template's 2.5 added to 21.5 and 27.5). **Still before the beta and not
+> done**: the Clean caption style's Montserrat, drawn as Helvetica on the
+> libass export (the user, 2026-11-30: "the font of helvetica is also fine
+> for now"; `CLIPS.md` §16.131); lane 4's macOS CI reading. **Next**: R1,
+> on the user's word; beside it the user's own readings (Smart 2 / Smart 3
+> by eye in Telugu and Hindi, lane 4's tries, the open `CLIPS.md` §16
+> entries, the phase exits). The R list and every estimate in it are
+> unchanged. The deadline is unchanged, 25 December 2026; a feature freeze
+> about 10 December is the session's suggestion, not confirmed by the
+> user.
 
 ## 0. What "beta" means
 
@@ -751,6 +818,15 @@ recommendation; the user did not object and has not confirmed it
 sound, the user's word that evening: "not required will do it later after
 beta" (`CLIPS.md` §16.113). Not designed, not estimated; what it would
 take is in that entry.
+
+**Added 2026-12-01:** the saved template, `CLIPS.md` §10's second bullet,
+as the user defined it on 2026-11-25: a recipe for Clip it only, the clip
+maker section's lane 5, "Save as my recipe" (`CLIPS.md` §16.111). The
+user's decision of 2026-12-01: "we will hold it, do the record for the
+lanes 3,4, and fix please". Not built; a read-only map and a design were
+made, their four questions unanswered (`CLIPS.md` §16.111's note of that
+date). Counted at `CLIPS.md` §10's 2.5 days in §2's tables (the session's
+estimate for the lane is 2).
 
 ## 4. Done means
 

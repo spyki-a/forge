@@ -736,7 +736,9 @@
 > (about 1.5); 3, captions, Smart 2 / Smart 3 / Custom (about 2); 4, a
 > music bed with ducking, and transitions and music sync for your own
 > videos (about 1.5); 5, save as my recipe (about 2), which IS §10's saved
-> template as you defined it on 2026-11-25 (§16.111). **Florence-2's
+> template as you defined it on 2026-11-25 (§16.111). (2026-12-01: lanes 3
+> and 4 built, §10a; lane 5 held until after the beta, your decision,
+> §16.111.) **Florence-2's
 > caption placement (1g) moves to after the beta: your decision of
 > 2026-11-27**, on the session's recommendation ("i agree with you and will
 > move the folerance 2 after beta"; §16.96 answered). Your go: "3)yes you
@@ -795,8 +797,9 @@
 > below Analyse, the sketch's order. The decisions the lane left to you are
 > §16.112-119, all open.
 > **Next** (2026-11-27): §10a's lanes 2, 3, 4 and 5, in that order, each on
-> your word (none started; about 7 days left by the session's estimate),
-> then `BETA.md`'s R1–R12, R13 and R14; Florence-2 (1g) after the beta, by
+> your word (none started; about 7 days left by the session's estimate;
+> 2026-12-01: lanes 2 to 4 built, §10a, lane 5 held until after the beta,
+> §16.111), then `BETA.md`'s R1–R12, R13 and R14; Florence-2 (1g) after the beta, by
 > your decision. This supersedes the "Next" lines above that put the saved
 > template or Florence-2 next, and the 2026-11-18 note's "You keep
 > Florence-2's caption placement (1g) … before the beta". Still open beside
@@ -847,7 +850,8 @@
 > `8c7aff5`; nothing was read in the development app or on the Surface,
 > and nothing is marked met. **Next**: your look at the layout, then lane
 > 2 on your go, beginning with the speech-model transcription and its
-> wording; then lanes 3 to 5 and `BETA.md`'s R list, as above. The
+> wording; then lanes 3 to 5 and `BETA.md`'s R list, as above. (2026-12-01:
+> lanes 2 to 4 built, §10a; lane 5 held until after the beta, §16.111.) The
 > deadline is unchanged: 25 December 2026.
 >
 > **2026-11-28/29: lane 2, source and count, is built and pushed.** Your
@@ -897,9 +901,142 @@
 > seen any of it**, and nothing is marked met. **Next**: your try of §10a's
 > lane 2 list, the Mac first, then the Surface; then lane 3 (caption
 > sets) on your word, then lanes 4 and 5, each on your word, then
-> `BETA.md`'s R list. This supersedes the "Next" lines above that wait
+> `BETA.md`'s R list. (2026-12-01: lanes 3 and 4 built, §10a; lane 5 held
+> until after the beta, §16.111; the notes below.) This supersedes the
+> "Next" lines above that wait
 > for your go on lane 2. The day sum is `BETA.md`'s note of 2026-11-28/29.
 > The deadline is unchanged: 25 December 2026.
+>
+> **2026-11-29: lane 3, captions, is built and pushed.** Your try of lane 2
+> and your go, that afternoon: "hey i tried on both devices, they landed
+> nothing thats bothered me this time, we can go on to the 3pice
+> captions?" So you had tried lane 2 on the Mac and the Surface and
+> reported nothing; that is not an exit reading, and it answers none of
+> §16.120-128 (§16's note of 2026-12-01). The run was stopped from the app
+> about 13:10 and resumed on your "my bad sry wrong click continue please".
+> **What it built** (§10a's "Lane 3 — captions, as built"; the map is
+> `WHERE-THINGS-ARE.md`): caption looks in turn, **Smart 2** and **Smart
+> 3**, two or three looks made from the project's own caption style, the
+> look changing every 5 lines, on all three routes; a **Looks** row in
+> OUTPUT's caption block, carried by My look; a **Captions** chip in Best
+> clips' row (One look, Smart 2, Smart 3, Custom with its font, size and
+> place), written by Clip it's captions step. Twelve commits: seven of a
+> workflow run (`e77e66d..5066aeb`), the session's `eaa4de1`, a second
+> run's `8166765` and `f1cbf7a`, and the session's `5ce1934` and
+> `992e684`; pushed once, `880f9f9..992e684`. **The design is the
+> session's**, told to you at the launch and not answered. **What the
+> session's own check found before the push**: the libass export drew
+> look 2's Montserrat as Helvetica, since it finds a face in the fonts
+> folder only by the name the file holds (13 of the library's 83 families
+> are not found by their catalog name), so look 2 became Paytone One
+> (`eaa4de1`); and look 2 at 1.15× in a wide face wrapped a three-word
+> line onto three lines at 9:16, libass sizing each family differently
+> from the canvas, so a track with looks is now drawn by the canvas bake
+> and looks 2 and 3 are sized from a measured width table (`8166765`,
+> `f1cbf7a`), look 2 at most 0.9 of look 1 (`5ce1934`); a race in a page
+> check was fixed in the check (`992e684`). The Clean preset's own
+> Montserrat on the libass export is older than the lane and not fixed
+> (§16.131). **The session's readings, on the Mac**: at `992e684`
+> typecheck 0, the suite 419 files and 7039 tests passed, build 0. On the
+> harness page (not the app, not the Surface): the census 1205 checked, 12
+> skipped, missing []; the overlap check 84 states clean at 1100×680,
+> 1440×900 and 1920×1080; the caption looks check read Pop's three looks
+> as Anton 84, Paytone One 60, Bebas Neue 77, the look changing at lines
+> 0, 5 and 10. **CI at `992e684`** (run 46309720426): green on both
+> runners. Shown pictures of the three looks (the harness page and
+> renders), you said: "perfect, as expected, after this please hold the
+> record okay we will continue the work later and also in the mean while
+> ill check in both the machines?": your word about the pictures, not an
+> exit; the record was held.
+>
+> **2026-11-30: the model ask fixed, and lane 4, music and transitions,
+> built and pushed.** Your try of lane 3, that morning: "hey good morning,
+> ive tried in mac worked well awesome, in windows this is the case", with
+> a report written on the Surface by a session there: Best clips' Analyse
+> on a 68-minute talk, LM Studio's `google/gemma-4-e2b` thinking by default
+> there, its answer cut off at its token cap (finish "length"), and the
+> app neither retrying it nor keeping the reason, so the cards fell back
+> to the talk's own signals. Nothing was reported about lane 3 itself on
+> the Surface. **The model ask** (§10a's "The model ask, 2026-11-30"):
+> every OpenAI-shaped ask now carries reasoning_effort "none" unless
+> thinking is asked for, an endpoint refusing the field with 400 or 422 is
+> asked once more without it, and an answer cut off that does not parse
+> gets one retry with 800 tokens more; Best clips' note then says the
+> model ran out of room. Two commits, pushed as `992e684..2b663d9`; **CI
+> green on both runners at `2b663d9`** (run 46403344693). The session read
+> a real model only before the fix (the Mac's copy does not think and
+> accepts the field); the fix itself was not run against a real model by
+> the session. Your word after pulling on the Surface: "the before run was
+> landed too", which the session reads as Analyse on that talk now giving
+> the model's own picks: your word, no figure. **Your go for lane 4**,
+> about 05:15: "yes we can start? what do you think shall we record after
+> land 5 too with my rerecipe youre call cheif and the font of helvetica
+> is also fine for now". Shown the design with four questions, you
+> answered "1) will do both", then "2) your suggestion, 3your
+> recomention, 4th too your recomentdation": music under a link's clips
+> and under your own videos (yours); one song per project, laid again
+> when a clip is added; a short song repeated; sync slides the music (the
+> session's recommendations, taken). You held the run about 08:00 and it
+> resumed on your word the same morning. **What it built** (§10a's "Lane
+> 4 — music and transitions, as built"): a **Music** chip in Best clips'
+> row (Off, Choose a song…, the song) and a Music step in Clip it laying
+> one song of yours under every clip it placed in the project, on a track
+> named Music, softer while anyone speaks (the Director's ducker), faded
+> in and out, repeated with a 1 s crossfade when it is short; a
+> **Transitions** chip (Off / On, for your own video only, greyed for a
+> link) and a step anchoring a third-of-a-second dissolve at each join of
+> Clip it's clips, nothing after it moving; captions never doubled where
+> two clips overlap, on every route; and sync: with a song, Transitions
+> On and the AI helper, the song slides by up to a bar so its beat falls
+> on the blends, and the card says how close. In the code the song is the
+> "bed" and its lowering the "duck"; neither word is on screen. Seven
+> commits of one workflow run, pushed once, `2b663d9..42fd5a4`. **The
+> session's readings, on the Mac**: at `42fd5a4` typecheck 0, the suite
+> 426 files and 7185 tests passed (67 skipped), build 0; on the harness
+> page the census 1255 checked, missing [], the overlap check 102 states
+> clean on a fresh page at the three sizes, Best clips' check 45 cases,
+> and a ripple planted in `joinCard` caught by the tile-file check's step
+> 10b. **Real sound, through the lane's own functions and the real render
+> plan in a one-off test, not the app**: with your own 38-second Telugu
+> voiceover standing in as your video, the song at the lane's level sat
+> 6.4 dB under a quiet voice (−18.6 LUFS) with a loud song (−11.7 LUFS),
+> and 13.5 dB under a voice at −14 LUFS with that song, 18.5 dB with a
+> real song at −14.6 LUFS; the dissolve showed the first clip's tail past
+> its out point and nothing moved. With the real AI helper on a real 18.5
+> s song the fit put the blend 15 ms from the helper's beat; on the
+> session's synthetic song the helper put every beat on the off-beat
+> (§16.138). **CI at `42fd5a4`** (run 46477643676): `windows-latest`
+> green; the `macos-15` job cancelled by GitHub before it started, for
+> want of a runner, and not re-run: **lane 4 has no macOS CI reading**. It
+> is not a test failure.
+>
+> **2026-12-01: your try of lane 4, lane 5 held until after the beta, and
+> this record.** Your try: "hey i tired on both music was perfectly
+> audible", then "lets move on. to the next step 5?": the Mac and the
+> Surface, your word, no figure; nothing was said about the transitions,
+> the sync line or the level against the voice; not an exit. On that go
+> the session mapped lane 5 read-only (five readers, no file changed) and
+> wrote a design: a "My recipe" chip holding the row's choices under a
+> name, with Graphics On / Off and My look chips and no graphic slots;
+> four questions, none answered. Your word on it: "for mement be brutally
+> honest on this feature / it is very clumsy now bc its only for the clips
+> im thinking of holding this. feature after beta tell me your pov?" The
+> session agreed, and you said: "we will hold it, do the record for the
+> lanes 3,4, and fix please". **Lane 5, save as my recipe, the saved
+> template, is held until after the beta: your decision of 2026-12-01**
+> (§16.111); nothing of it was built. This record (docs only): lanes 3
+> and 4 and the model ask in §10a, their choices §16.129-139, lane 2's
+> §16.120-128 still open (§16's note of 2026-12-01). **Still before the
+> beta and not done**: the Clean preset's Montserrat on the libass export
+> (§16.131; "fine for now", your word of 2026-11-30); lane 4's macOS CI
+> reading (a re-run, your click, or the next code push). **Next**:
+> `BETA.md`'s R list from R1, on your word; beside it your own readings:
+> Smart 2 / Smart 3 by eye in Telugu and Hindi, lane 4's tries (§10a's
+> list), the open entries of §16, and the phase exits. This supersedes
+> the "Next" lines above that wait for lanes 3 to 5. The day sum is
+> `BETA.md`'s note of 2026-11-29 to 2026-12-01. The deadline is unchanged:
+> 25 December 2026; a feature freeze about 10 December is the session's
+> suggestion, not confirmed by you.
 >
 > **As written, 2026-10-05, when nothing here was built.** This is the plan for the
 > piece agreed with the user on 2026-10-04/05: the reframe engine, caption
@@ -1097,7 +1234,11 @@ which 18.5 days come after the beta (24.5 if phase 4 is built), below.
 (Since 2026-11-27, §10a: 68 days in the steps before the beta, 1g after
 it by your decision; 76 with the clip maker section's lanes 1 to 4, the
 session's estimates; 77.25 with the 1.25; 86.75–90.25 with Step P. After
-the beta, 21.5, 27.5 with phase 4. The arithmetic below.)
+the beta, 21.5, 27.5 with phase 4. The arithmetic below.) (Since
+2026-12-01, §16.111, your decision: step 7's saved template, the clip
+maker's lane 5, after the beta too, at §10's 2.5: 65.5 days in the steps
+before the beta, 73.5 with §10a's lanes 1 to 4; after it, 24, 30 with
+phase 4. The session's arithmetic, below.)
 
 The arithmetic, so it can be checked. **The first draft's total was 76.5**,
 with what the review added: step 0 +0.5 (the graph in a file, §3.7); step 1
@@ -1158,6 +1299,13 @@ section's figures are the session's estimates of that day):
 | step 1 −3 | 17.5 → 14.5 | §16.96 answered: 1g, Florence-2 (§4.5's 3), after the beta |
 | the clip maker section +8 | — → 8 | §10a's lanes 1 to 4 (3 + 1.5 + 2 + 1.5), outside the steps' columns; lane 5 is step 7's saved template, already counted there at §10's 2.5 (the session's estimate for the lane is 2) |
 
+**Your decision of 2026-12-01 (§16.111) then moved** (added 2026-12-01;
+nothing re-estimated; the figure is §10's):
+
+| delta | from → to, before the beta | why |
+|---|---|---|
+| step 7 −2.5 | 4.5 → 2 | §16.111: the saved template (§10's second bullet, the clip maker's lane 5, "Save as my recipe") held until after the beta; the creator style's 2 stay, built 2026-11-25 |
+
 | step | 0 | M0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | **total** |
 |---|---|---|---|---|---|---|---|---|---|---|
 | before the answers | 4.5 | (2, inside 4) | 16 | 2.5 | 14.5 | 11 | 15.5 | 8 | 4.5 | **76.5** |
@@ -1167,6 +1315,8 @@ section's figures are the session's estimates of that day):
 | after the beta, from 2026-11-14 | — | — | — | — | 1.5 (+6 gated) | — | 14 | 3 | — | **18.5** (24.5) |
 | before the beta, after 2026-11-27 | 4.5 | 7.5 | 14.5 | 2.5 | 29 | 3.5 | 0 | 2 | 4.5 | **68** (76 with §10a's lanes 1 to 4) |
 | after the beta, from 2026-11-27 | — | — | 3 | — | 1.5 (+6 gated) | — | 14 | 3 | — | **21.5** (27.5) |
+| before the beta, after 2026-12-01 | 4.5 | 7.5 | 14.5 | 2.5 | 29 | 3.5 | 0 | 2 | 2 | **65.5** (73.5 with §10a's lanes 1 to 4) |
+| after the beta, from 2026-12-01 | — | — | 3 | — | 1.5 (+6 gated) | — | 14 | 3 | 2.5 | **24** (30) |
 
 76.5 + (7.5 − 7.5) + 2 − 0.5 − 2 + 0.5 − 1 = 75.5. With Step P's 9.5–13
 (§3a's table, 2026-10-14), 85–88.5 days.
@@ -1182,7 +1332,11 @@ is built; 71 + 18.5 = 89.5, the whole plan unchanged. Then, 2026-11-27,
 before the beta: 71 − 3 = 68 in the steps; with §10a's lanes 1 to 4, 68 +
 8 = 76; plus §6.20's 1.25, 77.25; with Step P's 9.5–13, 86.75–90.25.
 After the beta: 18.5 + 3 = 21.5, and 27.5 if phase 4 is built; 68 + 21.5
-= 89.5, the steps unchanged, and 97.5 with the section's 8.
+= 89.5, the steps unchanged, and 97.5 with the section's 8. Then,
+2026-12-01 (the session's arithmetic, on the figures above): before the
+beta, 68 − 2.5 = 65.5 in the steps, and 65.5 + 8 = 73.5 with §10a's lanes
+1 to 4; after the beta, 21.5 + 2.5 = 24, and 27.5 + 2.5 = 30 if phase 4 is
+built; 65.5 + 24 = 89.5, the steps unchanged. No other figure here changes.
 
 **These dates are conditional on "your part" below**: step 1a cannot run
 until its clips and marks exist. With MediaPipe decided, 1a needs the ten
@@ -1380,11 +1534,22 @@ this and will get back to the beta". **This plan comes first**, then
   after beta", §16.113.) (2026-11-29: lane 2, source and count, built
   2026-11-28/29 and pushed, green on both runners at `8e66756`, §10a; lanes
   3 to 5 not started, about 5.5 days by the session's estimates; no day
-  figure here changes.)
+  figure here changes.) (2026-12-01: lane 3, captions, built 2026-11-29,
+  green on both runners at `992e684`, and lane 4, music and transitions,
+  built 2026-11-30, `windows-latest` green at `42fd5a4` and its `macos-15`
+  job cancelled by GitHub unstarted, §10a; with them the model ask's fix,
+  green on both at `2b663d9`. Lane 5, save as my recipe, which is step 7's
+  saved template, is held until after the beta, your decision of
+  2026-12-01 (§16.111): its 2.5 move after the beta in the tables above,
+  which makes the parts after it 24 days, 30 with phase 4, the session's
+  arithmetic. Nothing of the clip maker section is left before the beta;
+  next is `BETA.md`'s R1–R12 → R13 → R14.)
 - **Step 7 is gated on `MARKET.md` Stage 0** (`MARKET.md:94-103`): Phase C
   measured and finished (it is paused), and a music library with
   redistribution rights or the `filler-supplies` policy alone for paid
   templates. Until those hold, step 7's saved templates wait (§10).
+  (2026-12-01: the saved template, as a recipe for Clip it, is held until
+  after the beta, your decision, §16.111.)
 
 ### Your part — what gates the dates
 
@@ -27168,6 +27333,12 @@ it next: which holds is yours, §16.111. **The second bullet, the saved
 template with slots, is not built.** You have not tried the creator style;
 its decisions are §16.106-111.)
 
+(2026-12-01: **the second bullet, the saved template, is held until after
+the beta: your decision of 2026-12-01** (§16.111), as the clip maker's
+lane 5, "Save as my recipe"; not built. A read-only map and a design were
+made that day and nothing else; §2's tables move its 2.5 days after the
+beta.)
+
 - **A creator style** is a caption style and a graphic style saved together
   as "my look". It is exported and imported as JSON (`{author, version,
   licence}` header, `MARKET.md` §1), and applied in one click from the
@@ -27180,7 +27351,8 @@ its decisions are §16.106-111.)
   marks; no likenesses. 2.5 days. (2026-11-14, §16.75: before the beta
   there are no B-roll shapes to save; they join it when step 5 lands
   after the beta.) (2026-11-27: it is lane 5 of the clip maker section,
-  §10a, "Save as my recipe"; not built.)
+  §10a, "Save as my recipe"; not built.) (2026-12-01: held until after the
+  beta, your decision of 2026-12-01, §16.111; not built.)
 - Stage 2 onward (sharing, the store) is `MARKET.md`'s, not this plan's.
 
 > **Built 2026-11-25 (the creator style, piece 1: the look, its file and
@@ -27640,7 +27812,7 @@ its decisions are §16.106-111.)
 
 ---
 
-## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29; lane 3, captions, built 2026-11-29; lane 4, music and transitions, built 2026-11-30)
+## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29; lane 3, captions, built 2026-11-29; lane 4, music and transitions, built 2026-11-30; lane 5, save as my recipe, held until after the beta, 2026-12-01)
 
 **What you asked for and drew (2026-11-27).** Back from try-out 3 you
 asked for the URL section's Best clips to be one place with all the
@@ -27704,10 +27876,21 @@ session's estimate:
 5. **Save as my recipe** (about 2 days). This is §10's second bullet, the
    saved template, as you defined it on 2026-11-25: a recipe for Clip it
    only (§16.111). (§10 counts it at 2.5; §2's tables keep that figure.)
+   **Held until after the beta: your decision of 2026-12-01.** After
+   trying lane 4 you asked for it ("lets move on. to the next step 5?");
+   the session mapped it read-only and wrote a design, and you said: "it
+   is very clumsy now bc its only for the clips im thinking of holding
+   this. feature after beta", then "we will hold it, do the record for the
+   lanes 3,4, and fix please". Nothing of it was built; the map, the
+   design and its four unanswered questions are §16.111's note of
+   2026-12-01. §2's tables move its 2.5 days after the beta.
 
 Lanes 2 to 5 are not built; each starts on your word. (2026-11-29: lane 2
 is built, below; lanes 3 to 5 are not built and not started.) (2026-11-29:
 lane 3 is built too, below.) (2026-11-30: lane 4 is built too, below.)
+(2026-12-01: lane 5 is held until after the beta, your decision, §16.111;
+so four lanes are built and none is left before the beta. "The section as
+it stands", at the end of this section.)
 
 **Your rule for the lanes' controls (later on 2026-11-27).** Asked whether
 Duration and Make it vertical should move above Analyse, you answered:
@@ -28268,7 +28451,8 @@ the code's for the Python process (on screen "the AI helper").
 >   320 / 128 choice (after the beta, §16.113). **You have not seen it**,
 >   nor lane 1 before it; nothing here is marked met. (Built 2026-11-28/29,
 >   lane 2 below: the transcript button and the count and Size; lanes 3 to
->   5 not started.)
+>   5 not started. 2026-12-01: lanes 3 and 4 built, below; lane 5 held
+>   until after the beta, §16.111.)
 
 **The session's verification, the development Mac, 2026-11-27.** Each run
 written to a file and its exit code read first. At `3d19ea0`'s tree:
@@ -30427,6 +30611,23 @@ at; those marked **Yours** are choices for you):
   emptied, "cuts" claimed in the sync line, a graphic's sound read as
   music, Off not proven to touch nothing (all `42fd5a4`).
 
+**The section as it stands, 2026-12-01.** Four lanes of five are built:
+the layout (2026-11-27, with `8c7aff5` that evening), source and count
+(2026-11-28/29), captions (2026-11-29) and music and transitions
+(2026-11-30), with the model ask's fix between the last two (2026-11-30).
+The fifth, save as my recipe, is held until after the beta, your decision
+of 2026-12-01 (§16.111). What you have tried and said, your words only,
+none of them an exit: lane 1 and `8c7aff5` on both machines with a model
+on, no fault reported ("i tried on both devices with model"); lane 2 on
+both machines, "they landed nothing thats bothered me this time"; lane 3
+on the Mac, "worked well awesome", and on the Surface the model ask's
+fault, then of its fix "the before run was landed too"; lane 4 on both
+machines, "music was perfectly audible". Unread: lane 4's macOS CI (the
+`macos-15` job of run 46477643676, cancelled by GitHub unstarted); Smart 2
+/ Smart 3 by eye in Telugu and Hindi; the transitions and the sync in the
+real app, of which you have said nothing; and every item of the lanes'
+"Not read for real" lists above. The lanes' choices are §16.112-139.
+
 ---
 
 ## 11. Rights — the rule per source
@@ -32469,7 +32670,9 @@ the development app or on the Surface.
     placement waits for Florence-2). You keep Florence-2's caption
     placement (1g, 3 days, gated) and step 7's saved template (2.5 days)
     before the beta (1g moved to after the beta, your decision of
-    2026-11-27: §10a, where the saved template is lane 5). The three items
+    2026-11-27: §10a, where the saved template is lane 5; the saved
+    template held until after the beta too, your decision of 2026-12-01,
+    §16.111). The three items
     are not steps of this plan (§2's 2026-11-18 note). **All three were built and pushed on 2026-11-20**:
     the status block at the top.
 87. **The folders as built: what you meant?** Your words (2026-11-18):
@@ -33255,6 +33458,43 @@ proposal, unrated.
      my recipe", about 2 days by the session's estimate; not started, on
      your word after lanes 2 to 4: §10a, §16.119.)
 
+     **2026-12-01: HELD UNTIL AFTER THE BETA, your decision.** On your go
+     after trying lane 4 ("lets move on. to the next step 5?") the session
+     ran a read-only map of the code (five readers, no file changed) and
+     wrote a design; nothing was built, no commit. What the map found: the
+     graphic slots described to you on 2026-11-25 ("which graphic, where,
+     how long, which depth", filled by Find graphics) have nothing in the
+     code to attach to, since each graphic's kind, time, place and depth
+     come from the new video's own words, so slots would need a new
+     matching pass (several days, the session's estimate); no choice in
+     Best clips' row is saved anywhere, an app restart putting each back to
+     its default; a look applied to a project is lost when Clip it starts
+     a new project, which takes the default caption style and no graphic
+     style; a song is held by its path on one computer; and neither sketch
+     of 2026-11-27 draws anything about saving. The design shown to you: a
+     "My recipe" chip first in the row, holding the row's choices under a
+     name, kept across a restart and carried between the two computers as
+     a file (the song by name only), with two new chips, Graphics On / Off
+     and My look, and no graphic slots; four questions, none answered.
+     Your words: "for mement be brutally honest on this feature / it is
+     very clumsy now bc its only for the clips im thinking of holding
+     this. feature after beta tell me your pov?" The session agreed, for
+     the reasons it told you: it saves about ten seconds of setting six
+     chips; it adds three chips to a row already five lines tall; without
+     the slots it is smaller than what was agreed on 2026-11-25; a file's
+     format is a promise once it leaves one computer; and the days are
+     needed for `BETA.md`'s list. Then: "we will hold it, do the record for
+     the lanes 3,4, and fix please". So the answer above, (a) as a recipe
+     for Clip it, stands as the form; what changed is when: after the
+     beta. The four design questions stay unanswered. Two small things the
+     session named beside it, neither taken up by you, neither built nor
+     scheduled: remembering the row's choices across a restart (about half
+     a day, the session's estimate); keeping a look you applied when Clip
+     it starts a new project, where today it is dropped. §2's tables move
+     the saved template's 2.5 days after the beta (§2's note of
+     2026-12-01). The map, the design and a drafted build script are kept
+     outside the repo.
+
 **Added 2026-11-27, from the clip maker section's lane 1, the layout
 (§10a, `9c40848..3d19ea0`); OPEN.** Each is a choice the session's design,
 the lane's builders, critics and fixers, or the session's own fixes left
@@ -33522,6 +33762,13 @@ or on the Surface. Every size and line below is a proposal, unrated.
      three, **How many**, **Duration** and **Size**, each `LIT` through
      `rowChip`; no on / off toggle has joined the row yet. Unchanged
      otherwise; (1) to (12) still OPEN.)
+
+     (2026-12-01, for lanes 3 and 4, §10a: lane 3's **Captions** is a
+     fourth always-lit value chip; lane 4 added the row's first on / off
+     chips, **Music** and **Transitions**, which `rowChip`'s new `on`
+     lights only while on, so "Music · Off" and "Transitions · Off" are
+     drawn unlit beside the always-lit value chips: the lane's builder's
+     answer, in code, to (11)'s worry, not yours. (1) to (12) still OPEN.)
 119. **The lanes after this one, and what is in none.** As agreed on
      2026-11-27 (§10a): lane 2, source and count (Choose for your own
      video, Analyse on the app's own transcription, Best clips 1 to 4 or
@@ -33561,6 +33808,18 @@ or on the Surface. Every size and line below is a proposal, unrated.
      you have not seen it, and its choices are §16.120-128. Lanes 3 to 5
      are not built and not started, each on your word: about 5.5 days by
      the session's estimates (2, 1.5, 2). Still OPEN.)
+
+     (2026-12-01: lane 3, captions, is built, 2026-11-29, and lane 4,
+     music and transitions, 2026-11-30, each on your go (§10a); their
+     choices are §16.129-139. **Lane 5, save as my recipe, is HELD UNTIL
+     AFTER THE BETA, your decision of 2026-12-01**: "we will hold it, do
+     the record for the lanes 3,4, and fix please" (§16.111's note of that
+     date). Your "graphics toggle on/ off" is still in no lane and not
+     built; lane 5's held design had it as a chip (§16.139). B-roll's
+     "coming soon" still has no place in the row (B-roll after the beta,
+     §16.75). The 320 / 128 choice is after the beta (§16.113); "smart1,2"
+     against Smart 2 / Smart 3 is still not resolved. Still OPEN: which
+     lane, if any, takes the graphics toggle, and B-roll's place.)
 
 **Added later on 2026-11-27 (after `8c7aff5`); OPEN.**
 
@@ -33796,6 +34055,249 @@ names the try in §10a's lane 2 list that decides it.
      until try 1 says how long 10 takes and whether the 11-stretch menu
      gives sensible cards.
 
+**2026-12-01, on §16.120-128 (lane 2's).** On 2026-11-29 you tried lane 2
+on both machines and wrote: "hey i tried on both devices, they landed
+nothing thats bothered me this time, we can go on to the 3pice
+captions?" The session reads that as lane 2 standing as built for now. It
+answers none of §16.120-128, and it is not an exit reading of any figure:
+each stays OPEN as written above.
+
+**Added 2026-12-01, from the clip maker section's lanes 3 and 4 and the
+model ask (§10a, `880f9f9..42fd5a4`); OPEN.** Each is a choice the
+session's designs (lane 3's, told to you at its launch and not answered;
+lane 4's beyond your four answers), the agents of the four runs or the
+session's own check left to you. What was read was read in the session's
+suite on the Mac, on the harness page on the Mac with the harness's
+recipes and its stand-in bridge, in a one-off real-sound test of lane 4's
+functions (not the app), and in CI; nothing in the development app or on
+the Surface by the session. Your tries are your words only (lanes 2 and 4
+on both machines, lane 3 on the Mac) and answer none of these. The
+recommendations are the session's, made in this record unless said
+otherwise, and not yet put to you. The smaller items are §10a's three
+"Left open" lists (lane 3, the model ask, lane 4), numbered there; each
+entry names its items.
+
+129. **Looks 2 and 3 as made, and the canvas route for a looks track.** As
+     built (`src/shared/captions/looks.ts`): look 1 is the project's
+     caption style, untouched. Looks 2 and 3 take the next faces of
+     `LOOK_FAMILIES` (Anton, Paytone One, Bebas Neue, in turn from the
+     style's own face, from Anton when it is none of them); a size from
+     `lookSize`, no wider than look 1's line by the `FAMILY_WIDTH` table
+     (79 families measured in Chromium's canvas, `OTHER_FAMILY_WIDTH` 1.4
+     for the rest), look 2 at most 0.9 and look 3 at most 0.92 of look 1's
+     size (`LOOK_CHANGES`); and colours: look 2 the style's two swapped,
+     look 3 fixed, the words `#FFFFFF` and the spoken word `#FF4D2E`
+     (`#35C2FF` where the style's spoken colour is that red), whatever the
+     style's. The look changes every 5 lines (`LOOK_EVERY`), in turn,
+     counted on the lines of the source file's whole transcript; nothing
+     is random. Pop reads Anton 84, Paytone One 60, Bebas Neue 77 (the
+     harness page). A track with looks is drawn by the canvas bake whole
+     (D1); libass's file, one Style line a look, is only the fallback of a
+     failed or empty bake, which says "Captions could not be drawn, so they
+     will be burned in plain: <reason>" while it keeps the looks' faces and
+     colours at libass's own sizes. D1, D2 and Paytone One are the
+     session's, taken after its check, not put to you (§10a lane 3, Left
+     open 3, 5, 7, 9). The choices: as built; other faces (each must be one
+     the libass export finds by the name its file holds, which
+     `captionLookFonts.int` reads from libass's log); other sizes (the
+     `wide` and `most` figures); look 3 taking its colours from the style;
+     another turn than 5 lines, or random; for D1, a looks track back on
+     libass. What each costs: a face, a size or a colour is a constant in
+     `looks.ts`, its tests, the int test for a face, and the caption looks
+     check read again; another turn or random is lane 3's design 10, not
+     built (a setting, its row, My look's field, and `lookIndexOf`, which
+     every route reads); D1 undone brings fault 2 back (libass sizes each
+     family by its own amount against the canvas, Anton 0.577, Bebas Neue
+     0.768, Paytone One 0.614, and a per-family libass table cannot be
+     measured on the 2018 Windows runners, which hold no font files).
+     Decided by your eye on a clip of yours with Smart 2 and Smart 3. The
+     session's recommendation: keep D1 and D2, its fix of fault 2; on the
+     faces, sizes and colours, no recommendation: they are for your eye.
+130. **One look and Custom against a project's Smart 2 / Smart 3; Custom's
+     place against Smart placement.** As built (`captionsStep`,
+     `src/shared/bestclips/cardClip.ts`; Clip it's captions step writes
+     only into a new project or an empty timeline): (1) One look, or
+     Custom with nothing set (`choiceEffect` reads it as One look), never
+     clears Smart 2 or Smart 3 already on the project: the looks stay, and
+     turning them off is the OUTPUT strip's Looks row; Custom with a font,
+     size or place set does clear them. (2) Custom with a place set, on a
+     project with Smart placement on, sets the placement back to the
+     style's own (`'style'`), a step past leaving it as it is (§10a lane 3,
+     Left open 1, 2). The choices for (1): as built (One look's change is
+     the object step 4 wrote before the choice existed); or One look
+     clearing the project's looks. For (2): as built; or Smart placement
+     left as it is. What each costs: a condition in `captionsStep`, its
+     table tests and, for (1), the census's link-transcript "One look" row
+     read again (Left open 14). No recommendation.
+131. **The Clean style's Montserrat, and the thirteen families, on the
+     libass export.** As built, older than lane 3: the libass export finds
+     a face in the fonts folder only by the family or full name its file
+     holds, never by the file's name; the library's
+     `Montserrat-ExtraBold.ttf` names itself "Montserrat Thin", so a
+     one-look Clean track on the libass route exports in Helvetica while
+     the preview and the canvas bake draw Montserrat; 13 of the library's
+     83 families are not found by their catalog name (the session's
+     reading, 2026-11-29). Look 2 was moved off Montserrat (`eaa4de1`); the
+     Clean preset was not changed (§10a lane 3, fault 1, Left open 4). Your
+     word, 2026-11-30: "the font of helvetica is also fine for now". The
+     session counts it as before-the-beta work, not done. The choices: as
+     built, for the beta; or fixed before it. What fixing could take,
+     neither designed nor estimated: the export naming each of the 13 by
+     the name its file holds (a table read from the files and checked by
+     the libass log `captionLookFonts.int` reads); or a style in those
+     families drawn by the canvas bake, as a looks track is
+     (`captionRoute`). Either needs its render check on both ffmpegs, the
+     2018 Windows build included. No recommendation beyond the session's
+     reading that it belongs before the beta; you said "fine for now".
+132. **Hindi and Telugu looks: sized from Latin widths, not read by eye.**
+     As built: a Hindi or Telugu line is drawn in its Noto face whatever
+     the look's family, so on such a track a look changes only the size and
+     the colours; the sizes come from `FAMILY_WIDTH`'s Latin ratios (no
+     Hindi or Telugu width was measured), every look smaller than look 1
+     (`5ce1934`); on a Pop track in those scripts look 3 differs from look
+     1 only by 77 against 84 and the spoken word's colour (§10a lane 3,
+     Left open 6; 10 and 11 for a mixed track and Custom's Font). You have
+     not read Smart 2 / Smart 3 by eye in Telugu or Hindi. The choices: as
+     built; a change of its own for an Indic look (new design: what
+     changes when the face cannot); or the Looks row and the Captions chip
+     saying, for those scripts, that only the size and colour change. What
+     each costs: the second is a design of its own, not estimated; the
+     third a line or a condition, a named constant, census rows and an
+     overlap state. The session's recommendation: read them by eye first,
+     on a Telugu and a Hindi clip of yours, then choose.
+133. **The model ask: three things the fix left.** As built (§10a's "The
+     model ask", Left open 1 to 3): (1) the not-JSON retry asks with
+     thinking on (`think: true`), so it leaves `reasoning_effort: "none"`
+     out, and on a model that thinks by default, as the Surface's copy
+     does, it can spend its room thinking again; (2) one refusal of the
+     field (400 or 422) followed by an answer remembers the endpoint for
+     the whole app run (`refusesReasoningEffort`), and a one-off 400 from
+     the server itself (a model still loading) would too; (3) the look pass
+     (the eyes) has no out-of-room words: a cut-off answer after the retry
+     still reads "the model's description could not be read". The choices:
+     as built; (1) that retry sending "none" too, so on that shape it is no
+     longer a thinking retry; (2) the endpoint remembered only when the
+     refusal's body names the field; (3) a sentence of its own, as the
+     Director and the graphics pass have. What each costs: (1) one
+     condition in `openaiRequestBody` and its tests; (2) a check of the
+     body's words, whose wording is unmeasured on real servers; (3) a named
+     constant, a census row and a test. The run's fixer declined (2) and
+     (3) (§10a). No recommendation.
+134. **The song's level and its other numbers.** As built
+     (`src/shared/bestclips/music.ts`): every music clip is laid at
+     `MUSIC_LEVEL` 0.35, one constant, written as each clip's volume so
+     the timeline's fader shows and changes it; under speech the
+     Director's ducker lowers it further (`DUCK`, `render/duck.ts`). Read
+     by the session in its real-sound test (the lane's functions and the
+     real render plan, not the app): with your 38-second voiceover at
+     −18.6 LUFS and a loud song at −11.7 LUFS the song sat 6.4 dB under the
+     voice; with the voice at −14 LUFS, 13.5 dB under with that song and
+     18.5 dB under with a real song at −14.6 LUFS; in a 0.38 s pause the
+     song came back up about 6 dB. Your word, 2026-12-01, on both machines:
+     "music was perfectly audible", and no more. The step's other numbers
+     are the session's too: the 1 s repeat crossfade, the 0.3 s fade in,
+     the chip's 14-character cut, and a song of 2 s or less laid once, not
+     repeated (§10a lane 4, Left open 1, 5). The choices: as built;
+     another level; a level set per song from its loudness; a volume in
+     the row (left out of the lane by its design); for a song of 2 s or
+     less, as built, refused at choice with a line, or repeated with a
+     cap. What each costs: another level is one constant and its tests,
+     and a song laid at the old level then reads "changed" to the next
+     card (Left open 14); a level per song needs each song's loudness read
+     at the press, not designed or estimated; a volume in the row is a
+     chip, its list, the record's field, census rows and overlap states; a
+     refusal for a short song is a line, a named constant, a census row
+     and a test. Decided by lane 4's try 2, by your ear. No
+     recommendation.
+135. **A song you changed by hand, and the next card.** As built
+     (`bedState`, `layMusic`): a song on the timeline moved, trimmed, its
+     level changed, a clip of it deleted or added, or its Music track
+     locked reads as yours (`'changed'`); the next card leaves it as it is
+     and says "skipped: the song on the timeline has changed since it was
+     laid, so it is left as it is.", and the new clip has no song under
+     it. A ripple or a frame-rate change elsewhere that shifts the song
+     reads the same (§10a lane 4, Left open 2, 14). The choices: as built;
+     or a later card keeping what you changed (your level, say) and still
+     running the song to the new end. What it costs: `layMusic` extending
+     a song it did not lay last, with a rule for which of your changes it
+     keeps (the level only, or trims too), its tests and the card's
+     lines; not designed or estimated. The session recommended, on
+     2026-11-30, that a later card keep your level and still extend the
+     song; not answered. Decided by lane 4's try 4.
+136. **Removing a Clip it blend by hand.** As built: Clip it lays its
+     dissolve anchored (`anchorTransition`: the clip before lengthened into
+     its own file, nothing after the join moved), but removing it (the
+     badge's x, the Inspector's Cut) goes through `removeTransition`, which
+     assumes a ripple: the incoming clip and every later clip on the track
+     move later, the outgoing clip stays lengthened, its unpicked tail
+     then a hard cut with its captions drawn, later cards' graphics a
+     third of a second early, and the song slid to a join that is no
+     longer a blend until the next card (§10a lane 4, Left open 3). The
+     Director's and the reel's anchored transitions had this already. The
+     choices: as built; or an anchored transition marked as such, so
+     removing it shortens the clip before back and moves nothing. What it
+     costs: a mark on every anchored transition (Clip it's, the
+     Director's, the reel's), `removeTransition` reading it, an older
+     project's transitions read with no mark, and their tests; it touches
+     the Director's and the reel's too, which is why the run's fixer left
+     it. No recommendation.
+137. **At a blend: captions into a clip with no words, and the first
+     syllable.** As built: in an overlap on the caption track the incoming
+     clip owns the captions (`captionEnds`, all three routes), so a
+     dissolve into a photo or a title cuts the outgoing clip's line at the
+     overlap's start, where before it stayed while the voice faded (§10a
+     lane 4, Left open 4); and a blended card's first syllable fades in
+     over the whole blend (about 0.38 of full level a quarter of the way
+     in, by a critic's arithmetic) while the outgoing clip's unpicked third
+     of a second fades out under it (Left open 8). The choices: for the
+     captions, as built, or the rule narrowed to an incoming clip with
+     words; for the sound, as built, or a short fade in of its own on the
+     incoming card. What each costs: the narrowed rule is a condition in
+     `captionEnds` and its route tests, and it would again caption the
+     unpicked tail of the Director's anchored dissolve into a photo; the
+     fade in is a constant, the blend's fades changed for Clip it's cards,
+     and a render check; the fixer declined it until you have listened.
+     Decided by lane 4's try 6. No recommendation.
+138. **The beat: the AI helper's off-beat, and the slide's limits.** As
+     built (`src/shared/bestclips/beatFit.ts`): the song is slid by at most
+     one bar (the downbeats' median spacing, else `BEATS_PER_BAR` 4 beats
+     at the tempo); the least total distance from the blends to the
+     helper's beats wins, a tie going to the slide with more blends on a
+     downbeat, then to the smaller slide. The fit is as right as the
+     helper's beat reading: on a real 18.5 s song the helper read 92.3 BPM
+     (90.8 by an earlier independent reading) and the fit put the blend 15
+     ms from its beat; on the session's synthetic song (a kick on the
+     beat, a hat between) the helper put all 68 beats on the off-beat, 300
+     ms from every kick, and the blend landed on the hat while the card's
+     line says it is on a beat (§10a lane 4, Left open 6). The one-bar
+     limit and the tie-break are the session's choices, not yours; a slide
+     starts the song mid-bar at the first clip (Left open 7). The choices:
+     as built, the line trusting the reading; the reading checked before
+     it is trusted, new work in the AI helper the session has not
+     designed; whole-bar slides only, or a tuned fade in, if the mid-bar
+     start is heard. What each costs: the check is a helper method, its
+     suite and the pack again; whole-bar slides are a rule in `fitBeats`
+     and its tests, at the price of farther blends. Decided by lane 4's try
+     8, with real songs of yours. No recommendation.
+139. **The row's height, Graphics on / off, and any further chip.** As
+     built: Best clips' row is How many, Duration, Size, Captions, Music,
+     Transitions, then Analyse, wrapping; read on the harness page at
+     1100×680 with the left column at 231 px, the row 207 px tall on five
+     lines (How many | Duration, Size | Captions | Music | Transitions,
+     Analyse; §10a lane 4, Left open 9). Your wish of 2026-11-27, "graphics
+     toggle on/ off" in the row, is in no lane and not built (§16.119);
+     Clip it from a card runs graphics as one of its steps every time.
+     Lane 5's held design would have added three chips (My recipe,
+     Graphics, My look). Each further chip adds to the row's height at the
+     narrowest column. The choices: as built, for the beta; Graphics On /
+     Off as a chip before the beta; the row's less-used chips folded or
+     moved (a layout not drawn). What each costs: Graphics On / Off is a
+     session state, the card record's frozen field, Clip it's graphics
+     step skipped with a line of its own, a chip through `rowChip`, census
+     rows and overlap states (no source gives it a day figure); a new
+     layout of the row is a design of its own and the overlap check read
+     again at three sizes. No recommendation.
+
 ---
 
 ## 17. Out of this plan, on purpose
@@ -33878,7 +34380,9 @@ names the try in §10a's lane 2 list that decides it.
   Florence-2's caption placement, after the beta by your decision, with
   §5.3's OCR half; before the beta, the clip maker section's lanes 2 to 5
   come before the R list: §10a, §2's 2026-11-27 note.) (2026-11-29: lane 2
-  built 2026-11-28/29, §10a; lanes 3 to 5 before the R list.)
+  built 2026-11-28/29, §10a; lanes 3 to 5 before the R list.) (2026-12-01:
+  lanes 3 and 4 built, §10a; lane 5, step 7's saved template, held until
+  after the beta, §16.111; so the R list follows directly.)
 - Every row of §14 has a rendered output in `tests/output/` and a test.
 - Every "dated" row of §13 has become "in CI" on the Windows build.
 - Every regression test above has had its bug put back and failed.

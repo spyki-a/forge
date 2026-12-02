@@ -480,6 +480,8 @@ four each start on the author's word, an upload beside the link ("choose")
 in lane 2.) (2026-11-28/29: lane 2 built, `docs/CLIPS.md` §10a; lanes 3 to 5
 not started.) (2026-11-29: lane 3, captions, built, `docs/CLIPS.md` §10a.)
 (2026-11-30: lane 4, music and transitions, built, `docs/CLIPS.md` §10a.)
+(2026-12-01: lane 5, save as my recipe, held until after the beta, the
+author's decision, `docs/CLIPS.md` §16.111.)
 
 **Models not yet added.** Scene detection, matting, object tracking, and the
 deciding half of auto-flip. The sidecar already hosts three models (speech,
@@ -873,6 +875,9 @@ section's five lanes, `docs/CLIPS.md` §10a: the layout built; source and
 count, captions, music and transitions, and save as my recipe each on the
 author's word, in that order, then `docs/BETA.md`'s R list. B-roll is
 after the beta; so is Florence-2, by the author's decision the same day.)
+(2026-12-01: lanes 2 to 4 built, `docs/CLIPS.md` §10a; lane 5, save as
+my recipe, held until after the beta, the author's decision, `docs/CLIPS.md`
+§16.111.)
 
 **Python.** Transcribe-from-the-pool, Narration's voice, depth and beats all
 need the sidecar, so the installed app sets Python up itself (R4's full route)
@@ -919,7 +924,9 @@ source and count; captions; music and transitions; save as my recipe. Only
 the first is built. (2026-11-28/29: the second, source and count, is built
 too, `docs/CLIPS.md` §10a; lanes 3 to 5 are not started.) (2026-11-29: the
 third, captions, is built, `docs/CLIPS.md` §10a.) (2026-11-30: the fourth,
-music and transitions, is built, `docs/CLIPS.md` §10a.)
+music and transitions, is built, `docs/CLIPS.md` §10a.) (2026-12-01: the
+fifth, save as my recipe, is held until after the beta, the author's
+decision, `docs/CLIPS.md` §16.111.)
 
 ---
 
@@ -1021,7 +1028,9 @@ only, not yet by you):
   Analyse. That the drawn Best clips count and Size join it too is the
   session's reading; you did not name them. Built so far: the row with the
   Duration chip, Make it vertical and Analyse last; the rest join it,
-  before Analyse, with lanes 2 to 5.)
+  before Analyse, with lanes 2 to 5.) (2026-12-01: lanes 2 to 4 built,
+  `docs/CLIPS.md` §10a; lane 5 held until after the beta, your decision,
+  §16.111; graphics on / off and B-roll's place in no lane.)
   (2026-11-28/29, lane 2, `docs/CLIPS.md` §10a: the row is now How many,
   Duration, Size, then Analyse; Make it vertical is gone.)
 - Size 16:9, 9:16, 1:1: not built, lane 2. **Make it vertical** stays,
@@ -1052,7 +1061,9 @@ only, not yet by you):
   Clip it from a card already runs graphics as one of its steps. (Later on
   2026-11-27: you named "graphics toggle on/ off" among the row's later
   toggles, so it is wanted; which lane holds it is open, `docs/CLIPS.md`
-  §16.119.)
+  §16.119.) (2026-12-01: still in no lane and not built; lane 5's design,
+  held until after the beta, had it as a chip, `docs/CLIPS.md` §16.119,
+  §16.139.)
 - BGM, Upload: not built, lane 4, with ducking.
   (2026-11-30: built in lane 4, `docs/CLIPS.md` §10a, as the chip
   **Music** in Best clips' row after Captions: **Off**, **Choose a song…**
@@ -1143,6 +1154,8 @@ music and transitions, save as my recipe), about 7 days by the session's
 estimate, each start on your word, in that order, then `docs/BETA.md`'s R
 list. Florence-2 (`docs/CLIPS.md` 1g) comes after the beta, by your
 decision the same day. The beta's deadline is 25 December 2026.
+(2026-12-01: lanes 2 to 4 built, `docs/CLIPS.md` §10a; lane 5 held until
+after the beta, your decision, `docs/CLIPS.md` §16.111.)
 
 **2026-11-28/29** (`docs/CLIPS.md` §10a, lane 2): on your go of
 2026-11-28, lane 2, source and count, was built and pushed (`8e66756`,
@@ -1155,3 +1168,14 @@ are `docs/CLIPS.md` §16.120-128. Next: your try of `docs/CLIPS.md`
 (captions, music and transitions, save as my recipe), about 5.5 days by
 the session's estimates, each start on your word, then `docs/BETA.md`'s R
 list.
+
+**2026-11-29 to 2026-12-01** (`docs/CLIPS.md` §10a): on your go after
+trying lane 2 on both machines, lane 3, captions, was built and pushed on
+2026-11-29 (`992e684`, green on both runners); on your go of 2026-11-30,
+lane 4, music and transitions, was built and pushed that day (`42fd5a4`;
+`windows-latest` green, the `macos-15` job cancelled by GitHub unstarted),
+as the dated notes under sheet 30 above say. Lane 5, save as my recipe, is
+held until after the beta, your decision of 2026-12-01 (`docs/CLIPS.md`
+§16.111); nothing of it was built. The choices lanes 3 and 4 left are
+`docs/CLIPS.md` §16.129-139. Next: `docs/BETA.md`'s R list, from R1, on
+your word.
