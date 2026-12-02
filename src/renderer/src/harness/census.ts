@@ -2951,6 +2951,16 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }
   },
   /*
+   * The Director's pictures with the first photo left out by its switch
+   * (docs/BETA.md R2 item 3): that row reads "Put back", the header counts
+   * the ad less it. Through the store's own action, as the switch calls it.
+   */
+  'director-left-out': async (env) => {
+    const { m, P } = await photoClip(env)
+    editor().setAssetLeftOut(m.photos[0].id, true)
+    return { ids: { P } }
+  },
+  /*
    * Best clips' length list unfolded (the clip maker's layout, piece 2): the
    * four lengths under "Duration", opened through the store as its button
    * opens it. Folded, only the chosen one is on screen, on the button.

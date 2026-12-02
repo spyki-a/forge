@@ -1522,9 +1522,11 @@ export function installHarnessBridge(): void {
         file: blobUrl(cubeFor(look, 9), 'text/plain')
       })),
 
-    placeAsset: async (file: string, fps: number) =>
-      asset(file, file.split('/').pop() ?? 'placed', fps,
-        videoFiles.has(file) ? 'video' : 'image'),
+    // Marked as main's 'assets:place' marks everything it places: the app brought it (docs/BETA.md R2 item 2).
+    placeAsset: async (file: string, fps: number) => ({
+      ...asset(file, file.split('/').pop() ?? 'placed', fps, videoFiles.has(file) ? 'video' : 'image'),
+      library: true as const
+    }),
 
     writeTitleImage: async (_clipId: string, bytes: ArrayBuffer) =>
       // Straight back out as a URL the preview can load, so text really draws.

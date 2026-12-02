@@ -264,7 +264,7 @@ import { applyRecipe, decisionFor2 } from '@shared/director/apply2'
 import { soundPackFor } from '@shared/director/soundRoles'
 import { BASELINE_MODEL } from '@shared/director/baseline'
 import type { Problem } from '@shared/director/conforms'
-import { buildSlots } from '@shared/director/menu'
+import { buildSlots, poolOf } from '@shared/director/menu'
 import {
   adSeconds,
   beatsFor,
@@ -1082,6 +1082,9 @@ export function graphicsRunNote(placed: number, waiting: number, notes: number):
   return `Graphics: ${placed} placed${waiting > 0 ? `, ${waiting} to check` : ''}${notes > 0 ? ` — ${count(notes, 'note')}` : ''}`
 }
 
+/** Direct's notice when the pictures are all left out of the ad (docs/BETA.md R2 item 3): a toast, not rowed. */
+export const ALL_LEFT_OUT = 'Every picture is left out of the ad. Put one back in the Director’s list first.'
+
 /** Direct's button while it asks again because the first answer ran out of room (askStructured's 'no-room' retry). */
 export const DIRECT_STAGE_MORE_ROOM = 'asking again with more room'
 
@@ -1725,6 +1728,12 @@ interface EditorState {
   /** A line about each picture, by asset id — what the model reads instead of a filename. */
   slotNotes: Record<string, string>
   setSlotNote: (assetId: string, note: string) => void
+  /**
+   * Leave a picture or clip out of the Director's ad, or put it back
+   * (docs/BETA.md R2 item 3): `leaveOut` on the asset, so it is saved with the
+   * project and is one undo step. The file stays in the project.
+   */
+  setAssetLeftOut: (assetId: string, leftOut: boolean) => void
   /** The recipe the user pinned, or 'auto' — the model chooses among them all (docs/PLAN.md §5.6). */
   directRecipe: RecipeId | 'auto'
   setDirectRecipe: (recipe: RecipeId | 'auto') => void
@@ -4168,6 +4177,20 @@ export const useEditor = create<EditorState>((set, get) => ({
   setDirectBrief: (patch) => set((s) => ({ directBrief: { ...s.directBrief, ...patch } })),
   slotNotes: {},
   setSlotNote: (assetId, note) => set((s) => ({ slotNotes: { ...s.slotNotes, [assetId]: note } })),
+  setAssetLeftOut: (assetId, leftOut) => {
+    const asset = get().project.assets.find((a) => a.id === assetId)
+    // Already as asked: no undo step for nothing.
+    if (!asset || (asset.leaveOut === true) === leftOut) return
+    get().update((p) => ({
+      ...p,
+      assets: p.assets.map((a) => {
+        if (a.id !== assetId) return a
+        if (leftOut) return { ...a, leaveOut: true as const }
+        const { leaveOut: _in, ...rest } = a
+        return rest
+      })
+    }))
+  },
   directRecipe: 'auto',
   setDirectRecipe: (recipe) => set({ directRecipe: recipe }),
   directing: false,
@@ -4303,7 +4326,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     const cleared = clearDirector(startProject)
     const slots = buildSlots(cleared, slotNotes)
     if (slots.length === 0) {
-      notify('Import a picture or a clip first', 'info')
+      // Pictures there, every one left out (R2 item 3): say so, rather than ask for an import the pool already has.
+      notify(poolOf(cleared).length > 0 ? ALL_LEFT_OUT : 'Import a picture or a clip first', 'info')
       return
     }
 
@@ -6950,7 +6974,8 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   placeVoiceOver: async (trackId, path, startFrame) => {
     const { project, notify } = get()
-    const asset = await window.forge.placeAsset(path, project.settings.fps)
+    // A take is the person's own recording, not something the app brought: placeAsset marks all it places (docs/BETA.md R2 item 2).
+    const { library: _placed, ...asset } = await window.forge.placeAsset(path, project.settings.fps)
     const result = placeTakeOn(get().project, trackId, asset, startFrame)
     if (!result) {
       notify('There is no room for another audio track — the take is saved in the media pool')

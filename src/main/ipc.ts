@@ -82,6 +82,7 @@ import {
 import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot } from './assets/scan'
 import { installPack, listPacks, refreshPacksInstalled, removePack } from './assets/packs'
 import { preparePlaceableFile, placeableName } from './assets/place'
+import { markLibraryAssets } from './assets/libraryMark'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
 import type { FootageRequest } from '@shared/render/moment'
@@ -127,6 +128,17 @@ const linkRuns = new LinkRuns()
  */
 function chosenSpeechModel(): SpeechModelName {
   return speechModelName(rendererSettings()[SPEECH_MODEL_SETTING])
+}
+
+/**
+ * The app's own folders, where only what it brought lives: the asset library
+ * in use, the installed packs, the SVG rasters (assets/place.ts) and the
+ * rendered stills (titles.ts). markLibraryAssets reads an older project's
+ * files against them.
+ */
+function libraryRoots(): string[] {
+  const userData = app.getPath('userData')
+  return [assetsRoot(), join(userData, 'assets'), join(userData, 'raster'), join(userData, 'titles')]
 }
 
 /** Abort every link read, for a quit: yt-dlp runs detached and would outlive the app. */
@@ -738,6 +750,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       projectFps
     )
     if (sticker) asset.matte = resolveAssetFile((sticker.meta as ClipStickerMeta).matte)
+    /*
+     * The app brought it: a Library item, or a still the editor rendered (an
+     * adjustment layer, a colour card, a title). Never one of the person's
+     * pictures for the Director or the photo tools (docs/BETA.md R2 item 2).
+     * A voice-over take is placed through here too and is the person's own:
+     * the store's placeVoiceOver takes the mark off.
+     */
+    asset.library = true
     return asset
   })
 
@@ -1635,6 +1655,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (typeof file !== 'string') throw new Error('Expected an autosave path')
     const raw = JSON.parse(await readFile(file, 'utf8')) as { autosave?: { projectPath?: string } }
     const parsed = deserializeProject(raw)
+    // An older autosave's Library items, marked as on open (docs/BETA.md R2 item 2).
+    parsed.project = { ...parsed.project, assets: markLibraryAssets(parsed.project.assets, libraryRoots()) }
     return { ...parsed, path: raw.autosave?.projectPath ?? null }
   })
 
@@ -1751,6 +1773,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       ...file.project,
       assets: await Promise.all(file.project.assets.map((asset) => locateAsset(asset, projectDir, searchFolders)))
     }
+    // An older project's Library items, marked as 'assets:place' marks them now (docs/BETA.md R2 item 2).
+    file.project = { ...file.project, assets: markLibraryAssets(file.project.assets, libraryRoots()) }
 
     app.addRecentDocument(target)
     return { path: target, ...file }

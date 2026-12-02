@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Loader2, Settings2, Sparkles } from 'lucide-
 import { DIRECTOR_RULES } from '@shared/director/apply'
 import { RECIPES, type RecipeId } from '@shared/director/recipes'
 import { NO_BEATS_NOTE, expectedRecipe } from '@shared/director/run'
-import { buildSlots } from '@shared/director/menu'
+import { buildSlots, isLeftOut, labelFor, poolOf } from '@shared/director/menu'
 import type { LlmStatus } from '@shared/director/provider'
 import { TONES } from '@shared/director/schema'
 import { framesToSeconds } from '@shared/timeline'
@@ -16,8 +16,8 @@ import { SourceLine } from './tools/SourceLine'
  * The Director tile on the Shelf opens it, whole (shelf/tools.ts); it sat at
  * the top of the Automation panel until step 10 split that panel, because ads
  * and product demos are what the product is for (docs/LLM.md). The user
- * places the pictures — the slot list
- * is the media pool in order, each with a line of what it shows — types what
+ * places the pictures — the list is the media pool in order, each with a
+ * line of what it shows and a switch to leave it out of the ad — types what
  * the product is, and presses Direct. Everything the director makes is an
  * ordinary clip with a reason on it, and Clear takes exactly its own work
  * away again, music trim included.
@@ -39,6 +39,68 @@ const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-
  */
 export const RECIPE_AUTO_HINT = "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone."
 
+/** The Length box's bounds, in seconds. */
+export const LENGTH_MIN = 6
+export const LENGTH_MAX = 90
+
+/**
+ * The Length box's text as the ad's length: empty (or not a number) is none,
+ * the recipe's own; anything else is held to LENGTH_MIN…LENGTH_MAX, whole
+ * seconds. Applied when the box is LEFT, or on Enter — never on each key:
+ * typing "30" passes through "3", and clamping that to 6 made it "60"
+ * (docs/BETA.md R2 item 1).
+ */
+export function adSecondsFrom(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  const n = Number(trimmed)
+  if (!Number.isFinite(n)) return null
+  return Math.round(Math.max(LENGTH_MIN, Math.min(LENGTH_MAX, n)))
+}
+
+/**
+ * The Length box's handlers, from its own text and the brief's length: each
+ * key only changes the text; leaving the box, or Enter, holds the text to its
+ * bounds and gives the brief the result. Plain props, so the box's whole
+ * behaviour is testable without a page (tests/renderer/directorLeaveOut.test.ts).
+ */
+export function lengthBoxHandlers(box: {
+  text: string
+  setText: (text: string) => void
+  seconds: number | null
+  setSeconds: (seconds: number | null) => void
+}): {
+  value: string
+  onChange: (e: { target: { value: string } }) => void
+  onBlur: () => void
+  onKeyDown: (e: { key: string }) => void
+} {
+  const commit = (): void => {
+    const seconds = adSecondsFrom(box.text)
+    box.setText(seconds === null ? '' : String(seconds))
+    if (seconds !== box.seconds) box.setSeconds(seconds)
+  }
+  return {
+    value: box.text,
+    onChange: (e) => box.setText(e.target.value),
+    onBlur: commit,
+    onKeyDown: (e) => {
+      if (e.key === 'Enter') commit()
+    }
+  }
+}
+
+/** The header's count: how many of the pictures are in the ad (R2 item 3). Never "slot" on screen. */
+export function inTheAdLine(cast: number, pool: number): string {
+  return cast === pool ? `${cast} in the ad` : `${cast} of ${pool} in the ad`
+}
+
+/** Each picture's switch (R2 item 3): its words while the picture is in the ad, and while it is left out. */
+export const LEAVE_OUT = 'Leave out'
+export const LEAVE_OUT_TITLE = 'Leave this out of the ad. It stays in your project.'
+export const PUT_BACK = 'Put back'
+export const PUT_BACK_TITLE = 'Put this back in the ad'
+
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
     <label className="flex items-center gap-2">
@@ -56,6 +118,7 @@ export function Director(): ReactNode {
   const setBrief = useEditor((s) => s.setDirectBrief)
   const slotNotes = useEditor((s) => s.slotNotes)
   const setSlotNote = useEditor((s) => s.setSlotNote)
+  const setAssetLeftOut = useEditor((s) => s.setAssetLeftOut)
   const directing = useEditor((s) => s.directing)
   const stage = useEditor((s) => s.directStage)
   const direct = useEditor((s) => s.direct)
@@ -70,11 +133,28 @@ export function Director(): ReactNode {
 
   const [showNotes, setShowNotes] = useState(false)
   const [showSlots, setShowSlots] = useState(true)
+  /*
+   * The Length box's own text while it is typed in: the brief takes it, held
+   * to its bounds, only when the box is left or Enter is pressed (R2 item 1).
+   * Put back from the brief whenever the brief changes from elsewhere.
+   */
+  const [lengthText, setLengthText] = useState(brief.seconds === null ? '' : String(brief.seconds))
+  useEffect(() => {
+    setLengthText(brief.seconds === null ? '' : String(brief.seconds))
+  }, [brief.seconds])
+  const lengthBox = lengthBoxHandlers({
+    text: lengthText,
+    setText: setLengthText,
+    seconds: brief.seconds,
+    setSeconds: (seconds) => setBrief({ seconds })
+  })
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
+  // Every picture the Director could use, each with its switch; the ad is cut from those not left out.
+  const pool = poolOf(project)
   const slots = buildSlots(project, slotNotes)
   // The notes folded under the result: all but the no-beats note, which is shown on its own line.
   const notes = last ? last.problems.filter((p) => p !== NO_BEATS_NOTE) : []
@@ -125,9 +205,7 @@ export function Director(): ReactNode {
           <Sparkles size={12} className="text-accent-400" />
           Director
         </span>
-        <span className="text-[10px] text-ink-600">
-          {slots.length} slot{slots.length === 1 ? '' : 's'}
-        </span>
+        <span className="text-[10px] text-ink-600">{inTheAdLine(slots.length, pool.length)}</span>
       </div>
 
       <p className="text-[10.5px] leading-snug text-ink-600">
@@ -227,14 +305,11 @@ export function Director(): ReactNode {
         <input
           className={input}
           type="number"
-          min={6}
-          max={90}
+          min={LENGTH_MIN}
+          max={LENGTH_MAX}
           step={1}
-          value={brief.seconds ?? ''}
           placeholder={`${defaultSeconds.toFixed(0)} s${musicSeconds !== null && musicSeconds < recipeSeconds ? ' (from the music)' : ''}`}
-          onChange={(e) =>
-            setBrief({ seconds: e.target.value === '' ? null : Math.max(6, Math.min(90, Number(e.target.value))) })
-          }
+          {...lengthBox}
         />
       </Field>
       <Field label="Language">
@@ -251,12 +326,13 @@ export function Director(): ReactNode {
       {/*
         Upload a file, and what the ad is cut from: the pictures listed under it
         (tools/SourceLine.tsx, step 12). Over the list rather than the brief,
-        because the list is the Director's source picker; leaving an item out
-        of it is phase 2.
+        because the list is the Director's source picker. Each item has its
+        switch: left out, it stays in the project and the list, and the ad is
+        cut from the rest (docs/BETA.md R2 item 3).
       */}
       <SourceLine tool="director" />
 
-      {/* The slots: the media pool in order, with a line about each. */}
+      {/* The pictures: the media pool in order, with a line about each and its switch. */}
       <button
         onClick={() => setShowSlots((v) => !v)}
         className="flex w-full items-center gap-1 text-[10.5px] uppercase tracking-wide text-ink-600 hover:text-ink-400"
@@ -265,23 +341,40 @@ export function Director(): ReactNode {
         Your pictures, in order
       </button>
       {showSlots &&
-        (slots.length === 0 ? (
+        (pool.length === 0 ? (
           <div className="text-[10.5px] text-ink-600">Upload pictures or clips — they appear here in pool order.</div>
         ) : (
           <div className="space-y-1">
-            {slots.map((slot) => (
-              <div key={slot.id} className="flex items-center gap-2">
-                <span className="w-16 shrink-0 truncate text-[10px] text-ink-500" title={slot.label}>
-                  {slot.kind === 'video' ? `▶ ${slot.seconds?.toFixed(1)}s` : '▦'} {slot.label}
-                </span>
-                <input
-                  className={input}
-                  value={slotNotes[slot.assetId] ?? ''}
-                  placeholder="what is in it?"
-                  onChange={(e) => setSlotNote(slot.assetId, e.target.value)}
-                />
-              </div>
-            ))}
+            {pool.map((asset) => {
+              const out = isLeftOut(asset)
+              const label = labelFor(asset.name)
+              return (
+                <div key={asset.id} data-director-item={asset.id} className="flex items-center gap-2">
+                  <span
+                    className={`w-16 shrink-0 truncate text-[10px] ${out ? 'text-ink-700 line-through' : 'text-ink-500'}`}
+                    title={label}
+                  >
+                    {asset.kind === 'video' ? `▶ ${(asset.durationFrames / fps).toFixed(1)}s` : '▦'} {label}
+                  </span>
+                  <input
+                    className={input}
+                    value={slotNotes[asset.id] ?? ''}
+                    placeholder="what is in it?"
+                    disabled={out}
+                    onChange={(e) => setSlotNote(asset.id, e.target.value)}
+                  />
+                  <button
+                    data-leave-out={asset.id}
+                    aria-pressed={out}
+                    onClick={() => setAssetLeftOut(asset.id, !out)}
+                    title={out ? PUT_BACK_TITLE : LEAVE_OUT_TITLE}
+                    className={`${small} shrink-0 whitespace-nowrap`}
+                  >
+                    {out ? PUT_BACK : LEAVE_OUT}
+                  </button>
+                </div>
+              )
+            })}
           </div>
         ))}
 

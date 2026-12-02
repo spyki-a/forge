@@ -9477,14 +9477,14 @@
     "note": "Step 12: the store’s fallback, said (store.ts buildStrips): the playhead past every clip, so the longest shot."
   },
   {
-    "label": "your pictures below, in order",
+    "label": "your pictures below, in order, but any left out",
     "match": "text",
     "home": "director",
     "needs": "none",
     "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 65,
+    "line": 68,
     "newHome": "Shelf tile Director — over “Your pictures, in order”",
-    "note": "Step 12 (WINDOW.md §6): every tool that takes media starts with “Upload a file” and what it will use, read from the project by its store action’s own rule (tools/SourceLine.tsx) — the user, sheet 20: “upload a file, or choose from the media”."
+    "note": "Step 12 (WINDOW.md §6): every tool that takes media starts with “Upload a file” and what it will use, read from the project by its store action’s own rule (tools/SourceLine.tsx) — the user, sheet 20: “upload a file, or choose from the media”. Changed for docs/BETA.md R2 item 3 (SourceLine.tsx DIRECTOR_USES): the pictures each have a switch to leave them out of the ad; it was \"your pictures below, in order\"."
   },
   {
     "label": "Followed clips keep following their subject.",
@@ -12459,5 +12459,58 @@
     "line": 139,
     "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
     "note": "Both: a Hindi or Telugu track and a text style (LOOKS_LINE_INDIC_TEXT_STYLE)."
+  },
+  {
+    "label": "Leave out",
+    "match": "text",
+    "home": "director",
+    "needs": "photo-clip",
+    "count": 4,
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 99,
+    "newHome": "Shelf tile Director — each row of “Your pictures, in order”",
+    "note": "docs/BETA.md R2 item 3 (Director.tsx LEAVE_OUT): each picture's switch, while it is in the ad. Count 4: one per picture, the census imports three photos and a video; in no base (the empty project has no pictures)."
+  },
+  {
+    "label": "Leave this out of the ad. It stays in your project.",
+    "match": "title",
+    "home": "director",
+    "needs": "photo-clip",
+    "count": 4,
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 100,
+    "newHome": "Shelf tile Director — each row of “Your pictures, in order”",
+    "note": "docs/BETA.md R2 item 3 (LEAVE_OUT_TITLE): the switch's tooltip while the picture is in the ad, one per picture."
+  },
+  {
+    "label": "Put back",
+    "match": "text",
+    "home": "director",
+    "needs": "director-left-out",
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 101,
+    "newHome": "Shelf tile Director — the row of a picture left out",
+    "note": "docs/BETA.md R2 item 3 (PUT_BACK): the switch of the one picture the state leaves out; in no base, so the state adds 1."
+  },
+  {
+    "label": "Put this back in the ad",
+    "match": "title",
+    "home": "director",
+    "needs": "director-left-out",
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 102,
+    "newHome": "Shelf tile Director — the row of a picture left out",
+    "note": "docs/BETA.md R2 item 3 (PUT_BACK_TITLE): that switch's tooltip; in no base, so the state adds 1."
+  },
+  {
+    "label": "in the ad",
+    "match": "text",
+    "home": "director",
+    "needs": "none",
+    "part": true,
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 95,
+    "newHome": "Shelf tile Director — its header",
+    "note": "docs/BETA.md R2 item 3 (Director.tsx inTheAdLine): the header's count of the pictures in the ad, \"0 in the ad\" on the empty project, \"3 of 4 in the ad\" with one left out. It was \"N slots\", and \"slot\" is not a word for the screen."
   }
 ]

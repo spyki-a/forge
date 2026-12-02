@@ -191,6 +191,26 @@ export interface MediaAsset {
    * into a path (shared/edit/folders.ts).
    */
   folder?: string
+
+  /**
+   * The app brought this file, not the person: a Library sticker, prop or
+   * picture, or a still the editor rendered (an adjustment layer, a colour
+   * card, a title). Set by main's 'assets:place' on everything it places, and
+   * on open for an older project's files that sit in the app's own folders
+   * (main/assets/libraryMark.ts). Never one of the person's pictures: the
+   * Director never casts it as a shot and the photo tools never take it
+   * (director/menu.ts poolOf, edit/photos.ts isPhoto; docs/BETA.md R2 item 2).
+   * Not `broughtBy`: the Clear sweeps delete an unused `broughtBy` asset.
+   */
+  library?: true
+
+  /**
+   * Left out of the Director's ad by the person, while staying in the project
+   * (the switch on each row of the Director's pictures; docs/BETA.md R2 item
+   * 3). Absent is in. The Director only: the photo tools are other tools, and
+   * a switch in one panel quietly changing another would surprise.
+   */
+  leaveOut?: true
 }
 
 /**

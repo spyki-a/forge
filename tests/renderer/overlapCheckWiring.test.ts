@@ -87,7 +87,10 @@ describe('what it stands up', () => {
       ['link-best-clips-clipped-looks-smart', ['foldclips']],
       // Beta day one (docs/BETA.md R1, R3): Direct's no-beats note, and the copy rules' notes open.
       ['director-no-beats', ['director']],
-      ['director-copy-notes', ['director']]
+      ['director-copy-notes', ['director']],
+      // Beta day one, piece 2 (R2 item 3): the Director's pictures with their switches, and one left out.
+      ['photo-clip', ['director']],
+      ['director-left-out', ['director']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)
     // The left column at its limit, with the URL tile and with the dock: only window size was varied before.
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')

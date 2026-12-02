@@ -64,7 +64,8 @@ export const RING_CARDS = 12
 export const NO_PHOTOS = 'no photos yet — upload some'
 export const NO_PHOTO = 'no photos yet — upload one'
 export const NO_SHOT = 'no shot on the timeline yet — put one there first'
-export const DIRECTOR_USES = 'your pictures below, in order'
+/** The Director's: the pictures listed under it, in order, less any its switches leave out (docs/BETA.md R2 item 3). */
+export const DIRECTOR_USES = 'your pictures below, in order, but any left out'
 export const NO_MUSIC = 'no music yet — upload a song, then drag it onto an audio track'
 /** The tooltip on the song's name: which clip is "the music", by the store's rule. */
 export const MUSIC_TITLE = 'The first song on an audio track — the one this tool keeps time to'

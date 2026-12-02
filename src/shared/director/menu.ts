@@ -1,4 +1,4 @@
-import type { Project } from '../timeline'
+import type { MediaAsset, Project } from '../timeline'
 import { secondsToFrames } from '../timeline'
 import {
   DEFAULT_TARGET_SHOT_SECONDS,
@@ -109,11 +109,27 @@ export interface Menu {
  * deleted by hand) is an orphan with a real path, and the first version of
  * this offered those to the model as product shots named after last run's
  * headlines.
+ *
+ * Nor anything the app brought: a Library sticker or prop, an adjustment
+ * layer, a colour card or a title is a PNG main placed and measured, so its
+ * size is real; `library` marks it (main's 'assets:place'; docs/BETA.md R2
+ * item 2). And nothing the person left out (`leaveOut`, the switch on each
+ * row of the Director's panel; R2 item 3): `poolOf` still lists those, so
+ * the panel can show the row and its switch can put the item back.
  */
+export function poolOf(project: Project): MediaAsset[] {
+  return project.assets.filter(
+    (a) => (a.kind === 'image' || a.kind === 'video') && a.size > 0 && a.library !== true
+  )
+}
+
+/** Left out of the ad by the person (the Director panel's switch). */
+export const isLeftOut = (asset: Pick<MediaAsset, 'leaveOut'>): boolean => asset.leaveOut === true
+
 export function buildSlots(project: Project, notes: Record<string, string> = {}): Slot[] {
   const fps = project.settings.fps
-  return project.assets
-    .filter((a) => (a.kind === 'image' || a.kind === 'video') && a.size > 0)
+  return poolOf(project)
+    .filter((a) => !isLeftOut(a))
     .map((a, index) => ({
       id: `slot_${String(index + 1).padStart(2, '0')}`,
       assetId: a.id,
