@@ -29999,7 +29999,8 @@ Below, what you see and hear.
 >   "Sound" over `AUDIO_EXT`, no "All files" (tested since `7a797fb`).
 >   `AUDIO_EXT` (`media.ts`) and `presets.ts`' `AUDIO_IN` gained `'aif'`
 >   (`7a797fb`; the builder measured the bundled ffmpeg reading a made .aif
->   as `aiff`): app-wide, not only here.
+>   as `aiff`): in the app's two shared lists, not only in this dialog;
+>   `src/main/assets/scan.ts` keeps its own `AUDIO_EXT` set without it.
 > - **The chip** (`BestClips.tsx`): **Music** (`BEST_CLIPS_MUSIC`,
 >   `data-best-music-chip`, list `best-music`), after Captions, reading
 >   "Music · Off" or "Music · " and the song's name cut by `chipName`; its
@@ -30200,8 +30201,8 @@ recipes and its stand-in bridge; not the development app, not the Surface;
 no network, no AI helper, no model):
 - `__forgeCensus()`: 1255 checked, 12 skipped, missing [] (1207 before).
 - `__forgeOverlapCheck()` on a FRESH page at 1100×680, 1440×900 and
-  1920×1080: "102 states read, 0 skipped: 0 overlaps, 0 covered, 0 cut
-  off, 0 sideways" each time (85 before). Run after
+  1920×1080: "102 states read at W×H, 0 skipped: 0 overlaps, 0 covered, 0
+  cut off, 0 sideways" each time (85 before). Run after
   `__forgeTileFileCheck()` on the same page it read 2 covered, in
   `wide-left-url` and `wide-left-dock`: that check's leftover "Graphics: 0
   placed" toasts over the Export button, the order of the checks on one
@@ -30268,7 +30269,7 @@ reading**; the same suite passed on the development Mac (above). It is not
 a test failure. A re-run is your click, or a later code push runs it.
 
 **Your try** (2026-12-01): "hey i tired on both music was perfectly
-audible / lets move on. to the next step 5?" Your word only, on the Mac
+audible", then on a new line "lets move on. to the next step 5?" Your word only, on the Mac
 and the Surface: the music was perfectly audible. Nothing was said about
 the transitions, the sync line, the level against the voice, or any item
 below; not an exit.
@@ -30310,10 +30311,11 @@ development app; each line says what a pass looks like; tries, not exits):
     reading fails its self-test there, pass is the line saying it needs the
     AI helper and the song laid unslid.
 11. CI on both runners after a code push (or a re-run): pass is
-    `clipMusic.int`, `clipTransitions.int` and the two new shapes in
+    `clipMusic.int`, `clipTransitions.int` and the new dissolve shape
+    (`CARDS_BLENDED`; `SONG_UNDER_CARD` is new at `42fd5a4` too) in
     `oldestFfmpeg` green on the 2018 Windows ffmpeg and on macOS.
-So far you have reported (2026-12-01) that on both machines the music was
-perfectly audible; nothing about 2 to 11 otherwise.
+So far you have reported (2026-12-01), on both machines, only that the
+music was perfectly audible; that is not a pass of any item above.
 
 **Left open** (lane 4: the session's list, then every open item and every
 declined one of the run not closed since; numbered so they can be pointed
@@ -30321,7 +30323,11 @@ at; those marked **Yours** are choices for you):
 1. **Yours: the level.** `MUSIC_LEVEL` 0.35 is one constant. With a quiet
    voice and a loud song the song is only about 6 dB under the voice
    (real sound, above). You heard your own material as "perfectly
-   audible", and said no more.
+   audible", and said no more. The other numbers of the step are the
+   session's too, open for your ear and eye in the same way: the 1 s
+   repeat crossfade (`MUSIC_REPEAT_OVERLAP_SECONDS`), the 0.3 s fade in
+   (`MUSIC_FADE_IN_SECONDS`) and the chip's 14-character cut
+   (`MUSIC_NAME_MAX`).
 2. **Yours: a song you changed by hand** (moved, trimmed, its volume) is
    left alone by the next card, so the new clip has no song under it. The
    session recommended that a later card keep your level and still extend
@@ -30391,7 +30397,8 @@ at; those marked **Yours** are choices for you):
     rule covers graphics against the helper's reframe and beat calls, not
     Best clips' Analyse; the beats kept for a song survive New Project (by
     path).
-18. `'aif'` was added to the sound extensions app-wide.
+18. `'aif'` was added to the app's two shared sound lists (`media.ts`
+    `AUDIO_EXT`, `presets.ts` `AUDIO_IN`); `scan.ts`'s own set lacks it.
 19. At the track limit the step fails even with an empty unnamed audio
     track (declined: marking your track to duck takes it over). If every
     audio track above the Music lane is locked or deleted, a later

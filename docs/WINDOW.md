@@ -1113,10 +1113,12 @@ each project this session, by project id, every version, so the step tells
 its own song from one changed by hand), `songBeatsRead` (each song's beats
 for the session, by its path and window; it survives New Project and
 Open) and `cardBeatsRunning` (beat readings asked and not answered, read
-by `cardWorld()` as `beatsRunning`). A project opened or made new has an
-id of its own (`deserializeProject` mints one: a whole-lane critic's
-reading), so `musicLaid` and the cards' records (`cardClipsHere`) start
-empty for it.)
+by `cardWorld()` as `beatsRunning`). New Project makes a new id
+(`emptyProject`, `newProjectId`), so `musicLaid` and the cards' records
+(`cardClipsHere`) start empty for it. Open keeps the file's saved id
+(`deserializeProject` mints one only for a file without one), so a project
+reopened in the same session finds this session's `musicLaid` versions and
+its card records again; another project's id finds none.)
 
 ---
 
@@ -2056,7 +2058,7 @@ placed" toasts over the Export button, the order of the checks and not
 the layout. **The census** 1255 checked (48 rows: the chips, their lists
 and titles, the refusal, every Music and Transitions step line; the two
 sync recipes sit on link cards as layout proofs). **`__forgeBestClipsCheck`**
-45 cases (cases 12 to 14 "Music: …": a song chosen and laid in one undo
+45 cases (cases 12 to 14, 12 titled "Music: …": a song chosen and laid in one undo
 step, a second card laying it again to the new end, a refused file and Off
 and back); every Clip it case waits for the transitions step, none has a
 transitions undo step, two have one music undo step.

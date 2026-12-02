@@ -619,7 +619,8 @@ before the download lines. **In the tile**, top to bottom:
   Transitions, Analyse (read on the harness page on the Mac at 1100×680,
   2026-11-30, in one state). Before Music and Transitions, at the 240 px
   column: three lines, Analyse last, four while Analyse spins (2026-11-29);
-  before Captions, with the row 216 px wide: How many 103 px, Duration
+  before Captions, at 1100×680 with the Size list unfolded, the row 216 px
+  wide: How many 103 px, Duration
   113.5 px, Size 86.4 px, Analyse 61.7 px; How many · 10 was seen only by
   eye.
 - Under the row the pointer, one line saying why Analyse is greyed:
@@ -708,7 +709,8 @@ alone: "skipped: this project has music of its own, left as it is." or,
 when you changed or locked the song on the timeline, "skipped: the song on
 the timeline has changed since it was laid, so it is left as it is.";
 failed: "could not be added: there is no room for another track.",
-"could not be added: the song could not be read." With Transitions On on
+"could not be added: the song could not be read.", "could not be added."
+With Transitions On on
 your own video and a blend to fit, the song is slid by up to a bar so its
 beat falls on the blends: "reading your song’s beat…", then "your song
 plays under the clips, softer while anyone speaks, slid so its beat falls
@@ -729,7 +731,9 @@ changes speed as it plays, so it stays a cut.", "skipped: the clip before
 is not one Clip it made, so the cut is left as it is.", "skipped: the clip
 before does not end where this one starts, so nothing is blended.",
 "skipped: this cut already has a transition, left as it is.", "skipped: a
-sound has no picture to blend." Where two clips overlap only the incoming
+sound has no picture to blend.", or failed: "could not be blended." Either
+step says "skipped: the clip is no longer on the timeline." when the clip
+has gone. Where two clips overlap only the incoming
 clip's captions show. The follow runs only when the canvas is narrower
 than the clip's picture. Captions are turned on
 only in a new project or on an empty timeline; graphics wait until no face
@@ -1868,7 +1872,7 @@ flag. Both should exist; they answer different questions.
 lane 4): with a song chosen in Best clips' row, Clip it puts it on an
 audio track named **Music** at the foot of the audio tracks (or an empty
 one already so named), marked to duck, so the song is lowered whenever
-anyone speaks in the clips above, in the preview and the export. It is
+anyone speaks in the project's clips, in the preview and the export. It is
 ordinary clips at volume 0.35 on the clip's own fader, faded in and out; a
 song shorter than the clips is repeated as further clips crossing by 1 s.
 A card of your own sound file has its track marked as speech (VO) so the

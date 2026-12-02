@@ -11786,7 +11786,7 @@ the app, not a press of Clip it, not the Surface.
   close case.
 - **The ducker's release in a short pause**: in a 0.38 s pause between
   phrases the song came back up about 6 dB (`DUCK`'s 400 ms release,
-  `render/duck.ts`, does not finish in a pause that short). After the
+  `render/duck.ts`). After the
   voice stopped the song sat 8 to 12 dB above where it was under it.
 - **The fade**: the last tenth of a second read −33 dB and below.
 - **A repeat is ordinary overlapping clips**: a 7 s song under 16.4 s at
@@ -11808,20 +11808,22 @@ the app, not a press of Clip it, not the Surface.
   kicks the fit lands 16.7 ms from a downbeat. The sync is as right as the
   helper's beat reading.
 
-**What the lane's checks hold** (the suite, on both CI runners; Windows
-ran them green at `42fd5a4`, run 46477643676; the macOS job was cancelled
-by GitHub before it started, so macOS CI did not run them at that commit;
+**What the lane's checks hold** (in the suite CI runs on both runners; at
+`42fd5a4` only Windows ran them, green, run 46477643676; the macOS job was
+cancelled by GitHub before it started, so there is no macOS CI reading;
 they passed in the suite on the development Mac):
 - `tests/integration/clipMusic.int.test.ts` renders a made-up card (a 150
   Hz tone for 4 s, then silence) under a 4 s "song" of white noise above 2
-  kHz laid by `layMusic`, and reads decoded levels through two 1500 Hz
+  kHz laid by `layMusic`. The duck and the join read through two 1500 Hz
   highpasses: the song more than 4 dB lower while the tone runs than after
   it; every 0.4 s from 4.6 s to the fade within 1.5 dB of the steady level,
-  and the join within 1 dB of either side (no gap, no doubling); the last
-  tenth more than 12 dB under the steady level, and below −60 dB under the
-  clip after the card. Its builder's finding: a narrow band of pink noise
-  under 500 Hz wandered 1.8 dB from window to window under load and failed
-  the join check; the wide band above reads within a tenth of a decibel.
+  and the join within 1 dB of either side (no gap, no doubling). The fade
+  and the silence after the card read on the whole mix: the last tenth more
+  than 12 dB under the steady level, and below −60 dB under the clip after
+  the card. A first version read a narrow band of pink noise under 500 Hz,
+  whose windows "wandered by a decibel and a half" (the test's comment; its
+  builder's report says 1.8 dB) and failed a join check under load; the
+  wide band reads within a tenth of a decibel.
 - `tests/integration/clipTransitions.int.test.ts` renders a red-then-blue
   file's two stretches joined by `joinCard`: the export as long as before
   the blend, the incoming clip's start unchanged, the centre pixel red at
