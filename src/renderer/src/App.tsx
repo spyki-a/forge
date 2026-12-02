@@ -3,6 +3,7 @@ import { Group, Panel, Separator } from 'react-resizable-panels'
 import { tinykeys } from 'tinykeys'
 import { AlertCircle, Info, Minimize2, Settings, X } from 'lucide-react'
 import { escapeLeavesFullScreen } from '@shared/fullScreen'
+import { windowButtonsRoom } from '@shared/windowButtons'
 import { projectDuration } from '@shared/timeline'
 import { AUTOSAVE_INTERVAL_MS } from '@shared/project/recovery'
 import { reframeHelperFrom } from '@shared/reframe/job'
@@ -116,7 +117,8 @@ function Header(): ReactNode {
 
   return (
     <div className="drag-region flex h-9 shrink-0 items-center justify-center border-b border-ink-800">
-      <span className="text-[11.5px] text-ink-400">
+      {/* Never wider than the room between the window's buttons and the gear: a long path is cut, not drawn under them. */}
+      <span className="max-w-[calc(100%-220px)] truncate text-[11.5px] text-ink-400">
         <span className="font-medium text-ink-200">{project.name || 'Untitled'}</span>
         {dirty && <span className="ml-1 text-accent-500">•</span>}
         {projectPath && <span className="ml-2 text-ink-600">{projectPath}</span>}
@@ -192,6 +194,9 @@ function LeftSplit(): ReactNode {
 declare const __BUILD_STAMP__: string
 /** Falls back when running outside the Vite build (tests, type-checking). */
 const BUILD_STAMP = typeof __BUILD_STAMP__ === 'string' ? __BUILD_STAMP__ : 'dev'
+
+/** Which system the window is on, for the room its own buttons need (shared/windowButtons.ts). */
+const PLATFORM = typeof navigator === 'undefined' ? '' : navigator.platform
 
 export default function App(): ReactNode {
   const setJobs = useEditor((s) => s.setJobs)
@@ -566,7 +571,12 @@ export default function App(): ReactNode {
         prompt that appeared once does not appear again at the next launch.
       */}
       {recovery && (
-        <div className="flex items-center gap-3 border-b border-accent-500/40 bg-accent-500/10 px-4 py-2 text-[12px]">
+        <div
+          data-recovery-bar
+          // On a Mac the window's own close, minimise and zoom buttons are drawn over this corner.
+          style={{ paddingLeft: Math.max(16, windowButtonsRoom(PLATFORM, fullScreen)) }}
+          className="flex items-center gap-3 border-b border-accent-500/40 bg-accent-500/10 px-4 py-2 text-[12px]"
+        >
           <span className="text-ink-200">
             Forge has unsaved work from <strong>{recovery.name}</strong>, autosaved{' '}
             {new Date(recovery.savedAt).toLocaleString()}.
