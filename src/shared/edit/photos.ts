@@ -8,8 +8,8 @@ import type { MediaAsset } from '../timeline'
  * text card even has a real PNG at its `path`. What marks every one of them
  * is `size: 0`: an imported file is measured on import, a drawn one has no
  * file to measure. The relinker skips them by it (main/imports.ts locateAsset,
- * shared/project/relink.ts), and the Director's slot list leaves them out by
- * it (shared/director/menu.ts buildSlots).
+ * shared/project/relink.ts), and the Director's pool leaves them out by it
+ * (shared/director/menu.ts poolOf, which also skips the `library` mark below).
  *
  * The photo tools did not, and a "+ Text" made the text card one of the
  * reel's photos: Beat sync counted it, the reel cut it in as a shot, and One

@@ -6,7 +6,7 @@ import { NO_BEATS_NOTE, expectedRecipe } from '@shared/director/run'
 import { buildSlots, isLeftOut, labelFor, poolOf } from '@shared/director/menu'
 import type { LlmStatus } from '@shared/director/provider'
 import { TONES } from '@shared/director/schema'
-import { framesToSeconds } from '@shared/timeline'
+import { framesToSeconds, type MediaAsset } from '@shared/timeline'
 import { useEditor } from '../store'
 import { SourceLine } from './tools/SourceLine'
 
@@ -42,6 +42,8 @@ export const RECIPE_AUTO_HINT = "Chosen for the brief and the pictures; without 
 /** The Length box's bounds, in seconds. */
 export const LENGTH_MIN = 6
 export const LENGTH_MAX = 90
+/** The Length box's tooltip: its bounds, so a 5 that becomes 6 on leaving is no surprise (written out for the census; a test ties it to LENGTH_MIN and LENGTH_MAX). */
+export const LENGTH_TITLE = 'From 6 to 90 seconds'
 
 /**
  * The Length box's text as the ad's length: empty (or not a number) is none,
@@ -61,7 +63,8 @@ export function adSecondsFrom(text: string): number | null {
 /**
  * The Length box's handlers, from its own text and the brief's length: each
  * key only changes the text; leaving the box, or Enter, holds the text to its
- * bounds and gives the brief the result. Plain props, so the box's whole
+ * bounds and gives the brief the result; Escape puts back the brief's length
+ * and gives the brief nothing, as the app's other boxes do. Plain props, so the box's whole
  * behaviour is testable without a page (tests/renderer/directorLeaveOut.test.ts).
  */
 export function lengthBoxHandlers(box: {
@@ -86,6 +89,7 @@ export function lengthBoxHandlers(box: {
     onBlur: commit,
     onKeyDown: (e) => {
       if (e.key === 'Enter') commit()
+      else if (e.key === 'Escape') box.setText(box.seconds === null ? '' : String(box.seconds))
     }
   }
 }
@@ -100,6 +104,31 @@ export const LEAVE_OUT = 'Leave out'
 export const LEAVE_OUT_TITLE = 'Leave this out of the ad. It stays in your project.'
 export const PUT_BACK = 'Put back'
 export const PUT_BACK_TITLE = 'Put this back in the ad'
+
+/**
+ * Under the list when every picture in it is left out: why Direct is greyed
+ * out (it needs one in the ad). The store's direct() says the same if it is
+ * ever asked (store.ts ALL_LEFT_OUT).
+ */
+export const ALL_LEFT_OUT_LINE = 'Everything in your list is left out of the ad. Put one back to direct.'
+
+/**
+ * One picture's switch: its words, its tooltip, and what pressing it does —
+ * leave it out while it is in, put it back while it is out. Plain props, so
+ * the button's behaviour is testable without a page; the label flips, so the
+ * button carries no pressed state as well (a screen reader would read "Put
+ * back, pressed", the opposite of what pressing it does).
+ */
+export function leaveOutSwitch(
+  asset: Pick<MediaAsset, 'id' | 'leaveOut'>,
+  setAssetLeftOut: (assetId: string, leftOut: boolean) => void
+): { label: string; props: { 'data-leave-out': string; title: string; onClick: () => void } } {
+  const out = isLeftOut(asset)
+  return {
+    label: out ? PUT_BACK : LEAVE_OUT,
+    props: { 'data-leave-out': asset.id, title: out ? PUT_BACK_TITLE : LEAVE_OUT_TITLE, onClick: () => setAssetLeftOut(asset.id, !out) }
+  }
+}
 
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
@@ -308,6 +337,7 @@ export function Director(): ReactNode {
           min={LENGTH_MIN}
           max={LENGTH_MAX}
           step={1}
+          title={LENGTH_TITLE}
           placeholder={`${defaultSeconds.toFixed(0)} s${musicSeconds !== null && musicSeconds < recipeSeconds ? ' (from the music)' : ''}`}
           {...lengthBox}
         />
@@ -348,6 +378,7 @@ export function Director(): ReactNode {
             {pool.map((asset) => {
               const out = isLeftOut(asset)
               const label = labelFor(asset.name)
+              const toggle = leaveOutSwitch(asset, setAssetLeftOut)
               return (
                 <div key={asset.id} data-director-item={asset.id} className="flex items-center gap-2">
                   <span
@@ -363,18 +394,13 @@ export function Director(): ReactNode {
                     disabled={out}
                     onChange={(e) => setSlotNote(asset.id, e.target.value)}
                   />
-                  <button
-                    data-leave-out={asset.id}
-                    aria-pressed={out}
-                    onClick={() => setAssetLeftOut(asset.id, !out)}
-                    title={out ? PUT_BACK_TITLE : LEAVE_OUT_TITLE}
-                    className={`${small} shrink-0 whitespace-nowrap`}
-                  >
-                    {out ? PUT_BACK : LEAVE_OUT}
+                  <button {...toggle.props} className={`${small} shrink-0 whitespace-nowrap`}>
+                    {toggle.label}
                   </button>
                 </div>
               )
             })}
+            {slots.length === 0 && <div className="text-[10.5px] text-ink-500">{ALL_LEFT_OUT_LINE}</div>}
           </div>
         ))}
 

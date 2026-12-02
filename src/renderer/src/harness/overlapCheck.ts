@@ -111,6 +111,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The Director's pictures, each with its "Leave out" switch, and with one left out ("Put back", the header's "3 of 4") (R2 item 3).
   { state: 'director-pool', needs: 'photo-clip', homes: ['director'] },
   { state: 'director-left-out', needs: 'director-left-out', homes: ['director'] },
+  // Every picture left out: the line saying why Direct is greyed out (R2 item 3).
+  { state: 'director-all-left-out', needs: 'director-all-left-out', homes: ['director'] },
   // The URL tile with a link: its rows, and each fold-down list unfolded.
   { state: 'url-link', needs: 'link-transcript', homes: ['url'] },
   { state: 'url-qualities', needs: 'link-qualities', homes: ['url'] },

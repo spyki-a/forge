@@ -166,6 +166,11 @@ export function setPacksInstalled(value: boolean): void {
 export function assetsRoot(): string {
   if (process.env.FORGE_ASSETS_DIR) return process.env.FORGE_ASSETS_DIR
   if (packsInstalled) return join(app.getPath('userData'), 'assets')
+  return bundledAssetsRoot()
+}
+
+/** The library that ships with the app: in its resources when packaged, the repo's `assets/` in development. */
+export function bundledAssetsRoot(): string {
   return app.isPackaged
     ? join(process.resourcesPath, 'assets')
     : join(app.getAppPath(), 'assets')

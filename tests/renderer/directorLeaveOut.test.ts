@@ -31,15 +31,18 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 
 const { ALL_LEFT_OUT, useEditor } = await import('../../src/renderer/src/store')
 const {
+  ALL_LEFT_OUT_LINE,
   Director,
   LEAVE_OUT,
   LEAVE_OUT_TITLE,
   LENGTH_MAX,
   LENGTH_MIN,
+  LENGTH_TITLE,
   PUT_BACK,
   PUT_BACK_TITLE,
   adSecondsFrom,
   inTheAdLine,
+  leaveOutSwitch,
   lengthBoxHandlers
 } = await import('../../src/renderer/src/components/Director')
 const { serializeProject, deserializeProject } = await import('@shared/project')
@@ -189,8 +192,43 @@ describe('the panel (R2 item 3)', () => {
     expect(lines(markup).filter((l) => l === PUT_BACK)).toHaveLength(1)
     expect(lines(markup).filter((l) => l === LEAVE_OUT)).toHaveLength(2)
     expect(count(markup, `title="${PUT_BACK_TITLE}"`)).toBe(1)
-    expect(markup).toMatch(/data-leave-out="b"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-leave-out="b"/)
+    // b's own button is the one that reads Put back.
+    expect(markup).toMatch(/data-leave-out="b"[^>]*>Put back</)
+    // The label says the state; a pressed state as well would read "Put back, pressed".
+    expect(markup).not.toContain('aria-pressed')
     expect(lines(markup)).toContain('2 of 3 in the ad')
+    expect(lines(markup)).not.toContain(ALL_LEFT_OUT_LINE)
+  })
+
+  it('with everything left out, the list says why Direct is greyed out', () => {
+    for (const id of ['a', 'b', 'c']) useEditor.getState().setAssetLeftOut(id, true)
+    const markup = html()
+    expect(lines(markup).filter((l) => l === ALL_LEFT_OUT_LINE)).toHaveLength(1)
+    expect(lines(markup)).toContain('0 of 3 in the ad')
+    expect(ALL_LEFT_OUT_LINE).not.toMatch(/\b(slot|grid|fallback|null|undefined)\b/i)
+    expect(ALL_LEFT_OUT).not.toMatch(/\bpicture\b/i)
+  })
+
+  it('pressing the switch leaves the picture out, and pressing it again puts it back', () => {
+    const asset = (): MediaAsset => useEditor.getState().project.assets.find((x) => x.id === 'b')!
+    const press = (): void => leaveOutSwitch(asset(), useEditor.getState().setAssetLeftOut).props.onClick()
+    expect(leaveOutSwitch(asset(), () => undefined).label).toBe(LEAVE_OUT)
+    press()
+    expect(asset().leaveOut).toBe(true)
+    expect(leaveOutSwitch(asset(), () => undefined)).toMatchObject({ label: PUT_BACK, props: { title: PUT_BACK_TITLE, 'data-leave-out': 'b' } })
+    press()
+    expect('leaveOut' in asset()).toBe(false)
+    expect(leaveOutSwitch(asset(), () => undefined)).toMatchObject({ label: LEAVE_OUT, props: { title: LEAVE_OUT_TITLE } })
+  })
+
+  it('the panel’s switch is wired to leaveOutSwitch alone: no click handler of its own', () => {
+    const source = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Director.tsx'), 'utf8')
+    const buttons = [...source.matchAll(/<button \{\.\.\.toggle\.props\}([^>]*)>\s*\{toggle\.label\}\s*<\/button>/g)]
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0][1]).not.toMatch(/on[A-Z]\w*=|title=|data-leave-out=/)
+    expect([...source.matchAll(/leaveOutSwitch\(asset, setAssetLeftOut\)/g)]).toHaveLength(1)
+    // The store's switch is called in one place, leaveOutSwitch's own onClick, with the opposite of the state.
+    expect([...source.matchAll(/setAssetLeftOut\(/g)].map((m) => source.slice(m.index, m.index + 31))).toEqual(['setAssetLeftOut(asset.id, !out)'])
   })
 
   it('the header never says "slot"', () => {
@@ -248,6 +286,43 @@ describe('the Length box clamps when left, never on a key (R2 item 1)', () => {
     high.type('200')
     high.handlers().onBlur()
     expect([high.state.seconds, high.state.text, high.state.writes]).toEqual([LENGTH_MAX, String(LENGTH_MAX), []])
+  })
+
+  it('Escape puts back the brief’s length and writes nothing; leaving then writes nothing either', () => {
+    const b = box(20)
+    b.type('3')
+    b.handlers().onKeyDown({ key: 'Escape' })
+    expect(b.handlers().value).toBe('20')
+    expect(b.state.writes).toEqual([])
+    b.handlers().onBlur()
+    expect([b.state.seconds, b.state.writes]).toEqual([20, []])
+  })
+
+  it('the panel holds the box’s text itself, starts it and re-syncs it from the brief, and only these handlers write the brief’s length', () => {
+    const source = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Director.tsx'), 'utf8')
+    const calls = [...source.matchAll(/= lengthBoxHandlers\(\{([\s\S]*?)\n {2}\}\)/g)]
+    expect(calls).toHaveLength(1)
+    const props = calls[0][1].split('\n').map((l) => l.trim()).filter(Boolean)
+    // Each key reaches only the box's own text; the brief is written by setSeconds, which the handlers call on leave or Enter.
+    expect(props).toEqual([
+      'text: lengthText,',
+      'setText: setLengthText,',
+      'seconds: brief.seconds,',
+      'setSeconds: (seconds) => setBrief({ seconds })'
+    ])
+    expect([...source.matchAll(/setBrief\(\{ seconds/g)]).toHaveLength(1)
+    const fromBrief = "brief.seconds === null ? '' : String(brief.seconds)"
+    expect(source).toContain(`useState(${fromBrief})`)
+    expect(source).toMatch(new RegExp(`useEffect\\(\\(\\) => \\{\\s*setLengthText\\(${fromBrief.replace(/[.?()]/g, '\\$&')}\\)\\s*\\}, \\[brief\\.seconds\\]\\)`))
+    // setLengthText is called nowhere else: the declaration, the re-sync and the handlers' setText.
+    expect([...source.matchAll(/setLengthText/g)]).toHaveLength(3)
+  })
+
+  it('the box’s tooltip gives its bounds', () => {
+    expect(LENGTH_TITLE).toBe(`From ${LENGTH_MIN} to ${LENGTH_MAX} seconds`)
+    const source = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Director.tsx'), 'utf8')
+    const field = [...source.matchAll(/<Field label="Length">([\s\S]*?)<\/Field>/g)][0][1]
+    expect([...field.matchAll(/title=\{LENGTH_TITLE\}/g)]).toHaveLength(1)
   })
 
   it('emptied, it is the recipe’s own length again', () => {

@@ -79,7 +79,7 @@ import {
   ollamaModels,
   setDirectorSettings
 } from './director'
-import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot } from './assets/scan'
+import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot, bundledAssetsRoot } from './assets/scan'
 import { installPack, listPacks, refreshPacksInstalled, removePack } from './assets/packs'
 import { preparePlaceableFile, placeableName } from './assets/place'
 import { markLibraryAssets } from './assets/libraryMark'
@@ -134,11 +134,13 @@ function chosenSpeechModel(): SpeechModelName {
  * The app's own folders, where only what it brought lives: the asset library
  * in use, the installed packs, the SVG rasters (assets/place.ts) and the
  * rendered stills (titles.ts). markLibraryAssets reads an older project's
- * files against them.
+ * files against them. The library that ships with the app is one whatever
+ * assetsRoot() now answers: once packs are installed that is userData/assets,
+ * and a sticker placed from the shipped library before then is still the app's.
  */
 function libraryRoots(): string[] {
   const userData = app.getPath('userData')
-  return [assetsRoot(), join(userData, 'assets'), join(userData, 'raster'), join(userData, 'titles')]
+  return [assetsRoot(), bundledAssetsRoot(), join(userData, 'assets'), join(userData, 'raster'), join(userData, 'titles')]
 }
 
 /** Abort every link read, for a quit: yt-dlp runs detached and would outlive the app. */

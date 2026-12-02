@@ -1083,7 +1083,7 @@ export function graphicsRunNote(placed: number, waiting: number, notes: number):
 }
 
 /** Direct's notice when the pictures are all left out of the ad (docs/BETA.md R2 item 3): a toast, not rowed. */
-export const ALL_LEFT_OUT = 'Every picture is left out of the ad. Put one back in the Director’s list first.'
+export const ALL_LEFT_OUT = 'Everything in the Director’s list is left out of the ad. Put one back first.'
 
 /** Direct's button while it asks again because the first answer ran out of room (askStructured's 'no-room' retry). */
 export const DIRECT_STAGE_MORE_ROOM = 'asking again with more room'

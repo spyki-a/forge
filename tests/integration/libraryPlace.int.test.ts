@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -18,13 +18,15 @@ import { FFMPEG, run } from './output'
 
 const electron = vi.hoisted(() => ({
   userData: '',
+  /** The app's own folder; userData unless a test sets another (the shipped library is <app path>/assets). */
+  appPath: '',
   handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>()
 }))
 
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
-    getAppPath: () => electron.userData,
+    getAppPath: () => electron.appPath || electron.userData,
     getPath: (name: string) => (name === 'userData' ? electron.userData : join(electron.userData, name)),
     getVersion: () => '0.1.0',
     addRecentDocument: () => undefined
@@ -46,7 +48,12 @@ beforeEach(() => {
   vi.resetModules()
   electron.handlers.clear()
   electron.userData = mkdtempSync(join(tmpdir(), 'forge-library-ipc-'))
+  electron.appPath = ''
   scratch.push(electron.userData)
+})
+
+afterEach(() => {
+  delete process.env.FORGE_ASSETS_DIR
 })
 
 afterAll(() => {
@@ -95,5 +102,43 @@ describe("main's 'project:open'", () => {
     const opened = (await (await handler('project:open'))(file)) as { project: { assets: MediaAsset[] } }
     const library = Object.fromEntries(opened.project.assets.map((a) => [a.id, a.library === true]))
     expect(library).toEqual({ own: false, raster: true, title: true })
+  }, 30_000)
+})
+
+const still = (id: string, path: string): MediaAsset => ({
+  id, path, name: basename(path), kind: 'image', durationFrames: 90, width: 32, height: 32, fps: null, hasVideo: true, hasAudio: false, size: 100
+})
+
+describe("main's 'project:recover'", () => {
+  it('marks an older autosave’s files in the app’s folders, and not the person’s', async () => {
+    const own = join(electron.userData, 'Weddings', 'Bride.png')
+    const raster = join(electron.userData, 'raster', '4567cdef.png')
+    for (const file of [own, raster]) await png(file, 'green')
+    const file = join(electron.userData, 'autosave', 'autosave.json')
+    mkdirSync(join(file, '..'), { recursive: true })
+    writeFileSync(
+      file,
+      JSON.stringify({ ...serializeProject({ ...emptyProject(), assets: [still('own', own), still('raster', raster)] }), autosave: { projectPath: null } })
+    )
+    const recovered = (await (await handler('project:recover'))(file)) as { project: { assets: MediaAsset[] } }
+    const library = Object.fromEntries(recovered.project.assets.map((a) => [a.id, a.library === true]))
+    expect(library).toEqual({ own: false, raster: true })
+  }, 30_000)
+})
+
+describe('the shipped library is the app’s whatever library is in use', () => {
+  it('a sticker placed from the shipped library is marked on open after the library in use moved', async () => {
+    // The shipped library at <app path>/assets; the one in use somewhere else (as installed packs make it).
+    electron.appPath = mkdtempSync(join(tmpdir(), 'forge-library-app-'))
+    scratch.push(electron.appPath)
+    process.env.FORGE_ASSETS_DIR = join(electron.userData, 'elsewhere')
+    const shipped = join(electron.appPath, 'assets', 'stickers', 'dot.png')
+    const own = join(electron.userData, 'Weddings', 'Groom.png')
+    for (const f of [shipped, own]) await png(f, 'red')
+    const file = join(electron.userData, 'old.forge')
+    writeFileSync(file, JSON.stringify(serializeProject({ ...emptyProject(), assets: [still('shipped', shipped), still('own', own)] })))
+    const opened = (await (await handler('project:open'))(file)) as { project: { assets: MediaAsset[] } }
+    const library = Object.fromEntries(opened.project.assets.map((a) => [a.id, a.library === true]))
+    expect(library).toEqual({ shipped: true, own: false })
   }, 30_000)
 })

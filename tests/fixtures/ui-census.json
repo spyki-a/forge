@@ -9477,7 +9477,7 @@
     "note": "Step 12: the store’s fallback, said (store.ts buildStrips): the playhead past every clip, so the longest shot."
   },
   {
-    "label": "your pictures below, in order, but any left out",
+    "label": "your pictures below, in order, less any left out",
     "match": "text",
     "home": "director",
     "needs": "none",
@@ -12512,5 +12512,25 @@
     "line": 95,
     "newHome": "Shelf tile Director — its header",
     "note": "docs/BETA.md R2 item 3 (Director.tsx inTheAdLine): the header's count of the pictures in the ad, \"0 in the ad\" on the empty project, \"3 of 4 in the ad\" with one left out. It was \"N slots\", and \"slot\" is not a word for the screen."
+  },
+  {
+    "label": "From 6 to 90 seconds",
+    "match": "title",
+    "home": "director",
+    "needs": "director-more",
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 46,
+    "newHome": "Shelf tile Director — the Length box under More",
+    "note": "docs/BETA.md R2 item 1 (Director.tsx LENGTH_TITLE): the Length box's bounds, since it holds what is typed to them only when it is left."
+  },
+  {
+    "label": "Everything in your list is left out of the ad. Put one back to direct.",
+    "match": "text",
+    "home": "director",
+    "needs": "director-all-left-out",
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 113,
+    "newHome": "Shelf tile Director — under “Your pictures, in order”",
+    "note": "docs/BETA.md R2 item 3 (ALL_LEFT_OUT_LINE): every picture left out, so Direct is greyed out; this says why. In no base, so the state adds 1."
   }
 ]

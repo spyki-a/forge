@@ -90,7 +90,8 @@ describe('what it stands up', () => {
       ['director-copy-notes', ['director']],
       // Beta day one, piece 2 (R2 item 3): the Director's pictures with their switches, and one left out.
       ['photo-clip', ['director']],
-      ['director-left-out', ['director']]
+      ['director-left-out', ['director']],
+      ['director-all-left-out', ['director']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)
     // The left column at its limit, with the URL tile and with the dock: only window size was varied before.
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')

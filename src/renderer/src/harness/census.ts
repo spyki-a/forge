@@ -2961,6 +2961,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return { ids: { P } }
   },
   /*
+   * Every picture in the Director's list left out (the census's three photos
+   * and its video): the line under the list says why Direct is greyed out.
+   */
+  'director-all-left-out': async (env) => {
+    const { m, P } = await photoClip(env)
+    for (const asset of [...m.photos, m.video]) editor().setAssetLeftOut(asset.id, true)
+    return { ids: { P } }
+  },
+  /*
    * Best clips' length list unfolded (the clip maker's layout, piece 2): the
    * four lengths under "Duration", opened through the store as its button
    * opens it. Folded, only the chosen one is on screen, on the button.
