@@ -156,6 +156,13 @@ describe('without a model, the brief’s words come before the tone', () => {
     expect(recipeForTone('energetic', { briefText: 'perfume launch', peopleInSet: false }).id).toBe('product-reveal')
   })
 
+  it('a colour is not a product: "cream and gold", "bottle green" with a collection are fashion', () => {
+    expect(recipeForTone('energetic', { briefText: 'cream and gold lehenga collection', peopleInSet: false }).id).toBe('fashion')
+    expect(recipeForTone('energetic', { briefText: 'bottle green saree collection', peopleInSet: false }).id).toBe('fashion')
+    // Both kinds of word in one brief: the product list is read first, by design.
+    expect(recipeForTone('energetic', { briefText: 'serum launch, autumn collection', peopleInSet: false }).id).toBe('product-reveal')
+  })
+
   it('whole words: "productive" and "launcher" are not a product', () => {
     expect(recipeForTone('energetic', { briefText: 'a productive launcher', peopleInSet: false }).id).toBe('energy')
   })

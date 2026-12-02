@@ -170,9 +170,11 @@ export function looksLikeWedding(text: string): boolean {
 /**
  * Words that say a brief is a product's launch or a fashion piece, matched
  * whole, case ignored. Latin only: the brief's product is typed, and a
- * product word in another script falls to the tone, as before.
+ * product word in another script falls to the tone, as before. No colour
+ * word in the product list: "cream and gold", "bottle green" describe a
+ * lehenga or a saree in this niche, not a product.
  */
-const PRODUCT_WORDS = /\b(product|products|launch|launching|serum|cream|lotion|skincare|bottle|gadget|device)\b/i
+const PRODUCT_WORDS = /\b(product|products|launch|launching|serum|lotion|skincare|gadget|device)\b/i
 const FASHION_WORDS = /\b(fashion|perfume|fragrance|collection|lookbook|outfit|outfits|apparel|couture|runway)\b/i
 
 /**

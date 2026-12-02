@@ -154,7 +154,7 @@ export function menuFor(
  * cut on (docs/BETA.md R1): the AI helper is not installed, failed, or found
  * none. The ad still lands, cut at the recipe's own tempo (`rhythmGrid`).
  */
-export const NO_BEATS_NOTE = "The song's beats could not be read, so the cuts follow the recipe's own tempo."
+export const NO_BEATS_NOTE = "No beats to cut on were found in the song, so the cuts follow the recipe's own tempo."
 
 /**
  * The beats an ad is cut on, asked once — never an error. Without music there

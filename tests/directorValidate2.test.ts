@@ -117,6 +117,21 @@ describe('the brand kept as written', () => {
     expect(v.plan.shots[1].headline).toBe('Aura')
   })
 
+  it('a hook with no letter at all — a price, a year, a percentage, an emoji — is not another script: it stays', () => {
+    // Each of these has no Latin letter, so a rule that asked only that would drop it.
+    for (const hook of ['₹499', '2026', '50%', '🔥🔥']) {
+      expect(LATIN.test(hook), hook).toBe(false)
+      const v = ok(validateSpine2(three(hook), menu(), { brief }))
+      expect(v.plan.shots[0].headline, hook).toBe(hook)
+      expect(messages(v), hook).not.toContain(BRAND_SCRIPT_NOTE)
+    }
+  })
+
+  it('the borrowed lines in another script are letters: the rule sees them', () => {
+    expect(/\p{L}/u.test(TELUGU)).toBe(true)
+    expect(/\p{L}/u.test(HINDI)).toBe(true)
+  })
+
   it('a hook with no line is not a problem', () => {
     const v = ok(validateSpine2(three(''), menu(), { brief }))
     expect(messages(v)).not.toContain(BRAND_SCRIPT_NOTE)
@@ -228,6 +243,60 @@ describe('a call to action too long for its card', () => {
     const c = composeAd(v.plan, v.recipe, menu(), grid(), { cta: 'shop now!' })
     expect(c.plan.shots.find((s) => s.role === 'cta')!.headline).toBe('')
     expect(messages(c)).not.toContain(CTA_REPLACED_NOTE)
+  })
+
+  it('the fit is the card’s own capacity, inclusive: exactly that many is shown, one more is dropped', () => {
+    const v = ok(validateSpine2(withCta(LONG), menu()))
+    const probe = composeAd(v.plan, v.recipe, menu(), grid(), { cta: 'Shop now' })
+    const i = probe.plan.shots.findIndex((s) => s.role === 'cta')
+    const card = probe.layout.cards.find((c) => c.shot === i)!
+    const capacity = headlineCapacity((card.endFrame - card.startFrame) / fps)
+    // The worked numbers: a card under the ceiling, so the 41 above is over it and a line of `capacity` is not.
+    expect(capacity).toBeGreaterThanOrEqual(19)
+    expect(capacity).toBeLessThan(41)
+    const exact = 'a'.repeat(capacity)
+    const at = composeAd(v.plan, v.recipe, menu(), grid(), { cta: exact })
+    expect(at.plan.shots[i].headline).toBe(exact)
+    expect(cardOf(at, i)).toBe(true)
+    const over = composeAd(v.plan, v.recipe, menu(), grid(), { cta: `${exact}a` })
+    expect(over.plan.shots[i].headline).toBe('')
+    expect(cardOf(over, i)).toBe(false)
+  })
+
+  it('a call to action in a wide script is counted as the eye counts it, by letters with their marks', () => {
+    // The borrowed Hindi line has vowel signs: fewer graphemes than code points.
+    expect(graphemes(HINDI)).toBeLessThan(Array.from(HINDI).length)
+    const v = ok(validateSpine2(withCta(LONG), menu()))
+    const c = composeAd(v.plan, v.recipe, menu(), grid(), { cta: HINDI })
+    const i = c.plan.shots.findIndex((s) => s.role === 'cta')
+    expect(c.plan.shots[i].headline).toBe(HINDI)
+    expect(cardOf(c, i)).toBe(true)
+  })
+
+  it('a line that shows nowhere — too long for its own card — does not stand in the way', () => {
+    // Its key is the brief's call to action, but its card is dropped, so the words are not on screen. It comes
+    // AFTER the call to action, so its own line is still there when the call to action's card is weighed.
+    const shout = `Shop now${'!'.repeat(40)}`
+    expect(headlineKey(shout)).toBe(headlineKey('Shop now'))
+    const v = ok(validateSpine2(plan([shot('slot_01', { role: 'hook', headline: 'Aura' }), shot('slot_02', { role: 'cta', headline: LONG }), shot('slot_03', { role: 'story', headline: shout })]), menu()))
+    const c = composeAd(v.plan, v.recipe, menu(), grid(), { cta: 'Shop now' })
+    const i = c.plan.shots.findIndex((s) => s.role === 'cta')
+    const later = c.plan.shots.findIndex((s) => s.slot === 'slot_03')
+    // The order this case needs, as laid out: the call to action first.
+    expect(later).toBeGreaterThan(i)
+    expect(c.plan.shots[later].headline).toBe('')
+    expect(c.plan.shots[i].headline).toBe('Shop now')
+    expect(cardOf(c, i)).toBe(true)
+  })
+
+  it('two long calls to action: the brief’s line is shown once, not twice', () => {
+    const v = ok(validateSpine2(plan([shot('slot_01', { role: 'hook', headline: 'Aura' }), shot('slot_02', { role: 'cta', headline: LONG }), shot('slot_03', { role: 'cta', headline: LONG.replace('Order', 'Buy') })]), menu()))
+    const c = composeAd(v.plan, v.recipe, menu(), grid(), { cta: 'Shop now' })
+    const ctas = c.plan.shots.map((s, i) => ({ s, i })).filter(({ s }) => s.role === 'cta')
+    // Both cards were in the layout: else this case tests nothing.
+    expect(ctas.filter(({ i }) => c.layout.cards.some((card) => card.shot === i) || c.plan.shots[i].headline === '').length).toBe(2)
+    expect(ctas.filter(({ s }) => s.headline === 'Shop now')).toHaveLength(1)
+    expect(count(messages(c), CTA_REPLACED_NOTE)).toBe(1)
   })
 
   it('does not reach back into the plan it was given', () => {

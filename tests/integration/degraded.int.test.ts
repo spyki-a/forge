@@ -168,6 +168,19 @@ describe('no AI helper, no model: the ad still lands', () => {
     for (let i = 1; i < seen.length; i++) {
       expect(seen[i].some((v, k) => Math.abs(v - seen[i - 1][k]) > 60), `a cut between shot ${i} and shot ${i + 1}`).toBe(true)
     }
+    // And the FILE cuts where the layout says: two frames before each boundary is the shot before, two after is the shot after.
+    for (let i = 1; i < shots.length; i++) {
+      const b = shots[i].startFrame
+      const before = await pixelAt(file, at(b - 2), PHOTO.x, PHOTO.y, canvas)
+      const after = await pixelAt(file, at(b + 2), PHOTO.x, PHOTO.y, canvas)
+      const wantBefore = colourOf.get(spine[i - 1].assetId)!
+      const wantAfter = colourOf.get(spine[i].assetId)!
+      lines.push(`- the cut at frame ${b}: rgb(${before.join(', ')}) two frames before, rgb(${after.join(', ')}) two after`)
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(before[k] - wantBefore[k]), `before the cut at frame ${b}, channel ${k}`).toBeLessThan(14)
+        expect(Math.abs(after[k] - wantAfter[k]), `after the cut at frame ${b}, channel ${k}`).toBeLessThan(14)
+      }
+    }
     await writeNote(dir, lines)
   }, 300_000)
 })

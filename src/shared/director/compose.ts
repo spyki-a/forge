@@ -99,6 +99,15 @@ export function composeAd(
   const shots = plan.shots.filter((s) => kept.has(s.slot)).map((s) => ({ ...s }))
 
   // Headlines: readable in the time the card is on screen, or not there.
+  const fits = (card: (typeof timed.cards)[number]): boolean =>
+    graphemes(shots[card.shot].headline) <= headlineCapacity((card.endFrame - card.startFrame) / grid.fps)
+  /*
+   * The lines that will be on screen as they stand: a card the layout kept,
+   * whose line fits it. A line whose card the recipe's card count dropped, or
+   * that is too long for its own card, shows nowhere, so it cannot stand in
+   * the way of the brief's call to action below.
+   */
+  const onScreen = new Set(timed.cards.filter(fits).map((card) => card.shot))
   const cards = timed.cards.filter((card) => {
     // The kept shots and the layout's shots are the same list, in the same order.
     const shot = shots[card.shot]
@@ -113,10 +122,12 @@ export function composeAd(
      * keeps its time: rhythm sized it for the longer line.
      */
     const cta = extras.cta?.trim() ?? ''
-    const others = new Set(shots.filter((s) => s !== shot && s.headline).map((s) => headlineKey(s.headline)))
+    const others = new Set(shots.filter((s, i) => s !== shot && s.headline && onScreen.has(i)).map((s) => headlineKey(s.headline)))
     if (shot.role === 'cta' && cta && cta !== shot.headline && graphemes(cta) <= capacity && !others.has(headlineKey(cta))) {
       shot.headline = cta
       shot.punch_word = ''
+      // Now on screen: a second long call to action does not say it again.
+      onScreen.add(card.shot)
       problems.push({ path: '$', message: CTA_REPLACED_NOTE })
       return true
     }

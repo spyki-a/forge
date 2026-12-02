@@ -34,7 +34,7 @@ export type Spine2Verdict = Validated2 | { rejected: string; problems: Problem[]
  * they are: no shot's name, no path (store.ts `describeProblem` shows a
  * problem at '$' by its message alone).
  */
-export const BRAND_SCRIPT_NOTE = 'The opening line spelled the product in another script, so the ad opens without it.'
+export const BRAND_SCRIPT_NOTE = 'The opening line did not keep the name as you typed it, so the ad opens without it.'
 export const REPEATED_HEADLINE_NOTE = 'A line was the same as an earlier one, so it shows once.'
 
 /**
@@ -53,6 +53,7 @@ export function headlineKey(text: string): string {
 }
 
 const LATIN = /\p{Script=Latin}/u
+const LETTER = /\p{L}/u
 
 const clip = (text: string, max: number): string =>
   Array.from(text).length <= max ? text : `${Array.from(text).slice(0, max - 1).join('')}…`
@@ -191,12 +192,14 @@ export function validateSpine2(
    * in Latin letters and a hook with none means it was spelled in another
    * script, or left out — either way not the brand as the person wrote it.
    * Only the hook: a later line need not name the product, and nothing here
-   * can tell a transliterated brand from any other word.
+   * can tell a transliterated brand from any other word. A hook with no
+   * letter at all — a price, a year, a percentage, an emoji — is not written
+   * in another script, so it stays.
    */
   const product = options.brief?.product.trim() ?? ''
   if (product && LATIN.test(product)) {
     const hook = shots.find((s) => s.role === 'hook') ?? shots[0]
-    if (hook && hook.headline && !LATIN.test(hook.headline)) {
+    if (hook && LETTER.test(hook.headline) && !LATIN.test(hook.headline)) {
       hook.headline = ''
       hook.punch_word = ''
       problems.push({ path: '$', message: BRAND_SCRIPT_NOTE })

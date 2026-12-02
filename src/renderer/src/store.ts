@@ -1089,13 +1089,20 @@ export const DIRECT_STAGE_MORE_ROOM = 'asking again with more room'
  * Grid split's and Strip flashes' toast, after the count, when their song is on the timeline but gave no beats
  * (docs/BETA.md R1): they are built anyway, on their own even pace, as with no song at all.
  */
-export const TILE_BEATS_UNREAD = "the song's beats could not be read, so they keep an even pace"
+export const TILE_BEATS_UNREAD = "no beats to land on were found in the song, so they keep an even pace"
 
 /**
  * Beat sync's and One photo's toast when the song's beats could not be read (docs/BETA.md R1). These two cut on
- * nothing but the beats, so nothing is built; never the error's own text, which can name a folder.
+ * nothing but the beats, so nothing is built; never the error's own text, which can name a folder. Which of the
+ * two lines is by the AI helper's status (`reelBeatsLine`): "install it" only when it is not installed.
  */
-export const REEL_BEATS_UNREAD = "The song's beats could not be read, and this tool cuts on them. Install the AI helper in Settings, or try another song."
+export const REEL_BEATS_NO_HELPER = "This tool cuts on the song's beats, and reading them needs the AI helper. Install it in Settings, then try again."
+export const REEL_BEATS_UNREAD = "The song's beats could not be read, and this tool cuts on them. Try another song, or see the AI helper in Settings."
+
+/** The reel's line for an unread song: the install line only when the helper is not installed. */
+export function reelBeatsLine(status: SidecarStatus | null): string {
+  return status?.state === 'absent' ? REEL_BEATS_NO_HELPER : REEL_BEATS_UNREAD
+}
 
 /**
  * A tool's song, read for its beats: the analysis, or null when the ask failed (no AI helper, a helper that
@@ -4591,7 +4598,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const analysis = await readBeats(musicAsset.path, { startMs, endMs })
       if (get().reelCancelled) return
       if (!analysis) {
-        notify(REEL_BEATS_UNREAD, 'info')
+        notify(reelBeatsLine(get().helperStatus), 'info')
         return
       }
 
@@ -4794,7 +4801,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
       const analysis = await readBeats(musicAsset.path, { startMs, endMs })
       if (!analysis) {
-        notify(REEL_BEATS_UNREAD, 'info')
+        notify(reelBeatsLine(get().helperStatus), 'info')
         return
       }
 

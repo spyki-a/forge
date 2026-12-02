@@ -4,7 +4,8 @@ import { GRID_RULE } from '@shared/automation/grid'
 import { ONE_PHOTO_RULE } from '@shared/automation/onePhoto'
 import { REEL_RULE } from '@shared/automation/reel'
 import { STRIP_RULE } from '@shared/automation/strips'
-import { REEL_BEATS_UNREAD, TILE_BEATS_UNREAD, useEditor } from '../../src/renderer/src/store'
+import type { SidecarStatus } from '@shared/sidecar/status'
+import { REEL_BEATS_NO_HELPER, REEL_BEATS_UNREAD, TILE_BEATS_UNREAD, reelBeatsLine, useEditor } from '../../src/renderer/src/store'
 
 /**
  * The tools that ask a song for its beats, when the ask fails (docs/BETA.md
@@ -132,9 +133,65 @@ describe('a song whose beats cannot be read', () => {
   })
 })
 
+describe('the reel’s line says install only when the AI helper is not installed', () => {
+  // Built as main sends them; only the state is read.
+  const absent = { state: 'absent', offer: {} } as unknown as SidecarStatus
+  const failed = { state: 'failed', error: 'x' } as unknown as SidecarStatus
+  const ready = { state: 'ready', hello: { capabilities: [] } } as unknown as SidecarStatus
+
+  it('by the status: absent says install; installed, failed or not yet known does not', () => {
+    expect(reelBeatsLine(absent)).toBe(REEL_BEATS_NO_HELPER)
+    expect(reelBeatsLine(failed)).toBe(REEL_BEATS_UNREAD)
+    expect(reelBeatsLine(ready)).toBe(REEL_BEATS_UNREAD)
+    expect(reelBeatsLine(null)).toBe(REEL_BEATS_UNREAD)
+    expect(REEL_BEATS_UNREAD).not.toMatch(/install/i)
+    expect(REEL_BEATS_NO_HELPER).toMatch(/Install it in Settings/)
+  })
+
+  it('Beat sync and One photo with no helper installed: the install line', async () => {
+    useEditor.setState({ helperStatus: absent })
+    try {
+      await useEditor.getState().buildReel()
+      expect(notices().map((n) => n.text)).toContain(REEL_BEATS_NO_HELPER)
+      useEditor.setState({ notices: [] })
+      await useEditor.getState().buildOnePhotoReel()
+      expect(notices().map((n) => n.text)).toContain(REEL_BEATS_NO_HELPER)
+    } finally {
+      useEditor.setState({ helperStatus: null })
+    }
+  })
+
+  it('a helper that is installed but read nothing: not told to install it', async () => {
+    useEditor.setState({ helperStatus: failed })
+    try {
+      await useEditor.getState().buildReel()
+      expect(notices().map((n) => n.text)).toContain(REEL_BEATS_UNREAD)
+      expect(notices().map((n) => n.text)).not.toContain(REEL_BEATS_NO_HELPER)
+    } finally {
+      useEditor.setState({ helperStatus: null })
+    }
+  })
+})
+
+describe('only the beats are caught: a later step that fails still says so', () => {
+  it('One photo with beats read and a bake that breaks: the failure is shown, not the beats line', async () => {
+    const beatMs = 500
+    const beats = Array.from({ length: 60 }, (_, i) => i * beatMs)
+    ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async () => ({
+      bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 2), drops: [], buildups: [], sections: [], durationMs: 30_000
+    })
+    useEditor.setState({ bakeParallax: async () => { throw new Error('the bake broke') } })
+    await useEditor.getState().buildOnePhotoReel()
+    const shown = notices()
+    expect(shown.some((n) => n.text.includes('the bake broke') && n.tone === 'error'), JSON.stringify(shown)).toBe(true)
+    expect(shown.map((n) => n.text)).not.toContain(REEL_BEATS_UNREAD)
+    expect(shown.map((n) => n.text)).not.toContain(REEL_BEATS_NO_HELPER)
+  })
+})
+
 describe('the on-screen words', () => {
   it('say none of what a person should not have to read', () => {
-    for (const text of [REEL_BEATS_UNREAD, TILE_BEATS_UNREAD]) {
+    for (const text of [REEL_BEATS_UNREAD, REEL_BEATS_NO_HELPER, TILE_BEATS_UNREAD]) {
       expect(text).not.toMatch(/sidecar|grid|IPC|invoke|exit code|null|undefined|JSON|slot|fallback/i)
     }
   })

@@ -423,7 +423,7 @@
     "note": "Changed for docs/BETA.md R2 item 4 (Director.tsx RECIPE_AUTO_HINT): without a model the recipe follows the brief's words (a wedding, a product, fashion) before the tone; it was \"…without a model, by the tone.\""
   },
   {
-    "label": "The song's beats could not be read, so the cuts follow the recipe's own tempo.",
+    "label": "No beats to cut on were found in the song, so the cuts follow the recipe's own tempo.",
     "match": "text",
     "home": "director",
     "needs": "director-no-beats",
@@ -433,7 +433,7 @@
     "note": "docs/BETA.md R1 (NO_BEATS_NOTE): an ad landed with no beats to cut on (no AI helper, or a song with none), on its own line under the result; the folded notes leave it out, so the state adds exactly 1."
   },
   {
-    "label": "The opening line spelled the product in another script, so the ad opens without it.",
+    "label": "The opening line did not keep the name as you typed it, so the ad opens without it.",
     "match": "text",
     "home": "director",
     "needs": "director-copy-notes",
