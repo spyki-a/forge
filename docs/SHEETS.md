@@ -493,7 +493,10 @@ random-every-N, opacity. The looks are finished; how captions decide things for
 themselves is not. *(Smart placement was here and is built, thirds only —
 sheet 13, 2026-10-16.)* (2026-11-27: sheet 30's caption sets, Smart 2,
 Smart 3 and Custom, are lane 3 of the clip maker section, `docs/CLIPS.md`
-§10a; not built.)
+§10a; not built.) (2026-11-29: built in lane 3, `docs/CLIPS.md` §10a:
+Smart 2 / Smart 3, caption looks in turn every 5 lines; random order and
+another count not built, §10a lane 3 Left open 9, `docs/CLIPS.md`
+§16.129.)
 
 **Small finishing.** The inert font tiles. Transcript-to-text-card conversion.
 *(Copy, paste, duplicate and multi-select on the timeline were here and are
@@ -1167,7 +1170,8 @@ are `docs/CLIPS.md` §16.120-128. Next: your try of `docs/CLIPS.md`
 §10a's lane 2 list (the Mac first, then the Surface); then lanes 3 to 5
 (captions, music and transitions, save as my recipe), about 5.5 days by
 the session's estimates, each start on your word, then `docs/BETA.md`'s R
-list.
+list. (2026-12-01: lanes 3 and 4 built, `docs/CLIPS.md` §10a; lane 5 held
+until after the beta, §16.111.)
 
 **2026-11-29 to 2026-12-01** (`docs/CLIPS.md` §10a): on your go after
 trying lane 2 on both machines, lane 3, captions, was built and pushed on

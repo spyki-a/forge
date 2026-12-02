@@ -261,8 +261,9 @@
 > design ("it is very clumsy now bc its only for the clips im thinking of
 > holding this. feature after beta", then "we will hold it, do the record
 > for the lanes 3,4, and fix please"); nothing of it was built (`CLIPS.md`
-> §16.111; §3 below). **The day sum, the session's arithmetic**: the block
-> above had lanes 3 to 5 at 2 + 1.5 + 2 = 5.5 days and R1–R12 at 11.5 to
+> §16.111; §3 below). This supersedes the lists above that keep lane 5 or
+> the saved template before the R list. **The day sum, the session's
+> arithmetic**: the block above had lanes 3 to 5 at 2 + 1.5 + 2 = 5.5 days and R1–R12 at 11.5 to
 > 13.5, 17 to 19 working days against the 20 weekdays from Monday 30
 > November to Friday 25 December. Lane 3 (the 2) was built on Sunday 29
 > November, before that count starts; the model-ask fix and lane 4 (the
@@ -277,7 +278,7 @@
 > 13.5 + 7.5 = 21 of 19 at the highest. The parts of `CLIPS.md` after the
 > beta are now 24 days, 30 with phase 4 (`CLIPS.md` §2, the saved
 > template's 2.5 added to 21.5 and 27.5). **Still before the beta and not
-> done**: the Clean caption style's Montserrat, drawn as Helvetica on the
+> done**: the Clean preset's Montserrat, drawn as Helvetica on the
 > libass export (the user, 2026-11-30: "the font of helvetica is also fine
 > for now"; `CLIPS.md` §16.131); lane 4's macOS CI reading. **Next**: R1,
 > on the user's word; beside it the user's own readings (Smart 2 / Smart 3
@@ -822,8 +823,9 @@ take is in that entry.
 **Added 2026-12-01:** the saved template, `CLIPS.md` §10's second bullet,
 as the user defined it on 2026-11-25: a recipe for Clip it only, the clip
 maker section's lane 5, "Save as my recipe" (`CLIPS.md` §16.111). The
-user's decision of 2026-12-01: "we will hold it, do the record for the
-lanes 3,4, and fix please". Not built; a read-only map and a design were
+user's decision of 2026-12-01: "im thinking of holding this. feature after
+beta", then "we will hold it, do the record for the lanes 3,4, and fix
+please". Not built; a read-only map and a design were
 made, their four questions unanswered (`CLIPS.md` §16.111's note of that
 date). Counted at `CLIPS.md` §10's 2.5 days in §2's tables (the session's
 estimate for the lane is 2).

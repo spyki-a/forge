@@ -1019,10 +1019,10 @@
 > wrote a design: a "My recipe" chip holding the row's choices under a
 > name, with Graphics On / Off and My look chips and no graphic slots;
 > four questions, none answered. Your word on it: "for mement be brutally
-> honest on this feature / it is very clumsy now bc its only for the clips
-> im thinking of holding this. feature after beta tell me your pov?" The
-> session agreed, and you said: "we will hold it, do the record for the
-> lanes 3,4, and fix please". **Lane 5, save as my recipe, the saved
+> honest on this feature", then on a new line, "it is very clumsy now bc
+> its only for the clips im thinking of holding this. feature after beta
+> tell me your pov?" The session agreed, and you said: "we will hold it,
+> do the record for the lanes 3,4, and fix please". **Lane 5, save as my recipe, the saved
 > template, is held until after the beta: your decision of 2026-12-01**
 > (§16.111); nothing of it was built. This record (docs only): lanes 3
 > and 4 and the model ask in §10a, their choices §16.129-139, lane 2's
@@ -1215,7 +1215,7 @@ as a failed or empty bake's fallback.
 | **4** | Best clips in the URL tile: windows, signals, the model's pick, three cards, Clip it from a card | 3.5 (M0 took 7.5 of its 11) | M0; 1–3 (each optional at run time) | a link becomes three clip cards and a 9:16 clip with captions |
 | **5** | B-roll: the Pexels key, the sources, the social quote card, credits, the person rule | 14; after the beta since 2026-11-14 (§16.75) | 3 (cards are templates) | pictures arrive licensed, credited, and only by click |
 | **6** | retrieved-fact cards (Wikipedia, page, answer-with-sources over fetched text); the 3D templates `timeline`, `before-after` and `versus` on step 3's draw list | 5, was 7 (the 3D half 4 → 2: the 2.5D counter and ring moved to step 3's phase 3, §16.55); 2 before the beta since 2026-11-14, the 3D templates, and the cards' 3 after it with step 5 (§16.75, the session's reading) | 3, 5 (the 3D templates need only 3) | facts from outside, with their sources; three.js graphics |
-| **7** | creator styles and saved templates | 4.5 | 3; **`MARKET.md` Stage 0** (below) | toward `MARKET.md` Stage 1 |
+| **7** | creator styles and saved templates | 4.5; 2 before the beta since 2026-12-01, the creator style, built 2026-11-25; the saved template's 2.5 after it (your decision, §16.111) | 3; **`MARKET.md` Stage 0** (below) | toward `MARKET.md` Stage 1 |
 
 **About 89.5 working days in the steps, 90.75 with the 1.25 outside them
 (§6.20), plus Step P's 9.5–13: about 100.25–103.75 days, twenty to twenty-one
@@ -1436,7 +1436,9 @@ this and will get back to the beta". **This plan comes first**, then
   5 (14); step 6's retrieved-fact cards (3). Also after the beta, not a
   step of this plan: captions as items on the timeline (§16.76). Of steps
   5–7, only step 6's 3D templates and step 7 (6.5 days) now come before
-  the beta.
+  the beta. (2026-12-01: the saved template's 2.5 after the beta too,
+  your decision, §16.111; before the beta step 7 is the creator style's
+  2, built 2026-11-25; the bullet of 2026-11-27 below.)
 - **2026-11-18: the deadline, and three items before the beta** (§16.86).
   You set the beta's deadline: **25 December 2026**. Phase 3 began that
   day on your word, before phase 2's exit, and was built whole, 2026-11-18
@@ -27311,7 +27313,7 @@ Surface, the Hindi and Telugu fixtures and the look are yours. **Not met.**
 
 ---
 
-## 10. Step 7 — Creator styles and saved templates · 4.5 days
+## 10. Step 7 — Creator styles and saved templates · 4.5 days (2 before the beta since 2026-12-01)
 
 **Gated on `MARKET.md` Stage 0** (`MARKET.md:94-103`). Its own
 prerequisites are not met today: Phase C measured and finished (it is
@@ -30147,7 +30149,7 @@ Below, what you see and hear.
 >   is off.", and, failed, "could not be added: the song could not be
 >   read." (the probe at the step) and "could not be added." (the step
 >   threw). The span runs from the first placed clip's first frame to the
->   last one's end, so the project never gets longer; a bed from an earlier
+>   last one's end, so the project never gets longer; a song from an earlier
 >   session that starts earlier keeps its start. The audio track of every
 >   placed card clip is marked as speech (`Track.dialogue`) in the same
 >   change (`7a797fb`), so the song steps back under your talk as under a
@@ -30367,7 +30369,7 @@ Below, what you see and hear.
 >   the test guards the behaviour, not that route.
 
 > **Built 2026-11-30 (the whole-lane review).** `42fd5a4`, after two
-> critics ("accept", "accept-after-fixes"). A bed on a LOCKED Music lane is
+> critics ("accept", "accept-after-fixes"). A song on a LOCKED Music lane is
 > yours: `bedState` reads it `'changed'` and the card says it was left (it
 > had been cleared from the locked lane and laid on a second Music lane);
 > the sync lines say "blends", not "cuts" (a hard cut beside them was never
@@ -30557,8 +30559,8 @@ at; those marked **Yours** are choices for you):
     could not be probed at all.
 14. A ripple or a frame-rate change elsewhere that shifts the song makes the
     next card say the song "has changed". In a later session (no memory) a
-    tail trim or a whole move of an earlier bed reads as the step's own and
-    is laid again; after `MUSIC_LEVEL` is retuned, a bed laid at the old
+    tail trim or a whole move of an earlier song reads as the step's own and
+    is laid again; after `MUSIC_LEVEL` is retuned, a song laid at the old
     level reads "changed". Deleting the whole song by hand gets it laid
     again by the next card while Music is on.
 15. `captionEnds` looks only at the next clip on the track: a clip wholly
@@ -33476,9 +33478,9 @@ proposal, unrated.
      name, kept across a restart and carried between the two computers as
      a file (the song by name only), with two new chips, Graphics On / Off
      and My look, and no graphic slots; four questions, none answered.
-     Your words: "for mement be brutally honest on this feature / it is
-     very clumsy now bc its only for the clips im thinking of holding
-     this. feature after beta tell me your pov?" The session agreed, for
+     Your words: "for mement be brutally honest on this feature", then
+     on a new line, "it is very clumsy now bc its only for the clips im
+     thinking of holding this. feature after beta tell me your pov?" The session agreed, for
      the reasons it told you: it saves about ten seconds of setting six
      chips; it adds three chips to a row already five lines tall; without
      the slots it is smaller than what was agreed on 2026-11-25; a file's
@@ -34129,7 +34131,7 @@ entry names its items.
      left as it is. What each costs: a condition in `captionsStep`, its
      table tests and, for (1), the census's link-transcript "One look" row
      read again (Left open 14). No recommendation.
-131. **The Clean style's Montserrat, and the thirteen families, on the
+131. **The Clean preset's Montserrat, and the thirteen families, on the
      libass export.** As built, older than lane 3: the libass export finds
      a face in the fonts folder only by the family or full name its file
      holds, never by the file's name; the library's
