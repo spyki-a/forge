@@ -479,6 +479,7 @@ already works. (2026-11-25: Best clips is built on the build side, step 4 of
 four each start on the author's word, an upload beside the link ("choose")
 in lane 2.) (2026-11-28/29: lane 2 built, `docs/CLIPS.md` §10a; lanes 3 to 5
 not started.) (2026-11-29: lane 3, captions, built, `docs/CLIPS.md` §10a.)
+(2026-11-30: lane 4, music and transitions, built, `docs/CLIPS.md` §10a.)
 
 **Models not yet added.** Scene detection, matting, object tracking, and the
 deciding half of auto-flip. The sidecar already hosts three models (speech,
@@ -917,7 +918,8 @@ graphics. The section is five lanes (`docs/CLIPS.md` §10a): the layout;
 source and count; captions; music and transitions; save as my recipe. Only
 the first is built. (2026-11-28/29: the second, source and count, is built
 too, `docs/CLIPS.md` §10a; lanes 3 to 5 are not started.) (2026-11-29: the
-third, captions, is built, `docs/CLIPS.md` §10a.)
+third, captions, is built, `docs/CLIPS.md` §10a.) (2026-11-30: the fourth,
+music and transitions, is built, `docs/CLIPS.md` §10a.)
 
 ---
 
@@ -1052,8 +1054,28 @@ only, not yet by you):
   toggles, so it is wanted; which lane holds it is open, `docs/CLIPS.md`
   §16.119.)
 - BGM, Upload: not built, lane 4, with ducking.
+  (2026-11-30: built in lane 4, `docs/CLIPS.md` §10a, as the chip
+  **Music** in Best clips' row after Captions: **Off**, **Choose a song…**
+  (one sound file of yours, read where it lies, never copied) and the song
+  once chosen; Clip it lays ONE song under every clip it placed in the
+  project, on a track named Music, lowered under speech by the Director's
+  ducker, faded in and out. Where it departs from the drawing: "Upload" is
+  your own file only (no bundled music) and the chip is named Music, not
+  BGM (the session's). Your answers: music under a link's clips and under
+  your own videos ("will do both", yours); one song per project, laid again
+  when a clip is added, and a short song repeated (the session's
+  recommendation taken). The rest is the session's.)
 - "transcition music sync": not built, lane 4, for your own several-clip
   videos.
+  (2026-11-30: built in lane 4, `docs/CLIPS.md` §10a, as the chip
+  **Transitions** (Off / On) after Music: a short dissolve anchored at each
+  join of Clip it's clips, and, with a song and the AI helper, the sync:
+  the SONG slides by up to a bar so its beat falls on the blends, and the
+  card says how close. Where it departs from the drawing: transitions are
+  for your own video only, greyed for a link (your words of 2026-11-27);
+  the music slides, the cuts do not (your answer, the session's
+  recommendation taken); one built-in dissolve, its length fixed (the
+  session's).)
 - "B-roll - comming soon": not drawn; B-roll is after the beta. (Later on
   2026-11-27: you named "broll coming soon" among the row's later toggles,
   a "coming soon" place in the row; no lane holds it, `docs/CLIPS.md`

@@ -171,9 +171,10 @@ every photo in the project, in a folder or in none, and no tool takes a
 folder as what it uses. A file taken out with Remove from project is no
 longer counted.
 
-**Not yet:** placing a chosen song (Beat sync's **Add music** and Upload a file
-both only import — the song still has to be dragged onto an audio track);
-choosing several photos for the reel or the film strip; leaving a picture out
+**Not yet:** placing a chosen song from these tools (Beat sync's **Add
+music** and Upload a file both only import — the song still has to be
+dragged onto an audio track; only Best clips' **Music** chip in the URL
+tile has a song laid for you, by Clip it); choosing several photos for the reel or the film strip; leaving a picture out
 of the Director's list; and choosing from a selection made in Upload.
 
 ---
@@ -351,7 +352,9 @@ ends the tile as one row of choices with Analyse last; since 2026-11-28/29
 source, Best clips' row has How many and Size, and **Transcribe with
 Whisper** makes words with the speech model; since 2026-11-29 (lane 3,
 captions) the row has a **Captions** chip, and OUTPUT's caption block a
-**Looks** row. **A choice that is on is
+**Looks** row; since 2026-11-30 (lane 4, music and transitions) the row
+has **Music** and **Transitions** chips, and Clip it lays your song and
+blends your own video's clips. **A choice that is on is
 lit** (`ui/lit.ts`): a pale blue tint, deep blue words, a thin blue ring
 and a soft glow around it, so what is chosen is told from what is not at a
 glance; the solid blue is kept for buttons that act (Download, Analyse, a
@@ -404,8 +407,9 @@ card's Clip it, Clip it on your video's words). Top to bottom:
   are ready; under it, what each is doing.
 - **Best clips** (below): its heading with the **Clips** toggle at that
   row's right end, then one row of choices read like a check list —
-  **How many**, **Duration**, **Size**, **Captions**, and **Analyse**
-  last at the row's end — then its pointer line.
+  **How many**, **Duration**, **Size**, **Captions**, **Music**,
+  **Transitions**, and **Analyse** last at the row's end — then its
+  pointer line.
 - While downloads run, a line says how many and that the progress is under
   EXPORT, at the bottom left. The first download fetches yt-dlp (about 30
   MB) and says so beforehand.
@@ -527,7 +531,8 @@ the speech model is there (status only, never a download).
 
 **Best clips** (sheet 27; `tools/BestClips.tsx`, `docs/CLIPS.md` §7.5 and
 §10a; built 2026-11-23 to 25, split in two 2026-11-27, one row since
-`8c7aff5`, How many and Size since 2026-11-28, Captions since 2026-11-29)
+`8c7aff5`, How many and Size since 2026-11-28, Captions since 2026-11-29,
+Music and Transitions since 2026-11-30)
 is there whenever the box
 holds a link or your own video is the source, the last thing in the tile
 before the download lines. **In the tile**, top to bottom:
@@ -537,8 +542,11 @@ before the download lines. **In the tile**, top to bottom:
   lit while the Clips tab shows, with the number of clips found on it.
 - One row of choices, read left to right like a check list and wrapping
   when the column is narrow. Each choice is a chip reading its name and
-  what is chosen, with a chevron, always lit since a value is always
-  chosen; pressed, its list unfolds on a line of its own under the whole
+  what is chosen, with a chevron (a value too wide for the column ends in
+  "…", the whole of it in the chip's tooltip); How many, Duration, Size
+  and Captions are always lit, since a value is always chosen, and Music
+  and Transitions, which are on or off, are lit only while on, so "Music ·
+  Off" reads as not chosen; pressed, its list unfolds on a line of its own under the whole
   row (after Analyse), the chosen one lit, and a choice or Escape folds it
   and puts the keyboard back on that chip:
   - **How many** ("How many · 3"; its tooltip "How many clips Analyse
@@ -573,18 +581,47 @@ before the download lines. **In the tile**, top to bottom:
     and Open leave it as it is, and an app restart puts it back to One
     look. It is read when a card's Clip it is pressed (or when the size
     question is answered), so changing it later does not change that card.
+  - **Music** ("Music · Off", unlit; with a song "Music · " and its name,
+    cut in the middle with "…" past 14 characters, lit; its tooltip "A
+    song of yours under the clips Clip it makes, softer while anyone
+    speaks", and with a song ": " and the song's whole name after it):
+    **Off** ("No song: Clip it leaves the sound as it is") **· Choose a
+    song…** ("Choose a sound file of yours from your computer") and, once
+    one was chosen, the song (its whole name as its tooltip), so Off and
+    back is one press. Choose a song… keeps the list open and opens the
+    system's dialog listing sound files only; the file is read where it
+    lies and never copied, and joins the project only when Clip it lays
+    it. A file with no
+    sound to use (a video, a silent or unreadable file) is refused under
+    the list, **That file has no sound to play under the clips, so nothing
+    was changed.**, until the next choice or the list folds. Not saved
+    anywhere: New Project and Open leave it, an app restart puts it back to
+    Off; read when a card's Clip it is pressed.
+  - **Transitions** ("Transitions · Off", unlit, or "Transitions · On",
+    lit; for your own video its tooltip "A short blend between the clips
+    Clip it places from your own video, one after another; with a song,
+    the song is moved so its beat falls on the blends"): **Off** ("Clip it
+    puts each clip straight after the one before") **· On** ("Clip it
+    blends each clip into the one before, when that clip has the video to
+    spare"). For a link it is greyed, reads Off whatever is set, and its
+    tooltip says why: "For your own videos: a clip from a link is one shot,
+    so it needs no blend"; what you set comes back on your own video. Not
+    saved anywhere, as Music; read at the press.
   - **Analyse**, last, at the row's right end ("Find the stretches of this
     video most worth posting, from its words — nothing is downloaded"), the
     one solid blue button.
 
-  How many and Duration are greyed and folded while Analyse looks; Size
-  and Captions stay live. The clip maker's later choices (`docs/CLIPS.md`
-  §10a) go into this row, before Analyse. With How many, Duration, Size,
-  Captions and Analyse, the row takes three lines at the 240 px column,
-  Analyse last, and four while Analyse spins (read on the
-  harness page on the Mac, 2026-11-29; before Captions, at 1100×680 with the Size
-  list unfolded and the row 216 px wide: How many 103 px, Duration 113.5
-  px, Size 86.4 px, Analyse 61.7 px; How many · 10 was seen only by eye).
+  How many and Duration are greyed and folded while Analyse looks; Size,
+  Captions, Music and Transitions stay live. The clip maker's later
+  choices (`docs/CLIPS.md` §10a) go into this row, before Analyse. With
+  all six chips, the row takes five lines with the left column at 231 px
+  (the row 207 px): How many | Duration, Size | Captions | Music |
+  Transitions, Analyse (read on the harness page on the Mac at 1100×680,
+  2026-11-30, in one state). Before Music and Transitions, at the 240 px
+  column: three lines, Analyse last, four while Analyse spins (2026-11-29);
+  before Captions, with the row 216 px wide: How many 103 px, Duration
+  113.5 px, Size 86.4 px, Analyse 61.7 px; How many · 10 was seen only by
+  eye.
 - Under the row the pointer, one line saying why Analyse is greyed:
   **Best clips reads the video’s words: press Get transcript or Transcribe
   with Whisper first.**, or for a video with no captions **This video has
@@ -644,8 +681,8 @@ reframed.**, or on a canvas narrower than a landscape video, 9:16 or 1:1,
 shape.**) and **Not now**. On your own video, Start new takes the file
 into the new project and keeps it as the tile's source. Once sent, the
 card lists in place of Clip it what ran and what was skipped, and why,
-under **Download**, **Shape**, **Follow the subject**, **Captions** and
-**Graphics** (for example "on the timeline." or, on your video, "not
+under **Download**, **Shape**, **Follow the subject**, **Captions**,
+**Graphics**, **Music** and **Transitions** (for example "on the timeline." or, on your video, "not
 needed: placed from your own video.", "this project set to 9:16.",
 "skipped: the AI helper is not installed, so the crop is centred.", "on.",
 "none found in this stretch."); a failed line is red. **Captions**
@@ -660,10 +697,44 @@ chosen, Smart placement set back to the style's; Custom with nothing
 changed reads as One look. Into an existing edit the captions are left as
 they are, whatever was chosen: "already on in this project, left as they
 are." or "skipped: this project has captions off, and they are left
-off." The follow runs only when the canvas is narrower than the clip's
-picture. Captions are turned on
+off." **Music** follows the Music chip as it was at the press: Off
+"skipped: Music is off."; with a song, ONE song under every clip Clip it
+placed in this project, on a track named **Music**, from the first clip's
+start to the last one's end, softer while anyone speaks, faded in and
+out, a short song repeated with a 1 s crossfade: "your song plays under
+the clip, softer while anyone speaks.", and for a later card "your song
+now runs under every clip, to the new end." (one undo step each). Left
+alone: "skipped: this project has music of its own, left as it is." or,
+when you changed or locked the song on the timeline, "skipped: the song on
+the timeline has changed since it was laid, so it is left as it is.";
+failed: "could not be added: there is no room for another track.",
+"could not be added: the song could not be read." With Transitions On on
+your own video and a blend to fit, the song is slid by up to a bar so its
+beat falls on the blends: "reading your song’s beat…", then "your song
+plays under the clips, softer while anyone speaks, slid so its beat falls
+on your blends:" (or "your song now runs under every clip, to the new
+end, slid so its beat falls on your blends:") and "every blend is on a
+beat." or "the farthest blend is 0.12 s from a beat."; without the AI
+helper the plain line and "Its beat is not fitted to your blends: that
+needs the AI helper.", and when the beats could not be read "Its beat is
+not fitted to your blends: the beats could not be read." **Transitions**:
+"skipped: Transitions is off.", on a link "skipped: a clip from a link is
+one shot, so it needs none.", and on your own video "blends into the clip
+before it." (a third-of-a-second dissolve laid over the end of the clip
+before, which plays on into its own file; nothing after it moves; one
+undo step), or a reason it stays a cut: "skipped: there is no clip before
+this one to blend from yet.", "skipped: the clip before has no more of its
+video to blend with, so it stays a cut.", "skipped: the clip before
+changes speed as it plays, so it stays a cut.", "skipped: the clip before
+is not one Clip it made, so the cut is left as it is.", "skipped: the clip
+before does not end where this one starts, so nothing is blended.",
+"skipped: this cut already has a transition, left as it is.", "skipped: a
+sound has no picture to blend." Where two clips overlap only the incoming
+clip's captions show. The follow runs only when the canvas is narrower
+than the clip's picture. Captions are turned on
 only in a new project or on an empty timeline; graphics wait until no face
-finding is running. Every card's Clip it is greyed while a card's question
+finding and no beat reading is running, and a beat reading waits for a
+graphics run. Every card's Clip it is greyed while a card's question
 is open over the words on screen, and a link's card while a download is
 being asked for (your video's cards download nothing, so they are not
 held). A card whose clip was undone or removed offers Clip it again.
@@ -675,8 +746,9 @@ pool file onto the tile, and one file at a time. Picking rows of a clip
 already on the timeline is in the panel's Transcript tab, opened from the
 Transcript tile (below). **Read where**: the tile's rows and the panel
 were read on the harness page on the Mac (lane 1 on 2026-11-27, lanes 2
-and 3 on 2026-11-29), not in the app or on the Surface; no real link was pressed
-for Whisper and no real file went through Choose.
+and 3 on 2026-11-29, lane 4 on 2026-11-30), not in the app or on the
+Surface; no real link was pressed for Whisper, no real file went through
+Choose and no song through Choose a song….
 
 ### Narration
 
@@ -753,6 +825,13 @@ dragging it onto a clip; its family, its length and the tag filter are in the
 dock's **Transition in** once that clip is selected, and on the timeline a
 transition is a striped chip across the cut — click it to edit, double-click to
 remove.
+
+Clip it lays one itself (since 2026-11-30, `docs/CLIPS.md` §10a, lane 4):
+with Best clips' **Transitions** chip On, each card of your own video
+comes in with a dissolve over the end of the card clip before it, which
+plays on into its own file, so nothing after the join moves. Removed by
+hand, that dissolve is treated as a rippled one: the later clips move and
+the clip before stays longer (undo is the way back).
 
 ### Transcript
 
@@ -1706,7 +1785,8 @@ track, picture and sound, from the preview and the export; the **speaker**
 mutes a track (on a video track only its own sound — the picture still plays);
 **S** solos it. An audio track also has the red **record** button, which
 records a voice-over onto it while the edit plays, and **VO**, which marks it
-as speech so music ducks under it. Then the track's own meter, and last a
+as speech so music ducks under it (Clip it's song, below, is on such a
+music track). Then the track's own meter, and last a
 bin that removes it (the last video track cannot go), drawn faint and full
 under the pointer, so a touch screen sees it too. The header column is
 172 px (since 2026-11-20, `b38863b`; 128 before, when an audio row's bin was
@@ -1783,6 +1863,17 @@ compiled at render into `volume=…:eval=frame`, which is measured to work
 This is the **drawn** kind, the Ableton kind: *quiet here, because I say so*.
 It is not ducking, which is automatic and lives on an audio track's `duck`
 flag. Both should exist; they answer different questions.
+
+**The Music track Clip it adds** (since 2026-11-30, `docs/CLIPS.md` §10a,
+lane 4): with a song chosen in Best clips' row, Clip it puts it on an
+audio track named **Music** at the foot of the audio tracks (or an empty
+one already so named), marked to duck, so the song is lowered whenever
+anyone speaks in the clips above, in the preview and the export. It is
+ordinary clips at volume 0.35 on the clip's own fader, faded in and out; a
+song shorter than the clips is repeated as further clips crossing by 1 s.
+A card of your own sound file has its track marked as speech (VO) so the
+song ducks under it. Change the song's clips, their volume, or lock the
+track, and later cards leave it as you made it.
 
 **Fades are the third thing, and also separate.** Grips at the top corners of
 any clip with sound: drag inwards to fade up or down, double-click to remove.
@@ -1945,7 +2036,10 @@ own press, from huggingface.co and *.hf.co (storage.googleapis.com for the
 face finder), and needs a direct connection or a proxy in `HTTPS_PROXY`.
 Last, what the helper does on this machine — transcription, beat finding,
 depth, stem splitting, the local voice and the Director's look at your
-photos — and that the editor works without it.
+photos — and that the editor works without it. (Beat finding is also what
+Clip it's sync reads, since 2026-11-30: without the helper the song is
+laid unslid, and the card's Music line ends "Its beat is not fitted to
+your blends: that needs the AI helper.")
 
 **Hosted voice** and **Pexels** — listed, and marked "coming with Narration".
 
@@ -1973,14 +2067,17 @@ unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the front
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
-or cut off, or make a column scroll sideways, read state by state (74
-states since 2026-11-29); start it with `void`, read `__forgeOverlapLast`
-until `running` is false; `{ plant: true }` proves it on made-up faults
+or cut off, or make a column scroll sideways, read state by state (102
+states since 2026-11-30), on a fresh page (after `__forgeTileFileCheck()`
+its leftover toasts read as covered); start it with `void`, read
+`__forgeOverlapLast` until `running` is false; `{ plant: true }` proves it on made-up faults
 first — **`__forgeFoldoutCheck()`** (the panel beside the picture opened,
 switched and shut, and the Preview the same element after),
 **`__forgeClipsLayout()`** (the URL tile and the Clips tab measured for
 anything past their edge, and Best clips' row: each chip's line, Analyse
 last, an open list under the row) and, since 2026-11-29,
 **`__forgeTileFileCheck()`** (your own video chosen, transcribed, picked,
-clipped and analysed, then a link's Transcribe with Whisper, pressed
-through against the bridge's stand-ins; 60 checks in 17 steps).
+clipped and analysed, a second card blended in with Transitions On and a
+third laid with a song slid to the beat, then a link's Transcribe with
+Whisper, pressed through against the bridge's stand-ins; 77 checks in 19
+steps since 2026-11-30).

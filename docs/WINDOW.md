@@ -431,6 +431,29 @@ Analyse. Read on the harness page on the Mac, 2026-11-29, with the left
 column stood up at 240 px: the row on 3 lines, Analyse last, 4 lines while
 Analyse spins. Not read in the development app or on the Surface.)
 
+(2026-11-30 (lane 4, `42fd5a4`), the clip maker's lane 4, music and
+transitions (`docs/CLIPS.md` §10a, "Lane 4 — music and transitions, as
+built"). **Best clips' row** gains two on / off chips after Captions,
+both through `rowChip`, whose new `on` lights a chip only while on
+(`data-lit` on every chip; the four value chips stay always lit), both in
+`BEST_CLIPS_ROW_LISTS` and live while Analyse runs (`LIVE_IN_A_RUN`).
+**Music** (`BEST_CLIPS_MUSIC`, `data-best-music-chip`, list `best-music`,
+choices `data-best-music` `off`, `choose`, `song`): "Music · Off" unlit,
+or the song's name cut to 14 characters (`chipName`) and lit; Choose a
+song… keeps the list open and opens main's `dialog:pickMedia` with `{
+one: true, sound: true }` (one file, the one filter "Sound"); a refused
+file's line under the list (`data-best-music-refused`, `role="alert"`).
+**Transitions** (`BEST_CLIPS_TRANSITIONS`, `data-best-transitions-chip`,
+list `best-transitions`, choices `data-best-transitions` `off`, `on`):
+live for the tile's own file, greyed, folded and reading Off for a link,
+with `BEST_CLIPS_TRANSITIONS_LINK_TITLE`. A chip's value now truncates
+inside the column (`min-w-0 truncate`), the whole value in its title.
+Read on the harness page on the Mac, 2026-11-30, at 1100×680 with the
+state `panel-card-steps-looks` kept: the left column 231 px, the row 207
+px, five lines, How many | Duration, Size | Captions | Music |
+Transitions, Analyse. Not read in the development app or on the
+Surface.)
+
 ### 3.5 Narration tile
 
 | control | today | new home | how | note |
@@ -938,6 +961,19 @@ classes by the whole-lane critic; read on the harness page on the Mac by
 the overlap check's `wide-left-*` states, the column at 45 %, at 1100×680,
 1440×900 and 1920×1080: 0 cut off.)
 
+(2026-11-30 (lane 4, `42fd5a4`), `docs/CLIPS.md` §10a: Timeline.tsx is not
+changed, but Clip it now adds a track to it. With a song chosen in Best
+clips' row the Music step lays it on an audio track named **Music**
+(`MUSIC_LANE_NAME`, `bestclips/music.ts` `musicLane`: the track it was on,
+else an empty unlocked one so named, else a new one at the foot of the
+audio tracks), `duck` set, so the export's `sidechaincompress` and the
+preview's ducker lower it under speech; its clips carry `generatedBy`
+`clipmaker.music`, volume 0.35. A card of your own sound file has its
+track's VO (`Track.dialogue`) set in the same change. The track name is on
+screen and in no census row, as "Graphic sounds". With Transitions On, a
+card of your own video comes in with a `dissolve` chip on the cut
+(`anchorTransition`).)
+
 ### 3.22 Store state touched by the move
 
 | state | today | becomes | note |
@@ -1062,6 +1098,25 @@ the undo history, never dirty, not asked by Analyse; newProject and
 loadProject leave it alone; an app restart puts it back to One look. A
 card's record takes a copy, `CardClipRecord.captionChoice`, when it is
 made.)
+
+(2026-11-30 (lane 4, `42fd5a4`), `docs/CLIPS.md` §10a: session state
+`bestClipsMusic` (`CardMusic`, `{ song, known }` by path, name and length,
+`MUSIC_OFF` at first) with `chooseBestClipsSong`, `setBestClipsMusicOn`;
+`bestClipsMusicRefused` with `clearBestClipsMusicRefused`;
+`bestClipsTransitions` (false at first) with `setBestClipsTransitions`.
+None is saved in a project or a look, in the undo history, dirty, or asked
+by Analyse; newProject and loadProject leave them alone; an app restart
+puts them back to Off. A card's record copies them at the press,
+`CardClipRecord.musicChoice` and `transitionsChoice`. Beside the store, at
+module level, none saved in a project: `musicLaid` (the songs laid into
+each project this session, by project id, every version, so the step tells
+its own song from one changed by hand), `songBeatsRead` (each song's beats
+for the session, by its path and window; it survives New Project and
+Open) and `cardBeatsRunning` (beat readings asked and not answered, read
+by `cardWorld()` as `beatsRunning`). A project opened or made new has an
+id of its own (`deserializeProject` mints one: a whole-lane critic's
+reading), so `musicLaid` and the cards' records (`cardClipsHere`) start
+empty for it.)
 
 ---
 
@@ -1983,6 +2038,57 @@ cases), the census two rows, for `MODEL_NO_ROOM_NOTE` and
 states). The session's readings (the harness page, the Mac):
 `__forgeBestClipsCheck()` ok, 42 cases; the census 1207 checked, 12
 skipped, missing []; 85 states clean at the three sizes.
+
+**2026-11-30 (lane 4, `42fd5a4`): the harness checks after music and
+transitions** (`docs/CLIPS.md` §10a). **The overlap check** reads 102
+states (85 before): the Music chip `url-music-off`, `url-music`,
+`url-music-song`, `url-music-song-open`, `url-music-refused`,
+`url-music-running`; the Transitions chip `url-transitions-link`,
+`url-transitions`, `url-transitions-on`, `url-transitions-running`; the
+card's lines `panel-card-steps-music`, `panel-card-steps-music-skips`,
+`panel-card-steps-music-beat`, `panel-card-steps-music-beat-unread` (its
+second card running, "reading your song’s beat…"),
+`panel-card-steps-transitions`, `panel-card-steps-transitions-skips`,
+`panel-card-steps-transitions-more`. It is run on a FRESH page: after
+`__forgeTileFileCheck()` on the same page it read 2 covered in
+`wide-left-url` and `wide-left-dock`, that check's leftover "Graphics: 0
+placed" toasts over the Export button, the order of the checks and not
+the layout. **The census** 1255 checked (48 rows: the chips, their lists
+and titles, the refusal, every Music and Transitions step line; the two
+sync recipes sit on link cards as layout proofs). **`__forgeBestClipsCheck`**
+45 cases (cases 12 to 14 "Music: …": a song chosen and laid in one undo
+step, a second card laying it again to the new end, a refused file and Off
+and back); every Clip it case waits for the transitions step, none has a
+transitions undo step, two have one music undo step.
+**`__forgeTileFileCheck`** 77 checked, 19 steps (`CHECKED`; 60 and 17
+before): step 10 reads the first card's "skipped: Transitions is off.";
+step 10b presses Transitions On, clips a second card and reads "blends
+into the clip before it.", the dissolve of `cardTransitionFrames` frames,
+the first clip ending at the incoming start plus the blend, the project's
+length unchanged, the captions at the blend the incoming clip's, then
+after one undo that the incoming clip's start and in point and the first
+clip's start are as before and its length shorter by the blend
+("something moved" otherwise), and a redo; step 10c chooses the bridge's
+song, clips a third card, and reads the beats asked once for the whole
+song, the third card blended, its Music line "…slid so its beat falls on
+your blends:", two blends, the slide within a bar, and no slide within a
+bar putting the blends nearer the bridge's 120 BPM beat; step 12 reads a
+link's Transitions chip greyed, reading Off, with its link tooltip.
+`__forgeClipsLayout()` reports a Music chip missing or not after Captions
+and a Transitions chip missing or not after Music; its line count is not
+asserted. **The session's readings** (the harness page, the Mac,
+2026-11-30): the census 1255 checked, 12 skipped, missing []; 102 states,
+"0 overlaps, 0 covered, 0 cut off, 0 sideways" at 1100×680, 1440×900 and
+1920×1080 on a fresh page; `__forgeBestClipsCheck()` ok, 45 cases;
+`__forgeTileFileCheck()` ok, 77 checked, 19 steps, and with
+`addTransition` put in place of `anchorTransition` in `joinCard`, step 10b
+failed "before the blend the clips were 1188+1908 and 3096; after it
+1188+1908 and 3086: something moved" (restored); `__forgeLookCheck()`,
+`__forgeCaptionLooksCheck()` (Anton 84, Paytone One 60, Bebas Neue 77) and
+`__forgeFoldoutCheck()` ok; `__forgeClipsLayout()` ok at 1100×680 with
+`panel-card-steps-looks` kept, the left column 231 px, the row 207 px,
+five lines: How many | Duration, Size | Captions | Music | Transitions,
+Analyse. Not read: the development app, the Surface.
 
 ---
 

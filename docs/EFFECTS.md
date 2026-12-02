@@ -1669,6 +1669,9 @@ is a tempo whose beat divides into nothing.
 Every one inside half a frame, which at 30fps is the floor. There is nothing
 left to take out.
 
+(2026-11-30: the clip maker's dissolve between two cards' clips is anchored
+too, and was seen reaching past the outgoing clip's out point: §64.)
+
 ---
 
 ## 24. Speech, as a provider rather than an engine
@@ -2102,6 +2105,10 @@ is a real answer and the falsy one.
 Neighbours are read **per track**. Two tracks overlapping is the whole point
 of having two; treating that as an edit point would duck the music every time
 a sound effect landed on it.
+
+(2026-11-30: the clip maker repeats a short song as overlapping clips on
+one track, crossfaded by this rule, and its music is ducked under talk:
+§64.)
 
 ---
 
@@ -11756,3 +11763,80 @@ written here from its report and the test's own comments.
   passed at `d6000ed` (run 45658046940) with this check in its suite, on
   the 2018 ffmpeg; its readings are in the job's log, which needs a sign-in
   and was not read. That is all that is known of it there.
+
+## 64. Music under talk and a dissolve between two clips of talk: what the clip maker measured (2026-11-30)
+
+For `docs/CLIPS.md` §10a, lane 4 (`1625770..42fd5a4`). The song Clip it
+lays is ordinary audio clips on a track marked to duck, at one level
+(`MUSIC_LEVEL` 0.35), faded in (0.3 s) and out (the Director's 0.6 s),
+repeated as overlapping clips; its dissolve is `anchorTransition`'s overlap
+(§23); nothing new reaches ffmpeg (`CLIPS.md` §13).
+
+**Real sound, read by the session on the development Mac** (a one-off test
+kept outside the repo, its outputs not kept): the owner's own 38-second
+Telugu voiceover as the talk, two cards butt joined, the lane's own
+functions called in the store's order, the real render plan, the song
+alone got as the render with the song minus the render without it. Not
+the app, not a press of Clip it, not the Surface.
+- **The level against the voice**, the song at 0.35 under it: a voice at
+  −18.6 LUFS with a loud master at −11.7 LUFS left the song 6.4 dB below
+  the voice; a voice at −14 LUFS with that song, 13.5 dB below; a voice at
+  −14 LUFS with a real song at −14.6 LUFS, 18.5 dB below. So one constant
+  does not hold one distance: a quiet voice over a loud master is the
+  close case.
+- **The ducker's release in a short pause**: in a 0.38 s pause between
+  phrases the song came back up about 6 dB (`DUCK`'s 400 ms release,
+  `render/duck.ts`, does not finish in a pause that short). After the
+  voice stopped the song sat 8 to 12 dB above where it was under it.
+- **The fade**: the last tenth of a second read −33 dB and below.
+- **A repeat is ordinary overlapping clips**: a 7 s song under 16.4 s at
+  30 fps laid as three pieces, [0+210] [180+210] [360+132] frames, each
+  crossing the one before by 30 frames; no looping filter (`aloop`,
+  `-stream_loop`), the join's fades derived from the overlap (§27).
+- **The anchored dissolve reaches past the outgoing clip's out point**:
+  the frames showed the first clip's tail, source frames 309 to 318,
+  blending into the second clip's first frames; nothing after the join
+  moved.
+- **The helper's beats**: the song's position at the blend's middle as
+  computed was its position as rendered. With the real AI helper (librosa,
+  the development venv) on a real 18.5 s song (90.8 BPM by an earlier
+  independent reading) the helper said 92.3 BPM; the fit slid the song 48
+  frames and put the blend's middle 15 ms from the helper's beat; reading
+  the song took 2.3 s (warm). On the session's synthetic song (a kick on
+  the beat, a hat between) the helper put all 68 beats on the off-beat,
+  300 ms from every kick, so the blend landed on the hat; given the true
+  kicks the fit lands 16.7 ms from a downbeat. The sync is as right as the
+  helper's beat reading.
+
+**What the lane's checks hold** (the suite, on both CI runners; Windows
+ran them green at `42fd5a4`, run 46477643676; the macOS job was cancelled
+by GitHub before it started, so macOS CI did not run them at that commit;
+they passed in the suite on the development Mac):
+- `tests/integration/clipMusic.int.test.ts` renders a made-up card (a 150
+  Hz tone for 4 s, then silence) under a 4 s "song" of white noise above 2
+  kHz laid by `layMusic`, and reads decoded levels through two 1500 Hz
+  highpasses: the song more than 4 dB lower while the tone runs than after
+  it; every 0.4 s from 4.6 s to the fade within 1.5 dB of the steady level,
+  and the join within 1 dB of either side (no gap, no doubling); the last
+  tenth more than 12 dB under the steady level, and below −60 dB under the
+  clip after the card. Its builder's finding: a narrow band of pink noise
+  under 500 Hz wandered 1.8 dB from window to window under load and failed
+  the join check; the wide band above reads within a tenth of a decibel.
+- `tests/integration/clipTransitions.int.test.ts` renders a red-then-blue
+  file's two stretches joined by `joinCard`: the export as long as before
+  the blend, the incoming clip's start unchanged, the centre pixel red at
+  frame 55, a blend at 65, blue at 75 (its builder's reading on the Mac:
+  252,0,0; 125,0,125; 0,0,253). Then captions over a blend on both
+  routes, libass through main's `prepareCaptions` and the bake (its
+  painting stood in, the outgoing clip's lines red, the incoming one's
+  green): each clip's own line outside the overlap (frames 15 and 75);
+  nothing in the overlap before the incoming clip speaks (frame 63);
+  then the incoming line alone (frame 68, libass one line's height, under
+  1.4 times frame 75's rows). Its builder's readings on the Mac: libass
+  frame 15 3372 bright pixels, rows 704-746; frame 63 0; frame 68 3417,
+  rows 703-746; with the rule taken out, frame 68 read 6714 over two
+  stacked lines.
+- `tests/renderer/captionOverlap.test.ts` (no render) holds `captionEnds`
+  on every route: libass events, bake layers, the preview's clip at every
+  frame and Smart placement's thirds; only the caption track counts; with
+  no overlap every route is unchanged.

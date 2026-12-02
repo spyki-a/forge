@@ -25290,6 +25290,15 @@ the sound is removed; the no-captions line points at it.
 >   Smart 2 / Smart 3 the looks in turn ("on, 2 looks in turn." … "on, 3
 >   looks in turn, kept off the faces."); Custom its font, size and place
 >   ("on, in your own look."); into an existing edit still nothing.
+> - **Changed 2026-11-30** (lane 4, §10a): Clip it's steps after the clip
+>   lands are now `reframe`, `captions`, `graphics`, `music`,
+>   `transitions` (`CardStepName`; labelled "Follow the subject",
+>   "Captions", "Graphics", "Music", "Transitions"), each its own undo step
+>   or none. Music (`cardMusicStep`) lays Best clips' song under every clip
+>   a card placed in the project, lowered under speech; Transitions
+>   (`cardTransitionsStep`) anchors a dissolve at the join with the card
+>   clip before, for your own video only. The record also freezes
+>   `musicChoice` and `transitionsChoice` at the press.
 
 ### 7.6 Transcript → Clip it (sheet 26) — now M0, §3b
 
@@ -27631,7 +27640,7 @@ its decisions are §16.106-111.)
 
 ---
 
-## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29; lane 3, captions, built 2026-11-29)
+## 10a. The clip maker section — five lanes · about 10 days (lane 1, the layout, built 2026-11-27; lane 2, source and count, built 2026-11-28/29; lane 3, captions, built 2026-11-29; lane 4, music and transitions, built 2026-11-30)
 
 **What you asked for and drew (2026-11-27).** Back from try-out 3 you
 asked for the URL section's Best clips to be one place with all the
@@ -27680,13 +27689,25 @@ session's estimate:
 4. **Music and transitions** (about 1.5 days). A BGM upload with ducking
    (`src/shared/render/duck.ts` exists), and transition / music sync for
    your own several-clip footage (a link's clip is one continuous shot).
+   **Built 2026-11-30**, below ("Lane 4 — music and transitions, as
+   built"). Your go, 2026-11-30 about 05:15: "yes we can start? what do you
+   think shall we record after land 5 too with my rerecipe youre call cheif
+   and the font of helvetica is also fine for now". Shown the design in
+   plain words with four questions, you answered: "1) will do both", then
+   "2) your suggestion, 3your recomention, 4th too your recomentdation",
+   then "perfect done". So point 1, music under a link's clips AND under
+   your own videos, is your own choice; points 2 to 4 are the session's
+   recommendation taken: one song per project, laid again when a clip is
+   added (2); a song shorter than the video repeated (3); sync, the music
+   slides so its beats land on the cuts (4). Everything else in the design
+   is the session's.
 5. **Save as my recipe** (about 2 days). This is §10's second bullet, the
    saved template, as you defined it on 2026-11-25: a recipe for Clip it
    only (§16.111). (§10 counts it at 2.5; §2's tables keep that figure.)
 
 Lanes 2 to 5 are not built; each starts on your word. (2026-11-29: lane 2
 is built, below; lanes 3 to 5 are not built and not started.) (2026-11-29:
-lane 3 is built too, below.)
+lane 3 is built too, below.) (2026-11-30: lane 4 is built too, below.)
 
 **Your rule for the lanes' controls (later on 2026-11-27).** Asked whether
 Duration and Make it vertical should move above Analyse, you answered:
@@ -29848,6 +29869,557 @@ not a measurement.
   stage reading `DIRECT_STAGE_MORE_ROOM` guarded by no test, and only a 500
   tested as not asked again (both `2b663d9`).
 
+### Lane 4 — music and transitions, as built
+
+Seven commits on main, 2026-11-30, all of one workflow run
+(`wf_b06b26e1-369`, fifteen Opus agents, three pieces each a builder, two
+critics and a fixer, then two whole-lane critics and a fixer). Held by you
+about 08:00 in piece 1 ("hey can you hold th work we wil. continue in an
+hour or two please"; stopped at once, the builder's commit local only) and
+resumed on your word ("im back lets continue now …"). From `2b663d9`:
+`1625770`, `7a797fb` (piece 1, the music), `522b205`, `12ae16a` (piece 2,
+transitions), `428d79c`, `05ce7c3` (piece 3, sync), `42fd5a4` (the
+whole-lane review). Pushed once, `2b663d9..42fd5a4`. `git diff --stat
+2b663d9..42fd5a4`: 37 files, 5089 insertions, 114 deletions (22 under
+`src/`: 1936 insertions, 96 deletions); nothing under `docs/`. Described
+from the code at `42fd5a4`.
+
+**The design.** Your four answers above (1 yours, 2 to 4 the session's
+recommendation taken); the rest the session's: a Music chip and a Music
+step; a Transitions chip, live for your own video only (your words of
+2026-11-27, transitions are "not for the links but for the users own
+videos"), and a Transitions step anchoring a short dissolve; captions never
+doubled where two clips overlap, on every route; sync slides the SONG,
+never the cuts. Not in the lane: which transition or its length, a volume
+control in the row, any bundled music, cutting footage to the beat,
+B-roll, a Graphics on / off chip. **Code words**: the music Clip it lays is
+the "bed" and its lowering under speech the "duck"; neither is on screen.
+Below, what you see and hear.
+
+> **Built 2026-11-30 (piece 1: the music).** `1625770`, then `7a797fb`
+> after two critics.
+> - **`src/shared/bestclips/music.ts`** (new, pure). `MusicSong` `{ path,
+>   name, durationMs }`: your file where it lies, held by its PATH, never
+>   copied and never an asset id (an asset belongs to the project it was
+>   imported into, and the choice outlives New Project and Open); no file
+>   of the app's is ever named from it. `CardMusic` `{ song, known }`: the
+>   song chosen (null for Off) and the last one chosen this session, so Off
+>   and back is one press; `MUSIC_OFF` both null. `frozenSong` is the copy a
+>   card's record keeps. `songUsable(asset)`: a probed file is a song when
+>   it is `kind` `'audio'`, `hasAudio` and has a length; a picture, a video
+>   or a silent file is not. The chip's name: `chipName(name)`, whole up to
+>   `MUSIC_NAME_MAX` = 14 characters counted as grapheme clusters
+>   (`Intl.Segmenter`, so no accent or Indic vowel sign is split from its
+>   letter), else its head and tail with "…" between, 14 in all.
+> - **The constants**: `MUSIC_RULE` `'clipmaker.music'` (each music clip's
+>   `generatedBy`, `MUSIC_REASON` "your song under the clips");
+>   `MUSIC_LANE_NAME` `'Music'`; `MUSIC_LEVEL` 0.35, written as each clip's
+>   volume so the timeline's fader shows and changes it ("to be tuned by
+>   ear"); `MUSIC_FADE_IN_SECONDS` 0.3; `MUSIC_REPEAT_OVERLAP_SECONDS` 1. The
+>   fade out is not the lane's own number: it is the Director's
+>   `MUSIC_FADE_SECONDS` (0.6, `director/apply.ts`), imported.
+> - **`bedPieces({ songFrames, start, end, fps, slide })`**: the clips of
+>   one song under [start, end). The first from the song's frame `slide` (0
+>   unless the sync moved it), each later one from the song's start,
+>   overlapping the one before by the repeat overlap (no more than half the
+>   one before), until `end`; the first piece faded in, the last faded out,
+>   every join's fade left to the overlap (an overlap on a track is already
+>   an equal-power crossfade at render, `audioFade.ts`
+>   `fadesWithNeighbours`, `EFFECTS.md` §27): no `aloop`, no
+>   `-stream_loop`, no new filter. A song of two overlaps or less (2 s) is
+>   laid once and ends. A last repeat too short to hold its crossfade in and
+>   its fade out starts earlier by what it lacks and the piece before ends
+>   earlier by as much, the overlap unchanged (`7a797fb`). The session's
+>   worked case (its real-sound test, below): a 7 s song under 16.4 s at 30
+>   fps is three pieces, start + length [0+210] [180+210] [360+132] frames,
+>   each crossing the one before by 30.
+> - **`hasOwnMusic(project, placed)`**: the project has music that is not
+>   this step's when a clip sits on a track marked to duck, or a clip longer
+>   than `SFX_MAX_SECONDS` (4) is on an audio track not marked as speech.
+>   Skipped: this step's own clips; the clips a card placed (`7a797fb`: a
+>   card of your own SOUND file, a talk saved as an mp3, lands on an audio
+>   track, and is the speech the song goes under); a graphic's own sound
+>   (`forGraphic`, `42fd5a4`).
+> - **`bedState(project, laid)`**: `'none'` (no music clip of this step);
+>   `'ours'` (exactly what the step lays: one audio track marked to duck,
+>   not speech, not locked, one file, every clip at `MUSIC_LEVEL`, speed 1,
+>   no drawn level, the pieces `bedPieces` gives for their own span and
+>   first in point, and, when this session has laid music into this project,
+>   one of the versions it laid, so an undo back to an earlier one counts);
+>   `'changed'` (anything else: moved, trimmed, its level changed, a clip
+>   deleted or added, its track locked (`42fd5a4`): you made it your own). A
+>   version is `bedSignature`, every clip whole but its id, keys sorted
+>   (`7a797fb`: any field the step does not write counts).
+> - **`layMusic(project, { asset, placed, laid, slide })`**, its outcomes
+>   with the card's line (`cardClip.ts` `STEP_TEXT`, `musicStepLine`):
+>   `'own'` "skipped: this project has music of its own, left as it is.";
+>   `'changed'` "skipped: the song on the timeline has changed since it was
+>   laid, so it is left as it is." (`7a797fb`; first worded "you changed
+>   the song", untrue after a ripple elsewhere); `'nothing'` "skipped: the
+>   clip is no longer on the timeline."; `'no-room'`, failed, "could not be
+>   added: there is no room for another track."; `'laid'` "your song plays
+>   under the clip, softer while anyone speaks."; `'again'` "your song now
+>   runs under every clip, to the new end." The store adds "skipped: Music
+>   is off.", and, failed, "could not be added: the song could not be
+>   read." (the probe at the step) and "could not be added." (the step
+>   threw). The span runs from the first placed clip's first frame to the
+>   last one's end, so the project never gets longer; a bed from an earlier
+>   session that starts earlier keeps its start. The audio track of every
+>   placed card clip is marked as speech (`Track.dialogue`) in the same
+>   change (`7a797fb`), so the song steps back under your talk as under a
+>   video's own sound; nothing is marked when nothing is laid. Laid again
+>   exactly as it was, the same project object comes back: no undo step.
+> - **The lane** (`musicLane`): the track the music was on, else an EMPTY
+>   audio track named Music (`7a797fb`: one holding your clips is never
+>   taken), unlocked, not the Director's, not speech, free over the span;
+>   else a new audio track named **Music** at the foot of the audio
+>   tracks. Marked to duck either way. At the track limit, `'no-room'`.
+> - **The lowering under speech** is the Director's own: a track marked to
+>   duck goes through the export's `sidechaincompress` and the preview's
+>   ducker, both from the one set of numbers, `DUCK` in
+>   `src/shared/render/duck.ts`. No new ffmpeg filter or option, no second
+>   set of numbers.
+> - **The store**: `bestClipsMusic` (`MUSIC_OFF` at first),
+>   `bestClipsMusicRefused`, `chooseBestClipsSong`, `setBestClipsMusicOn`,
+>   `clearBestClipsMusicRefused`. Choosing opens main's dialog with `{ one:
+>   true, sound: true }`, probes the file (one already in the project is
+>   used as it is) and imports nothing; a file that is not `songUsable`
+>   sets the refusal and leaves the choice as it was. Session state with
+>   the Captions choice's lifetime: never in a project, no undo step, never
+>   dirty, not asked by Analyse, kept across New Project and Open, Off again
+>   after an app restart. A card's record takes it at the press
+>   (`CardClipRecord.musicChoice`). **The Music step** (`cardMusicStep`)
+>   runs after graphics in `runCardSteps`; with a song it lays ONE song
+>   under every clip a card placed in this project (`cardClipsHere`: this
+>   session's records for this project whose clip is on the timeline), the
+>   song imported into the project in the SAME update: one undo step. A
+>   later card lays it again, to the new end. The versions laid are kept in
+>   `musicLaid`, by project id.
+> - **Main**: `dialog:pickMedia` takes `sound`: one file, the one filter
+>   "Sound" over `AUDIO_EXT`, no "All files" (tested since `7a797fb`).
+>   `AUDIO_EXT` (`media.ts`) and `presets.ts`' `AUDIO_IN` gained `'aif'`
+>   (`7a797fb`; the builder measured the bundled ffmpeg reading a made .aif
+>   as `aiff`): app-wide, not only here.
+> - **The chip** (`BestClips.tsx`): **Music** (`BEST_CLIPS_MUSIC`,
+>   `data-best-music-chip`, list `best-music`), after Captions, reading
+>   "Music · Off" or "Music · " and the song's name cut by `chipName`; its
+>   tooltip "A song of yours under the clips Clip it makes, softer while
+>   anyone speaks", and with a song ": " and its whole name after it. An on
+>   / off chip: `rowChip`'s new `on` lights it only with a song (`data-lit`
+>   on every chip); "Music · Off" is drawn unlit beside the always-lit
+>   value chips, so Off reads as not chosen (the builder's answer, for an
+>   on / off chip, to §16.118's (11); value chips stay always lit). Its list
+>   (`data-best-music`): **Off** ("No song: Clip it leaves the sound as it
+>   is"), **Choose a song…** ("Choose a sound file of yours from your
+>   computer"; keeps the list open), and once one was chosen the song (its
+>   cut name, the whole name as its tooltip). A refused file draws under the
+>   list, `role="alert"` (`data-best-music-refused`): "That file has no
+>   sound to play under the clips, so nothing was changed." (`7a797fb`;
+>   first "…so the song was not changed.", untrue with nothing chosen),
+>   cleared by the next choice, the next Choose and the list folding. Read
+>   at Clip it, so it stays live while Analyse runs (`LIVE_IN_A_RUN`), and
+>   Analyse folds it (`BEST_CLIPS_ROW_LISTS`). A chip's value now truncates
+>   inside the column (`min-w-0 truncate`, `7a797fb`), the whole value in
+>   its title.
+> - **Render check**: `tests/integration/clipMusic.int.test.ts` (below,
+>   and `EFFECTS.md` §64); `tests/oldestFfmpeg.test.ts` gained the shape
+>   `SONG_UNDER_CARD` and its reach test.
+> - **The agents' readings**: suite 7063 → 7106 (builder) → 7116 (fixer);
+>   24 + 8 mutations, each caught.
+
+> **Built 2026-11-30 (piece 2: transitions, and captions where two clips
+> overlap).** `522b205`, then `12ae16a` after two critics.
+> - **`src/shared/bestclips/transitions.ts`** (new, pure).
+>   `CARD_TRANSITION_ID` `'dissolve'` (the built-in one, no asset pack);
+>   `CARD_TRANSITION_FRAMES_AT_30` 10; `cardTransitionFrames(fps)` =
+>   max(1, round(10 × fps / 30)): a third of a second (8 at 24 and 25 fps,
+>   17 at 50, 20 at 60). `transitionsApply(linkKey)`: true only for a card
+>   of your own file (`fileOfSourceKey`); a link's card counts as Off
+>   whatever the chip was set to, its clip being one continuous shot.
+>   `hasHeadroom(previous, asset, frames)`: the clip before, lengthened by
+>   `frames`, still fits in its file (`sourceFramesFor`, speed included).
+>   `laneJoins(project, placed)`: the middle frame of every Clip it blend
+>   between two card clips (piece 3's).
+> - **`joinCard(project, { clipId, placed })`**, its outcomes with the
+>   card's line (`transitionsStepLine`): `'joined'` "blends into the clip
+>   before it."; `'first'` "skipped: there is no clip before this one to
+>   blend from yet."; `'no-footage'` "skipped: the clip before has no more
+>   of its video to blend with, so it stays a cut."; `'ramped'` "skipped:
+>   the clip before changes speed as it plays, so it stays a cut."
+>   (`12ae16a`: a ramp spans its whole clip, so ten frames more re-time all
+>   of it; a hold blends); `'not-ours'` "skipped: the clip before is not one
+>   Clip it made, so the cut is left as it is."; `'apart'` "skipped: the
+>   clip before does not end where this one starts, so nothing is
+>   blended."; `'already'` "skipped: this cut already has a transition,
+>   left as it is."; `'no-picture'` "skipped: a sound has no picture to
+>   blend."; `'nothing'` "skipped: the clip is no longer on the timeline."
+>   The store adds "skipped: Transitions is off.", "skipped: a clip from a
+>   link is one shot, so it needs none." and, failed, "could not be
+>   blended."
+> - **ANCHORED, never rippled.** The dissolve is laid by
+>   `anchorTransition` (`timeline.ts`), never `addTransition`, whose ripple
+>   drags every later clip (`EFFECTS.md` §23): the clip before is
+>   lengthened into its own file by the blend's frames, the incoming clip
+>   keeps its start and in point, and nothing after the join moves; the
+>   project is no longer. All or nothing: with less footage than the whole
+>   blend the join stays a cut. Only a clip a card placed is ever
+>   lengthened, never one of your edit's. A link's card clip before passes
+>   that rule and is kept from lengthening only by the headroom guard:
+>   Clip it downloads a link's window exactly (`CLIP_IT_EXACT`), so it has
+>   no footage past its out point. The sound across the blend is the
+>   equal-power crossfade every overlap gets.
+> - **The step** (`cardTransitionsStep`), after Music: with Transitions On
+>   at the press and a card of your own video, one undo step when it
+>   blends, none otherwise; no AI helper or model call.
+> - **The chip**: **Transitions** (`BEST_CLIPS_TRANSITIONS`,
+>   `data-best-transitions-chip`, list `best-transitions`), after Music,
+>   "Transitions · Off" or "Transitions · On", lit only while On; its
+>   tooltip for your own video "A short blend between the clips Clip it
+>   places from your own video, one after another; with a song, the song is
+>   moved so its beat falls on the blends" (the clause after the semicolon
+>   since `428d79c`). For a link it is greyed, folded, unlit and reads Off
+>   whatever is set, its tooltip "For your own videos: a clip from a link is
+>   one shot, so it needs no blend"; the setting comes back on your own
+>   video. Its list (`data-best-transitions`): **Off** ("Clip it puts each
+>   clip straight after the one before"), **On** ("Clip it blends each clip
+>   into the one before, when that clip has the video to spare"). Session
+>   state `bestClipsTransitions` (Off at first) with
+>   `setBestClipsTransitions`, the Music choice's lifetime; the record's
+>   `transitionsChoice`.
+> - **The captions rule, on all three routes**: IN AN OVERLAP ON THE
+>   CAPTION TRACK THE INCOMING CLIP OWNS THE CAPTIONS. `captionEnds(onTrack)`
+>   (`captions/timeline.ts`): each clip's captions end at its own end, or
+>   where the next clip on its track begins when that is sooner;
+>   `captionedPart(clip, end)` the clip as far as that, the same object
+>   when nothing cuts it. Asked by `buildTimelineCaptions` (libass: the
+>   cut clip's events also clamped by the new `AssOptions.untilMs`, passed
+>   only when cut; a clip wholly under the next is skipped),
+>   `buildCaptionLayers` (the canvas bake), `captionSourceClip` (the
+>   preview), `captionThirds` (Smart placement, `reframe/freeSpace.ts`) and,
+>   since `12ae16a`, `captionWords` (which picks the route and an Indic
+>   face). Only the caption track counts: a picture on a track above,
+>   starting mid-talk, changes no route (tested since `12ae16a`). With no
+>   overlap every route's output is byte for byte what it was
+>   (`captionLooksPlain`). **What changes for overlaps that existed
+>   before**: in a rippled transition made by hand, the Director's anchored
+>   ones and a `crossfadeAt` overlap, the outgoing clip's captions now end
+>   where the incoming clip begins: libass no longer stacks two lines, the
+>   bake no longer shows the outgoing line where the incoming clip has none
+>   yet, and an anchored tail's unpicked words are no longer captioned. A
+>   dissolve into a photo or title (a clip with no words) now cuts the
+>   outgoing line at the overlap's start, where before it stayed while the
+>   voice faded. A graphic whose start falls in an overlap takes the
+>   incoming clip's subject (`graphics/targets.ts` and the store read
+>   `captionSourceClip`).
+> - **Render check**: `tests/integration/clipTransitions.int.test.ts` and
+>   `tests/renderer/captionOverlap.test.ts` (`EFFECTS.md` §64);
+>   `tests/oldestFfmpeg.test.ts` gained the shape `CARDS_BLENDED` and its
+>   reach test.
+> - **The agents' readings**: suite 7116 → 7147 (builder) → 7152 (fixer);
+>   18 + 6 mutations, each caught.
+
+> **Built 2026-11-30 (piece 3: sync).** `428d79c`, then `05ce7c3` after two
+> critics.
+> - **`src/shared/bestclips/beatFit.ts`** (new, pure). `fitBeats({ beats:
+>   { bpm, beats, downbeats } (ms of the song), joins (timeline frames),
+>   fps, songFrames, start, end })` gives `{ slide, distancesMs, worstMs }`:
+>   the frames into the song where the first music clip starts, each join's
+>   distance to its nearest beat once slid (to a thousandth of a ms), and
+>   the farthest; null with no beats, no known bar, or no join under the
+>   song. The MUSIC slides, never the cuts: a card's clip is cut on its
+>   words. A bar (`barMs`) is the downbeats' median spacing, else
+>   `BEATS_PER_BAR` (4) beats at the tempo. Every whole frame from 0 to
+>   min(floor(one bar in frames), the song's frames − 1) is tried THROUGH
+>   `bedPieces`, so the slide written is the slide measured, a join inside a
+>   repeat's crossfade read in the later piece; only the joins the song is
+>   under count, and a slide that moves where the music ends is skipped
+>   (`05ce7c3`; the bar floored there too, so 120 BPM at 29.97 fps allows
+>   59 frames, never 60). The least total distance wins, compared in whole
+>   frames; a tie goes to the slide putting more joins on a downbeat, then
+>   to the smaller slide.
+> - **What is fitted**: only Clip it's blends (`laneJoins`); a join left a
+>   cut (no footage, a ramp, Transitions Off) is not. The music step runs
+>   before this card's blend exists, so it foresees it, asking `joinCard`
+>   of the project as it stands (laying a song moves no picture).
+> - **When the beats are asked** (`cardMusicStep` with `musicPlan`,
+>   `beatsWanted`, `songBeats`): a song at the press, Transitions On at the
+>   press for your own video, and at least one blend to fit under a song
+>   that will be laid (never for `'own'`, `'changed'` or `'no-room'`). From
+>   the AI helper's `audio.beats` (`analyseBeats`, the song's own path,
+>   `startMs` 0 to its end), once per song and window for the session
+>   (`songBeatsRead`): a reading is kept, an empty one too; a failure is
+>   not, so a later card asks again. The step waits for an answer
+>   `BEATS_WAIT_MS` = 120 000 ms, then lays the song without it; a late
+>   answer is still kept.
+> - **The order rule (§12.1)**: `beatsMayStart` asks only while no graphics
+>   run is out; the ask is counted in `CardWorld.beatsRunning` from the same
+>   synchronous turn until the helper answers, even after the step stopped
+>   waiting, and `graphicsMayStart` needs it at 0, so no card's graphics
+>   start meanwhile. While it waits the Music line reads "waits for other
+>   work to finish first.", then, running, "reading your song’s beat…"
+>   (`05ce7c3`). A chain whose clip is gone asks nothing; `helperCan` is
+>   read again after the wait (`05ce7c3`).
+> - **The lines** (`musicBeatLine`, worded by what is fitted since
+>   `42fd5a4`): "your song plays under the clips, softer while anyone
+>   speaks, slid so its beat falls on your blends:" (or, laid again, "your
+>   song now runs under every clip, to the new end, slid so its beat falls
+>   on your blends:"), then "every blend is on a beat." when the farthest is
+>   within half a frame, else "the farthest blend is 0.12 s from a beat."
+>   (two decimals). Without beats, everything else done as without sync,
+>   the laid or again line followed by "Its beat is not fitted to your
+>   blends: that needs the AI helper." (no helper, starting, the method
+>   missing or degraded) or "Its beat is not fitted to your blends: the
+>   beats could not be read." (failed, too late, or none found). If the
+>   blends are gone when the beats arrive, the plain line. With no fit the
+>   slide the song already has is kept, only when it is the same song
+>   (`05ce7c3`: another song starts from its own start).
+> - **No render check**: the sync only sets the first music clip's in
+>   point, a shape `clipMusic.int` renders; no new filter, option or shape.
+> - **The agents' readings**: suite 7152 → 7169 (builder) → 7181 (fixer);
+>   11 + 15 mutations, each caught but the fixer's F11 (the re-check after
+>   the beats removed), which survives as it should: `layMusic` gives
+>   `'nothing'` in a project with no card clips, the same `clipGone` line;
+>   the test guards the behaviour, not that route.
+
+> **Built 2026-11-30 (the whole-lane review).** `42fd5a4`, after two
+> critics ("accept", "accept-after-fixes"). A bed on a LOCKED Music lane is
+> yours: `bedState` reads it `'changed'` and the card says it was left (it
+> had been cleared from the locked lane and laid on a second Music lane);
+> the sync lines say "blends", not "cuts" (a hard cut beside them was never
+> fitted); a graphic's own sound is never your music; Off proven to touch
+> nothing (the project the same object and the undo depth unchanged once
+> both steps end). The agents' readings: suite 7185; 5 mutations, each
+> caught.
+
+**The session's verification, the development Mac, 2026-11-30.** At
+`42fd5a4`: typecheck 0; `npx vitest run` 0, Test Files 426 passed | 6
+skipped (432), Tests 7185 passed | 67 skipped (7252); build 0.
+
+**The harness page, the Mac, 2026-11-30** (the Browser pane, the harness's
+recipes and its stand-in bridge; not the development app, not the Surface;
+no network, no AI helper, no model):
+- `__forgeCensus()`: 1255 checked, 12 skipped, missing [] (1207 before).
+- `__forgeOverlapCheck()` on a FRESH page at 1100×680, 1440×900 and
+  1920×1080: "102 states read, 0 skipped: 0 overlaps, 0 covered, 0 cut
+  off, 0 sideways" each time (85 before). Run after
+  `__forgeTileFileCheck()` on the same page it read 2 covered, in
+  `wide-left-url` and `wide-left-dock`: that check's leftover "Graphics: 0
+  placed" toasts over the Export button, the order of the checks on one
+  page and not the app's layout; so the overlap check is run on a fresh
+  page.
+- `__forgeBestClipsCheck()`: ok, 45 cases; no case has a transitions undo
+  step, two have one music undo step.
+- `__forgeTileFileCheck()`: ok, 77 checked, 19 steps. **A mutation the
+  session ran on the page**: `addTransition` in place of
+  `anchorTransition` in `joinCard` made step 10b fail with "before the
+  blend the clips were 1188+1908 and 3096; after it 1188+1908 and 3086:
+  something moved". Restored.
+- `__forgeLookCheck()` ok; `__forgeCaptionLooksCheck()` ok (Anton 84,
+  Paytone One 60, Bebas Neue 77); `__forgeFoldoutCheck()` ok.
+- `__forgeClipsLayout()` at 1100×680 with the state
+  `panel-card-steps-looks` kept: ok; the left column 231 px, the row 207
+  px, FIVE lines: How many | Duration, Size | Captions | Music |
+  Transitions, Analyse. (Lane 3's "240 px, 3 lines" and this "231 px, 5
+  lines" were read in different stood-up states; each as read.)
+- By eye: six pictures (the Music chip's list, Transitions on for your own
+  video, a card's Music line on the beat, a card's Transitions line, the
+  voice and the song, the dissolve's frames), kept outside the repo, sent
+  to you.
+
+**Real sound, read by the session** (a one-off test kept outside the repo,
+its outputs not kept): your own 38-second Telugu voiceover track, read
+only, nothing of it committed, stood in as your own video; two cards butt
+joined; the lane's own functions called in the store's order; the real
+render plan; the song alone got as the render with the song minus the
+render without it. Not the app, not a press of Clip it, not the Surface.
+- The song at `MUSIC_LEVEL` (0.35) under the voice: voice −18.6 LUFS with a
+  song at −11.7 LUFS (a loud master): the song 6.4 dB below the voice;
+  voice −14 LUFS with that song: 13.5 dB below; voice −14 LUFS with a real
+  song at −14.6 LUFS: 18.5 dB below.
+- In a 0.38 s pause between phrases the song came back up about 6 dB (the
+  ducker's 400 ms release). After the voice stopped the song was 8 to 12
+  dB above where it sat under it; the last tenth of a second was faded
+  (−33 dB and below).
+- The dissolve: the frames showed the first clip's tail PAST its out point
+  (source frames 309 to 318) blending into the second clip's first frames;
+  nothing moved.
+- Sync: the song's position at the blend's middle as computed was its
+  position as rendered. With the REAL AI helper (librosa, the development
+  venv) and a real 18.5 s song (90.8 BPM by an earlier independent
+  reading): the helper said 92.3 BPM, the fit slid the song 48 frames and
+  put the blend's middle 15 ms from the helper's beat; reading the song
+  took 2.3 s (warm).
+- On the session's SYNTHETIC song (a kick on the beat, a hat between) the
+  helper put all 68 beats on the off-beat (300 ms from every kick), so the
+  blend landed on the hat. Given the true kicks the fit lands 16.7 ms from
+  a downbeat. So the sync is as right as the helper's beat reading.
+- A 7 s song under 16.4 s: three pieces, [0+210] [180+210] [360+132] in
+  frames, crossing by 30 frames.
+
+**CI at `42fd5a4`** (read through api.github.com, jobs and annotations
+only): run 46477643676. Job 142056028661 `windows-latest`: success. Job
+142056028866 `macos-15`: CANCELLED BY GITHUB before it started, its
+annotation "The job was not acquired by Runner of type hosted even after
+multiple attempts", with the notice "Due to capacity constraints, jobs
+targeting macOS arm64 runners may experience longer queue times."; the
+installer job skipped; so the run reads "failure". Read again on
+2026-12-01: still attempt 1, not re-run. **Lane 4 has no macOS CI
+reading**; the same suite passed on the development Mac (above). It is not
+a test failure. A re-run is your click, or a later code push runs it.
+
+**Your try** (2026-12-01): "hey i tired on both music was perfectly
+audible / lets move on. to the next step 5?" Your word only, on the Mac
+and the Surface: the music was perfectly audible. Nothing was said about
+the transitions, the sync line, the level against the voice, or any item
+below; not an exit.
+
+**Not read for real** (lane 4): nothing in the development app or on the
+Surface by the session; no real link pressed, no song chosen through the
+system's file picker, Clip it never pressed in the real app; the beat
+reading of a 3 to 5 minute song not timed; the reframe subject track of a
+lengthened outgoing clip past its old out point not measured.
+
+**What you are asked to try** (the whole-lane fixer's list, in order; the
+development app; each line says what a pass looks like; tries, not exits):
+1. The Mac: choose a song in Best clips' row: pass is the chip lit with the
+   song's name.
+2. The Mac: Clip it a link's card into a new project and listen: pass is
+   the song softer under the talk and up after it, at a level and a 1 s
+   repeat crossfade (a short song) that sound right.
+3. The Mac: a second card into the same project: pass is the song running
+   to the new end, one undo step for it.
+4. The Mac: change the song's volume on the timeline, or lock its Music
+   track, then Clip it another card: pass is the song left as it is and
+   the card saying so.
+5. The Mac: Clip it a card of your own mp3 talk with a song chosen: pass is
+   the song dipping under your voice and the timeline looking normal.
+6. The Mac: your own video with Transitions On, two cards in one project,
+   played and exported across the join: pass is the picture dissolving,
+   the voices crossfading, only the second clip's caption on screen, and
+   the first syllable not too soft.
+7. The Mac: hover the greyed Transitions chip on a link: pass is its
+   tooltip giving the reason.
+8. The Mac, with the AI helper pack: a second and a third card of your own
+   video with a song and Transitions On: pass is the Music line reading
+   "reading your song’s beat…" and then "…slid so its beat falls on your
+   blends:", the beat heard on each blend, and the reading of a 3 to 5
+   minute song timed.
+9. The Mac: choose a different song between cards: pass is it starting
+   from its own start.
+10. The Surface: the same Music and Transitions tries; if the pack's beat
+    reading fails its self-test there, pass is the line saying it needs the
+    AI helper and the song laid unslid.
+11. CI on both runners after a code push (or a re-run): pass is
+    `clipMusic.int`, `clipTransitions.int` and the two new shapes in
+    `oldestFfmpeg` green on the 2018 Windows ffmpeg and on macOS.
+So far you have reported (2026-12-01) that on both machines the music was
+perfectly audible; nothing about 2 to 11 otherwise.
+
+**Left open** (lane 4: the session's list, then every open item and every
+declined one of the run not closed since; numbered so they can be pointed
+at; those marked **Yours** are choices for you):
+1. **Yours: the level.** `MUSIC_LEVEL` 0.35 is one constant. With a quiet
+   voice and a loud song the song is only about 6 dB under the voice
+   (real sound, above). You heard your own material as "perfectly
+   audible", and said no more.
+2. **Yours: a song you changed by hand** (moved, trimmed, its volume) is
+   left alone by the next card, so the new clip has no song under it. The
+   session recommended that a later card keep your level and still extend
+   the song; not answered.
+3. **Yours: removing a Clip it blend by hand** (the badge's x, the
+   Inspector's Cut) still ripples: `removeTransition` assumes a ripple, so
+   the incoming clip and every later clip on the track move later and the
+   outgoing clip stays lengthened, its unpicked tail then a hard cut with
+   its captions drawn, later cards' graphics a third of a second early,
+   and the song slid to a join that is no longer a blend until the next
+   card. The Director's and the reel's anchored transitions had this
+   already. Fixing it touches them too (a mark on an anchored transition).
+4. **Yours: a dissolve into a clip with no words** (a photo, a title) cuts
+   the outgoing clip's line at the overlap. Narrowing the rule to an
+   incoming clip with words keeps that line, and would again caption the
+   unpicked tail of the Director's anchored dissolve into a photo.
+5. **Yours: a song of 2 s or less** is laid once, not repeated (allow,
+   refuse at choice with a new line, or repeat with a cap).
+6. **Yours: the helper can lock on the off-beat** (the synthetic song,
+   above), and the card's line then says a blend is on a beat the ear hears
+   between beats.
+7. **The one-bar limit of the slide and the downbeat tie-break** are the
+   session's choices, not yours. A slide starts the song mid-bar at the
+   first clip; if you hear it, a tuned fade in or whole-bar slides.
+8. **Yours: the first syllable of a blended card** fades in over the
+   whole blend (about 0.38 of full level a quarter of the way in, by a
+   critic's arithmetic) while the outgoing clip's unpicked third of a
+   second fades out under it; an explicit short fade in on the incoming
+   card was declined until you have listened.
+9. **The row is five lines** at the narrowest left column (231 px, above).
+10. Two cards of one song whose music steps run together each start a beat
+    reading of the same file, so graphics are held back twice as long.
+11. A song file moved away after it was chosen fails at Clip it with "could
+    not be read" and no way to choose again; after an earlier card imported
+    it, later cards say the song runs on, and the beats fail as "could not
+    be read" (the app's missing-media flow is relied on).
+12. Your own clip put on the Music lane after the song stays ducked, and the
+    next card makes a second Music lane. Off and back puts the song under a
+    card whose record said Off (one song per project; the "again" line says
+    the song runs under every clip). Choosing a different song between cards
+    swaps it under every card; no line says it was swapped.
+13. The refusal line says the file has "no sound" also for a file that
+    could not be probed at all.
+14. A ripple or a frame-rate change elsewhere that shifts the song makes the
+    next card say the song "has changed". In a later session (no memory) a
+    tail trim or a whole move of an earlier bed reads as the step's own and
+    is laid again; after `MUSIC_LEVEL` is retuned, a bed laid at the old
+    level reads "changed". Deleting the whole song by hand gets it laid
+    again by the next card while Music is on.
+15. `captionEnds` looks only at the next clip on the track: a clip wholly
+    inside an earlier one, or two clips with one start, stop the earlier
+    clip's captions at the inner clip's start for good. libass still cues
+    an incoming clip's word that straddles its in point from that word's own
+    start, at a butt join and at a blend alike; the bake clamps it.
+16. The "skipped: Music is off." and "skipped: Transitions is off." lines
+    appear only after graphics ends. On a link, a stored Transitions On
+    gives each link card "skipped: a clip from a link is one shot, so it
+    needs none." under a chip that reads Off.
+17. Sync records: a song only slightly longer than the clips can gain a
+    repeat when slid (the fit has no cost for one); each repeat restarts the
+    song at a fixed whole-frame step, so the beat grid jumps at each repeat
+    crossfade unless that step is a whole number of beats (the card's figure
+    is measured where it plays); the whole-frame rounding splits on a fixed
+    half-frame boundary (under a frame); `BEATS_WAIT_MS` is 120 s while
+    main's `audio:beats` times out at 300 s, so a claim can hold later
+    graphics back about 3 more minutes after the step gave up; the order
+    rule covers graphics against the helper's reframe and beat calls, not
+    Best clips' Analyse; the beats kept for a song survive New Project (by
+    path).
+18. `'aif'` was added to the sound extensions app-wide.
+19. At the track limit the step fails even with an empty unnamed audio
+    track (declined: marking your track to duck takes it over). If every
+    audio track above the Music lane is locked or deleted, a later
+    sound-file card can land on the Music lane itself.
+20. Beat sync's `musicOf` and the Director's `musicFor` take the first audio
+    clip, now Clip it's song where one was laid (its first piece only).
+21. Records: the track name Music is on screen and in no census row (as
+    "Graphic sounds"); the census's two sync recipes sit on link cards, as
+    layout proofs only (a link card never syncs; `__forgeTileFileCheck`'s
+    step 10c proves the file card's flow); `clipTransitions.int`'s flat red
+    and blue source cannot tell a frozen frame from the tail (the unit
+    tests pin the in point and length).
+- Closed since they were raised: a card of your own sound file read as your
+  music and not ducked under, a short last repeat, a signature blind to
+  fields the step does not write, a named lane holding your clips taken,
+  the two untrue lines, the chip with no width backstop, the sound filter
+  untested, `.aif` not listed (all `7a797fb`); step 10b passing with a
+  ripple, no test that only the caption track counts, a ramped clip
+  lengthened, the 0.5× headroom case, `captionWords` reading the tail, the
+  three-clip case (all `12ae16a`); another song started at the old one's
+  fit, the stale waiting line during a beat reading, the timeout and its
+  claim untested, a failed reading kept untested, a dead chain asking the
+  helper, the helper's state not read again, a bridge throwing at once,
+  "could not be read" for blends gone, a slide past a bar or the song's
+  end, the bar's median untested (all `05ce7c3`); a locked Music lane
+  emptied, "cuts" claimed in the sync line, a graphic's sound read as
+  music, Off not proven to touch nothing (all `42fd5a4`).
+
 ---
 
 ## 11. Rights — the rule per source
@@ -29996,6 +30568,14 @@ the analysis loaded stays resident while the model runs.
   main's order, not measured; a Find graphics or Follow the subject you
   press yourself is not held back. §7.5's piece 4 note. The bar below is
   not read.)
+  Changed 2026-11-30 (lane 4, §10a): the Music step's beat reading for
+  the sync (the AI helper's `audio.beats`) joins the rule: it is asked
+  only while no graphics run is out (`beatsMayStart`, as a reframe), and
+  from that turn until the helper answers, even past the step's 120 s
+  wait, it counts in `CardWorld.beatsRunning`, which holds every card's
+  graphics back (`graphicsMayStart`). Reframes and beat readings may run
+  together; Best clips' Analyse is not held by it. The Transitions step
+  calls no helper or model and has no place in the rule.
 - **The bar** (§0): Clip it end to end on the Surface, on a 10-minute 1080p
   source, without swapping. Over it, Florence runs only for a typed phrase,
   then the analysis drops to 3 fps and 480 px.
@@ -30035,6 +30615,17 @@ Every new shape goes into `tests/oldestFfmpeg.test.ts`: the render shapes
 with a window, so `-ss` and `-t` are scanned too. So have 1f's shapes since
 2026-10-13: `SHAPES` holds a followed clip at speed 1 and a two-up clip, and
 `ANALYSIS_SHAPES` holds both of their moments' pulls.
+
+Changed 2026-11-30 (lane 4, §10a): lane 4 adds no filter or option. Its
+song is clips on a track marked to duck (`adelay` in samples, `afade`
+`qsin`, the existing `sidechaincompress`), its dissolve an anchored
+overlap with the registry's alpha `fade` and the derived `qsin` afades,
+and the captions rule only ends libass events earlier. `SHAPES` gained two
+shapes, `SONG_UNDER_CARD` (one song repeated as three clips, crossing,
+ducked, faded at both ends) and `CARDS_BLENDED` (two cards' clips of one
+file, the dissolve anchored), each with a reach test: six `afade`s all
+`qsin`, `sidechaincompress`, no `aloop`; one `fade=t=in…:alpha=1`, one
+afade out and one in, all `qsin`, no `xfade`.
 
 ---
 
