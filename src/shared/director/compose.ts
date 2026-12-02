@@ -4,6 +4,7 @@ import { headlineCapacity } from './validate'
 import { layout, type Grid, type Layout, type ShotIntent } from './rhythm'
 import type { Recipe } from './recipes'
 import type { Menu2, SpinePlan2 } from './schema2'
+import { headlineKey } from './validate2'
 import { rampRate } from '../render/speed'
 
 /**
@@ -36,6 +37,9 @@ export function graphemes(text: string): number {
   return n
 }
 
+/** The note when a call to action too long for its card is replaced by the brief's own (docs/BETA.md R3). */
+export const CTA_REPLACED_NOTE = "The call to action was too long for its card, so it shows the brief's own."
+
 export const SLOW_SPEED = 0.5
 /**
  * The Director's ramp: normal speed easing to 0.4× across the shot — the
@@ -57,7 +61,13 @@ export function composeAd(
   recipe: Recipe,
   menu: Menu2,
   grid: Grid,
-  extras: { measures?: Record<string, Measure>; subjects?: ReadonlySet<string>; installed?: ReadonlySet<string> } = {}
+  extras: {
+    measures?: Record<string, Measure>
+    subjects?: ReadonlySet<string>
+    installed?: ReadonlySet<string>
+    /** The brief's call to action (run.ts `briefFor`): a CTA card too long to read shows this instead, when it fits. */
+    cta?: string
+  } = {}
 ): Composed {
   const problems: Problem[] = []
   const slotById = new Map(menu.slots.map((s) => [s.id, s]))
@@ -96,6 +106,20 @@ export function composeAd(
     const capacity = headlineCapacity(seconds)
     const length = graphemes(shot.headline)
     if (length <= capacity) return true
+    /*
+     * A call to action too long for its card is replaced by the brief's own
+     * (R3) — when that fits, is not the same text, and is not already another
+     * card's line (two long CTA cards would otherwise both say it). The card
+     * keeps its time: rhythm sized it for the longer line.
+     */
+    const cta = extras.cta?.trim() ?? ''
+    const others = new Set(shots.filter((s) => s !== shot && s.headline).map((s) => headlineKey(s.headline)))
+    if (shot.role === 'cta' && cta && cta !== shot.headline && graphemes(cta) <= capacity && !others.has(headlineKey(cta))) {
+      shot.headline = cta
+      shot.punch_word = ''
+      problems.push({ path: '$', message: CTA_REPLACED_NOTE })
+      return true
+    }
     problems.push({ path: `$.shots.${shot.slot}.headline`, message: `"${shot.headline}" is ${length} characters — too long to read in ${seconds.toFixed(1)}s (${capacity} fit) — card dropped` })
     shot.headline = ''
     shot.punch_word = ''

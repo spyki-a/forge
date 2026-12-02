@@ -29,10 +29,46 @@ export interface Validated2 {
 
 export type Spine2Verdict = Validated2 | { rejected: string; problems: Problem[] }
 
+/**
+ * The copy rules' notes (docs/BETA.md R3), shown in the Director's notes as
+ * they are: no shot's name, no path (store.ts `describeProblem` shows a
+ * problem at '$' by its message alone).
+ */
+export const BRAND_SCRIPT_NOTE = 'The opening line spelled the product in another script, so the ad opens without it.'
+export const REPEATED_HEADLINE_NOTE = 'A line was the same as an earlier one, so it shows once.'
+
+/**
+ * A headline as the eye compares it: the same letters, whatever the case,
+ * the punctuation and symbols, the spacing, and the Unicode form. Combining
+ * marks are KEPT: an Indic vowel sign or virama is part of the word, and
+ * removing it would make two different words one.
+ */
+export function headlineKey(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const LATIN = /\p{Script=Latin}/u
+
 const clip = (text: string, max: number): string =>
   Array.from(text).length <= max ? text : `${Array.from(text).slice(0, max - 1).join('')}…`
 
-export function validateSpine2(raw: unknown, menu: Menu2, options: { truncated?: boolean } = {}): Spine2Verdict {
+export function validateSpine2(
+  raw: unknown,
+  menu: Menu2,
+  options: {
+    truncated?: boolean
+    /**
+     * The brief's product, for the brand rule. Optional: a caller without it
+     * (the render checks, the older tests) gets every rule but that one.
+     */
+    brief?: { product: string }
+  } = {}
+): Spine2Verdict {
   const problems: Problem[] = []
   if (options.truncated) return { rejected: PLAN_OUT_OF_ROOM, problems }
 
@@ -40,7 +76,7 @@ export function validateSpine2(raw: unknown, menu: Menu2, options: { truncated?:
   if (shape.length > 0) return { rejected: `The plan is not the shape asked for — ${shape[0].path} ${shape[0].message}`, problems: shape }
   const plan = raw as SpinePlan2
 
-  /* The recipe: one on offer, or the tone's. */
+  /* The recipe: one on offer, or the menu's fallback (`recipeForTone`: the brief's words, then the tone). */
   let recipe = menu.recipes.find((r) => r.id === plan.recipe) ?? null
   if (!recipe) {
     recipe = menu.fallback
@@ -148,6 +184,36 @@ export function validateSpine2(raw: unknown, menu: Menu2, options: { truncated?:
     out.why = clip(out.why.trim(), MAX_WHY_CHARS)
     return out
   })
+
+  /*
+   * The brand kept as written (R3). The prompt asks the hook to name the
+   * product, and brand names to stay as written (prompt2.ts); a product typed
+   * in Latin letters and a hook with none means it was spelled in another
+   * script, or left out — either way not the brand as the person wrote it.
+   * Only the hook: a later line need not name the product, and nothing here
+   * can tell a transliterated brand from any other word.
+   */
+  const product = options.brief?.product.trim() ?? ''
+  if (product && LATIN.test(product)) {
+    const hook = shots.find((s) => s.role === 'hook') ?? shots[0]
+    if (hook && hook.headline && !LATIN.test(hook.headline)) {
+      hook.headline = ''
+      hook.punch_word = ''
+      problems.push({ path: '$', message: BRAND_SCRIPT_NOTE })
+    }
+  }
+
+  /* No line twice (R3): the first keeps it, a later one with the same words is left without a card. */
+  const said = new Set<string>()
+  for (const s of shots) {
+    const key = headlineKey(s.headline)
+    if (!key) continue
+    if (said.has(key)) {
+      s.headline = ''
+      s.punch_word = ''
+      problems.push({ path: '$', message: REPEATED_HEADLINE_NOTE })
+    } else said.add(key)
+  }
 
   return {
     plan: { reasoning: clip(plan.reasoning.trim(), MAX_REASONING_CHARS), recipe: recipe.id, hero, style, animation, shots },

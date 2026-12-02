@@ -8,7 +8,7 @@ import { movesOf, type Menu2, type Shot2, type SpinePlan2 } from './schema2'
  *
  * What lands when there is no model, or its plan cannot be used. It always
  * validates, and it is a DIRECTED ad now rather than a beat-grid contact
- * sheet: the recipe (the tone's, unless the user pinned one) paces it, the
+ * sheet: the recipe (`recipeForTone`'s, unless the user pinned one) paces it, the
  * gate's best candidate is the hero and holds, the moves come from the
  * recipe's list in turn, and the copy is the brief's own words — the product
  * on the hook, the call to action on the last shot. Headline length is checked

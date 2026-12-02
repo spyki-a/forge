@@ -267,6 +267,7 @@ import type { Problem } from '@shared/director/conforms'
 import { buildSlots } from '@shared/director/menu'
 import {
   adSeconds,
+  beatsFor,
   briefFor,
   decisionForGraphics,
   expectedRecipe,
@@ -1084,6 +1085,32 @@ export function graphicsRunNote(placed: number, waiting: number, notes: number):
 /** Direct's button while it asks again because the first answer ran out of room (askStructured's 'no-room' retry). */
 export const DIRECT_STAGE_MORE_ROOM = 'asking again with more room'
 
+/**
+ * Grid split's and Strip flashes' toast, after the count, when their song is on the timeline but gave no beats
+ * (docs/BETA.md R1): they are built anyway, on their own even pace, as with no song at all.
+ */
+export const TILE_BEATS_UNREAD = "the song's beats could not be read, so they keep an even pace"
+
+/**
+ * Beat sync's and One photo's toast when the song's beats could not be read (docs/BETA.md R1). These two cut on
+ * nothing but the beats, so nothing is built; never the error's own text, which can name a folder.
+ */
+export const REEL_BEATS_UNREAD = "The song's beats could not be read, and this tool cuts on them. Install the AI helper in Settings, or try another song."
+
+/**
+ * A tool's song, read for its beats: the analysis, or null when the ask failed (no AI helper, a helper that
+ * stopped). Never thrown, so the tool's own catch never shows the bridge's text for it. Direct asks through
+ * `beatsFor` (shared/director/run.ts) instead, which also says when an answer has too few beats to cut on.
+ */
+async function readBeats(path: string, range: { startMs: number; endMs: number }): Promise<MusicAnalysis | null> {
+  return Promise.resolve()
+    .then(() => window.forge.analyseBeats(path, range))
+    .catch((err: unknown) => {
+      console.warn('The beats could not be read', err)
+      return null
+    })
+}
+
 /** Direct's note when its graphics pass failed: the spine stands (docs/CLIPS.md §6.6, "Where it runs"; not the plan's words). */
 export function graphicsSkippedNote(why: string): string {
   return `graphics were skipped — ${why}`
@@ -1150,8 +1177,11 @@ export interface DirectBrief {
   language: string
 }
 
-/** A validator's note, as one line for the panel. */
-const describeProblem = (p: Problem): string => `${p.path.replace(/^\$\.?/, '')}: ${p.message}`
+/** A problem as the Director's notes show it: where, then what — or only what, for a note about the whole ad (path '$'). */
+export const describeProblem = (p: Problem): string => {
+  const where = p.path.replace(/^\$\.?/, '')
+  return where ? `${where}: ${p.message}` : p.message
+}
 
 interface EditorState {
   project: Project
@@ -4293,13 +4323,12 @@ export const useEditor = create<EditorState>((set, get) => ({
 
     set({ directing: true, directStage: musicClip ? 'reading the music' : 'laying out the beats' })
     try {
-      let analysis: MusicAnalysis | null = null
-      if (music) {
-        // Only the part of the song the clip actually keeps, as the reel does.
-        analysis = await window.forge.analyseBeats(music.asset.path, { startMs: music.startMs, endMs: music.endMs })
-      }
+      // Only the part of the song the clip actually keeps, as the reel does. No beats is not no ad (docs/BETA.md R1):
+      // a failed ask, or an answer with no beats, cuts at the recipe's tempo and says so — never the error's text.
+      const beats = await beatsFor(music, (path, range) => window.forge.analyseBeats(path, range))
+      const analysis = beats.analysis
       const brief = briefFor(directBrief, seconds)
-      const notes: string[] = []
+      const notes: string[] = beats.note ? [beats.note] : []
 
       /*
        * The eyes (docs/PLAN.md §4): measure the stills, show each to the
@@ -4559,8 +4588,12 @@ export const useEditor = create<EditorState>((set, get) => ({
        */
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-      const analysis = await window.forge.analyseBeats(musicAsset.path, { startMs, endMs })
+      const analysis = await readBeats(musicAsset.path, { startMs, endMs })
       if (get().reelCancelled) return
+      if (!analysis) {
+        notify(REEL_BEATS_UNREAD, 'info')
+        return
+      }
 
       /*
        * The vocal, when the user asked for it.
@@ -4759,7 +4792,11 @@ export const useEditor = create<EditorState>((set, get) => ({
       const fps = project.settings.fps
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-      const analysis = await window.forge.analyseBeats(musicAsset.path, { startMs, endMs })
+      const analysis = await readBeats(musicAsset.path, { startMs, endMs })
+      if (!analysis) {
+        notify(REEL_BEATS_UNREAD, 'info')
+        return
+      }
 
       /*
        * The bake is not optional here the way it is for a multi-photo reel.
@@ -6396,15 +6433,18 @@ export const useEditor = create<EditorState>((set, get) => ({
        */
       let analysis = null
       let startFrame = playhead
+      let fromMusic = false
       if (musicClip) {
         const musicAsset = project.assets.find((a) => a.id === musicClip.assetId)
         if (musicAsset) {
           const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
           const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-          analysis = await window.forge.analyseBeats(musicAsset.path, { startMs, endMs })
+          // Unread beats (no AI helper) are no beats: the even cadence, from where the music starts (R1).
+          analysis = await readBeats(musicAsset.path, { startMs, endMs })
           // Beat times are relative to the analysed window, so the grid starts
           // where the music does rather than where the playhead happens to be.
           startFrame = musicClip.start
+          fromMusic = true
         }
       }
 
@@ -6455,10 +6495,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       const cleared = clearGenerated(current, GRID_RULE)
       const clips = gridClips(pieces, track.id, photo.id, fps, gridArrival)
       get().update(() => ({ ...cleared, clips: [...cleared.clips, ...clips] }))
+      // On the beat only when the planner had beats to land on (grid.ts: two or more).
       notify(
-        analysis
+        analysis && analysis.beats.length >= 2
           ? `${clips.length} pieces, landing on the beat`
-          : `${clips.length} pieces at the playhead`,
+          : fromMusic
+            ? `${clips.length} pieces from the music's start — ${TILE_BEATS_UNREAD}`
+            : `${clips.length} pieces at the playhead`,
         'info'
       )
     } catch (err) {
@@ -6579,7 +6622,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (musicAsset) {
           const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
           const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-          analysis = await window.forge.analyseBeats(musicAsset.path, { startMs, endMs })
+          // Unread beats (no AI helper) are no beats: the even pace (R1).
+          analysis = await readBeats(musicAsset.path, { startMs, endMs })
         }
       }
 
@@ -6636,8 +6680,13 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
       })
       get().update(() => ({ ...cleared, clips: [...cleared.clips, ...clips] }))
+      // On the beat only when the planner had beats to flash on (strips.ts: two or more).
       notify(
-        analysis ? `${clips.length} flashes on the beat grid` : `${clips.length} flashes`,
+        analysis && analysis.beats.length >= 2
+          ? `${clips.length} flashes on the beat grid`
+          : musicClip
+            ? `${clips.length} flashes — ${TILE_BEATS_UNREAD}`
+            : `${clips.length} flashes`,
         'info'
       )
     } catch (err) {

@@ -125,6 +125,16 @@ const WEIGHT: Record<ShotIntent['weight'], number> = { quick: 0.6, normal: 1, ho
 /* ------------------------------------------------------------------ grid */
 
 /**
+ * Does an analysis give the ad its beats: at least two beats and a tempo.
+ * Anything less — no analysis, one beat, a tempo of zero — and the ad is cut
+ * at the recipe's own tempo instead. The one test: `rhythmGrid` decides by it,
+ * and the Director's "no beats" note (run.ts `beatsFor`) is said by it.
+ */
+export function isMusical(analysis: MusicAnalysis | null | undefined): analysis is MusicAnalysis {
+  return analysis != null && Array.isArray(analysis.beats) && analysis.beats.length >= 2 && analysis.bpm > 0
+}
+
+/**
  * The legal cuts for an ad: every beat of the song inside the window, or an
  * even grid at the recipe's tempo when there is no song.
  *
@@ -137,7 +147,7 @@ export function rhythmGrid(
 ): Grid {
   const { fps } = options
   const offset = options.offsetFrames ?? 0
-  const musical = analysis !== null && analysis.beats.length >= 2 && analysis.bpm > 0
+  const musical = isMusical(analysis)
   const windowMs = Math.min(options.seconds * 1000, options.windowMs ?? (musical ? analysis.durationMs : options.seconds * 1000))
   const bpm = musical ? analysis.bpm : options.tempo
   const beatMs = 60_000 / bpm

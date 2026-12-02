@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Loader2, Settings2, Sparkles } from 'lucide-react'
 import { DIRECTOR_RULES } from '@shared/director/apply'
 import { RECIPES, type RecipeId } from '@shared/director/recipes'
-import { expectedRecipe } from '@shared/director/run'
+import { NO_BEATS_NOTE, expectedRecipe } from '@shared/director/run'
 import { buildSlots } from '@shared/director/menu'
 import type { LlmStatus } from '@shared/director/provider'
 import { TONES } from '@shared/director/schema'
@@ -31,6 +31,13 @@ import { SourceLine } from './tools/SourceLine'
 const input =
   'min-w-0 flex-1 rounded border border-ink-800 bg-ink-950 px-1.5 py-1 text-[11px] text-ink-200 placeholder:text-ink-600 focus:border-accent-500 focus:outline-none'
 const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 disabled:opacity-40'
+
+/**
+ * Under the Recipe list when it is on Auto: how the recipe is chosen. Without a
+ * model the brief's own words come first (a wedding, a product, fashion), then
+ * the tone (recipes/index.ts `recipeForTone`, docs/BETA.md R2 item 4).
+ */
+export const RECIPE_AUTO_HINT = "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone."
 
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
@@ -69,6 +76,8 @@ export function Director(): ReactNode {
   }, [refresh])
 
   const slots = buildSlots(project, slotNotes)
+  // The notes folded under the result: all but the no-beats note, which is shown on its own line.
+  const notes = last ? last.problems.filter((p) => p !== NO_BEATS_NOTE) : []
   // Everything the director made — shots, cards, the black and end card, the look.
   const made = project.clips.filter((c) => c.generatedBy !== undefined && DIRECTOR_RULES.includes(c.generatedBy.rule)).length
   const pinned = recipe === 'auto' ? null : RECIPES.find((r) => r.id === recipe) ?? null
@@ -153,7 +162,7 @@ export function Director(): ReactNode {
         </select>
       </Field>
       <p className="pl-[4.5rem] text-[10px] leading-snug text-ink-600">
-        {pinned ? pinned.intent : 'Chosen for the brief and the pictures; without a model, by the tone.'}
+        {pinned ? pinned.intent : RECIPE_AUTO_HINT}
       </p>
       {/*
         Everything except Product, folded away.
@@ -325,19 +334,25 @@ export function Director(): ReactNode {
             {last.baseline ? 'standard cut' : `directed by ${last.model}`}
           </div>
           {last.hero && <div className="text-[10px] text-ink-500">Built around {last.hero}</div>}
+          {/* Not folded among the notes: an ad not cut on its song's beats is the first thing to know about it (R1). */}
+          {last.problems.includes(NO_BEATS_NOTE) && (
+            <div data-no-beats-note className="text-[10px] leading-snug text-ink-400">
+              {NO_BEATS_NOTE}
+            </div>
+          )}
           {last.reasoning && <div className="text-[10.5px] italic leading-snug text-ink-500">{last.reasoning}</div>}
-          {last.problems.length > 0 && (
+          {notes.length > 0 && (
             <>
               <button
                 onClick={() => setShowNotes((v) => !v)}
                 className="flex items-center gap-1 text-[10px] text-ink-500 hover:text-ink-300"
               >
                 {showNotes ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-                {last.problems.length} note{last.problems.length === 1 ? '' : 's'}
+                {notes.length} note{notes.length === 1 ? '' : 's'}
               </button>
               {showNotes && (
                 <ul className="space-y-0.5">
-                  {last.problems.map((p, i) => (
+                  {notes.map((p, i) => (
                     <li key={i} className="text-[10px] leading-snug text-ink-500">
                       {p}
                     </li>

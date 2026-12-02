@@ -105,6 +105,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock-transcript', needs: 'video-clip', dock: true, homes: ['transcript'] },
   { state: 'dock-library', needs: 'video-clip', dock: true, homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
+  // Direct's result with the no-beats note on its own line (docs/BETA.md R1), and with the copy rules' three notes open (R3).
+  { state: 'director-no-beats', needs: 'director-no-beats', homes: ['director'] },
+  { state: 'director-copy-notes', needs: 'director-copy-notes', homes: ['director'] },
   // The URL tile with a link: its rows, and each fold-down list unfolded.
   { state: 'url-link', needs: 'link-transcript', homes: ['url'] },
   { state: 'url-qualities', needs: 'link-qualities', homes: ['url'] },

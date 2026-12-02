@@ -6,7 +6,7 @@ import type { Problem } from './conforms'
 import { buildCutMenu, buildSlots, familyMenu, type Menu, type Slot } from './menu'
 import { MAX_SEGMENTS, type Brief, type Tone } from './schema'
 import { RECIPES, recipeForTone, type Recipe } from './recipes'
-import { layout, rhythmGrid, type Grid, type ShotIntent } from './rhythm'
+import { isMusical, layout, rhythmGrid, type Grid, type ShotIntent } from './rhythm'
 import type { Menu2 } from './schema2'
 import { validateSpine2 } from './validate2'
 import { PLAN_OUT_OF_ROOM } from './validate'
@@ -149,6 +149,36 @@ export function menuFor(
   }
 }
 
+/**
+ * The note an ad carries when its song is on the timeline but gave no beats to
+ * cut on (docs/BETA.md R1): the AI helper is not installed, failed, or found
+ * none. The ad still lands, cut at the recipe's own tempo (`rhythmGrid`).
+ */
+export const NO_BEATS_NOTE = "The song's beats could not be read, so the cuts follow the recipe's own tempo."
+
+/**
+ * The beats an ad is cut on, asked once — never an error. Without music there
+ * is nothing to ask and nothing to say. With music, an ask that fails (no AI
+ * helper, a helper that stopped, a bridge with no such call) or an answer the
+ * rhythm engine would not cut on (`isMusical`) gives no analysis and the note:
+ * the ad is cut at the recipe's tempo, bounded by the music's window as it is
+ * with beats. The error's own text is never kept: it can name a folder.
+ */
+export async function beatsFor(
+  music: MusicChoice | null,
+  ask: (path: string, range: { startMs: number; endMs: number }) => Promise<MusicAnalysis>
+): Promise<{ analysis: MusicAnalysis | null; note: string | null }> {
+  if (!music) return { analysis: null, note: null }
+  // Through a resolved promise, so an ask that throws at once lands in the catch too.
+  const analysis = await Promise.resolve()
+    .then(() => ask(music.asset.path, { startMs: music.startMs, endMs: music.endMs }))
+    .catch((err: unknown) => {
+      console.warn('The beats could not be read', err)
+      return null
+    })
+  return isMusical(analysis) ? { analysis, note: null } : { analysis: null, note: NO_BEATS_NOTE }
+}
+
 /* ---------------------------------------------------------------- spine@2 */
 
 /**
@@ -192,7 +222,7 @@ export function holdsFor(recipe: Recipe, grid: Grid, available: number): { min: 
 
 /**
  * The `spine@2` menu (docs/PLAN.md §5.2): the gated slots, the recipes on
- * offer — all of them, or the one the user pinned — the tone's recipe for
+ * offer — all of them, or the one the user pinned — `recipeForTone`'s for
  * when the model's choice cannot be used, the gate's heroes, and the music
  * as the sentence the prompt gives it.
  */
@@ -252,17 +282,18 @@ export function settle2(
   const verdict =
     'error' in answer
       ? { rejected: answer.truncated ? PLAN_OUT_OF_ROOM : answer.error, problems: [] }
-      : validateSpine2(answer.value, menu, { truncated: answer.truncated })
+      : validateSpine2(answer.value, menu, { truncated: answer.truncated, brief })
   const settle = (plan: Parameters<typeof composeAd>[0], recipe: Parameters<typeof composeAd>[1]): Cohered => {
     const grid = grids(recipe)
-    return cohere(composeAd(plan, recipe, menu, grid, extras), grid, brief, menu)
+    // The brief's call to action stands in for a CTA too long for its card (R3).
+    return cohere(composeAd(plan, recipe, menu, grid, { ...extras, cta: brief.cta }), grid, brief, menu)
   }
   if (!('rejected' in verdict)) {
     const composed = settle(verdict.plan, verdict.recipe)
     return { composed, baseline: false, rejected: null, problems: [...verdict.problems, ...composed.problems] }
   }
   // The pinned recipe, when there is one, is the menu's fallback — so the standard cut honours it too.
-  const standard = validateSpine2(baselineSpine2(brief, menu), menu)
+  const standard = validateSpine2(baselineSpine2(brief, menu), menu, { brief })
   if ('rejected' in standard) throw new Error(`Even the standard cut could not be laid out: ${standard.rejected}`)
   const composed = settle(standard.plan, standard.recipe)
   return { composed, baseline: true, rejected: verdict.rejected, problems: [...verdict.problems, ...standard.problems, ...composed.problems] }

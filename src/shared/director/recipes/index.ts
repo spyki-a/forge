@@ -168,19 +168,39 @@ export function looksLikeWedding(text: string): boolean {
 }
 
 /**
- * The recipe when no model chooses — the standard cut's (docs/PLAN.md §5.2),
- * by the brief's tone, the way `paceFor` chooses the pace. A calm brief is a
- * wedding when it says so or when the eyes saw people; otherwise Fashion.
+ * Words that say a brief is a product's launch or a fashion piece, matched
+ * whole, case ignored. Latin only: the brief's product is typed, and a
+ * product word in another script falls to the tone, as before.
+ */
+const PRODUCT_WORDS = /\b(product|products|launch|launching|serum|cream|lotion|skincare|bottle|gadget|device)\b/i
+const FASHION_WORDS = /\b(fashion|perfume|fragrance|collection|lookbook|outfit|outfits|apparel|couture|runway)\b/i
+
+/**
+ * The recipe when no model chooses — the standard cut's (docs/PLAN.md §5.2).
+ *
+ * The brief's own words come first (docs/BETA.md R2 item 4): a brief that says
+ * wedding is a wedding, one that names a product or a launch is a product
+ * reveal, one that says fashion, perfume or a collection is fashion — whatever
+ * the tone, because the panel's tone starts at "energetic" and a wedding brief
+ * left there got Energy. Only an urgent brief keeps Energy over its words: no
+ * one leaves the tone on urgent by default, and a sale is Energy's job.
+ * Without those words, by the tone, the way `paceFor` chooses the pace: a calm
+ * brief is a wedding when the eyes saw people; otherwise Fashion.
  */
 export function recipeForTone(tone: Tone, signals: { briefText: string; peopleInSet: boolean }): Recipe {
+  if (tone !== 'urgent') {
+    if (looksLikeWedding(signals.briefText)) return WEDDING_HIGHLIGHT
+    if (PRODUCT_WORDS.test(signals.briefText)) return PRODUCT_REVEAL
+    if (FASHION_WORDS.test(signals.briefText)) return FASHION
+  }
   switch (tone) {
     case 'urgent':
     case 'energetic':
     case 'playful':
       return ENERGY
     case 'premium':
-      return looksLikeWedding(signals.briefText) ? WEDDING_HIGHLIGHT : PRODUCT_REVEAL
+      return PRODUCT_REVEAL
     case 'calm':
-      return looksLikeWedding(signals.briefText) || signals.peopleInSet ? WEDDING_HIGHLIGHT : FASHION
+      return signals.peopleInSet ? WEDDING_HIGHLIGHT : FASHION
   }
 }

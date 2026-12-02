@@ -27,6 +27,9 @@ import type { Transcript } from '@shared/transcript'
 import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
 import { MODEL_NO_ROOM_NOTE } from '@shared/bestclips/run'
 import { FROM_WORDS_LISTED_NOTE } from '@shared/director/fromWords'
+import { NO_BEATS_NOTE } from '@shared/director/run'
+import { BRAND_SCRIPT_NOTE, REPEATED_HEADLINE_NOTE } from '@shared/director/validate2'
+import { CTA_REPLACED_NOTE } from '@shared/director/compose'
 import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
@@ -2924,6 +2927,28 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'director-asking-more-room': async () => {
     useEditor.setState({ directing: true, directStage: DIRECT_STAGE_MORE_ROOM })
     return {}
+  },
+  /*
+   * An ad Direct landed with no beats to cut on (docs/BETA.md R1: no AI helper,
+   * or a song with none): the note on its own line under the result, never
+   * folded among the notes. Set through the store, as a run leaves it.
+   */
+  'director-no-beats': async () => {
+    useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [NO_BEATS_NOTE], baseline: true } })
+    return {}
+  },
+  /*
+   * An ad whose copy the rules changed (docs/BETA.md R3): the three notes, as
+   * the store's describeProblem gives them (their words alone), shown by
+   * clicking "3 notes" open as a person does — the list is the panel's own state.
+   */
+  'director-copy-notes': async () => {
+    useEditor.setState({
+      lastDirection: { model: '', reasoning: '', problems: [BRAND_SCRIPT_NOTE, REPEATED_HEADLINE_NOTE, CTA_REPLACED_NOTE], baseline: true }
+    })
+    return {
+      show: async () => click(buttonByText((t) => t === '3 notes', 'the Director’s "3 notes"'))
+    }
   },
   /*
    * Best clips' length list unfolded (the clip maker's layout, piece 2): the

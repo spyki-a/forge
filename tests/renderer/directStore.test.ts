@@ -3,6 +3,7 @@ import { emptyProject, type MediaAsset } from '@shared/timeline'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
 import { THINKING_EXTRA_TOKENS, outOfRoomRetryNote } from '@shared/director/ask'
 import { PLAN_OUT_OF_ROOM } from '@shared/director/validate'
+import { NO_BEATS_NOTE } from '@shared/director/run'
 import { DIRECT_STAGE_MORE_ROOM, useEditor } from '../../src/renderer/src/store'
 
 /**
@@ -250,5 +251,88 @@ describe('direct() with eyes', () => {
     expect(notes).toContain('left out — near-duplicate of slot_01 (slot_01 is sharper)')
     // The measurements were kept on the project.
     expect(useEditor.getState().project.vision!.b.measure!.sharpness).toBe(100)
+  })
+})
+
+/*
+ * No beats is not no ad (docs/BETA.md R1). A song on the timeline, and a
+ * bridge whose beat analysis fails the way a fresh install's does (no AI
+ * helper: Electron's wrapping round main's error) or answers with no beats:
+ * the ad still lands, cut at the recipe's tempo, with the plain note — and
+ * neither the error's text nor its folder reaches the screen.
+ */
+describe('direct() with a song whose beats cannot be read', () => {
+  const music = (): MediaAsset => ({
+    id: 'song', path: '/Users/someone/Music/song.m4a', name: 'song.m4a', kind: 'audio', durationFrames: 20 * 30, width: null, height: null, fps: null, hasVideo: false, hasAudio: true, size: 10
+  })
+  const RAW = "Error invoking remote method 'audio:beats': Error: The AI helper is not installed (/Users/someone/Library/forge)"
+  let asked: string[]
+
+  beforeEach(() => {
+    asked = []
+    const forge = (window as unknown as { forge: Record<string, unknown> }).forge
+    forge.measurePhotos = async (paths: string[]) => ({
+      measures: paths.map((p, i) => ({
+        path: p, sharpness: 400, luma: 0.5, lumaStd: 0.2, darkClip: 0, brightClip: 0,
+        dhash: ['ff00ff00ff00ff00', '00ff00ff00ff00ff', 'f0f0f0f00f0f0f0f'][i % 3], width: 1080, height: 1350
+      })),
+      keys: Object.fromEntries(paths.map((p) => [p, `k:${p}`]))
+    })
+    forge.builtInLooks = async () => []
+    forge.renderSolid = async (o: { clipId: string }) => `/drawn/${o.clipId}.png`
+    const empty = emptyProject()
+    useEditor.setState({
+      project: {
+        ...empty,
+        assets: [photo('a'), photo('b'), photo('c'), music()],
+        clips: [{ id: 'm1', assetId: 'song', trackId: 'a1', start: 0, duration: 20 * 30, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }]
+      },
+      directBrief: { ...useEditor.getState().directBrief, product: 'Aura serum', tone: 'premium', seconds: 12 },
+      directRecipe: 'auto',
+      decisions: [],
+      notices: [],
+      lastDirection: null
+    })
+  })
+
+  const landed = (): void => {
+    const s = useEditor.getState()
+    expect(asked, 'the song was asked for its beats').toEqual(['/Users/someone/Music/song.m4a'])
+    expect(s.lastDirection, 'the ad landed').not.toBeNull()
+    expect(s.project.clips.filter((c) => c.generatedBy?.rule === 'director.spine').length).toBeGreaterThan(0)
+    expect(s.lastDirection!.problems).toContain(NO_BEATS_NOTE)
+    for (const n of s.notices) {
+      expect(n.tone, n.text).toBe('info')
+      expect(n.text).not.toMatch(/remote method|not installed|someone|Error/)
+    }
+    for (const p of s.lastDirection!.problems) expect(p).not.toMatch(/remote method|someone/)
+  }
+
+  it('an analysis that fails still lands an ad, with the note and none of the error', async () => {
+    ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async (path: string) => {
+      asked.push(path)
+      throw new Error(RAW)
+    }
+    await useEditor.getState().direct()
+    landed()
+  })
+
+  it('an analysis that finds no beats lands the same ad at the recipe’s tempo, and says so', async () => {
+    ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async (path: string) => {
+      asked.push(path)
+      return { bpm: 0, beats: [], downbeats: [], tiers: [], drops: [], buildups: [], sections: [], durationMs: 20_000 }
+    }
+    await useEditor.getState().direct()
+    landed()
+  })
+
+  it('a song with beats gets no such note', async () => {
+    ;(window as unknown as { forge: Record<string, unknown> }).forge.analyseBeats = async (path: string) => {
+      asked.push(path)
+      const beats = Array.from({ length: 40 }, (_, i) => i * 500)
+      return { bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 1), drops: [], buildups: [], sections: [], durationMs: 20_000 }
+    }
+    await useEditor.getState().direct()
+    expect(useEditor.getState().lastDirection!.problems).not.toContain(NO_BEATS_NOTE)
   })
 })

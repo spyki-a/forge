@@ -64,7 +64,7 @@ export interface Menu2 {
   slots: Slot[]
   /** The recipes on offer — all of them, or the one the user pinned. */
   recipes: Recipe[]
-  /** The recipe when the model's choice cannot be used — the tone's (recipes/index.ts). */
+  /** The recipe when the model's choice cannot be used — `recipeForTone`'s: the brief's words, then the tone (recipes/index.ts). */
   fallback: Recipe
   /** Slot ids that may be the hero, best first (gate.ts). Never empty when there are slots. */
   heroCandidates: string[]

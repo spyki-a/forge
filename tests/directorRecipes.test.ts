@@ -6,6 +6,7 @@ import { TEXT_ANIMATIONS } from '@shared/render/textAnimation'
 import { LOOKS } from '@shared/render/looks'
 import { TRANSITIONS } from '@shared/transitions/registry'
 import { TONES } from '@shared/director/schema'
+import { expectedRecipe } from '@shared/director/run'
 
 /**
  * The directing recipes (docs/PLAN.md §5.1) against the registries they name.
@@ -121,5 +122,50 @@ describe('choosing a recipe without a model', () => {
   it('the first two to build are the wedding and the product reveal', () => {
     expect(FIRST_RECIPES.map((id) => recipeById(id)!.name)).toEqual(['Wedding highlight', 'Product reveal'])
     expect(recipeById('nope')).toBeNull()
+  })
+})
+
+/*
+ * With no model, the brief's own words come before the tone (docs/BETA.md R2
+ * item 4). The panel's tone starts at "energetic", so a wedding brief left
+ * there got Energy. Every tone but urgent, which no one leaves by default.
+ */
+describe('without a model, the brief’s words come before the tone', () => {
+  it('the default tone: a wedding, a product, a fashion piece each get their own recipe', () => {
+    const on = (briefText: string): string => recipeForTone('energetic', { briefText, peopleInSet: false }).id
+    expect(on('Priya & Arjun wedding teaser')).toBe('wedding-highlight')
+    expect(on('Aura serum launch')).toBe('product-reveal')
+    expect(on('Noir 9 perfume, autumn collection')).toBe('fashion')
+    // No such words: the tone, as before.
+    expect(on('')).toBe('energy')
+    expect(on('Stride running club')).toBe('energy')
+  })
+
+  it('the words win over every tone but urgent', () => {
+    for (const tone of ['energetic', 'playful', 'premium', 'calm'] as const) {
+      expect(recipeForTone(tone, { briefText: 'our wedding film', peopleInSet: false }).id, tone).toBe('wedding-highlight')
+      expect(recipeForTone(tone, { briefText: 'the new serum', peopleInSet: true }).id, tone).toBe('product-reveal')
+      expect(recipeForTone(tone, { briefText: 'the lookbook', peopleInSet: false }).id, tone).toBe('fashion')
+    }
+    // A sale is Energy's job, whatever it sells.
+    expect(recipeForTone('urgent', { briefText: 'perfume sale', peopleInSet: false }).id).toBe('energy')
+  })
+
+  it('a wedding before a product: "bridal cream" is a wedding', () => {
+    expect(recipeForTone('energetic', { briefText: 'bride and the cream', peopleInSet: false }).id).toBe('wedding-highlight')
+    expect(recipeForTone('energetic', { briefText: 'perfume launch', peopleInSet: false }).id).toBe('product-reveal')
+  })
+
+  it('whole words: "productive" and "launcher" are not a product', () => {
+    expect(recipeForTone('energetic', { briefText: 'a productive launcher', peopleInSet: false }).id).toBe('energy')
+  })
+
+  it('the panel’s expected recipe (its length) reads the same words, from any field', () => {
+    const draft = { product: 'Priya & Arjun', benefit: '', audience: '', cta: '', tone: 'energetic' as const }
+    expect(expectedRecipe({ ...draft, benefit: 'our wedding' }, null).id).toBe('wedding-highlight')
+    expect(expectedRecipe({ ...draft, benefit: 'our wedding' }, null).defaultSeconds).toBe(60)
+    expect(expectedRecipe({ ...draft, product: 'Aura serum' }, null).id).toBe('product-reveal')
+    // A pinned recipe is still the one.
+    expect(expectedRecipe({ ...draft, benefit: 'our wedding' }, ENERGY).id).toBe('energy')
   })
 })

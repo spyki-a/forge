@@ -123,7 +123,9 @@ beforeEach(() => {
     ...useEditor.getInitialState(),
     project: { ...base, settings: { ...base.settings, fps: FPS, width: 1080, height: 1920 }, assets: [video], transcripts: { talk: talk('talk', 50) } },
     directBrief: { ...useEditor.getInitialState().directBrief, product: 'Aura serum', seconds: 30 },
-    directRecipe: 'auto',
+    // Energy, pinned: the standard cut the geometry above is measured on. It was the energetic tone's until the
+    // brief's words came first (docs/BETA.md R2 item 4: "serum" is a product reveal now); pinned, the same ad lands.
+    directRecipe: 'energy',
     decisions: [],
     lastDirection: null,
     past: [],
@@ -195,8 +197,9 @@ describe('Direct runs the graphics pass (§6.6, "Where it runs")', () => {
       [{ template: 'keyword', words: 'fast', lit: 0 }, 's01', GRAPHIC_RULE]
     ])
     expect(bake.asks).toEqual([placed[0].id])
-    // Direct's notes are `describeProblem`'s: the window's note has the path '$', so it reads ': …'.
-    expect(s.lastDirection!.problems).toContain(": the baseline's graphics are used for sentences s00 to s02: No model is set up")
+    // Direct's notes are `describeProblem`'s: the window's note has the path '$', so it reads as its words alone
+    // (it read ': …', a stray colon on screen, until docs/BETA.md R3's notes needed '$' too).
+    expect(s.lastDirection!.problems).toContain("the baseline's graphics are used for sentences s00 to s02: No model is set up")
     expect(s.decisions.map((d) => [d.pass, d.model])).toEqual([
       ['spine@2', expect.anything()],
       [GRAPHICS_PASS, { id: 'baseline', runtime: 'none' }]
@@ -242,7 +245,7 @@ describe('Direct runs the graphics pass (§6.6, "Where it runs")', () => {
     expect(s.lastDirection).not.toBeNull()
     expect(s.project.clips.some((c) => c.generatedBy?.rule === 'director.spine')).toBe(true)
     expect(directGraphics()).toEqual([])
-    expect(s.lastDirection!.problems).toEqual(expect.arrayContaining([': no graphics for sentences s00 to s02: No model is set up', `: ${baselineFailedNote('the baseline broke')}`]))
+    expect(s.lastDirection!.problems).toEqual(expect.arrayContaining(['no graphics for sentences s00 to s02: No model is set up', baselineFailedNote('the baseline broke')]))
     expect(s.decisions.map((d) => d.pass)).toEqual(['spine@2', GRAPHICS_PASS])
     expect(s.notices.map((n) => n.tone)).toEqual(['info'])
   })
