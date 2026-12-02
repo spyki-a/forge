@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { plainError } from '@shared/errorText'
+import { describe, expect, it, vi } from 'vitest'
+import { PLAIN_SERVER_BUSY, plainError } from '@shared/errorText'
 import { conforms, flatViolations, unsupportedKeywords, type FlatSchema, type ObjectSchema } from '@shared/director/conforms'
 import {
   GRAPHICS_PASS,
@@ -932,6 +932,34 @@ describe('runGraphicsPass (lane T4: the one loop Find, Direct and the eval run)'
     expect(r.pair.kept.map((k) => [k.clipId, k.candidate.sentence])).toEqual([['c', 's25']])
     expect(r.model).toEqual({ id: 'm1', runtime: 'openai' })
     expect(r.notes).toEqual(['asked again'])
+  })
+
+  /*
+   * R2 item 5, the critics' fix: a throw in the ask is shown in plain words in
+   * the window's note, but the data keeps main's own text (unwrapped), as the
+   * eval records it (tests/eval/graphicsEval.ts `rejected`, `firstError`);
+   * the raw error goes to the log.
+   */
+  it('a window whose ask threw keeps main’s text in its data and shows plain words in its note', async () => {
+    const t = talk(SENTENCES)
+    const { project, clip } = fixture(t)
+    const ask: GraphicsAsk = async (_request, menu) => {
+      if (menu.sentences[0].id === 's24') throw new Error("Error invoking remote method 'director:complete': Error: The server returned 503. {\"error\":\"overloaded\"}")
+      return { answer: EMPTY, model: { id: 'm1', runtime: 'openai' } }
+    }
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    let r: Awaited<ReturnType<typeof runGraphicsPass>>
+    let logged = 0
+    try {
+      r = await runGraphicsPass(project, [clip], ask, { baseline: baselineGraphics })
+      logged = log.mock.calls.length
+    } finally {
+      log.mockRestore()
+    }
+    expect(r.parts[1].settled.rejected).toBe('The server returned 503. {"error":"overloaded"}')
+    expect(r.pair.settled.rejected).toBe('The server returned 503. {"error":"overloaded"}')
+    expect(r.parts[1].settled.dropped[0].message).toBe(`the baseline's graphics are used for sentences s24 to s29: ${PLAIN_SERVER_BUSY}`)
+    expect(logged).toBe(1)
   })
 
   it('keeps the last model that answered when a later window\'s ask names none; null when none ever did', async () => {

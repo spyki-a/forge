@@ -1,5 +1,5 @@
 import type { Clip, MediaAsset, Project } from '../timeline'
-import { caughtError, plainError } from '../errorText'
+import { caughtError, plainError, unwrapError } from '../errorText'
 import type { DecisionRecord } from '../project'
 import { framesToSeconds } from '../timeline'
 import type { MusicAnalysis } from '../automation/cutPlan'
@@ -770,7 +770,9 @@ export async function runGraphicsPass(
         if (asked.model) model = asked.model
         answer = asked.answer
       } catch (err) {
-        answer = { error: caughtError(err, 'graphics ask') }
+        // The raw text stays in the data (the eval records it, tests/eval/graphicsEval.ts); the notes show it through plainError, the log has it whole.
+        caughtError(err, 'graphics ask')
+        answer = { error: unwrapError(err) }
       }
       parts.push({ menu, transcript, settled: settleGraphics(answer, menu, transcript, { speaker, baseline: options.baseline }) })
     }

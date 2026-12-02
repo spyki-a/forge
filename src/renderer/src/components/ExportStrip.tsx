@@ -313,7 +313,7 @@ export function ExportStrip(): ReactNode {
             <button
               type="button"
               onClick={() => setExportOpen(true)}
-              title={`Failed: ${headline.job.inputName}${headline.job.error ? ` — ${plainError(headline.job.error).replace(/\.$/, '')}` : ''}. Open EXPORT for the details.`}
+              title={`Failed: ${headline.job.inputName}${headline.job.error ? ` — ${plainError(headline.job.error).replace(/\.$/, '')}` : ''}. Open EXPORT to see the list.`}
               className="flex shrink-0 items-center gap-1 rounded px-1 py-0.5 text-[10.5px] font-medium text-red-800 hover:bg-ink-850"
             >
               <AlertTriangle size={12} aria-hidden />

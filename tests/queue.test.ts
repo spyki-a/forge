@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { JobQueue } from '../src/main/queue'
+import { CancelledError } from '../src/main/ffmpeg/run'
 import type { Job } from '@shared/types'
 
 const spec = {
@@ -62,6 +63,38 @@ describe('JobQueue', () => {
     const [job] = await done
     expect(job.status).toBe('failed')
     expect(job.error).toBe('no settings')
+  })
+
+  /*
+   * R2 item 5: the screen shows a job's failure in plain words, so the reason
+   * itself (ffmpeg's stderr, yt-dlp's words) is kept only in the log. Before
+   * this, a packaged app kept it nowhere: the card showed the catch-all and
+   * main never logged it.
+   */
+  it('logs why a job failed, from a throw and from a rejection, and not a cancel', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const thrown = new JobQueue(() => {
+        throw new Error('no settings')
+      }, 1)
+      const one = settled(thrown)
+      thrown.add(spec)
+      await one
+      const rejected = new JobQueue(() => ({ promise: Promise.reject(new Error('ffmpeg exited with code 1')), cancel: () => undefined }), 1)
+      const two = settled(rejected)
+      rejected.add(spec)
+      await two
+      const cancelled = new JobQueue(() => ({ promise: Promise.reject(new CancelledError()), cancel: () => undefined }), 1)
+      const three = settled(cancelled)
+      cancelled.add(spec)
+      await three
+      const written = log.mock.calls.map((c) => c.map((x) => (x instanceof Error ? x.message : String(x))).join(' '))
+      expect(written.some((l) => l.includes('no settings'))).toBe(true)
+      expect(written.some((l) => l.includes('ffmpeg exited with code 1'))).toBe(true)
+      expect(written).toHaveLength(2)
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('reports the job through the changed event as soon as it is queued', async () => {

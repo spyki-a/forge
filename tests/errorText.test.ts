@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   PLAIN_APP_PART_MISSING,
@@ -11,6 +13,16 @@ import {
   PLAIN_HELPER_PART_MISSING,
   PLAIN_HELPER_STOPPED,
   PLAIN_HELPER_TOO_SLOW,
+  PLAIN_HELPER_DAMAGED,
+  PLAIN_HELPER_INSTALL_FAILED,
+  PLAIN_FILE_UNREADABLE,
+  PLAIN_KEY_REFUSED,
+  PLAIN_SERVER_NOT_FOUND,
+  PLAIN_SERVER_BUSY,
+  PLAIN_SERVER_REFUSED,
+  PLAIN_NOT_A_PROJECT,
+  PLAIN_LINK_UNREADABLE,
+  PLAIN_ENGINE_FAILED,
   PLAIN_MODEL_CUT_OFF,
   PLAIN_MODEL_UNREADABLE,
   PLAIN_NO_ANSWER,
@@ -20,8 +32,10 @@ import {
   caughtError,
   plainError,
   unwrapError,
-  withoutFolders
+  withoutFolders,
+  withoutKeys
 } from '@shared/errorText'
+import { HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE } from '@shared/sidecar/helperPython'
 import { HELPER_BLOCKED_BY_POLICY, HELPER_NEEDS_UPDATE, HELPER_NOT_INSTALLED } from '@shared/sidecar/status'
 import { HELPER_IN_USE_ELSEWHERE, HELPER_REPAIRED_ELSEWHERE, HELPER_WORKING } from '@shared/sidecar/install'
 import { SPEECH_MODEL_NOT_DOWNLOADED } from '@shared/asr/speechModel'
@@ -62,10 +76,27 @@ describe('withoutFolders: a path keeps only its file’s name', () => {
     expect(withoutFolders('\\\\nas\\someone\\clip.mov')).toBe('clip.mov')
   })
 
+  it('a folder with an apostrophe between two letters is still a folder (the critics: "O\'Brien", "Jane\'s Passport")', () => {
+    expect(withoutFolders("Could not read C:\\Users\\O'Brien\\Videos\\a.mov")).toBe('Could not read a.mov')
+    expect(withoutFolders("/Volumes/Jane's Passport/a.mov is gone")).toBe('a.mov is gone')
+    // A quote that closes a path is not one of its letters: two quoted paths stay two names.
+    expect(withoutFolders("'/Users/someone/b.mov' and '/Users/someone/d.mov'")).toBe("'b.mov' and 'd.mov'")
+  })
+
+  it('a path that ends at a folder keeps the folder’s name; a scheme’s path loses its folders and its scheme', () => {
+    expect(withoutFolders('Could not write to /Users/someone/Movies/')).toBe('Could not write to Movies')
+    expect(withoutFolders('Could not write to /Users/someone/Movies/.')).toBe('Could not write to Movies.')
+    // A dot file's leading dot is its name's, not a full stop.
+    expect(withoutFolders('/Users/someone/.venv/bin/python3 is gone')).toBe('python3 is gone')
+    expect(withoutFolders('forge-media:///Users/someone/a.mov is gone')).toBe('a.mov is gone')
+    expect(withoutFolders('path:/Users/someone/a.mov')).toBe('a.mov')
+  })
+
   it('two paths in one line stay two names, and a link or a fraction is not a path', () => {
     expect(withoutFolders('copy /Users/someone/a.mov to /Users/someone/b.mov')).toBe('copy a.mov to b.mov')
     expect(withoutFolders('see https://example.com/a/b')).toBe('see https://example.com/a/b')
     expect(withoutFolders('1/2 of it, and/or')).toBe('1/2 of it, and/or')
+    expect(withoutFolders('LM Studio uses http://127.0.0.1:1234/v1')).toBe('LM Studio uses http://127.0.0.1:1234/v1')
   })
 })
 
@@ -76,6 +107,82 @@ describe('plainError: the sentence the person needs', () => {
     expectPlain(text)
     expect(plainError(wrapped('asr:model', 'Error', 'The AI helper stopped (code 1)'))).toBe(PLAIN_HELPER_STOPPED)
     expect(plainError('The AI helper stopped (signal SIGKILL)')).toBe(PLAIN_HELPER_STOPPED)
+  })
+
+  it('a file whose name holds 9009 is not the helper’s 9009 (a camera numbers its files up to 9999)', () => {
+    for (const text of ["Rendering 'IMG 9009.jpg' failed", 'Cannot import DSC-9009.mov', 'Wedding-9009.jpg could not be read']) {
+      expect(plainError(text), text).not.toBe(PLAIN_HELPER_NO_START)
+      expect(plainError(text), text).toBe(text)
+    }
+  })
+
+  it('a damaged pack and an install that failed say Repair or Install, not "restart the app"', () => {
+    expect(plainError(wrapped('asr:transcribe', 'SidecarError', HELPER_RECEIPT_UNREADABLE))).toBe(PLAIN_HELPER_DAMAGED)
+    expect(plainError(HELPER_PYTHON_MISSING)).toBe(PLAIN_HELPER_DAMAGED)
+    expect(plainError('The AI helper did not start from its new folder: The AI helper stopped (code 1)')).toBe(PLAIN_HELPER_INSTALL_FAILED)
+    expect(plainError('The AI helper did not start from its new folder: The AI helper stopped (code 9009)')).toBe(PLAIN_HELPER_INSTALL_FAILED)
+    expect(plainError('pip could not install the libraries (exit 1): ERROR: No matching distribution found for torch')).toBe(PLAIN_HELPER_INSTALL_FAILED)
+  })
+
+  it('a project file that does not read as one says so (shared/project.ts’s ProjectFormatError)', () => {
+    for (const text of [
+      'Project file is not a JSON object',
+      'Project file has no project data',
+      'Project is missing its tracks',
+      'Project setting "fps" is missing or invalid',
+      'This file is missing a usable schema version — it may not be a Forge project',
+      '2 clip(s) refer to media that is not in the project: c1, c2'
+    ]) {
+      expect(plainError(wrapped('project:open', 'Error', text)), text).toBe(PLAIN_NOT_A_PROJECT)
+    }
+  })
+
+  it('a model server’s refusal by its status, never its body (main/director.ts)', () => {
+    const body = '{"error":{"message":"Incorrect API key provided: sk-ab***cd"}}'
+    expect(plainError(`The server returned 401 when asked for its models. ${body}`)).toBe(PLAIN_KEY_REFUSED)
+    expect(plainError(`The server returned 403. ${body}`)).toBe(PLAIN_KEY_REFUSED)
+    expect(plainError('The server returned 404. model not found')).toBe(PLAIN_SERVER_NOT_FOUND)
+    expect(plainError('The server returned 429. Rate limit reached')).toBe(PLAIN_SERVER_BUSY)
+    expect(plainError('The server returned 503.')).toBe(PLAIN_SERVER_BUSY)
+    expect(plainError(`The server returned 400. ${body}`)).toBe(PLAIN_SERVER_REFUSED)
+    // A key's shape never reaches the screen, whatever sentence it is in.
+    expect(plainError('Incorrect API key provided: sk-proj-abcdef1234')).toBe(SOMETHING_WENT_WRONG)
+  })
+
+  it('the Director settings’ own reasons come back as written (SettingsPanel and the Director draw them through plainError)', () => {
+    for (const reason of [
+      'Add the server address in the Director settings — LM Studio uses http://127.0.0.1:1234/v1',
+      'Add the endpoint and your key in the Director settings',
+      'No server answering at 127.0.0.1:1235 — in LM Studio, start the server from the Developer tab',
+      'The server has no model — load one in LM Studio',
+      'The endpoint lists no models',
+      'google/gemma-3-4b is not on the server — load it in LM Studio',
+      'Choose a model in the Director settings — qwen2.5:7b is on this machine',
+      'Ollama is not running. Start it, or install it from ollama.com',
+      'Ollama has no models yet — pull one, for example `ollama pull gemma4:e2b`',
+      'gemma4:e2b is not pulled — run `ollama pull gemma4:e2b`'
+    ]) {
+      expect(plainError(reason)).toBe(reason)
+    }
+  })
+
+  it('ffprobe’s and ffmpeg’s words for a file they cannot read, yt-dlp’s for a link, and ffmpeg’s own failure', () => {
+    for (const text of [
+      '/Users/someone/odd.mov: Invalid data found when processing input',
+      'C:\\Users\\someone\\odd.mp4: moov atom not found',
+      'ffprobe returned output that could not be parsed',
+      '[in#0 @ 0x1] Error opening input: Invalid data found when processing input\nConversion failed!\n/Users/someone/out.mp4'
+    ]) {
+      expect(plainError(text), text).toBe(PLAIN_FILE_UNREADABLE)
+    }
+    // The import notice is "<name>: <sentence>": ffprobe's stderr began with the path, so the name came twice ("odd.mov: odd.mov: Invalid data…").
+    const notice = `odd.mov: ${plainError('/Users/someone/Movies/odd.mov: Invalid data found when processing input')}`
+    expect(notice.split('odd.mov').length - 1).toBe(1)
+    expect(notice).not.toMatch(/someone|Invalid data|ffprobe/)
+    expect(plainError('Unable to download webpage: HTTP Error 404: Not Found')).toBe(PLAIN_LINK_UNREADABLE)
+    expect(plainError('Unsupported URL: https://example.com/x')).toBe(PLAIN_LINK_UNREADABLE)
+    expect(plainError('ffmpeg exited with code 1')).toBe(PLAIN_ENGINE_FAILED)
+    expect(plainError('[libx264 @ 0x7f8] width not divisible by 2 (1081x1920)\nConversion failed!')).toBe(PLAIN_ENGINE_FAILED)
   })
 
   it('the AI helper: not installed, an update, a start that failed, a missing part, too slow', () => {
@@ -98,10 +205,22 @@ describe('plainError: the sentence the person needs', () => {
     expect(plainError('EPERM: operation not permitted, rename')).toBe(PLAIN_FILE_LOCKED)
     expect(plainError('ENOSPC: no space left on device, write')).toBe(PLAIN_DISK_FULL)
     expect(plainError('getaddrinfo ENOTFOUND huggingface.co')).toBe(PLAIN_NO_NETWORK)
-    expect(plainError(new TypeError('Failed to fetch'))).toBe(PLAIN_NO_NETWORK)
+    expect(plainError('net::ERR_INTERNET_DISCONNECTED')).toBe(PLAIN_NO_NETWORK)
+    // yt-dlp offline (humanError's line): the name did not resolve, so the internet, not the link.
+    expect(plainError("Unable to download webpage: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by URLError(gaierror(8, 'nodename nor servname provided, or not known')))")).toBe(PLAIN_NO_NETWORK)
+    expect(plainError('Unable to download webpage: <urlopen error [Errno -3] Temporary failure in name resolution>')).toBe(PLAIN_NO_NETWORK)
     expect(plainError('connect ECONNREFUSED 127.0.0.1:1235')).toBe(PLAIN_NO_ANSWER)
+    // Node's bare "fetch failed", a reset, a browser's refusal: a local model server that is not running gives these too, so not "the internet".
+    for (const text of ['fetch failed', new TypeError('Failed to fetch'), 'net::ERR_CONNECTION_REFUSED', 'net::ERR_CONNECTION_RESET', 'read ECONNRESET', 'socket hang up']) {
+      expect(plainError(text), String(text)).toBe(PLAIN_NO_ANSWER)
+    }
     expect(plainError('connect ETIMEDOUT 1.2.3.4:443')).toBe(PLAIN_TOO_SLOW)
-    expect(plainError('spawn yt-dlp ENOENT')).toBe(PLAIN_APP_PART_MISSING)
+    expect(plainError('spawn /Applications/3dit.app/Contents/Resources/ffmpeg ENOENT')).toBe(PLAIN_APP_PART_MISSING)
+    expect(plainError('spawn C:\\Program Files\\3dit\\resources\\ffprobe.exe ENOENT')).toBe(PLAIN_APP_PART_MISSING)
+    // yt-dlp is fetched on first use, not installed with the app: never "reinstall", and never "a file was moved".
+    expect(plainError('spawn yt-dlp ENOENT')).toBe(SOMETHING_WENT_WRONG)
+    // A folder's words are not the failure's: a folder named "timeout" is not a timeout.
+    expect(plainError('Cannot find the shots of /Users/someone/timeout/talk.mov at 30 fps')).toBe('Cannot find the shots of talk.mov at 30 fps')
   })
 
   it('a model answer that would not parse: cut off, or not readable (provider.ts’s own words)', () => {
@@ -132,17 +251,17 @@ describe('plainError: the sentence the person needs', () => {
   it('anything else is the plain catch-all, never the raw text', () => {
     const cases: unknown[] = [
       new TypeError("Cannot read properties of undefined (reading 'x')"),
-      'ffmpeg exited with code 1',
-      '[in#0 @ 0x1] Error opening input: Invalid data found\nConversion failed!\n/Users/someone/out.mp4',
       new Error('flattenPath: the number 3 has no command before it'),
-      'Project file is not a JSON object',
       'Removing the AI helper expects {models: true or false}',
       `Error: boom\n    at f (/Users/someone/app.js:1:2)`,
       '',
       null,
       undefined,
       { nothing: true },
-      'x'.repeat(300)
+      'x'.repeat(300),
+      // No word in it: a thrown number is not a sentence.
+      42,
+      { message: '7' }
     ]
     for (const err of cases) {
       const text = plainError(err)
@@ -158,12 +277,34 @@ describe('plainError: the sentence the person needs', () => {
     }
   })
 
+  it('PLAIN_NO_ANSWER is the longest sentence it writes, and the harness’s link-failed state is driven to it', () => {
+    const longest = Math.max(...PLAIN_ERROR_SENTENCES.map((t) => t.length))
+    expect(PLAIN_NO_ANSWER.length).toBe(longest)
+    const census = readFileSync(resolve(__dirname, '../src/renderer/src/harness/census.ts'), 'utf8')
+    const raw = [...census.matchAll(/export const HARNESS_LONGEST_FAILURE = "([^"]+)"/g)]
+    expect(raw).toHaveLength(1)
+    expect(plainError(raw[0][1])).toBe(PLAIN_NO_ANSWER)
+    expect([...census.matchAll(/linkAt\('failed', plainError\(HARNESS_LONGEST_FAILURE\)\)/g)]).toHaveLength(1)
+  })
+
   it('caughtError logs the raw text and returns the plain sentence', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const err = wrapped('sidecar:transcribe', 'SidecarError', 'The AI helper stopped (code 9009)')
     expect(caughtError(err, 'transcribe')).toBe(PLAIN_HELPER_NO_START)
     expect(log).toHaveBeenCalledTimes(1)
-    expect(log.mock.calls[0]).toContain(err)
+    // The raw text, Electron's wrapping and the code included, is in the log line (the stack starts with the message).
+    expect(log.mock.calls[0].join(' ')).toContain(err.message)
+    log.mockRestore()
+  })
+
+  it('caughtError takes a key-shaped run out of what it logs (main redacts only the configured key)', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    caughtError(new Error('The server returned 401. Incorrect API key provided: sk-proj-abcdef1234567890'), 'director')
+    caughtError('Authorization: Bearer abc.def.ghi', 'director')
+    const written = log.mock.calls.map((c) => c.join(' ')).join('\n')
+    expect(written).toContain('The server returned 401')
+    for (const secret of ['sk-proj-abcdef', 'abc.def.ghi']) expect(written, secret).not.toContain(secret)
+    expect(withoutKeys('key AIzaSyA1234567890abcdefXYZ here')).toBe('key [key] here')
     log.mockRestore()
   })
 })

@@ -7,6 +7,7 @@ import { buildSlots, isLeftOut, labelFor, poolOf } from '@shared/director/menu'
 import type { LlmStatus } from '@shared/director/provider'
 import { TONES } from '@shared/director/schema'
 import { framesToSeconds, type MediaAsset } from '@shared/timeline'
+import { plainError } from '@shared/errorText'
 import { useEditor } from '../store'
 import { SourceLine } from './tools/SourceLine'
 
@@ -416,7 +417,7 @@ export function Director(): ReactNode {
             </>
           ) : (
             <>
-              <span className="text-accent-400">●</span> {chosen?.reason ?? 'no model available'}
+              <span className="text-accent-400">●</span> {chosen?.reason ? plainError(chosen.reason) : 'no model available'}
             </>
           )}
         </span>

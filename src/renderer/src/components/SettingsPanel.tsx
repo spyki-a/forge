@@ -6,6 +6,7 @@ import { SPEECH_MODEL_BUSY, SPEECH_MODEL_HOST, SPEECH_MODEL_NAMES, STOP_SPEECH_M
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { helperCan } from '@shared/sidecar/helperCan'
+import { plainError } from '@shared/errorText'
 import {
   MODEL_PRESSES_NETWORK,
   helperRow,
@@ -509,7 +510,7 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
                 />
               </Field>
               <Field label="Model">{modelPicker('ollama', ollama?.models, config.ollama.model)}</Field>
-              {ollama && !ollama.ready && <div className="text-[10px] text-ink-500">{ollama.reason}</div>}
+              {ollama && !ollama.ready && ollama.reason && <div className="text-[10px] text-ink-500">{plainError(ollama.reason)}</div>}
 
               <div className="pt-1 text-[10px] uppercase tracking-wide text-ink-600">
                 OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API
@@ -547,7 +548,7 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
                   </button>
                 )}
               </Field>
-              {openai && !openai.ready && <div className="text-[10px] text-ink-500">{openai.reason}</div>}
+              {openai && !openai.ready && openai.reason && <div className="text-[10px] text-ink-500">{plainError(openai.reason)}</div>}
               <button onClick={() => void refresh()} className={small}>
                 Check again
               </button>

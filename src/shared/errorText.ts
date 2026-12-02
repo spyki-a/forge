@@ -16,9 +16,12 @@
  * 2. Folders go: an absolute path (POSIX, `~/`, a drive letter, UNC,
  *    `file://`) keeps only its last part, the file's own name.
  * 3. The failures the app knows get the app's own sentences: the AI helper
- *    not installed, stopped or unable to start, a part of it missing, too
- *    slow; a file that is gone or cannot be opened; no room on the disk; no
- *    network or nothing answering; a timeout.
+ *    not installed, stopped or unable to start, damaged, an install that
+ *    failed, a part of it missing, too slow; a model server's refusal by its
+ *    status (never its body); a project file that is not one; a file that is
+ *    gone, cannot be opened, or cannot be read as media; no room on the disk;
+ *    no network or nothing answering; a timeout; a link yt-dlp refused;
+ *    ffmpeg's own failure. Word classes are read with the folders gone.
  * 4. Anything left that reads as a plain sentence is main's own (they are
  *    written to be shown: "That is not a link this app read") and is kept as
  *    it is.
@@ -32,6 +35,7 @@
  * unchanged.
  */
 import { HELPER_NEEDS_UPDATE, HELPER_NOT_INSTALLED } from './sidecar/status'
+import { HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE } from './sidecar/helperPython'
 
 /* ----------------------------------------------------------- the sentences */
 
@@ -45,11 +49,37 @@ export const PLAIN_HELPER_NO_START = 'The AI helper could not start. Repair or i
 /** The helper's "<part> unavailable: <why>" for a method whose module would not load. */
 export const PLAIN_HELPER_PART_MISSING = 'That needs a part of the AI helper that is not working on this computer. Repair it in Settings, then try again.'
 export const PLAIN_HELPER_TOO_SLOW = 'The AI helper took too long to answer. Try again.'
-export const PLAIN_FILE_GONE = 'A file it needs is no longer where it was. If it was moved, renamed or on a drive that was unplugged, put it back and try again.'
-export const PLAIN_FILE_LOCKED = 'A file it needs could not be opened. It may be open in another app, or the app may not be allowed to use that folder.'
+/** A damaged pack's reasons (helperPython.ts: its install record unreadable, its Python gone): Repair is the way out, as the row says. */
+export const PLAIN_HELPER_DAMAGED = "The AI helper's files are damaged. Repair it in Settings, then try again."
+/** An install or a repair that failed part way (install.ts "did not start from its new folder", pip.ts "pip could not install"). */
+export const PLAIN_HELPER_INSTALL_FAILED = 'The AI helper could not be installed. Press Install or Repair in Settings to try again.'
+export const PLAIN_FILE_GONE = 'A file this needs is no longer where it was. If it was moved, renamed or on a drive that was unplugged, put it back and try again.'
+export const PLAIN_FILE_LOCKED = 'A file this needs could not be opened. It may be open in another app, or the app may not be allowed to use that folder.'
+/** ffprobe's and ffmpeg's words for an input they cannot read: a damaged file, or one in a format they do not open. */
+export const PLAIN_FILE_UNREADABLE = 'That file could not be read as a video, picture or sound. It may be damaged, or in a format the app does not open.'
 export const PLAIN_DISK_FULL = 'There is not enough room on the disk. Free some space, then try again.'
+/** A name that did not resolve, a network that is down: only these are surely the internet. */
 export const PLAIN_NO_NETWORK = 'The internet could not be reached. Check the connection, then try again.'
-export const PLAIN_NO_ANSWER = 'Nothing answered the call. If it uses a model on this computer, check that the model is running, then try again.'
+/**
+ * A connection refused or dropped, or Node's bare "fetch failed": the same for
+ * a model server on this computer (LM Studio, Ollama) that is not running as
+ * for a host online, so the sentence names both.
+ */
+export const PLAIN_NO_ANSWER = 'Nothing answered. If a model on this computer was asked, check that its server is running; otherwise check the internet connection. Then try again.'
+/** A model server's 401 or 403 (main/director.ts "The server returned N"). */
+export const PLAIN_KEY_REFUSED = 'The server did not accept the key. Check the key in the Director settings, then try again.'
+/** A model server's 404. */
+export const PLAIN_SERVER_NOT_FOUND = 'The server has no such address or model. Check the endpoint and the model in the Director settings.'
+/** A model server's 429 or 5xx. */
+export const PLAIN_SERVER_BUSY = 'The server is busy, or the account has used its allowance. Try again later.'
+/** Any other refusal by a model server. */
+export const PLAIN_SERVER_REFUSED = 'The server refused the request. Check the endpoint, the model and the key in the Director settings.'
+/** A project file that does not read as one (shared/project.ts ProjectFormatError). */
+export const PLAIN_NOT_A_PROJECT = 'That file is not a project this app can open.'
+/** yt-dlp's refusals of a link (HTTP errors, a page it cannot download, a site it does not know). */
+export const PLAIN_LINK_UNREADABLE = 'That link could not be read. Check that it opens in a browser, then try again.'
+/** ffmpeg's own failure with nothing more specific in its words: exports, bakes and cuts. */
+export const PLAIN_ENGINE_FAILED = 'The video engine could not finish this. Check that the files it uses are still in place, then try again.'
 export const PLAIN_TOO_SLOW = 'It took too long to answer. Try again.'
 /** The model's answer would not parse (provider.ts), or is not the shape asked for (validate.ts, validateGraphics.ts). */
 export const PLAIN_MODEL_UNREADABLE = "The model's answer could not be read. Try again, or try another model."
@@ -66,11 +96,21 @@ export const PLAIN_ERROR_SENTENCES = [
   PLAIN_HELPER_NO_START,
   PLAIN_HELPER_PART_MISSING,
   PLAIN_HELPER_TOO_SLOW,
+  PLAIN_HELPER_DAMAGED,
+  PLAIN_HELPER_INSTALL_FAILED,
   PLAIN_FILE_GONE,
   PLAIN_FILE_LOCKED,
+  PLAIN_FILE_UNREADABLE,
   PLAIN_DISK_FULL,
   PLAIN_NO_NETWORK,
   PLAIN_NO_ANSWER,
+  PLAIN_KEY_REFUSED,
+  PLAIN_SERVER_NOT_FOUND,
+  PLAIN_SERVER_BUSY,
+  PLAIN_SERVER_REFUSED,
+  PLAIN_NOT_A_PROJECT,
+  PLAIN_LINK_UNREADABLE,
+  PLAIN_ENGINE_FAILED,
   PLAIN_TOO_SLOW,
   PLAIN_MODEL_UNREADABLE,
   PLAIN_MODEL_CUT_OFF,
@@ -110,26 +150,60 @@ export function unwrapError(err: unknown): string {
 /**
  * The folders of every absolute path, gone: what is left is the file's own
  * name. A path starts at `~/`, `file://`, a drive letter (`C:\`, `C:/`) that
- * no letter comes before (so "https://" is not one), a UNC `\\server\`, or a
- * `/` at the start or after a space, quote, bracket or `=`. Its folders may
- * hold spaces ("my claude"), never a space just before a separator, so two
- * paths in one line stay two names.
+ * no letter comes before (so "https://" is not one), a UNC `\\server\`, a
+ * scheme with three slashes (`forge-media:///`) or one (`path:/`), the scheme
+ * gone with the folders,
+ * or a `/` at the start or after a space, quote, bracket or `=`. Its folders
+ * may hold spaces ("my claude") and an apostrophe between two letters
+ * ("O'Brien", "Jane's Passport"), never a space just before a separator, so
+ * two paths in one line stay two names, and never a quote that closes one. A
+ * path that ends at a separator (a folder, no file) keeps its last folder's
+ * name, so the sentence still says which.
  */
 export function withoutFolders(text: string): string {
-  const segment = String.raw`(?:[^\\/\n'"\x60]*[^\\/\n'"\x60\s])?[\\/]`
-  const start = String.raw`(?:file:\/\/|~[\\/]|(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|(?<=^|[\s'"(\[=\x60]|: )\/)`
-  return text.replace(new RegExp(`${start}(?:${segment})*`, 'g'), '')
+  const inName = String.raw`(?:[^\\/\n'"\x60]|(?<=\p{L})'(?=\p{L}))`
+  const lastInName = String.raw`(?:[^\\/\n'"\x60\s]|(?<=\p{L})'(?=\p{L}))`
+  const segment = String.raw`(?:${inName}*${lastInName})?[\\/]`
+  const start = String.raw`(?:file:\/\/|~[\\/]|(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|(?<![\w+.-])[a-z][a-z0-9+.-]*:\/\/\/|(?<![\w+.-])[a-z][a-z0-9+.-]+:\/(?![\\/\s])|(?<=^|[\s'"(\[=\x60]|: )\/)`
+  return text.replace(new RegExp(`${start}(?:${segment})*`, 'gu'), (path: string, at: number, whole: string) => {
+    const next = whole[at + path.length]
+    const after = whole[at + path.length + 1]
+    // A sentence's full stop is not a file's name; a dot file's leading dot (".venv") is.
+    const stop = next === '.' && (after === undefined || /\s/.test(after))
+    // A file's name follows: it stays, the folders go.
+    if (next !== undefined && !stop && !/[\s'"\x60),;\]]/.test(next)) return ''
+    // A folder and nothing after it: its own name, not nothing.
+    return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''
+  })
 }
 
 /* ------------------------------------------------------------- classify */
 
 /** Node's and the network's error codes, and the words their messages carry. */
 const DISK_FULL = /\bENOSPC\b|no space left|disk (?:is )?full|not enough (?:free )?(?:disk )?space/i
-const NO_NETWORK = /\b(?:ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN|ECONNRESET|ECONNABORTED)\b|getaddrinfo|fetch failed|failed to fetch|networkerror|net::ERR_|socket hang up/i
-const NO_ANSWER = /\bECONNREFUSED\b|connection refused/i
+/** Surely the network: a name that did not resolve, a network down or unreachable. */
+const NO_NETWORK = /\b(?:ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN)\b|getaddrinfo|nodename nor servname|name or service not known|temporary failure in name resolution|no address associated with hostname|net::ERR_(?:INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED|ADDRESS_UNREACHABLE)\b|networkerror/i
+/** Nothing answered: a local model server that is not running gives these as well as a host online (Node's fetch says only "fetch failed"). */
+const NO_ANSWER = /\b(?:ECONNREFUSED|ECONNRESET|ECONNABORTED)\b|connection (?:refused|reset)|socket hang up|fetch failed|failed to fetch|net::ERR_/i
 const TIMED_OUT = /\bETIMEDOUT\b|\btimed out\b|\btimeout\b/i
 const FILE_GONE = /\bENOENT\b|no such file or directory/i
 const FILE_LOCKED = /\b(?:EACCES|EPERM|EBUSY|EROFS|EISDIR|ENOTDIR|EMFILE)\b|permission denied|operation not permitted|resource busy|read-only file system/i
+/** ffprobe's and ffmpeg's words for an input they cannot read (probe.ts rejects with ffprobe's stderr). Not "Invalid argument": filters say it too. */
+const FILE_UNREADABLE = /invalid data found when processing input|moov atom not found|could not find codec parameters|\bEnd of file\b|ffprobe returned output that could not be parsed/i
+/** yt-dlp's refusals of a link (humanError keeps its last ERROR line). */
+const LINK_UNREADABLE = /\bHTTP Error \d{3}\b|Unable to download (?:webpage|API page|video data)|Unsupported URL/i
+/** ffmpeg failing with nothing more specific: its exit, its "Conversion failed!", its "[x @ 0x…]" lines. */
+const ENGINE_FAILED = /ffmpeg exited with code|Conversion failed!|@ 0x[0-9a-f]+\]/i
+/** A project file that does not read as one (shared/project.ts's ProjectFormatError sentences). */
+const NOT_A_PROJECT = /^(?:Project file is not a JSON object|Project file has no project data|Project is missing its |Project setting "|This file is missing a usable schema version|\d+ clip\(s\) refer to media that is not in the project)/
+
+/** The shapes of an API key or a token: never shown, never logged as written. */
+const KEY_SHAPES = /\bsk-[A-Za-z0-9_*-]{4,}|\bBearer\s+\S+|\bAIza[0-9A-Za-z_-]{10,}/g
+
+/** A text with every key-shaped run taken out (for the log: main redacts only the configured key). */
+export function withoutKeys(text: string): string {
+  return text.replace(KEY_SHAPES, '[key]')
+}
 
 /**
  * What marks a text as not written for a person: more than one line, a stack
@@ -150,6 +224,8 @@ const INTERNAL = [
   /^[a-z]+[A-Z]\w*:/,
   /[{}]/,
   /\[object /,
+  /\b(?:ffmpeg|ffprobe)\b/i,
+  /\bsk-[A-Za-z0-9_*-]{4,}|\bBearer\s+\S|\bAIza[0-9A-Za-z_-]{10,}/,
   /\b(?:ipc|invoke|invoking|remote method|sidecar|null|undefined|NaN|json|slot|grid|fallback|stack|errno|syscall|spawn|stderr|stdout|exit(?:ed)? (?:with )?code|exit status|traceback|exception)\b/i,
   /cannot read propert|is not a function|is not defined|is not iterable|unexpected token|unexpected end|maximum call stack|failed to execute|out of memory/i
 ]
@@ -169,7 +245,11 @@ export function plainError(err: unknown): string {
   // The AI helper, by main's and the helper's own sentences (status.ts, client.ts, service.ts, rpc.py).
   if (raw === HELPER_NOT_INSTALLED) return PLAIN_HELPER_NOT_INSTALLED
   if (raw === HELPER_NEEDS_UPDATE) return PLAIN_HELPER_NEEDS_UPDATE
-  if (/^Could not start the AI helper\b/.test(raw) || /\b9009\b/.test(raw)) return PLAIN_HELPER_NO_START
+  if (raw === HELPER_RECEIPT_UNREADABLE || raw === HELPER_PYTHON_MISSING) return PLAIN_HELPER_DAMAGED
+  // Before the start rule: an install whose new helper would not start says so as an install that failed.
+  if (/^The AI helper did not start from its new folder\b/.test(raw) || /^pip could not install\b/.test(raw)) return PLAIN_HELPER_INSTALL_FAILED
+  // Windows' "command not found", in main's own words only: a file named "IMG 9009.jpg" is not it.
+  if (/^Could not start the AI helper\b/.test(raw) || /\(code 9009\)/.test(raw)) return PLAIN_HELPER_NO_START
   if (/^The AI helper stopped \((?:code|signal)\b/.test(raw) || /^Could not send [\w.]+:/.test(raw)) return PLAIN_HELPER_STOPPED
   if (/^[\w.]+ unavailable: /.test(raw) || /^Unknown method: /.test(raw)) return PLAIN_HELPER_PART_MISSING
   if (/^[a-z]+\.[A-Za-z]+ timed out$/.test(raw) || /^The AI helper did not answer within\b/.test(raw)) return PLAIN_HELPER_TOO_SLOW
@@ -179,18 +259,34 @@ export function plainError(err: unknown): string {
   // An answer that parsed but is not the plan's or the graphics' shape (validate.ts, validateGraphics.ts): its path is the schema's, not the person's.
   if (/^The (?:plan is|graphics are) not the shape asked for\b/.test(raw)) return PLAIN_MODEL_UNREADABLE
 
-  // The machine's and the network's own failures.
-  if (DISK_FULL.test(raw)) return PLAIN_DISK_FULL
-  if (/\bspawn\b.*\bENOENT\b/.test(raw)) return PLAIN_APP_PART_MISSING
-  if (NO_ANSWER.test(raw)) return PLAIN_NO_ANSWER
-  if (NO_NETWORK.test(raw)) return PLAIN_NO_NETWORK
-  if (FILE_GONE.test(raw)) return PLAIN_FILE_GONE
-  if (FILE_LOCKED.test(raw)) return PLAIN_FILE_LOCKED
-  if (TIMED_OUT.test(raw)) return PLAIN_TOO_SLOW
+  // A model server's refusal (main/director.ts), by its status: never its body.
+  const status = /^The server returned (\d{3})\b/.exec(raw)
+  if (status) {
+    const code = Number(status[1])
+    if (code === 401 || code === 403) return PLAIN_KEY_REFUSED
+    if (code === 404) return PLAIN_SERVER_NOT_FOUND
+    if (code === 429 || code >= 500) return PLAIN_SERVER_BUSY
+    return PLAIN_SERVER_REFUSED
+  }
+  if (NOT_A_PROJECT.test(raw)) return PLAIN_NOT_A_PROJECT
 
-  // Main's own sentence, its folders gone, kept as written when nothing in it is a program's.
+  // The machine's and the network's own failures, read with the folders gone (a folder called "timeout" is not one).
   const named = withoutFolders(raw).trim()
-  if (named !== '' && named.length <= LONGEST_KEPT && !INTERNAL.some((mark) => mark.test(named))) return named
+  if (DISK_FULL.test(named)) return PLAIN_DISK_FULL
+  // ffmpeg and ffprobe come with the app; anything else spawned (yt-dlp, fetched on first use) is not "reinstall".
+  if (/\bspawn\b.*\b(?:ffmpeg|ffprobe)(?:\.exe)?\b.*\bENOENT\b/.test(named)) return PLAIN_APP_PART_MISSING
+  if (/\bspawn\b.*\bENOENT\b/.test(named)) return SOMETHING_WENT_WRONG
+  if (NO_NETWORK.test(named)) return PLAIN_NO_NETWORK
+  if (NO_ANSWER.test(named)) return PLAIN_NO_ANSWER
+  if (FILE_GONE.test(named)) return PLAIN_FILE_GONE
+  if (FILE_LOCKED.test(named)) return PLAIN_FILE_LOCKED
+  if (TIMED_OUT.test(named)) return PLAIN_TOO_SLOW
+  if (FILE_UNREADABLE.test(named)) return PLAIN_FILE_UNREADABLE
+  if (LINK_UNREADABLE.test(named)) return PLAIN_LINK_UNREADABLE
+  if (ENGINE_FAILED.test(named)) return PLAIN_ENGINE_FAILED
+
+  // Main's own sentence, its folders gone, kept as written when nothing in it is a program's (and it has a word in it: not "42").
+  if (named !== '' && named.length <= LONGEST_KEPT && /\p{L}{3,}/u.test(named) && !INTERNAL.some((mark) => mark.test(named))) return named
   return SOMETHING_WENT_WRONG
 }
 
@@ -201,6 +297,7 @@ export function plainError(err: unknown): string {
  */
 export function caughtError(err: unknown, where?: string): string {
   const plain = plainError(err)
-  console.error(`[forge] ${where ?? 'failed'}:`, err instanceof Error ? err : messageOf(err))
+  // The raw text with its stack, for the log; a key-shaped run taken out first (main redacts only the configured key).
+  console.error(`[forge] ${where ?? 'failed'}:`, withoutKeys(err instanceof Error ? (err.stack ?? err.message) : messageOf(err)))
   return plain
 }

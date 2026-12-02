@@ -202,7 +202,7 @@ describe('direct() runs spine@2', () => {
     expect(stages).not.toContain('asking again, thinking on')
     const s = useEditor.getState()
     expect(s.lastDirection!.baseline).toBe(true)
-    expect(s.lastDirection!.problems).toContain(`The model's plan could not be used — ${PLAN_OUT_OF_ROOM}. Built the standard cut instead`)
+    expect(s.lastDirection!.problems).toContain(`The model's plan could not be used, so the standard cut was built. ${PLAN_OUT_OF_ROOM}.`)
     expect(s.lastDirection!.problems).toContain(outOfRoomRetryNote())
   })
 
@@ -249,7 +249,9 @@ describe('direct() with eyes', () => {
     expect(user).toContain('"c"')
     expect(user).not.toContain('"b"')
     const notes = useEditor.getState().lastDirection!.problems.join(' | ')
-    expect(notes).toContain('left out — near-duplicate of slot_01 (slot_01 is sharper)')
+    // By the pictures' names, never a slot's id (rule B); "left out" is the person's own switch, not the gate's.
+    expect(notes).toContain('b not used: near-duplicate of a (a is sharper)')
+    expect(notes).not.toMatch(/slot_\d/)
     // The measurements were kept on the project.
     expect(useEditor.getState().project.vision!.b.measure!.sharpness).toBe(100)
   })
@@ -346,11 +348,11 @@ describe('direct() with a song whose beats cannot be read', () => {
  */
 describe('direct(): a model that failed is said in plain words', () => {
   const rejectedNote = (): string | undefined =>
-    useEditor.getState().lastDirection?.problems.find((p) => p.startsWith("The model's plan could not be used — "))
+    useEditor.getState().lastDirection?.problems.find((p) => p.startsWith("The model's plan could not be used"))
 
   it('an answer that is not a plan', async () => {
     await useEditor.getState().direct()
-    expect(rejectedNote()).toBe(`The model's plan could not be used — ${PLAIN_MODEL_UNREADABLE.replace(/\.$/, '')}. Built the standard cut instead`)
+    expect(rejectedNote()).toBe(`The model's plan could not be used, so the standard cut was built. ${PLAIN_MODEL_UNREADABLE}`)
     expect(rejectedNote()).not.toMatch(/JSON|Unexpected token/)
   })
 
@@ -363,7 +365,7 @@ describe('direct(): a model that failed is said in plain words', () => {
     await useEditor.getState().direct()
     log.mockRestore()
     const note = rejectedNote()
-    expect(note).toBe(`The model's plan could not be used — ${PLAIN_NO_ANSWER.replace(/\.$/, '')}. Built the standard cut instead`)
+    expect(note).toBe(`The model's plan could not be used, so the standard cut was built. ${PLAIN_NO_ANSWER}`)
     for (const raw of ['remote method', 'ECONNREFUSED', '127.0.0.1', 'Error:']) expect(note, raw).not.toContain(raw)
     // An ad still landed: the standard cut.
     expect(useEditor.getState().lastDirection!.baseline).toBe(true)

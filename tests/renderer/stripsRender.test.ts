@@ -148,7 +148,8 @@ describe('EXPORT, rendered', () => {
     fake.state.jobs = [job('failed', 0.3, { error: 'ffmpeg exited with code 1' })]
     const { header } = parts(render(ExportStrip), 'export')
     // Why, in plain words (R2 item 5): main's ffmpeg text is never shown, and the sentence's own full stop is not doubled.
-    expect(header).toMatch(/<button[^>]*title="Failed: render failed — Something went wrong\. Try again; if it keeps happening, restart the app\. Open EXPORT for the details\."[^>]*>(?:(?!<\/button>)[^])*Failed<\/button>/)
+    // ffmpeg's own failure gets the engine's sentence (the critics' fix: not "restart the app"); the pointer promises only the list, which shows the same sentence.
+    expect(header).toMatch(/<button[^>]*title="Failed: render failed — The video engine could not finish this\. Check that the files it uses are still in place, then try again\. Open EXPORT to see the list\."[^>]*>(?:(?!<\/button>)[^])*Failed<\/button>/)
     expect(header).not.toContain('exited with code')
     // A main sentence that is already plain is kept as written.
     fake.state.jobs = [job('failed', 0.3, { error: 'That clip’s audio could not be read' })]

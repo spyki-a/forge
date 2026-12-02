@@ -35,8 +35,23 @@ const walk = (dir: string): string[] =>
 const files = walk(resolve(root, 'src/renderer/src')).filter((p) => !posix(p).startsWith('src/renderer/src/harness/'))
 const lines = files.flatMap((p) => readFileSync(p, 'utf8').split('\n').map((text, i) => ({ at: posix(p), line: i + 1, text })))
 
-/** A caught error's own text: its message, its String, or the error put whole into a template. */
-const RAW_READ = /\b(?:err|error|e|reason|exc)\.message\b|String\((?:err|error|e|reason|exc)\)|\$\{(?:err|error)\}/g
+/**
+ * A caught error's own text: its message (also `err?.message` and
+ * `(err as Error).message`), its String, the error put whole into a template,
+ * added to a string, or stringified.
+ */
+const NAMES = '(?:err|error|e|reason|exc)'
+const RAW_READ = new RegExp(
+  [
+    `\\b${NAMES}\\??\\.message\\b`,
+    `\\(${NAMES} as [A-Za-z]+\\)\\.message\\b`,
+    `String\\(${NAMES}\\)`,
+    `\\$\\{${NAMES}\\}`,
+    `\\b(?:err|error)\\s*\\+\\s*['"\x60]`,
+    `JSON\\.stringify\\((?:err|error)\\b`
+  ].join('|'),
+  'g'
+)
 
 /**
  * The places a caught error's text may still be read off the console, each
@@ -85,6 +100,42 @@ describe('a raw error never reaches the screen (R2 item 5)', () => {
       expect(/notify\(unwrapError|error: unwrapError|\$\{unwrapError|setError\(unwrapError/.test(u.text), where).toBe(false)
       expect(/^\s*(?:const raw = unwrapError\(err\)|if \(!?\/cancel\/i\.test\(unwrapError\(err\)\)\))/.test(u.text) || /^\s*import /.test(u.text), where).toBe(true)
     }
+  })
+
+  it('the widened anchor sees every form it names (a self-check on made-up lines)', () => {
+    for (const line of ['notify((err as Error).message)', 'notify(err?.message)', 'notify(`${e}`)', 'notify(`${reason}`)', "notify(err + '')", 'notify(JSON.stringify(err))', 'notify(String(exc))']) {
+      expect([...line.matchAll(RAW_READ)].length, line).toBe(1)
+    }
+  })
+
+  /*
+   * A failure main sends up as DATA (a job's error, a probe's failed list) is
+   * not a caught error, so RAW_READ cannot see it: the critics found two shown
+   * raw (a failed link download's toast, the audition's probe failure). Every
+   * line that builds a toast or a stored line from such an `.error` field
+   * reads it inside plainError.
+   */
+  it('a failure main sends up as data reaches a toast or a stored line only through plainError', () => {
+    const DATA_ERROR = /(?<![\w.$])([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*|\[\d+\])*\??)\.error\b(?!\s*\()/g
+    const builds = lines.filter((l) => /\bnotify\(|\bset\(\{|setError\(/.test(l.text))
+    const reads = builds.flatMap((l) =>
+      [...l.text.matchAll(DATA_ERROR)]
+        .filter((m) => m[1] !== 'console')
+        .map((m) => ({ where: `${l.at}:${l.line}: ${l.text.trim()}`, plain: l.text.slice(0, m.index).endsWith('plainError(') }))
+    )
+    // The anchor does find them: the import notices and the download's toast are among the plain ones.
+    expect(reads.filter((r) => r.plain).length).toBeGreaterThanOrEqual(5)
+    expect(reads.filter((r) => !r.plain).map((r) => r.where)).toEqual([])
+  })
+
+  it('a model server’s reason, which can hold a hosted server’s raw answer, is drawn through plainError', () => {
+    const settings = readFileSync(resolve(root, 'src/renderer/src/components/SettingsPanel.tsx'), 'utf8')
+    expect([...settings.matchAll(/\{plainError\((?:ollama|openai)\.reason\)\}/g)].length).toBe(2)
+    expect([...settings.matchAll(/\{(?:ollama|openai)\??\.reason\}/g)].length).toBe(0)
+    const director = readFileSync(resolve(root, 'src/renderer/src/components/Director.tsx'), 'utf8')
+    expect([...director.matchAll(/plainError\(chosen\.reason\)/g)].length).toBe(1)
+    // The raw reason drawn as it is, alone or with a default after it.
+    expect([...director.matchAll(/\{chosen\??\.reason\s*(?:\}|\?\?)/g)].length).toBe(0)
   })
 
   it('a failure main sends up as data is shown through plainError: a job’s error, an import’s', () => {

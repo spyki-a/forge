@@ -31,4 +31,13 @@ describe('the crash dialog says what is true', () => {
     expect(boxes).toEqual(['CRASH_TITLE, CRASH_BODY', 'PRELOAD_TITLE, PRELOAD_BODY', 'BINARIES_TITLE, BINARIES_BODY'])
     expect(index).not.toMatch(/not saved automatically|details\.reason\}\)\. /)
   })
+
+  it('after a crash, closing the window does not ask to save what a dead window cannot save', () => {
+    // The render-process-gone handler, whole: from its line to the next handler.
+    const at = index.indexOf("webContents.on('render-process-gone'")
+    expect([...index.matchAll(/webContents\.on\('render-process-gone'/g)].length).toBe(1)
+    const handler = index.slice(at, index.indexOf('\n  })', at))
+    expect(handler).toContain('dialog.showErrorBox(CRASH_TITLE, CRASH_BODY)')
+    expect(handler).toMatch(/\bmenuState = EMPTY_MENU_STATE\b/)
+  })
 })

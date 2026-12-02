@@ -4787,6 +4787,16 @@
     "note": "The rail dot for an animated mask's tracks alone."
   },
   {
+    "label": "The AI helper could not start. Repair or install it in Settings, then try again.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-open",
+    "file": "src/shared/errorText.ts",
+    "line": 45,
+    "newHome": "settings panel (§3.9)",
+    "note": "Beta day one, piece 3, the critics' fixes (R2 item 5): the AI helper row's line for the harness's own failed status (bridge.ts HARNESS_FAILED, main's \"The AI helper stopped (code 9009)\"), in plain words through plainError in row.ts failedRow."
+  },
+  {
     "label": "AI helper (Python)",
     "match": "text",
     "home": "settings",
@@ -5757,14 +5767,14 @@
     "note": "CLIPS.md §3b.8: the fetch failed (offline); From and To stay typed fields under it."
   },
   {
-    "label": "The AI helper could not start. Repair or install it in Settings, then try again.",
+    "label": "Nothing answered. If a model on this computer was asked, check that its server is running; otherwise check the internet connection. Then try again.",
     "match": "text",
     "home": "url",
     "needs": "link-failed",
     "file": "src/shared/errorText.ts",
-    "line": 44,
+    "line": 65,
     "newHome": "Shelf tile URL",
-    "note": "Beta day one, piece 3 (docs/BETA.md R2 item 5): the reason under \"Could not get the transcript.\" is the failure in plain words (plainError), where main's raw text stood; the harness state writes it from Electron's wrapping around \"The AI helper stopped (code 9009)\" (census.ts HARNESS_RAW_FAILURE)."
+    "note": "Beta day one, piece 3 (docs/BETA.md R2 item 5): the reason under \"Could not get the transcript.\" is the failure in plain words (plainError), where main's raw text stood; the harness state writes it from Electron's wrapping around Node's bare \"fetch failed\" (census.ts HARNESS_LONGEST_FAILURE), which gives PLAIN_NO_ANSWER, the longest sentence plainError writes, so the narrow tile is read at its most lines (the critics' fix)."
   },
   {
     "label": "Choose the language",
@@ -8448,7 +8458,7 @@
     "note": "A failed export, in the header: reported nowhere else (main/queue.ts only sets the status). It opens the strip on the list."
   },
   {
-    "label": "Open EXPORT for the details.",
+    "label": "Open EXPORT to see the list.",
     "match": "title",
     "home": "exportbar",
     "needs": "export-failed",
@@ -12303,9 +12313,9 @@
     "home": "url",
     "needs": "link-listen-failed",
     "file": "src/shared/errorText.ts",
-    "line": 44,
+    "line": 45,
     "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\")",
-    "note": "Beta day one, piece 3 (R2 item 5): the reason under LISTEN_FAILED, in plain words (caughtError in the store), from the same raw failure as link-failed's."
+    "note": "Beta day one, piece 3 (R2 item 5): the reason under LISTEN_FAILED, in plain words (caughtError in the store), from Electron's wrapping around \"The AI helper stopped (code 9009)\" (census.ts HARNESS_RAW_FAILURE)."
   },
   {
     "label": "Whisper is still transcribing another link.",

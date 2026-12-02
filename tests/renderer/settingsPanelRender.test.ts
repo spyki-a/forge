@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PLAIN_HELPER_NO_START } from '@shared/errorText'
+import { PLAIN_HELPER_NO_START, PLAIN_KEY_REFUSED } from '@shared/errorText'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PublicDirectorConfig } from '@shared/director/provider'
@@ -88,6 +88,30 @@ describe('the panel, rendered', () => {
     const fields = [...html.matchAll(/<input[^>]*type="password"[^>]*>/g)]
     expect(fields).toHaveLength(1)
     expect(fields[0][0]).toContain('value=""')
+  })
+
+  /*
+   * R2 item 5, the critics' fix: main puts a hosted server's refusal into the
+   * status's reason as it came ("The server returned 401 … {json body}"); the
+   * panel drew it raw. Now through plainError: the status, never the body.
+   * The app's own reasons come back as written.
+   */
+  it('shows a model server’s reason in plain words: never a hosted server’s raw answer', () => {
+    fake.state.directorConfig = smuggled(true)
+    fake.state.directorStatus = [
+      { id: 'ollama', label: 'Ollama', kind: 'local', ready: false, reason: 'Ollama is not running. Start it, or install it from ollama.com' },
+      {
+        id: 'openai',
+        label: 'Hosted',
+        kind: 'hosted',
+        ready: false,
+        reason: 'The server returned 401 when asked for its models. {"error":{"message":"Incorrect API key provided: sk-ab***cd"}}'
+      }
+    ]
+    const html = render()
+    expect(html).toContain(PLAIN_KEY_REFUSED)
+    expect(html).toContain('Ollama is not running. Start it, or install it from ollama.com')
+    for (const raw of ['returned 401', 'Incorrect API key', 'sk-ab', '{&quot;error']) expect(html, raw).not.toContain(raw)
   })
 
   it('asks for a key on a hosted server without one, and has no Clear', () => {

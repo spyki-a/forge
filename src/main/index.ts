@@ -194,6 +194,9 @@ function createWindow(): void {
     console.error(`[forge] renderer gone: ${details.reason} (exit ${details.exitCode})`)
     // The reason and the exit code are in the log line above; the dialog says what is true and what to do (R2 item 5).
     dialog.showErrorBox(CRASH_TITLE, CRASH_BODY)
+    // Nothing in a dead window can be saved or stopped: closing it must not ask "Save?" (which waits on the dead renderer and
+    // never closes). The autosave holds the work, and the next launch offers it, as the dialog says.
+    menuState = EMPTY_MENU_STATE
   })
 
   mainWindow.on('unresponsive', () => {

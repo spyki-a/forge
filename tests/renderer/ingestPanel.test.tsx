@@ -10,6 +10,7 @@ import { formatMark } from '@shared/ingest/section'
 import { rowsOf, runFromRows, runOfChapter, runRange } from '@shared/ingest/wordRun'
 import type { LinkClip } from '@shared/ingest/linkClip'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
+import { PLAIN_NO_NETWORK } from '@shared/errorText'
 import type { SidecarStatus } from '@shared/sidecar/status'
 
 /*
@@ -351,14 +352,17 @@ describe('Get transcript', () => {
 
   it('failing — offline — says so, and From and To stay typed fields', async () => {
     captions = async () => {
-      throw new Error('Unable to download webpage: offline')
+      // yt-dlp's own words offline, as humanError keeps them (the critics' fix: they are now said in plain words).
+      throw new Error('Unable to download webpage: <urlopen error [Errno 8] nodename nor servname provided, or not known>')
     }
     state().setIngest({ useRange: true })
     await getTranscript()
     expect(state().urlSource?.status).toBe('failed')
     const html = panel()
     expect(html).toContain('Could not get the transcript.')
-    expect(html).toContain('offline')
+    // Says it is offline, in the app's words: never yt-dlp's.
+    expect(html).toContain(PLAIN_NO_NETWORK)
+    expect(html).not.toContain('urlopen')
     expect(html).toContain('aria-label="From — minutes and seconds"')
     expect(html).toContain('aria-label="To — minutes and seconds"')
     expect(html).not.toMatch(/readonly/i)

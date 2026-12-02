@@ -93,7 +93,8 @@ describe('seeing the photos', () => {
       return answer(n === 1 ? '{"people":"crowd"}' : look)
     }
     const notes = await useEditor.getState().seeSlots(slots, { product: 'x', language: 'English' })
-    expect(notes).toEqual(["slot_01: the model's description could not be read"])
+    // The picture by its name, never a slot's id (rule B: the critics' fix).
+    expect(notes).toEqual(["a: the model's description could not be read"])
     expect(useEditor.getState().project.vision!.a.look).toBeUndefined()
     expect(useEditor.getState().project.vision!.b.look).toBeDefined()
   })

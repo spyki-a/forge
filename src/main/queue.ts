@@ -147,6 +147,8 @@ export class JobQueue extends EventEmitter {
     try {
       handle = this.execute(this.jobs.get(job.id)!, onProgress)
     } catch (err) {
+      // The reason as it is, for the log: the screen shows it in plain words, and a packaged app has no other copy of it (R2 item 5).
+      console.error(`[forge] job ${job.id} failed:`, err)
       this.patch(job.id, {
         status: 'failed',
         error: err instanceof Error ? err.message : String(err),
@@ -164,6 +166,7 @@ export class JobQueue extends EventEmitter {
       })
       .catch((err: unknown) => {
         const cancelled = err instanceof Error && err.name === 'CancelledError'
+        if (!cancelled) console.error(`[forge] job ${job.id} failed:`, err)
         this.patch(job.id, {
           status: cancelled ? 'cancelled' : 'failed',
           error: cancelled ? null : err instanceof Error ? err.message : String(err),

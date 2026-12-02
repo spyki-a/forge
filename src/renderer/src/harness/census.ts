@@ -1463,15 +1463,25 @@ async function linkHeard(): Promise<Transcript> {
   return heard
 }
 
-/** The talk's link in the box with its fetch held at `status` — the states the stubs pass through too fast to look at. */
 /**
  * A failure as it used to reach the screen (docs/BETA.md R2 item 5): Electron's
  * wrapping, a class name and Windows' exit code for a Python that is not
- * there. The failed states show it through plainError, the longest plain line
- * the AI helper's failures give, where the raw one stood.
+ * there. Whisper's failed state (link-listen-failed) shows it through
+ * plainError, PLAIN_HELPER_NO_START, where the raw one stood.
  */
 export const HARNESS_RAW_FAILURE = "Error invoking remote method 'asr:transcribe': SidecarError: The AI helper stopped (code 9009)"
 
+/**
+ * The failure whose plain sentence is the LONGEST plainError writes
+ * (PLAIN_NO_ANSWER, 147 characters; tests/errorText.test.ts holds that it is
+ * the longest): Node's bare "fetch failed" from the captions fetch. The link's
+ * failed state (link-failed) shows it, so the narrow tile is read at its most
+ * lines. A main sentence kept as written may run to 240 characters; none is
+ * shown here.
+ */
+export const HARNESS_LONGEST_FAILURE = "Error invoking remote method 'ingest:captions': TypeError: fetch failed"
+
+/** The talk's link in the box with its fetch held at `status` — the states the stubs pass through too fast to look at. */
 async function linkAt(status: UrlSourceStatus, error: string | null = null): Promise<void> {
   const link = parseLink(HARNESS_LINKS.talk)!
   await youtube({ url: link.url })
@@ -3373,7 +3383,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return {}
   },
   'link-failed': async () => {
-    await linkAt('failed', plainError(HARNESS_RAW_FAILURE))
+    await linkAt('failed', plainError(HARNESS_LONGEST_FAILURE))
     return {}
   },
   /*

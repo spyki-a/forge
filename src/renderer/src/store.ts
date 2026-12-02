@@ -1194,6 +1194,24 @@ export const describeProblem = (p: Problem): string => {
   return where ? `${where}: ${p.message}` : p.message
 }
 
+/**
+ * Direct's note when the model's plan could not be used: what was built first,
+ * then why, in plain words (R2 item 5). The why is a whole sentence of its own
+ * ("…, then try again." asks for another press of Direct, not of the ad).
+ */
+export const modelPlanUnusedNote = (plain: string): string =>
+  `The model's plan could not be used, so the standard cut was built. ${/[.!?]$/.test(plain) ? plain : `${plain}.`}`
+
+/**
+ * The gate's note for a near-copy it did not use, by the pictures' names: a
+ * slot's id never reaches the screen (rule B). Not "left out": that is the
+ * person's own switch in the Director's list.
+ */
+export function gateNote(l: { slot: string; why: string }, slots: readonly Slot[]): string {
+  const name = (id: string): string => slots.find((s) => s.id === id)?.label ?? 'a picture'
+  return `${name(l.slot)} not used: ${l.why.replace(/\bslot_\d+\b/g, name)}`
+}
+
 interface EditorState {
   project: Project
   projectPath: string | null
@@ -4086,7 +4104,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (!asset) {
         const { assets, failed } = await window.forge.probe([audition.path], project.settings.fps)
         if (failed.length > 0 || assets.length === 0) {
-          notify(failed[0]?.error ?? `Could not read ${audition.name}`)
+          notify(failed[0] ? `${audition.name}: ${plainError(failed[0].error)}` : `Could not read ${audition.name}`)
           return
         }
         asset = assets[0]
@@ -4284,7 +4302,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         })
         const look = 'error' in asked.parsed ? null : readLook(asked.parsed.value)
         if (!look) {
-          notes.push(`${x.slot.id}: the model's description could not be read`)
+          notes.push(`${x.slot.label}: the model's description could not be read`)
           continue
         }
         remember(x.slot.assetId, keys[x.path]!, { look: { ...look, key: keys[x.path]!, model: asked.result.model, at: new Date().toISOString() } })
@@ -4370,7 +4388,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       notes.push(...(await get().seeSlots(slots, brief)))
       const { looks, measures } = eyesOf(get().project, slots)
       const gated = gate(slots, looks, measures, { wantsPeople: false })
-      notes.push(...gated.leftOut.map((l) => `${l.slot} left out — ${l.why}`), ...gated.loosened)
+      notes.push(...gated.leftOut.map((l) => gateNote(l, slots)), ...gated.loosened)
 
       /*
        * The spine@2 menu (docs/PLAN.md §5.2): the recipes on offer — all of
@@ -4420,7 +4438,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       const { composed, baseline } = settled
       if (baseline) {
-        notes.unshift(`The model's plan could not be used — ${plainError(settled.rejected).replace(/\.$/, '')}. Built the standard cut instead`)
+        notes.unshift(modelPlanUnusedNote(plainError(settled.rejected)))
         model = BASELINE_MODEL
         runtime = 'baseline'
       }
@@ -7815,11 +7833,12 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       if (job.status !== 'done') {
         // `cancelled` is the user's own doing and needs no message; a failure
-        // already carries yt-dlp's own words. Said once, not once per broadcast
+        // carries yt-dlp's or ffmpeg's words, shown in plain words (R2 item 5;
+        // main's queue logs them as they are). Said once, not once per broadcast
         // — `setJobs` runs several times a second during an export.
         if (job.status === 'failed' && job.error && !reported.has(job.id)) {
           reported.add(job.id)
-          get().notify(job.error)
+          get().notify(plainError(job.error))
         }
         // A Best clips card waiting on this download says it did not finish (nothing for any other download).
         settleCardDownload(job.id, { kind: 'failed' })

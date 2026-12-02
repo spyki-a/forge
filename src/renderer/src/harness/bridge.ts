@@ -479,7 +479,9 @@ async function harnessFaceModel(request: FaceModelRequest = {}): Promise<ModelSt
  * pack installs is tests/integration/helperPack.int.test.ts's.
  *
  * The page starts in the harness's own state, as it always has: a helper that
- * failed with no rung named ("harness: no sidecar"). The reframe and Clip it
+ * failed with no rung named, in main's own words for Windows' "no Python"
+ * ("The AI helper stopped (code 9009)": the row shows it in plain words,
+ * PLAIN_HELPER_NO_START, rowed in 'settings-open'). The reframe and Clip it
  * checks and the census's 'settings-open' rows are written against it. A
  * check moves the stub with `harnessHelper.set(state)` and puts it back with
  * `reset()`; every move is broadcast on `onSidecarStatus`, as main's are, so
@@ -527,8 +529,12 @@ const NOTHING_TO_CHECK = 'The AI helper is not installed, so there is nothing to
  */
 export type HarnessHelperState = 'harness' | 'absent' | 'ready' | 'ready-short' | 'update' | 'damaged' | 'unsupported' | 'policy'
 
-/** The harness's own status, unchanged from before the stub: failed, no source, so the row offers nothing. */
-const HARNESS_FAILED = { state: 'failed', error: 'harness: no sidecar' } as unknown as SidecarStatus
+/**
+ * The harness's own status: failed, no source, so the row offers nothing. Its
+ * error is one main really sends (it was "harness: no sidecar", which drew the
+ * catch-all once the row went through plainError: the critics' fix).
+ */
+const HARNESS_FAILED = { state: 'failed', error: 'The AI helper stopped (code 9009)' } as unknown as SidecarStatus
 
 /** Every self-test group passing. */
 const allGroupsOk = (): SelftestRecord => Object.fromEntries(SELFTEST_GROUP_NAMES.map((group) => [group, 'ok']))
