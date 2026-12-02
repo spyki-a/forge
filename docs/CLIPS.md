@@ -13059,8 +13059,9 @@ The TEMPLATES table's rows:
   existing retry cases (`:39-48`). The eval counts whether prose ever came
   back.
   Changed 2026-11-30 (the model ask, §10a): on the OpenAI shape every ask
-  now carries `reasoning_effort: "none"` and "thinking on" (the not-JSON
-  retry) leaves it out; an answer cut off that does not parse gets the one
+  now carries `reasoning_effort: "none"` unless thinking is asked for (the
+  not-JSON retry leaves it out) or the endpoint refused the field earlier in
+  the run; an answer cut off that does not parse gets the one
   retry too, with the same 800 tokens more, thinking off, the prompt
   untouched; §10a's "The model ask" has the whole of it.
 
@@ -29464,8 +29465,8 @@ colour looks.
 > - **Custom** keeps the list open (`keepOpen`) and draws `CaptionsCustom`
 >   on the list's line, three groups that wrap whole: **Font** (a native
 >   select, `best-captions-font`, tooltip "The captions’ font", 144 px, the
->   families the OUTPUT strip's font picker lists with the style's own
->   first; Escape folds the list, every other key is kept from the window's
+>   families the OUTPUT strip's font picker lists, the family shown and
+>   then the style's own first; Escape folds the list, every other key is kept from the window's
 >   shortcuts); **Size**, a minus button (named "Smaller", tooltip "Make
 >   the captions smaller"), the per cent, a plus button ("Larger", "Make the
 >   captions larger"),
@@ -29619,9 +29620,9 @@ colour looks.
 
 **The session's verification, the development Mac, 2026-11-29.** At
 `992e684`: typecheck 0; the suite 0, 419 test files and 7039 tests passed;
-build 0 (at `eaa4de1`, before the second run: 419 files, 7032 tests).
+(at `eaa4de1`, before the second run: 419 files, 7032 tests); build 0.
 Before the lane (`8e66756`): 412 files, 6918 tests; the lane added 7 test
-files and 121 tests (the session's arithmetic).
+files and 121 tests (by subtraction from lane 2's record, §10a lane 2).
 
 **The harness page, the Mac, 2026-11-29** (the Browser pane, the harness's
 recipes and its stand-in bridge; not the development app, not the Surface;
@@ -29652,8 +29653,9 @@ on both runners (job 141493128084 `windows-latest`, job 141493128423
 
 **Your try** (2026-11-30): "ive tried in mac worked well awesome". On the
 Surface you reported a fault of the model ask, nothing about lane 3 itself
-(the model ask, below). Your word only, no figure; not an exit. Whether you
-read Smart 2 and Smart 3 by eye in Telugu or Hindi is not known.
+(the model ask, below). Your word only, no figure; not an exit. You have not
+read Smart 2 and Smart 3 by eye in Telugu or Hindi; whether you tried lane 3
+on the Surface beyond meeting the model fault is not known.
 
 **Not read for real** (lane 3): nothing in the development app or on the
 Surface by the session; no real Clip it; the paused preview's repaint when
@@ -29705,7 +29707,10 @@ pointed at; 1 to 8 are the session's):
     `captionLooksCheck` and `lookCheck` (`bestClipsCheck`, `clipItCheck`
     and others) were not audited for dropping `tileFile`.
 17. Records: the width table holds 79 families of the library's 83; the
-    floor of 8 wins over "never wider".
+    floor of 8 wins over "never wider"; only `captionPlacement`'s
+    source-string test guards the preview drawing each line in its own look
+    (`captionLooksPreview` passes with the one-style draw put back: run A's
+    whole-lane critic).
 - Closed since they were raised: look 2 exported in Helvetica (`eaa4de1`);
   look 2 wrapping and libass's per-family sizes (`8166765`, D1 and D2);
   the "size" in the Looks row's lines untrue under Smart 2 for a wide face
@@ -29813,7 +29818,7 @@ model by the session.**
 141795204265 `macos-15`, job 141795204644 `windows-latest`).
 
 **Your word after it.** "ill pull on the surface and try now", then later
-that day: "okay then ill try and let you know \nand the before run was
+that day: "okay then ill try and let you know / and the before run was
 landed too i forgot to tell me earlier". The session reads "the before run
 was landed too" as: on the Surface, Analyse on that talk now gives the
 model's own picks. Your word and the session's reading of it, no figure;
@@ -29839,6 +29844,9 @@ not a measurement.
    unmeasured; the 400 / 422 fallback is tested against a stubbed fetch
    only, and the real Electron path from `directorComplete` to
    `completeOpenAi` end to end was not exercised.
+- Closed since they were raised: the store's callers of F5 and Direct's
+  stage reading `DIRECT_STAGE_MORE_ROOM` guarded by no test, and only a 500
+  tested as not asked again (both `2b663d9`).
 
 ---
 

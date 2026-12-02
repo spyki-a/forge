@@ -1977,7 +1977,8 @@ Not read: the development app, the Surface.
 
 **2026-11-30 (the model ask, `2b663d9`)** (`docs/CLIPS.md` §10a, "The
 model ask"): `__forgeBestClipsCheck` gains a `'cut-off'` stub case (42
-cases), the census two rows (`link-best-clips-no-room`,
+cases), the census two rows, for `MODEL_NO_ROOM_NOTE` and
+`DIRECT_STAGE_MORE_ROOM` (recipes `link-best-clips-no-room`,
 `director-asking-more-room`), the overlap check `panel-clips-no-room` (85
 states). The session's readings (the harness page, the Mac):
 `__forgeBestClipsCheck()` ok, 42 cases; the census 1207 checked, 12

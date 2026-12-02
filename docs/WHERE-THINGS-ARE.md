@@ -562,7 +562,8 @@ before the download lines. **In the tile**, top to bottom:
     ("One look of your own: choose the font, the size and the place").
     Custom keeps the list open and shows three controls on its line,
     wrapping as whole groups: **Font** (the system's own list of the
-    families the OUTPUT strip's font picker lists, its tooltip "The
+    families the OUTPUT strip's font picker lists, the family shown and
+    then the style's own first, its tooltip "The
     captions’ font"), **Size** with a minus ("Make the captions smaller")
     and a plus ("Make the captions larger") either side of the per cent, 2
     to 30, each greyed at its end, and **Place**: **Top**, **Middle**,
@@ -579,10 +580,9 @@ before the download lines. **In the tile**, top to bottom:
   How many and Duration are greyed and folded while Analyse looks; Size
   and Captions stay live. The clip maker's later choices (`docs/CLIPS.md`
   §10a) go into this row, before Analyse. With How many, Duration, Size,
-  Captions and Analyse, the row takes three lines at the 240 px column:
-  How many on the first, Duration and Size on the second, Captions and
-  Analyse on the third, and four while Analyse spins (read on the harness
-  page on the Mac, 2026-11-29; before Captions, at 1100×680 with the Size
+  Captions and Analyse, the row takes three lines at the 240 px column,
+  Analyse last, and four while Analyse spins (read on the
+  harness page on the Mac, 2026-11-29; before Captions, at 1100×680 with the Size
   list unfolded and the row 216 px wide: How many 103 px, Duration 113.5
   px, Size 86.4 px, Analyse 61.7 px; How many · 10 was seen only by eye).
 - Under the row the pointer, one line saying why Analyse is greyed:
@@ -670,8 +670,7 @@ held). A card whose clip was undone or removed offers Clip it again.
 
 **Not there:** no thumbnail on a card; no button for the face finder on a
 card: a missing one is a line pointing at the Trimmer's **Follow the
-subject**, which fetches it; no music or transition option yet (the clip
-maker's lanes 4 and 5, `docs/CLIPS.md` §10a); no dragging a
+subject**, which fetches it; no dragging a
 pool file onto the tile, and one file at a time. Picking rows of a clip
 already on the timeline is in the panel's Transcript tab, opened from the
 Transcript tile (below). **Read where**: the tile's rows and the panel

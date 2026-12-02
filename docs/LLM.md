@@ -327,8 +327,10 @@ So "thinking on" on the OpenAI shape, which reached the server before only
 as more room and the JSON-only line, now also drops `reasoning_effort`. **Read with a real model**
 only before the fix: on the Mac (LM Studio, 127.0.0.1:1235, the same model)
 the copy does not think and accepts the field (HTTP 200, valid JSON). The
-fix itself was not run against a real model by the session; that the
-Surface's Analyse now gives the model's own picks is the user's word.
+fix itself was not run against a real model by the session; on the Surface
+the user said "the before run was landed too", which the session reads as
+Analyse on that talk now giving the model's own picks (their word, no
+figure).
 Open: the not-JSON retry still lets a thinking model think; one refusal
 remembers the endpoint for the whole run; the look pass has no
 out-of-room words; what a hosted endpoint answers to the field is

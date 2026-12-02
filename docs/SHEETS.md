@@ -478,7 +478,7 @@ already works. (2026-11-25: Best clips is built on the build side, step 4 of
 `docs/CLIPS.md` §10a: five lanes, the first, the layout, built; the other
 four each start on the author's word, an upload beside the link ("choose")
 in lane 2.) (2026-11-28/29: lane 2 built, `docs/CLIPS.md` §10a; lanes 3 to 5
-not started.)
+not started.) (2026-11-29: lane 3, captions, built, `docs/CLIPS.md` §10a.)
 
 **Models not yet added.** Scene detection, matting, object tracking, and the
 deciding half of auto-flip. The sidecar already hosts three models (speech,
@@ -916,7 +916,8 @@ between them dragging; the Transcript tile's rows move there too, with Find
 graphics. The section is five lanes (`docs/CLIPS.md` §10a): the layout;
 source and count; captions; music and transitions; save as my recipe. Only
 the first is built. (2026-11-28/29: the second, source and count, is built
-too, `docs/CLIPS.md` §10a; lanes 3 to 5 are not started.)
+too, `docs/CLIPS.md` §10a; lanes 3 to 5 are not started.) (2026-11-29: the
+third, captions, is built, `docs/CLIPS.md` §10a.)
 
 ---
 
@@ -1041,7 +1042,7 @@ only, not yet by you):
   **Size**, **Place** Top / Middle / Bottom), read when a card's Clip it
   is pressed; and, not drawn, a **Looks** row (One look, Smart 2, Smart 3)
   in OUTPUT's caption block, carried by My look. The added One look
-  choice, the chip's name, "Place" for "placement" and the Looks row are
+  choice, "Place" for "placement" and the Looks row are
   the session's choices, not put to you as choices; the name "Smart
   2 / Smart 3" against your "smart1,2" is still not resolved.)
 - Graphics on / off: not drawn in lane 1 (an option that does not work
