@@ -12,6 +12,11 @@
  * and checks it again wherever the files are): see `libassFindsByName`.
  */
 
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { fontFamilyFromFilename } from '@shared/assets/catalog'
+import { FONT_EXT } from '@shared/media'
+
 /** The names one face in a file holds, each list without repeats. */
 export interface FaceNames {
   /** The face's outlines are CFF (an 'OTTO' sfnt): libass then matches its PostScript name, not its full name. */
@@ -123,4 +128,61 @@ export function libassFindsByName(faces: FaceNames[], family: string): boolean {
       (f.family.length > 0 ? f.family : f.otherFamily).some(is) ||
       (f.cff ? f.postscript : f.full).some(is)
   )
+}
+
+/** The folders the catalog takes fonts from in a library root (main/assets/scan.ts KIND_DIRS.font). */
+export const CATALOG_FONT_DIRS = ['fonts', 'font'] as const
+/** The one folder libass is given (main/fontsDir.ts: `<assets>/fonts`); it does not look into subfolders. */
+export const LIBASS_FONT_DIR = 'fonts'
+const SFNT = /\.(ttf|otf|ttc)$/i
+
+/**
+ * Every family the catalog lists from a library root, the way scanAssets
+ * walks it (the 'fonts' and 'font' folders, every subfolder, every FONT_EXT,
+ * names starting with a dot skipped), each with the faces libass can SEE:
+ * only an .ttf/.otf/.ttc file sitting directly in `<root>/fonts` (libass's
+ * fontsdir, which it does not walk, measured 2026-12-03: Anton in a
+ * subfolder gave Helvetica). A family whose files are all elsewhere (a
+ * subfolder, the 'font' alias, .woff or .woff2, unreadable) has no faces, so
+ * `libassFindsByName` says no and the table must hold it.
+ */
+export function libraryFamilies(root: string): Map<string, FaceNames[]> {
+  const families = new Map<string, FaceNames[]>()
+  const exts = new Set(FONT_EXT.map((e) => `.${e}`))
+  const walk = (dir: string, top: boolean): void => {
+    let items: string[]
+    try {
+      items = readdirSync(dir)
+    } catch {
+      return
+    }
+    for (const name of items) {
+      if (name.startsWith('.')) continue
+      const full = join(dir, name)
+      let isDir = false
+      try {
+        isDir = statSync(full).isDirectory()
+      } catch {
+        continue
+      }
+      if (isDir) {
+        walk(full, false)
+        continue
+      }
+      const dot = name.lastIndexOf('.')
+      if (dot < 0 || !exts.has(name.slice(dot).toLowerCase())) continue
+      const family = fontFamilyFromFilename(name)
+      let faces: FaceNames[] = []
+      if (top && SFNT.test(name)) {
+        try {
+          faces = fontFaceNames(readFileSync(full))
+        } catch {
+          faces = []
+        }
+      }
+      families.set(family, [...(families.get(family) ?? []), ...faces])
+    }
+  }
+  for (const alias of CATALOG_FONT_DIRS) walk(join(root, alias), alias === LIBASS_FONT_DIR)
+  return families
 }

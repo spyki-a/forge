@@ -1,13 +1,14 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import { APP_FONT_FILES, fontFamilyFromFilename } from '@shared/assets/catalog'
 import { LIBASS_UNFOUND_FAMILIES, libassMissesFamily } from '@shared/captions/libassFaces'
 import { LOOK_FAMILIES } from '@shared/captions/looks'
 import { CAPTION_STYLES } from '@shared/captions/style'
 import { captionRoute, captionsNeedBaking } from '@shared/graphics/fromTimeline'
 import { DEFAULT_COLOR, DEFAULT_TRANSFORM, emptyProject, type Project } from '@shared/timeline'
-import { fontFaceNames, libassFindsByName, type FaceNames } from './fontNames'
+import { fontFaceNames, libassFindsByName, libraryFamilies, type FaceNames } from './fontNames'
 
 /*
  * The caption faces libass cannot find by their catalog name (docs/CLIPS.md
@@ -22,18 +23,11 @@ import { fontFaceNames, libassFindsByName, type FaceNames } from './fontNames'
  * libass's own log (tests/integration/libassFaces.int.test.ts).
  */
 
-const fontsDir = resolve(__dirname, '../assets/fonts')
+const assetsRoot = resolve(__dirname, '../assets')
 
-/** Each catalog family whose file(s) are in assets/fonts here, with every face those files hold. */
+/** Each catalog family the library here lists, with the faces libass can see (tests/fontNames.ts `libraryFamilies`). */
 function libraryHere(): Map<string, FaceNames[]> {
-  const families = new Map<string, FaceNames[]>()
-  if (!existsSync(fontsDir)) return families
-  for (const file of readdirSync(fontsDir)) {
-    if (!/\.(ttf|otf|ttc)$/i.test(file)) continue
-    const family = fontFamilyFromFilename(file)
-    families.set(family, [...(families.get(family) ?? []), ...fontFaceNames(readFileSync(resolve(fontsDir, file)))])
-  }
-  return families
+  return libraryFamilies(assetsRoot)
 }
 
 /* ---------------------------------------------- a made-up font file, for the rule */
@@ -96,6 +90,34 @@ describe('the name-table reader and the rule libass was measured to follow', () 
   })
 })
 
+describe('the library as the catalog lists it and libass sees it (libraryFamilies)', () => {
+  const anton = (): Uint8Array => sfnt(false, [[3, 1, 'Anton'], [3, 4, 'Anton Regular'], [3, 6, 'Anton-Regular']])
+  let root = ''
+  afterAll(() => {
+    if (root) rmSync(root, { recursive: true, force: true })
+  })
+
+  it('lists every family the catalog would, but gives faces only to a file directly in fonts/', () => {
+    root = mkdtempSync(join(tmpdir(), 'forge-faces-'))
+    for (const sub of ['fonts', join('fonts', 'extra'), 'font', join('fonts', '.hidden')]) mkdirSync(join(root, sub), { recursive: true })
+    writeFileSync(join(root, 'fonts', 'Anton-Regular.ttf'), anton())
+    writeFileSync(join(root, 'fonts', 'extra', 'Bebas Neue-Regular.ttf'), sfnt(false, [[3, 1, 'Bebas Neue']]))
+    writeFileSync(join(root, 'font', 'Alfa Slab One-Regular.ttf'), sfnt(false, [[3, 1, 'Alfa Slab One']]))
+    writeFileSync(join(root, 'fonts', 'Paytone One-Regular.woff2'), sfnt(false, [[3, 1, 'Paytone One']]))
+    writeFileSync(join(root, 'fonts', '.hidden', 'Secret-Regular.ttf'), sfnt(false, [[3, 1, 'Secret']]))
+    writeFileSync(join(root, 'fonts', 'OFL.txt'), 'licence')
+    const lib = libraryFamilies(root)
+    expect([...lib.keys()].sort()).toEqual(['Alfa Slab One', 'Anton', 'Bebas Neue', 'Paytone One'])
+    expect(libassFindsByName(lib.get('Anton')!, 'Anton')).toBe(true)
+    // In a subfolder, in the 'font' alias, a .woff2: in the catalog, never drawn by libass.
+    for (const family of ['Bebas Neue', 'Alfa Slab One', 'Paytone One']) expect(libassFindsByName(lib.get(family)!, family), family).toBe(false)
+  })
+
+  it('reads nothing for a root with no fonts', () => {
+    expect(libraryFamilies(join(tmpdir(), 'forge-faces-none-here')).size).toBe(0)
+  })
+})
+
 describe('the table of families libass cannot find (captions/libassFaces.ts)', () => {
   const here = libraryHere()
 
@@ -123,6 +145,13 @@ describe('the table of families libass cannot find (captions/libassFaces.ts)', (
     const presets = new Map(CAPTION_STYLES.map((s) => [s.id, s.fontFamily]))
     expect(libassMissesFamily(presets.get('clean')!)).toBe(true)
     for (const id of ['pop', 'kinetic', 'bold-center']) expect(libassMissesFamily(presets.get(id)!), id).toBe(false)
+  })
+
+  it('knows a family in any case, as libass compares names', () => {
+    expect(libassMissesFamily('montserrat')).toBe(true)
+    expect(libassMissesFamily('MONTSERRAT')).toBe(true)
+    expect(captionRoute(project('pop', 'montserrat')).route).toBe('canvas')
+    expect(libassMissesFamily('anton')).toBe(false)
   })
 
   it('lists each family once', () => {

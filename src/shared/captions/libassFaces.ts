@@ -23,10 +23,17 @@
  * ffmpeg on 2026-12-03 (tests/integration/libassFaces.int.test.ts): 14 of
  * the library's 83 families.
  *
- * A face from an installed asset pack is outside this table: libass's fonts
- * folder is the app's own (main/fontsDir.ts), never the pack's, so libass
+ * True of the app's OWN fonts folder as a development checkout holds it
+ * (main/fontsDir.ts, the only folder libass is given, and only its top
+ * level): "found" means found THERE. A face from an installed asset pack is
+ * outside this table: libass's fonts folder is never the pack's, so libass
  * finds a pack's face only if the system has a face of that name, and the
- * route for it is unchanged (libass).
+ * route for it is unchanged (libass). A CI-built installer ships only the
+ * Noto faces in that folder, so on a machine whose library comes as a pack
+ * the families NOT listed here may export in a fallback face too: an open
+ * question for the owner, broader than this table.
+ *
+ * Compared without regard to case, as libass compares names.
  */
 export const LIBASS_UNFOUND_FAMILIES: readonly string[] = [
   'Bricolage Grotesque',
@@ -45,9 +52,9 @@ export const LIBASS_UNFOUND_FAMILIES: readonly string[] = [
   'Teko'
 ]
 
-const UNFOUND = new Set(LIBASS_UNFOUND_FAMILIES)
+const UNFOUND = new Set(LIBASS_UNFOUND_FAMILIES.map((f) => f.toLowerCase()))
 
 /** Whether libass, given the app's fonts folder, would draw this catalog family in another face. */
 export function libassMissesFamily(family: string): boolean {
-  return UNFOUND.has(family)
+  return UNFOUND.has(family.toLowerCase())
 }

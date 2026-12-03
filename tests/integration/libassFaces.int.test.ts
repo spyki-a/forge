@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { fontFamilyFromFilename } from '@shared/assets/catalog'
-import { buildRenderPlan, type RenderRequest } from '@shared/render/plan'
+import { buildRenderPlan } from '@shared/render/plan'
 import { buildCaptionLayers, captionRoute, captionsNeedBaking } from '@shared/graphics/fromTimeline'
 import { captionBand, concatList, planBakeOf } from '@shared/captions/bake'
 import { libassMissesFamily } from '@shared/captions/libassFaces'
@@ -13,7 +11,7 @@ import { layoutText } from '@shared/render/textLayout'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Word } from '@shared/transcript'
 import { clearCaptionFrames, prepareCaptions, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
-import { fontFaceNames, libassFindsByName, type FaceNames } from '../fontNames'
+import { libassFindsByName, libraryFamilies, type FaceNames } from '../fontNames'
 import { ciNotice, oneLine } from './helperDiag'
 import { FFMPEG, outputDir, run, writeNote } from './output'
 
@@ -71,16 +69,9 @@ const notes: string[] = []
 
 /* --------------------------------------------------- 1. the measurement */
 
-/** Each catalog family whose file(s) are in assets/fonts here, with every face those files hold. */
+/** Each catalog family the library here lists, with the faces libass can see in its fonts folder (tests/fontNames.ts `libraryFamilies`). */
 function libraryHere(): Map<string, FaceNames[]> {
-  const families = new Map<string, FaceNames[]>()
-  if (!existsSync(fontsDir)) return families
-  for (const file of readdirSync(fontsDir)) {
-    if (!/\.(ttf|otf|ttc)$/i.test(file)) continue
-    const family = fontFamilyFromFilename(file)
-    families.set(family, [...(families.get(family) ?? []), ...fontFaceNames(readFileSync(join(fontsDir, file)))])
-  }
-  return families
+  return libraryFamilies(resolve(__dirname, '../../assets'))
 }
 
 /** libass's first `fontselect: (Family, weight, italic) -> chosen, index, postscript` line for each family. */
@@ -297,22 +288,45 @@ describe('the faces libass cannot find by their catalog name', () => {
     expect(captionsNeedBaking(project)).toBe(true)
     process.env.FORGE_TEST_USERDATA = join(dir, 'userData', 'clean')
     process.env.FORGE_FONTS_DIR = fontsDir
-    const { overlay, tops, bottoms } = await bake(project)
+    // The picture follows the route the app takes (ExportStrip's choice: the
+    // canvas bake, or main's libass file), so a return to libass shows in
+    // the rows as well as in the routing above.
     const out = join(dir, 'clean-canvas.mp4')
-    const request: Partial<RenderRequest> = { captionOverlay: overlay }
-    const plan = buildRenderPlan({ project, outputPath: out, canvas: SIZE, ...request })
-    expect(plan.args.join(' '), 'no caption file is burned on the canvas route').not.toMatch(/(^|[^a-z])(ass|subtitles)=/)
-    await run(FFMPEG, plan.args, { maxBuffer: 64 * 1024 * 1024 })
+    let top = 0
+    let bottom = 0
+    let blocks = ''
+    if (captionRoute(project).route === 'canvas') {
+      const { overlay, tops, bottoms } = await bake(project)
+      const plan = buildRenderPlan({ project, outputPath: out, canvas: SIZE, captionOverlay: overlay })
+      expect(plan.args.join(' '), 'no caption file is burned on the canvas route').not.toMatch(/(^|[^a-z])(ass|subtitles)=/)
+      await run(FFMPEG, plan.args, { maxBuffer: 64 * 1024 * 1024 })
+      top = Math.min(...tops)
+      bottom = Math.max(...bottoms)
+      blocks = tops.map((t, i) => `${t}-${bottoms[i]}`).join(', ')
+    } else {
+      const prepared = await prepareCaptions(project, SIZE)
+      if (!prepared) throw new Error('prepareCaptions burned nothing')
+      const plan = buildRenderPlan({ project, outputPath: out, canvas: SIZE, subtitlesPath: prepared.subtitlesPath, fontsDir: prepared.fontsDir })
+      await run(FFMPEG, plan.args, { maxBuffer: 64 * 1024 * 1024 })
+      await prepared.cleanup()
+      const spec = buildCaptionLayers(project, SIZE)
+      const layers = (spec ? planBakeOf(spec)?.layers : undefined) ?? []
+      const laid = layers.map((l) => layoutText(l.spec, SIZE.width, SIZE.height))
+      top = Math.round(Math.min(...laid.map((l) => l.top)))
+      bottom = Math.round(Math.max(...laid.map((l) => l.top + l.blockHeight)))
+      blocks = `libass, the painter's block ${top}-${bottom}`
+    }
     const rows = await litRows(out, LINES.map(frameOfLine))
-    notes.push(`clean (canvas): blocks ${tops.map((t, i) => `${t}-${bottoms[i]}`).join(', ')}; ${said(rows)}`)
-    const top = Math.min(...tops)
-    const bottom = Math.max(...bottoms)
+    notes.push(`clean (canvas): blocks ${blocks}; ${said(rows)}`)
     for (const n of LINES) {
       const r = rows.get(frameOfLine(n)) ?? []
       expect(r.length, `line ${n}: rows lit (${said(rows)})`).toBeGreaterThan(10)
-      // Lit only where the caption's block sits, with a row's room for the encode.
+      // Lit only where the caption's block sits, with a row's room for the encode,
       expect(r[0], `line ${n} (${said(rows)})`).toBeGreaterThanOrEqual(top - 1)
       expect(r[r.length - 1], `line ${n} (${said(rows)})`).toBeLessThanOrEqual(bottom + 1)
+      // and from the block's top: the canvas fills the painter's block, libass's
+      // Helvetica lights a narrower span lower down (782-816 against 753-818).
+      expect(r[0], `line ${n}: lit from the block's top (${said(rows)})`).toBeLessThanOrEqual(top + 2)
     }
   }, 180_000)
 
