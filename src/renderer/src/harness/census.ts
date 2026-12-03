@@ -37,7 +37,7 @@ import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
 import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, type harnessReport } from './bridge'
-import { REPORT_COPY } from '@shared/report'
+import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
 import { INDIC_CLUSTERS } from './graphicCheck'
@@ -1029,6 +1029,20 @@ export const REPORT_HARNESS_LINES = Array.from(
   (_, i) => `2026-12-03T10:${String(i).padStart(2, '0')}:00.000Z ${i % 5 === 0 ? 'error' : 'info'} app the census's made-up line ${i + 1}`
 )
 
+/**
+ * The tallest log the card can show: 200 lines of real length, a failed
+ * export's ffmpeg tail with long media file names among them (the critics'
+ * review of beta piece 2: the 30 short lines above never put the card's
+ * tallest face on screen).
+ */
+export const REPORT_HARNESS_LONG_LINES = Array.from({ length: 200 }, (_, i) =>
+  i % 4 === 0
+    ? `2026-12-03T11:${String(i % 60).padStart(2, '0')}:00.000Z error export ffmpeg: [mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8a1c00${i}] ~/Movies/Wedding 2026/Ceremony/Bride and groom first look 5.30pm (camera B) ${i}.mov: Invalid data found when processing input`
+    : `2026-12-03T11:${String(i % 60).padStart(2, '0')}:00.000Z info export frame=${1000 + i} fps=29.97 q=23.0 size=${20000 + i}kB time=00:00:${String(i % 60).padStart(2, '0')}.00 bitrate=5321.4kbits/s speed=1.02x`
+)
+/** The longest email the card takes: one address of exactly REPORT_EMAIL_MAX characters. */
+export const REPORT_HARNESS_LONG_EMAIL = `${'a'.repeat(REPORT_EMAIL_MAX - '@example.com'.length)}@example.com`
+
 /** A React-held box's value set as typing sets it. */
 function typeIn(box: HTMLInputElement | HTMLTextAreaElement, text: string): void {
   const proto = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
@@ -1042,7 +1056,7 @@ function typeIn(box: HTMLInputElement | HTMLTextAreaElement, text: string): void
  * typed, then Send or Copy pressed, and the card's answer waited for. Closed
  * by Escape, as a person closes it.
  */
-function reportCard(o: { lines: string[]; cut?: number; message?: string; email?: string; press?: 'send' | 'copy'; failSend?: boolean; refused?: boolean }): Built {
+function reportCard(o: { lines: string[]; cut?: number; message?: string; email?: string; press?: 'send' | 'copy' | 'send-then-copy'; failSend?: boolean; refused?: boolean }): Built {
   return {
     show: async () => {
       const stub = (window as unknown as { __forgeReportStub: typeof harnessReport }).__forgeReportStub
@@ -1066,14 +1080,14 @@ function reportCard(o: { lines: string[]; cut?: number; message?: string; email?
       if (o.message !== undefined) typeIn(open.querySelector('[data-report-message]') as HTMLTextAreaElement, o.message)
       if (o.email !== undefined) typeIn(open.querySelector('[data-report-email]') as HTMLInputElement, o.email)
       await frames()
-      if (o.press === 'send') {
+      if (o.press === 'send' || o.press === 'send-then-copy') {
         await click(open.querySelector('[data-report-send]') as HTMLButtonElement)
         const failing = o.failSend === true || o.refused === true
         await card((el) => (failing ? el.querySelector('[data-report-error]') !== null : el.getAttribute('data-report-card') === 'sent'), failing ? 'its refusal' : 'Sent')
         // A refused address is refused on the page: nothing reached main.
         if (o.refused && stub.sent.length > 0) throw new Error('census: the report card sent a report with an address it refused')
       }
-      if (o.press === 'copy') {
+      if (o.press === 'copy' || o.press === 'send-then-copy') {
         const copy = [...open.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === REPORT_COPY)
         if (!copy) throw new Error('census: the report card has no Copy')
         await click(copy)
@@ -1916,6 +1930,16 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'report-copied': async () => reportCard({ lines: REPORT_HARNESS_LINES, message: 'The export stopped at 40%.', press: 'copy' }),
   'report-email-refused': async () =>
     reportCard({ lines: REPORT_HARNESS_LINES, message: 'The export stopped at 40%.', email: 'not an address', press: 'send', refused: true }),
+  // The card's tallest face, all at once: 200 long lines with the cut note, the longest message and email, a failed Send, then Copy.
+  'report-tallest': async () =>
+    reportCard({
+      lines: REPORT_HARNESS_LONG_LINES,
+      cut: 37,
+      message: 'The export stopped at 40% and the window went grey. '.repeat(80).slice(0, REPORT_MESSAGE_MAX),
+      email: REPORT_HARNESS_LONG_EMAIL,
+      press: 'send-then-copy',
+      failSend: true
+    }),
 
   /* ---- clips, one kind each */
   'photo-clip': async (env) => ({ ids: { P: (await photoClip(env)).P } }),

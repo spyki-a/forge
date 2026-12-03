@@ -26,41 +26,94 @@ Exactly what the person saw on the card before they pressed Send:
 Each report is kept for **180 days**, then Cloudflare deletes it on its own.
 Nothing else is kept: not the sender's internet address, not a cookie, not an
 id. To stop one sender flooding you, the receiver counts reports per sender
-per hour (at most 20) under a scrambled one-way code made from the address
-and the day; the address itself is never written, and the count is gone after
-two hours.
+per hour (at most 20) under a one-way code made from the address and the day.
+The address itself is never written, and the count is gone after two hours.
 
-There is no page that shows reports on the web. They are read only from your
-Cloudflare dashboard (below).
+Be honest with yourself about that code: an internet address has only about
+four billion possible values, so someone who can read your KV store could try
+them all and find the address behind a count, until the count expires. Set
+the secret in step 4 below and that stops working: the code is then made
+with a value only your site knows.
+
+The receiver takes only what the app sends (`application/json`). Another web
+site cannot make its visitors' browsers file reports here, and an email that
+is not one plain address is kept as nothing.
+
+There is no page that shows reports on the web. You read them from your own
+machine with a command, or in the Cloudflare dashboard (below).
+
+**Your site's privacy page** (`privacy.html` in the site's folder) may need a
+line saying that reports and the email someone chose to give are kept for 180
+days. That is your call.
 
 ## How to add it to your site
 
-These steps are for the site that serves `3dit.meme` (the Pages project
-"3dit"). Do them in the Cloudflare dashboard.
+These steps are for the site that serves `3dit.meme`: the folder
+`~/3dit-marketing/site/note`, the Pages project "3dit". That folder has a
+`wrangler.toml` and is deployed with a command, so its KV bindings come from
+that file. **A binding added in the dashboard is not used for this site**:
+the receiver would find no store and answer every report with an error. Do it
+in the file.
 
-1. **Make a place to keep reports.** Workers & Pages > KV > Create a
-   namespace. Name it `3dit-reports`.
-2. **Give the site that place.** Workers & Pages > your Pages project
-   ("3dit") > Settings > Bindings (older dashboards: Functions > KV namespace
-   bindings) > Add > KV namespace. Variable name: `REPORTS` (exactly this).
-   Namespace: `3dit-reports`. Save. Do it for Production (and Preview if you
-   test there).
-3. **Put the file in the site.** In the folder you upload for the site, make
-   `functions/api/` if it is not there, and copy `functions/api/report.js`
-   from this folder into it. The site's other files do not change.
-4. **Upload the site again** the way you usually do (the dashboard's upload,
-   or your usual command). Pages turns `functions/` into the receiver.
-5. **Check it once.** Open `https://3dit.meme/api/report` in a browser: it
+Run each command in that folder.
+
+1. **Make a place to keep reports.**
+
+       npx wrangler kv namespace create REPORTS
+
+   It prints an `id`. Keep it for step 2.
+2. **Give the site that place.** Add a second block to `wrangler.toml`,
+   under the one for `NOTIFY` (leave that one as it is):
+
+       [[kv_namespaces]]
+       binding = "REPORTS"
+       id = "<the id from step 1>"
+
+3. **Put the file in the site.** Copy `functions/api/report.js` from this
+   folder into the site's `functions/api/`, beside `notify.js`. The site's
+   other files do not change.
+4. **Give the counter its secret** (optional, recommended: see above). Any
+   long random text; you never need to read it again:
+
+       npx wrangler pages secret put RATE_SALT --project-name 3dit
+
+5. **Deploy the site** the way its own README says:
+
+       npx wrangler pages deploy . --project-name 3dit
+
+6. **Check it once.** Open `https://3dit.meme/api/report` in a browser: it
    should show `{"ok":false}` (a browser asks with GET, and only POST is
    taken). Then in the app, Help > Report a Problem…, write "test", Send: it
-   should say "Sent. Thank you." and one report appears in the namespace.
+   should say "Sent. Thank you." and one report appears (next section).
+
+*A site with no `wrangler.toml`* sets the binding in the dashboard instead:
+Workers & Pages > the project > Settings > Bindings > Add > KV namespace,
+variable name `REPORTS`, for Production. Check that your way of uploading
+carries the `functions/` folder; a deploy by command does.
+
+## What it costs
+
+Each report Send writes to KV twice: the sender's hourly count, and the
+report. Cloudflare's free plan limits KV writes per day (read your plan's
+figure on the dashboard; it was about 1,000 a day the last time this was
+written down, not checked here). One sender at the full 20 an hour could use
+close to a thousand writes in a day. Past the day's limit the receiver
+answers with an error and reports of that day are lost (the app then says
+"could not be sent" and the person can press Copy). For a beta's handful of
+testers this is far from the limit; if it ever comes close, lower
+`MAX_PER_HOUR` in `report.js`, or move to a paid plan.
 
 ## How to read the reports
 
-Workers & Pages > KV > `3dit-reports`. Each report is a key that starts with
-`report:` and the time it arrived (keys starting `rate:` are the hourly
-counters: ignore them). Open a key to see the report. Delete one with its
-menu; otherwise each goes by itself after 180 days.
+From the site's folder:
+
+    npx wrangler kv key list --binding REPORTS --remote
+    npx wrangler kv key get --binding REPORTS --remote "<a key from the list>"
+
+Or in the dashboard: Workers & Pages > KV > the namespace. Each report is a
+key that starts with `report:` and the time it arrived (keys starting
+`rate:` are the hourly counters: ignore them). Delete one when you are done
+with it; otherwise each goes by itself after 180 days.
 
 ## What it answers
 
@@ -68,6 +121,7 @@ menu; otherwise each goes by itself after 180 days.
 |---|---|
 | a report taken | 200 `{"ok":true}` |
 | not a POST | 405 `{"ok":false}` |
+| not sent as `application/json` | 415 `{"ok":false}` |
 | more than 64 KB | 413 `{"ok":false}` |
 | more than 20 from one sender within the hour | 429 `{"ok":false}` |
 | not a report (no message, not readable) | 400 `{"ok":false}` |

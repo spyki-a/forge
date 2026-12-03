@@ -106,7 +106,7 @@ describe('what it stands up', () => {
     expect(has('none', ['output'])).toBe(true)
     expect(has('none', ['export'])).toBe(true)
     // Help > Report a Problem…'s card, read on its own (OverlapState.card): empty, with the log shown, after a failure.
-    for (const needs of ['report-open', 'report-filled', 'report-failed']) {
+    for (const needs of ['report-open', 'report-filled', 'report-failed', 'report-tallest']) {
       const state = OVERLAP_STATES.find((s) => s.needs === needs)
       expect(state?.card, needs).toBe('[data-report-card]')
       expect(state?.homes, needs).toEqual([])

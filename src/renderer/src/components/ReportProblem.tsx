@@ -66,22 +66,32 @@ export function ReportCard(p: ReportCardProps): ReactNode {
   const { preview, includeLog, status } = p
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink-950/70 p-6">
+      {/*
+        The card never scrolls as a whole: at the smallest window (1100x680) with the log cut, a failure and
+        Copied all showing, the log box gives up height (min-h-0 on it and on what holds it) and every other
+        part keeps its own (shrink-0), so the Cancel / Copy / Send row stays on screen. overflow-hidden, not
+        auto, so a part that still did not fit would read as cut off in the overlap check, not as scrolled.
+      */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-title"
         data-report-card={status}
         data-report-ready={preview ? '' : undefined}
-        className="flex max-h-full w-full max-w-xl flex-col gap-3 overflow-y-auto rounded-lg border border-ink-700 bg-ink-900 p-5 shadow-2xl"
+        className="flex max-h-full w-full max-w-xl flex-col gap-3 overflow-hidden rounded-lg border border-ink-700 bg-ink-900 p-5 shadow-2xl"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink-100">{REPORT_TITLE}</h2>
+        <div className="flex shrink-0 items-center justify-between">
+          <h2 id="report-title" className="text-sm font-semibold text-ink-100">{REPORT_TITLE}</h2>
           <button onClick={p.onClose} aria-label={REPORT_CLOSE} className="rounded p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200">
             <X size={15} />
           </button>
         </div>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex shrink-0 flex-col gap-1">
           <span className="text-[12px] text-ink-300">{REPORT_WHAT_HAPPENED}</span>
           <textarea
             data-report-message=""
+            autoFocus
             value={p.message}
             maxLength={REPORT_MESSAGE_MAX}
             onChange={(e) => p.onMessage(e.target.value)}
@@ -90,7 +100,7 @@ export function ReportCard(p: ReportCardProps): ReactNode {
           />
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex shrink-0 flex-col gap-1">
           <span className="text-[12px] text-ink-300">{REPORT_EMAIL_LABEL}</span>
           <input
             data-report-email=""
@@ -102,11 +112,11 @@ export function ReportCard(p: ReportCardProps): ReactNode {
           />
         </label>
 
-        <p className="text-[11px] text-ink-400">{REPORT_SHOWN_LINE}</p>
+        <p className="shrink-0 text-[11px] text-ink-400">{REPORT_SHOWN_LINE}</p>
 
         {preview ? (
-          <div className="flex flex-col gap-2">
-            <div className="text-[11px] text-ink-300">
+          <div data-report-preview="" className="flex min-h-0 flex-col gap-2">
+            <div className="shrink-0 text-[11px] text-ink-300">
               <div>
                 <span className="text-ink-500">{REPORT_VERSION}</span> <span>{preview.version}</span>
               </div>
@@ -120,7 +130,7 @@ export function ReportCard(p: ReportCardProps): ReactNode {
               aria-checked={includeLog}
               data-report-include-log=""
               onClick={() => p.onIncludeLog(!includeLog)}
-              className="flex w-full items-center justify-between rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100"
+              className="flex w-full shrink-0 items-center justify-between rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100"
             >
               <span>{REPORT_INCLUDE_LOG}</span>
               <span aria-hidden className={`relative h-3 w-6 shrink-0 rounded-full transition-colors ${includeLog ? 'bg-accent-500' : 'bg-ink-600'}`}>
@@ -130,17 +140,17 @@ export function ReportCard(p: ReportCardProps): ReactNode {
             {/* Off: the lines leave the box AND what is sent (main sends no log with the switch off). */}
             {includeLog &&
               (preview.lines.length === 0 ? (
-                <p className="text-[11px] text-ink-500">{REPORT_LOG_EMPTY}</p>
+                <p className="shrink-0 text-[11px] text-ink-500">{REPORT_LOG_EMPTY}</p>
               ) : (
                 <>
                   {preview.cut > 0 && (
-                    <p data-report-cut="" className="text-[11px] text-ink-500">
+                    <p data-report-cut="" className="shrink-0 text-[11px] text-ink-500">
                       {REPORT_LOG_CUT_HEAD} {preview.cut} {REPORT_LOG_CUT_TAIL}
                     </p>
                   )}
                   <pre
                     data-report-log=""
-                    className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all rounded border border-ink-700 bg-ink-950 p-2 font-mono text-[10px] leading-snug text-ink-300"
+                    className="max-h-48 min-h-0 overflow-y-auto whitespace-pre-wrap break-all rounded border border-ink-700 bg-ink-950 p-2 font-mono text-[10px] leading-snug text-ink-300"
                   >
                     {preview.lines.join('\n')}
                   </pre>
@@ -148,22 +158,22 @@ export function ReportCard(p: ReportCardProps): ReactNode {
               ))}
           </div>
         ) : (
-          !p.error && <p className="text-[11px] text-ink-500">{REPORT_READING}</p>
+          !p.error && <p className="shrink-0 text-[11px] text-ink-500">{REPORT_READING}</p>
         )}
 
         {p.error && (
-          <p data-report-error="" className="text-[11px] text-red-800">
+          <p data-report-error="" className="shrink-0 text-[11px] text-red-800">
             {p.error}
           </p>
         )}
         {status === 'sent' && (
-          <p data-report-sent="" className="text-[12px] text-ink-100">
+          <p data-report-sent="" className="shrink-0 text-[12px] text-ink-100">
             {REPORT_SENT}
           </p>
         )}
-        {p.copied && <p className="text-[11px] text-ink-400">{REPORT_COPIED}</p>}
+        {p.copied && <p className="shrink-0 text-[11px] text-ink-400">{REPORT_COPIED}</p>}
 
-        <div className="flex items-center justify-end gap-2">
+        <div data-report-buttons="" className="flex shrink-0 items-center justify-end gap-2">
           <button onClick={p.onClose} className="rounded px-3 py-1 text-[12px] text-ink-400 hover:bg-ink-800 hover:text-ink-200">
             {status === 'sent' ? REPORT_CLOSE : REPORT_CANCEL}
           </button>
@@ -177,7 +187,8 @@ export function ReportCard(p: ReportCardProps): ReactNode {
           <button
             data-report-send=""
             onClick={p.onSend}
-            disabled={!canSendReport(p.message, status === 'sending')}
+            // No preview, no Send: a report only ever carries lines the card showed (main refuses it too).
+            disabled={!preview || !canSendReport(p.message, status === 'sending')}
             className="rounded bg-accent-500 px-3 py-1 text-[12px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
           >
             {status === 'sending' ? REPORT_SENDING : REPORT_SEND}
@@ -264,11 +275,14 @@ export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
       onMessage={(text) => {
         setMessage(text)
         setCopied(false)
+        // A refusal or a failure answers what was there before: the words changed, so it goes.
+        if (preview) setError(null)
         if (status === 'sent') setStatus('idle')
       }}
       onEmail={(text) => {
         setEmail(text)
         setCopied(false)
+        if (preview) setError(null)
       }}
       onIncludeLog={(on) => {
         setIncludeLog(on)

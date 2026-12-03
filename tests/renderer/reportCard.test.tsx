@@ -87,6 +87,34 @@ describe('the card’s faces', () => {
     expect(canSendReport('', false)).toBe(false)
   })
 
+  it('has Send dead while the card shows no report: a report carries only lines the card showed', () => {
+    expect(sendButton(card({ preview: null, message: 'It froze.' }))).toContain('disabled=""')
+    expect(sendButton(card({ preview: null, message: 'It froze.', error: REPORT_NOT_SENT }))).toContain('disabled=""')
+  })
+
+  it('keeps Cancel, Copy and Send on screen: the card does not scroll, the log box gives up height, nothing else does', () => {
+    const markup = card({ preview: { ...PREVIEW, cut: 12 }, message: 'It froze.', error: REPORT_NOT_SENT, copied: true })
+    const opening = (attr: string): string => {
+      const found = [...markup.matchAll(new RegExp(`<[a-z]+[^>]*${attr}[^>]*>`, 'g'))]
+      expect(found, attr).toHaveLength(1)
+      return found[0][0]
+    }
+    const classes = (tag: string): string[] => /class="([^"]*)"/.exec(tag)![1].split(/\s+/)
+    const cardClasses = classes(opening('data-report-card="idle"'))
+    expect(cardClasses).toEqual(expect.arrayContaining(['flex', 'flex-col', 'max-h-full', 'overflow-hidden']))
+    expect(cardClasses).not.toContain('overflow-y-auto')
+    expect(classes(opening('data-report-preview=""'))).toContain('min-h-0')
+    expect(classes(opening('data-report-log=""'))).toEqual(expect.arrayContaining(['min-h-0', 'overflow-y-auto']))
+    for (const attr of ['data-report-buttons=""', 'data-report-error=""', 'data-report-cut=""', 'data-report-message=""']) {
+      const tag = attr === 'data-report-message=""' ? /<label[^>]*>(?=<span[^>]*>What happened\?)/.exec(markup)![0] : opening(attr)
+      expect(classes(tag), attr).toContain('shrink-0')
+    }
+    // It is a dialog, named by its title, and the words box takes the keys first.
+    expect(markup).toMatch(/role="dialog" aria-modal="true" aria-labelledby="report-title"/)
+    expect(markup).toMatch(/<h2 id="report-title"/)
+    expect(opening('data-report-message=""')).toMatch(/autofocus|autoFocus/i)
+  })
+
   it('after a failure: the plain sentence, and Copy still there', () => {
     const shown = lines(card({ message: 'It froze.', error: REPORT_NOT_SENT }))
     expect(shown).toContain(REPORT_NOT_SENT)

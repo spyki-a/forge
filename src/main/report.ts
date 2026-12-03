@@ -55,9 +55,13 @@ export interface ReportDeps {
 /** What the card was shown, kept for Send. */
 let shown: ReportPreview | null = null
 
+/** Whether a report is on its way: main refuses a second Send until the first has an answer. */
+let sending = false
+
 /** For a test: forget what was shown. */
 export function forgetReport(): void {
   shown = null
+  sending = false
 }
 
 function prepare(deps: ReportDeps): ReportPreview {
@@ -69,14 +73,22 @@ function prepare(deps: ReportDeps): ReportPreview {
 
 /** The card's opening: read the log, fit it, keep it. Sends nothing. */
 export function reportPreview(deps: ReportDeps): ReportPreview {
+  // Forgotten first: an opening whose read fails leaves nothing that a Send could carry unseen.
+  shown = null
   shown = prepare(deps)
   return { ...shown, lines: [...shown.lines] }
 }
 
-/** The body for the page's input, with the lines the card showed (or, if it showed none yet, read now). */
-function bodyFor(raw: unknown, deps: ReportDeps): ReportBody {
+/**
+ * The body for the page's input, with the lines the card showed. A card that
+ * showed none (its preview failed, or main never gave one) sends nothing and
+ * copies nothing: the log is never read fresh here, so no report carries
+ * lines the person was not shown.
+ */
+function bodyFor(raw: unknown): ReportBody {
   const input = readReportInput(raw)
-  const p = shown ?? (shown = prepare(deps))
+  const p = shown
+  if (!p) throw new Error(REPORT_NOT_SENT)
   const body = reportBody(input, p.version, p.system, p.lines)
   // fitLog leaves room for the longest message and email, so this never runs; if it did, the oldest lines go first.
   while (body.log.length > 0 && reportBytes(body) > REPORT_MAX_BYTES) body.log.shift()
@@ -95,11 +107,52 @@ export function sendFailure(err: unknown): string {
 
 /** Send: one request, on the person's press. Resolves when the receiver said yes; else rejects with a sentence of the app's. */
 export async function sendReport(raw: unknown, deps: ReportDeps): Promise<{ ok: true }> {
-  const body = bodyFor(raw, deps)
-  if (body.message === '') throw new Error(REPORT_NEEDS_WORDS)
-  if (body.email !== '' && !isEmailShape(body.email)) throw new Error(REPORT_EMAIL_REFUSED)
+  // The person's own refusals first, before anything else is looked at.
+  const input = readReportInput(raw)
+  if (input.message.trim() === '') throw new Error(REPORT_NEEDS_WORDS)
+  const email = input.email.trim()
+  if (email !== '' && !isEmailShape(email)) throw new Error(REPORT_EMAIL_REFUSED)
+  const body = bodyFor(raw)
   const json = JSON.stringify(body)
   if (reportBytes(body) > REPORT_MAX_BYTES) throw new Error(REPORT_NOT_SENT)
+  // One send at a time, held here and not only by the page's greyed button: a page calling Send in a loop makes one request.
+  if (sending) throw new Error(REPORT_NOT_SENT)
+  sending = true
+  try {
+    return await post(json, deps)
+  } finally {
+    sending = false
+  }
+}
+
+/** The answer's first bytes, read no further than `max`: a receiver that answers at length is not held in memory. */
+export async function answerHead(response: Response, max = 4096): Promise<string> {
+  if (!response.body) return ''
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (size < max) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      size += value.byteLength
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+  const all = new Uint8Array(Math.min(size, max))
+  let at = 0
+  for (const chunk of chunks) {
+    const part = chunk.subarray(0, all.length - at)
+    all.set(part, at)
+    at += part.byteLength
+    if (at >= all.length) break
+  }
+  return new TextDecoder().decode(all)
+}
+
+async function post(json: string, deps: ReportDeps): Promise<{ ok: true }> {
   let response: Response
   try {
     response = await deps.fetch(REPORT_ADDRESS, {
@@ -117,7 +170,7 @@ export async function sendReport(raw: unknown, deps: ReportDeps): Promise<{ ok: 
   }
   let text = ''
   try {
-    text = (await response.text()).slice(0, 4096)
+    text = await answerHead(response)
   } catch {
     text = ''
   }
@@ -127,5 +180,5 @@ export async function sendReport(raw: unknown, deps: ReportDeps): Promise<{ ok: 
 
 /** Copy: the whole report as text to the clipboard, for when there is no network. */
 export async function copyReport(raw: unknown, deps: ReportDeps): Promise<void> {
-  await deps.writeClipboard(reportText(bodyFor(raw, deps)))
+  await deps.writeClipboard(reportText(bodyFor(raw)))
 }

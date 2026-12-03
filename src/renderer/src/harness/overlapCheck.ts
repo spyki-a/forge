@@ -242,7 +242,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // message and the log shown (cut, with its note), and after a failed Send (the error line, Copy still there).
   { state: 'report-card', needs: 'report-open', homes: [], card: '[data-report-card]' },
   { state: 'report-card-log', needs: 'report-filled', homes: [], card: '[data-report-card]' },
-  { state: 'report-card-failed', needs: 'report-failed', homes: [], card: '[data-report-card]' }
+  { state: 'report-card-failed', needs: 'report-failed', homes: [], card: '[data-report-card]' },
+  // Its tallest face at once (the critics' review): 200 long lines cut, the longest message and email, a failed Send, then Copied.
+  { state: 'report-card-tallest', needs: 'report-tallest', homes: [], card: '[data-report-card]' }
 ]
 
 /**

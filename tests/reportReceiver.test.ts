@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /*
  * The report receiver (cloud/report/functions/api/report.js): the Cloudflare
@@ -11,7 +13,7 @@ import { createHash } from 'node:crypto'
 
 // A plain JavaScript file outside the TypeScript project: imported by a name the compiler does not follow.
 const RECEIVER = '../cloud/report/functions/api/report.js'
-type OnRequest = (context: { request: Request; env: { REPORTS: FakeKv } }) => Promise<Response>
+type OnRequest = (context: { request: Request; env: { REPORTS: FakeKv; RATE_SALT?: string } }) => Promise<Response>
 const { onRequest } = (await import(/* @vite-ignore */ RECEIVER)) as { onRequest: OnRequest }
 
 class FakeKv {
@@ -74,7 +76,7 @@ describe('the receiver', () => {
         controller.close()
       }
     })
-    const lying = new Request('https://3dit.meme/api/report', { method: 'POST', body: stream, headers: { 'cf-connecting-ip': '203.0.113.8' }, duplex: 'half' } as RequestInit)
+    const lying = new Request('https://3dit.meme/api/report', { method: 'POST', body: stream, headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.8' }, duplex: 'half' } as RequestInit)
     expect(await ask(kv, lying)).toEqual({ status: 413, body: { ok: false } })
     expect(kv.reports()).toHaveLength(0)
     // Exactly 64 KB is taken as a size (it is not a report, so 400).
@@ -87,7 +89,8 @@ describe('the receiver', () => {
       version: 'v'.repeat(100),
       system: 's'.repeat(200),
       message: 'm'.repeat(5000),
-      email: 'e'.repeat(300),
+      // An address of the right shape but past the cap: cut to 200 it is no longer one address, so nothing of it is kept.
+      email: `${'e'.repeat(288)}@example.com`,
       // 250 lines, the last three each longer than a line may be (the body stays under 64 KB), and two that are not text.
       log: [...Array.from({ length: 250 }, (_, i) => `${i} ${'l'.repeat(i >= 247 ? 2500 : 20)}`), 42, { a: 1 }],
       ip: '198.51.100.1',
@@ -100,7 +103,7 @@ describe('the receiver', () => {
     expect((kept.version as string).length).toBe(40)
     expect((kept.system as string).length).toBe(80)
     expect((kept.message as string).length).toBe(4000)
-    expect((kept.email as string).length).toBe(200)
+    expect(kept.email).toBe('')
     expect(kept.log).toHaveLength(200)
     expect(kept.log.every((line) => typeof line === 'string' && line.length <= 2000)).toBe(true)
     // The newest lines are the ones kept.
@@ -146,5 +149,49 @@ describe('the receiver', () => {
     const read = await onRequest({ request: new Request(`https://3dit.meme/api/report?key=${encodeURIComponent(key)}`), env: { REPORTS: kv } })
     expect(read.status).toBe(405)
     expect(await read.text()).toBe('{"ok":false}')
+  })
+
+  it('takes only application/json: a plain-text form another site makes a visitor send is refused (415) and stored nowhere', async () => {
+    const kv = new FakeKv()
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', '']) {
+      const request = new Request('https://3dit.meme/api/report', { method: 'POST', body: JSON.stringify(REPORT), headers: { 'cf-connecting-ip': '203.0.113.20', ...(type ? { 'content-type': type } : {}) } })
+      if (!type) request.headers.delete('content-type')
+      expect(await ask(kv, request), type || 'no type').toEqual({ status: 415, body: { ok: false } })
+    }
+    expect(kv.store.size).toBe(0)
+    // The app's own request, with or without a charset, is taken.
+    expect((await ask(kv, post(JSON.stringify(REPORT), '203.0.113.21', { 'content-type': 'application/json; charset=utf-8' }))).status).toBe(200)
+  })
+
+  it('keeps an email only when it is one address, by the app’s own rule', async () => {
+    const kv = new FakeKv()
+    for (const email of ['ana@example.com\nbcc@evil.example', 'ana@example.com, bo@example.com', 'not an address', 'ana@']) {
+      expect((await ask(kv, post(JSON.stringify({ ...REPORT, email }), '203.0.113.30'))).status).toBe(200)
+    }
+    for (const [, { value }] of kv.reports()) expect((JSON.parse(value) as { email: string }).email).toBe('')
+    const good = new FakeKv()
+    await ask(good, post(JSON.stringify(REPORT), '203.0.113.31'))
+    expect((JSON.parse(good.reports()[0][1].value) as { email: string }).email).toBe('ana@example.com')
+    // The same shape as the app's (src/shared/report.ts isEmailShape), character for character.
+    const shape = (file: string, anchor: RegExp): string => {
+      const found = [...readFileSync(join(__dirname, '..', file), 'utf8').matchAll(anchor)]
+      expect(found, file).toHaveLength(1)
+      return found[0][1]
+    }
+    expect(shape('cloud/report/functions/api/report.js', /const EMAIL_SHAPE = (\/\^.*\$\/)\n/g)).toBe(shape('src/shared/report.ts', /return (\/\^.*\$\/)\.test\(email\)/g))
+  })
+
+  it('mixes the site’s secret into the counter’s code when the owner set one', async () => {
+    const kv = new FakeKv()
+    const request = post(JSON.stringify(REPORT), '203.0.113.40')
+    const response = await onRequest({ request, env: { REPORTS: kv, RATE_SALT: 'made-up-salt' } })
+    expect(response.status).toBe(200)
+    const now = new Date().toISOString()
+    const bare = createHash('sha256').update(`203.0.113.40|${now.slice(0, 10)}`).digest('hex')
+    const salted = createHash('sha256').update(`203.0.113.40|${now.slice(0, 10)}|made-up-salt`).digest('hex')
+    const keys = kv.counters().map(([k]) => k)
+    expect(keys).toContain(`rate:${salted}:${now.slice(11, 13)}`)
+    expect(keys.join()).not.toContain(bare)
+    expect(JSON.stringify([...kv.store])).not.toContain('made-up-salt')
   })
 })

@@ -62,13 +62,15 @@ describe('the way out is wired', () => {
     expect(app).toContain('if (escapeLeavesFullScreen(e, true)) window.forge.exitFullScreen()')
   })
 
-  it('the menu, the shortcuts sheet and the settings panel mark the Escape they used as handled', () => {
+  it('the menu, the shortcuts sheet, the settings panel and the report card mark the Escape they used as handled', () => {
     // Otherwise closing any of them would also throw the window out of full screen.
     for (const file of [
       // The right-click menus' own (ui/Menu.tsx useMenuDismiss), since the Upload panel's tile menu shares it.
       'src/renderer/src/components/ui/Menu.tsx',
       'src/renderer/src/components/Shortcuts.tsx',
-      'src/renderer/src/components/SettingsPanel.tsx'
+      'src/renderer/src/components/SettingsPanel.tsx',
+      // Help > Report a Problem…'s card (beta piece 2).
+      'src/renderer/src/components/ReportProblem.tsx'
     ]) {
       expect(source(file), file).toMatch(/if \(e\.key === 'Escape'\) \{\s*\/\/[^\n]*\n\s*e\.preventDefault\(\)\s*\n\s*onClose\(\)/)
     }

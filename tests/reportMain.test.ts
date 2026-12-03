@@ -15,7 +15,7 @@ import {
   type ReportBody
 } from '@shared/report'
 import { PLAIN_NO_NETWORK, PLAIN_TOO_SLOW, plainError } from '@shared/errorText'
-import { copyReport, forgetReport, reportPreview, sendReport, type ReportDeps } from '../src/main/report'
+import { answerHead, copyReport, forgetReport, reportPreview, sendReport, type ReportDeps } from '../src/main/report'
 import { flushLog, initLog, lastLogLines, wrapHandler, writeLog } from '../src/main/log'
 
 /*
@@ -184,6 +184,61 @@ describe('Send', () => {
   })
 })
 
+describe('a card that was shown no log', () => {
+  it('sends nothing and copies nothing when the card had no preview: the log is never read fresh for a Send', async () => {
+    let read = 0
+    const d = deps({ lines: () => (read++, ['a line nobody was shown']) })
+    await expect(sendReport({ message: 'It froze.', email: '', includeLog: true }, d)).rejects.toThrow(REPORT_NOT_SENT)
+    await expect(copyReport({ message: 'It froze.', email: '', includeLog: true }, d)).rejects.toThrow(REPORT_NOT_SENT)
+    expect(d.calls).toHaveLength(0)
+    expect(d.copied).toHaveLength(0)
+    expect(read).toBe(0)
+    // The person's own refusals still come first.
+    await expect(sendReport({ message: '  ', email: '', includeLog: true }, d)).rejects.toThrow(REPORT_NEEDS_WORDS)
+  })
+
+  it('does not reuse an earlier opening’s lines when this opening’s read failed', async () => {
+    const d = deps()
+    reportPreview(d)
+    const failing = deps({ lines: () => { throw new Error('the log could not be read') } })
+    expect(() => reportPreview(failing)).toThrow()
+    await expect(sendReport({ message: 'It froze.', email: '', includeLog: true }, failing)).rejects.toThrow(REPORT_NOT_SENT)
+    expect(failing.calls).toHaveLength(0)
+  })
+})
+
+describe('one send at a time', () => {
+  it('refuses a second Send while the first is out, and takes one again after its answer', async () => {
+    let release: (r: Response) => void = () => undefined
+    const d = deps({ answer: () => new Promise<Response>((r) => (release = r)) })
+    reportPreview(d)
+    const first = sendReport({ message: 'It froze.', email: '', includeLog: true }, d)
+    await expect(sendReport({ message: 'It froze.', email: '', includeLog: true }, d)).rejects.toThrow(REPORT_NOT_SENT)
+    await Promise.resolve()
+    expect(d.calls).toHaveLength(1)
+    release(new Response('{"ok":true}', { status: 200 }))
+    await expect(first).resolves.toEqual({ ok: true })
+    const again = deps()
+    await expect(sendReport({ message: 'It froze.', email: '', includeLog: true }, again)).resolves.toEqual({ ok: true })
+    expect(again.calls).toHaveLength(1)
+  })
+
+  it('reads no more than 4 KB of an answer, however long the receiver goes on', async () => {
+    let pulled = 0
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++
+        if (pulled > 1000) controller.close()
+        else controller.enqueue(new Uint8Array(1024).fill(32))
+      }
+    })
+    const head = await answerHead(new Response(stream))
+    expect(head.length).toBe(4096)
+    expect(pulled).toBeLessThan(10)
+    expect(await answerHead(new Response('{"ok":true}'))).toBe('{"ok":true}')
+  })
+})
+
 describe('Copy', () => {
   it('puts the same report on the clipboard, and sends nothing', async () => {
     const d = deps()
@@ -226,6 +281,7 @@ describe('what never reaches a report or the log', () => {
   })
 
   it('the email and the person’s words: a failed Send through the channel wrapper writes only the app’s sentence', async () => {
+    reportPreview(deps())
     const send = wrapHandler('report:send', (_e: unknown, input: unknown) => sendReport(input, deps({ answer: () => new Response('', { status: 404 }) })))
     const refuse = wrapHandler('report:send', (_e: unknown, input: unknown) => sendReport(input, deps()))
     await expect(send({}, { message: 'My wedding film for Priya froze', email: 'priya.r@example.com', includeLog: true })).rejects.toThrow(REPORT_NOT_SENT)
