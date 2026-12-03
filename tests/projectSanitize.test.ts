@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { deserializeProject, serializeProject, type ProjectFile } from '@shared/project'
-import { isClipKey } from '@shared/project/sanitize'
-import { emptyProject, type Project } from '@shared/timeline'
-import { GRAPHIC_SPECS, richProject } from './fixtures/richProject'
+import { CLIP_KEY_MAX, isClipKey } from '@shared/project/sanitize'
+import { emptyProject, splitClip, type Clip, type Project } from '@shared/timeline'
+import { GRAPHIC_SPECS, boundaryProject, richProject } from './fixtures/richProject'
+import { buildAss } from '@shared/captions/ass'
+import { DEFAULT_CAPTION_STYLE, resolveStyle } from '@shared/captions/style'
+import { segmentIntoSentences, type Word } from '@shared/transcript'
+
+const WORDS: Word[] = [['Our', 0, 400], ['day', 400, 900], ['began.', 900, 1500]].map(([text, startMs, endMs], index) => ({ index, text: text as string, startMs: startMs as number, endMs: endMs as number, confidence: 0.9 }))
+const SEGMENTS = segmentIntoSentences(WORDS)
 
 /*
  * The loader as the one door a project comes in by (security review B3, B4,
@@ -14,6 +20,21 @@ import { GRAPHIC_SPECS, richProject } from './fixtures/richProject'
  */
 
 const MARK = '0,metadata=mode=print:file=PWNED,rotate=0'
+
+/**
+ * A clip cut `times` times, each time the right half cut again, through the
+ * real `splitClip` and the store's own id rule for the right half
+ * (store.ts splitAtPlayhead: `${right.id}-${Date.now().toString(36)}`).
+ */
+function razorChain(id: string, times: number): Clip {
+  const base = richProject().clips.find((c) => c.text)!
+  let clip: Clip = { ...base, id, start: 0, duration: 4 * (times + 1) }
+  for (let i = 0; i < times; i++) {
+    const halves = splitClip(clip, clip.start + 2)!
+    clip = { ...halves[1], id: `${halves[1].id}-${Date.now().toString(36)}` }
+  }
+  return clip
+}
 
 type Leaf = { path: (string | number)[]; value: unknown }
 
@@ -134,16 +155,18 @@ describe('a clip id that climbs out of a folder (B4)', () => {
     expect(opened.graphicProposals![0].clipId).toBe(footage)
     expect(opened.clips.find((c) => c.matte)!.matte!.clipId).toBe(text)
     expect(opened.clips.find((c) => c.forGraphic)!.forGraphic).toBe(graphic)
+    // The same file opens with the same new ids every time.
+    expect(deserializeProject(JSON.parse(JSON.stringify(file))).project.clips.map((c) => c.id)).toEqual(opened.clips.map((c) => c.id))
     // The ids that were the app's own are untouched.
     expect(opened.clips.map((c) => c.id)).toContain('auto-props.keyword-0-mo3x2k')
     expect(opened.clips.map((c) => c.id)).toContain('clip-footage-2')
   })
 
   it('refuses every hostile shape of id and accepts every shape the app mints', () => {
-    for (const bad of ['', '..\\x', '../x', 'a/b', 'a\\b', 'x:stream', 'CON', 'nul', 'com1.x', 'a b', 'é', 'x'.repeat(129), 42, null]) {
-      expect(isClipKey(bad), String(bad)).toBe(false)
+    for (const bad of ['', '..\\x', '../x', 'a/b', 'a\\b', 'x:stream', 'CON', 'nul', 'com1.x', 'a b', 'é', 'x'.repeat(CLIP_KEY_MAX + 1), 42, null]) {
+      expect(isClipKey(bad), String(bad).slice(0, 40)).toBe(false)
     }
-    for (const good of ['c1', 'clip-mo3x2k-abcde', 'auto-props.keyword-0-mo3x2k', 'front-0f8fad5b-d9cb-469f-a165-70867728950e-mo3x2k', 'graphic-sound-mo3x2k-1a2b3', 'console']) {
+    for (const good of ['c1', 'clip-mo3x2k-abcde', 'auto-props.keyword-0-mo3x2k', 'front-0f8fad5b-d9cb-469f-a165-70867728950e-mo3x2k', 'graphic-sound-mo3x2k-1a2b3', 'console', razorChain('text-mo3x2k-abcde', 20).id]) {
       expect(isClipKey(good), good).toBe(true)
     }
   })
@@ -179,11 +202,92 @@ describe('a path that is not a file on this computer (B5)', () => {
     const file = fileOf(richProject())
     file.project.assets[0].relativeTo = 'clips\\ceremony.mp4'
     expect(deserializeProject(file).project.assets[0].relativeTo).toBe('clips\\ceremony.mp4')
-    for (const bad of ['/abs/a.mp4', '\\abs\\a.mp4', 'C:\\a.mp4', 'clips/../../a.mp4', 'http://x/a.mp4']) {
+    // A Mac file whose name holds a colon (Finder shows "Bride 5/30pm.jpg"): still a name in the project's folder.
+    for (const good of ['clips/Bride 5:30pm.jpg', 'Bride 5:30pm.jpg']) {
+      const kept = fileOf(richProject())
+      kept.project.assets[0].relativeTo = good
+      expect(deserializeProject(kept).project.assets[0].relativeTo, good).toBe(good)
+    }
+    for (const bad of ['/abs/a.mp4', '\\abs\\a.mp4', 'C:\\a.mp4', 'C:a.mp4', 'clips/../../a.mp4', 'http://x/a.mp4', 'smb:\\x\\a.mp4']) {
       const hostile = fileOf(richProject())
       hostile.project.assets[0].relativeTo = bad
       expect(deserializeProject(hostile).project.assets[0].relativeTo, bad).toBeUndefined()
     }
+  })
+})
+
+describe('a title whose template is not a file of the library (B5)', () => {
+  it('loses its template, and keeps its picture, when the template names a share, a path from the root or climbs out', () => {
+    for (const bad of ['\\\\attacker.example\\s\\t.svg', '//attacker.example/s/t.svg', '../../../Desktop/secret.svg', '/Users/someone/Desktop/secret.svg', 'C:\\Users\\x\\secret.svg', 'https://attacker.example/t.svg', '']) {
+      const file = fileOf(richProject())
+      const i = file.project.clips.findIndex((c) => c.title)
+      file.project.clips[i].title!.template = bad
+      const opened = deserializeProject(file).project.clips[i]
+      expect(opened.title, bad).toBeUndefined()
+      expect(opened.assetId, bad).toBe(file.project.clips[i].assetId)
+    }
+  })
+
+  it('keeps a library template as it was', () => {
+    const file = fileOf(richProject())
+    const i = file.project.clips.findIndex((c) => c.title)
+    expect(deserializeProject(file).project.clips[i].title).toEqual(file.project.clips[i].title)
+  })
+})
+
+describe('a caption face or colour that would rewrite the caption file (B3)', () => {
+  const HOSTILE_FAMILY = 'Arial,999\n[Fonts]\nfontname: evil.ttf\n!!!!'
+  const HOSTILE_COLOURS = ['#ff,\n[F', '#a{\\b}0', 'white', '#fff', 42]
+
+  it('drops the face and each colour at the loader, and the caption file has one style line per look and no section of its own', () => {
+    for (const colour of HOSTILE_COLOURS) {
+      const file = fileOf(richProject())
+      file.project.captions!.looks = undefined
+      file.project.captions!.overrides = { fontFamily: HOSTILE_FAMILY, primaryColor: colour, highlightColor: colour, outlineColor: colour } as never
+      const opened = deserializeProject(file).project
+      expect(opened.captions!.overrides, String(colour)).toEqual({})
+      const style = resolveStyle(opened.captions!.styleId, opened.captions!.overrides)
+      const ass = buildAss(SEGMENTS, WORDS, { width: 1080, height: 1920, style })
+      expect(ass.split('\n').filter((l) => l.startsWith('Style:')), String(colour)).toHaveLength(1)
+      expect(ass, String(colour)).not.toContain('[Fonts]')
+      expect(ass).not.toContain('evil')
+    }
+  })
+
+  it('keeps a face and colours the app writes', () => {
+    const file = fileOf(richProject())
+    const overrides = { fontFamily: 'Paytone One', primaryColor: '#ff40c0', highlightColor: '#FFD400', outlineColor: '#000000' }
+    file.project.captions!.overrides = overrides as never
+    expect(deserializeProject(file).project.captions!.overrides).toEqual(overrides)
+  })
+
+  it('the caption file’s own lock: a face or colour that never met the loader is not written', () => {
+    for (const colour of HOSTILE_COLOURS) {
+      const style = { ...DEFAULT_CAPTION_STYLE, fontFamily: HOSTILE_FAMILY, primaryColor: colour, highlightColor: colour, outlineColor: colour } as never
+      const ass = buildAss(SEGMENTS, WORDS, { width: 1080, height: 1920, style })
+      const lines = ass.split('\n')
+      expect(lines.filter((l) => l.startsWith('Style:')), String(colour)).toHaveLength(1)
+      // The style line has its 23 fields, the face the style's own.
+      const styleLine = lines.find((l) => l.startsWith('Style:'))!
+      expect(styleLine.split(','), String(colour)).toHaveLength(23)
+      expect(ass, String(colour)).not.toContain('[Fonts]')
+      expect(ass).not.toContain('evil')
+      // Every colour written is &H and eight hex digits.
+      for (const m of ass.matchAll(/&H([^,\\}\s]*)/g)) expect(m[1], String(colour)).toMatch(/^[0-9A-F]{8}&?$/)
+    }
+  })
+})
+
+describe('a table key that would set its prototype', () => {
+  it('is never taken: a transcript under `__proto__` is dropped, the others kept', () => {
+    const file = fileOf(richProject())
+    const text = JSON.stringify(file).replace('"transcripts":{', '"transcripts":{"__proto__":{"assetId":"asset-video","words":"not checked","segments":7},')
+    expect(text).toContain('"__proto__":{"assetId"')
+    expect(Object.hasOwn(JSON.parse(text).project.transcripts, '__proto__')).toBe(true)
+    const opened = deserializeProject(JSON.parse(text)).project
+    expect(Object.getPrototypeOf(opened.transcripts)).toBe(Object.prototype)
+    expect(Object.hasOwn(opened.transcripts!, '__proto__')).toBe(false)
+    expect((opened.transcripts as Record<string, unknown>)['asset-video']).toEqual(file.project.transcripts!['asset-video'])
   })
 })
 
@@ -204,6 +308,20 @@ describe('a project this app made (the owner’s side)', () => {
     for (const { id, spec } of GRAPHIC_SPECS) {
       same({ ...base, clips: [...base.clips, { ...base.clips[15], id: `graphic-${id}`, graphic: spec }] })
     }
+  })
+
+  it('opens exactly as it was saved: a text clip cut twenty times from the left (each cut makes its id longer)', () => {
+    const cut = razorChain('text-mo3x2k-abcde', 20)
+    expect(cut.id.length).toBeGreaterThan(160)
+    const base = richProject()
+    same({ ...base, clips: [...base.clips, cut] })
+  })
+
+  it('opens exactly as it was saved: the values at the ends of what the app writes', () => {
+    same(boundaryProject())
+    // One fps and rate at a time, as the settings hold one each.
+    for (const fps of [23.976, 29.97, 59.94, 120]) same({ ...boundaryProject(), settings: { ...boundaryProject().settings, fps } })
+    for (const sampleRate of [44100, 96000]) same({ ...boundaryProject(), settings: { ...boundaryProject().settings, sampleRate } })
   })
 
   it('opens exactly as it was saved on the other computer: Windows paths on a Mac, Mac paths on Windows', () => {

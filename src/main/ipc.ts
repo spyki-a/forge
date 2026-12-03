@@ -13,6 +13,7 @@ import {
 } from '@shared/project/recovery'
 import { dirNameOf, matchByName } from '@shared/project/relink'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
+import { SOMETHING_WENT_WRONG } from '@shared/errorText'
 import { safeTakeBase, voiceOverArgs } from '@shared/render/voiceover'
 import {
   LOOK_CHANNELS,
@@ -212,6 +213,15 @@ export interface IpcOptions {
   helperWorkers?: HelperPackWorkers
   /** `renameWithRetry`, for the `.part` renames and the receipt; plain `fs.rename` otherwise. */
   helperRename?: (from: string, to: string) => Promise<void>
+}
+
+/** Every leaf of `value` a finite number or a yes-or-no (a moment's pull request, whose values are written into ffmpeg's filters). */
+export function onlyFiniteLeaves(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (typeof value === 'boolean' || value === undefined) return true
+  if (Array.isArray(value)) return value.every(onlyFiniteLeaves)
+  if (typeof value === 'object' && value !== null) return Object.values(value).every(onlyFiniteLeaves)
+  return false
 }
 
 export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcOptions = {}): JobQueue {
@@ -486,7 +496,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
         { name: 'All files', extensions: ['*'] }
       ]
     })
-    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
+    if (result.canceled || result.filePaths.length === 0) return null
+    // A look on a share is refused now, in its own words, not at the export (B5).
+    if (!isLocalAbsolutePath(result.filePaths[0])) throw new Error(NOT_A_LOCAL_FILE)
+    return result.filePaths[0]
   })
 
   /* --------------------------------------------------------------- assets */
@@ -588,6 +601,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle('moments:frames', async (_e, payload: unknown) => {
     const req = (payload ?? {}) as Partial<FootageRequest>
     if (typeof req.path !== 'string' || !req.path) throw new Error("Pulling a moment's frames needs the file")
+    /*
+     * A file of this computer only (B5): the preview asks for a screen card's
+     * frames by itself as soon as the playhead is on the card, so a stranger's
+     * project naming a share would reach that host with no click.
+     */
+    if (!isLocalAbsolutePath(req.path)) throw new Error(NOT_A_LOCAL_FILE)
+    // Every other value goes into the pull's filters as a number: a finite number or a yes-or-no, nothing else (B3).
+    if (!onlyFiniteLeaves({ ...req, path: 0 })) throw new Error(SOMETHING_WENT_WRONG)
     if (typeof req.first !== 'number' || typeof req.count !== 'number' || typeof req.fps !== 'number' || typeof req.inPoint !== 'number') {
       throw new Error("Pulling a moment's frames needs the frames wanted")
     }
@@ -1812,6 +1833,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
         filters: [{ name: 'Media', extensions: [...ALL_EXTENSIONS] }]
       })
       if (result.canceled || result.filePaths.length === 0) return {}
+      // A share's file is refused in its own words (B5): relinked, it would play and then not export.
+      if (!isLocalAbsolutePath(result.filePaths[0])) throw new Error(NOT_A_LOCAL_FILE)
       return relinkable({ [assetId]: result.filePaths[0] })
     }
 
@@ -1821,6 +1844,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     })
     if (result.canceled || result.filePaths.length === 0) return {}
     const folder = result.filePaths[0]
+    if (!isLocalAbsolutePath(folder)) throw new Error(NOT_A_LOCAL_FILE)
 
     /*
      * One level of subfolders as well as the folder itself.

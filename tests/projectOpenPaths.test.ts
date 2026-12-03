@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { serializeProject } from '@shared/project'
@@ -26,7 +26,9 @@ const HOST = 'attacker.example'
 const electron = vi.hoisted(() => ({
   userData: '',
   handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>(),
-  revealed: [] as string[]
+  revealed: [] as string[],
+  /** What the next open dialog answers: the person's pick. */
+  picked: null as string[] | null
 }))
 
 const touched = vi.hoisted(() => [] as string[])
@@ -80,7 +82,10 @@ vi.mock('electron', () => ({
     removeHandler: () => undefined
   },
   BrowserWindow: { getAllWindows: () => [] },
-  dialog: { showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
+  dialog: {
+    showSaveDialog: async () => ({ canceled: true }),
+    showOpenDialog: async () => (electron.picked ? { canceled: false, filePaths: electron.picked } : { canceled: true, filePaths: [] })
+  },
   shell: { showItemInFolder: (path: string) => electron.revealed.push(path) },
   systemPreferences: {}
 }))
@@ -92,6 +97,7 @@ beforeEach(() => {
   vi.resetModules()
   electron.handlers.clear()
   electron.revealed.length = 0
+  electron.picked = null
   touched.length = 0
   dir = mkdtempSync(join(tmpdir(), 'forge-b5-'))
   electron.userData = dir
@@ -147,13 +153,17 @@ describe('opening a stranger’s project that names a share or an address (B5)',
     expect(touched).toContain(`access ${project.assets[0].path}`)
   })
 
-  it('finds the footage beside a project kept on a network drive, and only there', async () => {
+  it('looks for nothing on a share, even beside a project kept on one: a share’s file would not export', async () => {
     const { locateAsset } = await import('../src/main/imports')
     const asset = { ...richProject(dir).assets[0], path: `\\\\${HOST}\\elsewhere\\a.mp4`, relativeTo: 'clips/a.mp4' }
     const found = await locateAsset(asset, `\\\\${HOST}\\proj`, [`\\\\${HOST}\\other`])
     expect(found.offline).toBe(true)
-    // The one place looked in on the share is the folder the person opened the project from.
-    expect(reachedHost()).toEqual([`access \\\\${HOST}\\proj\\clips\\a.mp4`])
+    expect(reachedHost()).toEqual([])
+    // Beside a project on this computer (a share mapped to a drive letter is one), it is still found.
+    const local = join(dir, 'clips')
+    mkdirSync(local, { recursive: true })
+    writeFileSync(join(local, 'a.mp4'), 'x')
+    expect((await locateAsset(asset, dir, [])).offline).toBeUndefined()
   })
 
   it('a self-drawn file (size 0) naming an address is missing, not handed on', async () => {
@@ -191,6 +201,105 @@ describe('the window’s file requests that reach outside on their own (B5)', ()
     const answer = (await keys({ paths: [`\\\\${HOST}\\s\\a.mp4`, local] })) as Record<string, string | null>
     expect(answer[`\\\\${HOST}\\s\\a.mp4`]).toBeNull()
     expect(answer[local]).toMatch(/^1:\d+$/)
+    expect(reachedHost()).toEqual([])
+  })
+})
+
+describe('a file the person picks from a network share (B5): refused in its own words where it comes in', () => {
+  const share = `\\\\${HOST}\\wedding\\ceremony.mp4`
+
+  it('an import of a share’s file is refused with the share’s sentence, and the file is never looked at', async () => {
+    const probe = await handler('media:probe')
+    const local = join(dir, 'not-a-video.mp4')
+    writeFileSync(local, 'x')
+    const answer = (await probe({ paths: [share, `//${HOST}/w/a.mp4`, `https://${HOST}/a.mp4`, local], fps: 30 })) as {
+      assets: unknown[]
+      failed: { path: string; error: string }[]
+    }
+    const refused = answer.failed.filter((f) => f.error === NOT_A_LOCAL_FILE).map((f) => f.path)
+    expect(refused).toEqual([share, `//${HOST}/w/a.mp4`, `https://${HOST}/a.mp4`])
+    expect(NOT_A_LOCAL_FILE).not.toMatch(/no longer where/)
+    expect(reachedHost()).toEqual([])
+    // A file of this computer is still probed (it fails as not a video, for its own reason).
+    expect(answer.failed.find((f) => f.path === local)?.error).not.toBe(NOT_A_LOCAL_FILE)
+  })
+
+  it('a relink to a share’s file or folder is refused, and nothing on it is read', async () => {
+    const relink = await handler('project:relink')
+    const assets = [{ id: 'a1', path: join(dir, 'gone.mp4'), size: 1 }]
+    electron.picked = [share]
+    await expect(relink({ assets, assetId: 'a1' })).rejects.toThrow(NOT_A_LOCAL_FILE)
+    electron.picked = [`\\\\${HOST}\\wedding`]
+    await expect(relink({ assets })).rejects.toThrow(NOT_A_LOCAL_FILE)
+    expect(reachedHost()).toEqual([])
+    // A folder of this computer is still searched.
+    electron.picked = [dir]
+    await expect(relink({ assets })).resolves.toEqual({})
+    expect(touched).toContain(`readdir ${dir}`)
+  })
+
+  it('a look on a share is refused when it is picked', async () => {
+    const pick = await handler('dialog:pickLut')
+    electron.picked = [`\\\\${HOST}\\looks\\warm.cube`]
+    await expect(pick()).rejects.toThrow(NOT_A_LOCAL_FILE)
+    electron.picked = [join(dir, 'warm.cube')]
+    await expect(pick()).resolves.toBe(join(dir, 'warm.cube'))
+  })
+})
+
+describe('the preview’s own requests for a stranger’s project (B5)', () => {
+  const request = (path: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    path, inPoint: 0, duration: 30, first: 0, count: 4, fps: 30, size: { width: 160, height: 90 }, maxEdge: 960, ...extra
+  })
+
+  it('a screen card’s or a moment’s frames are never pulled from a share or an address', async () => {
+    const frames = await handler('moments:frames')
+    for (const path of [`\\\\${HOST}\\s\\rec.mp4`, `//${HOST}/s/rec.mp4`, `https://${HOST}/rec.mp4`, `concat:/a|/b`]) {
+      await expect(frames(request(path)), path).rejects.toThrow(NOT_A_LOCAL_FILE)
+    }
+    expect(reachedHost()).toEqual([])
+    expect(touched.filter((t) => t.startsWith('stat ') || t.startsWith('execFile '))).toEqual([])
+  })
+
+  it('a pull whose numbers are not numbers is refused before anything is read', async () => {
+    const frames = await handler('moments:frames')
+    const local = join(dir, 'rec.mp4')
+    for (const extra of [{ fps: Number.NaN }, { first: Infinity }, { crop: { x: '0,metadata=mode=print', y: 0, width: 10, height: 10 } }, { speed: '2' }]) {
+      await expect(frames(request(local, extra)), JSON.stringify(extra)).rejects.toThrow()
+    }
+    expect(touched.filter((t) => t.includes(local))).toEqual([])
+  })
+
+  it('a missing recording is never asked for: the card and the moment build no request for it', async () => {
+    const { screenCardFootage } = await import('@shared/graphics/screenCard')
+    const { momentTextures } = await import('@shared/render/momentTextures')
+    const project = richProject(dir)
+    const footage = project.clips.find((c) => c.id === 'clip-footage-1')!
+    const asset = project.assets.find((a) => a.id === footage.assetId)!
+    const card = { data: { template: 'screen-card', clipId: footage.id } } as never
+    expect(screenCardFootage(project, card, footage.start, 4, 30)).not.toBeNull()
+    const missing = { ...project, assets: project.assets.map((a) => (a.id === asset.id ? { ...a, path: `\\\\${HOST}\\s\\rec.mp4`, offline: true } : a)) }
+    expect(screenCardFootage(missing, card, footage.start, 4, 30)).toBeNull()
+    // A whip over the cut between two shots of the same footage.
+    const second = project.clips.find((c) => c.id === 'clip-footage-2')!
+    const cut = (p: typeof project): typeof project => ({
+      ...p,
+      clips: [{ ...footage, start: 0, duration: 60, steady: undefined }, { ...second, trackId: footage.trackId, assetId: footage.assetId, start: 60, duration: 60, steady: undefined }]
+    })
+    const whip = { kind: 'whip-blur', from: { clipId: footage.id }, to: { clipId: second.id }, seconds: 0.4, intensity: 0.5, seed: 1 } as never
+    const before = momentTextures(cut(project), whip, 54)
+    expect(before?.from?.footage?.path).toBe(asset.path)
+    expect(before?.to.footage?.path).toBe(asset.path)
+    expect(momentTextures(cut(missing), whip, 54)).toBeNull()
+  })
+
+  it('a title’s template on a share is never read, by the bake or by its slots', async () => {
+    const render = await handler('titles:render')
+    const slots = await handler('titles:slots')
+    for (const template of [`\\\\${HOST}\\s\\t.svg`, `//${HOST}/s/t.svg`]) {
+      await expect(render({ template, texts: [], clipId: 'title-1', width: 16, height: 16 }), template).rejects.toThrow()
+      await expect(slots(template), template).rejects.toThrow()
+    }
     expect(reachedHost()).toEqual([])
   })
 })

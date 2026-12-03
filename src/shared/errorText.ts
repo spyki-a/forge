@@ -54,6 +54,14 @@ export const PLAIN_HELPER_DAMAGED = "The AI helper's files are damaged. Repair i
 /** An install or a repair that failed part way (install.ts "did not start from its new folder", pip.ts "pip could not install"). */
 export const PLAIN_HELPER_INSTALL_FAILED = 'The AI helper could not be installed. Press Install or Repair in Settings to try again.'
 export const PLAIN_FILE_GONE = 'A file this needs is no longer where it was. If it was moved, renamed or on a drive that was unplugged, put it back and try again.'
+/**
+ * A file named by a network share or an address, not a file of this computer
+ * (security review B5, shared/localPath.ts). Refused where a file comes in
+ * (import, relink, a look) and where one is read (the export, a waveform), so
+ * nothing looks as if it works and then fails; a mapped drive letter is a
+ * file of this computer and works.
+ */
+export const PLAIN_FILE_NOT_LOCAL = 'This file is on a network share or online, not on this computer. Copy it to this computer, or map the share to a drive letter, then try again.'
 export const PLAIN_FILE_LOCKED = 'A file this needs could not be opened. It may be open in another app, or the app may not be allowed to use that folder.'
 /** ffprobe's and ffmpeg's words for an input they cannot read: a damaged file, or one in a format they do not open. */
 export const PLAIN_FILE_UNREADABLE = 'That file could not be read as a video, picture or sound. It may be damaged, or in a format the app does not open.'
@@ -100,6 +108,7 @@ export const PLAIN_ERROR_SENTENCES = [
   PLAIN_HELPER_INSTALL_FAILED,
   PLAIN_FILE_GONE,
   PLAIN_FILE_LOCKED,
+  PLAIN_FILE_NOT_LOCAL,
   PLAIN_FILE_UNREADABLE,
   PLAIN_DISK_FULL,
   PLAIN_NO_NETWORK,

@@ -224,7 +224,7 @@ function cleanText(value: string, max: number): { text: string; shortened: boole
 // eslint-disable-next-line no-control-regex
 export const FONT_FAMILY_OK = /^[^\u0000-\u001f\u007f,;"{}\\<>]+$/
 
-function isFontFamily(value: unknown): value is string {
+export function isFontFamily(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.trim() === value &&
@@ -243,7 +243,7 @@ function finiteIn(min: number, max: number): (value: unknown) => boolean {
 }
 
 const isBoolean = (value: unknown): boolean => typeof value === 'boolean'
-const isCaptionColour = (value: unknown): boolean => typeof value === 'string' && CAPTION_COLOUR.test(value)
+export const isCaptionColour = (value: unknown): boolean => typeof value === 'string' && CAPTION_COLOUR.test(value)
 
 /**
  * Each caption override a look may carry, with what it accepts. Typed by

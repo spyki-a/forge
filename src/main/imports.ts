@@ -5,8 +5,8 @@ import { app } from 'electron'
 import sharp from 'sharp'
 import type { MediaAsset } from '@shared/timeline'
 import { extOf, kindForExt } from '@shared/media'
-import { candidatePaths, joinPath, type Relinked } from '@shared/project/relink'
-import { isLocalAbsolutePath } from '@shared/localPath'
+import { candidatePaths, type Relinked } from '@shared/project/relink'
+import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
 import { toAsset } from './assets'
 import { probeMany } from './ffmpeg/probe'
 
@@ -154,6 +154,16 @@ export async function probeImports(
   const failed: { path: string; error: string }[] = []
   const readable: Readable[] = []
   for (const source of paths) {
+    /*
+     * A file on a network share or at an address is refused here, with its own
+     * words (security review B5): the export, a waveform and the next open all
+     * refuse one, so taking it in would lead into an edit that cannot export.
+     * Nothing is asked of the path: it is never probed or looked at.
+     */
+    if (!isLocalAbsolutePath(source)) {
+      failed.push({ path: source, error: NOT_A_LOCAL_FILE })
+      continue
+    }
     try {
       readable.push(await readableStill(source, dir))
     } catch (err) {
@@ -203,15 +213,12 @@ export async function locateAsset(
   const exists = (p: string): Promise<boolean> => access(p).then(() => true, () => false)
   /*
    * Only places on this computer are looked in (B5): `access()` on a
-   * `\\host\share` path reaches out to that host on Windows. The one place a
-   * share may be is under the folder the person opened the project from —
-   * they chose it, and the loader keeps a relative path from climbing out of
-   * it (project/sanitize.ts) — so a project kept on a network drive still
-   * finds the footage beside it.
+   * `\\host\share` path reaches out to that host on Windows. A project kept
+   * on a share is no exception: footage found beside it would be a share's
+   * file, which the export refuses, so it is missing here, and the person
+   * maps the share to a drive letter (a path of this computer) or copies it.
    */
-  const besideProject = asset.relativeTo && projectDir ? joinPath(projectDir, asset.relativeTo) : null
-  const lookable = (p: string): boolean => isLocalAbsolutePath(p) || p === besideProject
-  for (const candidate of candidatePaths(asset, projectDir, searchFolders).filter(lookable)) {
+  for (const candidate of candidatePaths(asset, projectDir, searchFolders).filter(isLocalAbsolutePath)) {
     if (!(await exists(candidate))) continue
     if (asset.source === undefined) return candidate === asset.path ? found : { ...found, path: candidate }
     // A converted still: the file it was made from, wherever it is now — and its copy, remade if the cache lost it.

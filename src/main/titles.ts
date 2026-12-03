@@ -1,10 +1,12 @@
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { buildSolidSvg, buildTextSvg } from '@shared/render/text'
 import type { TextSpec } from '@shared/timeline'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, extname, join, relative, resolve, isAbsolute } from 'node:path'
 import { app } from 'electron'
 import sharp from 'sharp'
-import { resolveAssetFile } from './assets/scan'
+import { assetsRoot, bundledAssetsRoot, resolveAssetFile } from './assets/scan'
+import { isLocalAbsolutePath } from '@shared/localPath'
 import { isClipKey } from '@shared/project/sanitize'
 import { SOMETHING_WENT_WRONG } from '@shared/errorText'
 
@@ -33,8 +35,32 @@ export interface TitleSlot {
   placeholder: string
 }
 
+/**
+ * A title template's file: an .svg inside the app's library, and nowhere
+ * else. The template comes from the project, and a project can come from
+ * anyone: named as a share it made the bake reach that host, and named as
+ * `../../…` or from the root it drew any picture on the disk into the export
+ * (security review B5). The loader takes such a template off
+ * (project/sanitize.ts); this is the second lock, where it is read.
+ */
+export function templateFile(template: unknown): string {
+  if (typeof template !== 'string' || template === '') throw new Error(SOMETHING_WENT_WRONG)
+  // A share (two separators in front, either way) or an address is refused as written: on Windows it is absolute and would be read as it stands.
+  if (/^[\\/][\\/]/.test(template) || (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(template) && !/^[A-Za-z]:[\\/]/.test(template))) {
+    throw new Error(SOMETHING_WENT_WRONG)
+  }
+  const file = resolveAssetFile(template)
+  const inside = (root: string): boolean => {
+    const rel = relative(resolve(root), resolve(file))
+    return rel !== '' && rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel)
+  }
+  if (!isLocalAbsolutePath(file) || extname(file).toLowerCase() !== '.svg') throw new Error(SOMETHING_WENT_WRONG)
+  if (!inside(assetsRoot()) && !inside(bundledAssetsRoot())) throw new Error(SOMETHING_WENT_WRONG)
+  return file
+}
+
 export async function readTitleSlots(relativePath: string): Promise<TitleSlot[]> {
-  const svg = await readFile(resolveAssetFile(relativePath), 'utf8')
+  const svg = await readFile(templateFile(relativePath), 'utf8')
   const slots: TitleSlot[] = []
   let match: RegExpExecArray | null
   const pattern = new RegExp(TSPAN.source, 'g')
@@ -61,6 +87,9 @@ function substitute(svg: string, texts: string[]): string {
   })
 }
 
+/** The longest id a title file is named by as it stands (the old limit, `-export` included). */
+export const TITLE_NAME_MAX = 160
+
 function cacheDir(): string {
   return join(app.getPath('userData'), 'titles')
 }
@@ -76,9 +105,16 @@ function cacheDir(): string {
  * — and the file it names must sit in the cache folder itself.
  */
 export function titleFile(clipId: unknown, suffix: '.png' | '.seq'): string {
-  if (!isClipKey(clipId, 160)) throw new Error(SOMETHING_WENT_WRONG)
+  if (!isClipKey(clipId)) throw new Error(SOMETHING_WENT_WRONG)
   const dir = cacheDir()
-  const target = join(dir, `${clipId}${suffix}`)
+  /*
+   * A long id is the app's own (each split of a right half adds eleven
+   * characters): up to TITLE_NAME_MAX it is the name as it always was, so a
+   * saved project's title files are where they were; past it, the name is a
+   * hash of the id, so Windows' path limit is never reached.
+   */
+  const name = clipId.length <= TITLE_NAME_MAX ? clipId : `h-${createHash('sha1').update(clipId).digest('hex')}`
+  const target = join(dir, `${name}${suffix}`)
   if (dirname(resolve(target)) !== resolve(dir)) throw new Error(SOMETHING_WENT_WRONG)
   return target
 }
@@ -99,7 +135,7 @@ export async function renderTitle(options: {
 }): Promise<string> {
   const { template, texts, clipId, width, height } = options
   const target = titleFile(clipId, '.png')
-  const svg = await readFile(resolveAssetFile(template), 'utf8')
+  const svg = await readFile(templateFile(template), 'utf8')
   const filled = substitute(svg, texts)
 
   await mkdir(cacheDir(), { recursive: true })

@@ -291,3 +291,36 @@ export function richProject(root = '/forge-rich'): Project {
   }
   return project
 }
+
+/**
+ * The rich project with its values at the ends of what the app writes, for
+ * the loader's "opens exactly as it was saved" (tests/projectSanitize.test.ts):
+ * a bound set too tight cuts one of these and the deep-equal fails. Volume at
+ * the most a clip is turned up (audibility.ts MAX_GAIN), speeds at the slider's
+ * two ends (speed.ts MIN_SPEED, MAX_SPEED), turns of -90, 270 and 12.5
+ * degrees, an 8K file four hours long at 60 fps (864000 frames), negative
+ * places and key values, a 32-bit seed, a caption style with its own face and
+ * colours, and a file whose Mac name holds a colon ("Bride 5:30pm.jpg").
+ */
+export function boundaryProject(root = '/forge-rich'): Project {
+  const base = richProject(root)
+  const long = 864000
+  const assets = base.assets.map((a, i) =>
+    i === 0
+      ? { ...a, width: 7680, height: 4320, durationFrames: long, fps: 60, relativeTo: 'clips/Bride 5:30pm.jpg', path: `${root}/Bride 5:30pm.jpg` }
+      : a
+  )
+  const clips = base.clips.map((c, i): Clip => {
+    if (i === 0) return { ...c, volume: 2, speed: 0.1, duration: long, inPoint: long - 1, transform: { ...c.transform, rotation: -90, x: -0.4, y: -1.2 } }
+    if (i === 1) return { ...c, volume: 0, speed: 8, start: long, transform: { ...c.transform, rotation: 270 } }
+    if (i === 2) return { ...c, transform: { ...c.transform, rotation: 12.5, scale: 0.05 }, keyframes: { rotation: [{ frame: 0, value: -90 }, { frame: long, value: -12.5 }], maskX: [{ frame: 0, value: -0.25 }] } }
+    return c
+  })
+  return {
+    ...base,
+    settings: { ...base.settings, width: 7680, height: 4320 },
+    assets,
+    clips,
+    captions: { ...base.captions!, overrides: { ...base.captions!.overrides, fontFamily: 'Paytone One', primaryColor: '#ff40c0', highlightColor: '#FFD400', outlineColor: '#000000', fontSize: 84 } }
+  }
+}

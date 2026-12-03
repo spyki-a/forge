@@ -8,7 +8,7 @@ import { deserializeProject, serializeProject } from '@shared/project'
 import { escapeFilterPath } from '@shared/captions/timeline'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { startRender } from '../../src/main/render/renderJob'
-import { makeClipWithTone, run } from './output'
+import { FFMPEG, makeClipWithTone, run } from './output'
 import ffprobeInstaller from '@ffprobe-installer/ffprobe'
 
 /*
@@ -80,6 +80,26 @@ async function streamsOf(file: string): Promise<string[]> {
 }
 
 describe('a stranger’s project that tries to make the export write a file (B3)', () => {
+  /*
+   * The control: the same two filters, written straight into a command for
+   * this runner's bundled ffmpeg, DO write their files. Without it, "never
+   * written" below could hold only because this build cannot write them (the
+   * review ran the injection on the Mac's build only); with it, CI shows on
+   * each runner that the file check below can fail.
+   */
+  it('the control: on this ffmpeg, the filters the project hides do write the files they name', async () => {
+    const startup = join(dir, 'control-startup.bat')
+    const shell = join(dir, 'control-zshrc')
+    await run(FFMPEG, [
+      '-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-i', source,
+      '-vf', `metadata=mode=add:key=x:value=1,metadata=mode=print:file=${escapeFilterPath(startup)}`,
+      '-af', `ametadata=mode=print:file=${escapeFilterPath(shell)}`,
+      '-f', 'null', '-'
+    ])
+    expect(existsSync(startup)).toBe(true)
+    expect(existsSync(shell)).toBe(true)
+  }, 60_000)
+
   it('opened as a file: exports an ordinary video, and the files it named are never written', async () => {
     const startup = join(dir, 'opened-startup.bat')
     const shell = join(dir, 'opened-zshrc')

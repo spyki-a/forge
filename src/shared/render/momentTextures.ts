@@ -42,7 +42,8 @@ export function momentTextures(
     const named = project.clips.find((c) => c.id === clipId)
     const clip = named ? covering(named, frame) : undefined
     const asset = clip ? project.assets.find((a) => a.id === clip.assetId) : undefined
-    if (!clip || !asset || !asset.path) return null
+    // A missing file is never asked for (B5: the loader marks one a share or an address names missing).
+    if (!clip || !asset || !asset.path || asset.offline) return null
     if (asset.kind !== 'image' && !(asset.kind === 'video' && bridge)) return null
     // A steadied clip's frames are the stabiliser's (vidstab's transforms, deshake), which the pull does not run: nothing to draw from yet.
     if (asset.kind === 'video' && clip.steady) return null

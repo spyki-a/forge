@@ -1,12 +1,12 @@
-import { PLAIN_FILE_GONE } from './errorText'
+import { PLAIN_FILE_NOT_LOCAL } from './errorText'
 
 /**
- * What a refusal of such a path says, wherever it reaches the screen: the
- * app's own sentence for a file that is not where the project says
- * (errorText.ts), which is the truth from where the person sits, and whose
- * way out — put it back, or relink it — is the right one. Not a new line.
+ * What a refusal of such a path says, wherever it reaches the screen: that
+ * the file is on a share or online, and the way out (copy it here, or map
+ * the share to a drive letter). Never "no longer where it was": the file may
+ * be right there on the share, and the person would look for the wrong thing.
  */
-export const NOT_A_LOCAL_FILE = PLAIN_FILE_GONE
+export const NOT_A_LOCAL_FILE = PLAIN_FILE_NOT_LOCAL
 
 /**
  * Is this a file on THIS computer, named from the top of a disk?
@@ -41,7 +41,7 @@ export const NOT_A_LOCAL_FILE = PLAIN_FILE_GONE
  * ever reaches a network.
  */
 export function isLocalAbsolutePath(path: unknown): path is string {
-  if (typeof path !== 'string' || path.length === 0 || path.length > 32_767) return false
+  if (typeof path !== 'string' || path.length === 0) return false
   if (/[\0\r\n]/.test(path)) return false
   // Two separators at the start, in any mix, is a share or a device path on Windows.
   if (/^[\\/][\\/]/.test(path)) return false

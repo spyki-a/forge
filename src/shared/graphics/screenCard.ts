@@ -165,7 +165,7 @@ export function screenCardPulledFrames(fps: number): number {
  * (`cardStart`, a timeline frame), built by `footageRequest` exactly as a
  * moment's shot is, so the pulled frames are the render's own, crop and
  * retime included (EFFECTS §36). Null when the spec is not a card, the
- * recording is gone, is not footage with a file, or is steadied (the pull does
+ * recording is gone or missing, is not footage with a file, or is steadied (the pull does
  * not run the stabiliser).
  */
 export function screenCardFootage(project: Project, spec: Pick<GraphicSpec, 'data'>, cardStart: number, frames: number, fps: number): FootageRequest | null {
@@ -173,7 +173,8 @@ export function screenCardFootage(project: Project, spec: Pick<GraphicSpec, 'dat
   const recordingId = spec.data.clipId
   const recording = project.clips.find((c) => c.id === recordingId)
   const asset = recording ? project.assets.find((a) => a.id === recording.assetId) : undefined
-  if (!recording || !asset || asset.kind !== 'video' || !asset.path || recording.steady) return null
+  // A missing file is never asked for: the loader marks one a share or an address names missing (B5), and the preview asks for a card's frames by itself.
+  if (!recording || !asset || asset.kind !== 'video' || !asset.path || asset.offline || recording.steady) return null
   return footageRequest(project, recording, asset, footageWindow(cardStart - recording.start, Math.max(1, frames), Math.max(1, recording.duration)), fps)
 }
 

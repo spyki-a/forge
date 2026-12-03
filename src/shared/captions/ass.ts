@@ -54,7 +54,13 @@ export interface AssOptions {
  * rather than an error.
  */
 export function toAssColor(hex: string, alpha = 0): string {
-  const clean = hex.replace('#', '').trim()
+  /*
+   * Exactly six hex digits, or white: the colour comes from the project, and
+   * six characters of anything else (a comma, a line break, a brace) start a
+   * new field, a new section or an override tag in the caption file.
+   */
+  const given = String(hex).replace('#', '').trim()
+  const clean = /^[0-9a-f]{6}$/i.test(given) ? given : 'FFFFFF'
   const r = clean.slice(0, 2)
   const g = clean.slice(2, 4)
   const b = clean.slice(4, 6)
@@ -113,6 +119,12 @@ export function groupWords(segments: Segment[], words: Word[], perLine: number):
  */
 export const CAPTION_MARGIN = 0.06
 
+/** A family as the style line may hold it, or null: no control character, no comma, none of a tag's braces or backslash. */
+function assFamily(value: unknown): string | null {
+  // eslint-disable-next-line no-control-regex
+  return typeof value === 'string' && value.trim() !== '' && !/[\u0000-\u001f\u007f,{}\\]/.test(value) ? value : null
+}
+
 export function buildAss(segments: Segment[], words: Word[], options: AssOptions): string {
   const { width, height, style } = options
   const offset = options.offsetMs ?? 0
@@ -125,13 +137,15 @@ export function buildAss(segments: Segment[], words: Word[], options: AssOptions
 
   /** One look's Style line: every dimension through the one scale factor. */
   const styleLine = (name: string, look: CaptionStyle): string => {
+    // The family is a field of a comma-separated line: one holding a comma, a line break or a tag's characters is the first style's own, never written.
+    const family = assFamily(look.fontFamily) ?? assFamily(style.fontFamily) ?? 'Arial'
     const fontSize = Math.round(look.fontSize * scale)
     const outline = Math.max(0, Math.round(look.outlineWidth * scale))
     const shadow = Math.max(0, Math.round(look.shadowDepth * scale))
     const marginV = Math.round(look.marginV * scale)
     return [
       `Style: ${name}`,
-      look.fontFamily,
+      family,
       String(fontSize),
       toAssColor(look.primaryColor),
       toAssColor(look.highlightColor),

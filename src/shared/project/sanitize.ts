@@ -40,6 +40,7 @@ import type { Clip, MediaAsset, Project } from '../timeline'
 import { isLocalAbsolutePath } from '../localPath'
 import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
+import { isCaptionColour, isFontFamily } from '../look'
 
 /* ------------------------------------------------------------------ the rules */
 
@@ -106,6 +107,8 @@ function table(item: Check): Check {
     if (!isRecord(value)) return INVALID
     const out: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value)) {
+      // JSON.parse makes `__proto__` an own key; assigned here it would set the table's prototype, and a whole unchecked entry could hide behind it.
+      if (key === '__proto__') continue
       const checked = item(entry)
       if (checked !== INVALID) out[key] = checked
     }
@@ -179,11 +182,25 @@ const overrides = table((value) =>
  * word where the font size goes is dropped, as it would be at any other door.
  */
 const BASE_CAPTION_STYLE = CAPTION_STYLES[0] as unknown as Record<string, unknown>
+/**
+ * The font and the three colours are written into the caption file's style
+ * line (captions/ass.ts), where a comma or a line break starts a new field or
+ * a new section: so each is held to what the look importer accepts from a
+ * stranger's file (look.ts isFontFamily, isCaptionColour), the same fields
+ * by the same rule at either door.
+ */
+const CAPTION_TEXT_CHECKS: Record<string, (value: unknown) => boolean> = {
+  fontFamily: isFontFamily,
+  primaryColor: isCaptionColour,
+  highlightColor: isCaptionColour,
+  outlineColor: isCaptionColour
+}
 const captionOverrides: Check = (value) => {
   const plain = overrides(value)
   if (plain === INVALID) return INVALID
   return Object.fromEntries(
     Object.entries(plain as Record<string, unknown>).filter(([key, v]) => {
+      if (Object.hasOwn(CAPTION_TEXT_CHECKS, key) && v !== null && !CAPTION_TEXT_CHECKS[key](v)) return false
       if (!Object.hasOwn(BASE_CAPTION_STYLE, key) || v === null) return true
       const kind = typeof BASE_CAPTION_STYLE[key]
       return kind === 'object' || kind === 'undefined' || typeof v === kind
@@ -195,12 +212,15 @@ const captions = obj({ enabled: or(bool, true), styleId: or(str, 'pop'), overrid
 
 /**
  * A path relative to the project's folder, as `relativeToProject` writes it:
- * no root, no drive, no `name:`, no `..`. Joined onto the folder the person
- * opened the project from, so it must not be able to climb out of it.
+ * no root, no drive, no `name:/` in front, no `..`. Joined onto the folder the
+ * person opened the project from, so it must not be able to climb out of it.
+ * A colon inside a name is kept: a Mac file Finder shows as "Bride 5/30pm.jpg"
+ * is "Bride 5:30pm.jpg" on disk, an ordinary wedding filename (CLAUDE.md), and
+ * joined under the project's folder it is still a name in that folder.
  */
 const relative: Check = (value) => {
-  if (typeof value !== 'string' || value.length === 0 || /[\0\r\n:]/.test(value)) return INVALID
-  if (/^[\\/]/.test(value)) return INVALID
+  if (typeof value !== 'string' || value.length === 0 || /[\0\r\n]/.test(value)) return INVALID
+  if (/^[\\/]/.test(value) || /^[A-Za-z]:/.test(value) || /^[A-Za-z][A-Za-z0-9+.-]*:[\\/]/.test(value)) return INVALID
   if (value.split(/[\\/]/).some((part) => part === '..')) return INVALID
   return value
 }
@@ -474,19 +494,37 @@ const proposal = obj({ id: or(str, ''), clipId: or(str, ''), spec: or(graphic, {
  * Windows' reserved device names (`CON`, `NUL`, `COM1`…), which a file
  * called `CON.png` would open instead of a file.
  *
- * The loader holds ids to 128 characters; main/titles.ts checks again where
- * the id becomes a file name, with room for the `-export` the export's bake
- * adds (exportBake.ts).
+ * Long ids are the app's own too: each split of a right half adds eleven
+ * characters to its id (the store's razor: `<id>-<time>`), so twenty cuts
+ * make one past 230. The loader's bound is only against a file that is all
+ * id; main/titles.ts checks the shape again where the id becomes a file
+ * name, and names the file by a hash of a long one (Windows' path limit).
  */
-export function isClipKey(id: unknown, max = 128): id is string {
+export const CLIP_KEY_MAX = 4096
+
+export function isClipKey(id: unknown, max = CLIP_KEY_MAX): id is string {
   if (typeof id !== 'string' || id.length === 0 || id.length > max) return false
   if (!/^[A-Za-z0-9._-]+$/.test(id)) return false
   return !/^(con|prn|aux|nul|conin\$|conout\$|com[0-9]|lpt[0-9])(\..*)?$/i.test(id)
 }
 
-function mintClipId(taken: Set<string>): string {
-  for (;;) {
-    const id = `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+/**
+ * The new id for one that is not of the app's shape: made from the old one
+ * (FNV-1a, two seeds), so the same file opens with the same ids every time.
+ */
+function mintClipId(old: unknown, taken: Set<string>): string {
+  const text = typeof old === 'string' ? old : JSON.stringify(old) ?? ''
+  const fnv = (seed: number): string => {
+    let h = seed >>> 0
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i)
+      h = Math.imul(h, 0x01000193) >>> 0
+    }
+    return h.toString(36)
+  }
+  const base = `clip-${fnv(0x811c9dc5)}${fnv(0x2f2b9a1d)}`
+  for (let n = 0; ; n++) {
+    const id = n === 0 ? base : `${base}-${n}`
     if (!taken.has(id)) return id
   }
 }
@@ -518,7 +556,7 @@ function renameClipIds(project: Record<string, unknown>): void {
   const renamed = new Map<string, string>()
   for (const c of clips) {
     if (isClipKey(c.id)) continue
-    const fresh = mintClipId(taken)
+    const fresh = mintClipId(c.id, taken)
     taken.add(fresh)
     if (typeof c.id === 'string' && !renamed.has(c.id)) renamed.set(c.id, fresh)
     c.id = fresh
@@ -587,6 +625,21 @@ function localLook(c: Record<string, unknown>): Record<string, unknown> {
   return { ...c, color }
 }
 
+/**
+ * A title's template is a file of the app's library, named relative to it as
+ * the Library writes it (`titles/…svg`): main reads it on every bake of the
+ * title (the export's, a canvas-size change's). One named any other way (a
+ * share, a path from the root, one that climbs out with `..`) would have that
+ * read reach a share or draw any picture on the disk into the export, so the
+ * title's editable template is taken off; the clip keeps the picture it
+ * already has, as any picture clip does.
+ */
+function libraryTitle(c: Record<string, unknown>): Record<string, unknown> {
+  if (!isRecord(c.title) || relative(c.title.template) !== INVALID) return c
+  const { title: _gone, ...rest } = c
+  return rest
+}
+
 /* ------------------------------------------------------------------ the walk */
 
 function apply(check: Check, value: unknown, fallback: unknown): unknown {
@@ -609,7 +662,7 @@ export function sanitizeProject(raw: Record<string, unknown>): Record<string, un
 
   project.assets = isRecordList(project.assets).map((a) => markUnreachable(apply(asset, a, a) as Record<string, unknown>))
   project.tracks = isRecordList(project.tracks).map((t) => apply(track, t, t))
-  project.clips = isRecordList(project.clips).map((c) => localLook(apply(clip, c, c) as Record<string, unknown>))
+  project.clips = isRecordList(project.clips).map((c) => libraryTitle(localLook(apply(clip, c, c) as Record<string, unknown>)))
   renameClipIds(project)
 
   if (project.captions !== undefined) {
