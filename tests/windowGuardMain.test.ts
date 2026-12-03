@@ -124,6 +124,16 @@ function sources(dir: string): string[] {
   })
 }
 
+/**
+ * A source file's name from the repo's root, written with forward slashes on
+ * both systems: on Windows `join` writes `src\main\index.ts`, and a name
+ * compared as it stood matched nothing there (CI at 9d51c68: both name checks
+ * below failed on the Windows runner and passed on the Mac).
+ */
+function repoName(file: string): string {
+  return file.slice(root.length + 1).split('\\').join('/')
+}
+
 describe("main's wiring", () => {
   const index = readFileSync(join(root, 'src/main/index.ts'), 'utf8')
 
@@ -167,7 +177,7 @@ describe("main's wiring", () => {
   it('hands the system a link in only two places: the guard (https only) and the Help menu\'s fixed address', () => {
     const files = sources(join(root, 'src/main'))
     const sites = files.flatMap((file) =>
-      [...readFileSync(file, 'utf8').matchAll(/\bopenExternal\b/g)].map((m) => ({ file: file.slice(root.length + 1), index: m.index! }))
+      [...readFileSync(file, 'utf8').matchAll(/\bopenExternal\b/g)].map((m) => ({ file: repoName(file), index: m.index! }))
     )
     const allowed = new Set(['src/main/windowGuard.ts', 'src/main/index.ts', 'src/main/menu.ts'])
     for (const site of sites) expect(allowed.has(site.file), `${site.file} at ${site.index}`).toBe(true)
@@ -190,7 +200,7 @@ describe("main's wiring", () => {
   it("has no window-open handler but the guard's (a looser one set later on a window would replace it)", () => {
     const files = sources(join(root, 'src/main'))
     const openHandlers = files.flatMap((file) =>
-      [...readFileSync(file, 'utf8').matchAll(/\.setWindowOpenHandler\(/g)].map(() => file.slice(root.length + 1))
+      [...readFileSync(file, 'utf8').matchAll(/\.setWindowOpenHandler\(/g)].map(() => repoName(file))
     )
     expect(openHandlers).toEqual(['src/main/windowGuard.ts'])
   })
