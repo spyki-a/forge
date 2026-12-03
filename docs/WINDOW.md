@@ -319,6 +319,22 @@ the chevron has no `aria-expanded`; the New folder field is at the end of
 the list; nothing says busy while a big drop is read and probed; ClipMenu's
 items keep the double-click hole `swallowSecondClick` closes for the pool.)
 
+(2026-12-03, the security fixes, B1 at `679786b`, `0b359be`; `docs/SECURITY.md`
+§2. **The document's drop guard beside the three drop areas**: the Upload
+panel, the picture and the timeline take their drops in their own handlers,
+which cancel the event first; `installDropGuard(document)`
+(`src/renderer/src/main.tsx`, `src/renderer/src/dropGuard.ts`
+`refuseStrayDrag`) listens on the document after them, in the bubble phase,
+and refuses only a `dragover` or `drop` none of them took, `dropEffect`
+`'none'`, so a file or a link let go on the Shelf, the Trimmer dock, the
+strips, the Curve tray or Settings does nothing (before, Chromium opened it
+in place of the editor, and nothing there ever imported). Words or a link
+dragged into a box someone can type in still go in; files never do; a
+slider, a check box or a read-only box is refused. Main refuses the
+navigation as well (`src/main/windowGuard.ts`). The harness page does not
+install the guard, so its stand-in drops are as before. Not run: a real file
+dropped from Finder or Explorer on each part of the window.)
+
 ### 3.4 URL tile
 
 | control | today | new home | how | note |
@@ -647,6 +663,25 @@ progress goes under its line's words when it does not fit beside them. The
 map is `WHERE-THINGS-ARE.md`'s Settings; the record is `docs/CLIPS.md`
 §3a.4's note of 2026-11-20, which carries what is not built and what is
 open.)
+
+(2026-12-03, the security fixes, B7 at `7256977`, `1a8943e`;
+`docs/SECURITY.md` §8. **The two Server boxes are `AddressBox`**
+(`SettingsPanel.tsx`): the typing stays in the box and is saved when the box
+is left, on Enter, or when the panel closes under it (Escape, its X, a press
+outside, by the unmount), once and only if it changed. It replaced
+`onChange` → `setProvider` on every keystroke, where each save refreshed the
+status and the status asked the half-typed address (`h`, `ht`, …) for its
+models with the hosted key. The unmount save is there because a press
+outside closes the card before the box would blur. An address typed and
+never left is lost if the app quits with the panel open; a failed save is
+not retried by leaving the box again unchanged; Escape saves. **The key's
+lines** go in the row's existing reason line, through `plainError`, which
+leaves them as written: `KEY_FOR_ANOTHER_ADDRESS`, `KEY_NEEDS_HTTPS` and
+`KEY_NOT_SENT_ON` (`src/shared/director/keyBinding.ts`; the words are in
+`WHERE-THINGS-ARE.md`'s Settings), and with the box cleared the pre-B7 "Add
+the endpoint and your key in the Director settings". Read on the harness page
+only; how the three lines wrap at the smallest window was not measured (see
+the harness readings at the end of §6).)
 
 ### 3.10 Beat sync / Cut to words tile
 
@@ -2163,6 +2198,28 @@ ok, 77 checked, 19 steps; `__forgeLookCheck()` 15 of 15;
 `__forgeCaptionLooksCheck()` ok; `__forgeFoldoutCheck()` ok, 8 cases. Three
 pictures from that page went to you on 2026-12-03, not answered. Not read:
 the development app, the Surface.
+
+**2026-12-03 (the security fixes, `679786b..9d51c68`; `docs/SECURITY.md`):
+the harness checks after B1 to B7.** No overlap state was added. **The census**
+gains three recipes and three rows, the Settings row's key lines, each on the
+settings home (`src/renderer/src/harness/census.ts`, `settingsPanel` with an
+`openaiReason`): `director-key-elsewhere` (`KEY_FOR_ANOTHER_ADDRESS`),
+`director-key-plain-http` (`KEY_NEEDS_HTTPS`) and `director-key-not-sent-on`
+(`KEY_NOT_SENT_ON`). `PLAIN_FILE_NOT_LOCAL`, a toast sentence, has no census
+row, as no `PLAIN_*` sentence has. **The session's readings** (the harness
+page in the Browser pane, the development Mac, at `9d51c68`, 2026-12-03): the
+census 1274 checked, 13 skipped, missing []; "110 states" with 0 overlaps, 0
+covered, 0 cut off and 0 sideways at 1100×680, 1440×900 and 1920×1080, each
+on a fresh page; `__forgeBestClipsCheck()` ok, 45 cases;
+`__forgeTileFileCheck()` ok, 77 checked, 19 steps; `__forgeLookCheck()` 15 of
+15; `__forgeCaptionLooksCheck()` ok; `__forgeFoldoutCheck()` ok, 8 cases.
+**The Settings panel is not one of the overlap check's states**
+(`overlapCheck.ts`, by design: it opens no overlay), so how the three key
+lines (75, 122 and 131 characters) wrap at 1100×680 was not measured;
+the session tried to hold that state open for a picture and could not. On
+that page the media address is a stand-in, so B6's real answers cannot be
+read there (`docs/SECURITY.md` §7 has the session's probe in Electron). Not
+read: the development app, the Surface.
 
 ---
 

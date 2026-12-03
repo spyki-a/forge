@@ -53,6 +53,18 @@ until someone installs the result. `tests/packaging.test.ts` pins all three.
 **Nothing can be executed from inside an asar archive**, and Python cannot
 import from one either. That single fact is the reason for both mechanisms.
 
+**2026-12-03: what a packaged app no longer reads from the environment.** The
+development address, `ELECTRON_RENDERER_URL`, is honoured only when the app is
+not packaged: every read goes through `devRendererUrl(app.isPackaged, …)`
+(`src/shared/windowGuard.ts`), which answers null in a packaged app, at its
+three sites (`src/main/index.ts`, for the editor's page and DevTools, and
+`src/main/graphics/frameServer.ts` twice). A packaged app always loads its
+built `index.html` and `graphics.html`, so a page named by the environment
+never gets the editor's window and bridge. `tests/windowGuardMain.test.ts`
+counts every mention in main's code and needs each to be that gated read
+(`docs/SECURITY.md` §2). A packaged build started with the variable set has
+not been run.
+
 ### What is deliberately left out
 
 **The installer ships no Python.** The AI helper's Python is a pack the app
@@ -201,6 +213,14 @@ electron's postinstall, and its warning names `electron-winstaller` and
 `esbuild` but never `electron`. It recurs on every `npm ci`. `install.js`
 short-circuits when the binary is present, so running it always costs nothing.
 CI does exactly this, and fails loudly if the binary still is not there.
+
+2026-12-03: it happened on the Mac too. Electron went from 44.3.0 to 44.12.1
+and sharp from 0.35.4 to 0.35.6 (`cbf64db`, exact versions; the two packages
+in what ships that the `npm audit` of 2026-12-01 named, `docs/SECURITY.md`
+§12), and `npm install` left Electron's binary out without a word; `node
+node_modules/electron/install.js` put it back
+(`node_modules/electron/dist/version` read 44.12.1). After pulling that
+commit, on either machine, run it if `node_modules/electron/dist` is empty.
 
 The installer lands in `dist/`.
 

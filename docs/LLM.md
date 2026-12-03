@@ -306,6 +306,67 @@ three months.
 
 ---
 
+## Built — the hosted key and its address, 3 December 2026
+
+What changed in how the OpenAI-shaped server's key is kept and sent
+(security review B7, `7256977`, `1a8943e`; `docs/SECURITY.md` §8 has the
+whole record, the tests and what was not run).
+
+- **Saved beside the key**: `OpenAiConfig.keyOrigin`, the scheme, host and
+  port of the address the key was saved with (`keyOriginOf`,
+  `src/shared/director/keyBinding.ts`). Written by main alone:
+  `setDirectorSettings` binds it only on a patch that carries `apiKey`, to the
+  address the key lands beside (`''` when the key is cleared, or when the box
+  holds no address); any other patch keeps the old binding, and a
+  `keyOrigin` in a patch is never read. It never crosses the bridge.
+- **When the key is sent**: `keyRule` sends it only when there is a key, the
+  Server box's address has the bound origin, that origin is `https:` or
+  plain `http:` to this computer (`THIS_COMPUTER`: `localhost`, `127.0.0.1`,
+  `::1`), and the URL asked is on that origin. A path change keeps it; another
+  host, port or scheme does not, and the key stays saved and unsent until the
+  address is back. Every keyed request goes through `askServer`
+  (`src/main/director.ts`): `redirect: 'manual'`, a redirect within the
+  key's own origin followed with the key up to `MOST_HOPS` = 5, a redirect
+  anywhere else (or one with no address) refused with `KEY_NOT_SENT_ON`
+  before anything goes there, the prompt and pictures included.
+- **The scheme**: `withAddressScheme` gives an address typed with no scheme
+  `https://` unless it names this computer (`localhost`, `127.0.0.1`, `::1`,
+  `0.0.0.0`), which keeps `http://` for LM Studio and llama-server;
+  `openaiBase` uses it (it was `http://` for every address).
+- **The migration**: a settings file with a key and no `keyOrigin` binds the
+  key once to the address saved beside it (`director()`,
+  `src/main/store.ts`); a `keyOrigin` already there, `''` included, is never
+  re-bound. So a key saved while the box pointed at LM Studio is now bound to
+  LM Studio and must be entered once more beside the hosted address.
+- **The three sentences**, on the Settings row: `KEY_FOR_ANOTHER_ADDRESS`
+  "Your key was saved for another server address. Enter it again for this
+  one."; `KEY_NEEDS_HTTPS` "Your key is sent only to an address that starts
+  with https, or to a server on this computer. Change the address to use
+  it."; `KEY_NOT_SENT_ON` "The server tried to send the request on to
+  another address. Your key goes only to the address it was saved for, so it
+  was not sent." (also a completion's error). A cleared box says "Add the
+  endpoint and your key in the Director settings", as before.
+- **"Configured" now means** (`openaiConfigured`,
+  `src/shared/director/provider.ts`): an address, and either the address is
+  this computer (`isLoopback`) or `keyRule` sends the key there. An address
+  elsewhere whose key does not apply is not asked at all, not even without
+  the key.
+- **The Server boxes** save when left, on Enter or when Settings closes, never
+  per keystroke (`AddressBox`), so no half-typed address is asked.
+- **A loss, found by the session by reading**: a model server on ANOTHER
+  computer of the home network over plain http worked before with any key
+  typed (a made-up one would do). Now it cannot be used: with no key it is not
+  configured (as before), and with one the key is never sent over plain http
+  except to this computer, so the address is not asked and the row says
+  `KEY_NEEDS_HTTPS`. Neither of your machines runs that way. Whether a server
+  with no key on a private home-network address should count as set up is
+  your choice; it is not built.
+- **Not changed**: the hosted voice key (no box, no channel that changes its
+  address, no status request; its redirect and binding are after the beta),
+  and the local servers, which carry no key.
+
+---
+
 ## Built — the model ask, 30 November 2026
 
 What every ask now sends and does (`85ebbfd`, `2b663d9`; docs/CLIPS.md

@@ -1,0 +1,938 @@
+# Security — the review of 2026-12-01, what closed it, and the locks new code goes through
+
+The record of the security review held before the beta (2026-12-01,
+read-only), of the fixes for its seven before-the-beta findings, B1 to B7
+(nine commits, `679786b..9d51c68`, 2026-12-03), of the session's probe in
+real Electron, and of the Electron and sharp updates (`cbf64db`). Written
+2026-12-03, docs only, at `cbf64db`.
+
+Read it before adding a window, a page, a channel the page calls, a kind of
+file the preview shows, a link, a request that carries a key, or anything
+that reads a path or a number out of a project. §13 is the short form.
+
+None of this makes the app secure. It says what was closed, at which
+commit, which test guards it, what was measured against what was only read,
+and what is left (§10, §11). The builds are still unsigned. You have tried
+none of it in the real app, on either machine.
+
+---
+
+## 1. What was reviewed, and how
+
+**The review** was the session's own, read-only, on 2026-12-01 (a
+workflow: one reader per surface, a second reader checking every finding,
+then a ranking). It changed no file. Your ask, the tool you named and why
+it was dropped are in `docs/BETA.md`, the block "2026-12-01, later", item
+(9). The six surfaces, by the review's names: **window-and-page** (the
+editor's window, what a page in it can do), **the-bridge** (the channels
+the page calls in main), **child-processes** (ffmpeg, ffprobe, yt-dlp, the
+AI helper and how they are started), **files-from-strangers** (a project,
+a look, a media file from someone else), **secrets-and-network** (the
+saved keys, every request the app makes) and **build-and-supply** (the
+installers, CI, the pinned downloads, the lock file).
+
+Its ranked list: **seven to fix before the beta**, B1 to B7 (B1 and B3 high,
+the other five medium; about 17 hours with their tests, by the review's
+estimate), a list for after the beta, a list accepted as is, and the
+claims its readers made that the ranking refuted (§11). Its headline, in
+short: no server, no shell, downloads checked against fixed hashes, and
+an editor page that cannot send data anywhere; two serious holes (a drop
+that replaces the editor with a stranger's page, B1; a project that makes
+ffmpeg write a file of the sender's choosing on Export, B3).
+
+**What the review did not do, by its own "not reached" list:** it ran no
+drop in the dev app (Chromium navigating on an uncancelled drop was read
+from Electron's documented default); it ran the B3 injection on the Mac's
+bundled ffmpeg only, not the 2018 Windows build; it did not measure whether
+Windows sends the login hash for a share probe; its fuzz did not reach the
+drawn-clip specs, the reframe crop expressions, the depth values, the voice
+presets or the other graph builders; it did not read whether the bundled
+libass takes a `[Fonts]` section, whether Electron 44's fetch drops the
+key on a redirect, the installer's behaviour on a junction, the PE flags of
+the 2018 `ffmpeg.exe`, the GitHub repo settings or the newest Electron 44.x;
+and it left `npm audit` to the session (its result is in BETA.md's item
+(9)). There was no outside tester, no signed build and no fuzzing of the
+app as a whole; the two fuzzes it did run were over the project's leaves
+into `buildRenderPlan` (about 70 and 82 leaves, the review's figures).
+
+**The fixes** were a workflow on 2026-12-03 (four pieces, each a builder,
+two critics and a fixer, then a whole review with two critics and a
+fixer), then checked and pushed by the session the same day. 58 files,
++5093/-122. §14 is what the session read for the whole.
+
+---
+
+## 2. B1 — the window stays the editor
+
+**Found.** A file or a link let go anywhere outside the three drop areas
+(the Upload panel, the picture, the timeline) was opened by Chromium in
+place of the editor, and the preload runs again in whatever document the
+window holds, so that page got `window.forge`: every file the app can read
+(the saved key included) and every channel. At `baa41a0`: the window at
+`src/main/index.ts:85` with its preload at `:95`, no `will-navigate`,
+`will-frame-navigate`, `will-redirect` or `web-contents-created` anywhere
+in `src`; the only hook `setWindowOpenHandler` at `:225`; only the drop
+areas cancel a drag, and the Upload panel's window `drop` listener
+(`MediaPool.tsx:574`) never does; `contextBridge.exposeInMainWorld` at
+`src/preload/index.ts:593` with no check of the page; the editor's CSP a
+meta tag (`src/renderer/index.html:6-9`), gone with the document. The
+development address was read in a packaged app too (`index.ts:218`, `:230`;
+`graphics/frameServer.ts:41`, `:96`), and every web permission a page asked
+for was granted (no permission handler).
+
+**What closes it** (`679786b`, `0b359be`). The rules are pure functions in
+`src/shared/windowGuard.ts`; `src/main/windowGuard.ts` only wires them.
+
+- **Every webContents**: `guardEveryWindow(app, pages, openExternal)`
+  hangs `guardWebContents` on `app.on('web-contents-created', …)`, called at
+  module level in `src/main/index.ts`, before any window exists, so the
+  editor's window, the hidden graphics window and any later one (DevTools'
+  own included) carry it. `guardWebContents` refuses `will-navigate`,
+  `will-frame-navigate` and `will-redirect` to anything
+  `isAllowedNavigation` refuses, and logs `[forge] a navigation away from
+  the editor was refused` (no address in it).
+- **The app's pages**: `appPages(editorFile, graphicsFile, devUrl)` returns
+  `editor` (the built `index.html`, plus the dev server's when there is
+  one) and `all` (the editor's and the graphics page's). `pageKey` is a
+  page's identity: a `file:` address must name no machine (`file://host/…`
+  is refused) and its decoded path is compared without regard to case; an
+  `http:`/`https:` page is its origin and path, `/` counting as
+  `/index.html`; the query and `#` do not count; anything else (`data:`,
+  `blob:`, `about:`, `javascript:`, `forge-media:`, a custom app's
+  address) is no page of ours.
+- **The development address**: `devRendererUrl(isPackaged, value)` answers
+  null when packaged, or for an empty value. Every read of
+  `ELECTRON_RENDERER_URL` in `src/main` goes through it, three sites:
+  `index.ts:27` (then `devUrl` for DevTools and `loadURL`) and
+  `graphics/frameServer.ts:43` and `:95`.
+- **The drop guard**: `installDropGuard(document)` in
+  `src/renderer/src/main.tsx`; `refuseStrayDrag` (`src/renderer/src/dropGuard.ts`)
+  listens for `dragover` and `drop` on the document in the bubble phase,
+  after the three drop areas' own handlers, and only for an event none of
+  them took (`defaultPrevented` false): `preventDefault()`, `dropEffect
+  'none'`. The text-box exception: words or a link dragged into a box
+  someone can type in (`isTextBox`: a `TEXTAREA`, an `INPUT` of type `''`,
+  `text`, `search`, `url`, `email`, `number`, `password` or `tel`
+  (`TEXT_INPUT_TYPES`), not read-only, not disabled, or an editable block)
+  are left to the browser, which types them; files are refused even there;
+  a slider, a check box, a colour well, a button or a read-only box is
+  refused like anywhere else (`0b359be`).
+- **Web permissions**: `guardPermissions(session.defaultSession, pages)`,
+  first thing in `app.whenReady`. `permissionAllowed` grants only `media`
+  whose types are all `audio`, and only to an editor page;
+  `permissionCheckAllowed` answers Chromium's quiet check the same way
+  (`media` from an editor page unless the type is `video`). Everything
+  else is refused. The renderer's only web-permission user is the
+  voice-over's `getUserMedia` (audio); full screen and Cut, Copy, Paste are
+  the menu's roles, which ask no page permission.
+
+**Tests.** `tests/windowGuard.test.ts`: the rules alone (a dropped file, a
+dropped page and a dragged link refused; a page of the same name on
+another machine or beside the app's own refused; the app's pages allowed
+as loaded; the dev server only when not packaged; the permission rules).
+`tests/windowGuardMain.test.ts`: the real handlers on a stand-in app and
+webContents, the three events fired with `file:`, `https` and
+`forge-media` addresses; the permissions through the real handlers; and
+the source: the guard registered before the first window and the
+permissions once ready, every mention of `ELECTRON_RENDERER_URL` in main's
+code preceded by `devRendererUrl(app.isPackaged, process.env.` (at least
+three, so a scan that matches nothing fails). `tests/renderer/dropGuard.test.ts`:
+real `Event`/`EventTarget` dispatch: a stray files or link drag refused, a
+drop area's `copy` left as it set it, the text-box exception never covering
+files, a link on a slider, check box, read-only or disabled box refused,
+not registered for capture, installed once by `main.tsx`.
+
+**Measured** (the session's probe, §14 has what it is): from a page of the
+probe's own in the built shape (`file:`) and the development shape
+(`http://localhost`), on Electron 44.3.0 and 44.12.1, on the Mac:
+`location.href` to a local file, to a web page and to a `forge-media`
+address, and a form sent to a web page, each left the page where it was
+and the guard logged its refusal (from the http page the move to a local
+file was stopped by Chromium itself before the guard, no guard line);
+`location.reload()` still reloaded; the detached DevTools still opened
+(`devtools://devtools/bundled/…`) with the guard on its own contents and no
+refusal logged; `navigator.permissions.query` read microphone `granted`,
+camera `denied`, notifications `denied`, clipboard-read `denied`. **Only
+read**: a real file dropped from Finder or Explorer (the probe drove the
+same navigations by script); a voice-over recorded under the new rule; a
+packaged build started with the development address set; the editor's own
+page; anything on Windows. The critic's walk of every navigation route
+(drop, link click, `location`, form, meta refresh, `window.open` with
+`_self` and `_blank`, redirect, sub-frame, `data:`/`blob:`/`javascript:`/`about:`,
+look-alike `file:` and dev addresses) was a reading of the code and of
+`electron.d.ts`, with seven mutations of its own.
+
+## 3. B2 — a link opens in the browser only when it is https
+
+**Found.** A page's request to open a link went to `shell.openExternal`
+whatever its kind (`file:`, `smb:`, a custom app's address, which on
+Windows can start a program): `src/main/index.ts:225-228` at `baa41a0`. And
+the page had an unused "open any path" method: `'shell:open'` →
+`shell.openPath` on any string (`src/main/ipc.ts:1853`), exposed as
+`openPath` (`src/preload/index.ts:584`, `src/shared/types.ts:136`, the stubs
+`fallbackBridge.ts:38` and `harness/bridge.ts:1833`). No caller used it.
+
+**What closes it** (`679786b`, `0b359be`). `linkToOpen(address)`
+(`src/shared/windowGuard.ts`) answers the link for an `https:` address with
+a host and null for anything else (`file:`, `smb:`, `http:`, `mailto:`,
+`javascript:`, a custom app's). The one window-open handler is the guard's
+(`guardWebContents`): it hands `linkToOpen`'s answer to `shell.openExternal`
+and always returns `{ action: 'deny' }`, so the window itself never opens;
+the per-window handler that stood in `createWindow` is gone (a later
+`setWindowOpenHandler` would replace the guard's). The channel was removed
+at all five sites: the `'shell:open'` handler, the preload's `openPath`,
+its type, and both stubs. Show in Finder (`'shell:reveal'`,
+`showItemInFolder`) stays. Main hands the system a link in two places
+only: the guard (https only) and the Help menu's fixed
+`https://github.com/spyki-a/forge/issues` (`src/main/menu.ts:287`).
+
+**Tests.** `tests/windowGuard.test.ts`: nothing opened for `file:`,
+`file://host`, `smb:`, `ms-msdt:`, `search-ms:`, `vscode:`, `javascript:`,
+`http:`, `mailto:` or a bare Windows path; an https link opened.
+`tests/windowGuardMain.test.ts`: through the real handler a spy
+`openExternal` is called with the https link only; "hands the system a link
+in only two places" (every `openExternal` in `src/main` is the guard's
+hand-off in `index.ts`, the guard's call with `linkToOpen`'s value, or a
+quoted https literal in `menu.ts`); "has no window-open handler but the
+guard's" (one `.setWindowOpenHandler(` in `src/main`).
+`tests/renderer/noOpenPath.test.ts`: the real preload has no `openPath` and
+its `revealPath` still invokes `'shell:reveal'`; no file under `src`
+mentions `openPath`, `'shell:open'` or `shell.openPath`.
+
+**Measured** (the probe): `window.open` of a `file:`, an `smb:`, a plain
+`http` and an `https` address, and a click on an https link with
+`target="_blank"`: no window opened, and only the two https addresses were
+handed on (to the probe's stand-in for the system browser). **Only read**:
+the Settings panel's links and Help → Report an Issue in the real app.
+
+## 4. B3 — a value of the wrong kind never reaches a filter
+
+**Found.** `deserializeProject` checked only width, height and fps
+(`src/shared/project.ts:170` at `baa41a0`) and spread the rest in as
+written, so a field that is a number by its type could be text. The plan
+pasted two such fields into the filtergraph: a clip's turn
+(`src/shared/render/plan.ts:482`, `rotation ?? 0`, then `rotate=` at `:682`)
+and the sample rate (`aresample=` at `:2172`, `sample_rates=` at `:2299`,
+`anullsrc` at `:2350`). Text such as
+`0,metadata=mode=print:file=…` added ffmpeg's `metadata`/`ametadata` filters
+of the sender's own, which write a file of their choosing on Export (a
+startup script, a shell start-up file) while the export finishes normally.
+The review measured that on the Mac's bundled ffmpeg (at `42fd5a4`). A
+model's answer cannot reach these fields (every Director, automation and
+sound writer sets literal numbers; refuted in the ranking).
+
+**What closes it** (`0b86823`, `df32ea7`).
+
+- **At the door**: `sanitizeProject` (`src/shared/project/sanitize.ts`),
+  called by `deserializeProject`, which both doors that read a project from
+  a file use: `'project:open'` (`src/main/ipc.ts:1763`) and
+  `'project:recover'` (`:1701`). It walks the project's shape: a number is a
+  finite number within ±`Number.MAX_SAFE_INTEGER` (`BIG`; a graphic's seed
+  is a 32-bit number), a field with a fixed set of values holds one of them
+  (the sample rate one of the twelve `SAMPLE_RATES`, 8000 to 192000, or
+  48000), a yes-or-no is a boolean. A present value of the wrong kind
+  becomes the field's default when the field is required and is removed
+  when it is optional; an absent field stays absent; a field it does not
+  know is kept; a value already right is left byte for byte, so a project
+  this app saved opens exactly as it was saved. A `__proto__` key in a
+  table is never taken. A caption face or colour is held to the look
+  importer's own rule (`isFontFamily`, `isCaptionColour`, now exported by
+  `src/shared/look.ts`) and dropped when it fails.
+- **Where the text is written**: `filterNumber(value, fallback)`
+  (`src/shared/render/filterNumber.ts`) gives back a finite number or the
+  fallback, never text. Used at `plan.ts:696` (`rotate=`, fallback 0),
+  `:1064` (`sampleRate`, fallback 48000, read at all six of its sites:
+  `delaySamples`, `aresample=`, `voiceFilters`, `sample_rates=`, `anullsrc`,
+  `loudnessFilters`) and `:1068` (`fps`, fallback 30; the builder's leaf
+  walk found fps injectable without the loader). The caption file:
+  `buildAss`'s style line writes a face only if it holds no control
+  character, comma, brace or backslash (`assFamily`; else the style's own,
+  then Arial), and `toAssColor` takes exactly six hex digits (else white).
+  A moment's frame pull, `'moments:frames'` (`ipc.ts:609`), refuses any
+  value but a finite number or a yes-or-no (`onlyFiniteLeaves`).
+
+**Tests.** `tests/projectSanitize.test.ts`: a marker string in every leaf of
+`tests/fixtures/richProject.ts` never comes out of the loader; the turn and
+the sample rate come back as numbers; choices and yes-or-nos; the caption
+file has one style line per look and no section of its own, at the loader
+and without it; the `__proto__` key; and "opens exactly as it was saved"
+for the rich project, the empty one, each of the 27 drawn graphics, a text
+clip cut twenty times, the values at the ends of what the app writes
+(`boundaryProject`: volume 2, speed 0.1 and 8, rotation -90, 270 and
+12.5, fps 23.976 to 120, sample rates 44100 and 96000, an 8K asset 864000
+frames long) and Windows paths on a Mac and the other way.
+`tests/filterInjection.test.ts`: every leaf with no loader in the way never
+reaches the filtergraph or an input; `filterNumber` only ever writes a
+number. `tests/integration/filterInjection.int.test.ts`: the real export
+with the bundled ffmpeg (EFFECTS.md §65 has what it renders, the control
+case included). `tests/projectOpenPaths.test.ts`: a pull whose numbers are
+not numbers is refused before anything is read.
+
+**Measured**: the int test's three cases on the development Mac (the
+session's full suite) and on both CI runners (§14). The whole review's
+second critic loaded 33 projects through the old loader and plan (copies
+of `baa41a0`'s) and the new ones and read the projects and
+`buildRenderPlan`'s arguments identical in all 33 (that agent's reading);
+no committed test pins the export's whole argument list.
+
+## 5. B4 — a clip id never leaves its folder
+
+**Found.** A clip's id became part of a file name in the title cache
+(`src/main/titles.ts:85`, `:118`, `:148`, `:156`, `:163`, `:180` at `baa41a0`:
+`join(cacheDir(), `${clipId}…`)`, `:156` a recursive remove), and no door
+checked its shape. An id such as `../../Desktop/notes` wrote a picture
+outside the app's folders on Export or a canvas-size change, and removed a
+folder of that name ending `.seq`. No code runs; a file or a folder is lost.
+
+**What closes it** (`0b86823`, `df32ea7`).
+
+- **At the door**: `isClipKey(id, max = CLIP_KEY_MAX)`
+  (`src/shared/project/sanitize.ts`): letters, digits, `-`, `_` and `.`
+  only (an automation rule's name is part of its clips' ids), no longer
+  than `CLIP_KEY_MAX` = 4096, and never a Windows device name (`CON`,
+  `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM0`-`COM9`, `LPT0`-`LPT9`, with
+  or without an extension). An id that fails gets a new one made from the
+  old (`mintClipId`: `clip-` and FNV-1a of the old id under two seeds, a
+  `-n` added if taken), so the same file opens with the same ids every
+  time, and `renameClipIds` rewrites every place that named it (a matte's
+  clip, a moment's two shots, `forGraphic`, a graphic's subject and data,
+  a waiting proposal). The cap was 128 in the builder's commit; each split
+  of a right half adds eleven characters, so the tenth chained cut made an
+  id the loader replaced on every open: the critic measured it and the
+  fixer raised it to 4096.
+- **Where the id becomes a name**: `titleFile(clipId, suffix)`
+  (`src/main/titles.ts`), used by all six writers (`renderTitle`,
+  `renderText`, `writeTitleFrame`, `clearTitleFrames`, `writeTitleImage`,
+  `renderSolid`): the shape again, then the name is the id up to
+  `TITLE_NAME_MAX` = 160 characters (where every saved title file already
+  is) and `h-` plus the id's SHA-1 past it, and the target's folder must be
+  the cache folder itself. Asset, track and graphic ids reach no file name
+  (the critic followed every `join` in `src/main`), so only clip ids are
+  re-made.
+
+**Tests.** `tests/titlesKey.test.ts`: no picture written outside the cache
+by any of the six writers; no `.seq` folder outside it removed; an id that
+is not one file name refused even where it would stay in the folder; the
+app's own shapes (with `-export`) written as one file in the cache (judged
+by basename); a long id's file named by its hash inside the cache.
+`tests/projectSanitize.test.ts`: a bad id replaced and everything that
+named it follows; every hostile shape refused and every shape the app mints
+accepted; the twenty-cut clip opens unchanged.
+
+## 6. B5 — nothing is looked for on a share or at an address
+
+**Found.** A stranger's project can name a file as `\\host\share\a.jpg` or
+as an address. On Windows, looking at a share path makes the system reach
+that host and offer it a hashed form of the person's login, with no click;
+ffmpeg reads `https://…`, `concat:…` and the rest as addresses to fetch. At
+`baa41a0`: `access(layer.file)` on every depth layer at open
+(`src/main/ipc.ts:1737`); `locateAsset` looking at every candidate
+(`src/main/imports.ts:188`) and handing a size-0 asset back untouched
+(`:186`); `candidatePaths` joining a project's `relativeTo` and the search folders in as they stood (`src/shared/project/relink.ts:91`, `:93`);
+the media address `stat`ing any `?p=` (`src/main/mediaProtocol.ts:68`); the
+export's `-i` taking `asset.path`, the matte and the frames as written
+(`plan.ts:324`, `:1137`, `:1168`, `:1217`).
+
+**The rule**: `isLocalAbsolutePath(path)` (`src/shared/localPath.ts`), an
+allow rule: a Windows drive path (`C:\…` or `C:/…`) or a path from the root
+(`/…`), on both systems (a project carried between the Mac and the Surface
+holds the other shape). Refused: two separators at the start in any mix
+(`\\host\share`, `//host/share`, `\\?\UNC\…`, `\\.\…`, `\\?\C:\…`, `/\…`),
+any `name:` before the path (`file:`, `http:`, `smb:`, `concat:`), a relative
+path, an empty string, and anything holding a NUL, CR or LF. A refusal that
+reaches the screen says `NOT_A_LOCAL_FILE`, which is
+`PLAIN_FILE_NOT_LOCAL` (`src/shared/errorText.ts`): "This file is on a
+network share or online, not on this computer. Copy it to this computer,
+or map the share to a drive letter, then try again."
+
+**Every place it is asked** (a `grep` of `src/` at `cbf64db`: 27 calls
+besides the definition, in 7 files, 15 of them in `src/main/ipc.ts`; and
+`localInput`'s 8 call sites in the plan):
+
+- **The loader** (`sanitize.ts`): `markUnreachable` marks an asset whose
+  `path`, `source`, `matte` or `frames.pattern` is not local `offline` (the
+  app's own missing-file card; the path is kept, so the person sees what
+  it named and can relink), after dropping any `offline` the file itself
+  carried (it is this computer's mark, never saved); `localBakes` drops a
+  depth bake with a plane file that is not local; `localLook` takes off a
+  clip's look whose `.cube` is not local; `libraryTitle` takes off a
+  title's template that is not a library-relative path (the clip keeps its
+  picture). `relativeTo` is kept only as a relative path that stays inside
+  the project's folder (`relative`: no NUL, CR or LF, no leading
+  separator, no leading drive, no `name:/` prefix, no `..` part; a colon
+  inside a name, as in `clips/Bride 5:30pm.jpg`, is kept, `df32ea7`).
+- **At open** (`imports.ts` `locateAsset`): a matte or frames not local
+  leaves the asset missing; a size-0 asset is found only with an empty path
+  or a local one; only local candidates are looked at
+  (`candidatePaths(…).filter(isLocalAbsolutePath)`), so footage beside a
+  project kept on a share is no longer found (`df32ea7`); a converted
+  still's copy is looked for only when local.
+- **Where a file comes in**: `probeImports` (`imports.ts:163`), which every
+  import passes through, refuses the path before it is looked at; `'dialog:pickLut'`
+  (`ipc.ts:501`); `'project:relink'` for a file (`:1852`) and for a folder
+  (`:1862`).
+- **The page's requests** (`ipc.ts`): `'moments:frames'` (`:609`; and
+  `screenCardFootage`, `src/shared/graphics/screenCard.ts:177`, and the
+  moment's plan, `src/shared/render/momentTextures.ts:46`, build no request
+  for an `offline` asset, since the preview asks for a screen card's frames
+  by itself); `'media:fileKeys'` (`:1009`, null and no `stat`);
+  `'media:peaks'` (`:1017`); `'shell:reveal'` (`:1896`, does nothing).
+- **The seven doors of `9d51c68`** (the whole review's fixer; the critic
+  named six, the fixer counted a seventh): `'audio:beats'` (`:905`),
+  `'depth:layers'` (`:936`), `'vision:measure'` (`:988`: each photo not
+  local comes back as its own `{ path, error: NOT_A_LOCAL_FILE }`, no file
+  key, and the helper is not asked when every photo is refused),
+  `'audio:stems'` (`:1035`), `'asr:transcribe'` (`:1153`), `'assets:place'`
+  (`:756`: the file must be a local full path or a plain relative Library
+  path, no leading separator and no `name:` before it, and what
+  `resolveAssetFile` makes of it must be local too) and `'reframe:analyse'`
+  (`reframeRequest`, `src/main/reframe/analyse.ts:170`).
+- **The export**: `localInput(path)` (`plan.ts:155`) throws
+  `RenderError(NOT_A_LOCAL_FILE)` for anything not local, at all eight
+  places the export reads a file: footage (`:338`), a depth plane
+  (`:1131`), frames (`:1155`), a still (`:1159`), a matte (`:1190`), a sound
+  (`:1239`) and both look files (`:1655`, `:1734`, inside
+  `escapeFilterPath`).
+- **Behind the loader**: `templateFile` (`src/main/titles.ts`) reads a
+  title's template only as a local `.svg` inside `assetsRoot()` or
+  `bundledAssetsRoot()`, after refusing a share or an address as written;
+  `readTitleSlots` and `renderTitle` go through it. The media address
+  (§7).
+
+**Tests.** `tests/localPath.test.ts` (a share in every spelling, every
+address, relative, empty, NUL and line breaks refused; both systems' shapes
+accepted). `tests/projectSanitize.test.ts` (files marked missing, never a
+crash; what would be read from a share taken off; a relative path inside
+the folder kept in either separator; a title's template off the library).
+`tests/projectOpenPaths.test.ts`, through the real `'project:open'` with
+every `fs` and `child_process` call recorded: nothing named on a share or at
+an address is looked for and each is marked missing; nothing looked for on
+a share even beside a project kept on one; a size-0 file naming an address
+is missing; Show in Finder, a waveform and a file key never on a share;
+import, relink (file and folder) and the look picker refuse a share with
+the sentence and never touch it; a screen card's or a moment's frames never
+pulled from a share; a missing recording never asked for; a title's
+template on a share never read. `tests/filterInjection.test.ts`: refused
+where it is handed to ffmpeg, for each place the export reads a file; a
+local file in either shape let through; through the loader the same project
+is refused before the export. `tests/titlesKey.test.ts`: no picture drawn
+from outside the library. `tests/helperPathsB5.test.ts`: every one of the
+seven doors fired through main's real `registerIpc` with
+`\\attacker.example\share\x.mp4`, `//attacker.example/share/x.mp4` and
+`https://attacker.example/x.mp4`, every ask of the helper, `separateStems`,
+`probeMany`, `probeWithClock`, `preparePlaceableFile` and `fs` recorded:
+none reaches the host, the error is `NOT_A_LOCAL_FILE`; the matcher itself
+catches a contact; a local file still reaches every door.
+`tests/relink.test.ts`: a path of 100,000 separators read in under a second
+(the trailing-separator trim in `relativeToProject` was a pattern whose time
+grows with the square of the run, about half a minute or more on such a
+path by the fixer's reading; a loop since `9d51c68`).
+
+**Measured** on the Mac in the suite and on both CI runners (§14). **Only
+read**: whether Windows on the Surface really sends the login hash for a
+share probe (the review did not measure it); a real share on the Surface
+through File Explorer's Network pane; a mapped drive; the real dev app with
+a project naming a share.
+
+## 7. B6 — the media address serves only media
+
+**Found.** The app's internal media address, `forge-media` (registered as a
+privileged scheme with `supportFetchAPI` and `corsEnabled`), served any file
+on the disk named by its `?p=`, with `Access-Control-Allow-Origin: *` and
+`application/octet-stream` for an unknown kind (`src/main/mediaProtocol.ts:64-113`
+at `baa41a0`, `*` at `:75`), so the settings file holding the saved key was
+one request away for any page in the window.
+
+**What closes it** (`7226131`, `c7b3a49`). The rule is `mediaServeRule(target,
+asker, pages)` (`src/shared/mediaServe.ts`); `mediaHandler(pages)`
+(`src/main/mediaProtocol.ts`) applies it, and `registerMediaProtocol(pages)`
+is called in `index.ts` with the same `pages` the window guard uses. In
+order: no `?p=` is 400; a target that is not `isLocalAbsolutePath` is 403
+before any disk call; a target whose kind is not served (`isServedKind`) is
+403; an `Origin` header that is present and not one of `appOrigins(pages)`
+is 403; a referrer that is present (the `Referer` header, else the
+request's own `referrer` when it is an address) whose origin is not one of
+them is 403; otherwise served, naming the asker's `Origin` back (none when
+it sent none). `appOrigins` gives `file://` and `null` for the built
+pages and the dev server's origin only when `pages` holds it (not
+packaged). The served kinds are `SERVED_EXT`, built in `src/shared/media.ts`
+from `ALL_EXTENSIONS` (the video, sound and picture kinds the app imports),
+`FONT_EXT` (`ttf`, `otf`, `ttc`, `woff`, `woff2`), `svg` and `cube`: never
+`.json`, `.txt` or `.html`. Then the handler: `lstat` the named file; only
+when it is itself a symbolic link is its real path's kind read again (a
+picture's name that is a link to the settings file is 403; a plain file is
+served on its own name, so a drive where `realpath` fails still plays,
+`c7b3a49`); anything that is not a file (a folder, a pipe, a device) is
+404. **Every served answer** (200 or 206) carries
+`Cross-Origin-Resource-Policy: cross-origin`, `Content-Security-Policy`
+`SERVED_DOCUMENT_POLICY` =
+`default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; sandbox`,
+`Vary: Origin` and `Accept-Ranges: bytes`; `Access-Control-Allow-Origin`
+only when the rule named an asker, never `*`; a 400, 403 or 404 carries
+none of these. A refused request is a blank or missing picture, video or
+sound, and a refused LUT shows the existing plain LUT failure; nothing new
+is on screen.
+
+Chosen departures from the review's fix: no separate `settings.json`
+basename check and no rule over userData's sub-folders (the kind rule
+covers both, and a belt that cannot fail is no test); fonts stay served
+though nothing fetches a font through the address today; `.cube` looks
+not named `.cube` (the look picker's "All files" filter) still export but
+no longer preview.
+
+**Tests.** `tests/mediaServe.test.ts`: the settings file (both path shapes)
+and every non-media file in the app folder refused; a share, an address
+and a relative path refused; a foreign origin or referrer refused, never
+`*`; the dev origin only while not packaged; every kind the editor shows
+served and named back; membership of every imported kind, every
+`MEDIA_TYPES` key and the literal kinds main writes (`png`, `jpg`, `wav`,
+`webm`, `mp4`, `mov`, `webp`, `svg`, `cube`). `tests/mediaProtocolServe.test.ts`,
+the real handler with recording `fs` spies: a made-up `settings.json` with
+a made-up key is 403 and never opened; a picture that is a link to it is 403
+(skipped on win32); a foreign page gets nothing and no page gets `*`, the
+200 answers carry `Vary: Origin`; an `.svg` carries the sandbox policy; no
+share or address looked up; media whole (200) and by range (206) as before;
+a look served with its text; a missing file and a folder named `dir.png`
+404; a plain file still plays when its real path cannot be found; the app
+registers `forge-media` through `registerMediaProtocol(pages)`, once.
+
+**Measured, and the correction.** The session's probe ran the REAL handler
+and the real guards, on the Mac, on Electron 44.3.0 and 44.12.1, from a
+page of its own in the two shapes, with files it made in a temp folder (a
+PNG, an MP4, a WAV, a `.cube`, a made-up `settings.json`):
+- a plain picture loads; a picture asked for with `crossOrigin
+  'anonymous'` loads and a canvas reads it back (so the GPU grade can use
+  it), also after the same address was first loaded plain; a video with
+  `crossOrigin 'anonymous'` loads and reads back; a plain video and sound
+  load; `fetch()` of the `.cube` is 200 with its text; `fetch()` of a PNG
+  gives a bitmap;
+- the made-up `settings.json`: `fetch()` 403, and as a picture it fails;
+- a `crossOrigin` picture carries `Origin: file://` from the `file:` page
+  (never `null`) and the page's own `http://localhost:<port>` from the
+  development shape, and the answer names it back; **no request carried a
+  `Referer`**; Electron's `request.referrer` was `''` from the `file:` page
+  and the page's address from the http page; plain pictures, video and
+  sound (with or without `crossOrigin`) and `fetch()` carried **no
+  `Origin`**, and `fetch()`'s answer was readable with no allow header in
+  it.
+
+So the origin rule binds less than the fix's reports say. It refuses a
+foreign `Origin` or referrer when one is sent; it does not bind `fetch()`,
+which sends neither: a page in the window that sends no referrer would be
+served any file of a served kind. `null` is accepted though the Mac's
+built page never sent it. What the media address rests on, measured: **the
+kind rule** (the settings file refused) **and B1** (no foreign page gets
+into the window: §2). The served-file policy keeps a served file from
+running script if it were ever opened as a page; whether Chromium obeys a
+policy sent through `protocol.handle` on such a document was not measured
+(B1 keeps it from being opened at all). Not run: the editor's own page, a
+packaged build, Windows. To narrow `null` and the referrer after the same
+probe has run on Windows (§11).
+
+## 8. B7 — the hosted key goes only to the address it was saved for
+
+**Found.** The hosted model's key belonged to whatever the Server box said.
+The box saved on every keystroke (`src/renderer/src/components/SettingsPanel.tsx:509`,
+`:523` at `baa41a0`, `onChange` → `setProvider`), each save refreshed the
+status, and the status asked the half-typed address (`h`, `ht`,
+`api.openai.co`) for its models with the key (`authHeaders`,
+`src/main/director.ts:115`); a patch kept the key whatever the address
+became (`:82`); an address typed with no scheme was asked over plain http
+(`withScheme`, `src/shared/director/provider.ts:345`); any address and a key
+counted as set up (`:410`); and a server could send a keyed request on to
+another host.
+
+**What closes it** (`7256977`, `1a8943e`).
+
+- **The rule**: `src/shared/director/keyBinding.ts`. `withAddressScheme`
+  keeps a typed scheme and gives `http` to an address that names this
+  computer (`localhost`, `127.0.0.1`, `::1`, `0.0.0.0`) and `https` to any
+  other; `openaiBase` uses it. `keyOriginOf(address)` is the address's
+  scheme, host and port, `''` for anything that is not an http or https
+  address. `keyRule({ address, apiKey, keyOrigin, askUrl })` sends the key
+  only when there is one, the box's address has the origin it was saved
+  for, that origin is `https:` or `http:` to `THIS_COMPUTER`
+  (`localhost`, `127.0.0.1`, `::1`; not `0.0.0.0`), and, for a request, the
+  URL asked is on that same origin. Its states: `none`, `ready`,
+  `otherAddress`, `notSecure`. A path change keeps the key; a change of
+  host, port or scheme does not.
+- **Who binds it**: `setDirectorSettings` (`src/main/director.ts`), and only
+  on a patch that carries `apiKey`: the key is bound to `keyOriginOf` of the
+  address it lands beside (`''` when the key is cleared); every other patch
+  keeps the old binding, so a new address does not take the key with it,
+  and a `keyOrigin` in the patch is never read. `keyOrigin` never crosses
+  the bridge (`publicConfig` builds the page's copy field by field).
+  `openaiConfigured` now asks `keyRule` too: a non-local address is set up
+  only when its key goes there, so nothing at all is asked of an address
+  whose key does not apply.
+- **Every keyed request**: `askServer(config, url, init, timeoutMs,
+  onTimeout)`, used by `openaiModels` and `completeOpenAi`'s post (the two
+  keyed sites; `authHeaders` is gone). Without a key it is an ordinary
+  fetch. With one, `redirect: 'manual'`; a 301, 302, 303, 307 or 308 (or an
+  opaque redirect) within the key's own origin is followed with the key, up
+  to `MOST_HOPS` = 5 hops; a hop to another address, a 3xx with no readable
+  address, or a sixth hop throws `KEY_NOT_SENT_ON` before anything is sent
+  there (neither the key nor the prompt and pictures go).
+- **The migration** (`director()` in `src/main/store.ts`): a settings file
+  with a key and no `keyOrigin` binds the key once to `keyOriginOf` of the
+  address saved beside it; a `keyOrigin` string already there, `''`
+  included, is kept as it is and never re-bound (`1a8943e`).
+- **The boxes**: `AddressBox` (`SettingsPanel.tsx`), both Server boxes
+  (Ollama and the OpenAI-shaped one): the typing stays in the box and is
+  saved when the box is left, on Enter, or when the panel closes under it
+  (Escape, its X, a press elsewhere), once, and only if it changed.
+- **The row's lines**, copied: `KEY_FOR_ANOTHER_ADDRESS` "Your key was
+  saved for another server address. Enter it again for this one." (a key
+  saved, a non-local address it was not saved for; also a key bound to no
+  address); `KEY_NEEDS_HTTPS` "Your key is sent only to an address that
+  starts with https, or to a server on this computer. Change the address to
+  use it." (the key's own address is plain http and not this computer);
+  `KEY_NOT_SENT_ON` "The server tried to send the request on to another
+  address. Your key goes only to the address it was saved for, so it was
+  not sent." (as the row's reason after a status ask, and from a
+  completion). A cleared box with a key saved says "Add the endpoint and
+  your key in the Director settings" (`hostedKeyReason`, `NO_ENDPOINT`), as
+  before B7. All three are in the census (§14).
+- **The hosted voice key** is not built the same way: it has no box, no
+  channel that changes its address and no status request (§11).
+
+**Tests.** `tests/keyBinding.test.ts`: the rule alone (its own address,
+path changed or not; never to a half-typed or another address; never over
+plain http but to this computer, and there only for that very address;
+never to a URL on another address; bound to nothing with no address; the
+scheme rule; configured only with a key that goes there; the lines in words
+the screen allows, unchanged by `plainError`). `tests/directorMain.test.ts`,
+"the hosted key stays with its address": never sent to `h`, `ht`, `http`,
+`api.example.co`, `http://api.example.com`, `:8443`, `evil.example` or
+`userinfo@evil` and nothing asked of them; the cleared box's line; not
+re-bound by whoever changes the address; plain http across a network kept
+and never sent; never to the server on this computer it was not saved for;
+not followed to another address (302, 307 to http, 308 protocol-relative,
+301 to another port; `redirect === 'manual'` on every keyed request), from
+the completion too; followed within its own address.
+`tests/settingsStore.test.ts`: an old key keeps working bound to its saved
+address; a scheme-less saved address bound and asked over https; a key
+bound to no address stays so after the address changes and a relaunch,
+seeded and through the real save path. `tests/renderer/addressBox.test.ts`:
+nothing saved while typed letter by letter; saved once on leaving, on
+Enter, on the panel closing; nothing when untouched; both Server boxes are
+`AddressBox`. `tests/renderer/settingsPanelRender.test.ts`: the three lines
+rendered unchanged.
+
+**Measured**: nothing of B7 in Electron. A real server's redirect under
+Electron's own fetch was not run (the builder read
+`node_modules/undici` 7.29.1, not Electron's bundled copy); the box's blur
+reaching main before the key's Save was not run.
+
+---
+
+## 9. What changed for the person
+
+- A file or a link dropped anywhere outside the Upload panel, the picture
+  and the timeline does nothing, the pointer saying so (before, it replaced
+  the editor; nothing ever imported there, so nothing was lost).
+- A link from the app opens in the browser only if it is https.
+- A file on a network share named by its `\\server\share` path is refused
+  at import, at relink (a file or a folder), at the look picker and by
+  every tool, with `PLAIN_FILE_NOT_LOCAL`: "This file is on a network share
+  or online, not on this computer. Copy it to this computer, or map the
+  share to a drive letter, then try again." Footage beside a project that is
+  itself kept on a share is no longer found. A mapped drive letter works (a
+  Mac share under `/Volumes` is a local path).
+- A project from someone else: a value of the wrong kind becomes the
+  default; an odd clip id is replaced, the same way every time; a file that
+  is not on this computer shows as missing and keeps its path; a title whose
+  template is not a Library file loses its template and keeps its picture;
+  a caption face or colour that is not one is dropped; a look file on a
+  share is taken off (and the removal is saved at the next save).
+- The media address serves only media kinds (and fonts, `.svg`, `.cube`).
+- The Server boxes in Settings save when left or on Enter, not on every
+  letter. Escape also saves (it closes the panel). An address typed and
+  never left is lost if the app quits while Settings is open. A failed save
+  is not tried again by leaving the box unchanged.
+- A hosted key is tied to the address it was saved beside. Another address
+  keeps the key and does not send it, and the row says so with the three
+  lines of §8; a cleared box says the address is missing. A key saved while
+  the box pointed at a server on this computer (LM Studio at
+  `127.0.0.1:1235`, say) is tied to that server and must be entered once
+  more beside the hosted address. An address typed with no scheme is https
+  unless it names this computer, so a scheme-less address of another
+  computer of the home network with a key now shows a connection failure
+  rather than `KEY_NEEDS_HTTPS`.
+
+**The one loss the session found** (by reading; no agent's report states
+it): before, a model server on ANOTHER computer of the home network,
+reached over plain http, worked if any key at all was typed (a made-up one
+would do). Now it cannot be used: with no key it does not count as set up
+(as before; the row says "Add the endpoint and your key in the Director
+settings"), and with a key the key is never sent over plain http except to
+this computer, so the address is not asked at all and the row says
+`KEY_NEEDS_HTTPS`. Neither of your machines is set up that way (each runs
+its own server on its own address). Whether a server with no key on a
+private home-network address should count as set up is your choice; the
+session did not build it.
+
+---
+
+## 10. Belts that cannot fail alone, and what is proved on one system only
+
+- **The IPC's `keyOrigin` drop** (`'director:setSettings'` copies only
+  `baseUrl`, `model` and `apiKey`): `setDirectorSettings` already ignores a
+  `keyOrigin` in the patch, so the drop cannot fail a test on its own. It is
+  not a proved guard; `setDirectorSettings` is.
+- **The media address's two locks lean on each other.** The origin and
+  referrer rule (§7) binds only a request that sends an `Origin` or a
+  referrer; `fetch()` sends neither, and `null` is still accepted. That is
+  acceptable only because B1 keeps every foreign document out of the
+  window and every served answer carries the sandbox policy. A change to
+  either side changes the other's worth.
+- **The link check** (a media name that is a link to another file) is
+  proved on the Mac only: its test is skipped on win32, where making a
+  symbolic link needs a privilege.
+- **Proved on the Mac only by measurement**: everything in the probe
+  (§2, §3, §7). Windows has only CI's unit and integration tests.
+- **Removed because they could not fail**: two `ipc.ts` belts behind the
+  loader (a filter on the search folders, a guard on depth-layer reads; the
+  piece 2 builder's mutations showed each survived), a 32,767-character cap
+  in `isLocalAbsolutePath` (its mutation survived), and a second redirect
+  check in `askServer` (each of the two covered for the other). `runProbe`
+  has no belt of its own: project paths never reach it, and a share's file
+  is refused before it, in `probeImports`.
+
+## 11. What is left
+
+**Before the tag, now done**: the newest Electron 44.x and sharp (§12).
+
+**Your choices** (none built, none decided):
+- A model server with no key on another computer of the home network (§9).
+- The share rule. Refusing a `\\` path everywhere was the agents' choice
+  between two; the other (remember shares the person picked in this
+  session and let those through) weakens the export's guard. The tester
+  guide should say "map a drive letter".
+- Whether the look picker keeps its "All files" filter (a look not named
+  `.cube` exports but no longer previews).
+- Whether Escape in a Server box should cancel rather than save.
+- Whether scrubbed copies of real saved projects should be committed for a
+  load-unchanged test over every saved project (declined in the fix: the
+  repo is public).
+
+**After the beta** (the review's list, brought up to date by the whole
+review's fixer; none was made worse):
+- `assets:fontData` reads any path: now the bridge's only file-read
+  primitive, reachable only with a page foothold, which B1 closed.
+- `project:save` and `render:start` write any path.
+- One sender check on every channel (only the main frame has a preload
+  today).
+- Electron fuses and signing (with R8).
+- Keys at rest in `safeStorage`; its migration must carry `keyOrigin`.
+- The hosted voice key: `redirect: 'error'` and an address binding, before
+  the first-run setup screen gives it a box (today it also goes over plain
+  http to an http address written by hand into the settings file).
+- `director:complete`'s pictures only from known project paths (part of
+  the review's B7 fix, not built).
+- The caption file's word text: line breaks and control characters.
+- A protocol whitelist on every input, and a local HLS or ffconcat playlist
+  found beside a stranger's project, which can still list http or share
+  entries (the path rule cannot see inside a file).
+- yt-dlp pinned to a version and hash.
+- A CSP and `sandbox: true` for `graphics.html` (dormant today).
+- CI permissions, SHA256SUMS and attestations with each release.
+- The installer's folder rule and the uninstaller on a junction, measured
+  on the Surface.
+- The download mark line held to the job's folder.
+- `.DS_Store` in the assets filter.
+- A `project.id` that matches one of your projects' autosave names
+  overwrites that autosave (data loss, not a hole).
+- The loader's choice lists typed against their unions, and the rich
+  fixture holding every template, depth, moment kind and voice.
+- A Windows junction case for the media link check.
+- Narrowing the `null` origin and the `file:` referrer once the probe has
+  run on Windows (the Mac's built page sent `file://`, never `null`, and
+  no referrer).
+- A length cap in `isLocalAbsolutePath`.
+- `KEY_NOT_SENT_ON`'s words are not exact for a loop of more than 5 hops
+  within the address or for a 3xx with no address; a 303 within the
+  address re-sends the POST instead of becoming a GET.
+- The Ollama box asks a single-label address (no key involved).
+
+Folded into the fixes from the review's after-the-beta list: the web
+permission handler and the packaged gate on the development address (§2),
+the sandbox policy on served files (§7).
+
+**Accepted, unchanged**: the bundled ffmpeg and ffprobe are old builds (the
+Windows one master of 2018-12-17) missing upstream decoder fixes, the
+largest third-party exposure left, because replacing them breaks the
+measured 2018 filter floor; plain-text keys in `settings.json` for the beta;
+`FORGE_PYTHON` and `FORGE_YTDLP` honoured in a packaged app; `taskkill`
+started by bare name; yt-dlp's generic extractor may GET a LAN or local
+address embedded in a pasted page; the unsigned installers; paths in
+main-to-page events. Also recorded as accepted by the fixes: a stranger's
+project naming a LOCAL file (`~/Pictures/x.jpg`) still shows it in the
+preview and puts it in the export (the person sees it first); a caption
+face that fails `isFontFamily` is dropped without a word; a `relativeTo`
+whose first part looks like `X:` or `name:/` (a Finder folder `Day1/` is
+`Day1:` on disk) is dropped, losing only the carry-across relink of that
+file; `/x` on Windows is the current drive's root, a share only if the app
+were started from a share folder; an offline file pressed into a tool shows
+main's plain sentence, not the missing-file card; the extension rule cannot
+see a hard link or a renamed copy (a page cannot make one).
+
+**Refuted by the ranking** (claims a reader made that the ranking did not
+take): the graphics window's missing explicit sandbox (Electron 20 and
+later sandbox by default); a separate "base URL keeps the key" item
+(merged into B7); a stranger's `.mp4` that is an HLS playlist reaching the
+network on import (a local file inherits the file protocol's whitelist;
+read, not run); "`shell:open` plus `project:save`" as its own high item
+(needs B1's foothold; B2 removed `shell:open`); B4 as high (no code runs);
+a model answer reaching the ffmpeg injection; signature-checking yt-dlp
+before the beta.
+
+**Not run for real by anyone**: a file dropped from Finder or Explorer on
+each part of the window; a voice-over recorded under the permission rule;
+a packaged build started with the development address set; a real server
+that redirects a keyed request; anything of this on Windows beyond CI.
+The whole review's fixer left a ten-step list for you to try (in the
+workflow's report, kept outside the repo; the next record's try list);
+its step 8 (write down the `Origin` and `Referer` of a request in the
+packaged app) is measured for the Mac (§7) and still stands for the
+Surface, and its step 3's DevTools part was measured by the probe on the
+Mac (DevTools opens), the editor's reload inside the real dev app not.
+
+---
+
+## 12. The two updates (`cbf64db`, 2026-12-03)
+
+| package | before | after | the advisories wanted |
+|---|---|---|---|
+| `electron` | 44.3.0 (Chrome 152.0.7977.78) | **44.12.1** (Chrome 152.0.7977.169), the newest 44.x that day | 44.9.1 or later |
+| `sharp` | 0.35.4 | **0.35.6**, the newest 0.35.x | 0.35.5 or later |
+
+The two packages in what ships that the session's `npm audit` of
+2026-12-01 named (BETA.md item (9)). Exact versions, as before.
+`package.json` and `package-lock.json` only; the lock file's other changes
+are sharp's own: its platform packages (`@img/sharp-*` to 0.35.6,
+`@img/sharp-libvips-*` 1.3.3 to 1.3.5) and its `semver` 7.8.5 to 7.8.6. The
+review's ranking had "before tagging, the newest 44.x patch" and said 44
+leaves support around mid-December (its reading, not checked offline).
+
+**What the session read**: `npm install` at the exact versions, then `node
+node_modules/electron/install.js`, because **npm dropped Electron's own
+binary again without a word** (CLAUDE.md's "A fresh Windows checkout"; it
+happened on the Mac this time); `node_modules/electron/dist/version` then
+read 44.12.1. On the updated packages: `npm run typecheck` exit 0; the full
+suite exit 0, Test Files 457 passed | 6 skipped (463), Tests 7486 passed |
+67 skipped (7553), the same totals as at `9d51c68`; `npm run build` exit 0.
+The probe (§14) gave the same answers on 44.12.1 as on 44.3.0. The harness
+page checks were not run again (that page runs in the Browser pane, not in
+Electron). After pulling it: if `node_modules/electron/dist` is empty, run
+`node node_modules/electron/install.js`.
+
+---
+
+## 13. Rules for new code
+
+1. **A path from a project or from the page** that main will look at,
+   probe, show or hand to ffmpeg or the AI helper: `isLocalAbsolutePath`
+   (`src/shared/localPath.ts`), refused with `NOT_A_LOCAL_FILE`; in the
+   export plan, `localInput`; a new project field naming a file, in
+   `sanitizeProject`'s `markUnreachable` or its own check.
+2. **A number or a word written into an ffmpeg filter or the caption
+   file**: a number through `filterNumber` (and its field in
+   `sanitizeProject`'s shape); a path through `escapeFilterPath` after
+   `localInput`; a face or colour through `isFontFamily` /
+   `isCaptionColour`; never a project's text pasted as it stands.
+3. **An id that becomes a file name**: `isClipKey`, then a `titleFile`-shaped
+   check (the shape, the target's folder is the cache folder, a hash past a
+   length); never `join(dir, id)` alone.
+4. **A new kind of file the page must show**: its extension in one of the
+   lists `SERVED_EXT` is built from (`src/shared/media.ts`), and a literal
+   member in `tests/mediaServe.test.ts`; never `.json`, `.txt` or `.html`.
+5. **A new link**: an https link in the page, opened by the window-open
+   handler (`linkToOpen`); never a new `shell.openExternal` in main (the
+   test allows the guard and the Help menu's fixed address only).
+6. **A new read of the development address**: `devRendererUrl(app.isPackaged,
+   process.env.ELECTRON_RENDERER_URL)`; the test checks every mention.
+7. **A new window or page**: it is guarded by `web-contents-created`
+   without asking; add its page to `appPages` (which is also who the media
+   address answers), give it no preload unless it needs one, and never a
+   second `setWindowOpenHandler`. A new drop area cancels its own
+   `dragover` and `drop` (the document guard leaves a cancelled event
+   alone).
+8. **A new web permission**: `permissionAllowed` and
+   `permissionCheckAllowed` in `src/shared/windowGuard.ts`, from the editor's
+   page only.
+9. **A new keyed request**: through `askServer` and `keyRule`; a key saved
+   anywhere (the first-run setup screen included) goes through
+   `setDirectorSettings` with its address, or the address first.
+10. **A new on-screen failure**: a sentence in `src/shared/errorText.ts`
+    (or beside its rule, as `keyBinding.ts`'s three), reached through
+    `plainError` / `caughtError`, with a census state; no path, address,
+    key, "origin", "scheme", "UNC", "CORS" or "redirect" on screen.
+
+---
+
+## 14. What was read for the whole, and CI
+
+**By the session, at `9d51c68`, on the development Mac**: `npm run
+typecheck` exit 0; the full suite (written to a file, the exit code read)
+exit 0, Test Files 457 passed | 6 skipped (463), Tests 7486 passed | 67
+skipped (7553): 15 new test files and 141 new tests since `baa41a0`; `npm
+run build` exit 0. On the **harness page** in the Browser pane (the
+harness's stand-in bridge, not the app; there the media address is a
+stand-in, so B6's real answers cannot be read on it): `__forgeCensus()`
+1274 checked, 13 skipped, missing [] (the three new rows are the Settings
+row's three key lines, states `director-key-elsewhere`,
+`director-key-plain-http`, `director-key-not-sent-on`);
+`__forgeOverlapCheck()` on a fresh page per size: 110 states, 0 of each
+fault, at 1100×680, 1440×900 and 1920×1080; `__forgeBestClipsCheck()` ok,
+45 cases; `__forgeTileFileCheck()` ok, 77 checked, 19 steps;
+`__forgeLookCheck()` 15 of 15; `__forgeCaptionLooksCheck()` ok;
+`__forgeFoldoutCheck()` ok, 8 cases. The Settings panel is not one of the
+overlap check's states, so how the three key lines wrap at the smallest
+window was not measured.
+
+**The probe** is the session's own, because no agent could start Electron
+in its sandbox and the whole preview loads through the changed media
+address: a one-off script kept outside the repo's tracked files
+(`tests/output/_session-keep/security-fixes/probe/`: `probe.cjs`, and
+`guards.cjs`, which is `src/main/mediaProtocol.ts`, `src/main/windowGuard.ts`
+and `src/shared/windowGuard.ts` bundled by esbuild as they stood at
+`9d51c68`), run in your Terminal panel on the development Mac. It registers
+the `forge-media` scheme with the app's privileges, puts the real handler
+and the real guards on a hidden window, and loads a page of its own (not
+the editor) in two shapes, the built app's (a `file:` page) and the
+development app's (an `http://localhost` page); userData was a temp
+folder. Run on Electron 44.3.0 and again on 44.12.1, with the same results.
+Its findings are in §2, §3 and §7. It is not the app, not Windows, not a
+packaged build, not a dropped file, not a recording.
+
+**By reading**: the session read the new files whole
+(`src/shared/mediaServe.ts`, `src/main/mediaProtocol.ts`,
+`src/shared/windowGuard.ts`, `src/main/windowGuard.ts`,
+`src/shared/director/keyBinding.ts`, `src/shared/localPath.ts`) and the diffs
+of `src/main/index.ts`, `src/main/ipc.ts`, `src/main/titles.ts`,
+`src/main/reframe/analyse.ts` and `src/shared/director/provider.ts`, looking
+for a request of the app's own that the new rules would refuse, and found
+none: a moment's frame request holds only numbers and yes-or-no values
+besides its path; every title file is named by a clip id or `<clip
+id>-export`; a title template resolves inside the library root.
+
+**CI** (read from `api.github.com`, annotations and jobs only): at
+`9d51c68`, run 47179136192, `macos-15` (job 144513170208) success and
+`windows-latest` (job 144513169652) **failed**, in two tests of
+`tests/windowGuardMain.test.ts` and nowhere else ("hands the system a link
+in only two places" and "has no window-open handler but the guard's"). The
+fault was in the tests: both built a file's name with `join`, which on
+Windows writes `src\main\windowGuard.ts`, and compared it with
+`src/main/windowGuard.ts`. The session fixed the tests in `17d677c`
+(`repoName()` writes forward slashes; that test file only, on main after
+this record's base) and proved the fix on the Mac by feeding the two checks
+Windows-shaped names: with it they pass, without it they fail with the
+Windows runner's two messages. `17d677c` was pushed with `cbf64db` and is
+the head CI ran: run 47182165265, **green on both runners** (`macos-15` job
+144524115689, `windows-latest` job 144524116223). So the security fixes,
+the two updates and the test fix have a green run on both systems at
+`17d677c`; `9d51c68` itself stays red on Windows for the reason above. The
+annotations cannot tell a skipped test from a passed one, so
+`filterInjection.int`'s control case on the 2018 ffmpeg is known only to
+have not failed there.

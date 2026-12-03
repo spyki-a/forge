@@ -202,7 +202,17 @@ frame from 0.5 s in, because the first frame of a clip is very often black.
 Each tile has its kind in the top-left corner and, for video and sound, its
 length in the top right. Files dropped from the desktop anywhere on the panel
 are imported ("Drop to upload"); a dropped folder becomes a folder of the
-panel (below).
+panel (below). The panel, the picture and the timeline are the only three
+places that take a dropped file: a file or a link let go anywhere else in
+the window does nothing, and the pointer shows it will not drop
+(`src/renderer/src/dropGuard.ts`; words dragged into a box you can type in
+still go in). A file on a network share named by its `\\server\share`
+path, picked or dropped, is not imported: a toast gives its name and
+"This file is on a network share or online, not on this computer. Copy it
+to this computer, or map the share to a drive letter, then try again."
+(`PLAIN_FILE_NOT_LOCAL`). Copy it here, or map the share to a drive letter
+and import from that (a Mac share under `/Volumes` is a local path and
+imports).
 
 **Drag a tile onto the timeline** to say which track and when; double-click to
 append it to the first track of the right kind. Drag one onto the **picture**
@@ -226,7 +236,13 @@ Settings, downloads, the press is greyed with no X, its tooltip "Another
 speech model is downloading. Stop it first, or wait for it to finish".
 
 When files have gone missing, a red bar above the grid says how many, with one
-**Relink…** for all of them. A missing file's tile says Offline.
+**Relink…** for all of them. A missing file's tile says Offline. A file or a
+folder picked on a network share by its `\\` path is refused with the
+same sentence and nothing is relinked: relink to a copy on this computer or
+to the share's drive letter. A project kept on a share does not find the
+footage beside it there (open it from a drive letter instead), and a file
+that a project from someone else names on a share or by an address shows as
+missing, its path kept, and is never looked for (`docs/SECURITY.md` §6).
 
 **AVIF and HEIC** are converted to a PNG in the app's own cache on import (the
 bundled ffmpeg cannot read either), and the pool shows the file under its own
@@ -1392,7 +1408,10 @@ ceremony, cool an orange tungsten reception), then **Bright**, **Contrast**,
 **Saturate**, then **Looks**: seven one-click grades (Warm Film, Golden Hour,
 Teal & Orange, Cool Cine, Faded, Bleach Bypass, Noir) with an **Intensity**
 slider once one is on. `or load your own .cube…` takes a LUT from any grading
-tool. **Reset** appears once anything is changed. The tone curve is not here:
+tool on this computer; one picked on a network share is refused with the
+share sentence (above, under Upload): copy it here first. A LUT whose name
+does not end `.cube` (the picker's "All files") still exports but does not
+show in the preview. **Reset** appears once anything is changed. The tone curve is not here:
 it is the Curve tray's Curves tab, under Colour, and there is no link to it
 from this section yet.
 
@@ -2015,6 +2034,36 @@ machine, **Hosted** otherwise). Each has its **Server** and **Model**; the
 OpenAI-shaped one has a **Key** that is write-only — **Save** sends it, **Clear**
 forgets it, and the field only ever says it is saved. **Check again** asks the
 servers afresh, and a line under each says why it is not ready when it is not.
+
+The two **Server** boxes save what you typed when you leave the box, press
+Enter, or close the panel (Escape, its X or a press elsewhere, so Escape
+saves too), not on every letter; nothing is asked of an address while you
+are still typing it (`AddressBox`). An address typed and never left is lost
+if the app quits with the panel open. An OpenAI-shaped address with no
+`http://` or `https://` is https unless it names this computer
+(`localhost`, `127.0.0.1`), which stays http for LM Studio. A saved key
+belongs to the address it was saved beside (`docs/SECURITY.md` §8): it is
+kept when the address changes and sent only to that address, and the
+line under the row says which case it is, word for word:
+- "Your key was saved for another server address. Enter it again for this
+  one." when the box holds another address than the key's (put the old one
+  back and the key works again with nothing re-entered);
+- "Your key is sent only to an address that starts with https, or to a
+  server on this computer. Change the address to use it." when the key's
+  address is plain http to another computer;
+- "The server tried to send the request on to another address. Your key
+  goes only to the address it was saved for, so it was not sent." when the
+  server answered by pointing elsewhere (also as the toast of a Direct or
+  an Analyse that asked it);
+- "Add the endpoint and your key in the Director settings" when the box is
+  empty or there is no key.
+A server on another computer of your home network over plain http cannot
+be used with a key (the second line) and is not set up without one.
+
+An https address in one of the panel's sentences (the AI helper row's
+Visual C++ line, say) is a link that opens in your browser; anywhere in the
+app a link opens there only when it starts with https, and the editor stays
+as it is. Help → Report an Issue opens the issues page in the browser.
 
 **AI helper (Python)** — the one place it is installed (`HelperSection`; the
 reading is `shared/sidecar/row.ts`, the same one the gear's dot shows). Every

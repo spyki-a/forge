@@ -107,6 +107,14 @@ the audio kept playing. The elements now fall back to a plain load if the CORS
 one ever fails: a preview that cannot show a grade is a small problem, a black
 preview is not.
 
+Changed 2026-12-03 (docs/SECURITY.md §7): the media address no longer answers
+`Access-Control-Allow-Origin: *`; it names back the asking page's `Origin`
+when that is one of the app's pages (`file://` or `null` for the built pages,
+the dev server's origin when not packaged) and sends no allow header when no
+`Origin` came; it serves only media kinds, fonts, `.svg` and `.cube`. A
+`crossOrigin` picture from a `file:` page still loads and reads back into a
+canvas, measured in Electron (§65).
+
 ---
 
 ## 3. Mattes — text as a window
@@ -11842,3 +11850,70 @@ they passed in the suite on the development Mac):
   on every route: libass events, bake layers, the preview's clip at every
   frame and Smart placement's thirds; only the caption track counts; with
   no overlap every route is unchanged.
+
+## 65. The media address's requests, and a project's value in a filter: what the security fixes measured (2026-12-03)
+
+For `docs/SECURITY.md` §7 and §4 (B6 at `7226131`, `c7b3a49`; B3 at
+`0b86823`, `df32ea7`).
+
+**The media address in real Electron**, read by the session with a probe of
+its own on the development Mac (not the app): a one-off script kept outside
+the repo (`tests/output/_session-keep/security-fixes/probe/`) registers
+`forge-media` with the app's privileges, puts the real handler
+(`src/main/mediaProtocol.ts`) and the real window guards, bundled by esbuild
+as they stood at `9d51c68`, on a hidden window, and loads a page of its own
+(not the editor) in the built app's shape (a `file:` page) and the
+development app's (an `http://localhost` page). Every file it asked for it
+made in a temp folder: a PNG, an MP4, a WAV, a `.cube` and a made-up
+`settings.json`. Run on **Electron 44.3.0** (Chrome 152.0.7977.78) and again
+on **44.12.1** (Chrome 152.0.7977.169); the results were the same on both,
+and in both shapes except where said.
+- **What loads**: a plain picture; a picture with `crossOrigin
+  'anonymous'`, which a canvas reads back (what the GPU grade needs, §2),
+  also when the same address was first loaded plain; a video with
+  `crossOrigin 'anonymous'`, read back; a plain video and a plain sound.
+  `fetch()` of the `.cube`: 200 and its text. `fetch()` of the PNG: a
+  bitmap.
+- **What is refused**: the made-up `settings.json`, 403 to `fetch()`, and
+  as a picture it fails to load.
+- **What the requests carry**: a `crossOrigin` picture carries an `Origin`
+  header, `file://` from the `file:` page (never `null`) and the page's own
+  `http://localhost:<port>` from the development shape; the answer names it
+  back. **No request carried a `Referer` header.** Electron's
+  `request.referrer` was `''` from the `file:` page and the page's address
+  from the http page. Plain pictures, video and sound (with or without
+  `crossOrigin`) and `fetch()` carried **no `Origin`**, and `fetch()`'s answer
+  was readable with no allow header in it.
+- **So**: the origin and referrer rule binds a request that names where it
+  comes from; `fetch()` names nothing, so it binds no `fetch()`. What held
+  the settings file back was the kind rule.
+- **Not run**: the editor's own page, a packaged build, Windows, a real file
+  dropped from Finder.
+
+**A project's value in a filter**, `tests/integration/filterInjection.int.test.ts`,
+three cases on a 2 s, 160×90 blue clip with a 440 Hz tone made by the bundled
+ffmpeg. The hostile project's clip turn is
+`0,metadata=mode=add:key=x:value=1,metadata=mode=print:file=<startup>,rotate=0`
+and its sample rate `48000,ametadata=mode=print:file=<shell>`, the two files
+named inside the test's own temp folder (a `.bat` and a `zshrc` stand-in).
+- **The control**: the same two filters written straight into a command for
+  the bundled ffmpeg (`-vf metadata=…`, `-af ametadata=…`, `-f null`) DO
+  write both files. It exists so that "never written" below can fail: without
+  it, the two files' absence could hold only because a build cannot write
+  them (the review ran the injection on the Mac's build only). A critic of
+  piece 2 found the oracle unproved and measured on the Mac that with the
+  plan's two belts reverted and the loader bypassed, both files appeared.
+- **Opened as a file**: written to disk, read back through
+  `deserializeProject`, then the real export (`startRender`): no `metadata=`
+  in the arguments, an output over 1000 bytes with an audio and a video
+  stream, and neither file written.
+- **Handed to the export without the loader** (as a page could hand
+  `render:start` a project): the same, by the plan's own lock
+  (`filterNumber`), and `aresample=48000` in the arguments.
+- **Where it ran**: the development Mac's bundled ffmpeg, in the session's
+  full suite at `9d51c68` (exit 0). CI: green on both runners at `17d677c`
+  (run 47182165265); at `9d51c68` the Windows job failed only in two tests of
+  another file. CI's annotations cannot tell a skipped test from a passed
+  one, so the control case on the 2018 Windows build is known only to have
+  not failed there.
+

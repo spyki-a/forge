@@ -34345,6 +34345,11 @@ entry names its items.
   JavaScript there could read `settings.json` and the keys. Such a window
   must use its own in-memory partition (`session.fromPartition`), with no
   preload and `sandbox: true`.
+  Changed 2026-12-03 (docs/SECURITY.md §7): `forge-media` serves only a file
+  on this computer whose kind the editor shows (never `settings.json`), with
+  no `*`, naming back only the app's own pages; a page that sends no
+  `Origin` (a `fetch()`) is still answered, so the separate partition stays
+  the rule for such a window.
 - **Brave Search** (the first draft's search card and step 6's key). Kept
   as measured on 2026-10-05: $5 per 1,000 requests after $5 of free credit
   a month, with a card on file. Its Terms (1 Sep 2026) forbid storing
