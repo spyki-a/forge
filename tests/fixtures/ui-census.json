@@ -12613,5 +12613,15 @@
     "line": 36,
     "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
     "note": "Security review B7 (KEY_NEEDS_HTTPS): the key was saved for a plain http address that is not this computer, so it is kept and never sent; the reason line under the Key field, so the state adds exactly 1."
+  },
+  {
+    "label": "The server tried to send the request on to another address. Your key goes only to the address it was saved for, so it was not sent.",
+    "match": "text",
+    "home": "settings",
+    "needs": "director-key-not-sent-on",
+    "file": "src/shared/director/keyBinding.ts",
+    "line": 39,
+    "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
+    "note": "Security review B7 (KEY_NOT_SENT_ON): a keyed request the server sent on to another address is not followed; main's status gives the error as the reason under the Key field (plainError keeps it as written), so the state adds exactly 1. Also a completion's toast."
   }
 ]

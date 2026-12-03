@@ -3,7 +3,7 @@ import { PLAIN_HELPER_NO_START, PLAIN_KEY_REFUSED } from '@shared/errorText'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PublicDirectorConfig } from '@shared/director/provider'
-import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS } from '@shared/director/keyBinding'
+import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import { SettingsPanel, dotClass } from '../../src/renderer/src/components/SettingsPanel'
 
 /*
@@ -117,7 +117,7 @@ describe('the panel, rendered', () => {
 
   /* Security review B7: a key kept for another address, or for plain http elsewhere, says so in plain words, and never shows the key. */
   it('says plainly when the saved key must be entered again, or needs an https address', () => {
-    for (const reason of [KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS]) {
+    for (const reason of [KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON]) {
       fake.state.directorConfig = smuggled(true)
       fake.state.directorStatus = [{ id: 'openai', label: 'Hosted API', kind: 'hosted', ready: false, reason }]
       const html = render()

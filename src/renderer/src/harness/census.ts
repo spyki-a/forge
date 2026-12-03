@@ -1,6 +1,6 @@
 import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
 import { plainError } from '@shared/errorText'
-import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS } from '@shared/director/keyBinding'
+import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { defaultMask } from '@shared/render/mask'
 import { DRAG_MIME } from '@shared/dragPayload'
@@ -3629,6 +3629,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         c.openai.hasKey = true
       },
       openaiReason: KEY_NEEDS_HTTPS
+    }),
+  /* a keyed check the server tried to send on to another address: not followed, and the reason says so */
+  'director-key-not-sent-on': async () =>
+    settingsPanel({
+      config: (c) => {
+        c.openai.baseUrl = 'https://census.invalid/v1'
+        c.openai.hasKey = true
+      },
+      openaiReason: KEY_NOT_SENT_ON
     }),
   'music-clip': async () => {
     // A song and no photos: "Upload some photos" only shows without them.

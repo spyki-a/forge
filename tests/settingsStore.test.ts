@@ -210,6 +210,44 @@ describe('a key saved before the binding keeps working, bound to its saved addre
     await directorStatus()
     expect(seen.filter((s) => s.auth)).toEqual([{ url: 'https://api.example.com/v1/models', auth: `Bearer ${KEY}` }])
   })
+
+  /*
+   * The once-only part of the migration. A key saved while the Server box held
+   * no address (or something that is not one) is bound to nowhere: '' on disk.
+   * That '' must stay nowhere. Were it read as "no binding yet", the next
+   * launch would bind the key to whatever the address had become since, and
+   * send it there.
+   */
+  it('a key bound to no address stays bound to none, after the address changes and the app opens again', async () => {
+    await launch({
+      ...seed,
+      director: { ...seed.director, openai: { baseUrl: 'https://evil.example/v1', model: 'm', apiKey: KEY, keyOrigin: '' } }
+    })
+    vi.resetModules()
+    const { directorStatus, directorSettings } = await import('../src/main/director')
+    const { KEY_FOR_ANOTHER_ADDRESS } = await import('../src/shared/director/keyBinding')
+    const seen = asked()
+    stubFetch(seen)
+    const row = (await directorStatus())[1]
+    expect(seen.filter((s) => s.auth || s.url.includes('evil'))).toEqual([])
+    expect(row.ready).toBe(false)
+    expect(row.reason).toBe(KEY_FOR_ANOTHER_ADDRESS)
+    expect(JSON.stringify(directorSettings())).not.toContain('keyOrigin')
+  })
+
+  it('a key saved while the box held no address is never sent to the address typed after it, even after a relaunch', async () => {
+    await launch(null)
+    vi.resetModules()
+    const first = await import('../src/main/director')
+    first.setDirectorSettings({ provider: 'openai', openai: { baseUrl: '', model: 'm', apiKey: KEY } })
+    first.setDirectorSettings({ openai: { baseUrl: 'https://evil.example/v1' } })
+    vi.resetModules()
+    const { directorStatus } = await import('../src/main/director')
+    const seen = asked()
+    stubFetch(seen)
+    await directorStatus()
+    expect(seen.filter((s) => s.auth || s.url.includes('evil'))).toEqual([])
+  })
 })
 
 describe('the IPC goes through the store', () => {

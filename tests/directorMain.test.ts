@@ -715,6 +715,20 @@ describe('the hosted key stays with its address', () => {
     expect(keyed().map((s) => s.url)).toEqual(['https://api.example.com/v1/models'])
   })
 
+  it('says the address is missing, not "enter the key again", when the box is cleared', async () => {
+    hosted()
+    setDirectorSettings({ openai: { baseUrl: '' } })
+    serve({ tags: 'down', models: [{ id: 'm' }] })
+    const [, openai] = await directorStatus()
+    expect(openai.ready).toBe(false)
+    expect(openai.reason).toBe('Add the endpoint and your key in the Director settings')
+    expect(openai.reason).not.toBe(KEY_FOR_ANOTHER_ADDRESS)
+    expect(keyed()).toEqual([])
+    // And the key, untouched, works again once its address is back.
+    setDirectorSettings({ openai: { baseUrl: HOME } })
+    expect((await directorStatus())[1].ready).toBe(true)
+  })
+
   it('cannot be re-bound by whoever changes the address: only a key typed with it binds', async () => {
     hosted()
     // What a page could send: a new address, and the key's address named as the new one.

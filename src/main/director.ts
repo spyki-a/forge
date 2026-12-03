@@ -270,13 +270,18 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
   }
 }
 
+/** The row's line when the hosted address or key is missing (as it was before B7). */
+const NO_ENDPOINT = 'Add the endpoint and your key in the Director settings'
+
 /**
  * Why a hosted address cannot be asked: no key, a key saved for another
  * address (enter it again for this one), or plain http across a network.
  */
 function hostedKeyReason(config: OpenAiConfig): string {
+  // No address at all: say so, not "enter the key again" (the key is fine; the address is missing).
+  if (config.baseUrl.trim() === '') return NO_ENDPOINT
   const { state } = keyRule({ address: config.baseUrl, apiKey: config.apiKey, keyOrigin: config.keyOrigin })
-  return keyStateLine(state) ?? 'Add the endpoint and your key in the Director settings'
+  return keyStateLine(state) ?? NO_ENDPOINT
 }
 
 async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
