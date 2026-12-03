@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { cleanMessage, formatLine, LOG_LINE_MAX } from '../src/shared/logText'
+import { fitLog, isEmailShape, REPORT_EMAIL_MAX, REPORT_LOG_LINES, REPORT_MAX_BYTES, REPORT_MESSAGE_MAX, reportBody, reportBytes } from '../src/shared/report'
 
 /*
  * The report receiver (cloud/report/functions/api/report.js): the Cloudflare
@@ -105,11 +107,35 @@ describe('the receiver', () => {
     expect((kept.message as string).length).toBe(4000)
     expect(kept.email).toBe('')
     expect(kept.log).toHaveLength(200)
-    expect(kept.log.every((line) => typeof line === 'string' && line.length <= 2000)).toBe(true)
+    expect(kept.log.every((line) => typeof line === 'string' && line.length <= 2100)).toBe(true)
     // The newest lines are the ones kept.
     expect(kept.log.at(-1)!.startsWith('249 ')).toBe(true)
     expect(kept.log[0].startsWith('50 ')).toBe(true)
-    expect(kept.log.at(-1)!.length).toBe(2000)
+    expect(kept.log.at(-1)!.length).toBe(2100)
+  })
+
+  // The app's own report at its limits, built as the app builds it: lines written by the log at LOG_LINE_MAX (plus the
+  // line's prefix), fitted by fitLog, the longest message and a valid 200-character email. What was shown is what is
+  // kept: a cap of 2,000 on a line cut every one of these (the prefix pushes each to 2,038).
+  it("keeps the app's own report at its limits field for field", async () => {
+    const at = new Date('2026-12-03T09:00:00.000Z')
+    const written = Array.from({ length: REPORT_LOG_LINES }, (_, i) =>
+      formatLine(at, 'error', 'helper', cleanMessage(`${i} ${'x'.repeat(5000)}`, { home: '', secrets: [] }))
+    )
+    expect(written.every((line) => line.length > LOG_LINE_MAX)).toBe(true)
+    const version = '0.1.0-beta.1'
+    const system = 'macOS 15.5, Apple silicon'
+    const fitted = fitLog(written, version, system)
+    expect(fitted.lines.length).toBeGreaterThan(0)
+    const email = `${'a'.repeat(REPORT_EMAIL_MAX - '@example.com'.length)}@example.com`
+    expect(email).toHaveLength(REPORT_EMAIL_MAX)
+    expect(isEmailShape(email)).toBe(true)
+    const body = reportBody({ message: 'm'.repeat(REPORT_MESSAGE_MAX), email, includeLog: true }, version, system, fitted.lines)
+    expect(reportBytes(body)).toBeLessThanOrEqual(REPORT_MAX_BYTES)
+    const kv = new FakeKv()
+    expect(await ask(kv, post(JSON.stringify(body)))).toEqual({ status: 200, body: { ok: true } })
+    const kept = JSON.parse(kv.reports()[0][1].value) as Record<string, unknown>
+    for (const field of ['version', 'system', 'message', 'email', 'log'] as const) expect(kept[field], field).toEqual(body[field])
   })
 
   it('refuses what is not a report with 400: not JSON, an array, no message', async () => {

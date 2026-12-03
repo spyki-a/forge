@@ -120,6 +120,11 @@ describe('the Settings row', () => {
     expect(html).toContain(`>${UPDATE_DOWNLOAD}</button>`)
     fake.state.updateCheck = { kind: 'newer', found: { version: '0.1.0-beta.3', page: null } }
     expect(row()).not.toContain(`>${UPDATE_DOWNLOAD}</button>`)
+    // The row's Download is held to the releases page as the bar's is: a page that is not one has no button.
+    for (const page of ['https://evil.example/forge/releases/tag/v1', 'http://github.com/spyki-a/forge/releases/tag/v1']) {
+      fake.state.updateCheck = { kind: 'newer', found: { version: '0.1.0-beta.3', page } }
+      expect(row(), page).not.toContain(`>${UPDATE_DOWNLOAD}</button>`)
+    }
     fake.state.updateCheck = { kind: 'failed', message: UPDATE_NOT_CHECKED }
     html = row()
     expect(html).toContain(UPDATE_NOT_CHECKED)

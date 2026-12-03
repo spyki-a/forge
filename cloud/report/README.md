@@ -48,8 +48,9 @@ days. That is your call.
 
 ## How to add it to your site
 
-These steps are for the site that serves `3dit.meme`: the folder
-`~/3dit-marketing/site/note`, the Pages project "3dit". That folder has a
+These steps are for the site that serves `3dit.meme`: your site's folder
+(the one with `wrangler.toml` in it) and its Pages project, named "3dit" in
+the commands below. That folder has a
 `wrangler.toml` and is deployed with a command, so its KV bindings come from
 that file. **A binding added in the dashboard is not used for this site**:
 the receiver would find no store and answer every report with an error. Do it

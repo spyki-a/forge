@@ -237,6 +237,28 @@ describe('what is never written, end to end: the saved keys from main\'s own sto
     }
   })
 
+  it('takes out a home under no account folder from every line written and read back, in both slash forms', async () => {
+    for (const [home, written, name] of [
+      ['/Volumes/Work/jane doe', ['/Volumes/Work/jane doe/Movies/a.mov', '\\Volumes\\Work\\jane doe\\a.mov'], 'jane doe'],
+      ['D:\\Profiles\\Jana Q', ['D:\\Profiles\\Jana Q\\Videos\\a.mov', 'd:/profiles/jana q/b.mov'], 'jana q']
+    ] as const) {
+      const log = await freshLog()
+      const dir = join(tempDir('forge-log-'), LOG_FOLDER)
+      log.initLog({ dir, home, secrets: () => [], now: () => AT })
+      for (const path of written) log.writeLog('error', 'export', `could not read ${path}`)
+      log.flushLog()
+      const text = readFileSync(join(dir, 'main.log'), 'utf8')
+      expect(text.toLowerCase()).not.toContain(name)
+      expect(text).toContain('could not read ~')
+      const read = log.lastLogLines(10)
+      expect(read).toHaveLength(2)
+      for (const line of read) {
+        expect(line.toLowerCase()).not.toContain(name)
+        expect(line).toContain('could not read ~')
+      }
+    }
+  })
+
   it('takes out of the lines read back a key saved AFTER its line was written', async () => {
     const userData = seededUserData()
     vi.resetModules()

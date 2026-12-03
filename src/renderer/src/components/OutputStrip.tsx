@@ -108,18 +108,19 @@ export function SmartPlacementToggle(): ReactNode {
 /* ------------------------------------------------------------ caption looks */
 
 /**
- * The caption block's "Looks" row (the clip maker's lane 3, piece 2; the
- * owner's sheet 30: "smart - 2", "smart - 3"): the captions in one look, or
- * changing look every LOOK_EVERY lines through two or three looks made from
- * the style above (captions/looks.ts). The census rows match these words.
- */
-/**
  * The caption note's sentence for a track drawn because libass cannot find
  * its face by name (captionRoute's `face`, captions/libassFaces.ts, docs/CLIPS.md
  * §16.131: the Clean preset's Montserrat). Not for a Hindi or Telugu track,
  * whose letters keep their own face and whose sentence says why it is drawn.
  */
 export const CAPTIONS_DRAWN_FACE = 'Burned in, these captions would come out in another font.'
+
+/**
+ * The caption block's "Looks" row (the clip maker's lane 3, piece 2; the
+ * owner's sheet 30: "smart - 2", "smart - 3"): the captions in one look, or
+ * changing look every LOOK_EVERY lines through two or three looks made from
+ * the style above (captions/looks.ts). The census rows match these words.
+ */
 export const LOOKS_LABEL = 'Looks'
 export const LOOKS_ONE = 'One look'
 export const LOOKS_SMART2 = 'Smart 2'

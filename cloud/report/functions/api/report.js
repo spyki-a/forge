@@ -31,7 +31,14 @@
 const MAX_BYTES = 64 * 1024
 const MAX_PER_HOUR = 20
 const KEEP_SECONDS = 180 * 24 * 60 * 60
-const CAPS = { version: 40, system: 80, message: 4000, email: 200, line: 2000, lines: 200 }
+/**
+ * Each field's cap. A log line is the app's whole written line: its message is
+ * cut at 2,000 characters (src/shared/logText.ts LOG_LINE_MAX) AFTER a prefix
+ * of up to 38 (`<ISO time> error helper `), and reading it back can lengthen a
+ * short saved key's "[key]" by a character, so 2,100 keeps every line the app
+ * writes whole (tests/reportReceiver.test.ts builds one at the app's limits).
+ */
+const CAPS = { version: 40, system: 80, message: 4000, email: 200, line: 2100, lines: 200 }
 /** One address, as the app holds it (src/shared/report.ts isEmailShape): no spaces, one @, a host with a dot. */
 const EMAIL_SHAPE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]{2,}$/
 

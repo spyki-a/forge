@@ -28,7 +28,8 @@ import {
   UPDATE_NEWEST,
   UPDATE_ROW_TITLE,
   UPDATE_SWITCH,
-  UPDATE_VERSION
+  UPDATE_VERSION,
+  safeReleasePage
 } from '@shared/update'
 import { openReleasePage } from './UpdateBar'
 
@@ -446,10 +447,10 @@ export function UpdatesSection(): ReactNode {
         {check.kind === 'newest' && <span className="text-[10.5px] text-ink-500">{UPDATE_NEWEST}</span>}
         {check.kind === 'newer' && (
           <>
-            <span className="min-w-0 break-all text-[10.5px] text-ink-200">
+            <span className="min-w-0 break-words text-[10.5px] text-ink-200">
               {APP_NAME} <strong>{check.found.version}</strong> {UPDATE_IS_OUT}
             </span>
-            {check.found.page !== null && (
+            {safeReleasePage(check.found.page) !== null && (
               <button data-updates-download="" className={small} onClick={() => void openReleasePage(check.found.page)}>
                 {UPDATE_DOWNLOAD}
               </button>

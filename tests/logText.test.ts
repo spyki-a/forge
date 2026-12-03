@@ -175,6 +175,24 @@ describe('what is never written: the home folder', () => {
   it('is taken out by cleanMessage itself', () => {
     expect(cleanMessage('at /Users/jane/Desktop/x.ts:1', { home: '/Users/jane', secrets: [] })).toBe('at ~/Desktop/x.ts:1')
   })
+
+  // A home outside any Users/home folder (a moved Windows profile, a Mac home on another disk): only withoutHome can
+  // take it out, so these fail if redactText stops calling it (withoutUserFolders alone leaves them whole).
+  it('takes out, in redactText and cleanMessage, a home that is under no account folder, in both slash forms', () => {
+    for (const [home, written, name] of [
+      ['/Volumes/Work/jane doe', '/Volumes/Work/jane doe/Movies/a.mov', 'jane doe'],
+      ['/Volumes/Work/jane doe', '\\Volumes\\Work\\jane doe\\Movies\\a.mov', 'jane doe'],
+      ['D:\\Profiles\\Jana Q', 'D:\\Profiles\\Jana Q\\Videos\\a.mov', 'Jana Q'],
+      ['D:\\Profiles\\Jana Q', 'd:/profiles/jana q/Videos/a.mov', 'jana q']
+    ] as const) {
+      // The account folder rule does not reach these: the guard under test is withoutHome.
+      expect(withoutUserFolders(written)).toContain(name)
+      for (const out of [redactText(`open ${written} failed`, { home, secrets: [] }), cleanMessage(`open ${written} failed`, { home, secrets: [] })]) {
+        expect(out, written).not.toContain(name)
+        expect(out, written).toMatch(/^open ~[\\/]/)
+      }
+    }
+  })
 })
 
 describe("what is never written: a model's answer quoted by a parse error", () => {
