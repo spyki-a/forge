@@ -13,6 +13,7 @@ import {
   type CatalogEntry
 } from '@shared/assets/catalog'
 import { fontsDir } from '../fontsDir'
+import { FONT_EXT as FONT_KINDS } from '@shared/media'
 
 /**
  * Folder names accepted for each kind.
@@ -92,7 +93,8 @@ async function walkKind(root: string, kind: string): Promise<string[]> {
   return files
 }
 
-const FONT_EXT = new Set(['.ttf', '.otf', '.ttc', '.woff', '.woff2'])
+/** One home for the font kinds: shared/media.ts (the media address serves the same list). */
+const FONT_EXT = new Set(FONT_KINDS.map((ext) => `.${ext}`))
 const AUDIO_EXT = new Set(['.wav', '.mp3', '.aac', '.m4a', '.ogg', '.flac'])
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 

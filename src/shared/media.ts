@@ -4,8 +4,21 @@ export const VIDEO_EXT = ['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v', 'wmv', 'flv
 export const AUDIO_EXT = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opus', 'wma', 'aiff', 'aif']
 export const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'tiff', 'tif', 'gif', 'bmp', 'heic']
 
+/** Font files the library reads (assets/scan.ts). */
+export const FONT_EXT = ['ttf', 'otf', 'ttc', 'woff', 'woff2']
+
 export const SUPPORTED_EXTENSIONS = { video: VIDEO_EXT, audio: AUDIO_EXT, image: IMAGE_EXT }
 export const ALL_EXTENSIONS = [...VIDEO_EXT, ...AUDIO_EXT, ...IMAGE_EXT]
+
+/**
+ * Every kind of file the app's media address (`forge-media`) hands the
+ * editor, and nothing else (security review B6, shared/mediaServe.ts): what
+ * the app imports, the library's .svg pictures (emoji stickers, titles,
+ * wipe masks), fonts, and .cube looks (the preview's grade reads them,
+ * renderer/src/grade.ts). Not .json, so never settings.json, the catalog or
+ * an autosave; not .html or .txt.
+ */
+export const SERVED_EXT: ReadonlySet<string> = new Set([...ALL_EXTENSIONS, ...FONT_EXT, 'svg', 'cube'])
 
 /** Extension without the dot, lowercased. */
 export function extOf(path: string): string {

@@ -256,7 +256,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // The microphone for a voice-over, from the editor's page; every other web permission refused (the session exists once ready).
   guardPermissions(session.defaultSession, pages)
-  registerMediaProtocol()
+  registerMediaProtocol(pages)
   // The AI helper's install job with its real workers: the fetcher, the unpacker, pip and the check (docs/CLIPS.md §3a.3).
   registerIpc(() => mainWindow, helperInstallOptions())
   createWindow()
