@@ -257,6 +257,8 @@ function createWindow(): void {
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error(`[forge] renderer gone: ${details.reason} (exit ${details.exitCode})`)
     // The reason and the exit code are in the log line above; the dialog says what is true and what to do (R2 item 5).
+    // The line above is only queued, and the dialog blocks main until it is closed: write it now.
+    flushLog()
     dialog.showErrorBox(CRASH_TITLE, CRASH_BODY)
     // Nothing in a dead window can be saved or stopped: closing it must not ask "Save?" (which waits on the dead renderer and
     // never closes). The autosave holds the work, and the next launch offers it, as the dialog says.
@@ -274,6 +276,8 @@ function createWindow(): void {
     // A preload that throws leaves window.forge undefined, so every IPC call in
     // the UI fails at once and the app looks frozen rather than broken.
     console.error(`[forge] preload failed (${preloadPath}):`, error)
+    // The line above is only queued, and the dialog blocks main until it is closed: write it now.
+    flushLog()
     dialog.showErrorBox(PRELOAD_TITLE, PRELOAD_BODY)
   })
 
@@ -307,6 +311,8 @@ app.whenReady().then(() => {
   if (!binaries.ok) {
     // Which binary and where are in the log, never the dialog: the path holds the user's folder.
     console.error(`[forge] ${binaries.message}`)
+    // The line above is only queued, and the dialog blocks main until it is closed: write it now.
+    flushLog()
     dialog.showErrorBox(BINARIES_TITLE, BINARIES_BODY)
   }
 

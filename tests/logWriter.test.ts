@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOG_FOLDER, LOG_LINE_MAX, LOG_ROTATE_BYTES } from '@shared/logText'
 
@@ -53,8 +53,8 @@ describe('the writer', () => {
     expect(readFileSync(join(dir, 'main.log'), 'utf8')).toBe(
       '2026-12-03T09:00:00.000Z error app first | second\n2026-12-03T09:00:00.000Z warn page third\n'
     )
-    // The folder name has no separator at its end (a path that ends in one is not portable).
-    expect(dir.endsWith('/') || dir.endsWith('\\')).toBe(false)
+    // The file sits straight in the folder given (index.ts's join, no separator at its end: logIpc.test.ts pins that).
+    expect(dirname(log.logFilePath()!)).toBe(dir)
     expect(basename(log.logFilePath()!)).toBe('main.log')
   })
 
@@ -110,6 +110,68 @@ describe('the writer', () => {
     log.writeLog('error', 'app', 'carries plainkey-123456')
     expect(() => log.flushLog()).not.toThrow()
     expect(existsSync(join(dir, 'main.log'))).toBe(false)
+  })
+
+  it('reads nothing back when the saved keys cannot be read (what a report is sent from)', async () => {
+    const log = await freshLog()
+    const dir = join(tempDir('forge-log-'), LOG_FOLDER)
+    const later = 'typed-later-key-445566'
+    let broken = false
+    log.initLog({
+      dir,
+      home: '',
+      secrets: () => {
+        if (broken) throw new Error('the store could not be read')
+        return []
+      }
+    })
+    log.writeLog('error', 'ipc', `failed with ${later}`)
+    log.flushLog()
+    expect(readFileSync(join(dir, 'main.log'), 'utf8')).toContain(later)
+    broken = true
+    const read = log.lastLogLines(10)
+    expect(read.join('\n')).not.toContain(later)
+    expect(read).toEqual([])
+  })
+
+  it('bounds the queue, keeps the newest lines, and says how many it dropped', async () => {
+    const log = await freshLog()
+    const dir = join(tempDir('forge-log-'), LOG_FOLDER)
+    log.initLog({ dir, home: '', secrets: () => [], now: () => AT })
+    const total = log.LOG_MAX_PENDING + 100
+    for (let i = 0; i < total; i++) log.writeLog('info', 'app', `line ${i}`)
+    log.flushLog()
+    const lines = readFileSync(join(dir, 'main.log'), 'utf8').trimEnd().split('\n')
+    expect(lines.length).toBeLessThanOrEqual(log.LOG_MAX_PENDING + 1)
+    expect(lines[lines.length - 1]).toMatch(/ info app line 5099$/)
+    expect(lines.join('\n')).not.toMatch(/ line 99$/m)
+    expect(lines).toContain('2026-12-03T09:00:00.000Z warn app 100 log lines were dropped (too many at once)')
+    // Said once: the next write carries no drop line.
+    log.writeLog('info', 'app', 'after')
+    log.flushLog()
+    expect(readFileSync(join(dir, 'main.log'), 'utf8').match(/were dropped/g)).toHaveLength(1)
+  })
+
+  it('does not turn the files over twice when another copy of the app turned them over first', async () => {
+    const dir = join(tempDir('forge-log-'), LOG_FOLDER)
+    vi.resetModules()
+    const a = await import('../src/main/log')
+    vi.resetModules()
+    const b = await import('../src/main/log')
+    expect(a).not.toBe(b)
+    a.initLog({ dir, home: '', secrets: () => [], now: () => AT })
+    b.initLog({ dir, home: '', secrets: () => [], now: () => AT })
+    const big = 'q'.repeat(LOG_LINE_MAX - 10)
+    const fill = (log: typeof a, lines: number, tag: string): void => {
+      for (let i = 0; i < lines; i++) log.writeLog('info', 'app', `${tag} ${big}`)
+      log.flushLog()
+    }
+    fill(a, 450, 'first') // ~0.9 MB in main.log
+    fill(b, 1, 'b-sees') // b now holds main.log's size as ~0.9 MB
+    fill(a, 100, 'second') // a turns over: main.log -> main.1.log
+    fill(b, 100, 'third') // b's held size says "turn over" again; the file it would turn is small
+    expect(existsSync(join(dir, 'main.2.log'))).toBe(false)
+    expect(readFileSync(join(dir, 'main.1.log'), 'utf8')).toContain(' first ')
   })
 
   it('writes nothing before it is started', async () => {

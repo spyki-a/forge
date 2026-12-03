@@ -10,12 +10,15 @@
  * half a key behind.
  *
  * What never reaches the file:
- * - a key: every key-shaped run (`withoutKeys`, errorText.ts) and the exact
- *   saved keys main's store holds, whatever their shape (`withoutSecrets`);
- * - the person's home folder: its path in either slash form, doubled
- *   backslashes too, and on Windows with its drive letter in either case,
- *   becomes "~" (`withoutHome`), so a report built from the log never names
- *   the person's account;
+ * - a key: the exact saved keys main's store holds, whatever their shape,
+ *   as saved, percent-encoded or JSON-escaped (`withoutSecrets`, FIRST, so a
+ *   shape rule cannot eat only a saved key's head), then every key-shaped run
+ *   (`withoutLogKeys`: errorText's shapes and a few more);
+ * - an account's folder: any `/Users/<name>`, `/home/<name>` or
+ *   `<drive>:\Users\<name>`, in any case, slash, doubling, JSON escape or
+ *   percent-encoding, the 8.3 short form too (`withoutUserFolders`), then the
+ *   person's own home in all those forms (`withoutHome`), becomes "~", so a
+ *   report built from the log never names the person's account;
  * - the few characters of a model's answer V8 quotes in a JSON parse error
  *   ("Unexpected token 'x', "...the answer..." is not valid JSON"): the quote
  *   becomes "…" (`withoutParseSnippet`). The log carries error messages and
@@ -46,42 +49,87 @@ export function oneLine(text: string): string {
   return text.replace(/\r\n|\r|\n/g, ' | ')
 }
 
+/** A separator in any form a path is written in: either slash, doubled, JSON's "\/", or percent-encoded. */
+const SEP = '(?:[\\\\/]|%2[Ff]|%5[Cc])+'
+/** One folder name: any character but a separator, a line break, a quote or a character Windows refuses; %20 and its kind kept inside. */
+const SEGMENT = `(?:%(?!2[Ff]|5[Cc])[0-9A-Fa-f]{2}|[^\\\\/\\r\\n\\t"'\`<>|*?:%]){1,64}`
+/** Where a folder name ends: a separator, a space, a quote, a colon, a bracket or comma, or the end. */
+const SEGMENT_END = `(?=${SEP}|[\\s"'\`),;:\\]]|$)`
+const USER_FOLDER = new RegExp(`(?:\\b[A-Za-z](?::|%3[Aa]))?${SEP}(?:Users|home|Documents and Settings)${SEP}${SEGMENT}${SEGMENT_END}`, 'gi')
+
+/**
+ * Any account's folder becomes "~", whoever's it is and however it is
+ * written: `/Users/<name>`, `/home/<name>`, `<drive>:\Users\<name>` in either
+ * slash, in any case, doubled, JSON-escaped or percent-encoded (a page's
+ * stack frame is a `file:///C:/Users/Jane%20Doe/...` address, the media
+ * address is `?p=%2FUsers%2Fjane%2F...`), and the 8.3 short form Windows
+ * puts in TEMP (`C:\Users\JANEDO~1`). The exact home below catches a home
+ * that is not under such a folder.
+ */
+export function withoutUserFolders(text: string): string {
+  return text.replace(USER_FOLDER, '~')
+}
+
+function encodedForms(form: string): string[] {
+  const out = [form]
+  try {
+    out.push(encodeURI(form), encodeURIComponent(form))
+  } catch {
+    // A lone surrogate: no encoded form exists.
+  }
+  return out
+}
+
 /**
  * The home folder becomes "~". `home` is the folder as the system gives it
  * (`/Users/jane`, `C:\Users\Jane`); every form it can be written in is
- * looked for: forward and back slashes, doubled backslashes (a path inside
- * JSON text), and with a drive letter, that letter in either case. A home
- * that is empty or the root is not looked for.
+ * looked for, in any case (both systems' folders ignore case): forward and
+ * back slashes, doubled backslashes (a path inside JSON text), JSON's "\/",
+ * and percent-encoded (a file: address). Only a whole folder name: home
+ * `/Users/jane` leaves `/Users/janet` to `withoutUserFolders`. A home that is
+ * empty or the root is not looked for.
  */
 export function withoutHome(text: string, home: string): string {
   const trimmed = home.replace(/[\\/]+$/, '')
   if (trimmed.length < 2) return text
   const forward = trimmed.split('\\').join('/')
   const back = trimmed.split('/').join('\\')
-  const forms = new Set([trimmed, forward, back, back.split('\\').join('\\\\')])
-  for (const form of [...forms]) {
-    if (/^[A-Za-z]:/.test(form)) {
-      forms.add(form[0].toUpperCase() + form.slice(1))
-      forms.add(form[0].toLowerCase() + form.slice(1))
-    }
+  const forms = new Set<string>()
+  for (const form of [trimmed, forward, back, back.split('\\').join('\\\\'), forward.split('/').join('\\/')]) {
+    for (const each of encodedForms(form)) forms.add(each)
   }
   const pattern = [...forms]
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp)
     .join('|')
-  return text.replace(new RegExp(pattern, 'g'), '~')
+  return text.replace(new RegExp(`(?:${pattern})(?![\\p{L}\\p{N}_])`, 'giu'), '~')
 }
 
-/** Every saved key that appears, exactly as saved, becomes "[key]". */
+/** Every saved key that appears, exactly as saved, percent-encoded or JSON-escaped, becomes "[key]". */
 export function withoutSecrets(text: string, secrets: readonly string[]): string {
   let out = text
   for (const secret of secrets) {
     if (typeof secret !== 'string') continue
     const key = secret.trim()
     if (key.length < SECRET_MIN_LENGTH) continue
-    out = out.split(key).join('[key]')
+    const forms = new Set([...encodedForms(key), JSON.stringify(key).slice(1, -1)])
+    for (const form of [...forms].sort((a, b) => b.length - a.length)) out = out.split(form).join('[key]')
   }
   return out
+}
+
+/** Key shapes the log takes out beyond errorText's: a Basic header, an api-key field, and Groq, GitHub and Hugging Face tokens. */
+const LOG_KEY_SHAPES = [
+  // "Authorization: Basic …", and a bare "Basic <base64>" that holds a digit, + / or = (so the word "basic" in a sentence stays).
+  /\bauthorization["']?\s*[:=]\s*["']?basic\s+[^\s"',;}]+/gi,
+  /\bBasic\s+(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{12,}={0,2}/g,
+  /\b(?:x-)?api[-_]key\b["']?\s*[:=]\s*["']?[^\s"',;}]+/gi,
+  /\b(?:gsk|ghp|gho|hf|github_pat)_[A-Za-z0-9_]{16,}/g
+]
+
+/** Every key-shaped run taken out: errorText's shapes, then the log's own. */
+export function withoutLogKeys(text: string): string {
+  return LOG_KEY_SHAPES.reduce((out, shape) => out.replace(shape, '[key]'), withoutKeys(text))
 }
 
 /** V8's quote of the text it could not parse (a model's answer, in this app) becomes "…". */
@@ -98,8 +146,10 @@ export interface LogRedaction {
 
 /** Keys, saved keys, the home folder and a parse quote taken out of a text (a line read back goes through this again). */
 export function redactText(text: string, redact: LogRedaction): string {
-  let out = withoutKeys(text)
-  out = withoutSecrets(out, redact.secrets)
+  // The exact saved keys FIRST: a key-shape rule could eat only a saved key's head ("sk-abcd" of "sk-abcd.efgh") and leave its tail.
+  let out = withoutSecrets(text, redact.secrets)
+  out = withoutLogKeys(out)
+  out = withoutUserFolders(out)
   out = withoutHome(out, redact.home)
   return withoutParseSnippet(out)
 }

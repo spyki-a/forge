@@ -55,11 +55,13 @@ interface Pending {
 }
 
 /** Past this many waiting lines, the oldest go: a wedged disk must not grow the queue forever. */
-const MAX_PENDING = 5000
+export const LOG_MAX_PENDING = 5000
 
 let options: LogOptions | null = null
 let pending: Pending[] = []
 let scheduled = false
+/** Lines the bound above dropped since the last write: the next write says how many. */
+let dropped = 0
 /** main.log's size as last known; null when it must be read again. */
 let size: number | null = null
 
@@ -67,6 +69,7 @@ export function initLog(next: LogOptions): void {
   options = next
   pending = []
   scheduled = false
+  dropped = 0
   size = null
 }
 
@@ -80,7 +83,7 @@ export function writeLog(level: LogLevel, source: LogSource, message: string): v
   try {
     if (!options) return
     pending.push({ at: (options.now ?? (() => new Date()))(), level, source, message: String(message) })
-    if (pending.length > MAX_PENDING) pending.splice(0, pending.length - MAX_PENDING)
+    if (pending.length > LOG_MAX_PENDING) dropped += pending.splice(0, pending.length - LOG_MAX_PENDING).length
     if (!scheduled) {
       scheduled = true
       setImmediate(flushLog)
@@ -119,7 +122,10 @@ export function flushLog(): void {
   const o = options
   const batch = pending
   pending = []
+  const lost = dropped
+  dropped = 0
   if (!o || batch.length === 0) return
+  if (lost > 0) batch.unshift({ at: batch[0].at, level: 'warn', source: 'app', message: `${lost} log lines were dropped (too many at once)` })
   try {
     const redact = redaction(o)
     const text = batch.map((p) => formatLine(p.at, p.level, p.source, cleanMessage(p.message, redact))).join('\n') + '\n'
@@ -127,7 +133,10 @@ export function flushLog(): void {
     mkdirSync(o.dir, { recursive: true })
     const file = join(o.dir, LOG_FILES[0])
     if (size === null) size = sizeOf(file)
-    if (mustRotate(size, bytes)) {
+    // Read the size again before turning over: another copy of the app writing
+    // the same file may have turned it over already, and a second turn would
+    // push the older history out.
+    if (mustRotate(size, bytes) && mustRotate((size = sizeOf(file)), bytes)) {
       rotate(o.dir)
       size = sizeOf(file)
     }

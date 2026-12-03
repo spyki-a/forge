@@ -16,9 +16,12 @@ import {
   sourceOfJob,
   startMessage,
   stderrTailOf,
+  redactText,
   withoutHome,
+  withoutLogKeys,
   withoutParseSnippet,
-  withoutSecrets
+  withoutSecrets,
+  withoutUserFolders
 } from '@shared/logText'
 
 /*
@@ -64,6 +67,36 @@ describe('what is never written: a key', () => {
     expect(out.match(/\[key\]/g)?.length).toBe(4)
   })
 
+  it('takes the WHOLE saved key out even when it starts in a key shape (saved keys go first)', () => {
+    const key = 'sk-abcd.efgh1234'
+    const out = redactText('Incorrect API key provided: sk-abcd.efgh1234', { home: '', secrets: [key] })
+    expect(out).toBe('Incorrect API key provided: [key]')
+    expect(out).not.toContain('efgh1234')
+  })
+
+  it('takes out a saved key percent-encoded or JSON-escaped too', () => {
+    const key = 'zq9-LOCALKEY.part2/x+y='
+    const out = withoutSecrets(`?key=${encodeURIComponent(key)} and ${JSON.stringify({ k: key })} and ${encodeURI(key)}`, [key])
+    expect(out).not.toContain('LOCALKEY')
+  })
+
+  it("takes out the log's wider key shapes, and leaves the word basic alone", () => {
+    for (const shape of [
+      'Authorization: Basic dXNlcjpwYXNz',
+      'Basic dXNlcjpwYXNzd29yZA==',
+      '"x-api-key": "0123456789abcdef0123"',
+      'gsk_ABCDEFGHIJKLMNOPQRST1234',
+      'ghp_ABCDEFGHIJKLMNOPQRST1234',
+      'hf_ABCDEFGHIJKLMNOPQRST1234'
+    ]) {
+      const out = withoutLogKeys(`sent ${shape} today`)
+      expect(out, shape).toContain('[key]')
+      expect(out, shape).not.toMatch(/dXNlcj|0123456789abcdef|ABCDEFGHIJKLMNOP/)
+    }
+    expect(withoutLogKeys('Basic settings were restored')).toBe('Basic settings were restored')
+    expect(withoutLogKeys('Incorrect API key provided')).toBe('Incorrect API key provided')
+  })
+
   it('looks for a saved key with its spaces trimmed, and not for an empty or tiny one', () => {
     expect(withoutSecrets('the key is zzz-made-up-1', ['  zzz-made-up-1  '])).toBe('the key is [key]')
     expect(withoutSecrets('a b c', ['', ' ', 'a'])).toBe('a b c')
@@ -84,7 +117,14 @@ describe('what is never written: the home folder', () => {
       'C:/Users/Jane Doe/Videos/a.mp4',
       'c:/Users/Jane Doe/Videos/a.mp4',
       'C:\\\\Users\\\\Jane Doe\\\\Videos\\\\a.mp4',
-      'file:///C:/Users/Jane Doe/Videos/a.mp4'
+      // A real file: address is percent-encoded: every stack frame of the page on a per-user Windows install.
+      'file:///C:/Users/Jane%20Doe/AppData/Local/Programs/forge/resources/app.asar/out/renderer/index.js:1:2',
+      // Windows folders ignore case.
+      'c:/users/jane doe/a.mp4',
+      'C:\\\\USERS\\\\JANE DOE\\\\a.mp4',
+      // The media address and a percent-encoded backslash path.
+      'forge-media://local/?p=C%3A%2FUsers%2FJane%20Doe%2Fa.mp4',
+      'C%3A%5CUsers%5CJane%20Doe%5Ca.mp4'
     ]) {
       const out = withoutHome(`failed: ${written}`, home)
       expect(out, written).not.toContain('Jane')
@@ -95,8 +135,41 @@ describe('what is never written: the home folder', () => {
   })
 
   it('leaves a text alone when the home is empty or the root', () => {
-    expect(withoutHome('/Users/jane/x', '')).toBe('/Users/jane/x')
-    expect(withoutHome('/Users/jane/x', '/')).toBe('/Users/jane/x')
+    expect(withoutHome('/Volumes/Work/jane/x', '')).toBe('/Volumes/Work/jane/x')
+    expect(withoutHome('/Volumes/Work/jane/x', '/')).toBe('/Volumes/Work/jane/x')
+  })
+
+  it('finds a home that is not under a Users folder in its encoded and JSON forms, whole names only', () => {
+    const home = '/Volumes/Work/jane doe'
+    expect(withoutHome('a /Volumes/Work/jane doe/x', home)).toBe('a ~/x')
+    expect(withoutHome('file:///Volumes/Work/jane%20doe/x', home)).toBe('file://~/x')
+    expect(withoutHome('?p=%2FVolumes%2FWork%2Fjane%20doe%2Fx', home)).toBe('?p=~%2Fx')
+    expect(withoutHome('{"p":"\\/Volumes\\/Work\\/jane doe\\/x"}', home)).toBe('{"p":"~\\/x"}')
+    expect(withoutHome('a /VOLUMES/work/Jane Doe/x', home)).toBe('a ~/x')
+    // A longer name is another folder: not cut to "~t".
+    expect(withoutHome('/Volumes/Work/jane doet/a', home)).toBe('/Volumes/Work/jane doet/a')
+  })
+
+  it('turns ANY account folder into "~", in every form Windows and macOS write it', () => {
+    for (const [written, expected] of [
+      ['at C:\\Users\\JANEDO~1\\AppData\\Local\\Temp\\x.wav', 'at ~\\AppData\\Local\\Temp\\x.wav'],
+      ['forge-media://local/?p=%2FUsers%2Fjane%2FMovies%2Fa.mov', 'forge-media://local/?p=~%2FMovies%2Fa.mov'],
+      ['{"path":"\\/Users\\/jane\\/a"}', '{"path":"~\\/a"}'],
+      ['file:///C:/Users/Jane%20Doe/AppData/x.js:1:2', 'file:///~/AppData/x.js:1:2'],
+      ['c:/users/jane doe/a.mp4', '~/a.mp4'],
+      ['/home/jane/x', '~/x'],
+      ['/Users/janet/a', '~/a'],
+      ['open C:\\Users\\Jane Doe: refused', 'open ~: refused']
+    ] as const) {
+      expect(withoutUserFolders(written), written).toBe(expected)
+    }
+    // A text with no account folder is left alone.
+    expect(withoutUserFolders('/tmp/x and /Library/Fonts/a.ttf')).toBe('/tmp/x and /Library/Fonts/a.ttf')
+  })
+
+  it('takes every account folder out in redactText, whatever the home given', () => {
+    const out = redactText('a C:\\Users\\JANEDO~1\\x and file:///C:/Users/Jane%20Doe/y', { home: 'C:\\Users\\Jane Doe', secrets: [] })
+    expect(out).not.toMatch(/JANEDO|Jane/i)
   })
 
   it('is taken out by cleanMessage itself', () => {

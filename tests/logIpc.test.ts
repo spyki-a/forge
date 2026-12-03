@@ -31,6 +31,14 @@ async function invoke(listener: (event: unknown, ...args: unknown[]) => unknown,
 describe('the logging wrapper changes no answer and no thrown error', () => {
   const answer = { files: ['a.mp4'] }
   const error = new Error('That is not a link this app read')
+  class NotAProject extends Error {
+    code = 'E_NOT_A_PROJECT'
+    constructor() {
+      super('That is not a project')
+      this.name = 'NotAProject'
+    }
+  }
+  const coded = new NotAProject()
   const handlers: Record<string, (event: unknown, ...args: unknown[]) => unknown> = {
     returns: (_e, x) => ({ ...answer, x }),
     returnsSame: () => answer,
@@ -41,7 +49,13 @@ describe('the logging wrapper changes no answer and no thrown error', () => {
     throwsString: () => {
       throw 'a plain string'
     },
-    rejects: () => Promise.reject(error)
+    rejects: () => Promise.reject(error),
+    throwsCodedError: () => {
+      throw coded
+    },
+    throwsBeforeAwait: async () => {
+      throw error
+    }
   }
 
   for (const [name, handler] of Object.entries(handlers)) {
@@ -56,7 +70,7 @@ describe('the logging wrapper changes no answer and no thrown error', () => {
         // The very same value thrown: not a copy, not a wrapped Error.
         expect(after.thrown).toBe(before.thrown)
         expect(lines).toHaveLength(1)
-        expect(lines[0]).toBe(`error ipc test:${name} failed: ${name === 'throwsString' ? 'a plain string' : error.message}`)
+        expect(lines[0]).toBe(`error ipc test:${name} failed: ${name === 'throwsString' ? 'a plain string' : name === 'throwsCodedError' ? coded.message : error.message}`)
       } else {
         expect(lines).toEqual([])
       }
@@ -148,6 +162,34 @@ describe("main's wiring of the log", () => {
     expect(index).not.toMatch(/process\.on\('uncaughtException'/)
     expect(index).not.toMatch(/process\.on\('unhandledRejection'/)
     expect(index).toMatch(/webContents\.on\('console-message', \(details\) => pageConsoleLine\(details\)\)/)
+  })
+
+  it("writes the line now, before each error dialog blocks main (every showErrorBox, counted)", () => {
+    const boxes = [...index.matchAll(/dialog\.showErrorBox\(/g)]
+    expect(boxes).toHaveLength(3)
+    for (const box of boxes) {
+      const before = index.slice(0, box.index!).trimEnd()
+      expect(before.endsWith('flushLog()'), `showErrorBox at ${box.index}`).toBe(true)
+    }
+  })
+
+  it("main's console.error and console.warn sites start with the app's own words (counted: a new one is a conscious change)", () => {
+    const files = (function list(dir: string): string[] {
+      return readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name)
+        return statSync(path).isDirectory() ? list(path) : /\.ts$/.test(name) ? [path] : []
+      })
+    })(join(root, 'src/main'))
+    const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, (c) => ' '.repeat(c.length)).replace(/\/\/[^\n]*/g, (c) => ' '.repeat(c.length))
+    const sites = files.flatMap((file) =>
+      [...code(readFileSync(file, 'utf8')).matchAll(/console\.(?:error|warn)\(([^\n]{0,24})/g)].map((m) => ({ file: file.slice(root.length + 1).split('\\').join('/'), first: m[1] }))
+    )
+    // 16 on 2026-12-03. Each is read for the person's words in the R11 record; a new site must be read too, then counted here.
+    expect(sites, JSON.stringify(sites)).toHaveLength(16)
+    for (const site of sites) {
+      // The first argument is the app's own literal words (a quote, or a template that does not open with a value).
+      expect(site.first, site.file).toMatch(/^(?:'[^']|`(?!\$\{))/)
+    }
   })
 
   it('Help > Show Logs reveals the file through main itself, and is not a channel', () => {
