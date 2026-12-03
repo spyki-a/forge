@@ -2144,8 +2144,8 @@ photo's row reading "Put back", the header "3 of 4 in the ad"),
 narrow tile shows `PLAIN_NO_ANSWER`, the longest sentence `plainError`
 writes). **The census** gains the recipes `director-no-beats`,
 `director-beats-unread`, `director-beats-need-helper`, `director-copy-notes`,
-`director-left-out` and `director-all-left-out`, and 17 rows (1267 to 1284 in
-`tests/fixtures/ui-census.json`): the three no-beats notes, the three copy
+`director-left-out` and `director-all-left-out`, and 17 rows (`tests/fixtures/ui-census.json` went from
+1267 rows to 1284): the three no-beats notes, the three copy
 notes, "Leave out", "Put back" and their tooltips, "in the ad", "From 6 to 90
 seconds", `ALL_LEFT_OUT_LINE`, the crash screen's `SOMETHING_WENT_WRONG`
 (not shown on the harness), `PLAIN_HELPER_NO_START` (Whisper's failed state,

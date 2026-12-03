@@ -492,11 +492,6 @@ sharper)" (`store.ts` `gateNote`).
 >   playbook is one constant, so a server caches it.
 > - **Headline room is counted in graphemes** after timing, and a line too
 >   long for its card is dropped from a copy — the model's plan is not edited.
->
-> Changed 2026-12-01 (BETA.md R3): `validate2.ts` also drops a hook that did
-> not keep a Latin-typed name and a line that repeats an earlier one, and a
-> call to action too long for its card shows the brief's own when it fits
-> (`compose.ts`), each with a note.
 > - **The look is one adjustment layer below the cards**, so the type is not
 >   graded; the black and the end card's colour card are on V1.
 > - **The render check found an export bug**: a look at partial strength was
@@ -535,6 +530,11 @@ sharper)" (`store.ts` `gateNote`).
 >   export fills a picture within 1 % of its box's shape instead of padding it —
 >   the even-pixel rounding had left a 2 px black column on every reframed photo
 >   in the app, not only the Director's (tests/integration/reframeFill).
+>
+> Changed 2026-12-01 (BETA.md R3): `validate2.ts` also drops a hook that did
+> not keep a Latin-typed name and a line that repeats an earlier one, and a
+> call to action too long for its card shows the brief's own when it fits
+> (`compose.ts`), each with a note.
 >
 > **Built 2026-09-25, third part: wired in (§5.6)** — `direct()` runs
 > `spine@2` through `run.ts`'s `gridsFor` / `menu2For` / `settle2`, the same

@@ -853,19 +853,26 @@ success. **Left open** (none closed by the security fixes that followed):
 6. Yours: the word lists that pick the recipe, and the rule that an urgent
    tone is always Energy ("engagement ring ad" is a wedding; "bridal" is
    not a wedding word).
-7. Yours: whether Beat sync's reel, Film strip and the card ring should
+7. Yours: whether the name rule stays in its smallest form (only the hook,
+   not a verbatim check: "AURA glows" passes, and so does a two-word brand
+   with one word transliterated; the stricter first-word-verbatim form would
+   also drop studio-lumen's English hook).
+8. Yours: whether Beat sync's reel, Film strip and the card ring should
    honour Leave out (today only the Director does; the builder recommended
    no).
-8. One photo and Grid split silently skip a Library still that is
+9. One photo and Grid split silently skip a Library still that is
    selected, and use your first photo.
-9. The recorder's toast "The take is kept at <full path>" still shows a
-   folder path.
-10. A file NAME holding a word such as "timeout" can still decide which
+10. The recorder's toast "The take is kept at <full path>" still shows a
+    folder path.
+11. A file NAME holding a word such as "timeout" can still decide which
     plain sentence is shown.
-11. The recovery bar still says "Forge has unsaved work" (R7 renames the
+12. The recovery bar still says "Forge has unsaved work" (R7 renames the
     app).
-12. Placing a Library item reuses an asset by its name: your own photo
+13. Placing a Library item reuses an asset by its name: your own photo
     named like a sticker is placed in its stead.
+14. The other top-left surfaces (New Project, Shortcuts, Settings, full
+    screen) and the Windows title bar have not been read on screen against
+    the window buttons (`docs/WINDOW.md` §3.1's 2026-12-01 note).
 
 Also open, from the agents' reports: Beat sync's and One photo's beats
 lines go out in the info tone though nothing was built, and their older
@@ -878,9 +885,18 @@ not yet read (null) takes the "see the AI helper" lines, not the install
 line (intended); `render-process-gone` with the reason `clean-exit` was not
 read; R11's log file must forward the page's console and take folders and
 key shapes out of every line (main's log now holds failed jobs with full
-paths). Closed inside day one: the gate's slot ids on screen and the
-catch-all for ffmpeg's and yt-dlp's failures (`2b6829d`), the network lost
-mid-download read as a bad link (`baa41a0`).
+paths). R2 item 5 has no render check through the export path (piece 3's
+fixer: nothing exported changes); its rendered checks are the static-markup
+tests and the harness states. The builders' and fixers' mutation runners
+(piece 1 F1-F8, piece 2 F1/F1b/F2-F8, piece 3 F1-F26, the group G1-G9) are
+under `tests/output/_session-keep` on the development Mac, outside git;
+piece 3's builder's runner has a stale M1 anchor (`\b9009\b` is gone).
+Closed inside day one: the gate's slot ids on screen and the catch-all for
+ffmpeg's and yt-dlp's failures (`2b6829d`), the network lost mid-download
+read as a bad link (`baa41a0`); piece 3's fixer's doubt whether the census
+row for `PLAIN_HELPER_NO_START` in `settings-open` still finds the bridge's
+default helper status, by the session's census reading at `baa41a0`
+(missing []).
 
 ### R4 — Beats without Python · three days
 

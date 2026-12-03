@@ -1044,7 +1044,7 @@ and a line under the list says why: "Everything in your list is left out of
 the ad. Put one back to direct." What the app brought is never in this list: a
 Library sticker, prop or picture, an adjustment layer, a colour card or a title
 placed on the timeline (`MediaAsset.library`, set by main when it places one,
-and on open for an older project's). Under the list, a line saying which model
+and on open or recovery for an older project's). Under the list, a line saying which model
 would answer now, and a gear that opens the **Settings panel**, where the model
 servers are.
 
@@ -2102,13 +2102,15 @@ your blends: that needs the AI helper.")
 **Restart after a main-process change.** The renderer hot-reloads; the main
 process and the AI helper (`src/main/sidecar/`) do not.
 
-**Where an error's words come from.** Every toast, notice and status line that
-says why something failed is made by `src/shared/errorText.ts`: `plainError`
-turns any failure into one of its own plain sentences (or main's own sentence,
-its folders taken out), `caughtError` does the same in a `catch` and writes the
-raw text to the log (`console.error`), and the raw text never reaches the
-screen; `tests/renderer/plainErrors.test.ts` holds the renderer's source to
-that. Main's own dialogs, when the window dies, its preload fails or ffmpeg is
+**Where an error's words come from.** A caught failure's text reaches the
+screen only through `src/shared/errorText.ts`: `plainError` turns any failure
+into one of its own plain sentences (or main's own sentence, its folders taken
+out), `caughtError` does the same in a `catch` and writes the raw text to the
+log (`console.error`); `tests/renderer/plainErrors.test.ts` holds the
+renderer's source to that. Known exceptions, listed in `docs/BETA.md` R2's
+Left open: the Director's problem line (`describeProblem`), main's own
+argument-check sentences, shown as written, and the recorder's "kept at"
+path. Main's own dialogs, when the window dies, its preload fails or ffmpeg is
 missing, take their words from `src/main/crashWords.ts`; the detail goes to
 the log. A failed job's raw reason is in main's log (`main/queue.ts`), the
 EXPORT strip shows it in plain words.
