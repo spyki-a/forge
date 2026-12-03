@@ -38,6 +38,7 @@
 import { HELPER_NEEDS_UPDATE, HELPER_NOT_INSTALLED } from './sidecar/status'
 import { HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE } from './sidecar/helperPython'
 import { REPORT_EMAIL_REFUSED, REPORT_NEEDS_WORDS, REPORT_NOT_SENT } from './report'
+import { UPDATE_NOT_CHECKED } from './update'
 
 /* ----------------------------------------------------------- the sentences */
 
@@ -130,6 +131,7 @@ export const PLAIN_ERROR_SENTENCES = [
   REPORT_NOT_SENT,
   REPORT_NEEDS_WORDS,
   REPORT_EMAIL_REFUSED,
+  UPDATE_NOT_CHECKED,
   SOMETHING_WENT_WRONG
 ] as const
 

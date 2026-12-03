@@ -114,6 +114,15 @@ export interface Settings {
    * shared/director/provider.ts.
    */
   director?: DirectorConfig
+  /**
+   * The update notice (src/shared/update.ts): whether the launch check runs
+   * (on by default), and the version the person said Later to ('' for none),
+   * so the bar comes back only for a still newer one.
+   */
+  updates?: {
+    notice: boolean
+    later: string
+  }
 }
 
 export interface JobRequest {

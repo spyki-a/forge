@@ -77,7 +77,9 @@ import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpeg/paths'
 import { ensureLooks } from './looks'
 import { separateStems } from './separate'
 import { speak, voiceOptions, voiceStatus } from './voice'
-import { rendererSettings, setRendererSetting } from './store'
+import { getSettings, rendererSettings, setRendererSetting, setSettings } from './store'
+import { checkForUpdate, laterUpdate, type UpdateDeps } from './update'
+import { UPDATE_CHANNELS, type UpdateState } from '@shared/update'
 import {
   complete as directorComplete,
   directorSettings,
@@ -1913,7 +1915,41 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle(REPORT_CHANNELS.send, (_e, input: unknown) => sendReport(input, reportDeps()))
   ipcMain.handle(REPORT_CHANNELS.copy, (_e, input: unknown) => copyReport(input, reportDeps()))
 
+  /* ------------------------------------------------------ the update notice */
+
+  /*
+   * The Settings row's and the bar's calls (src/main/update.ts). The page
+   * hands main a switch's on or off and nothing else: never an address and
+   * never a version (Later puts off the version main itself offered). Only
+   * `check` reaches the network, and only to RELEASES_ADDRESS.
+   */
+  ipcMain.handle(UPDATE_CHANNELS.state, (): UpdateState => ({ version: app.getVersion(), notice: updateSettings().notice }))
+  ipcMain.handle(UPDATE_CHANNELS.notice, (_e, on: unknown) => {
+    if (typeof on !== 'boolean') throw new Error('Expected the switch on or off')
+    setSettings({ updates: { ...updateSettings(), notice: on } })
+    return on
+  })
+  ipcMain.handle(UPDATE_CHANNELS.check, () => checkForUpdate(updateDeps()))
+  ipcMain.handle(UPDATE_CHANNELS.later, () => {
+    const version = laterUpdate()
+    if (version !== null) setSettings({ updates: { ...updateSettings(), later: version } })
+  })
+
   return queue
+}
+
+/** The update notice's saved switch and Later, as main's store holds them (on, nothing put off, by default). */
+export function updateSettings(): { notice: boolean; later: string } {
+  const saved = getSettings().updates
+  return { notice: saved?.notice !== false, later: saved?.later ?? '' }
+}
+
+/** What the update check reads and asks: the app's own version and Node's fetch. */
+export function updateDeps(): UpdateDeps {
+  return {
+    version: () => app.getVersion(),
+    fetch: (url, init) => fetch(url, init)
+  }
 }
 
 /** What the report reads and where it goes: the app's own version and system, main's log, Node's fetch, Electron's clipboard. */

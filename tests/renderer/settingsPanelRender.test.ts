@@ -68,7 +68,12 @@ beforeEach(() => {
     refreshSpeechModel: async () => undefined,
     refreshSpeechModels: async () => undefined,
     chooseSpeechModel: async () => undefined,
-    getSpeechModel: async () => undefined
+    getSpeechModel: async () => undefined,
+    updateInfo: null,
+    refreshUpdateInfo: async () => undefined,
+    setUpdateNotice: async () => undefined,
+    updateCheck: { kind: 'idle' },
+    checkForUpdate: async () => undefined
   }
 })
 

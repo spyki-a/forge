@@ -57,6 +57,8 @@ export function installFallbackBridge(): void {
     onMenuCommand: () => () => undefined,
     onMenuOpen: () => () => undefined,
     onFullScreen: () => () => undefined,
+    // App's mount subscribes to the update notice (UpdateBar.tsx); the Settings row asks only when drawn.
+    onUpdateAvailable: () => () => undefined,
     exitFullScreen: () => undefined,
     // Asked for by the app shell at startup (App.tsx), no longer by a panel.
     builtInLooks: async () => [],

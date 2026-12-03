@@ -5,6 +5,7 @@ import type { Settings } from '@shared/types'
 import { DEFAULT_DIRECTOR } from '@shared/director/provider'
 import { keyOriginOf } from '@shared/director/keyBinding'
 import { defaultConcurrency } from './queue'
+import { parseVersion } from '@shared/update'
 
 /**
  * A tiny JSON settings file. electron-store would do this too, but it is
@@ -48,7 +49,8 @@ function defaults(): Settings {
       provider: DEFAULT_DIRECTOR.provider,
       ollama: { ...DEFAULT_DIRECTOR.ollama },
       openai: { ...DEFAULT_DIRECTOR.openai }
-    }
+    },
+    updates: { notice: true, later: '' }
   }
 }
 
@@ -69,7 +71,22 @@ function sanitize(raw: unknown): Settings {
         ? input.voiceProvider
         : 'auto',
     voiceHosted: voiceHosted(input.voiceHosted, base.voiceHosted!),
-    director: director(input.director, base.director!)
+    director: director(input.director, base.director!),
+    updates: updates(input.updates, base.updates!)
+  }
+}
+
+/**
+ * The update notice's switch and its Later: a boolean, and a version or ''.
+ * A file written before the notice existed has neither, and loads as on with
+ * nothing put off.
+ */
+function updates(raw: unknown, base: NonNullable<Settings['updates']>): NonNullable<Settings['updates']> {
+  if (typeof raw !== 'object' || raw === null) return { ...base }
+  const input = raw as Record<string, unknown>
+  return {
+    notice: typeof input.notice === 'boolean' ? input.notice : base.notice,
+    later: parseVersion(input.later) ? (input.later as string) : ''
   }
 }
 

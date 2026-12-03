@@ -23,6 +23,7 @@ import {
 } from '@shared/sidecar/status'
 import { HELPER_PYTHON_MISSING, type HelperSource } from '@shared/sidecar/helperPython'
 import { REPORT_NOT_SENT } from '@shared/report'
+import { UPDATE_NOT_CHECKED, type UpdateCheck } from '@shared/update'
 import { SELFTEST_GROUP_NAMES, VCRUNTIME_SENTENCE, degradedBySelftest, type SelftestRecord } from '@shared/sidecar/selftest'
 import {
   CHECKING_SPACE,
@@ -1363,6 +1364,29 @@ export const harnessReport = {
   }
 }
 
+/*
+ * The update notice, stubbed: main's version, the switch, Check now's answer
+ * and Later. Nothing leaves the page. A driving script (the census's update
+ * recipes) sets what Check now answers and reads what was asked.
+ */
+export const harnessUpdate = {
+  version: '1.0.0',
+  notice: true,
+  /** What Check now answers; `failCheck` rejects it with main's own sentence instead. */
+  answer: { kind: 'newest' } as UpdateCheck,
+  failCheck: false,
+  checks: 0,
+  laters: 0,
+  reset(): void {
+    harnessUpdate.version = '1.0.0'
+    harnessUpdate.notice = true
+    harnessUpdate.answer = { kind: 'newest' }
+    harnessUpdate.failCheck = false
+    harnessUpdate.checks = 0
+    harnessUpdate.laters = 0
+  }
+}
+
 /** How many frames each clip has baked, for the harness to read back. */
 const titleFrames = new Map<string, number>()
 /** Byte sizes of the caption pictures baked, and the concat list naming them. */
@@ -1899,6 +1923,21 @@ export function installHarnessBridge(): void {
     copyReport: async (input: unknown) => {
       harnessReport.copied.push(input)
     },
+    // The update notice (`harnessUpdate`): main's answers, stood in; nothing is asked of the network. Main never sends a notice here.
+    updateState: async () => ({ version: harnessUpdate.version, notice: harnessUpdate.notice }),
+    setUpdateNotice: async (on: boolean) => {
+      harnessUpdate.notice = on
+      return on
+    },
+    checkUpdate: async (): Promise<UpdateCheck> => {
+      harnessUpdate.checks++
+      if (harnessUpdate.failCheck) throw new Error(UPDATE_NOT_CHECKED)
+      return harnessUpdate.answer
+    },
+    updateLater: async () => {
+      harnessUpdate.laters++
+    },
+    onUpdateAvailable: () => () => undefined,
     autosaveProject: async () => null,
     recoveries: async () => [],
     recoverProject: async () => null,
@@ -1945,4 +1984,6 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgeLookFile: typeof harnessLookFile }).__forgeLookFile = harnessLookFile
   // The report card's stub (`harnessReport`): its preview, Send's failure switch, what was sent and copied.
   ;(window as unknown as { __forgeReportStub: typeof harnessReport }).__forgeReportStub = harnessReport
+  // The update notice's stub (`harnessUpdate`): Check now's answer and failure switch, how many checks and Laters.
+  ;(window as unknown as { __forgeUpdateStub: typeof harnessUpdate }).__forgeUpdateStub = harnessUpdate
 }

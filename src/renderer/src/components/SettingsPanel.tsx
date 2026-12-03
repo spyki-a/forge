@@ -20,6 +20,17 @@ import {
   type PackFacts
 } from '@shared/sidecar/row'
 import { useEditor } from '../store'
+import { APP_NAME } from '@shared/appName'
+import {
+  UPDATE_CHECK_NOW,
+  UPDATE_DOWNLOAD,
+  UPDATE_IS_OUT,
+  UPDATE_NEWEST,
+  UPDATE_ROW_TITLE,
+  UPDATE_SWITCH,
+  UPDATE_VERSION
+} from '@shared/update'
+import { openReleasePage } from './UpdateBar'
 
 /**
  * Settings: every outside service the app talks to, in one place under the
@@ -388,6 +399,69 @@ export function HelperSection(): ReactNode {
   )
 }
 
+/**
+ * The update notice's row (src/shared/update.ts): the version the app is, the
+ * switch for the launch check (on by default), Check now and its result line.
+ * Check now is the only press here that reaches the network, and only main
+ * makes the request; Download opens the release's page in the browser, as the
+ * bar's does. Asks main for the version and the switch when drawn.
+ */
+export function UpdatesSection(): ReactNode {
+  const info = useEditor((s) => s.updateInfo)
+  const askMain = useEditor((s) => s.refreshUpdateInfo)
+  const setNotice = useEditor((s) => s.setUpdateNotice)
+  const check = useEditor((s) => s.updateCheck)
+  const checkNow = useEditor((s) => s.checkForUpdate)
+  useEffect(() => {
+    void askMain()
+  }, [askMain])
+  const notice = info?.notice !== false
+  return (
+    <section data-updates-row="" className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className={heading}>{UPDATE_ROW_TITLE}</h3>
+        {info && (
+          <span className="shrink-0 text-[10.5px] text-ink-500">
+            {UPDATE_VERSION} {info.version}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={notice}
+        data-updates-switch=""
+        onClick={() => void setNotice(!notice)}
+        className="flex w-full items-center justify-between gap-2 rounded bg-ink-800 px-2 py-1 text-left text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-100"
+      >
+        <span className="min-w-0">{UPDATE_SWITCH}</span>
+        <span aria-hidden className={`relative h-3 w-6 shrink-0 rounded-full transition-colors ${notice ? 'bg-accent-500' : 'bg-ink-600'}`}>
+          <span className={`absolute top-0.5 h-2 w-2 rounded-full bg-ink-950 transition-all ${notice ? 'left-3.5' : 'left-0.5'}`} />
+        </span>
+      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button data-updates-check="" className={small} disabled={check.kind === 'checking'} onClick={() => void checkNow()}>
+          {UPDATE_CHECK_NOW}
+        </button>
+        {check.kind === 'newest' && <span className="text-[10.5px] text-ink-500">{UPDATE_NEWEST}</span>}
+        {check.kind === 'newer' && (
+          <>
+            <span className="text-[10.5px] text-ink-200">
+              {APP_NAME} <strong>{check.found.version}</strong> {UPDATE_IS_OUT}
+            </span>
+            {check.found.page !== null && (
+              <button data-updates-download="" className={small} onClick={() => void openReleasePage(check.found.page)}>
+                {UPDATE_DOWNLOAD}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {check.kind === 'failed' && <p data-updates-failed="" className="text-[10.5px] leading-snug text-ink-500">{check.message}</p>}
+    </section>
+  )
+}
+
 /** A service that has a place here and no settings yet. */
 function ComingSoon({ name, what }: { name: string; what: string }): ReactNode {
   return (
@@ -521,6 +595,7 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
       ref={card}
       role="dialog"
       aria-label="Settings"
+      data-settings-card=""
       className="fixed right-2 top-10 z-50 flex max-h-[calc(100vh-3.5rem)] w-80 flex-col rounded-lg border border-ink-700 bg-ink-900 shadow-lg"
     >
       <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-3 py-2">
@@ -614,6 +689,8 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
         <div ref={helperBox}>
           <HelperSection />
         </div>
+
+        <UpdatesSection />
 
         <ComingSoon
           name="Hosted voice"

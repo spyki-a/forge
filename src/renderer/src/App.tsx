@@ -5,6 +5,7 @@ import { tinykeys } from 'tinykeys'
 import { AlertCircle, Info, Minimize2, Settings, X } from 'lucide-react'
 import { escapeLeavesFullScreen } from '@shared/fullScreen'
 import { windowButtonsRoom } from '@shared/windowButtons'
+import { APP_NAME } from '@shared/appName'
 import { projectDuration } from '@shared/timeline'
 import { AUTOSAVE_INTERVAL_MS } from '@shared/project/recovery'
 import { reframeHelperFrom } from '@shared/reframe/job'
@@ -24,6 +25,7 @@ import { Toolbox } from './components/Toolbox'
 import { CanvasBar } from './components/CanvasBar'
 import { Shortcuts } from './components/Shortcuts'
 import { ReportProblem } from './components/ReportProblem'
+import { UpdateBar } from './components/UpdateBar'
 import { NewProject } from './components/NewProject'
 import { CurveTray, useTrayPanel } from './components/CurveTray'
 import { Foldout, useFoldoutPanel } from './components/Foldout'
@@ -241,10 +243,9 @@ export default function App(): ReactNode {
    * Asking later, over work, would be asking someone to throw it away.
    */
   const [newOpen, setNewOpen] = useState(false)
-  /** An autosave holding work the saved file does not, offered once at launch. */
-  const [recovery, setRecovery] = useState<{ file: string; name: string; savedAt: number } | null>(
-    null
-  )
+  /** An autosave holding work the saved file does not, offered once at launch (in the store: `recoveryOffer`). */
+  const recovery = useEditor((s) => s.recoveryOffer)
+  const setRecovery = useEditor((s) => s.setRecoveryOffer)
 
   useEffect(() => window.forge.onJobsChanged(setJobs), [setJobs])
 
@@ -466,7 +467,10 @@ export default function App(): ReactNode {
       .recoveries()
       .then((found) => setRecovery(found[0] ?? null))
       .catch(() => undefined)
-  }, [])
+  }, [setRecovery])
+
+  // A newer version, found by main's launch check (src/main/update.ts): the update bar (UpdateBar.tsx).
+  useEffect(() => window.forge.onUpdateAvailable((found) => useEditor.getState().offerUpdate(found)), [])
 
   // Keyboard is how an NLE is actually driven.
   useEffect(() => {
@@ -583,7 +587,7 @@ export default function App(): ReactNode {
           className="flex items-center gap-3 border-b border-accent-500/40 bg-accent-500/10 px-4 py-2 text-[12px]"
         >
           <span className="text-ink-200">
-            Forge has unsaved work from <strong>{recovery.name}</strong>, autosaved{' '}
+            {`${APP_NAME} has unsaved work from `}<strong>{recovery.name}</strong>, autosaved{' '}
             {new Date(recovery.savedAt).toLocaleString()}.
           </span>
           <button
@@ -613,6 +617,9 @@ export default function App(): ReactNode {
           </button>
         </div>
       )}
+
+      {/* A newer version is out (src/shared/update.ts): under the recovery bar, above the header, the same room for the Mac's buttons. */}
+      <UpdateBar fullScreen={fullScreen} />
 
       {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
       {reportOpen && <ReportProblem onClose={() => setReportOpen(false)} />}

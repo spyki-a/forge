@@ -63,6 +63,10 @@ class FakeEl {
   get textContent(): string {
     return this.text + this.children.map((c) => c.textContent).join('')
   }
+  /** Its own words as a text node (nodeType 3), then its children: what the window-buttons read asks of an element. */
+  get childNodes(): unknown[] {
+    return [...(this.text ? [{ nodeType: 3, textContent: this.text }] : []), ...this.children]
+  }
   contains(other: FakeEl): boolean {
     for (let at: FakeEl | null = other; at; at = at.parentElement) if (at === this) return true
     return false
@@ -115,7 +119,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const { readPage, judgePlant, PLANT_FAULTS, PLANT_CLEAN } = await import('../../src/renderer/src/harness/overlapCheck')
+const { readPage, judgePlant, PLANT_FAULTS, PLANT_CLEAN, WINDOW_BUTTONS_NAMED } = await import('../../src/renderer/src/harness/overlapCheck')
 
 /** The left column: a Panel that clips, as react-resizable-panels draws one, holding the layout under test. */
 function page(...kids: FakeEl[]): ReturnType<typeof readPage> {
@@ -363,5 +367,42 @@ describe('a card drawn over the window (OverlapState.card: Help > Report a Probl
     const r = readPage('card', { card: [c as unknown as Element] }, c as unknown as Element)
     expect(r.overlaps).toEqual([])
     expect(r.sideways.map((s) => s.element.data)).toEqual([{ 'data-row': '' }])
+  })
+})
+
+describe('the bars at the window’s top and the Mac’s window buttons (OverlapState.bars: the update notice)', () => {
+  /** The buttons' corner, as shared/windowButtons.ts windowButtonsBox gives it on a Mac. */
+  const KEEP = { left: 0, top: 0, right: 72, bottom: 32 }
+
+  function bars(...kids: FakeEl[]): Element[] {
+    body.add(...kids)
+    return kids as unknown as Element[]
+  }
+
+  it('words drawn where the buttons are are an overlap with them', () => {
+    const header = bars(el('div', [0, 0, 800, 34], { 'data-update-bar': '' }).add(el('span', [16, 8, 200, 26], { 'data-plant': 'words' }, {}, '3dit 0.1.0-beta.3 is out.')))
+    const r = readPage('bars', { header }, null, KEEP)
+    expect(r.overlaps.map((o) => [plantOf(o.a), o.b.tag])).toEqual([['words', WINDOW_BUTTONS_NAMED]])
+  })
+
+  it('a button there is an overlap too', () => {
+    const header = bars(el('div', [0, 0, 800, 34], { 'data-update-bar': '' }).add(el('button', [40, 6, 110, 28], { 'data-plant': 'later' }, {}, 'Later')))
+    const r = readPage('bars', { header }, null, KEEP)
+    expect(r.overlaps.map((o) => plantOf(o.a))).toEqual(['later'])
+  })
+
+  it('two bars with their room kept, the second under the buttons’ corner: nothing found', () => {
+    const header = bars(
+      el('div', [0, 0, 800, 34], { 'data-recovery-bar': '' }).add(el('span', [84, 8, 400, 26], {}, {}, 'Forge has unsaved work from'), el('button', [410, 6, 480, 28], {}, {}, 'Recover')),
+      el('div', [0, 34, 800, 68], { 'data-update-bar': '' }).add(el('span', [84, 42, 300, 60], {}, {}, 'is out.'), el('button', [310, 40, 380, 62], {}, {}, 'Download'))
+    )
+    expect(count(readPage('bars', { header }, null, KEEP))).toEqual([0, 0, 0, 0])
+  })
+
+  it('a bar with no words of its own under the buttons (its background) is not an overlap, and nothing is read without the corner', () => {
+    const header = bars(el('div', [0, 0, 800, 34], { 'data-update-bar': '' }).add(el('span', [84, 8, 300, 26], {}, {}, 'is out.')))
+    expect(count(readPage('bars', { header }, null, KEEP))).toEqual([0, 0, 0, 0])
+    const under = bars(el('div', [0, 40, 800, 74], {}).add(el('span', [16, 4, 200, 26], {}, {}, 'words')))
+    expect(readPage('bars', { header: under }).overlaps).toEqual([])
   })
 })

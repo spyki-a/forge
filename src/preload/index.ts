@@ -29,6 +29,7 @@ import type { LinkClip } from '@shared/ingest/linkClip'
 import type { CollectResult } from '@shared/ingest/collect'
 import { LISTEN_CHANNELS, type ListenProgress } from '@shared/ingest/listen'
 import { REPORT_CHANNELS, type ReportPreview } from '@shared/report'
+import { UPDATE_CHANNELS, type UpdateCheck, type UpdateState } from '@shared/update'
 import type {
   CompletionRequest,
   CompletionResult,
@@ -225,6 +226,21 @@ const api = {
     ipcRenderer.invoke(REPORT_CHANNELS.send, input),
   copyReport: (input: { message: string; email: string; includeLog: boolean }): Promise<void> =>
     ipcRenderer.invoke(REPORT_CHANNELS.copy, input),
+  /*
+   * The update notice (src/main/update.ts). The page hands main a switch's
+   * on or off, nothing else: Later names no version, and the release's page
+   * comes from main. Only `checkUpdate` reaches the network.
+   */
+  updateState: (): Promise<UpdateState> => ipcRenderer.invoke(UPDATE_CHANNELS.state),
+  setUpdateNotice: (on: boolean): Promise<boolean> => ipcRenderer.invoke(UPDATE_CHANNELS.notice, on),
+  checkUpdate: (): Promise<UpdateCheck> => ipcRenderer.invoke(UPDATE_CHANNELS.check),
+  updateLater: (): Promise<void> => ipcRenderer.invoke(UPDATE_CHANNELS.later),
+  /** Told when the launch check found a newer version (main reads it as a stranger's again on the page's side: readUpdateFound). */
+  onUpdateAvailable: (cb: (found: unknown) => void): (() => void) => {
+    const listener = (_e: unknown, found: unknown): void => cb(found)
+    ipcRenderer.on(UPDATE_CHANNELS.available, listener)
+    return () => ipcRenderer.removeListener(UPDATE_CHANNELS.available, listener)
+  },
   onMenuOpen: (cb: (path: string) => void): (() => void) => {
     const listener = (_e: unknown, path: string): void => cb(path)
     ipcRenderer.on('menu:open', listener)

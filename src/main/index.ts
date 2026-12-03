@@ -8,7 +8,9 @@ import { captureConsole, fatalMessage, flushLog, initLog, logIpcFailures, pageCo
 import { savedKeys } from './store'
 import { appPages, devRendererUrl } from '@shared/windowGuard'
 import { guardEveryWindow, guardPermissions } from './windowGuard'
-import { abortLinkRuns, cancelAnalyses, quitHelperJobs, registerIpc } from './ipc'
+import { abortLinkRuns, cancelAnalyses, quitHelperJobs, registerIpc, updateDeps, updateSettings } from './ipc'
+import { scheduleLaunchCheck } from './update'
+import { UPDATE_CHANNELS } from '@shared/update'
 import { applyMenu, EMPTY_MENU_STATE, installTextContextMenu, mustAskBeforeClosing, type MenuState } from './menu'
 import { registerMediaProtocol } from './mediaProtocol'
 import { assertBinaries } from './ffmpeg/paths'
@@ -160,7 +162,23 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('ready-to-show', () => {
+    mainWindow?.show()
+    /*
+     * The update notice's launch check (src/main/update.ts): a packaged app
+     * only, once per run, UPDATE_LAUNCH_DELAY_MS from now, with the switch on.
+     * A failure is a line in the log and nothing on screen; a newer version
+     * goes to the window, which draws the bar.
+     */
+    scheduleLaunchCheck({
+      ...updateDeps(),
+      packaged: app.isPackaged,
+      notice: () => updateSettings().notice,
+      later: () => updateSettings().later,
+      show: (found) => mainWindow?.webContents.send(UPDATE_CHANNELS.available, found),
+      log: (message) => writeLog('warn', 'app', message)
+    })
+  })
 
   // The page's own errors and warnings in the log (caughtError's lines among them): log.ts pageConsoleLine.
   mainWindow.webContents.on('console-message', (details) => pageConsoleLine(details))

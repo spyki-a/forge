@@ -113,6 +113,27 @@ describe('what it stands up', () => {
     }
     const report = read('src', 'renderer', 'src', 'components', 'ReportProblem.tsx')
     expect(report).toMatch(/data-report-card=\{status\}/)
+    // The update notice: the bar alone and under the recovery bar, read with the Mac's window buttons' corner kept clear;
+    // the Settings card's Updates row with a newer version and after a failed check, read as a card.
+    for (const [needs, bars] of [
+      ['update-offered', ['update']],
+      ['update-and-recovery-offered', ['recovery', 'update']]
+    ] as const) {
+      const state = OVERLAP_STATES.find((s) => s.needs === needs)
+      expect(state?.bars, needs).toEqual(bars)
+      expect(state?.homes, needs).toEqual([])
+    }
+    for (const needs of ['settings-updates-newer', 'settings-updates-failed']) {
+      expect(OVERLAP_STATES.find((s) => s.needs === needs)?.card, needs).toBe('[data-settings-card]')
+    }
+    expect(read('src', 'renderer', 'src', 'components', 'SettingsPanel.tsx')).toContain('data-settings-card=""')
+    for (const bar of ['data-update-bar=""', 'data-recovery-bar']) {
+      expect(read('src', 'renderer', 'src', 'components', bar.startsWith('data-update') ? 'UpdateBar.tsx' : '../App.tsx'), bar).toContain(bar)
+    }
+    // A bars state is read with the buttons' corner, where the page says it is a Mac's.
+    const check = read('src', 'renderer', 'src', 'harness', 'overlapCheck.ts')
+    expect(check).toContain('const keep = windowButtonsBox(navigator.platform, false)')
+    expect(check).toContain('states.push(readPage(s.state, windowRegions(), null, keep ? boxFrom(keep) : null))')
   })
 
   it('reads a dock state only with the dock on screen, and a panel state only on its face', () => {

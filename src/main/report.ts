@@ -97,12 +97,17 @@ function bodyFor(raw: unknown): ReportBody {
 
 /** A network failure's sentence: too slow, no network, or could not be sent. Never the address or a status. */
 export function sendFailure(err: unknown): string {
+  return networkFailure(err, REPORT_NOT_SENT)
+}
+
+/** A request's failure as one of the app's sentences: too slow, no network, or `otherwise` (the update check shares it). */
+export function networkFailure(err: unknown, otherwise: string): string {
   const name = err && typeof err === 'object' ? (err as { name?: unknown }).name : undefined
   if (name === 'TimeoutError' || name === 'AbortError') return PLAIN_TOO_SLOW
   const cause = err && typeof err === 'object' ? (err as { cause?: { code?: unknown } }).cause : undefined
   const code = cause && typeof cause === 'object' ? cause.code : undefined
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === 'ENETUNREACH' || code === 'ENETDOWN') return PLAIN_NO_NETWORK
-  return REPORT_NOT_SENT
+  return otherwise
 }
 
 /** Send: one request, on the person's press. Resolves when the receiver said yes; else rejects with a sentence of the app's. */

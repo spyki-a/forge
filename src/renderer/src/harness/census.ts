@@ -36,7 +36,8 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, type harnessReport } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, type harnessReport, type harnessUpdate } from './bridge'
+import type { UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
@@ -1023,6 +1024,62 @@ async function curveOnMotion(): Promise<void> {
   if (tab) await click(tab)
 }
 
+/** The newer version the update states offer, with its page under the project's releases. */
+export const HARNESS_UPDATE = { version: '0.1.0-beta.2', page: 'https://github.com/spyki-a/forge/releases/tag/v0.1.0-beta.2' }
+
+/**
+ * The recovery bar, the update bar or both, put in the store as main's
+ * answers put them (App.tsx's `recoveries()` at launch, main's
+ * `update:available`), and waited for on screen. Taken out again on close.
+ */
+function topBars(o: { recovery?: boolean; update?: boolean }): Built {
+  return {
+    show: async () => {
+      if (o.recovery) editor().setRecoveryOffer({ file: '/census/autosave/census.forge', name: 'Census wedding', savedAt: Date.UTC(2026, 11, 3, 10, 0) })
+      if (o.update) editor().offerUpdate(HARNESS_UPDATE)
+      await frames()
+      for (const [on, bar] of [[o.recovery, 'data-recovery-bar'], [o.update, 'data-update-bar']] as const) {
+        if (on && document.querySelectorAll(`[${bar}]`).length !== 1) throw new Error(`census: the ${bar} is not on screen after the store was given it`)
+      }
+      // An offer whose page is the project's own has its Download: read here, so a bar that lost it is not counted clean.
+      if (o.update && !document.querySelector('[data-update-bar] [data-update-download]')) throw new Error('census: the update bar has no Download for a release page of the project’s own')
+    },
+    close: async () => {
+      useEditor.setState({ recoveryOffer: null, updateOffer: null })
+      await frames()
+    }
+  }
+}
+
+/**
+ * The Settings card with its Updates row after Check now, pressed through the
+ * store over the bridge's stub (`harnessUpdate`), which answers `answer` or
+ * fails with main's own sentence. The row scrolled into view.
+ */
+function updatesChecked(answer: UpdateCheck | 'fail'): Built {
+  const panel = settingsPanel()
+  return {
+    show: async () => {
+      const stub = (window as unknown as { __forgeUpdateStub: typeof harnessUpdate }).__forgeUpdateStub
+      stub.reset()
+      if (answer === 'fail') stub.failCheck = true
+      else stub.answer = answer
+      await panel.show?.()
+      await editor().checkForUpdate()
+      await frames()
+      if (stub.checks !== 1) throw new Error(`census: Check now asked main ${stub.checks} times, not once`)
+      const row = document.querySelector('[data-settings-card] [data-updates-row]')
+      if (!row) throw new Error('census: the Settings card has no Updates row')
+      row.scrollIntoView({ block: 'nearest' })
+      await frames()
+    },
+    close: async () => {
+      await panel.close?.()
+      useEditor.setState({ updateCheck: { kind: 'idle' } })
+    }
+  }
+}
+
 /** The log lines the report card's states show: the app's own kind of line, made up. */
 export const REPORT_HARNESS_LINES = Array.from(
   { length: 30 },
@@ -1604,6 +1661,8 @@ function settingsPanel(
       editor().setSettingsOpen(true)
       await frames()
       await editor().refreshDirector()
+      // The Updates row asks main for the version and the switch when drawn: its answer landed before anything is counted.
+      await editor().refreshUpdateInfo()
       const current = editor().directorConfig
       if (!current) throw new Error('census: the settings panel has no model config')
       if (options.config) {
@@ -1796,13 +1855,10 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
 
   /*
-   * Two states the harness cannot reach; their rows are marked harnessOnly:
+   * States the harness cannot reach; their rows are marked harnessOnly:
    * false and skipped. The recipes refuse rather than build nothing, so a row
    * that loses its flag fails loudly instead of being "found" in an empty project.
    */
-  'recovery-offered': async () => {
-    throw new Error('the recovery banner needs an autosave newer than its file, and the harness has no disk')
-  },
   'render-crash': async () => {
     throw new Error('the crash screen needs a component to throw while rendering')
   },
@@ -1921,6 +1977,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }
   }),
   'shortcuts-open': async () => ({ show: async () => menu('shortcuts'), close: escape }),
+
+  /*
+   * The bars at the window's top, built through the store as main's answers
+   * fill it (App.tsx asks main for an autosave once at launch; main's launch
+   * check sends a newer version): the recovery bar, the update bar, both.
+   */
+  'recovery-offered': async () => topBars({ recovery: true }),
+  'update-offered': async () => topBars({ update: true }),
+  'update-and-recovery-offered': async () => topBars({ recovery: true, update: true }),
+
+  /* ---- the Settings card's Updates row after Check now (`updatesChecked`): the newest, a newer version, a failed check */
+  'settings-updates-newest': async () => updatesChecked({ kind: 'newest' }),
+  'settings-updates-newer': async () => updatesChecked({ kind: 'newer', version: HARNESS_UPDATE.version, page: HARNESS_UPDATE.page }),
+  'settings-updates-failed': async () => updatesChecked('fail'),
 
   /* ---- Help > Report a Problem…'s card (`reportCard`): empty, with the log shown and cut, after a failed Send, sent, copied */
   'report-open': async () => reportCard({ lines: [] }),
@@ -4087,6 +4157,8 @@ export async function censusPage(): Promise<CensusPage> {
      * the rest of its state at the end.
      */
     useEditor.setState({ jobs: [] })
+    // No bar at the window's top, whatever the page had: the header home is counted as what a scenario ADDS.
+    useEditor.setState({ recoveryOffer: null, updateOffer: null, updateCheck: { kind: 'idle' } })
     editor().newProject()
     await frames()
     // The Shelf on its tiles: whatever tool the last scenario opened is shut,
@@ -4150,7 +4222,8 @@ export function windowRegions(): Record<'header' | 'left' | 'panel' | 'canvasbar
   const [left] = panels(group, 2, 'the window')
   const foldout = document.querySelector('[data-foldout]')
   return {
-    header: [header],
+    // The header's row and what sits above it in the window's own flow (the header home's roots): the recovery and update bars.
+    header: homes.header,
     left: [left],
     panel: foldout && foldout.getAttribute('data-foldout') !== 'shut' ? [foldout] : [],
     canvasbar: homes.canvasbar,

@@ -390,6 +390,7 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { caughtError, plainError, unwrapError, SOMETHING_WENT_WRONG } from '@shared/errorText'
+import { UPDATE_NOT_CHECKED, readUpdateFound, type UpdateFound, type UpdateState } from '@shared/update'
 import { helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
 import { HEARD_WORDS_GONE, LISTEN_BUSY, LISTEN_NOT_KEPT, LISTEN_NO_WORDS, type ListenProgress, type ListenStage } from '@shared/ingest/listen'
 import {
@@ -1325,6 +1326,36 @@ interface EditorState {
   /** Open Settings at a section: the pointers' press, as the Director's gear opens the same card. */
   openSettingsAt: (focus: 'helper') => void
   setSettingsFocus: (focus: 'helper' | null) => void
+
+  /**
+   * An autosave holding work its saved file does not, offered once at launch
+   * (App.tsx's recovery bar): asked of main once, at the window's start.
+   * View state, in the store so the bar's every face can be stood up the way
+   * the rest of the window's are.
+   */
+  recoveryOffer: { file: string; name: string; savedAt: number } | null
+  setRecoveryOffer: (offer: { file: string; name: string; savedAt: number } | null) => void
+  /**
+   * The update bar (components/UpdateBar.tsx): a newer version main's launch
+   * check found, read as a stranger's (readUpdateFound), or none.
+   */
+  updateOffer: UpdateFound | null
+  /** The bar's notice, from main's `update:available`; anything unreadable shows nothing. */
+  offerUpdate: (raw: unknown) => void
+  /** Later: the bar goes, and main remembers the version it offered. */
+  updateLater: () => Promise<void>
+  /** The Settings row's version and switch, asked of main when the row is drawn. */
+  updateInfo: UpdateState | null
+  refreshUpdateInfo: () => Promise<void>
+  setUpdateNotice: (on: boolean) => Promise<void>
+  /** "Check now" and its result line. */
+  updateCheck:
+    | { kind: 'idle' }
+    | { kind: 'checking' }
+    | { kind: 'newest' }
+    | { kind: 'newer'; found: UpdateFound }
+    | { kind: 'failed'; message: string }
+  checkForUpdate: () => Promise<void>
 
   /** What the URL tile's panel has in it, kept while other tools are open. */
   ingest: IngestForm
@@ -2511,6 +2542,60 @@ export const useEditor = create<EditorState>((set, get) => ({
   settingsFocus: null,
   openSettingsAt: (settingsFocus) => set({ settingsOpen: true, settingsFocus }),
   setSettingsFocus: (settingsFocus) => set({ settingsFocus }),
+
+  recoveryOffer: null,
+  setRecoveryOffer: (recoveryOffer) => set({ recoveryOffer }),
+  updateOffer: null,
+  offerUpdate: (raw) => set({ updateOffer: readUpdateFound(raw) }),
+  /*
+   * The three calls below swallow a failure: main's channel wrapper has
+   * already written it to the log (src/main/log.ts), and there is nothing for
+   * the person to do about it but what the row already offers.
+   */
+  updateLater: async () => {
+    // The bar goes either way.
+    set({ updateOffer: null })
+    try {
+      await window.forge.updateLater()
+    } catch {
+      // In the log already (main's channel wrapper).
+    }
+  },
+  updateInfo: null,
+  refreshUpdateInfo: async () => {
+    try {
+      const info = await window.forge.updateState()
+      set({ updateInfo: { version: String(info.version), notice: info.notice !== false } })
+    } catch {
+      // In the log already; the row shows no version until main answers.
+    }
+  },
+  setUpdateNotice: async (on) => {
+    const was = get().updateInfo
+    if (was) set({ updateInfo: { ...was, notice: on } })
+    try {
+      await window.forge.setUpdateNotice(on)
+    } catch {
+      // Not saved: the switch goes back to what main holds.
+      if (was) set({ updateInfo: was })
+    }
+  },
+  updateCheck: { kind: 'idle' },
+  checkForUpdate: async () => {
+    if (get().updateCheck.kind === 'checking') return
+    set({ updateCheck: { kind: 'checking' } })
+    try {
+      const answer = await window.forge.checkUpdate()
+      if (answer.kind !== 'newer') {
+        set({ updateCheck: { kind: 'newest' } })
+        return
+      }
+      const found = readUpdateFound(answer)
+      set({ updateCheck: found ? { kind: 'newer', found } : { kind: 'failed', message: UPDATE_NOT_CHECKED } })
+    } catch (err) {
+      set({ updateCheck: { kind: 'failed', message: caughtError(err) } })
+    }
+  },
 
   ingest: {
     url: '',

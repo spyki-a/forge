@@ -66,6 +66,7 @@ import { HOMES, censusPage, frames, standCensusState, toolHomeOf, windowRegions 
 import { SHELF_TOOLS } from '../components/shelf/tools'
 import { LEFT_MAX, leftColumn } from '../leftColumn'
 import { OVERLAP_SLACK_PX, boxFrom, collisions, heightOf, measurable, intersect, pastEdges, sideways, widthOf, type Box } from './overlapGeometry'
+import { windowButtonsBox } from '@shared/windowButtons'
 
 /** One state: a census recipe, then the homes opened in turn, then what must be on screen before it is read. */
 export interface OverlapState {
@@ -98,6 +99,15 @@ export interface OverlapState {
    * Report a Problem…'s card is the first; its recipe opens it.
    */
   card?: string
+  /**
+   * The bars at the window's top (the recovery bar, the update bar): each
+   * named here must be on screen after the recipe, and nothing with words
+   * and no control may sit where a Mac draws its window buttons
+   * (shared/windowButtons.ts `windowButtonsBox`: read only where the page
+   * says it is a Mac's, as the harness's is), reported as an overlap with
+   * "the window buttons".
+   */
+  bars?: readonly ('recovery' | 'update')[]
 }
 
 /** The Shelf tools' homes, as the census names them. */
@@ -244,7 +254,13 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'report-card-log', needs: 'report-filled', homes: [], card: '[data-report-card]' },
   { state: 'report-card-failed', needs: 'report-failed', homes: [], card: '[data-report-card]' },
   // Its tallest face at once (the critics' review): 200 long lines cut, the longest message and email, a failed Send, then Copied.
-  { state: 'report-card-tallest', needs: 'report-tallest', homes: [], card: '[data-report-card]' }
+  { state: 'report-card-tallest', needs: 'report-tallest', homes: [], card: '[data-report-card]' },
+  // The update notice (UpdateBar.tsx): the bar alone, and under the recovery bar, both clear of the Mac's window buttons;
+  // and its Settings row read on the Settings card, with a newer version and Download, and after a failed check.
+  { state: 'update-bar', needs: 'update-offered', homes: [], bars: ['update'] },
+  { state: 'update-and-recovery-bars', needs: 'update-and-recovery-offered', homes: [], bars: ['recovery', 'update'] },
+  { state: 'settings-updates-newer', needs: 'settings-updates-newer', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' }
 ]
 
 /**
@@ -415,7 +431,12 @@ const sized = (el: Element): boolean => {
  * (census.ts `windowRegions`); the planted run passes the ones it found
  * before it planted, since the plant is one more child than the finders allow.
  */
-export function readPage(state: string, regions: Record<string, Element[]> = windowRegions(), card: Element | null = null): OverlapStateResult {
+export function readPage(
+  state: string,
+  regions: Record<string, Element[]> = windowRegions(),
+  card: Element | null = null,
+  keepClear: Box | null = null
+): OverlapStateResult {
   const view: Box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
   const roots = Object.values(regions).flat()
   const seen = new Set<Element>()
@@ -502,7 +523,37 @@ export function readPage(state: string, regions: Record<string, Element[]> = win
     }
   }
 
+  if (keepClear) overlaps.push(...underKeepClear(roots, keepClear, card))
+
   return { state, overlaps, covered, cutOff, sideways: side }
+}
+
+/** What stands for the Mac's window buttons in a finding: not an element of the page, so it has a made-up tag. */
+export const WINDOW_BUTTONS_NAMED = 'window-buttons'
+
+/**
+ * Everything a person reads or presses (a control, or an element with words
+ * of its own) whose box takes more than a pixel each way of `keep`: the
+ * corner where a Mac draws the window's buttons over the page. Each is an
+ * overlap with "the window buttons".
+ */
+export function underKeepClear(roots: readonly Element[], keep: Box, card: Element | null = null): OverlapStateResult['overlaps'] {
+  const buttons: Named = { tag: WINDOW_BUTTONS_NAMED, text: 'the window buttons', data: {}, box: fromBox(keep), within: null }
+  const out: OverlapStateResult['overlaps'] = []
+  const seen = new Set<Element>()
+  for (const root of roots) {
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (seen.has(el)) continue
+      seen.add(el)
+      const words = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '')
+      if (!words && !el.matches(CONTROL)) continue
+      if (!visible(el) || inFixed(el, card) || !sized(el)) continue
+      const shared = intersect(boxFrom(el.getBoundingClientRect()), keep)
+      if (!shared || widthOf(shared) <= OVERLAP_SLACK_PX || heightOf(shared) <= OVERLAP_SLACK_PX) continue
+      out.push({ how: 'overlap', a: nameOf(el), b: buttons, shared: fromBox(shared) })
+    }
+  }
+  return out
 }
 
 /* ------------------------------------------------------------ the plant */
@@ -594,6 +645,10 @@ function unmet(s: OverlapState): string | null {
     const face = document.querySelector('[data-foldout]')?.getAttribute('data-foldout') ?? null
     if (face !== s.foldout) return `${s.state}: the fold-out panel shows ${JSON.stringify(face)}, not ${JSON.stringify(s.foldout)}`
   }
+  for (const bar of s.bars ?? []) {
+    if (document.querySelectorAll(`[data-${bar}-bar]`).length !== 1) return `${s.state}: the ${bar} bar is not on screen after its recipe`
+    if (!regions.header.some((root) => root.matches(`[data-${bar}-bar]`))) return `${s.state}: the ${bar} bar is not among the window's top regions (census.ts windowRegions)`
+  }
   if (s.words) {
     const drawn = document.querySelector('[data-foldout] [data-foldout-words]')
     const whose = drawn?.getAttribute('data-foldout-words') ?? null
@@ -638,6 +693,10 @@ export async function runOverlapCheck(options: OverlapOptions = {}): Promise<Ove
             column.resize(`${was}%`)
             await frames()
           }
+        } else if (s.bars) {
+          // The Mac's buttons are drawn only where the page says it is a Mac's (the bars' own rule); no state here is in full screen.
+          const keep = windowButtonsBox(navigator.platform, false)
+          states.push(readPage(s.state, windowRegions(), null, keep ? boxFrom(keep) : null))
         } else if (s.card) {
           const found = [...document.querySelectorAll(s.card)]
           if (found.length !== 1) throw new Error(`${s.state}: ${found.length} elements match ${s.card} after its recipe, not one`)

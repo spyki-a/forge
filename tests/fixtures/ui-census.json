@@ -1456,10 +1456,8 @@
     "home": "header",
     "needs": "recovery-offered",
     "file": "src/renderer/src/App.tsx",
-    "line": 592,
-    "newHome": "unchanged (app shell)",
-    "harnessOnly": false,
-    "note": "App keeps the banner in its own state, filled once at mount from window.forge.recoveries(), and the harness bridge answers [] — there is no autosave on a disk here. The membership test still covers the words."
+    "line": 616,
+    "newHome": "unchanged (app shell)"
   },
   {
     "label": "Exit full screen",
@@ -1471,15 +1469,15 @@
     "newHome": "unchanged (app shell)"
   },
   {
-    "label": "Forge has unsaved work from",
+    "label": "has unsaved work from",
     "match": "text",
     "home": "header",
     "needs": "recovery-offered",
     "file": "src/renderer/src/App.tsx",
-    "line": 566,
+    "line": 590,
     "newHome": "unchanged (app shell)",
-    "harnessOnly": false,
-    "note": "App keeps the banner in its own state, filled once at mount from window.forge.recoveries(), and the harness bridge answers [] — there is no autosave on a disk here. The membership test still covers the words."
+    "part": true,
+    "note": "The app's name before it is APP_NAME (src/shared/appName.ts), held to the packaged name by tests/appName.test.ts."
   },
   {
     "label": "Recover",
@@ -1487,10 +1485,8 @@
     "home": "header",
     "needs": "recovery-offered",
     "file": "src/renderer/src/App.tsx",
-    "line": 586,
-    "newHome": "unchanged (app shell)",
-    "harnessOnly": false,
-    "note": "App keeps the banner in its own state, filled once at mount from window.forge.recoveries(), and the harness bridge answers [] — there is no autosave on a disk here. The membership test still covers the words."
+    "line": 610,
+    "newHome": "unchanged (app shell)"
   },
   {
     "label": "Settings",
@@ -12825,5 +12821,159 @@
     "line": 64,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "Send pressed with an email that is not one address: refused on the card before anything is sent (the stub records no send); main refuses it again."
+  },
+  {
+    "label": "is out.",
+    "match": "text",
+    "home": "header",
+    "needs": "update-offered",
+    "file": "src/shared/update.ts",
+    "line": 62,
+    "newHome": "Top of the window, under the recovery bar when both show (UpdateBar.tsx)"
+  },
+  {
+    "label": "Download",
+    "match": "text",
+    "home": "header",
+    "needs": "update-offered",
+    "file": "src/shared/update.ts",
+    "line": 63,
+    "newHome": "Top of the window, under the recovery bar when both show (UpdateBar.tsx)"
+  },
+  {
+    "label": "Later",
+    "match": "text",
+    "home": "header",
+    "needs": "update-offered",
+    "file": "src/shared/update.ts",
+    "line": 64,
+    "newHome": "Top of the window, under the recovery bar when both show (UpdateBar.tsx)"
+  },
+  {
+    "label": "is out.",
+    "match": "text",
+    "home": "header",
+    "needs": "update-and-recovery-offered",
+    "file": "src/shared/update.ts",
+    "line": 62,
+    "newHome": "Top of the window, under the recovery bar when both show (UpdateBar.tsx)"
+  },
+  {
+    "label": "Download",
+    "match": "text",
+    "home": "header",
+    "needs": "update-and-recovery-offered",
+    "file": "src/shared/update.ts",
+    "line": 63,
+    "newHome": "Top of the window, under the recovery bar when both show (UpdateBar.tsx)"
+  },
+  {
+    "label": "Later",
+    "match": "text",
+    "home": "header",
+    "needs": "update-and-recovery-offered",
+    "file": "src/shared/update.ts",
+    "line": 64,
+    "newHome": "Top of the window, under the recovery bar when both show (UpdateBar.tsx)"
+  },
+  {
+    "label": "has unsaved work from",
+    "match": "text",
+    "home": "header",
+    "needs": "update-and-recovery-offered",
+    "part": true,
+    "file": "src/renderer/src/App.tsx",
+    "line": 590,
+    "newHome": "unchanged (app shell)"
+  },
+  {
+    "label": "Recover",
+    "match": "text",
+    "home": "header",
+    "needs": "update-and-recovery-offered",
+    "file": "src/renderer/src/App.tsx",
+    "line": 610,
+    "newHome": "unchanged (app shell)"
+  },
+  {
+    "label": "Discard",
+    "match": "text",
+    "home": "header",
+    "needs": "update-and-recovery-offered",
+    "file": "src/renderer/src/App.tsx",
+    "line": 616,
+    "newHome": "unchanged (app shell)"
+  },
+  {
+    "label": "Updates",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-open",
+    "file": "src/shared/update.ts",
+    "line": 55,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Version",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-open",
+    "file": "src/shared/update.ts",
+    "line": 57,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Tell me when a new version is out",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-open",
+    "file": "src/shared/update.ts",
+    "line": 58,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Check now",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-open",
+    "file": "src/shared/update.ts",
+    "line": 59,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "You have the newest version.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-updates-newest",
+    "file": "src/shared/update.ts",
+    "line": 60,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "is out.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-updates-newer",
+    "file": "src/shared/update.ts",
+    "line": 62,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Download",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-updates-newer",
+    "file": "src/shared/update.ts",
+    "line": 63,
+    "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Could not check for a new version. Try again later.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-updates-failed",
+    "file": "src/shared/update.ts",
+    "line": 66,
+    "newHome": "Settings (the gear) > Updates"
   }
 ]
