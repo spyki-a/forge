@@ -28,6 +28,7 @@ import type { CaptionFetch } from '@shared/ingest/captions'
 import type { LinkClip } from '@shared/ingest/linkClip'
 import type { CollectResult } from '@shared/ingest/collect'
 import { LISTEN_CHANNELS, type ListenProgress } from '@shared/ingest/listen'
+import { REPORT_CHANNELS, type ReportPreview } from '@shared/report'
 import type {
   CompletionRequest,
   CompletionResult,
@@ -214,6 +215,16 @@ const api = {
   exitFullScreen: (): void => {
     ipcRenderer.send('window:exitFullScreen')
   },
+  /*
+   * Help > Report a Problem (src/main/report.ts). The page hands over its
+   * message, its email and the log switch, nothing else: the log lines and
+   * the address are main's. Only `sendReport` reaches the network.
+   */
+  reportPreview: (): Promise<ReportPreview> => ipcRenderer.invoke(REPORT_CHANNELS.preview),
+  sendReport: (input: { message: string; email: string; includeLog: boolean }): Promise<{ ok: true }> =>
+    ipcRenderer.invoke(REPORT_CHANNELS.send, input),
+  copyReport: (input: { message: string; email: string; includeLog: boolean }): Promise<void> =>
+    ipcRenderer.invoke(REPORT_CHANNELS.copy, input),
   onMenuOpen: (cb: (path: string) => void): (() => void) => {
     const listener = (_e: unknown, path: string): void => cb(path)
     ipcRenderer.on('menu:open', listener)

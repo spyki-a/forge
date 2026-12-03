@@ -334,3 +334,34 @@ describe('the planted run’s verdict (judgePlant)', () => {
     }
   })
 })
+
+describe('a card drawn over the window (OverlapState.card: Help > Report a Problem…)', () => {
+  /** A fixed backdrop over the window, holding the card: the card is the one region read. */
+  function card(...kids: FakeEl[]): { backdrop: FakeEl; card: FakeEl } {
+    const c = el('div', [200, 100, 600, 500], { 'data-report-card': 'idle' }, { overflowX: 'visible', overflowY: 'auto' }).add(...kids)
+    const backdrop = el('div', [0, 0, 800, 600], {}, { position: 'fixed' }).add(c)
+    body.add(backdrop)
+    return { backdrop, card: c }
+  }
+
+  it('reads the controls inside the card though it sits in a fixed layer, and finds an overlap there', () => {
+    const { card: c } = card(el('button', [220, 120, 300, 144], { 'data-plant': 'a' }), el('button', [290, 126, 370, 150], { 'data-plant': 'b' }))
+    const r = readPage('card', { card: [c as unknown as Element] }, c as unknown as Element)
+    expect(r.overlaps.map((o) => [plantOf(o.a), plantOf(o.b)])).toEqual([['a', 'b']])
+    // Read as the window's regions are (no card named), the same buttons are in a fixed layer and are not looked at.
+    expect(count(readPage('window', { card: [c as unknown as Element] }))).toEqual([0, 0, 0, 0])
+  })
+
+  it('still leaves out a fixed layer INSIDE the card (a picker opened over it), and reads a sideways element in it', () => {
+    const picker = el('div', [220, 200, 400, 300], {}, { position: 'fixed' }).add(
+      el('button', [220, 200, 300, 224], { 'data-plant': 'p1' }),
+      el('button', [290, 206, 370, 230], { 'data-plant': 'p2' })
+    )
+    const wide = el('div', [220, 320, 420, 340], { 'data-row': '' })
+    wide.scrollWidth = 260
+    const { card: c } = card(picker, wide)
+    const r = readPage('card', { card: [c as unknown as Element] }, c as unknown as Element)
+    expect(r.overlaps).toEqual([])
+    expect(r.sideways.map((s) => s.element.data)).toEqual([{ 'data-row': '' }])
+  })
+})

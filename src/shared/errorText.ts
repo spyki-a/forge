@@ -37,6 +37,7 @@
  */
 import { HELPER_NEEDS_UPDATE, HELPER_NOT_INSTALLED } from './sidecar/status'
 import { HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE } from './sidecar/helperPython'
+import { REPORT_EMAIL_REFUSED, REPORT_NEEDS_WORDS, REPORT_NOT_SENT } from './report'
 
 /* ----------------------------------------------------------- the sentences */
 
@@ -125,6 +126,10 @@ export const PLAIN_ERROR_SENTENCES = [
   PLAIN_MODEL_UNREADABLE,
   PLAIN_MODEL_CUT_OFF,
   PLAIN_APP_PART_MISSING,
+  // Help > Report a Problem (src/shared/report.ts): main's own three; a 404 or a 405 from a receiver not yet there reads as the first.
+  REPORT_NOT_SENT,
+  REPORT_NEEDS_WORDS,
+  REPORT_EMAIL_REFUSED,
   SOMETHING_WENT_WRONG
 ] as const
 

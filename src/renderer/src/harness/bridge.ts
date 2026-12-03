@@ -22,6 +22,7 @@ import {
   type SidecarStatus
 } from '@shared/sidecar/status'
 import { HELPER_PYTHON_MISSING, type HelperSource } from '@shared/sidecar/helperPython'
+import { REPORT_NOT_SENT } from '@shared/report'
 import { SELFTEST_GROUP_NAMES, VCRUNTIME_SENTENCE, degradedBySelftest, type SelftestRecord } from '@shared/sidecar/selftest'
 import {
   CHECKING_SPACE,
@@ -1340,6 +1341,28 @@ function sendFullScreen(on: boolean): void {
   for (const listener of fullScreenListeners) listener(on)
 }
 
+/*
+ * Help > Report a Problem, stubbed: main's preview, Send and Copy. Nothing
+ * leaves the page. A driving script (the census's report recipes) sets what
+ * the preview shows and whether Send fails, and reads what was sent or copied.
+ */
+export const harnessReport = {
+  /** The preview's log lines and how many were cut. */
+  lines: [] as string[],
+  cut: 0,
+  /** Send rejects with main's own failure sentence while this is true. */
+  failSend: false,
+  sent: [] as unknown[],
+  copied: [] as unknown[],
+  reset(): void {
+    harnessReport.lines = []
+    harnessReport.cut = 0
+    harnessReport.failSend = false
+    harnessReport.sent = []
+    harnessReport.copied = []
+  }
+}
+
 /** How many frames each clip has baked, for the harness to read back. */
 const titleFrames = new Map<string, number>()
 /** Byte sizes of the caption pictures baked, and the concat list naming them. */
@@ -1866,6 +1889,16 @@ export function installHarnessBridge(): void {
      * The menu's commands and full screen are kept (see `menuListeners`), so a
      * script can play the part of the main process.
      */
+    // Help > Report a Problem (`harnessReport`): main's answers, stood in; nothing is sent anywhere.
+    reportPreview: async () => ({ version: '1.0.0', system: 'macOS 15.5, Apple silicon', lines: [...harnessReport.lines], cut: harnessReport.cut }),
+    sendReport: async (input: unknown) => {
+      harnessReport.sent.push(input)
+      if (harnessReport.failSend) throw new Error(REPORT_NOT_SENT)
+      return { ok: true as const }
+    },
+    copyReport: async (input: unknown) => {
+      harnessReport.copied.push(input)
+    },
     autosaveProject: async () => null,
     recoveries: async () => [],
     recoverProject: async () => null,
@@ -1910,4 +1943,6 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgeHelperStub: typeof harnessHelper }).__forgeHelperStub = harnessHelper
   // The look file in memory (`harnessLookFile`): put(text) a file to import, read the last export's text and name.
   ;(window as unknown as { __forgeLookFile: typeof harnessLookFile }).__forgeLookFile = harnessLookFile
+  // The report card's stub (`harnessReport`): its preview, Send's failure switch, what was sent and copied.
+  ;(window as unknown as { __forgeReportStub: typeof harnessReport }).__forgeReportStub = harnessReport
 }

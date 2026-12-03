@@ -12623,5 +12623,207 @@
     "line": 39,
     "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
     "note": "Security review B7 (KEY_NOT_SENT_ON): a keyed request the server sent on to another address is not followed; main's status gives the error as the reason under the Key field (plainError keeps it as written), so the state adds exactly 1. Also a completion's toast."
+  },
+  {
+    "label": "Report a problem",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 41,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "What happened?",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 42,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Email, if you want a reply (optional)",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 43,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "This is what will be sent. Nothing is sent until you press Send.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 44,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Version",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 45,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "System",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 46,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Include the last lines of the log",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 47,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Nothing in the log yet.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 48,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "The card as it opens over an empty log (the bridge's stubbed preview), nothing typed: the overlay's own count, so 1."
+  },
+  {
+    "label": "Send",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 52,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Copy",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 54,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Cancel",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 56,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
+  },
+  {
+    "label": "Close",
+    "match": "aria-label",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 57,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "The card's X: its name for a screen reader and its tooltip; the Close button's text is the report-sent row."
+  },
+  {
+    "label": "The oldest",
+    "match": "text",
+    "home": "report",
+    "needs": "report-filled",
+    "file": "src/shared/report.ts",
+    "line": 50,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "The note above the log box when main left the oldest lines out to keep the report under its size (the stub's cut of 12): its own text node before the number."
+  },
+  {
+    "label": "lines were left out to keep the report small.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-filled",
+    "file": "src/shared/report.ts",
+    "line": 51,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "The same note's words after the number, their own text node."
+  },
+  {
+    "label": "The report could not be sent. Press Copy to keep it, and send it another way.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-failed",
+    "file": "src/shared/report.ts",
+    "line": 62,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "Send failed (the stub rejects with main's own sentence, which plainError keeps): the card's error line, with Copy still there."
+  },
+  {
+    "label": "Sent. Thank you.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-sent",
+    "file": "src/shared/report.ts",
+    "line": 58,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "After a Send the receiver took: the message and the email cleared."
+  },
+  {
+    "label": "Close",
+    "match": "text",
+    "home": "report",
+    "needs": "report-sent",
+    "file": "src/shared/report.ts",
+    "line": 57,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "After a Send, Cancel reads Close."
+  },
+  {
+    "label": "Copied.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-copied",
+    "file": "src/shared/report.ts",
+    "line": 55,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "After Copy put the report on the clipboard (through main)."
+  },
+  {
+    "label": "Reading the log…",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 59,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "harnessOnly": false,
+    "note": "Shown only between the card opening and main's preview arriving, a moment; the harness's stub answers at once, so it cannot be counted. The membership test pins it to its file."
+  },
+  {
+    "label": "Sending…",
+    "match": "text",
+    "home": "report",
+    "needs": "report-sent",
+    "file": "src/shared/report.ts",
+    "line": 53,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "harnessOnly": false,
+    "note": "Send's own text while the request is out (at most 15 s); the harness's stub answers at once, so it cannot be counted. The membership test pins it to its file."
+  },
+  {
+    "label": "That email address does not look right. Check it, or leave the box empty.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-email-refused",
+    "file": "src/shared/report.ts",
+    "line": 64,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "Send pressed with an email that is not one address: refused on the card before anything is sent (the stub records no send); main refuses it again."
   }
 ]

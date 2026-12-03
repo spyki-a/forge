@@ -40,7 +40,7 @@ describe('where the overlap check runs', () => {
 
 describe('what it stands up', () => {
   it('uses only the census’s recipes and homes, and no overlay', () => {
-    const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings']
+    const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report']
     for (const s of OVERLAP_STATES) {
       expect(CENSUS_STATES, s.state).toContain(s.needs)
       for (const home of s.homes) {
@@ -105,6 +105,14 @@ describe('what it stands up', () => {
     expect(wide.some((s) => s.dock === true), 'wide with the dock').toBe(true)
     expect(has('none', ['output'])).toBe(true)
     expect(has('none', ['export'])).toBe(true)
+    // Help > Report a Problem…'s card, read on its own (OverlapState.card): empty, with the log shown, after a failure.
+    for (const needs of ['report-open', 'report-filled', 'report-failed']) {
+      const state = OVERLAP_STATES.find((s) => s.needs === needs)
+      expect(state?.card, needs).toBe('[data-report-card]')
+      expect(state?.homes, needs).toEqual([])
+    }
+    const report = read('src', 'renderer', 'src', 'components', 'ReportProblem.tsx')
+    expect(report).toMatch(/data-report-card=\{status\}/)
   })
 
   it('reads a dock state only with the dock on screen, and a panel state only on its face', () => {

@@ -36,7 +36,8 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, type harnessReport } from './bridge'
+import { REPORT_COPY } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
 import { INDIC_CLUSTERS } from './graphicCheck'
@@ -243,9 +244,11 @@ const FIXED_HOMES = ['header', 'canvasbar', 'preview', 'toolbox', 'foldclips', '
  * opened it. `settings` is the panel under the header's gear (step 6), opened
  * through the store as the gear opens it. `poolmenu` is the right-click menu on
  * a tile of the Upload panel (MediaPool.tsx PoolMenu), opened by a contextmenu
- * on the tile as `clipmenu` is on a clip.
+ * on the tile as `clipmenu` is on a clip. `report` is Help > Report a
+ * Problem…'s card (components/ReportProblem.tsx), opened by the menu command
+ * as `shortcuts` is, over the bridge's stubbed preview (`harnessReport`).
  */
-const OVERLAY_HOMES = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings'] as const
+const OVERLAY_HOMES = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report'] as const
 
 type Home = ToolHome | typeof SHELF_HOME | (typeof FIXED_HOMES)[number] | (typeof OVERLAY_HOMES)[number]
 /** Every home a row may name. Exported for tests/renderer/censusHomes.test.ts. */
@@ -1018,6 +1021,66 @@ async function noDock(): Promise<void> {
 async function curveOnMotion(): Promise<void> {
   const tab = buttons().find((b) => (b.textContent ?? '').trim() === 'motion')
   if (tab) await click(tab)
+}
+
+/** The log lines the report card's states show: the app's own kind of line, made up. */
+export const REPORT_HARNESS_LINES = Array.from(
+  { length: 30 },
+  (_, i) => `2026-12-03T10:${String(i).padStart(2, '0')}:00.000Z ${i % 5 === 0 ? 'error' : 'info'} app the census's made-up line ${i + 1}`
+)
+
+/** A React-held box's value set as typing sets it. */
+function typeIn(box: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+  const proto = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(box, text)
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/**
+ * Help > Report a Problem…'s card, opened by the menu command over the
+ * bridge's stub (`harnessReport`): its preview's lines and cut, a message
+ * typed, then Send or Copy pressed, and the card's answer waited for. Closed
+ * by Escape, as a person closes it.
+ */
+function reportCard(o: { lines: string[]; cut?: number; message?: string; email?: string; press?: 'send' | 'copy'; failSend?: boolean; refused?: boolean }): Built {
+  return {
+    show: async () => {
+      const stub = (window as unknown as { __forgeReportStub: typeof harnessReport }).__forgeReportStub
+      stub.reset()
+      stub.lines = [...o.lines]
+      stub.cut = o.cut ?? 0
+      stub.failSend = o.failSend === true
+      menu('report')
+      const card = async (test: (el: Element) => boolean, what: string): Promise<Element> => {
+        const deadline = performance.now() + 2000
+        for (;;) {
+          await frames()
+          const el = document.querySelector('[data-report-card]')
+          if (el && test(el)) return el
+          if (performance.now() > deadline) throw new Error(`census: the report card never showed ${what}`)
+        }
+      }
+      const open = await card((el) => el.hasAttribute('data-report-ready'), 'its preview')
+      // Opening the card sends nothing and copies nothing: only Send and Copy do.
+      if (stub.sent.length > 0 || stub.copied.length > 0) throw new Error('census: the report card sent or copied something as it opened')
+      if (o.message !== undefined) typeIn(open.querySelector('[data-report-message]') as HTMLTextAreaElement, o.message)
+      if (o.email !== undefined) typeIn(open.querySelector('[data-report-email]') as HTMLInputElement, o.email)
+      await frames()
+      if (o.press === 'send') {
+        await click(open.querySelector('[data-report-send]') as HTMLButtonElement)
+        const failing = o.failSend === true || o.refused === true
+        await card((el) => (failing ? el.querySelector('[data-report-error]') !== null : el.getAttribute('data-report-card') === 'sent'), failing ? 'its refusal' : 'Sent')
+        // A refused address is refused on the page: nothing reached main.
+        if (o.refused && stub.sent.length > 0) throw new Error('census: the report card sent a report with an address it refused')
+      }
+      if (o.press === 'copy') {
+        const copy = [...open.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === REPORT_COPY)
+        if (!copy) throw new Error('census: the report card has no Copy')
+        await click(copy)
+      }
+    },
+    close: escape
+  }
 }
 
 const menu = (command: string): void =>
@@ -1844,6 +1907,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }
   }),
   'shortcuts-open': async () => ({ show: async () => menu('shortcuts'), close: escape }),
+
+  /* ---- Help > Report a Problem…'s card (`reportCard`): empty, with the log shown and cut, after a failed Send, sent, copied */
+  'report-open': async () => reportCard({ lines: [] }),
+  'report-filled': async () => reportCard({ lines: REPORT_HARNESS_LINES, cut: 12, message: 'The export stopped at 40%.' }),
+  'report-failed': async () => reportCard({ lines: REPORT_HARNESS_LINES, message: 'The export stopped at 40%.', press: 'send', failSend: true }),
+  'report-sent': async () => reportCard({ lines: REPORT_HARNESS_LINES, message: 'The export stopped at 40%.', press: 'send' }),
+  'report-copied': async () => reportCard({ lines: REPORT_HARNESS_LINES, message: 'The export stopped at 40%.', press: 'copy' }),
+  'report-email-refused': async () =>
+    reportCard({ lines: REPORT_HARNESS_LINES, message: 'The export stopped at 40%.', email: 'not an address', press: 'send', refused: true }),
 
   /* ---- clips, one kind each */
   'photo-clip': async (env) => ({ ids: { P: (await photoClip(env)).P } }),

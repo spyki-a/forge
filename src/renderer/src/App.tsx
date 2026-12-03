@@ -23,6 +23,7 @@ import { TrimmerDock } from './components/TrimmerDock'
 import { Toolbox } from './components/Toolbox'
 import { CanvasBar } from './components/CanvasBar'
 import { Shortcuts } from './components/Shortcuts'
+import { ReportProblem } from './components/ReportProblem'
 import { NewProject } from './components/NewProject'
 import { CurveTray, useTrayPanel } from './components/CurveTray'
 import { Foldout, useFoldoutPanel } from './components/Foldout'
@@ -203,6 +204,8 @@ export default function App(): ReactNode {
   const setJobs = useEditor((s) => s.setJobs)
   const notify = useEditor((s) => s.notify)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  /** Help > Report a Problem…'s card (components/ReportProblem.tsx). */
+  const [reportOpen, setReportOpen] = useState(false)
   /** The window is full screen — so the way out has to be on screen too. */
   const [fullScreen, setFullScreen] = useState(false)
   /** The Curve tray's Panel, opened and closed by the store's `trayOpen` (CurveTray.tsx). */
@@ -437,6 +440,7 @@ export default function App(): ReactNode {
         case 'zoomOut': s.setZoom(s.zoom / 1.4); break
         case 'zoomFit': window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Z', shiftKey: true })); break
         case 'shortcuts': setShortcutsOpen(true); break
+        case 'report': setReportOpen(true); break
         // The close guard waits for `recording` to clear in the state report.
         case 'stopRecording': void stopVoiceOver(); break
         default: break
@@ -611,6 +615,7 @@ export default function App(): ReactNode {
       )}
 
       {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
+      {reportOpen && <ReportProblem onClose={() => setReportOpen(false)} />}
 
       {/* Under the header's gear; draws nothing while closed (store `settingsOpen`). */}
       <SettingsPanel />

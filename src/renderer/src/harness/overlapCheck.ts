@@ -37,7 +37,10 @@
  * regions read (the picture's own overlays and handles, the timeline's lanes,
  * clips and handles are drawn over one another on purpose); anything inside
  * an open full-window picker (position fixed). Pickers and overlays (the clip
- * menu, the settings panel) are not states this check opens. `BY_DESIGN` is
+ * menu, the settings panel) are not states this check opens, with one kind
+ * of exception: a card drawn over the whole window that a state names
+ * (`OverlapState.card`, Help > Report a Problem…'s), which is then the ONE
+ * region read, its insides read though it sits in a fixed layer. `BY_DESIGN` is
  * for a deliberate overlap the first runs on the page find, each with its
  * reason, and it excuses only the overlap PAIRING: a control it names is
  * still reported covered, cut off or sideways. It is empty: the two the
@@ -87,6 +90,14 @@ export interface OverlapState {
    * bar have the least room. Only window SIZE varied otherwise.
    */
   left?: 'widest'
+  /**
+   * A card drawn over the whole window (position fixed): this selector's
+   * element is the ONE region read, in place of the window's, and what is
+   * inside it is read though the card sits in a fixed layer (everything else
+   * is under the card's backdrop, so it would all read as covered). Help >
+   * Report a Problem…'s card is the first; its recipe opens it.
+   */
+  card?: string
 }
 
 /** The Shelf tools' homes, as the census names them. */
@@ -226,7 +237,12 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'output-looks-longest', needs: 'captions-looks-indic-text-style', homes: ['output'] },
   { state: 'output-captions-off', needs: 'captions-flipped', homes: ['output'] },
   { state: 'output-looks-off', needs: 'captions-looks-off', homes: ['output'] },
-  { state: 'export-open', needs: 'none', homes: ['export'] }
+  { state: 'export-open', needs: 'none', homes: ['export'] },
+  // Help > Report a Problem…'s card (ReportProblem.tsx), read on its own: as it opens over an empty log, with a
+  // message and the log shown (cut, with its note), and after a failed Send (the error line, Copy still there).
+  { state: 'report-card', needs: 'report-open', homes: [], card: '[data-report-card]' },
+  { state: 'report-card-log', needs: 'report-filled', homes: [], card: '[data-report-card]' },
+  { state: 'report-card-failed', needs: 'report-failed', homes: [], card: '[data-report-card]' }
 ]
 
 /**
@@ -329,9 +345,13 @@ const fromBox = (b: Box): Named['box'] => ({ x: round(b.left), y: round(b.top), 
 
 const byDesign = (el: Element): boolean => BY_DESIGN.some(({ selector }) => el.matches(selector) || el.closest(selector) !== null)
 
-/** Inside something drawn over the whole window (a picker): position fixed on it or above it. */
-function inFixed(el: Element): boolean {
-  for (let at: Element | null = el; at && at !== document.body; at = at.parentElement) {
+/**
+ * Inside something drawn over the whole window (a picker): position fixed on
+ * it or above it — up to `within`, when the region read is itself such a
+ * card (OverlapState.card): then only a fixed layer INSIDE the card counts.
+ */
+function inFixed(el: Element, within: Element | null = null): boolean {
+  for (let at: Element | null = el; at && at !== document.body && at !== within; at = at.parentElement) {
     if (getComputedStyle(at).position === 'fixed') return true
   }
   return false
@@ -393,7 +413,7 @@ const sized = (el: Element): boolean => {
  * (census.ts `windowRegions`); the planted run passes the ones it found
  * before it planted, since the plant is one more child than the finders allow.
  */
-export function readPage(state: string, regions: Record<string, Element[]> = windowRegions()): OverlapStateResult {
+export function readPage(state: string, regions: Record<string, Element[]> = windowRegions(), card: Element | null = null): OverlapStateResult {
   const view: Box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
   const roots = Object.values(regions).flat()
   const seen = new Set<Element>()
@@ -405,7 +425,7 @@ export function readPage(state: string, regions: Record<string, Element[]> = win
     for (const el of [root, ...root.querySelectorAll(CONTROL)]) {
       if (seen.has(el) || !el.matches(CONTROL)) continue
       seen.add(el)
-      if (!visible(el) || inFixed(el) || !sized(el)) continue
+      if (!visible(el) || inFixed(el, card) || !sized(el)) continue
       all.push(el)
       if (!measurable(boxFrom(el.getBoundingClientRect()), view)) continue
       const box = seenBox(el, view)
@@ -460,13 +480,13 @@ export function readPage(state: string, regions: Record<string, Element[]> = win
       const style = getComputedStyle(el)
       if (!scrolls(style.overflowX) && !scrolls(style.overflowY)) continue
       scrollBoxes.add(el)
-      if (!visible(el) || inFixed(el) || !sized(el)) continue
+      if (!visible(el) || inFixed(el, card) || !sized(el)) continue
       cutOff.push(...cutOffOf(el))
     }
   }
 
   const side: OverlapStateResult['sideways'] = []
-  for (const root of [...(regions.left ?? []), ...(regions.panel ?? [])]) {
+  for (const root of [...(regions.left ?? []), ...(regions.panel ?? []), ...(regions.card ?? [])]) {
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (!(el instanceof HTMLElement) || !visible(el)) continue
       // A text cut with an ellipsis is cut on purpose (a chapter chip's long title); its own box says so.
@@ -616,6 +636,10 @@ export async function runOverlapCheck(options: OverlapOptions = {}): Promise<Ove
             column.resize(`${was}%`)
             await frames()
           }
+        } else if (s.card) {
+          const found = [...document.querySelectorAll(s.card)]
+          if (found.length !== 1) throw new Error(`${s.state}: ${found.length} elements match ${s.card} after its recipe, not one`)
+          states.push(readPage(s.state, { card: found }, found[0]))
         } else states.push(readPage(s.state))
       } catch (err) {
         skipped.push({ state: s.state, why: err instanceof Error ? err.message : String(err) })

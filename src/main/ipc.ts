@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell, app, systemPreferences } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, shell, app, systemPreferences } from 'electron'
 import { access, mkdir, open, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -31,6 +31,10 @@ import {
   type LookRead
 } from '@shared/look'
 import { execFile } from 'node:child_process'
+import { release } from 'node:os'
+import { lastLogLines } from './log'
+import { copyReport, reportPreview, sendReport, type ReportDeps } from './report'
+import { REPORT_CHANNELS, systemLabel } from '@shared/report'
 import { probeMany } from './ffmpeg/probe'
 import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus } from './sidecar/service'
 import { createHelperPackJobs, unbuiltWorkers, type HelperPackJobs, type HelperPackWorkers } from './sidecar/install'
@@ -1898,5 +1902,28 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
 
   // No 'open any path' channel: the page never needed one, and a page that got in could have opened anything with it (security review B2).
 
+  /* ---------------------------------------------- Help > Report a Problem */
+
+  /*
+   * The card's three calls (src/main/report.ts). The page hands over only its
+   * message, its email and the log switch, each read as a stranger's; the
+   * address and the log lines are main's own. Opening the card sends nothing.
+   */
+  ipcMain.handle(REPORT_CHANNELS.preview, () => reportPreview(reportDeps()))
+  ipcMain.handle(REPORT_CHANNELS.send, (_e, input: unknown) => sendReport(input, reportDeps()))
+  ipcMain.handle(REPORT_CHANNELS.copy, (_e, input: unknown) => copyReport(input, reportDeps()))
+
   return queue
+}
+
+/** What the report reads and where it goes: the app's own version and system, main's log, Node's fetch, Electron's clipboard. */
+function reportDeps(): ReportDeps {
+  return {
+    version: () => app.getVersion(),
+    // Electron's own (electron.d.ts: the host system's real version, not the kernel's on macOS); Node's release where there is none.
+    system: () => systemLabel(process.platform, typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : release(), process.arch),
+    lines: (n) => lastLogLines(n),
+    fetch: (url, init) => fetch(url, init),
+    writeClipboard: (text) => clipboard.writeText(text)
+  }
 }
