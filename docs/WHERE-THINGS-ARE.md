@@ -2041,13 +2041,16 @@ saves too), not on every letter; nothing is asked of an address while you
 are still typing it (`AddressBox`). An address typed and never left is lost
 if the app quits with the panel open. An OpenAI-shaped address with no
 `http://` or `https://` is https unless it names this computer
-(`localhost`, `127.0.0.1`), which stays http for LM Studio. A saved key
+(`localhost`, `127.0.0.1`, `::1`, `0.0.0.0`), which stays http for LM Studio. A saved key
 belongs to the address it was saved beside (`docs/SECURITY.md` §8): it is
-kept when the address changes and sent only to that address, and the
-line under the row says which case it is, word for word:
+kept when the address changes and sent only to that address. A server on
+this computer is asked without the key and shows none of the lines below;
+for an address on another computer, the line under the row says which case
+it is, word for word:
 - "Your key was saved for another server address. Enter it again for this
-  one." when the box holds another address than the key's (put the old one
-  back and the key works again with nothing re-entered);
+  one." when the box holds an address on another computer that the key was
+  not saved for, or the key is bound to no address (put the old one back
+  and the key works again with nothing re-entered);
 - "Your key is sent only to an address that starts with https, or to a
   server on this computer. Change the address to use it." when the key's
   address is plain http to another computer;
@@ -2056,7 +2059,7 @@ line under the row says which case it is, word for word:
   server answered by pointing elsewhere (also as the toast of a Direct or
   an Analyse that asked it);
 - "Add the endpoint and your key in the Director settings" when the box is
-  empty or there is no key.
+  empty, or holds an address on another computer and no key is saved.
 A server on another computer of your home network over plain http cannot
 be used with a key (the second line) and is not set up without one.
 

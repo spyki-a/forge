@@ -2206,7 +2206,7 @@ settings home (`src/renderer/src/harness/census.ts`, `settingsPanel` with an
 `openaiReason`): `director-key-elsewhere` (`KEY_FOR_ANOTHER_ADDRESS`),
 `director-key-plain-http` (`KEY_NEEDS_HTTPS`) and `director-key-not-sent-on`
 (`KEY_NOT_SENT_ON`). `PLAIN_FILE_NOT_LOCAL`, a toast sentence, has no census
-row, as no `PLAIN_*` sentence has. **The session's readings** (the harness
+row (no census state imports, relinks or picks a look on a share). **The session's readings** (the harness
 page in the Browser pane, the development Mac, at `9d51c68`, 2026-12-03): the
 census 1274 checked, 13 skipped, missing []; "110 states" with 0 overlaps, 0
 covered, 0 cut off and 0 sideways at 1100×680, 1440×900 and 1920×1080, each

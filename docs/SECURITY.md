@@ -50,10 +50,17 @@ presets or the other graph builders; it did not read whether the bundled
 libass takes a `[Fonts]` section, whether Electron 44's fetch drops the
 key on a redirect, the installer's behaviour on a junction, the PE flags of
 the 2018 `ffmpeg.exe`, the GitHub repo settings or the newest Electron 44.x;
-and it left `npm audit` to the session (its result is in BETA.md's item
-(9)). There was no outside tester, no signed build and no fuzzing of the
-app as a whole; the two fuzzes it did run were over the project's leaves
-into `buildRenderPlan` (about 70 and 82 leaves, the review's figures).
+it did not run whether `mshta` runs script inside a saved project's JSON,
+nor read how macOS TCC treats an ad-hoc bundle run as node, the mode
+Electron gives the app's data folder, Hugging Face's LFS hash checking,
+the AI helper's own handling of the media it is given, or the packaged
+Windows app's working folder; it did not check the arguments of the 87
+IPC handlers beyond those its reports name; and it left `npm audit` to the
+session (its result is in BETA.md's item (9)). The two fuzzes it did run
+were over the project's leaves into `buildRenderPlan` (about 70 and 82
+leaves, the review's figures). (Beyond its list, the record's own
+statement: the builds are unsigned and no one outside the session has
+tested them.)
 
 **The fixes** were a workflow on 2026-12-03 (four pieces, each a builder,
 two critics and a fixer, then a whole review with two critics and a
@@ -94,9 +101,9 @@ for was granted (no permission handler).
 - **The app's pages**: `appPages(editorFile, graphicsFile, devUrl)` returns
   `editor` (the built `index.html`, plus the dev server's when there is
   one) and `all` (the editor's and the graphics page's). `pageKey` is a
-  page's identity: a `file:` address must name no machine (`file://host/…`
-  is refused) and its decoded path is compared without regard to case; an
-  `http:`/`https:` page is its origin and path, `/` counting as
+  page's identity: a `file:` address must name no machine other than
+  `localhost` (`file://host/…` is refused) and its decoded path is
+  compared without regard to case; an `http:`/`https:` page is its origin and path, `/` counting as
   `/index.html`; the query and `#` do not count; anything else (`data:`,
   `blob:`, `about:`, `javascript:`, `forge-media:`, a custom app's
   address) is no page of ours.
@@ -217,7 +224,8 @@ and the sample rate (`aresample=` at `:2172`, `sample_rates=` at `:2299`,
 `0,metadata=mode=print:file=…` added ffmpeg's `metadata`/`ametadata` filters
 of the sender's own, which write a file of their choosing on Export (a
 startup script, a shell start-up file) while the export finishes normally.
-The review measured that on the Mac's bundled ffmpeg (at `42fd5a4`). A
+The review measured that on the Mac's bundled ffmpeg (at `68eb193`, on a
+lavfi input with the same filter chain). A
 model's answer cannot reach these fields (every Director, automation and
 sound writer sets literal numbers; refuted in the ranking).
 
@@ -230,7 +238,10 @@ sound writer sets literal numbers; refuted in the ranking).
   finite number within ±`Number.MAX_SAFE_INTEGER` (`BIG`; a graphic's seed
   is a 32-bit number), a field with a fixed set of values holds one of them
   (the sample rate one of the twelve `SAMPLE_RATES`, 8000 to 192000, or
-  48000), a yes-or-no is a boolean. A present value of the wrong kind
+  48000), a yes-or-no is a boolean. A number outside its field's range is
+  brought to the nearer end (`num(min, max)`: volume and speed never below
+  0); a list item or a table entry of the wrong kind is dropped, the rest
+  kept in order. A present value of the wrong kind
   becomes the field's default when the field is required and is removed
   when it is optional; an absent field stays absent; a field it does not
   know is kept; a value already right is left byte for byte, so a project
@@ -269,7 +280,9 @@ case included). `tests/projectOpenPaths.test.ts`: a pull whose numbers are
 not numbers is refused before anything is read.
 
 **Measured**: the int test's three cases on the development Mac (the
-session's full suite) and on both CI runners (§14). The whole review's
+session's full suite at `9d51c68`, exit 0). On CI they did not fail on
+either runner at `17d677c` (§14); on Windows a skip cannot be told from a
+pass in what CI shows. The whole review's
 second critic loaded 33 projects through the old loader and plan (copies
 of `baa41a0`'s) and the new ones and read the projects and
 `buildRenderPlan`'s arguments identical in all 33 (that agent's reading);
@@ -329,9 +342,10 @@ ffmpeg reads `https://…`, `concat:…` and the rest as addresses to fetch. At
 (`src/main/ipc.ts:1737`); `locateAsset` looking at every candidate
 (`src/main/imports.ts:188`) and handing a size-0 asset back untouched
 (`:186`); `candidatePaths` joining a project's `relativeTo` and the search folders in as they stood (`src/shared/project/relink.ts:91`, `:93`);
-the media address `stat`ing any `?p=` (`src/main/mediaProtocol.ts:68`); the
-export's `-i` taking `asset.path`, the matte and the frames as written
-(`plan.ts:324`, `:1137`, `:1168`, `:1217`).
+the media address `stat`ing any `?p=` (`src/main/mediaProtocol.ts:68`, the
+`stat` at `:84`); the export's `-i` taking `asset.path`, the depth plane,
+the frames, the still and the matte as written (`plan.ts:324`, `:1109`,
+`:1133`, `:1137`, `:1168`, `:1217`).
 
 **The rule**: `isLocalAbsolutePath(path)` (`src/shared/localPath.ts`), an
 allow rule: a Windows drive path (`C:\…` or `C:/…`) or a path from the root
@@ -345,8 +359,9 @@ reaches the screen says `NOT_A_LOCAL_FILE`, which is
 network share or online, not on this computer. Copy it to this computer,
 or map the share to a drive letter, then try again."
 
-**Every place it is asked** (a `grep` of `src/` at `cbf64db`: 27 calls
-besides the definition, in 7 files, 15 of them in `src/main/ipc.ts`; and
+**Every place it is asked** (a `grep` of `src/` at `cbf64db`: 28 uses on 27
+lines besides the definition and the imports, in 7 files, 16 of them (on
+15 lines) in `src/main/ipc.ts`, which asks it twice at `:756`; and
 `localInput`'s 8 call sites in the plan):
 
 - **The loader** (`sanitize.ts`): `markUnreachable` marks an asset whose
@@ -522,9 +537,9 @@ which sends neither: a page in the window that sends no referrer would be
 served any file of a served kind. `null` is accepted though the Mac's
 built page never sent it. What the media address rests on, measured: **the
 kind rule** (the settings file refused) **and B1** (no foreign page gets
-into the window: §2). The served-file policy keeps a served file from
-running script if it were ever opened as a page; whether Chromium obeys a
-policy sent through `protocol.handle` on such a document was not measured
+into the window: §2). The served-file policy is meant to keep a served
+file from running script if it were ever opened as a page; whether
+Chromium obeys a policy sent through `protocol.handle` on such a document was not measured
 (B1 keeps it from being opened at all). Not run: the editor's own page, a
 packaged build, Windows. To narrow `null` and the referrer after the same
 probe has run on Windows (§11).
@@ -680,12 +695,14 @@ session did not build it.
   `baseUrl`, `model` and `apiKey`): `setDirectorSettings` already ignores a
   `keyOrigin` in the patch, so the drop cannot fail a test on its own. It is
   not a proved guard; `setDirectorSettings` is.
-- **The media address's two locks lean on each other.** The origin and
-  referrer rule (§7) binds only a request that sends an `Origin` or a
-  referrer; `fetch()` sends neither, and `null` is still accepted. That is
-  acceptable only because B1 keeps every foreign document out of the
-  window and every served answer carries the sandbox policy. A change to
-  either side changes the other's worth.
+- **The media address's origin rule is not a lock of its own.** The
+  origin and referrer rule (§7) binds only a request that sends an
+  `Origin` or a referrer; `fetch()` sends neither, and `null` is still
+  accepted. What the media address rests on, measured (§7), is the kind
+  rule and B1, which keeps every foreign document out of the window. The
+  sandbox policy on every served answer is a belt whose effect on a
+  document was not measured. A change to B1 or to the kind rule changes
+  what the media address gives away.
 - **The link check** (a media name that is a link to another file) is
   proved on the Mac only: its test is skipped on win32, where making a
   symbolic link needs a privilege.
@@ -721,6 +738,11 @@ review's fixer; none was made worse):
 - `assets:fontData` reads any path: now the bridge's only file-read
   primitive, reachable only with a page foothold, which B1 closed.
 - `project:save` and `render:start` write any path.
+- `project:open` and `project:recover` take a path other than a dialog's
+  answer, the recent list or the autosave folder (a page foothold, which
+  B1 closed).
+- The caption overlay's `listPath` (`concat -safe 0`, `plan.ts:1204` at
+  `baa41a0`) should be only what `captions:list` returned.
 - One sender check on every channel (only the main frame has a preload
   today).
 - Electron fuses and signing (with R8).
@@ -748,7 +770,8 @@ review's fixer; none was made worse):
 - A Windows junction case for the media link check.
 - Narrowing the `null` origin and the `file:` referrer once the probe has
   run on Windows (the Mac's built page sent `file://`, never `null`, and
-  no referrer).
+  no referrer); a request that sends neither `Origin` nor referrer (a
+  `fetch()`) is answered today (§7).
 - A length cap in `isLocalAbsolutePath`.
 - `KEY_NOT_SENT_ON`'s words are not exact for a loop of more than 5 hops
   within the address or for a 3xx with no address; a 303 within the
@@ -759,12 +782,40 @@ Folded into the fixes from the review's after-the-beta list: the web
 permission handler and the packaged gate on the development address (§2),
 the sandbox policy on served files (§7).
 
+**The review's requirements for the next pieces** (run A's "requirements",
+kept in the workflow's report outside the repo): R11's log file (no key,
+header, request body, model answer, transcript or title; addresses as host
+only, home as `~`; a private folder, rotated), Report a problem (nothing
+sent before Send, the exact text shown and scrubbed first, fixed https
+endpoint, limits on every field; the Cloudflare side takes only bounded
+JSON, rate-limited, never served back), the update notice (one fixed https
+address, a strict version string, the Download button built from a
+constant, never from the answer), the first-run setup screen (every
+download pinned by address and hash in the app, started only on a press,
+a hosted key saved bound to its address) and the release page (SHA256SUMS,
+built only from a protected tag). Read them there before building those.
+
+**Declined in the fixes** (each by a piece's fixer):
+- A 405 for anything but GET and HEAD at the media address: it closes no
+  hole, and an OPTIONS preflight's handling was not measured.
+- Folding `presets.ts`'s import lists into `src/shared/media.ts`: a
+  cleanup for after the beta.
+- Keeping a look on a share and skipping it only at export: the preview
+  would still reach the share.
+
+Left open by piece 2's fixer: a census row for `PLAIN_FILE_NOT_LOCAL` (a
+toast sentence, held by `tests/errorText.test.ts`; no census state
+imports, relinks or picks a look on a share). The same fixer noted, as a
+record only, that a carousel's photos of offline assets were fetched
+through the media address, and passed it to piece 3's list.
+
 **Accepted, unchanged**: the bundled ffmpeg and ffprobe are old builds (the
 Windows one master of 2018-12-17) missing upstream decoder fixes, the
 largest third-party exposure left, because replacing them breaks the
 measured 2018 filter floor; plain-text keys in `settings.json` for the beta;
 `FORGE_PYTHON` and `FORGE_YTDLP` honoured in a packaged app; `taskkill`
-started by bare name; yt-dlp's generic extractor may GET a LAN or local
+started by bare name; yt-dlp as a dependency (settled by you; only how it
+is verified waits for after the beta); yt-dlp's generic extractor may GET a LAN or local
 address embedded in a pasted page; the unsigned installers; paths in
 main-to-page events. Also recorded as accepted by the fixes: a stranger's
 project naming a LOCAL file (`~/Pictures/x.jpg`) still shows it in the
@@ -866,7 +917,9 @@ Electron). After pulling it: if `node_modules/electron/dist` is empty, run
    `setDirectorSettings` with its address, or the address first.
 10. **A new on-screen failure**: a sentence in `src/shared/errorText.ts`
     (or beside its rule, as `keyBinding.ts`'s three), reached through
-    `plainError` / `caughtError`, with a census state; no path, address,
+    `plainError` / `caughtError`, with a census state when it is a line in a
+    panel (a toast sentence in `PLAIN_ERROR_SENTENCES` is held by
+    `tests/errorText.test.ts` instead); no path, address,
     key, "origin", "scheme", "UNC", "CORS" or "redirect" on screen.
 
 ---

@@ -11904,9 +11904,9 @@ named inside the test's own temp folder (a `.bat` and a `zshrc` stand-in).
   piece 2 found the oracle unproved and measured on the Mac that with the
   plan's two belts reverted and the loader bypassed, both files appeared.
 - **Opened as a file**: written to disk, read back through
-  `deserializeProject`, then the real export (`startRender`): no `metadata=`
-  in the arguments, an output over 1000 bytes with an audio and a video
-  stream, and neither file written.
+  `deserializeProject`: no `metadata=` in the arguments `buildRenderPlan`
+  gives; the real export (`startRender`) then writes an output over 1000
+  bytes with an audio and a video stream, and neither file is written.
 - **Handed to the export without the loader** (as a page could hand
   `render:start` a project): the same, by the plan's own lock
   (`filterNumber`), and `aresample=48000` in the arguments.
