@@ -124,15 +124,30 @@ describe("the update notice's channels", () => {
     // Nothing offered yet: nothing put off, whatever the page says.
     await call(UPDATE_CHANNELS.later, '99.0.0')
     expect(existsSync(settingsFile()) ? (saved().updates as { later: string } | undefined)?.later ?? '' : '').toBe('')
+    // Check now's result is no offer: the row has no Later.
     await call(UPDATE_CHANNELS.check)
     await call(UPDATE_CHANNELS.later, '99.0.0')
+    expect(existsSync(settingsFile()) ? (saved().updates as { later: string } | undefined)?.later ?? '' : '').toBe('')
+    // The bar's offer, made by the launch check: Later puts off that version.
+    const update = await import('../src/main/update')
+    const { updateDeps } = await import('../src/main/ipc')
+    await update.launchCheck({ ...updateDeps(), packaged: true, notice: () => true, later: () => '', show: () => undefined, log: () => undefined })
+    await call(UPDATE_CHANNELS.later, '99.0.0')
     expect(saved().updates).toEqual({ notice: true, later: '0.1.0-beta.3' })
-    expect(fetched).toEqual([RELEASES_ADDRESS])
+    expect(fetched).toEqual([RELEASES_ADDRESS, RELEASES_ADDRESS])
   })
 
   it('the window’s own settings channel cannot write the notice’s settings', async () => {
     const call = await channels()
     await expect(call('settings:set', { key: 'updates', value: { notice: false, later: '99.0.0' } })).rejects.toThrow()
+  })
+
+  it('a settings file written before the notice existed reads as on, with nothing put off', async () => {
+    writeFileSync(settingsFile(), JSON.stringify({ concurrency: 2 }))
+    const { getSettings } = await import('../src/main/store')
+    expect(getSettings().updates).toEqual({ notice: true, later: '' })
+    const call = await channels()
+    expect((await call(UPDATE_CHANNELS.state)) as UpdateState).toEqual({ version: '0.1.0-beta.2', notice: true })
   })
 
   it('a settings file’s notice settings are read as a stranger’s: a Later that is not a version is nothing', async () => {

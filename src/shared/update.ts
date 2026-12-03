@@ -150,7 +150,8 @@ export function isNewer(candidate: unknown, current: unknown): boolean {
 /**
  * A release's page, if it is the project's own: the address the browser
  * will read (WHATWG's parse, so "../" and "%2e%2e" are already resolved)
- * begins RELEASE_PAGE_PREFIX, which fixes https, github.com with no name or
+ * begins RELEASE_PAGE_PREFIX + "tag/" and then a tag ("v" and a version),
+ * so never a file under the releases; the prefix fixes https, github.com with no name or
  * password before it, and the project's releases; and that parsed form is
  * exactly what was written, so an address the browser would read otherwise
  * (a dot segment inside, a host in capitals) is not taken. Anything else →
@@ -166,7 +167,10 @@ export function safeReleasePage(address: unknown): string | null {
   }
   // The browser goes where the parsed address says: hold THAT to the prefix, and only when it is what was written.
   if (u.href !== address) return null
-  if (!u.href.startsWith(RELEASE_PAGE_PREFIX) || u.href.length === RELEASE_PAGE_PREFIX.length) return null
+  // A release's own page, "<prefix>tag/v<version>", and nothing else under the releases: never a file
+  // to download (".../releases/download/..."), which the browser would fetch at once.
+  const tagPage = `${RELEASE_PAGE_PREFIX}tag/`
+  if (!u.href.startsWith(tagPage) || tagVersion(u.href.slice(tagPage.length)) === null) return null
   return u.href
 }
 
@@ -195,7 +199,9 @@ export function newestRelease(answer: unknown): UpdateFound | null | undefined {
     const parsed = version === null ? null : parseVersion(version)
     if (version === null || parsed === null) continue
     if (best && compareVersions(parsed, best.version) <= 0) continue
-    best = { found: { version, page: safeReleasePage(release.html_url) }, version: parsed }
+    // The page only when it is this very release's own: the page of its own tag.
+    const page = safeReleasePage(release.html_url)
+    best = { found: { version, page: page === `${RELEASE_PAGE_PREFIX}tag/v${version}` ? page : null }, version: parsed }
   }
   return best ? best.found : null
 }

@@ -80,7 +80,12 @@ export function installFallbackBridge(): void {
     cancelSpeechModel: async () => undefined,
     // A look's file: only from a button, by which time the warning is on screen; the store says the reason.
     exportLook: unavailable,
-    importLook: unavailable
+    importLook: unavailable,
+    // The Settings row's update calls: a press says why nothing works, as every other press does.
+    updateState: unavailable,
+    setUpdateNotice: unavailable,
+    checkUpdate: unavailable,
+    updateLater: async () => undefined
   } as unknown as Window['forge']
 
   queueMicrotask(() => {

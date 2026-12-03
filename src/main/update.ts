@@ -29,7 +29,8 @@ import { networkFailure } from './report'
  *   line in the log and nothing on screen; a newer version that is also newer
  *   than the one put off with Later is sent to the window.
  * - `laterUpdate`: the bar's Later. The page names no version: main puts off
- *   the one it offered.
+ *   the one the launch check offered on the bar (Check now's result is not an
+ *   offer: the row has no Later).
  *
  * Electron-free (its parts are handed in), so a test drives it.
  */
@@ -119,14 +120,14 @@ export async function checkForUpdate(deps: UpdateDeps): Promise<UpdateCheck> {
   const current = String(deps.version())
   if (!parseVersion(current)) throw new Error(UPDATE_NOT_CHECKED)
   const found = await newest(deps)
+  // Not an offer for Later: the row has no Later, and the bar's Later puts off only what the bar showed.
   if (found && isNewer(found.version, current)) {
-    offered = found
     return { kind: 'newer', version: found.version, page: found.page }
   }
   return { kind: 'newest' }
 }
 
-/** The version the bar or the row last offered, which Later puts off. */
+/** The version the bar shows (set by the launch check only), which the bar's Later puts off. */
 let offered: UpdateFound | null = null
 
 /** For a test: forget the offer and let the launch check run again. */

@@ -46,5 +46,9 @@ describe('room for the window buttons on a Mac', () => {
     const bar = readFileSync(join(__dirname, '../src/renderer/src/components/UpdateBar.tsx'), 'utf8')
     expect([...bar.matchAll(/style=\{\{ paddingLeft: Math\.max\(16, room\) \}\}/g)]).toHaveLength(1)
     expect([...bar.matchAll(/room=\{windowButtonsRoom\(PLATFORM, fullScreen\)\}/g)]).toHaveLength(1)
+    // And App hands it the window's own full-screen state, as the recovery bar reads it: every mount of the bar.
+    const app = readFileSync(join(__dirname, '../src/renderer/src/App.tsx'), 'utf8')
+    const mounts = [...app.matchAll(/<UpdateBar\b[^>]*\/>/g)].map((m) => m[0])
+    expect(mounts).toEqual(['<UpdateBar fullScreen={fullScreen} />'])
   })
 })

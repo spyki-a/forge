@@ -26,7 +26,8 @@ vi.stubGlobal('window', {
     updateLater: async (...args: unknown[]) => {
       bridge.laters.push(args)
     },
-    updateState: async () => ({ version: '0.1.0-beta.2', notice: true }),
+    // Main's saved switch: the last one handed over, on until then.
+    updateState: async () => ({ version: '0.1.0-beta.2', notice: bridge.notices.length ? bridge.notices[bridge.notices.length - 1] : true }),
     setUpdateNotice: async (on: boolean) => {
       bridge.notices.push(on)
       return on
@@ -101,6 +102,13 @@ describe('Check now', () => {
 
   it('the switch goes to main as on or off', async () => {
     await useEditor.getState().refreshUpdateInfo()
+    await useEditor.getState().setUpdateNotice(false)
+    expect(bridge.notices).toEqual([false])
+    expect(useEditor.getState().updateInfo).toEqual({ version: '0.1.0-beta.2', notice: false })
+  })
+
+  it('pressed before main’s first answer, the switch then shows what main holds', async () => {
+    expect(useEditor.getState().updateInfo).toBeNull()
     await useEditor.getState().setUpdateNotice(false)
     expect(bridge.notices).toEqual([false])
     expect(useEditor.getState().updateInfo).toEqual({ version: '0.1.0-beta.2', notice: false })

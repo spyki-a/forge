@@ -62,6 +62,17 @@ describe('"newer"', () => {
     expect(isNewer(b, a)).toBe(false)
   })
 
+  it('the app at package.json’s 1.0.0 gets no notice for the first beta (why none shows until R7 sets 0.1.0-beta.1)', () => {
+    expect(isNewer('0.1.0-beta.1', '1.0.0')).toBe(false)
+    expect(noticeFor({ version: '0.1.0-beta.1', page: page('v0.1.0-beta.1') }, '1.0.0', '')).toBeNull()
+  })
+
+  it('a version longer than the cap is not one, though its form is right: it never reaches the bar or Later', () => {
+    expect(parseVersion('0.1.0-' + 'a'.repeat(100))).toBeNull()
+    expect(tagVersion('v0.1.0-' + 'a'.repeat(10000))).toBeNull()
+    expect(newestRelease([release('v9.0.0-' + 'a'.repeat(10000)), release('v0.1.0-beta.1')])?.version).toBe('0.1.0-beta.1')
+  })
+
   it('the same version is not newer', () => {
     expect(isNewer('0.1.0-beta.1', '0.1.0-beta.1')).toBe(false)
     expect(isNewer('1.0.0', '1.0.0')).toBe(false)
@@ -105,6 +116,15 @@ describe('the newest release in the answer', () => {
     expect(newestRelease([release('nightly'), release('v0.1.0-beta.3'), release('v9'), release(42)])?.version).toBe('0.1.0-beta.3')
   })
 
+  it('reads no further than the first 100 entries of the answer', () => {
+    const list = [...Array.from({ length: 100 }, () => release('v0.1.0-beta.1')), release('v9.0.0')]
+    expect(newestRelease(list)?.version).toBe('0.1.0-beta.1')
+  })
+
+  it('a release’s page is kept only when it is that release’s own tag page', () => {
+    expect(newestRelease([release('v0.2.0', { html_url: page('v0.1.0') })])).toEqual({ version: '0.2.0', page: null })
+  })
+
   it('a release whose page is not the project’s own is still newer, with no page', () => {
     expect(newestRelease([release('v0.2.0', { html_url: 'https://evil.example/forge/releases/tag/v0.2.0' })])).toEqual({ version: '0.2.0', page: null })
   })
@@ -134,6 +154,10 @@ describe('the Download button’s address', () => {
     ['a host in capitals (read otherwise than written)', 'https://GITHUB.com/spyki-a/forge/releases/tag/v1.0.0'],
     ['a line break inside (read otherwise than written)', `${RELEASE_PAGE_PREFIX}tag/v1.0.0\n`],
     ['a release asset', 'https://objects.githubusercontent.com/github-production-release-asset/1/x.exe'],
+    ['a file under the releases (the browser would download it)', `${RELEASE_PAGE_PREFIX}download/v1.0.0/3dit.exe`],
+    ['the releases list, not a release', `${RELEASE_PAGE_PREFIX}latest`],
+    ['a tag page with more after it', `${RELEASE_PAGE_PREFIX}tag/v1.0.0/x`],
+    ['a tag page of something that is not a version', `${RELEASE_PAGE_PREFIX}tag/nightly`],
     ['a file address', 'file:///Users/someone/forge/releases/x'],
     ['not a string', 7],
     ['too long', `${RELEASE_PAGE_PREFIX}${'a'.repeat(600)}`]

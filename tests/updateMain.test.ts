@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { RELEASES_ADDRESS, RELEASE_PAGE_PREFIX, UPDATE_LAUNCH_DELAY_MS, UPDATE_NOT_CHECKED, UPDATE_ANSWER_MAX_BYTES } from '@shared/update'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RELEASES_ADDRESS, RELEASE_PAGE_PREFIX, UPDATE_LAUNCH_DELAY_MS, UPDATE_NOT_CHECKED, UPDATE_ANSWER_MAX_BYTES, UPDATE_TIMEOUT_MS } from '@shared/update'
 import { PLAIN_NO_NETWORK, PLAIN_TOO_SLOW } from '@shared/errorText'
 import { checkForUpdate, forgetUpdate, laterUpdate, launchCheck, scheduleLaunchCheck, type LaunchDeps, type UpdateDeps } from '../src/main/update'
 
@@ -101,12 +101,54 @@ describe('Check now: the one request', () => {
     await expect(checkForUpdate(deps())).rejects.toThrow(PLAIN_NO_NETWORK)
   })
 
-  it('Later puts off the version main offered, and nothing when nothing was offered', async () => {
+  it('the request carries the 10-second limit, and no other', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    try {
+      await checkForUpdate(deps())
+      expect(timeout.mock.calls).toEqual([[UPDATE_TIMEOUT_MS]])
+      expect(fetched[0].init.signal).toBe(timeout.mock.results[0].value)
+    } finally {
+      timeout.mockRestore()
+    }
+  })
+
+  /** A network that never answers: it gives up only when the request's own signal does. */
+  const hangs = (body: boolean): UpdateDeps => ({
+    version: () => '0.1.0-beta.2',
+    timeoutMs: 30,
+    fetch: (url, init) =>
+      new Promise<Response>((resolve, reject) => {
+        fetched.push({ url, init })
+        const signal = init.signal as AbortSignal
+        if (!body) {
+          signal.addEventListener('abort', () => reject(signal.reason))
+          return
+        }
+        // One piece of the list, then nothing more and never an end, until the signal gives up.
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('[{"draft":false,'))
+            signal.addEventListener('abort', () => controller.error(signal.reason))
+          }
+        })
+        resolve(new Response(stream, { status: 200 }))
+      })
+  })
+
+  it('a list that never comes is "too slow" once the limit passes', async () => {
+    await expect(checkForUpdate(hangs(false))).rejects.toThrow(PLAIN_TOO_SLOW)
+  })
+
+  it('a list that starts and never ends is "too slow" too: the limit holds over the reading', async () => {
+    await expect(checkForUpdate(hangs(true))).rejects.toThrow(PLAIN_TOO_SLOW)
+  })
+
+  it('Check now offers nothing for Later: the row has no Later, and the bar’s Later puts off only what the bar showed', async () => {
     expect(laterUpdate()).toBeNull()
     await checkForUpdate(deps('0.1.0-beta.3'))
     expect(laterUpdate()).toBeNull()
     await checkForUpdate(deps())
-    expect(laterUpdate()).toBe('0.1.0-beta.3')
+    expect(laterUpdate()).toBeNull()
   })
 })
 
@@ -155,6 +197,15 @@ describe('the launch check', () => {
     await launchCheck(launch())
     expect(shown).toEqual([{ version: '0.1.0-beta.3', page: page('v0.1.0-beta.3') }])
     expect(logged).toEqual([])
+  })
+
+  it('Later puts off the version the bar showed, even after Check now found a newer one', async () => {
+    await launchCheck(launch())
+    expect(laterUpdate()).toBe('0.1.0-beta.3')
+    answer = () =>
+      new Response(JSON.stringify([{ draft: false, tag_name: 'v0.2.0', html_url: page('v0.2.0') }, ...LIST]), { status: 200 })
+    expect(await checkForUpdate(deps())).toEqual({ kind: 'newer', version: '0.2.0', page: page('v0.2.0') })
+    expect(laterUpdate()).toBe('0.1.0-beta.3')
   })
 
   it('shows nothing for the version put off with Later, and shows a still newer one', async () => {

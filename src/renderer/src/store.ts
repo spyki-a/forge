@@ -2578,7 +2578,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     } catch {
       // Not saved: the switch goes back to what main holds.
       if (was) set({ updateInfo: was })
+      return
     }
+    // Pressed before main's first answer: nothing on screen changed, so read what main now holds.
+    if (!was) await get().refreshUpdateInfo()
   },
   updateCheck: { kind: 'idle' },
   checkForUpdate: async () => {

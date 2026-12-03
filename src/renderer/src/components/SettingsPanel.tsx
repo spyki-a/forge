@@ -446,7 +446,7 @@ export function UpdatesSection(): ReactNode {
         {check.kind === 'newest' && <span className="text-[10.5px] text-ink-500">{UPDATE_NEWEST}</span>}
         {check.kind === 'newer' && (
           <>
-            <span className="text-[10.5px] text-ink-200">
+            <span className="min-w-0 break-all text-[10.5px] text-ink-200">
               {APP_NAME} <strong>{check.found.version}</strong> {UPDATE_IS_OUT}
             </span>
             {check.found.page !== null && (

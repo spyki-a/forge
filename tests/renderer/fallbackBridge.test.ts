@@ -98,7 +98,7 @@ describe('the fallback bridge', () => {
     const status = await (forge.sidecarStatus as () => Promise<Parameters<typeof helperRow>[0]['status']>)()
     const row = helperRow({ status, pack: packFactsFor(HELPER_PACK, 'MacIntel'), job: null })
     expect([row.word, row.dot, row.line, row.actions]).toEqual(['Not running', 'red', BRIDGE_DID_NOT_LOAD, []])
-    for (const press of ['installHelper', 'removeHelper', 'checkHelperAgain', 'speechModel']) {
+    for (const press of ['installHelper', 'removeHelper', 'checkHelperAgain', 'speechModel', 'checkUpdate', 'setUpdateNotice', 'updateState']) {
       expect(() => (forge[press] as () => unknown)(), press).toThrow(BRIDGE_DID_NOT_LOAD)
     }
   })
