@@ -11819,7 +11819,8 @@ the app, not a press of Clip it, not the Surface.
 **What the lane's checks hold** (in the suite CI runs on both runners; at
 `42fd5a4` only Windows ran them, green, run 46477643676; the macOS job was
 cancelled by GitHub before it started, so there is no macOS CI reading;
-they passed in the suite on the development Mac):
+they passed in the suite on the development Mac; 2026-12-03: they have a
+green macOS CI run at `330d5f0`, run 46782960830):
 - `tests/integration/clipMusic.int.test.ts` renders a made-up card (a 150
   Hz tone for 4 s, then silence) under a 4 s "song" of white noise above 2
   kHz laid by `layMusic`. The duck and the join read through two 1500 Hz

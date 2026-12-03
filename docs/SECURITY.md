@@ -720,7 +720,8 @@ session did not build it.
 
 **Before the tag, now done**: the newest Electron 44.x and sharp (§12).
 
-**Your choices** (none built, none decided):
+**Your choices** (none built, none decided; the first four are
+`docs/CLIPS.md` §16.143-146, each with what its answers cost):
 - A model server with no key on another computer of the home network (§9).
 - The share rule. Refusing a `\\` path everywhere was the agents' choice
   between two; the other (remember shares the person picked in this
@@ -843,7 +844,8 @@ each part of the window; a voice-over recorded under the permission rule;
 a packaged build started with the development address set; a real server
 that redirects a keyed request; anything of this on Windows beyond CI.
 The whole review's fixer left a ten-step list for you to try (in the
-workflow's report, kept outside the repo; the next record's try list);
+workflow's report, kept outside the repo; written out in `docs/BETA.md`'s
+top block of 2026-12-03, "What the user is asked to try");
 its step 8 (write down the `Origin` and `Referer` of a request in the
 packaged app) is measured for the Mac (§7) and still stands for the
 Surface, and its step 3's DevTools part was measured by the probe on the

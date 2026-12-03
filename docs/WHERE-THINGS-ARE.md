@@ -2159,8 +2159,8 @@ screen only through `src/shared/errorText.ts`: `plainError` turns any failure
 into one of its own plain sentences (or main's own sentence, its folders taken
 out), `caughtError` does the same in a `catch` and writes the raw text to the
 log (`console.error`); `tests/renderer/plainErrors.test.ts` holds the
-renderer's source to that. Known exceptions, listed in `docs/BETA.md` R2's
-Left open: the Director's problem line (`describeProblem`), main's own
+renderer's source to that. Known exceptions, listed in `docs/BETA.md`'s
+day-one note after R3 ("Left open"): the Director's problem line (`describeProblem`), main's own
 argument-check sentences, shown as written, and the recorder's "kept at"
 path. Main's own dialogs, when the window dies, its preload fails or ffmpeg is
 missing, take their words from `src/main/crashWords.ts`; the detail goes to

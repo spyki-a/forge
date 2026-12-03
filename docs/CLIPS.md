@@ -1008,7 +1008,8 @@
 > (§16.138). **CI at `42fd5a4`** (run 46477643676): `windows-latest`
 > green; the `macos-15` job cancelled by GitHub before it started, for
 > want of a runner, and not re-run: **lane 4 has no macOS CI reading**. It
-> is not a test failure.
+> is not a test failure. (2026-12-03: lane 4's code has a green macOS CI
+> run at `330d5f0`, run 46782960830, `macos-15` job 143125586154; below.)
 >
 > **2026-12-01: your try of lane 4, lane 5 held until after the beta, and
 > this record.** Your try: "hey i tired on both music was perfectly
@@ -1037,6 +1038,29 @@
 > `BETA.md`'s note of 2026-11-29 to 2026-12-01. The deadline is unchanged:
 > 25 December 2026; a feature freeze about 10 December is the session's
 > suggestion, not confirmed by you.
+> (2026-12-03: lane 4's macOS CI reading is in, green at `330d5f0`; R1, R2
+> and R3's rules are built; below.)
+>
+> **2026-12-01, evening, to 2026-12-02: beta day one** (`BETA.md`'s top
+> block of that date). The recovery bar now leaves room for the Mac's
+> window buttons, on your report (`330d5f0`). On your word, R1, R2's items
+> 1 to 5 and R3's copy rules were built (`d1ed923..baa41a0`), pushed
+> 2026-12-02, CI green on both runners at `baa41a0` (run 46812375964);
+> each is its entry in `BETA.md` §2. The CI run at `330d5f0` is lane 4's
+> first on macOS: green (run 46782960830). You have tried none of it. Its
+> choices are §16.140-142.
+>
+> **2026-12-03: the security fixes and the two updates** (`BETA.md`'s top
+> block of that date; `docs/SECURITY.md`). The review of 2026-12-01 ended
+> with B1 to B7 to fix before the beta; they were fixed on your go
+> (`679786b..9d51c68`), and Electron went to 44.12.1 and sharp to 0.35.6
+> (`cbf64db`); CI green on both runners at `17d677c`, the tests' fix for
+> Windows (run 47182165265). Nothing in this plan's code changed except
+> where a dated "Changed 2026-12-03" note says so. You have tried none of
+> it. Its choices are §16.143-146. **Next**, as of this record: `BETA.md`'s
+> order (the Clean preset's font, §16.131; R11's log file with Report a
+> problem and the update notice; the first-run setup screen; R6 to R10;
+> R12); the day sum is that block's.
 >
 > **As written, 2026-10-05, when nothing here was built.** This is the plan for the
 > piece agreed with the user on 2026-10-04/05: the reframe engine, caption
@@ -30462,6 +30486,9 @@ installer job skipped; so the run reads "failure". Read again on
 2026-12-01: still attempt 1, not re-run. **Lane 4 has no macOS CI
 reading**; the same suite passed on the development Mac (above). It is not
 a test failure. A re-run is your click, or a later code push runs it.
+(2026-12-03: the next code push ran it: lane 4's code has a green macOS
+CI run at `330d5f0`, run 46782960830, `macos-15` job 143125586154,
+`windows-latest` job 143125586611 green too.)
 
 **Your try** (2026-12-01): "hey i tired on both music was perfectly
 audible", then on a new line "lets move on. to the next step 5?" Your word only, on the Mac
@@ -34308,6 +34335,112 @@ entry names its items.
      rows and overlap states (no source gives it a day figure); a new
      layout of the row is a design of its own and the overlap check read
      again at three sizes. No recommendation.
+
+**Added 2026-12-03, from `BETA.md`'s day one (R1, R2, R3's rules,
+`d1ed923..baa41a0`) and the security fixes (B1 to B7, `679786b..9d51c68`;
+`docs/SECURITY.md`); OPEN.** Not choices of the clip maker section, kept
+here because this is where your choices are. Each was left to you by the
+session's designs or its agents'; you have tried none of the work. What
+was read was read in the session's suite on the Mac, on the harness page,
+in the session's Electron probe on the Mac (not the app) and in CI. The
+smaller items left open are `BETA.md`'s note after R3 and
+`docs/SECURITY.md` §11.
+
+140. **The name rule: on a Telugu or Hindi wedding, and its smallest
+     form.** As built (`validateSpine2`, `src/shared/director/validate2.ts`;
+     `BETA.md` R3): a product typed with a Latin letter, and a hook with
+     letters and none of them Latin, loses its line with
+     `BRAND_SCRIPT_NOTE`, "The opening line did not keep the name as you
+     typed it, so the ad opens without it.". On a wedding the brief's
+     product is the couple's names, so a Telugu or Hindi wedding ad whose
+     hook writes the names in that script opens without them; by an
+     agent's reading of the September eval run, wedding-sravani-karthik's
+     hook is one of four the rule would drop. The rule is in its smallest
+     form: only the hook, and not a verbatim check ("AURA glows" passes, so
+     does a two-word brand with one word transliterated). The choices: as
+     built; the rule skipping a wedding; the stricter form (the first word
+     as typed), which would also drop studio-lumen's English hook. What
+     each costs: a condition on the brief's recipe or words in
+     `validateSpine2`, or the stricter check, each with its tests
+     (`tests/directorValidate2.test.ts`) mutation-checked and
+     `copyRules.int` read again. Not run against a real model: whether a
+     real Telugu or Hindi wedding now opens without its names is unread. No
+     recommendation.
+141. **The words that pick the recipe without a model, and urgent.** As
+     built (`recipeForTone`, `src/shared/director/recipes/index.ts`;
+     `BETA.md` R2 item 4): for every tone but urgent, a wedding word, then
+     `PRODUCT_WORDS`, then `FASHION_WORDS`, whole words, Latin only, before
+     the tone; an urgent tone is always Energy ("wedding sale" on urgent is
+     Energy). Their edges, by the agents: "engagement ring ad" is a wedding;
+     "bridal" is not a wedding word, so "Bridal jewellery collection" is
+     Fashion; premium with a fashion word is now Fashion (it was Product
+     reveal), calm with people and a product word Product reveal (it was
+     Wedding highlight); the code cannot tell the tone you chose from the
+     default "energetic". Pinning a recipe still overrides all of it. The
+     choices: as built; words added or taken out; urgent reading the words
+     like the other tones. What each costs: a word list or a condition and
+     its cases in `tests/directorRecipes.test.ts`; the eval's recipes may
+     move (by a critic's reading, none of the ten eval fixtures changed
+     recipe at `baa41a0`). No recommendation.
+142. **Leave out in the other tools.** As built (`BETA.md` R2 item 3): a
+     left-out item is left out by the Director only (`buildSlots`); Beat
+     sync's reel, Film strip and the card ring still take every photo, and
+     One photo and Grid split the one chosen. The choices: as built; those
+     three, or all five, honouring Leave out. What it costs: each tool's
+     pool reading `leaveOut`, its count and "Uses:" line, and tests; in
+     behaviour, a switch in the Director's list would then change tools
+     that have their own lists. The builder recommended as built; the
+     session has made no recommendation.
+143. **A model server on another computer of your home network.** As
+     built (B7, `docs/SECURITY.md` §8, §9): an OpenAI-shaped server (LM
+     Studio's shape) on another computer, reached over plain http, worked
+     before if any key was typed; now with no key it does not count as set
+     up, and with a key the key never goes over plain http except to this
+     computer, so the address is not asked and the row says "Your key is
+     sent only to an address that starts with https, or to a server on this
+     computer. Change the address to use it.". The session found this by
+     reading; no agent's report states it. The Ollama box takes no key, so
+     the key rule does not touch it (read in the code, not run on a home
+     network). Neither of your machines is set up this way. The choices: as
+     built; or a server with no key on a private home-network address
+     counting as set up, asked over plain http with no key sent. What each
+     means for a tester whose model runs on another computer at home: as
+     built, they use the Ollama box, serve the model over https, or run it
+     on the computer the app is on; with the change, it works as before
+     without a key, and the asks themselves (the brief, and pictures when
+     the eyes are on) cross the home network unencrypted, the key never.
+     What the change costs: a private-address test in `openaiConfigured`
+     (`src/shared/director/provider.ts`), its tests, and the row's line for
+     that case read again. No recommendation.
+144. **The share rule.** As built (B5, `docs/SECURITY.md` §6): a file named
+     by a `\\server\share` path is refused at import, at relink, at the
+     look picker and by every tool, with `PLAIN_FILE_NOT_LOCAL`, and
+     footage beside a project kept on a share is no longer found; a mapped
+     drive letter works. This was the agents' choice between two (piece 2's
+     fixer, as both its critics recommended). The other: main remembers the
+     shares you picked in this session and lets those through, which
+     weakens the export's guard. What it costs: a set kept in main, every
+     door that refuses a share reading it, and tests; the export's belt
+     would no longer refuse every share. The session's recommendation:
+     keep the rule, and say "map a drive letter" in the tester guide (R10).
+145. **The look picker's "All files".** As built (`'dialog:pickLut'`,
+     `src/main/ipc.ts`): the dialog offers "3D LUT" (`.cube`) and "All
+     files"; a look not named `.cube` can still be picked and still
+     exports, but the media address serves only `.cube` among looks, so it
+     no longer previews. The choices: as built; "All files" taken out; or
+     kept, with a line when such a file is picked. What each costs: taking
+     it out is one filter and a test; a line is a plain sentence, its
+     census row and a test. No recommendation.
+146. **Escape in a Server box.** As built (`AddressBox`,
+     `src/renderer/src/components/SettingsPanel.tsx`; B7): the box saves
+     when left, on Enter, or when the panel closes under it, and Escape
+     closes the panel, so Escape saves a half-typed address. The choices:
+     as built; or Escape putting back the saved address before the panel
+     closes. What it costs: a few lines in `AddressBox` and a test (a
+     one-line change, by the piece's builder). Beside it, recorded, not a
+     choice: an address typed and never left is lost if the app quits while
+     Settings is open, and a failed save is not tried again by leaving the
+     box unchanged. No recommendation.
 
 ---
 

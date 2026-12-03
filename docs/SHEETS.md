@@ -1182,4 +1182,7 @@ as the dated notes under sheet 30 above say. Lane 5, save as my recipe, is
 held until after the beta, your decision of 2026-12-01 (`docs/CLIPS.md`
 §16.111); nothing of it was built. The choices lanes 3 and 4 left are
 `docs/CLIPS.md` §16.129-139. Next: `docs/BETA.md`'s R list, from R1, on
-your word.
+your word. (2026-12-03: R1, R2 and R3's rules built 2026-12-01, the
+security fixes and the Electron and sharp updates 2026-12-03, and lane 4's
+code green on macOS CI at `330d5f0`; `docs/BETA.md`'s top blocks of those
+dates.)

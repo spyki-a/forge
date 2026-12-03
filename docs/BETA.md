@@ -248,6 +248,9 @@
 > (run 46477643676): `windows-latest` green, the `macos-15` job cancelled
 > by GitHub before it started, for want of a runner, so **lane 4 has no
 > macOS CI reading** (a re-run, the user's click, or the next code push).
+> (2026-12-03: lane 4's code has a green macOS CI run at `330d5f0`, the
+> next code push, run 46782960830, `macos-15` job 143125586154; the block
+> of 2026-12-01, evening, below.)
 > The session's suite and checks were green on the Mac, the checks read
 > on the harness page; nothing was read in the development app or on the
 > Surface by the session. The user's tries, their words only: lane 3 on
@@ -280,8 +283,10 @@
 > template's 2.5 added to 21.5 and 27.5). **Still before the beta and not
 > done**: the Clean preset's Montserrat, drawn as Helvetica on the
 > libass export (the user, 2026-11-30: "the font of helvetica is also fine
-> for now"; `CLIPS.md` §16.131); lane 4's macOS CI reading. **Next**: R1,
-> on the user's word; beside it the user's own readings (Smart 2 / Smart 3
+> for now"; `CLIPS.md` §16.131); lane 4's macOS CI reading (2026-12-03:
+> green at `330d5f0`, below). **Next**: R1,
+> on the user's word (2026-12-03: R1 to R3's rules built 2026-12-01, below);
+> beside it the user's own readings (Smart 2 / Smart 3
 > by eye in Telugu and Hindi, lane 4's tries, the open `CLIPS.md` §16
 > entries, the phase exits). The R list and every estimate in it are
 > unchanged. The deadline is unchanged, 25 December 2026; a feature freeze
@@ -335,6 +340,11 @@
 > 29 advisories, two of them in what ships (Electron 44.3.0, which the
 > advisories want at 44.9.1 or later, and sharp 0.35.4, wanted at 0.35.5);
 > the rest are in build and test tools. Nothing was upgraded yet.
+> (2026-12-03: the review ended with seven things to fix before the beta,
+> B1 to B7; they were fixed on 2026-12-03 (`679786b..9d51c68`), and the two
+> packages were updated the same day, Electron to 44.12.1 and sharp to
+> 0.35.6 (`cbf64db`); `docs/SECURITY.md`, and the block of 2026-12-03
+> below.)
 > **The sum with these, the session's arithmetic**: R1–R12 without R4 is
 > 8.5 to 10.5 days; the setup screen 1.5, the report 1, the update notice
 > 0.5, the security review and its fixes 2, the Clean preset's font 0.5:
@@ -343,6 +353,254 @@
 > the session proposed: R1 to R3; the security fixes with the two updates
 > and the font; the log file, the report and the update notice; the setup
 > screen; R6 to R9; R10; R12.
+>
+> **2026-12-01, evening, and 2026-12-02: day one built and pushed.** **The
+> window's buttons**: with a picture of the recovery bar lying under the
+> Mac's close, minimise and zoom buttons, the user wrote "can you check in
+> the edge they the close and minimise are overlaping". The session fixed
+> it that evening, alone (`330d5f0`: on a Mac out of full screen the
+> recovery bar keeps `WINDOW_BUTTONS_ROOM`, 84 px, free at the top left,
+> `src/shared/windowButtons.ts`; `WINDOW.md` §3.1's note of that date). CI
+> at `330d5f0` green on both runners (run 46782960830: `macos-15` job
+> 143125586154, `windows-latest` job 143125586611). The user has said
+> nothing of the fix since. **Day one**: on the user's word of that evening
+> ("yes as you described itand the feed back reports to land on cloud
+> flare. so no use of strix since its not a web app. thank you for that
+> info so what goes in the next work flow ?"), R1, R2's items 1 to 5 and
+> R3's copy rules were built by one workflow run (per piece a builder, two
+> critics and a fixer, then a whole-group review and its fixer): seven
+> commits, `d1ed923..baa41a0` (2026-12-01 20:40 to 23:31; 64 files,
+> +4298/-257), checked and pushed by the session on 2026-12-02. With no AI
+> helper, or a song whose beats cannot be read, the Director still builds
+> on the recipe's own tempo and says why on a line of its own (R1). The
+> Length box settles when left, a Library item is never cast, each row of
+> the Director's list has Leave out / Put back, the recipe without a model
+> reads the brief's words before the tone, and every failure on screen is
+> a plain sentence from `src/shared/errorText.ts` (R2). A hook that lost
+> the name as typed, a line said twice and a call to action too long for
+> its card each lose their line or take the brief's own, with a note (R3's
+> rules; its 45-minute rating not done). Each, with its commits, tests and
+> render checks, is its entry in §2; what the session read, CI and what is
+> left open are the note after R3. **The session's readings** at
+> `baa41a0`, on the development Mac: typecheck, the full suite (Tests 7345
+> passed | 67 skipped (7412)) and the build exit 0. On the harness page in
+> the Browser pane (the harness's recipes and stand-in bridge, not the
+> app): the census 1271 checked, missing [], and the overlap check "110
+> states read at WxH, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0
+> sideways" at 1100×680, 1440×900 and 1920×1080. **CI at `baa41a0`**: run
+> 46812375964, `windows-latest` job 143225547310 and `macos-15` job
+> 143225547699 success. Three pictures taken on the harness page went to
+> the user on 2026-12-03 (the Director's list with one row left out, the
+> no-beats note on its own line, an error in plain words); they have not
+> answered. **The user's hold**, 2026-12-02, night, while the session was
+> checking: "please hold th work il sleeop", then "Please hold the work
+> I'll sleep will do in morning". The session held; day one was already
+> pushed. Nothing of day one has been tried by the user or read in the real
+> app, on either machine; its designs are the session's and its agents',
+> within R1, R2 and R3 as written, and its choices are `CLIPS.md`
+> §16.140-142.
+>
+> **2026-12-03: the security fixes and the two updates.** The user's go
+> that morning: "hey hi how are you lets continue now". **The review**
+> (item (9) above; read-only, 2026-12-01; six surfaces, every finding
+> checked by a second reader, then ranked; it changed no file) ended with
+> seven things to fix before the beta, B1 to B7, two of them rated high (B1,
+> a file dropped on the window replacing the editor with that file; B3, a
+> project whose values make ffmpeg write a file of the sender's choosing on
+> Export) and five medium, a list for after the beta and a list accepted as
+> is (`docs/SECURITY.md` §1, §11). **The fixes**, by one workflow run (four
+> pieces, each a builder, two critics and a fixer, then a whole review with
+> two critics and a fixer): nine commits, `679786b..9d51c68` (09:57 to
+> 13:38; 58 files, +5093/-122), checked and pushed by the session the same
+> day. B1 and B2: the window stays the editor, and a link opens in the
+> browser only when it is https (`679786b`, `0b359be`). B3, B4 and B5: a
+> project from a file is read as a stranger's, so a value of the wrong kind
+> never reaches a filter, a clip id never leaves its folder and nothing is
+> looked for on a share or at an address (`0b86823`, `df32ea7`). B6: the
+> media address, `forge-media`, serves only media (`7226131`, `c7b3a49`);
+> B7: the hosted key goes only to the address it was saved for (`7256977`,
+> `1a8943e`); and the whole review's fixes: seven more doors that hand a
+> path to the AI helper or a probe refuse a share or an address, and a slow
+> regular expression became a loop (`9d51c68`). Each, with the tests that
+> guard it, is `docs/SECURITY.md` §2 to §8; what is left is §11. **The
+> session's readings** at `9d51c68`, on the development Mac: typecheck, the
+> full suite (Tests 7486 passed | 67 skipped (7553)) and the build exit 0;
+> on the harness page, the census 1274 checked, missing [], and the overlap
+> check 110 states clean at the three sizes (the Settings panel is not one
+> of its states, so how the three new key lines wrap at the smallest window
+> was not measured). The session's probe in real Electron, the real media
+> handler and window guards on a hidden window with a page of the probe's
+> own, on the Mac, on Electron 44.3.0 and again on 44.12.1 with the same
+> results (not the app, not Windows, not a packaged build, not a dropped
+> file), found media of every kind loading, a made-up `settings.json`
+> refused, every scripted move off the page stopped and only https
+> addresses handed on; it also found that a `fetch()` carries no `Origin`
+> and is answered, so what binds the media address is its kind rule and B1
+> (`SECURITY.md` §7, §10, §14). By reading the new files whole, the session
+> found no request of the app's own that the new rules refuse. **CI at
+> `9d51c68`**: run 47179136192, `macos-15` job 144513170208 success,
+> `windows-latest` job 144513169652 failed, in two tests of
+> `tests/windowGuardMain.test.ts` and nowhere else; the fault was in the
+> tests (a file's name built with `join`, so with backslashes on Windows),
+> fixed in that test file in `17d677c` and proved on the Mac with
+> Windows-shaped names. **The two updates** (`cbf64db`, by the session):
+> Electron 44.3.0 to 44.12.1 and sharp 0.35.4 to 0.35.6, the two packages
+> in what ships that the `npm audit` of 2026-12-01 named (`SECURITY.md`
+> §12); typecheck, the suite (the same totals as at `9d51c68`) and the
+> build exit 0. They were pushed with `17d677c`, the head CI ran: run
+> 47182165265, **green on both runners** (`macos-15` job 144524115689,
+> `windows-latest` job 144524116223). So the fixes, the updates and the
+> test fix have a green run on both systems at `17d677c`; `9d51c68` itself
+> stays red on Windows for the tests' reason. **What changes for the
+> person** (every change is `SECURITY.md` §9): a file or a link dropped
+> outside the Upload panel, the picture and the timeline does nothing. A
+> file on a network share named by its `\\server\share` path is refused at
+> import, at relink, at the look picker and by every tool, with "This file
+> is on a network share or online, not on this computer. Copy it to this
+> computer, or map the share to a drive letter, then try again."; a mapped
+> drive letter works, and footage beside a project kept on a share is no
+> longer found. The Server boxes in Settings save when left or on Enter,
+> not on every letter; Escape also saves, and an address typed and never
+> left is lost if the app quits while Settings is open. A hosted key is
+> tied to the address it was saved beside: another address keeps it and
+> does not send it, and the row says so; a key saved while the box pointed
+> at a server on this computer must be entered once more beside the hosted
+> address. A model server on another computer of the home network,
+> reached over plain http, worked before with any key typed and cannot be
+> used now (the session's finding, by reading). The user has tried none of
+> it; its designs are the session's and its agents', within the review's
+> ranked list, and its choices are `CLIPS.md` §16.143-146.
+> **Lane 4** (2026-12-03): lane 4's code has a green macOS CI run at
+> `330d5f0` (run 46782960830, `macos-15` job 143125586154), the first
+> macOS run since `42fd5a4`'s was cancelled; this supersedes "no macOS CI
+> reading" in the block of 2026-11-29 to 2026-12-01.
+> **The day sum, the session's arithmetic**, on the figures of the block
+> "2026-12-01, later". There, R1–R12 without R4 is 8.5 to 10.5 days (§1's
+> table: R1 0.5, R2 1.5, R3 0.5, R6 0.5, R7 0.5, R8 0.5, R9 0.5, R10 1,
+> R11 1, R12 2 make 8.5; the range of 2 is R8's "0.5 to days"); with the
+> setup screen 1.5, the report 1, the update notice 0.5, the security
+> review and its fixes 2 and the font 0.5 (5.5), 14 to 16 working days
+> against the 19 weekdays from Tuesday 1 December to Friday 25 December.
+> Done on the build side by the end of Thursday 3 December, three of those
+> weekdays: R1 0.5, R2 1.5, R3's rules 0.5 (the 45-minute rating is the
+> user's and not done), the security review and its fixes 2, the two
+> updates inside that 2: 4.5 days. Left: 14 − 4.5 = 9.5 to 16 − 4.5 = 11.5
+> working days (the font 0.5, the log file 1, the report 1, the update
+> notice 0.5, the setup screen 1.5, R6 to R9 2 to 4, R10 1, R12 2: 9.5 at
+> the low end) against the 16 weekdays from Friday 4 December to Friday 25
+> December: 4.5 to 6.5 to spare (3 to 5 in the block of 2026-12-01),
+> before whatever the user's tries and R12 find. R13 and R14 (4.5 to 7.5
+> days) fit only near the low ends: 9.5 + 4.5 = 14 of 16 at the lowest,
+> 11.5 + 7.5 = 19 of 16 at the highest. The R list and every estimate in
+> it are unchanged. **Next**, as of this record (at `cbf64db`), in the
+> order the block of 2026-12-01 records: the Clean preset's font
+> (`CLIPS.md` §16.131); R11's log file, Report a problem and the update
+> notice (the session asks before deploying anything to the user's
+> Cloudflare; the review's requirements for each are `SECURITY.md` §11);
+> the first-run setup screen; R6 (it waits for the user's sticker pick) to
+> R9; R10; R12. The deadline is unchanged, 25 December 2026; a feature
+> freeze about 10 December is the session's suggestion, not confirmed by
+> the user.
+> **What the user is asked to try** (2026-12-03; tries, not exits; nothing
+> of either list is reported yet). *Day one*, as the session gave it on
+> 2026-12-03: on the Mac first, in the development app, with the AI helper
+> NOT installed and no model server running:
+> 1. Import nine phone clips and a song on an audio track, open Director
+>    and type "Priya & Arjun wedding" as the Product: the hint under Recipe
+>    ends "(an urgent tone is always Energy).".
+> 2. More, then Length: type 3, then 0: the box shows 30, never 60; Escape
+>    puts back the brief's length; the tooltip reads "From 6 to 90 seconds".
+> 3. Direct: Wedding highlight, the standard cut, and on a line of its own
+>    "Cutting on the song's beats needs the AI helper, so the cuts follow
+>    the recipe's own tempo. Install it in Settings, then direct again."; no
+>    "Error invoking", no folder path; an ad of about 30 s.
+> 4. Leave out on one clip: the row struck through, "8 of 9 in the ad";
+>    Direct again: the clip is not in the ad and still in Upload; Undo
+>    restores it.
+> 5. Drag a Library sticker onto the timeline: it is not under "Your
+>    pictures, in order".
+> 6. Beat sync (with and without Cut to the words) and One photo: the
+>    install line, nothing built. Grid split and Strip flashes build, and
+>    their toast ends "Install it in Settings, then try again.".
+> 7. Transcribe: "The AI helper is not installed. Install it in Settings,
+>    then try again."
+> 8. A local model server with NO model loaded, then Direct: copy the
+>    note's exact words for the session (`PLAIN_SERVER_REFUSED` or
+>    `PLAIN_SERVER_NOT_FOUND` is expected, and both mention the key).
+> 9. Fetch a long link and turn the network off mid-download: "The
+>    internet could not be reached. Check the connection, then try again."
+> 10. Export the ad and play it: the length asked, the cuts in it.
+> 11. After a minute of unsaved work, crash the page from DevTools
+>     (`process.crash()`): the dialog "The window closed unexpectedly";
+>     closing does not ask to save; on reopening, the recovery bar offers
+>     the work and clears the window's buttons.
+> Then on the Surface (the development app, with no real Python): steps 3,
+> 6 and 7 say the AI helper could not start or the beats could not be read,
+> never "code 9009"; step 9; step 10 on the 2018 ffmpeg. Last, R3's
+> 45-minute blind rating on the Mac (`npm run eval:rate`, then `npm run
+> eval:report`), which is the user's.
+> *The security fixes*, the whole review's fixer's ten steps: on the Mac in
+> `npm run dev` first, then in the CI-built packaged app; then on the
+> Surface, the development app, then the CI installer:
+> 1. A drop outside the drop areas: a photo from Finder or Explorer onto
+>    the Shelf's tiles, the Curve tray, the OUTPUT strip and the Settings
+>    panel, then a `.html` file and a link dragged from a browser, also onto
+>    a slider and a check box: nothing happens, the pointer shows
+>    not-allowed, the editor stays.
+> 2. The drop areas: a photo onto the Upload panel, the preview and the
+>    timeline imports and places as before; a folder on the Upload panel
+>    becomes a project folder; a tile between folders, a Library sticker
+>    onto the timeline, a Graphics drawer tile onto the preview all work;
+>    words dragged from a browser into the Settings Server box go in.
+> 3. A voice-over on each machine: the microphone prompt (the first time,
+>    on the Mac), the take records and plays back. In the development app
+>    the detached DevTools still opens (measured by the session's probe on
+>    the Mac) and its console and a reload of the editor work (the reload
+>    inside the real development app not read).
+> 4. Links: each link in Settings and Help › Report an Issue open in the
+>    browser and the editor stays; Show in Finder (Mac) or Show in Explorer
+>    (Surface) on a media tile opens the folder with the file selected.
+> 5. Old projects: three saved before this update (one from each machine,
+>    one carried across) open with every clip, title, graphic, moment,
+>    caption look, grade, look, mask, keyframe, voice and folder as it was,
+>    and nothing newly missing; each exports and looks and sounds the same;
+>    a Library title and an animated text rebake and export after a canvas
+>    size change; a text clip cut many times from the left bakes; custom
+>    caption faces and colours export the same.
+> 6. Every tool on a local file: Direct on a local song, a reel with lyrics
+>    (split and words), a card's beats, Transcribe with Whisper, a depth
+>    photo bake, Find the subject, and placing Library stickers, titles and
+>    colour cards, each as before.
+> 7. Shares, on the Surface: a clip from File Explorer's Network pane (a
+>    `\\NAS\share` path) gives the share sentence and imports nothing; the
+>    share mapped to Z: imports, plays, exports, and Transcribe, Direct and
+>    the depth bake work from it; relinking to a file on the share and
+>    picking a `.cube` there give the same sentence; a project opened by
+>    its `\\` path shows its footage missing, relinkable from the drive
+>    letter.
+> 8. Media of every kind: a `.MOV`, an `.mp4`, an upper-case `.JPG`, a
+>    `.HEIC`, a `.png`, a `.webm` and a song import, play or show, with
+>    thumbnails, scrubbing and sound; the grade sliders on a photo, a
+>    built-in look, an `.svg` emoji sticker, a clip sticker (its cut-out
+>    transparent), a wipe, an sfx, a 3D prop, a moment, a carousel graphic,
+>    Best clips' thumbnails; a photo seen first in the Media pool, then
+>    graded: the slider moves the picture. On the Surface also clips from an
+>    SD card, a mapped drive and a OneDrive folder. On the Surface's
+>    PACKAGED app, the `Origin` and `Referer` of a `forge-media` request for
+>    a graded picture, from DevTools › Network, written down for the
+>    session (on the Mac the probe measured them: `SECURITY.md` §7).
+> 9. The key: in Settings, LM Studio (127.0.0.1:1235) and Ollama answer as
+>    before, nothing re-entered; a saved hosted key works with its saved
+>    address; an address typed letter by letter asks nothing until the box
+>    is left or Enter; another host, then leave: "Your key was saved for
+>    another server address. Enter it again for this one."; the old address
+>    back: the key works; the box cleared and left: "Add the endpoint and
+>    your key in the Director settings"; a new hosted address, the key
+>    pasted, Save: the row is ready; the three new lines wrap cleanly at
+>    the smallest window. A hosted key saved while the box pointed at LM
+>    Studio must be entered once more beside the hosted address: expected.
+> 10. In the development app, a link dragged from a browser onto a slider
+>     and onto a check box: the editor stays, the pointer shows not-allowed.
 
 ## 0. What "beta" means
 
@@ -393,6 +651,16 @@ days) and R4's full route (Step P, 9.5–13 days as planned on 2026-10-14) are c
 What changed is the order: R5 is `CLIPS.md` §3.1, in its step 0, so it is
 also done by then, and R1–R12 leave 11.5 to 13.5 days when the beta
 resumes.
+
+*(2026-12-03: R4's cheap route is dropped and four items join the list
+(the first-run setup screen, Report a problem, the update notice, the
+security review and its fixes; the top block's "2026-12-01, later"). Done
+on the build side: R1, R2 and R3's rules (2026-12-01, `d1ed923..baa41a0`),
+the security fixes (`679786b..9d51c68`) and the Electron and sharp
+updates (`cbf64db`), 2026-12-03; R3's rating is yours and not done. Next:
+the Clean preset's font, then R11 with Report a problem and the update
+notice, the setup screen, R6 to R9, R10, R12; the day sum is the top
+block's of 2026-12-03. No estimate in the table changed.)*
 
 ---
 
@@ -707,7 +975,8 @@ resumes; their 1.5 days are counted there.
    folder name ("O'Brien"), a path ending at a separator keeps its last
    folder's name. `withoutKeys` turns `sk-…`, `Bearer …` and `AIza…` runs
    into "[key]". `PLAIN_ERROR_SENTENCES` held 26 sentences at `baa41a0`
-   (the security fixes add one, the next record's); among them
+   (the security fixes added `PLAIN_FILE_NOT_LOCAL`, 27 at `cbf64db`;
+   `docs/SECURITY.md` §6); among them
    `PLAIN_HELPER_NO_START` "The AI helper could not start. Repair or install
    it in Settings, then try again.", `PLAIN_NO_NETWORK` "The internet could
    not be reached. Check the connection, then try again." and
@@ -873,6 +1142,9 @@ success. **Left open** (none closed by the security fixes that followed):
 14. The other top-left surfaces (New Project, Shortcuts, Settings, full
     screen) and the Windows title bar have not been read on screen against
     the window buttons (`docs/WINDOW.md` §3.1's 2026-12-01 note).
+
+Items 5 to 8, yours, are `CLIPS.md` §16.140-142 (5 and 7 together as
+§16.140), each with what its answers cost.
 
 Also open, from the agents' reports: Beat sync's and One photo's beats
 lines go out in the info tone though nothing was built, and their older
@@ -1056,6 +1328,14 @@ Nothing is written to disk today. `electron-log` or a small writer under
 Director's notes, the export's ffmpeg stderr; `Help › Show Logs` reveals the
 folder. Without it a tester's report is "it didn't work".
 
+*(2026-12-03: not built at `cbf64db`; it comes after the Clean preset's
+font, with Report a problem and the update notice beside it (the top
+block's "2026-12-01, later", items (6) and (7)). The security review's
+requirements for all three are `docs/SECURITY.md` §11 (no key, header,
+request body, model answer, transcript or title in the log; addresses as
+host only, home as `~`), and day one's note after R3 adds two: forward
+the page's console, and take folders and key shapes out of every line.)*
+
 ### R12 — Clean-machine smoke test, both platforms · two days plus what it finds
 
 No installer has been built since 2026-09-19 — the package job runs only by
@@ -1230,6 +1510,17 @@ made, their four questions unanswered (`CLIPS.md` §16.111's note of that
 date). Counted at `CLIPS.md` §10's 2.5 days in §2's tables (the session's
 estimate for the lane is 2).
 
+**Added 2026-12-03:** the security review's list for after the beta,
+brought up to date by the fixes' whole review (`docs/SECURITY.md` §11;
+none of it made worse by the fixes). Among it: one sender check on every
+channel the page calls; Electron fuses and signing (with R8); the keys at
+rest in `safeStorage`, its migration carrying the key's address; and
+yt-dlp pinned to a version and hash. Also there: the bridge's channels
+that read or write any path, the hosted voice key's address binding
+(before the first-run setup screen gives it a box), and narrowing what
+the media address accepts once the probe has run on Windows. Not
+designed, not estimated; the accepted list is beside it.
+
 ## 4. Done means
 
 - A tester on each platform has installed the release build, directed an
@@ -1239,3 +1530,8 @@ estimate for the lane is 2).
   render check.
 - `EVAL.md` carries at least one rating row, and the guide tells a tester
   how to add theirs.
+- *(Added 2026-12-03.)* Your two try lists of 2026-12-03 (the top block:
+  day one's eleven steps with the Surface's, and the security fixes' ten)
+  have been run on both machines, and what they found is fixed or listed
+  here; the packaged app's `Origin` and `Referer` on the Surface are in
+  `docs/SECURITY.md` §7.
