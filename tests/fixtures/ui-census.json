@@ -3560,6 +3560,15 @@
     "newHome": "output strip"
   },
   {
+    "label": "Burned in, these captions would come out in another font.",
+    "match": "text",
+    "home": "output",
+    "needs": "captions-drawn-face",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 122,
+    "newHome": "output strip"
+  },
+  {
     "label": "This is a subject cutout — put the photo back together",
     "match": "text",
     "home": "dock",

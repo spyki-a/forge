@@ -11,6 +11,7 @@ import { smartPlacement } from '../captions/smart'
 import type { CaptionRoute } from '../captions/placement'
 import { shapedScript } from '../render/textAnimation'
 import { indicFontsFor } from '../render/textPaint'
+import { libassMissesFamily } from '../captions/libassFaces'
 
 /**
  * Compile a timeline into a graphics spec for the frame server.
@@ -61,6 +62,12 @@ export interface CaptionRouting {
   shaped: boolean
   /** They hold Devanagari or Telugu (`indicFontsFor`): the two scripts measured unshaped on the Windows build's libass. */
   indic: boolean
+  /**
+   * The style's face is one libass cannot find by its catalog name
+   * (captions/libassFaces.ts, docs/CLIPS.md §16.131): libass would draw
+   * another face, so the canvas draws the track.
+   */
+  face: boolean
 }
 
 /**
@@ -88,7 +95,12 @@ export interface CaptionRouting {
  * third larger against look 1 than the preview showed it; a per-family table
  * for libass could not be measured on the 2018 Windows build, whose runners
  * have no font files. The track is drawn by the canvas whole, every look of
- * it, never split. One look keeps the route it always had. The libass file
+ * it, never split. One look keeps the route it always had, but for a face
+ * libass cannot find by its catalog name (`libassMissesFamily`, the
+ * library's families listed in captions/libassFaces.ts, docs/CLIPS.md
+ * §16.131): libass would burn such a track in another face (the Clean
+ * preset's Montserrat came out as Helvetica), so it too is the canvas's,
+ * whole, and the export draws the face the preview draws. The libass file
  * for looks (one Style line a look) is what a failed or empty bake's fallback
  * burns (`captionBakeOrFallback`, main's `captionsForExport`).
  */
@@ -100,7 +112,13 @@ export function captionRoute(project: Project): CaptionRouting {
   const words = captionWords(project)
   const shaped = shapedScript(words)
   const indic = indicFontsFor(words).length > 0
-  return { route: captionNeedsCanvas(style) || isCaptionLooks(project.captions.looks) || shaped ? 'canvas' : 'libass', shaped, indic }
+  const face = libassMissesFamily(style.fontFamily)
+  return {
+    route: captionNeedsCanvas(style) || isCaptionLooks(project.captions.looks) || shaped || face ? 'canvas' : 'libass',
+    shaped,
+    indic,
+    face
+  }
 }
 
 /**

@@ -2711,6 +2711,18 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setCaptionStyle('kinetic')
     return {}
   },
+  /*
+   * A one-look track in a face libass cannot find by its name (the Clean
+   * preset's Montserrat, captions/libassFaces.ts, docs/CLIPS.md §16.131), so
+   * the canvas draws it and the note says why. Throws when captionRoute does
+   * not answer `face`, so the row cannot pass on another route's note.
+   */
+  'captions-drawn-face': async () => {
+    editor().setCaptionStyle('clean')
+    const routing = captionRoute(editor().project)
+    if (!routing.face || routing.route !== 'canvas') throw new Error('census: the Clean preset is not read as a face libass cannot find')
+    return {}
+  },
   /* the captions switch reads the other way */
   'captions-flipped': async () => {
     editor().setCaptionsEnabled(!editor().project.captions.enabled)

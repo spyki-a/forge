@@ -390,9 +390,11 @@ describe('the timeline: a line keeps its look however the clip is cut', () => {
      * own name, and sizes each family against the painter by a different amount). Whole: every line of the
      * track is a layer of the bake ("a set keeps the lines" above holds the same layers as one look's). The
      * script fields are the track's words', unchanged by looks. One look's route is what it always was: libass
-     * for the flat presets, the canvas for Kinetic and a text style.
+     * for Pop and Bold centre, the canvas for Kinetic and a text style; and, since beta piece 4 (docs/CLIPS.md
+     * §16.131), the canvas for Clean too, whose Montserrat libass cannot find by that name (captions/libassFaces.ts;
+     * tests/libassFaces.test.ts holds that route and why).
      */
-    const ONE_LOOK: Record<string, 'libass' | 'canvas'> = { pop: 'libass', kinetic: 'canvas', clean: 'libass', 'bold-center': 'libass', 'pop + chrome': 'canvas' }
+    const ONE_LOOK: Record<string, 'libass' | 'canvas'> = { pop: 'libass', kinetic: 'canvas', clean: 'canvas', 'bold-center': 'libass', 'pop + chrome': 'canvas' }
     for (const [styleId, overrides, name] of [['pop', {}, 'pop'], ['kinetic', {}, 'kinetic'], ['clean', {}, 'clean'], ['bold-center', {}, 'bold-center'], ['pop', { textStyleId: 'chrome' }, 'pop + chrome']] as const) {
       const withOver = (p: Project): Project => ({ ...p, captions: { ...p.captions, overrides: { ...overrides } } })
       const one = withOver(timeline(undefined, styleId))

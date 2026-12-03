@@ -130,7 +130,10 @@ describe('caption looks: the libass export finds each look’s face', () => {
   /*
    * Recorded, not judged: the four presets' own families, the same way. The
    * Clean preset's Montserrat is the fault found on 2026-11-29 (above) and is
-   * older than this lane: its fix is its own piece of work.
+   * older than this lane: since beta piece 4 a one-look Clean track takes the
+   * canvas route, so libass's Helvetica is only a failed bake's fallback
+   * (captions/libassFaces.ts; tests/integration/libassFaces.int.test.ts reads
+   * the same log for every family in the library).
    */
   it('records which face libass chooses for each preset’s own family', async () => {
     const families = [...new Set(CAPTION_STYLES.map((s) => s.fontFamily))]

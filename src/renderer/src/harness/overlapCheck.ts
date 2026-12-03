@@ -247,6 +247,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'output-looks-longest', needs: 'captions-looks-indic-text-style', homes: ['output'] },
   { state: 'output-captions-off', needs: 'captions-flipped', homes: ['output'] },
   { state: 'output-looks-off', needs: 'captions-looks-off', homes: ['output'] },
+  // The caption note with its sentence for a face libass cannot find (the Clean preset, docs/CLIPS.md §16.131).
+  { state: 'output-captions-face', needs: 'captions-drawn-face', homes: ['output'] },
   { state: 'export-open', needs: 'none', homes: ['export'] },
   // Help > Report a Problem…'s card (ReportProblem.tsx), read on its own: as it opens over an empty log, with a
   // message and the log shown (cut, with its note), and after a failed Send (the error line, Copy still there).

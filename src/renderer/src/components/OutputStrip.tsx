@@ -113,6 +113,13 @@ export function SmartPlacementToggle(): ReactNode {
  * changing look every LOOK_EVERY lines through two or three looks made from
  * the style above (captions/looks.ts). The census rows match these words.
  */
+/**
+ * The caption note's sentence for a track drawn because libass cannot find
+ * its face by name (captionRoute's `face`, captions/libassFaces.ts, docs/CLIPS.md
+ * §16.131: the Clean preset's Montserrat). Not for a Hindi or Telugu track,
+ * whose letters keep their own face and whose sentence says why it is drawn.
+ */
+export const CAPTIONS_DRAWN_FACE = 'Burned in, these captions would come out in another font.'
 export const LOOKS_LABEL = 'Looks'
 export const LOOKS_ONE = 'One look'
 export const LOOKS_SMART2 = 'Smart 2'
@@ -977,12 +984,20 @@ export function OutputStrip(): ReactNode {
                   says why such a track is drawn. It shows for any track with
                   looks in turn as well (captionRoute sends such a track to the
                   canvas whole), where the first two sentences hold as written.
+                  And for a one-look track in a face libass cannot find by its
+                  name (captionRoute's `face`): its own sentence says why.
                 */}
                 These captions are drawn rather than burned in. They are painted once
                 before the export and composited in the same pass, so it costs a little
                 more than burning them in — not a second render.
                 {captionRouting.indic &&
                   ' Their letters join, which burned-in captions cannot do on Windows, so they are drawn on every computer.'}
+                {captionRouting.face && !captionRouting.indic && (
+                  <>
+                    {' '}
+                    {CAPTIONS_DRAWN_FACE}
+                  </>
+                )}
               </div>
             </div>
           )}

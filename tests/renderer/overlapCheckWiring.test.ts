@@ -97,7 +97,9 @@ describe('what it stands up', () => {
       ['director-all-left-out', ['director']],
       // Beta day one, piece 3 (R2 item 5): a failure's plain line where the raw one stood, for a link's words and for Whisper's.
       ['link-failed', ['url']],
-      ['link-listen-failed', ['url']]
+      ['link-listen-failed', ['url']],
+      // Beta piece 4 (docs/CLIPS.md §16.131): the caption note with its sentence for a face libass cannot find.
+      ['captions-drawn-face', ['output']]
     ] as const) expect(has(needs, [...homes]), needs).toBe(true)
     // The left column at its limit, with the URL tile and with the dock: only window size was varied before.
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')
