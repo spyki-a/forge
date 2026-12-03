@@ -35,7 +35,6 @@ export function installFallbackBridge(): void {
     saveProject: unavailable,
     openProject: async () => null,
     revealPath: async () => undefined,
-    openPath: async () => undefined,
     onJobsChanged: () => () => undefined,
     /*
      * The ones the app calls while it is STARTING UP.

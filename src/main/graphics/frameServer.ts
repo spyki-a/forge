@@ -1,5 +1,6 @@
 import { BrowserWindow, app } from 'electron'
 import { join } from 'node:path'
+import { devRendererUrl } from '@shared/windowGuard'
 import type { CaptionLayersSpec } from '@shared/graphics/spec'
 
 /**
@@ -38,9 +39,9 @@ export class FrameServer {
       }
     })
 
-    const url = process.env.ELECTRON_RENDERER_URL
-      ? `${process.env.ELECTRON_RENDERER_URL}/graphics.html`
-      : `file://${join(__dirname, '../renderer/graphics.html')}`
+    // The development server only when not packaged (devRendererUrl): a packaged app never loads a page named by the environment.
+    const devUrl = devRendererUrl(app.isPackaged, process.env.ELECTRON_RENDERER_URL)
+    const url = devUrl !== null ? `${devUrl}/graphics.html` : `file://${join(__dirname, '../renderer/graphics.html')}`
 
     await this.window.loadURL(url)
     await this.waitForPage()
@@ -91,7 +92,6 @@ export class FrameServer {
 
 /** Where the built graphics page lives, for diagnostics. */
 export function graphicsPagePath(): string {
-  return app.isPackaged
-    ? join(__dirname, '../renderer/graphics.html')
-    : (process.env.ELECTRON_RENDERER_URL ?? '') + '/graphics.html'
+  const devUrl = devRendererUrl(app.isPackaged, process.env.ELECTRON_RENDERER_URL)
+  return devUrl === null ? join(__dirname, '../renderer/graphics.html') : `${devUrl}/graphics.html`
 }

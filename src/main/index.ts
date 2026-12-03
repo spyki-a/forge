@@ -1,6 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
 import { BINARIES_BODY, BINARIES_TITLE, CRASH_BODY, CRASH_TITLE, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { appPages, devRendererUrl } from '@shared/windowGuard'
+import { guardEveryWindow, guardPermissions } from './windowGuard'
 import { abortLinkRuns, cancelAnalyses, quitHelperJobs, registerIpc } from './ipc'
 import { applyMenu, EMPTY_MENU_STATE, installTextContextMenu, mustAskBeforeClosing, type MenuState } from './menu'
 import { registerMediaProtocol } from './mediaProtocol'
@@ -9,6 +12,25 @@ import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from '.
 import { helperInstallOptions } from './sidecar/installDeps'
 
 let mainWindow: BrowserWindow | null = null
+
+/*
+ * Where the app's pages are, and the guard on every window (security review
+ * 2026-12-01, B1 and B2; the rules are src/shared/windowGuard.ts).
+ *
+ * The development server's address is read through devRendererUrl, which
+ * answers null in a packaged app, at every site that reads it (here and
+ * graphics/frameServer.ts). The guard is registered before any window exists,
+ * so it is on the editor's window and the hidden graphics window alike: no
+ * navigation away from these pages, and a link opens in the browser only when
+ * it is https.
+ */
+const devUrl = devRendererUrl(app.isPackaged, process.env.ELECTRON_RENDERER_URL)
+const pages = appPages(
+  pathToFileURL(join(__dirname, '../renderer/index.html')).href,
+  pathToFileURL(join(__dirname, '../renderer/graphics.html')).href,
+  devUrl
+)
+guardEveryWindow(app, pages, (url) => shell.openExternal(url))
 
 /**
  * Local media cannot be loaded as file:// from the renderer's origin. A privileged
@@ -215,26 +237,25 @@ function createWindow(): void {
 
   // In dev, open the inspector: an exception in the renderer is otherwise
   // invisible from outside the window.
-  if (process.env.ELECTRON_RENDERER_URL) {
+  if (devUrl !== null) {
     mainWindow.webContents.openDevTools({ mode: 'detach' })
   }
 
   // Right-click in a text box: Cut, Copy, Paste, Select All (there was no menu at all).
   installTextContextMenu(mainWindow)
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
-    return { action: 'deny' }
-  })
+  // A page's request to open a link: guardEveryWindow's handler (https only, to the browser; the window never opens).
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
+  if (devUrl !== null) {
+    void mainWindow.loadURL(devUrl)
   } else {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
 
 app.whenReady().then(() => {
+  // The microphone for a voice-over, from the editor's page; every other web permission refused (the session exists once ready).
+  guardPermissions(session.defaultSession, pages)
   registerMediaProtocol()
   // The AI helper's install job with its real workers: the fetcher, the unpacker, pip and the check (docs/CLIPS.md §3a.3).
   registerIpc(() => mainWindow, helperInstallOptions())

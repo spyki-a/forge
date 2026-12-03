@@ -1850,9 +1850,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (typeof path === 'string') shell.showItemInFolder(path)
   })
 
-  ipcMain.handle('shell:open', async (_e, path: unknown) => {
-    if (typeof path === 'string') await shell.openPath(path)
-  })
+  // No 'open any path' channel: the page never needed one, and a page that got in could have opened anything with it (security review B2).
 
   return queue
 }

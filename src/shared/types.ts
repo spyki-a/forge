@@ -133,7 +133,6 @@ export interface ForgeApi {
   getSettings: () => Promise<Settings>
   setSettings: (patch: Partial<Settings>) => Promise<Settings>
   chooseOutputDir: () => Promise<string | null>
-  openPath: (path: string) => Promise<void>
   revealPath: (path: string) => Promise<void>
   pickFiles: () => Promise<string[]>
   onJobsChanged: (cb: (jobs: Job[]) => void) => () => void

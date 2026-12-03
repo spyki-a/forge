@@ -581,7 +581,6 @@ const api = {
   },
 
   revealPath: (path: string): Promise<void> => ipcRenderer.invoke('shell:reveal', path),
-  openPath: (path: string): Promise<void> => ipcRenderer.invoke('shell:open', path),
 
   onJobsChanged: (cb: (jobs: Job[]) => void): (() => void) => {
     const listener = (_e: unknown, jobs: Job[]): void => cb(jobs)

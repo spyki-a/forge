@@ -1830,7 +1830,6 @@ export function installHarnessBridge(): void {
     // Nothing is missing here — no file the harness made can move — so a relink finds nothing to repoint.
     relinkAssets: async () => ({}),
     revealPath: async () => undefined,
-    openPath: async () => undefined,
     // Kept, so a stubbed reframe job reaches the store as main's broadcast would.
     onJobsChanged: (cb: (jobs: Job[]) => void) => {
       jobListeners.add(cb)

@@ -4,9 +4,12 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { installFallbackBridge } from './fallbackBridge'
+import { installDropGuard } from './dropGuard'
 import './styles.css'
 
 installFallbackBridge()
+// A file or a link let go outside the three drop areas does nothing: the browser would open it in place of the editor (dropGuard.ts).
+installDropGuard(document)
 
 /*
  * The graphics check, in the development app only (docs/CLIPS.md §6.11 "Where
