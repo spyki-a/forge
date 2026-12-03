@@ -22,12 +22,25 @@ export interface StrayDrag {
   target?: unknown
 }
 
-/** A text box (an input, a text area, an editable block): where the browser's own drop puts the dragged words in, and opens nothing. */
+/** The kinds of input the browser types dragged words into (an input with no type is a text box). */
+const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set(['', 'text', 'search', 'url', 'email', 'number', 'password', 'tel'])
+
+/**
+ * A text box someone can type in (a text input, a text area, an editable
+ * block): where the browser's own drop puts the dragged words in, and opens
+ * nothing. A slider, a check box, a colour well or a button is not one, and
+ * neither is a box that is read-only or switched off: a link dropped there
+ * would be opened, so it is refused like anywhere else.
+ */
 function isTextBox(target: unknown): boolean {
   if (typeof target !== 'object' || target === null) return false
-  const el = target as { tagName?: unknown; isContentEditable?: unknown }
+  const el = target as { tagName?: unknown; isContentEditable?: unknown; type?: unknown; readOnly?: unknown; disabled?: unknown }
   if (el.isContentEditable === true) return true
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
+  if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return false
+  if (el.readOnly === true || el.disabled === true) return false
+  if (el.tagName === 'TEXTAREA') return true
+  const type = typeof el.type === 'string' ? el.type.toLowerCase() : ''
+  return TEXT_INPUT_TYPES.has(type)
 }
 
 /** Files are being dragged (from the disk), as against words or a link. */

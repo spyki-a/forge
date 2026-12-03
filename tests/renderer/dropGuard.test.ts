@@ -76,6 +76,32 @@ describe('a drop outside the three drop areas', () => {
     expect(files.event.defaultPrevented).toBe(true)
   })
 
+  it('refuses a link dropped on a slider, a check box or a box that cannot be typed in (the browser would open it there)', () => {
+    const parts: { name: string; part: Part }[] = [
+      { name: 'range', part: Object.assign(new Part('INPUT'), { type: 'range' }) },
+      { name: 'checkbox', part: Object.assign(new Part('INPUT'), { type: 'checkbox' }) },
+      { name: 'color', part: Object.assign(new Part('INPUT'), { type: 'color' }) },
+      { name: 'read-only text', part: Object.assign(new Part('INPUT'), { type: 'text', readOnly: true }) },
+      { name: 'disabled text area', part: Object.assign(new Part('TEXTAREA'), { disabled: true }) }
+    ]
+    for (const { name, part } of parts) {
+      installDropGuard(part)
+      for (const type of ['dragover', 'drop'] as const) {
+        const d = drag(type, ['text/uri-list'])
+        part.dispatchEvent(d.event)
+        expect(d.event.defaultPrevented, `${name} ${type}`).toBe(true)
+        expect(d.dataTransfer.dropEffect, `${name} ${type}`).toBe('none')
+      }
+    }
+    // A text box that can be typed in still takes the words: the relaxed rule did not close it.
+    for (const box of [Object.assign(new Part('INPUT'), { type: 'url' }), new Part('TEXTAREA')]) {
+      installDropGuard(box)
+      const words = drag('drop', ['text/uri-list'])
+      box.dispatchEvent(words.event)
+      expect(words.event.defaultPrevented).toBe(false)
+    }
+  })
+
   it('listens after the drop areas (not in the capture phase) and comes off cleanly', () => {
     const calls: { type: string; capture: unknown }[] = []
     const target = {

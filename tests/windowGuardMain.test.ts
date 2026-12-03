@@ -147,16 +147,44 @@ describe("main's wiring", () => {
     let sites = 0
     for (const file of files) {
       const text = readFileSync(file, 'utf8')
-      for (const m of text.matchAll(/process\.env\.ELECTRON_RENDERER_URL/g)) {
+      // Every mention of the name in code (comments left out), in any form: dotted,
+      // bracketed or destructured. Each must be the dotted read wrapped by the gate.
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, (c) => ' '.repeat(c.length)).replace(/\/\/[^\n]*/g, (c) => ' '.repeat(c.length))
+      for (const m of code.matchAll(/ELECTRON_RENDERER_URL/g)) {
         sites++
-        const before = text.slice(Math.max(0, m.index! - 'devRendererUrl(app.isPackaged, '.length), m.index!)
-        expect(before, `${file} at ${m.index}`).toBe('devRendererUrl(app.isPackaged, ')
+        const gated = 'devRendererUrl(app.isPackaged, process.env.'
+        const before = code.slice(Math.max(0, m.index! - gated.length), m.index!)
+        expect(before, `${file} at ${m.index}`).toBe(gated)
       }
     }
-    // index.ts once, graphics/frameServer.ts twice (the page it loads, and the path it reports).
-    expect(sites).toBe(3)
+    // index.ts once, graphics/frameServer.ts twice (the page it loads, and the path it reports);
+    // a fourth gated read is fine, none at all means the scan matched nothing.
+    expect(sites).toBeGreaterThanOrEqual(3)
     // And nothing loads or opens on the variable directly.
     expect(index).not.toMatch(/loadURL\(process\.env/)
+  })
+
+  it('hands the system a link in only two places: the guard (https only) and the Help menu\'s fixed address', () => {
+    const files = sources(join(root, 'src/main'))
+    const sites = files.flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/\bopenExternal\b/g)].map((m) => ({ file: file.slice(root.length + 1), index: m.index! }))
+    )
+    const allowed = new Set(['src/main/windowGuard.ts', 'src/main/index.ts', 'src/main/menu.ts'])
+    for (const site of sites) expect(allowed.has(site.file), `${site.file} at ${site.index}`).toBe(true)
+    // index.ts only hands shell.openExternal to the guard; menu.ts only opens a fixed https address.
+    const index = readFileSync(join(root, 'src/main/index.ts'), 'utf8')
+    for (const m of index.matchAll(/openExternal/g)) {
+      expect(index.slice(m.index! - 'guardEveryWindow(app, pages, (url) => shell.'.length, m.index!)).toBe('guardEveryWindow(app, pages, (url) => shell.')
+    }
+    const menu = readFileSync(join(root, 'src/main/menu.ts'), 'utf8')
+    const menuCalls = [...menu.matchAll(/openExternal\(([^)]*)\)/g)]
+    expect(menuCalls.length).toBeGreaterThanOrEqual(1)
+    for (const m of menuCalls) expect(m[1]).toMatch(/^'https:\/\/[^']+'$/)
+    // In the guard, only the link linkToOpen let through reaches it.
+    const guard = readFileSync(join(root, 'src/main/windowGuard.ts'), 'utf8')
+    const guardCalls = [...guard.matchAll(/openExternal\(([^)]*)\)/g)]
+    expect(guardCalls.map((m) => m[1])).toEqual(['link'])
+    expect(guard).toMatch(/const link = linkToOpen\(/)
   })
 
   it("has no window-open handler but the guard's (a looser one set later on a window would replace it)", () => {
