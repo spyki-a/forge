@@ -63,7 +63,14 @@ export function fileOf(asset: Pick<MediaAsset, 'path' | 'source'>): string {
 
 export function relativeToProject(assetPath: string, projectDir: string): string | null {
   if (!projectDir) return null
-  const norm = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
+  // Trailing separators off by a loop, not /\/+$/: on a path of many separators that pattern takes time
+  // that grows with the square of the length (a stranger's project froze a Save for a minute).
+  const norm = (p: string): string => {
+    const slashed = p.replace(/\\/g, '/')
+    let end = slashed.length
+    while (end > 0 && slashed[end - 1] === '/') end--
+    return slashed.slice(0, end)
+  }
   const dir = norm(projectDir)
   const file = norm(assetPath)
   // Case-sensitive: macOS and Linux are, and a case-insensitive match here

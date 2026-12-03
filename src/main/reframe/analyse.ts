@@ -27,6 +27,7 @@ import {
   type ReframeFailureReason,
   type ReframeStage
 } from '@shared/reframe/job'
+import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
 import { SUBJECT_TRACK_VERSION, type SubjectTrack } from '@shared/reframe/types'
 import { checkSubjectTrack, reduceTrack } from '@shared/reframe/reduce'
 import { SCENE_DEFAULTS } from '@shared/reframe/shots'
@@ -165,6 +166,8 @@ export function reframeRequest(payload: unknown): ReframeAnalyseRequest {
   if (typeof path !== 'string' || path.length === 0 || path.includes('\0') || !isAbsolute(path)) {
     throw new Error('Finding the subject needs the file’s full path')
   }
+  // Only ever stat'd and probed: never a share's host or an address (B5).
+  if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
   const side = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= MAX_SIDE
   if (!side(width) || !side(height)) throw new Error('Finding the subject needs the file’s upright size')
   if (!Array.isArray(clipIds)) throw new Error('Finding the subject needs the clips that asked for it')

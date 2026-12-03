@@ -749,6 +749,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle('assets:place', async (_e, payload: unknown) => {
     const { file, fps } = (payload ?? {}) as { file?: unknown; fps?: unknown }
     if (typeof file !== 'string') throw new Error('Placing an asset needs its path')
+    // A drop's payload names the file: never a share or an address, which the reads below would reach (B5).
+    // A full path must be one of this computer's; a Library path is a plain relative one (no leading
+    // separator, no `name:` before it); and what it resolves to must be this computer's as well.
+    const plainRelative = !/^[\\/]/.test(file) && !/^[^\\/]*:/.test(file)
+    if (!(isLocalAbsolutePath(file) || plainRelative) || !isLocalAbsolutePath(resolveAssetFile(file))) {
+      throw new Error(NOT_A_LOCAL_FILE)
+    }
 
     const usable = await preparePlaceableFile(file)
     const projectFps = typeof fps === 'number' && fps > 0 ? fps : 30
@@ -894,6 +901,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       endMs?: unknown
     }
     if (typeof path !== 'string') throw new Error('Beat analysis needs a file path')
+    // The AI helper's ffmpeg would fetch an address, and Windows would reach a share's host (B5).
+    if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
     // The sidecar decodes through the same ffmpeg the app ships, so there is
     // one audio-decoding path in the product rather than two.
     return getSidecar().request(
@@ -924,6 +933,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (typeof assetId !== 'string' || typeof path !== 'string') {
       throw new Error('Depth baking needs an asset id and a file path')
     }
+    if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
 
     const controller = new AbortController()
     bakes.get(assetId)?.abort()
@@ -974,17 +984,20 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string')) {
       throw new Error('Measuring photos needs a list of file paths')
     }
-    const list = paths as string[]
+    // A photo not on this computer is never looked at or handed on: it comes back as its own error (B5).
+    const list = (paths as string[]).filter(isLocalAbsolutePath)
+    const refused = (paths as string[]).filter((p) => !isLocalAbsolutePath(p)).map((path) => ({ path, error: NOT_A_LOCAL_FILE }))
     const keys = Object.fromEntries(await Promise.all(list.map(async (p) => [p, await fileKey(p)] as const)))
+    if (list.length === 0) return { measures: refused, keys }
     try {
       const result = await getSidecar().request<{ measures: ({ path: string; error?: string } & Record<string, unknown>)[] }>(
         SIDECAR_METHODS.visionMeasure,
         { paths: list, ffmpeg: FFMPEG_PATH, ffprobe: FFPROBE_PATH },
         { timeoutMs: 120_000 }
       )
-      return { measures: result.measures, keys }
+      return { measures: [...result.measures, ...refused], keys }
     } catch (err) {
-      return { measures: [], keys, unavailable: err instanceof Error ? err.message : String(err) }
+      return { measures: refused, keys, unavailable: err instanceof Error ? err.message : String(err) }
     }
   })
 
@@ -1019,6 +1032,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle('audio:stems', async (_e, payload: unknown) => {
     const { path, quality } = (payload ?? {}) as { path?: unknown; quality?: unknown }
     if (typeof path !== 'string') throw new Error('Splitting a song needs a file path')
+    if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
 
     // The policy — ask for the good one, take the cheap one — lives in
     // separate.ts now, shared with the download job. See there for why.
@@ -1136,6 +1150,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (typeof assetId !== 'string' || typeof path !== 'string') {
       throw new Error('Transcription needs an asset id and a file path')
     }
+    if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
 
     const controller = new AbortController()
     transcriptions.set(assetId, controller)

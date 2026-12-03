@@ -301,3 +301,14 @@ describe('a converted still travels as the file it was made from', () => {
     expect('source' in plain.assets[0]).toBe(false)
   })
 })
+
+describe('a stranger’s path of many separators (the whole review)', () => {
+  it('is read at once, not in a time that grows with its square', () => {
+    // 100,000 separators inside one path: /\/+$/ took about a minute on this, freezing a Save.
+    const hostile = `/a${'/'.repeat(100_000)}b${'/'.repeat(100_000)}x`
+    const began = performance.now()
+    expect(relativeToProject(hostile, '/a')).toBe(`${'/'.repeat(99_999)}b${'/'.repeat(100_000)}x`)
+    expect(relativeToProject('/a/clip.mp4', `/a${'/'.repeat(100_000)}`)).toBe('clip.mp4')
+    expect(performance.now() - began).toBeLessThan(1000)
+  })
+})
