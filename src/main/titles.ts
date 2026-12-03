@@ -1,10 +1,12 @@
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import { buildSolidSvg, buildTextSvg } from '@shared/render/text'
 import type { TextSpec } from '@shared/timeline'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { app } from 'electron'
 import sharp from 'sharp'
 import { resolveAssetFile } from './assets/scan'
+import { isClipKey } from '@shared/project/sanitize'
+import { SOMETHING_WENT_WRONG } from '@shared/errorText'
 
 /**
  * Title templates.
@@ -64,6 +66,24 @@ function cacheDir(): string {
 }
 
 /**
+ * A clip's file in the title cache: `<clip id><suffix>`, and nowhere else.
+ *
+ * The clip id comes from the project, and a project can come from anyone: an
+ * id holding `../` wrote a picture outside the app's folders and removed a
+ * folder ending in `.seq` (security review B4). The loader replaces such an
+ * id (project/sanitize.ts); here, where the id becomes a file name, it is
+ * checked again — the app's own shape, with room for the export's `-export`
+ * — and the file it names must sit in the cache folder itself.
+ */
+export function titleFile(clipId: unknown, suffix: '.png' | '.seq'): string {
+  if (!isClipKey(clipId, 160)) throw new Error(SOMETHING_WENT_WRONG)
+  const dir = cacheDir()
+  const target = join(dir, `${clipId}${suffix}`)
+  if (dirname(resolve(target)) !== resolve(dir)) throw new Error(SOMETHING_WENT_WRONG)
+  return target
+}
+
+/**
  * Render a title to PNG.
  *
  * Written to a stable path per clip and overwritten in place, so a clip's asset
@@ -78,11 +98,11 @@ export async function renderTitle(options: {
   height: number
 }): Promise<string> {
   const { template, texts, clipId, width, height } = options
+  const target = titleFile(clipId, '.png')
   const svg = await readFile(resolveAssetFile(template), 'utf8')
   const filled = substitute(svg, texts)
 
   await mkdir(cacheDir(), { recursive: true })
-  const target = join(cacheDir(), `${clipId}.png`)
 
   const png = await sharp(Buffer.from(filled), { density: 200 })
     .resize({
@@ -114,8 +134,8 @@ export async function renderText(options: {
   height: number
 }): Promise<string> {
   const { spec, clipId, width, height } = options
+  const target = titleFile(clipId, '.png')
   await mkdir(cacheDir(), { recursive: true })
-  const target = join(cacheDir(), `${clipId}.png`)
   const svg = buildTextSvg(spec, width, height)
   await writeFile(target, await sharp(Buffer.from(svg), { density: 200 }).png().toBuffer())
   return target
@@ -145,7 +165,7 @@ export async function writeTitleFrame(
   frame: number,
   bytes: Buffer
 ): Promise<string> {
-  const dir = join(cacheDir(), `${clipId}.seq`)
+  const dir = titleFile(clipId, '.seq')
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, `${String(frame).padStart(5, '0')}.png`), bytes)
   return join(dir, '%05d.png')
@@ -153,14 +173,14 @@ export async function writeTitleFrame(
 
 /** Throw away a clip's frames, so a shortened animation leaves none behind. */
 export async function clearTitleFrames(clipId: string): Promise<void> {
-  await rm(join(cacheDir(), `${clipId}.seq`), { recursive: true, force: true }).catch(
+  await rm(titleFile(clipId, '.seq'), { recursive: true, force: true }).catch(
     () => undefined
   )
 }
 
 export async function writeTitleImage(clipId: string, bytes: Buffer): Promise<string> {
+  const target = titleFile(clipId, '.png')
   await mkdir(cacheDir(), { recursive: true })
-  const target = join(cacheDir(), `${clipId}.png`)
   await writeFile(target, bytes)
   return target
 }
@@ -176,8 +196,8 @@ export async function renderSolid(options: {
   const { color, opacity, clipId, width, height } = options
   const svg = buildSolidSvg(color, opacity, width, height)
 
+  const target = titleFile(clipId, '.png')
   await mkdir(cacheDir(), { recursive: true })
-  const target = join(cacheDir(), `${clipId}.png`)
   await writeFile(target, await sharp(Buffer.from(svg), { density: 96 }).png().toBuffer())
   return target
 }

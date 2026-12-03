@@ -12,6 +12,7 @@ import {
   type AutosaveRecord
 } from '@shared/project/recovery'
 import { dirNameOf, matchByName } from '@shared/project/relink'
+import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
 import { safeTakeBase, voiceOverArgs } from '@shared/render/voiceover'
 import {
   LOOK_CHANNELS,
@@ -969,12 +970,17 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle('media:fileKeys', async (_e, payload: unknown) => {
     const { paths } = (payload ?? {}) as { paths?: unknown }
     if (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string')) throw new Error('File keys need a list of paths')
-    return Object.fromEntries(await Promise.all((paths as string[]).map(async (p) => [p, await fileKey(p)] as const)))
+    // A path not on this computer has no key: it is never looked at (B5).
+    return Object.fromEntries(
+      await Promise.all((paths as string[]).map(async (p) => [p, isLocalAbsolutePath(p) ? await fileKey(p) : null] as const))
+    )
   })
 
   ipcMain.handle('media:peaks', async (_e, payload: unknown) => {
     const { path, buckets } = (payload ?? {}) as { path?: unknown; buckets?: unknown }
     if (typeof path !== 'string') throw new Error('Peaks need a file path')
+    // ffmpeg reads an address as one to fetch, and a share as a host to reach (B5).
+    if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
     return peaksFor(path, typeof buckets === 'number' ? Math.max(64, Math.min(4000, buckets)) : 600)
   })
 
@@ -1847,7 +1853,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   /* ---------------------------------------------------------------- shell */
 
   ipcMain.handle('shell:reveal', (_e, path: unknown) => {
-    if (typeof path === 'string') shell.showItemInFolder(path)
+    // A file on this computer only: showing a share's file reaches out to that host (security review B5).
+    if (isLocalAbsolutePath(path)) shell.showItemInFolder(path)
   })
 
   // No 'open any path' channel: the page never needed one, and a page that got in could have opened anything with it (security review B2).

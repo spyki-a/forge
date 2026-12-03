@@ -28,6 +28,8 @@ import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
 import { audioRole, clampGain, isAudible, type AudioRole } from './audibility'
 import { loudnessFilters } from './loudness'
+import { filterNumber } from './filterNumber'
+import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '../localPath'
 import {
   DEFAULT_SHAKE_DECAY,
   DEFAULT_SHAKE_HZ,
@@ -142,6 +144,18 @@ export interface RenderPlan {
 }
 
 export class RenderError extends Error {}
+
+/**
+ * A file the export reads, checked where it is handed to ffmpeg: a local path
+ * of this computer's shape, never a share or an address (security review B5;
+ * shared/localPath.ts). The loader already marks such a file missing, and an
+ * export with a missing file is refused before it starts; this is the second
+ * lock, for a project that did not come through the loader.
+ */
+export function localInput(path: unknown): string {
+  if (!isLocalAbsolutePath(path)) throw new RenderError(NOT_A_LOCAL_FILE)
+  return path
+}
 
 /** Even dimensions — H.264 chroma subsampling requires it. */
 function even(n: number): number {
@@ -321,7 +335,7 @@ export function planeShare(motion: Clip['motion'], amount: number, depth: number
  * different pictures than the ones it is applied to.
  */
 export function videoInputArgs(clip: Clip, asset: Pick<MediaAsset, 'path'>, fps: number): string[] {
-  return ['-ss', seconds(clip.inPoint, fps), '-t', seconds(sourceFramesFor(clip), fps), '-i', asset.path]
+  return ['-ss', seconds(clip.inPoint, fps), '-t', seconds(sourceFramesFor(clip), fps), '-i', localInput(asset.path)]
 }
 
 /**
@@ -679,7 +693,7 @@ function rotationFilter(clip: Clip, staticDegrees: number, fps: number, grown: s
     })
     return `rotate='${expression}':${grown}fillcolor=none`
   }
-  return staticDegrees !== 0 ? `rotate=${staticDegrees}*PI/180:${grown}fillcolor=none` : null
+  return staticDegrees !== 0 ? `rotate=${filterNumber(staticDegrees, 0)}*PI/180:${grown}fillcolor=none` : null
 }
 
 /**
@@ -1040,10 +1054,18 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
         }
       : null
   const project: Project = range ? { ...request.project, clips: clipsForRange(request.project.clips, range) } : request.project
+  /*
+   * The project's sample rate and frame rate, written into filters all
+   * through the graph below — through the one number writer, so each can
+   * only ever be a number there (security review B3: a string in either was
+   * a filter of the sender's own). The loader holds a file's to numbers
+   * already; this holds a project that did not come through it.
+   */
+  const sampleRate = filterNumber(project.settings.sampleRate, 48000)
   const canvas = request.canvas ?? { width: project.settings.width, height: project.settings.height }
   const width = even(canvas.width)
   const height = even(canvas.height)
-  const fps = project.settings.fps
+  const fps = filterNumber(project.settings.fps, 30)
   /*
    * A followed clip follows on the EXPORT's canvas (docs/CLIPS.md §4.7,
    * decided in slice B): its crop's size and its path come from the canvas's
@@ -1106,7 +1128,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       // together *are* the photograph.
       const indices: number[] = []
       for (const layer of planesFor(clip, bake)) {
-        args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', layer.file)
+        args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', localInput(layer.file))
         indices.push(inputIndex)
         inputIndex++
       }
@@ -1130,11 +1152,11 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
          * The input ends when the movement does; `holdFilter` below extends the
          * last frame across the rest of the clip.
          */
-        args.push('-start_number', '0', '-framerate', String(fps), '-i', asset.frames.pattern)
+        args.push('-start_number', '0', '-framerate', String(fps), '-i', localInput(asset.frames.pattern))
       } else {
         // A still needs an explicit length or it produces a single frame. Speed
         // means nothing to a photograph, so it takes exactly its timeline length.
-        args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', asset.path)
+        args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', localInput(asset.path))
       }
     } else {
       /*
@@ -1165,7 +1187,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     args.push(
       '-ss', seconds(clip.inPoint, fps),
       '-t', seconds(sourceFramesFor(clip), fps),
-      '-i', asset.matte
+      '-i', localInput(asset.matte)
     )
     assetMatteInputs.set(clip.id, inputIndex)
     inputIndex++
@@ -1214,7 +1236,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     args.push(
       '-ss', seconds(clip.inPoint, fps),
       '-t', seconds(sourceFramesFor(clip), fps),
-      '-i', asset.path
+      '-i', localInput(asset.path)
     )
     audioInputs.push({ clip, index: inputIndex })
     inputIndex++
@@ -1630,7 +1652,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * handling subtly different. `prefix` keeps the labels unique between them.
      */
     const applyLook = (input: string, prefix: string): string => {
-      const file = escapeFilterPath(lut!.file)
+      const file = escapeFilterPath(localInput(lut!.file))
       if (lut!.intensity >= 0.999) {
         filters.push(`${input}${inRgb([`lut3d=file=${file}:interp=tetrahedral`])}[${prefix}r${i}]`)
       } else {
@@ -1709,7 +1731,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
 
       const look = clip.color?.lut
       if (look?.file && look.intensity > 0) {
-        const file = escapeFilterPath(look.file)
+        const file = escapeFilterPath(localInput(look.file))
         if (look.intensity >= 0.999) {
           const out = nextLabel()
           filters.push(`${stream}${inRgb([`lut3d=file=${file}:interp=tetrahedral:${gate}`], 'yuv420p')}${out}`)
@@ -2166,10 +2188,10 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * 2^31 samples, about 12.4 h at 48 kHz; past that the graph fails or the
      * delay wraps (measured on the Mac). Dated in tests/oldestFfmpeg.test.ts.
      */
-    const delaySamples = Math.round(framesToSeconds(clip.start, fps) * project.settings.sampleRate)
+    const delaySamples = Math.round(framesToSeconds(clip.start, fps) * sampleRate)
     const chain = [
       'aformat=sample_fmts=fltp:channel_layouts=stereo',
-      `aresample=${project.settings.sampleRate}`,
+      `aresample=${sampleRate}`,
       /*
        * Tempo before delay: the stretch belongs to the clip, the delay places
        * the stretched result on the timeline. The other order would scale the
@@ -2188,7 +2210,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * Before the level, so the fader and the envelope apply to the finished
        * sound rather than being re-scaled by a band filter afterwards.
        */
-      ...voiceFilters(clip.voice, project.settings.sampleRate),
+      ...voiceFilters(clip.voice, sampleRate),
       volumeFilter,
       /*
        * Fades after the level, before the delay.
@@ -2296,7 +2318,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      */
     const pinned =
       `aformat=sample_fmts=fltp:channel_layouts=stereo:` +
-      `sample_rates=${project.settings.sampleRate}`
+      `sample_rates=${sampleRate}`
     /*
      * And the key runs to the END, not to the last word.
      *
@@ -2347,7 +2369,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * to exist in the OLDEST bundled build, not the newest.
      */
     filters.push(
-      `anullsrc=channel_layout=stereo:sample_rate=${project.settings.sampleRate}[aout]`
+      `anullsrc=channel_layout=stereo:sample_rate=${sampleRate}[aout]`
     )
   } else {
     /*
@@ -2361,7 +2383,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * silence measures `-inf` LUFS, and asking for a finite target from that
      * is a request to amplify nothing by an unbounded amount.
      */
-    const loudness = loudnessFilters(project.settings.loudness, project.settings.sampleRate)
+    const loudness = loudnessFilters(project.settings.loudness, sampleRate)
     /*
      * A range's front comes off the MIX, before loudness.
      *

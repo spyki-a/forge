@@ -5,7 +5,8 @@ import { app } from 'electron'
 import sharp from 'sharp'
 import type { MediaAsset } from '@shared/timeline'
 import { extOf, kindForExt } from '@shared/media'
-import { candidatePaths, type Relinked } from '@shared/project/relink'
+import { candidatePaths, joinPath, type Relinked } from '@shared/project/relink'
+import { isLocalAbsolutePath } from '@shared/localPath'
 import { toAsset } from './assets'
 import { probeMany } from './ffmpeg/probe'
 
@@ -183,21 +184,46 @@ export async function locateAsset(
   searchFolders: string[],
   dir = convertedDir()
 ): Promise<MediaAsset> {
-  if (asset.size === 0) return asset
+  /*
+   * Whether the loader marked it missing or not, it is looked for afresh
+   * here; the mark is this computer's and is set again below if it is due.
+   */
+  const { offline: _marked, ...found } = asset
+  const missing: MediaAsset = { ...found, offline: true }
+  // A clip sticker's matte and a drawn animation's frames are read beside the file: neither is looked for, so either one elsewhere leaves it missing.
+  const beside = [asset.matte, asset.frames?.pattern].filter((p): p is string => typeof p === 'string' && p.length > 0)
+  if (!beside.every(isLocalAbsolutePath)) return missing
+  /*
+   * A self-drawn asset (size 0) has no file to find, and it used to be handed
+   * back untouched whatever it named — so a project could name an address as
+   * one and the export fetched it (security review B5). Its path is empty or
+   * a file of this computer; anything else is missing, unlooked-for.
+   */
+  if (asset.size === 0) return asset.path === '' || isLocalAbsolutePath(asset.path) ? found : missing
   const exists = (p: string): Promise<boolean> => access(p).then(() => true, () => false)
-  for (const candidate of candidatePaths(asset, projectDir, searchFolders)) {
+  /*
+   * Only places on this computer are looked in (B5): `access()` on a
+   * `\\host\share` path reaches out to that host on Windows. The one place a
+   * share may be is under the folder the person opened the project from —
+   * they chose it, and the loader keeps a relative path from climbing out of
+   * it (project/sanitize.ts) — so a project kept on a network drive still
+   * finds the footage beside it.
+   */
+  const besideProject = asset.relativeTo && projectDir ? joinPath(projectDir, asset.relativeTo) : null
+  const lookable = (p: string): boolean => isLocalAbsolutePath(p) || p === besideProject
+  for (const candidate of candidatePaths(asset, projectDir, searchFolders).filter(lookable)) {
     if (!(await exists(candidate))) continue
-    if (asset.source === undefined) return candidate === asset.path ? asset : { ...asset, path: candidate }
+    if (asset.source === undefined) return candidate === asset.path ? found : { ...found, path: candidate }
     // A converted still: the file it was made from, wherever it is now — and its copy, remade if the cache lost it.
-    if (candidate === asset.source && (await exists(asset.path))) return asset
+    if (candidate === asset.source && isLocalAbsolutePath(asset.path) && (await exists(asset.path))) return found
     try {
       const made = await readableStill(candidate, dir)
-      return { ...asset, path: made.path, source: candidate }
+      return { ...found, path: made.path, source: candidate }
     } catch {
-      return { ...asset, offline: true }
+      return missing
     }
   }
-  return { ...asset, offline: true }
+  return missing
 }
 
 /**

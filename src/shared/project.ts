@@ -4,6 +4,7 @@ import { relativeToProject } from './project/relink'
 import { checkSubjectTrack } from './reframe/reduce'
 import { repairFolders } from './edit/folders'
 import { isCaptionLooks } from './captions/looks'
+import { sanitizeProject } from './project/sanitize'
 
 /**
  * The on-disk project format.
@@ -166,27 +167,35 @@ export function deserializeProject(raw: unknown): ProjectFile {
     project.id = newProjectId()
   }
 
-  const settings = project.settings as Record<string, unknown>
   for (const key of ['width', 'height', 'fps'] as const) {
-    const value = settings[key]
+    const value = project.settings[key]
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
       throw new ProjectFormatError(`Project setting "${key}" is missing or invalid`)
     }
   }
 
+  /*
+   * Made safe before anything reads it (security review B3, B4, B5): numbers
+   * that are numbers, choices that are among their values, clip ids of the
+   * app's own shape, and every file that is not a local path marked missing.
+   * A project this app saved comes out exactly as it went in (project/sanitize.ts).
+   */
+  const safe = sanitizeProject(project)
+  const settings = safe.settings as Record<string, unknown>
+
   const defaults = emptyProject()
   const merged: Project = {
     ...defaults,
-    ...(project as unknown as Project),
+    ...(safe as unknown as Project),
     settings: { ...defaults.settings, ...(settings as unknown as Project['settings']) },
     // Backfilled: projects written before transcripts existed have no such key.
     transcripts:
-      typeof project.transcripts === 'object' && project.transcripts !== null
-        ? (project.transcripts as Project['transcripts'])
+      typeof safe.transcripts === 'object' && safe.transcripts !== null
+        ? (safe.transcripts as Project['transcripts'])
         : {},
     captions:
-      typeof project.captions === 'object' && project.captions !== null
-        ? { ...defaults.captions, ...(project.captions as Project['captions']) }
+      typeof safe.captions === 'object' && safe.captions !== null
+        ? { ...defaults.captions, ...(safe.captions as Project['captions']) }
         : defaults.captions
   }
 
@@ -199,7 +208,7 @@ export function deserializeProject(raw: unknown): ProjectFile {
    * `subjects` that is not a table at all goes whole. The analysis makes it
    * again.
    */
-  const subjects = subjectsOf(project.subjects)
+  const subjects = subjectsOf(safe.subjects)
   if (subjects) merged.subjects = subjects
   else delete merged.subjects
 
