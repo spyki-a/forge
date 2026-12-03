@@ -2496,7 +2496,9 @@ a build reads them is the day the note says so.
 sharp 0.35.4's libvips (8.18.6, libheif 1.23.2) decodes AVIF on every platform
 sharp ships prebuilt. HEIC needs an HEVC decoder sharp does not ship; sharp's
 own words for one are "bad seek" and "unable to write to target", so the
-import says instead that HEIC needs a decoder this build lacks. So
+import says instead that HEIC needs a decoder this build lacks. (2026-12-03:
+the app ships sharp 0.35.6 since `cbf64db`; AVIF and HEIC were not read
+again on it; `docs/SECURITY.md` §12.) So
 `src/main/imports.ts` converts a still of either kind to a PNG under
 `userData/converted/` on import — keyed by the file's size and mtime like the
 other caches, with the colon replaced because Windows forbids it in a name,

@@ -2044,7 +2044,8 @@ if the app quits with the panel open. An OpenAI-shaped address with no
 (`localhost`, `127.0.0.1`, `::1`, `0.0.0.0`), which stays http for LM Studio. A saved key
 belongs to the address it was saved beside (`docs/SECURITY.md` §8): it is
 kept when the address changes and sent only to that address. A server on
-this computer is asked without the key and shows none of the lines below;
+this computer needs no key to be asked; a key saved beside its address is
+sent to it, and to no other. Such a server shows none of the lines below;
 for an address on another computer, the line under the row says which case
 it is, word for word:
 - "Your key was saved for another server address. Enter it again for this

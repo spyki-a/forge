@@ -1059,8 +1059,8 @@
 > where a dated "Changed 2026-12-03" note says so. You have tried none of
 > it. Its choices are §16.143-146. **Next**, as of this record: `BETA.md`'s
 > order (the Clean preset's font, §16.131; R11's log file with Report a
-> problem and the update notice; the first-run setup screen; R6 to R10;
-> R12); the day sum is that block's.
+> problem and the update notice; the first-run setup screen; R6 (it
+> waits for your sticker pick) to R9; R10; R12); the day sum is that block's.
 >
 > **As written, 2026-10-05, when nothing here was built.** This is the plan for the
 > piece agreed with the user on 2026-10-04/05: the reframe engine, caption
@@ -2613,7 +2613,8 @@ ctranslate2 4.8.2, numba 0.67.0, llvmlite 0.49.0 or pyyaml 6.0.3. **What
 3.14 costs:** no voice (below), and **no pack below macOS 14**: onnxruntime
 1.30.0 and av 18.1.0 publish arm64 wheels only as `macosx_14_0`, while
 Electron 44.3.0's `LSMinimumSystemVersion` is 13.0 (read from its
-`Info.plist`) (§16.44).
+`Info.plist`) (§16.44) (2026-12-03: the app ships Electron 44.12.1,
+`cbf64db`; its value was not read again).
 
 #### The base pack, and what is not in it
 
@@ -34373,7 +34374,7 @@ smaller items left open are `BETA.md`'s note after R3 and
      the tone; an urgent tone is always Energy ("wedding sale" on urgent is
      Energy). Their edges, by the agents: "engagement ring ad" is a wedding;
      "bridal" is not a wedding word, so "Bridal jewellery collection" is
-     Fashion; premium with a fashion word is now Fashion (it was Product
+     Fashion / perfume; premium with a fashion word is now Fashion / perfume (it was Product
      reveal), calm with people and a product word Product reveal (it was
      Wedding highlight); the code cannot tell the tone you chose from the
      default "energetic". Pinning a recipe still overrides all of it. The

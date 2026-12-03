@@ -417,7 +417,8 @@
 > project from a file is read as a stranger's, so a value of the wrong kind
 > never reaches a filter, a clip id never leaves its folder and nothing is
 > looked for on a share or at an address (`0b86823`, `df32ea7`). B6: the
-> media address, `forge-media`, serves only media (`7226131`, `c7b3a49`);
+> media address, `forge-media`, serves only the kinds the editor shows
+> (media, fonts, `.svg`, `.cube`) (`7226131`, `c7b3a49`);
 > B7: the hosted key goes only to the address it was saved for (`7256977`,
 > `1a8943e`); and the whole review's fixes: seven more doors that hand a
 > path to the AI helper or a probe refuse a share or an address, and a slow
@@ -432,7 +433,9 @@
 > handler and window guards on a hidden window with a page of the probe's
 > own, on the Mac, on Electron 44.3.0 and again on 44.12.1 with the same
 > results (not the app, not Windows, not a packaged build, not a dropped
-> file), found media of every kind loading, a made-up `settings.json`
+> file), found the picture, video, sound and `.cube` it made loading (the
+> picture and the video also with crossOrigin, read back by a canvas), a
+> made-up `settings.json`
 > refused, every scripted move off the page stopped and only https
 > addresses handed on; it also found that a `fetch()` carries no `Origin`
 > and is answered, so what binds the media address is its kind rule and B1
@@ -475,9 +478,12 @@
 > macOS run since `42fd5a4`'s was cancelled; this supersedes "no macOS CI
 > reading" in the block of 2026-11-29 to 2026-12-01.
 > **The day sum, the session's arithmetic**, on the figures of the block
-> "2026-12-01, later". There, R1–R12 without R4 is 8.5 to 10.5 days (§1's
+> "2026-12-01, later". There, R1–R12 without R4 and R5 (R5 done
+> 2026-10-08) is 8.5 to 10.5 days (§1's
 > table: R1 0.5, R2 1.5, R3 0.5, R6 0.5, R7 0.5, R8 0.5, R9 0.5, R10 1,
-> R11 1, R12 2 make 8.5; the range of 2 is R8's "0.5 to days"); with the
+> R11 1, R12 2 make 8.5; the range of 2 read as R8's "0.5 to days", the
+> only R figure in §1 with an open upper end, as the block of 2026-12-01
+> gives no breakdown); with the
 > setup screen 1.5, the report 1, the update notice 0.5, the security
 > review and its fixes 2 and the font 0.5 (5.5), 14 to 16 working days
 > against the 19 weekdays from Tuesday 1 December to Friday 25 December.
@@ -525,8 +531,9 @@
 > 7. Transcribe: "The AI helper is not installed. Install it in Settings,
 >    then try again."
 > 8. A local model server with NO model loaded, then Direct: copy the
->    note's exact words for the session (`PLAIN_SERVER_REFUSED` or
->    `PLAIN_SERVER_NOT_FOUND` is expected, and both mention the key).
+>    note's exact words for the session (`PLAIN_SERVER_REFUSED`, which
+>    mentions the key, or `PLAIN_SERVER_NOT_FOUND`, which names the endpoint
+>    and the model, is expected).
 > 9. Fetch a long link and turn the network off mid-download: "The
 >    internet could not be reached. Check the connection, then try again."
 > 10. Export the ad and play it: the length asked, the cuts in it.
@@ -654,7 +661,8 @@ resumes.
 
 *(2026-12-03: R4's cheap route is dropped and four items join the list
 (the first-run setup screen, Report a problem, the update notice, the
-security review and its fixes; the top block's "2026-12-01, later"). Done
+security review and its fixes; the Clean preset's font, 0.5, is counted
+beside them; the top block's "2026-12-01, later"). Done
 on the build side: R1, R2 and R3's rules (2026-12-01, `d1ed923..baa41a0`),
 the security fixes (`679786b..9d51c68`) and the Electron and sharp
 updates (`cbf64db`), 2026-12-03; R3's rating is yours and not done. Next:
@@ -932,7 +940,7 @@ resumes; their 1.5 days are counted there.
    whatever the words. "cream" and "bottle" were in the first list and
    left it in piece 1's fixes: in this niche they are colours ("cream and
    gold lehenga collection" is fashion). So premium with a fashion word is
-   now Fashion, calm with a product word Product reveal; and
+   now Fashion / perfume, calm with a product word Product reveal; and
    `expectedRecipe` goes through `recipeForTone`, so an empty Length box's
    default follows the recipe even with a model on (a critic's reading;
    by the same critic, none of the ten eval fixtures changes recipe). The
@@ -1113,7 +1121,8 @@ success. **Left open** (none closed by the security fixes that followed):
 2. On a real model run the Director's problem line (`describeProblem`) can
    still show "shots[3].headline: …" or '"slot_06" is used twice'.
 3. A local model server with no model loaded answers in words that mention
-   the key (`PLAIN_SERVER_REFUSED` / `PLAIN_SERVER_NOT_FOUND`); a sentence
+   the key (`PLAIN_SERVER_REFUSED`), or with `PLAIN_SERVER_NOT_FOUND`,
+   which names the endpoint and the model; a sentence
    for it waits on LM Studio's real answer being read.
 4. No render check leaves out a VIDEO clip (`leaveOut.int` uses pictures).
 5. Yours: the name rule on a Telugu or Hindi wedding (the brief's product
@@ -1530,8 +1539,9 @@ designed, not estimated; the accepted list is beside it.
   render check.
 - `EVAL.md` carries at least one rating row, and the guide tells a tester
   how to add theirs.
-- *(Added 2026-12-03.)* Your two try lists of 2026-12-03 (the top block:
-  day one's eleven steps with the Surface's, and the security fixes' ten)
-  have been run on both machines, and what they found is fixed or listed
-  here; the packaged app's `Origin` and `Referer` on the Surface are in
-  `docs/SECURITY.md` §7.
+- *(Added 2026-12-03, the session's addition.)* Your two try lists of
+  2026-12-03 (tries, not exits; the top block: day one's eleven steps with
+  the Surface's, and the security fixes' ten) are what a tester's run can
+  be checked against; what they find is fixed or listed here. The
+  packaged app's `Origin` and `Referer` on the Surface are still to be
+  read (`docs/SECURITY.md` §7).
