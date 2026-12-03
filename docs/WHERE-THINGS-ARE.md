@@ -72,7 +72,14 @@ red for one that will not start.
 
 Above the header, only when there is something to recover: a banner offering
 an autosave newer than its file, with **Recover** and **Discard**. It is
-offered once and gone either way.
+offered once and gone either way. On a Mac the window has no title bar of its
+own, so the system draws its close, minimise and zoom buttons over the top left
+of the page: outside full screen the banner keeps 84 px free there, and its
+words start after the buttons (`src/shared/windowButtons.ts`
+`WINDOW_BUTTONS_ROOM`, `windowButtonsRoom(platform, fullScreen)`, applied as
+the banner's left padding in `App.tsx`; 16 px elsewhere, and on Windows,
+which keeps its own title bar). For the same reason the header's name and
+path are cut with an ellipsis rather than run under the buttons or the gear.
 
 The **shortcuts sheet** is Help → Keyboard Shortcuts, or ⌘/ (`Shortcuts.tsx`).
 **File → New Project…** (⌘N; Ctrl+N on Windows) opens the New project screen:
@@ -135,7 +142,8 @@ the pressed icon is what says which tool is open.
 
 The panel takes everything below the strip, and scrolls. Each panel runs inside
 its own error boundary: a crash in one tool replaces that panel with the crash
-message, not the whole window, and opening another tool starts clean.
+message, not the whole window, and opening another tool starts clean. The
+message is a plain line, with no stack.
 
 ### Upload a file, and "Uses:"
 
@@ -150,7 +158,7 @@ read from the project by the same rule its build applies.
 | Card ring | the first 12 of the N photos in Upload (all of them, when 12 or fewer) |
 | One photo, Grid split | *name* — the selected photo, or the first one; or *name* — chosen below |
 | Strip flashes | *name* — the shot under the playhead (or the longest shot, when none is) |
-| Director | your pictures below, in order |
+| Director | your pictures below, in order, less any left out |
 
 The three tools that keep time to music — Beat sync, One photo, Grid split — add
 a **Music:** line: the first song on an audio track and which track, or "no
@@ -164,7 +172,9 @@ forgotten when the tool closes.
 
 A "photo" here is a picture you imported. The text cards, colour cards,
 clippings and rings the editor draws are images too, and none of the tools
-count them (`shared/edit/photos.ts`).
+count them (`shared/edit/photos.ts`); nor the stills the app placed from the
+Library (a sticker, a prop, an adjustment layer, a colour card, a title), which
+carry `library`.
 
 Folders in Upload (2026-11-20, below) change none of this: "in Upload" is
 every photo in the project, in a folder or in none, and no tool takes a
@@ -174,8 +184,8 @@ longer counted.
 **Not yet:** placing a chosen song from these tools (Beat sync's **Add
 music** and Upload a file both only import — the song still has to be
 dragged onto an audio track; only Best clips' **Music** chip in the URL
-tile has a song laid for you, by Clip it); choosing several photos for the reel or the film strip; leaving a picture out
-of the Director's list; and choosing from a selection made in Upload.
+tile has a song laid for you, by Clip it); choosing several photos for the reel or the film strip; and choosing from a
+selection made in Upload.
 
 ---
 
@@ -1011,15 +1021,32 @@ An ad from your pictures, your music and a line about the product
 (`Director.tsx`; `docs/LLM.md`). Only **Product** is required. Under it,
 **Recipe** — Auto (the model chooses) or one of Wedding highlight, Product
 reveal, Energy, Trailer and Fashion / perfume, with the chosen one's one-line
-description beneath. **More** folds away the refinements — Benefit, Audience,
-Tone, Call to action, Length, Language — and says how many are set. **Length**
-defaults to the recipe's — sixty seconds for a wedding teaser, thirty otherwise
-— or the music, if shorter.
+description beneath; on Auto the line says how it is chosen: "Chosen for the
+brief and the pictures; without a model, by the brief's words, then the tone
+(an urgent tone is always Energy)." (`RECIPE_AUTO_HINT`; the words are a
+wedding, then a product, then fashion, `recipes/index.ts` `recipeForTone`).
+**More** folds away the refinements — Benefit, Audience, Tone, Call to action,
+Length, Language — and says how many are set. **Length** defaults to the
+recipe's — sixty seconds for a wedding teaser, thirty otherwise — or the
+music, if shorter. It takes what you type when you leave it or press Enter,
+held to 6 to 90 whole seconds (its tooltip: "From 6 to 90 seconds"); Escape
+puts back the length it had.
 
 Then the source block (**Upload a file**, "Uses: your pictures below, in
-order") and **Your pictures, in order**: the pool in order, each with a field
-for what is in it. Under the list, a line saying which model would answer now,
-and a gear that opens the **Settings panel**, where the model servers are.
+order, less any left out") and **Your pictures, in order**, with "N in the ad"
+or "N of M in the ad" on its header: the pool in order, each with a field for
+what is in it and a **Leave out** button. A row left out is struck through,
+its field greyed, and its button reads **Put back**; the file stays in your
+project and in the list, and the next Direct is cut from the rest, as one undo
+step each way and saved with the project. The Director only: the other tools
+still take a picture left out here. With every row left out, Direct is greyed
+and a line under the list says why: "Everything in your list is left out of
+the ad. Put one back to direct." What the app brought is never in this list: a
+Library sticker, prop or picture, an adjustment layer, a colour card or a title
+placed on the timeline (`MediaAsset.library`, set by main when it places one,
+and on open for an older project's). Under the list, a line saying which model
+would answer now, and a gear that opens the **Settings panel**, where the model
+servers are.
 
 **Direct** asks the model for a plan, checks it, and the recipe times it to the
 beat: shots on V1 with the black and the end card after them, the recipe's
@@ -1058,7 +1085,12 @@ lanes and all.
 
 The result box names the recipe and the picture the ad was built around. When
 the model's plan cannot be used you get the standard cut of the recipe and a
-note saying why. **Direct again** replaces it; **Clear** takes exactly its own
+note saying why, in plain words. When the song gave no beats to cut on, the ad
+is still built, cut at the recipe's own tempo, and a line of its own under the
+result says which case it was (`data-no-beats-note`; the three sentences are
+`run.ts` `BEATS_NOTES`): no beats found in the song, the beats could not be
+read (see the AI helper in Settings), or cutting on them needs the AI helper
+(install it in Settings). **Direct again** replaces it; **Clear** takes exactly its own
 work back, music included.
 
 ### Beat sync / Cut to words
@@ -1072,7 +1104,10 @@ first time; the same switch as the Depth / Parallax tile's), **Cut to the
 words** (splits the song, reads the vocal, and cuts on the words that land
 hardest; instrumental tracks fall back to beats), **Transitions**, then
 **Analyse & build** (**Rebuild** once there is a reel), **Stop** while it runs
-and **Clear** after.
+and **Clear** after. When the song's beats cannot be read (no AI helper, or one
+that stopped) nothing is built and the toast says so: install the AI helper in
+Settings when it is not installed, otherwise try another song or see the AI
+helper in Settings.
 
 ### One photo
 
@@ -1084,6 +1119,8 @@ subject cut-out first, so a close-up lands on a face. **Motion** and
 **Transitions** here are Beat sync's own two sliders, mirrored — one setting,
 used by both — and so are its progress and **Stop**, because it runs on the
 reel's machinery. **Build from one photo**, then **Rebuild** and **Clear**.
+Like Beat sync it cuts on nothing but the beats: when they cannot be read it
+builds nothing and says the same as Beat sync.
 
 ### Grid split
 
@@ -1092,7 +1129,10 @@ One photo cut into pieces that arrive one per beat until the picture is whole
 then **Pieces** (the rows × columns it makes are shown before you build),
 **Square / Circle / Waves**, **Order**, **Landing**, **Cadence**, **Gutter**,
 **Tilt**, and **Build grid**. Without music on the timeline the pieces arrive
-on an even cadence, and the panel says so.
+on an even cadence, and the panel says so. With a song whose beats were not
+found or could not be read, the grid is still built from the music's start on
+that even cadence, and the toast says which and, when the AI helper is the way
+to the beats, where to get it.
 
 ### Strip flashes
 
@@ -1100,7 +1140,9 @@ Slices of a brightened copy flashing over the shot that is already there
 (`tools/StripFlashes.tsx`). The source block names the shot. **Columns / Bands /
 Diagonal**, **Slices**, **At once**, **Rate**, **Look** (Blown out, Bleached,
 Crushed), **Stutters**, then **Add flashes**. The flashes go on the track above
-the shot; delete them all and the shot is exactly as it was.
+the shot; delete them all and the shot is exactly as it was. With a song whose
+beats were not found or could not be read, the flashes are still added at an
+even pace, and the toast says so, as Grid split's does.
 
 ### Film strip
 
@@ -1576,7 +1618,8 @@ The second strip (`ExportStrip.tsx`). **The Export button is in its header**,
 so it is there with the strip closed. Beside it, the header says what the
 exports are doing: a bar while one runs (or waits), and once nothing is
 running, how the last one ended — **Done**, which shows the file in its folder
-when clicked, or **Failed**, which opens the strip on the list with the error.
+when clicked, or **Failed**, which opens the strip on the list with the error
+in plain words (its tooltip ends "Open EXPORT to see the list.").
 **File → Export…** (⌘E) works whether the strip is open or not.
 
 Open, top to bottom (`ExportSettings.tsx` first):
@@ -2054,10 +2097,21 @@ your blends: that needs the AI helper.")
 
 ---
 
-## Two things worth knowing
+## Three things worth knowing
 
 **Restart after a main-process change.** The renderer hot-reloads; the main
 process and the AI helper (`src/main/sidecar/`) do not.
+
+**Where an error's words come from.** Every toast, notice and status line that
+says why something failed is made by `src/shared/errorText.ts`: `plainError`
+turns any failure into one of its own plain sentences (or main's own sentence,
+its folders taken out), `caughtError` does the same in a `catch` and writes the
+raw text to the log (`console.error`), and the raw text never reaches the
+screen; `tests/renderer/plainErrors.test.ts` holds the renderer's source to
+that. Main's own dialogs, when the window dies, its preload fails or ffmpeg is
+missing, take their words from `src/main/crashWords.ts`; the detail goes to
+the log. A failed job's raw reason is in main's log (`main/queue.ts`), the
+EXPORT strip shows it in plain words.
 
 **`npm run harness`** serves the interface as a web page on port 5199, with the
 app services stubbed. It exists so the UI can be looked at and clicked without
@@ -2076,8 +2130,8 @@ unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the front
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
-or cut off, or make a column scroll sideways, read state by state (102
-states since 2026-11-30), on a fresh page (after `__forgeTileFileCheck()`
+or cut off, or make a column scroll sideways, read state by state (110
+states since 2026-12-01), on a fresh page (after `__forgeTileFileCheck()`
 its leftover toasts read as covered); start it with `void`, read
 `__forgeOverlapLast` until `running` is false; `{ plant: true }` proves it on made-up faults
 first — **`__forgeFoldoutCheck()`** (the panel beside the picture opened,

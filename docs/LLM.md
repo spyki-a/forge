@@ -504,11 +504,21 @@ normal / hold), a camera move, a speed and a headline. The rhythm engine
 | `src/shared/director/apply2.ts` | the ad as clips: shots, transitions on the engine's boundaries, the black and end card on V1, the recipe's look as one adjustment layer below the cards, the cards, the music trimmed and ducked |
 | `src/shared/director/run.ts` | `gridsFor`, `menu2For` (how many shots the music holds is asked of the engine itself), `settle2` — the answer to the ad, the SAME code for the app and the eval |
 
+Changed 2026-12-01 (BETA.md R1 / R3): `run.ts` `beatsFor` asks for the beats
+and never throws, so a song with no readable beats is cut at the recipe's own
+tempo with a note; `validate2.ts` and `compose.ts` carry the copy rules (the
+name as typed, no line twice, the brief's call to action on a card too short
+for the model's).
+
 **The recipe is the user's too**: the panel's Recipe picker pins one (Auto
 lets the model choose among them all; without a model the tone decides —
 `recipeForTone`), and a pinned recipe is the only one the prompt offers and
 the one the standard cut uses. The panel says which recipe directed the ad and
 which picture it was built around.
+
+Changed 2026-12-01 (BETA.md R2 item 4): without a model the brief's words
+decide first (a wedding, a product, fashion), then the tone, except an urgent
+tone, which is always Energy; `recipeForTone` is still the function.
 
 **The drawn pictures** — cards, the black and the end card's colour card, and
 the look layer's own transparent square — are drawn after the one update,

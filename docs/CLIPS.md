@@ -4115,6 +4115,9 @@ the lock or the pack, with the reason, so no work is lost.
 >   runs, every other press disabled. A refusal shows in red without
 >   Electron's "Error invoking remote method '<channel>': Error: " prefix
 >   (its shape read in `electron.d.ts`, not measured).
+>   Changed 2026-12-01 (BETA.md R2): the refusal goes through `caughtError`
+>   (`src/shared/errorText.ts`), so it shows a plain sentence, never main's
+>   raw text.
 > - **Remove asks first**: "Remove the AI helper? It frees about 636 MB.",
 >   a box, off by default, "also remove the downloaded models · 464 MB"
 >   (the size from main's `HelperPackJobs.modelsBytes()`, the apparent
@@ -27521,6 +27524,9 @@ beta.)
 >   remote method '<channel>': Error:" off a rejection with `helperErrorText`
 >   (`src/shared/sidecar/row.ts`) before it reaches the screen (`6ac4db0`),
 >   falling back to `LOOK_EXPORT_FAILED` or `LOOK_UNREADABLE`.
+>   Changed 2026-12-01 (BETA.md R2): `helperErrorText` is gone; the store
+>   takes `caughtError`'s plain sentence and falls back to `LOOK_EXPORT_FAILED`
+>   or `LOOK_UNREADABLE` when that is the catch-all.
 > - **The harness bridge** (`harness/bridge.ts`): `harnessLookFile`, the
 >   look file in memory, as `window.__forgeLookFile`: `text` (null = no
 >   file chosen), `name`, `writes`, `cancel` (both dialogs answer as
@@ -29094,6 +29100,9 @@ each is described by what you see.
 >   of that link, else the clip lands without them and the notice ends with
 >   `HEARD_WORDS_GONE`. Get transcript over heard words replaces them and
 >   drops the mark.
+>   Changed 2026-12-01 (BETA.md R2): a failure's text now goes through
+>   `caughtError` (`helperErrorText` is gone), so the line is a plain
+>   sentence such as `PLAIN_HELPER_NO_START`, never "code 9009".
 > - **`LinkTranscript.tsx`, for a link**: the same button
 >   (`data-whisper-link`), pressable with captions or without. Its three
 >   titles: no words, `whisperLinkTitle(model)` "Download this video’s sound

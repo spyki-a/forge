@@ -460,7 +460,7 @@ development app or on the Surface.
    (`CLIPS.md` §16.87; the items left to decide, §16.88).
    `WHERE-THINGS-ARE.md`'s Upload.
 
-### R1 — No beats is not no ad · half a day
+### R1 — No beats is not no ad · half a day — DONE 2026-12-01 on the build side
 
 **What is wrong.** `analyseBeats` is awaited unguarded in `direct()`
 (`src/renderer/src/store.ts:1790`), so a fresh install — no sidecar, no
@@ -479,29 +479,88 @@ analysis — assert the tempo it takes. The degraded-mode row "no sidecar" in
 PLAN.md §9 gets its render: `tests/integration/degraded.int.test.ts`, one
 case per row as they land (R1 starts the file).
 
-### R2 — The first-hour bugs · a day and a half
+**Built 2026-12-01** (`d1ed923`, `0920c0c`, `baa41a0`), **pushed
+2026-12-02**; the session's design and its agents', within this entry as
+written. `beatsFor` (`src/shared/director/run.ts`) asks for the song's
+beats once and never throws. No music: nothing asked, no note. An ask
+that fails (no AI helper, a helper that stopped; the error's text goes to
+`console.warn` only, never to the screen) gives no analysis and
+`BEATS_UNREAD_NOTE`, "The song's beats could not be read, so the cuts
+follow the recipe's own tempo. To cut on the beats, see the AI helper in
+Settings.", or, with its `helperAbsent` option, `BEATS_NEED_HELPER_NOTE`,
+"Cutting on the song's beats needs the AI helper, so the cuts follow the
+recipe's own tempo. Install it in Settings, then direct again.". An
+answer the rhythm engine would not cut on gives no analysis and
+`NO_BEATS_NOTE`, "No beats to cut on were found in the song, so the cuts
+follow the recipe's own tempo.". "Absent" is the store's
+`helperStatus.state === 'absent'` (the AI helper not installed), the same
+test as the reel's below, so a helper that is installed but stopped is not
+told to install it. `isMusical` (`rhythm.ts`, now exported: two or more
+beats and a tempo above 0) is the one test `rhythmGrid` already cut by, so
+the cut and the note are decided by the same predicate; without beats
+`rhythmGrid` lays the even grid at the recipe's own tempo, inside the
+music's window. The Director shows whichever of the three (`BEATS_NOTES`)
+on its own line under the result (`data-no-beats-note`), never among the
+folded notes. Grid split and Strip flashes read through the store's
+`readBeats` (null on a failed ask, never thrown) and build on their own
+even pace; their toast after the count ("<n> pieces from the music's start
+— …", "<n> flashes — …") is `tileBeatsLine(unread, status)`:
+`TILE_BEATS_NONE` "no beats to land on were found in the song, so they
+keep an even pace" (read, too few), `TILE_BEATS_UNREAD` "the song's beats
+could not be read, so they keep an even pace. To land on the beats, see the
+AI helper in Settings." (the ask failed), `TILE_BEATS_NO_HELPER` "landing
+on the song's beats needs the AI helper, so they keep an even pace. Install
+it in Settings, then try again." (failed, helper absent). Beat sync and One
+photo cut on nothing but the beats: a failed ask builds nothing and toasts
+`reelBeatsLine(status)`, `REEL_BEATS_NO_HELPER` "This tool cuts on the
+song's beats, and reading them needs the AI helper. Install it in
+Settings, then try again." when the helper is absent, else
+`REEL_BEATS_UNREAD` "The song's beats could not be read, and this tool cuts
+on them. Try another song, or see the AI helper in Settings." (a status
+not yet read, null, takes the second); a song read with too few beats
+keeps their older toast, "No beats found in that track". No error text
+reaches the screen from any of the five; Clip it's music sync is
+untouched. The first wordings changed twice: piece 1's fixer made "could
+not be read" into "were found" (also said when a song was read and had too
+few), and the whole-group fixer split a failed ask from a song read
+(`baa41a0`), so a fresh install is not told its song has no beats.
+**Render check**: `tests/integration/degraded.int.test.ts` renders PLAN.md
+§9's row for no AI helper, with no model either: three lavfi colour stills
+and a sine song, an ask rejecting as main's `audio:beats` does without the
+helper (`helperAbsent`), built as `direct()` builds it and exported through
+`bakeForExport` and `buildRenderPlan`; it asserts `BEATS_NEED_HELPER_NOTE`,
+the standard cut, 12 s as asked, every shot starting on the recipe's own
+beat (Product reveal at 100 BPM, 18 frames), each shot its own colour, and
+the file sampled two frames either side of every cut (the cuts at frames
+162 and 180, piece 1's fixer's reading). Unit and store tests:
+`tests/directorBeats.test.ts`, `tests/renderer/noBeatsTools.test.ts`,
+`tests/renderer/directStore.test.ts`, `tests/renderer/directorNotes.test.tsx`.
+
+### R2 — The first-hour bugs · a day and a half — DONE 2026-12-01 on the build side
 
 Six things a tester meets in the first hour, each hours, and, since
 2026-10-05, three bugs in what ships today from `CLIPS.md` (items 7–9
 below), each with a test that fails when the bug is put back:
 
-1. **Length clamps each keystroke** (`src/renderer/src/components/Director.tsx:265`):
+1. **Length clamps each keystroke — DONE 2026-12-01** (`src/renderer/src/components/Director.tsx:265`):
    typing "30" gives 60. Clamp on blur, not on change.
-2. **Library stickers join the pool** (`src/shared/director/menu.ts:113`)
+2. **Library stickers join the pool — DONE 2026-12-01** (`src/shared/director/menu.ts:113`)
    and can be cast as shots. `buildSlots` skips assets the catalogue owns
    (their `broughtBy`, and the sticker kinds).
-3. **Nothing can be removed from the pool or left out of the ad**: one wrong
+3. **Nothing can be removed from the pool or left out of the ad — DONE
+   2026-12-01**: one wrong
    import lands in every ad in that project. A "leave out" toggle per pool
    item in the Director panel, persisted on the asset (`MediaAsset.excluded`),
    honoured by `buildSlots`. *(2026-11-20: a file can now be removed from
    the project, "Remove from project" on the Upload panel's right-click
    menu, above (§2's "Three items before the beta"); the "leave out" toggle, which keeps a file in the project
-   and out of the ad, is not built.)*
-4. **No model gives a wedding brief the Energy recipe** because the default
+   and out of the ad, is not built.)* *(2026-12-01: built, below.)*
+4. **No model gives a wedding brief the Energy recipe — DONE 2026-12-01**
+   because the default
    tone is energetic (`src/shared/director/recipes/index.ts:174`): the tone
    table's fallback reads the brief's words (wedding, product, fashion) before
    the tone.
-5. **Errors show internals**: "Error invoking remote method" and "code
+5. **Errors show internals — DONE 2026-12-01**: "Error invoking remote method" and "code
    9009". One `describeError` in the store that turns IPC and sidecar errors
    into the sentence the user needs (the sidecar one already exists in
    CLAUDE.md's table: "Python is not installed"); the crash dialog stops
@@ -539,7 +598,169 @@ resumes; their 1.5 days are counted there.
 2, 4 and 5; each mutation-checked. 7–9: the render checks of `CLIPS.md`
 §3.2–3.4.
 
-### R3 — The copy rules, and one rating · half a day + 45 minutes
+**Built 2026-12-01** (items 1–3: `01cd4d5`, `cb76745`; item 4: `d1ed923`,
+`0920c0c`, `baa41a0`; item 5: `06f7cd6`, `2b6829d`, `baa41a0`), **pushed
+2026-12-02**; the session's design and its agents'. In the items' order:
+
+1. **The Length box** (`Director.tsx` `lengthBoxHandlers`): each key
+   changes only the box's own text; leaving the box, or Enter, gives the
+   brief `adSecondsFrom(text)`: empty or not a number is none (the
+   recipe's own length), anything else held to `LENGTH_MIN` 6 …
+   `LENGTH_MAX` 90 and rounded to whole seconds. Escape puts back the
+   brief's length and writes nothing. Its tooltip is `LENGTH_TITLE`, "From
+   6 to 90 seconds". `tests/renderer/directorLeaveOut.test.ts` types "3"
+   then "30" through the handlers and guards the one call site in the
+   panel (a per-key clamp brought back there passed every earlier test, a
+   critic's measurement).
+2. **The Library is never cast.** Not `broughtBy` (the Clear sweeps delete
+   an unused `broughtBy` asset) but a new mark, `MediaAsset.library?: true`
+   (`src/shared/timeline.ts`), set by main's `'assets:place'` on everything
+   it places: a Library sticker, prop or picture, an adjustment layer, a
+   colour card, a title; a voice-over take goes through the same handler
+   and is the person's own, so the store's `placeVoiceOver` takes the mark
+   off. An older project is marked on `'project:open'` and
+   `'project:recover'` by `markLibraryAssets`
+   (`src/main/assets/libraryMark.ts`): an asset under one of `libraryRoots()`
+   (`src/main/ipc.ts`: `assetsRoot()`, `bundledAssetsRoot()` (new in
+   `src/main/assets/scan.ts`, the library that ships with the app, so a
+   sticker placed from it before packs moved the library is still the
+   app's), `userData/assets`, `userData/raster`, `userData/titles`), or
+   one carrying a `matte`. The Director's pool (`poolOf`, `menu.ts`) and
+   `isPhoto` (`shared/edit/photos.ts`) skip the mark, so Beat sync, One
+   photo, the card ring, Film strip, Grid split and their counts skip it
+   too. `tests/directorPool.test.ts`,
+   `tests/integration/libraryPlace.int.test.ts` (open, recover, the shipped
+   library).
+3. **Leave out.** `MediaAsset.leaveOut?: true`, absent is in (an older
+   project loads with everything in); the store's `setAssetLeftOut` is one
+   undo step each way, none when already as asked, and putting back
+   deletes the field. `buildSlots` casts `poolOf` less what is left out;
+   the list still shows the row. Each row's button is `leaveOutSwitch`:
+   "Leave out" (tooltip "Leave this out of the ad. It stays in your
+   project.") or "Put back" ("Put this back in the ad"), with no pressed
+   state, because the label flips; a left-out row is struck through and its
+   note box disabled. The header is `inTheAdLine`, "N in the ad" or "N of M
+   in the ad" (it said "N slots"). With everything left out, Direct is
+   greyed and `ALL_LEFT_OUT_LINE` says why under the list, "Everything in
+   your list is left out of the ad. Put one back to direct."; the store's
+   own guard toasts `ALL_LEFT_OUT`, "Everything in the Director’s list is
+   left out of the ad. Put one back first.". The Director only: Beat sync,
+   Film strip, the card ring, One photo and Grid split are other tools.
+   The "Uses:" line reads "your pictures below, in order, less any left
+   out". **Render check**: `tests/integration/leaveOut.int.test.ts`, three
+   plain colours with one left out and a yellow Library sticker in the
+   pool, Direct with no model and no AI helper, through `bakeForExport` and
+   `buildRenderPlan`; every frame read: none green or yellow, red and blue
+   each on screen. A critic measured that a project saved now opens at
+   `330d5f0` without harm; that older app would cast a left-out item and
+   the sticker again.
+4. **The recipe without a model** (`recipes/index.ts` `recipeForTone`):
+   for every tone but urgent, the brief's own words first, whole words,
+   case ignored, Latin only: a wedding (`looksLikeWedding`), then
+   `PRODUCT_WORDS` (product, products, launch, launching, serum, lotion,
+   skincare, gadget, device), then `FASHION_WORDS` (fashion, perfume,
+   fragrance, collection, lookbook, outfit, outfits, apparel, couture,
+   runway); without them the tone as before. An urgent tone keeps Energy
+   whatever the words. "cream" and "bottle" were in the first list and
+   left it in piece 1's fixes: in this niche they are colours ("cream and
+   gold lehenga collection" is fashion). So premium with a fashion word is
+   now Fashion, calm with a product word Product reveal; and
+   `expectedRecipe` goes through `recipeForTone`, so an empty Length box's
+   default follows the recipe even with a model on (a critic's reading;
+   by the same critic, none of the ten eval fixtures changes recipe). The
+   hint under Recipe on Auto is `RECIPE_AUTO_HINT`, "Chosen for the brief
+   and the pictures; without a model, by the brief's words, then the tone
+   (an urgent tone is always Energy).". `tests/directorRecipes.test.ts`.
+5. **Plain words** (`src/shared/errorText.ts`, new and pure). `plainError`
+   in order: `unwrapError` takes Electron's "Error invoking remote method
+   '<channel>': " and any class name in front ("Error: ",
+   "SidecarError: ") off, an empty text is `SOMETHING_WENT_WRONG`, and one
+   of its own sentences comes back unchanged; then the AI helper by main's
+   own sentences (not installed; needs an update; damaged; an install that
+   failed, read before the next rule; could not start, or "(code 9009)" in
+   main's form only, so a file named "IMG 9009.jpg" is not it; stopped; a
+   part of it missing; too slow); a model answer that would not parse, was
+   cut off or is not the shape asked; a model server's "The server returned
+   N" by its status (401 or 403 the key, 404 the address or model, 429 or
+   5xx busy, any other refused), never its body; a file that is not a
+   project; then, read with the folders gone, no room on the disk, ffmpeg
+   or ffprobe missing (any other program missing is the catch-all), no
+   network (a name that did not resolve, a network down or unreachable,
+   yt-dlp's and Windows' words for a lost connection), nothing answering
+   (refused, reset, Node's bare "fetch failed", yt-dlp giving up after its
+   retries; worded for a model on this computer as much as for a host
+   online), a file gone, a file locked, too slow, a file ffprobe cannot
+   read, a link yt-dlp refused, ffmpeg's own failure; then a line that
+   reads as a sentence (one line, at most 240 characters, a word of three
+   letters or more, no internal mark: a stack line, a code, a class name,
+   braces, ffmpeg's name, a key shape, words the screen never shows such
+   as "undefined" or "json") is main's own and kept as written, its folders
+   gone; anything else is `SOMETHING_WENT_WRONG`, "Something went wrong.
+   Try again; if it keeps happening, restart the app.", which never
+   carries the raw text. `caughtError(err, where)` is `plainError` plus
+   the raw text and stack in `console.error` under "[forge] <where>:", key
+   shapes taken out first; the one place a caught error's raw text is
+   written. `unwrapError` is for matching only ('Cancelled', the speech
+   model's sentence), never shown. `withoutFolders` keeps an absolute
+   path's last part (POSIX, `~/`, a drive letter, `\\server\`, `file://`,
+   a scheme's path): an apostrophe between two letters stays inside a
+   folder name ("O'Brien"), a path ending at a separator keeps its last
+   folder's name. `withoutKeys` turns `sk-…`, `Bearer …` and `AIza…` runs
+   into "[key]". `PLAIN_ERROR_SENTENCES` held 26 sentences at `baa41a0`
+   (the security fixes add one, the next record's); among them
+   `PLAIN_HELPER_NO_START` "The AI helper could not start. Repair or install
+   it in Settings, then try again.", `PLAIN_NO_NETWORK` "The internet could
+   not be reached. Check the connection, then try again." and
+   `PLAIN_NO_ANSWER` "Nothing answered. If a model on this computer was
+   asked, check that its server is running; otherwise check the internet
+   connection. Then try again.", the longest. Brought through it: every
+   caught error the store shows (`helperErrorText` is gone), App.tsx's
+   save, open and recover, the EXPORT strip (a job's error at display; the
+   tooltip ends "Open EXPORT to see the list."), the canvas bar, the
+   reframe panel, the waveform, the catalogue, the packs, the grade, the
+   recorder (`MIC_UNAVAILABLE` for the microphone), Direct's notes (a
+   rejected plan: "The model's plan could not be used, so the standard cut
+   was built. <sentence>"; the gate's and the eyes' notes name pictures,
+   not slot ids), the graphics notes, the caption bake notice, the import
+   notices, the AI helper row's failure line, and the model servers'
+   reasons in Settings and the Director's header. The crash screen shows a
+   plain line and no stack. **The guard**,
+   `tests/renderer/plainErrors.test.ts`, walks the renderer's source (not
+   the harness): a caught error's text (`.message`, `String(err)`,
+   `${e}`, `err + ''`, `JSON.stringify(err)`) is read only on a console
+   line or at two listed places with exact counts (`encodePool.ts` 2,
+   `graphicEncodeWorker.ts` 2); no hand-made strip of Electron's wrapping;
+   `unwrapError` never shown; every `.error` field main sends up as data,
+   on a `notify(`, `set({` or `setError(` line, inside `plainError(` (at
+   least 5 found); the model servers' reasons drawn through it (Settings 2,
+   the Director 1); the EXPORT strip's `job.error` read 4 times, twice
+   through it; the import notices' `${plainError(f.error)}` 3 times.
+   **Main's dialogs** (`src/main/crashWords.ts`): `CRASH_TITLE` "The
+   window closed unexpectedly", `CRASH_BODY` "Reopen the app. While a
+   project has unsaved changes, the app keeps a copy of it every minute,
+   and when it next opens it offers to bring that copy back. Changes from
+   the last minute may be missing." (it said nothing was saved and to use
+   Cmd+S); `PRELOAD_TITLE` "The app could not start", `PRELOAD_BODY` "Part
+   of the app failed to load. Quit and reopen it; if this happens again,
+   reinstall the app."; `BINARIES_TITLE` "The app cannot start its video
+   engine", `BINARIES_BODY` "A part of the app that reads and writes video
+   is missing. Reinstall the app."; the reason, exit code, preload path and
+   missing binary's path go to the log, never the dialog. Nothing is
+   offered back after a crash in the first minute or within 5 s of a save
+   (`RECOVERY_MARGIN_MS`), which "may be missing" covers (a critic's
+   reading). `render-process-gone` now also sets the menu state to
+   `EMPTY_MENU_STATE`, so closing the dead window does not ask "Save?" (it
+   waited on the dead page and never closed); after a reload the page sends
+   the menu's state again (`App.tsx` calls `report()` when it mounts), so
+   the question returns, settled by the session's reading. `main/queue.ts`
+   logs a failed job, "[forge] job <id> failed:" with the raw error, on
+   both failure paths and not on a cancel; the job's `error` stays raw in
+   the data and is made plain where it is shown, so a failed export's real
+   reason is in main's log and not on screen. `tests/errorText.test.ts`,
+   `tests/crashWords.test.ts`, `tests/queue.test.ts`,
+   `tests/renderer/errorBoundary.test.ts`.
+
+### R3 — The copy rules, and one rating · half a day + 45 minutes — the rules DONE 2026-12-01 on the build side; the rating not done
 
 **What is wrong.** spine@2 transliterated "Paradise Spice" into Telugu, put
 one headline on two cards and wrote one CTA longer than its card allows
@@ -553,6 +774,113 @@ to the brief's CTA. Then `npm run eval:rate` once on the existing runs, so
 `EVAL.md` carries one rating row before testers add theirs.
 
 **Tests.** `tests/directorValidate2.test.ts` per rule, mutation-checked.
+
+**The rules built 2026-12-01** (`d1ed923`, `0920c0c`), **pushed
+2026-12-02**; the session's design and its agents', in the smallest form
+that answers this entry, not the verbatim check above. Two rules in
+`validate2.ts` and one in `compose.ts`, each note at path `$`, so the
+store's `describeProblem` shows it as its words alone:
+
+- **The name as typed** (`validateSpine2`'s new optional `brief`): a
+  product typed with a Latin letter, and a hook (the first shot of role
+  hook, else the first shot) that has a letter and no Latin letter, loses
+  its line with `BRAND_SCRIPT_NOTE`, "The opening line did not keep the
+  name as you typed it, so the ad opens without it."; a hook with no letter
+  at all (a price, a year, a percentage, an emoji) stays (piece 1's fixes).
+  Only the hook, and not a verbatim check: "AURA glows" passes, and so does
+  a two-word brand with one word transliterated.
+- **No line twice**: a headline whose `headlineKey` (NFKC, lower case,
+  punctuation and symbols to spaces, spaces folded, combining marks KEPT,
+  so an Indic vowel sign still tells two words apart) matches an earlier
+  one's loses its line, with `REPEATED_HEADLINE_NOTE`, "A line was the
+  same as an earlier one, so it shows once.". It runs after the name rule
+  and for every caller.
+- **A call to action too long for its card** (`composeAd`'s new optional
+  `cta`, in compose.ts because only there is the card's time known): the
+  card shows the brief's own call to action when that fits the card's
+  capacity in graphemes, is not the same text and is not already a line on
+  screen (a kept card whose line fits; a replaced one counts, so two long
+  ones say it once), with `CTA_REPLACED_NOTE`, "The call to action was too
+  long for its card, so it shows the brief's own."; otherwise the card is
+  dropped as before. The card keeps the time the rhythm gave the longer
+  line.
+
+`settle2` passes the brief and its call to action to both its sites (the
+model's answer and the standard cut); the other callers run without the
+name and call-to-action rules. **Render check**:
+`tests/integration/copyRules.int.test.ts` renders all three. **Not done:
+the 45-minute blind rating**, `npm run eval:rate` then `npm run
+eval:report`, which is yours; the ratings would be of September's copy,
+from before these rules.
+
+**R1, R2 and R3 together: what the session read, CI, and what is left**
+(2026-12-02/03). The session checked and pushed day one on 2026-12-02. At
+`baa41a0`: `npm run typecheck` exit 0; the full suite exit 0, Test Files
+442 passed | 6 skipped (448), Tests 7345 passed | 67 skipped (7412); `npm
+run build` exit 0. On the harness page in the Browser pane on the
+development Mac (the harness's recipes and its stand-in bridge, not the
+app): `__forgeCensus()` 1271 checked, 13 skipped, missing [];
+`__forgeOverlapCheck()` on a fresh page per size, "110 states read at WxH,
+0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways" at 1100×680,
+1440×900 and 1920×1080; `__forgeBestClipsCheck()` ok, 45 cases;
+`__forgeTileFileCheck()` ok, 77 checked, 19 steps; `__forgeLookCheck()` 15
+of 15; `__forgeCaptionLooksCheck()` ok; `__forgeFoldoutCheck()` ok, 8
+cases. Three pictures taken on that page went to you on 2026-12-03 (the
+Director's list with one row left out, the no-beats note on its own line,
+an error in plain words); you have not answered them. The session read the
+diffs of `errorText.ts`, `main/index.ts`, `main/ipc.ts`, `main/queue.ts`,
+`main/crashWords.ts`, `main/assets/libraryMark.ts` and
+`main/assets/scan.ts` and judged them sound, and settled one agent's open
+item by reading (the menu's state after a reload, item 5 above). Nothing
+of day one was read in the real app: no ad directed, no clip left out, no
+error provoked in `npm run dev` or an installed build, on either machine;
+you have tried none of it. **CI** at `baa41a0`: run 46812375964,
+`windows-latest` job 143225547310 success, `macos-15` job 143225547699
+success. **Left open** (none closed by the security fixes that followed):
+
+1. A stuck AI helper can still hold Direct, Grid split, Strip flashes, Beat
+   sync and One photo for up to 300 s (main's `audio:beats` timeout): no
+   check first that the helper can answer, as Clip it's `songBeats` has.
+2. On a real model run the Director's problem line (`describeProblem`) can
+   still show "shots[3].headline: …" or '"slot_06" is used twice'.
+3. A local model server with no model loaded answers in words that mention
+   the key (`PLAIN_SERVER_REFUSED` / `PLAIN_SERVER_NOT_FOUND`); a sentence
+   for it waits on LM Studio's real answer being read.
+4. No render check leaves out a VIDEO clip (`leaveOut.int` uses pictures).
+5. Yours: the name rule on a Telugu or Hindi wedding (the brief's product
+   there is the couple's names, so names written in that script drop the
+   hook).
+6. Yours: the word lists that pick the recipe, and the rule that an urgent
+   tone is always Energy ("engagement ring ad" is a wedding; "bridal" is
+   not a wedding word).
+7. Yours: whether Beat sync's reel, Film strip and the card ring should
+   honour Leave out (today only the Director does; the builder recommended
+   no).
+8. One photo and Grid split silently skip a Library still that is
+   selected, and use your first photo.
+9. The recorder's toast "The take is kept at <full path>" still shows a
+   folder path.
+10. A file NAME holding a word such as "timeout" can still decide which
+    plain sentence is shown.
+11. The recovery bar still says "Forge has unsaved work" (R7 renames the
+    app).
+12. Placing a Library item reuses an asset by its name: your own photo
+    named like a sticker is placed in its stead.
+
+Also open, from the agents' reports: Beat sync's and One photo's beats
+lines go out in the info tone though nothing was built, and their older
+"No beats found in that track" says nothing of what to do; PLAN.md §9's
+other rows are still unit-only; the copy rules and the word lists change
+what the eval measures, and no eval was run; main's argument checks
+("Expected an asset path") still count as plain sentences and are shown
+as written; no overlap state has many pictures and a long name; a status
+not yet read (null) takes the "see the AI helper" lines, not the install
+line (intended); `render-process-gone` with the reason `clean-exit` was not
+read; R11's log file must forward the page's console and take folders and
+key shapes out of every line (main's log now holds failed jobs with full
+paths). Closed inside day one: the gate's slot ids on screen and the
+catch-all for ffmpeg's and yt-dlp's failures (`2b6829d`), the network lost
+mid-download read as a bad link (`baa41a0`).
 
 ### R4 — Beats without Python · three days
 

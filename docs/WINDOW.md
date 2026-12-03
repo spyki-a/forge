@@ -191,6 +191,31 @@ runner, never started; the tree at `03937b4` holds the fix and its macOS
 job passed there (run 45712905904). `WHERE-THINGS-ARE.md`'s header has the
 map.)
 
+(2026-12-01, **the window's buttons over the recovery bar**, `330d5f0`, the
+session's alone. Your words that day, with a screenshot of the recovery bar
+under the Mac's close, minimise and zoom buttons: "can you check in the edge
+they the close and minimise are overlaping". On macOS the window is made with
+`titleBarStyle: 'hiddenInset'` (`src/main/index.ts`), so the system draws the
+three buttons over the top left of the page, and the recovery bar, the first
+thing in the window when it shows, began under them ("Forge has unsaved work…"
+read "orge has…"). Now `src/shared/windowButtons.ts` (new):
+`WINDOW_BUTTONS_ROOM` 84 (the buttons end about 72 px from the left edge) and
+`windowButtonsRoom(platform, fullScreen)`, 84 on a Mac outside full screen and
+0 elsewhere (macOS takes the buttons away in full screen; Windows keeps its own
+title bar); `App.tsx` gives the recovery bar (`data-recovery-bar`) a left
+padding of the larger of 16 px and that room, from `navigator.platform`. The
+header's centred title is capped at `calc(100% - 220px)` and cut with an
+ellipsis, so a long path never runs under the buttons or the gear.
+`tests/windowButtons.test.ts`, mutation-checked both ways (the room set to 0,
+the bar's padding removed). The harness has no autosave to show the bar, so it
+was not seen on screen, on the harness page or in the app; you have said
+nothing of the fix since. The agents of beta day one, working the same evening,
+read your request as unanswered and listed the other surfaces near that corner
+(the New Project screen, Shortcuts, Settings, full screen) and the Windows title
+bar as not looked at on screen; none was. CI at `330d5f0`: run 46782960830,
+`macos-15` job 143125586154 success, `windows-latest` job 143125586611
+success.)
+
 ### 3.2 Sidecar (Shelf) home
 
 | control | today | new home | how | note |
@@ -576,6 +601,20 @@ Surface.)
 | Clear | `Director.tsx:410` | Shelf tile Director | move | |
 | Result box + notes | `Director.tsx:417` | Shelf tile Director | move | |
 | N clips placed | `Director.tsx:448` | Shelf tile Director | move | |
+
+(2026-12-01, beta day one, `docs/BETA.md` R1 and R2, built on `01cd4d5`,
+`cb76745`, `d1ed923`, `0920c0c` and `baa41a0`. **Length** keeps its own text
+while typed in and gives the brief the length, held to `LENGTH_MIN` 6 …
+`LENGTH_MAX` 90 whole seconds, only when left or on Enter; Escape puts the
+brief's length back (`lengthBoxHandlers`); its tooltip `LENGTH_TITLE` "From 6
+to 90 seconds". **Your pictures, in order** can now leave an item out: each
+row's "Leave out" / "Put back" button (`leaveOutSwitch`,
+`MediaAsset.leaveOut`), the row struck through while out, the header "N in the
+ad" or "N of M in the ad" (`inTheAdLine`; it read "N slots"), and with every
+row out, `ALL_LEFT_OUT_LINE` under the list; a Library item placed on the
+timeline is never in it (`MediaAsset.library`). The result box shows a
+no-beats note on its own line (`data-no-beats-note`), and the Recipe line on
+Auto reads `RECIPE_AUTO_HINT`. Read on the harness page on the Mac only.)
 
 ### 3.9 Settings panel (top right)
 
@@ -2091,6 +2130,39 @@ failed "before the blend the clips were 1188+1908 and 3096; after it
 `panel-card-steps-looks` kept, the left column 231 px, the row 207 px,
 five lines: How many | Duration, Size | Captions | Music | Transitions,
 Analyse. Not read: the development app, the Surface.
+
+**2026-12-01/02 (beta day one, `d1ed923..baa41a0`): the harness checks after
+R1, R2 and R3** (`docs/BETA.md`'s three entries). **The overlap check** reads
+110 states (102 before): `director-no-beats`, `director-beats-unread`,
+`director-beats-need-helper` (the three no-beats notes on their own line),
+`director-copy-notes` (the copy rules' three notes, "3 notes" clicked open),
+`director-pool` (every row's "Leave out"), `director-left-out` (the first
+photo's row reading "Put back", the header "3 of 4 in the ad"),
+`director-all-left-out` (four "Put back" and the line under the list), and
+`url-link-failed` (the link's failure in plain words, driven by
+`HARNESS_LONGEST_FAILURE`, Electron's wrapping around "fetch failed", so the
+narrow tile shows `PLAIN_NO_ANSWER`, the longest sentence `plainError`
+writes). **The census** gains the recipes `director-no-beats`,
+`director-beats-unread`, `director-beats-need-helper`, `director-copy-notes`,
+`director-left-out` and `director-all-left-out`, and 17 rows (1267 to 1284 in
+`tests/fixtures/ui-census.json`): the three no-beats notes, the three copy
+notes, "Leave out", "Put back" and their tooltips, "in the ad", "From 6 to 90
+seconds", `ALL_LEFT_OUT_LINE`, the crash screen's `SOMETHING_WENT_WRONG`
+(not shown on the harness), `PLAIN_HELPER_NO_START` (Whisper's failed state,
+fed `HARNESS_RAW_FAILURE`, "Error invoking remote method 'asr:transcribe':
+SidecarError: The AI helper stopped (code 9009)", and the AI helper row in
+`settings-open`, the harness bridge's failed helper now main's real "The AI
+helper stopped (code 9009)") and `PLAIN_NO_ANSWER`; three labels changed (the
+Auto hint, the "Uses:" line, the EXPORT tooltip's "Open EXPORT to see the
+list."). **The session's readings** (the harness page in the Browser pane, the
+development Mac, at `baa41a0`, 2026-12-02): the census 1271 checked, 13
+skipped, missing []; "110 states read at WxH, 0 skipped: 0 overlaps, 0
+covered, 0 cut off, 0 sideways" at 1100×680, 1440×900 and 1920×1080, each on a
+fresh page; `__forgeBestClipsCheck()` ok, 45 cases; `__forgeTileFileCheck()`
+ok, 77 checked, 19 steps; `__forgeLookCheck()` 15 of 15;
+`__forgeCaptionLooksCheck()` ok; `__forgeFoldoutCheck()` ok, 8 cases. Three
+pictures from that page went to you on 2026-12-03, not answered. Not read:
+the development app, the Surface.
 
 ---
 

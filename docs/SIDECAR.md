@@ -43,6 +43,11 @@ method the helper answers for to that list; `tests/sidecar/test_media.py` holds 
 tuple to the `server.register` calls in its own source, so a tuple that leaves out a method its
 module registers fails a test even on a bare interpreter, where no module loads.
 
+Changed 2026-12-01 (BETA.md R2 item 5): when a call reaches a method that is
+degraded, or the helper is missing, stopped or cannot start, the person sees
+one of `src/shared/errorText.ts`'s sentences, never the raw error; a
+"<method> unavailable: <why>" is `PLAIN_HELPER_PART_MISSING`.
+
 **Shared media code lives in `forge_sidecar/media.py`**: the upright probe, one-frame and
 streamed decodes, the model and cache folders, and pinned downloads (`docs/CLIPS.md` §3.6,
 `EFFECTS.md` §49–§50). It imports only the standard library at module level, so the helper
@@ -69,6 +74,12 @@ hide this completely — `ping` always worked; transcription never did.
 **The client treats the process as disposable.** It restarts on unexpected exit with
 exponential backoff, fails all pending requests with a clear error, and gives up after a
 limit. Nothing in the editor may depend on the sidecar being alive.
+
+Changed 2026-12-01 (BETA.md R1 / R2 item 5): without the helper, Direct (at
+the recipe's own tempo), Grid split and Strip flashes (at their even pace)
+still build and say why; Beat sync and
+One photo build nothing and say what to do; a failed call's text reaches the
+screen only through `plainError` ("(code 9009)" is `PLAIN_HELPER_NO_START`).
 
 ## Environment findings
 

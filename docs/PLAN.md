@@ -411,6 +411,11 @@ rule (§5.3 step 3) ranks by it:
 The Director panel shows `leftOut` as it shows `problems` today: "slot_04
 left out — near-duplicate of slot_03 (slot_03 is sharper)".
 
+Changed 2026-12-01 (BETA.md R2 item 5): the note names the pictures, never a
+slot id, and does not say "left out" (now the person's own switch in the
+Director's list): "<name> not used: near-duplicate of <name> (<name> is
+sharper)" (`store.ts` `gateNote`).
+
 ### 4.4 Tests, render check, mutations
 
 - `tests/directorLook.test.ts`: the schema is flat and `reasoning`-first
@@ -467,6 +472,10 @@ left out — near-duplicate of slot_03 (slot_03 is sharper)".
 > - A calm or premium brief that says wedding (in English, Telugu or Hindi
 >   words) is a wedding without a model.
 >
+> Changed 2026-12-01 (BETA.md R2 item 4): without a model the brief's words
+> come first for every tone but urgent (a wedding, then a product word, then a
+> fashion word), then the tone; an urgent tone is always Energy.
+>
 > **Built 2026-09-24, second part: `spine@2` without a model** —
 > `schema2.ts`, `prompt2.ts`, `validate2.ts`, `baseline2.ts`, `compose.ts`,
 > `apply2.ts`, each recipe's `roles`; tests `directorSpine2` and the render
@@ -483,6 +492,11 @@ left out — near-duplicate of slot_03 (slot_03 is sharper)".
 >   playbook is one constant, so a server caches it.
 > - **Headline room is counted in graphemes** after timing, and a line too
 >   long for its card is dropped from a copy — the model's plan is not edited.
+>
+> Changed 2026-12-01 (BETA.md R3): `validate2.ts` also drops a hook that did
+> not keep a Latin-typed name and a line that repeats an earlier one, and a
+> call to action too long for its card shows the brief's own when it fits
+> (`compose.ts`), each with a note.
 > - **The look is one adjustment layer below the cards**, so the type is not
 >   graded; the black and the end card's colour card are on V1.
 > - **The render check found an export bug**: a look at partial strength was
@@ -1384,6 +1398,13 @@ still composes.
 | the sound pack not installed | sound events dropped with one note; the silence envelope (no file needed) still fires | sound test "no pack" |
 | WebGL unavailable | moments dropped with one note; the cut beneath remains | moment test |
 | Windows | every render check in §5–§7 runs in CI on the 2018 build | CI, read after every push |
+
+Changed 2026-12-01 (BETA.md R1): with no AI helper, or beats that cannot be
+read, the ad is cut on an even grid at the recipe's own `tempo` (not
+`DEFAULT_TARGET_SHOT_SECONDS`) with a note saying which case; the row is
+rendered in `tests/integration/degraded.int.test.ts`, the other rows are still
+unit tests only. The no-model row's recipe is chosen by the brief's words, then
+the tone (BETA.md R2 item 4).
 
 ---
 
