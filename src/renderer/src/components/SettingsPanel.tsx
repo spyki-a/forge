@@ -54,6 +54,63 @@ const input =
 const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 disabled:opacity-40'
 const heading = 'text-[11.5px] font-medium text-ink-200'
 
+/**
+ * A model server's address: typed freely, SAVED only when the box is left,
+ * Enter is pressed, or the panel closes under it (security review B7).
+ *
+ * It saved on every keystroke, and every save asked the half-typed address
+ * ('h', 'ht', 'api.example.co') for its models, with the hosted key. Now the
+ * typing stays in this box until the person is done, so nothing is asked of
+ * an address they are still writing. A press outside the panel closes it
+ * before the box would blur, so the unmount saves too, once, if the address
+ * changed. A new value from the store shows unless the person is typing.
+ */
+export function AddressBox({
+  value,
+  placeholder,
+  onSave
+}: {
+  value: string
+  placeholder?: string
+  onSave: (address: string) => void
+}): ReactNode {
+  const [draft, setDraft] = useState(value)
+  const typing = useRef(false)
+  const latest = useRef({ draft: value, saved: value, onSave })
+  latest.current.onSave = onSave
+  useEffect(() => {
+    latest.current.saved = value
+    if (!typing.current) {
+      latest.current.draft = value
+      setDraft(value)
+    }
+  }, [value])
+  const commit = (): void => {
+    typing.current = false
+    const now = latest.current
+    if (now.draft === now.saved) return
+    now.saved = now.draft
+    now.onSave(now.draft)
+  }
+  useEffect(() => () => commit(), [])
+  return (
+    <input
+      className={input}
+      value={draft}
+      placeholder={placeholder}
+      onChange={(e) => {
+        typing.current = true
+        latest.current.draft = e.target.value
+        setDraft(e.target.value)
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+      }}
+    />
+  )
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
     <label className="flex items-center gap-2">
@@ -503,10 +560,9 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
 
               <div className="text-[10px] uppercase tracking-wide text-ink-600">Ollama</div>
               <Field label="Server">
-                <input
-                  className={input}
+                <AddressBox
                   value={config.ollama.baseUrl}
-                  onChange={(e) => void setProvider({ ollama: { baseUrl: e.target.value } })}
+                  onSave={(address) => void setProvider({ ollama: { baseUrl: address } })}
                 />
               </Field>
               <Field label="Model">{modelPicker('ollama', ollama?.models, config.ollama.model)}</Field>
@@ -516,11 +572,10 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
                 OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API
               </div>
               <Field label="Server">
-                <input
-                  className={input}
+                <AddressBox
                   value={config.openai.baseUrl}
                   placeholder="http://127.0.0.1:1234/v1"
-                  onChange={(e) => void setProvider({ openai: { baseUrl: e.target.value } })}
+                  onSave={(address) => void setProvider({ openai: { baseUrl: address } })}
                 />
               </Field>
               <Field label="Model">{modelPicker('openai', openai?.models, config.openai.model)}</Field>

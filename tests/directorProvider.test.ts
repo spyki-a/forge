@@ -141,7 +141,9 @@ describe('openaiConfigured', () => {
     expect(openaiConfigured(DEFAULT_OPENAI)).toBe(true)
     expect(openaiConfigured({ ...DEFAULT_OPENAI, baseUrl: '' })).toBe(false)
     expect(openaiConfigured({ baseUrl: 'https://api.openai.com/v1', model: '', apiKey: '' })).toBe(false)
-    expect(openaiConfigured({ baseUrl: 'https://api.openai.com/v1', model: '', apiKey: 'sk-x' })).toBe(true)
+    // A key counts where it was saved for (security review B7; tests/keyBinding.test.ts has the rest).
+    expect(openaiConfigured({ baseUrl: 'https://api.openai.com/v1', model: '', apiKey: 'sk-x', keyOrigin: 'https://api.openai.com' })).toBe(true)
+    expect(openaiConfigured({ baseUrl: 'https://api.openai.com/v1', model: '', apiKey: 'sk-x' })).toBe(false)
     expect(openaiConfigured(undefined)).toBe(false)
   })
 })

@@ -83,8 +83,9 @@ describe('the model servers leave the Director for the settings panel', () => {
       'useEditor((s) => s.refreshDirector)',
       "(['auto', 'ollama', 'openai'] as LlmProviderChoice[]).map((p) =>",
       'onClick={() => void setProvider({ provider: p })}',
-      'onChange={(e) => void setProvider({ ollama: { baseUrl: e.target.value } })}',
-      'onChange={(e) => void setProvider({ openai: { baseUrl: e.target.value } })}',
+      // The two Server boxes save through the same action, when left (AddressBox, security review B7).
+      'onSave={(address) => void setProvider({ ollama: { baseUrl: address } })}',
+      'onSave={(address) => void setProvider({ openai: { baseUrl: address } })}',
       "void setProvider({ openai: { apiKey: key.trim() } })",
       "onClick={() => void setProvider({ openai: { apiKey: '' } })}",
       'onClick={() => void refresh()}'

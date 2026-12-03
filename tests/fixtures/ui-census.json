@@ -12593,5 +12593,25 @@
     "line": 113,
     "newHome": "Shelf tile Director — under “Your pictures, in order”",
     "note": "docs/BETA.md R2 item 3 (ALL_LEFT_OUT_LINE): every picture left out, so Direct is greyed out; this says why. In no base, so the state adds 1."
+  },
+  {
+    "label": "Your key was saved for another server address. Enter it again for this one.",
+    "match": "text",
+    "home": "settings",
+    "needs": "director-key-elsewhere",
+    "file": "src/shared/director/keyBinding.ts",
+    "line": 34,
+    "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
+    "note": "Security review B7 (KEY_FOR_ANOTHER_ADDRESS): a key is saved and the Server box names another address, so the key is kept and not sent; main's status gives it as the reason, under the Key field, so the state adds exactly 1."
+  },
+  {
+    "label": "Your key is sent only to an address that starts with https, or to a server on this computer. Change the address to use it.",
+    "match": "text",
+    "home": "settings",
+    "needs": "director-key-plain-http",
+    "file": "src/shared/director/keyBinding.ts",
+    "line": 36,
+    "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
+    "note": "Security review B7 (KEY_NEEDS_HTTPS): the key was saved for a plain http address that is not this computer, so it is kept and never sent; the reason line under the Key field, so the state adds exactly 1."
   }
 ]

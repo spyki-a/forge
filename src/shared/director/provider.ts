@@ -30,6 +30,7 @@
  */
 
 import { redactKey } from '../voice/provider'
+import { keyRule, withAddressScheme } from './keyBinding'
 
 export { redactKey }
 
@@ -59,6 +60,15 @@ export interface OpenAiConfig {
    * bridge.
    */
   apiKey: string
+  /**
+   * The address the key was saved for: its scheme, host and port
+   * (`keyOriginOf`, shared/director/keyBinding.ts). The key goes only there;
+   * another address in the Server box keeps it saved and unsent (security
+   * review B7). Written by main alone (main/director.ts `setDirectorSettings`,
+   * and once for a key saved before it existed, main/store.ts); absent or ''
+   * binds the key to nothing. Never crosses the bridge either.
+   */
+  keyOrigin?: string
 }
 
 export interface DirectorConfig {
@@ -378,7 +388,8 @@ export function ollamaTagsUrl(baseUrl: string): string {
  * taken back off.
  */
 function openaiBase(baseUrl: string): string {
-  const trimmed = withScheme(baseUrl.trim() || DEFAULT_OPENAI.baseUrl).replace(/\/+$/, '')
+  // No scheme typed: https, or http for this computer (security review B7; it was http for every address).
+  const trimmed = withAddressScheme(baseUrl.trim() || DEFAULT_OPENAI.baseUrl).replace(/\/+$/, '')
   const stripped = trimmed.replace(/\/(chat\/completions|models)$/, '')
   try {
     const url = new URL(stripped)
@@ -403,11 +414,15 @@ export function openaiModelsUrl(baseUrl: string): string {
  * An address, and a key unless the address is this machine — LM Studio and
  * llama-server want none, and demanding one would be inventing a requirement
  * the server does not have. Whether it is actually RUNNING is main's question.
+ *
+ * The key must be one that goes to THIS address (`keyRule`): a key saved for
+ * another address, or for plain http across a network, does not make an
+ * address elsewhere worth asking, so nothing is asked of it at all.
  */
 export function openaiConfigured(config: OpenAiConfig | undefined): boolean {
   if (!config) return false
   if (config.baseUrl.trim().length === 0) return false
-  return isLoopback(config.baseUrl) || config.apiKey.trim().length > 0
+  return isLoopback(config.baseUrl) || keyRule({ address: config.baseUrl, apiKey: config.apiKey, keyOrigin: config.keyOrigin }).send
 }
 
 /* --------------------------------------------------------------- choosing */

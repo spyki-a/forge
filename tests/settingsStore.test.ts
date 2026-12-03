@@ -159,6 +159,59 @@ describe('one owner, so neither half drops the other', () => {
   })
 })
 
+/*
+ * Security review B7: a key saved before the binding existed has no address
+ * beside it in the file. It is bound once, to the address saved with it, so
+ * it keeps working after the update with no step by the person; the binding
+ * reaches the disk with the next save of any kind; and a later change of the
+ * address does not carry the key along.
+ */
+describe('a key saved before the binding keeps working, bound to its saved address', () => {
+  const asked = (): { url: string; auth: string | undefined }[] => []
+  const stubFetch = (into: { url: string; auth: string | undefined }[]): void => {
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      into.push({ url, auth: ((init?.headers ?? {}) as Record<string, string>).authorization })
+      if (url.endsWith('/models')) return Response.json({ data: [{ id: 'm' }] })
+      throw new TypeError('fetch failed')
+    })
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is sent to the address saved beside it, and the binding is written on the next save', async () => {
+    await launch()
+    vi.resetModules()
+    const { directorStatus, setDirectorSettings } = await import('../src/main/director')
+    const seen = asked()
+    stubFetch(seen)
+    expect((await directorStatus())[1].ready).toBe(true)
+    expect(seen.filter((s) => s.auth)).toEqual([{ url: 'https://api.example.com/v1/models', auth: `Bearer ${KEY}` }])
+
+    setDirectorSettings({ openai: { model: 'm' } })
+    expect(((await onDisk()).director as { openai: { keyOrigin: string } }).openai.keyOrigin).toBe('https://api.example.com')
+    // The window still never learns where, or what.
+    const { directorSettings } = await import('../src/main/director')
+    expect(JSON.stringify(directorSettings())).not.toMatch(/keyOrigin|SETTINGSFILE/)
+
+    // And a later address does not take it along, even after a relaunch.
+    setDirectorSettings({ openai: { baseUrl: 'https://evil.example/v1' } })
+    vi.resetModules()
+    const again = await import('../src/main/director')
+    seen.length = 0
+    await again.directorStatus()
+    expect(seen.filter((s) => s.auth || s.url.includes('evil'))).toEqual([])
+  })
+
+  it('an address saved with no scheme is bound, and asked, over https', async () => {
+    await launch({ ...seed, director: { ...seed.director, openai: { baseUrl: 'api.example.com/v1', model: 'm', apiKey: KEY } } })
+    vi.resetModules()
+    const { directorStatus } = await import('../src/main/director')
+    const seen = asked()
+    stubFetch(seen)
+    await directorStatus()
+    expect(seen.filter((s) => s.auth)).toEqual([{ url: 'https://api.example.com/v1/models', auth: `Bearer ${KEY}` }])
+  })
+})
+
 describe('the IPC goes through the store', () => {
   const root = resolve(__dirname, '..')
   const ipc = readFileSync(resolve(root, 'src/main/ipc.ts'), 'utf8')

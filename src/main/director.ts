@@ -28,6 +28,7 @@ import {
   type OpenAiConfig,
   type PublicDirectorConfig
 } from '@shared/director/provider'
+import { KEY_NOT_SENT_ON, keyOriginOf, keyRule, keyStateLine } from '@shared/director/keyBinding'
 import { getSettings, setSettings } from './store'
 
 /**
@@ -69,6 +70,12 @@ export function directorSettings(): PublicDirectorConfig {
  * A patch carries only what changed, so the settings panel can save the model
  * without resending the key it never had. `openai.apiKey: ''` is how the key
  * is cleared — a field that is absent keeps what is there.
+ *
+ * The key is bound to the address it is saved with (security review B7): a
+ * patch that carries a key binds it to the address it lands beside, and any
+ * other patch keeps the binding it had, so a new address does NOT take the
+ * saved key with it. The binding is main's alone: a `keyOrigin` in the patch
+ * is never read (the IPC drops it too, ipc.ts 'director:setSettings').
  */
 export function setDirectorSettings(patch: {
   provider?: LlmProviderChoice
@@ -76,10 +83,17 @@ export function setDirectorSettings(patch: {
   openai?: Partial<OpenAiConfig>
 }): PublicDirectorConfig {
   const current = directorConfig()
+  const openai: OpenAiConfig = { ...current.openai, ...(patch.openai ?? {}) }
+  openai.keyOrigin =
+    patch.openai?.apiKey !== undefined
+      ? openai.apiKey.trim()
+        ? keyOriginOf(openai.baseUrl)
+        : ''
+      : (current.openai.keyOrigin ?? '')
   const next: DirectorConfig = {
     provider: patch.provider ?? current.provider,
     ollama: { ...current.ollama, ...(patch.ollama ?? {}) },
-    openai: { ...current.openai, ...(patch.openai ?? {}) }
+    openai
   }
   return publicConfig(setSettings({ director: next }).director ?? next)
 }
@@ -112,8 +126,59 @@ async function fetchWithTimeout(
   }
 }
 
-function authHeaders(apiKey: string): Record<string, string> {
-  return apiKey.trim() ? { authorization: `Bearer ${apiKey.trim()}` } : {}
+/**
+ * The key's header for a request to `url`, or none (security review B7):
+ * only when `keyRule` says this key goes to this address and this URL.
+ */
+function keyHeaders(config: OpenAiConfig, url: string): Record<string, string> {
+  const rule = keyRule({ address: config.baseUrl, apiKey: config.apiKey, keyOrigin: config.keyOrigin, askUrl: url })
+  return rule.send ? { authorization: `Bearer ${config.apiKey.trim()}` } : {}
+}
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+/** How many times a server may send a keyed request on within its own address. */
+const MOST_HOPS = 5
+
+/**
+ * A request to the OpenAI-shaped server, with the key when it goes there.
+ *
+ * Without a key it is an ordinary fetch. With one, the fetch does not follow
+ * a server's "ask over there" on its own (`redirect: 'manual'`: undici hands
+ * the 3xx answer back as it is in Node, node_modules/undici/lib/web/fetch/
+ * index.js, the 'manual' branch); a hop within the address the key was saved
+ * for is followed here, key and all, and a hop anywhere else is refused with
+ * KEY_NOT_SENT_ON: neither the key nor the prompt and pictures go there.
+ * (A web-style opaque answer with no readable address is refused the same way.)
+ */
+async function askServer(
+  config: OpenAiConfig,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  onTimeout: string
+): Promise<Response> {
+  const keyed = keyHeaders(config, url)
+  if (!keyed.authorization) return fetchWithTimeout(url, init, timeoutMs, onTimeout)
+  let at = url
+  for (let hop = 0; hop <= MOST_HOPS; hop++) {
+    // Every hop is held to the key's own address: the first is (keyed above), a later one may not be.
+    const headers = { ...((init.headers ?? {}) as Record<string, string>), ...keyHeaders(config, at) }
+    if (!headers.authorization) throw new Error(KEY_NOT_SENT_ON)
+    const response = await fetchWithTimeout(at, { ...init, headers, redirect: 'manual' }, timeoutMs, onTimeout)
+    if (!REDIRECTS.has(response.status) && response.type !== 'opaqueredirect') return response
+    await response.body?.cancel().catch(() => undefined)
+    const location = response.headers.get('location')
+    let next = ''
+    try {
+      next = location ? new URL(location, at).href : ''
+    } catch {
+      next = ''
+    }
+    // Another address is refused at the top of the next hop, before anything is sent there.
+    if (!next) throw new Error(KEY_NOT_SENT_ON)
+    at = next
+  }
+  throw new Error(KEY_NOT_SENT_ON)
 }
 
 /** A host name for a message — never the whole URL, which may carry a path with a key in it. */
@@ -144,12 +209,7 @@ export async function ollamaModels(config: OllamaConfig = directorConfig().ollam
 
 /** What an OpenAI-shaped server offers. Throws when it is not there. */
 export async function openaiModels(config: OpenAiConfig = directorConfig().openai): Promise<string[]> {
-  const response = await fetchWithTimeout(
-    openaiModelsUrl(config.baseUrl),
-    { headers: authHeaders(config.apiKey) },
-    STATUS_TIMEOUT_MS,
-    'The server did not answer'
-  )
+  const response = await askServer(config, openaiModelsUrl(config.baseUrl), {}, STATUS_TIMEOUT_MS, 'The server did not answer')
   if (!response.ok) {
     const detail = await response.text().catch(() => '')
     throw new Error(
@@ -210,6 +270,15 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
   }
 }
 
+/**
+ * Why a hosted address cannot be asked: no key, a key saved for another
+ * address (enter it again for this one), or plain http across a network.
+ */
+function hostedKeyReason(config: OpenAiConfig): string {
+  const { state } = keyRule({ address: config.baseUrl, apiKey: config.apiKey, keyOrigin: config.keyOrigin })
+  return keyStateLine(state) ?? 'Add the endpoint and your key in the Director settings'
+}
+
 async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
   const local = isLoopback(config.baseUrl)
   const label = local ? 'Local server (LM Studio, llama.cpp)' : 'Hosted API'
@@ -224,7 +293,7 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
       // Deliberately not "invalid key": nothing has been tried yet.
       reason: local
         ? 'Add the server address in the Director settings — LM Studio uses http://127.0.0.1:1234/v1'
-        : 'Add the endpoint and your key in the Director settings'
+        : hostedKeyReason(config)
     }
   }
 
@@ -375,11 +444,12 @@ async function completeOpenAi(
   const key = refusalKey(config)
   const body = openaiRequestBody(request, images, config.model, { reasoningEffort: !refusesReasoningEffort.has(key) })
   const post = (sent: object): Promise<Response> =>
-    fetchWithTimeout(
+    askServer(
+      config,
       openaiChatUrl(config.baseUrl),
       {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...authHeaders(config.apiKey) },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify(sent)
       },
       COMPLETION_TIMEOUT_MS,

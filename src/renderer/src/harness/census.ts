@@ -1,5 +1,6 @@
 import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
 import { plainError } from '@shared/errorText'
+import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS } from '@shared/director/keyBinding'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { defaultMask } from '@shared/render/mask'
 import { DRAG_MIME } from '@shared/dragPayload'
@@ -1516,6 +1517,8 @@ function settingsPanel(
   options: {
     prepare?: () => void
     config?: (c: NonNullable<ReturnType<typeof useEditor.getState>['directorConfig']>) => void
+    /** The OpenAI-shaped server's reason, as main's status would give it (the bridge's server never answers). */
+    openaiReason?: string
   } = {}
 ): Built {
   return {
@@ -1530,6 +1533,15 @@ function settingsPanel(
         const next = { ...current, ollama: { ...current.ollama }, openai: { ...current.openai } }
         options.config(next)
         useEditor.setState({ directorConfig: next })
+      }
+      if (options.openaiReason) {
+        const reason = options.openaiReason
+        useEditor.setState({
+          directorStatus: (editor().directorStatus ?? []).map((p) =>
+            p.id === 'openai' ? { ...p, kind: 'hosted' as const, label: 'Hosted API', ready: false, reason } : p
+          )
+        })
+        await frames()
       }
     },
     close: escape
@@ -3595,6 +3607,28 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       config: (c) => {
         c.openai.hasKey = true
       }
+    }),
+  /*
+   * Security review B7: a key saved, the box on another address (main's
+   * hostedKeyReason). The reason's line is the one under the key, so each
+   * state adds exactly one.
+   */
+  'director-key-elsewhere': async () =>
+    settingsPanel({
+      config: (c) => {
+        c.openai.baseUrl = 'https://census.invalid/v1'
+        c.openai.hasKey = true
+      },
+      openaiReason: KEY_FOR_ANOTHER_ADDRESS
+    }),
+  /* a key saved for a plain http address that is not this computer: kept, never sent */
+  'director-key-plain-http': async () =>
+    settingsPanel({
+      config: (c) => {
+        c.openai.baseUrl = 'http://census.invalid/v1'
+        c.openai.hasKey = true
+      },
+      openaiReason: KEY_NEEDS_HTTPS
     }),
   'music-clip': async () => {
     // A song and no photos: "Upload some photos" only shows without them.

@@ -3,6 +3,7 @@ import { join, dirname } from 'node:path'
 import { app } from 'electron'
 import type { Settings } from '@shared/types'
 import { DEFAULT_DIRECTOR } from '@shared/director/provider'
+import { keyOriginOf } from '@shared/director/keyBinding'
 import { defaultConcurrency } from './queue'
 
 /**
@@ -84,6 +85,8 @@ function director(raw: unknown, base: NonNullable<Settings['director']>): NonNul
     typeof value === 'string' ? value : fallback
   const ollama = typeof input.ollama === 'object' && input.ollama !== null ? (input.ollama as Record<string, unknown>) : {}
   const openai = typeof input.openai === 'object' && input.openai !== null ? (input.openai as Record<string, unknown>) : {}
+  const apiKey = str(openai.apiKey, base.openai.apiKey)
+  const baseUrl = str(openai.baseUrl, base.openai.baseUrl)
   return {
     provider:
       input.provider === 'ollama' || input.provider === 'openai' || input.provider === 'auto'
@@ -94,9 +97,19 @@ function director(raw: unknown, base: NonNullable<Settings['director']>): NonNul
       model: str(ollama.model, base.ollama.model)
     },
     openai: {
-      baseUrl: str(openai.baseUrl, base.openai.baseUrl),
+      baseUrl,
       model: str(openai.model, base.openai.model),
-      apiKey: str(openai.apiKey, base.openai.apiKey)
+      apiKey,
+      /*
+       * The address the key was saved for (security review B7). A file written
+       * before the binding existed has a key and no `keyOrigin`: the key is
+       * bound, once, to the address saved beside it, so it keeps working with
+       * no step by the person, and the binding is on disk from the next save.
+       * A string already there, '' included, is kept as it is: never re-bound
+       * to whatever the address has since become.
+       */
+      keyOrigin:
+        typeof openai.keyOrigin === 'string' ? openai.keyOrigin : apiKey.trim() ? keyOriginOf(baseUrl) : ''
     }
   }
 }

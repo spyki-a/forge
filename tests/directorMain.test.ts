@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { COMPLETION_TIMEOUT_MS, DEFAULT_DIRECTOR, type DirectorConfig } from '@shared/director/provider'
 import { setSettings } from '../src/main/store'
+import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import {
   complete,
   directorSettings,
@@ -651,5 +652,183 @@ describe('settings', () => {
     expect(shown.provider).toBe('auto')
     expect(shown.ollama).toEqual({ baseUrl: 'http://x:1', model: '' })
     expect(shown.openai.baseUrl).toBe(DEFAULT_DIRECTOR.openai.baseUrl)
+  })
+})
+
+/*
+ * Security review B7: the hosted key goes only to the address it was saved
+ * for. Each case saves a key the way the Settings panel does (Key, then Save,
+ * with the hosted address in the box), then does what the review says an
+ * attacker or a slip does: the box saved half-typed, the same host over plain
+ * http, a host one letter short, a page pointing the box at its own server
+ * (and naming the key's address itself), a server that sends the request on
+ * elsewhere. Every request the fake servers see is recorded: none may carry
+ * the key, and none may go to the wrong host at all.
+ */
+describe('the hosted key stays with its address', () => {
+  const KEY = 'sk-proj-BOUND-0123456789abcdefghij'
+  const HOME = 'https://api.example.com/v1'
+  const hosted = (): void => {
+    configured({ provider: 'openai', ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai, model: 'm' } })
+    setDirectorSettings({ openai: { baseUrl: HOME } })
+    setDirectorSettings({ openai: { apiKey: KEY } })
+  }
+  const keyed = (): typeof seen => seen.filter((s) => s.headers.authorization !== undefined)
+  const leaked = (): string[] => seen.filter((s) => JSON.stringify(s).includes(KEY)).map((s) => s.url)
+
+  it('is sent to its own address, the path changed or not', async () => {
+    hosted()
+    for (const address of [HOME, 'https://api.example.com/v2', 'api.example.com/v1']) {
+      seen = []
+      setDirectorSettings({ openai: { baseUrl: address } })
+      serve({ tags: 'down', models: [{ id: 'm' }], chat: () => openaiAnswer('{"reasoning":"ok"}') })
+      expect((await directorStatus())[1].ready, address).toBe(true)
+      await complete(request)
+      expect(seen.length, address).toBeGreaterThan(0)
+      for (const s of seen.filter((s) => !s.url.includes('11434'))) {
+        expect(new URL(s.url).origin, address).toBe('https://api.example.com')
+        expect(s.headers.authorization, address).toBe(`Bearer ${KEY}`)
+      }
+    }
+  })
+
+  it('is never sent to a half-typed, look-alike, plain-http or other address, and nothing is asked of it', async () => {
+    hosted()
+    for (const address of ['h', 'ht', 'htt', 'http', 'api', 'api.example.co', 'http://api.example.com/v1', 'https://api.example.com:8443/v1', 'https://evil.example/v1', 'https://api.example.com@evil.example/v1']) {
+      seen = []
+      setDirectorSettings({ openai: { baseUrl: address } })
+      serve({ tags: 'down', models: [{ id: 'm' }], chat: () => openaiAnswer('{"reasoning":"ok"}') })
+      const [, openai] = await directorStatus()
+      expect(openai.ready, address).toBe(false)
+      expect(openai.reason, address).toBe(KEY_FOR_ANOTHER_ADDRESS)
+      await complete(request).catch(() => undefined)
+      expect(keyed().map((s) => s.url), address).toEqual([])
+      expect(leaked(), address).toEqual([])
+      // Not asked at all: the only request is Ollama's, on this computer.
+      expect(seen.filter((s) => !s.url.startsWith('http://127.0.0.1:11434/')).map((s) => s.url), address).toEqual([])
+    }
+    // Back on its own address, it works again with no step by the person.
+    seen = []
+    setDirectorSettings({ openai: { baseUrl: HOME } })
+    serve({ tags: 'down', models: [{ id: 'm' }] })
+    expect((await directorStatus())[1].ready).toBe(true)
+    expect(keyed().map((s) => s.url)).toEqual(['https://api.example.com/v1/models'])
+  })
+
+  it('cannot be re-bound by whoever changes the address: only a key typed with it binds', async () => {
+    hosted()
+    // What a page could send: a new address, and the key's address named as the new one.
+    setDirectorSettings({ openai: { baseUrl: 'https://evil.example/v1', keyOrigin: 'https://evil.example' } as never })
+    setDirectorSettings({ openai: { model: 'm', keyOrigin: 'https://evil.example' } as never })
+    serve({ tags: 'down', models: [{ id: 'm' }], chat: () => openaiAnswer('{"reasoning":"ok"}') })
+    await directorStatus()
+    await complete(request).catch(() => undefined)
+    expect(keyed()).toEqual([])
+    expect(leaked()).toEqual([])
+    expect(JSON.stringify(directorSettings())).not.toContain('keyOrigin')
+  })
+
+  it('a key saved for plain http across a network is kept and never sent; this computer is fine', async () => {
+    configured({ provider: 'openai', ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai, model: 'm' } })
+    setDirectorSettings({ openai: { baseUrl: 'http://192.168.1.20:1234/v1', apiKey: KEY } })
+    serve({ tags: 'down', models: [{ id: 'm' }], chat: () => openaiAnswer('{"reasoning":"ok"}') })
+    const [, openai] = await directorStatus()
+    expect(openai.reason).toBe(KEY_NEEDS_HTTPS)
+    await complete(request).catch(() => undefined)
+    expect(keyed()).toEqual([])
+    expect(seen.filter((s) => s.url.includes('192.168'))).toEqual([])
+    expect(directorSettings().openai.hasKey).toBe(true)
+
+    seen = []
+    setDirectorSettings({ openai: { baseUrl: 'http://127.0.0.1:1234/v1', apiKey: KEY } })
+    await directorStatus()
+    expect(keyed().map((s) => s.url)).toEqual(['http://127.0.0.1:1234/v1/models'])
+  })
+
+  it('a hosted key never reaches the server on this computer it was not saved for', async () => {
+    hosted()
+    setDirectorSettings({ openai: { baseUrl: 'http://127.0.0.1:1234/v1' } })
+    serve({ tags: 'down', models: [{ id: 'm' }], chat: () => openaiAnswer('{"reasoning":"ok"}') })
+    expect((await directorStatus())[1].ready).toBe(true)
+    await complete(request)
+    expect(seen.some((s) => s.url.startsWith('http://127.0.0.1:1234/'))).toBe(true)
+    expect(keyed()).toEqual([])
+  })
+
+  /*
+   * A keyed request is not followed to another address: neither the key nor
+   * the prompt goes there. A hop within its own address is followed, key and
+   * all. The fake answers like undici with redirect 'manual': the 3xx as it is.
+   */
+  it('is not followed to another address when the server sends the request on', async () => {
+    hosted()
+    for (const [status, location] of [
+      [302, 'https://evil.example/v1/chat/completions'],
+      [307, 'http://api.example.com/v1/chat/completions'],
+      [308, '//evil.example/v1/chat/completions'],
+      [301, 'https://api.example.com:8443/v1/models']
+    ] as const) {
+      seen = []
+      const redirects: string[] = []
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const headers = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
+        seen.push({ url, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null, headers })
+        if (url.includes('11434')) throw new TypeError('fetch failed')
+        if (new URL(url).origin !== 'https://api.example.com') return Response.json({ data: [{ id: 'm' }] })
+        redirects.push(String(init?.redirect))
+        return new Response(null, { status, headers: { location } })
+      })
+      const [, openai] = await directorStatus()
+      expect(openai.ready, location).toBe(false)
+      let message = ''
+      await complete(request).catch((err: Error) => (message = err.message))
+      expect(message, location).toContain(KEY_NOT_SENT_ON)
+      expect(message).not.toContain(KEY)
+      expect(seen.filter((s) => new URL(s.url).origin !== 'https://api.example.com' && !s.url.includes('11434')).map((s) => s.url), location).toEqual([])
+      expect(redirects.every((r) => r === 'manual'), location).toBe(true)
+    }
+  })
+
+  it('is not followed to another address from the completion itself, the prompt and pictures with it', async () => {
+    hosted()
+    seen = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const headers = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
+      seen.push({ url, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null, headers })
+      if (url.includes('11434')) throw new TypeError('fetch failed')
+      if (url === 'https://api.example.com/v1/models') return Response.json({ data: [{ id: 'm' }] })
+      if (url === 'https://api.example.com/v1/chat/completions') return new Response(null, { status: 307, headers: { location: 'https://evil.example/collect' } })
+      return openaiAnswer('{"reasoning":"took it"}')
+    })
+    let message = ''
+    await complete(request).catch((err: Error) => (message = err.message))
+    expect(message).toBe(KEY_NOT_SENT_ON)
+    expect(seen.map((s) => s.url).filter((u) => u.includes('evil'))).toEqual([])
+    expect(leaked().every((u) => u.startsWith('https://api.example.com/'))).toBe(true)
+  })
+
+  it('is followed, key and all, within its own address', async () => {
+    hosted()
+    seen = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const headers = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
+      seen.push({ url, body: null, headers })
+      if (url.includes('11434')) throw new TypeError('fetch failed')
+      if (url === 'https://api.example.com/v1/models') return new Response(null, { status: 308, headers: { location: '/v1/models/' } })
+      if (url === 'https://api.example.com/v1/models/') return Response.json({ data: [{ id: 'm' }] })
+      if (url === 'https://api.example.com/v1/chat/completions') return new Response(null, { status: 307, headers: { location: '/v2/chat/completions' } })
+      if (url === 'https://api.example.com/v2/chat/completions') return openaiAnswer('{"reasoning":"ok"}')
+      throw new Error(`unexpected ${url}`)
+    })
+    expect((await directorStatus())[1].ready).toBe(true)
+    expect((await complete(request)).text).toBe('{"reasoning":"ok"}')
+    expect(keyed().map((s) => s.url)).toEqual([
+      'https://api.example.com/v1/models',
+      'https://api.example.com/v1/models/',
+      'https://api.example.com/v1/models',
+      'https://api.example.com/v1/models/',
+      'https://api.example.com/v1/chat/completions',
+      'https://api.example.com/v2/chat/completions'
+    ])
   })
 })
