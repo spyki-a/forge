@@ -1,7 +1,11 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
 import { BINARIES_BODY, BINARIES_TITLE, CRASH_BODY, CRASH_TITLE, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
+import { LOG_FOLDER, startMessage } from '@shared/logText'
+import { captureConsole, fatalMessage, flushLog, initLog, logIpcFailures, pageConsoleLine, writeLog } from './log'
+import { savedKeys } from './store'
 import { appPages, devRendererUrl } from '@shared/windowGuard'
 import { guardEveryWindow, guardPermissions } from './windowGuard'
 import { abortLinkRuns, cancelAnalyses, quitHelperJobs, registerIpc } from './ipc'
@@ -12,6 +16,41 @@ import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from '.
 import { helperInstallOptions } from './sidecar/installDeps'
 
 let mainWindow: BrowserWindow | null = null
+
+/*
+ * The log file (docs/BETA.md R11, src/main/log.ts), first of all, so every
+ * line after this lands in it: userData/logs/main.log, the saved keys and the
+ * home folder taken out of every line. Then everything main already prints
+ * with console.error and console.warn (still printed to the terminal), every
+ * failed channel of the page's (the wrap is on ipcMain.handle, so it covers
+ * each handler registerIpc adds below), and an exception or a rejection
+ * nobody caught. The monitor event and the warning event only listen: Node's
+ * and Electron's own handling (the error dialog, the crash) is unchanged.
+ */
+initLog({ dir: join(app.getPath('userData'), LOG_FOLDER), home: homedir(), secrets: savedKeys })
+captureConsole(console)
+logIpcFailures(ipcMain)
+process.on('uncaughtExceptionMonitor', (err, origin) => {
+  writeLog('error', 'app', fatalMessage(err, origin))
+  flushLog()
+})
+process.on('warning', (warning) => {
+  if (warning.name === 'UnhandledPromiseRejectionWarning') writeLog('error', 'app', fatalMessage(warning, 'unhandledRejection'))
+})
+writeLog(
+  'info',
+  'app',
+  startMessage({
+    name: app.getName(),
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    platform: process.platform,
+    systemVersion: process.getSystemVersion(),
+    arch: process.arch,
+    electron: process.versions.electron ?? '?',
+    chrome: process.versions.chrome ?? '?'
+  })
+)
 
 /*
  * Where the app's pages are, and the guard on every window (security review
@@ -122,6 +161,9 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
+
+  // The page's own errors and warnings in the log (caughtError's lines among them): log.ts pageConsoleLine.
+  mainWindow.webContents.on('console-message', (details) => pageConsoleLine(details))
 
   /*
    * Full screen, told to the renderer so it can offer the way out.
@@ -310,6 +352,9 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+// Whatever the log still holds, written before the process goes.
+app.on('will-quit', () => flushLog())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

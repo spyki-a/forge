@@ -1,4 +1,5 @@
 import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { ensureLogFile } from './log'
 
 /**
  * The application menu.
@@ -202,6 +203,12 @@ export function installTextContextMenu(window: BrowserWindow): void {
   })
 }
 
+/** Help > Show Logs: the log file, selected in the system's file manager. */
+export function showLogs(): void {
+  const file = ensureLogFile()
+  if (file) shell.showItemInFolder(file)
+}
+
 export function buildMenu(
   window: BrowserWindow | null,
   state: MenuState,
@@ -282,6 +289,8 @@ export function buildMenu(
       label: 'Help',
       submenu: [
         { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/', click: send('shortcuts') },
+        // The log file in Finder or Explorer (docs/BETA.md R11): main's own, made first if there is none; not a channel the page can call.
+        { label: 'Show Logs', click: showLogs },
         {
           label: 'Report an Issue',
           click: () => void shell.openExternal('https://github.com/spyki-a/forge/issues')

@@ -201,6 +201,16 @@ export function getSettings(): Settings {
   return load()
 }
 
+/**
+ * The keys the settings hold, as saved (the Director's hosted key and the
+ * hosted voice's), for the log to take out of every line (docs/BETA.md R11).
+ * Only main's log asks; never sent to the window, never written anywhere.
+ */
+export function savedKeys(): string[] {
+  const s = load()
+  return [s.director?.openai.apiKey ?? '', s.voiceHosted?.apiKey ?? ''].filter((key) => key.trim() !== '')
+}
+
 export function setSettings(patch: Partial<Settings>): Settings {
   const next = sanitize({ ...load(), ...patch })
   cache = next

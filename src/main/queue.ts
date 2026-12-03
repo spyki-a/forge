@@ -2,6 +2,15 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { cpus } from 'node:os'
 import type { Job, JobStatus } from '@shared/types'
+import { jobEntries, stderrTailOf } from '@shared/logText'
+import { writeLog } from './log'
+
+/** A finished job's lines in the log (docs/BETA.md R11): its kind and time, and a failure's last ffmpeg lines. */
+function logJobEnd(job: Job | undefined, outcome: 'done' | 'failed' | 'cancelled', err?: unknown): void {
+  if (!job) return
+  const ms = job.startedAt === null ? 0 : Date.now() - job.startedAt
+  for (const entry of jobEntries(job.presetId, ms, outcome, stderrTailOf(err))) writeLog(entry.level, entry.source, entry.message)
+}
 
 export interface ExecutionHandle {
   promise: Promise<void>
@@ -149,6 +158,7 @@ export class JobQueue extends EventEmitter {
     } catch (err) {
       // The reason as it is, for the log: the screen shows it in plain words, and a packaged app has no other copy of it (R2 item 5).
       console.error(`[forge] job ${job.id} failed:`, err)
+      logJobEnd(this.jobs.get(job.id), 'failed', err)
       this.patch(job.id, {
         status: 'failed',
         error: err instanceof Error ? err.message : String(err),
@@ -162,11 +172,13 @@ export class JobQueue extends EventEmitter {
 
     handle.promise
       .then(() => {
+        logJobEnd(this.jobs.get(job.id), 'done')
         this.patch(job.id, { status: 'done', progress: 1, finishedAt: Date.now(), speed: null })
       })
       .catch((err: unknown) => {
         const cancelled = err instanceof Error && err.name === 'CancelledError'
         if (!cancelled) console.error(`[forge] job ${job.id} failed:`, err)
+        logJobEnd(this.jobs.get(job.id), cancelled ? 'cancelled' : 'failed', err)
         this.patch(job.id, {
           status: cancelled ? 'cancelled' : 'failed',
           error: cancelled ? null : err instanceof Error ? err.message : String(err),

@@ -22,6 +22,7 @@ import type { HelperControl } from './installTypes'
 import { nodePackFs, type HelperPackDeps, type HelperPackWorkers } from './install'
 import { lockedElsewhere, pidAlive } from './lock'
 import { downloadedFiles, sweepRoot } from './sweep'
+import { writeLog } from '../log'
 
 export type { SidecarStatus } from '@shared/sidecar/status'
 
@@ -388,17 +389,21 @@ function makeClient(launch: HelperLaunch, selftest: SelftestRecord | null, integ
   const mayStart = source.kind === 'pack' ? () => packRefusal(source) : undefined
   const helper = new HelperClient({ cwd: sidecarDir(), launch, maxRestarts: 3, ...(mayStart ? { mayStart } : {}) }, selftest, integrity)
   helper.on('log', (line: string) => console.log('[sidecar]', line))
-  helper.on('spawn', () => {
+  helper.on('spawn', (spawned: { pid?: number }) => {
+    // The log's line (docs/BETA.md R11): the kind of Python only, never its folder.
+    writeLog('info', 'helper', `the AI helper started (process ${spawned?.pid ?? '?'}, from ${source.kind === 'pack' ? `pack ${source.pack}` : source.kind})`)
     if (source.kind === 'pack') markInUse(source)
   })
   helper.on('refused', () => {
     if (client === helper) refusedStatus(source)
   })
   helper.on('ready', (hello: HelloResult) => {
+    writeLog('info', 'helper', 'the AI helper is ready')
     // Every ready, a restart's included: the window was never told a restart had worked.
     if (client === helper) broadcast(readyStatus(hello, source, helper.selftest, helper.integrity))
   })
   helper.on('exit', (exit: HelperExit) => {
+    writeLog(helper.stopped ? 'info' : 'warn', 'helper', `the AI helper stopped (${exit.signal ? `signal ${exit.signal}` : `code ${exit.code}`})${helper.stopped ? ', as asked' : ''}`)
     clearInUse(source)
     // A crash after ready is told now, not only once the restarts give up.
     // One before the hello is told by that start's own rejection.
@@ -407,6 +412,7 @@ function makeClient(launch: HelperLaunch, selftest: SelftestRecord | null, integ
     }
   })
   helper.on('gaveUp', () => {
+    writeLog('error', 'helper', 'the AI helper kept stopping and was not started again')
     if (client === helper) broadcast({ state: 'failed', error: 'The AI helper keeps crashing and has been stopped', source })
   })
   return helper
@@ -554,6 +560,7 @@ export async function stopSidecar(): Promise<void> {
   const helper = client
   client = null
   if (!helper) return
+  writeLog('info', 'helper', 'stopping the AI helper')
   clearInUse(helper.source)
   await helper.stop()
 }

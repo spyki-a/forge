@@ -28,7 +28,8 @@
  * 5. Anything else, a stack, an exit code, a program's output, words such as
  *    "undefined" or "JSON", is `SOMETHING_WENT_WRONG`, which never carries the
  *    raw text. `caughtError` puts the raw text in the log (console.error,
- *    where R11's log file will read it).
+ *    which R11's log file reads through the window's console-message event:
+ *    src/main/log.ts).
  *
  * Pure: `plainError` reads nothing and writes nothing, so it can run while a
  * panel draws. It is idempotent: each of its own sentences comes back
@@ -306,7 +307,7 @@ export function plainError(err: unknown): string {
 
 /**
  * `plainError` for a `catch`: the raw text goes to the log (console.error,
- * where R11's log file will read it), the sentence to the screen. The one
+ * which R11's log file reads, src/main/log.ts), the sentence to the screen. The one
  * place a caught error's raw text is written anywhere.
  */
 export function caughtError(err: unknown, where?: string): string {

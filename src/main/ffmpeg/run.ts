@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { unlink } from 'node:fs/promises'
 import { EMPTY_PROGRESS, parseProgressChunk, progressFraction } from '@shared/progress'
 import { FFMPEG_PATH } from './paths'
+import { STDERR_TAIL } from '@shared/logText'
 
 export interface RunOptions {
   /** Preset-built argv: input flags, filters, and the output path. */
@@ -45,6 +46,9 @@ export interface RunHandle {
 
 /** Keep the tail of stderr — ffmpeg's actual error is always in the last few lines. */
 const MAX_STDERR_LINES = 12
+
+/** How many of stderr's last lines a failed run carries for the log (docs/BETA.md R11): more than its message holds. */
+export const FFMPEG_LOG_TAIL_LINES = 40
 
 /**
  * A stream's text as whole lines, however it was chunked. `\n`, `\r\n` and a
@@ -134,6 +138,7 @@ export function runFfmpeg(options: RunOptions): RunHandle {
 
     let snapshot = EMPTY_PROGRESS
     const stderrLines: string[] = []
+    const logTail: string[] = []
     // A line callback that threw: the run is stopped, and fails with it.
     let lineError: Error | null = null
 
@@ -155,6 +160,8 @@ export function runFfmpeg(options: RunOptions): RunHandle {
       if (line.trim() === '') return
       stderrLines.push(line.trim())
       if (stderrLines.length > MAX_STDERR_LINES) stderrLines.shift()
+      logTail.push(line.trim())
+      if (logTail.length > FFMPEG_LOG_TAIL_LINES) logTail.shift()
     })
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (chunk: string) => stderr.push(chunk))
@@ -200,7 +207,10 @@ export function runFfmpeg(options: RunOptions): RunHandle {
         return
       }
       const detail = stderrLines.join('\n').trim()
-      discard(new Error(detail || `ffmpeg exited with code ${code}`))
+      const failure = new Error(detail || `ffmpeg exited with code ${code}`)
+      // Not enumerable: the error compares, prints and travels exactly as it did; only stderrTailOf (shared/logText.ts) reads it.
+      Object.defineProperty(failure, STDERR_TAIL, { value: [...logTail], enumerable: false })
+      discard(failure)
     })
   })
 
