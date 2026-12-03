@@ -25,6 +25,7 @@ measurements and paper sketches that do not survive a new session.
 | `docs/PLAN.md` | **the current plan: Phase C, the ad-maker** — recipes, eyes, the rhythm engine, sound design, the three.js moments engine — step by step with files, schemas, tests, render checks and an exit bar each. Read before building anything in C |
 | `docs/WINDOW.md` | **the new window — its fourteen steps built 2026-10-02/03; this file is the record** — the "Shelf" of tool tiles on the left (the user says "sidecar"; the code never does), the Trimmer dock that appears on selection, the OUTPUT and EXPORT strips, the Curve tray on the timeline, the settings panel; §3 is every control's planned home (now mostly history) and each step's "As built" note says what landed and what was measured. `WHERE-THINGS-ARE.md` is the map of the result; read WINDOW.md before touching any renderer component |
 | `docs/BETA.md` | what is left before a beta can go to users — blockers in order, the beta.2 list, the estimate; written 2026-09-27 against the code, to be ticked off as items land |
+| `docs/SECURITY.md` | the security review of 2026-12-01 and its fixes B1-B7 — what was found, what closed each, what was measured in real Electron and what was not, the after-the-beta list, and **§13: ten rules for new code**. Read before adding an IPC channel, a link, a request to the network, or anything that takes a path from a project file |
 | `docs/MARKET.md` | the later part: templates with slots, free packs, then a store — its prerequisites, rights rules, money and risks. Not current work |
 | `docs/STACK.md`, `docs/SIDECAR.md` | architecture and the optional Python capabilities |
 
@@ -128,6 +129,19 @@ on one platform and a landmine on the other.
 `windowsHide: true`. A packaged Electron app has no console of its own, so each
 console-subsystem child without it opens a visible window.
 
+**A path, a link and a failure each have one door.** Since the security fixes
+of 2026-12-03 (`docs/SECURITY.md`): a path that came from a project file or
+from the page goes through `isLocalAbsolutePath` (`src/shared/localPath.ts`)
+before main touches it; a link is opened only by the window guard
+(`src/main/windowGuard.ts`, https only), never by a new `shell.openExternal`;
+a request to the network is main's alone (the page's own policy refuses it);
+and a failure shown on screen goes through `plainError` or `caughtError`
+(`src/shared/errorText.ts`), whose sites `tests/renderer/plainErrors.test.ts`
+counts. Since 2026-12-03 main also writes a log (`src/main/log.ts`,
+`userData/logs/main.log`) that a person can send with Help > Report a Problem:
+whatever a new `console.error` or a thrown message carries lands in that file,
+so never put a caption, a brief or a model's answer in one.
+
 **The renderer has no `node:path`.** Join asset paths with
 `src/shared/assetPath.ts`, never a template literal — the two sides of the IPC
 have to produce the same string or every path comparison silently fails on
@@ -200,7 +214,9 @@ The first two are independent, by elimination: a clean `npm ci` with the runtime
 already present still produced no `electron.exe`, and the manual installer still
 failed without it. Fixing either alone leaves you stuck.
 
-**The Electron one is not first-run setup — it recurs.** Every `npm ci` in this
+**The Electron one is not first-run setup — it recurs.** Every `npm ci` (and,
+measured on the Mac on 2026-12-03, an `npm install` that changes Electron's
+version) in this
 repo drops that binary again, silently, with a zero exit code. Check
 `node_modules/electron/dist/electron.exe` before trusting an install, and before
 `npm run pack:win`, which needs it and will not tell you why it failed.
