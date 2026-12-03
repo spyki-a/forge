@@ -101,6 +101,14 @@ describe('the media address, asked by the editor', () => {
       expect(isServedKind(`/a/b.${ext.toUpperCase()}`), ext).toBe(true)
     }
     for (const dotted of Object.keys(MEDIA_TYPES)) expect(SERVED_EXT.has(dotted.slice(1)), dotted).toBe(true)
+    // The kinds main itself writes into its folders and the preview shows
+    // (titles, captions, moment frames, converted photos, stems, voice-overs,
+    // the recorder, stickers and their thumbs, bakes, looks), named here
+    // rather than taken from the import lists, so narrowing those lists can
+    // never silently blank the preview.
+    for (const written of ['png', 'jpg', 'wav', 'webm', 'mp4', 'mov', 'webp', 'svg', 'cube']) {
+      expect(SERVED_EXT.has(written), written).toBe(true)
+    }
     for (const never of ['json', 'txt', 'html', 'htm', 'js', 'xml', 'plist', 'db', 'sqlite', 'key', 'pem', '']) {
       expect(SERVED_EXT.has(never), never).toBe(false)
     }

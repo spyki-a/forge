@@ -1,6 +1,6 @@
 import { protocol } from 'electron'
 import { createReadStream } from 'node:fs'
-import { realpath, stat } from 'node:fs/promises'
+import { lstat, realpath, stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import { isServedKind, mediaServeRule, SERVED_DOCUMENT_POLICY, type MediaAsker } from '@shared/mediaServe'
@@ -75,9 +75,9 @@ function askerOf(request: Request): MediaAsker {
  * The media address's answer to one request: the rule decides
  * (shared/mediaServe.ts, security review B6), this only applies it.
  *
- * The rule is applied twice: to the path the request names, and to the file
- * that path really is, so a picture's name that is a link to the settings
- * file is still not served. The second time only the kind is read again: a
+ * The rule is applied twice: to the path the request names, and, when that
+ * name is a link, to the file it really is, so a picture's name that is a link
+ * to the settings file is still not served. The second time only the kind is read again: a
  * mapped network drive's real path is a share's, and the first check already
  * held the named path to this computer.
  */
@@ -92,8 +92,16 @@ export function mediaHandler(pages: AppPages): (request: Request) => Promise<Res
 
     let size: number
     try {
-      if (!isServedKind(await realpath(file))) return new Response('Not served', { status: 403 })
-      size = (await stat(file)).size
+      // Only a name that is itself a link is followed and its real kind read
+      // again: the last part of the path alone decides the kind, so a plain
+      // file needs no realpath (which, on Windows, fails on some RAM-disk and
+      // virtual drives where the file plays fine).
+      const named = await lstat(file)
+      if (named.isSymbolicLink() && !isServedKind(await realpath(file))) return new Response('Not served', { status: 403 })
+      const info = named.isSymbolicLink() ? await stat(file) : named
+      // A folder, a pipe or a device that carries a media name is not a file to play.
+      if (!info.isFile()) return new Response('Not found', { status: 404 })
+      size = info.size
     } catch {
       return new Response('Not found', { status: 404 })
     }

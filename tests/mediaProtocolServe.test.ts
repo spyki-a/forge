@@ -12,11 +12,18 @@ vi.mock('electron', () => ({
 
 /** Every path the handler hands the disk, so a share is proved never looked up (on Windows a look-up is a contact). */
 const touched: string[] = []
+/** When set, realpath fails as it does on some Windows RAM-disk and virtual drives, where the file itself reads fine. */
+const realpathFails = { on: false }
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...real,
-    realpath: (path: string) => (touched.push(String(path)), real.realpath(path)),
+    realpath: (path: string) => {
+      touched.push(String(path))
+      if (realpathFails.on) return Promise.reject(Object.assign(new Error('EISDIR: illegal operation on a directory, realpath'), { code: 'EISDIR' }))
+      return real.realpath(path)
+    },
+    lstat: (path: string) => (touched.push(String(path)), real.lstat(path)),
     stat: (path: string) => (touched.push(String(path)), real.stat(path))
   }
 })
@@ -55,6 +62,7 @@ beforeAll(() => {
   writeFileSync(join(userData, 'drop.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
   writeFileSync(join(userData, 'clip.mp4'), Buffer.from('0123456789'))
   writeFileSync(join(userData, 'look.cube'), 'LUT_3D_SIZE 2\n')
+  mkdirSync(join(userData, 'dir.png'))
   if (process.platform !== 'win32') symlinkSync(join(userData, 'settings.json'), join(userData, 'photo.png'))
 })
 
@@ -95,6 +103,8 @@ describe('the media address, asked for what is not media', () => {
       expect(response.status).toBe(200)
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin)
       expect(response.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+      // An answer named back to one asker must not be reused for another.
+      expect(response.headers.get('Vary') ?? '').toMatch(/(^|,\s*)Origin(\s*,|$)/)
     }
   })
 
@@ -146,6 +156,21 @@ describe('the media address, asked by the editor', () => {
 
   it('says a missing file is missing', async () => {
     expect((await ask(join(userData, 'gone.mp4'))).status).toBe(404)
+  })
+
+  it('says a folder with a picture\'s name is not a file, rather than starting a broken answer', async () => {
+    expect((await ask(join(userData, 'dir.png'), { Origin: 'file://' })).status).toBe(404)
+  })
+
+  it('still plays a plain file on a drive where finding its real path fails', async () => {
+    realpathFails.on = true
+    try {
+      const response = await ask(join(userData, 'clip.mp4'), { Origin: 'file://' })
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('0123456789')
+    } finally {
+      realpathFails.on = false
+    }
   })
 
   it('is what the app registers, with the pages index.ts loaded', () => {
