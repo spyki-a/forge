@@ -24398,6 +24398,11 @@ link and their tests, against the tags' one block and one test.
 > split; `CaptionRouting` gained no field, and the OUTPUT strip's drawn
 > note shows for such a track. One look keeps its route; libass's file for
 > looks (one Style line a look) is the failed or empty bake's fallback.
+>
+> Changed 2026-12-03 (EFFECTS.md section 66, `259e62b`): `CaptionRouting`
+> gains `face`, and a one-look track in a face libass cannot find by its
+> name (the 14 families of `captions/libassFaces.ts`, Clean's Montserrat
+> among them) is the canvas bake's too.
 
 ### 6.21 What this revision edits elsewhere
 
@@ -29801,6 +29806,9 @@ colour looks.
 >   is older than the lane and is not fixed**: one-look Clean on libass
 >   still draws Helvetica; flagged to you, and your word on 2026-11-30, "the
 >   font of helvetica is also fine for now".
+>   Changed 2026-12-03 (EFFECTS.md section 66): a one-look Clean track is
+>   drawn by the canvas bake in Montserrat; Helvetica only as a failed
+>   bake's fallback (§16.131's answer).
 > - **Fault 2: the looks did not fit.** Pop's look 2 at 1.15× in Paytone
 >   One drew "QUIET MOMENTS NOBODY" on three stacked lines at 1080×1920,
 >   1.61 times as wide as look 1's line (`looks.ts`); and libass sizes each
@@ -29828,6 +29836,9 @@ colour looks.
 >     are drawn rather than burned in. …" shows for it. A per-family size
 >     table for libass could not be measured on the 2018 Windows build,
 >     whose runners hold no font files (the code's comment).
+>     Changed 2026-12-03 (EFFECTS.md section 66): a plain Clean track, and
+>     any one-look track in the 14 families libass cannot find by name,
+>     no longer stays on libass: `face` sends it to the canvas.
 >   - **D2, looks 2 and 3 sized to fit.** `lookSize(style, family,
 >     change)`: the style's size × min(`wide` × W(the style's family) / W(the
 >     look's family), `most`), the product cut to six decimals, rounded,
@@ -29917,6 +29928,8 @@ pointed at; 1 to 8 are the session's):
 4. **The Clean preset's Montserrat draws as Helvetica on the libass
    export** (fault 1): "fine for now", your word; before-the-beta work, not
    done; the 13 families.
+   Changed 2026-12-03 (EFFECTS.md section 66): built, the 14 families on
+   the canvas route (`259e62b`, `5be7cb4`; §16.131's answer).
 5. **A failed bake on a looks track** says "Captions could not be drawn, so
    they will be burned in plain: <reason>", while the fallback keeps the
    looks' faces and colours at libass's sizes. An empty bake of a Latin
@@ -34188,6 +34201,20 @@ entry names its items.
      (`captionRoute`). Either needs its render check on both ffmpegs, the
      2018 Windows build included. No recommendation beyond the session's
      reading that it belongs before the beta; you said "fine for now".
+
+     **Answer (2026-12-03): BUILT, THE CANVAS ROUTE, BY THE BUILD, NOT BY
+     YOU.** The session chose the second of this entry's two fixes and
+     built it before the beta as part of the build of 2026-12-03
+     (`259e62b`, `5be7cb4`): a one-look track in one of the 14 families
+     libass cannot find by its catalogue name (14 of 83, not 13;
+     `src/shared/captions/libassFaces.ts`, Clean's Montserrat among them)
+     is drawn by the canvas bake, whole (`captionRoute`'s `face`), and the
+     OUTPUT note says why. The rule libass follows, the table's checks,
+     the render check, the agents' cost and size figures and what is not
+     measured (the 2018 Windows libass, an installed build) are
+     `docs/EFFECTS.md` §66. Your word of 2026-11-30, "the font of
+     helvetica is also fine for now", stands as the only word of yours
+     on it; you have not seen the change.
 132. **Hindi and Telugu looks: sized from Latin widths, not read by eye.**
      As built: a Hindi or Telugu line is drawn in its Noto face whatever
      the look's family, so on such a track a look changes only the size and

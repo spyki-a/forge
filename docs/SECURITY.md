@@ -15,6 +15,10 @@ commit, which test guards it, what was measured against what was only read,
 and what is left (§10, §11). The builds are still unsigned. You have tried
 none of it in the real app, on either machine.
 
+(2026-12-03, later: §15 adds what the log file, Report a Problem and the
+update notice changed, `cae2057..075df5c`, at `075df5c`; §11 and §13 carry
+dated additions for them. You have tried none of that either.)
+
 ---
 
 ## 1. What was reviewed, and how
@@ -796,6 +800,25 @@ download pinned by address and hash in the app, started only on a press,
 a hosted key saved bound to its address) and the release page (SHA256SUMS,
 built only from a protected tag). Read them there before building those.
 
+(2026-12-03, later: three of the five are built, §15. **R11's log**:
+the exact saved keys and key shapes (an `Authorization` header's
+included), the home and any account's folder as `~`, and a model's answer
+quoted by a parse error are taken out of every line; no new call writes a
+request body, a brief, a caption or a transcript; rotated, three files.
+Not as asked: an address is not cut to its host (a failed download's
+message can carry the link whole), media file names are kept on purpose,
+and the folder is `userData/logs` with no mode of its own set by the code.
+**Report a problem**: nothing is sent or fetched before Send (the probe:
+0 requests for the preview and Copy); the lines shown are the lines sent
+(`fitLog`) and are the log read back clean, but the person's own words go
+as typed, not scrubbed; one fixed https endpoint; every field capped on
+both sides; the receiver takes only bounded JSON, rate-limited, and
+serves nothing back; it is not deployed. **The update notice**: one fixed
+https address, a strict version (`parseVersion`, 64 characters at most);
+Download is the answer's `html_url` only when it equals
+`RELEASE_PAGE_PREFIX` + `tag/v` + the parsed version, so never another
+address. The first-run setup screen and the release page are not built.)
+
 **Declined in the fixes** (each by a piece's fixer):
 - A 405 for anything but GET and HEAD at the media address: it closes no
   hole, and an OPTIONS preflight's handling was not measured.
@@ -924,6 +947,28 @@ Electron). After pulling it: if `node_modules/electron/dist` is empty, run
     `tests/errorText.test.ts` instead); no path, address,
     key, "origin", "scheme", "UNC", "CORS" or "redirect" on screen.
 
+Added 2026-12-03, later (§15):
+
+11. **A new `console.error`, `console.warn` or thrown message in main** is
+    now a line of `userData/logs/main.log` (every channel's failure is
+    written by the wrapper) and so read by a person in a report: it opens
+    with the app's own words (`tests/logIpc.test.ts` counts main's 16
+    console sites; a new one is read, then counted), and never holds a
+    caption, a brief, a transcript or a model's answer, nor the email or
+    words of a report (main's report sentences name neither).
+12. **A new request to the network is main's**, as `src/main/report.ts`
+    and `src/main/update.ts` make theirs: a fixed address in a shared
+    constant, never one the page hands over; `redirect: 'error'`;
+    `credentials: 'omit'`; `AbortSignal.timeout`; the answer read no
+    further than a cap (`answerHead`, `answerText`); every failure one of
+    the app's sentences (`networkFailure`); and a test of the exact
+    request.
+13. **A link that came from the network** (a release's page) is held to a
+    fixed prefix before it reaches the page and again at the press
+    (`safeReleasePage`: the parsed address equal to what was written and
+    `RELEASE_PAGE_PREFIX` + `tag/` + a tag), and opened through
+    `window.open`, so the window guard's https rule still decides.
+
 ---
 
 ## 14. What was read for the whole, and CI
@@ -991,3 +1036,133 @@ the two updates and the test fix have a green run on both systems at
 annotations cannot tell a skipped test from a passed one, so
 `filterInjection.int`'s control case on the 2018 ffmpeg is known only to
 have not failed there.
+
+---
+
+## 15. The log file, the report and the update check (2026-12-03, later)
+
+For `docs/BETA.md` R11's three notes of 2026-12-03 (`cae2057`, `fcbf50c`,
+`c8453ab`, `e7f473b`, `b4837c3`, `efc181b`, `075df5c`; the caption faces'
+`259e62b` and `5be7cb4` touch none of this). The session's design and its
+agents'; written at `075df5c`. It says what is taken out, what is kept,
+what gets through and what was measured; it does not make the log or the
+report private.
+
+**(a) The requests main can now make.**
+
+| request | when | what it carries | what it trusts of the answer |
+|---|---|---|---|
+| `POST https://3dit.meme/api/report` (`REPORT_ADDRESS`, `src/shared/report.ts`) | Send on the Report card, only after the card was shown a preview, one at a time | JSON of five fields: the version, the system label, the message (trimmed, at most 4000), the email (at most 200, one address, or empty), the log lines the card showed (at most 200, fitted under 64 KB); the one header `content-type: application/json`; no cookie, no key | only a 2xx whose first 4,096 bytes parse as `{"ok":true}`; anything else is `REPORT_NOT_SENT`; a redirect is an error; 15 s |
+| `GET https://api.github.com/repos/spyki-a/forge/releases?per_page=20` (`RELEASES_ADDRESS`, `src/shared/update.ts`) | Check now in Settings › Updates; and once per run, 15 s after the window is ready, in a packaged app with the switch on | `accept: application/vnd.github+json`, `user-agent: 3dit`; nothing of the app's version or of the person | only status 200; at most 2 MB, else refused; of the first 100 entries only `draft`, `tag_name` and `html_url`; a page only when it is that release's own tag page; a redirect is an error; 10 s |
+
+Both go through Node's `fetch` in main with `credentials: 'omit'` and
+`cache: 'no-store'` (`src/main/report.ts`, `src/main/update.ts`; the exact
+options pinned by `tests/reportMain.test.ts` and
+`tests/updateMain.test.ts`). The page names neither address. Beside the
+servers you set (the model servers, the voice) and the downloads a press
+starts (the AI helper's pack, the models, yt-dlp, the library pack), these
+two are the app's only requests, and the launch check is the one that
+runs with no press at all (the session's reading).
+
+**(b) The files the app now writes.** `userData/logs/main.log`,
+`main.1.log` and `main.2.log`, about 1 MB each, three at most; and
+`settings.json` gains `updates` (`notice`, `later`), main's key, which the
+window's settings channel refuses. No report file, no email on disk, no
+download. Copy puts the whole report, the email included, on the
+clipboard: the person's own press.
+- **Taken out of every line** before it is written and again when it is
+  read back for a report (`redactText`, `src/shared/logText.ts`; the
+  order is `fcbf50c`'s): the exact saved keys (the Director's hosted key
+  and the hosted voice's, from `savedKeys()`, at least 4 characters, as
+  saved, percent-encoded or JSON-escaped); key-shaped text (`errorText`'s
+  shapes, `Authorization: Basic`, an `api-key` field, `gsk_`, `ghp_`,
+  `gho_`, `hf_`, `github_pat_`); any `/Users/<name>`, `/home/<name>`,
+  `<drive>:\Users\<name>` or `Documents and Settings\<name>`, in any case,
+  either slash, doubled, JSON's `\/`, percent-encoded and the 8.3 short
+  form; the person's own home in those forms, including a home under no
+  account folder (`075df5c`); V8's quote of a model's answer in a JSON parse
+  error. Then the cut at 2,000 characters. A batch whose saved keys cannot
+  be read is dropped; nothing is read back then either. Guarded by
+  `tests/logText.test.ts` and `tests/logWriter.test.ts` (the real writer,
+  the keys from main's own store), each guard mutation-checked.
+- **Kept on purpose**: media file names (`Bride 5.30pm.mp4`; the folder
+  becomes `~`), in ffmpeg's lines, the export's command line, failed
+  imports and the page's errors. Your choice whether that stays
+  (`docs/BETA.md` R11, "Left open").
+- **Never written by the new code**: a job's input or name; anything of a
+  report (main's report sentences name neither the email nor the words;
+  `tests/reportMain.test.ts`, "what never reaches a report or the log").
+- **Known to get through** (the agents' reports): a line that quotes only
+  part of a key keeps that part (only the whole saved key is matched); the
+  voice endpoint's error body (`src/main/voice.ts:208`, its key taken out)
+  and Ollama's error sentence (`src/main/director.ts:401`) are thrown, so
+  the wrapper writes them, and a local voice server's refusal could echo
+  the narration's words; an address is not cut to its host (a failed
+  download's message can name the link).
+
+**(c) The new channels** (`src/main/ipc.ts`, inside `registerIpc`, so the
+log's wrapper covers each): `report:preview` (takes nothing);
+`report:send` and `report:copy` (an object, read by `readReportInput`:
+the message and the email trimmed and capped, `includeLog` only when
+exactly `true`, every other field, a page's own `log` or address
+included, dropped); `update:state` (takes nothing); `update:notice` (a
+boolean, anything else refused with "Expected the switch on or off");
+`update:check` (takes nothing; the only update channel that reaches the
+network); `update:later` (takes nothing; main saves the version its launch
+check offered). Main sends `update:available`, which the page reads again
+as a stranger's (`readUpdateFound`). Download opens a page through
+`window.open`, so the window guard's https rule (§3) still decides; main
+hands the system a link in the same two places as before. **Help › Show
+Logs is not a channel**: the menu item calls main's `showLogs` itself, and
+the preload holds nothing for it (`tests/logIpc.test.ts`).
+
+**(d) The receiver, as a stranger meets it** (`cloud/report/functions/api/report.js`):
+anything but POST 405; not sent as `application/json` 415 (a page cannot
+make its visitors' browsers send JSON here without asking first, and that
+asking, OPTIONS, gets 405); over 64 KB 413; past 20 from one address in the
+clock hour 429, every POST under the size limit counted; not JSON or no
+message 400; anything failing inside 500; else 200. The answer is
+`{"ok":true}` or `{"ok":false}` and nothing more. It keeps the five fields,
+each capped again (version 40, system 80, message 4000, email 200 and only
+one address, a log line 2100, the last 200 lines), for 180 days; the
+counter is keyed by a SHA-256 of the address and the day, with the site's
+`RATE_SALT` when set (without it, someone who can read the KV store could
+try every address, as the README says), and expires in 2 hours. Nothing
+answers a request to read a report. **It is not deployed**: it has never
+run on Cloudflare; `tests/reportReceiver.test.ts` drives the function
+under Node 24 with a stand-in KV.
+
+**(e) What was measured, and what was only read or tested.** The
+session's probe in real Electron (Electron 44.12.1, Chrome
+152.0.7977.169, the Mac; `src/main/log.ts`, `report.ts` and `update.ts`
+bundled as they stood at `075df5c`, a hidden window and channels of its
+own, a temp userData, a made-up key and names; not the app, not Windows,
+not a packaged build): the start line written; a failed channel written as
+`error ipc probe:throws failed: could not open ~/Movies/Bride 5.30pm.mp4
+(asked with [key]`, the page's rejection text unchanged (it still holds
+whatever the handler threw: the log changes nothing on the page's side);
+two lines per failed channel, the wrapper's and Electron's own with its
+stack; the page's errors and warnings written and its `console.log` not;
+in the whole file the made-up key, the account name and the home folder
+0 times, the media file names kept; the preview and Copy made no request;
+the release list asked exactly as in (a), and GitHub answered 200 with an
+empty list. **Only tested or read**: Send to a real receiver (none
+exists), the receiver on Cloudflare, a redirect answer in Electron's own
+`fetch`, Help › Show Logs, the card and the bar in the real window,
+anything on Windows beyond CI, a packaged build's launch check. CI at
+`e866905` (run 47229198081): green on both runners.
+
+**(f) What is left**, from the whole review (`docs/BETA.md` R11, "Left
+open", has the rest):
+- `report:send` can send the same previewed report again and again (one at
+  a time) and `update:check` has no bound in main: waits, because each
+  needs the page's own code to misbehave, and the receiver's 20 an hour
+  and the page's one-check rule bound them today.
+- Each failed channel writes two lines: left, since the second holds the
+  stack; it costs a report two of its 200 lines.
+- The one-send-at-a-time test fails, with its guard removed, only by its
+  120 s time-out: still a failure, so left.
+- The receiver's version cap (40) is below `VERSION_MAX` (64): today's
+  versions fit; to be tied together if a longer one is ever shipped.
+- The two error bodies of (b): waits for a choice of how short a server's
+  refusal may be before it is thrown; you see the lines before any Send.

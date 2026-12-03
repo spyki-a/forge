@@ -55,7 +55,7 @@ no width at all; open, the picture shrinks beside it and is never covered.
 
 **Full screen** is View → Toggle Full Screen. The way out is an **Exit full
 screen** button across the top of the window, or **Esc** when nothing else — a
-menu, a picker, a text edit, the Settings panel — is using it.
+menu, a picker, a text edit, the Settings panel, the Report card — is using it.
 
 ---
 
@@ -70,18 +70,59 @@ when it runs with every helper feature; grey while it starts, installs or is
 not installed, and for a pack that runs short of a feature or with a warning;
 red for one that will not start.
 
-Above the header, only when there is something to recover: a banner offering
-an autosave newer than its file, with **Recover** and **Discard**. It is
-offered once and gone either way. On a Mac the window has no title bar of its
-own, so the system draws its close, minimise and zoom buttons over the top left
-of the page: outside full screen the banner keeps 84 px free there, and its
-words start after the buttons (`src/shared/windowButtons.ts`
-`WINDOW_BUTTONS_ROOM`, `windowButtonsRoom(platform, fullScreen)`, applied as
-the banner's left padding in `App.tsx`; 16 px elsewhere, and on Windows,
-which keeps its own title bar). For the same reason the header's name and
-path are cut with an ellipsis rather than run under the buttons or the gear.
+Above the header, two bars, each only when it has something to say, the
+second under the first:
+- **The recovery bar**, when there is something to recover: "Forge has
+  unsaved work from <name>, autosaved <time>." (the app's name from
+  `src/shared/appName.ts` `APP_NAME`), with **Recover** and **Discard**. It
+  is offered once and gone either way.
+- **The update bar** (`UpdateBar.tsx`, since 2026-12-03), only in a
+  packaged app, when its one check of GitHub's release list, about 15 s
+  after the window shows with the Settings switch on, found a newer
+  version: "Forge <version> is out." with **Download** (opens that
+  release's own page on github.com in your browser; drawn only for such a
+  page; the app downloads nothing) and **Later** (the bar goes, and comes
+  back only for a still newer version). It cannot show yet: the project
+  has no GitHub release, and the app's version, 1.0.0, is newer than any
+  0.x (`docs/BETA.md` R11's notes).
 
-The **shortcuts sheet** is Help → Keyboard Shortcuts, or ⌘/ (`Shortcuts.tsx`).
+On a Mac the window has no title bar of its own, so the system draws its
+close, minimise and zoom buttons over the top left of the page: outside
+full screen both bars keep 84 px free there, and their words start after
+the buttons (`src/shared/windowButtons.ts` `WINDOW_BUTTONS_ROOM`,
+`windowButtonsRoom(platform, fullScreen)`, applied as each bar's left
+padding; 16 px elsewhere, and on Windows, which keeps its own title bar).
+For the same reason the header's name and path are cut with an ellipsis
+rather than run under the buttons or the gear.
+
+**The Help menu** (`src/main/menu.ts`), in order: **Keyboard Shortcuts**
+(⌘/), the shortcuts sheet (`Shortcuts.tsx`); **Show Logs**, which shows the
+app's log file, `main.log`, selected in Finder or Explorer (made first if
+there is none; nothing happens when it cannot be made); **Report a
+Problem…**, the Report card (below); **Report an Issue**, the project's
+GitHub issues page in your browser.
+
+**The Report card** (`ReportProblem.tsx`), from Help › Report a Problem…
+only, over the whole window: **What happened?** (the cursor starts there),
+**Email, if you want a reply (optional)**, the line "This is what will be
+sent. Nothing is sent until you press Send.", then the report as it would
+go: **Version**, **System** ("macOS 15.5, Apple silicon", "Windows 11,
+x64"), the switch **Include the last lines of the log** (on; off takes
+the lines out of the box and of the report) and the log's last lines in a
+box (at most 200, keys and your folders already taken out; "The oldest
+<n> lines were left out to keep the report small." when cut; "Nothing in
+the log yet." when empty). **Cancel**, **Copy** (the same report on the
+clipboard; "Copied.") and **Send** (greyed until the report is read and
+words are written; "Sending…" while it goes). Opening it sends and fetches
+nothing. A failure shows its sentence above the buttons; today every Send
+says "The report could not be sent. Press Copy to keep it, and send it
+another way.", because the receiver it sends to is not deployed. After a
+success, "Sent. Thank you." and **Close**. Escape, its X or Cancel close
+it (Escape does not leave full screen); a press outside does not.
+
+**The log file** is not a panel: `main.log` with `main.1.log` and
+`main.2.log` beside it, about 1 MB each, in the `logs` folder of the
+app's data folder (`userData/logs`). Help › Show Logs is the way to it.
 **File → New Project…** (⌘N; Ctrl+N on Windows) opens the New project screen:
 name, shape, frame rate, **Start** or **Cancel**. Nothing else opens it.
 
@@ -1559,7 +1600,12 @@ render." and, for Hindi or Telugu, adds that their letters join, which
 burned-in captions cannot do on Windows. A track with looks in turn
 (Smart 2 or Smart 3) is painted too, whatever its style, so that every look
 is drawn in the face and at the size the preview shows; the note shows for
-it. On twenty seconds of
+it. So is a one-look track in a face the burn-in cannot find by its name
+(since 2026-12-03: the Clean preset's Montserrat and 13 other library
+families, `src/shared/captions/libassFaces.ts`, `docs/EFFECTS.md` §66),
+which would otherwise come out in another font: its note adds "Burned in,
+these captions would come out in another font." (not for a Hindi or
+Telugu track, whose own sentence stands). On twenty seconds of
 1080×1920 that is about six seconds against the thirty-two the old two-pass
 path took. With nothing transcribed, the strip says the captions will be
 skipped.
@@ -2146,6 +2192,19 @@ Clip it's sync reads, since 2026-11-30: without the helper the song is
 laid unslid, and the card's Music line ends "Its beat is not fitted to
 your blends: that needs the AI helper.")
 
+**Updates** (`UpdatesSection`, since 2026-12-03), under the AI helper:
+"Version <version>" at the right of the heading; the switch **Tell me
+when a new version is out** (on by default; with it on, a packaged app
+checks once a run, about 15 s after its window shows, and the update bar
+above the header says when a newer version is out); **Check now**, greyed
+while it checks, which asks GitHub's release list once, and its line:
+"You have the newest version.", or "Forge <version> is out." with
+**Download** (the release's own page in your browser), or a plain
+sentence when it could not check: "Could not check for a new version.
+Try again later.", "It took too long to answer. Try again." or "The
+internet could not be reached. Check the connection, then try again.".
+The development app never checks by itself; Check now works there too.
+
 **Hosted voice** and **Pexels** — listed, and marked "coming with Narration".
 
 ---
@@ -2159,14 +2218,17 @@ process and the AI helper (`src/main/sidecar/`) do not.
 screen only through `src/shared/errorText.ts`: `plainError` turns any failure
 into one of its own plain sentences (or main's own sentence, its folders taken
 out), `caughtError` does the same in a `catch` and writes the raw text to the
-log (`console.error`); `tests/renderer/plainErrors.test.ts` holds the
+log (`console.error`, which main writes into `userData/logs/main.log`,
+`src/main/log.ts`); `tests/renderer/plainErrors.test.ts` holds the
 renderer's source to that. Known exceptions, listed in `docs/BETA.md`'s
 day-one note after R3 ("Left open"): the Director's problem line (`describeProblem`), main's own
 argument-check sentences, shown as written, and the recorder's "kept at"
 path. Main's own dialogs, when the window dies, its preload fails or ffmpeg is
 missing, take their words from `src/main/crashWords.ts`; the detail goes to
-the log. A failed job's raw reason is in main's log (`main/queue.ts`), the
-EXPORT strip shows it in plain words.
+the log. A failed job's raw reason is in main's log (`main/queue.ts`, with
+ffmpeg's last 40 lines), the EXPORT strip shows it in plain words. Every
+failed channel's message is a line there too, and Help › Report a
+Problem… shows the log's last lines before they are sent.
 
 **`npm run harness`** serves the interface as a web page on port 5199, with the
 app services stubbed. It exists so the UI can be looked at and clicked without
@@ -2185,8 +2247,10 @@ unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the front
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
-or cut off, or make a column scroll sideways, read state by state (110
-states since 2026-12-01), on a fresh page (after `__forgeTileFileCheck()`
+or cut off, or make a column scroll sideways, read state by state (119
+states since 2026-12-03; a card over the whole window, the Report card or
+the Settings card, is read on its own, and the bars above the header are
+read with the Mac's window-button corner kept clear), on a fresh page (after `__forgeTileFileCheck()`
 its leftover toasts read as covered); start it with `void`, read
 `__forgeOverlapLast` until `running` is false; `{ plant: true }` proves it on made-up faults
 first — **`__forgeFoldoutCheck()`** (the panel beside the picture opened,

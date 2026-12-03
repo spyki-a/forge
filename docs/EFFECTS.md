@@ -10023,6 +10023,10 @@ darwin-arm64 ffmpeg):
   Devanagari-named frame differs from the no-fontsdir one in 4,721 px and
   from the Telugu-named one in 4,743 (ink above 128: 2,832 px against
   3,586 for the system fallback).
+  Changed 2026-12-03 (section 66): it serves a face only under a name the
+  file itself holds (its family, a TrueType full name, a CFF PostScript
+  name), not under the catalogue's name unless the file holds that too;
+  14 of the library's 83 families are not found by theirs.
 
 So the §51 clusters the Mac shapes, here and on macos-14, are shaped in
 Kohinoor, and `captions.int:212` and its darwin message (`:280`) now say
@@ -10661,6 +10665,9 @@ phase-1 notes. What the runs taught:
     from the bake's chain, which names Noto Sans Devanagari and Noto Sans
     Telugu after the clip's face (`8932535`), with the two faces committed
     under `assets/fonts` and listed by every catalogue (`6bc8b07`).
+    Changed 2026-12-03 (section 66): `captionRoute` also sends to the bake a
+    track with looks in turn (2026-11-29) and a one-look track in a face
+    libass cannot find by its name (`face`, the 14 families).
 17. **The Mac's libass does not draw the fontsdir's Noto faces as its
     fallback** ("libass and the fontsdir on the Mac" above): 0 of 108
     Indic frames change with the two files removed, the fallback is
@@ -11920,3 +11927,132 @@ named inside the test's own temp folder (a `.bat` and a `zshrc` stand-in).
   one, so the control case on the 2018 Windows build is known only to have
   not failed there.
 
+
+## 66. What libass finds a face by, the library's 14 families it cannot find, and the canvas route for them (2026-12-03)
+
+For `docs/CLIPS.md` §16.131 (`259e62b`, `5be7cb4`). Measured by the
+caption faces' builder and its two critics, each figure that agent's
+reading, on the development Mac with the bundled ffmpeg (the 4.1.5
+darwin-arm64 package, reporting 4.4), 2026-12-03. Nothing here was run on
+the 2018 Windows build, and no export was looked at by eye.
+
+**The rule** (the builder: libass's own `fontselect` log over all 83 of
+the library's families, then name by name in an `.ass` Style line). libass
+finds a face in its fonts folder only by a name the font file holds,
+compared without regard to case, never by the file's own name:
+- the face's family name (name id 1) from the Windows records, in any
+  language ("ALFA SLAB ONE" found Alfa Slab One); a face with no Windows
+  family record by FreeType's family name from its Mac record (`Futura.ttc`
+  and `Copperplate.ttc` were found so);
+- a TrueType face's full name (name id 4), in any language: "Impact Label
+  SWL Reversed", "Arial Black Normal" and the Catalan "Arial Negreta" were
+  found;
+- a CFF face's PostScript name: "DunkerPERSONALUSE-Regular" and
+  "Snasm-LightItalic" were found.
+
+Never by a TrueType face's PostScript name ("Anton-Regular",
+"Kanit-Black" gave Helvetica), a CFF face's full name ("Dunker PERSONAL
+USE Regular", "Snasm Light Italic" gave Helvetica) or the typographic
+family, name id 16 ("Montserrat", the Montserrat file's id 16, gave
+Helvetica). A name it does not find is drawn in another face,
+`/System/Library/Fonts/Helvetica.ttc` on the Mac, with nothing said.
+**The folder is not walked** (the first critic): with `Anton-Regular.ttf`
+in a subfolder of the fontsdir and `BebasNeue-Regular.ttf` at its top,
+`fontselect: (Anton, 400, 0) -> /System/Library/Fonts/Helvetica.ttc`, and
+Bebas Neue its own file.
+
+**The 14 families** (`LIBASS_UNFOUND_FAMILIES`,
+`src/shared/captions/libassFaces.ts`), 14 of the library's 83 (13 in the
+reading of 2026-11-29): `Bricolage Grotesque`, `Dunker`, `ERFNeot`, `First
+Encounter`, `Fredoka`, `Kanit`, `League Spartan`, `Montserrat`, `Mooligat
+Demo`, `Poppins`, `Rubik`, `Snasm Lt`, `Snasm Lt It`, `Teko`. Why, by the
+first critic's own reader over the 90 font files (83 families, the same
+14): six variable fonts whose id 1 is the default instance and whose plain
+family is only in id 16 (Montserrat "Montserrat Thin", Teko "Teko Light",
+Rubik "Rubik Light", Fredoka "Fredoka Light", League Spartan "League
+Spartan Thin", Bricolage Grotesque "Bricolage Grotesque 96pt ExtraBold");
+static faces whose id 1 carries the weight (Kanit's two files, Poppins's
+two, ERFNeot "ERF Neot Black"); CFF faces named otherwise inside (Dunker
+and First Encounter "… PERSONAL USE", Mooligat Demo "Mooligat", Snasm Lt
+and Snasm Lt It "Snasm Light"). Found on the Mac only by a rule other than
+id 1: Impact Label SWL Reversed (its full name), Copperplate and Futura
+(the Mac record).
+
+**What the app does with it.** `captionRoute` (`graphics/fromTimeline.ts`)
+gains `face`, `libassMissesFamily(style.fontFamily)` (case ignored), and
+sends a one-look track in one of the 14 to the canvas bake, whole, as it
+does a track with looks; the OUTPUT strip's drawn note adds "Burned in,
+these captions would come out in another font.". A face it has never
+heard of (an installed pack's) stays on libass, as before. A failed or
+empty bake of such a track still burns libass's file, in Helvetica, as
+any canvas track's fallback does. The `.ass` file is byte for byte what
+it was.
+
+**How the table is kept true.** It is written out; the app parses no font
+file. `tests/fontNames.ts` (a test helper, no dependency): `fontFaceNames`
+reads an sfnt or collection's name table; `libassFindsByName` is the rule
+above; `libraryFamilies(root)` lists the families the way the catalogue
+does (`src/main/assets/scan.ts`: the `fonts` and `font` folders, every
+subfolder, every `FONT_EXT` with `.woff` and `.woff2`, names starting
+with a dot skipped) and gives faces only to an sfnt file directly in
+`<root>/fonts`, so a family libass cannot reach (a subfolder, the `font`
+alias, a web font) has no face and must be in the table (`5be7cb4`; the
+first version read only the top of `assets/fonts`, `.ttf`, `.otf` and
+`.ttc`). `tests/libassFaces.test.ts`: the rule on made-up font bytes and
+`libraryFamilies` on a made-up library in a temp folder, which run
+everywhere; then, where the library is present (your Mac; CI and a
+checkout without the library hold only the two Noto faces), both
+directions: every family libass misses is in the table, and none in the
+table is one libass finds; every table family has a file; any case; and
+the routes (Clean to the canvas for its face alone, Pop and Bold centre
+on libass, Kinetic on the canvas for its animation, every table family
+to the canvas and every found family to libass, a pack's family on
+libass). A family with two files counts as found when either names it
+(none in the library today has one of each).
+
+**The render check**, `tests/integration/libassFaces.int.test.ts`, into
+`tests/output/libass-faces/` (its `README.txt`): (1) one `.ass` with a
+Style line for every family whose file is here, burned at `-loglevel
+verbose`; libass's first `fontselect` line for each must agree with the
+rule and the table (the builder, on the Mac: 83 families, 14 not found,
+all 83 agreeing; on CI the two Noto faces only, and a libass that logs no
+`fontselect` line is recorded, not judged). (2) The Clean preset, one
+look, on a dark grey 540×960 shot, 4 s at 30 fps, nine made-up words:
+`captionRoute` must answer canvas with `face`, `captionsNeedBaking` true;
+the export takes the path the route picks (the bake, its painting stood
+in as in `captionLooks.int`, through `captionOverlay`, no `ass` or
+`subtitles` filter in the plan), and the frames in the middle of the lines
+must be lit only inside the caption's block, from within 2 rows of its
+top. (3) The control: Pop (Anton) stays on libass, burned from main's
+`prepareCaptions`, its rows lit. The rows the agents read on the Mac: the
+canvas block 753-818 (the builder: 65 rows lit, 753-817); Clean on
+libass, Helvetica, lit 782-816, which the fixer's mutation (the route's
+`|| face` and the routing asserts both taken out) failed as "expected 782
+to be less than or equal to 755"; Pop on libass 37 rows, 710-746.
+
+**Cost and size** (the second critic, a scratch copy of the int test,
+since deleted). A 60 s Clean one-look track at 1080×1920 on a flat grey
+source: the canvas route's ffmpeg pass (the concat of pictures and the
+overlay) 24.2 s against 5.9 s burned by libass, plus 2.6 s to write the
+bake's 180 pictures with the painting stood in (Chromium's own painting
+not measured); Pop the same, 23.5 s against 5.8 s; so about 4× the ffmpeg
+time on light footage, less on real footage. File sizes are not
+comparable (the stood-in painting is a solid block: 224 KB against 556
+KB). At 540×960 libass's Helvetica drew Clean's "go up on" across 35 rows
+(782-816) at ASS size 55; the canvas draws Montserrat ExtraBold at the
+painter's 55 px, a 38-row span by ffmpeg's `drawtext`: about 9 % taller
+and about 13 px higher than the old export, matching the preview. Teko on
+a Pop track: Helvetica 48 rows on libass, Teko about 47 on the canvas. A
+family libass finds keeps its own gap between preview and export (Anton
+37 rows on libass against 65 at the painter's size, §60's 0.57×): not
+this change.
+
+**Not measured.** The 2018 Windows libass's rule: no CI runner holds the
+library; on the Surface, `tests/integration/libassFaces.int.test.ts` with
+the library copied into `assets/fonts`, watching Futura, Copperplate and
+Impact Label SWL Reversed. An installed build: libass's folder is
+`resources/assets/fonts` (`src/main/fontsDir.ts`), where a CI-built
+installer has only the two Noto faces, so there the families libass finds
+in development (Pop's Anton, Bold centre's Bebas Neue, Paytone One) may
+burn in a fallback face too (`docs/PACKAGING.md`, 2026-12-03, later). An
+export looked at by eye; the cost on real footage.

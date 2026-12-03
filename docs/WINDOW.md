@@ -216,6 +216,44 @@ bar as not looked at on screen; none was. CI at `330d5f0`: run 46782960830,
 `macos-15` job 143125586154 success, `windows-latest` job 143125586611
 success.)
 
+(2026-12-03, later, **the update bar**, `b4837c3`, `efc181b`; `docs/BETA.md`
+R11's third note, the session's design and its agents'. A second bar in the
+window's top area, `src/renderer/src/components/UpdateBar.tsx`
+(`data-update-bar`), mounted once by `App.tsx` right under the recovery
+bar and above the header, as `<UpdateBar fullScreen={fullScreen} />`: it
+takes the same full-screen state the recovery bar reads (a test holds App
+to that one mount). Its look is the recovery bar's (the accent tint, the
+border under it, 12 px words), with `Download` and `Later`; its left
+padding is the larger of 16 px and `windowButtonsRoom(navigator.platform,
+fullScreen)`, the recovery bar's rule: 84 (`WINDOW_BUTTONS_ROOM`) on a Mac
+outside full screen, 0 in full screen and on Windows. `windowButtons.ts`
+gained `WINDOW_BUTTONS_END` 72 and `WINDOW_BUTTONS_BOTTOM` 32 and
+`windowButtonsBox(platform, fullScreen)`, the buttons' corner (0, 0 to
+72, 32) where the room applies and none elsewhere, for the overlap
+check; its comment says those two figures were read off the window by
+eye, not measured. The recovery offer moved from `App.tsx`'s state into
+the store (`recoveryOffer`), so the census can stand both bars up; the
+recovery bar's words take the app's name from `APP_NAME`. Draws nothing
+while there is no offer, which in a development app is always. Read on
+the harness page only (§6, last part); not seen in the app, under the real
+buttons or in full screen.)
+
+(2026-12-03, later, **the Report card**, `c8453ab`, `e7f473b`; `docs/BETA.md`
+R11's second note. A modal of its own beside the shortcuts sheet: Help ›
+Report a Problem… sends `report`, and `App.tsx`'s menu router opens
+`ReportProblem` as it opens `Shortcuts`. A backdrop over the whole window
+(`fixed inset-0`, `z-[60]`, `p-6`) holding the card (`role="dialog"`,
+`data-report-card`): `max-w-xl` wide and `max-h-full` high, so at the
+smallest window, 1100×680, it is at most 632 px tall inside the backdrop's
+padding. The card is `overflow-hidden` and never scrolls as a whole: its
+log box (`max-h-48`, 192 px at most, and `min-h-0`, as is the part that
+holds it) is the one part that gives up height, every other part is
+`shrink-0`, so the Cancel, Copy and Send row stays on screen with the cut
+note, a failure line and "Copied." all showing; a part that still did not
+fit would read as cut off in the overlap check, not as scrolled. Its
+Escape is marked handled (`tests/fullScreen.test.ts` lists it), so it
+closes the card and not full screen. Read on the harness page only.)
+
 ### 3.2 Sidecar (Shelf) home
 
 | control | today | new home | how | note |
@@ -683,6 +721,18 @@ the endpoint and your key in the Director settings". Read on the harness page
 only; how the three lines wrap at the smallest window was not measured (see
 the harness readings at the end of §6).)
 
+(2026-12-03, later, **the Updates row**, `b4837c3`, `efc181b`, `075df5c`;
+`docs/BETA.md` R11's third note. `UpdatesSection` in `SettingsPanel.tsx`,
+after the AI helper's row and before the two "coming soon" rows: the
+heading `Updates` with `Version <v>` at its right, a `role="switch"` row
+`Tell me when a new version is out` (on by default), `Check now` in the
+Key row's small style, dead while a check runs, and its line beside it
+(`You have the newest version.`, or `Forge <v> is out.` with `Download`
+drawn only for the release's own page, the version's line wrapping by
+word inside the 320 px card) or the failure's sentence under it. The card
+now carries `data-settings-card`, and the overlap check reads it for the
+first time, as a card, in two states (§6, last part).)
+
 ### 3.10 Beat sync / Cut to words tile
 
 | control | today | new home | how | note |
@@ -836,6 +886,18 @@ on with Smart 2 or Smart 3. A track with looks takes the canvas bake, so
 the drawn-captions notice shows for it. "My look" carries the looks in
 turn. The census gained 8 rows for it; overlap states `output-looks`,
 `output-looks-longest`, `output-captions-off`, `output-looks-off`.)
+
+(2026-12-03, later, **the drawn-captions note's face sentence**, `259e62b`;
+`docs/CLIPS.md` §16.131, `docs/EFFECTS.md` §66. A one-look track in a face
+the libass export cannot find by its name (`captionRoute`'s new `face`,
+the 14 families of `src/shared/captions/libassFaces.ts`, the Clean
+preset's Montserrat among them) is drawn by the canvas bake, so the
+drawn-captions note shows for it and ends with `CAPTIONS_DRAWN_FACE`,
+"Burned in, these captions would come out in another font." (a constant
+in `OutputStrip.tsx`, under its own comment since `075df5c`); not for a
+Hindi or Telugu track, whose sentence says why it is drawn. One census
+row (`captions-drawn-face`, the Clean preset) and the overlap state
+`output-captions-face`.)
 
 ### 3.17 Export strip
 
@@ -2220,6 +2282,51 @@ the session tried to hold that state open for a picture and could not. On
 that page the media address is a stand-in, so B6's real answers cannot be
 read there (`docs/SECURITY.md` §7 has the session's probe in Electron). Not
 read: the development app, the Surface.
+
+**2026-12-03, later (the log file, Report a Problem, the update notice
+and the caption faces, `cae2057..075df5c`; `docs/BETA.md` R11's notes):
+the harness checks.** **The census** (`src/renderer/src/harness/census.ts`)
+gains the overlay home `report` and the recipes `report-open`,
+`report-filled`, `report-failed`, `report-sent`, `report-copied`,
+`report-email-refused`, `report-tallest`, `update-offered`,
+`update-and-recovery-offered`, `settings-updates-newest`,
+`settings-updates-newer`, `settings-updates-failed` and
+`captions-drawn-face`, and now builds `recovery-offered` for real (the
+recovery bar, skipped before); `tests/fixtures/ui-census.json` went
+from 1287 rows to 1326 (21 on the Report card, 9 for the bars, 8 for the
+Updates row, 1 for the face sentence); `Reading the log…` and `Sending…`
+are rows the page skips (`harnessOnly: false`: they last a moment) and the
+recovery bar's three rows are checked now, so the skipped rows went from
+13 to 12. **The overlap
+check** (`overlapCheck.ts`) reads 119 states (110 before), nine new:
+`report-card`, `report-card-log`, `report-card-failed`,
+`report-card-tallest` (200 long lines cut, the longest message and email,
+a failed Send, then Copy), `update-bar`, `update-and-recovery-bars`,
+`settings-updates-newer`, `settings-updates-failed` and
+`output-captions-face`. A state may name a `card` (the Report card, the
+Settings card), which is then the one region read, its insides read
+though it sits in a fixed layer; a state may name `bars`, each of which
+must be on screen, and the Mac's window-button corner
+(`windowButtonsBox`, 72×32 by eye) then counts as an overlap with
+anything with words or a control drawn in it, only where the page says it
+is a Mac's. The window's header region is now the header with the bars
+above it, for every state, so the 110 older states were read again under
+it. **The session's readings** (the harness page in the Browser pane, the
+development Mac, at `075df5c`, 2026-12-03, evening): the census 1314
+checked, 12 skipped, missing [] (1274 and 13 at `9d51c68`); "119 states
+read at WxH, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways" at
+1100×680, 1440×900 and 1920×1080, each on a fresh page;
+`__forgeBestClipsCheck()` ok; `__forgeTileFileCheck()` ok, 77 checked;
+`__forgeLookCheck()` ok; `__forgeCaptionLooksCheck()` ok;
+`__forgeFoldoutCheck()` ok. Looked at by the session at 1100×680, kept on
+screen: `report-card-tallest` (a long message, a long email, the cut note,
+the failure line, `Copied.`, and Cancel, Copy and Send all uncut inside
+the card), `update-and-recovery-bars` (the two bars one under the other,
+each clear of the title row) and `settings-updates-newer` (`Updates`,
+`Version 1.0.0`, the switch, Check now, `Forge 0.1.0-beta.2 is out.`,
+Download); the pictures were not yet sent to you. No state has a
+64-character version, and the 72×32 corner is not measured. Not read: the
+development app, the Surface.
 
 ---
 

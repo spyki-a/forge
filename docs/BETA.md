@@ -1330,7 +1330,7 @@ app's own hints send people to Ollama (`src/main/director.ts:182`) and Auto
 prefers it, yet Ollama has never been run against a real model here: run it
 once and record it in `EVAL.md`, or point the hints at LM Studio.
 
-### R11 — A log file · a day
+### R11 — A log file · a day — DONE 2026-12-03 on the build side
 
 Nothing is written to disk today. `electron-log` or a small writer under
 `userData/logs/`: the main process's errors, each IPC failure, the
@@ -1344,6 +1344,385 @@ requirements for all three are `docs/SECURITY.md` §11 (no key, header,
 request body, model answer, transcript or title in the log; addresses as
 host only, home as `~`), and day one's note after R3 adds two: forward
 the page's console, and take folders and key shapes out of every line.)*
+
+**Built 2026-12-03** (`cae2057`, `fcbf50c`; `075df5c`), **pushed
+2026-12-03** with `e866905`; the session's design and its agents', within
+this entry and `docs/SECURITY.md` §11's requirements; you have tried none
+of it. The pure half is `src/shared/logText.ts`, the writer
+`src/main/log.ts` (no Electron import).
+- **The file**: `userData/logs/main.log` (`LOG_FOLDER` `'logs'`;
+  `LOG_FILES` `main.log`, `main.1.log`, `main.2.log`, newest first, three
+  at most). Before a write that would take a file with something in it
+  past `LOG_ROTATE_BYTES` (1024 × 1024), `main.1.log` becomes `main.2.log`
+  (the old one goes), then `main.log` becomes `main.1.log`
+  (`rotationSteps`); the size is read again first, so a second copy of the
+  app that turned the files over already does not turn them twice.
+  `writeLog(level, source, message)` only queues; `flushLog` writes the
+  queue with one synchronous append on the next turn (`setImmediate`),
+  never throws, and drops a batch it cannot write, silently. At most
+  `LOG_MAX_PENDING` = 5000 lines wait; past it the oldest go and the next
+  write opens with `warn app <N> log lines were dropped (too many at
+  once)`. Nothing is written before `initLog`.
+- **A line** (`formatLine`): `<ISO time> <level> <source> <message>`,
+  level `error`, `warn` or `info`, source `app`, `page`, `helper`,
+  `export`, `model` or `ipc` (`model` is not used yet); line breaks become
+  ` | `.
+- **The sources**, first thing in `src/main/index.ts` at module level:
+  `initLog({ dir: join(app.getPath('userData'), LOG_FOLDER), home:
+  homedir(), secrets: savedKeys })`; `captureConsole(console)`, so every
+  `console.error` and `console.warn` of main is a line and still reaches
+  the terminal with the same arguments; `logIpcFailures(ipcMain)` before
+  `registerIpc`, which wraps `ipcMain.handle` once, so a handler's throw
+  or rejection writes `<channel> failed: <message>` under `ipc` and goes to
+  the page exactly as before (the same value, a sync throw still sync): 88
+  handle sites at `075df5c` (comments left out), all in `src/main/ipc.ts`
+  inside `registerIpc` (81 at `cae2057`; the test asks at least 81); the
+  `ipcMain.on` listeners are not wrapped (a throw there is the monitor's,
+  below). Two process events that only listen, `uncaughtExceptionMonitor`
+  and `warning` named `UnhandledPromiseRejectionWarning` (`fatalMessage`,
+  with the stack), so Electron's own dialog and Node's crash are
+  unchanged. The start line (`startMessage`): `<name> <version> started
+  (development|packaged); <platform> <system version>, <arch>; Electron
+  <v>, Chrome <v>`. The editor window's `console-message`, its `error` and
+  `warning` levels only (`pageConsoleLine`; `caughtError`'s raw text
+  arrives this way; the hidden graphics window's console is not written).
+  A job's end (`queue.ts` `logJobEnd`, `jobEntries`): `<preset> job done
+  in X s`, or `<preset> job failed after X s; ffmpeg's last N lines follow`
+  and then each of ffmpeg's last stderr lines as `ffmpeg: <line>`, at most
+  `FFMPEG_LOG_TAIL_LINES` = 40, carried on the failure's Error as the
+  non-enumerable `stderrTail` (`src/main/ffmpeg/run.ts`; its message is the
+  12 lines it always was); a cancel writes nothing. A reframe job rethrows
+  a new Error (`reframe/analyse.ts`), so its ffmpeg tail is lost. The AI
+  helper (`sidecar/service.ts`): started (the process id and `pack <n>` or
+  the source's kind, never a folder), ready, stopped (code or signal, `,
+  as asked`), kept stopping, and `stopping the AI helper`; its own stderr
+  (`console.log`) is not written. `flushLog()` stands right before each of
+  the three `dialog.showErrorBox` calls (the window gone, the preload, the
+  binaries), which block main, and on `will-quit`.
+- **Taken out of every line** (`redactText`, in this order): the exact
+  saved keys (`withoutSecrets`: trimmed, at least `SECRET_MIN_LENGTH` = 4
+  characters, as saved, percent-encoded or JSON-escaped, to `[key]`; asked
+  of `savedKeys()` in `src/main/store.ts`, the Director's hosted key and
+  the hosted voice's, at each write), FIRST, so a shape rule cannot take a
+  saved key's head and leave its tail; key-shaped runs (`withoutLogKeys`:
+  `errorText`'s shapes, then `Authorization: Basic …`, a bare `Basic
+  <base64>` holding a digit, `+`, `/` or `=`, an `(x-)api-key` field, and
+  `gsk_`, `ghp_`, `gho_`, `hf_`, `github_pat_` tokens); any account's folder
+  (`withoutUserFolders`: `/Users/<name>`, `/home/<name>`,
+  `<drive>:\Users\<name>`, `Documents and Settings\<name>`, in any case,
+  either slash, doubled, JSON's `\/`, percent-encoded, and the 8.3 short
+  form, to `~`); the person's own home in the same forms, whole folder
+  names only (`withoutHome`, for a home under no account folder); V8's
+  quote of the text a JSON parse refused (`withoutParseSnippet`, to `…`).
+  `cleanMessage` cuts at `LOG_LINE_MAX` = 2000 LAST, so a cut cannot leave
+  half a key. A batch whose saved keys cannot be read is dropped, not
+  written without them. Lines read back (`lastLogLines`) go through
+  `redactText` again, so a key saved after its line is out too, and
+  nothing is read back when the keys cannot be read.
+- **Kept on purpose**: media file names (`~/Movies/Bride 5.30pm.mp4`;
+  folders become `~`), the builder's decision, left to you. **Never
+  written**: a job's input or name; anything of a report (Report a
+  Problem, below). **Known to get through** (the agents' reports): a line
+  that quotes only part of a key keeps that part; the voice endpoint's
+  error body (`src/main/voice.ts:208`, its key taken out) and Ollama's
+  error sentence (`src/main/director.ts:401`) are thrown, so the wrapper
+  now writes them, and a local voice server's refusal could echo the
+  narration's words.
+- **Help › Show Logs** (`src/main/menu.ts` `showLogs`): `ensureLogFile()`,
+  which makes the file when there is none, then `shell.showItemInFolder`;
+  silent when the file cannot be made (a file named `logs` in userData, a
+  read-only folder), by the fixer's choice. Main's own: no channel, and
+  the preload holds nothing for it.
+- **Tests**: `tests/logText.test.ts` (the line's form and cut, each
+  redaction and its order, the account folders in every form named above,
+  a home under no account folder through `redactText`, the parse quote, the
+  rotation's arithmetic, the last lines, a job's lines);
+  `tests/logWriter.test.ts` (the real writer in temp folders: the queue,
+  rotation to three files, a write that fails, keys that cannot be read on
+  write and on read back, the drop line, a second copy's rotation, the
+  saved keys from main's own store and the home taken out of every line
+  written and read back, the console still reaching the terminal, the
+  page's two levels, the fatal lines); `tests/logIpc.test.ts` (the wrapper
+  on eight kinds of handler, the same value by identity; the wiring in
+  `index.ts`; every handle site counted inside `registerIpc`; `flushLog`
+  before each of the three dialogs; main's 16 `console.error` and
+  `console.warn` sites counted, each opening with the app's own words;
+  Show Logs not a channel; a job's end; who calls `writeLog`);
+  `tests/ffmpegLogTail.test.ts` (40 lines carried, the message still 12).
+  The builder's 24 mutations and the fixer's 14, each caught.
+
+**Report a Problem, built 2026-12-03** (`c8453ab`, `e7f473b`; `075df5c`),
+the decision of 2026-12-01, item (6), in the top block; pushed with
+`e866905`. The session's design and its agents'.
+- **What it is** (`src/shared/report.ts`, pure): `REPORT_ADDRESS`
+  `https://3dit.meme/api/report`, the page never chooses it;
+  `REPORT_TIMEOUT_MS` 15,000; `REPORT_MAX_BYTES` 64 × 1024;
+  `REPORT_MESSAGE_MAX` 4000; `REPORT_EMAIL_MAX` 200; `REPORT_LOG_LINES`
+  200. The body is `version`, `system`, `message`, `email`, `log` and no
+  other field. `readReportInput` reads the page's object as a stranger's:
+  the message trimmed and capped, the email trimmed and, when longer than
+  its cap, kept one character past it so the shape check refuses it (a
+  cut address would be someone else's), `includeLog` true only when exactly `true`, every
+  other field dropped. `isEmailShape`: one address, a name, an `@`, a host
+  with a dot, no space and no second `@`. `systemLabel` writes the system
+  in a person's words: `macOS 15.5, Apple silicon`, `Windows 11, x64` (a
+  `10.0.<build>` from build 22000 is Windows 11). `fitLog` keeps the
+  newest lines that fit in what `REPORT_MAX_BYTES` leaves once the other
+  fields are counted at their largest, `REPORT_WORDS_RESERVE` = 6 ×
+  (4000 + 200) bytes, and counts the oldest it left out, so the lines the
+  card shows are the lines sent whatever is typed after. `reportText` is
+  Copy's text, the same fields. `receiverSaidYes`: a 2xx whose answer is
+  `{"ok":true}`; a 404, a 405 or an HTML page is "could not be sent".
+- **Main's half** (`src/main/report.ts`): `reportPreview`, when the card
+  opens, forgets the last opening, reads the version, the system and
+  `lastLogLines(200)` (clean, above), fits them and keeps what the card
+  was shown; nothing is sent or fetched. `sendReport` refuses an empty
+  message (`REPORT_NEEDS_WORDS`) and an email that is not one address
+  (`REPORT_EMAIL_REFUSED`) before anything else, then builds the body from
+  the kept lines only: with no preview, Send and Copy are refused
+  (`REPORT_NOT_SENT`) and the log is never read fresh. One send at a time
+  (a second Send while one is out is refused, no request). The one request:
+  `method: 'POST'`, the one header `content-type: application/json`,
+  `redirect: 'error'`, `credentials: 'omit'`, `cache: 'no-store'`,
+  `signal: AbortSignal.timeout(15_000)`; no key, no cookie. `answerHead`
+  reads at most 4,096 bytes of the answer. A failure is one of three
+  sentences (`sendFailure`): a time-out `PLAIN_TOO_SLOW`, "It took too
+  long to answer. Try again."; no network `PLAIN_NO_NETWORK`, "The
+  internet could not be reached. Check the connection, then try again.";
+  anything else `REPORT_NOT_SENT`, "The report could not be sent. Press
+  Copy to keep it, and send it another way.". The three report sentences
+  are in `PLAIN_ERROR_SENTENCES`, and none names the email or the person's
+  words, so the wrapper's log line carries neither. Nothing of a report is
+  logged or written to disk. `copyReport` puts `reportText` on the
+  clipboard through Electron's `clipboard.writeText`.
+- **The channels** (`src/main/ipc.ts`, inside `registerIpc`):
+  `report:preview` (takes nothing), `report:send` and `report:copy` (the
+  page's object, read by `readReportInput`).
+- **The card** (`src/renderer/src/components/ReportProblem.tsx`): Help ›
+  `Report a Problem…` sends `report` to the page, which opens it as it
+  opens the shortcuts sheet. A dialog (`role="dialog"`, `aria-modal`); the
+  title `Report a problem`; `What happened?` (a box that takes the focus);
+  `Email, if you want a reply (optional)`; `This is what will be sent.
+  Nothing is sent until you press Send.`; `Version` and `System`; the
+  switch `Include the last lines of the log` (on; off takes the lines out
+  of the box and out of what is sent); the log box, or `Nothing in the
+  log yet.`; when cut, `The oldest <n> lines were left out to keep the
+  report small.`; `Cancel`, `Copy`, `Send`. `Reading the log…` until main
+  answers; Copy is dead until then, and Send until then, until words are
+  written and while a send is out (`Sending…`). A refused email is said on
+  the page before anything reaches main. After a success: `Sent. Thank
+  you.`, both boxes emptied, Cancel reads `Close`. A failure shows main's
+  sentence on its own line (through `caughtError`), and Copy stays; Copy
+  says `Copied.`. Escape closes it and is marked handled, so full screen
+  stays; the X and Cancel close it; a press on the backdrop does not. The
+  card never scrolls as a whole: the log box gives up height and every
+  other part keeps its own, so Cancel, Copy and Send stay on screen at the
+  smallest window.
+- **The receiver** (`cloud/report/functions/api/report.js`, one
+  Cloudflare Pages Function, plain JavaScript, no dependency), in order:
+  anything but POST 405; anything not sent as `application/json` 415 (a
+  web page can make its visitors' browsers send a plain-text form without
+  asking first, not a JSON one, which would be asked with OPTIONS and get
+  405); a body over 64 KB 413 (by `content-length`, and by reading no
+  further than that); the sender's counter for the hour, at most 20
+  (`MAX_PER_HOUR`), 429 past it, counting every POST under the size limit,
+  readable or not; not JSON, or no message, 400; anything going wrong
+  inside 500. It keeps only the app's five fields, each capped again
+  (`CAPS`: version 40, system 80, message 4000, email 200, a log line
+  2100, 200 lines, the newest kept), and an email that is not one address
+  (the app's own pattern, held identical by a test) as `''`; a report is
+  stored in the KV namespace bound as `REPORTS` under
+  `report:<ISO time>:<random UUID>` with `received`, for 180 days, and the
+  counter under `rate:<SHA-256 of address|day[|RATE_SALT]>:<hour>` for 2
+  hours, the address itself never stored. A log line is capped at 2100,
+  not 2000, because the app writes up to 2000 characters of message after
+  a prefix of up to 38 (`<ISO time> error helper `), and reading back can
+  lengthen a short saved key's `[key]` by a character (`075df5c`). The
+  answer is `{"ok":true}` or `{"ok":false}` with no detail; nothing reads
+  a report back over the web. `cloud/report/README.md` gives you the steps
+  for the site that serves 3dit.meme (a `REPORTS` block in its
+  `wrangler.toml`, the file beside `notify.js`, the optional `RATE_SALT`
+  secret, the deploy, a check), how to read the reports with `wrangler kv`,
+  what the counter's hash does and does not hide, the KV write limit (not
+  checked), and the privacy page. **It is not deployed**: nothing is sent
+  anywhere it can be received today, and every Send fails with
+  `REPORT_NOT_SENT`. `cloud/` is not in the installer.
+- **Tests**: `tests/report.test.ts` (the input, the email's shape, the
+  system label, `fitLog`, the body and Copy's text, the receiver's yes, the
+  fixed address); `tests/reportMain.test.ts` (opening fetches nothing;
+  Send's one request and its exact options; no preview, no Send and no
+  Copy, and no older opening reused; one send at a time; nothing of the
+  report in the log); `tests/reportIpc.test.ts` (the three channels
+  through the real `registerIpc`, a raw key and home written into
+  `main.log` coming back clean, the preload's three calls);
+  `tests/reportMenu.test.ts` (Help's items); `tests/reportReceiver.test.ts`
+  (every rule above against a stand-in KV, and the app's own report at its
+  limits stored field for field); `tests/renderer/reportCard.test.tsx`
+  (the faces, Send dead without a preview, the layout's classes);
+  `tests/fullScreen.test.ts` (its Escape). The builder's 32 mutations and
+  the fixer's 16, each caught; the one-send-at-a-time mutation only by
+  the test's 120 s time-out.
+
+**The update notice, built 2026-12-03** (`b4837c3`, `efc181b`; `075df5c`),
+the decision of 2026-12-01, item (7), in the top block; stopped mid-build
+by your hold that afternoon and finished on your "lets continue now";
+pushed with `e866905`. The session's design and its agents'.
+- **What it is** (`src/shared/update.ts`, pure): `RELEASES_ADDRESS`
+  `https://api.github.com/repos/spyki-a/forge/releases?per_page=20`;
+  `RELEASE_PAGE_PREFIX` `https://github.com/spyki-a/forge/releases/`;
+  `UPDATE_USER_AGENT` `'3dit'`; `UPDATE_TIMEOUT_MS` 10,000;
+  `UPDATE_LAUNCH_DELAY_MS` 15,000; `UPDATE_ANSWER_MAX_BYTES` 2 MB;
+  `VERSION_MAX` 64. `parseVersion`: three numbers with no leading zero,
+  then an optional `-` and dot-separated parts, no `+build`, at most 64
+  characters, else nothing. `compareVersions`: the numbers first; then a
+  release above any pre-release of the same numbers; then the pre-release's
+  parts in turn, a number as a number, a number below a word, more parts
+  above fewer (its tests: `0.1.0-beta.10` over `0.1.0-beta.9`; `0.1.0`
+  over `0.1.0-beta.99`); an unreadable version of the app's own means no
+  notice. `tagVersion`: `v` and a version. `safeReleasePage`: the address
+  as the browser would parse it must be exactly what was written and be
+  `RELEASE_PAGE_PREFIX` + `tag/` + a tag, so never a file under the
+  releases. `newestRelease` reads only `draft` (must be `false`),
+  `tag_name` and `html_url` of the first 100 entries, never an asset's
+  address; pre-releases count; the page is kept only when it is that
+  release's own tag page. `noticeFor`: newer than the app and newer than
+  the version put off with Later.
+- **Main's half** (`src/main/update.ts`): `checkForUpdate` makes no request
+  when the app's own version cannot be read, else one: `method: 'GET'`,
+  headers `accept: application/vnd.github+json` and `user-agent: 3dit`
+  only, `redirect: 'error'`, `credentials: 'omit'`, `cache: 'no-store'`,
+  `AbortSignal.timeout(10_000)`, which also cuts a body that never ends;
+  only status 200; `answerText` reads at most 2 MB and refuses past it. A
+  failure is `PLAIN_TOO_SLOW`, `PLAIN_NO_NETWORK` or `UPDATE_NOT_CHECKED`,
+  "Could not check for a new version. Try again later." (a 403 for
+  GitHub's unauthenticated limit, a 404, an answer that is not a list).
+  `scheduleLaunchCheck` (from `ready-to-show`): a packaged app only, once
+  per run, 15 s later, the switch read when it runs; a failure is one
+  `warn app` line, `the update check failed: <sentence>`, and nothing on
+  screen; a newer version goes to the window (`update:available`). The
+  bar's Later puts off only what the launch check offered (Check now's
+  result is no offer; the row has no Later). Nothing in any path downloads
+  or installs anything: Download opens the release's page in the browser.
+- **The settings** (`src/main/store.ts`): `updates: { notice: true, later:
+  '' }` by default; a `notice` that is not a boolean, or a file written
+  before the field existed, reads as on; a `later` that is not a version
+  reads as `''`; `updates` is main's key, which the window's settings
+  channel refuses. **The channels**: `update:state` (nothing), `update:notice`
+  (a boolean, anything else refused), `update:check` (nothing),
+  `update:later` (nothing; main saves the version it offered); main sends
+  `update:available`.
+- **The bar** (`src/renderer/src/components/UpdateBar.tsx`): `<name>
+  <version> is out.` (`APP_NAME`, `src/shared/appName.ts`, `'Forge'`, held
+  equal to `electron-builder.yml`'s `productName` by
+  `tests/appName.test.ts`, and used by the recovery bar too), `Download`
+  (drawn only for `safeReleasePage`'s page, checked again at the press,
+  opened through `window.open`, which main's window guard hands the
+  browser for an https address) and `Later` (the bar goes). Under the
+  recovery bar, above the header, with the recovery bar's room for the
+  Mac's window buttons. **The Settings row**: `Updates`, `Version <v>`,
+  the switch `Tell me when a new version is out`, `Check now` (dead while
+  a check runs), and its line: `You have the newest version.`, or `<name>
+  <version> is out.` with `Download` (only for the release's own page,
+  `075df5c`), or the failure's sentence. The fallback bridge answers the
+  row's presses with `BRIDGE_DID_NOT_LOAD`.
+- **Tests**: `tests/update.test.ts` (newer, the caps, the newest release,
+  the Download address, Later); `tests/updateMain.test.ts` (the request's
+  exact form, the time limit and a body that never ends, the caps and
+  statuses, the launch check); `tests/updateIpc.test.ts` (the channels
+  through the real `registerIpc`, an older settings file reading as on,
+  Later after Check now saving nothing, the preload and `index.ts`);
+  `tests/appName.test.ts`; `tests/renderer/updateNotice.test.ts` (the bar
+  and the row); `tests/renderer/updateStore.test.ts`;
+  `tests/windowButtons.test.ts` (the bar's room and App's one mount);
+  `tests/renderer/fallbackBridge.test.ts`. The builder's 27 mutations and
+  the fixer's 12, each caught.
+
+**What the session read, for the three** (2026-12-03, evening, at
+`075df5c`, the development Mac): `npm run typecheck` exit 0; the full suite
+exit 0, Test Files 475 passed | 6 skipped (481), Tests 7737 passed | 67
+skipped (7804), the four pieces' tests among them (457 | 6 files and
+7486 | 67 tests at `17d677c`); `npm run build` exit 0. On the
+**harness page** in the Browser pane (not the app): `__forgeCensus()`
+1314 checked, 12 skipped, missing []; `__forgeOverlapCheck()` 119 states,
+0 of each fault, at 1100×680, 1440×900 and 1920×1080 (the new states:
+`docs/WINDOW.md` §6, last part); the five other checks unchanged. Looked
+at on that page at 1100×680: `report-card-tallest` (a long message and
+email, the cut note, the failure line, `Copied.`, and Cancel, Copy and
+Send uncut inside the card), `update-and-recovery-bars` (the two bars one
+under the other, each clear of the title row), `settings-updates-newer`.
+**A probe in real Electron** (the session's, on the Mac, from your
+Terminal panel: `src/main/log.ts`, `report.ts` and `update.ts` and their
+shared modules bundled as they stood at `075df5c`, a hidden window and
+channels of its own, a temp userData, a made-up key and names; Electron
+44.12.1, Chrome 152.0.7977.169; not the app, not Windows, not a packaged
+build): the writer made `userData/logs/main.log` with its start line; a
+channel registered after `logIpcFailures` that throws, and one that
+rejects, gave the page Electron's usual rejection text unchanged, and the
+file `error ipc probe:throws failed: could not open ~/Movies/Bride
+5.30pm.mp4 (asked with [key]`, the closing bracket taken with the key; each
+failed channel wrote two lines, the wrapper's and Electron's own `error app
+Error occurred in handler for '<channel>': …` with its stack (paths as
+`~/…`), so a failure costs two of a report's 200 lines; the page's
+`console.error` and `console.warn` were written, its `console.log` not,
+the event's `level` reading `'error'`, `'warning'` and `'info'`; main's
+`console.error` of an Error and an object holding the key was written as
+`error app [forge] job 1 failed: Error: ffmpeg could not read ~/Movies/clip
+one.mov | at ~/... { key: '[key]' }`; in the whole file the made-up key,
+the account name and the home folder 0 times, the media file names kept;
+`reportPreview` gave the version, `macOS 26.5.2, Apple silicon` and the
+lines, Copy's text held them, and the two made no request. The report
+was never sent. The update check, for real, twice (as this app's version
+and as `0.0.1`): `GET
+https://api.github.com/repos/spyki-a/forge/releases?per_page=20` with
+`accept` and `user-agent: 3dit` and nothing else of the app or the
+person, `redirect: 'error'`, `credentials: 'omit'`; GitHub answered 200
+with an EMPTY list, so both answered `{ kind: 'newest' }`: the project has
+no release on GitHub at all (a `v*` tag builds installers as CI artifacts
+only). So no notice can show until R7 sets the version below the next
+release (the app is `1.0.0`, newer than any `0.x`) and R9 publishes a
+GitHub release (a pre-release counts, a draft does not) tagged `v` + its
+version; and the repository must not be renamed without changing the two
+addresses, since a redirect is refused. **Not run**: the development
+app, Show Logs opening Finder, the card in the real window, Send to the
+real address, Check now in the real Settings, Windows (beyond CI), a
+packaged build. **CI** at `e866905` (this build with the earlier record's
+docs and `CLAUDE.md`): run 47229198081, **green on both runners**, read by
+the session that evening (`macos-15` job 144691471189, `windows-latest`
+job 144691471669; the installer job skipped, as on every push that is not
+a `v*` tag; the annotations cannot tell a skipped test from a passed one).
+
+**Left open, for the three**, yours (`docs/CHECKLIST.md` asks four of
+them; nothing of it is answered): deploying the receiver (it would add
+to the 3dit.meme Pages site the file beside `notify.js`, a `REPORTS` KV
+namespace bound in its `wrangler.toml`, the optional `RATE_SALT` secret
+and a redeploy; two KV writes a Send, the free plan's daily write limit
+not checked; the privacy page may need a line); media file names in the
+log and so in a report, and whether the card says so; where "send it
+another way" points; keeping both `Report a Problem…` and `Report an
+Issue`. For R7 and R9: the version and the name (`APP_NAME` is `'Forge'`)
+and a published release, above. Left by the whole review, not built:
+`report:send` can send the same previewed report again in a loop (main's
+one-at-a-time rule and the receiver's 20 an hour bound it) and
+`update:check` has no bound in main, both only if the page's own code
+misbehaves; the one-send test fails only by its 120 s time-out; the
+receiver's version cap (40) is below `VERSION_MAX` (64); the two error
+bodies above. Declined by the fixers: keeping a typed message across a
+close; one Escape closing only the topmost sheet (Settings' and the
+card's close together); a focus trap in the card; a hold in the harness to
+count `Sending…` and `Reading the log…`; a Show Logs fallback; an overlap
+state for `You have the newest version.` and for a 64-character version.
+Also open: each failed channel writes two lines (left, the second holds
+the stack); `withoutUserFolders` may take a few words after a bare
+`/Users/<name>` (up to 64 characters, chosen over a surname in the file);
+the AI helper's stderr is terminal-only; the KV counter is read then
+written, so a burst can pass 20; whether Pages takes the receiver's inner
+functions, and the README's `wrangler` flags, unchecked; GitHub's 60
+requests an hour without a key make a 403 read as "Could not check";
+`WINDOW_BUTTONS_END`/`BOTTOM` (72×32) set by eye; `e7f473b`'s README named
+your local site folder, which `075df5c` removed from the file and the
+pushed history keeps (no account and no secret in it; left as it is).
+`docs/SECURITY.md` §15 has the requests, the files and the channels in
+one place.
 
 ### R12 — Clean-machine smoke test, both platforms · two days plus what it finds
 
@@ -1456,7 +1835,17 @@ Things testers will notice but can follow the first installer:
   reaches the pack's fonts as well (a merged folder, or the scanned root's
   `fonts/` beside the app's), with a render check on a machine with a pack
   installed; the beta's installs all have a pack, so it is this list's.
+  *(2026-12-03, later: met again by the caption faces' builder and both
+  critics, `259e62b`, and confirmed by the session reading
+  `src/main/fontsDir.ts`: in an installed build libass's folder is
+  `resources/assets/fonts`, where a CI-built installer ships only the two
+  Noto faces, so the library faces libass finds in development (Pop's
+  Anton, Bold centre's Bebas Neue, Paytone One) may burn in a fallback
+  face there. Not built; the two ways are `docs/PACKAGING.md`'s note of
+  that day; it needs a reading on an installed build.)*
 - Single-instance lock; a "new version" check against the release page.
+  *(2026-12-03, later: the version check is built as the update notice,
+  R11's third note; the single-instance lock is not.)*
 - Keep or drop the meme packs from the manifest.
 - **Cmd+C with nothing selected copies nothing, anywhere in the window.**
   Seen 2026-10-22 in the development app on the Mac (`CLIPS.md` §6.15's

@@ -131,6 +131,13 @@ The pack is about 0.7 GB on disk (pack 2: 166 MB to download on the Mac,
 - **On the Mac there is no uninstaller**: the guide says Settings → AI helper
   → Remove before dragging the app to the bin.
 
+2026-12-03, later: **the app's log** is also under userData:
+`userData/logs/main.log`, with `main.1.log` and `main.2.log` beside it,
+about 1 MB each, three at most (`src/main/log.ts`; `docs/BETA.md` R11).
+Every run writes it, development or packaged; Help › Show Logs shows it.
+The Windows uninstaller's macro removes only `\python`, so the logs stay,
+with the settings and the models.
+
 ### The asset library is NOT in a CI-built installer
 
 `assets/` is gitignored — `docs/ASSETS.md` §"Open decision" explains why, and
@@ -160,6 +167,18 @@ only the two Noto faces and no other fonts, SFX, transitions, titles or props
 build, because an installer without the asset pack is still worth having:
 everything except the Library works, and `scanAssets` was written to degrade
 to an empty catalog rather than to fail.
+
+2026-12-03, later, **a finding, not built** (the caption faces' builder and
+both critics, confirmed by the session reading `src/main/fontsDir.ts`):
+libass's fonts folder in an installed build is `resources/assets/fonts`,
+whatever pack is installed, and a CI-built installer carries only the two
+Noto faces there, while the catalogue, the preview and the canvas bake read
+the pack under `userData` once one is installed. So on a beta machine the
+library faces libass finds in development (Pop's Anton, Bold centre's Bebas
+Neue, Paytone One) may burn into an export in a fallback face (`docs/EFFECTS.md`
+§66). Two ways: send a family to the canvas route whenever its file is not
+in `fontsDir()`, or hand libass the pack's fonts folder as well. It needs a
+reading on an installed build.
 
 **The three options are in `docs/ASSETS.md`, which already prefers shipping the
 assets as a separate first-run download** — the same shape as the models and as
@@ -196,6 +215,21 @@ yt-dlp. Until that is built, a CI installer has no library.
    from a red commit is a thing someone will install.
 2. Open the run on GitHub → Artifacts → `forge-windows-latest`.
 3. Unzip, run the `.exe`.
+
+2026-12-03, later: a `v*` tag or the manual run makes CI artifacts and
+nothing else; **no GitHub release**. The update notice (`docs/BETA.md`
+R11's third note) reads GitHub's **release list**, and the session's probe
+that evening read it empty (`GET
+https://api.github.com/repos/spyki-a/forge/releases?per_page=20`, 200, an
+empty list). So a beta that should announce the next one needs a
+published release whose tag is `v` + the version in `package.json`
+(`v0.1.0-beta.2`, say): a pre-release counts, a draft does not, and its
+own page must be `https://github.com/spyki-a/forge/releases/tag/<tag>`,
+GitHub's usual address. The app's version must be below the release's
+(it is `1.0.0` today, above any `0.x`: R7). And the repository must not be
+renamed or moved without changing `RELEASES_ADDRESS` and
+`RELEASE_PAGE_PREFIX` in `src/shared/update.ts`: the check refuses a
+redirect, so a renamed repository reads as "Could not check".
 
 **On the Surface itself**, if you want one without waiting — but read
 `CLAUDE.md`'s "A fresh Windows checkout" first, because `npm ci` there exits 0,

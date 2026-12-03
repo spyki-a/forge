@@ -113,6 +113,12 @@ the same rule `docs/SIDECAR.md` already states:
 
 The caption pass failing should cost captions, not the ad.
 
+(2026-12-03, later: a failed ask is now also a line of the app's log,
+`userData/logs/main.log`, through main's channel wrapper or the page's
+caught error, Ollama's error sentence (`src/main/director.ts:401`)
+included; the log takes a model's answer quoted by a parse error out.
+`docs/BETA.md` R11.)
+
 ---
 
 ## The user places the assets
