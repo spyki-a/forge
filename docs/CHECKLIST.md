@@ -66,7 +66,7 @@ a model loaded. On the Surface, do the steps that do not need the helper.
 
 | # | Do | You should see |
 |---|---|---|
-| 20 | Help › Show Logs. | Finder or Explorer opens with `main.log` selected. Its first line names the version, the system and Electron. |
+| 20 | Help › Show Logs. | Finder or Explorer opens with `main.log` selected. Its newest line that says "started" names the version, the system and Electron. |
 | 21 | File › Open…, and choose a file that is not a project. Then Help › Show Logs again and open the file. Search it for your account name. | A line that starts with the time and "error ipc project:". Your account name is nowhere: folders read `~`. |
 | 22 | Help › Report a Problem…. Read the card. Switch "Include the last lines of the log" off and on. | The version, the system and the log's last lines, exactly as they would be sent. The lines go and come back with the switch. Nothing is sent by opening the card. |
 | 23 | Type a line, press Copy, and paste into a text editor. | The same report as text. |
