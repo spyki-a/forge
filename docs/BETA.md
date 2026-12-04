@@ -283,8 +283,9 @@
 > template's 2.5 added to 21.5 and 27.5). **Still before the beta and not
 > done**: the Clean preset's Montserrat, drawn as Helvetica on the
 > libass export (the user, 2026-11-30: "the font of helvetica is also fine
-> for now"; `CLIPS.md` §16.131); lane 4's macOS CI reading (2026-12-03:
-> green at `330d5f0`, below). **Next**: R1,
+> for now"; `CLIPS.md` §16.131; 2026-12-03, later: built on the build
+> side, the canvas route, the block of that date below); lane 4's macOS
+> CI reading (2026-12-03: green at `330d5f0`, below). **Next**: R1,
 > on the user's word (2026-12-03: R1 to R3's rules built 2026-12-01, below);
 > beside it the user's own readings (Smart 2 / Smart 3
 > by eye in Telugu and Hindi, lane 4's tries, the open `CLIPS.md` §16
@@ -322,13 +323,17 @@
 > system and the last log lines, shown before sending and sent on their
 > press; the reports land on the user's own Cloudflare account ("the feed
 > back reports to land on cloud flare"); the session asks before deploying
-> anything there. About 1 day beside R11's 1.
+> anything there. About 1 day beside R11's 1. (2026-12-03, later: both
+> built on the build side, the receiver written and tested and not
+> deployed; R11's notes and the block of that date below.)
 > (7) **Updates**: for the beta, a notice on both platforms that a newer
 > version is out, with a Download button (R14's version check, moved
 > before the beta; about half a day). No silent self-update: on macOS it
 > depends on Apple's signing, which the user chose not to pay for
 > (2026-09-27), and on Windows the updater checks the installer's
-> signature; neither case was test-built.
+> signature; neither case was test-built. (2026-12-03, later: the notice
+> is built on the build side, R11's third note; it cannot show until R7
+> and R9, the block of that date below.)
 > (8) **R6's pack**: the user will hand-pick the stickers and cut them to
 > "some 2, 3 hundred"; R6 waits for their pick.
 > (9) **A security review before the beta**, the user's ask (they named a
@@ -352,7 +357,9 @@
 > to Friday 25 December, 3 to 5 to spare before what R12 finds. The order
 > the session proposed: R1 to R3; the security fixes with the two updates
 > and the font; the log file, the report and the update notice; the setup
-> screen; R6 to R9; R10; R12.
+> screen; R6 to R9; R10; R12. (2026-12-03, later: everything of this
+> order up to the setup screen is built on the build side; the block of
+> that date below.)
 >
 > **2026-12-01, evening, and 2026-12-02: day one built and pushed.** **The
 > window's buttons**: with a picture of the recovery bar lying under the
@@ -504,9 +511,11 @@
 > notice (the session asks before deploying anything to the user's
 > Cloudflare; the review's requirements for each are `SECURITY.md` §11);
 > the first-run setup screen; R6 (it waits for the user's sticker pick) to
-> R9; R10; R12. The deadline is unchanged, 25 December 2026; a feature
-> freeze about 10 December is the session's suggestion, not confirmed by
-> the user.
+> R9; R10; R12. (2026-12-03, later: the font, the log file, Report a
+> problem and the update notice are built on the build side; the next
+> order is the block "2026-12-03, later" below.) The deadline is
+> unchanged, 25 December 2026; a feature freeze about 10 December is the
+> session's suggestion, not confirmed by the user.
 > **What the user is asked to try** (2026-12-03; tries, not exits; nothing
 > of either list is reported yet). *Day one*, as the session gave it on
 > 2026-12-03: on the Mac first, in the development app, with the AI helper
@@ -608,6 +617,166 @@
 >    Studio must be entered once more beside the hosted address: expected.
 > 10. In the development app, a link dragged from a browser onto a slider
 >     and onto a check box: the editor stays, the pointer shows not-allowed.
+>
+> **2026-12-03, later: the log file, Report a problem, the update notice
+> and the Clean captions' face.** The user's three sentences of that day,
+> in order, and what the session did at each. In the afternoon, told the
+> security fixes were pushed with CI green and this build running: "once
+> this todays work is complete ill do your check list on both" (the Mac
+> and the Surface); the session wrote that one list, `docs/CHECKLIST.md`
+> (below). About 16:13, while the build was on its third piece: "can you
+> hold the work will do in one hour"; the session stopped the workflow at
+> once, pieces 1 and 2 committed, piece 3 (the update notice) stopped
+> mid-build with its work uncommitted. In the evening: "lets continue
+> now"; the session put piece 3's unfinished work back in the tree and
+> resumed the same run from piece 3. That is all the user has said of
+> this build; they have tried none of it, and its designs are the
+> session's and its agents', within the decisions (6) and (7) of
+> 2026-12-01 above. **The build**: one workflow run (per piece a builder,
+> two critics and a fixer, then two critics and a fixer over the whole,
+> every agent on Opus 5.5), nine commits on `17d677c`, `cae2057..075df5c`,
+> checked and pushed by the session with `e866905`. The log file (R11;
+> `cae2057`, `fcbf50c`): `userData/logs/main.log`, three files of 1 MB at
+> most, written from main's errors and warnings, every failed channel, the
+> page's errors and warnings, a job's end with ffmpeg's last 40 lines and
+> the AI helper's start and stop, with the saved keys, key shapes, account
+> folders and the home taken out of every line; Help › Show Logs. Report a
+> problem (`c8453ab`, `e7f473b`): Help › Report a Problem… opens a card
+> that shows what Send would send, and nothing is sent before Send; its
+> receiver, `cloud/report`, is written and tested and NOT deployed. The
+> update notice (`b4837c3`, `efc181b`): a Settings row, `Updates`, with
+> Check now, and in a packaged app one check of GitHub's release list
+> about 15 s after the window shows; a bar when a newer version is out.
+> The Clean captions' face (`259e62b`, `5be7cb4`): a one-look caption
+> track in one of the 14 library families libass cannot find by name,
+> Clean's Montserrat among them, is drawn by the canvas route (`CLIPS.md`
+> §16.131). The whole review's fixes are `075df5c`. Each is R11's entry in
+> §2 (its Built note and the two built notes after it, Report a Problem
+> and the update notice), with `docs/SECURITY.md` §15 and
+> `docs/EFFECTS.md` §66. **The session's readings** at `075df5c`, on the
+> development Mac: typecheck, the full suite (Test Files 475 passed | 6
+> skipped (481), Tests 7737 passed | 67 skipped (7804)) and the build exit
+> 0. On the harness page in the Browser pane (not the app): the census
+> 1314 checked, 12 skipped, missing [], and the overlap check "119 states
+> read at WxH, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways" at
+> 1100×680, 1440×900 and 1920×1080 (nine states new), three of the new
+> states also looked at on that page. The session's probe in real Electron
+> (the log, report and update modules bundled as they stood at `075df5c`,
+> a hidden window and channels of its own, a temp userData and a made-up
+> key, on the Mac; not the app, not Windows, not a packaged build) found
+> the file made with its start line, each failed channel written to it,
+> the made-up key, the account name and the home folder 0 times in the
+> whole file, no request from the card's preview or Copy (the report was
+> never sent), and the update check's one GET answered 200 with an empty
+> list (R11's notes). **Two findings change what is left.** GitHub holds no release of
+> the project at all (a `v*` tag builds installers as CI artifacts only),
+> so no notice can show until R7 sets the version below the next release
+> and R9 publishes one (R7's and R9's notes; `docs/PACKAGING.md`). And in
+> an installed build libass reads only the app's own fonts folder, where a
+> CI-built installer carries the two Noto faces, so Pop's Anton, Bold
+> centre's Bebas Neue and Paytone One may burn in a fallback face on a
+> beta machine; the session folds it into R6 (R6's note; `CLIPS.md`
+> §16.152). **CI at `e866905`** (this build with the earlier record's docs
+> and `CLAUDE.md`): run 47229198081, **green on both runners**, read by
+> the session about 20:20 (`macos-15` job 144691471189, `windows-latest`
+> job 144691471669; the installer job skipped, as on every push that is
+> not a `v*` tag); `d6258f9` (`docs/CHECKLIST.md`) is docs only and
+> started no run. **What changes for the person**: Help gains Show Logs and
+> Report a Problem… beside Report an Issue, and Settings a row `Updates`.
+> A log file, `userData/logs/main.log` (with `main.1.log` and `main.2.log`,
+> 1 MB each), now exists on every machine that runs the app, development
+> or packaged, and it keeps media file names. A packaged app with the
+> switch "Tell me when a new version is out" on (the default) asks GitHub
+> for the release list once a run, about 15 seconds after its window
+> shows: the one request the app makes that nobody pressed; the
+> development app never does. Send fails today with "The report could not
+> be sent. Press Copy to keep it, and send it another way.", because the
+> receiver is not deployed. A one-look Clean track now exports in
+> Montserrat, the preview's face, instead of Helvetica, about 9% taller
+> and 13 px higher than before (the agent's figures), and its export's
+> ffmpeg pass took about 4× as long in the agent's measurement
+> (`docs/EFFECTS.md` §66); the OUTPUT note adds "Burned in, these captions
+> would come out in another font.".
+> **The day sum, the session's arithmetic**, on the figures of the block
+> of 2026-12-03 above: there, 4.5 of the estimated days done on the build
+> side by the end of Thursday 3 December, and 9.5 to 11.5 working days
+> left (the font 0.5, the log file 1, the report 1, the update notice 0.5,
+> the setup screen 1.5, R6 to R9 2 to 4, R10 1, R12 2) against the 16
+> weekdays from Friday 4 December to Friday 25 December. This build did
+> the first four, 0.5 + 1 + 1 + 0.5 = 3 days, on that same Thursday (three
+> weekdays used in all). Done: 4.5 + 3 = 7.5 days. Left: 9.5 − 3 = 6.5 to
+> 11.5 − 3 = 8.5 working days (the setup screen 1.5, R6 to R9 2 to 4, R10
+> 1, R12 2 and what it finds: 1.5 + 2 + 1 + 2 = 6.5 at the low end) against
+> the same 16 weekdays: 16 − 8.5 = 7.5 to 16 − 6.5 = 9.5 to spare, before
+> whatever the user's tries and R12 find. Checked: 7.5 done + 6.5 to 8.5
+> left = 14 to 16, the block of 2026-12-01's sum. New work found that day
+> and not in these figures, the session's estimates: the installed build's
+> caption fonts, half a day, inside R6; publishing a GitHub release in R9,
+> small; deploying the receiver if the user says yes, a quarter of a day
+> with them. The R list and every estimate in it are unchanged; the
+> deadline is unchanged, 25 December 2026. **Next**, in order: the user's
+> check list on both machines and their four answers (`docs/CHECKLIST.md`;
+> `CLIPS.md` §16.147, §16.148, §16.150 and §16.143); the first-run setup
+> screen (it must save a hosted key through `setDirectorSettings` with its
+> address); R6 (it waits for the user's sticker pick; now also the
+> installed build's fonts) to R9 (R7: the name 3dit, the blue icon,
+> `0.1.0-beta.1`; R9 publishes a release); R10 (the tester guide: say "map
+> a drive letter", and how to send a report); R12 with the user. The four
+> "Next" lines the earlier record wrote (the font, the log file, the report
+> and the update notice first) carry a dated addition where they stand.
+> **What the user is asked to try, this build** (2026-12-03, later; tries,
+> not exits), the whole review's fixer's eleven steps. On the Mac, in the
+> development app (`npm run dev`):
+> 1. Help › Show Logs: Finder opens with `main.log` selected; its first
+>    line reads `<time> info app <name> 1.0.0 started (development); darwin
+>    <version>, arm64; Electron 44.12.1, Chrome …`.
+> 2. File › Open… on a file that is not a project, then Show Logs again: a
+>    line `<time> error ipc project:… failed: …`; neither the account name
+>    nor `%20` anywhere in the file, folders read `~`.
+> 3. Help › Report a Problem…: the cursor is already in "What happened?";
+>    Version, System (`macOS <version>, Apple silicon`) and the last log
+>    lines; "Include the last lines of the log" off takes the box away, on
+>    brings it back.
+> 4. Type a line, Copy, paste into TextEdit: the same report. Send: "The
+>    report could not be sent. Press Copy to keep it, and send it another
+>    way.", no address, no code, Copy still there. A bad email, then Send:
+>    "That email address does not look right. Check it, or leave the box
+>    empty.". Escape closes the card; in full screen the window stays full
+>    screen.
+> 5. Settings › Updates: "Version 1.0.0", the switch on, Check now. Check
+>    now: "You have the newest version."; with Wi-Fi off, one plain sentence.
+>    No update bar ever appears in the development app.
+> 6. OUTPUT › Clean, one look, export a clip: the captions in Montserrat at
+>    the preview's size and place, not Helvetica, and the caption note
+>    includes "Burned in, these captions would come out in another font.".
+>    Pop (Anton) and Bold centre (Bebas Neue) export as before.
+> Then on the Surface (`git pull` first; check
+> `node_modules/electron/dist/electron.exe`):
+> 7. Steps 1 to 5 again: System reads `Windows 11, x64`; `main.log` holds
+>    no `Users\<name>`, no `Users/<name>` and no `%20`.
+> 8. An export made to fail: `… job failed after X s; ffmpeg's last N lines
+>    follow`, then up to 40 `ffmpeg:` lines, temp folders as
+>    `~\AppData\Local\Temp\…`, not `C:\Users\NAME~1`.
+> 9. With the font library copied into `assets/fonts`, `npx vitest run
+>    tests/integration/libassFaces.int.test.ts`, then read
+>    `tests/output/libass-faces/README.txt`: Futura, Copperplate and Impact
+>    Label SWL Reversed are the ones to watch (the 2018 Windows libass's
+>    rule is unmeasured).
+> Last, waiting on R7 and an installed build:
+> 10. After R7 (`0.1.0-beta.1`), a packaged build with a newer `v`-tagged
+>     pre-release on GitHub: about 15 s after launch a bar "<name>
+>     <version> is out." clear of the red, yellow and green buttons, alone
+>     and under the recovery bar; Download opens
+>     `https://github.com/spyki-a/forge/releases/tag/<tag>` in the browser;
+>     Later hides it, and it does not come back after a restart until a
+>     newer tag exists.
+> 11. An installed build: export Pop and Bold centre and look at the face
+>     (libass sees only the Noto faces there; §16.152).
+> The short list for both machines that the user asked for ("once this
+> todays work is complete ill do your check list on both") is
+> `docs/CHECKLIST.md`, the session's: 31 steps in five parts and four
+> decisions, a shortening of this list and the two above. Nothing of any
+> of the three lists, or of the check list, is reported yet.
 
 ## 0. What "beta" means
 
@@ -644,7 +813,7 @@ more to a careful closed beta.
 | R8 | macOS signing, at least ad hoc | 0.5 to days |
 | R9 | a release page from a tag | 0.5 |
 | R10 | the tester guide, and the Ollama run | 1 |
-| R11 | a log file and Help › Show Logs | 1 |
+| R11 | a log file and Help › Show Logs — DONE 2026-12-03 on the build side | 1 |
 | R12 | clean-machine smoke test, both platforms | 2 + what it finds |
 | R13 | the rest of C4: glitch and liquid | 2 to 3 |
 | R14 | the beta.2 list | 2.5 to 4.5 (the Indic fonts' half day is counted in `CLIPS.md` §6.20, decided 2026-10-21 and built 2026-10-29/30, `6bc8b07` to `ae3e48f`) |
@@ -669,6 +838,14 @@ updates (`cbf64db`), 2026-12-03; R3's rating is yours and not done. Next:
 the Clean preset's font, then R11 with Report a problem and the update
 notice, the setup screen, R6 to R9, R10, R12; the day sum is the top
 block's of 2026-12-03. No estimate in the table changed.)*
+
+*(2026-12-03, later: the Clean preset's font, R11 with Report a problem
+and the update notice are built on the build side (`cae2057..075df5c`),
+so R11 is marked done above; Report a problem's receiver is not
+deployed. Next: the user's check list on both machines
+(`docs/CHECKLIST.md`), the setup screen, R6 to R9, R10, R12; the day sum
+is the top block's "2026-12-03, later". No estimate in the table
+changed.)*
 
 ---
 
@@ -1166,7 +1343,8 @@ not yet read (null) takes the "see the AI helper" lines, not the install
 line (intended); `render-process-gone` with the reason `clean-exit` was not
 read; R11's log file must forward the page's console and take folders and
 key shapes out of every line (main's log now holds failed jobs with full
-paths). R2 item 5 has no render check through the export path (piece 3's
+paths; 2026-12-03, later: both built, R11's first note). R2 item 5 has
+no render check through the export path (piece 3's
 fixer: nothing exported changes); its rendered checks are the static-markup
 tests and the harness states. The builders' and fixers' mutation runners
 (piece 1 F1-F8, piece 2 F1/F1b/F2-F8, piece 3 F1-F26, the group G1-G9) are
@@ -1284,6 +1462,22 @@ the whole local `assets/` into it.
 **Tests.** A test over the pack manifest: no font outside the allow-list, a
 licence file beside every family.
 
+*(2026-12-03, later: work added to R6, by the session's folding. In an
+installed build libass's fonts folder is `resources/assets/fonts`
+(`src/main/fontsDir.ts`: `process.resourcesPath` when packaged, the app's
+folder whether or not a pack is installed), where a CI-built installer
+ships only the two Noto faces, while the catalogue, the preview and the
+canvas bake read the pack under `userData` once one is installed. So on a
+beta machine the faces libass finds in development (Pop's Anton, Bold
+centre's Bebas Neue, Paytone One) may burn in a fallback face. Found by
+the caption faces' builder and both critics, confirmed by the session
+reading `src/main/fontsDir.ts`; not built and not measured on an
+installed build. The two ways and what each costs are `CLIPS.md`
+§16.152; the beta.2 list's "A pack's faces never reach libass" (R14) is
+the same gap, found 2026-10-29. The session's estimate: half a day, on
+top of R6's half day. It needs a reading on an installed build (the top
+block's try 11).)*
+
 ### R7 — Name, app id, icon, version · half a day
 
 `electron-builder.yml:29` still says `Forge` with a placeholder appId, and
@@ -1291,6 +1485,14 @@ licence file beside every family.
 settings, packs and autosaves. Version 1.0.0 should read as a beta
 (`0.9.0-beta.1`). Decide the name; then the id, the icon (both platforms'
 formats) and the version in one commit, with `PACKAGING.md` updated.
+
+*(2026-12-03, later: the update notice waits on R7. Its bar and the
+recovery bar take the name from `APP_NAME` in `src/shared/appName.ts`,
+`'Forge'` today, held equal to `electron-builder.yml`'s `productName` by
+`tests/appName.test.ts`, so the rename changes both or that test fails;
+and the app's version, `1.0.0` in `package.json`, is newer than any
+`0.x`, so no notice can show until R7 sets `0.1.0-beta.1` (the top
+block's decision (2) of 2026-12-01).)*
 
 ### R8 — macOS opens · half a day, or days
 
@@ -1308,6 +1510,18 @@ Installers are CI artifacts that expire in 14 days
 Release from a `v*` tag, built by the existing package job on both
 platforms, with the two installers attached and the guide as the release
 text. REFERENCES.md:154 still says the repo is private; it is public.
+
+*(2026-12-03, later: R9 must PUBLISH a GitHub release, not only build
+artifacts, for the update notice to work. The session's probe that
+evening read `GET
+https://api.github.com/repos/spyki-a/forge/releases?per_page=20`: 200,
+an empty list. The notice reads only that list: a release whose tag is
+`v` + its version (a pre-release counts, a draft does not), whose own
+page is `RELEASE_PAGE_PREFIX` + `tag/` + that tag; and the repository
+must not be renamed without changing `RELEASES_ADDRESS` and
+`RELEASE_PAGE_PREFIX` in `src/shared/update.ts`, because a redirect is
+refused. `docs/PACKAGING.md`'s note of that day. The session's estimate:
+small, inside R9.)*
 
 ### R10 — The tester guide, and the Ollama run · a day
 
@@ -1330,6 +1544,14 @@ app's own hints send people to Ollama (`src/main/director.ts:182`) and Auto
 prefers it, yet Ollama has never been run against a real model here: run it
 once and record it in `EVAL.md`, or point the hints at LM Studio.
 
+*(2026-12-03, later: the guide's "how to report" now has a way to point
+at: Help › Report a Problem… (what the card shows, that nothing is sent
+before Send, and Copy when Send fails, as every Send does until the
+receiver is deployed, `CLIPS.md` §16.147), and where the log is: Help ›
+Show Logs, `main.log` in the `logs` folder of the app's data folder. It
+should also say "map a drive letter" for footage on a share (`CLIPS.md`
+§16.144).)*
+
 ### R11 — A log file · a day — DONE 2026-12-03 on the build side
 
 Nothing is written to disk today. `electron-log` or a small writer under
@@ -1343,7 +1565,9 @@ block's "2026-12-01, later", items (6) and (7)). The security review's
 requirements for all three are `docs/SECURITY.md` §11 (no key, header,
 request body, model answer, transcript or title in the log; addresses as
 host only, home as `~`), and day one's note after R3 adds two: forward
-the page's console, and take folders and key shapes out of every line.)*
+the page's console, and take folders and key shapes out of every line.
+2026-12-03, later: built, with Report a problem and the update notice,
+in the three notes below; the top block's "2026-12-03, later".)*
 
 **Built 2026-12-03** (`cae2057`, `fcbf50c`; `075df5c`), **pushed
 2026-12-03** with `e866905`; the session's design and its agents', within
@@ -1700,8 +1924,10 @@ the session that evening (`macos-15` job 144691471189, `windows-latest`
 job 144691471669; the installer job skipped, as on every push that is not
 a `v*` tag; the annotations cannot tell a skipped test from a passed one).
 
-**Left open, for the three**, yours (`docs/CHECKLIST.md` asks four of
-them; nothing of it is answered): deploying the receiver (it would add
+**Left open, for the three**, yours (`docs/CHECKLIST.md` asks three of
+them, its fourth decision being `CLIPS.md` §16.143; nothing of it is
+answered; the five below are `CLIPS.md` §16.147-151, added 2026-12-03,
+later): deploying the receiver (it would add
 to the 3dit.meme Pages site the file beside `notify.js`, a `REPORTS` KV
 namespace bound in its `wrangler.toml`, the optional `RATE_SALT` secret
 and a redeploy; two KV writes a Send, the free plan's daily write limit
@@ -1859,7 +2085,8 @@ Things testers will notice but can follow the first installer:
   Noto faces, so the library faces libass finds in development (Pop's
   Anton, Bold centre's Bebas Neue, Paytone One) may burn in a fallback
   face there. Not built; the two ways are `docs/PACKAGING.md`'s note of
-  that day; it needs a reading on an installed build.)*
+  that day; it needs a reading on an installed build. Folded into R6 by
+  the session the same day, R6's note; `CLIPS.md` §16.152.)*
 - Single-instance lock; a "new version" check against the release page.
   *(2026-12-03, later: the version check is built as the update notice,
   R11's third note; the single-instance lock is not.)*
@@ -1936,6 +2163,23 @@ that read or write any path, the hosted voice key's address binding
 the media address accepts once the probe has run on Windows. Not
 designed, not estimated; the accepted list is beside it.
 
+**Added 2026-12-03, later:** what the build of that day left, by its
+whole review (`cae2057..075df5c`; R11's "Left open" note), not built.
+`report:send` can send the same previewed report again in a loop
+(bounded by main's one-at-a-time rule and the receiver's 20 an hour) and
+`update:check` has no bound in main, both only if the page's own code
+misbehaves; the one-send test fails only by a 120 s time-out; the
+receiver's version cap (40) is below `update.ts`'s `VERSION_MAX` (64);
+the voice server's and Ollama's error bodies (`src/main/voice.ts:208`,
+`src/main/director.ts:401`) now reach the log, so a local voice server's
+refusal could put narration text there. Unmeasured: the 2018 Windows
+libass's matching rule (the Surface, with the font library copied in:
+`tests/integration/libassFaces.int.test.ts`, the top block's try 9), and
+a committed fixture of the font name records so CI and the Surface can
+check the face table; an overlap state for a long version text; the
+`WINDOW_BUTTONS` box (72×32, set by eye, not measured). Not designed,
+not estimated.
+
 ## 4. Done means
 
 - A tester on each platform has installed the release build, directed an
@@ -1950,4 +2194,6 @@ designed, not estimated; the accepted list is beside it.
   the Surface's, and the security fixes' ten) are what a tester's run can
   be checked against; what they find is fixed or listed here. The
   packaged app's `Origin` and `Referer` on the Surface are still to be
-  read (`docs/SECURITY.md` §7).
+  read (`docs/SECURITY.md` §7). *(2026-12-03, later: and this build's
+  eleven, the top block's "2026-12-03, later"; the short form of all three
+  is `docs/CHECKLIST.md`. The log file the first point names is built.)*

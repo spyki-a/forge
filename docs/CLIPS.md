@@ -928,7 +928,8 @@
 > session's own check found before the push**: the libass export drew
 > look 2's Montserrat as Helvetica, since it finds a face in the fonts
 > folder only by the name the file holds (13 of the library's 83 families
-> are not found by their catalog name), so look 2 became Paytone One
+> are not found by their catalog name; 2026-12-03: 14 by the table of
+> `docs/EFFECTS.md` §66), so look 2 became Paytone One
 > (`eaa4de1`); and look 2 at 1.15× in a wide face wrapped a three-word
 > line onto three lines at 9:16, libass sizing each family differently
 > from the canvas, so a track with looks is now drawn by the canvas bake
@@ -936,7 +937,8 @@
 > `f1cbf7a`), look 2 at most 0.9 of look 1 (`5ce1934`); a race in a page
 > check was fixed in the check (`992e684`). The Clean preset's own
 > Montserrat on the libass export is older than the lane and not fixed
-> (§16.131). **The session's readings, on the Mac**: at `992e684`
+> (§16.131; 2026-12-03, later: fixed, the canvas route, below). **The
+> session's readings, on the Mac**: at `992e684`
 > typecheck 0, the suite 419 files and 7039 tests passed, build 0. On the
 > harness page (not the app, not the Surface): the census 1205 checked, 12
 > skipped, missing []; the overlap check 84 states clean at 1100×680,
@@ -1029,7 +1031,8 @@
 > and 4 and the model ask in §10a, their choices §16.129-139, lane 2's
 > §16.120-128 still open (§16's note of 2026-12-01). **Still before the
 > beta and not done**: the Clean preset's Montserrat on the libass export
-> (§16.131; "fine for now", your word of 2026-11-30); lane 4's macOS CI
+> (§16.131; "fine for now", your word of 2026-11-30; 2026-12-03, later:
+> built, below); lane 4's macOS CI
 > reading (a re-run, your click, or the next code push). **Next**:
 > `BETA.md`'s R list from R1, on your word; beside it your own readings:
 > Smart 2 / Smart 3 by eye in Telugu and Hindi, lane 4's tries (§10a's
@@ -1061,6 +1064,21 @@
 > order (the Clean preset's font, §16.131; R11's log file with Report a
 > problem and the update notice; the first-run setup screen; R6 (it
 > waits for your sticker pick) to R9; R10; R12); the day sum is that block's.
+> (2026-12-03, later: the first four of that order are built; below.)
+>
+> **2026-12-03, later: the log file, Report a problem, the update notice
+> and the Clean captions' face** (`BETA.md`'s top block "2026-12-03,
+> later" and R11's notes; `docs/SECURITY.md` §15; `docs/EFFECTS.md` §66).
+> One workflow run, `cae2057..075df5c`, held on your word mid-build and
+> resumed on your word that evening; CI green on both runners at
+> `e866905` (run 47229198081). §16.131 is answered by the build: a
+> one-look track in one of the 14 library families libass cannot find by
+> name, Clean's Montserrat among them, is drawn by the canvas route.
+> Report a problem's receiver is not deployed. You have tried none of it.
+> Its choices are §16.147-152 (§16.152, the installed build's caption
+> fonts, folded into `BETA.md` R6). **Next**: your check list on both
+> machines (`docs/CHECKLIST.md`) and its four answers, then `BETA.md`'s
+> order: the first-run setup screen, R6 to R9, R10, R12.
 >
 > **As written, 2026-10-05, when nothing here was built.** This is the plan for the
 > piece agreed with the user on 2026-10-04/05: the reframe engine, caption
@@ -29808,7 +29826,8 @@ colour looks.
 >   font of helvetica is also fine for now".
 >   Changed 2026-12-03 (EFFECTS.md section 66): a one-look Clean track is
 >   drawn by the canvas bake in Montserrat; Helvetica only as a failed
->   bake's fallback (§16.131's answer).
+>   bake's fallback (§16.131's answer). The table there counts 14 of the
+>   83 families, not 13.
 > - **Fault 2: the looks did not fit.** Pop's look 2 at 1.15× in Paytone
 >   One drew "QUIET MOMENTS NOBODY" on three stacked lines at 1080×1920,
 >   1.61 times as wide as look 1's line (`looks.ts`); and libass sizes each
@@ -34439,7 +34458,8 @@ smaller items left open are `BETA.md`'s note after R3 and
      the eyes are on) cross the home network unencrypted, the key never.
      What the change costs: a private-address test in `openaiConfigured`
      (`src/shared/director/provider.ts`), its tests, and the row's line for
-     that case read again. No recommendation.
+     that case read again. No recommendation. (2026-12-03, later:
+     `docs/CHECKLIST.md` asks it too, its decision 3; not answered.)
 144. **The share rule.** As built (B5, `docs/SECURITY.md` §6): a file named
      by a `\\server\share` path is refused at import, at relink, at the
      look picker and by every tool, with `PLAIN_FILE_NOT_LOCAL`, and
@@ -34469,6 +34489,108 @@ smaller items left open are `BETA.md`'s note after R3 and
      choice: an address typed and never left is lost if the app quits while
      Settings is open, and a failed save is not tried again by leaving the
      box unchanged. No recommendation.
+
+**Added 2026-12-03, later, from the log file, Report a problem, the
+update notice and the caption faces (`cae2057..075df5c`; `BETA.md` R11's
+notes, `docs/SECURITY.md` §15, `docs/EFFECTS.md` §66); OPEN.** Each was
+left to you by the session's design or its agents'; you have tried none
+of the work. What was read was read in the session's suite on the Mac, on
+the harness page, in the session's Electron probe on the Mac (not the
+app) and in CI. The smaller items left open are `BETA.md` R11's "Left
+open" note and §3's entry of the same date.
+
+147. **Deploying Report a problem's receiver.** As built
+     (`cloud/report/functions/api/report.js`, `c8453ab`, `e7f473b`,
+     `075df5c`): written and tested against a stand-in KV, never run on
+     Cloudflare, not deployed; so every Send in the app fails with
+     `REPORT_NOT_SENT`, "The report could not be sent. Press Copy to keep
+     it, and send it another way.", and Copy is the only way a report
+     leaves. The choice: deploy it to your 3dit.meme Pages site, or not.
+     What deploying adds (`cloud/report/README.md`): the file
+     `functions/api/report.js` beside `notify.js`; a KV namespace
+     `REPORTS` bound in the site's `wrangler.toml`; an optional secret
+     `RATE_SALT`; a redeploy. What the function does when its tests drive
+     it: it keeps each report 180 days (the words, an optional email, the
+     version, the system, up to 200 log lines, which can carry media file
+     names, §16.148) and an hourly counter per sender under a SHA-256 of
+     the address and the day, for 2 hours; nothing can be read back over
+     the web. Two KV writes per Send; the free plan's daily write limit was
+     not checked. Your privacy page may need a line. What it costs: by the
+     session's estimate a quarter of a day, with you. Not deploying: Send
+     stays dead in the beta and testers send by Copy. The session's
+     recommendation: deploy it (Send is dead without it); it asks before
+     anything goes onto your Cloudflare. `docs/CHECKLIST.md` asks it too,
+     its decision 1.
+148. **Media file names in the log, and so in a report.** As built
+     (`src/shared/logText.ts`, `BETA.md` R11's first note): every account
+     folder and the home become `~`, file names stay (`~/Movies/Bride
+     5.30pm.mp4`, in the session's probe); they come from the export's
+     command line, ffmpeg's last lines, a failed job, an import that could
+     not be read, a download, the reframe tool and the page's errors. The
+     card shows the lines before Send and says nothing of file names. The
+     builder's decision, left to you by piece 1's fixer. The choices: keep
+     them; keep them and say so on the card; take them out. What each
+     costs: a line on the card is an on-screen sentence, its census row
+     and the card's overlap states read again; taking them out is a rule in
+     `redactText` and its tests, and a report that no longer says which
+     file failed. The session's recommendation: keep them and say so on
+     the card. `docs/CHECKLIST.md` asks it too, its decision 2.
+149. **Where "send it another way" points.** As built: `REPORT_NOT_SENT`
+     (`src/shared/report.ts`) names no place, and the card has no link.
+     The choices: as built; an address named in the sentence; a link on
+     the card (by the design, through `window.open` and https only), the
+     issues page or another. What each costs: a sentence is its census row
+     and the plain-sentence tests; a link is a control, its census row and
+     the card's overlap states read again. No recommendation.
+150. **Two Help items.** As built (`src/main/menu.ts`): Help holds
+     Keyboard Shortcuts, Show Logs, `Report a Problem…` (the card) and
+     `Report an Issue` (the project's GitHub issues page in the browser,
+     unchanged). The choices: keep both, or only the card. What it costs:
+     one menu item taken out and `tests/reportMenu.test.ts` changed with
+     it; day one's try list (the security fixes' step 4) and
+     `docs/CHECKLIST.md`'s step 14 name Report an Issue. No recommendation.
+     `docs/CHECKLIST.md` asks it too, its decision 4.
+151. **The OUTPUT note's "costs a little more" on a Clean track.** As
+     built (`src/renderer/src/components/OutputStrip.tsx`): a drawn track's
+     note says "These captions are drawn rather than burned in. They are
+     painted once before the export and composited in the same pass, so it
+     costs a little more than burning them in — not a second render.", and
+     it now shows for a one-look Clean track too, with "Burned in, these
+     captions would come out in another font.". Piece 4's second critic
+     measured, on the Mac with a scratch copy of the int test and the
+     painting stood in, a 60 s 1080×1920 Clean track on a flat grey
+     source: the canvas route's ffmpeg pass 24.2 s against libass's 5.9 s,
+     plus 2.6 s to write the bake's pictures; Chromium's own painting was
+     not measured (`docs/EFFECTS.md` §66). The choices: keep the words, or
+     reword them. What it costs: the sentence and its census row. No
+     recommendation.
+152. **The installed build's caption fonts.** Found, not built (piece 4's
+     builder and both critics, confirmed by the session reading
+     `src/main/fontsDir.ts`; not measured on an installed build): libass's
+     fonts folder in a packaged app is `resources/assets/fonts`, where a
+     CI-built installer ships only the two Noto faces, while the catalogue,
+     the preview and the canvas bake read the pack under `userData` once
+     one is installed. So on a beta machine the faces libass finds in
+     development (Pop's Anton, Bold centre's Bebas Neue, Paytone One) may
+     burn in a fallback face while the preview draws them. The choice is
+     between two ways. (a) Send a family to the canvas route whenever its
+     file is not in `fontsDir()`: the export draws the preview's face, and
+     on a beta machine most one-look tracks, Pop's and Bold centre's
+     included, would take that route (read from the code), whose ffmpeg
+     pass piece 4's second critic measured at 24.2 s against libass's
+     5.9 s for Clean and 23.5 s against 5.8 s for Pop (60 s at 1080×1920,
+     flat footage, the painting stood in); in work, a check in main of
+     which files the folder holds, handed to `captionRoute`, with its
+     tests. (b) Hand libass the pack's
+     fonts folder as well (a merged folder, or the pack's `fonts/` beside
+     the app's, `BETA.md` R14's "A pack's faces never reach libass"): the
+     libass route and its speed stay, and the 14 families' table must hold
+     for the pack's files too; in work, libass's one `:fontsdir=`
+     (`src/shared/render/plan.ts`) made to reach the pack's faces with the
+     Noto ones, and its tests.
+     Either needs a render check on an installed build with a pack. The
+     session folds it into `BETA.md` R6 and estimates half a day. No
+     recommendation between the two.
 
 ---
 

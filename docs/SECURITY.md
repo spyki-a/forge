@@ -1169,3 +1169,9 @@ open", has the rest):
   versions fit; to be tied together if a longer one is ever shipped.
 - The two error bodies of (b): no code change by the whole review; the
   person sees the lines before any Send.
+
+(Added 2026-12-03, later.) Your choices from these three pieces
+(deploying the receiver, file names in the log, where "send it another
+way" points, the two Help items) are `docs/CLIPS.md` §16.147-150; the
+caption faces' two are §16.151-152. `docs/CHECKLIST.md` asks four in
+short form: §16.147, §16.148, §16.150 and the security fixes' §16.143.
