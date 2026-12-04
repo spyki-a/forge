@@ -225,8 +225,9 @@ takes the same full-screen state the recovery bar reads (a test holds App
 to that one mount). Its look is the recovery bar's (the accent tint, the
 border under it, 12 px words), with `Download` and `Later`; its left
 padding is the larger of 16 px and `windowButtonsRoom(navigator.platform,
-fullScreen)`, the recovery bar's rule: 84 (`WINDOW_BUTTONS_ROOM`) on a Mac
-outside full screen, 0 in full screen and on Windows. `windowButtons.ts`
+fullScreen)`, the recovery bar's rule: the room is 84
+(`WINDOW_BUTTONS_ROOM`) on a Mac outside full screen and 0 in full screen
+and on Windows, so the padding is 84 px or 16 px. `windowButtons.ts`
 gained `WINDOW_BUTTONS_END` 72 and `WINDOW_BUTTONS_BOTTOM` 32 and
 `windowButtonsBox(platform, fullScreen)`, the buttons' corner (0, 0 to
 72, 32) where the room applies and none elsewhere, for the overlap
@@ -892,7 +893,10 @@ turn. The census gained 8 rows for it; overlap states `output-looks`,
 the libass export cannot find by its name (`captionRoute`'s new `face`,
 the 14 families of `src/shared/captions/libassFaces.ts`, the Clean
 preset's Montserrat among them) is drawn by the canvas bake, so the
-drawn-captions note shows for it and ends with `CAPTIONS_DRAWN_FACE`,
+drawn-captions note shows for it. The note ends with `CAPTIONS_DRAWN_FACE`
+for any track whose style's face is one of the 14, a Smart 2 or Smart 3
+track included (`face` is read from the style whatever the looks; the
+strip draws it on `captionRouting.face && !captionRouting.indic`):
 "Burned in, these captions would come out in another font." (a constant
 in `OutputStrip.tsx`, under its own comment since `075df5c`); not for a
 Hindi or Telugu track, whose sentence says why it is drawn. One census

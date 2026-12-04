@@ -96,7 +96,7 @@ For the same reason the header's name and path are cut with an ellipsis
 rather than run under the buttons or the gear.
 
 **The Help menu** (`src/main/menu.ts`), in order: **Keyboard Shortcuts**
-(⌘/), the shortcuts sheet (`Shortcuts.tsx`); **Show Logs**, which shows the
+(⌘/; Ctrl+/ on Windows), the shortcuts sheet (`Shortcuts.tsx`); **Show Logs**, which shows the
 app's log file, `main.log`, selected in Finder or Explorer (made first if
 there is none; nothing happens when it cannot be made); **Report a
 Problem…**, the Report card (below); **Report an Issue**, the project's
@@ -1588,7 +1588,8 @@ The word being spoken is lit and slightly larger, and the highlight rides on
 top of whatever style is chosen — a chrome caption keeps its chrome and only
 the spoken word changes colour.
 
-A plain caption is burned in during the normal encode and costs nothing extra.
+A plain caption in a face the burn-in finds is burned in during the normal
+encode and costs nothing extra.
 A styled or animated one is painted first — only the pictures that actually
 differ, over only the band of the frame it occupies — and composited in the
 same pass, and the strip says so while that is the case. A track whose
@@ -1603,9 +1604,11 @@ is drawn in the face and at the size the preview shows; the note shows for
 it. So is a one-look track in a face the burn-in cannot find by its name
 (since 2026-12-03: the Clean preset's Montserrat and 13 other library
 families, `src/shared/captions/libassFaces.ts`, `docs/EFFECTS.md` §66),
-which would otherwise come out in another font: its note adds "Burned in,
-these captions would come out in another font." (not for a Hindi or
-Telugu track, whose own sentence stands). On twenty seconds of
+which would otherwise come out in another font. The note's sentence
+"Burned in, these captions would come out in another font." shows for any
+track whose style's face is one of the 14, a track with looks included
+(`captionRoute`'s `face` reads the style's face whatever the looks), and
+not for a Hindi or Telugu track, whose own sentence stands. On twenty seconds of
 1080×1920 that is about six seconds against the thirty-two the old two-pass
 path took. With nothing transcribed, the strip says the captions will be
 skipped.

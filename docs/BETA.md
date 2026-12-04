@@ -1392,13 +1392,17 @@ of it. The pure half is `src/shared/logText.ts`, the writer
   `FFMPEG_LOG_TAIL_LINES` = 40, carried on the failure's Error as the
   non-enumerable `stderrTail` (`src/main/ffmpeg/run.ts`; its message is the
   12 lines it always was); a cancel writes nothing. A reframe job rethrows
-  a new Error (`reframe/analyse.ts`), so its ffmpeg tail is lost. The AI
+  a new Error (`reframe/analyse.ts`), so its ffmpeg tail is lost
+  (`findShots` runs at `-loglevel info`, which can carry a phone's
+  metadata: piece 1's fixer asks that it be filtered first if that tail is
+  ever carried). The AI
   helper (`sidecar/service.ts`): started (the process id and `pack <n>` or
   the source's kind, never a folder), ready, stopped (code or signal, `,
   as asked`), kept stopping, and `stopping the AI helper`; its own stderr
   (`console.log`) is not written. `flushLog()` stands right before each of
   the three `dialog.showErrorBox` calls (the window gone, the preload, the
-  binaries), which block main, and on `will-quit`.
+  binaries), which block main, on `will-quit`, and in the
+  `uncaughtExceptionMonitor` listener after its line.
 - **Taken out of every line** (`redactText`, in this order): the exact
   saved keys (`withoutSecrets`: trimmed, at least `SECRET_MIN_LENGTH` = 4
   characters, as saved, percent-encoded or JSON-escaped, to `[key]`; asked
@@ -1477,8 +1481,10 @@ the decision of 2026-12-01, item (6), in the top block; pushed with
   opens, forgets the last opening, reads the version, the system and
   `lastLogLines(200)` (clean, above), fits them and keeps what the card
   was shown; nothing is sent or fetched. `sendReport` refuses an empty
-  message (`REPORT_NEEDS_WORDS`) and an email that is not one address
-  (`REPORT_EMAIL_REFUSED`) before anything else, then builds the body from
+  message (`REPORT_NEEDS_WORDS`, "Write what happened first, then press
+  Send.") and an email that is not one address (`REPORT_EMAIL_REFUSED`,
+  "That email address does not look right. Check it, or leave the box
+  empty.") before anything else, then builds the body from
   the kept lines only: with no preview, Send and Copy are refused
   (`REPORT_NOT_SENT`) and the log is never read fresh. One send at a time
   (a second Send while one is out is refused, no request). The one request:
@@ -1497,7 +1503,9 @@ the decision of 2026-12-01, item (6), in the top block; pushed with
   clipboard through Electron's `clipboard.writeText`.
 - **The channels** (`src/main/ipc.ts`, inside `registerIpc`):
   `report:preview` (takes nothing), `report:send` and `report:copy` (the
-  page's object, read by `readReportInput`).
+  page's object, read by `readReportInput`); the bridge's methods that call
+  them (`src/preload/index.ts`) are `reportPreview`, `sendReport` and
+  `copyReport`.
 - **The card** (`src/renderer/src/components/ReportProblem.tsx`): Help ›
   `Report a Problem…` sends `report` to the page, which opens it as it
   opens the shortcuts sheet. A dialog (`role="dialog"`, `aria-modal`); the
@@ -1530,10 +1538,10 @@ the decision of 2026-12-01, item (6), in the top block; pushed with
   inside 500. It keeps only the app's five fields, each capped again
   (`CAPS`: version 40, system 80, message 4000, email 200, a log line
   2100, 200 lines, the newest kept), and an email that is not one address
-  (the app's own pattern, held identical by a test) as `''`; a report is
-  stored in the KV namespace bound as `REPORTS` under
-  `report:<ISO time>:<random UUID>` with `received`, for 180 days, and the
-  counter under `rate:<SHA-256 of address|day[|RATE_SALT]>:<hour>` for 2
+  (the app's own pattern, held identical by a test) as `''`; the function
+  puts a report into the KV namespace bound as `REPORTS` (a stand-in KV in
+  its tests) under `report:<ISO time>:<random UUID>` with `received`, with
+  a 180-day expiry, and the counter under `rate:<SHA-256 of address|day[|RATE_SALT]>:<hour>` for 2
   hours, the address itself never stored. A log line is capped at 2100,
   not 2000, because the app writes up to 2000 characters of message after
   a prefix of up to 38 (`<ISO time> error helper `), and reading back can
@@ -1610,7 +1618,8 @@ pushed with `e866905`. The session's design and its agents'.
   channel refuses. **The channels**: `update:state` (nothing), `update:notice`
   (a boolean, anything else refused), `update:check` (nothing),
   `update:later` (nothing; main saves the version it offered); main sends
-  `update:available`.
+  `update:available`. The bridge's methods: `updateState`,
+  `setUpdateNotice`, `checkUpdate`, `updateLater` and `onUpdateAvailable`.
 - **The bar** (`src/renderer/src/components/UpdateBar.tsx`): `<name>
   <version> is out.` (`APP_NAME`, `src/shared/appName.ts`, `'Forge'`, held
   equal to `electron-builder.yml`'s `productName` by
@@ -1699,7 +1708,12 @@ and a redeploy; two KV writes a Send, the free plan's daily write limit
 not checked; the privacy page may need a line); media file names in the
 log and so in a report, and whether the card says so; where "send it
 another way" points; keeping both `Report a Problem…` and `Report an
-Issue`. For R7 and R9: the version and the name (`APP_NAME` is `'Forge'`)
+Issue`; the OUTPUT note's "costs a little more than burning them in" now
+also shows for a Clean track, which the piece-4 critic measured at about
+4× the ffmpeg time (`docs/EFFECTS.md` §66): reword or keep. The session
+recommends deploying the receiver (Send is dead without it) and asks
+before anything goes onto your Cloudflare; on file names, it recommends
+keeping them and saying so on the card. For R7 and R9: the version and the name (`APP_NAME` is `'Forge'`)
 and a published release, above. Left by the whole review, not built:
 `report:send` can send the same previewed report again in a loop (main's
 one-at-a-time rule and the receiver's 20 an hour bound it) and
@@ -1710,7 +1724,10 @@ bodies above. Declined by the fixers: keeping a typed message across a
 close; one Escape closing only the topmost sheet (Settings' and the
 card's close together); a focus trap in the card; a hold in the harness to
 count `Sending…` and `Reading the log…`; a Show Logs fallback; an overlap
-state for `You have the newest version.` and for a 64-character version.
+state for `You have the newest version.` and for a 64-character version;
+a click inside the card closing Settings behind it (Settings' own
+outside-click rule; left, harmless); `safeReleasePage`'s early refusal
+past 512 characters kept as it was.
 Also open: each failed channel writes two lines (left, the second holds
 the stack); `withoutUserFolders` may take a few words after a bare
 `/Users/<name>` (up to 64 characters, chosen over a surname in the file);

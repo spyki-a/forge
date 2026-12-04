@@ -12036,7 +12036,8 @@ source: the canvas route's ffmpeg pass (the concat of pictures and the
 overlay) 24.2 s against 5.9 s burned by libass, plus 2.6 s to write the
 bake's 180 pictures with the painting stood in (Chromium's own painting
 not measured); Pop the same, 23.5 s against 5.8 s; so about 4× the ffmpeg
-time on light footage, less on real footage. File sizes are not
+time on light footage (the second critic expects less on real footage;
+not measured). File sizes are not
 comparable (the stood-in painting is a solid block: 224 KB against 556
 KB). At 540×960 libass's Helvetica drew Clean's "go up on" across 35 rows
 (782-816) at ASS size 55; the canvas draws Montserrat ExtraBold at the
@@ -12045,7 +12046,13 @@ and about 13 px higher than the old export, matching the preview. Teko on
 a Pop track: Helvetica 48 rows on libass, Teko about 47 on the canvas. A
 family libass finds keeps its own gap between preview and export (Anton
 37 rows on libass against 65 at the painter's size, §60's 0.57×): not
-this change.
+this change. The OUTPUT note's sentence for every drawn track, "These
+captions are drawn rather than burned in. They are painted once before the
+export and composited in the same pass, so it costs a little more than
+burning them in — not a second render." (`OutputStrip.tsx`), now also
+shows for Clean, against the critic's 4× for that track: reword or keep is
+your choice (the piece-4 fixer declined to change on-screen words); not
+done.
 
 **Not measured.** The 2018 Windows libass's rule: no CI runner holds the
 library; on the Surface, `tests/integration/libassFaces.int.test.ts` with
@@ -12055,4 +12062,8 @@ Impact Label SWL Reversed. An installed build: libass's folder is
 installer has only the two Noto faces, so there the families libass finds
 in development (Pop's Anton, Bold centre's Bebas Neue, Paytone One) may
 burn in a fallback face too (`docs/PACKAGING.md`, 2026-12-03, later). An
-export looked at by eye; the cost on real footage.
+export looked at by eye; the cost on real footage. Open: a committed
+fixture of each family's name records would extend the table's check to
+CI and the Surface; the piece-4 fixer declined it (a data file whose
+upkeep needs its own design), and the whole review puts it after the
+beta.

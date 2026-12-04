@@ -804,7 +804,10 @@ built only from a protected tag). Read them there before building those.
 the exact saved keys and key shapes (an `Authorization` header's
 included), the home and any account's folder as `~`, and a model's answer
 quoted by a parse error are taken out of every line; no new call writes a
-request body, a brief, a caption or a transcript; rotated, three files.
+request body, a brief, a caption or a transcript, except a server's error
+body that `src/main/voice.ts:208` or `src/main/director.ts:401` throws,
+which the wrapper now writes (§15 (b), known to get through); rotated,
+three files.
 Not as asked: an address is not cut to its host (a failed download's
 message can carry the link whole), media file names are kept on purpose,
 and the folder is `userData/logs` with no mode of its own set by the code.
@@ -1164,5 +1167,5 @@ open", has the rest):
   120 s time-out: still a failure, so left.
 - The receiver's version cap (40) is below `VERSION_MAX` (64): today's
   versions fit; to be tied together if a longer one is ever shipped.
-- The two error bodies of (b): waits for a choice of how short a server's
-  refusal may be before it is thrown; you see the lines before any Send.
+- The two error bodies of (b): no code change by the whole review; the
+  person sees the lines before any Send.
