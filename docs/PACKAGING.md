@@ -178,7 +178,9 @@ library faces libass finds in development (Pop's Anton, Bold centre's Bebas
 Neue, Paytone One) may burn into an export in a fallback face (`docs/EFFECTS.md`
 §66). Two ways: send a family to the canvas route whenever its file is not
 in `fontsDir()`, or hand libass the pack's fonts folder as well. It needs a
-reading on an installed build.
+reading on an installed build. (2026-12-03, later: folded into
+`docs/BETA.md` R6 by the session, half a day, its estimate; the two ways and
+their costs are `docs/CLIPS.md` §16.152.)
 
 **The three options are in `docs/ASSETS.md`, which already prefers shipping the
 assets as a separate first-run download** — the same shape as the models and as
@@ -229,7 +231,9 @@ GitHub's usual address. The app's version must be below the release's
 (it is `1.0.0` today, above any `0.x`: R7). And the repository must not be
 renamed or moved without changing `RELEASES_ADDRESS` and
 `RELEASE_PAGE_PREFIX` in `src/shared/update.ts`: the check refuses a
-redirect, so a renamed repository reads as "Could not check".
+redirect, so a renamed repository reads as "Could not check for a new
+version. Try again later." (`UPDATE_NOT_CHECKED`). (2026-12-03, later:
+`docs/BETA.md` R9's note of that day: R9 must publish one.)
 
 **On the Surface itself**, if you want one without waiting — but read
 `CLAUDE.md`'s "A fresh Windows checkout" first, because `npm ci` there exits 0,

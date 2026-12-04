@@ -12052,7 +12052,7 @@ export and composited in the same pass, so it costs a little more than
 burning them in — not a second render." (`OutputStrip.tsx`), now also
 shows for Clean, against the critic's 4× for that track: reword or keep is
 your choice (the piece-4 fixer declined to change on-screen words); not
-done.
+done (2026-12-03, later: the choice is `docs/CLIPS.md` §16.151).
 
 **Not measured.** The 2018 Windows libass's rule: no CI runner holds the
 library; on the Surface, `tests/integration/libassFaces.int.test.ts` with
@@ -12061,7 +12061,9 @@ Impact Label SWL Reversed. An installed build: libass's folder is
 `resources/assets/fonts` (`src/main/fontsDir.ts`), where a CI-built
 installer has only the two Noto faces, so there the families libass finds
 in development (Pop's Anton, Bold centre's Bebas Neue, Paytone One) may
-burn in a fallback face too (`docs/PACKAGING.md`, 2026-12-03, later). An
+burn in a fallback face too (`docs/PACKAGING.md`, 2026-12-03, later;
+2026-12-03, later: `docs/CLIPS.md` §16.152, folded into `docs/BETA.md` R6
+by the session). An
 export looked at by eye; the cost on real footage. Open: a committed
 fixture of each family's name records would extend the table's check to
 CI and the Surface; the piece-4 fixer declined it (a data file whose

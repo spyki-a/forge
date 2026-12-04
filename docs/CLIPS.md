@@ -34522,8 +34522,9 @@ open" note and §3's entry of the same date.
      anything goes onto your Cloudflare. `docs/CHECKLIST.md` asks it too,
      its decision 1.
 148. **Media file names in the log, and so in a report.** As built
-     (`src/shared/logText.ts`, `BETA.md` R11's first note): every account
-     folder and the home become `~`, file names stay (`~/Movies/Bride
+     (`src/shared/logText.ts`, `BETA.md` R11's first note): the home and
+     account folders, in the forms `tests/logText.test.ts` names, become
+     `~`; file names stay (`~/Movies/Bride
      5.30pm.mp4`, in the session's probe); they come from the export's
      command line, ffmpeg's last lines, a failed job, an import that could
      not be read, a download, the reframe tool and the page's errors. The

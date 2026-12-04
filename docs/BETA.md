@@ -672,16 +672,18 @@
 > the project at all (a `v*` tag builds installers as CI artifacts only),
 > so no notice can show until R7 sets the version below the next release
 > and R9 publishes one (R7's and R9's notes; `docs/PACKAGING.md`). And in
-> an installed build libass reads only the app's own fonts folder, where a
-> CI-built installer carries the two Noto faces, so Pop's Anton, Bold
-> centre's Bebas Neue and Paytone One may burn in a fallback face on a
-> beta machine; the session folds it into R6 (R6's note; `CLIPS.md`
+> an installed build the fonts folder libass is given is the app's own
+> (`src/main/fontsDir.ts`), where a CI-built installer carries the two Noto
+> faces, so Pop's Anton, Bold centre's Bebas Neue and Paytone One may
+> burn in a fallback face on a beta machine; the session folds it into R6 (R6's note; `CLIPS.md`
 > §16.152). **CI at `e866905`** (this build with the earlier record's docs
 > and `CLAUDE.md`): run 47229198081, **green on both runners**, read by
 > the session about 20:20 (`macos-15` job 144691471189, `windows-latest`
 > job 144691471669; the installer job skipped, as on every push that is
 > not a `v*` tag); `d6258f9` (`docs/CHECKLIST.md`) is docs only and
-> started no run. **What changes for the person**: Help gains Show Logs and
+> started no run. This build's choices are `CLIPS.md` §16.147-152 (the
+> check list asks §16.147, §16.148 and §16.150). **What changes for the
+> person**: Help gains Show Logs and
 > Report a Problem… beside Report an Issue, and Settings a row `Updates`.
 > A log file, `userData/logs/main.log` (with `main.1.log` and `main.2.log`,
 > 1 MB each), now exists on every machine that runs the app, development
@@ -727,9 +729,9 @@
 > **What the user is asked to try, this build** (2026-12-03, later; tries,
 > not exits), the whole review's fixer's eleven steps. On the Mac, in the
 > development app (`npm run dev`):
-> 1. Help › Show Logs: Finder opens with `main.log` selected; its first
->    line reads `<time> info app <name> 1.0.0 started (development); darwin
->    <version>, arm64; Electron 44.12.1, Chrome …`.
+> 1. Help › Show Logs: Finder opens with `main.log` selected; its newest
+>    `started` line reads `<time> info app <name> 1.0.0 started
+>    (development); darwin <version>, arm64; Electron 44.12.1, Chrome …`.
 > 2. File › Open… on a file that is not a project, then Show Logs again: a
 >    line `<time> error ipc project:… failed: …`; neither the account name
 >    nor `%20` anywhere in the file, folders read `~`.
@@ -752,8 +754,8 @@
 >    Pop (Anton) and Bold centre (Bebas Neue) export as before.
 > Then on the Surface (`git pull` first; check
 > `node_modules/electron/dist/electron.exe`):
-> 7. Steps 1 to 5 again: System reads `Windows 11, x64`; `main.log` holds
->    no `Users\<name>`, no `Users/<name>` and no `%20`.
+> 7. Steps 1 and 3 to 5 again: System reads `Windows 11, x64`; `main.log`
+>    holds no `Users\<name>`, no `Users/<name>` and no `%20`.
 > 8. An export made to fail: `… job failed after X s; ffmpeg's last N lines
 >    follow`, then up to 40 `ffmpeg:` lines, temp folders as
 >    `~\AppData\Local\Temp\…`, not `C:\Users\NAME~1`.
@@ -1960,7 +1962,8 @@ the stack); `withoutUserFolders` may take a few words after a bare
 the AI helper's stderr is terminal-only; the KV counter is read then
 written, so a burst can pass 20; whether Pages takes the receiver's inner
 functions, and the README's `wrangler` flags, unchecked; GitHub's 60
-requests an hour without a key make a 403 read as "Could not check";
+requests an hour without a key make a 403 read as "Could not check for a new
+version. Try again later.";
 `WINDOW_BUTTONS_END`/`BOTTOM` (72×32) set by eye; `e7f473b`'s README named
 your local site folder, which `075df5c` removed from the file and the
 pushed history keeps (no account and no secret in it; left as it is).
