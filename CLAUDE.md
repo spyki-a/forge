@@ -24,7 +24,7 @@ measurements and paper sketches that do not survive a new session.
 | `docs/FIX.md` | the fix list that closed those gaps — Phases A and B, both DONE, each item with what was actually built — then the agreed summary of Phase C and the record of Phase D (folded into C) |
 | `docs/PLAN.md` | **the current plan: Phase C, the ad-maker** — recipes, eyes, the rhythm engine, sound design, the three.js moments engine — step by step with files, schemas, tests, render checks and an exit bar each. Read before building anything in C |
 | `docs/WINDOW.md` | **the new window — its fourteen steps built 2026-10-02/03; this file is the record** — the "Shelf" of tool tiles on the left (the user says "sidecar"; the code never does), the Trimmer dock that appears on selection, the OUTPUT and EXPORT strips, the Curve tray on the timeline, the settings panel; §3 is every control's planned home (now mostly history) and each step's "As built" note says what landed and what was measured. `WHERE-THINGS-ARE.md` is the map of the result; read WINDOW.md before touching any renderer component |
-| `docs/BETA.md` | the plan to the beta and its record — the R steps in order, each with its Built note, the dated blocks at the top (your answers, the day sums, what needs you), the beta.2 list; written 2026-09-27, and by 2026-12-08 everything through R11 is built on the build side and R12 is what is left |
+| `docs/BETA.md` | the plan to the beta and its record — the R steps in order, each with its Built note, the dated blocks at the top (the user's answers, the day sums, what needs the user), the beta.2 list; written 2026-09-27, and by 2026-12-08 everything through R11 is built on the build side and R12 is what is left |
 | `docs/TESTERS.md` | the tester guide, which is also the release's text (the release job hands it to the draft as its notes, read at the tag); its words are held by `tests/testersGuide.test.ts`, so change a sentence there and in the source together |
 | `docs/CHECKLIST.md` | the one final check list (rewritten 2026-12-08), run by the user on the INSTALLED app on both machines, once, after all the work: it replaces the mid-way lists. Bring it up to date when a build adds something they must try |
 | `docs/SECURITY.md` | the security review of 2026-12-01 and its fixes B1-B7 — what was found, what closed each, what was measured in real Electron and what was not, the after-the-beta list, and **§13: ten rules for new code**. Read before adding an IPC channel, a link, a request to the network, or anything that takes a path from a project file |
@@ -176,7 +176,7 @@ also lists the pack's native imports (`docs/CLIPS.md` §3a.6). The installers
 are built only on a manual run or a tag, on `windows-latest` and `macos-15`,
 where the Mac app's signature is checked; a pushed `v*` tag that equals
 `v` + `package.json`'s version also makes a DRAFT pre-release (the `release`
-job, `docs/PACKAGING.md`), which the owner publishes: nothing publishes
+job, `docs/PACKAGING.md`), which the user publishes: nothing publishes
 itself. A commit that touches only
 docs or `*.md` starts no run (`paths-ignore`). **Read the result after every
 push**: it is at

@@ -19,6 +19,12 @@ none of it in the real app, on either machine.
 update notice changed, `cae2057..075df5c`, at `075df5c`; §11 and §13 carry
 dated additions for them. You have tried none of that either.)
 
+(2026-12-08: §16 adds the log's file names, the receiver (deployed), the
+setup card, the pack and the signing, `e35b5a7..81aab0a`. The Mac build is
+signed ad hoc and not notarised, the Windows build unsigned; neither
+signature has been read on a packed app. You tried some of the check list
+of 2026-12-03 on the Mac, "they worked", and none on Windows.)
+
 ---
 
 ## 1. What was reviewed, and how
@@ -744,7 +750,7 @@ session did not build it.
 (2026-12-08: on the first, the owner asked for a recommendation; the
 session recommended keeping the rule (a key only over https or to this
 computer; an Ollama on another home computer, which takes no key, still
-works, while an LM Studio there over plain http is not asked, with a key
+works (read in the code, not run on a home network), while an LM Studio there over plain http is not asked, with a key
 or without: `openaiConfigured`, `src/shared/director/provider.ts`), and
 that is in force unless the owner says otherwise. The
 owner's other answers of that day closed `docs/CLIPS.md` §16.147, §16.148
@@ -1213,7 +1219,9 @@ in the whole file the made-up key, the account name and the home folder
 0 times, the media file names kept; the preview and Copy made no request;
 the release list asked exactly as in (a), and GitHub answered 200 with an
 empty list. **Only tested or read**: Send to a real receiver (none
-exists), the receiver on Cloudflare, a redirect answer in Electron's own
+exists; 2026-12-08: the receiver exists and was read on Cloudflare by the
+session's own requests, §16 (b); Send from the app is still not pressed),
+the receiver on Cloudflare, a redirect answer in Electron's own
 `fetch`, Help › Show Logs, the card and the bar in the real window,
 anything on Windows beyond CI, a packaged build's launch check. CI at
 `e866905` (run 47229198081): green on both runners.

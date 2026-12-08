@@ -872,19 +872,21 @@
 > on screen and in its installers' names, version `0.1.0-beta.1`, and an
 > installed copy keeps its data in a folder `3dit`
 > (`~/Library/Application Support/3dit`, `%APPDATA%\3dit`), not `forge`,
-> so an installed copy starts with empty settings and without the packs an
-> earlier installed Forge downloaded; the development app keeps `forge`.
+> so an installed copy starts with empty settings; the development app
+> keeps `forge`.
 > A card, "Set up 3dit", opens by itself on the first launch of each data
 > folder (the development one included); opening it asks only statuses
 > and nothing downloads without a press. The log no longer holds media
 > file names or your folders: most names become `[file].<ext>`, and a
 > title or a bare name with spaces can still get through (`SECURITY.md`
 > §16 (a)). Help has one report item, `Report a Problem…`; the issues link
-> is a line in its card, Copy leaves the email out, and Send now reaches
-> the receiver. On Auto the Director asks LM Studio (an OpenAI-shaped
+> is a line in its card, Copy leaves the email out, and Send now goes to
+> the deployed receiver (read by the session's own requests; Send from the
+> app not yet pressed). On Auto the Director asks LM Studio (an OpenAI-shaped
 > server on this computer) before Ollama, so a person running both now
-> gets LM Studio. A tester's Mac refuses the downloaded app once (signed
-> ad hoc, not notarised), and `docs/TESTERS.md` says how to open it from
+> gets LM Studio. A tester's Mac is expected to refuse the downloaded app
+> once (signed ad hoc, not notarised; Gatekeeper not yet run for real),
+> and `docs/TESTERS.md` says how to open it from
 > Privacy & Security. **Not done, and never run.** Nothing of a packed
 > app has been read by anyone: no installer has been built from these
 > commits. The Mac signature step, the release job (no tag and no release
@@ -899,14 +901,17 @@
 > screen 1.5, R6 to R9 2 to 4, R10 1, R12 2 and what it finds), against
 > the 16 weekdays from Friday 4 December to Friday 25 December. Both runs
 > were built on Tuesday 8 December, the third of those weekdays (Fri 4,
-> Mon 7, Tue 8): the setup screen 1.5, R6 to R9 2 to 4 (R6 to R9 at 0.5
-> each in §1's table, with R8's "0.5 to days" read as the range of 2, as
-> in the block of 2026-12-03), R10 1 (counted whole, though its Ollama
+> Mon 7, Tue 8): the setup screen 1.5, R6 to R9 2 to 4 (R6, R7 and R9 at
+> 0.5 each in §1's table and R8's "0.5 to days" taken as 0.5 to 2.5,
+> which is how 2 to 4 adds up; the blocks of 2026-12-03 state the 2 to 4
+> without its parts), R10 1 (counted whole, though its Ollama
 > run moved after the beta): 1.5 + 2 + 1 = 4.5 to 1.5 + 4 + 1 = 6.5.
 > Beside the list and in no figure: your two answers' changes, the
 > receiver's deploy, and the three items that block found "not in these
-> figures" (the installed build's caption fonts inside R6, the release in
-> R9, the deploy), all done. Done: 7.5 + 4.5 = 12 to 7.5 + 6.5 = 14 of the
+> figures": the installed build's caption fonts, built inside R6 (not read
+> on an installed build); the release, of which R9 built the job (never
+> run; the release itself waits on your tag and Publish, inside R12); the
+> deploy, done. Done: 7.5 + 4.5 = 12 to 7.5 + 6.5 = 14 of the
 > estimated 14 to 16. Left: R12, 2 days and what it finds (12 + 2 = 14,
 > 14 + 2 = 16: the block of 2026-12-01's sum, checked), with these steps
 > inside it, each needing you: the pack v2 upload and the manifest's move
@@ -930,7 +935,7 @@
 > fixes: your word for the tag `v0.1.0-beta.1` (CI then makes a DRAFT
 > pre-release) and your own press on Publish. (4) Your choices, none
 > blocking the build: whether `assets-v1` comes down (`CLIPS.md`
-> §16.153); Settings > Actions > Workflow permissions set to "Read
+> §16.153); Settings > Actions > General > Workflow permissions set to "Read
 > repository contents" (§16.154); the sticker pick ("some 2, 3 hundred",
 > your words of 2026-12-01); a line about reports and the update check on
 > 3dit.meme's privacy page (§16.155); the site serving its own

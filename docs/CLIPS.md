@@ -1089,7 +1089,8 @@
 > the app not yet pressed), §16.148 (file names taken out of the log) and
 > §16.150 (one Help item, the link inside the card), and asked for the
 > session's recommendation on §16.143, which is in force unless you say
-> otherwise; §16.149 and §16.152 are closed by the builds. Two workflow
+> otherwise; §16.149 closed with §16.150's answer, and §16.152 by R6's
+> build. Two workflow
 > runs built the rest of the build side: run A `e35b5a7..48bacf0` (those
 > changes, R7's name 3dit, the first-run setup card) and run B
 > `48bacf0..81aab0a` (R6, R8, R9, R10's guide and hints); then the
@@ -34509,6 +34510,9 @@ smaller items left open are `BETA.md`'s note after R3 and
      door that refuses a share reading it, and tests; the export's belt
      would no longer refuse every share. The session's recommendation:
      keep the rule, and say "map a drive letter" in the tester guide (R10).
+     (2026-12-08: `docs/TESTERS.md`, built in R10, now tells a tester to
+     map the share to a drive letter; the rule is unchanged and the choice
+     stays open.)
 145. **The look picker's "All files".** As built (`'dialog:pickLut'`,
      `src/main/ipc.ts`): the dialog offers "3D LUT" (`.cube`) and "All
      files"; a look not named `.cube` can still be picked and still
@@ -34711,9 +34715,11 @@ R3's rating. The smaller items are `BETA.md` §2's "Left open,
 
 153. **Whether pack v1 comes down.** As it is: the release `assets-v1` on
      `spyki-a/forge-assets` is public and holds pack v1, `library.tar.gz`,
-     59,684,563 bytes, "88 fonts, …", with the ten system or proprietary
-     families and the nineteen faces whose name tables could not be
-     classified (`docs/ASSETS.md`, 2026-12-08); `BUILT_IN_MANIFEST`
+     59,684,563 bytes, "88 fonts, …", with all 43 faces left out of v2:
+     the ten system or proprietary families, the nineteen faces whose name
+     tables could not be classified and the fifteen personal-use, demo or
+     commercial faces, two counted in two lists (`docs/ASSETS.md`,
+     2026-12-08); `BUILT_IN_MANIFEST`
      (`src/shared/assets/pack.ts`) still names it. Pack v2, 47 freely
      licensed faces, exists only on the development Mac and waits for your
      upload; the manifest moves to it after (`BETA.md` R6). The choice,
@@ -34731,14 +34737,15 @@ R3's rating. The smaller items are `BETA.md` §2's "Left open,
      repository contents", or leave the default. What each costs: setting
      it is your click, and the release job keeps its write from its own
      block; leaving it gives every job the default. Run B's whole-review
-     fixer recommended setting it; the session asks it of you.
+     fixer recommended setting it. No recommendation of the session's.
 155. **A line about reports on 3dit.meme's privacy page.** As it is: the
      site's privacy page says nothing of reports, while the receiver,
      live since 2026-12-08, keeps each report 180 days (the words, an
      optional email, the version, the system, up to 200 log lines) and an
      hourly counter under a SHA-256 of the address and the day for 2
      hours; and a packaged app asks GitHub's release list once a run,
-     about 15 s after its window shows (the update check). The choice: add
+     about 15 s after its window shows, with the switch "Tell me when a
+     new version is out" on (the default) (the update check). The choice: add
      a line on both, or not. What it costs: a few sentences, which the
      session drafts, and a redeploy of the site, which needs your word.
      No recommendation.
