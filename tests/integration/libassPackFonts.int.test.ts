@@ -29,7 +29,9 @@ import { FFMPEG, outputDir, run, writeNote } from './output'
  *   - fontsdir = the app's own assets/fonts, which holds the same Noto file:
  *     the same face, so the same picture;
  *   - fontsdir = an empty folder: libass falls back (Helvetica on the Mac,
- *     measured 2026-12-08: 11,642 of 172,800 pixels differ), another picture.
+ *     measured 2026-12-08: 17,258 of 172,800 pixels differ;
+ *     the test's own note, tests/output/libass-pack-fonts/README.txt, has the
+ *     reading of each run), another picture.
  * So the pack folder's face is FOUND, not a fallback that happens to differ.
  *
  * On the Windows runner the pack folder is under D:\a\forge\forge\tests\output,
@@ -129,7 +131,11 @@ beforeAll(async () => {
   ])
   // What installPack leaves: the receipt, and the fonts at the top of library/fonts.
   // The stand-in answers getPath('userData') as <FORGE_TEST_USERDATA>/userData.
-  userData = join(dir, 'user data', 'userData')
+  // "O'Brien user data": a space and an apostrophe, as a Windows account's
+  // folder can have, so the runner reads escapeFilterPath's three-backslash
+  // case for the subtitles filter's fontsdir too (it was measured only for
+  // lut3d's file before, tests/integration/filterPath.int.test.ts).
+  userData = join(dir, "O'Brien user data", 'userData')
   await mkdir(join(userData, 'assets', '.packs'), { recursive: true })
   await mkdir(join(userData, 'assets', 'library', 'fonts'), { recursive: true })
   await copyFile(join(APP_FONTS, FACE), join(userData, 'assets', 'library', 'fonts', FACE))
@@ -137,7 +143,7 @@ beforeAll(async () => {
     join(userData, 'assets', '.packs', 'library.json'),
     JSON.stringify({ id: 'library', version: 2, installedAt: '2026-12-08T00:00:00.000Z', files: 1 })
   )
-  process.env.FORGE_TEST_USERDATA = join(dir, 'user data')
+  process.env.FORGE_TEST_USERDATA = join(dir, "O'Brien user data")
   delete process.env.FORGE_FONTS_DIR
   delete process.env.FORGE_ASSETS_DIR
 }, 120_000)

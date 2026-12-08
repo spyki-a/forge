@@ -483,12 +483,17 @@ async function main() {
   const pickFile = process.argv.includes('--pick')
     ? process.argv[process.argv.indexOf('--pick') + 1]
     : null
+  // `--pick` with nothing after it must not quietly mean "no list", which builds every clip.
+  if (process.argv.includes('--pick') && (!pickFile || pickFile.startsWith('--'))) {
+    console.error('--pick needs a file: node scripts/build-stickers.mjs <vault-dir> <out-dir> --pick <list>')
+    process.exit(1)
+  }
 
-  const categories = (await readdir(vault, { withFileTypes: true }))
+  const allCategories = (await readdir(vault, { withFileTypes: true }))
     .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
     .map((d) => d.name)
-    .filter((name) => !only || name.includes(only))
     .sort()
+  let categories = allCategories.filter((name) => !only || name.includes(only))
 
   const clipsOf = async (category) =>
     (await readdir(join(vault, category))).filter((n) => n.toLowerCase().endsWith('.mp4')).sort()
@@ -503,13 +508,19 @@ async function main() {
       process.exit(1)
     }
     pick = parsed.names
+    // Checked against the whole vault, so a name outside --only is not called a typo.
     const available = []
-    for (const category of categories) for (const n of await clipsOf(category)) available.push(`${category}/${n}`)
+    for (const category of allCategories) for (const n of await clipsOf(category)) available.push(`${category}/${n}`)
     const unknown = unknownPicks(pick, available)
     if (unknown.length > 0) {
       console.error(`${unknown.length} name(s) in ${pickFile} match no clip in the vault:\n  ${unknown.join('\n  ')}`)
       process.exit(1)
     }
+    // A pick narrows only the categories it names. Every other one, the meme
+    // sounds included, is not built at all: no folder emptied, none written,
+    // none to archive, so a sticker-only list can never yield an empty pack
+    // to upload over a live one.
+    categories = categories.filter((category) => [...pick].some((name) => name.startsWith(`${category}/`)))
   }
 
   // What is built, per category: the one list the dry run prints and the build walks.

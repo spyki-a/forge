@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { PACK_FONTS, PACK_FONT_EXTENSIONS, packFontProblems } from '@shared/assets/packFonts'
+import { PACK_FONTS, PACK_FONT_EXTENSIONS, looksLikeFontBytes, packFontProblems, type PackFontBytes } from '@shared/assets/packFonts'
 import { APP_FONT_FILES, SYSTEM_FONT_FAMILIES, fontFamilyFromFilename, isRestrictedFontFile } from '@shared/assets/catalog'
 import { FONT_EXT } from '@shared/media'
 import { CAPTION_STYLES } from '@shared/captions/style'
@@ -30,13 +30,23 @@ const LIBRARY_FONTS = join(ROOT, 'assets', 'fonts')
 const listed = new Set(PACK_FONTS.map((f) => f.file))
 const families = new Set(PACK_FONTS.map((f) => fontFamilyFromFilename(f.file)))
 
-/** Files in a development checkout's assets/fonts whose own name tables say they may not be shipped (read 2026-12-08). */
+/**
+ * ALL 43 files in a development checkout's assets/fonts whose own name tables
+ * name no free licence (read 2026-12-08): system or proprietary, personal use
+ * or demo, commercial, or no licence words at all. Written out in full,
+ * because the name-table test below needs the library on disk and a CI
+ * runner has none: this list is what catches one of them added to the list
+ * there.
+ */
 const NOT_SHIPPABLE = [
-  'Arial Bold.ttf', 'Arial Black.ttf', 'Impact.ttf', 'Georgia Bold.ttf', 'Courier New Bold.ttf', 'Verdana Bold.ttf',
-  'Tahoma Bold.ttf', 'Trebuchet MS Bold Italic.ttf', 'Comic Sans MS Bold.ttf', 'Copperplate.ttc', 'Futura.ttc',
-  'Dunker_PERSONAL_USE_ONLY.otf', 'FirstEncounter_PERSONAL_USE_ONLY.otf', 'Mooligat Demo.otf', 'Faster Break.otf',
-  'Blade Knight Regular.otf', 'Blade Knight Italic.otf', 'Impact Label SWL.ttf', 'Impact Label SWL Reversed.ttf',
-  'Anak Cakep.otf', 'Matcha Mint.ttf', 'Taste Bread.otf', 'ERFNeot-Black.ttf', 'Snasm Lt.otf', 'Super Bouncer.ttf'
+  'Anak Cakep.otf', 'Anak Cakep.ttf', 'Arial Black.ttf', 'Arial Bold.ttf', 'Blade Knight Italic.otf', 'Blade Knight Regular.otf',
+  'Blize.ttf', 'Brew Today HW.otf', 'Brew Today.otf', 'Chalcker.ttf', 'Cinbrows.ttf', 'Comic Sans MS Bold.ttf', 'Copperplate.ttc',
+  'Courier New Bold.ttf', 'Dunker_PERSONAL_USE_ONLY.otf', 'ERFNeot-Black.ttf', 'Emoria Brush.otf', 'Emoria Brush.ttf',
+  'Faster Break.otf', 'FirstEncounter_PERSONAL_USE_ONLY.otf', 'Fruity Kiwi.otf', 'Futura.ttc', 'Georgia Bold.ttf', 'Gridbox.ttf',
+  'Impact Label SWL Reversed.ttf', 'Impact Label SWL.ttf', 'Impact.ttf', 'Kids Rainy.otf', 'Loop Line.otf', 'Matcha Mint.otf',
+  'Matcha Mint.ttf', 'Mooligat Demo.otf', 'Robocode.ttf', 'Salted Fries.otf', 'Snasm Lt It.otf', 'Snasm Lt.otf',
+  'Super Bouncer.ttf', 'Super Stamped.ttf', 'Tahoma Bold.ttf', 'Taste Bread HD.otf', 'Taste Bread.otf',
+  'Trebuchet MS Bold Italic.ttf', 'Verdana Bold.ttf'
 ]
 
 let tmp = ''
@@ -58,6 +68,13 @@ describe('the pack’s font list', () => {
       expect(isRestrictedFontFile(font.file), font.file).toBe(false)
     }
     for (const name of NOT_SHIPPABLE) expect(listed.has(name), name).toBe(false)
+    expect(new Set(NOT_SHIPPABLE).size).toBe(43)
+  })
+
+  it('where the library is here, NOT_SHIPPABLE is every one of its faces the list leaves out', () => {
+    if (!existsSync(join(LIBRARY_FONTS, 'Anton-Regular.ttf'))) return
+    const offList = readdirSync(LIBRARY_FONTS).filter((n) => PACK_FONT_EXTENSIONS.includes(n.split('.').pop()!.toLowerCase()) && !listed.has(n))
+    for (const name of offList) expect(NOT_SHIPPABLE, name).toContain(name)
   })
 
   it('holds the app’s own faces, so the one folder libass is handed with a pack installed has them too', () => {
@@ -127,6 +144,28 @@ describe('the pack’s font list', () => {
 
 describe('packFontProblems', () => {
   const anton = ['fonts/Anton-Regular.ttf', 'fonts/OFL-Anton.txt']
+  const TTF = new Uint8Array([0x00, 0x01, 0x00, 0x00])
+  const TEXT = new Uint8Array([0x3c, 0x73, 0x76, 0x67])
+
+  it('given the bytes, a face renamed to any extension is still a font, and a licence must be the committed text', () => {
+    for (const head of ['OTTO', 'true', 'ttcf', 'wOFF', 'wOF2', 'typ1', '%!PS']) {
+      expect(looksLikeFontBytes(new TextEncoder().encode(head)), head).toBe(true)
+    }
+    expect(looksLikeFontBytes(TTF)).toBe(true)
+    expect(looksLikeFontBytes(new Uint8Array([0x80, 0x01, 0, 0]))).toBe(true)
+    for (const head of ['<svg', 'RIFF', '{"ve', 'glTF', '\x89PNG']) expect(looksLikeFontBytes(new TextEncoder().encode(head)), head).toBe(false)
+
+    const facts = (fonts: string[], goodLicence = true): PackFontBytes => ({
+      head: (name) => (fonts.includes(name) ? TTF : TEXT),
+      isCommittedLicence: () => goodLicence
+    })
+    // Arial Bold's bytes under a name the extension list does not know.
+    expect(packFontProblems([...anton, 'fonts/Arial.dfont'], facts(['fonts/Anton-Regular.ttf', 'fonts/Arial.dfont']))).toEqual([expect.stringContaining('fonts/Arial.dfont: not on')])
+    expect(packFontProblems([...anton, 'other/x.pfb'], facts(['other/x.pfb']))).toEqual([expect.stringContaining('directly in fonts/')])
+    // An empty or stand-in licence text beside a listed face.
+    expect(packFontProblems(anton, facts(['fonts/Anton-Regular.ttf'], false))).toEqual([expect.stringContaining('not the committed text')])
+    expect(packFontProblems(anton, facts(['fonts/Anton-Regular.ttf']))).toEqual([])
+  })
 
   it('accepts listed faces with their licences, and a pack with no fonts at all', () => {
     expect(packFontProblems([...anton, 'fonts/PermanentMarker-Regular.ttf', 'fonts/Apache-PermanentMarker.txt', 'color/svg/1F600.svg'])).toEqual([])
@@ -151,11 +190,14 @@ describe('packFontProblems', () => {
 })
 
 describe('scripts/build-pack.mjs refuses a pack that breaks the font rules', () => {
-  async function source(name: string, files: string[]): Promise<string> {
+  /** Each licence text is the committed one, unless `stand` names it; every other file is stand-in bytes. */
+  async function source(name: string, files: string[], stand: Record<string, string | Buffer> = {}): Promise<string> {
     const dir = join(tmp, name)
     for (const file of files) {
       await mkdir(join(dir, ...file.split('/').slice(0, -1)), { recursive: true })
-      await writeFile(join(dir, ...file.split('/')), 'BYTES')
+      const committed = join(LICENCES, basename(file))
+      const body = stand[file] ?? (/^(OFL|Apache)-/.test(basename(file)) && existsSync(committed) ? readFileSync(committed) : 'BYTES')
+      await writeFile(join(dir, ...file.split('/')), body)
     }
     return dir
   }
@@ -182,6 +224,26 @@ describe('scripts/build-pack.mjs refuses a pack that breaks the font rules', () 
     expect(r.code).not.toBe(0)
     expect(r.wrote).toBe(false)
     expect(r.stderr).toContain('OFL-Anton.txt')
+  })
+
+  it('a listed face whose licence text is empty or not the committed one: refused, nothing written', async () => {
+    for (const [label, body] of [['empty', ''], ['other', 'LICENCE']] as const) {
+      const r = await build(await source(`licence-${label}`, ['fonts/Anton-Regular.ttf', 'fonts/OFL-Anton.txt'], { 'fonts/OFL-Anton.txt': body }))
+      expect(r.code, label).not.toBe(0)
+      expect(r.wrote, label).toBe(false)
+      expect(r.stderr, label).toContain('not the committed text')
+    }
+  })
+
+  it('a face renamed to an extension the list does not know: judged by its bytes, refused, nothing written', async () => {
+    const r = await build(await source('renamed', ['fonts/Anton-Regular.ttf', 'fonts/OFL-Anton.txt', 'fonts/Arial.dfont', 'fonts/Arial.pfb'], {
+      'fonts/Arial.dfont': Buffer.from([0x00, 0x01, 0x00, 0x00, 1, 2, 3]),
+      'fonts/Arial.pfb': Buffer.from('OTTO more bytes')
+    }))
+    expect(r.code).not.toBe(0)
+    expect(r.wrote).toBe(false)
+    expect(r.stderr).toContain('fonts/Arial.dfont')
+    expect(r.stderr).toContain('fonts/Arial.pfb')
   })
 
   it('a face in a subfolder: refused, nothing written', async () => {

@@ -1,7 +1,8 @@
-import { stat } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { installedVersion, packRoot } from './assets/packs'
 import { fontsDir } from './fontsDir'
+import { FONT_EXT } from '@shared/media'
 
 /**
  * The one fonts folder libass is handed for an export (docs/BETA.md R6).
@@ -19,7 +20,9 @@ import { fontsDir } from './fontsDir'
  *    reads that folder, not the pack, and libass keeps the folder it had;
  * 3. the library pack's `fonts` folder, `<userData>/assets/library/fonts`,
  *    when the pack's receipt says it is installed AND the folder is there
- *    (`installPack` unpacks the archive's `fonts/` there, at the top);
+ *    with at least one face at its top (`installPack` unpacks the archive's
+ *    `fonts/` there, at the top; a damaged, empty folder would make every
+ *    face fall back, where the app's own folder still has Noto);
  * 4. else the app's own folder, as before.
  *
  * The path is main's own: `packRoot()` is userData, and the rest is fixed.
@@ -40,7 +43,8 @@ export async function libassFontsDir(): Promise<string | undefined> {
   if ((await installedVersion('library')) !== null) {
     const packFonts = join(packRoot(), 'library', 'fonts')
     try {
-      if ((await stat(packFonts)).isDirectory()) return packFonts
+      const names = await readdir(packFonts)
+      if (names.some((name) => FONT_EXT.includes(name.slice(name.lastIndexOf('.') + 1).toLowerCase()))) return packFonts
     } catch {
       // not there: the app's own folder below
     }

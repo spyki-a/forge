@@ -32,7 +32,7 @@ let libassFontsDir: typeof import('../src/main/libassFonts').libassFontsDir
  * asked. The stand-in answers getPath('userData') as
  * `<FORGE_TEST_USERDATA>/userData`, so that is the folder returned.
  */
-async function userData(opts: { receipt?: boolean; folder?: boolean | 'file' }): Promise<string> {
+async function userData(opts: { receipt?: boolean; folder?: boolean | 'file' | 'empty' }): Promise<string> {
   const base = join(root, `case-${n++}`)
   const dir = join(base, 'userData')
   await mkdir(join(dir, 'assets', '.packs'), { recursive: true })
@@ -45,6 +45,9 @@ async function userData(opts: { receipt?: boolean; folder?: boolean | 'file' }):
   if (opts.folder === 'file') {
     await mkdir(join(dir, 'assets', 'library'), { recursive: true })
     await writeFile(join(dir, 'assets', 'library', 'fonts'), 'not a folder')
+  } else if (opts.folder === 'empty') {
+    await mkdir(join(dir, 'assets', 'library', 'fonts'), { recursive: true })
+    await writeFile(join(dir, 'assets', 'library', 'fonts', 'OFL-Anton.txt'), 'a licence, no face')
   } else if (opts.folder) {
     await mkdir(join(dir, 'assets', 'library', 'fonts'), { recursive: true })
     await writeFile(join(dir, 'assets', 'library', 'fonts', 'Anton-Regular.ttf'), 'FONT')
@@ -106,6 +109,11 @@ describe('the fonts folder libass is handed', () => {
     await userData({ receipt: true })
     expect(await libassFontsDir()).toBe(appFonts())
     await userData({ receipt: true, folder: 'file' })
+    expect(await libassFontsDir()).toBe(appFonts())
+  })
+
+  it('the app’s own folder when the pack’s folder holds no face at its top (a damaged pack)', async () => {
+    await userData({ receipt: true, folder: 'empty' })
     expect(await libassFontsDir()).toBe(appFonts())
   })
 

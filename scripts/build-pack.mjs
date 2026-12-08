@@ -23,7 +23,9 @@
  *
  * **It refuses a font the pack may not carry** (docs/BETA.md R6): a face not
  * on `PACK_FONTS` (src/shared/assets/packFonts.ts), a listed face without its
- * licence text beside it, or a face anywhere but directly in `fonts/`. Stage
+ * committed licence text beside it (scripts/library-pack/licences/, byte for
+ * byte), or a face anywhere but directly in `fonts/`; a file whose first
+ * bytes are a font's counts as a font whatever its extension. Stage
  * the library with `scripts/stage-library.mjs` first; the raw `assets/` of a
  * development checkout holds faces that may not be shipped, and is refused.
  *
@@ -34,6 +36,7 @@
 
 import { createHash } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { transform } from 'esbuild'
@@ -153,10 +156,30 @@ async function main() {
     process.exit(1)
   }
 
+  // Every member's bytes, read once: the font rules look at them, and the
+  // archive is made of them.
+  const bodies = new Map()
+  const modes = new Map()
+  for (const name of names) {
+    bodies.set(name, await readFile(join(root, name)))
+    modes.set(name, (await stat(join(root, name))).mode)
+  }
+
   // The pack's font rules (docs/BETA.md R6, src/shared/assets/packFonts.ts):
-  // only a listed face, directly in fonts/, with its licence text beside it.
+  // only a listed face, directly in fonts/, with its committed licence text
+  // beside it; a file is a font by its first bytes as well as by its name.
   // A pack with no fonts (stickers, sounds) has nothing to answer for.
-  const fontProblems = packFontProblems(names)
+  const committed = new URL('./library-pack/licences/', import.meta.url)
+  const fontProblems = packFontProblems(names, {
+    head: (name) => bodies.get(name).subarray(0, 4),
+    isCommittedLicence: (name, licenceFile) => {
+      try {
+        return readFileSync(new URL(licenceFile, committed)).equals(bodies.get(name))
+      } catch {
+        return false
+      }
+    }
+  })
   if (fontProblems.length > 0) {
     console.error(`${fontProblems.length} font(s) cannot go in a pack:\n`)
     for (const problem of fontProblems.slice(0, 40)) console.error(`  ${problem}`)
@@ -166,14 +189,11 @@ async function main() {
   }
 
   const blocks = []
-  const bodies = new Map()
   let unpacked = 0
   for (const name of names) {
-    const body = await readFile(join(root, name))
-    const mode = (await stat(join(root, name))).mode
-    bodies.set(name, body)
+    const body = bodies.get(name)
     unpacked += body.length
-    blocks.push(...member(name, body, (mode & 0o111) !== 0))
+    blocks.push(...member(name, body, (modes.get(name) & 0o111) !== 0))
   }
   blocks.push(Buffer.alloc(BLOCK * 2)) // two zero blocks end the archive
 

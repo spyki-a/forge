@@ -91,6 +91,28 @@ function isFontName(name: string): boolean {
 }
 
 /**
+ * Whether a file's first bytes are a font's, whatever its name says: TrueType
+ * (00 01 00 00, `true`), OpenType (`OTTO`), a collection (`ttcf`), WOFF and
+ * WOFF2, PostScript Type 1 (`typ1`, `%!PS` text, 0x80 0x01 binary). So a face
+ * renamed to an extension the list does not know is still judged as a font.
+ */
+export function looksLikeFontBytes(head: Uint8Array): boolean {
+  if (head.length < 4) return false
+  if (head[0] === 0x80 && head[1] === 0x01) return true
+  if (head[0] === 0x00 && head[1] === 0x01 && head[2] === 0x00 && head[3] === 0x00) return true
+  const tag = String.fromCharCode(head[0], head[1], head[2], head[3])
+  return ['OTTO', 'true', 'typ1', 'ttcf', 'wOFF', 'wOF2', '%!PS'].includes(tag)
+}
+
+/** What scripts/build-pack.mjs and stage-library.mjs know of the members' bytes. */
+export interface PackFontBytes {
+  /** The member's first bytes (four are enough). */
+  head(member: string): Uint8Array
+  /** Whether the member's bytes are exactly scripts/library-pack/licences/<licenceFile>. */
+  isCommittedLicence(member: string, licenceFile: string): boolean
+}
+
+/**
  * Why these pack members may not be published, one sentence each; empty when
  * they may.
  *
@@ -101,12 +123,16 @@ function isFontName(name: string): boolean {
  *   folder, docs/EFFECTS.md §66, and `installPack` keeps the layout);
  * - its file name must be on `PACK_FONTS`, exactly;
  * - its licence text must be a member beside it.
+ * Given the members' bytes as well (the scripts always give them), a file is
+ * a font by its first bytes as well as by its name, and the licence text
+ * beside a face must be the committed one, byte for byte, not an empty or
+ * stand-in file.
  */
-export function packFontProblems(members: readonly string[]): string[] {
+export function packFontProblems(members: readonly string[], bytes?: PackFontBytes): string[] {
   const present = new Set(members)
   const problems: string[] = []
   for (const name of members) {
-    if (!isFontName(name)) continue
+    if (!isFontName(name) && !(bytes && looksLikeFontBytes(bytes.head(name)))) continue
     const parts = name.split('/')
     if (parts.length !== 2 || parts[0] !== 'fonts') {
       problems.push(`${name}: a font must sit directly in fonts/`)
@@ -119,6 +145,8 @@ export function packFontProblems(members: readonly string[]): string[] {
     }
     if (!present.has(`fonts/${font.licenceFile}`)) {
       problems.push(`${name}: its licence text fonts/${font.licenceFile} is not in the pack`)
+    } else if (bytes && !bytes.isCommittedLicence(`fonts/${font.licenceFile}`, font.licenceFile)) {
+      problems.push(`${name}: fonts/${font.licenceFile} is not the committed text in scripts/library-pack/licences/`)
     }
   }
   return problems

@@ -28,6 +28,7 @@
  * uploaded by hand (docs/ASSETS.md, "Building and publishing a pack").
  */
 
+import { readFileSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { transform } from 'esbuild'
@@ -124,7 +125,17 @@ async function main() {
   }
 
   // The same check build-pack makes before it writes anything.
-  const problems = packFontProblems(await walk(out))
+  const staged = await walk(out)
+  const problems = packFontProblems(staged, {
+    head: (name) => readFileSync(join(out, ...name.split('/'))).subarray(0, 4),
+    isCommittedLicence: (name, licenceFile) => {
+      try {
+        return readFileSync(new URL(licenceFile, licences)).equals(readFileSync(join(out, ...name.split('/'))))
+      } catch {
+        return false
+      }
+    }
+  })
   if (problems.length > 0) fail(`the staged tree breaks the pack's font rules:\n  ${problems.join('\n  ')}`)
 
   console.log(`\n${out}`)
