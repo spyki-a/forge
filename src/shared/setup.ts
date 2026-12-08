@@ -67,7 +67,7 @@ export const SETUP_NOT_HERE = 'Not available on this computer.'
 /** The subject finder row's heading (the owner's "beirfnt": BiRefNet). */
 export const SETUP_SUBJECT_TITLE = 'Subject finder'
 /** What it unlocks. */
-export const SETUP_SUBJECT_UNLOCKS = 'Used by depth moves on photos. Getting it now saves the wait at the first one.'
+export const SETUP_SUBJECT_UNLOCKS = 'Used by depth moves on photos. Getting it now shortens the wait at the first one.'
 /** The subject finder on disk. */
 export const SETUP_SUBJECT_PRESENT = 'On this computer.'
 /** The subject finder's status ask failed (the helper did not answer): no size, so no press. Reopening asks again. */

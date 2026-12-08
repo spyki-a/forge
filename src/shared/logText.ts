@@ -164,6 +164,9 @@ export const FOLDER_WORD = '[folder]'
  * files, a picture's .svg, and the text, JSON and part files the app writes
  * beside them.
  */
+/** A camera's own file kinds: not imported, but a name of the person's all the same. */
+export const CAMERA_EXTENSIONS: readonly string[] = ['mts', 'm2ts', 'mxf', 'braw', 'r3d', 'cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2']
+
 export const LOG_FILE_EXTENSIONS: readonly string[] = [
   ...ALL_EXTENSIONS,
   'forge',
@@ -175,7 +178,11 @@ export const LOG_FILE_EXTENSIONS: readonly string[] = [
   'svg',
   'txt',
   'json',
-  'part'
+  'part',
+  // A camera's own files, which a wedding's footage often arrives as even
+  // though the app does not import them: AVCHD (.mts, .m2ts), broadcast
+  // (.mxf), cinema raw (.braw, .r3d) and photo raw.
+  ...CAMERA_EXTENSIONS
 ]
 
 /**

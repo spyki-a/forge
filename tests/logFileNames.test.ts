@@ -208,4 +208,14 @@ describe("what is never written: a file's name or its folders", () => {
   it('covers every media kind the app imports, the project and a saved look', () => {
     for (const ext of [...ALL_EXTENSIONS, 'forge', LOOK_EXTENSION]) expect(LOG_FILE_EXTENSIONS).toContain(ext)
   })
+
+  it("takes out a camera's own bare file names too (AVCHD, broadcast, cinema raw, photo raw)", () => {
+    const names = ['00012.MTS', 'clip.m2ts', 'A001_C002.MXF', 'take.braw', 'A001_C002.R3D', 'Bride.CR3', 'IMG_1.cr2', 'DSC_0042.NEF', 'DSC0001.ARW', 'shot.dng', 'X.RAF', 'P1.ORF', 'P2.RW2']
+    for (const name of names) {
+      const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+      const out = withoutFileNames(`ffprobe: ${name}: Invalid data found when processing input`)
+      expect(out).toBe(`ffprobe: [file].${ext}: Invalid data found when processing input`)
+      expect(out).not.toContain(name.slice(0, name.lastIndexOf('.')))
+    }
+  })
 })

@@ -13076,7 +13076,7 @@
     "note": "The fifth row (the owner's \"beirfnt\": BiRefNet, the background-removal model)."
   },
   {
-    "label": "Used by depth moves on photos. Getting it now saves the wait at the first one.",
+    "label": "Used by depth moves on photos. Getting it now shortens the wait at the first one.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
