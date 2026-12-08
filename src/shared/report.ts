@@ -26,6 +26,15 @@ export const REPORT_MAX_BYTES = 64 * 1024
 export const REPORT_MESSAGE_MAX = 4000
 /** The email, trimmed, at most this long. */
 export const REPORT_EMAIL_MAX = 200
+/**
+ * The project's public issues page, the other way to report (the owner's
+ * answer of 2026-12-08: the Help menu keeps one report item, and this link
+ * is inside its card). A fixed https address: never built from anything the
+ * page or the network supplies. The card opens it through window.open, so
+ * main's window guard (src/main/windowGuard.ts, https only) hands it to the
+ * system: main has no other place that opens a link.
+ */
+export const REPORT_ISSUES_ADDRESS = 'https://github.com/spyki-a/forge/issues'
 /** How many of the log's last lines the report offers. */
 export const REPORT_LOG_LINES = 200
 
@@ -57,9 +66,12 @@ export const REPORT_CANCEL = 'Cancel'
 export const REPORT_CLOSE = 'Close'
 export const REPORT_SENT = 'Sent. Thank you.'
 export const REPORT_READING = 'Reading the log…'
+/** The card's link to REPORT_ISSUES_ADDRESS: the first sentence is the link, the second says the page is public. */
+export const REPORT_ISSUES_LINK = "Or write it on the project's GitHub page."
+export const REPORT_ISSUES_PUBLIC = 'That page is public.'
 
 /** Main's refusals and failures, each a whole sentence (src/shared/errorText.ts lists them as its own). */
-export const REPORT_NOT_SENT = 'The report could not be sent. Press Copy to keep it, and send it another way.'
+export const REPORT_NOT_SENT = "The report could not be sent. Press Copy to keep it, then paste it on the project's GitHub page."
 export const REPORT_NEEDS_WORDS = 'Write what happened first, then press Send.'
 export const REPORT_EMAIL_REFUSED = 'That email address does not look right. Check it, or leave the box empty.'
 
@@ -176,10 +188,14 @@ export function reportBytes(body: ReportBody): number {
   return bytes(JSON.stringify(body))
 }
 
-/** The whole report as text, for Copy: the same fields as sent. */
+/**
+ * The report as text, for Copy: the fields as sent, WITHOUT the email. Copy
+ * is the way out when Send fails, and the card points at the project's
+ * GitHub page, which is public: the email is for the receiver only (the
+ * owner's answer of 2026-12-08). What Send sends is unchanged.
+ */
 export function reportText(body: ReportBody): string {
   const parts = [`${REPORT_WHAT_HAPPENED}\n${body.message}`]
-  if (body.email) parts.push(`Email: ${body.email}`)
   parts.push(`${REPORT_VERSION}: ${body.version}\n${REPORT_SYSTEM}: ${body.system}`)
   if (body.log.length > 0) parts.push(`The last lines of the log:\n${body.log.join('\n')}`)
   return parts.join('\n\n') + '\n'

@@ -9,6 +9,9 @@ import {
   REPORT_EMAIL_LABEL,
   REPORT_EMAIL_MAX,
   REPORT_INCLUDE_LOG,
+  REPORT_ISSUES_ADDRESS,
+  REPORT_ISSUES_LINK,
+  REPORT_ISSUES_PUBLIC,
   REPORT_LOG_CUT_HEAD,
   REPORT_LOG_CUT_TAIL,
   REPORT_LOG_EMPTY,
@@ -33,7 +36,14 @@ import {
  * and under them the report exactly as it will go — the version, the system
  * and the log's last lines, which main read and fitted when the card opened
  * (src/main/report.ts). Nothing is sent until Send; Copy puts the same report
- * on the clipboard (through main) for when there is no network.
+ * on the clipboard (through main) for when there is no network, without the
+ * email (the email is for the receiver only).
+ *
+ * Under it, in every face, one line links the project's GitHub issues page
+ * (REPORT_ISSUES_ADDRESS, a fixed https address), the other way to report:
+ * the Help menu keeps this card as its only report item (the owner's answer
+ * of 2026-12-08). It opens through window.open, which main's window guard
+ * hands to the system (https only); main has no other place that opens one.
  *
  * Opened from the menu as the shortcuts card is (App.tsx's menu router), and
  * closed by Cancel (Close once sent), its X or Escape. The page never
@@ -45,6 +55,11 @@ import {
  */
 
 export type ReportStatus = 'idle' | 'sending' | 'sent'
+
+/** The issues page in the browser: the guard in main opens it (https only) and the editor stays. Never an address from anywhere else. */
+export function openIssuesPage(): void {
+  window.open(REPORT_ISSUES_ADDRESS, '_blank', 'noopener,noreferrer')
+}
 
 export interface ReportCardProps {
   preview: ReportPreview | null
@@ -172,6 +187,13 @@ export function ReportCard(p: ReportCardProps): ReactNode {
           </p>
         )}
         {p.copied && <p className="shrink-0 text-[11px] text-ink-400">{REPORT_COPIED}</p>}
+
+        <p data-report-issues-line="" className="shrink-0 text-[11px] text-ink-400">
+          <button type="button" data-report-issues="" onClick={openIssuesPage} className="text-accent-400 underline hover:text-accent-300">
+            {REPORT_ISSUES_LINK}
+          </button>{' '}
+          <span>{REPORT_ISSUES_PUBLIC}</span>
+        </p>
 
         <div data-report-buttons="" className="flex shrink-0 items-center justify-end gap-2">
           <button onClick={p.onClose} className="rounded px-3 py-1 text-[12px] text-ink-400 hover:bg-ink-800 hover:text-ink-200">

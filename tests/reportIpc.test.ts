@@ -95,7 +95,9 @@ describe("the report's channels", () => {
     expect(preview.version).toBe('1.0.0')
     expect(preview.lines.length).toBeGreaterThanOrEqual(1)
     const shown = preview.lines.join('\n')
-    expect(shown).toContain('clip.mov')
+    // The line is shown (read back clean); since 2026-12-08 its file's name and folders are out of it too.
+    expect(shown).toContain('the key [key] under [file].mov')
+    expect(shown).not.toContain('clip')
     expect(shown).not.toContain(KEY)
     expect(shown).not.toMatch(/\/Users\/jana/)
     expect(shown).not.toContain('made up by a page')

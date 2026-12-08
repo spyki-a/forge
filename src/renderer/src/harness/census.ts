@@ -1087,16 +1087,23 @@ export const REPORT_HARNESS_LINES = Array.from(
 )
 
 /**
- * The tallest log the card can show: 200 lines of real length, a failed
- * export's ffmpeg tail with long media file names among them (the critics'
+ * The tallest log the card can show: 200 lines of real length (the critics'
  * review of beta piece 2: the 30 short lines above never put the card's
- * tallest face on screen).
+ * tallest face on screen), in the shape the log writes since 2026-12-08,
+ * when file names came out of it (src/shared/logText.ts withoutFileNames;
+ * tests/renderer/reportCard.test.tsx holds every line unchanged by it): a
+ * failed export's ffmpeg tail, and a failed channel's two lines, the
+ * wrapper's and Electron's own with its stack through the app's code, which
+ * is kept, so the lines stay long.
  */
-export const REPORT_HARNESS_LONG_LINES = Array.from({ length: 200 }, (_, i) =>
-  i % 4 === 0
-    ? `2026-12-03T11:${String(i % 60).padStart(2, '0')}:00.000Z error export ffmpeg: [mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8a1c00${i}] ~/Movies/Wedding 2026/Ceremony/Bride and groom first look 5.30pm (camera B) ${i}.mov: Invalid data found when processing input`
-    : `2026-12-03T11:${String(i % 60).padStart(2, '0')}:00.000Z info export frame=${1000 + i} fps=29.97 q=23.0 size=${20000 + i}kB time=00:00:${String(i % 60).padStart(2, '0')}.00 bitrate=5321.4kbits/s speed=1.02x`
-)
+export const REPORT_HARNESS_LONG_LINES = Array.from({ length: 200 }, (_, i) => {
+  const at = `2026-12-03T11:${String(i % 60).padStart(2, '0')}:00.000Z`
+  if (i % 4 === 0) return `${at} error export ffmpeg: [mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8a1c00${i}] moov atom not found`
+  if (i % 4 === 1) return `${at} error export ffmpeg: [file].mov: Invalid data found when processing input`
+  if (i % 4 === 2)
+    return `${at} error app Error occurred in handler for 'media:probe': Error: ENOENT: no such file or directory, open '[file].mov' | at async open (node:internal/fs/promises:638:11) | at async Object.probe (file:///~/AppData/Local/Programs/3dit/resources/app.asar/out/main/index.js:1:${23456 + i}) | at async WebContents.<anonymous> (node:electron/js2c/browser_init:2:87596)`
+  return `${at} info export frame=${1000 + i} fps=29.97 q=23.0 size=${20000 + i}kB time=00:00:${String(i % 60).padStart(2, '0')}.00 bitrate=5321.4kbits/s speed=1.02x`
+})
 /** The longest email the card takes: one address of exactly REPORT_EMAIL_MAX characters. */
 export const REPORT_HARNESS_LONG_EMAIL = `${'a'.repeat(REPORT_EMAIL_MAX - '@example.com'.length)}@example.com`
 

@@ -22,9 +22,14 @@
  * - the few characters of a model's answer V8 quotes in a JSON parse error
  *   ("Unexpected token 'x', "...the answer..." is not valid JSON"): the quote
  *   becomes "…" (`withoutParseSnippet`). The log carries error messages and
- *   the app's own lines, never the words of the person's work.
+ *   the app's own lines, never the words of the person's work;
+ * - a file's name and its folders (`withoutFileNames`, LAST, the owner's
+ *   answer of 2026-12-08): every path of the person's becomes "[file]" plus
+ *   its extension, and a bare media or project file name too; the app's own
+ *   code paths in a stack stay. What it cannot catch is written at the rule.
  */
 import { withoutKeys } from './errorText'
+import { ALL_EXTENSIONS } from './media'
 
 export type LogLevel = 'error' | 'warn' | 'info'
 export type LogSource = 'app' | 'page' | 'helper' | 'export' | 'model' | 'ipc'
@@ -144,14 +149,173 @@ export interface LogRedaction {
   secrets: readonly string[]
 }
 
-/** Keys, saved keys, the home folder and a parse quote taken out of a text (a line read back goes through this again). */
+/* ------------------------------------------------------- file names */
+
+/** What a person's file's name and folders become in the log. */
+export const FILE_WORD = '[file]'
+/** What a person's folder (a path that ends at a separator) becomes. */
+export const FOLDER_WORD = '[folder]'
+
+/**
+ * The extensions whose bare name (no folder before it) is taken out: every
+ * media kind the app imports (src/shared/media.ts, so a new kind is covered
+ * by itself), the project (.forge), a saved look (.forgelook, look.ts's
+ * LOOK_EXTENSION: a test holds the two equal), a .cube grade, the caption
+ * files, a picture's .svg, and the text, JSON and part files the app writes
+ * beside them.
+ */
+export const LOG_FILE_EXTENSIONS: readonly string[] = [
+  ...ALL_EXTENSIONS,
+  'forge',
+  'forgelook',
+  'cube',
+  'ass',
+  'srt',
+  'vtt',
+  'svg',
+  'txt',
+  'json',
+  'part'
+]
+
+/**
+ * Names the app makes itself, which carry nothing of the person's and help
+ * find a fault: a failed export's graph script (main/render/renderJob.ts,
+ * `graph-<uuid>.txt`). Its folders still go; the name stays.
+ */
+const APP_MADE_NAME = /^graph-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$/i
+
+/** The internal marks of one pass: a kept code path's number between two NULs, and "[file]" while the pass runs. */
+const KEEP = '\u0000'
+const FILE_MARK = '\u0001'
+
+const EXT = `(?:${[...LOG_FILE_EXTENSIONS].sort((a, b) => b.length - a.length).join('|')})`
+/** A separator in every form: either slash, doubled, or percent-encoded. */
+const PATH_SEP = '(?:[\\\\/]|%2[Ff]|%5[Cc])'
+/**
+ * Where a person's path begins: a file: address; "~" then a separator (an
+ * account or home folder the rules above already turned into "~"); a drive
+ * letter with no letter or digit before it, its colon as written, escaped
+ * for a filter (`C\:/`, `C\\:/`) or percent-encoded; a share (`\\server`);
+ * or a separator at the line's start or after a space, a quote, a bracket,
+ * `=`, a backtick or ": ", never a "/" with a space after it ("avc1 / 0x31…"
+ * in ffmpeg's stream line is not a path). A lone backslash starts one only
+ * when another follows in the same word (a JSON "\u00e9" is not a path).
+ */
+const ROOT =
+  `(?:file:\\/\\/\\/?` +
+  `|(?<![\\w~])~(?=${PATH_SEP})` +
+  `|(?<![A-Za-z0-9])[A-Za-z](?:\\\\{0,2}:|%3[Aa])(?=${PATH_SEP}|~)` +
+  `|(?<![\\w\\\\:])\\\\{2,4}(?=[A-Za-z0-9_.$-])` +
+  `|(?<=^|[\\s'"(\\[=\`]|: )(?:\\/|%2[Ff]|%5[Cc])(?=[^\\s\\/])` +
+  `|(?<=^|[\\s'"(\\[=\`]|: )\\\\(?=[^\\s\\\\'"]+\\\\))`
+/** What may follow a file's extension for it to be the end of the name. */
+const NAME_END = `(?=$|[\\s:,;)\\]}'"&#${KEEP}${FILE_MARK}]|\\.(?:$|\\s))`
+/** One character of an unquoted path that has not hit a stop: ": ", " | " (a joined line), " -> ", a kept mark. */
+const PATH_CHAR = `(?:(?!: | \\| | -> )[^\\n${KEEP}${FILE_MARK}])`
+/** Where an unquoted path with no known extension ends. */
+const PATH_STOP = `(?=: |:$|\\.$|\\.\\s|[;)]|$| \\| | -> | -[a-z]|${KEEP}|${FILE_MARK})`
+
+/** The app's own code: a marker folder, then a code file with its line and column, or the bundled ffmpeg/ffprobe. */
+const CODE_MARKER = '(?:app\\.asar(?:\\.unpacked)?|node_modules|out[\\\\/](?:main|preload|renderer)|src[\\\\/](?:main|renderer|shared|preload))'
+const CODE_FILE = '(?:\\.(?:js|mjs|cjs|ts|tsx|html|map|node)(?::\\d+){0,2}|@ff(?:mpeg|probe)-installer[\\\\/][^\\\\/\\s\'"()]+[\\\\/]ff(?:mpeg|probe)(?:\\.exe)?)'
+/** A whole code path: anything, a separator (or the start), a marker, a separator, then a code file at its very end. */
+const CODE_PATH = new RegExp(`(?:^|[\\\\/])${CODE_MARKER}[\\\\/][^\\s'"()]*?${CODE_FILE}$`)
+/** A media or project name in the part before the marker: then it is not the app's code, whatever follows. */
+const MEDIA_BEFORE = new RegExp(`\\.${EXT}(?=[\\s'"),;\\]\\\\/]|$)`, 'i')
+
+function isCodePath(text: string): boolean {
+  const match = CODE_PATH.exec(text)
+  return match !== null && !MEDIA_BEFORE.test(text.slice(0, match.index))
+}
+
+const KNOWN_EXTENSION = new RegExp(`\\.(${EXT})$`, 'i')
+
+/**
+ * "[file]" plus the name's extension in lower case, only a KNOWN one (a
+ * name's "5.30pm" or "John.Smith" is no extension), the app's own name kept,
+ * "[folder]" for a folder.
+ */
+function fileWord(path: string): string {
+  if (/(?:[\\/]|%2[Ff]|%5[Cc])$/.test(path)) return FOLDER_WORD
+  const name = path.split(/[\\/]|%2[Ff]|%5[Cc]/).pop() ?? ''
+  if (APP_MADE_NAME.test(name)) return name
+  const ext = KNOWN_EXTENSION.exec(name)
+  return ext ? `${FILE_MARK}.${ext[1].toLowerCase()}` : FILE_MARK
+}
+
+const QUOTED_CODE = /\(([^()\n]+)\)|(['"])([^'"\n]+)\2/g
+const BARE_CODE = /(?<=^|[\s'"(\[=`])[^\s'"()[\]\n]+/g
+const QUOTED_PATH = new RegExp(`(['"\`])(${ROOT}[^\\n${KEEP}]*?)\\1(?=$|[\\s:,;)\\]}]|\\.$|\\.\\s| ->)`, 'g')
+const ROOTED_PATH = new RegExp(`${ROOT}(?:${PATH_CHAR}*?\\.${EXT}${NAME_END}|${PATH_CHAR}*?${PATH_STOP})`, 'gi')
+/*
+ * main's own sentences that start with a bare name, which may hold spaces
+ * (src/main/imports.ts, readableStill: "<name> could not be read", "<name>
+ * could not be converted…"): at the line's start or after ": ", the whole
+ * name up to its extension. A NEW sentence of main's that starts with a
+ * name must be added here.
+ */
+const OWN_SENTENCE = new RegExp(`(?<=^|: )(?:[^:\\n${KEEP}${FILE_MARK}\\\\/]|:(?! )){1,200}?\\.(${EXT})(?= could not be (?:read|converted)\\b)`, 'gi')
+const BARE_NAME = new RegExp(`(?<=^|[\\s'"(\\[=\`])[^\\s'"\\\\/:<>|*?${KEEP}${FILE_MARK}]{1,120}\\.${EXT}${NAME_END}`, 'gi')
+
+/**
+ * Every file name and folder of the person's taken out of a text, for the
+ * log (the owner's answer of 2026-12-08): a couple's names live in their
+ * files' names. Run LAST in redactText, so the account folder is already
+ * "~" where this under-reaches, and again on every line read back for a
+ * report, so a line an earlier build wrote is clean in the report too.
+ *
+ * 1. The app's own code paths are set aside first and come back as they
+ *    were: a stack frame in app.asar, out/main, node_modules or (in
+ *    development) src/main…, with its line and column, and the bundled
+ *    ffmpeg; inside brackets or quotes such a path may hold spaces
+ *    ("C:\Program Files\3dit\…"). node:internal/… has no root and is never
+ *    touched.
+ * 2. A quoted path (Node's `open '<path>'`, Python's `"<path>"`, ffmpeg's
+ *    `from '<path>':`, the export's command line): the closing quote is the
+ *    same quote followed by the end of a word, so "Bride's" stays inside.
+ * 3. An unquoted path: up to a known extension, else to ": ", ";", ")",
+ *    " -> ", " -x" (the next flag), a closing full stop or the end. Its name
+ *    may hold spaces, brackets and any letters.
+ * 4. main's own sentences that start with a bare name (above).
+ * 5. A bare name with a known extension and no space.
+ * Each becomes "[file].<ext>" (the extension helps find a fault), a folder
+ * "[folder]"; a graph script's own name stays. Running it twice changes
+ * nothing.
+ *
+ * What it CANNOT catch, said plainly: a bare name with spaces in a sentence
+ * the app does not know ("Bride 5.30pm.jpg" loses only its last word); a
+ * bare name whose extension is not in the list; a project's, a clip's or a
+ * linked video's TITLE, which is no path (a couple's names in a title
+ * stay); a path with no root at all (a relative one); and the bytes already
+ * on disk from an earlier build (Help > Show Logs opens the raw file; a
+ * report's lines are cleaned as they are read).
+ */
+export function withoutFileNames(text: string): string {
+  const kept: string[] = []
+  const keep = (code: string): string => `${KEEP}${kept.push(code) - 1}${KEEP}`
+  let out = text.replace(QUOTED_CODE, (whole: string, inParens?: string, _q?: string, inQuotes?: string) =>
+    isCodePath((inParens ?? inQuotes ?? '').replace(/^file:\/\/\/?/, '')) ? (inParens !== undefined ? `(${keep(inParens)})` : keep(whole)) : whole
+  )
+  out = out.replace(BARE_CODE, (token: string) => (isCodePath(token) ? keep(token) : token))
+  out = out.replace(QUOTED_PATH, (_whole: string, quote: string, path: string) => `${quote}${fileWord(path)}${quote}`)
+  out = out.replace(ROOTED_PATH, (path: string) => fileWord(path))
+  out = out.replace(OWN_SENTENCE, (_name: string, ext: string) => `${FILE_MARK}.${ext.toLowerCase()}`)
+  out = out.replace(BARE_NAME, (name: string) => fileWord(name))
+  out = out.replace(new RegExp(`${KEEP}(\\d+)${KEEP}`, 'g'), (_m: string, n: string) => kept[Number(n)] ?? '')
+  return out.split(FILE_MARK).join(FILE_WORD)
+}
+
+/** Keys, saved keys, the home folder, a parse quote and every file's name taken out of a text (a line read back goes through this again). */
 export function redactText(text: string, redact: LogRedaction): string {
   // The exact saved keys FIRST: a key-shape rule could eat only a saved key's head ("sk-abcd" of "sk-abcd.efgh") and leave its tail.
   let out = withoutSecrets(text, redact.secrets)
   out = withoutLogKeys(out)
   out = withoutUserFolders(out)
   out = withoutHome(out, redact.home)
-  return withoutParseSnippet(out)
+  out = withoutParseSnippet(out)
+  // LAST: the account is already "~" where this rule under-reaches, and the parse quote is gone before it looks.
+  return withoutFileNames(out)
 }
 
 /** A message made safe to write: one line, everything above taken out, and cut LAST. */

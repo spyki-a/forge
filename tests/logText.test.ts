@@ -173,23 +173,26 @@ describe('what is never written: the home folder', () => {
   })
 
   it('is taken out by cleanMessage itself', () => {
-    expect(cleanMessage('at /Users/jane/Desktop/x.ts:1', { home: '/Users/jane', secrets: [] })).toBe('at ~/Desktop/x.ts:1')
+    // An app code frame: the file-name rule keeps it, so only the home rule can take the account out.
+    expect(cleanMessage('at f (/Users/jane/forge/out/main/index.js:1:2)', { home: '/Users/jane', secrets: [] })).toBe('at f (~/forge/out/main/index.js:1:2)')
   })
 
   // A home outside any Users/home folder (a moved Windows profile, a Mac home on another disk): only withoutHome can
-  // take it out, so these fail if redactText stops calling it (withoutUserFolders alone leaves them whole).
+  // take it out, so these fail if redactText stops calling it (withoutUserFolders alone leaves them whole). Since
+  // 2026-12-08 the file-name rule takes a person's path out whole, so the home is shown here inside the app's OWN
+  // code frame (a development checkout, a per-user install), which that rule keeps: only withoutHome reaches it.
   it('takes out, in redactText and cleanMessage, a home that is under no account folder, in both slash forms', () => {
     for (const [home, written, name] of [
-      ['/Volumes/Work/jane doe', '/Volumes/Work/jane doe/Movies/a.mov', 'jane doe'],
-      ['/Volumes/Work/jane doe', '\\Volumes\\Work\\jane doe\\Movies\\a.mov', 'jane doe'],
-      ['D:\\Profiles\\Jana Q', 'D:\\Profiles\\Jana Q\\Videos\\a.mov', 'Jana Q'],
-      ['D:\\Profiles\\Jana Q', 'd:/profiles/jana q/Videos/a.mov', 'jana q']
+      ['/Volumes/Work/jane doe', '/Volumes/Work/jane doe/forge/out/main/index.js:1:2', 'jane doe'],
+      ['/Volumes/Work/jane doe', '\\Volumes\\Work\\jane doe\\forge\\out\\main\\index.js:1:2', 'jane doe'],
+      ['D:\\Profiles\\Jana Q', 'D:\\Profiles\\Jana Q\\AppData\\Local\\Programs\\3dit\\resources\\app.asar\\out\\main\\index.js:3:4', 'Jana Q'],
+      ['D:\\Profiles\\Jana Q', 'd:/profiles/jana q/AppData/Local/Programs/3dit/resources/app.asar/out/main/index.js:3:4', 'jana q']
     ] as const) {
       // The account folder rule does not reach these: the guard under test is withoutHome.
       expect(withoutUserFolders(written)).toContain(name)
-      for (const out of [redactText(`open ${written} failed`, { home, secrets: [] }), cleanMessage(`open ${written} failed`, { home, secrets: [] })]) {
+      for (const out of [redactText(`at f (${written})`, { home, secrets: [] }), cleanMessage(`at f (${written})`, { home, secrets: [] })]) {
         expect(out, written).not.toContain(name)
-        expect(out, written).toMatch(/^open ~[\\/]/)
+        expect(out, written).toMatch(/^at f \(~[\\/]/)
       }
     }
   })

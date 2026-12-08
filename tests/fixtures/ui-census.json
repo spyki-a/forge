@@ -12635,7 +12635,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 41,
+    "line": 50,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12644,7 +12644,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 42,
+    "line": 51,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12653,7 +12653,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 43,
+    "line": 52,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12662,7 +12662,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 44,
+    "line": 53,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12671,7 +12671,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 45,
+    "line": 54,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12680,7 +12680,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 46,
+    "line": 55,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12689,7 +12689,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 47,
+    "line": 56,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12698,7 +12698,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 48,
+    "line": 57,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "The card as it opens over an empty log (the bridge's stubbed preview), nothing typed: the overlay's own count, so 1."
   },
@@ -12708,7 +12708,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 52,
+    "line": 61,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12717,7 +12717,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 54,
+    "line": 63,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12726,7 +12726,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 56,
+    "line": 65,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)"
   },
   {
@@ -12735,7 +12735,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 57,
+    "line": 66,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "The card's X: its name for a screen reader and its tooltip; the Close button's text is the report-sent row."
   },
@@ -12745,7 +12745,7 @@
     "home": "report",
     "needs": "report-filled",
     "file": "src/shared/report.ts",
-    "line": 50,
+    "line": 59,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "The note above the log box when main left the oldest lines out to keep the report under its size (the stub's cut of 12): its own text node before the number."
   },
@@ -12755,19 +12755,39 @@
     "home": "report",
     "needs": "report-filled",
     "file": "src/shared/report.ts",
-    "line": 51,
+    "line": 60,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "The same note's words after the number, their own text node."
   },
   {
-    "label": "The report could not be sent. Press Copy to keep it, and send it another way.",
+    "label": "The report could not be sent. Press Copy to keep it, then paste it on the project's GitHub page.",
     "match": "text",
     "home": "report",
     "needs": "report-failed",
     "file": "src/shared/report.ts",
-    "line": 62,
+    "line": 74,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "Send failed (the stub rejects with main's own sentence, which plainError keeps): the card's error line, with Copy still there."
+  },
+  {
+    "label": "Or write it on the project's GitHub page.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 70,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "The link to the project's GitHub issues page, a button under the card's other lines in every face, opened in the browser through window.open and main's window guard (https only); it replaces Help > Report an Issue (the owner, 2026-12-08). The census never presses it (it would open a tab)."
+  },
+  {
+    "label": "That page is public.",
+    "match": "text",
+    "home": "report",
+    "needs": "report-open",
+    "file": "src/shared/report.ts",
+    "line": 71,
+    "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
+    "note": "The link line's second sentence, its own text node: what is pasted on the issues page is public (Copy leaves the email out)."
   },
   {
     "label": "Sent. Thank you.",
@@ -12775,7 +12795,7 @@
     "home": "report",
     "needs": "report-sent",
     "file": "src/shared/report.ts",
-    "line": 58,
+    "line": 67,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "After a Send the receiver took: the message and the email cleared."
   },
@@ -12785,7 +12805,7 @@
     "home": "report",
     "needs": "report-sent",
     "file": "src/shared/report.ts",
-    "line": 57,
+    "line": 66,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "After a Send, Cancel reads Close."
   },
@@ -12795,7 +12815,7 @@
     "home": "report",
     "needs": "report-copied",
     "file": "src/shared/report.ts",
-    "line": 55,
+    "line": 64,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "After Copy put the report on the clipboard (through main)."
   },
@@ -12805,7 +12825,7 @@
     "home": "report",
     "needs": "report-open",
     "file": "src/shared/report.ts",
-    "line": 59,
+    "line": 68,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "harnessOnly": false,
     "note": "Shown only between the card opening and main's preview arriving, a moment; the harness's stub answers at once, so it cannot be counted. The membership test pins it to its file."
@@ -12816,7 +12836,7 @@
     "home": "report",
     "needs": "report-sent",
     "file": "src/shared/report.ts",
-    "line": 53,
+    "line": 62,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "harnessOnly": false,
     "note": "Send's own text while the request is out (at most 15 s); the harness's stub answers at once, so it cannot be counted. The membership test pins it to its file."
@@ -12827,7 +12847,7 @@
     "home": "report",
     "needs": "report-email-refused",
     "file": "src/shared/report.ts",
-    "line": 64,
+    "line": 76,
     "newHome": "Help menu > Report a Problem…: its own card over the window (ReportProblem.tsx)",
     "note": "Send pressed with an email that is not one address: refused on the card before anything is sent (the stub records no send); main refuses it again."
   },

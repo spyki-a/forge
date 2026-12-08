@@ -174,22 +174,24 @@ describe("main's wiring", () => {
     expect(index).not.toMatch(/loadURL\(process\.env/)
   })
 
-  it('hands the system a link in only two places: the guard (https only) and the Help menu\'s fixed address', () => {
+  it('hands the system a link in only one place: the guard (https only)', () => {
     const files = sources(join(root, 'src/main'))
     const sites = files.flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(/\bopenExternal\b/g)].map((m) => ({ file: repoName(file), index: m.index! }))
     )
-    const allowed = new Set(['src/main/windowGuard.ts', 'src/main/index.ts', 'src/main/menu.ts'])
+    // The scan matched something (the guard's own call), so an empty list cannot pass for a clean one.
+    expect(sites.filter((site) => site.file === 'src/main/windowGuard.ts').length).toBeGreaterThan(0)
+    // Since the owner's answer of 2026-12-08 the Help menu opens no link: the issues page is the Report card's, through the guard.
+    const allowed = new Set(['src/main/windowGuard.ts', 'src/main/index.ts'])
     for (const site of sites) expect(allowed.has(site.file), `${site.file} at ${site.index}`).toBe(true)
-    // index.ts only hands shell.openExternal to the guard; menu.ts only opens a fixed https address.
+    // index.ts only hands shell.openExternal to the guard.
     const index = readFileSync(join(root, 'src/main/index.ts'), 'utf8')
-    for (const m of index.matchAll(/openExternal/g)) {
+    const indexSites = [...index.matchAll(/openExternal/g)]
+    expect(indexSites.length).toBeGreaterThan(0)
+    for (const m of indexSites) {
       expect(index.slice(m.index! - 'guardEveryWindow(app, pages, (url) => shell.'.length, m.index!)).toBe('guardEveryWindow(app, pages, (url) => shell.')
     }
-    const menu = readFileSync(join(root, 'src/main/menu.ts'), 'utf8')
-    const menuCalls = [...menu.matchAll(/openExternal\(([^)]*)\)/g)]
-    expect(menuCalls.length).toBeGreaterThanOrEqual(1)
-    for (const m of menuCalls) expect(m[1]).toMatch(/^'https:\/\/[^']+'$/)
+    expect([...readFileSync(join(root, 'src/main/menu.ts'), 'utf8').matchAll(/\bopenExternal\b/g)]).toHaveLength(0)
     // In the guard, only the link linkToOpen let through reaches it.
     const guard = readFileSync(join(root, 'src/main/windowGuard.ts'), 'utf8')
     const guardCalls = [...guard.matchAll(/openExternal\(([^)]*)\)/g)]

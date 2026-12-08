@@ -229,7 +229,8 @@ describe('what is never written, end to end: the saved keys from main\'s own sto
     expect(text).not.toContain(KEY)
     expect(text).not.toContain(VOICE)
     expect(text).not.toContain('jane.doe')
-    expect(text).toContain('refused [key] at ~/Movies/a.mov')
+    // The key and the account go first; since 2026-12-08 the file's name and folders go too (withoutFileNames).
+    expect(text).toContain('refused [key] at [file].mov')
     for (const line of log.lastLogLines(200)) {
       expect(line).not.toContain(KEY)
       expect(line).not.toContain(VOICE)
@@ -239,22 +240,23 @@ describe('what is never written, end to end: the saved keys from main\'s own sto
 
   it('takes out a home under no account folder from every line written and read back, in both slash forms', async () => {
     for (const [home, written, name] of [
-      ['/Volumes/Work/jane doe', ['/Volumes/Work/jane doe/Movies/a.mov', '\\Volumes\\Work\\jane doe\\a.mov'], 'jane doe'],
-      ['D:\\Profiles\\Jana Q', ['D:\\Profiles\\Jana Q\\Videos\\a.mov', 'd:/profiles/jana q/b.mov'], 'jana q']
+      // Inside the app's own code frame, which the file-name rule keeps (2026-12-08): only the home rule takes the account out.
+      ['/Volumes/Work/jane doe', ['/Volumes/Work/jane doe/forge/out/main/index.js:1:2', '\\Volumes\\Work\\jane doe\\forge\\out\\main\\index.js:1:2'], 'jane doe'],
+      ['D:\\Profiles\\Jana Q', ['D:\\Profiles\\Jana Q\\AppData\\Local\\Programs\\3dit\\resources\\app.asar\\out\\main\\index.js:3:4', 'd:/profiles/jana q/forge/out/main/index.js:5:6'], 'jana q']
     ] as const) {
       const log = await freshLog()
       const dir = join(tempDir('forge-log-'), LOG_FOLDER)
       log.initLog({ dir, home, secrets: () => [], now: () => AT })
-      for (const path of written) log.writeLog('error', 'export', `could not read ${path}`)
+      for (const path of written) log.writeLog('error', 'export', `could not read (${path})`)
       log.flushLog()
       const text = readFileSync(join(dir, 'main.log'), 'utf8')
       expect(text.toLowerCase()).not.toContain(name)
-      expect(text).toContain('could not read ~')
+      expect(text).toContain('could not read (~')
       const read = log.lastLogLines(10)
       expect(read).toHaveLength(2)
       for (const line of read) {
         expect(line.toLowerCase()).not.toContain(name)
-        expect(line).toContain('could not read ~')
+        expect(line).toContain('could not read (~')
       }
     }
   })
@@ -274,6 +276,28 @@ describe('what is never written, end to end: the saved keys from main\'s own sto
     expect(read).toHaveLength(1)
     expect(read[0]).not.toContain(later)
     expect(read[0]).toContain('[key]')
+  })
+})
+
+describe("what is never written, end to end: a file's name (the owner's answer of 2026-12-08)", () => {
+  it('writes no file name, and reads back clean a line an earlier build wrote with one', async () => {
+    const log = await freshLog()
+    const dir = join(tempDir('forge-log-'), LOG_FOLDER)
+    log.initLog({ dir, home: '/Users/nobody', secrets: () => [], now: () => AT })
+    log.writeLog('error', 'ipc', "media:probe failed: ENOENT: no such file or directory, open '/Volumes/Work/Wedding 2026/Bride's 5.30pm.mp4'")
+    log.writeLog('error', 'export', 'ffmpeg: D:\\Weddings\\Bride and Groom (take 2).mov: Invalid data found when processing input')
+    log.flushLog()
+    const file = join(dir, 'main.log')
+    const written = readFileSync(file, 'utf8')
+    expect(written).not.toMatch(/Bride|Groom|Wedding|take 2/)
+    expect(written).toContain("open '[file].mp4'")
+    expect(written).toContain('ffmpeg: [file].mov: Invalid data found when processing input')
+    // A line as an earlier build wrote it, name and all, straight into the file: the report's read-back cleans it.
+    writeFileSync(file, written + '2026-12-03T09:00:00.000Z error export ffmpeg: ~/Movies/Wedding 2026/Bride first look.mov: No such file or directory\n')
+    const read = log.lastLogLines(10)
+    expect(read).toHaveLength(3)
+    for (const line of read) expect(line).not.toMatch(/Bride|Groom|Wedding|take 2/)
+    expect(read[2]).toBe('2026-12-03T09:00:00.000Z error export ffmpeg: [file].mov: No such file or directory')
   })
 })
 

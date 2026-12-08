@@ -248,6 +248,9 @@ describe('Copy', () => {
     expect(d.copied).toEqual([
       reportText({ version: '1.0.0', system: 'macOS 15.5, Apple silicon', message: 'It froze.', email: 'ana@example.com', log: preview.lines })
     ])
+    // The email typed is for the receiver only: the copied text never holds it (the owner's answer of 2026-12-08).
+    expect(d.copied[0]).not.toContain('ana@example.com')
+    expect(d.copied[0]).toContain('It froze.')
   })
 })
 
@@ -263,7 +266,7 @@ describe('what never reaches a report or the log', () => {
   })
   afterEach(() => flushLog())
 
-  it('the saved key and the home folder: the report’s lines are the log’s, read back clean', async () => {
+  it('the saved key, the home folder and the file name: the report’s lines are the log’s, read back clean', async () => {
     writeLog('error', 'app', `model ask failed with ${KEY} at ${HOME}/Movies/Bride 5:30pm.mov`)
     flushLog()
     // A line that reached the file some other way (an older build): the read-back takes them out too.
@@ -276,7 +279,9 @@ describe('what never reaches a report or the log', () => {
     for (const text of [preview.lines.join('\n'), String(d.calls[0].init.body), d.copied[0]]) {
       expect(text).not.toContain(KEY)
       expect(text).not.toMatch(/\/Users\/jana|Users\\+Jana/i)
-      expect(text).toContain('Bride 5:30pm.mov')
+      // Since 2026-12-08 the file's name goes too (withoutFileNames); the line is still there, with its extension.
+      expect(text).not.toContain('Bride')
+      expect(text).toContain('at [file].mov')
     }
   })
 

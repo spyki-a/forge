@@ -293,12 +293,10 @@ export function buildMenu(
         { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/', click: send('shortcuts') },
         // The log file in Finder or Explorer (docs/BETA.md R11): main's own, made first if there is none; not a channel the page can call.
         { label: 'Show Logs', click: showLogs },
-        // The page's own card: the report shown whole, sent only on its Send (src/main/report.ts).
-        { label: 'Report a Problem…', click: send('report') },
-        {
-          label: 'Report an Issue',
-          click: () => void shell.openExternal('https://github.com/spyki-a/forge/issues')
-        }
+        // The page's own card: the report shown whole, sent only on its Send (src/main/report.ts). The ONE report
+        // item (the owner's answer of 2026-12-08): the link to the project's issues page is inside the card, opened
+        // through the page's window.open and main's window guard, so main hands the system a link nowhere else.
+        { label: 'Report a Problem…', click: send('report') }
       ]
     }
   ]

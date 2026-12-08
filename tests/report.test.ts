@@ -111,9 +111,11 @@ describe('the body and the text Copy writes', () => {
     expect(off.log).toEqual([])
   })
 
-  it('writes the same fields as text', () => {
+  it('writes the same fields as text, but never the email (the card points Copy at a public page)', () => {
     const text = reportText({ version: '1.0.0', system: 'Windows 11, x64', message: 'It froze.', email: 'ana@example.com', log: ['line one', 'line two'] })
-    expect(text).toBe('What happened?\nIt froze.\n\nEmail: ana@example.com\n\nVersion: 1.0.0\nSystem: Windows 11, x64\n\nThe last lines of the log:\nline one\nline two\n')
+    expect(text).toBe('What happened?\nIt froze.\n\nVersion: 1.0.0\nSystem: Windows 11, x64\n\nThe last lines of the log:\nline one\nline two\n')
+    expect(text).not.toContain('ana@example.com')
+    expect(text).not.toMatch(/Email/)
     expect(reportText({ version: 'v', system: 's', message: 'm', email: '', log: [] })).not.toMatch(/Email|log/)
   })
 })
