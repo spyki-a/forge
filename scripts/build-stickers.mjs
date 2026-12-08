@@ -4,6 +4,16 @@
  *
  *   node scripts/build-stickers.mjs "Master_Viral_Meme_Stickers_COMPLETE 2" dist/stickers
  *
+ * Options:
+ *
+ *   --only <text>    only the categories whose folder name holds <text>;
+ *   --pick <file>    only the clips a pick list names, one
+ *                    `<category folder>/<vault file name>` a line
+ *                    (src/shared/assets/pickList.ts). No list: every clip, as
+ *                    before. A name that matches no clip stops the build.
+ *   --dry-run        print what would be built, `<category>/<file>` a line,
+ *                    and write nothing.
+ *
  * One directory per category, laid out the way `installPack` will leave it, so
  * each can be handed straight to `scripts/build-pack.mjs`:
  *
@@ -40,9 +50,10 @@
  */
 
 import { execFile } from 'node:child_process'
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
+import { transform } from 'esbuild'
 
 const require = createRequire(import.meta.url)
 const FFMPEG = require('@ffmpeg-installer/ffmpeg').path
@@ -452,6 +463,13 @@ async function buildSfx(file, outDir) {
 
 /* ------------------------------------------------------------------- main */
 
+/** src/shared/assets/pickList.ts, loaded as build-pack.mjs loads pack.ts: one file, no imports. */
+async function loadPickList() {
+  const source = await readFile(new URL('../src/shared/assets/pickList.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source, { loader: 'ts', format: 'esm' })
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+}
+
 async function main() {
   const [vault, outRoot] = process.argv.slice(2)
   if (!vault || !outRoot) {
@@ -461,12 +479,49 @@ async function main() {
   const only = process.argv.includes('--only')
     ? process.argv[process.argv.indexOf('--only') + 1]
     : null
+  const dryRun = process.argv.includes('--dry-run')
+  const pickFile = process.argv.includes('--pick')
+    ? process.argv[process.argv.indexOf('--pick') + 1]
+    : null
 
   const categories = (await readdir(vault, { withFileTypes: true }))
     .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
     .map((d) => d.name)
     .filter((name) => !only || name.includes(only))
     .sort()
+
+  const clipsOf = async (category) =>
+    (await readdir(join(vault, category))).filter((n) => n.toLowerCase().endsWith('.mp4')).sort()
+
+  // The owner's pick: read, and every name it holds found in the vault, before anything is built.
+  let pick = null
+  const { isPicked, parsePickList, unknownPicks } = await loadPickList()
+  if (pickFile) {
+    const parsed = parsePickList(await readFile(pickFile, 'utf8'))
+    if (parsed.error) {
+      console.error(`${pickFile}: ${parsed.error}`)
+      process.exit(1)
+    }
+    pick = parsed.names
+    const available = []
+    for (const category of categories) for (const n of await clipsOf(category)) available.push(`${category}/${n}`)
+    const unknown = unknownPicks(pick, available)
+    if (unknown.length > 0) {
+      console.error(`${unknown.length} name(s) in ${pickFile} match no clip in the vault:\n  ${unknown.join('\n  ')}`)
+      process.exit(1)
+    }
+  }
+
+  // What is built, per category: the one list the dry run prints and the build walks.
+  const chosen = new Map()
+  for (const category of categories) {
+    chosen.set(category, (await clipsOf(category)).filter((n) => isPicked(pick, category, n)))
+  }
+
+  if (dryRun) {
+    for (const [category, names] of chosen) for (const n of names) console.log(`${category}/${n}`)
+    return
+  }
 
   const report = { built: 0, skipped: [], packs: [], startedAt: new Date().toISOString() }
 
@@ -477,10 +532,7 @@ async function main() {
     await rm(join(outRoot, packId), { recursive: true, force: true })
     await mkdir(kindDir, { recursive: true })
 
-    const files = (await readdir(join(vault, category)))
-      .filter((n) => n.toLowerCase().endsWith('.mp4'))
-      .map((n) => join(vault, category, n))
-      .sort()
+    const files = chosen.get(category).map((n) => join(vault, category, n))
 
     process.stdout.write(`\n${category}  (${files.length} files${isSfx ? ', sounds' : ''})\n`)
 

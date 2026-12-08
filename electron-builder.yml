@@ -14,7 +14,8 @@
 #                  `process.resourcesPath/<name>` once packaged. Python cannot
 #                  import from inside an asar any more than ffmpeg can execute
 #                  from one, so the sidecar has to sit beside the app rather
-#                  than inside it.
+#                  than inside it. `assets` carries only the four tracked
+#                  files (its filter below), never a local library.
 #
 #   the excludes   `sidecar/.venv` is 598MB of platform-specific interpreter
 #                  (`du -sh`, 2026-10-14), and every other `sidecar/.venv*`
@@ -90,10 +91,23 @@ asarUnpack:
   - node_modules/@img/**
 
 extraResources:
-  # The asset library — fonts, SFX, transitions, titles, props. ~81MB, and
-  # `scanAssets` reads it from here at startup.
+  # The app's own faces: ONLY the four files git tracks under assets/ (the two
+  # Noto faces and their licences, APP_FONT_FILES), whatever else the
+  # checkout holds (docs/BETA.md R6). A development Mac's assets/ is the whole
+  # library, system and personal-use fonts included, and before this filter
+  # an installer packed there carried all of it. The library reaches a
+  # person as the asset pack, staged by scripts/stage-library.mjs. libass
+  # reads these when no library pack is installed (src/main/libassFonts.ts);
+  # the scan lists them always (`fontsDir()`). tests/packaging.test.ts holds
+  # it with electron-builder's own matcher: every tracked file ships, nothing
+  # else does.
   - from: assets
     to: assets
+    filter:
+      - fonts/NotoSansDevanagari-Regular.ttf
+      - fonts/NotoSansTelugu-Regular.ttf
+      - fonts/OFL-NotoSansDevanagari.txt
+      - fonts/OFL-NotoSansTelugu.txt
 
   # The Python sidecar's own code, without its virtualenv. A packaged app runs
   # it on the interpreter pack it installs itself into userData (docs/CLIPS.md

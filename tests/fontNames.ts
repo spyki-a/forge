@@ -88,6 +88,44 @@ function faceAt(b: Uint8Array, at: number): FaceNames {
   return names
 }
 
+/**
+ * A font file's own licence words (docs/BETA.md R6, tests/packFonts.test.ts):
+ * name id 0 (the copyright line, which carries any Reserved Font Names) and
+ * id 13 (the licence description), from the first face's Windows records,
+ * else any platform's. Empty strings for a file with neither.
+ */
+export function fontLicenceWords(bytes: Uint8Array): { copyright: string; licence: string } {
+  const out = { copyright: '', licence: '' }
+  let at = 0
+  if (bytes.length < 12) return out
+  if (tag(bytes, 0) === 'ttcf') at = u32(bytes, 12)
+  const tables = u16(bytes, at + 4)
+  let nameAt = -1
+  for (let i = 0; i < tables; i++) {
+    const rec = at + 12 + i * 16
+    if (rec + 16 > bytes.length) break
+    if (tag(bytes, rec) === 'name') nameAt = u32(bytes, rec + 8)
+  }
+  if (nameAt < 0 || nameAt + 6 > bytes.length) return out
+  const count = u16(bytes, nameAt + 2)
+  const strings = nameAt + u16(bytes, nameAt + 4)
+  const windows = { copyright: false, licence: false }
+  for (let i = 0; i < count; i++) {
+    const rec = nameAt + 6 + i * 12
+    if (rec + 12 > bytes.length) break
+    const platform = u16(bytes, rec)
+    const id = u16(bytes, rec + 6)
+    const length = u16(bytes, rec + 8)
+    const offset = strings + u16(bytes, rec + 10)
+    if (offset + length > bytes.length) continue
+    const key = id === 0 ? 'copyright' : id === 13 ? 'licence' : null
+    if (!key || windows[key]) continue
+    out[key] = (platform === 1 ? latin1(bytes, offset, length) : utf16be(bytes, offset, length)).replace(/\0/g, '').trim()
+    if (platform === 3) windows[key] = true
+  }
+  return out
+}
+
 /** Every face in a font file: one for .ttf/.otf, each of a collection's for .ttc. Empty for a file that is neither. */
 export function fontFaceNames(bytes: Uint8Array): FaceNames[] {
   if (bytes.length < 12) return []

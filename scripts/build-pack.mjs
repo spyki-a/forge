@@ -2,7 +2,8 @@
 /**
  * Build an asset pack: a directory in, a `.tar.gz` and a checksum out.
  *
- *   node scripts/build-pack.mjs assets dist/library.tar.gz
+ *   node scripts/stage-library.mjs assets dist/library-v2
+ *   node scripts/build-pack.mjs dist/library-v2 dist/library.tar.gz
  *
  * Prints the three fields to paste into `BUILT_IN_MANIFEST`. Nothing is
  * fetchable until those are filled in — `isPublished()` hides any pack whose
@@ -19,6 +20,12 @@
  * **It reads its own output back.** The archive is gunzipped and parsed with
  * the app's own `readTar`, and every member is compared byte for byte against
  * the file on disk, before a checksum anybody might publish is printed.
+ *
+ * **It refuses a font the pack may not carry** (docs/BETA.md R6): a face not
+ * on `PACK_FONTS` (src/shared/assets/packFonts.ts), a listed face without its
+ * licence text beside it, or a face anywhere but directly in `fonts/`. Stage
+ * the library with `scripts/stage-library.mjs` first; the raw `assets/` of a
+ * development checkout holds faces that may not be shipped, and is refused.
  *
  * **It is deterministic.** Sorted names, zeroed timestamps and ownership,
  * normalised modes — so rebuilding the same directory gives the same sha256,
@@ -126,6 +133,7 @@ async function main() {
 
   const { safeMemberPath, formatBytes } = await loadShared('pack.ts')
   const { readTar } = await loadShared('tar.ts')
+  const { packFontProblems } = await loadShared('packFonts.ts')
 
   const root = resolve(source)
   const names = await walk(root)
@@ -142,6 +150,18 @@ async function main() {
     for (const name of refused.slice(0, 20)) console.error(`  ${name}`)
     if (refused.length > 20) console.error(`  … and ${refused.length - 20} more`)
     console.error('\nWindows forbids < > : " | ? * and trailing dots or spaces.')
+    process.exit(1)
+  }
+
+  // The pack's font rules (docs/BETA.md R6, src/shared/assets/packFonts.ts):
+  // only a listed face, directly in fonts/, with its licence text beside it.
+  // A pack with no fonts (stickers, sounds) has nothing to answer for.
+  const fontProblems = packFontProblems(names)
+  if (fontProblems.length > 0) {
+    console.error(`${fontProblems.length} font(s) cannot go in a pack:\n`)
+    for (const problem of fontProblems.slice(0, 40)) console.error(`  ${problem}`)
+    if (fontProblems.length > 40) console.error(`  … and ${fontProblems.length - 40} more`)
+    console.error('\nStage the library with scripts/stage-library.mjs, which takes only the listed faces and their licences.')
     process.exit(1)
   }
 

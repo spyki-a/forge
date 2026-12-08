@@ -9,7 +9,8 @@ import { beginBake, endBake, isSuperseded } from '@shared/bakeGuard'
  * Same arrangement as `textCanvas.ts`, for the same reason: the fonts are
  * loaded here, as FontFace objects built from bytes, and nowhere else. A
  * clipping asks for Playfair Display, Cinzel, Alfa Slab One, Abril Fatface,
- * Georgia and Courier New — all of which ship in `assets/fonts` — and drawing
+ * Georgia and Courier New — the first four from the library, the last two
+ * system faces drawn by name (`SYSTEM_FONT_FAMILIES`) — and drawing
  * it anywhere the catalogue is not would silently fall back to one face and
  * throw away most of what makes a run of pages read as different papers.
  */

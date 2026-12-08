@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, type Stats } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 // electron-builder's own matcher, so the filter is judged as the build judges it.
@@ -8,6 +9,7 @@ import { getFileMatchers } from 'app-builder-lib/out/fileMatcher'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-expect-error -- no bundled type declarations
 import { load } from 'js-yaml'
+import { APP_FONT_FILES } from '@shared/assets/catalog'
 
 /*
  * The packaging config has to agree with the code, and nothing else checks it.
@@ -75,6 +77,58 @@ describe('the packaged app can find its resources', () => {
   it('puts the asset library where scanAssets looks for it', () => {
     // assetsRoot() -> join(process.resourcesPath, 'assets')
     expect(resourceFor('assets')?.from).toBe('assets')
+  })
+
+  it('ships under assets/ every file git tracks there and nothing else, by electron-builder’s own matcher (docs/BETA.md R6)', () => {
+    /*
+     * A development Mac's assets/ is the whole library, its system,
+     * personal-use and commercial fonts included; an installer packed there
+     * carried all of it. The filter lets through only the tracked files (the
+     * app's two Noto faces and their licences), so "never pack an installer
+     * on this Mac" is no longer the only thing between those files and a
+     * download. Judged as the build judges it, file by file.
+     */
+    const assets = resolve(ROOT, 'assets')
+    const matchers = getFileMatchers(config as never, 'extraResources', resolve(ROOT, 'resources-under-test'), {
+      macroExpander: (pattern: string) => pattern,
+      customBuildOptions: {} as never,
+      globalOutDir: resolve(ROOT, 'dist'),
+      defaultSrc: ROOT
+    })
+    const matcher = (matchers ?? []).filter((m) => basename(m.to) === 'assets')
+    expect(matcher, 'one extraResources entry lands at assets/').toHaveLength(1)
+    expect(matcher[0].from).toBe(assets)
+    const ships = matcher[0].createFilter()
+    const stat = (dir: boolean): Stats => ({ isDirectory: () => dir, isFile: () => !dir, isSymbolicLink: () => false }) as Stats
+
+    // Every tracked file ships, and the folder that holds them is walked.
+    const tracked = execFileSync('git', ['ls-files', '-z', 'assets'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
+    expect(tracked.length, 'git tracks the app’s own faces under assets/').toBeGreaterThanOrEqual(APP_FONT_FILES.length)
+    for (const name of APP_FONT_FILES) expect(tracked, name).toContain(`assets/fonts/${name}`)
+    for (const rel of tracked) expect(ships(join(ROOT, ...rel.split('/')), stat(false)), rel).toBe(true)
+    expect(ships(join(assets, 'fonts'), stat(true)), 'fonts/').toBe(true)
+
+    // Nothing untracked: the library's kinds, its fonts by every kind of licence, and whatever this disk holds.
+    const untracked = [
+      'fonts/Anton-Regular.ttf', 'fonts/Arial Bold.ttf', 'fonts/Faster Break.otf', 'fonts/Dunker_PERSONAL_USE_ONLY.otf',
+      'fonts/OFL-Anton.txt', 'fonts/sub/NotoSansTelugu-Regular.ttf', 'sfxx/pop_bubble.wav', 'sfxx/cinematic/CREDITS.md',
+      'color/svg/1F600.svg', 'transitions/wipe.jpg', 'titles/a.svg', 'props_3d/a.glb', 'NotoSansTelugu-Regular.ttf'
+    ]
+    const onDisk: string[] = []
+    const walk = (dir: string): void => {
+      if (!existsSync(dir)) return
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else onDisk.push(full.slice(assets.length + 1).split('\\').join('/'))
+      }
+    }
+    walk(assets)
+    const trackedHere = new Set(tracked.map((rel) => rel.slice('assets/'.length)))
+    for (const rel of new Set([...untracked, ...onDisk.filter((rel) => !trackedHere.has(rel))])) {
+      expect(ships(join(assets, ...rel.split('/')), stat(false)), rel).toBe(false)
+    }
+    for (const dir of ['sfxx', 'color', 'transitions', 'titles', 'props_3d']) expect(ships(join(assets, dir), stat(true)), `${dir}/`).toBe(false)
   })
 
   it('puts the sidecar beside the app, not inside the asar', () => {

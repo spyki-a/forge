@@ -15,9 +15,11 @@
  * covers the keyword and nothing else" without a canvas is the only way to
  * know.
  *
- * Every typeface it asks for already ships in `assets/fonts`: Playfair Display
- * and Georgia for the serif work, Cinzel for a masthead, Alfa Slab and Abril
- * Fatface for a tabloid shout, Courier New for a press release.
+ * Every typeface it asks for is in the library (the asset pack's fonts,
+ * src/shared/assets/packFonts.ts) or is a system face drawn by name
+ * (`SYSTEM_FONT_FAMILIES`): Playfair Display and Georgia for the serif work,
+ * Cinzel for a masthead, Alfa Slab and Abril Fatface for a tabloid shout,
+ * Courier New for a press release. tests/packFonts.test.ts holds it.
  */
 
 /* ------------------------------------------------------------------ chance */
@@ -45,7 +47,7 @@ export function seeded(seed: number): () => number {
 export interface PaperLook {
   id: string
   label: string
-  /** Masthead face, headline face, body face. All ship in assets/fonts. */
+  /** Masthead face, headline face, body face: library or system faces (tests/packFonts.test.ts). */
   masthead: string
   headline: string
   body: string

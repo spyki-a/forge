@@ -52,6 +52,8 @@ beforeAll(async () => {
   await mkdir(join(source, 'fonts'), { recursive: true })
   await mkdir(join(source, 'transitions', 'extra'), { recursive: true })
   await writeFile(join(source, 'fonts', 'BebasNeue-Regular.ttf'), 'FONTBYTES')
+  // build-pack refuses a listed face without its licence text beside it (docs/BETA.md R6).
+  await writeFile(join(source, 'fonts', 'OFL-BebasNeue.txt'), 'LICENCE')
   await writeFile(join(source, 'transitions', 'extra', 'wipe 01.jpg'), 'MASKBYTES')
 
   archive = join(source, '..', `${crypto.randomUUID()}.tar.gz`)
