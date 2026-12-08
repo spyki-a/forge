@@ -216,7 +216,8 @@ handed, in order: `FORGE_FONTS_DIR`; the app's own folder when
 `FORGE_ASSETS_DIR` is set; `<userData>/assets/library/fonts` when the
 library pack's receipt says it is installed AND that folder holds a face
 at its top; else the app's own folder (`fontsDir()`, unchanged, which the
-scan still uses). Read on the development Mac and on both CI runners
+scan still uses). Read on the development Mac by run B's builder and
+fixer, and on both CI runners at `81aab0a`
 (`tests/integration/libassPackFonts.int.test.ts`); not yet on an
 installed build. With pack v1 installed, libass gets v1's folder, which
 has no Noto face; pack v2 carries them.
@@ -233,7 +234,9 @@ yt-dlp. Until that is built, a CI installer has no library.
   are a decision, not a config change. *(2026-12-08: the Mac app is now
   signed AD HOC, below; still no Developer ID, no notarisation and no
   Windows certificate. On macOS 15 and later right-click → Open no longer
-  opens it: System Settings > Privacy & Security > Open Anyway does.)*
+  opens it: System Settings > Privacy & Security > Open Anyway does,
+  expected, as `docs/TESTERS.md` describes; not yet seen on a real
+  download, `docs/BETA.md` R12.)*
 - **`yt-dlp` is not bundled** and should not be — it is fetched on first use
   into `userData` and can be refreshed without shipping anything. See
   `docs/INGEST.md`.
@@ -244,8 +247,8 @@ yt-dlp. Until that is built, a CI installer has no library.
   `meme.threedit.app`, `0.1.0-beta.1`.)*
 - **The icon is a placeholder** — `build/icon.png`, a shutter aperture in the
   app's own accent colour. Replace the file; nothing references it by content.
-  *(2026-12-08, `671c820`, `0e167f5`: solved, below: the blue design, with
-  a Mac icon of its own.)*
+  *(2026-12-08, `671c820`, `0e167f5`: solved, below: the blue icon the
+  owner chose on 2026-09-27, with a Mac icon of its own.)*
 
 ---
 
@@ -278,7 +281,8 @@ is that folder's `logs/main.log`.
 **The icons.** `build/icon.png` (1024 px, RGBA, drawn from `build/icon.svg`
 by `scripts/render-icon.mjs`) is the top-level `icon` and Windows' ico.
 `build/icon-mac.png` is the Mac's (`mac.icon`): the same art at 824 px in
-a clear 1024 square, so it sits the size of its neighbours in the Dock.
+a clear 1024 square, so that it should sit the size of its neighbours in
+the Dock (unread: no installer has been built; `docs/BETA.md` R12).
 electron-builder converts both at pack time.
 
 **One taskbar button on Windows.** An installed build calls
@@ -301,7 +305,15 @@ is `Signature=adhoc`; the `runtime` flag is on; the app and each helper app
 in `Contents/Frameworks` hold the four keys set to true; the signed
 binary starts in node mode and says its Electron version. It has run only
 on signed copies of Electron's own app (`tests/integration/macSignatureCheck.int.test.ts`),
-never on a real pack.
+never on a real pack. *(2026-12-08, CI at `252e8f9`, run 48184928230.)*
+On `macos-15` nine of that test's ten cases passed; the tenth showed the
+runner does not enforce library validation (an app signed with it ON
+started there; the development Mac refuses it at the start, exit 134,
+"different Team IDs"). So the start shows the signed binary runs, and
+proves `disable-library-validation` only on a Mac that enforces library
+validation; on CI the entitlement check is what holds that key, and a
+real download on a Mac (R12) is what settles it. Why the runner differs
+is not measured.
 
 **If a download says "damaged"** (run B's piece 2 fixer): first run
 `codesign --verify --deep --strict --verbose=2 /Applications/3dit.app` and

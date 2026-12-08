@@ -1509,8 +1509,10 @@ installed one.
 - **Opening by itself runs Settings' model-server check once**
   (`ModelServersSection`'s own refresh, `directorStatus` in
   `src/main/director.ts`): Ollama's model list at its address (by default
-  this computer's), and the OpenAI-shaped server's at its address when
-  one is set up, with its key if the key's rule lets it go. The session
+  this computer's), and the OpenAI-shaped server's at its address
+  (`DEFAULT_OPENAI`, this computer's `http://127.0.0.1:1234/v1`, by
+  default; a hosted address only with a key the key rule lets go), with
+  its key if the key's rule lets it go. The session
   kept it (a fresh install has nothing saved; it is Settings' own check).
 - **Tests**: `tests/setupScreen.test.ts` (the card holds no key field, no
   bridge call, no console, no request or link of its own; its words are
@@ -1624,8 +1626,9 @@ Nothing of it has been read on an installed build.
 - **The pack's fonts** (`src/shared/assets/packFonts.ts`, which imports
   nothing): `PACK_FONTS`, 47 faces, each `{ file, licence, licenceFile }`,
   46 `OFL-1.1` and 1 `Apache-2.0` (Permanent Marker): the library's 45
-  freely licensed faces and the app's two Noto faces, classified from each
-  file's own name table (id 13 the licence words, id 0 the copyright line).
+  freely licensed faces and the app's two Noto faces; the builder
+  classified each from its own name table (id 13 the licence words, id 0
+  the copyright line), and a critic re-derived the same 47.
   `packFontProblems(members, bytes?)` names a font not directly in
   `fonts/`, a font not on the list, a listed font without its licence text
   beside it, and, given the bytes (the scripts always give them), a member
@@ -1649,7 +1652,8 @@ Nothing of it has been read on an installed build.
   its licence, a face in a subfolder, a licence text that differs from the
   committed one, or a "font" judged by its first bytes; a pack with no
   font (stickers, sounds) is unaffected. The raw `assets/` of the
-  development Mac is refused with 88 problems.
+  development Mac is refused with 88 problems (the builder's reading,
+  again the fixer's).
 - **The sticker pick** (`src/shared/assets/pickList.ts`: `parsePickList`,
   `isPicked`, `unknownPicks`; `scripts/build-stickers.mjs --pick <file>`,
   `--dry-run`): one `<category folder>/<vault file name>` a line; a pick
@@ -1687,11 +1691,12 @@ Nothing of it has been read on an installed build.
   (`tests/packFonts.test.ts`, by membership); Georgia and Courier New are
   drawn by name as system faces.
 - **Pack v2, built on the development Mac only, NOT uploaded**:
-  `dist/assets-v2/library.tar.gz`, 1,822 members, 54,609,954 bytes,
-  sha256 `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`
-  (rebuilt with `21cb5d4`'s checks to the same sha), summary "47 fonts, 412
-  transitions, 1,239 emoji, 50 titles, 23 sounds"; its 1,730 non-font
-  members are pack v1's byte for byte. `BUILT_IN_MANIFEST`
+  `dist/assets-v2/library.tar.gz`, 54,609,954 bytes, sha256
+  `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`,
+  summary "47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds";
+  1,822 members (the builder's count); the builder found its 1,730
+  non-font members byte for byte v1's; the fixer rebuilt it from a fresh
+  stage with `21cb5d4`'s checks to the same sha. `BUILT_IN_MANIFEST`
   (`src/shared/assets/pack.ts`) still names v1 (59,684,563 bytes, "88
   fonts, …"), which is public on `spyki-a/forge-assets` and holds the
   excluded faces. The order before a tag (the session's): your upload of v2
@@ -1759,7 +1764,7 @@ it has been seen on an installed build.
   the project file's sentences, the `.cube` header. Two console lines lost
   the old name (`The window crashed while rendering:`, `The preload bridge
   did not load; …`), since a log line is read in the Report card.
-- **The icon**: `build/icon.svg`, your blue design of 2026-09-27;
+- **The icon**: `build/icon.svg`, the blue icon you chose on 2026-09-27;
   `scripts/render-icon.mjs` draws `build/icon.png` (1024 px, RGBA) from it
   with sharp, replacing the orange placeholder; electron-builder makes the
   icns and the ico from it at pack time. The Mac's own margin is R8's.
@@ -1832,9 +1837,15 @@ the signing itself has never run.**
   `Contents/Frameworks/*.app`, each of the four keys followed by `<true/>`
   (`76599e8`; no helper at all is a failure); the signed binary started in
   node mode (`ELECTRON_RUN_AS_NODE=1`), saying the expected Electron
-  version. Each failure is an `::error::` annotation. It proves the
-  entitlements are enough to start, not that a window opens or the
-  microphone records.
+  version. Each failure is an `::error::` annotation. The start shows
+  that the signed binary runs, not that a window opens or the microphone
+  records; and it catches a missing `disable-library-validation` only on
+  a Mac that enforces library validation (the development Mac, measured
+  by the test: exit 134, "different Team IDs"). The `macos-15` CI runner
+  does not enforce it (measured, run 48184928230, below), so on CI the
+  entitlement check (each key present and true, on the app and each
+  helper) is what holds that key; a real download on your Mac is what
+  settles it (R12).
 - **`tests/integration/macSignatureCheck.int.test.ts`** (10 cases, macOS
   only) runs that script on signed APFS clones of Electron's own app: the
   right signature passes; no runtime, `audio-input` missing or `<false/>`,
@@ -1844,7 +1855,16 @@ the signing itself has never run.**
   CI's first run of it (`81aab0a`, `macos-15`) failed nine of its ten
   cases because `npm ci` had left Electron's binary out on the runner, and
   the session's `252e8f9` fetches it before the suite (`docs/REFERENCES.md`,
-  the CI part; its CI reading was not in at the time of this record).
+  the CI part). At `252e8f9` (run 48184928230, read by the session) nine
+  of the ten passed on `macos-15`; the tenth, library validation on with
+  the entitlement check blinded on purpose so only the start can catch it,
+  STARTED on the runner and failed its assertion at line 158,
+  `expect(hidden.status).toBe(1)`: "expected +0 to be 1". On the
+  development Mac the same case is refused at the start. Why the runner
+  differs is not measured. The session's second fix, `25aedcc` (pushed
+  2026-12-08, in `main`, not on this record's branch), asserts that
+  refusal only off CI; its CI reading was not in at the time of this
+  record.
 - **The Mac's icon** (the session's addition, from run A's open item):
   `build/icon-mac.png`, the same art from `build/icon.svg` drawn at 824 px
   in a clear 1024 square (Apple's grid), by `scripts/render-icon.mjs`
@@ -2606,8 +2626,15 @@ R6's note; `macos-15` (job 147823873899) failed in one file only,
 directory` (`npm ci` left Electron's binary out on the runner; the
 signing script was never reached); the installer and draft release jobs
 were skipped, as on every plain push. The session's `252e8f9` fetches the
-binary on the Mac leg before the suite (`docs/REFERENCES.md`); its CI
-reading was not in at the time of this record.
+binary on the Mac leg before the suite (`docs/REFERENCES.md`). At
+`252e8f9` (run 48184928230) `windows-latest` (job 147897317539) passed;
+the installer and draft release jobs were skipped; `macos-15` (job
+147897317197) failed on ONE assertion: nine of `macSignatureCheck.int`'s
+ten cases passed, and the tenth (library validation on, the entitlement
+check blinded) started on the runner, "expected +0 to be 1" at its line
+158, so the runner does not enforce library validation (R8's note). The
+session's second fix, `25aedcc` (pushed 2026-12-08), asserts that refusal
+only off CI; its CI reading was not in at the time of this record.
 
 **Left open, 2026-12-08** (each fixer's "open" and "declined", and both
 whole reviews', where no later commit closed them):
@@ -2630,6 +2657,8 @@ whole reviews', where no later commit closed them):
   (declined: a cut before the keys are taken out could split a key; the
   cost on long slash runs is not new); the half-eaten Windows `ffprobe.exe`
   path and the huggingface address paths (declined, cosmetic, the safe
+  direction); a rooted path with no extension takes the app's words after
+  it up to the line's end (run A piece 1's fixer, open; the safe
   direction).
 - The name: a lowercase "forge" scan of string literals (declined: its 16
   hits are code names and log tags); test fixtures still naming a `Forge`
@@ -2640,7 +2669,9 @@ whole reviews', where no later commit closed them):
   installing on the card, no `setup-card-unchecked` overlap state; the
   name `Show the setup list` (kept); Escape on the card while Remove's
   confirm is open (as Settings); `Comes after the AI helper.` while the
-  helper starts (kept).
+  helper starts (kept); the "API" and `HTTPS_PROXY` words in Settings'
+  reused lines (declined by the setup piece's fixer: rewording them changes
+  Settings).
 - The pack: a listed face is checked by name, not content (a sha256 per
   `PACK_FONTS` record declined: the pack fixtures would need rebuilding
   around the Noto faces); `.dfont` not recognised by its bytes; licences
@@ -2654,7 +2685,9 @@ whole reviews', where no later commit closed them):
   it most likely reports it missing (older than this work); ffmpeg,
   ffprobe and sharp re-signed under the hardened runtime, exercised only
   by a real export; `allow-unsigned-executable-memory` kept (narrowing it
-  needs a measured start); a re-run in the seconds around your Publish
+  needs a measured start); no single-instance lock on Windows (no
+  `requestSingleInstanceLock` in `src`; after the beta); a re-run in the
+  seconds around your Publish
   would set the release back to a draft (the edit path passes
   `--draft`); gh finding a draft by its tag on a re-run, unmeasured;
   notarisation.
@@ -2663,6 +2696,8 @@ whole reviews', where no later commit closed them):
   its server on and no model loaded still answers with words about the
   key; the guide's comment strip is a regex (a false failure, never a
   false pass); the H1 repeats the release's title (kept); Ollama never run.
+
+### R12 — Clean-machine smoke test, both platforms · two days plus what it finds
 
 No installer has been built since 2026-09-19 — the package job runs only by
 hand or on a tag — so no installer contains any Phase C work; the only
@@ -2701,7 +2736,13 @@ installer's **Only for me** page, one taskbar button, the setup card on a
 new data folder, a first export, the caption faces Pop and Bold centre in
 their own faces with the pack, LM Studio on Auto, Send reaching the
 receiver, Show Logs, the uninstaller removing only `%APPDATA%\3dit\python`,
-and, once a second beta exists, the update bar. The list is
+`3dit.exe` › Properties › Details (Product version 0.1.0.0, File version
+0.1.0.1, `Copyright © 2026 3dit` as `electron-builder.yml` has it: run A's
+name fixer), whether the app starts on a
+clean Windows without the VC++ runtime, whether the x64 app starts on
+Windows on Arm under emulation, a CI installer's `resources/assets`
+holding only the four tracked files, and, once a second beta exists, the
+update bar. The list is
 `docs/CHECKLIST.md`, written after this record.
 
 ### R13 — The rest of C4: glitch and liquid · two to three days

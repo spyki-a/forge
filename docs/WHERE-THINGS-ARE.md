@@ -88,7 +88,7 @@ second under the first:
   release's own page on github.com in your browser; drawn only for such a
   page; the app downloads nothing) and **Later** (the bar goes, and comes
   back only for a still newer version). It cannot show yet: the project
-  has no published GitHub release. The app is `0.1.0-beta.1`, so a
+  has no GitHub release yet. The app is `0.1.0-beta.1`, so a
   published `v0.1.0-beta.2` or later would show it; a tag makes only a
   draft, which the check skips (`docs/BETA.md` R9).
 
@@ -106,7 +106,8 @@ sentence that names the app say **3dit** (`src/shared/appName.ts`
 `APP_NAME`); the Open and Save dialogs list "3dit project" (the files
 keep the `.forge` extension). In the development app the Mac menu's About,
 Hide and Quit still say "forge" (`app.name`); an installed one says 3dit
-throughout.
+throughout (as built; not yet seen on an installed app, `docs/BETA.md`
+R12).
 
 **The Help menu** (`src/main/menu.ts`), in order: **Keyboard Shortcuts**
 (⌘/; Ctrl+/ on Windows), the shortcuts sheet (`Shortcuts.tsx`); **Set
@@ -139,7 +140,8 @@ download."; a failure raised while it is open shows in red above the
 foot (e.g. "The subject finder could not be downloaded"); at the foot
 "Downloads keep going after you close this." and **Later**. Nothing
 downloads until a row's press, and closing it stops nothing. **Later**, its
-X ("Close the setup list") and Escape close it for good; a press on the
+X ("Close the setup list") and Escape close it, and it does not open by
+itself again; a press on the
 dimmed window does not. Keyboard Shortcuts, the Report card and New
 project open over it and take the keys, and one Escape closes only the
 card on top; while it is on top, keys pressed outside it (Space, S, the
@@ -152,7 +154,8 @@ sent. Nothing is sent until you press Send.", then the report as it would
 go: **Version**, **System** ("macOS 15.5, Apple silicon", "Windows 11,
 x64"), the switch **Include the last lines of the log** (on; off takes
 the lines out of the box and of the report) and the log's last lines in a
-box (at most 200, keys and your folders already taken out; "The oldest
+box (at most 200, keys, your folders and most file names already taken
+out; "The oldest
 <n> lines were left out to keep the report small." when cut; "Nothing in
 the log yet." when empty). **Cancel**, **Copy** (the same report on the
 clipboard; "Copied.") and **Send** (greyed until the report is read and
@@ -172,7 +175,8 @@ screen); a press outside does not.
 `main.2.log` beside it, about 1 MB each, in the `logs` folder of the
 app's data folder (`userData/logs`). Help › Show Logs is the way to it.
 The data folder is `~/Library/Application Support/3dit` or
-`%APPDATA%\3dit` for an installed app, and `…/forge` for the development
+`%APPDATA%\3dit` for an installed app (as built; not yet seen on an
+installed app, `docs/BETA.md` R12), and `…/forge` for the development
 app. Keys, your folders and most file names are taken out of every line
 (`[file].mov`), not titles (`docs/SECURITY.md` §16).
 **File → New Project…** (⌘N; Ctrl+N on Windows) opens the New project screen:

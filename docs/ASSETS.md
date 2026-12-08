@@ -68,9 +68,10 @@ app's two Noto faces) are what pack v1 ships. A pack now carries only the
 faces on **`PACK_FONTS`** (`src/shared/assets/packFonts.ts`), each with its
 licence text beside it: **47**, 46 under the SIL Open Font License 1.1 and
 one under Apache 2.0 (Permanent Marker): the library's 45 freely licensed
-faces and the app's two Noto faces. Each was classified from its own name
-table (id 13, the licence words; id 0, the copyright line), and a critic
-re-derived the same 47 with a reader of its own. The licence texts, 45, are
+faces and the app's two Noto faces. The builder (run B's first piece)
+classified each from its own name table (id 13, the licence words; id 0,
+the copyright line), and a critic re-derived the same 47 with a reader of
+its own. The licence texts, 45, are
 committed under `scripts/library-pack/licences/` (`OFL-<stem>.txt`,
 `Apache-PermanentMarker.txt`), each opening with the face's own copyright
 line; the OFL body is the committed Noto text's and the Apache text the one
@@ -211,6 +212,9 @@ leaves whatever was there before, which may be an older version or nothing.
 node scripts/build-pack.mjs assets dist/library.tar.gz
 ```
 
+*(2026-12-08, `cbd600e`: build-pack now refuses the raw `assets/`; stage
+it first with `scripts/stage-library.mjs`, below.)*
+
 Measured on the real library: **1,818 files, 77 MB unpacked, 57 MB compressed,
 2.6 seconds.**
 
@@ -272,12 +276,13 @@ titles, 23 sounds". It is public on `spyki-a/forge-assets` and holds the
 43 faces left out above.
 
 **v2 is built on the development Mac only, and NOT uploaded**:
-`dist/assets-v2/library.tar.gz`, 1,822 members, 54,609,954 bytes, sha256
+`dist/assets-v2/library.tar.gz`, 54,609,954 bytes, sha256
 `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`,
-summary "47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds".
-`fonts/` holds the 47 faces and 45 licence texts; its 1,730 other members
-are v1's byte for byte; `sfxx/cinematic` is left out (its credits are not
-settled). It is rebuilt, to the same sha, by:
+summary "47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds";
+1,822 members (the builder's count). `fonts/` holds the 47 faces and 45
+licence texts; the builder found its 1,730 other members byte for byte
+v1's; `sfxx/cinematic` is left out (its credits are not settled). The
+fixer rebuilt it from a fresh stage to the same sha with:
 
 ```bash
 node scripts/stage-library.mjs assets dist/library-v2
@@ -293,7 +298,8 @@ a font not directly in `fonts/`, a font without its licence text, a
 licence text that is not the committed one byte for byte, and a member
 whose first bytes are a font's whatever its extension; a sticker or sound
 pack has no font and is unaffected. The raw `assets/` of the development
-Mac is refused with 88 problems.
+Mac is refused with 88 problems (the builder's reading, again the
+fixer's).
 
 **The order** (the session's): upload v2 as `assets-v2` (a new tag, so v1
 stays fetchable for older builds; the owner's yes first); fetch it with no
@@ -309,7 +315,9 @@ decides whether `assets-v1` comes down.
 and leaves every other pack folder, `sfx-meme-sounds` included, untouched;
 `--dry-run` prints the selection and writes nothing; no list builds every
 clip. The owner's pick ("some 2, 3 hundred", their words of 2026-12-01)
-does not exist yet; nothing has been re-archived.
+does not exist yet; nothing has been re-archived. That the pick is of clip
+stickers is the session's reading of their words; a pick of the emoji
+(`color/svg`) is not built.
 
 **Not examined**: licences beyond fonts (the 1,239 Noto emoji SVGs, the 50
 titles, the 412 transitions ship in v2 as in v1, without licence texts);
@@ -321,7 +329,8 @@ published. `BUILT_IN_MANIFEST` carries the library entry with an empty
 `sha256`, and `isPublished()` hides any pack in that state — so the UI offers
 nothing rather than offering a download that 404s. **Until then the panel shows
 its packs greyed, with one line under the list saying none have been released
-yet.** Said once, under the list, rather than on each disabled button: every
+yet.** *(2026-12-08: no longer true of the library: v1 is published and
+named with its sha256 and size, above; v2 is not uploaded.)* Said once, under the list, rather than on each disabled button: every
 pack being unreleased is a fact about the project, not about the packs, and a
 person reading four greyed buttons with no explanation reasonably concludes the
 feature is broken. Filling in the checksum and cutting the release is what turns

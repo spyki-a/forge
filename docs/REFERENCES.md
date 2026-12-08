@@ -163,8 +163,10 @@ Facts that live nowhere else now that the repo exists.
   build. The integration tests are in CI on purpose: a runner's `D:\a\forge\forge`
   path is exactly the shape that breaks filter arguments.
   *(2026-12-08, the shape now.)* Three jobs. `test` on `windows-latest`
-  and `macos-15` on every push (typecheck, the full suite, the build, then
-  the AI helper's pack installed and its suites run from inside it); on
+  and `macos-15` on every push to main and every pull request (typecheck,
+  the full suite, the AI helper's pack installed and its suites run from
+  inside it, `pip check`, on Windows the pack's native imports listed,
+  then the build, last); on
   the Mac leg a step before the suite fetches Electron's binary
   (`node node_modules/electron/install.js`, an `::error::` if
   `dist/Electron.app` is still missing), since `252e8f9`.
@@ -212,8 +214,30 @@ Facts that live nowhere else now that the repo exists.
     instead of failing on cp's words, read with the path pointed at a
     missing app; the package job's comment corrected; on the development
     Mac before the push, typecheck exit 0 and the suite unchanged, 491
-    files and 7930 tests passed): its CI reading was not in at the time of
-    this record.
+    files and 7930 tests passed), run 48184928230: `windows-latest` (job
+    147897317539) success; the installer and draft release jobs skipped;
+    `macos-15` (job 147897317197) FAILED on ONE assertion. Nine of
+    `macSignatureCheck.int`'s ten cases passed on the runner (the right app
+    passes and starts; no runtime, no microphone key, a false microphone
+    key, a helper without the key, Electron's own unsigned app, a
+    certificate's signature and a wrong version each fail as they must);
+    the tenth failed at its line 158, `expect(hidden.status).toBe(1)`:
+    "expected +0 to be 1". In that case the app is signed with library
+    validation ON and the entitlement check is blinded on purpose, so only
+    the start can catch it: on the development Mac (macOS 26, `csrutil
+    status` enabled) dyld refuses Electron Framework ("different Team
+    IDs", exit 134); on the `macos-15` runner the same app STARTED. So the
+    runner does not enforce library validation, and there the start does
+    not prove that key: the entitlement check (each key present and true,
+    on the app and each helper) holds it on CI, and a real download on the
+    owner's Mac is what settles it. Why the runner differs is not measured
+    (the session's guess, System Integrity Protection off there, is
+    unchecked).
+  - `25aedcc` (the session's second fix, pushed 2026-12-08: the test's
+    blinded half asserts the refusal only off CI, and on CI writes the
+    reading as a notice; on the development Mac before the push, typecheck
+    exit 0 and the suite unchanged): its CI reading was not in at the time
+    of this record.
 - **The Windows machine** is a Surface, being reset at the time of writing. When
   it is ready, install the packaged `.exe` on it **before** installing any dev
   tools — a clean machine is a first-run test you only get once.

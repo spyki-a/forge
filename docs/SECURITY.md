@@ -730,7 +730,8 @@ session did not build it.
 - The share rule. Refusing a `\\` path everywhere was the agents' choice
   between two; the other (remember shares the person picked in this
   session and let those through) weakens the export's guard. The tester
-  guide should say "map a drive letter".
+  guide should say "map a drive letter". *(2026-12-08: `docs/TESTERS.md`'s
+  "Footage on a network share" says it.)*
 - Whether the look picker keeps its "All files" filter (a look not named
   `.cube` exports but no longer previews).
 - Whether Escape in a Server box should cancel rather than save.
@@ -1014,8 +1015,9 @@ Added 2026-12-08 (§16):
 
 14. **A card App draws over the first-run setup card** joins its
     `covered` list in `App.tsx` (today Keyboard Shortcuts, Report a
-    Problem and New project) and is drawn after it, or the setup card's
-    capture listener takes its keys.
+    Problem and New project) and is drawn after it, or at a higher z than
+    its `z-[60]` (New project's `z-[70]`), or the setup card's capture
+    listener takes its keys.
 15. **A new file kind a person's camera or app writes**, that a log line
     could name, goes into `LOG_FILE_EXTENSIONS` (`src/shared/logText.ts`;
     a camera's into `CAMERA_EXTENSIONS`), and a sentence of main's that
@@ -1145,7 +1147,7 @@ clipboard: the person's own press.
 - **Kept on purpose**: media file names (`Bride 5.30pm.mp4`; the folder
   becomes `~`), in ffmpeg's lines, the export's command line, failed
   imports and the page's errors. Your choice whether that stays
-  (`docs/BETA.md` R11, "Left open").
+  (`docs/BETA.md` R11, "Left open"). *(2026-12-08: no longer; §16 (a).)*
 - **Never written by the new code**: a job's input or name; anything of a
   report (main's report sentences name neither the email nor the words;
   `tests/reportMain.test.ts`, "what never reaches a report or the log").
@@ -1423,7 +1425,12 @@ and an apostrophe (`docs/BETA.md` R6). Only tested or read: the signing
 (no installer has been built from these commits; the CI signature check
 has run only on signed copies of Electron's app, on the development Mac,
 and on `macos-15` at `81aab0a` it could not make its copies, `docs/BETA.md`
-R8), the release job (never run; gh's real "release not found" words not
+R8; at `252e8f9`, run 48184928230, nine of its ten cases passed on
+`macos-15`, and the tenth showed that the runner does not enforce library
+validation: an app signed with it ON started there, while the development
+Mac refuses it at the start, so on CI only the entitlement check holds
+`disable-library-validation`; why the runner differs is not measured), the
+release job (never run; gh's real "release not found" words not
 read), the entitlements in a real pack's helpers, Gatekeeper, SmartScreen,
 the microphone under the hardened runtime, the uninstaller, Send from the
 app, the subject finder's fetch from the card, anything on Windows

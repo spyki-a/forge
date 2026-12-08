@@ -271,9 +271,11 @@ status unverified). **Do not make DirectML your only GPU story.** CUDA EP is rel
 Combined with never bundling LLM weights (`DIRECTOR.md` §10.1), the installer stays small
 and everything heavy is a first-use fetch. That's the right shape for this product.
 
-Changed 2026-12-08 (`docs/BETA.md`'s notes of that day): the first-use fetches are listed
-once on the first-run setup card, each still its own press; BiRefNet_lite fp16 (114,538,221
-bytes) has a press of its own there, the subject finder. New modules: `src/main/libassFonts.ts`
+Changed 2026-12-08 (`docs/BETA.md`'s notes of that day): the first-run setup card lists
+the AI helper, the speech models, the asset library and the subject finder (beside the model
+servers), each fetch on its own press; BiRefNet_lite fp16 (114,538,221 bytes) is the subject
+finder's. The depth model (~27 MB, no status method) and yt-dlp have no row and are still
+fetched at first use. New modules: `src/main/libassFonts.ts`
 (the fonts folder libass is handed: the library pack's once installed); `src/shared/setup.ts`
 (the card's words and when it opens), `src/shared/subjectModel.ts` (the subject finder's
 channels and payload rule), `src/shared/appId.ts` (the app id, Windows' user model id),
