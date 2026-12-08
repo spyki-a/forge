@@ -35,7 +35,16 @@ interface BuilderConfig {
   asarUnpack?: string[]
   extraResources?: { from: string; to: string; filter?: string[] }[]
   win?: { target?: unknown }
-  mac?: { target?: unknown; extendInfo?: Record<string, unknown> }
+  mac?: {
+    target?: unknown
+    extendInfo?: Record<string, unknown>
+    icon?: string
+    identity?: string | null
+    hardenedRuntime?: boolean
+    gatekeeperAssess?: boolean
+    entitlements?: string
+    entitlementsInherit?: string
+  }
   nsis?: { oneClick?: boolean; include?: string; deleteAppDataOnUninstall?: boolean }
   directories?: { buildResources?: string }
   publish?: unknown
@@ -420,23 +429,96 @@ describe('the installed app’s name, data folder, artifacts and icon (docs/BETA
     expect(fileVersion('0.1.0')).toBe('0.1.0.0')
   })
 
-  it('takes the icon from build/icon.png, never the SVG it is drawn from, on both platforms', async () => {
+  it('takes Windows’ icon from build/icon.png and the Mac’s from build/icon-mac.png, never the SVG they are drawn from', async () => {
     /*
      * electron-builder looks for the icon among candidates in order, the
      * build folder first, then the project (platformPackager.js resolveIcon,
-     * iconConverter.js buildSourceCandidates): the configured `icon` first.
-     * The first candidate that exists is the one converted to icns and ico.
+     * iconConverter.js buildSourceCandidates), and the list it starts from is
+     * the platform's own `icon` before the top-level one
+     * (platformPackager.js getIconPath: `platformSpecificBuildOptions.icon ||
+     * config.icon`). The first candidate that exists is the one converted:
+     * the Mac's icns from build/icon-mac.png (the art with Apple's margin,
+     * docs/BETA.md R8), Windows' ico from build/icon.png (the full square).
      */
+    const source = readFileSync(resolve(ROOT, 'node_modules', 'app-builder-lib', 'out', 'platformPackager.js'), 'utf8')
+    expect(source).toContain('this.resolveIcon((0, builder_util_1.asArray)(this.platformSpecificBuildOptions.icon || this.config.icon), [], format)')
     const { buildSourceCandidates } = await import('app-builder-lib/out/util/iconConverter')
     const icon = (config as { icon?: string }).icon
     expect(icon).toBe('build/icon.png')
+    expect(config.mac?.icon).toBe('build/icon-mac.png')
+    expect((config.win as { icon?: string } | undefined)?.icon).toBeUndefined()
     const roots = [resolve(ROOT, config.directories?.buildResources ?? 'build'), ROOT]
+    const want = { icns: ['icon-mac.png', config.mac?.icon || icon], ico: ['icon.png', (config.win as { icon?: string } | undefined)?.icon || icon] } as const
     for (const format of ['icns', 'ico'] as const) {
-      const candidates = buildSourceCandidates([String(icon)], format)
+      const [name, configured] = want[format]
+      const candidates = buildSourceCandidates([String(configured)], format)
       const found = candidates.flatMap((c) => roots.map((r) => join(r, c))).find((p) => existsSync(p))
-      expect(found && basename(found), format).toBe('icon.png')
-      expect(found?.split('\\').join('/').endsWith('/build/icon.png'), format).toBe(true)
+      expect(found && basename(found), format).toBe(name)
+      expect(found?.split('\\').join('/').endsWith(`/build/${name}`), format).toBe(true)
     }
+  })
+})
+
+describe('the Mac app is signed ad hoc, with the hardened runtime and its entitlements (docs/BETA.md R8)', () => {
+  /*
+   * electron-builder 26.15.3, read in node_modules: `identity: null` skips
+   * signing (macPackager.js sign → handleNullIdentity); `'-'` builds an
+   * ad-hoc Identity (mac/MacTargetHelper.js findSigningIdentity) and warns
+   * that the hardened runtime then needs disable-library-validation; the
+   * runtime is on unless set to false (getOptionsForFile); the app takes
+   * `entitlements`, everything inside it `entitlementsInherit`
+   * (getOptionsForFile's getEntitlements). The schema's own words, held below
+   * so a builder upgrade that changes them is seen.
+   */
+  const ENTITLEMENTS = [
+    'com.apple.security.cs.allow-jit',
+    'com.apple.security.cs.allow-unsigned-executable-memory',
+    'com.apple.security.cs.disable-library-validation',
+    'com.apple.security.device.audio-input'
+  ]
+  const scheme = JSON.parse(readFileSync(resolve(ROOT, 'node_modules', 'app-builder-lib', 'scheme.json'), 'utf8')) as {
+    definitions: { MacConfiguration: { properties: Record<string, { description?: string; default?: unknown; type?: unknown }> } }
+  }
+  const macKeys = scheme.definitions.MacConfiguration.properties
+
+  it('signs ad hoc: identity is "-" (null skipped signing; unset would search the keychain)', () => {
+    expect(config.mac?.identity).toBe('-')
+    expect(macKeys.identity.description).toContain('**`"-"`**: opt in to ad-hoc signing explicitly')
+  })
+
+  it('keeps the hardened runtime on and Gatekeeper’s assessment off', () => {
+    expect(config.mac?.hardenedRuntime).not.toBe(false)
+    expect(macKeys.hardenedRuntime.default).toBe(true)
+    // An ad-hoc app always fails the assessment, so true would fail every Mac pack.
+    expect(config.mac?.gatekeeperAssess).not.toBe(true)
+    expect(macKeys.gatekeeperAssess.default).toBe(false)
+  })
+
+  it('names one entitlements file, in the build folder, for the app and everything inside it', () => {
+    const app = config.mac?.entitlements
+    const inherit = config.mac?.entitlementsInherit
+    expect(app).toBe('build/entitlements.mac.plist')
+    expect(inherit).toBe(app)
+    for (const file of [app, inherit]) expect(existsSync(resolve(ROOT, String(file))), String(file)).toBe(true)
+    expect(macKeys.entitlementsInherit.description).toContain('This option only applies when signing with `entitlements` provided.')
+  })
+
+  it('grants each of the four entitlements it needs, each true, and nothing else', () => {
+    /*
+     * Measured on Electron 44.12.1 (tests/integration/macSignatureCheck.int.test.ts):
+     * without disable-library-validation an ad-hoc, hardened app cannot start;
+     * the two JIT keys are V8's; audio-input is the microphone for voice-over.
+     */
+    const plist = readFileSync(resolve(ROOT, String(config.mac?.entitlements)), 'utf8')
+    for (const key of ENTITLEMENTS) expect(plist, key).toMatch(new RegExp(`<key>${key.replace(/\./g, '\\.')}</key>\\s*<true/>`))
+    const keys = [...plist.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1])
+    expect(keys.filter((k) => !ENTITLEMENTS.includes(k)), 'entitlements nobody asked for').toEqual([])
+    expect(plist).not.toContain('<false/>')
+  })
+
+  it('still publishes nothing and keeps the DMG itself unsigned', () => {
+    expect(config.publish).toBeNull()
+    expect((config as { dmg?: { sign?: unknown } }).dmg?.sign).toBeUndefined()
   })
 })
 

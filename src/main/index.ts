@@ -16,6 +16,7 @@ import { registerMediaProtocol } from './mediaProtocol'
 import { assertBinaries } from './ffmpeg/paths'
 import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from './sidecar/service'
 import { helperInstallOptions } from './sidecar/installDeps'
+import { appUserModelId } from '@shared/appId'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -53,6 +54,15 @@ writeLog(
     chrome: process.versions.chrome ?? '?'
   })
 )
+
+/*
+ * One taskbar button on Windows (docs/BETA.md R8): the installer's shortcuts
+ * carry the app id as their Application User Model ID, so the running app
+ * says the same id before any window exists (src/shared/appId.ts says why,
+ * and why only in an installed build on Windows).
+ */
+const modelId = appUserModelId(process.platform, app.isPackaged)
+if (modelId) app.setAppUserModelId(modelId)
 
 /*
  * Where the app's pages are, and the guard on every window (security review

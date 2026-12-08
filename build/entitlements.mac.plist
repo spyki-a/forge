@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Mac app's entitlements (docs/BETA.md R8), for the app AND for every
+  helper and binary inside it (electron-builder.yml names this one file as
+  both `entitlements` and `entitlementsInherit`).
+
+  The first three are electron-builder's own template
+  (node_modules/app-builder-lib/templates/entitlements.mac.plist). Under the
+  hardened runtime with an ad-hoc signature, measured on Electron 44.12.1:
+  without disable-library-validation dyld refuses Electron Framework
+  ("different Team IDs") and the app cannot start; V8 needs the two JIT keys.
+  The fourth is the microphone, for voice-over: the hardened runtime refuses
+  the device without it. Nothing here asks for the camera or the App Sandbox.
+  scripts/check-mac-signature.sh checks all four on the built app in CI.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+  </dict>
+</plist>

@@ -14,6 +14,13 @@
  * tests/appIcon.test.ts runs this again into a temp folder and compares the
  * result with the committed PNG by size and by sampled pixels, not by bytes:
  * sharp's encoder may write the same picture differently.
+ *
+ * It also draws build/icon-mac.png, the Mac's (electron-builder.yml
+ * `mac.icon`, docs/BETA.md R8): the SAME art from the same SVG, drawn at
+ * 824 px and centred in a clear 1024 square, Apple's icon grid. A Dock icon
+ * that fills its whole square looks larger than its neighbours, which all
+ * keep that margin. Nothing is redrawn and no shadow is added. Windows and
+ * the top-level `icon` keep the full square.
  */
 import sharp from 'sharp'
 import { basename, dirname, join } from 'node:path'
@@ -32,10 +39,32 @@ export async function renderIcon(svgPath, outPath, size = ICON_SIZE) {
   return outPath
 }
 
+/** The Mac icon's art: 824 of the 1024 px, Apple's grid. */
+export const MAC_ART_SIZE = 824
+
+/**
+ * Draw `svgPath` at MAC_ART_SIZE px and centre it in a clear `ICON_SIZE`
+ * square: a 100 px fully transparent margin on every side.
+ */
+export async function renderMacIcon(svgPath, outPath) {
+  const margin = (ICON_SIZE - MAC_ART_SIZE) / 2
+  const art = await sharp(svgPath, { density: 72 * (MAC_ART_SIZE / ICON_SIZE) })
+    .resize(MAC_ART_SIZE, MAC_ART_SIZE)
+    .ensureAlpha()
+    .png()
+    .toBuffer()
+  await sharp(art)
+    .extend({ top: margin, bottom: margin, left: margin, right: margin, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png({ compressionLevel: 9 })
+    .toFile(outPath)
+  return outPath
+}
+
 async function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-  const out = await renderIcon(join(root, 'build', 'icon.svg'), join(root, 'build', 'icon.png'))
-  console.log(`wrote ${out}`)
+  const svg = join(root, 'build', 'icon.svg')
+  console.log(`wrote ${await renderIcon(svg, join(root, 'build', 'icon.png'))}`)
+  console.log(`wrote ${await renderMacIcon(svg, join(root, 'build', 'icon-mac.png'))}`)
 }
 
 if (process.argv[1] && import.meta.url.endsWith(basename(process.argv[1]))) main()

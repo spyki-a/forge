@@ -174,9 +174,43 @@ mac:
     - target: dmg
       arch: [arm64]
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
-  # Unsigned for now. macOS will refuse to open it without right-click > Open;
-  # signing needs a paid Developer ID and is a separate decision.
-  identity: null
+  # The Mac's own icon: the same art as `icon:` above, drawn by
+  # scripts/render-icon.mjs at 824 px in the middle of a clear 1024 square
+  # (Apple's icon grid), so it sits the size of its neighbours in the Dock.
+  # Windows and the top-level `icon` keep the full square. electron-builder
+  # reads this before the top-level one for the icns (platformPackager.js
+  # getIconPath: `platformSpecificBuildOptions.icon || config.icon`).
+  icon: build/icon-mac.png
+  # Signed AD HOC (docs/BETA.md R8): a signature with no identity behind it,
+  # made on the CI runner at pack time, so a downloaded copy is not "damaged".
+  # It is NOT notarised: macOS 15 and later say Apple could not verify it, and
+  # the person opens it once from System Settings > Privacy & Security >
+  # Open Anyway (docs/TESTERS.md). Control-click > Open no longer does it.
+  #
+  #   identity '-'          ad-hoc (quoted: a bare - is a YAML list item).
+  #                         null, as before, skipped signing altogether.
+  #   hardenedRuntime       on (the builder's default, written out). Ad-hoc
+  #                         with the runtime needs disable-library-validation,
+  #                         or dyld refuses Electron Framework at launch
+  #                         ("different Team IDs", measured on Electron
+  #                         44.12.1); the builder warns of the same.
+  #   entitlements          ONE file for the app and everything inside it
+  #   entitlementsInherit   (helpers, ffmpeg, sharp): the builder's three
+  #                         template keys and the microphone.
+  #   gatekeeperAssess      off (the default, written out): an ad-hoc app
+  #                         always fails Gatekeeper's assessment.
+  #
+  # The DMG itself stays unsigned (`dmg.sign` unset); only the app inside is.
+  # CI's package job checks the signature, the runtime flag, the four
+  # entitlements and that the signed binary starts
+  # (scripts/check-mac-signature.sh); tests/packaging.test.ts pins the keys.
+  # The paid route later is a Developer ID `identity` plus `notarize`, with
+  # these same entitlements.
+  identity: '-'
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   # The microphone, for voice-over (FIX.md B1). macOS TERMINATES an app that
   # asks for a privacy-protected device without saying why in its Info.plist —
   # not a denied prompt, a crash — and it cannot happen in development, where

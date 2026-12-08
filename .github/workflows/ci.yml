@@ -41,7 +41,9 @@ name: CI
 # `macos-15` back off the push before it does.
 #
 # The installers stay on request (Actions -> CI -> Run workflow) or a `v*`
-# tag: see the `if` on `package`.
+# tag: see the `if` on `package`. A pushed `v*` tag also makes a DRAFT
+# pre-release with both installers (the `release` job, docs/BETA.md R9),
+# which the owner reads and publishes by hand: nothing here publishes.
 on:
   push:
     branches: [main]
@@ -330,7 +332,10 @@ jobs:
         include:
           - os: windows-latest
             script: pack:win
-          - os: macos-latest
+          # `macos-15`, as the test job (not `macos-latest`, which moves
+          # without a word). The artifact is `forge-macos-15`; the release
+          # job takes every `forge-*`.
+          - os: macos-15
             script: pack:mac
 
     steps:
@@ -340,6 +345,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
+
+      # On a tag, the tag must be "v" + package.json's version, read through
+      # the app's own tagVersion (scripts/release-tag.mjs), before anything is
+      # installed: a wrong tag fails here in seconds and packs nothing. A
+      # release named above every beta would put a wrong "is out" bar on
+      # every tester's app (docs/BETA.md R9).
+      - name: The tag is v + package.json's version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: node scripts/release-tag.mjs
 
       # The reason this job exists at all, and why it cannot run on one runner
       # and cross-compile: `@ffmpeg-installer` ships the binary as an OPTIONAL
@@ -407,6 +422,21 @@ jobs:
 
       - run: npm run ${{ matrix.script }}
 
+      # The Mac app is signed ad hoc with the hardened runtime and four
+      # entitlements (electron-builder.yml, docs/BETA.md R8), and none of that
+      # can be tried on the development Mac, which never packs. So here: the
+      # signature verifies, it is ad hoc, the runtime flag is on, the four
+      # entitlements are there, and the signed binary STARTS (in node mode),
+      # which is what proves the entitlements are enough. Each failure is an
+      # annotation. It cannot prove the window opens or the microphone
+      # records: a real download does (docs/CHECKLIST.md).
+      - name: Check the Mac app's signature, and that it starts
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          APP="$(find dist -maxdepth 2 -type d -name '*.app' | head -1)"
+          bash scripts/check-mac-signature.sh "$APP" "$(node -p "require('electron/package.json').version")"
+
       # What actually landed, so the next person does not have to unpack the
       # installer to find out. Every line here is a coupling that cannot fail
       # in development — see docs/PACKAGING.md.
@@ -419,8 +449,9 @@ jobs:
             if [ -e "$RES/$want" ]; then echo "  present: $want"; else echo "  MISSING: $want"; fi
           done
 
-      # Uploaded rather than released. A release is a deliberate act; this is
-      # just "something to install on the Surface this afternoon".
+      # Uploaded, for a manual run's "something to install on the Surface
+      # this afternoon". On a `v*` tag the release job below takes these two
+      # files into a DRAFT release; publishing it stays a deliberate act.
       - uses: actions/upload-artifact@v6
         with:
           name: forge-${{ matrix.os }}
@@ -430,3 +461,80 @@ jobs:
             dist/*.exe
             dist/*.dmg
             dist/*.zip
+
+  # A pushed `v*` tag, once BOTH installers are built: ONE draft pre-release
+  # with the two files and docs/TESTERS.md as its text (docs/BETA.md R9).
+  #
+  #   only on a pushed tag  `push` and `refs/tags/v`: an ordinary push, a pull
+  #                         request and a manual run (even one started on a
+  #                         tag) show this job as skipped, as `package` is.
+  #   one job, after both   two matrix legs racing `gh release create` would
+  #                         make two drafts or fail one; here the release is
+  #                         made only when both files exist, in one command.
+  #   the only write token  `contents: write` on THIS job and nowhere else
+  #                         (no top-level permissions): GitHub's own token,
+  #                         scoped to this job. No third-party action: gh is
+  #                         on the runner.
+  #   a DRAFT               invisible to the public and to the update notice
+  #                         (src/shared/update.ts newestRelease skips drafts).
+  #                         The owner reads it, checks both files and presses
+  #                         Publish; a pre-release is what the notice counts.
+  #   --verify-tag          gh refuses to make a tag: the pushed one or nothing.
+  #   twice is safe         a re-run finds its draft and replaces the files and
+  #                         the text; it refuses to touch a published release.
+  release:
+    name: draft release
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: The tag is v + package.json's version
+        id: tag
+        shell: bash
+        run: node scripts/release-tag.mjs
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: forge-*
+          merge-multiple: true
+          path: release
+
+      - name: Exactly one installer for each system
+        shell: bash
+        run: |
+          ls -la release
+          DMG=$(find release -maxdepth 1 -name '*.dmg' | wc -l)
+          EXE=$(find release -maxdepth 1 -name '*.exe' | wc -l)
+          if [ "$DMG" -ne 1 ] || [ "$EXE" -ne 1 ]; then
+            echo "::error::Expected one .dmg and one .exe from the installer jobs, found $DMG and $EXE."
+            exit 1
+          fi
+
+      - name: Make the draft pre-release (or refresh this tag's draft)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          TITLE: ${{ steps.tag.outputs.title }}
+        run: |
+          if DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$DRAFT" != "true" ]; then
+              echo "::error::The release $TAG is already published. Nothing was changed: a published release is the owner's to edit."
+              exit 1
+            fi
+            gh release upload "$TAG" release/*.dmg release/*.exe --clobber
+            gh release edit "$TAG" --draft --prerelease --title "$TITLE" --notes-file docs/TESTERS.md
+            echo "refreshed the draft $TAG"
+          else
+            gh release create "$TAG" release/*.dmg release/*.exe --draft --prerelease --verify-tag --title "$TITLE" --notes-file docs/TESTERS.md
+            echo "made the draft $TAG; the owner publishes it on GitHub"
+          fi

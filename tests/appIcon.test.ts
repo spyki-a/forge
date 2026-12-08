@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import sharp from 'sharp'
 import { getPngSize } from 'app-builder-lib/out/util/iconConverter'
-import { ICON_SIZE, renderIcon } from '../scripts/render-icon.mjs'
+import { ICON_SIZE, MAC_ART_SIZE, renderIcon, renderMacIcon } from '../scripts/render-icon.mjs'
 
 /*
  * The app's icon (docs/BETA.md R7): the owner's blue design of 2026-09-27,
@@ -23,6 +23,7 @@ import { ICON_SIZE, renderIcon } from '../scripts/render-icon.mjs'
 const ROOT = join(__dirname, '..')
 const COMMITTED = join(ROOT, 'build', 'icon.png')
 const SOURCE = join(ROOT, 'build', 'icon.svg')
+const MAC = join(ROOT, 'build', 'icon-mac.png')
 const dir = mkdtempSync(join(tmpdir(), 'forge-icon-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -103,5 +104,75 @@ describe('the app’s icon', () => {
     const svg = readFileSync(SOURCE, 'utf8')
     expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 1024 1024"/)
     for (const fill of ['#1D4ED8', '#0D1320', '#3B82F6', '#93C5FD']) expect(svg).toContain(`fill="${fill}"`)
+  })
+})
+
+/*
+ * The Mac's icon, build/icon-mac.png (electron-builder.yml `mac.icon`,
+ * docs/BETA.md R8): the same art drawn at 824 px and centred in a clear 1024
+ * square, Apple's grid, so it is the size of its neighbours in the Dock.
+ * Windows keeps the full square (build/icon.png, above).
+ */
+describe('the Mac’s icon', () => {
+  const MARGIN = (ICON_SIZE - MAC_ART_SIZE) / 2
+  /** A point of the full icon where it lands in the Mac's: scaled to 824 and moved in by the margin. */
+  const onMac = ([x, y]: [number, number]): [number, number] => [Math.round(MARGIN + (x * MAC_ART_SIZE) / ICON_SIZE), Math.round(MARGIN + (y * MAC_ART_SIZE) / ICON_SIZE)]
+
+  it('is a 1024 px square RGBA PNG, the art 824 px of it (a 100 px margin)', async () => {
+    expect(MAC_ART_SIZE).toBe(824)
+    expect(MARGIN).toBe(100)
+    expect(await getPngSize(MAC)).toEqual({ width: 1024, height: 1024 })
+    const meta = await sharp(MAC).metadata()
+    expect(meta.format).toBe('png')
+    expect(meta.channels).toBe(4)
+  })
+
+  it('has every pixel of its outer margin fully clear, and the art inside it', async () => {
+    const { data, info } = await sharp(MAC).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    expect(info.width).toBe(ICON_SIZE)
+    let opaqueInMargin = 0
+    for (let y = 0; y < ICON_SIZE; y++) {
+      for (let x = 0; x < ICON_SIZE; x++) {
+        const inMargin = x < MARGIN || y < MARGIN || x >= ICON_SIZE - MARGIN || y >= ICON_SIZE - MARGIN
+        if (inMargin && data[(y * ICON_SIZE + x) * 4 + 3] !== 0) opaqueInMargin++
+      }
+    }
+    expect(opaqueInMargin, 'pixels in the 100 px margin that are not fully clear').toBe(0)
+    // The tile reaches the margin's inner edge (the rim, at the middle of each side), so the art is 824 px, not smaller.
+    const at = await pixels(MAC)
+    for (const p of [[MARGIN + 4, 512], [ICON_SIZE - MARGIN - 5, 512], [512, MARGIN + 4], [512, ICON_SIZE - MARGIN - 5]] as [number, number][]) {
+      expect(at(...p)[3], `the rim at ${p}`).toBe(255)
+    }
+    expect(at(512, 512)[3], 'the centre').toBe(255)
+  })
+
+  it('is the same art as the full icon: every sampled point is the SVG’s colour where it lands', async () => {
+    const at = await pixels(MAC)
+    for (const s of SAMPLES) {
+      const [r, g, b, a] = at(...onMac(s.at))
+      if (s.fill === null) {
+        expect(a, s.what).toBe(0)
+        continue
+      }
+      expect(a, s.what).toBe(255)
+      const [er, eg, eb] = s.fill
+      expect(Math.max(Math.abs(r - er), Math.abs(g - eg), Math.abs(b - eb)), `${s.what} at ${onMac(s.at)}: ${[r, g, b]}`).toBeLessThanOrEqual(2)
+    }
+  })
+
+  it('is what the script draws from the SVG today (compared by size and pixels, not bytes)', async () => {
+    const fresh = await renderMacIcon(SOURCE, join(dir, 'icon-mac.png'))
+    expect(await getPngSize(fresh)).toEqual({ width: 1024, height: 1024 })
+    const a = await pixels(MAC)
+    const b = await pixels(fresh)
+    const points: [number, number][] = SAMPLES.map((s) => onMac(s.at))
+    for (let y = 0; y < 1024; y += 31) for (let x = 0; x < 1024; x += 31) points.push([x, y])
+    let worst = 0
+    for (const [x, y] of points) {
+      const p = a(x, y)
+      const q = b(x, y)
+      worst = Math.max(worst, ...p.map((v, i) => Math.abs(v - q[i])))
+    }
+    expect(worst).toBeLessThanOrEqual(3)
   })
 })
