@@ -390,7 +390,7 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { SETUP_SETTING, SETUP_VERSION, setupSeen } from '@shared/setup'
-import type { SubjectModelProgress } from '@shared/subjectModel'
+import { SUBJECT_MODEL_NOT_DOWNLOADED, type SubjectModelProgress } from '@shared/subjectModel'
 import { caughtError, plainError, unwrapError, SOMETHING_WENT_WRONG } from '@shared/errorText'
 import { UPDATE_NOT_CHECKED, readUpdateFound, type UpdateFound, type UpdateState } from '@shared/update'
 import { helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
@@ -1337,8 +1337,18 @@ interface EditorState {
   setSetupOpen: (open: boolean) => void
   /** Asked once by App at the start: opens the card when the window's settings have not seen it. A failed read keeps it shut. */
   checkSetup: () => Promise<void>
-  /** Every way the card closes (Later, its X, Escape): shut, and seen written. Cancels nothing. */
+  /**
+   * Every way the card closes (Later, its X, Escape): shut, and seen written.
+   * Cancels nothing. It forgets the subject finder's status and the card's
+   * failure line, so the next opening asks again and starts clean.
+   */
   closeSetup: () => void
+  /**
+   * The newest failure raised while the card is open (every `notify` of tone
+   * error), drawn on the card's own line above its foot: the toasts sit under
+   * the card's scrim. Cleared as the card opens and closes.
+   */
+  setupNotice: string | null
 
   /**
    * An autosave holding work its saved file does not, offered once at launch
@@ -1657,6 +1667,8 @@ interface EditorState {
   subjectModel: ModelStatus | null
   /** Its one fetch in flight, null otherwise. */
   subjectFetch: SubjectModelProgress | null
+  /** The status ask failed (the card says so, and asks again only when reopened). */
+  subjectAskFailed: boolean
   /** Ask whether it is on disk. Never downloads. */
   refreshSubjectModel: () => Promise<void>
   /** The sized press: fetch it, its progress in `subjectFetch`. */
@@ -2564,12 +2576,20 @@ export const useEditor = create<EditorState>((set, get) => ({
   foldDownOpen: null,
   setFoldDownOpen: (foldDownOpen) => set({ foldDownOpen }),
   settingsOpen: false,
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  // One card at a time: Settings opening closes the setup card (as a close, so seen is written), and the other way round.
+  setSettingsOpen: (settingsOpen) => {
+    if (settingsOpen && get().setupOpen) get().closeSetup()
+    set({ settingsOpen })
+  },
   settingsFocus: null,
-  openSettingsAt: (settingsFocus) => set({ settingsOpen: true, settingsFocus }),
+  openSettingsAt: (settingsFocus) => {
+    if (get().setupOpen) get().closeSetup()
+    set({ settingsOpen: true, settingsFocus })
+  },
   setSettingsFocus: (settingsFocus) => set({ settingsFocus }),
   setupOpen: false,
-  setSetupOpen: (setupOpen) => set(setupOpen ? { setupOpen, settingsOpen: false } : { setupOpen }),
+  setupNotice: null,
+  setSetupOpen: (setupOpen) => set(setupOpen ? { setupOpen, settingsOpen: false, setupNotice: null } : { setupOpen }),
   checkSetup: async () => {
     let settings: unknown
     try {
@@ -2581,7 +2601,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!setupSeen(settings)) get().setSetupOpen(true)
   },
   closeSetup: () => {
-    set({ setupOpen: false })
+    // A fetch still running keeps its own state (subjectFetch); only the answers are forgotten, to be asked again.
+    set({ setupOpen: false, setupNotice: null, subjectModel: null, subjectAskFailed: false })
     // Seen, whichever way it closed. Nothing else: a download pressed on the card keeps going.
     void window.forge.setSetting(SETUP_SETTING, SETUP_VERSION).catch(() => undefined)
   },
@@ -3515,11 +3536,13 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   subjectModel: null,
   subjectFetch: null,
+  subjectAskFailed: false,
   refreshSubjectModel: async () => {
     try {
-      set({ subjectModel: await window.forge.subjectModel({}) })
+      set({ subjectModel: await window.forge.subjectModel({}), subjectAskFailed: false })
     } catch {
-      // Unknown stays unknown: no press without main's size.
+      // Unknown stays unknown: no press without main's size. The card says it could not check.
+      set({ subjectAskFailed: true })
     }
   },
   getSubjectModel: async () => {
@@ -3531,7 +3554,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // `download: true` only here: the press that showed the size.
       const status = await window.forge.subjectModel({ download: true })
       set({ subjectModel: status })
-      if (!status.present) get().notify('The subject finder could not be downloaded')
+      if (!status.present) get().notify(SUBJECT_MODEL_NOT_DOWNLOADED)
     } catch (err) {
       // Its own X: nothing to tell (matched on main's words, shown only through caughtError).
       if (!/cancel/i.test(unwrapError(err))) get().notify(caughtError(err, 'subject finder'))
@@ -3548,7 +3571,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   future: [],
 
   notify: (text, tone = 'error') =>
-    set((s) => ({ notices: [...s.notices, { id: ++noticeId, text, tone }] })),
+    set((s) => ({
+      notices: [...s.notices, { id: ++noticeId, text, tone }],
+      // The setup card covers the toasts: its own line carries the newest failure while it is open.
+      ...(s.setupOpen && tone === 'error' ? { setupNotice: text } : {})
+    })),
   dismissNotice: (id) => set((s) => ({ notices: s.notices.filter((n) => n.id !== id) })),
 
   /**

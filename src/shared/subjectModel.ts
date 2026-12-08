@@ -45,6 +45,11 @@ export interface SubjectModelProgress {
 export const SUBJECT_MODEL_GET = 'Get the subject finder'
 /** The fetch's words before its percent. */
 export const SUBJECT_MODEL_GETTING = 'Getting the subject finder…'
+/**
+ * A press that ended without the model on disk: shown on the setup card's own
+ * failure line (a toast would sit under the card's scrim), never a cause.
+ */
+export const SUBJECT_MODEL_NOT_DOWNLOADED = 'The subject finder could not be downloaded'
 
 /** The press's label: "Get the subject finder · 109 MB", from the status's bytes. */
 export function subjectModelLabel(status: Pick<ModelStatus, 'bytes'>): string {

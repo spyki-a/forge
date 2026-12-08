@@ -11,7 +11,10 @@ import { helperCan, type HelperStatusLike } from './sidecar/helperCan'
  * WHEN IT OPENS. At a window's start, once, when the window's own half of the
  * settings file has no `setupSeen` at SETUP_VERSION or above. Closing the card
  * in any way (Later, its X, Escape) writes it, so a person sees it once; a
- * failed read of the settings keeps it shut. A number rather than a boolean:
+ * failed read of the settings (the channel throwing) keeps it shut. A settings
+ * file main could not parse is read as defaults (src/main/store.ts load()),
+ * with no `setupSeen`, so that window shows the card once more: on purpose,
+ * since whatever the person chose there is gone with the file. A number rather than a boolean:
  * a later build that adds a row raises SETUP_VERSION and shows it once more.
  * It is the window's key (like `speechModel`), written through `setSetting`:
  * no main field, no channel of its own. Reopened from Help > Set Up… and from
@@ -52,11 +55,11 @@ export const SETUP_TITLE = `Set up ${APP_NAME}`
 /** The X's label. */
 export const SETUP_CLOSE = 'Close the setup list'
 /** Under the title. */
-export const SETUP_INTRO = 'All of this is optional. Nothing downloads until you press it, and all of it is in Settings too.'
+export const SETUP_INTRO = 'All of this is optional, and nothing downloads until you press it. Help > Set Up… brings this list back.'
 /** The speech model row's heading (the owner's "whisper"). */
 export const SETUP_SPEECH_TITLE = 'Speech model'
 /** What it unlocks. */
-export const SETUP_SPEECH_UNLOCKS = 'For Transcribe, captions and Best clips.'
+export const SETUP_SPEECH_UNLOCKS = 'For Transcribe, captions and Best clips from your own videos.'
 /** Rows 2 and 5 before the AI helper can do their work. */
 export const SETUP_AFTER_HELPER = 'Comes after the AI helper.'
 /** Rows 2 and 5 on a computer the AI helper is not built for. */
@@ -64,9 +67,11 @@ export const SETUP_NOT_HERE = 'Not available on this computer.'
 /** The subject finder row's heading (the owner's "beirfnt": BiRefNet). */
 export const SETUP_SUBJECT_TITLE = 'Subject finder'
 /** What it unlocks. */
-export const SETUP_SUBJECT_UNLOCKS = 'Cuts the subject out of a photo for depth moves.'
+export const SETUP_SUBJECT_UNLOCKS = 'Used by depth moves on photos. Getting it now saves the wait at the first one.'
 /** The subject finder on disk. */
 export const SETUP_SUBJECT_PRESENT = 'On this computer.'
+/** The subject finder's status ask failed (the helper did not answer): no size, so no press. Reopening asks again. */
+export const SETUP_SUBJECT_NOT_CHECKED = 'Could not check for it just now. Close this list and open it again to try again.'
 /** Graphics need no row: said once, at the foot of the list. */
 export const SETUP_BUILT_IN = 'Graphics, titles and effects are built in: nothing to download.'
 /** Over the foot's press: closing stops nothing. */

@@ -14,6 +14,8 @@ import {
   SETUP_NOT_HERE,
   SETUP_SETTING,
   SETUP_SPEECH_TITLE,
+  SETUP_INTRO,
+  SETUP_SUBJECT_NOT_CHECKED,
   SETUP_SUBJECT_PRESENT,
   SETUP_SUBJECT_TITLE,
   SETUP_TITLE,
@@ -22,7 +24,9 @@ import {
   setupSeen
 } from '@shared/setup'
 import { APP_NAME } from '@shared/appName'
-import { STOP_SUBJECT_MODEL, subjectFetchText, subjectModelLabel } from '@shared/subjectModel'
+import { STOP_SUBJECT_MODEL, SUBJECT_MODEL_NOT_DOWNLOADED, subjectFetchText, subjectModelLabel } from '@shared/subjectModel'
+import { MODEL_PRESSES_NETWORK } from '@shared/sidecar/row'
+import { SPEECH_MODEL_NAMES } from '@shared/asr/speechModel'
 
 /*
  * The first-run setup card (components/SetupScreen.tsx, shared/setup.ts),
@@ -60,8 +64,8 @@ vi.mock('../../src/renderer/src/packs', async (importOriginal) => {
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { usePacks } = await import('../../src/renderer/src/packs')
-const { SetupScreen } = await import('../../src/renderer/src/components/SetupScreen')
-const { THIS_PACK } = await import('../../src/renderer/src/components/SettingsPanel')
+const { SetupScreen, setupStops } = await import('../../src/renderer/src/components/SetupScreen')
+const { THIS_PACK, HelperSection } = await import('../../src/renderer/src/components/SettingsPanel')
 
 const hello = (capabilities: readonly string[]): HelloResult => ({
   protocolVersion: 1,
@@ -132,15 +136,39 @@ const presses = (): unknown[][] => [
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
+/** What each effect of the last openCard returned: its cleanup, which React runs when the card unmounts. */
+let cleanups: Array<() => void> = []
+
 /** Render the card, run the effects its render registered, let the asks land, render again. */
-async function openCard(): Promise<string> {
+async function openCard(props: { covered?: boolean } = {}): Promise<string> {
   effects.list = []
-  renderToStaticMarkup(createElement(SetupScreen))
-  for (const effect of effects.list) effect()
+  cleanups = []
+  renderToStaticMarkup(createElement(SetupScreen, props))
+  for (const effect of effects.list) {
+    const cleanup = effect()
+    if (typeof cleanup === 'function') cleanups.push(cleanup as () => void)
+  }
   await settle()
   await settle()
   effects.list = []
-  return renderToStaticMarkup(createElement(SetupScreen))
+  return renderToStaticMarkup(createElement(SetupScreen, props))
+}
+
+/** The window's keydown listeners as the stub records them, and a dispatch in the DOM's order: capture, then bubble. */
+type Listener = { type: string; fn: (e: unknown) => void; capture: boolean }
+let listeners: Listener[] = []
+function press(key: string, target: unknown): { stopped: boolean; bubbled: string[] } {
+  let stopped = false
+  const bubbled: string[] = []
+  const event = { key, target, stopPropagation: () => void (stopped = true), preventDefault: () => undefined }
+  for (const l of listeners.filter((l) => l.type === 'keydown' && l.capture)) {
+    l.fn(event)
+    if (stopped) return { stopped, bubbled }
+  }
+  for (const l of listeners.filter((l) => l.type === 'keydown' && !l.capture)) l.fn(event)
+  // The editor's shortcuts (tinykeys on the window, bubbling) would see it now.
+  bubbled.push(key)
+  return { stopped, bubbled }
 }
 
 const text = (html: string): string =>
@@ -154,7 +182,15 @@ const text = (html: string): string =>
 beforeEach(() => {
   for (const spy of Object.values(forge)) spy.mockClear()
   forge.getSettings.mockImplementation(async () => ({}))
-  vi.stubGlobal('window', { forge, addEventListener: () => undefined, removeEventListener: () => undefined })
+  forge.subjectModel.mockImplementation(async () => SUBJECT)
+  listeners = []
+  vi.stubGlobal('window', {
+    forge,
+    addEventListener: (type: string, fn: (e: unknown) => void, capture?: boolean) => void listeners.push({ type, fn, capture: capture === true }),
+    removeEventListener: (type: string, fn: (e: unknown) => void, capture?: boolean) => {
+      listeners = listeners.filter((l) => !(l.type === type && l.fn === fn && l.capture === (capture === true)))
+    }
+  })
   useEditor.setState({ ...useEditor.getInitialState(), setupOpen: true })
   usePacks.setState({ ...usePacks.getInitialState(), inFlight: new Map(), failed: new Map() })
 })
@@ -273,10 +309,15 @@ describe('closing it', () => {
     await openCard()
     forge.setSetting.mockClear()
     useEditor.getState().closeSetup()
+    // The card unmounts: React runs every cleanup its effects returned.
+    expect(cleanups.length).toBeGreaterThan(0)
+    for (const cleanup of cleanups) cleanup()
     await settle()
     expect(useEditor.getState().setupOpen).toBe(false)
     expect(forge.setSetting.mock.calls).toEqual([[SETUP_SETTING, SETUP_VERSION]])
     expect(presses()).toEqual([])
+    // and its window listeners are gone with it.
+    expect(listeners).toEqual([])
     expect(useEditor.getState().speechFetch).not.toBeNull()
     expect(useEditor.getState().subjectFetch).not.toBeNull()
     expect(usePacks.getState().inFlight.has('library')).toBe(true)
@@ -351,5 +392,191 @@ describe('what a row needs from the helper (helperDependency)', () => {
     expect(helperDependency(absent, SIDECAR_METHODS.transcribe)).toBe('after')
     expect(helperDependency(null, SIDECAR_METHODS.transcribe)).toBe('after')
     expect(helperDependency({ state: 'starting', source: { kind: 'path', python: 'python3' } } as SidecarStatus, SIDECAR_METHODS.transcribe)).toBe('after')
+  })
+})
+
+describe('keys while it is open (setupStops, the window capture listener)', () => {
+  const inside = { nodeType: 1 }
+  const outside = { nodeType: 1 }
+  const card = { contains: (n: unknown) => n === inside }
+
+  it('stops a key pressed outside the card, never Escape, never one inside it, never while a card is over it', () => {
+    expect(setupStops(' ', outside as never, card as never, false)).toBe(true)
+    expect(setupStops('s', outside as never, card as never, false)).toBe(true)
+    // The window or the document as the target (nothing focused) is outside it too.
+    expect(setupStops('ArrowLeft', {} as never, card as never, false)).toBe(true)
+    expect(setupStops(' ', inside as never, card as never, false)).toBe(false)
+    expect(setupStops('Escape', outside as never, card as never, false)).toBe(false)
+    expect(setupStops(' ', outside as never, card as never, true)).toBe(false)
+  })
+
+  it('focus fallen to the page (the pressed button replaced by its progress): Space and S never reach the editor’s shortcuts', async () => {
+    useEditor.setState({ helperStatus: ready() })
+    await openCard()
+    expect(listeners.filter((l) => l.type === 'keydown' && l.capture)).toHaveLength(1)
+    for (const key of [' ', 's', 'ArrowLeft', 'Home']) expect(press(key, { nodeType: 1 }), key).toEqual({ stopped: true, bubbled: [] })
+    expect(useEditor.getState().setupOpen).toBe(true)
+    // Escape still closes it.
+    expect(press('Escape', { nodeType: 1 }).stopped).toBe(false)
+    expect(useEditor.getState().setupOpen).toBe(false)
+  })
+
+  it('with a card over it (Report a Problem, Shortcuts, New project), every key is that card’s, and Escape does not close this one', async () => {
+    await openCard({ covered: true })
+    expect(press(' ', { nodeType: 1 })).toEqual({ stopped: false, bubbled: [' '] })
+    press('Escape', { nodeType: 1 })
+    expect(useEditor.getState().setupOpen).toBe(true)
+  })
+})
+
+describe('a failure while it is open is on the card (the toasts are under its scrim)', () => {
+  it('a press that ends without the model: its words on the card’s failure line, above the foot', async () => {
+    useEditor.setState({ helperStatus: ready() })
+    await openCard()
+    forge.subjectModel.mockImplementationOnce(async () => SUBJECT)
+    await useEditor.getState().getSubjectModel()
+    expect(useEditor.getState().setupNotice).toBe(SUBJECT_MODEL_NOT_DOWNLOADED)
+    const html = renderToStaticMarkup(createElement(SetupScreen))
+    expect(html).toMatch(new RegExp(`data-setup-failure=""[^>]*>${SUBJECT_MODEL_NOT_DOWNLOADED}<`))
+    // Above the foot, after the body.
+    expect(html.indexOf('data-setup-failure')).toBeGreaterThan(html.indexOf('data-setup-body'))
+    expect(html.indexOf('data-setup-failure')).toBeLessThan(html.indexOf('data-setup-later'))
+  })
+
+  it('a press that throws: the cause, in plain words, on the line; a speech press’s failure too; its own X says nothing', async () => {
+    useEditor.setState({ helperStatus: ready() })
+    await openCard()
+    forge.subjectModel.mockImplementationOnce(async () => {
+      throw new Error('Error invoking remote method: the network went away')
+    })
+    await useEditor.getState().getSubjectModel()
+    const first = useEditor.getState().setupNotice
+    expect(first).not.toBeNull()
+    expect(text(renderToStaticMarkup(createElement(SetupScreen)))).toContain(first!)
+
+    forge.speechModel.mockImplementationOnce(async () => ({ present: false, bytes: 1, label: 'the speech model', host: 'huggingface.co', model: 'small' }))
+    await useEditor.getState().getSpeechModel('small')
+    expect(useEditor.getState().setupNotice).not.toBe(first)
+    expect(useEditor.getState().setupNotice).toMatch(/speech model/i)
+
+    useEditor.setState({ setupNotice: null })
+    forge.subjectModel.mockImplementationOnce(async () => {
+      throw new Error('Cancelled')
+    })
+    await useEditor.getState().getSubjectModel()
+    expect(useEditor.getState().setupNotice).toBeNull()
+    expect(renderToStaticMarkup(createElement(SetupScreen))).not.toContain('data-setup-failure')
+  })
+
+  it('only while it is open, and gone when it closes', async () => {
+    useEditor.setState({ setupOpen: false })
+    useEditor.getState().notify('Something failed')
+    expect(useEditor.getState().setupNotice).toBeNull()
+    useEditor.getState().setSetupOpen(true)
+    useEditor.getState().notify('Something else failed')
+    useEditor.getState().notify('Saved', 'info')
+    expect(useEditor.getState().setupNotice).toBe('Something else failed')
+    useEditor.getState().closeSetup()
+    expect(useEditor.getState().setupNotice).toBeNull()
+  })
+})
+
+describe('the subject finder’s status, per opening', () => {
+  it('a failed ask says so with no press and is not repeated; closing forgets it, so the next opening asks again', async () => {
+    useEditor.setState({ helperStatus: ready() })
+    forge.subjectModel.mockImplementationOnce(async () => {
+      throw new Error('timed out')
+    })
+    let html = await openCard()
+    expect(html).toContain(`>${SETUP_SUBJECT_NOT_CHECKED}<`)
+    expect(html).not.toContain('data-subject-get')
+    expect(forge.subjectModel.mock.calls).toEqual([[{}]])
+    // The effect, run again over the same state, asks nothing more.
+    html = await openCard()
+    expect(forge.subjectModel.mock.calls).toEqual([[{}]])
+
+    useEditor.getState().closeSetup()
+    useEditor.getState().setSetupOpen(true)
+    html = await openCard()
+    expect(forge.subjectModel.mock.calls).toEqual([[{}], [{}]])
+    expect(html).toContain(`>${subjectModelLabel(SUBJECT)}<`)
+    expect(html).not.toContain(SETUP_SUBJECT_NOT_CHECKED)
+    expect(presses()).toEqual([])
+  })
+
+  it('an answer is asked again at each opening: a model a depth bake fetched meanwhile reads as on this computer', async () => {
+    useEditor.setState({ helperStatus: ready() })
+    expect(await openCard()).toContain(`>${subjectModelLabel(SUBJECT)}<`)
+    expect(forge.subjectModel.mock.calls).toEqual([[{}]])
+    useEditor.getState().closeSetup()
+    // The first depth bake fetched it while the card was shut.
+    forge.subjectModel.mockImplementation(async () => ({ ...SUBJECT, present: true }))
+    useEditor.getState().setSetupOpen(true)
+    const html = await openCard()
+    expect(forge.subjectModel.mock.calls).toEqual([[{}], [{}]])
+    expect(html).toContain(`>${SETUP_SUBJECT_PRESENT}<`)
+    expect(presses()).toEqual([])
+  })
+
+  it('the helper turning ready while it is open: the speech and subject rows ask, and their presses are drawn', async () => {
+    useEditor.setState({ helperStatus: absent })
+    await openCard()
+    expect(forge.subjectModel).not.toHaveBeenCalled()
+    expect(forge.speechModel).not.toHaveBeenCalled()
+    useEditor.setState({ helperStatus: ready() })
+    const html = await openCard()
+    expect(forge.subjectModel.mock.calls).toEqual([[{}]])
+    expect(forge.speechModel.mock.calls.length).toBeGreaterThanOrEqual(1)
+    expect(text(html)).not.toContain(SETUP_AFTER_HELPER)
+    expect(html).toContain('data-subject-get')
+    expect(html).toContain('data-speech-line="small"')
+    expect(presses()).toEqual([])
+  })
+})
+
+describe('one card at a time', () => {
+  it('Settings opening, by the gear or by a pointer, closes the setup card as a close does (seen written, nothing cancelled)', async () => {
+    for (const open of [() => useEditor.getState().setSettingsOpen(true), () => useEditor.getState().openSettingsAt('helper')]) {
+      forge.setSetting.mockClear()
+      useEditor.setState({ setupOpen: true, settingsOpen: false, subjectFetch: { progress: 0.5 } })
+      open()
+      expect(useEditor.getState().settingsOpen).toBe(true)
+      expect(useEditor.getState().setupOpen).toBe(false)
+      expect(forge.setSetting.mock.calls).toEqual([[SETUP_SETTING, SETUP_VERSION]])
+      expect(useEditor.getState().subjectFetch).not.toBeNull()
+    }
+    // and the other way round.
+    useEditor.getState().setSetupOpen(true)
+    expect(useEditor.getState().settingsOpen).toBe(false)
+    // Settings closing touches nothing of the card's.
+    forge.setSetting.mockClear()
+    useEditor.getState().setSettingsOpen(false)
+    expect(useEditor.getState().setupOpen).toBe(true)
+    expect(forge.setSetting).not.toHaveBeenCalled()
+  })
+})
+
+describe('its words are true', () => {
+  it('the intro does not send the person to Settings for rows only the card has (the subject finder; the library is the Library’s)', () => {
+    expect(SETUP_INTRO).not.toMatch(/settings/i)
+    expect(SETUP_INTRO).toMatch(/Set Up…/)
+  })
+})
+
+describe('Settings’ AI helper section draws as before the refactor (HelperStatusSection around SpeechModelSection)', () => {
+  it('heading, row, presses, the speech model with its legend and lines, the network sentence, then the foot line once', () => {
+    const known = Object.fromEntries(
+      SPEECH_MODEL_NAMES.map((name) => [name, { present: name === 'small', bytes: speechModelPin(name).bytes, label: 'the speech model', host: 'huggingface.co', model: name }])
+    )
+    useEditor.setState({ setupOpen: false, helperStatus: ready(), speechModels: known, speechChoice: 'small' })
+    const html = renderToStaticMarkup(createElement(HelperSection))
+    const foot = 'On this machine: transcription, beat finding'
+    expect([...html.matchAll(new RegExp(foot, 'g'))]).toHaveLength(1)
+    const order = ['>AI helper (Python)<', 'data-helper-action=', '<legend', '>Speech model<', 'data-speech-line="small"', 'data-speech-line="medium"', 'data-speech-line="large-v3"', `>${MODEL_PRESSES_NETWORK}<`, foot]
+    const at = order.map((part) => {
+      expect(html.indexOf(part), part).toBeGreaterThanOrEqual(0)
+      return html.indexOf(part)
+    })
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 })

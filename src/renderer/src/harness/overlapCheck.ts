@@ -272,6 +272,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'setup-card-unsupported', needs: 'setup-helper-unsupported', homes: [], card: '[data-setup-card]' },
   { state: 'setup-card-pack-installing', needs: 'setup-pack-installing', homes: [], card: '[data-setup-card]' },
   { state: 'setup-card-subject-fetching', needs: 'setup-subject-fetching', homes: [], card: '[data-setup-card]' },
+  // A failed press: the card's failure line above the foot (a toast would be under the scrim).
+  { state: 'setup-card-failed', needs: 'setup-subject-failed', homes: [], card: '[data-setup-card]' },
   { state: 'setup-card-tallest', needs: 'setup-tallest', homes: [], card: '[data-setup-card]' }
 ]
 

@@ -629,14 +629,19 @@ export default function App(): ReactNode {
       {/* A newer version is out (src/shared/update.ts): under the recovery bar, above the header, the same room for the Mac's buttons. */}
       <UpdateBar fullScreen={fullScreen} />
 
+      {/*
+        The first-run setup card (shared/setup.ts); draws nothing while closed (store `setupOpen`). Drawn BEFORE the
+        Shortcuts and Report cards, which share its z-[60]: a later sibling paints on top, so Help's cards open over
+        it, not under its scrim. `covered` hands them the keyboard (and Escape) while they are open; New project is
+        z-[70], over it too.
+      */}
+      <SetupScreen covered={shortcutsOpen || reportOpen || newOpen} />
+
       {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
       {reportOpen && <ReportProblem onClose={() => setReportOpen(false)} />}
 
       {/* Under the header's gear; draws nothing while closed (store `settingsOpen`). */}
       <SettingsPanel />
-
-      {/* The first-run setup card (shared/setup.ts); draws nothing while closed (store `setupOpen`). */}
-      <SetupScreen />
 
       {/*
         The way out of full screen, where anyone looks for it. On Windows full

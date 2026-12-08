@@ -7,7 +7,7 @@ import { DRAG_MIME } from '@shared/dragPayload'
 import { transitionsFromMasks } from '@shared/transitions/registry'
 import type { CatalogEntry } from '@shared/assets/catalog'
 import { BUILT_IN_MANIFEST, type PackListing } from '@shared/assets/pack'
-import { SUBJECT_MODEL_LABEL } from '@shared/subjectModel'
+import { SUBJECT_MODEL_LABEL, SUBJECT_MODEL_NOT_DOWNLOADED } from '@shared/subjectModel'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import type { Job } from '@shared/types'
 import { REEL_RULE } from '@shared/automation/reel'
@@ -2104,6 +2104,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       setupReady()
       subjectIs(true)
     }),
+  // A press that failed: the card's own failure line above its foot (store `setupNotice`; the toast is under the
+  // scrim). Set after it opens, as a failure raised while it is open is.
+  'setup-subject-failed': async () => setupCard(setupReady, () => useEditor.setState({ setupNotice: SUBJECT_MODEL_NOT_DOWNLOADED })),
+  // The subject finder's status ask failed: its row says so, with no press, until the card is opened again.
+  'setup-subject-unchecked': async () =>
+    setupCard(() => {
+      setupReady()
+      useEditor.setState({ subjectModel: null, subjectAskFailed: true })
+    }),
   'setup-pack-installing': async () =>
     setupCard(() => {
       editor().setHelperStatus(harnessHelperStatus('absent'))
@@ -2140,7 +2149,9 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         useEditor.setState({
           directorStatus: (editor().directorStatus ?? []).map((p) =>
             p.id === 'openai' ? { ...p, kind: 'hosted' as const, label: 'Hosted API', ready: false, reason: KEY_NEEDS_HTTPS } : p
-          )
+          ),
+          // and the card's failure line above the foot, which takes its height from the body.
+          setupNotice: SETUP_TALLEST_HELPER_ERROR
         })
     ),
 

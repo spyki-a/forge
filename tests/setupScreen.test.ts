@@ -78,6 +78,12 @@ describe('the setup card holds nothing of its own', () => {
     // The subject finder's press goes through the store, once.
     expect(count(card, 'useEditor((s) => s.getSubjectModel)')).toBe(1)
     expect(strings.filter((s) => /https?:/.test(s))).toEqual([])
+    // No request and no link of its own: the network is main's alone, a link the window guard's.
+    for (const net of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'ipcRenderer', 'openExternal', 'shell']) {
+      expect(identifiers, net).not.toContain(net)
+    }
+    expect(count(card, '.open(')).toBe(0)
+    expect(count(card, 'href=')).toBe(0)
   })
 
   it('draws the sections Settings and the Library draw, each once', () => {
@@ -124,6 +130,9 @@ describe('the card’s shape and keys', () => {
 
   it('keys pressed inside it stop at the card, but Escape, so Space and the arrows do not drive playback underneath', () => {
     expect([...card.matchAll(/onKeyDown=\{\(e\) => \{\s*if \(e\.key !== 'Escape'\) e\.stopPropagation\(\)\s*\}\}/g)]).toHaveLength(1)
+    // and pressed outside it while it is on top, by a capture listener on the window (tests/renderer/setupScreen.test.tsx drives it).
+    expect(count(card, "window.addEventListener('keydown', guard, true)")).toBe(1)
+    expect(count(card, "window.removeEventListener('keydown', guard, true)")).toBe(1)
   })
 })
 
@@ -150,9 +159,20 @@ describe('Settings keeps the one key field, and the sections are where the card 
 describe('where the card opens', () => {
   const app = source(APP)
 
-  it('App mounts it once, unconditionally, beside Settings, and asks the settings once at the start', () => {
-    expect(count(app, '<SetupScreen />')).toBe(1)
-    expect(app).toMatch(/\n\s*<SetupScreen \/>\n/)
+  it('App mounts it once, unconditionally, under the cards Help opens over it, and asks the settings once at the start', () => {
+    const mount = '<SetupScreen covered={shortcutsOpen || reportOpen || newOpen} />'
+    expect(count(app, '<SetupScreen')).toBe(1)
+    expect(app).toMatch(/\n\s*<SetupScreen covered=\{shortcutsOpen \|\| reportOpen \|\| newOpen\} \/>\n/)
+    // The Shortcuts and Report cards share its z-[60]: a later sibling paints on top, so they come after it.
+    for (const over of ['{shortcutsOpen && <Shortcuts ', '{reportOpen && <ReportProblem ']) {
+      expect(count(app, over), over).toBe(1)
+      expect(app.indexOf(over), over).toBeGreaterThan(app.indexOf(mount))
+    }
+    for (const card of ['src/renderer/src/components/Shortcuts.tsx', 'src/renderer/src/components/ReportProblem.tsx']) {
+      expect(source(card), card).toContain('fixed inset-0 z-[60]')
+    }
+    // New project is drawn over every card by its own z.
+    expect(source('src/renderer/src/components/NewProject.tsx')).toContain('fixed inset-0 z-[70]')
     expect([...app.matchAll(/useEffect\(\(\) => \{\s*void useEditor\.getState\(\)\.checkSetup\(\)\s*\}, \[\]\)/g)]).toHaveLength(1)
     expect(count(app, 'checkSetup(')).toBe(1)
   })

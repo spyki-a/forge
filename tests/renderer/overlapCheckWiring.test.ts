@@ -130,8 +130,8 @@ describe('what it stands up', () => {
     }
     expect(read('src', 'renderer', 'src', 'components', 'SettingsPanel.tsx')).toContain('data-settings-card=""')
     // The first-run setup card, read on its own (OverlapState.card): first open, the helper ready, a machine it is not
-    // built for, each download running, and its tallest face.
-    for (const needs of ['setup-first-open', 'setup-helper-ready', 'setup-helper-unsupported', 'setup-pack-installing', 'setup-subject-fetching', 'setup-tallest']) {
+    // built for, each download running, a failed press (its failure line above the foot), and its tallest face.
+    for (const needs of ['setup-first-open', 'setup-helper-ready', 'setup-helper-unsupported', 'setup-pack-installing', 'setup-subject-fetching', 'setup-subject-failed', 'setup-tallest']) {
       const state = OVERLAP_STATES.find((s) => s.needs === needs)
       expect(state?.card, needs).toBe('[data-setup-card]')
       expect(state?.homes, needs).toEqual([])

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import {
@@ -11,6 +11,7 @@ import {
   SETUP_NOT_HERE,
   SETUP_SPEECH_TITLE,
   SETUP_SPEECH_UNLOCKS,
+  SETUP_SUBJECT_NOT_CHECKED,
   SETUP_SUBJECT_PRESENT,
   SETUP_SUBJECT_TITLE,
   SETUP_SUBJECT_UNLOCKS,
@@ -42,24 +43,50 @@ import { PackRow, useLoadedPacks } from './PackList'
  * THE SHAPE is the Report card's, proved at 1100x680: a scrim over the window,
  * the card at most the window's height, its header and foot always in view
  * (shrink-0) and its body scrolling (min-h-0 overflow-y-auto). A press on the
- * scrim does nothing, so a stray click does not lose it mid-download. Keys
- * pressed inside it stop at the card (but Escape, which closes it), so Space
- * and the arrows do not drive playback underneath.
+ * scrim does nothing, so a stray click does not lose it mid-download.
+ *
+ * KEYS. Pressed inside it they stop at the card (but Escape, which closes it).
+ * Pressed anywhere else while it is on top (focus fell to the page when a
+ * press it held was replaced by its progress, or after a click on the scrim)
+ * they are stopped before the editor's shortcuts see them, and the card takes
+ * the focus back: Space, S and the arrows never play, split or move the
+ * playhead under it (`setupStops`). While a card App draws over it is open
+ * (`covered`: Keyboard Shortcuts, Report a Problem, New project), it lets
+ * every key go, Escape included, so that card has the keyboard and one Escape
+ * closes only the card on top.
+ *
+ * Its failure line, above the foot, carries the newest failure raised while
+ * it is open (store `setupNotice`): the toasts sit under its scrim.
  */
-export function SetupScreen(): ReactNode {
+export function SetupScreen({ covered = false }: { covered?: boolean }): ReactNode {
   const open = useEditor((s) => s.setupOpen)
   if (!open) return null
-  return <SetupCard />
+  return <SetupCard covered={covered} />
+}
+
+/**
+ * Whether the window's capture listener stops a key: not while a card over
+ * this one is open, never Escape (the card's way out), never a key pressed
+ * inside the card (its own fields and presses keep their keys).
+ */
+export function setupStops(key: string, target: EventTarget | null, card: Pick<Node, 'contains'> | null, covered: boolean): boolean {
+  if (covered || key === 'Escape') return false
+  // A node (its nodeType) and inside the card; the window or the document as target is outside it.
+  if (card && typeof (target as { nodeType?: unknown } | null)?.nodeType === 'number' && card.contains(target as Node)) return false
+  return true
 }
 
 const heading = 'text-[11.5px] font-medium text-ink-200'
 const line = 'text-[10.5px] leading-snug text-ink-500'
 const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 disabled:opacity-40'
 
-function SetupCard(): ReactNode {
+function SetupCard({ covered }: { covered: boolean }): ReactNode {
   const onClose = useEditor((s) => s.closeSetup)
   const helperStatus = useEditor((s) => s.helperStatus)
+  const failure = useEditor((s) => s.setupNotice)
   const card = useRef<HTMLDivElement>(null)
+  const coveredNow = useRef(covered)
+  coveredNow.current = covered
 
   // The statuses Settings asks for, and the packs' local listing: never a download.
   useSpeechModelsAsked()
@@ -71,6 +98,7 @@ function SetupCard(): ReactNode {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (coveredNow.current) return
       if (e.key === 'Escape') {
         // Handled: closing the card must not also leave full screen.
         e.preventDefault()
@@ -80,6 +108,8 @@ function SetupCard(): ReactNode {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  useEffect(() => guardWindow(card, coveredNow), [])
 
   const speech = helperDependency(helperStatus, SIDECAR_METHODS.transcribe)
 
@@ -134,6 +164,12 @@ function SetupCard(): ReactNode {
           </p>
         </div>
 
+        {failure && (
+          <p data-setup-failure="" role="alert" className="shrink-0 break-words border-t border-ink-800 px-5 pt-2 text-[10.5px] leading-snug text-red-800 line-clamp-3">
+            {failure}
+          </p>
+        )}
+
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-ink-800 px-5 py-3">
           <p data-setup-keeps-going="" className="min-w-0 text-[11px] text-ink-400">
             {SETUP_KEEPS_GOING}
@@ -150,6 +186,21 @@ function SetupCard(): ReactNode {
       </div>
     </div>
   )
+}
+
+/**
+ * The window's capture listener (setupStops says which keys): it runs
+ * before the editor's shortcuts (tinykeys listens on the window, bubbling),
+ * stops the key there and gives the card the focus back. Returns its removal.
+ */
+function guardWindow(card: RefObject<HTMLDivElement | null>, covered: RefObject<boolean>): () => void {
+  const guard = (e: KeyboardEvent): void => {
+    if (!setupStops(e.key, e.target, card.current, covered.current === true)) return
+    e.stopPropagation()
+    card.current?.focus()
+  }
+  window.addEventListener('keydown', guard, true)
+  return () => window.removeEventListener('keydown', guard, true)
 }
 
 /** The asset library's pack, as the Library draws it: the listing's own name, summary, size, bar and press. */
@@ -174,6 +225,7 @@ function SubjectRow(): ReactNode {
   const helperStatus = useEditor((s) => s.helperStatus)
   const status = useEditor((s) => s.subjectModel)
   const fetching = useEditor((s) => s.subjectFetch)
+  const askFailed = useEditor((s) => s.subjectAskFailed)
   const ask = useEditor((s) => s.refreshSubjectModel)
   const get = useEditor((s) => s.getSubjectModel)
   const cancel = useEditor((s) => s.cancelSubjectModel)
@@ -183,8 +235,9 @@ function SubjectRow(): ReactNode {
   const jobReason = row.actions.find((a) => a.disabled !== undefined)?.disabled
 
   useEffect(() => {
-    if (dependency === 'ready' && status === null) void ask()
-  }, [dependency, status, ask])
+    // Asked once per opening (closing forgets the answer); a failed ask is said, and asked again at the next opening.
+    if (dependency === 'ready' && status === null && !askFailed) void ask()
+  }, [dependency, status, askFailed, ask])
 
   return (
     <section data-setup-row="subject" className="space-y-1">
@@ -208,6 +261,10 @@ function SubjectRow(): ReactNode {
           <button type="button" data-subject-get="" className={small} disabled={jobReason !== undefined} title={jobReason} onClick={() => void get()}>
             {subjectModelLabel(status)}
           </button>
+        ) : askFailed ? (
+          <p data-subject-unchecked="" className={line}>
+            {SETUP_SUBJECT_NOT_CHECKED}
+          </p>
         ) : null)}
     </section>
   )

@@ -13011,7 +13011,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 51,
+    "line": 54,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "part": true,
     "note": "The card's title, \"Set up 3dit\": SETUP_TITLE writes it as `Set up ${APP_NAME}`, so \"Set up\" is its one static piece."
@@ -13022,17 +13022,17 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 53,
+    "line": 56,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "note": "The card's X: its name for a screen reader (and its tooltip). Closing writes \"seen\" and cancels nothing."
   },
   {
-    "label": "All of this is optional. Nothing downloads until you press it, and all of it is in Settings too.",
+    "label": "All of this is optional, and nothing downloads until you press it. Help > Set Up… brings this list back.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 55,
+    "line": 58,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
   },
   {
@@ -13041,17 +13041,17 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 57,
+    "line": 60,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "note": "The speech row's own heading (the owner's \"whisper\"): the speech section is drawn without its legend here, so one carrier."
   },
   {
-    "label": "For Transcribe, captions and Best clips.",
+    "label": "For Transcribe, captions and Best clips from your own videos.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 59,
+    "line": 62,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
   },
   {
@@ -13060,7 +13060,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 61,
+    "line": 64,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "count": 2,
     "note": "Count 2: the speech model's and the subject finder's rows, before the AI helper is installed."
@@ -13071,17 +13071,17 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 65,
+    "line": 68,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "note": "The fifth row (the owner's \"beirfnt\": BiRefNet, the background-removal model)."
   },
   {
-    "label": "Cuts the subject out of a photo for depth moves.",
+    "label": "Used by depth moves on photos. Getting it now saves the wait at the first one.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 67,
+    "line": 70,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
   },
   {
@@ -13090,7 +13090,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 71,
+    "line": 76,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "note": "The owner listed graphics: said once, with no row and no press."
   },
@@ -13100,7 +13100,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 73,
+    "line": 78,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
   },
   {
@@ -13109,7 +13109,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 75,
+    "line": 80,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "note": "The foot's one press: closes the card for good (reopened from Help > Set Up… or Settings)."
   },
@@ -13221,7 +13221,7 @@
     "home": "setup",
     "needs": "setup-helper-unsupported",
     "file": "src/shared/setup.ts",
-    "line": 63,
+    "line": 66,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
     "count": 2,
     "note": "Count 2: the speech model's and the subject finder's rows on that machine."
@@ -13263,8 +13263,28 @@
     "home": "setup",
     "needs": "setup-subject-present",
     "file": "src/shared/setup.ts",
-    "line": 69,
+    "line": 72,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+  },
+  {
+    "label": "Could not check for it just now. Close this list and open it again to try again.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-subject-unchecked",
+    "file": "src/shared/setup.ts",
+    "line": 74,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The subject finder's status ask failed: no size, so no press; closing forgets it and the next opening asks again."
+  },
+  {
+    "label": "The subject finder could not be downloaded",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-subject-failed",
+    "file": "src/shared/subjectModel.ts",
+    "line": 52,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The card's failure line above its foot (store setupNotice: the newest failure raised while the card is open; the toast is under its scrim)."
   },
   {
     "label": "Cancel",
@@ -13292,7 +13312,7 @@
     "home": "settings",
     "needs": "settings-open",
     "file": "src/shared/setup.ts",
-    "line": 77,
+    "line": 82,
     "newHome": "settings panel (§3.9), its foot",
     "note": "Opens the first-run setup card again and closes Settings."
   }
