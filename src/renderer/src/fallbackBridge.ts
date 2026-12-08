@@ -18,7 +18,7 @@ export function installFallbackBridge(): void {
   const unavailable = (): never => {
     throw new Error(BRIDGE_DID_NOT_LOAD)
   }
-  // The AI helper's row reads this: "Not running · The app bridge did not load — restart Forge", nothing to press.
+  // The AI helper's row reads this: "Not running · The app bridge did not load — restart 3dit", nothing to press.
   const noHelper = { state: 'failed', error: BRIDGE_DID_NOT_LOAD } as unknown as SidecarStatus
   window.forge = {
     getPathForFile: () => '',
@@ -90,6 +90,6 @@ export function installFallbackBridge(): void {
   } as unknown as Window['forge']
 
   queueMicrotask(() => {
-    console.warn('Forge: preload bridge unavailable; running without app services.')
+    console.warn('The preload bridge did not load; the window runs without app services.')
   })
 }

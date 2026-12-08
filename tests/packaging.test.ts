@@ -223,6 +223,10 @@ describe('what the installer is', () => {
     const removes = [...text.matchAll(/^\s*RMDir\b.*$/gim)].map((m) => m[0].trim())
     expect(removes.length).toBeGreaterThan(0)
     expect(removes).toContain('RMDir /r "$APPDATA\\${PRODUCT_NAME}\\python"')
+    // 3dit's own pack only: since R7 the package name ('forge') names development's folder and the old installed
+    // Forge's, which 3dit installs beside, so its `python` is not 3dit's to remove (the critics, 2026-12-08).
+    expect(removes).toEqual(['RMDir /r "$APPDATA\\${PRODUCT_NAME}\\python"'])
+    expect(code.join('\n')).not.toMatch(/APP_PACKAGE_NAME/)
     for (const line of removes) {
       expect(line).toMatch(/^RMDir \/r "\$APPDATA\\\$\{[A-Z_]+\}\\python"$/)
       expect(body.indexOf(line), `${line} is inside the guard`).toBeGreaterThan(0)
@@ -237,9 +241,7 @@ describe('what the installer is', () => {
       /^\$\{if\} \$installMode == "all"$/,
       /^SetShellVarContext (current|all)$/,
       /^\$\{endif\}$/,
-      /^RMDir \/r "\$APPDATA\\\$\{[A-Z_]+\}\\python"$/,
-      /^!if "\$\{APP_PACKAGE_NAME\}" != "\$\{PRODUCT_NAME\}"$/,
-      /^!endif$/
+      /^RMDir \/r "\$APPDATA\\\$\{[A-Z_]+\}\\python"$/
     ]
     expect(body.filter((line) => !allowed.some((re) => re.test(line))), 'lines of a kind the uninstaller has no business running').toEqual([])
     expect(code, 'the file is the macro and nothing else').toEqual(['!macro customUnInstall', ...body, '!macroend'])
@@ -332,12 +334,36 @@ describe('the installed app’s name, data folder, artifacts and icon (docs/BETA
     for (const name of names) expect(isSafeGithubName(name), name).toBe(true)
   })
 
-  it('gives Windows a four-part file version from the beta version, by electron-builder’s own rule', async () => {
-    // VIProductVersion must be X.X.X.X; '0.1.0-beta.1' would throw if a part were not a number.
+  it('gives Windows a four-part PRODUCT version from the beta version, by electron-builder’s own rule', async () => {
+    // The exe's product version and the installer's VIProductVersion (winPackager.js productVersion,
+    // NsisTarget.js) must be X.X.X.X; '0.1.0-beta.1' would throw if a part were not a number.
     const { AppInfo } = await import('app-builder-lib/out/appInfo')
     const weird = AppInfo.prototype.getVersionInWeirdWindowsForm.call({ version: pkg.version, buildNumber: undefined } as unknown as InstanceType<typeof AppInfo>)
     expect(weird).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
     expect(weird).toBe('0.1.0.0')
+  })
+
+  it('gives the exe a FILE version resedit makes from the version string itself (so 0.1.0 sits below its betas)', async () => {
+    /*
+     * winPackager.js hands resedit `fileVersion: appInfo.shortVersion || appInfo.buildVersion`, the plain
+     * version, and resedit splits it on '.' and clamps what is not a number to 0: '0.1.0-beta.1' is 0.1.0.1,
+     * and the release 0.1.0 is 0.1.0.0, LOWER than its betas. Nothing compares these today (NSIS does not);
+     * this records it so the release job knows (a critic measured it, 2026-12-08).
+     */
+    const { Resource } = await import('resedit')
+    const fileVersion = (version: string): string => {
+      const info = Resource.VersionInfo.createEmpty()
+      info.setFileVersion(version)
+      const { fileVersionMS: ms, fileVersionLS: ls } = info.fixedInfo
+      return [ms >>> 16, ms & 0xffff, ls >>> 16, ls & 0xffff].join('.')
+    }
+    // Worked from the version, not written out, so the next beta's bump does not break it: 'X.Y.Z-beta.N'
+    // splits into X, Y, 'Z-beta' (not a number, so 0) and N.
+    const [major, minor] = pkg.version.split('.')
+    const n = pkg.version.split('.').pop()
+    expect(fileVersion(pkg.version)).toBe(`${major}.${minor}.0.${n}`)
+    expect(fileVersion('0.1.0-beta.1')).toBe('0.1.0.1')
+    expect(fileVersion('0.1.0')).toBe('0.1.0.0')
   })
 
   it('takes the icon from build/icon.png, never the SVG it is drawn from, on both platforms', async () => {

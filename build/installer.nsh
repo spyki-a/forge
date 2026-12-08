@@ -18,14 +18,17 @@
 ; electron-builder's own `DELETE_APP_DATA_ON_UNINSTALL` guard is
 ; (uninstaller.nsh). It is UNMEASURED: no update has run through it yet. The
 ; Surface's update run in §3a.9 is its measurement (the pack still there after
-; an update from CI's next installer; `%APPDATA%\Forge\python` gone after an
+; an update from CI's next installer; `%APPDATA%\3dit\python` gone after an
 ; uninstall). tests/packaging.test.ts pins this shape.
 ;
 ; The folder: Electron names userData after the packaged package.json's
-; productName, else its name, and NTFS compares names without case, so
-; `${PRODUCT_NAME}` ("Forge") is the folder Electron makes from the name
-; "forge". The package name's folder is removed too, for the day productName
-; changes and the package name does not; it is the same folder today.
+; productName, else its name. Since R7 electron-builder.yml's `extraMetadata`
+; writes productName "3dit" into that file, so userData is `%APPDATA%\3dit`
+; and `${PRODUCT_NAME}` ("3dit") names it. Only that folder's pack is removed.
+; The package name ("forge") names a DIFFERENT folder now: development's
+; (which keeps its pack in `python-dev`) and the old installed Forge's, a
+; separate app with its own uninstaller that 3dit installs beside. Neither is
+; 3dit's to touch, so `${APP_PACKAGE_NAME}` appears nowhere here.
 
 !macro customUnInstall
   ${ifNot} ${isUpdated}
@@ -34,9 +37,6 @@
       SetShellVarContext current
     ${endif}
     RMDir /r "$APPDATA\${PRODUCT_NAME}\python"
-    !if "${APP_PACKAGE_NAME}" != "${PRODUCT_NAME}"
-      RMDir /r "$APPDATA\${APP_PACKAGE_NAME}\python"
-    !endif
     ${if} $installMode == "all"
       SetShellVarContext all
     ${endif}

@@ -246,6 +246,10 @@ export function buildMenu(
           {
             // The name the person reads (src/shared/appName.ts), not the
             // package's: in development app.getName() answers "forge".
+            // Development only: the role items below (About, Hide, Quit)
+            // still say app.name, "forge", and macOS titles this menu from
+            // the bundle, not this label. Packaged, app.name is "3dit"
+            // (electron-builder.yml extraMetadata), so all of it agrees.
             label: APP_NAME,
             submenu: [
               { role: 'about' },

@@ -101,9 +101,8 @@ describe('the app’s name on the page', () => {
  * match fails with its file and line, so a later "Forge" says where it is.
  */
 const MAY_SAY_FORGE: Record<string, string> = {
-  // Lines that go to the log only (console), never on screen.
-  'src/renderer/src/components/ErrorBoundary.tsx': 'console.error line for the log',
-  'src/renderer/src/fallbackBridge.ts': 'console.warn line for the log (BRIDGE_DID_NOT_LOAD itself uses APP_NAME)'
+  // Empty since the critics' fixes of piece 2: a console line is in the log, and since piece 1 the log is
+  // drawn in the Report card and sent with a report, so a log line is something a person can read too.
 }
 
 function sourceFiles(dir: string): string[] {
@@ -119,7 +118,12 @@ function sourceFiles(dir: string): string[] {
   return out
 }
 
-/** Every "Forge" inside a string literal on a non-comment line, as `file:line: text`. */
+/**
+ * Every "Forge" on a line that is not a comment, as `file:line: line`. Not only inside quotes: JSX text
+ * (`<span>Forge has…</span>`, `Don't open Forge` with its apostrophe) puts words on screen with no quote
+ * around them, and a quote-only scan let both through (a critic measured it, 2026-12-08). A declared
+ * identifier (`type Forge`, `interface Forge`) is code, not words, and `ForgeApi` is not the word at all.
+ */
 function forgeInStrings(file: string): string[] {
   const rel = relative(ROOT, file).split('\\').join('/')
   const hits: string[] = []
@@ -127,10 +131,9 @@ function forgeInStrings(file: string): string[] {
     .split(/\r?\n/)
     .forEach((line, i) => {
       const code = line.trim()
-      if (code.startsWith('//') || code.startsWith('*') || code.startsWith('/*')) return
-      for (const m of line.matchAll(/'([^'\\]|\\.)*'|"([^"\\]|\\.)*"|`([^`\\]|\\.)*`/g)) {
-        if (/\bForge\b/.test(m[0])) hits.push(`${rel}:${i + 1}: ${m[0]}`)
-      }
+      if (code.startsWith('//') || code.startsWith('*') || code.startsWith('/*') || code.startsWith('{/*')) return
+      const words = code.replace(/\b(type|interface|class|enum|namespace|const|let|var|function)\s+Forge\b/g, '')
+      if (/\bForge\b/.test(words)) hits.push(`${rel}:${i + 1}: ${code}`)
     })
   return hits
 }
@@ -160,11 +163,25 @@ describe('no old name left on screen', () => {
       const probe = join(dir, 'probe.ts')
       writeFileSync(
         probe,
-        ["const a = 'The AI helper is in use by another Forge window'", '// Forge in a comment', ' * Forge in a block comment', 'const b = `${x} Forge project`', 'type Forge = 1', 'const c = "ForgeApi"'].join('\n')
+        [
+          "const a = 'The AI helper is in use by another Forge window'",
+          '// Forge in a comment',
+          ' * Forge in a block comment',
+          '        {/* Forge in a JSX comment */}',
+          'const b = `${x} Forge project`',
+          'type Forge = 1',
+          'const c = "ForgeApi"',
+          '        <span>Forge has unsaved work</span>',
+          "        <p>Don't open Forge</p>",
+          '        Forge is ready.'
+        ].join('\n')
       )
       expect(forgeInStrings(probe).map((hit) => hit.split(': ').slice(1).join(': '))).toEqual([
-        "'The AI helper is in use by another Forge window'",
-        '`${x} Forge project`'
+        "const a = 'The AI helper is in use by another Forge window'",
+        'const b = `${x} Forge project`',
+        '<span>Forge has unsaved work</span>',
+        "<p>Don't open Forge</p>",
+        'Forge is ready.'
       ])
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -176,16 +193,22 @@ describe('no old name left on screen', () => {
     expect(hits).toEqual([])
   })
 
-  it('keeps the allowed ones to log lines only', () => {
-    for (const rel of Object.keys(MAY_SAY_FORGE)) {
-      for (const hit of forgeInStrings(join(ROOT, rel))) {
-        const line = read(...rel.split('/')).split(/\r?\n/)[Number(hit.split(':')[1]) - 1]
-        expect(line, hit).toMatch(/console\.(error|warn|info|log)\(/)
-      }
-    }
+  it('allows no file to keep the old name (a log line is read in the Report card too)', () => {
+    expect(Object.keys(MAY_SAY_FORGE)).toEqual([])
   })
 
   it('has no "Forge" in the window’s own page', () => {
     expect(read('src', 'renderer', 'index.html')).not.toMatch(/\bForge\b/)
+  })
+
+  it('leaves the old name only in pages no person sees (named here, so nobody wonders)', () => {
+    // graphics.html is the offscreen graphics window's page (src/main/graphics/frameServer.ts: show: false);
+    // harness.html is the developer's harness page. Neither is ever on a person's screen.
+    // Held as a reason, not a snapshot: renaming either title is fine; what this checks is that graphics.html
+    // is still only ever loaded into a hidden window, which is why the scan above need not read it.
+    const server = read('src', 'main', 'graphics', 'frameServer.ts')
+    expect([...server.matchAll(/graphics\.html/g)].length).toBeGreaterThan(0)
+    expect([...server.matchAll(/new BrowserWindow\(/g)]).toHaveLength(1)
+    expect(server).toMatch(/new BrowserWindow\(\{[^}]*show:\s*false/)
   })
 })

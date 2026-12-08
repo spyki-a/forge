@@ -21,7 +21,7 @@ import { CancelledError } from '../ffmpeg/run'
  * Installing an asset pack.
  *
  * Packs go under `userData`, never beside the app. The install directory is
- * `%LOCALAPPDATA%\Programs\Forge` on Windows and inside the bundle on macOS,
+ * `%LOCALAPPDATA%\Programs\3dit` on Windows and inside the bundle on macOS,
  * and writing there means an update silently deletes everything the user
  * downloaded. `userData` survives updates, is writable without elevation, and
  * is already where the app keeps stems, downloads and the fetched yt-dlp.

@@ -23,14 +23,26 @@ describe('the app’s version', () => {
     expect(tagVersion(`v${pkg.version}`)).toBe(pkg.version)
   })
 
-  it('is a beta: the next beta is newer, so its notice can show; the same version is not', () => {
+  it('is a beta: the next beta and the release are newer, so their notice can show; the same version is not', () => {
+    /*
+     * Built from the version itself, never written out: bumping package.json to the next beta is the next
+     * release's right change, and a literal '0.1.0-beta.2' here would have failed on exactly that bump.
+     */
     const parsed = parseVersion(pkg.version)!
     expect(parsed.pre.length).toBeGreaterThan(0)
-    expect(isNewer('0.1.0-beta.2', pkg.version)).toBe(true)
-    expect(isNewer('0.1.0', pkg.version)).toBe(true)
+    const parts = pkg.version.split('-')[1].split('.')
+    const last = parts.length - 1
+    expect(parts[last], 'the pre-release ends in a number (beta.N)').toMatch(/^\d+$/)
+    const nextBeta = `${pkg.version.split('-')[0]}-${[...parts.slice(0, last), String(Number(parts[last]) + 1)].join('.')}`
+    const release = pkg.version.split('-')[0]
+    for (const next of [nextBeta, release]) {
+      expect(isNewer(next, pkg.version), next).toBe(true)
+      const page = `${RELEASE_PAGE_PREFIX}tag/v${next}`
+      expect(noticeFor({ version: next, page }, pkg.version, ''), next).not.toBeNull()
+    }
     expect(isNewer(pkg.version, pkg.version)).toBe(false)
-    const page = `${RELEASE_PAGE_PREFIX}tag/v0.1.0-beta.2`
-    expect(noticeFor({ version: '0.1.0-beta.2', page }, pkg.version, '')).not.toBeNull()
+    // The app's own version is not a notice, through the notice's own rule and not only the compare.
+    expect(noticeFor({ version: pkg.version, page: `${RELEASE_PAGE_PREFIX}tag/v${pkg.version}` }, pkg.version, '')).toBeNull()
   })
 
   it('is the lock file’s too (edited by hand: npm install drops Electron’s binary)', () => {

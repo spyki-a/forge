@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     // The stack goes to the log only: the screen says what happened in plain words (R2 item 5).
-    console.error('Forge crashed while rendering:', error, info.componentStack)
+    console.error('The window crashed while rendering:', error, info.componentStack)
   }
 
   override render(): ReactNode {

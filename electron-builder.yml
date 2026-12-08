@@ -60,7 +60,7 @@ appId: meme.threedit.app
 productName: 3dit
 extraMetadata:
   productName: 3dit
-copyright: Copyright © 2026
+copyright: Copyright © 2026 3dit
 
 # The app's icon: the owner's blue design (2026-09-27), drawn from
 # build/icon.svg by scripts/render-icon.mjs. Named here so the SVG beside it
