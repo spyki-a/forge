@@ -1,0 +1,198 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+// @ts-expect-error -- js-yaml ships no types; packaging.test.ts reads the config the same way
+import { load } from 'js-yaml'
+import { APP_NAME } from '@shared/appName'
+import { BUILT_IN_MANIFEST, formatBytes } from '@shared/assets/pack'
+import { SPEECH_MODELS, speechModelLabel } from '@shared/asr/speechModel'
+import { HELPER_PACK } from '@shared/sidecar/packManifest'
+import { SETUP_TITLE } from '@shared/setup'
+import { subjectModelLabel } from '@shared/subjectModel'
+import { RELEASE_PAGE_PREFIX, UPDATE_IS_OUT } from '@shared/update'
+import { REPORT_ISSUES_ADDRESS, REPORT_LOG_LINES } from '@shared/report'
+
+/*
+ * docs/TESTERS.md, the tester guide and the GitHub release's text (the
+ * release job's --notes-file, .github/workflows/ci.yml): docs/BETA.md R10.
+ *
+ * It must say what the app says. So every **bold** span is either a size
+ * press worked out here from the same constants the app formats, or text
+ * found as written in src/ (whitespace folded, JSX's &apos; read), or one of
+ * the few words of macOS, Windows or LM Studio listed below. A reworded
+ * on-screen sentence, a changed size (the library's when BUILT_IN_MANIFEST
+ * moves to pack v2) or a renamed menu item fails here until the guide
+ * follows. And it is pasted on GitHub: every link absolute https, no
+ * placeholder, never "sidecar".
+ */
+
+const ROOT = join(__dirname, '..')
+const GUIDE = readFileSync(join(ROOT, 'docs', 'TESTERS.md'), 'utf8')
+const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }
+const BUILDER = load(readFileSync(join(ROOT, 'electron-builder.yml'), 'utf8')) as {
+  productName: string
+  extraMetadata: { productName: string }
+  win: { artifactName: string }
+  mac: { artifactName: string; extendInfo: { NSMicrophoneUsageDescription: string } }
+}
+
+const fold = (text: string): string => text.replace(/&apos;|&#39;/g, "'").replace(/\s+/g, ' ')
+
+/** Every .ts and .tsx under src/, but not the harness's stand-ins: what the app itself can show. */
+function sourceText(): string {
+  const out: string[] = []
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name)
+      if (statSync(path).isDirectory()) {
+        if (name !== 'harness') walk(path)
+      } else if (/\.tsx?$/.test(name)) out.push(readFileSync(path, 'utf8'))
+    }
+  }
+  walk(join(ROOT, 'src'))
+  return fold(out.join('\n'))
+}
+const SOURCE = sourceText()
+
+/** The words the guide quotes that are not the app's: the systems' and LM Studio's own. */
+const OUTSIDE_WORDS = new Set([
+  'Mac',
+  'Windows',
+  'On a Mac',
+  'On Windows',
+  'Applications',
+  'Done',
+  'System Settings',
+  'Privacy & Security',
+  'Open Anyway',
+  'Windows protected your PC',
+  'More info',
+  'Run anyway',
+  'Apps',
+  'Uninstall',
+  'Go',
+  'Go to Folder…',
+  'Developer',
+  'google/gemma-4-e2b'
+])
+
+const helperDownload = (platform: keyof typeof HELPER_PACK.platforms): number => {
+  const p = HELPER_PACK.platforms[platform]
+  return p.interpreter.bytes + p.wheels.reduce((sum, w) => sum + w.bytes, 0)
+}
+const SUBJECT_BYTES = Number(
+  /^MODEL_BYTES = ([\d_]+)$/m.exec(readFileSync(join(ROOT, 'sidecar', 'forge_sidecar', 'capabilities', 'salient.py'), 'utf8'))![1].replace(/_/g, '')
+)
+const library = BUILT_IN_MANIFEST.packs.find((p) => p.id === 'library')!
+
+/** The presses and lines whose words carry a number: built here as the app builds them. */
+const WORKED_OUT = new Set<string>([
+  `Install the AI helper · ${formatBytes(helperDownload('darwin-arm64'))}`,
+  `Install the AI helper · ${formatBytes(helperDownload('win32-x64'))}`,
+  ...SPEECH_MODELS.map((m) => `${m.label} · ${formatBytes(m.bytes)} · ${m.hint}`),
+  speechModelLabel({ bytes: SPEECH_MODELS[0].bytes }),
+  subjectModelLabel({ bytes: SUBJECT_BYTES }),
+  `Get · ${formatBytes(library.bytes)}`,
+  `${APP_NAME} 0.1.0-beta.2 ${UPDATE_IS_OUT}`,
+  SETUP_TITLE,
+  // macOS's microphone prompt: electron-builder.yml's sentence, not src's.
+  BUILDER.mac.extendInfo.NSMicrophoneUsageDescription,
+  // main/director.ts's reason with LM Studio's default address (DEFAULT_OPENAI), asserted below.
+  'No server answering at 127.0.0.1:1234 — in LM Studio, start the server from the Developer tab'
+])
+
+/** The bold spans, folded. */
+const bold = (text: string): string[] => [...text.matchAll(/\*\*([\s\S]+?)\*\*/g)].map((m) => fold(m[1]).trim())
+
+const MENU = readFileSync(join(ROOT, 'src', 'main', 'menu.ts'), 'utf8')
+const MENU_LABELS = new Set([...MENU.matchAll(/label: '([^']+)'/g)].map((m) => m[1]))
+
+/** In src/ as whole words: not the head of a longer word ("Show Log" is not "Show Logs"). */
+const inSource = (text: string): boolean =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(SOURCE)
+
+/** Why a bold span is not the app's, an outside word or worked out; null when it is. */
+function unknownSpan(span: string): string | null {
+  // Help's items are the menu's own labels, exactly.
+  if (span.startsWith('Help > ')) return MENU_LABELS.has(span.slice('Help > '.length)) ? null : span
+  if (WORKED_OUT.has(span) || OUTSIDE_WORDS.has(span) || inSource(span)) return null
+  // A settings or system path: each step on its own.
+  if (span.includes(' > ')) {
+    const steps = span.split(' > ')
+    const bad = steps.filter((step) => !OUTSIDE_WORDS.has(step) && !inSource(step))
+    return bad.length === 0 ? null : `${span} (${bad.join(', ')})`
+  }
+  return span
+}
+
+describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
+  it('opens with the app’s name and version, and names both installers as electron-builder names them', () => {
+    expect(GUIDE.split('\n')[0]).toBe(`# ${APP_NAME} ${PKG.version}`)
+    const name = (pattern: string, arch: string, ext: string): string =>
+      pattern
+        .replace('${productName}', BUILDER.productName)
+        .replace('${version}', PKG.version)
+        .replace('${arch}', arch)
+        .replace('${ext}', ext)
+    const mac = name(BUILDER.mac.artifactName, 'arm64', 'dmg')
+    const win = name(BUILDER.win.artifactName, 'x64', 'exe')
+    expect(mac).toBe('3dit-0.1.0-beta.1-mac-arm64.dmg')
+    expect(GUIDE).toContain(`\`${mac}\``)
+    expect(GUIDE).toContain(`\`${win}\``)
+  })
+
+  it('names the data folder by the installed app’s name, on both systems', () => {
+    const folder = BUILDER.extraMetadata.productName
+    expect(GUIDE).toContain(`\`~/Library/Application Support/${folder}\``)
+    expect(GUIDE).toContain(`\`%APPDATA%\\${folder}\``)
+  })
+
+  it('every bold span is the app’s own words, a size worked out from its constants, or an outside word', () => {
+    const spans = bold(GUIDE)
+    expect(spans.length).toBeGreaterThan(60)
+    expect(spans.map(unknownSpan).filter((s) => s !== null)).toEqual([])
+  })
+
+  it('carries every sized press it means to, from the same constants', () => {
+    const spans = new Set(bold(GUIDE))
+    for (const label of WORKED_OUT) expect(spans.has(label), label).toBe(true)
+    // main's own template and its label, which the worked-out reason copies.
+    const director = readFileSync(join(ROOT, 'src', 'main', 'director.ts'), 'utf8')
+    expect(director).toContain('`No server answering at ${hostOf(config.baseUrl)} — in LM Studio, start the server from the Developer tab`')
+    expect(SOURCE).toContain("'Local server (LM Studio, llama.cpp)'")
+    // The microphone's sentence is macOS's prompt, from electron-builder.yml.
+    expect(spans.has(BUILDER.mac.extendInfo.NSMicrophoneUsageDescription)).toBe(true)
+    // The report's log lines, as many as the card offers.
+    expect(GUIDE).toContain(`up to ${REPORT_LOG_LINES} lines`)
+  })
+
+  it('names Help’s three items by the menu’s own labels', () => {
+    for (const label of ['Set Up…', 'Show Logs', 'Report a Problem…']) {
+      expect(MENU.split(`label: '${label}'`).length - 1, label).toBe(1)
+      expect(fold(GUIDE)).toContain(`Help > ${label}`)
+    }
+  })
+
+  it('links only to absolute https addresses, the release page and the issues page among them', () => {
+    const links = [...GUIDE.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1])
+    for (const link of links) expect(link).toMatch(/^https:\/\//)
+    // The one http address is what LM Studio's Server box reads, on this computer.
+    for (const url of GUIDE.matchAll(/\b[a-z]+:\/\/[^\s)]+/gi)) expect(url[0]).toMatch(/^(https:\/\/|http:\/\/127\.0\.0\.1:1234\/v1\.?$)/)
+    expect(GUIDE).toContain(RELEASE_PAGE_PREFIX.replace(/\/$/, ''))
+    expect(GUIDE).toContain(REPORT_ISSUES_ADDRESS)
+  })
+
+  it('leaves nothing unfilled and uses none of the code’s names', () => {
+    expect(GUIDE).not.toMatch(/sidecar/i)
+    expect(GUIDE).not.toMatch(/\bForge\b/)
+    expect(GUIDE).not.toMatch(/FORGE_/)
+    expect(GUIDE).not.toMatch(/[{}]/)
+    expect(GUIDE).not.toMatch(/\b(TODO|TBD|XXX)\b|placeholder/i)
+  })
+
+  it('is short enough to read once', () => {
+    const words = GUIDE.split(/\s+/).filter(Boolean).length
+    expect(words).toBeGreaterThanOrEqual(1500)
+    expect(words).toBeLessThanOrEqual(2300)
+  })
+})
