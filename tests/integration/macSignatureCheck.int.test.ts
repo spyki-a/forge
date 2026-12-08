@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -44,6 +44,11 @@ afterAll(() => {
 
 /** A copy of Electron's app: an APFS clone where the disk allows, a full copy where it does not. */
 function cloneElectron(name: string): string {
+  // `npm ci` (and an `npm install` that changes Electron's version) drops this binary with a zero exit
+  // code (CLAUDE.md, 'A fresh Windows checkout'): say so, instead of failing on cp's own words.
+  if (!existsSync(ELECTRON_APP)) {
+    throw new Error(`${ELECTRON_APP} is missing: run \`node node_modules/electron/install.js\` (npm ci drops Electron's binary)`)
+  }
   const out = join(dir, `${name}.app`)
   const clone = spawnSync('cp', ['-cR', ELECTRON_APP, out])
   if (clone.status !== 0) execFileSync('cp', ['-R', ELECTRON_APP, out])

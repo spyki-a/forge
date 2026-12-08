@@ -165,6 +165,23 @@ jobs:
       # sign-in. Without it a red run says only "exit code 1", and the log
       # behind it needs an account: run 37655072539 could not be read from
       # the sandbox for exactly that reason.
+      # tests/integration/macSignatureCheck.int.test.ts signs copies of
+      # Electron's own app, so the Mac leg needs node_modules/electron/dist.
+      # `npm ci` left it EMPTY on macos-15 too (run 48164016488, 2026-12-08:
+      # nine cases failed on `cp: …/dist/Electron.app: No such file or
+      # directory`), as it does on Windows: npm's allow-scripts gate withholds
+      # electron's postinstall. install.js is a no-op when the binary is
+      # there. Windows has no test that needs it, so it is not fetched there.
+      - name: Ensure Electron's binary is there for the Mac signature test
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          node node_modules/electron/install.js
+          if [ ! -d node_modules/electron/dist/Electron.app ]; then
+            echo "::error::node_modules/electron/dist/Electron.app is still missing after install.js. See CLAUDE.md, 'A fresh Windows checkout'."
+            exit 1
+          fi
+
       - run: npm test -- --reporter=default --reporter=github-actions
         env:
           # Where the yt-dlp tests put their userData; cached above.
@@ -370,8 +387,9 @@ jobs:
       # node_modules/electron/dist EMPTY — measured on a fresh Windows clone,
       # where npm 11's allow-scripts gate withholds electron's postinstall and
       # its warning names electron-winstaller and esbuild but never electron.
-      # It does not happen on macOS with the same npm, and it recurs on every
-      # `npm ci` rather than being first-run setup.
+      # It was first seen only on Windows; since 2026-12-08 it is measured on
+      # the macos-15 runner too (the test job's own step says how), and it
+      # recurs on every `npm ci` rather than being first-run setup.
       #
       # install.js short-circuits when the binary is already there, so this is
       # a no-op on a healthy tree and a repair on a broken one. The check after
