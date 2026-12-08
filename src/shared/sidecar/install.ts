@@ -11,6 +11,7 @@
  */
 
 import { packBytes, type HelperPackManifest, type PackPlatform } from './pack'
+import { APP_NAME } from '../appName'
 
 /* ------------------------------------------------------------- the job row */
 
@@ -140,15 +141,15 @@ export function installingText(done: number, total: number): string {
  * app instance holds `<root>/.lock` or has the pack in use (§3a.3 "Across
  * app instances", §16.50 (a)).
  */
-export const HELPER_IN_USE_ELSEWHERE = 'The AI helper is in use by another Forge window'
+export const HELPER_IN_USE_ELSEWHERE = `The AI helper is in use by another ${APP_NAME} window`
 
 /**
- * What a helper start from a pack is refused with while another live Forge
+ * What a helper start from a pack is refused with while another live app
  * window holds `<root>/.lock` (§16.53 (a)): its Repair or Remove may be about
  * to delete the folder this start would run from. Broadcast as `failed`, so
  * the row offers no Install meanwhile, and asked again at the next start.
  */
-export const HELPER_REPAIRED_ELSEWHERE = 'The AI helper is being repaired by another Forge window'
+export const HELPER_REPAIRED_ELSEWHERE = `The AI helper is being repaired by another ${APP_NAME} window`
 
 /** A second install, Repair or Remove in this window while one is running. */
 export const HELPER_BUSY = 'The AI helper is already being installed, repaired or removed'

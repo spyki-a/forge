@@ -20,10 +20,17 @@
  *   voice and there is no undoing them afterwards.
  */
 
+import { APP_NAME } from '@shared/appName'
 import { caughtError } from '@shared/errorText'
 import { COUNT_IN_SECONDS, recorderType, takeName } from '@shared/render/voiceover'
 import { useEditor } from './store'
 import { clearInput, publishInput } from './levels'
+
+/**
+ * The system refuses the app the microphone. It names the app because macOS
+ * lists it by that name under Privacy & Security, so the name is APP_NAME's.
+ */
+export const MIC_NOT_ALLOWED = `${APP_NAME} is not allowed to use the microphone. Allow it in System Settings → Privacy & Security → Microphone, then try again.`
 
 /** The microphone would not open (R2 item 5: never the browser's own words). */
 export const MIC_UNAVAILABLE =
@@ -110,9 +117,7 @@ export async function startVoiceOver(trackId: string): Promise<void> {
   let stream: MediaStream
   try {
     if (!(await window.forge.microphonePermission())) {
-      store.notify(
-        'Forge is not allowed to use the microphone. Allow it in System Settings → Privacy & Security → Microphone, then try again.'
-      )
+      store.notify(MIC_NOT_ALLOWED)
       return
     }
     try {

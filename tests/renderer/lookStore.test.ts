@@ -18,6 +18,7 @@ import {
   type LookRead
 } from '@shared/look'
 import { useEditor } from '../../src/renderer/src/store'
+import { BRIDGE_DID_NOT_LOAD } from '../../src/renderer/src/fallbackBridge'
 
 /*
  * The store's side of "my look" (docs/CLIPS.md §10, shared/look.ts): the
@@ -328,9 +329,9 @@ describe('importing a look', () => {
     expect(state().project).toBe(source)
     expect(state().lookNotes).toEqual([LOOK_NOT_A_LOOK])
     // A bridge that throws (the fallback's) is said too, with nothing added.
-    bridge.imported = new Error('The app bridge did not load — restart Forge')
+    bridge.imported = new Error(BRIDGE_DID_NOT_LOAD)
     await state().importLookFile()
-    expect(state().lookNotes).toEqual(['The app bridge did not load — restart Forge'])
+    expect(state().lookNotes).toEqual([BRIDGE_DID_NOT_LOAD])
     bridge.imported = new Error('')
     await state().importLookFile()
     expect(state().lookNotes).toEqual([LOOK_UNREADABLE])

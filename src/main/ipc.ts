@@ -3,6 +3,7 @@ import { access, mkdir, open, readdir, readFile, rename, stat, unlink, writeFile
 import { constants as fsConstants } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { Job } from '@shared/types'
+import { APP_NAME } from '@shared/appName'
 import type { MediaAsset, ParallaxBake, Project } from '@shared/timeline'
 import { ALL_EXTENSIONS, AUDIO_EXT, VIDEO_EXT } from '@shared/media'
 import { deserializeProject, serializeProject, type DecisionRecord } from '@shared/project'
@@ -1732,7 +1733,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       const result = await dialog.showSaveDialog(window, {
         title: 'Save project',
         defaultPath: `${project.name || 'Untitled'}.forge`,
-        filters: [{ name: 'Forge project', extensions: ['forge'] }]
+        filters: [{ name: `${APP_NAME} project`, extensions: ['forge'] }]
       })
       if (result.canceled || !result.filePath) return null
       target = result.filePath
@@ -1759,7 +1760,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       if (!window) return null
       const result = await dialog.showOpenDialog(window, {
         properties: ['openFile'],
-        filters: [{ name: 'Forge project', extensions: ['forge'] }]
+        filters: [{ name: `${APP_NAME} project`, extensions: ['forge'] }]
       })
       if (result.canceled || result.filePaths.length === 0) return null
       target = result.filePaths[0]

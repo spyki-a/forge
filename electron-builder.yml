@@ -1,4 +1,4 @@
-# How Forge becomes something a person can install.
+# How 3dit becomes something a person can install.
 #
 # Three things in this file are load-bearing, and every one of them is a rule
 # the CODE already depends on. Change one here and the app breaks on a user's
@@ -31,9 +31,42 @@
 # installed: `npm run pack:win` from macOS produces an installer with no ffmpeg
 # in it at all. CI does both — see `.github/workflows/ci.yml`.
 
-appId: in.syncpod.forge
-productName: Forge
+# The app's name and id (docs/BETA.md R7, decided 2026-12-01 and 2026-12-08).
+#
+#   appId          permanent once a tester installs: it is the Mac's bundle id
+#                  (the microphone permission is kept against it) and, through
+#                  a UUID made from it, the Windows installer's product id (the
+#                  uninstall entry, and how an installer knows "the same app").
+#                  A new id makes 3dit a NEW product beside the old Forge.
+#
+#   productName    every name the installed app shows: the .app and the .exe,
+#                  the shortcuts, Add/Remove Programs, the installer and the
+#                  artifact names below. tests/appName.test.ts holds it equal
+#                  to APP_NAME (src/shared/appName.ts), the window's own name.
+#
+#   extraMetadata  what electron-builder writes INTO the packaged
+#                  package.json, and nothing else does (app-builder-lib
+#                  fileTransformer.js modifyMainPackageJson, deepAssign of
+#                  `config.extraMetadata`; the top-level productName above is
+#                  NOT written there). Electron names the app, and so its data
+#                  folder, after that file's productName before its name
+#                  (electron.d.ts `getName()`). So: installed builds keep their
+#                  data in a `3dit` folder, and development, which reads the
+#                  repository's own package.json (name "forge", no
+#                  productName), keeps the `forge` folder it has always had.
+#                  Nothing moves anyone's data. tests/packaging.test.ts runs
+#                  electron-builder's own transformer to pin it.
+appId: meme.threedit.app
+productName: 3dit
+extraMetadata:
+  productName: 3dit
 copyright: Copyright © 2026
+
+# The app's icon: the owner's blue design (2026-09-27), drawn from
+# build/icon.svg by scripts/render-icon.mjs. Named here so the SVG beside it
+# is never the one taken; electron-builder converts this one 1024 px PNG to
+# the Mac's icns and Windows' ico itself at pack time (iconConverter.js).
+icon: build/icon.png
 
 directories:
   buildResources: build
@@ -137,7 +170,7 @@ mac:
   # invisible until someone installs the app and presses record.
   # tests/packaging.test.ts pins it.
   extendInfo:
-    NSMicrophoneUsageDescription: Forge records voice-overs from your microphone into your edit.
+    NSMicrophoneUsageDescription: 3dit records voice-overs from your microphone into your edit.
 
 # Nothing is published from here. Releases are a deliberate act, not a
 # side effect of a build.

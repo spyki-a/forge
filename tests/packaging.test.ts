@@ -252,6 +252,11 @@ describe('what the installer is', () => {
   it('names the app and its id', () => {
     expect(config.appId).toMatch(/^[a-z0-9.-]+$/)
     expect(config.productName).toBeTruthy()
+    // Every segment starts with a letter (a bundle id rule), and the id is the
+    // one decided on 2026-12-08: it is permanent once a tester installs, since
+    // the Mac's bundle id and the Windows installer's product id come from it.
+    expect(config.appId?.split('.').every((part) => /^[a-z]/.test(part))).toBe(true)
+    expect(config.appId).toBe('meme.threedit.app')
   })
 
   it('points at the entry electron-vite actually writes', () => {
@@ -272,6 +277,89 @@ describe('what the installer is', () => {
 })
 
 
+describe('the installed app’s name, data folder, artifacts and icon (docs/BETA.md R7)', () => {
+  it('writes the product’s name into the packaged package.json and keeps the code name, by electron-builder’s own transformer', async () => {
+    /*
+     * The packaged package.json is what Electron reads its name from, and the
+     * name is what its data folder is called (electron.d.ts getName(): the
+     * productName is preferred over the name). electron-builder writes that
+     * file through this transformer, with `config.extraMetadata` and nothing
+     * else of the config (platformPackager.js passes config.extraMetadata;
+     * fileTransformer.js modifyMainPackageJson deepAssigns it). So this is the
+     * installed app's folder, measured with the builder's own code: `3dit`,
+     * while development, reading the repository's file, stays `forge`.
+     */
+    const { createTransformer } = (await import('app-builder-lib/out/fileTransformer')) as unknown as {
+      createTransformer: (srcDir: string, configuration: object, extraMetadata: object | null, extra: null) => (file: string) => Promise<string | null> | null
+    }
+    const transform = createTransformer(ROOT, config, (config as { extraMetadata?: object }).extraMetadata ?? null, null)
+    const written = await transform(join(ROOT, 'package.json'))
+    expect(typeof written).toBe('string')
+    const packaged = JSON.parse(String(written)) as Record<string, unknown>
+    expect(packaged.productName).toBe('3dit')
+    expect(packaged.name).toBe('forge')
+    expect(packaged.version).toBe(pkg.version)
+    expect(packaged.main).toBe(pkg.main)
+  })
+
+  it('is a configuration electron-builder itself accepts (its own schema: the new keys are where it reads them)', async () => {
+    const { validateConfiguration } = (await import('app-builder-lib/out/util/config/config')) as unknown as {
+      validateConfiguration: (config: object, logger: object) => Promise<void>
+    }
+    const { DebugLogger } = (await import('builder-util')) as unknown as { DebugLogger: new (enabled: boolean) => object }
+    const full = load(readFileSync(resolve(ROOT, 'electron-builder.yml'), 'utf8')) as object
+    await expect(validateConfiguration(full, new DebugLogger(false))).resolves.toBeUndefined()
+    // And it refuses what it does not know, so the line above means something.
+    await expect(validateConfiguration({ ...full, notAKey: 1 }, new DebugLogger(false))).rejects.toThrow(/notAKey/)
+  })
+
+  it('gives artifacts names GitHub keeps as they are', async () => {
+    // What the release job will upload (R9): electron-builder renames a file
+    // with any other character, and the update notice links to the release page.
+    // The builder's own rule, read from its source: importing platformPackager
+    // alone trips its circular imports, so the test takes the one expression.
+    const source = readFileSync(resolve(ROOT, 'node_modules', 'app-builder-lib', 'out', 'platformPackager.js'), 'utf8')
+    const rule = /function isSafeGithubName\(name\) \{\s*return \/(.+?)\/\.test\(name\);/.exec(source)
+    expect(rule).not.toBeNull()
+    const safe = new RegExp(rule![1])
+    const isSafeGithubName = (name: string): boolean => safe.test(name)
+    expect(isSafeGithubName('Forge 1.0.0.exe')).toBe(false)
+    const full = load(readFileSync(resolve(ROOT, 'electron-builder.yml'), 'utf8')) as { win: { artifactName: string }; mac: { artifactName: string } }
+    const expand = (pattern: string, arch: string, ext: string): string =>
+      pattern.replace('${productName}', String(config.productName)).replace('${version}', pkg.version).replace('${arch}', arch).replace('${ext}', ext)
+    const names = [expand(full.win.artifactName, 'x64', 'exe'), expand(full.mac.artifactName, 'arm64', 'dmg')]
+    expect(names).toEqual([`3dit-${pkg.version}-windows-x64.exe`, `3dit-${pkg.version}-mac-arm64.dmg`])
+    for (const name of names) expect(isSafeGithubName(name), name).toBe(true)
+  })
+
+  it('gives Windows a four-part file version from the beta version, by electron-builder’s own rule', async () => {
+    // VIProductVersion must be X.X.X.X; '0.1.0-beta.1' would throw if a part were not a number.
+    const { AppInfo } = await import('app-builder-lib/out/appInfo')
+    const weird = AppInfo.prototype.getVersionInWeirdWindowsForm.call({ version: pkg.version, buildNumber: undefined } as unknown as InstanceType<typeof AppInfo>)
+    expect(weird).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
+    expect(weird).toBe('0.1.0.0')
+  })
+
+  it('takes the icon from build/icon.png, never the SVG it is drawn from, on both platforms', async () => {
+    /*
+     * electron-builder looks for the icon among candidates in order, the
+     * build folder first, then the project (platformPackager.js resolveIcon,
+     * iconConverter.js buildSourceCandidates): the configured `icon` first.
+     * The first candidate that exists is the one converted to icns and ico.
+     */
+    const { buildSourceCandidates } = await import('app-builder-lib/out/util/iconConverter')
+    const icon = (config as { icon?: string }).icon
+    expect(icon).toBe('build/icon.png')
+    const roots = [resolve(ROOT, config.directories?.buildResources ?? 'build'), ROOT]
+    for (const format of ['icns', 'ico'] as const) {
+      const candidates = buildSourceCandidates([String(icon)], format)
+      const found = candidates.flatMap((c) => roots.map((r) => join(r, c))).find((p) => existsSync(p))
+      expect(found && basename(found), format).toBe('icon.png')
+      expect(found?.split('\\').join('/').endsWith('/build/icon.png'), format).toBe(true)
+    }
+  })
+})
+
 describe('privacy strings macOS demands before a device opens', () => {
   it('says why it wants the microphone, or recording a voice-over crashes the app', () => {
     /*
@@ -286,5 +374,7 @@ describe('privacy strings macOS demands before a device opens', () => {
     // A reason a person can read in the system prompt, not a placeholder.
     expect(String(reason).length).toBeGreaterThan(20)
     expect(String(reason).toLowerCase()).toContain('voice')
+    // It names the app as the prompt's own title does: the product's name.
+    expect(String(reason).startsWith(`${config.productName} `)).toBe(true)
   })
 })

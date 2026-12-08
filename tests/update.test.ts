@@ -62,7 +62,7 @@ describe('"newer"', () => {
     expect(isNewer(b, a)).toBe(false)
   })
 
-  it('the app at package.json’s 1.0.0 gets no notice for the first beta (why none shows until R7 sets 0.1.0-beta.1)', () => {
+  it('an app at 1.0.0 (package.json’s version before R7) gets no notice for the first beta: why R7 set 0.1.0-beta.1 (tests/appVersion.test.ts reads package.json)', () => {
     expect(isNewer('0.1.0-beta.1', '1.0.0')).toBe(false)
     expect(noticeFor({ version: '0.1.0-beta.1', page: page('v0.1.0-beta.1') }, '1.0.0', '')).toBeNull()
   })

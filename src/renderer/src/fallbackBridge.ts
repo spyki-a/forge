@@ -1,7 +1,8 @@
 import type { SidecarStatus } from '@shared/sidecar/status'
+import { APP_NAME } from '@shared/appName'
 
 /** What every press says when the preload did not load, and what the window shows for the AI helper then. */
-export const BRIDGE_DID_NOT_LOAD = 'The app bridge did not load — restart Forge'
+export const BRIDGE_DID_NOT_LOAD = `The app bridge did not load — restart ${APP_NAME}`
 
 /**
  * If the preload script fails to load, every window.forge call throws and the

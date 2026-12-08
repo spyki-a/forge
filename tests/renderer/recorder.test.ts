@@ -146,6 +146,11 @@ describe('arming a take', () => {
     await vi.waitFor(() => expect(permission).not.toBeNull())
     permission!.resolve(false)
     await refused
+    // The refusal names the app as macOS lists it under Privacy & Security: APP_NAME, never a name written again.
+    const { MIC_NOT_ALLOWED } = await import('../../src/renderer/src/recorder')
+    const { APP_NAME } = await import('@shared/appName')
+    expect(fake.state.notify).toHaveBeenCalledWith(MIC_NOT_ALLOWED)
+    expect(MIC_NOT_ALLOWED.startsWith(`${APP_NAME} is not allowed to use the microphone.`)).toBe(true)
     // The arming flag must be cleared on the way out, or Record is dead for good.
     permission = null
     const again = startVoiceOver('a1')

@@ -130,7 +130,7 @@ describe('plainError: the sentence the person needs', () => {
       'Project file has no project data',
       'Project is missing its tracks',
       'Project setting "fps" is missing or invalid',
-      'This file is missing a usable schema version — it may not be a Forge project',
+      'This file is missing a usable schema version — it may not be a 3dit project',
       '2 clip(s) refer to media that is not in the project: c1, c2'
     ]) {
       expect(plainError(wrapped('project:open', 'Error', text)), text).toBe(PLAIN_NOT_A_PROJECT)

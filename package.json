@@ -1,9 +1,9 @@
 {
   "name": "forge",
-  "version": "1.0.0",
-  "description": "Forge — desktop media toolbox for video, audio and images",
+  "version": "0.1.0-beta.1",
+  "description": "3dit, a video editor for short-form content",
   "main": "./out/main/index.js",
-  "author": "spyker",
+  "author": "3dit",
   "license": "MIT",
   "private": true,
   "scripts": {

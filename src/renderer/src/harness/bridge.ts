@@ -1370,7 +1370,8 @@ export const harnessReport = {
  * recipes) sets what Check now answers and reads what was asked.
  */
 export const harnessUpdate = {
-  version: '1.0.0',
+  // package.json's version since R7, so the Version row is drawn at its real length.
+  version: '0.1.0-beta.1',
   notice: true,
   /** What Check now answers; `failCheck` rejects it with main's own sentence instead. */
   answer: { kind: 'newest' } as UpdateCheck,
@@ -1378,7 +1379,7 @@ export const harnessUpdate = {
   checks: 0,
   laters: 0,
   reset(): void {
-    harnessUpdate.version = '1.0.0'
+    harnessUpdate.version = '0.1.0-beta.1'
     harnessUpdate.notice = true
     harnessUpdate.answer = { kind: 'newest' }
     harnessUpdate.failCheck = false
@@ -1914,7 +1915,7 @@ export function installHarnessBridge(): void {
      * script can play the part of the main process.
      */
     // Help > Report a Problem (`harnessReport`): main's answers, stood in; nothing is sent anywhere.
-    reportPreview: async () => ({ version: '1.0.0', system: 'macOS 15.5, Apple silicon', lines: [...harnessReport.lines], cut: harnessReport.cut }),
+    reportPreview: async () => ({ version: '0.1.0-beta.1', system: 'macOS 15.5, Apple silicon', lines: [...harnessReport.lines], cut: harnessReport.cut }),
     sendReport: async (input: unknown) => {
       harnessReport.sent.push(input)
       if (harnessReport.failSend) throw new Error(REPORT_NOT_SENT)

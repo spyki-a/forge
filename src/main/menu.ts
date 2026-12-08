@@ -1,4 +1,5 @@
-import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { APP_NAME } from '@shared/appName'
 import { ensureLogFile } from './log'
 
 /**
@@ -243,7 +244,9 @@ export function buildMenu(
     ...(isMac
       ? ([
           {
-            label: app.getName(),
+            // The name the person reads (src/shared/appName.ts), not the
+            // package's: in development app.getName() answers "forge".
+            label: APP_NAME,
             submenu: [
               { role: 'about' },
               { type: 'separator' },

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { HelloResult } from '@shared/sidecar/protocol'
 import type { HelperLaunch } from '@shared/sidecar/helperPython'
+import { HELPER_REPAIRED_ELSEWHERE } from '@shared/sidecar/install'
 
 /*
  * One helper process (docs/CLIPS.md §3a.2, §3a.7): the client against a REAL
@@ -395,7 +396,7 @@ describe('a start the machine refuses (§3a.4 "Group Policy")', () => {
 
 describe('a start the service refuses (mayStart, §16.53 (a))', () => {
   it('rejects with the sentence, spawns nothing and says so; once allowed, starts', async () => {
-    let refusal: string | null = 'The AI helper is being repaired by another Forge window'
+    let refusal: string | null = HELPER_REPAIRED_ELSEWHERE
     const cwd = mkdtempSync(join(tmpdir(), 'forge-client-'))
     dirs.push(cwd)
     const client = new SidecarClient({ cwd, launch: launchOf({ FAKE_PIDS: join(cwd, 'pids.txt') }), maxRestarts: 0, mayStart: () => refusal })

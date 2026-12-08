@@ -5,6 +5,7 @@ import { checkSubjectTrack } from './reframe/reduce'
 import { repairFolders } from './edit/folders'
 import { isCaptionLooks } from './captions/looks'
 import { sanitizeProject } from './project/sanitize'
+import { APP_NAME } from './appName'
 
 /**
  * The on-disk project format.
@@ -68,7 +69,7 @@ export function serializeProject(
 ): ProjectFile {
   return {
     schemaVersion: SCHEMA_VERSION,
-    app: { name: 'Forge', version: options.appVersion },
+    app: { name: APP_NAME, version: options.appVersion },
     savedAt: (options.now ?? new Date()).toISOString(),
     project: {
       ...project,
@@ -129,11 +130,11 @@ function migrate(file: Record<string, unknown>): Record<string, unknown> {
   const version = file.schemaVersion
 
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
-    throw new ProjectFormatError('This file is missing a usable schema version — it may not be a Forge project')
+    throw new ProjectFormatError(`This file is missing a usable schema version — it may not be a ${APP_NAME} project`)
   }
   if (version > SCHEMA_VERSION) {
     throw new ProjectFormatError(
-      `This project was saved by a newer version of Forge (format ${version}, this build reads ${SCHEMA_VERSION})`
+      `This project was saved by a newer version of ${APP_NAME} (format ${version}, this build reads ${SCHEMA_VERSION})`
     )
   }
   // Future: while (version < SCHEMA_VERSION) apply the next step.
@@ -250,8 +251,8 @@ export function deserializeProject(raw: unknown): ProjectFile {
   return {
     schemaVersion: SCHEMA_VERSION,
     app: isRecord(file.app)
-      ? { name: String(file.app.name ?? 'Forge'), version: String(file.app.version ?? '0.0.0') }
-      : { name: 'Forge', version: '0.0.0' },
+      ? { name: String(file.app.name ?? APP_NAME), version: String(file.app.version ?? '0.0.0') }
+      : { name: APP_NAME, version: '0.0.0' },
     savedAt: typeof file.savedAt === 'string' ? file.savedAt : new Date(0).toISOString(),
     /*
      * The Upload panel's folders (edit/folders.ts): data a hand, a crash or

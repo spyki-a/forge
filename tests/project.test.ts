@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { APP_NAME } from '@shared/appName'
 import {
   serializeProject,
   deserializeProject,
@@ -69,7 +70,7 @@ describe('director decisions', () => {
 describe('validation', () => {
   it('rejects a file from a newer schema instead of silently mangling it', () => {
     const file = { ...serializeProject(populated()), schemaVersion: SCHEMA_VERSION + 1 }
-    expect(() => deserializeProject(file)).toThrow(/newer version of Forge/)
+    expect(() => deserializeProject(file)).toThrow(`newer version of ${APP_NAME} (format`)
   })
 
   it('rejects a file with no schema version', () => {
