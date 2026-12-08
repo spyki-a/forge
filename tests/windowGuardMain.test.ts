@@ -184,6 +184,8 @@ describe("main's wiring", () => {
     // Since the owner's answer of 2026-12-08 the Help menu opens no link: the issues page is the Report card's, through the guard.
     const allowed = new Set(['src/main/windowGuard.ts', 'src/main/index.ts'])
     for (const site of sites) expect(allowed.has(site.file), `${site.file} at ${site.index}`).toBe(true)
+    // Nor reached past the word: shell['open' + 'External'] or Reflect.get(shell, …).
+    for (const file of files) expect(readFileSync(file, 'utf8'), repoName(file)).not.toMatch(/\bshell\s*\[|Reflect\.get\(\s*shell\b/)
     // index.ts only hands shell.openExternal to the guard.
     const index = readFileSync(join(root, 'src/main/index.ts'), 'utf8')
     const indexSites = [...index.matchAll(/openExternal/g)]

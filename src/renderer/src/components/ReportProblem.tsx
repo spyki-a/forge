@@ -188,12 +188,15 @@ export function ReportCard(p: ReportCardProps): ReactNode {
         )}
         {p.copied && <p className="shrink-0 text-[11px] text-ink-400">{REPORT_COPIED}</p>}
 
-        <p data-report-issues-line="" className="shrink-0 text-[11px] text-ink-400">
-          <button type="button" data-report-issues="" onClick={openIssuesPage} className="text-accent-400 underline hover:text-accent-300">
-            {REPORT_ISSUES_LINK}
-          </button>{' '}
-          <span>{REPORT_ISSUES_PUBLIC}</span>
-        </p>
+        {/* Another way to tell us, in every face but after a send that worked. */}
+        {status !== 'sent' && (
+          <p data-report-issues-line="" className="shrink-0 text-[11px] text-ink-400">
+            <button type="button" data-report-issues="" onClick={openIssuesPage} className="text-accent-400 underline hover:text-accent-300">
+              {REPORT_ISSUES_LINK}
+            </button>{' '}
+            <span>{REPORT_ISSUES_PUBLIC}</span>
+          </p>
+        )}
 
         <div data-report-buttons="" className="flex shrink-0 items-center justify-end gap-2">
           <button onClick={p.onClose} className="rounded px-3 py-1 text-[12px] text-ink-400 hover:bg-ink-800 hover:text-ink-200">
@@ -280,7 +283,8 @@ export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
 
   const copy = (): void => {
     window.forge
-      .copyReport({ message, email, includeLog })
+      // Copy is for pasting on a public page: the email stays on this side (reportText leaves it out too).
+      .copyReport({ message, email: '', includeLog })
       .then(() => setCopied(true))
       .catch((err: unknown) => setError(caughtError(err, 'report copy')))
   }

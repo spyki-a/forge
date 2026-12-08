@@ -58,6 +58,12 @@ const CORPUS: Array<[string, string, string]> = [
   ['GET forge-media://local/?p=D%3A%5CWeddings%5CBride%205.mov net::ERR_FILE_NOT_FOUND', ' net::ERR_FILE_NOT_FOUND', '.mov'],
   ['GET forge-media://local/?p=%2FVolumes%2FWork%2FBride.mov&v=2 failed', '&v=2 failed', '.mov'],
   ['GET forge-media://local/?p=~%2FMovies%2FWedding%202026%2FBride.mov failed', ' failed', '.mov'],
+  // The same address on Windows (src/shared/mediaUrl.ts encodes the whole path) with NO known extension, so only the root and separator rules can catch it: a drive "%3A", and an account folder turned "~" then "%5C".
+  ['GET forge-media://local/?p=D%3A%5CWeddings%5CBride%20Groom%5Cnotes failed', 'GET forge-media://local/?p=', ''],
+  ['GET forge-media://local/?p=C%3A%5CUsers%5CJane%5CMovies%5CBride%20Groom%5Cdance failed', 'GET forge-media://local/?p=', ''],
+  // A second path joined to the first by ";" with no space; a relative path with no space.
+  ['/Volumes/Work/Bride a.mov;/Volumes/Work/Groom b.mov', '.mov;', '.mov'],
+  ['thumbs/Bride.jpg and a/Groom/Wedding.mov were not found', ' and ', '.jpg'],
   ['Not allowed to load local resource: file:///D:/Weddings/Bride%20Groom.png', 'Not allowed to load local resource: ', '.png'],
   // A home outside any account folder, after the account rule: "~/..." with spaces and brackets.
   ['ingest failed: ~/Movies/Wedding 2026/Ceremony/Bride and groom first look 5.30pm (camera B) 3.mov', 'ingest failed: ', '.mov'],
@@ -125,6 +131,12 @@ describe("what is never written: a file's name or its folders", () => {
       '2026-12-08T12:30:00.000Z error ipc project:open failed: the project could not be opened',
       'aspect 16:9 at 12:30:00, the AI helper said: ready',
       'open ~: refused',
+      // Frames with no brackets (an anonymous function), whose path holds a space: the mounted disk image, a checkout in "my claude".
+      '    at /Volumes/3dit 0.1.0-beta.1-arm64/3dit.app/Contents/Resources/app.asar/out/main/index.js:12:5',
+      'Error: boom |     at async ~/my claude/out/main/index.js:3:4 |     at ~/my claude/out/main/index.js:5:6',
+      // The AI helper's own Python frames: its pack's site-packages and its own forge_sidecar.
+      'File "~/AppData/Local/3dit/python/1/Lib/site-packages/faster_whisper/transcribe.py", line 312, in transcribe',
+      'File "~/my claude/sidecar/forge_sidecar/media.py", line 40, in probe',
       '[file].mov and [folder] were written by an earlier pass'
     ]) {
       expect(redactText(line, none), line).toBe(line)
@@ -138,8 +150,28 @@ describe("what is never written: a file's name or its folders", () => {
     }
   })
 
+  it('writes a folder as a folder', () => {
+    expect(redactText('cwd /Volumes/Work/Wedding 2026/', none)).toBe('cwd [folder]')
+  })
+
+  it('keeps the words a filter or an address puts before the name', () => {
+    // Measured on the bundled ffmpeg: -vf "subtitles=filename=<a folder with a space>/Bride caps.ass:fontsdir=<it>/fonts".
+    const measured = "[AVFilterGraph @ 0x14c6040c0] Error initializing filter 'subtitles' with args 'filename=/Volumes/Work/Wedding 2026/Bride caps.ass:fontsdir=/Volumes/Work/Wedding 2026/fonts'"
+    expect(redactText(measured, none)).toContain("with args 'filename=[file].ass:fontsdir=[file]")
+    expect(redactText('subtitles=/Volumes/Work/Bride.ass', none)).toBe('subtitles=[file].ass')
+    expect(redactText('name=Bride.mov', none)).toBe('name=[file].mov')
+  })
+
   it('changes nothing when run again (a line read back for a report goes through it twice)', () => {
-    const all = [...CORPUS.map(([line]) => line), '[forge] could not read Bride.mov and [Bride].mov']
+    const all = [
+      ...CORPUS.map(([line]) => line),
+      '[forge] could not read Bride.mov and [Bride].mov',
+      "[AVFilterGraph @ 0x14c6040c0] Error initializing filter 'subtitles' with args 'filename=/Volumes/Work/Wedding 2026/Bride caps.ass:fontsdir=/Volumes/Work/Wedding 2026/fonts'",
+      'subtitles=/Volumes/Work/Bride.ass',
+      'GET forge-media://local/?p=/Volumes/Work/Bride.mov&x=1',
+      'name=Bride.mov',
+      '/Volumes/Work/Bride a.mov;/Volumes/Work/Groom b.mov'
+    ]
     for (const line of all) {
       const once = redactText(line, none)
       expect(redactText(once, none), line).toBe(once)
@@ -152,6 +184,14 @@ describe("what is never written: a file's name or its folders", () => {
     const out = cleanMessage('x'.repeat(LOG_LINE_MAX - 20) + ' ' + name + ' failed', none)
     expect(out.length).toBeLessThanOrEqual(LOG_LINE_MAX)
     expect(out).not.toMatch(PERSONAL)
+    // A BARE name (no root) is the case the order decides: cut first, "Bride_Gro" has no extension and no rule would take it.
+    const head = '[forge] could not read '
+    const pad = 'x'.repeat(LOG_LINE_MAX - 1 - head.length - ' Bride_Gro'.length)
+    const line = `${head}${pad} Bride_Groom_2026.mov`
+    expect(line.slice(0, LOG_LINE_MAX - 1).endsWith(' Bride_Gro')).toBe(true)
+    const bare = cleanMessage(line, none)
+    expect(bare).not.toMatch(PERSONAL)
+    expect(bare).toContain(`${FILE_WORD}.mov`)
   })
 
   it('still takes a saved key out of a path, and the account folder, before the name', () => {

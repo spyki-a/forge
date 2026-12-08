@@ -143,8 +143,10 @@ describe('the card’s faces', () => {
 describe("the link to the project's issues page (the owner's answer of 2026-12-08)", () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows in every face: before the report arrives, idle, after a failure, after a send, with Copied', () => {
-    for (const over of [{ preview: null }, {}, { error: REPORT_NOT_SENT }, { status: 'sent' as const }, { copied: true }, { preview: null, error: REPORT_NOT_SENT }]) {
+  it('shows in every face but after a send that worked: before the report arrives, idle, after a failure, with Copied', () => {
+    expect(lines(card({ status: 'sent' as const }))).not.toContain(REPORT_ISSUES_LINK)
+    expect(lines(card({ status: 'sent' as const }))).not.toContain(REPORT_ISSUES_PUBLIC)
+    for (const over of [{ preview: null }, {}, { error: REPORT_NOT_SENT }, { copied: true }, { preview: null, error: REPORT_NOT_SENT }]) {
       const markup = card(over)
       const shown = lines(markup)
       expect(shown, JSON.stringify(over)).toContain(REPORT_ISSUES_LINK)
@@ -171,6 +173,9 @@ describe("the link to the project's issues page (the owner's answer of 2026-12-0
     const opens = [...source.matchAll(/window\.open\(([^,)]*)/g)]
     expect(opens).toHaveLength(1)
     expect(opens[0][1].trim()).toBe('REPORT_ISSUES_ADDRESS')
+    // Nor an open reached another way: window['open'], or window.open held in a name and called later.
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect([...code.matchAll(/\bwindow\s*(?:\.|\[)\s*['"`]?open\b/g)]).toHaveLength(1)
     expect([...source.matchAll(/openExternal|href=/g)]).toHaveLength(0)
   })
 })
@@ -199,7 +204,9 @@ describe('the card’s own calls to main', () => {
     expect(sends[0].index!).toBeGreaterThan(sendFn)
     expect(sends[0].index!).toBeLessThan(copyFn)
     expect(source.indexOf('emailRefusal(email)', sendFn)).toBeLessThan(sends[0].index!)
-    // The page hands main its three values, never a log or an address.
-    expect([...source.matchAll(/\.(?:sendReport|copyReport)\(\{ message, email, includeLog \}\)/g)]).toHaveLength(2)
+    // The page hands main its three values, never a log or an address; Copy hands it no email at all (the copied text is for a public page).
+    expect([...source.matchAll(/\.sendReport\(\{ message, email, includeLog \}\)/g)]).toHaveLength(1)
+    expect([...source.matchAll(/\.copyReport\(\{ message, email: '', includeLog \}\)/g)]).toHaveLength(1)
+    expect([...source.matchAll(/\.copyReport\(/g)]).toHaveLength(1)
   })
 })

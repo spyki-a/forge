@@ -198,7 +198,7 @@ const PATH_SEP = '(?:[\\\\/]|%2[Ff]|%5[Cc])'
  * letter with no letter or digit before it, its colon as written, escaped
  * for a filter (`C\:/`, `C\\:/`) or percent-encoded; a share (`\\server`);
  * or a separator at the line's start or after a space, a quote, a bracket,
- * `=`, a backtick or ": ", never a "/" with a space after it ("avc1 / 0x31…"
+ * `=`, a backtick, `;` (a second path joined to a first) or ": ", never a "/" with a space after it ("avc1 / 0x31…"
  * in ffmpeg's stream line is not a path). A lone backslash starts one only
  * when another follows in the same word (a JSON "\u00e9" is not a path).
  */
@@ -207,18 +207,23 @@ const ROOT =
   `|(?<![\\w~])~(?=${PATH_SEP})` +
   `|(?<![A-Za-z0-9])[A-Za-z](?:\\\\{0,2}:|%3[Aa])(?=${PATH_SEP}|~)` +
   `|(?<![\\w\\\\:])\\\\{2,4}(?=[A-Za-z0-9_.$-])` +
-  `|(?<=^|[\\s'"(\\[=\`]|: )(?:\\/|%2[Ff]|%5[Cc])(?=[^\\s\\/])` +
-  `|(?<=^|[\\s'"(\\[=\`]|: )\\\\(?=[^\\s\\\\'"]+\\\\))`
+  `|(?<=^|[\\s'"(\\[=\`;]|: )(?:\\/|%2[Ff]|%5[Cc])(?=[^\\s\\/])` +
+  `|(?<=^|[\\s'"(\\[=\`;]|: )\\\\(?=[^\\s\\\\'"]+\\\\))`
 /** What may follow a file's extension for it to be the end of the name. */
 const NAME_END = `(?=$|[\\s:,;)\\]}'"&#${KEEP}${FILE_MARK}]|\\.(?:$|\\s))`
 /** One character of an unquoted path that has not hit a stop: ": ", " | " (a joined line), " -> ", a kept mark. */
 const PATH_CHAR = `(?:(?!: | \\| | -> )[^\\n${KEEP}${FILE_MARK}])`
-/** Where an unquoted path with no known extension ends. */
+/**
+ * Where an unquoted path with no known extension ends. Its name may hold
+ * spaces, so with none of these after it the path runs to the line's end
+ * and takes the app's own words after it too ("scan /Volumes/W/Ravi and
+ * Sita failed" is written "scan [file]"): the safe direction, said plainly.
+ */
 const PATH_STOP = `(?=: |:$|\\.$|\\.\\s|[;)]|$| \\| | -> | -[a-z]|${KEEP}|${FILE_MARK})`
 
-/** The app's own code: a marker folder, then a code file with its line and column, or the bundled ffmpeg/ffprobe. */
-const CODE_MARKER = '(?:app\\.asar(?:\\.unpacked)?|node_modules|out[\\\\/](?:main|preload|renderer)|src[\\\\/](?:main|renderer|shared|preload))'
-const CODE_FILE = '(?:\\.(?:js|mjs|cjs|ts|tsx|html|map|node)(?::\\d+){0,2}|@ff(?:mpeg|probe)-installer[\\\\/][^\\\\/\\s\'"()]+[\\\\/]ff(?:mpeg|probe)(?:\\.exe)?)'
+/** The app's own code: a marker folder, then a code file with its line and column, or the bundled ffmpeg/ffprobe; the AI helper's Python (its own forge_sidecar and its pack's site-packages) too. */
+const CODE_MARKER = '(?:app\\.asar(?:\\.unpacked)?|node_modules|site-packages|forge_sidecar|out[\\\\/](?:main|preload|renderer)|src[\\\\/](?:main|renderer|shared|preload))'
+const CODE_FILE = '(?:\\.(?:js|mjs|cjs|ts|tsx|html|map|node|py)(?::\\d+){0,2}|@ff(?:mpeg|probe)-installer[\\\\/][^\\\\/\\s\'"()]+[\\\\/]ff(?:mpeg|probe)(?:\\.exe)?)'
 /** A whole code path: anything, a separator (or the start), a marker, a separator, then a code file at its very end. */
 const CODE_PATH = new RegExp(`(?:^|[\\\\/])${CODE_MARKER}[\\\\/][^\\s'"()]*?${CODE_FILE}$`)
 /** A media or project name in the part before the marker: then it is not the app's code, whatever follows. */
@@ -245,6 +250,8 @@ function fileWord(path: string): string {
 }
 
 const QUOTED_CODE = /\(([^()\n]+)\)|(['"])([^'"\n]+)\2/g
+/** A stack frame with no brackets (Node's anonymous "at <path>:1:2", "at async <path>:1:2"), whose path may hold spaces ("/Volumes/3dit 0.1.0-beta.1-arm64/…"). */
+const FRAME_CODE = /(?<=(?:^|\| )\s*at (?:async )?)[^|\n]+?:\d+:\d+(?=\s*$|\s\|)/g
 const BARE_CODE = /(?<=^|[\s'"(\[=`])[^\s'"()[\]\n]+/g
 const QUOTED_PATH = new RegExp(`(['"\`])(${ROOT}[^\\n${KEEP}]*?)\\1(?=$|[\\s:,;)\\]}]|\\.$|\\.\\s| ->)`, 'g')
 const ROOTED_PATH = new RegExp(`${ROOT}(?:${PATH_CHAR}*?\\.${EXT}${NAME_END}|${PATH_CHAR}*?${PATH_STOP})`, 'gi')
@@ -256,7 +263,13 @@ const ROOTED_PATH = new RegExp(`${ROOT}(?:${PATH_CHAR}*?\\.${EXT}${NAME_END}|${P
  * name must be added here.
  */
 const OWN_SENTENCE = new RegExp(`(?<=^|: )(?:[^:\\n${KEEP}${FILE_MARK}\\\\/]|:(?! )){1,200}?\\.(${EXT})(?= could not be (?:read|converted)\\b)`, 'gi')
-const BARE_NAME = new RegExp(`(?<=^|[\\s'"(\\[=\`])[^\\s'"\\\\/:<>|*?${KEEP}${FILE_MARK}]{1,120}\\.${EXT}${NAME_END}`, 'gi')
+/*
+ * A bare name with no space, or a relative path with no root ("thumbs/
+ * Lakshmi.jpg"), ending in a known extension. "=" is no part of it (a
+ * name starts after "=" by the look-behind), so "filename=[file].ass" is
+ * not taken whole by a second pass.
+ */
+const BARE_NAME = new RegExp(`(?<=^|[\\s'"(\\[=\`])[^\\s'"=:<>|*?${KEEP}${FILE_MARK}]{1,120}\\.${EXT}${NAME_END}`, 'gi')
 
 /**
  * Every file name and folder of the person's taken out of a text, for the
@@ -269,8 +282,10 @@ const BARE_NAME = new RegExp(`(?<=^|[\\s'"(\\[=\`])[^\\s'"\\\\/:<>|*?${KEEP}${FI
  *    were: a stack frame in app.asar, out/main, node_modules or (in
  *    development) src/main…, with its line and column, and the bundled
  *    ffmpeg; inside brackets or quotes such a path may hold spaces
- *    ("C:\Program Files\3dit\…"). node:internal/… has no root and is never
- *    touched.
+ *    ("C:\Program Files\3dit\…"), and so may a frame with no brackets
+ *    ("at /Volumes/3dit 0.1.0-beta.1-arm64/…/index.js:12:5"). The AI
+ *    helper's own Python frames are kept the same way. node:internal/… has
+ *    no root and is never touched.
  * 2. A quoted path (Node's `open '<path>'`, Python's `"<path>"`, ffmpeg's
  *    `from '<path>':`, the export's command line): the closing quote is the
  *    same quote followed by the end of a word, so "Bride's" stays inside.
@@ -278,25 +293,31 @@ const BARE_NAME = new RegExp(`(?<=^|[\\s'"(\\[=\`])[^\\s'"\\\\/:<>|*?${KEEP}${FI
  *    " -> ", " -x" (the next flag), a closing full stop or the end. Its name
  *    may hold spaces, brackets and any letters.
  * 4. main's own sentences that start with a bare name (above).
- * 5. A bare name with a known extension and no space.
+ * 5. A bare name with a known extension and no space, or a relative path
+ *    with no space ("thumbs/Lakshmi.jpg").
  * Each becomes "[file].<ext>" (the extension helps find a fault), a folder
  * "[folder]"; a graph script's own name stays. Running it twice changes
  * nothing.
  *
  * What it CANNOT catch, said plainly: a bare name with spaces in a sentence
  * the app does not know ("Bride 5.30pm.jpg" loses only its last word); a
- * bare name whose extension is not in the list; a project's, a clip's or a
- * linked video's TITLE, which is no path (a couple's names in a title
- * stay); a path with no root at all (a relative one); and the bytes already
+ * bare name whose extension is not in the list; a quoted path whose name
+ * holds the same quote followed by a space ('"the "best" day"' keeps
+ * "day"); a project's, a clip's or a linked video's TITLE, which is no
+ * path (a couple's names in a title stay); a path with no root (a relative
+ * one) that holds a space or has no known extension; and the bytes already
  * on disk from an earlier build (Help > Show Logs opens the raw file; a
  * report's lines are cleaned as they are read).
  */
 export function withoutFileNames(text: string): string {
   const kept: string[] = []
   const keep = (code: string): string => `${KEEP}${kept.push(code) - 1}${KEEP}`
-  let out = text.replace(QUOTED_CODE, (whole: string, inParens?: string, _q?: string, inQuotes?: string) =>
-    isCodePath((inParens ?? inQuotes ?? '').replace(/^file:\/\/\/?/, '')) ? (inParens !== undefined ? `(${keep(inParens)})` : keep(whole)) : whole
+  // An earlier pass's "[file]" (a line read back) becomes the pass's own mark, which no rule spans, so "[file].mov;[file].mov" is not taken whole as one bare name.
+  let out = text.split(FILE_WORD).join(FILE_MARK)
+  out = out.replace(QUOTED_CODE, (whole: string, inParens?: string, _q?: string, inQuotes?: string) =>
+    isCodePath(inParens ?? inQuotes ?? '') ? (inParens !== undefined ? `(${keep(inParens)})` : keep(whole)) : whole
   )
+  out = out.replace(FRAME_CODE, (frame: string) => (isCodePath(frame) ? keep(frame) : frame))
   out = out.replace(BARE_CODE, (token: string) => (isCodePath(token) ? keep(token) : token))
   out = out.replace(QUOTED_PATH, (_whole: string, quote: string, path: string) => `${quote}${fileWord(path)}${quote}`)
   out = out.replace(ROOTED_PATH, (path: string) => fileWord(path))

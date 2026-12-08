@@ -20,10 +20,13 @@ Exactly what the person saw on the card before they pressed Send:
 - their email, only if they typed one (at most 200 characters);
 - the app's version and the system ("macOS 15.5, Apple silicon");
 - the app's last log lines, if they left that switch on (at most 200 lines).
-  The app has already taken saved keys, the person's home folder and every
-  file name and folder of theirs out of them (since 2026-12-08 a path reads
-  `[file].mov`); a project's or a clip's title, and a bare file name with
-  spaces in a sentence the app does not know, can still appear.
+  The app has already taken saved keys, the person's home folder and their
+  file names and folders out of them (since 2026-12-08 a path reads
+  `[file].mov`). What can still appear: a project's, a clip's or a linked
+  video's title; a bare file name with spaces in a sentence the app does not
+  know; a bare name whose extension the app does not list; a relative path
+  that holds a space; a quoted path whose name holds the same quote. Lines
+  written before 2026-12-08 are cleaned the same way as the report is made.
 
 Each report is kept for **180 days**, then Cloudflare deletes it on its own.
 Nothing else is kept: not the sender's internet address, not a cookie, not an
