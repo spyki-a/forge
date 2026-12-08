@@ -23,15 +23,16 @@
  * ffmpeg on 2026-12-03 (tests/integration/libassFaces.int.test.ts): 14 of
  * the library's 83 families.
  *
- * True of the app's OWN fonts folder as a development checkout holds it
- * (main/fontsDir.ts, the only folder libass is given, and only its top
- * level): "found" means found THERE. A face from an installed asset pack is
- * outside this table: libass's fonts folder is never the pack's, so libass
- * finds a pack's face only if the system has a face of that name, and the
- * route for it is unchanged (libass). A CI-built installer ships only the
- * Noto faces in that folder, so on a machine whose library comes as a pack
- * the families NOT listed here may export in a fallback face too: an open
- * question for the owner, broader than this table.
+ * True of the app's OWN fonts folder as a development checkout holds it,
+ * and of an installed library pack's: libass is handed one folder, only its
+ * top level (main/libassFonts.ts `libassFontsDir`: the pack's `fonts` folder
+ * once the library pack is installed, the app's otherwise, docs/BETA.md R6),
+ * and a pack's fonts are files of the folder this table was measured on
+ * (pack v1 all 88, the next pack the subset src/shared/assets/packFonts.ts
+ * allows). "Found" means found
+ * THERE. A machine with neither (a CI-built installer with no pack) has only
+ * the two Noto faces in libass's folder, so every family here and not here
+ * burns in a fallback face on libass; its catalogue is empty of them too.
  *
  * Compared without regard to case, as libass compares names.
  */

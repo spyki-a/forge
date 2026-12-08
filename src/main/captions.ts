@@ -6,7 +6,7 @@ import type { Project } from '@shared/timeline'
 import { buildTimelineCaptions } from '@shared/captions/timeline'
 import { smartPlacement } from '@shared/captions/smart'
 import { resolveStyle, type StyleOverrides } from '@shared/captions/style'
-import { fontsDir } from './fontsDir'
+import { libassFontsDir } from './libassFonts'
 
 export interface PreparedCaptions {
   subtitlesPath: string
@@ -100,7 +100,7 @@ export async function prepareCaptions(
 
   return {
     subtitlesPath,
-    fontsDir: fontsDir(),
+    fontsDir: await libassFontsDir(),
     cleanup: () => rm(subtitlesPath, { force: true }).catch(() => undefined)
   }
 }
