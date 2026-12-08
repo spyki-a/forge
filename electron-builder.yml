@@ -189,6 +189,12 @@ mac:
   #
   #   identity '-'          ad-hoc (quoted: a bare - is a YAML list item).
   #                         null, as before, skipped signing altogether.
+  #                         The builder (26.15.3) first looks in the keychain
+  #                         for a certificate whose line merely CONTAINS '-'
+  #                         (codeSign/macCodeSign.js _findIdentity) and goes
+  #                         ad hoc only if none (mac/MacTargetHelper.js); the
+  #                         CI runner has none, and its check wants
+  #                         Signature=adhoc (scripts/check-mac-signature.sh).
   #   hardenedRuntime       on (the builder's default, written out). Ad-hoc
   #                         with the runtime needs disable-library-validation,
   #                         or dyld refuses Electron Framework at launch

@@ -18,8 +18,12 @@ import { afterAll, describe, expect, it } from 'vitest'
  *   right                          passes, the binary says 44.12.1
  *   no hardened runtime            starts fine, so only the flag check catches it
  *   audio-input left out           starts fine, so only the entitlement check catches it
- *   disable-library-validation     dyld refuses Electron Framework ("different Team
- *     present but <false/>           IDs", exit 134): only the start check catches it
+ *   audio-input present, <false/>  starts fine; the entitlement check wants each key TRUE
+ *   one helper re-signed without   the app's own keys are right: only the check of
+ *     audio-input                    each helper's keys catches it
+ *   disable-library-validation     the entitlement check catches it; hidden from that
+ *     present but <false/>           check, dyld refuses Electron Framework ("different
+ *                                    Team IDs", exit 134) and the start check catches it
  *   Electron's own linker-signed   fails verification (no sealed resources)
  *     app, unsigned by us
  *
@@ -88,7 +92,7 @@ describe.skipIf(!isMac)('scripts/check-mac-signature.sh, on signed copies of Ele
     expect(r.out).not.toContain('::error::')
     expect(r.status, r.out).toBe(0)
     expect(r.out).toContain(`started in node mode: exit 0, said: ${electronVersion}`)
-    expect(r.out).toContain('entitlements: all 4 present')
+    expect(r.out).toContain('entitlements: all 4 present and true, on the app and its 4 helpers')
   })
 
   it('fails an app signed without the hardened runtime (which starts, so only the flag check sees it)', () => {
@@ -107,15 +111,49 @@ describe.skipIf(!isMac)('scripts/check-mac-signature.sh, on signed copies of Ele
     expect(r.out).toContain('::error::The Mac app is signed without the entitlement com.apple.security.device.audio-input')
   })
 
-  it('fails an app whose library validation is on, because dyld then refuses Electron Framework and it cannot start', () => {
-    // The key is there (so the entitlement check passes) but false: the start is the only check left.
+  it('fails an app whose microphone entitlement is there but false (which starts, and would record silence)', () => {
+    const app = cloneElectron('audio-false')
+    sign(app, { runtime: true, entitlements: plistWith('audio-false.plist', AUDIO, AUDIO.replace('<true/>', '<false/>')) })
+    const r = check(app)
+    expect(r.status).toBe(1)
+    expect(r.out).toContain('::error::The Mac app is signed without the entitlement com.apple.security.device.audio-input set to true')
+  })
+
+  it('fails an app one of whose helpers lacks the microphone, though the app’s own keys are right', () => {
+    // Chromium's audio service runs in a helper, which electron-builder signs with entitlementsInherit.
+    const app = cloneElectron('helper-no-audio')
+    sign(app, { runtime: true, entitlements: PLIST })
+    const helper = join(app, 'Contents', 'Frameworks', 'Electron Helper.app')
+    execFileSync('codesign', ['--force', '-s', '-', '--options', 'runtime', '--entitlements', plistWith('helper-no-audio.plist', AUDIO, ''), helper], { stdio: 'pipe' })
+    // Seal the outer app again around the changed helper, so the signature itself still verifies.
+    execFileSync('codesign', ['--force', '-s', '-', '--options', 'runtime', '--entitlements', PLIST, app], { stdio: 'pipe' })
+    const r = check(app)
+    expect(r.status, r.out).toBe(1)
+    expect(r.out).not.toContain("::error::The Mac app's signature does not verify")
+    expect(r.out).toContain("::error::The Mac app's helper Electron Helper.app is signed without the entitlement com.apple.security.device.audio-input set to true")
+  })
+
+  it('fails an app whose library validation is on: at the entitlement check, and, hidden from it, at the start', () => {
     const app = cloneElectron('dlv-false')
     sign(app, { runtime: true, entitlements: plistWith('dlv-false.plist', DLV, DLV.replace('<true/>', '<false/>')) })
     const r = check(app)
     expect(r.status).toBe(1)
-    expect(r.out).toContain('entitlements: all 4 present')
-    expect(r.out).toContain('::error::The signed Mac app did not start')
-    expect(r.out).toContain('different Team IDs')
+    expect(r.out).toContain('::error::The Mac app is signed without the entitlement com.apple.security.cs.disable-library-validation set to true')
+    // A stand-in codesign that shows the key as true: then only the start is left to catch it,
+    // and dyld refuses Electron Framework under the hardened runtime.
+    const bin = join(dir, 'fake-bin-dlv')
+    execFileSync('mkdir', ['-p', bin])
+    writeFileSync(
+      join(bin, 'codesign'),
+      '#!/bin/bash\n/usr/bin/codesign "$@" | sed "s#<key>com.apple.security.cs.disable-library-validation</key><false/>#<key>com.apple.security.cs.disable-library-validation</key><true/>#"\nexit ${PIPESTATUS[0]}\n',
+      { mode: 0o755 }
+    )
+    const hidden = spawnSync('bash', [SCRIPT, app, electronVersion], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
+    const out = `${hidden.stdout}${hidden.stderr}`
+    expect(hidden.status).toBe(1)
+    expect(out).toContain('entitlements: all 4 present and true')
+    expect(out).toContain('::error::The signed Mac app did not start')
+    expect(out).toContain('different Team IDs')
   })
 
   it('fails Electron’s own app as it comes, which nobody re-signed', () => {

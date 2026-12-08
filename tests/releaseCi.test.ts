@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -115,6 +115,12 @@ describe('the release job (docs/BETA.md R9)', () => {
     expect(release.permissions).toEqual({ contents: 'write' })
   })
 
+  it('checks out without keeping the write token in .git/config', () => {
+    const checkouts = release.steps.filter((s) => s.uses?.startsWith('actions/checkout@'))
+    expect(checkouts).toHaveLength(1)
+    expect(checkouts[0].with?.['persist-credentials']).toBe(false)
+  })
+
   it('uses only GitHub’s own actions, and gh with the job’s own token', () => {
     for (const step of release.steps) if (step.uses) expect(step.uses, step.uses).toMatch(/^actions\/[a-z-]+@v\d+$/)
     const make = release.steps.find((s) => runOf(s).includes('gh release create'))
@@ -177,6 +183,84 @@ describe('the release job (docs/BETA.md R9)', () => {
   })
 })
 
+describe('no run: line takes a ${{ }} expression straight into the shell', () => {
+  it('passes every value through env, the one old `npm run ${{ matrix.script }}` aside', () => {
+    // A tag name or a title pasted into a script by the runner is a script injection;
+    // through env it is only ever a variable's value.
+    const inline = Object.entries(ci.jobs).flatMap(([job, j]) =>
+      j.steps.filter((s) => runOf(s).includes('${{')).map((s) => `${job}: ${runOf(s).trim()}`)
+    )
+    expect(inline).toEqual(['package: npm run ${{ matrix.script }}'])
+  })
+})
+
+describe('the release job’s make step, run with a stand-in gh', () => {
+  const make = release.steps.find((s) => runOf(s).includes('gh release create'))!
+  const work = mkdtempSync(join(tmpdir(), 'forge-release-make-'))
+  afterAll(() => rmSync(work, { recursive: true, force: true }))
+  mkdirSync(join(work, 'release'))
+  mkdirSync(join(work, 'docs'))
+  mkdirSync(join(work, 'bin'))
+  writeFileSync(join(work, 'release', '3dit-0.1.0-beta.1-mac-arm64.dmg'), 'dmg')
+  writeFileSync(join(work, 'release', '3dit-0.1.0-beta.1-windows-x64.exe'), 'exe')
+  writeFileSync(join(work, 'docs', 'TESTERS.md'), 'guide')
+  writeFileSync(join(work, 'step.sh'), runOf(make))
+  // Logs each call; `release view` answers as FAKE_VIEW says, with gh's own words on a missing release.
+  writeFileSync(
+    join(work, 'bin', 'gh'),
+    [
+      '#!/bin/bash',
+      'echo "$*" >> "$GH_LOG"',
+      'if [ "$1 $2" = "release view" ]; then',
+      '  case "$FAKE_VIEW" in',
+      '    notfound) echo "release not found" >&2; exit 1 ;;',
+      '    error) echo "HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/releases/tags/v0.1.0-beta.1)" >&2; exit 1 ;;',
+      '    draft) echo true ;;',
+      '    published) echo false ;;',
+      '  esac',
+      'fi',
+      'exit 0',
+      ''
+    ].join('\n'),
+    { mode: 0o755 }
+  )
+  const runStep = (view: string) => {
+    const log = join(work, `gh-${view}.log`)
+    const r = spawnSync('bash', ['-e', join(work, 'step.sh')], {
+      cwd: work,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${join(work, 'bin')}:${process.env.PATH}`, RUNNER_TEMP: work, GH_LOG: log, FAKE_VIEW: view, TAG: 'v0.1.0-beta.1', TITLE: '3dit 0.1.0-beta.1' }
+    })
+    const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
+    return { status: r.status, out: `${r.stdout}${r.stderr}`, calls }
+  }
+
+  // GitHub runs `shell: bash` as `bash -e {0}`; the stand-in gh needs a POSIX PATH.
+  it.skipIf(process.platform === 'win32')('makes the draft only when gh says the release is not found', () => {
+    const r = runStep('notfound')
+    expect(r.status, r.out).toBe(0)
+    expect(r.calls.filter((c) => c.startsWith('release create'))).toHaveLength(1)
+    expect(r.calls.find((c) => c.startsWith('release create'))).toContain('--draft')
+  })
+
+  it.skipIf(process.platform === 'win32')('stops, making and changing nothing, when gh cannot look (a 5xx, a rate limit)', () => {
+    const r = runStep('error')
+    expect(r.status).toBe(1)
+    expect(r.out).toContain('::error::Could not read whether v0.1.0-beta.1 already has a release (HTTP 502')
+    expect(r.calls).toEqual(['release view v0.1.0-beta.1 --json isDraft --jq .isDraft'])
+  })
+
+  it.skipIf(process.platform === 'win32')('refreshes its own draft, and refuses a published release', () => {
+    const draft = runStep('draft')
+    expect(draft.status, draft.out).toBe(0)
+    expect(draft.calls.map((c) => c.split(' ').slice(0, 2).join(' '))).toEqual(['release view', 'release upload', 'release edit'])
+    const published = runStep('published')
+    expect(published.status).toBe(1)
+    expect(published.out).toContain('::error::The release v0.1.0-beta.1 is already published.')
+    expect(published.calls).toHaveLength(1)
+  })
+})
+
 describe('the package job’s two new checks', () => {
   it('checks the tag before npm ci, on a tag only', () => {
     const check = indexWhere(pack.steps, (s) => runOf(s).trim() === 'node scripts/release-tag.mjs')
@@ -184,7 +268,8 @@ describe('the package job’s two new checks', () => {
     expect(check).toBeGreaterThan(-1)
     expect(install).toBeGreaterThan(-1)
     expect(check).toBeLessThan(install)
-    expect(pack.steps[check].if).toBe("startsWith(github.ref, 'refs/tags/')")
+    // A PUSHED tag: a manual run started on any tag makes no release and packs as it did before.
+    expect(pack.steps[check].if).toBe("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')")
   })
 
   it('checks the Mac app’s signature after packing and before the upload, on the Mac only', () => {

@@ -12,7 +12,8 @@
 #   1. the signature verifies, deeply and strictly;
 #   2. it is ad-hoc (`Signature=adhoc`), what `identity: '-'` makes;
 #   3. the hardened runtime is on (`runtime` among codesign's flags);
-#   4. the app holds each of build/entitlements.mac.plist's four keys;
+#   4. the app and each helper app inside it hold each of
+#      build/entitlements.mac.plist's four keys, set to true;
 #   5. the signed binary starts, in node mode, and says its Electron version.
 #      This is the part that proves the entitlements are ENOUGH: without
 #      disable-library-validation dyld refuses Electron Framework under the
@@ -55,12 +56,31 @@ echo "$INFO"
 echo "$INFO" | grep -q '^Signature=adhoc$' || fail "The Mac app is not ad-hoc signed (no 'Signature=adhoc'); electron-builder.yml's mac.identity should be '-'."
 echo "$INFO" | grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime[^)]*\)' || fail "The Mac app is signed without the hardened runtime (no 'runtime' flag)."
 
-# 4. The entitlements, each by name.
-ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)" || fail "codesign could not read the Mac app's entitlements."
-for key in "${REQUIRED_ENTITLEMENTS[@]}"; do
-  echo "$ENTITLEMENTS" | grep -q "<key>$key</key>" || fail "The Mac app is signed without the entitlement $key (build/entitlements.mac.plist)."
+# 4. The entitlements, each by name AND set to true, on the app and on each
+#    helper inside it. electron-builder gives the helpers `entitlementsInherit`
+#    (app-builder-lib/out/mac/MacTargetHelper.js getOptionsForFile), and it is
+#    they that load Electron Framework and capture audio (Chromium's audio
+#    service runs in a helper), so the app's own keys alone prove too little.
+#    codesign prints the plist on one line (measured); the whitespace between
+#    tags is taken out all the same, so a key followed by <true/> is matched
+#    however it is laid out, and a key set to <false/> is not.
+check_entitlements() {
+  local code="$1" what="$2" raw ents key
+  raw="$(codesign -d --entitlements - --xml "$code" 2>/dev/null)" || fail "codesign could not read the entitlements of $what."
+  ents="$(printf '%s' "$raw" | tr -d '\n\r' | sed -E 's/>[[:space:]]+</></g')"
+  for key in "${REQUIRED_ENTITLEMENTS[@]}"; do
+    echo "$ents" | grep -qF "<key>$key</key><true/>" || fail "$what is signed without the entitlement $key set to true (build/entitlements.mac.plist)."
+  done
+}
+check_entitlements "$APP" "The Mac app"
+HELPERS=0
+for helper in "$APP"/Contents/Frameworks/*.app; do
+  [ -d "$helper" ] || continue
+  check_entitlements "$helper" "The Mac app's helper $(basename "$helper")"
+  HELPERS=$((HELPERS + 1))
 done
-echo "entitlements: all ${#REQUIRED_ENTITLEMENTS[@]} present"
+[ "$HELPERS" -gt 0 ] || fail "The Mac app holds no helper apps in Contents/Frameworks."
+echo "entitlements: all ${#REQUIRED_ENTITLEMENTS[@]} present and true, on the app and its $HELPERS helpers"
 
 # 5. It starts. CFBundleExecutable names the binary, so a rename cannot break this.
 EXE="$(plutil -extract CFBundleExecutable raw -o - "$APP/Contents/Info.plist" 2>/dev/null)" || fail "The Mac app's Info.plist has no CFBundleExecutable."
