@@ -389,6 +389,8 @@ import { KEYED_PROPERTIES, MASK_PROPERTIES } from '@shared/render/keyframes'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
+import { SETUP_SETTING, SETUP_VERSION, setupSeen } from '@shared/setup'
+import type { SubjectModelProgress } from '@shared/subjectModel'
 import { caughtError, plainError, unwrapError, SOMETHING_WENT_WRONG } from '@shared/errorText'
 import { UPDATE_NOT_CHECKED, readUpdateFound, type UpdateFound, type UpdateState } from '@shared/update'
 import { helperJobFrom, transcribeGate, type HelperActionKind, type HelperJob } from '@shared/sidecar/row'
@@ -1326,6 +1328,17 @@ interface EditorState {
   /** Open Settings at a section: the pointers' press, as the Director's gear opens the same card. */
   openSettingsAt: (focus: 'helper') => void
   setSettingsFocus: (focus: 'helper' | null) => void
+  /**
+   * The first-run setup card (components/SetupScreen.tsx, shared/setup.ts):
+   * open at a window's start when the settings file has not seen it, and
+   * from Help > Set Up… or Settings' foot line. Opening it closes Settings.
+   */
+  setupOpen: boolean
+  setSetupOpen: (open: boolean) => void
+  /** Asked once by App at the start: opens the card when the window's settings have not seen it. A failed read keeps it shut. */
+  checkSetup: () => Promise<void>
+  /** Every way the card closes (Later, its X, Escape): shut, and seen written. Cancels nothing. */
+  closeSetup: () => void
 
   /**
    * An autosave holding work its saved file does not, offered once at launch
@@ -1637,6 +1650,19 @@ interface EditorState {
   getSpeechModel: (name?: SpeechModelName) => Promise<void>
   /** The press's X while it fetches: main cancels the fetch, and the press ends without a notice. */
   cancelSpeechModel: () => void
+  /**
+   * The subject finder (shared/subjectModel.ts): its status as main last
+   * answered it, null until asked; the setup card's fifth row.
+   */
+  subjectModel: ModelStatus | null
+  /** Its one fetch in flight, null otherwise. */
+  subjectFetch: SubjectModelProgress | null
+  /** Ask whether it is on disk. Never downloads. */
+  refreshSubjectModel: () => Promise<void>
+  /** The sized press: fetch it, its progress in `subjectFetch`. */
+  getSubjectModel: () => Promise<void>
+  /** The press's X while it fetches. */
+  cancelSubjectModel: () => void
 
   past: Project[]
   future: Project[]
@@ -2542,6 +2568,23 @@ export const useEditor = create<EditorState>((set, get) => ({
   settingsFocus: null,
   openSettingsAt: (settingsFocus) => set({ settingsOpen: true, settingsFocus }),
   setSettingsFocus: (settingsFocus) => set({ settingsFocus }),
+  setupOpen: false,
+  setSetupOpen: (setupOpen) => set(setupOpen ? { setupOpen, settingsOpen: false } : { setupOpen }),
+  checkSetup: async () => {
+    let settings: unknown
+    try {
+      settings = await window.forge.getSettings()
+    } catch {
+      // Unread: the card stays shut rather than opening on every start.
+      return
+    }
+    if (!setupSeen(settings)) get().setSetupOpen(true)
+  },
+  closeSetup: () => {
+    set({ setupOpen: false })
+    // Seen, whichever way it closed. Nothing else: a download pressed on the card keeps going.
+    void window.forge.setSetting(SETUP_SETTING, SETUP_VERSION).catch(() => undefined)
+  },
 
   recoveryOffer: null,
   setRecoveryOffer: (recoveryOffer) => set({ recoveryOffer }),
@@ -3387,7 +3430,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // `models` exactly as the box was left: off unless it was ticked.
       await window.forge.removeHelper({ models: asked.models === true })
       // The models folder went with it: Transcribe asks again.
-      if (asked.models === true) set({ speechModel: null, speechModels: {} })
+      if (asked.models === true) set({ speechModel: null, speechModels: {}, subjectModel: null })
     } catch (err) {
       error = caughtError(err, 'helper remove')
     }
@@ -3468,6 +3511,37 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   cancelSpeechModel: () => {
     if (get().speechFetch) void window.forge.cancelSpeechModel().catch(() => undefined)
+  },
+
+  subjectModel: null,
+  subjectFetch: null,
+  refreshSubjectModel: async () => {
+    try {
+      set({ subjectModel: await window.forge.subjectModel({}) })
+    } catch {
+      // Unknown stays unknown: no press without main's size.
+    }
+  },
+  getSubjectModel: async () => {
+    // One fetch at a time; main shares a second press with the first anyway.
+    if (get().subjectFetch) return
+    set({ subjectFetch: { progress: 0 } })
+    const stop = window.forge.onSubjectModelProgress((update) => set({ subjectFetch: update }))
+    try {
+      // `download: true` only here: the press that showed the size.
+      const status = await window.forge.subjectModel({ download: true })
+      set({ subjectModel: status })
+      if (!status.present) get().notify('The subject finder could not be downloaded')
+    } catch (err) {
+      // Its own X: nothing to tell (matched on main's words, shown only through caughtError).
+      if (!/cancel/i.test(unwrapError(err))) get().notify(caughtError(err, 'subject finder'))
+    } finally {
+      stop()
+      set({ subjectFetch: null })
+    }
+  },
+  cancelSubjectModel: () => {
+    if (get().subjectFetch) void window.forge.cancelSubjectModel().catch(() => undefined)
   },
 
   past: [],

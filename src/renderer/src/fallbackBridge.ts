@@ -1,5 +1,6 @@
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { APP_NAME } from '@shared/appName'
+import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
 
 /** What every press says when the preload did not load, and what the window shows for the AI helper then. */
 export const BRIDGE_DID_NOT_LOAD = `The app bridge did not load — restart ${APP_NAME}`
@@ -46,7 +47,8 @@ export function installFallbackBridge(): void {
      * first render, so a throw here takes the window down with a stack trace
      * instead of the message explaining that the bridge did not load.
      */
-    getSettings: async () => ({}),
+    // Seen: the first-run setup card stays shut, since every press on it would throw BRIDGE_DID_NOT_LOAD.
+    getSettings: async () => ({ [SETUP_SETTING]: SETUP_VERSION }),
     setSetting: async () => ({}),
     autosaveProject: async () => null,
     recoveries: async () => [],
@@ -78,6 +80,9 @@ export function installFallbackBridge(): void {
     checkHelperAgain: unavailable,
     helperModelsBytes: async () => null,
     speechModel: unavailable,
+    subjectModel: unavailable,
+    cancelSubjectModel: async () => undefined,
+    onSubjectModelProgress: () => () => undefined,
     cancelSpeechModel: async () => undefined,
     // A look's file: only from a button, by which time the warning is on screen; the store says the reason.
     exportLook: unavailable,

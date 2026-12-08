@@ -83,6 +83,36 @@ describe('the harness bridge', () => {
   })
 })
 
+describe('the harness page and the first-run setup card', () => {
+  it('starts with the card SEEN, so it never opens over the census and overlap states; a helper reset keeps it', async () => {
+    const { setupSeen } = await import('@shared/setup')
+    const getSettings = bridge.getSettings as () => Promise<Record<string, unknown>>
+    expect(setupSeen(await getSettings())).toBe(true)
+    const { harnessHelper } = await import('../../src/renderer/src/harness/bridge')
+    harnessHelper.reset()
+    expect(setupSeen(await getSettings())).toBe(true)
+  })
+
+  it('stubs the subject finder as main answers it: refused with no helper, a status ask never fetches, the press fetches once', async () => {
+    const { harnessHelper, harnessSubject } = await import('../../src/renderer/src/harness/bridge')
+    const subjectModel = bridge.subjectModel as (r?: { download?: boolean }) => Promise<{ present: boolean; bytes: number }>
+    harnessHelper.reset()
+    await expect(subjectModel({})).rejects.toThrow()
+    harnessHelper.stepMs = 0
+    harnessHelper.set('ready')
+    expect(await subjectModel({})).toMatchObject({ present: false, bytes: 114_538_221 })
+    expect(harnessSubject.onDisk).toBe(false)
+    const seen: unknown[] = []
+    const stop = (bridge.onSubjectModelProgress as (cb: (u: unknown) => void) => () => void)((u) => seen.push(u))
+    expect(await subjectModel({ download: true })).toMatchObject({ present: true })
+    stop()
+    expect(seen.length).toBeGreaterThan(0)
+    expect(harnessSubject.asked).toEqual([{ download: false }, { download: false }, { download: true }])
+    harnessHelper.reset()
+    expect(harnessSubject.onDisk).toBe(false)
+  })
+})
+
 describe("the preload's reframe methods", () => {
   const request: ReframeAnalyseRequest = {
     assetId: 'a1',

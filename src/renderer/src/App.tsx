@@ -30,6 +30,7 @@ import { NewProject } from './components/NewProject'
 import { CurveTray, useTrayPanel } from './components/CurveTray'
 import { Foldout, useFoldoutPanel } from './components/Foldout'
 import { SettingsPanel, dotClass, useHelperRow } from './components/SettingsPanel'
+import { SetupScreen } from './components/SetupScreen'
 import { OutputStrip } from './components/OutputStrip'
 import { ExportStrip } from './components/ExportStrip'
 import { isTextEntry } from '@shared/textEntry'
@@ -238,9 +239,9 @@ export default function App(): ReactNode {
   /**
    * The New Project screen.
    *
-   * Opened by File > New, and once at first launch on a project that has
-   * nothing in it — which is exactly the moment the aspect decision is free.
-   * Asking later, over work, would be asking someone to throw it away.
+   * Opened by File > New, which is the moment the aspect decision is free.
+   * Asking later, over work, would be asking someone to throw it away. (It
+   * does not open at first launch: the first-run setup card does.)
    */
   const [newOpen, setNewOpen] = useState(false)
   /** An autosave holding work the saved file does not, offered once at launch (in the store: `recoveryOffer`). */
@@ -283,6 +284,11 @@ export default function App(): ReactNode {
   useEffect(() => {
     void window.forge.listJobs().then(setJobs).catch(() => undefined)
   }, [setJobs])
+
+  // The first-run setup card: opened once, when this window's settings have not seen it (shared/setup.ts).
+  useEffect(() => {
+    void useEditor.getState().checkSetup()
+  }, [])
 
   // Saved export settings, read once at startup.
   useEffect(() => {
@@ -442,6 +448,8 @@ export default function App(): ReactNode {
         case 'zoomFit': window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Z', shiftKey: true })); break
         case 'shortcuts': setShortcutsOpen(true); break
         case 'report': setReportOpen(true); break
+        // Help > Set Up…: the first-run setup card again (SetupScreen.tsx); it closes Settings.
+        case 'setup': s.setSetupOpen(true); break
         // The close guard waits for `recording` to clear in the state report.
         case 'stopRecording': void stopVoiceOver(); break
         default: break
@@ -626,6 +634,9 @@ export default function App(): ReactNode {
 
       {/* Under the header's gear; draws nothing while closed (store `settingsOpen`). */}
       <SettingsPanel />
+
+      {/* The first-run setup card (shared/setup.ts); draws nothing while closed (store `setupOpen`). */}
+      <SetupScreen />
 
       {/*
         The way out of full screen, where anyone looks for it. On Windows full

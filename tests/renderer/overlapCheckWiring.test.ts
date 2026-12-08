@@ -40,7 +40,7 @@ describe('where the overlap check runs', () => {
 
 describe('what it stands up', () => {
   it('uses only the census’s recipes and homes, and no overlay', () => {
-    const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report']
+    const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup']
     for (const s of OVERLAP_STATES) {
       expect(CENSUS_STATES, s.state).toContain(s.needs)
       for (const home of s.homes) {
@@ -129,6 +129,14 @@ describe('what it stands up', () => {
       expect(OVERLAP_STATES.find((s) => s.needs === needs)?.card, needs).toBe('[data-settings-card]')
     }
     expect(read('src', 'renderer', 'src', 'components', 'SettingsPanel.tsx')).toContain('data-settings-card=""')
+    // The first-run setup card, read on its own (OverlapState.card): first open, the helper ready, a machine it is not
+    // built for, each download running, and its tallest face.
+    for (const needs of ['setup-first-open', 'setup-helper-ready', 'setup-helper-unsupported', 'setup-pack-installing', 'setup-subject-fetching', 'setup-tallest']) {
+      const state = OVERLAP_STATES.find((s) => s.needs === needs)
+      expect(state?.card, needs).toBe('[data-setup-card]')
+      expect(state?.homes, needs).toEqual([])
+    }
+    expect([...read('src', 'renderer', 'src', 'components', 'SetupScreen.tsx').matchAll(/data-setup-card=""/g)]).toHaveLength(1)
     for (const bar of ['data-update-bar=""', 'data-recovery-bar']) {
       expect(read('src', 'renderer', 'src', 'components', bar.startsWith('data-update') ? 'UpdateBar.tsx' : '../App.tsx'), bar).toContain(bar)
     }

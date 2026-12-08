@@ -70,6 +70,8 @@ import {
   type ReframeFailureReason
 } from '@shared/reframe/job'
 import { harnessSubjectTrack } from './reframeStub'
+import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
+import { SUBJECT_MODEL_LABEL, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 
 /**
  * A working stand-in for the Electron bridge, so the UI runs in a browser.
@@ -90,8 +92,14 @@ const unsupported = (what: string) => async (): Promise<never> => {
   throw new Error(`${what} needs the real app — the harness has no ${what.toLowerCase()}`)
 }
 
-/** Settings for this page's lifetime; the harness has no disk to keep them on. */
-const harnessSettings: Record<string, unknown> = {}
+/**
+ * Settings for this page's lifetime; the harness has no disk to keep them on.
+ * The first-run setup card is SEEN from the start (shared/setup.ts): without
+ * it the card opens over the page at load, and every census row and overlap
+ * state would read under its scrim. A check that wants the card opens it
+ * through the store (census.ts `setupCard`); nothing here ever deletes it.
+ */
+const harnessSettings: Record<string, unknown> = { [SETUP_SETTING]: SETUP_VERSION }
 
 /**
  * The look file (docs/CLIPS.md §10, shared/look.ts), held in memory: there
@@ -695,6 +703,7 @@ export const harnessHelper = {
     delete harnessSettings[SPEECH_MODEL_SETTING]
     harnessHelper.presses = []
     harnessHelper.stepMs = HELPER_STEP_MS
+    harnessSubject.reset()
     broadcastJobs()
     harnessHelper.set('harness')
   }
@@ -964,6 +973,64 @@ async function harnessSpeechModel(payload?: unknown): Promise<SpeechModelStatus>
 /** What `asr.model` answers for one model in the stub: its pinned bytes from the shared table, on disk or not. */
 function harnessSpeechStatus(model: SpeechModelName): SpeechModelStatus {
   return { present: harnessHelper.speechOnDisk[model], bytes: speechModelPin(model).bytes, label: SPEECH_MODEL_LABEL, host: SPEECH_MODEL_HOST, model }
+}
+
+/* ------------------------------------------------------ the subject finder */
+
+/**
+ * The subject finder's status and its fetch (main's `depth:subjectModel`,
+ * shared/subjectModel.ts), stubbed as the speech model's: refused with the
+ * status's reason while no helper is ready, as `getSidecar()` refuses; the
+ * fetch only on `download: true`, two presses sharing one, its progress on
+ * `onSubjectModelProgress`, held at half way while `hold`, ended by its X
+ * with "Cancelled". What a check reads and sets: `window.__forgeSubjectStub`.
+ */
+export const harnessSubject = {
+  onDisk: false,
+  hold: false,
+  /** Every request, in order: `{ download }`. */
+  asked: [] as { download: boolean }[],
+  reset(): void {
+    harnessSubject.onDisk = false
+    harnessSubject.hold = false
+    harnessSubject.asked = []
+    if (subjectFetch.done) subjectFetch.cancelled = true
+  }
+}
+const subjectListeners = new Set<(update: SubjectModelProgress) => void>()
+const subjectFetch = { cancelled: false, done: null as Promise<ModelStatus> | null }
+const SUBJECT_MODEL_BYTES = 114_538_221
+
+function harnessSubjectStatus(): ModelStatus {
+  return { present: harnessSubject.onDisk, bytes: SUBJECT_MODEL_BYTES, label: SUBJECT_MODEL_LABEL, host: 'huggingface.co' }
+}
+
+async function harnessSubjectModel(payload?: unknown): Promise<ModelStatus> {
+  const { download } = subjectModelRequest(payload)
+  harnessSubject.asked.push({ download })
+  const status = harnessHelper.status
+  if (status.state !== 'ready') throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+  if (!download || harnessSubject.onDisk) return harnessSubjectStatus()
+  if (!subjectFetch.done) {
+    subjectFetch.cancelled = false
+    subjectFetch.done = (async (): Promise<ModelStatus> => {
+      try {
+        for (let step = 0; step <= 8; step++) {
+          await wait(harnessHelper.stepMs)
+          if (subjectFetch.cancelled) throw new Error('Cancelled')
+          for (const listener of subjectListeners) listener({ progress: step / 8, message: `fetching ${SUBJECT_MODEL_LABEL}` })
+          while (step === 4 && harnessSubject.hold && !subjectFetch.cancelled) await wait(harnessHelper.stepMs)
+          if (subjectFetch.cancelled) throw new Error('Cancelled')
+        }
+      } finally {
+        subjectFetch.cancelled = false
+        subjectFetch.done = null
+      }
+      harnessSubject.onDisk = true
+      return harnessSubjectStatus()
+    })()
+  }
+  return subjectFetch.done
 }
 
 const packCancels = new Set<string>()
@@ -1839,6 +1906,15 @@ export function installHarnessBridge(): void {
       speechListeners.add(cb)
       return () => speechListeners.delete(cb)
     },
+    // The subject finder, stubbed (see `harnessSubject`).
+    subjectModel: (request?: unknown) => harnessSubjectModel(request ?? {}),
+    cancelSubjectModel: async () => {
+      if (subjectFetch.done) subjectFetch.cancelled = true
+    },
+    onSubjectModelProgress: (cb: (update: SubjectModelProgress) => void) => {
+      subjectListeners.add(cb)
+      return () => subjectListeners.delete(cb)
+    },
     onTranscribeProgress: (cb: (update: { assetId: string; progress: number | null; message?: string }) => void) => {
       transcribeListeners.add(cb)
       return () => transcribeListeners.delete(cb)
@@ -1981,6 +2057,7 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { forgeReframe: typeof harnessReframe }).forgeReframe = harnessReframe
   // The AI helper stub's switches and its record (`harnessHelper`): set(state), reset(), presses.
   ;(window as unknown as { __forgeHelperStub: typeof harnessHelper }).__forgeHelperStub = harnessHelper
+  ;(window as unknown as { __forgeSubjectStub: typeof harnessSubject }).__forgeSubjectStub = harnessSubject
   // The look file in memory (`harnessLookFile`): put(text) a file to import, read the last export's text and name.
   ;(window as unknown as { __forgeLookFile: typeof harnessLookFile }).__forgeLookFile = harnessLookFile
   // The report card's stub (`harnessReport`): its preview, Send's failure switch, what was sent and copied.

@@ -40,7 +40,8 @@ import { probeMany } from './ffmpeg/probe'
 import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus } from './sidecar/service'
 import { createHelperPackJobs, unbuiltWorkers, type HelperPackJobs, type HelperPackWorkers } from './sidecar/install'
 import { HELPER_CHANNELS, helperInstallRequest, helperRemoveRequest } from '@shared/sidecar/install'
-import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
+import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
+import { SUBJECT_MODEL_CHANNELS, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import {
   SPEECH_MODEL_BUSY,
   SPEECH_MODEL_CHANNELS,
@@ -1257,6 +1258,47 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
   ipcMain.handle(SPEECH_MODEL_CHANNELS.cancel, () => {
     speechCancel?.abort()
+  })
+
+  /*
+   * The subject finder's own press (shared/subjectModel.ts, the first-run
+   * setup card's fifth row), shaped exactly as the speech model's above: its
+   * status for the button's label, or its fetch on `download: true` exactly,
+   * which only the press that showed the size sends. The page chooses nothing
+   * else (subjectModelRequest refuses any other key). One fetch at a time: two
+   * presses share it. About 115 MB, so no timeout of main's on the fetch, as
+   * the speech model's: huggingface_hub's own read timeout ends a stalled one.
+   * The press's X (`SUBJECT_MODEL_CHANNELS.cancel`) aborts it: the client sends
+   * the helper a cancel, which media.download honours at its next chunk.
+   * With no helper to ask, getSidecar's sentence is the rejection.
+   */
+  let subjectFetch: Promise<ModelStatus> | null = null
+  let subjectCancel: AbortController | null = null
+  ipcMain.handle(SUBJECT_MODEL_CHANNELS.model, async (_e, payload: unknown) => {
+    const request = subjectModelRequest(payload)
+    const helper = getSidecar()
+    if (!request.download) return helper.request<ModelStatus>(SIDECAR_METHODS.salientModel, {}, { timeoutMs: 30_000 })
+    if (!subjectFetch) {
+      const controller = new AbortController()
+      subjectCancel = controller
+      const done = helper
+        .request<ModelStatus>(SIDECAR_METHODS.salientModel, { download: true }, {
+          signal: controller.signal,
+          onProgress: (progress, message) => {
+            const update: SubjectModelProgress = { progress, ...(message !== undefined ? { message } : {}) }
+            getWindow()?.webContents.send(SUBJECT_MODEL_CHANNELS.progress, update)
+          }
+        })
+        .finally(() => {
+          if (subjectFetch === done) subjectFetch = null
+          if (subjectCancel === controller) subjectCancel = null
+        })
+      subjectFetch = done
+    }
+    return subjectFetch
+  })
+  ipcMain.handle(SUBJECT_MODEL_CHANNELS.cancel, () => {
+    subjectCancel?.abort()
   })
 
   /*

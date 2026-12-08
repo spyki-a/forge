@@ -262,7 +262,17 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'update-bar', needs: 'update-offered', homes: [], bars: ['update'] },
   { state: 'update-and-recovery-bars', needs: 'update-and-recovery-offered', homes: [], bars: ['recovery', 'update'] },
   { state: 'settings-updates-newer', needs: 'settings-updates-newer', homes: [], card: '[data-settings-card]' },
-  { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' }
+  { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' },
+  // The first-run setup card (SetupScreen.tsx), read on its own as the Report card is: as it first opens with nothing
+  // installed, the helper ready (three speech lines, the network sentence, the subject finder's press), a machine the
+  // helper is not built for, the library downloading (its bar), the subject finder downloading (its words and X), and
+  // its tallest face (every long line at once), where the body must scroll and the header and foot stay in view.
+  { state: 'setup-card', needs: 'setup-first-open', homes: [], card: '[data-setup-card]' },
+  { state: 'setup-card-ready', needs: 'setup-helper-ready', homes: [], card: '[data-setup-card]' },
+  { state: 'setup-card-unsupported', needs: 'setup-helper-unsupported', homes: [], card: '[data-setup-card]' },
+  { state: 'setup-card-pack-installing', needs: 'setup-pack-installing', homes: [], card: '[data-setup-card]' },
+  { state: 'setup-card-subject-fetching', needs: 'setup-subject-fetching', homes: [], card: '[data-setup-card]' },
+  { state: 'setup-card-tallest', needs: 'setup-tallest', homes: [], card: '[data-setup-card]' }
 ]
 
 /**

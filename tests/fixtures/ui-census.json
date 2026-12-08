@@ -13004,5 +13004,296 @@
     "file": "src/shared/update.ts",
     "line": 66,
     "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Set up",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 51,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "part": true,
+    "note": "The card's title, \"Set up 3dit\": SETUP_TITLE writes it as `Set up ${APP_NAME}`, so \"Set up\" is its one static piece."
+  },
+  {
+    "label": "Close the setup list",
+    "match": "aria-label",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 53,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The card's X: its name for a screen reader (and its tooltip). Closing writes \"seen\" and cancels nothing."
+  },
+  {
+    "label": "All of this is optional. Nothing downloads until you press it, and all of it is in Settings too.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 55,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+  },
+  {
+    "label": "Speech model",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 57,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The speech row's own heading (the owner's \"whisper\"): the speech section is drawn without its legend here, so one carrier."
+  },
+  {
+    "label": "For Transcribe, captions and Best clips.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 59,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+  },
+  {
+    "label": "Comes after the AI helper.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 61,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "count": 2,
+    "note": "Count 2: the speech model's and the subject finder's rows, before the AI helper is installed."
+  },
+  {
+    "label": "Subject finder",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 65,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The fifth row (the owner's \"beirfnt\": BiRefNet, the background-removal model)."
+  },
+  {
+    "label": "Cuts the subject out of a photo for depth moves.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 67,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+  },
+  {
+    "label": "Graphics, titles and effects are built in: nothing to download.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 71,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The owner listed graphics: said once, with no row and no press."
+  },
+  {
+    "label": "Downloads keep going after you close this.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 73,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+  },
+  {
+    "label": "Later",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/setup.ts",
+    "line": 75,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The foot's one press: closes the card for good (reopened from Help > Set Up… or Settings)."
+  },
+  {
+    "label": "AI helper (Python)",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 260,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the card draws Settings' own AI helper section (HelperStatusSection), so dropping the reuse fails here."
+  },
+  {
+    "label": "Not installed",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/sidecar/row.ts",
+    "line": 96,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the helper section's word with nothing installed, its Install press beside it."
+  },
+  {
+    "label": "Asset library",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/assets/pack.ts",
+    "line": 69,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the library pack's own row (PackList.tsx PackRow), its name from the listing."
+  },
+  {
+    "label": "Get ·",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/shared/assets/pack.ts",
+    "line": 367,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "part": true,
+    "note": "The library pack's press, \"Get · 57 MB\" (packButton), the size from the listing."
+  },
+  {
+    "label": "Model servers",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 691,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the card draws Settings' own model servers section (ModelServersSection), the key's one field with it."
+  },
+  {
+    "label": "Auto",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 708,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the model servers' first choice."
+  },
+  {
+    "label": "Get the subject finder",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-helper-ready",
+    "file": "src/shared/subjectModel.ts",
+    "line": 45,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "part": true,
+    "note": "The subject finder's own sized press, \"Get the subject finder · 109 MB\" (subjectModelLabel, from main's bytes): a fetch only on this press."
+  },
+  {
+    "label": "used by Transcribe",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-helper-ready",
+    "file": "src/shared/sidecar/row.ts",
+    "line": 430,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the speech model's lines (SpeechModelSection), Small chosen."
+  },
+  {
+    "label": "Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-helper-ready",
+    "file": "src/shared/sidecar/row.ts",
+    "line": 119,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Said under a ready helper wherever a model press is: on the card too."
+  },
+  {
+    "label": "Not available on this computer",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-helper-unsupported",
+    "file": "src/shared/sidecar/row.ts",
+    "line": 99,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The helper section's word on a machine it is not built for, its reason after it, no press."
+  },
+  {
+    "label": "Not available on this computer.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-helper-unsupported",
+    "file": "src/shared/setup.ts",
+    "line": 63,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "count": 2,
+    "note": "Count 2: the speech model's and the subject finder's rows on that machine."
+  },
+  {
+    "label": "Stop getting the speech model",
+    "match": "title",
+    "home": "setup",
+    "needs": "setup-speech-fetching",
+    "file": "src/shared/asr/speechModel.ts",
+    "line": 156,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: a speech model fetch's X, on the card as in Settings."
+  },
+  {
+    "label": "Getting the subject finder…",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-subject-fetching",
+    "file": "src/shared/subjectModel.ts",
+    "line": 47,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "part": true,
+    "note": "\"Getting the subject finder… 42%\" (subjectFetchText)."
+  },
+  {
+    "label": "Stop getting the subject finder",
+    "match": "title",
+    "home": "setup",
+    "needs": "setup-subject-fetching",
+    "file": "src/shared/subjectModel.ts",
+    "line": 36,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The fetch's X: main aborts the request, the helper stops at its next chunk (depth:subjectModelCancel)."
+  },
+  {
+    "label": "On this computer.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-subject-present",
+    "file": "src/shared/setup.ts",
+    "line": 69,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+  },
+  {
+    "label": "Cancel",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-pack-installing",
+    "file": "src/shared/assets/pack.ts",
+    "line": 344,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "The library pack's press while it downloads, its bar under it."
+  },
+  {
+    "label": "Your key was saved for another server address. Enter it again for this one.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-key-elsewhere",
+    "file": "src/shared/director/keyBinding.ts",
+    "line": 34,
+    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "note": "Anchor: the model servers' reason on the card as in Settings (the key bound to its address, docs/SECURITY.md §13 rule 9)."
+  },
+  {
+    "label": "Show the setup list",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-open",
+    "file": "src/shared/setup.ts",
+    "line": 77,
+    "newHome": "settings panel (§3.9), its foot",
+    "note": "Opens the first-run setup card again and closes Settings."
   }
 ]

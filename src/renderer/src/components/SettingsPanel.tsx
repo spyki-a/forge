@@ -20,6 +20,7 @@ import {
   type PackFacts
 } from '@shared/sidecar/row'
 import { useEditor } from '../store'
+import { SETUP_REOPEN } from '@shared/setup'
 import { APP_NAME } from '@shared/appName'
 import {
   UPDATE_CHECK_NOW,
@@ -226,29 +227,33 @@ function linked(sentence: string): ReactNode {
  * this machine or why not, the presses with their sizes in the Key row's
  * small style, Remove's confirm, the last refusal, and the speech model.
  *
- * No hook but the store's, so a test can call it as a function and press
- * what it returns. Every press goes through the store, which calls the
+ * Two parts, so the first-run setup card (SetupScreen.tsx) can draw each on
+ * its own line and Settings draws them as it always has, in one section:
+ * `HelperStatusSection` (the helper itself, its foot line last) with
+ * `SpeechModelSection` (the three speech models) inside it, before the foot.
+ *
+ * No hook but the store's, so a test can call them as functions and press
+ * what they return. Every press goes through the store, which calls the
  * bridge; the EXPORT strip carries a helper job's bar and X, so there is no
  * second bar here.
  */
 export function HelperSection(): ReactNode {
+  return (
+    <HelperStatusSection>
+      <SpeechModelSection />
+    </HelperStatusSection>
+  )
+}
+
+/** The AI helper itself: heading, row, presses, the sentences under them, Remove's confirm, the refusal, then `children`, then the foot line. */
+export function HelperStatusSection({ children }: { children?: ReactNode }): ReactNode {
   const row = useHelperRow()
-  const status = useEditor((s) => s.helperStatus)
   const ui = useEditor((s) => s.helperUi)
   const press = useEditor((s) => s.pressHelper)
   const setRemoveModels = useEditor((s) => s.setRemoveModels)
   const cancelRemove = useEditor((s) => s.cancelRemove)
   const confirmRemove = useEditor((s) => s.confirmRemove)
-  const speechModels = useEditor((s) => s.speechModels)
-  const speechChoice = useEditor((s) => s.speechChoice)
-  const speechFetch = useEditor((s) => s.speechFetch)
-  const getSpeechModel = useEditor((s) => s.getSpeechModel)
-  const cancelSpeechModel = useEditor((s) => s.cancelSpeechModel)
-  const chooseSpeechModel = useEditor((s) => s.chooseSpeechModel)
-  const speech = speechModelLines(speechModels, speechChoice, helperCan(status, SIDECAR_METHODS.transcribe), speechFetch)
   const waiting = ui.busy !== null ? ACTION_BUSY[ui.busy] : null
-  // A helper job running: every press here waits for it, with its reason (row.ts).
-  const jobReason = row.actions.find((a) => a.disabled !== undefined)?.disabled
 
   return (
     <section data-helper-row="" className="space-y-1">
@@ -313,6 +318,55 @@ export function HelperSection(): ReactNode {
         </div>
       )}
       {ui.error && <p className="text-[10.5px] leading-snug text-red-800">{ui.error}</p>}
+      {children}
+      <p className="text-[10.5px] leading-snug text-ink-600">
+        On this machine: transcription, beat finding, depth, stem splitting, the local voice and
+        the Director&apos;s look at your photos. The editor works without it.
+      </p>
+    </section>
+  )
+}
+
+/**
+ * The speech models' lines and the choice, asked once the helper can
+ * transcribe and one of them is not known. Never downloads. Called by every
+ * card that draws `SpeechModelSection` (Settings, the setup card): a hook,
+ * not an effect inside the section, so the section stays callable as a plain
+ * function in its tests.
+ */
+export function useSpeechModelsAsked(): void {
+  const helperStatus = useEditor((s) => s.helperStatus)
+  const speechModels = useEditor((s) => s.speechModels)
+  const speechChoice = useEditor((s) => s.speechChoice)
+  const refreshSpeechModels = useEditor((s) => s.refreshSpeechModels)
+  const canTranscribe = helperCan(helperStatus, SIDECAR_METHODS.transcribe)
+  const speechKnown = speechChoice !== null && SPEECH_MODEL_NAMES.every((name) => speechModels[name] !== undefined)
+  useEffect(() => {
+    if (canTranscribe && !speechKnown) void refreshSpeechModels()
+  }, [canTranscribe, speechKnown, refreshSpeechModels])
+}
+
+/**
+ * The speech model: a choice of three (since 2026-11-20), drawn once the
+ * helper can transcribe, and under a ready helper the sentence about where
+ * model presses download from. `legend` off where the card gives the row its
+ * own heading (the setup card).
+ */
+export function SpeechModelSection({ legend = true }: { legend?: boolean }): ReactNode {
+  const row = useHelperRow()
+  const status = useEditor((s) => s.helperStatus)
+  const speechModels = useEditor((s) => s.speechModels)
+  const speechChoice = useEditor((s) => s.speechChoice)
+  const speechFetch = useEditor((s) => s.speechFetch)
+  const getSpeechModel = useEditor((s) => s.getSpeechModel)
+  const cancelSpeechModel = useEditor((s) => s.cancelSpeechModel)
+  const chooseSpeechModel = useEditor((s) => s.chooseSpeechModel)
+  const speech = speechModelLines(speechModels, speechChoice, helperCan(status, SIDECAR_METHODS.transcribe), speechFetch)
+  // A helper job running: every press here waits for it, with its reason (row.ts).
+  const jobReason = row.actions.find((a) => a.disabled !== undefined)?.disabled
+
+  return (
+    <>
       {/*
         The speech model: a choice of three (since 2026-11-20). One radio group, so Tab reaches it and the arrows
         move the choice; choosing NEVER downloads. Each absent model has its own sized press, which fetches the
@@ -320,7 +374,7 @@ export function HelperSection(): ReactNode {
       */}
       {speech && (
         <fieldset data-speech-model="" className="space-y-0.5 text-[10.5px] text-ink-400">
-          <legend className="text-ink-300">Speech model</legend>
+          {legend && <legend className="text-ink-300">Speech model</legend>}
           {speech.map((line) => (
             // The words keep the row's width: a press or a fetch's progress that does not fit beside them goes under them, to the right.
             <div key={line.name} data-speech-line={line.name} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
@@ -392,11 +446,7 @@ export function HelperSection(): ReactNode {
           {MODEL_PRESSES_NETWORK}
         </p>
       )}
-      <p className="text-[10.5px] leading-snug text-ink-600">
-        On this machine: transcription, beat finding, depth, stem splitting, the local voice and
-        the Director&apos;s look at your photos. The editor works without it.
-      </p>
-    </section>
+    </>
   )
 }
 
@@ -489,31 +539,13 @@ export function SettingsPanel(): ReactNode {
 
 function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
   const card = useRef<HTMLDivElement>(null)
-  const status = useEditor((s) => s.directorStatus)
-  const config = useEditor((s) => s.directorConfig)
-  const refresh = useEditor((s) => s.refreshDirector)
-  const setProvider = useEditor((s) => s.setDirectorProvider)
   const focus = useEditor((s) => s.settingsFocus)
   const setFocus = useEditor((s) => s.setSettingsFocus)
-  const helperStatus = useEditor((s) => s.helperStatus)
-  const speechModels = useEditor((s) => s.speechModels)
-  const speechChoice = useEditor((s) => s.speechChoice)
-  const refreshSpeechModels = useEditor((s) => s.refreshSpeechModels)
+  const openSetup = useEditor((s) => s.setSetupOpen)
   const helperBox = useRef<HTMLDivElement>(null)
-  const [key, setKey] = useState('')
-  const canTranscribe = helperCan(helperStatus, SIDECAR_METHODS.transcribe)
 
-  // Asked on open, so the servers' lines say what is true now. The Director
-  // asks on its own mount too; neither depends on the other being on screen.
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  // The speech models' lines and the choice: asked once the helper can transcribe and one of them is not known. Never downloads.
-  const speechKnown = speechChoice !== null && SPEECH_MODEL_NAMES.every((name) => speechModels[name] !== undefined)
-  useEffect(() => {
-    if (canTranscribe && !speechKnown) void refreshSpeechModels()
-  }, [canTranscribe, speechKnown, refreshSpeechModels])
+  // The speech models' lines and the choice, asked as the card opens (useSpeechModelsAsked). Never downloads.
+  useSpeechModelsAsked()
 
   // A pointer's press ("needs the AI helper"): the row in view, once.
   useEffect(() => {
@@ -545,6 +577,74 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
       window.removeEventListener('pointerdown', away)
     }
   }, [onClose])
+
+  /*
+   * Anchored under the header's right end, where the gear is. A card and no
+   * scrim: nothing covers the header's drag region, and the rest of the
+   * window stays visible — a press on it closes this, as Escape does.
+   */
+  return (
+    <div
+      ref={card}
+      role="dialog"
+      aria-label="Settings"
+      data-settings-card=""
+      className="fixed right-2 top-10 z-50 flex max-h-[calc(100vh-3.5rem)] w-80 flex-col rounded-lg border border-ink-700 bg-ink-900 shadow-lg"
+    >
+      <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-3 py-2">
+        <h2 className="text-[12px] font-semibold text-ink-100">Settings</h2>
+        <button
+          onClick={onClose}
+          title="Close settings"
+          className="rounded p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200"
+        >
+          <X size={13} />
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        <ModelServersSection />
+
+        <div ref={helperBox}>
+          <HelperSection />
+        </div>
+
+        <UpdatesSection />
+
+        <ComingSoon
+          name="Hosted voice"
+          what="Narration read by a hosted voice: its server, model and voice, and your key for it."
+        />
+        <ComingSoon name="Pexels" what="Stock photos and clips from Pexels, searched with your own key." />
+
+        {/* The first-run setup card again (SetupScreen.tsx): opening it closes this card. */}
+        <button type="button" data-setup-reopen="" onClick={() => openSetup(true)} className={small}>
+          {SETUP_REOPEN}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The Director's model servers: Auto, Ollama, LM Studio or Hosted, each
+ * server's address and model, and the hosted key, write-only. Its own
+ * section so the first-run setup card draws exactly this one (SetupScreen.tsx)
+ * and the key has one field in the app, in this file (tests/settingsPanel.test.ts).
+ *
+ * Asks the servers again when it is drawn: the Director asks on its own mount
+ * too; neither depends on the other being on screen.
+ */
+export function ModelServersSection(): ReactNode {
+  const status = useEditor((s) => s.directorStatus)
+  const config = useEditor((s) => s.directorConfig)
+  const refresh = useEditor((s) => s.refreshDirector)
+  const setProvider = useEditor((s) => s.setDirectorProvider)
+  const [key, setKey] = useState('')
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
 
   const ollama = status?.find((p) => p.id === 'ollama')
   const openai = status?.find((p) => p.id === 'openai')
@@ -586,119 +686,81 @@ function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
     )
   }
 
-  /*
-   * Anchored under the header's right end, where the gear is. A card and no
-   * scrim: nothing covers the header's drag region, and the rest of the
-   * window stays visible — a press on it closes this, as Escape does.
-   */
   return (
-    <div
-      ref={card}
-      role="dialog"
-      aria-label="Settings"
-      data-settings-card=""
-      className="fixed right-2 top-10 z-50 flex max-h-[calc(100vh-3.5rem)] w-80 flex-col rounded-lg border border-ink-700 bg-ink-900 shadow-lg"
-    >
-      <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-3 py-2">
-        <h2 className="text-[12px] font-semibold text-ink-100">Settings</h2>
-        <button
-          onClick={onClose}
-          title="Close settings"
-          className="rounded p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200"
-        >
-          <X size={13} />
-        </button>
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        <section className="space-y-1.5">
-          <h3 className={heading}>Model servers</h3>
-          <p className="text-[10.5px] leading-snug text-ink-600">
-            The Director plans with one of these. A server on this machine costs nothing per use.
-          </p>
-          {!config ? (
-            <div className="text-[10.5px] text-ink-600">asking the model servers…</div>
-          ) : (
-            <div className="space-y-1.5">
-              <div className="flex gap-1">
-                {(['auto', 'ollama', 'openai'] as LlmProviderChoice[]).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => void setProvider({ provider: p })}
-                    className={`flex-1 rounded px-1.5 py-1 text-[10.5px] ${
-                      config.provider === p ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
-                    }`}
-                  >
-                    {p === 'auto' ? 'Auto' : p === 'ollama' ? 'Ollama' : openaiLocal ? 'LM Studio' : 'Hosted'}
-                  </button>
-                ))}
-              </div>
-
-              <div className="text-[10px] uppercase tracking-wide text-ink-600">Ollama</div>
-              <Field label="Server">
-                <AddressBox
-                  value={config.ollama.baseUrl}
-                  onSave={(address) => void setProvider({ ollama: { baseUrl: address } })}
-                />
-              </Field>
-              <Field label="Model">{modelPicker('ollama', ollama?.models, config.ollama.model)}</Field>
-              {ollama && !ollama.ready && ollama.reason && <div className="text-[10px] text-ink-500">{plainError(ollama.reason)}</div>}
-
-              <div className="pt-1 text-[10px] uppercase tracking-wide text-ink-600">
-                OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API
-              </div>
-              <Field label="Server">
-                <AddressBox
-                  value={config.openai.baseUrl}
-                  placeholder="http://127.0.0.1:1234/v1"
-                  onSave={(address) => void setProvider({ openai: { baseUrl: address } })}
-                />
-              </Field>
-              <Field label="Model">{modelPicker('openai', openai?.models, config.openai.model)}</Field>
-              <Field label="Key">
-                <input
-                  className={input}
-                  type="password"
-                  value={key}
-                  placeholder={config.openai.hasKey ? '•••••••• (saved)' : openaiLocal ? 'not needed locally' : 'paste your key'}
-                  onChange={(e) => setKey(e.target.value)}
-                />
-                <button
-                  className={small}
-                  disabled={key.trim().length === 0}
-                  onClick={() => {
-                    void setProvider({ openai: { apiKey: key.trim() } })
-                    setKey('')
-                  }}
-                >
-                  Save
-                </button>
-                {config.openai.hasKey && (
-                  <button className={small} onClick={() => void setProvider({ openai: { apiKey: '' } })}>
-                    Clear
-                  </button>
-                )}
-              </Field>
-              {openai && !openai.ready && openai.reason && <div className="text-[10px] text-ink-500">{plainError(openai.reason)}</div>}
-              <button onClick={() => void refresh()} className={small}>
-                Check again
+    <section className="space-y-1.5">
+      <h3 className={heading}>Model servers</h3>
+      <p className="text-[10.5px] leading-snug text-ink-600">
+        The Director plans with one of these. A server on this machine costs nothing per use.
+      </p>
+      {!config ? (
+        <div className="text-[10.5px] text-ink-600">asking the model servers…</div>
+      ) : (
+        <div className="space-y-1.5">
+          <div className="flex gap-1">
+            {(['auto', 'ollama', 'openai'] as LlmProviderChoice[]).map((p) => (
+              <button
+                key={p}
+                onClick={() => void setProvider({ provider: p })}
+                className={`flex-1 rounded px-1.5 py-1 text-[10.5px] ${
+                  config.provider === p ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
+                }`}
+              >
+                {p === 'auto' ? 'Auto' : p === 'ollama' ? 'Ollama' : openaiLocal ? 'LM Studio' : 'Hosted'}
               </button>
-            </div>
-          )}
-        </section>
+            ))}
+          </div>
 
-        <div ref={helperBox}>
-          <HelperSection />
+          <div className="text-[10px] uppercase tracking-wide text-ink-600">Ollama</div>
+          <Field label="Server">
+            <AddressBox
+              value={config.ollama.baseUrl}
+              onSave={(address) => void setProvider({ ollama: { baseUrl: address } })}
+            />
+          </Field>
+          <Field label="Model">{modelPicker('ollama', ollama?.models, config.ollama.model)}</Field>
+          {ollama && !ollama.ready && ollama.reason && <div className="text-[10px] text-ink-500">{plainError(ollama.reason)}</div>}
+
+          <div className="pt-1 text-[10px] uppercase tracking-wide text-ink-600">
+            OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API
+          </div>
+          <Field label="Server">
+            <AddressBox
+              value={config.openai.baseUrl}
+              placeholder="http://127.0.0.1:1234/v1"
+              onSave={(address) => void setProvider({ openai: { baseUrl: address } })}
+            />
+          </Field>
+          <Field label="Model">{modelPicker('openai', openai?.models, config.openai.model)}</Field>
+          <Field label="Key">
+            <input
+              className={input}
+              type="password"
+              value={key}
+              placeholder={config.openai.hasKey ? '•••••••• (saved)' : openaiLocal ? 'not needed locally' : 'paste your key'}
+              onChange={(e) => setKey(e.target.value)}
+            />
+            <button
+              className={small}
+              disabled={key.trim().length === 0}
+              onClick={() => {
+                void setProvider({ openai: { apiKey: key.trim() } })
+                setKey('')
+              }}
+            >
+              Save
+            </button>
+            {config.openai.hasKey && (
+              <button className={small} onClick={() => void setProvider({ openai: { apiKey: '' } })}>
+                Clear
+              </button>
+            )}
+          </Field>
+          {openai && !openai.ready && openai.reason && <div className="text-[10px] text-ink-500">{plainError(openai.reason)}</div>}
+          <button onClick={() => void refresh()} className={small}>
+            Check again
+          </button>
         </div>
-
-        <UpdatesSection />
-
-        <ComingSoon
-          name="Hosted voice"
-          what="Narration read by a hosted voice: its server, model and voice, and your key for it."
-        />
-        <ComingSoon name="Pexels" what="Stock photos and clips from Pexels, searched with your own key." />
-      </div>
-    </div>
+      )}
+    </section>
   )
 }

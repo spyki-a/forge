@@ -6,7 +6,8 @@ import { defaultMask } from '@shared/render/mask'
 import { DRAG_MIME } from '@shared/dragPayload'
 import { transitionsFromMasks } from '@shared/transitions/registry'
 import type { CatalogEntry } from '@shared/assets/catalog'
-import type { PackListing } from '@shared/assets/pack'
+import { BUILT_IN_MANIFEST, type PackListing } from '@shared/assets/pack'
+import { SUBJECT_MODEL_LABEL } from '@shared/subjectModel'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import type { Job } from '@shared/types'
 import { REEL_RULE } from '@shared/automation/reel'
@@ -248,8 +249,11 @@ const FIXED_HOMES = ['header', 'canvasbar', 'preview', 'toolbox', 'foldclips', '
  * on the tile as `clipmenu` is on a clip. `report` is Help > Report a
  * Problem…'s card (components/ReportProblem.tsx), opened by the menu command
  * as `shortcuts` is, over the bridge's stubbed preview (`harnessReport`).
+ * `setup` is the first-run setup card (components/SetupScreen.tsx), opened
+ * through the store as Help > Set Up… opens it (`setupCard`); the bridge's
+ * settings start with it SEEN, so it never opens over the page by itself.
  */
-const OVERLAY_HOMES = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report'] as const
+const OVERLAY_HOMES = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup'] as const
 
 type Home = ToolHome | typeof SHELF_HOME | (typeof FIXED_HOMES)[number] | (typeof OVERLAY_HOMES)[number]
 /** Every home a row may name. Exported for tests/renderer/censusHomes.test.ts. */
@@ -1161,6 +1165,59 @@ function reportCard(o: { lines: string[]; cut?: number; message?: string; email?
   }
 }
 
+/**
+ * The first-run setup card (components/SetupScreen.tsx), opened through the
+ * store as Help > Set Up… opens it, after `prepare` has put what it should
+ * show: the helper's status, the speech models and the subject finder in the
+ * store (so the card asks the bridge nothing over them), and the packs store's
+ * listing. The model servers' answer is let land first, as `settingsPanel`
+ * does, before `after` changes it. Closed by Escape, the card's own way out,
+ * which writes "seen" as every close does.
+ */
+function setupCard(prepare: () => void, after?: () => void): Built {
+  return {
+    show: async () => {
+      prepare()
+      editor().setSetupOpen(true)
+      const deadline = performance.now() + 2000
+      for (;;) {
+        await frames()
+        if (document.querySelector('[data-setup-card]')) break
+        if (performance.now() > deadline) throw new Error('census: the setup card never opened')
+      }
+      await editor().refreshDirector()
+      after?.()
+      await frames()
+    },
+    close: escape
+  }
+}
+
+/** The asset library's listing (pack.ts BUILT_IN_MANIFEST's library pack) in a state, alone in the packs store. */
+function setupLibrary(state: PackListing['state'], patch: Partial<ReturnType<typeof usePacks.getState>> = {}): void {
+  const library = BUILT_IN_MANIFEST.packs.find((pack) => pack.group === 'library')
+  if (!library) throw new Error('census: the built-in manifest has no library pack')
+  packsAre({ packs: [{ ...library, state }], ...patch })
+}
+
+/** The subject finder's status as main answers it (salient.py's bytes, label and host), on disk or not. */
+const subjectIs = (present: boolean): void =>
+  useEditor.setState({ subjectModel: { present, bytes: HARNESS_SUBJECT_BYTES, label: SUBJECT_MODEL_LABEL, host: 'huggingface.co' }, subjectFetch: null })
+
+/** The tallest face's refusal and failure: long, in the app's own plain words, as caughtError gives them. */
+const SETUP_TALLEST_HELPER_ERROR = 'The AI helper could not be installed: the download stopped before it finished. Check the connection, then press Install again.'
+const SETUP_TALLEST_PACK_ERROR = 'The asset library could not be installed: the download did not match what was expected, so nothing was changed. Try again.'
+/** salient.py MODEL_BYTES: what the subject finder's press names (bridge.ts holds the same number). */
+const HARNESS_SUBJECT_BYTES = 114_538_221
+
+/** A ready helper whose speech models are all known (none on disk, Small chosen) and whose subject finder is not on disk. */
+function setupReady(): void {
+  editor().setHelperStatus(harnessReadyHelper())
+  speechModelsAre({})
+  subjectIs(false)
+  setupLibrary({ kind: 'available' })
+}
+
 const menu = (command: string): void =>
   (window as unknown as { forgeMenu: (command: string) => void }).forgeMenu(command)
 const fullScreen = (on: boolean): void =>
@@ -2017,6 +2074,75 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       press: 'send-then-copy',
       failSend: true
     }),
+
+  /* ---- the first-run setup card (`setupCard`): as it first opens with nothing installed, the helper ready, a machine
+     the helper is not built for, each download running, the subject finder on disk, a key kept for another address,
+     and its tallest face */
+  'setup-first-open': async () =>
+    setupCard(() => {
+      editor().setHelperStatus(harnessHelperStatus('absent'))
+      setupLibrary({ kind: 'available' })
+    }),
+  'setup-helper-ready': async () => setupCard(setupReady),
+  'setup-helper-unsupported': async () =>
+    setupCard(() => {
+      editor().setHelperStatus(harnessHelperStatus('unsupported'))
+      setupLibrary({ kind: 'available' })
+    }),
+  'setup-speech-fetching': async () =>
+    setupCard(() => {
+      setupReady()
+      speechFetching('small')
+    }),
+  'setup-subject-fetching': async () =>
+    setupCard(() => {
+      setupReady()
+      useEditor.setState({ subjectFetch: { progress: 0.42 } })
+    }),
+  'setup-subject-present': async () =>
+    setupCard(() => {
+      setupReady()
+      subjectIs(true)
+    }),
+  'setup-pack-installing': async () =>
+    setupCard(() => {
+      editor().setHelperStatus(harnessHelperStatus('absent'))
+      setupLibrary({ kind: 'available' }, { inFlight: new Map([['library', { progress: 0.3, message: 'downloading' }]]) })
+    }),
+  'setup-key-elsewhere': async () =>
+    setupCard(
+      () => {
+        editor().setHelperStatus(harnessHelperStatus('absent'))
+        setupLibrary({ kind: 'available' })
+      },
+      () =>
+        useEditor.setState({
+          directorStatus: (editor().directorStatus ?? []).map((p) =>
+            p.id === 'openai' ? { ...p, kind: 'hosted' as const, label: 'Hosted API', ready: false, reason: KEY_FOR_ANOTHER_ADDRESS } : p
+          )
+        })
+    ),
+  // Every long line at once: the helper short of a feature (its N of M and the Visual C++ sentence), a refusal under
+  // it, a speech model being fetched with the others waiting (the busy sentence), the subject finder being fetched,
+  // the library's failure in red, and a model server's reason.
+  'setup-tallest': async () =>
+    setupCard(
+      () => {
+        editor().setHelperStatus(harnessHelperStatus('ready-short'))
+        useEditor.setState({ helperUi: { busy: null, error: SETUP_TALLEST_HELPER_ERROR, removing: null } })
+        speechModelsAre({})
+        speechFetching('medium')
+        subjectIs(false)
+        useEditor.setState({ subjectFetch: { progress: 0.42 } })
+        setupLibrary({ kind: 'available' }, { failed: new Map([['library', SETUP_TALLEST_PACK_ERROR]]) })
+      },
+      () =>
+        useEditor.setState({
+          directorStatus: (editor().directorStatus ?? []).map((p) =>
+            p.id === 'openai' ? { ...p, kind: 'hosted' as const, label: 'Hosted API', ready: false, reason: KEY_NEEDS_HTTPS } : p
+          )
+        })
+    ),
 
   /* ---- clips, one kind each */
   'photo-clip': async (env) => ({ ids: { P: (await photoClip(env)).P } }),
@@ -4166,6 +4292,8 @@ export async function censusPage(): Promise<CensusPage> {
     // Closed for every scenario, whatever the page had: the panel is an overlay
     // home, found as the thing opening it ADDS, and one already open adds nothing.
     editor().setSettingsOpen(false)
+    // The setup card too, for the same reason (the bridge seeds it seen, so only a scenario opens it).
+    useEditor.setState({ setupOpen: false })
     /*
      * No jobs, whatever the page had, for the same reason: EXPORT's list is
      * counted as what a scenario ADDS. Measured: run after the reframe check

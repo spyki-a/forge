@@ -22,13 +22,8 @@ export function PackList(): ReactNode {
   const inFlight = usePacks((s) => s.inFlight)
   const failed = usePacks((s) => s.failed)
   const load = usePacks((s) => s.load)
-  const watch = usePacks((s) => s.watch)
 
-  useEffect(() => {
-    if (!loaded && !loading) void load()
-  }, [loaded, loading, load])
-
-  useEffect(() => watch(), [watch])
+  useLoadedPacks()
 
   const anyPublished = packs.some((pack) => pack.state.kind !== 'unpublished')
 
@@ -85,7 +80,26 @@ export function PackList(): ReactNode {
   )
 }
 
-function PackRow({
+/**
+ * The pack list read once (the built-in listing, no manifest fetch: `load()`
+ * without refresh) and main's progress watched while drawn. PackList's and
+ * the first-run setup card's (SetupScreen.tsx), so the two read one list.
+ */
+export function useLoadedPacks(): void {
+  const loaded = usePacks((s) => s.loaded)
+  const loading = usePacks((s) => s.loading)
+  const load = usePacks((s) => s.load)
+  const watch = usePacks((s) => s.watch)
+
+  useEffect(() => {
+    if (!loaded && !loading) void load()
+  }, [loaded, loading, load])
+
+  useEffect(() => watch(), [watch])
+}
+
+/** One pack: its name, its summary or failure, its one press, and its bar while busy. The setup card draws the library's. */
+export function PackRow({
   pack,
   inFlight,
   error

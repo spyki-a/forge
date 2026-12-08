@@ -41,6 +41,8 @@ export type MenuCommand =
   | 'shortcuts'
   /** Help > Report a Problem…: the page's card (components/ReportProblem.tsx); nothing is sent until its Send. */
   | 'report'
+  /** Help > Set Up…: the page's first-run setup card again (components/SetupScreen.tsx); nothing is fetched until a press on it. */
+  | 'setup'
   /** Not a menu item: the close guard sends it to keep a take in progress. */
   | 'stopRecording'
 
@@ -298,6 +300,8 @@ export function buildMenu(
       label: 'Help',
       submenu: [
         { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/', click: send('shortcuts') },
+        // The first-run setup card again: what can be downloaded, each on its own press (src/shared/setup.ts).
+        { label: 'Set Up…', click: send('setup') },
         // The log file in Finder or Explorer (docs/BETA.md R11): main's own, made first if there is none; not a channel the page can call.
         { label: 'Show Logs', click: showLogs },
         // The page's own card: the report shown whole, sent only on its Send (src/main/report.ts). The ONE report

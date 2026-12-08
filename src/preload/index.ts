@@ -9,6 +9,7 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import { LOOK_CHANNELS } from '@shared/lookChannels'
 import type { Look, LookRead } from '@shared/look'
 import { SPEECH_MODEL_CHANNELS, type SpeechModelName, type SpeechModelProgress, type SpeechModelStatus } from '@shared/asr/speechModel'
+import { SUBJECT_MODEL_CHANNELS, type SubjectModelProgress } from '@shared/subjectModel'
 import type {
   FaceModelProgress,
   FaceModelRequest,
@@ -590,6 +591,21 @@ const api = {
     const listener = (_e: unknown, update: SpeechModelProgress): void => cb(update)
     ipcRenderer.on(SPEECH_MODEL_CHANNELS.progress, listener)
     return () => ipcRenderer.removeListener(SPEECH_MODEL_CHANNELS.progress, listener)
+  },
+
+  /**
+   * The subject finder's status, or its fetch on `download: true` exactly —
+   * only from the press that showed its size (the first-run setup card's
+   * row, shared/subjectModel.ts). Progress comes on `onSubjectModelProgress`.
+   */
+  subjectModel: (request: { download?: boolean } = {}): Promise<ModelStatus> =>
+    ipcRenderer.invoke(SUBJECT_MODEL_CHANNELS.model, request),
+  /** The press's X: cancels the subject finder's fetch in flight; the fetch's own call rejects "Cancelled". */
+  cancelSubjectModel: (): Promise<void> => ipcRenderer.invoke(SUBJECT_MODEL_CHANNELS.cancel),
+  onSubjectModelProgress: (cb: (update: SubjectModelProgress) => void): (() => void) => {
+    const listener = (_e: unknown, update: SubjectModelProgress): void => cb(update)
+    ipcRenderer.on(SUBJECT_MODEL_CHANNELS.progress, listener)
+    return () => ipcRenderer.removeListener(SUBJECT_MODEL_CHANNELS.progress, listener)
   },
 
   onTranscribeProgress: (
