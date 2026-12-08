@@ -215,6 +215,8 @@ mentions `openPath`, `'shell:open'` or `shell.openPath`.
 `target="_blank"`: no window opened, and only the two https addresses were
 handed on (to the probe's stand-in for the system browser). **Only read**:
 the Settings panel's links and Help → Report an Issue in the real app.
+(2026-12-08: Help → Report an Issue is gone; its link is a line in the
+Report card, opened through the guard, §16 (b).)
 
 ## 4. B3 — a value of the wrong kind never reaches a filter
 
@@ -741,8 +743,10 @@ session did not build it.
 
 (2026-12-08: on the first, the owner asked for a recommendation; the
 session recommended keeping the rule (a key only over https or to this
-computer; a keyless LM Studio or Ollama on another home computer still
-works), and that is in force unless the owner says otherwise. The
+computer; an Ollama on another home computer, which takes no key, still
+works, while an LM Studio there over plain http is not asked, with a key
+or without: `openaiConfigured`, `src/shared/director/provider.ts`), and
+that is in force unless the owner says otherwise. The
 owner's other answers of that day closed `docs/CLIPS.md` §16.147, §16.148
 and §16.150: §16.)
 
@@ -763,6 +767,8 @@ review's fixer; none was made worse):
 - The hosted voice key: `redirect: 'error'` and an address binding, before
   the first-run setup screen gives it a box (today it also goes over plain
   http to an http address written by hand into the settings file).
+  (2026-12-08: the setup card was built with no key field of its own, so
+  this is unchanged, §16.)
 - `director:complete`'s pictures only from known project paths (part of
   the review's B7 fix, not built).
 - The caption file's word text: line breaks and control characters.
@@ -839,7 +845,7 @@ and the folder is `userData/logs` with no mode of its own set by the code.
 (`fitLog`) and are the log read back clean, but the person's own words go
 as typed, not scrubbed; one fixed https endpoint; every field capped on
 both sides; the receiver takes only bounded JSON, rate-limited, and
-serves nothing back; it is not deployed. **The update notice**: one fixed
+serves nothing back; it is not deployed (2026-12-08: deployed, §16 (b)). **The update notice**: one fixed
 https address, a strict version (`parseVersion`, 64 characters at most);
 Download is the answer's `html_url` only when it equals
 `RELEASE_PAGE_PREFIX` + `tag/v` + the parsed version, so never another
@@ -1189,7 +1195,8 @@ counter is keyed by a SHA-256 of the address and the day, with the site's
 try every address, as the README says), and expires in 2 hours. Nothing
 answers a request to read a report. **It is not deployed**: it has never
 run on Cloudflare; `tests/reportReceiver.test.ts` drives the function
-under Node 24 with a stand-in KV.
+under Node 24 with a stand-in KV. *(2026-12-08: deployed by the session on
+the owner's answer, and read on Cloudflare; §16 (b).)*
 
 **(e) What was measured, and what was only read or tested.** The
 session's probe in real Electron (Electron 44.12.1, Chrome

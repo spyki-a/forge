@@ -1074,11 +1074,30 @@
 > `e866905` (run 47229198081). §16.131 is answered by the build: a
 > one-look track in one of the 14 library families libass cannot find by
 > name, Clean's Montserrat among them, is drawn by the canvas route.
-> Report a problem's receiver is not deployed. You have tried none of it.
+> Report a problem's receiver is not deployed (2026-12-08: deployed;
+> below). You have tried none of it.
 > Its choices are §16.147-152 (§16.152, the installed build's caption
 > fonts, folded into `BETA.md` R6). **Next**: your check list on both
 > machines (`docs/CHECKLIST.md`) and its four answers, then `BETA.md`'s
 > order: the first-run setup screen, R6 to R9, R10, R12.
+> (2026-12-08: the answers are in and that order is built up to R12;
+> below.)
+>
+> **2026-12-08: your answers, the receiver, and the two runs**
+> (`BETA.md`'s top block of that date, with its day sum). You answered
+> §16.147 (the receiver: yes, deployed by the session that day; Send from
+> the app not yet pressed), §16.148 (file names taken out of the log) and
+> §16.150 (one Help item, the link inside the card), and asked for the
+> session's recommendation on §16.143, which is in force unless you say
+> otherwise; §16.149 and §16.152 are closed by the builds. Two workflow
+> runs built the rest of the build side: run A `e35b5a7..48bacf0` (those
+> changes, R7's name 3dit, the first-run setup card) and run B
+> `48bacf0..81aab0a` (R6, R8, R9, R10's guide and hints); then the
+> session's CI fix `252e8f9`. You had tried some of the check
+> list of 2026-12-03 on the Mac ("they worked") and none on Windows. New
+> choices: §16.153-156. **Next**: `BETA.md` R12 with you, the one final
+> check list, `docs/CHECKLIST.md`, rewritten 2026-12-08, run on the
+> installed app on both machines.
 >
 > **As written, 2026-10-05, when nothing here was built.** This is the plan for the
 > piece agreed with the user on 2026-10-04/05: the reframe engine, caption
@@ -1129,7 +1148,9 @@
 > **Names.** The left panel the user calls the "sidecar" is the **Shelf**. In
 > this file **the Python helper** is the process in `sidecar/` (the code's
 > name for it, and what the screen calls "the AI helper"). The app is being
-> renamed 3dit; the code still says Forge.
+> renamed 3dit; the code still says Forge. (2026-12-08: on screen it is
+> 3dit since `BETA.md` R7, `671c820`; the repository, the package name and
+> the development data folder still say forge.)
 
 ---
 
@@ -34460,6 +34481,23 @@ smaller items left open are `BETA.md`'s note after R3 and
      (`src/shared/director/provider.ts`), its tests, and the row's line for
      that case read again. No recommendation. (2026-12-03, later:
      `docs/CHECKLIST.md` asks it too, its decision 3; not answered.)
+
+     **Answer (2026-12-08): OPEN; THE SESSION'S RECOMMENDATION IN FORCE.**
+     Asked it in the check list, you wrote "3) what do you recommend". The
+     session recommended keeping the rule as built and proceeds on it: the
+     session's recommendation, in force unless you say otherwise; the
+     choice stays yours. What the rule allows and refuses, read in the
+     code: `keyRule` (`src/shared/director/keyBinding.ts`) sends a saved key
+     only when the address in the box is the one it was saved for and that
+     address is https, or plain http to this computer; `openaiConfigured`
+     (`src/shared/director/provider.ts`) asks an OpenAI-shaped address that
+     is not this computer only when that key may go to it, so an LM Studio
+     on another computer of the home network over plain http is not asked,
+     with a key or without; an Ollama address takes no key, so the rule
+     does not touch it. `docs/TESTERS.md`, "Connecting a model", tells a
+     tester the same: the key goes only to https or to this computer, "So
+     a model server on another computer in your home, over plain http,
+     cannot take a key."
 144. **The share rule.** As built (B5, `docs/SECURITY.md` §6): a file named
      by a `\\server\share` path is refused at import, at relink, at the
      look picker and by every tool, with `PLAIN_FILE_NOT_LOCAL`, and
@@ -34521,6 +34559,22 @@ open" note and §3's entry of the same date.
      recommendation: deploy it (Send is dead without it); it asks before
      anything goes onto your Cloudflare. `docs/CHECKLIST.md` asks it too,
      its decision 1.
+
+     **Answer (2026-12-08): YES; DEPLOYED THE SAME DAY.** Your words: "1) i
+     agree, but i did not tried". The session deployed it on your
+     Cloudflare that day, through your Terminal: the `REPORTS` KV namespace
+     made and bound in the site's `wrangler.toml` (a backup of the file
+     kept beside the site), `functions/api/report.js` copied identical to
+     `cloud/report/functions/api/report.js`, the `RATE_SALT` secret set
+     (made by openssl, never shown), the site redeployed. Read afterwards:
+     GET `https://3dit.meme/api/report` 405 `{"ok":false}`; one test POST
+     200 `{"ok":true}`, stored under a `report:2026-12-08T15:34:45.624Z:…`
+     key and left there (its text says "Safe to delete"); a `text/plain`
+     POST 415; the front page 200; `/api/notify` answers GET with 405 as
+     before. Send from the app itself has not been pressed (the one final
+     check list, `docs/CHECKLIST.md`, rewritten 2026-12-08). Found on the
+     way, older than this work and not fixed: §16.155 and §16.156.
+     `BETA.md` R11's second "Changed 2026-12-08" note.
 148. **Media file names in the log, and so in a report.** As built
      (`src/shared/logText.ts`, `BETA.md` R11's first note): the home and
      account folders, in the forms `tests/logText.test.ts` names, become
@@ -34536,6 +34590,23 @@ open" note and §3's entry of the same date.
      `redactText` and its tests, and a report that no longer says which
      file failed. The session's recommendation: keep them and say so on
      the card. `docs/CHECKLIST.md` asks it too, its decision 2.
+
+     **Answer (2026-12-08): TAKE THEM OUT; BUILT.** Your words: "2) take
+     them off". Built the same day (`6850863`, with `20b7d51`'s fixes and
+     `48bacf0`'s camera extensions; `BETA.md` R11's first "Changed
+     2026-12-08" note, `docs/SECURITY.md` §16 (a)): `withoutFileNames`
+     (`src/shared/logText.ts`), run last in `redactText` on every line
+     written and again on every line read back for a report, turns a media
+     file name into `[file]` with its extension (`[file].mov`) and a folder
+     into `[folder]`; the app's own code paths are kept. What still gets
+     through, as the code's comment and `cloud/report/README.md` say: a
+     bare name with spaces in a sentence the app does not know, an
+     extension not on the list, a project's, a clip's or a linked video's
+     title, a relative path with a space, and what an earlier build already
+     wrote to the raw file. Guarded by `tests/logFileNames.test.ts`,
+     `tests/integration/logFileNames.int.test.ts` (passed on
+     `windows-latest` at `48bacf0`), `tests/logText.test.ts` and
+     `tests/logWriter.test.ts`. A report no longer says which file failed.
 149. **Where "send it another way" points.** As built: `REPORT_NOT_SENT`
      (`src/shared/report.ts`) names no place, and the card has no link.
      The choices: as built; an address named in the sentence; a link on
@@ -34543,6 +34614,16 @@ open" note and §3's entry of the same date.
      issues page or another. What each costs: a sentence is its census row
      and the plain-sentence tests; a link is a control, its census row and
      the card's overlap states read again. No recommendation.
+
+     **Answer (2026-12-08): CLOSED BY §16.150'S ANSWER.** With your answer
+     there, the card got the link (`6850863`, `20b7d51`): above Cancel,
+     Copy and Send, "Or write it on the project's GitHub page." (a button
+     that opens `https://github.com/spyki-a/forge/issues` through the
+     window guard) and "That page is public.", in every face but after a
+     send that worked; and `REPORT_NOT_SENT` now reads "The report could
+     not be sent. Press Copy to keep it, then paste it on the project's
+     GitHub page." Copy leaves the email out, since the text may be pasted
+     on that public page.
 150. **Two Help items.** As built (`src/main/menu.ts`): Help holds
      Keyboard Shortcuts, Show Logs, `Report a Problem…` (the card) and
      `Report an Issue` (the project's GitHub issues page in the browser,
@@ -34551,6 +34632,16 @@ open" note and §3's entry of the same date.
      it; day one's try list (the security fixes' step 4) and
      `docs/CHECKLIST.md`'s step 14 name Report an Issue. No recommendation.
      `docs/CHECKLIST.md` asks it too, its decision 4.
+
+     **Answer (2026-12-08): ONE ITEM, THE LINK INSIDE THE CARD; BUILT.**
+     Your words: "4)yes keep on in the help card, and one inside it".
+     Built the same day (`6850863`, with `20b7d51`'s fixes): `Report an
+     Issue` and its `shell.openExternal` are gone from `src/main/menu.ts`,
+     whose Help now reads Keyboard Shortcuts, `Set Up…`, Show Logs,
+     `Report a Problem…`; the issues link is a line in the card (§16.149's
+     answer). `tests/reportMenu.test.ts` holds Help's one report item, and
+     `tests/windowGuardMain.test.ts` that the system is handed a link only
+     by the window guard. `BETA.md` R11's second "Changed 2026-12-08" note.
 151. **The OUTPUT note's "costs a little more" on a Clean track.** As
      built (`src/renderer/src/components/OutputStrip.tsx`): a drawn track's
      note says "These captions are drawn rather than burned in. They are
@@ -34592,6 +34683,73 @@ open" note and §3's entry of the same date.
      Either needs a render check on an installed build with a pack. The
      session folds it into `BETA.md` R6 and estimates half a day. No
      recommendation between the two.
+
+     **Answer (2026-12-08): (b), BUILT IN R6, BY THE BUILD, NOT BY YOU.**
+     Run B's first piece took the second way, in its simplest form
+     (`83a5747`, with `21cb5d4`'s fix; `BETA.md` R6's Built note):
+     `libassFontsDir()` (`src/main/libassFonts.ts`), returned by
+     `prepareCaptions`, hands libass `<userData>/assets/library/fonts` when
+     the library pack's receipt says it is installed and that folder holds
+     a face, else the app's own folder as before; not a merged folder. Pack
+     v2 carries the two Noto faces with the library's freely licensed ones.
+     The render check (`tests/integration/libassPackFonts.int.test.ts`, a
+     stand-in userData with a space and an apostrophe) read 0 pixels
+     differing between the pack's folder and the app's on both CI runners
+     at `81aab0a`. Not read on an installed build; until the manifest moves
+     to pack v2, a machine with v1 hands libass v1's folder, which has no
+     Noto face.
+
+**Added 2026-12-08, from runs A and B (`e35b5a7..81aab0a`; `BETA.md`'s
+top block of that date and R6 to R10's notes) and the receiver's deploy;
+OPEN.** Each is a choice the work left to you; none blocks the build.
+Not entries, because they are acts that wait for your word rather than
+choices: the pack v2 upload with the manual CI run (one yes), and the tag
+`v0.1.0-beta.1` with your Publish of its draft (`BETA.md` R12's note of
+2026-12-08). Still open elsewhere: the sticker pick (`BETA.md` R6) and
+R3's rating. The smaller items are `BETA.md` §2's "Left open,
+2026-12-08".
+
+153. **Whether pack v1 comes down.** As it is: the release `assets-v1` on
+     `spyki-a/forge-assets` is public and holds pack v1, `library.tar.gz`,
+     59,684,563 bytes, "88 fonts, …", with the ten system or proprietary
+     families and the nineteen faces whose name tables could not be
+     classified (`docs/ASSETS.md`, 2026-12-08); `BUILT_IN_MANIFEST`
+     (`src/shared/assets/pack.ts`) still names it. Pack v2, 47 freely
+     licensed faces, exists only on the development Mac and waits for your
+     upload; the manifest moves to it after (`BETA.md` R6). The choice,
+     once the manifest has moved: take `assets-v1` down, or keep it. What
+     each costs: taking it down is a delete on GitHub by you, and any
+     build still naming v1 (a development checkout of an older commit)
+     can no longer get the library; keeping it leaves the excluded faces
+     public under the project's account. No recommendation.
+154. **GitHub's Workflow permissions.** As built (`.github/workflows/ci.yml`,
+     `BETA.md` R9): only the `release` job asks for `contents: write`, on
+     its own; the test and package jobs run with the repository's default
+     token permissions, since a top-level `permissions: contents: read` was
+     declined to keep the plain push run unchanged. The choice: set
+     Settings > Actions > General > Workflow permissions to "Read
+     repository contents", or leave the default. What each costs: setting
+     it is your click, and the release job keeps its write from its own
+     block; leaving it gives every job the default. Run B's whole-review
+     fixer recommended setting it; the session asks it of you.
+155. **A line about reports on 3dit.meme's privacy page.** As it is: the
+     site's privacy page says nothing of reports, while the receiver,
+     live since 2026-12-08, keeps each report 180 days (the words, an
+     optional email, the version, the system, up to 200 log lines) and an
+     hourly counter under a SHA-256 of the address and the day for 2
+     hours; and a packaged app asks GitHub's release list once a run,
+     about 15 s after its window shows (the update check). The choice: add
+     a line on both, or not. What it costs: a few sentences, which the
+     session drafts, and a redeploy of the site, which needs your word.
+     No recommendation.
+156. **The site serving its own `wrangler.toml` and `README.md`.** Found by
+     the session on 2026-12-08, older than this work, not fixed:
+     3dit.meme serves the two files as static files, showing the KV
+     namespace ids and local folder names, no secret. The choice: keep
+     them out of what the site serves, or leave them. What it costs: a
+     change to the site's deploy and a redeploy, which needs your word;
+     leaving them, anyone can read those ids and names. No
+     recommendation.
 
 ---
 

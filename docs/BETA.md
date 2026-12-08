@@ -335,7 +335,9 @@
 > is built on the build side, R11's third note; it cannot show until R7
 > and R9, the block of that date below.)
 > (8) **R6's pack**: the user will hand-pick the stickers and cut them to
-> "some 2, 3 hundred"; R6 waits for their pick.
+> "some 2, 3 hundred"; R6 waits for their pick. (2026-12-08: R6 was
+> built without it, with a `--pick` that builds only the sticker packs a
+> pick names; the pick itself is still yours, R6's Built note.)
 > (9) **A security review before the beta**, the user's ask (they named a
 > tool, Strix; the session advised against it for a desktop app with no
 > server, and the user agreed: "so no use of strix since its not a web
@@ -576,6 +578,8 @@
 > 4. Links: each link in Settings and Help › Report an Issue open in the
 >    browser and the editor stays; Show in Finder (Mac) or Show in Explorer
 >    (Surface) on a media tile opens the folder with the file selected.
+>    (2026-12-08: Help › Report an Issue is gone; the link is a line in
+>    the Report card, R11's second "Changed 2026-12-08" note.)
 > 5. Old projects: three saved before this update (one from each machine,
 >    one carried across) open with every clip, title, graphic, moment,
 >    caption look, grade, look, mask, keyframe, voice and folder as it was,
@@ -684,16 +688,21 @@
 > started no run. This build's choices are `CLIPS.md` §16.147-152 (the
 > check list asks §16.147, §16.148 and §16.150). **What changes for the
 > person**: Help gains Show Logs and
-> Report a Problem… beside Report an Issue, and Settings a row `Updates`.
+> Report a Problem… beside Report an Issue, and Settings a row `Updates`
+> (2026-12-08: Report an Issue is gone, the link is inside the card; the
+> top block of that date).
 > A log file, `userData/logs/main.log` (with `main.1.log` and `main.2.log`,
 > 1 MB each), now exists on every machine that runs the app, development
-> or packaged, and it keeps media file names. A packaged app with the
+> or packaged, and it keeps media file names (2026-12-08: no longer; most
+> become `[file].<ext>`, R11's first "Changed 2026-12-08" note). A packaged app with the
 > switch "Tell me when a new version is out" on (the default) asks GitHub
 > for the release list once a run, about 15 seconds after its window
 > shows: the one request the app makes that nobody pressed; the
 > development app never does. Send fails today with "The report could not
 > be sent. Press Copy to keep it, and send it another way.", because the
-> receiver is not deployed. A one-look Clean track now exports in
+> receiver is not deployed (2026-12-08: deployed by the session, and the
+> sentence now ends "then paste it on the project's GitHub page."; Send
+> from the app not yet pressed). A one-look Clean track now exports in
 > Montserrat, the preview's face, instead of Helvetica, about 9% taller
 > and 13 px higher than before (the agent's figures), and its export's
 > ffmpeg pass took about 4× as long in the agent's measurement
@@ -726,12 +735,16 @@
 > a drive letter", and how to send a report); R12 with the user. The four
 > "Next" lines the earlier record wrote (the font, the log file, the report
 > and the update notice first) carry a dated addition where they stand.
+> (2026-12-08: the four answers are in, and everything of this order up to
+> R12 is built on the build side; what is next is R12 with you, the block
+> of 2026-12-08 below.)
 > **What the user is asked to try, this build** (2026-12-03, later; tries,
 > not exits), the whole review's fixer's eleven steps. On the Mac, in the
 > development app (`npm run dev`):
 > 1. Help › Show Logs: Finder opens with `main.log` selected; its newest
 >    `started` line reads `<time> info app <name> 1.0.0 started
 >    (development); darwin <version>, arm64; Electron 44.12.1, Chrome …`.
+>    (2026-12-08: the version is `0.1.0-beta.1` since R7.)
 > 2. File › Open… on a file that is not a project, then Show Logs again: a
 >    line `<time> error ipc project:… failed: …`; neither the account name
 >    nor `%20` anywhere in the file, folders read `~`.
@@ -747,7 +760,8 @@
 >    screen.
 > 5. Settings › Updates: "Version 1.0.0", the switch on, Check now. Check
 >    now: "You have the newest version."; with Wi-Fi off, one plain sentence.
->    No update bar ever appears in the development app.
+>    No update bar ever appears in the development app. (2026-12-08:
+>    "Version 0.1.0-beta.1" since R7.)
 > 6. OUTPUT › Clean, one look, export a clip: the captions in Montserrat at
 >    the preview's size and place, not Helvetica, and the caption note
 >    includes "Burned in, these captions would come out in another font.".
@@ -779,6 +793,153 @@
 > `docs/CHECKLIST.md`, the session's: 31 steps in five parts and four
 > decisions, a shortening of this list and the two above. Nothing of any
 > of the three lists, or of the check list, is reported yet.
+> (2026-12-08: for you, the lists above are superseded by the one final
+> check list, `docs/CHECKLIST.md`, rewritten 2026-12-08, which folds in
+> what still matters of them. You reported on 2026-12-08 having tried
+> some of the list of 2026-12-03 on the Mac, where "they worked", and none
+> on Windows; nothing else is reported.)
+>
+> **2026-12-08: your four answers, the receiver, and everything that was
+> left to build.** Your words that day, as they stand: "1) i agree, but i
+> did not tried 2) take them off 3) what do you recommend 4)yes keep on in
+> the help card, and one inside it ... ill be honest i did tired some on
+> the mac they worked and in the windows i didnt tried ... so wil will
+> finish all the work and give the final check list after the work". How
+> the session read each, and what it did. (1) `CLIPS.md` §16.147, the
+> receiver: yes. The session deployed it on your Cloudflare the same day,
+> through your Terminal: the `REPORTS` KV namespace bound in the site's
+> `wrangler.toml`, `functions/api/report.js` identical to
+> `cloud/report`'s, the `RATE_SALT` secret set (never shown), the site
+> redeployed. Read afterwards: GET `https://3dit.meme/api/report` 405
+> `{"ok":false}`; one test POST 200 `{"ok":true}`, stored and left there
+> (its text says "Safe to delete"); a `text/plain` POST 415; the front
+> page 200. Send from the app itself has not been pressed. (2) §16.148:
+> media file names are taken out of the log (`6850863`, `20b7d51`,
+> `48bacf0`). (3) §16.143: you asked for a recommendation, so it is not an
+> answer. The session recommended keeping the rule (a key goes only to an
+> https address or to this computer) and proceeds on it: the session's
+> recommendation, in force unless you say otherwise; the entry stays open.
+> (4) §16.150: Help keeps one report item, `Report a Problem…`, and the
+> GitHub issues link is inside its card (`6850863`, `20b7d51`). Of the
+> check list of 2026-12-03 you had tried some on the Mac ("they worked")
+> and none on Windows; nothing more of it is reported. And you asked for
+> no more lists mid-way: all the work first, then one final list, which
+> is the one final check list, `docs/CHECKLIST.md`, rewritten 2026-12-08.
+> **The two runs** (per piece a builder, two critics and a fixer, then two
+> critics and a fixer over the whole). Run A, seven commits
+> `e35b5a7..48bacf0`: file names out of the log and one Help item (R11's
+> two "Changed 2026-12-08" notes), R7 (the name 3dit, the id
+> `meme.threedit.app`, the blue icon, `0.1.0-beta.1`), the first-run setup
+> card ("The first-run setup screen", in R4's cheap route's place in §2),
+> and the whole review's fixes. Run B, nine commits `48bacf0..81aab0a`: R6
+> (the pack's fonts and licences, pack v2 built and not uploaded, libass
+> handed the pack's fonts folder on an installed build), R8 (ad-hoc
+> signing with four entitlements and a CI signature check, the Mac icon's
+> margin, one taskbar button), R9 (a draft pre-release from a pushed `v*`
+> tag, never run), R10 (Auto asks LM Studio first, and the tester guide,
+> `docs/TESTERS.md`; the Ollama run not made), and the whole review's
+> fixes. Each is its entry in §2; what the session read and what was left
+> open are the two notes after R11, "What the session read, 2026-12-08"
+> and "Left open, 2026-12-08". `docs/SECURITY.md` §16 has what the log
+> takes out, keeps and lets through, the receiver, the new channels, the
+> pack and the signing; `docs/PACKAGING.md` "The beta's name, signing and
+> release (2026-12-08)"; `docs/ASSETS.md` what a pack may carry and pack
+> v1 against v2. Then the session's own `252e8f9`, after CI came back red
+> on `macos-15` (`docs/REFERENCES.md`, the CI part). **The session's
+> readings**, on the development Mac: typecheck, the full suite and the
+> build exit 0 at `48bacf0` (Tests 7826 passed | 67 skipped (7893)) and
+> at `81aab0a` (Tests 7930 passed | 67 skipped (7997)). On the harness
+> page in the Browser pane (not the app), the same at both heads: the
+> census 1347 checked, 12 skipped, missing [], and "126 states read at
+> WxH, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways" at
+> 1100×680, 1440×900 and 1920×1080. The session's probe in real Electron
+> 44.12.1 (the real log writer, channel wrapper and console capture
+> bundled from `src`, a window and channels of its own, on the Mac; not
+> the app, not Windows, not a packed build) found in `main.log` none of
+> its fifteen personal words, no key and no account name. **CI**: at
+> `48bacf0` (run 48131332876) `windows-latest` passed and the `macos-15`
+> job was cancelled by GitHub before it started, for want of a runner, so
+> `48bacf0` has no macOS reading. At `81aab0a` (run 48164016488)
+> `windows-latest` passed, with R6's libass reading, and `macos-15` failed
+> in one file, `macSignatureCheck.int`, because `npm ci` had left
+> Electron's binary out on the runner; the session's `252e8f9` fetches it
+> before the suite. At `252e8f9` (run 48184928230) `windows-latest` passed
+> and `macos-15` failed one assertion: the case signed with library
+> validation on started on the runner, which does not enforce it (R8's
+> note). The session's second fix, `25aedcc`, pushed to `main` that day,
+> asserts that refusal only off CI; its CI reading was not in at the time
+> of this record. **What changes for the person.** The app is called 3dit
+> on screen and in its installers' names, version `0.1.0-beta.1`, and an
+> installed copy keeps its data in a folder `3dit`
+> (`~/Library/Application Support/3dit`, `%APPDATA%\3dit`), not `forge`,
+> so an installed copy starts with empty settings and without the packs an
+> earlier installed Forge downloaded; the development app keeps `forge`.
+> A card, "Set up 3dit", opens by itself on the first launch of each data
+> folder (the development one included); opening it asks only statuses
+> and nothing downloads without a press. The log no longer holds media
+> file names or your folders: most names become `[file].<ext>`, and a
+> title or a bare name with spaces can still get through (`SECURITY.md`
+> §16 (a)). Help has one report item, `Report a Problem…`; the issues link
+> is a line in its card, Copy leaves the email out, and Send now reaches
+> the receiver. On Auto the Director asks LM Studio (an OpenAI-shaped
+> server on this computer) before Ollama, so a person running both now
+> gets LM Studio. A tester's Mac refuses the downloaded app once (signed
+> ad hoc, not notarised), and `docs/TESTERS.md` says how to open it from
+> Privacy & Security. **Not done, and never run.** Nothing of a packed
+> app has been read by anyone: no installer has been built from these
+> commits. The Mac signature step, the release job (no tag and no release
+> exist), gh's real "release not found" words, SmartScreen, Gatekeeper,
+> the microphone prompt, the Dock icon, the taskbar button and the
+> uninstaller are built and tested by the suite where they are, and not
+> yet run for real. Pack v2 exists only on the development Mac's disk;
+> `BUILT_IN_MANIFEST` still names v1. R10's Ollama run was not made (after
+> the beta). R12 has not started. **The day sum, the session's
+> arithmetic**, on the figures of the block "2026-12-03, later": there,
+> 7.5 estimated days done on the build side and 6.5 to 8.5 left (the setup
+> screen 1.5, R6 to R9 2 to 4, R10 1, R12 2 and what it finds), against
+> the 16 weekdays from Friday 4 December to Friday 25 December. Both runs
+> were built on Tuesday 8 December, the third of those weekdays (Fri 4,
+> Mon 7, Tue 8): the setup screen 1.5, R6 to R9 2 to 4 (R6 to R9 at 0.5
+> each in §1's table, with R8's "0.5 to days" read as the range of 2, as
+> in the block of 2026-12-03), R10 1 (counted whole, though its Ollama
+> run moved after the beta): 1.5 + 2 + 1 = 4.5 to 1.5 + 4 + 1 = 6.5.
+> Beside the list and in no figure: your two answers' changes, the
+> receiver's deploy, and the three items that block found "not in these
+> figures" (the installed build's caption fonts inside R6, the release in
+> R9, the deploy), all done. Done: 7.5 + 4.5 = 12 to 7.5 + 6.5 = 14 of the
+> estimated 14 to 16. Left: R12, 2 days and what it finds (12 + 2 = 14,
+> 14 + 2 = 16: the block of 2026-12-01's sum, checked), with these steps
+> inside it, each needing you: the pack v2 upload and the manifest's move
+> to it; a manual CI run for the two installers; your pass through the
+> final check list on both machines; the fixes it finds; the tag
+> `v0.1.0-beta.1`; your Publish. Weekdays left from Wednesday 9 December
+> to Friday 25 December: 13 (9, 10, 11, 14 to 18, 21 to 25). 13 − 2 = 11
+> to spare before what R12 finds. The R list and every estimate in it are
+> unchanged; the deadline is unchanged, 25 December 2026. **What needs
+> you**, in this order; nothing of it is done or agreed. (1) One yes, for
+> two actions, asked when the session hands over the final check list:
+> uploading `dist/assets-v2/library.tar.gz` as release `assets-v2` on
+> `spyki-a/forge-assets`, and starting a manual CI run (Actions > CI > Run
+> workflow on main) that builds the two installers. After the upload the
+> session checks an unauthenticated fetch, the bytes and the sha, moves
+> `BUILT_IN_MANIFEST`'s library record to v2, changes both "57 MB" in
+> `docs/TESTERS.md` to 52 MB, runs the suite, commits and pushes; the
+> manual run is started on that commit. (2) The final check list,
+> `docs/CHECKLIST.md`, once on the Mac and once on the Surface, on the
+> INSTALLED app from that run's installers. (3) After a clean pass and its
+> fixes: your word for the tag `v0.1.0-beta.1` (CI then makes a DRAFT
+> pre-release) and your own press on Publish. (4) Your choices, none
+> blocking the build: whether `assets-v1` comes down (`CLIPS.md`
+> §16.153); Settings > Actions > Workflow permissions set to "Read
+> repository contents" (§16.154); the sticker pick ("some 2, 3 hundred",
+> your words of 2026-12-01); a line about reports and the update check on
+> 3dit.meme's privacy page (§16.155); the site serving its own
+> `wrangler.toml` and `README.md` (§16.156); R3's 45-minute rating;
+> §16.143 if you want the rule changed. **Held, or after the beta,
+> unchanged**: lane 5, held by you; Florence-2, B-roll, MP3 320 / 128,
+> captions on the timeline, the hand spike and phase 4; R13 and R14;
+> `docs/SECURITY.md`'s after-the-beta list; the rename of the `[forge]`
+> tags in log lines; a real Ollama run; §3's "Added 2026-12-08".
 
 ## 0. What "beta" means
 
@@ -810,11 +971,11 @@ more to a careful closed beta.
 | R3 | copy rules and one blind rating run | 0.5 + your 45 minutes |
 | R4 | beats without Python: a TypeScript beat tracker (the full route is `CLIPS.md` Step P, planned in its §3a on 2026-10-14 and **built 2026-10-14/16**; its exit, the clean Mac and the Surface, is yours) | 3 (Step P's 9.5–13 counted in `CLIPS.md`) |
 | R5 | portrait phone media: rotation and EXIF — DONE 2026-10-08 | 1.5 (built first, in `CLIPS.md` step 0, §3.1) |
-| R6 | the library pack's fonts and licences | 0.5 |
-| R7 | name, app id, icon, version | 0.5 (once you decide) |
-| R8 | macOS signing, at least ad hoc | 0.5 to days |
-| R9 | a release page from a tag | 0.5 |
-| R10 | the tester guide, and the Ollama run | 1 |
+| R6 | the library pack's fonts and licences — DONE 2026-12-08 on the build side | 0.5 |
+| R7 | name, app id, icon, version — DONE 2026-12-08 on the build side | 0.5 (once you decide) |
+| R8 | macOS signing, at least ad hoc — DONE 2026-12-08 on the build side, ad hoc | 0.5 to days |
+| R9 | a release page from a tag — DONE 2026-12-08 on the build side, never run | 0.5 |
+| R10 | the tester guide, and the Ollama run — the guide and hints DONE 2026-12-08 on the build side; the Ollama run not done | 1 |
 | R11 | a log file and Help › Show Logs — DONE 2026-12-03 on the build side | 1 |
 | R12 | clean-machine smoke test, both platforms | 2 + what it finds |
 | R13 | the rest of C4: glitch and liquid | 2 to 3 |
@@ -823,6 +984,9 @@ more to a careful closed beta.
 R1 to R12 is 13 to 15 working days; R13 and R14 make a careful closed beta
 about three weeks of work once R1 starts. Four things wait on you: the name (R7), whether to
 pay Apple (R8), 45 minutes of rating (R3), and the Freesound originals (R14).
+*(2026-12-08: the name is decided and built (R7); Apple is not paid, so
+the Mac build is signed ad hoc (R8); the rating and the originals still
+wait.)*
 **The total is unchanged by the 2026-10-05 edits**: R2's items 7–9 (1.5
 days) and R4's full route (Step P, 9.5–13 days as planned on 2026-10-14) are counted once, in
 `CLIPS.md`, which now runs before R1; they are done when the beta resumes.
@@ -848,6 +1012,14 @@ deployed. Next: the user's check list on both machines
 (`docs/CHECKLIST.md`), the setup screen, R6 to R9, R10, R12; the day sum
 is the top block's "2026-12-03, later". No estimate in the table
 changed.)*
+
+*(2026-12-08: the setup screen, R6, R7, R8, R9 and R10's guide and hints
+are built on the build side (runs A and B, `e35b5a7..81aab0a`), and
+R11's log takes file names out and Help has one report item; the
+receiver is deployed. So everything through R11 is built on the build
+side, R4 dropped and R10's Ollama run after the beta; what is left is
+R12, with you. No installer has been built from any of it. The day sum
+is the top block's of 2026-12-08. No estimate in the table changed.)*
 
 ---
 
@@ -1360,6 +1532,11 @@ default helper status, by the session's census reading at `baa41a0`
 (missing []).
 
 ### R4 — Beats without Python · three days
+
+*(2026-12-08: the cheap route below was dropped by your decision (1) of
+2026-12-01, the top block's "2026-12-01, later"; the first-run setup
+screen, the entry after this one, took its place and is built. The full
+route is `CLIPS.md` Step P, built 2026-10-14/16.)*
 
 **What is wrong.** The installers ship no Python and nothing sets it up
 (`src/main/sidecar/service.ts:26`), so no installed user gets beat cuts,
@@ -2334,7 +2511,8 @@ the decision of 2026-12-01, item (6), in the top block; pushed with
   what the counter's hash does and does not hide, the KV write limit (not
   checked), and the privacy page. **It is not deployed**: nothing is sent
   anywhere it can be received today, and every Send fails with
-  `REPORT_NOT_SENT`. `cloud/` is not in the installer.
+  `REPORT_NOT_SENT`. *(2026-12-08: deployed by the session on your
+  word; the "Changed 2026-12-08" note below.)* `cloud/` is not in the installer.
 - **Tests**: `tests/report.test.ts` (the input, the email's shape, the
   system label, `fitLog`, the body and Copy's text, the receiver's yes, the
   fixed address); `tests/reportMain.test.ts` (opening fetches nothing;
@@ -2505,7 +2683,9 @@ person, `redirect: 'error'`, `credentials: 'omit'`; GitHub answered 200
 with an EMPTY list, so both answered `{ kind: 'newest' }`: the project has
 no release on GitHub at all (a `v*` tag builds installers as CI artifacts
 only). So no notice can show until R7 sets the version below the next
-release (the app is `1.0.0`, newer than any `0.x`) and R9 publishes a
+release (the app is `1.0.0`, newer than any `0.x`; 2026-12-08:
+`0.1.0-beta.1` since R7, and R9's job makes a draft that you publish,
+never run yet) and R9 publishes a
 GitHub release (a pre-release counts, a draft does not) tagged `v` + its
 version; and the repository must not be renamed without changing the two
 addresses, since a redirect is refused. **Not run**: the development
@@ -2533,7 +2713,10 @@ also shows for a Clean track, which the piece-4 critic measured at about
 recommends deploying the receiver (Send is dead without it) and asks
 before anything goes onto your Cloudflare; on file names, it recommends
 keeping them and saying so on the card. For R7 and R9: the version and the name (`APP_NAME` is `'Forge'`)
-and a published release, above. Left by the whole review, not built:
+and a published release, above. *(2026-12-08: you answered §16.147
+(deployed), §16.148 (taken out) and §16.150 (one item, the link in the
+card); §16.149 closed with it; §16.151 open; R7 built, `APP_NAME` is
+`'3dit'`; R9 built, no release yet.)* Left by the whole review, not built:
 `report:send` can send the same previewed report again in a loop (main's
 one-at-a-time rule and the receiver's 20 an hour bound it) and
 `update:check` has no bound in main, both only if the page's own code
@@ -2924,7 +3107,8 @@ channel the page calls; Electron fuses and signing (with R8); the keys at
 rest in `safeStorage`, its migration carrying the key's address; and
 yt-dlp pinned to a version and hash. Also there: the bridge's channels
 that read or write any path, the hosted voice key's address binding
-(before the first-run setup screen gives it a box), and narrowing what
+(before the first-run setup screen gives it a box; 2026-12-08: the setup
+card was built with no key field of its own), and narrowing what
 the media address accepts once the probe has run on Windows. Not
 designed, not estimated; the accepted list is beside it.
 
