@@ -17,7 +17,7 @@ below). It does not update itself.
 
 Your projects stay on your computer. The app reaches the internet only when
 you press something that downloads or sends, with one exception: about 15
-seconds after it starts, it looks once on GitHub for a newer version. You
+seconds after it opens, it looks once on GitHub for a newer version. You
 can switch that off (see "Updates").
 
 ## Which computers
@@ -72,7 +72,8 @@ edit.** Allow it if you want to record.
 2. Run `3dit-0.1.0-beta.1-windows-x64.exe`.
 3. Windows may say **Windows protected your PC**. Press **More info**, then
    **Run anyway**.
-4. The installer asks where to install; the folder it suggests is fine. It
+4. It asks who it is for: choose **Only for me**.
+5. It asks where to install; the folder it suggests is fine. It
    adds 3dit to the Start menu and the desktop.
 
 If the app does not start on Windows, install Microsoft's Visual C++
@@ -94,9 +95,9 @@ whenever you like. **Downloads keep going after you close this.**
 
 ## Your first edit
 
-Press the **Upload** tile at the top left and choose your clips and
-photos, drag them onto the timeline, then press **Export** in the
-**EXPORT** strip.
+Press the **Upload** tile at the top left, then its **Upload** button.
+Choose your clips and photos, drag them onto the timeline, then press
+**Export** in the **EXPORT** strip.
 
 ## The AI helper
 
@@ -236,7 +237,7 @@ GitHub page.** in the card. **That page is public.** It is
 https://github.com/spyki-a/forge/issues
 
 **Help > Show Logs** opens the folder that holds main.log, the app's log.
-A screenshot or a short screen recording helps a lot.
+A screenshot or a short screen recording helps.
 
 ## Updates
 
@@ -274,7 +275,7 @@ Projects you saved yourself are never touched, on either system.
 
 ## Known limits
 
-Things you will meet in this beta, already on our list:
+Already on our list:
 
 - You pick the model by hand (step 5 above), and once the Director starts
   there is no button to stop it.

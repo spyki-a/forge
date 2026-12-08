@@ -87,6 +87,8 @@ const OUTSIDE_WORDS = new Set([
   'Keep',
   'Show more',
   'Keep anyway',
+  // electron-builder's assisted NSIS installer, perMachine: false (templates/nsis/assistedMessages.yml onlyForMe)
+  'Only for me',
   'Developer',
   'google/gemma-4-e2b'
 ])
