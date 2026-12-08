@@ -738,6 +738,13 @@ session did not build it.
   load-unchanged test over every saved project (declined in the fix: the
   repo is public).
 
+(2026-12-08: on the first, the owner asked for a recommendation; the
+session recommended keeping the rule (a key only over https or to this
+computer; a keyless LM Studio or Ollama on another home computer still
+works), and that is in force unless the owner says otherwise. The
+owner's other answers of that day closed `docs/CLIPS.md` §16.147, §16.148
+and §16.150: §16.)
+
 **After the beta** (the review's list, brought up to date by the whole
 review's fixer; none was made worse):
 - `assets:fontData` reads any path: now the bridge's only file-read
@@ -783,6 +790,21 @@ review's fixer; none was made worse):
   address re-sends the POST instead of becoming a GET.
 - The Ollama box asks a single-label address (no key involved).
 
+Added 2026-12-08 (§16 (g) says why each waits):
+- "Electron fuses and signing (with R8)": signing is done ad hoc, with the
+  hardened runtime and four entitlements (§16 (e)); fuses, a Developer ID
+  and notarisation are not.
+- "CI permissions, SHA256SUMS and attestations": the release job is the
+  only one that asks for a write token (§16 (e)); the test and package
+  jobs keep the repository's default, which the owner is asked to set to
+  read-only; no SHA256SUMS and no attestations.
+- `allow-unsigned-executable-memory` kept in the entitlements (narrowing
+  it needs a measured start of a real pack).
+- A listed font is checked by name, not by its bytes' hash (§16 (d)).
+- The log's known gaps (§16 (a)), and its `[forge]` tags.
+- The site that serves 3dit.meme serves its own `wrangler.toml` and
+  `README.md` (§16 (b)); its privacy page says nothing of reports.
+
 Folded into the fixes from the review's after-the-beta list: the web
 permission handler and the packaged gate on the development address (§2),
 the sandbox policy on served files (§7).
@@ -821,6 +843,18 @@ https address, a strict version (`parseVersion`, 64 characters at most);
 Download is the answer's `html_url` only when it equals
 `RELEASE_PAGE_PREFIX` + `tag/v` + the parsed version, so never another
 address. The first-run setup screen and the release page are not built.)
+
+(2026-12-08: the other two are built, and two of R11's "not as asked" are
+closed, §16. **The log** now takes media file names and folders out of
+every line too, with the limits §16 (a) lists. **The first-run setup
+screen**: every download is still a press of a row that existed
+(Settings' and the Library's), and its one new fetch, the subject
+finder's, is the AI helper's own, pinned by repository, file and revision
+in the helper, started only on `download` exactly `true`; the card holds
+no key field of its own (Settings' write-only one, bound to its address
+as before). **The release page**: built only from a pushed `v*` tag that
+equals the app's version, as a DRAFT the owner publishes; no SHA256SUMS
+and no attestations (after the beta, below).)
 
 **Declined in the fixes** (each by a piece's fixer):
 - A 405 for anything but GET and HEAD at the media address: it closes no
@@ -929,6 +963,10 @@ Electron). After pulling it: if `node_modules/electron/dist` is empty, run
 5. **A new link**: an https link in the page, opened by the window-open
    handler (`linkToOpen`); never a new `shell.openExternal` in main (the
    test allows the guard and the Help menu's fixed address only).
+   *(2026-12-08: the Help menu's address is gone; the test now allows
+   `src/main/windowGuard.ts` and `src/main/index.ts`'s hand-over to it
+   only, and no `shell[` or `Reflect.get(shell` anywhere in main, §16
+   (b).)*
 6. **A new read of the development address**: `devRendererUrl(app.isPackaged,
    process.env.ELECTRON_RENDERER_URL)`; the test checks every mention.
 7. **A new window or page**: it is guarded by `web-contents-created`
@@ -971,6 +1009,22 @@ Added 2026-12-03, later (§15):
     (`safeReleasePage`: the parsed address equal to what was written and
     `RELEASE_PAGE_PREFIX` + `tag/` + a tag), and opened through
     `window.open`, so the window guard's https rule still decides.
+
+Added 2026-12-08 (§16):
+
+14. **A card App draws over the first-run setup card** joins its
+    `covered` list in `App.tsx` (today Keyboard Shortcuts, Report a
+    Problem and New project) and is drawn after it, or the setup card's
+    capture listener takes its keys.
+15. **A new file kind a person's camera or app writes**, that a log line
+    could name, goes into `LOG_FILE_EXTENSIONS` (`src/shared/logText.ts`;
+    a camera's into `CAMERA_EXTENSIONS`), and a sentence of main's that
+    opens with a bare name into `OWN_SENTENCE`; a new rule keeps
+    `withoutFileNames` idempotent (`tests/logFileNames.test.ts`).
+16. **A font enters a pack only through `PACK_FONTS`**
+    (`src/shared/assets/packFonts.ts`) with its licence text committed
+    under `scripts/library-pack/licences/`; `scripts/build-pack.mjs`
+    refuses anything else.
 
 ---
 
@@ -1175,3 +1229,221 @@ open", has the rest):
 way" points, the two Help items) are `docs/CLIPS.md` §16.147-150; the
 caption faces' two are §16.151-152. `docs/CHECKLIST.md` asks four in
 short form: §16.147, §16.148, §16.150 and the security fixes' §16.143.
+
+---
+
+## 16. The log's file names, the report's receiver, the setup card and the release (2026-12-08)
+
+For the owner's answers of 2026-12-08 (`docs/CLIPS.md` §16.147, §16.148,
+§16.150; §16.143 left to the session's recommendation, §11) and for
+`docs/BETA.md`'s notes of that day: R11's two changes, the first-run setup
+screen, R6, R7, R8, R9 and R10. Run A `e35b5a7..48bacf0` (`6850863`,
+`20b7d51`, `671c820`, `f544f4e`, `dbc90d8`, `020e61a`, `48bacf0`), run B
+`48bacf0..81aab0a` (`83a5747`, `cbd600e`, `21cb5d4`, `0e167f5`, `76599e8`,
+`ad69322`, `689dc67`, `bad6c77`, `81aab0a`); the session's design and its
+agents'. It says what is taken out, what is kept, what gets through and
+what was measured; it does not make the log, the report or the app
+private.
+
+**(a) The log's file names** (`withoutFileNames`, `src/shared/logText.ts`,
+`6850863`, `20b7d51`, `48bacf0`). Run LAST in `redactText`, so after the
+keys, the account folders, the home and the parse quote (§15 (b)), on
+every line written and again on every line read back for a report.
+- **Taken out, in this order**: an earlier pass's `[file]` turned into the
+  pass's own mark, so a second run changes nothing; the app's own code set
+  aside (below); a quoted rooted path; an unquoted rooted path (a `file:`
+  address, `~`, a drive letter as written, escaped for a filter or
+  percent-encoded, a share, a separator after a space, a quote, a bracket,
+  `=`, a backtick, `;` or ": "), up to a known extension or a stop; main's
+  own sentences that open with a bare name (`<name> could not be read`,
+  `… could not be converted`); a bare name, or a relative path with no
+  space, ending in a known extension (`LOG_FILE_EXTENSIONS`: every media
+  kind the app imports, the project and look files, `.cube`, the caption
+  files, `.svg`, `.txt`, `.json`, `.part`, and the camera kinds `mts`,
+  `m2ts`, `mxf`, `braw`, `r3d`, `cr2`, `cr3`, `nef`, `arw`, `dng`, `raf`,
+  `orf`, `rw2`). Each becomes `[file]` plus its known extension, a folder
+  `[folder]`.
+- **Kept on purpose**: the app's own code paths, with line and column
+  (`app.asar`, `node_modules`, `out/main` and the like, development's
+  `src/main`…, the AI helper's `forge_sidecar` and `site-packages` frames,
+  the bundled ffmpeg and ffprobe), so a fault can be found; a failed
+  export's graph script's own name, `graph-<uuid>.txt` (its folders go).
+- **Known to get through** (the code's comment, `cloud/report/README.md`,
+  and `docs/TESTERS.md` say so): a bare name with spaces in a sentence the
+  app does not know; an extension not on the list; a project's, a clip's
+  or a linked video's title, a yt-dlp line's included; a relative path
+  with a space; a quoted name holding its own quote followed by a space;
+  the bytes already on disk from an earlier build (Help › Show Logs opens
+  the raw file; only a report's lines are cleaned on read-back). Two cost
+  only diagnosis, in the safe direction: the unquoted Windows
+  `C:\Program Files\3dit\…\ffprobe.exe` comes out half-eaten (nothing of
+  the person's), and huggingface address paths become `[file]`.
+- **Guarded by** `tests/logFileNames.test.ts` (every measured shape, the
+  kept code, the camera names, idempotence), `tests/logWriter.test.ts`,
+  `tests/logText.test.ts` and `tests/integration/logFileNames.int.test.ts`
+  (the bundled ffmpeg's own lines, passed on the Windows runner at
+  `48bacf0`), each guard mutation-checked.
+- **The session's probe** (Electron 44.12.1, the Mac, at `48bacf0`: the
+  real log writer, channel wrapper and console capture bundled from
+  `src`, a window and channels of its own; not the app, not Windows, not a
+  packed build): three failing channels (a Mac path with spaces, an
+  apostrophe and brackets; `D:\…\A001_C002.R3D`; a `\\NAS\…` share), a
+  page console error with a bare name, the bundled ffmpeg's words about a
+  broken `.mov` and a `.NEF`, a main console error: in `main.log` none of
+  the fifteen personal words, no key, no account name; `[file].mov`,
+  `[file].r3d`, `[file].mp4`, `[file].nef` and `[file]`; the app's
+  `…/app.asar/out/main/index.js:12:5` kept; each failed channel two lines,
+  both clean; a raw line written as an earlier build would came back from
+  `lastLogLines` as `… ffmpeg: [file].mov: No such file or directory`.
+  Frames of files outside the app's code read `at [file]`; "(asked with
+  Bearer <key>)" still loses its closing bracket.
+
+**(b) The receiver, the card's one link, and Copy.**
+- **The receiver is live** on the owner's Cloudflare since 2026-12-08,
+  deployed by the session through the owner's Terminal: the `REPORTS` KV
+  namespace bound in the site's `wrangler.toml`, `functions/api/report.js`
+  identical to `cloud/report/functions/api/report.js`, the `RATE_SALT`
+  secret set and never shown. Read afterwards: GET
+  `https://3dit.meme/api/report` 405 `{"ok":false}`; one test POST 200
+  `{"ok":true}`, stored under a `report:2026-12-08T15:34:45.624Z:…` key and
+  left there; a `text/plain` POST 415; the front page 200; `/api/notify`
+  405 to a GET, as before. What it stores is §15 (d)'s: the five fields,
+  each capped again, for 180 days (`KEEP_SECONDS`); the hourly counter
+  under a SHA-256 of the address, the day and the salt, for 2 hours.
+  Nothing answers a request to read a report. **Send from the app has not
+  been pressed.**
+- **Copy leaves the email out**: `reportText` (`src/shared/report.ts`)
+  writes the message, the version, the system and the log lines and no
+  email, and the card hands `copyReport` an empty email (`20b7d51`), since
+  Copy's text may be pasted on a public page; Send's body
+  (`src/main/report.ts`, `bodyFor`) still carries the email, to the
+  receiver only.
+- **The card's one link** (`ReportProblem.tsx` `openIssuesPage`):
+  `window.open(REPORT_ISSUES_ADDRESS, '_blank', 'noopener,noreferrer')`,
+  the fixed `https://github.com/spyki-a/forge/issues`, never built from
+  anything the page or the network supplies, so main's window guard
+  (`src/main/windowGuard.ts`, `linkToOpen`, https only) hands it to the
+  browser. The Help menu's `Report an Issue` and its `shell.openExternal`
+  are gone: `src/main/menu.ts` calls the shell only for Show Logs
+  (`showItemInFolder`). `tests/windowGuardMain.test.ts`, "hands the system
+  a link in only one place: the guard (https only)": every `openExternal`
+  in `src/main` is in `windowGuard.ts` or `index.ts`, `index.ts`'s only as
+  `guardEveryWindow(app, pages, (url) => shell.openExternal(url))`, none in
+  `menu.ts`, no `shell[` or `Reflect.get(shell` anywhere in main, and the
+  guard calls it only with `linkToOpen`'s result.
+- **Two findings about the site, older than this work and not fixed**
+  (the fix redeploys the site and needs the owner's word): 3dit.meme serves
+  its own `wrangler.toml` and `README.md` as files (KV ids and local folder
+  names, no secret); its privacy page has no line about reports.
+
+**(c) The new channels and requests.**
+- `depth:subjectModel` (`src/main/ipc.ts`, inside `registerIpc`, so the
+  log's wrapper covers it): nothing, `{}` or `{ download: boolean }`;
+  any other key, a non-object or a non-boolean is refused
+  (`subjectModelRequest`, `src/shared/subjectModel.ts`), never read as a
+  status ask; a fetch only on `download` exactly `true`, one shared fetch.
+  `depth:subjectModelCancel` takes nothing. Main sends
+  `depth:subjectModelProgress`. `setupSeen` goes through the existing
+  `settings:set`, which already refuses main's keys. No new channel takes
+  a path, a name or an address. `tests/subjectModelIpc.test.ts`.
+- **A new request, the AI helper's, only on a press**: the subject
+  finder, `onnx-community/BiRefNet_lite-ONNX` `onnx/model_fp16.onnx`
+  (114,538,221 bytes) at depth's pinned `MATTE_REVISION`, fetched by the
+  helper's Python through `huggingface_hub` from huggingface.co, which
+  redirects to its `*.hf.co` store, into the models folder under
+  userData. The same file the first depth bake already fetched unnamed;
+  the status ask is a look in the local cache. Main makes no new request
+  (the critics' grep: no new `fetch`, `net.request`, `spawn` or
+  `execFile` in `src/main` or `src/preload`).
+- **The setup card opening by itself runs Settings' model-server check
+  once** (`ModelServersSection`'s refresh, `directorStatus` in
+  `src/main/director.ts`): main asks Ollama's address (this computer's
+  `127.0.0.1:11434` by default) for its model list, and the OpenAI-shaped
+  server's address for its list when one is set up (this computer's
+  `127.0.0.1:1234/v1` by default; a hosted address only with a key the
+  key rule lets go, §8). A fresh install has nothing saved; a development
+  folder with a hosted address now asks it once at the first launch with
+  no press. Kept by the session.
+- **The update check** is unchanged (§15 (a)); the app's version is now
+  `0.1.0-beta.1`, so a published release above it would show the notice.
+
+**(d) The library pack.** `scripts/build-pack.mjs` and
+`scripts/stage-library.mjs` now refuse, before writing, a pack holding a
+font not on `PACK_FONTS`, a font not directly in `fonts/`, a listed font
+without its licence text, a licence text that is not the committed one
+byte for byte, or a member whose first bytes are a font's whatever its
+name; a listed name is still not checked against its bytes' hash.
+`sfxx/cinematic` is left out. **Pack v1, which `BUILT_IN_MANIFEST` still
+names and which is public on `spyki-a/forge-assets`, holds faces the
+project has no licence to hand on** (the ten system or proprietary
+families, the personal-use and demo faces, and the nineteen unclassified,
+`docs/ASSETS.md`). Pack v2 (54,609,954 bytes, sha256
+`63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`) is
+built on the development Mac and **not uploaded**. An installer now
+carries only the four tracked files under `assets/` (the
+`extraResources` filter, `tests/packaging.test.ts`).
+
+**(e) Signing and the release.**
+- **The Mac app is signed ad hoc** (`identity: '-'`), with the hardened
+  runtime, not notarised; the DMG is unsigned. One entitlements file for
+  the app and every helper: `allow-jit` and
+  `allow-unsigned-executable-memory` (exceptions to the runtime's
+  code-signing rules for V8's generated code, electron-builder's own
+  template), `disable-library-validation` (lets the app load a framework
+  signed by another identity: with an ad-hoc signature dyld otherwise
+  refuses Electron Framework, "different Team IDs", the builder's
+  measurement on Electron 44.12.1, so the app cannot start), and
+  `device.audio-input` (the microphone, which the runtime otherwise
+  refuses). No camera, no App Sandbox, no network key.
+  `scripts/check-mac-signature.sh` checks each key is true on the app and
+  each helper, in CI's package job.
+- **The release job** asks for the repository's only write token
+  (`contents: write`, on that job alone, GitHub's own token, no stored
+  secret, no third-party action), keeps no credential in `.git/config`
+  (`persist-credentials: false`), takes nothing from the tag but through
+  `tagVersion`, puts no `${{ }}` expression straight into a `run:` line
+  (`tests/releaseCi.test.ts`), refuses a published release and makes a
+  DRAFT pre-release. **A draft is not private**: it is hidden from the
+  public releases page and from the update notice (`newestRelease` skips
+  drafts), but the tag run's installers are artifacts any signed-in GitHub
+  user can download from the run's page for 14 days, as every manual
+  run's already were. The test and package jobs run `npm ci` with the
+  repository's default token permission; the owner is asked to set
+  Settings > Actions > Workflow permissions to "Read repository contents".
+- **Windows**: an installed build claims `meme.threedit.app` as its
+  Application User Model ID before any window; development does not. The
+  uninstaller removes only `%APPDATA%\3dit\python` (`build/installer.nsh`),
+  never the old Forge's `forge` folder.
+
+**(f) What was measured, and what was only read or tested.** Measured: the
+probe of (a); the receiver's answers of (b), by the session from the
+owner's Terminal; on CI at `81aab0a`, `windows-latest`, libass reading a
+face from the pack's folder under a path with a drive letter, a space
+and an apostrophe (`docs/BETA.md` R6). Only tested or read: the signing
+(no installer has been built from these commits; the CI signature check
+has run only on signed copies of Electron's app, on the development Mac,
+and on `macos-15` at `81aab0a` it could not make its copies, `docs/BETA.md`
+R8), the release job (never run; gh's real "release not found" words not
+read), the entitlements in a real pack's helpers, Gatekeeper, SmartScreen,
+the microphone under the hardened runtime, the uninstaller, Send from the
+app, the subject finder's fetch from the card, anything on Windows
+beyond CI.
+
+**(g) What is left**, one line each:
+- Notarisation and a Developer ID: the fee stays deferred; testers use
+  Open Anyway.
+- `allow-unsigned-executable-memory`: kept until a real pack's start is
+  measured without it.
+- Read-only default token permission: the owner's setting; top-level
+  `permissions` was declined to keep the plain push run unchanged.
+- SHA256SUMS and attestations with a release: after the beta.
+- A hash per `PACK_FONTS` record: the pack fixtures would need rebuilding
+  around the Noto faces.
+- Pack v2's upload, the manifest's move, and whether `assets-v1` comes
+  down: the owner's yes first.
+- The log's gaps (titles, names with spaces) and its `[forge]` tags: after
+  the beta.
+- The site's own files served, and a privacy line about reports: the
+  owner's word, since the fix redeploys the site.
+- A release-job re-run in the seconds around Publish would set it back to
+  a draft: a note, not a change.

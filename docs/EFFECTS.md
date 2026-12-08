@@ -12063,7 +12063,13 @@ installer has only the two Noto faces, so there the families libass finds
 in development (Pop's Anton, Bold centre's Bebas Neue, Paytone One) may
 burn in a fallback face too (`docs/PACKAGING.md`, 2026-12-03, later;
 2026-12-03, later: `docs/CLIPS.md` §16.152, folded into `docs/BETA.md` R6
-by the session). An
+by the session). *(Changed 2026-12-08: an installed library pack's
+fonts folder, `<userData>/assets/library/fonts`, is now the one libass is
+handed (`src/main/libassFonts.ts`, `docs/BETA.md` R6), so this applies only
+to a machine with no pack; measured on CI at `81aab0a`, the Windows
+reading CI's: pack against app folder 0 pixels, pack against an empty
+folder 19036 (ArialMT) on `windows-latest`, 0 and 17258 (Helvetica) on
+`macos-15`; not on an installed build.)* An
 export looked at by eye; the cost on real footage. Open: a committed
 fixture of each family's name records would extend the table's check to
 CI and the Surface; the piece-4 fixer declined it (a data file whose

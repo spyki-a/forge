@@ -255,6 +255,40 @@ fit would read as cut off in the overlap check, not as scrolled. Its
 Escape is marked handled (`tests/fullScreen.test.ts` lists it), so it
 closes the card and not full screen. Read on the harness page only.)
 
+(2026-12-08, **the Report card**, `6850863`, `20b7d51`; `docs/BETA.md`
+R11's note of that day. A `shrink-0` line above Cancel, Copy and Send in
+every face but after a send that worked: "Or write it on the project's
+GitHub page." (a button, `window.open` on the fixed issues address) and
+"That page is public."; the could-not-send sentence is now "The report
+could not be sent. Press Copy to keep it, then paste it on the project's
+GitHub page." Help has one report item. Looked at on the harness page at
+1100×680 (`report-card-tallest`, 48bacf0): the GitHub line above Cancel,
+Copy and Send, the log box not spilling onto it, the new sentence shown.)
+
+(2026-12-08, **the first-run setup card**, `dbc90d8`, `020e61a`, `48bacf0`;
+`docs/BETA.md`'s entry after R4. A third modal of the same shape,
+`SetupScreen.tsx`: a scrim over the whole window (`fixed inset-0`,
+`z-[60]`, `p-6`) holding the card (`role="dialog"`, `data-setup-card`),
+`max-w-xl` wide and `max-h-full` high, `overflow-hidden`; its header (the
+title and the X), its intro, its failure line and its foot (the
+keeps-going line and Later) are `shrink-0`, and the body of five rows is
+the one part that scrolls (`min-h-0 overflow-y-auto`), so at the
+smallest window, 1100×680, the X and Later stay in view and the body
+scrolls. A press on the scrim does nothing. **Keys**: a capture listener
+on the window (`setupStops`) stops any key but Escape pressed outside the
+card while it is on top and gives it the focus back, so the editor's
+shortcuts never fire under it. **`covered`**: `App.tsx` draws it before
+the Shortcuts and Report cards, which share its `z-[60]`, so Help's
+cards open over it, and passes `covered={shortcutsOpen || reportOpen ||
+newOpen}`, while which it lets every key go, Escape included, so one
+Escape closes only the card on top; a new card drawn over it must join
+that list (`docs/SECURITY.md` §13 rule 14). The three pictures the
+session looked at, on the harness page at 1100×680 at `48bacf0`:
+`setup-card` (as it first opens), `setup-card-tallest` (the header's X,
+the red failure line above the foot, "Downloads keep going after you
+close this." and Later all in view, the body scrolling) and
+`report-card-tallest` (above). Not seen in the app.)
+
 ### 3.2 Sidecar (Shelf) home
 
 | control | today | new home | how | note |
@@ -733,6 +767,15 @@ drawn only for the release's own page, the version's line wrapping by
 word inside the 320 px card) or the failure's sentence under it. The card
 now carries `data-settings-card`, and the overlap check reads it for the
 first time, as a card, in two states (§6, last part).)
+
+(2026-12-08, **the foot line**, `dbc90d8`; the setup card's. After the two
+"coming soon" rows, a small button in the Key row's style, `Show the setup
+list` (`SETUP_REOPEN`), which closes Settings and opens the setup card.
+Settings' AI helper, speech model and model-server sections were split
+out as components (`HelperStatusSection`, `SpeechModelSection`,
+`ModelServersSection`) so the setup card draws the same ones, and Settings
+draws the same markup in its old order (`tests/renderer/setupScreen.test.tsx`).
+The Updates row reads `Version 0.1.0-beta.1` since R7.)
 
 ### 3.10 Beat sync / Cut to words tile
 
@@ -2331,6 +2374,34 @@ each clear of the title row) and `settings-updates-newer` (`Updates`,
 Download); the pictures were not yet sent to you. No state has a
 64-character version, and the 72×32 corner is not measured. Not read: the
 development app, the Surface.
+
+**2026-12-08 (the two answers, R7 and the setup card, `e35b5a7..48bacf0`;
+then R6, R8 to R10, `48bacf0..81aab0a`; `docs/BETA.md`'s notes of that
+day): the harness checks.** **The census** gains the home `setup` and its
+recipes (among them `setup-subject-failed` and `setup-subject-unchecked`),
+the Settings foot line and the Report card's GitHub line;
+`tests/fixtures/ui-census.json` went from 1326 rows to 1359 (two for the
+GitHub line, 29 for the setup card and the foot line, two for the
+critics' failure and unchecked lines; the changed could-not-send label
+replaced its row), still 12 skipped. The harness bridge and the fallback
+bridge start `setupSeen` at `SETUP_VERSION`, so a fresh page opens no
+setup card. **The overlap check** reads 126 states (119 before), seven
+new, each the setup card read as a card: `setup-card`,
+`setup-card-ready`, `setup-card-unsupported`,
+`setup-card-pack-installing`, `setup-card-subject-fetching`,
+`setup-card-failed` and `setup-card-tallest`. **The session's readings**
+(the harness page in the Browser pane, the development Mac): at
+`48bacf0`, the census 1347 checked, 12 skipped, missing [] (1314 and 12
+at `075df5c`); "126 states read at WxH, 0 skipped: 0 overlaps, 0
+covered, 0 cut off, 0 sideways" at 1100×680, 1440×900 and 1920×1080,
+each on a fresh page; `__forgeBestClipsCheck()` ok;
+`__forgeTileFileCheck()` ok, 77 checked; `__forgeLookCheck()` ok, 15 of
+15; `__forgeCaptionLooksCheck()` ok; `__forgeFoldoutCheck()` ok; no setup
+card on a fresh page. At `81aab0a` the same figures, unchanged, as
+expected (run B adds no on-screen line). Looked at by the session at
+1100×680: `setup-card`, `setup-card-tallest` and `report-card-tallest`
+(§3.1's notes of that date). Not read: the development app, an installed
+app, the Surface.
 
 ---
 

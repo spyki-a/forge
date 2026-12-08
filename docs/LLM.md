@@ -685,6 +685,18 @@ with thinking off and, if prose comes back, once more with it on. Which mode
 works on which version is unknown until tried. LM Studio's OpenAI shape is
 the other route and does not have this bug; it may have others.
 
+Changed 2026-12-08 (`ad69322`, `bad6c77`; `docs/BETA.md` R10): on Auto,
+`chooseProvider` asks a ready OpenAI-shaped server on this computer (LM
+Studio, the only route measured here, `docs/EVAL.md`) before a ready Ollama,
+"No model available." lists LM Studio's reason first, and the Director's
+"who answers" line follows `chooseProvider` itself; local before hosted is
+unchanged and an explicit choice still wins. Three consequences, by design:
+with nothing ready and a hosted address set, the hosted row's reason leads
+instead of Ollama's install hint; an LM Studio on another computer (not
+loopback, so `hosted`) still ranks after a ready Ollama; someone running
+both servers gets LM Studio on Auto. Ollama has still not been run against
+a real model here.
+
 **Can a 2–4B write the copy?** The open question above, still open.
 
 ### Not built

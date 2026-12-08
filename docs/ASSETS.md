@@ -61,6 +61,49 @@ Fonts are consumed twice, and both paths need the file:
 - **Graphics layer** — `@font-face` in the Chromium compositor
 - **ffmpeg burn-in** — ASS `fontsdir`, or `drawtext fontfile=`
 
+### 2026-12-08: what a pack may carry — 47 faces, 43 left out (`docs/BETA.md` R6)
+
+The 88 above (90 files in a development checkout's `assets/fonts` with the
+app's two Noto faces) are what pack v1 ships. A pack now carries only the
+faces on **`PACK_FONTS`** (`src/shared/assets/packFonts.ts`), each with its
+licence text beside it: **47**, 46 under the SIL Open Font License 1.1 and
+one under Apache 2.0 (Permanent Marker): the library's 45 freely licensed
+faces and the app's two Noto faces. Each was classified from its own name
+table (id 13, the licence words; id 0, the copyright line), and a critic
+re-derived the same 47 with a reader of its own. The licence texts, 45, are
+committed under `scripts/library-pack/licences/` (`OFL-<stem>.txt`,
+`Apache-PermanentMarker.txt`), each opening with the face's own copyright
+line; the OFL body is the committed Noto text's and the Apache text the one
+in `node_modules/typescript`.
+
+**The 43 left out** (all named in `tests/packFonts.test.ts`'s
+`NOT_SHIPPABLE`):
+- **System or proprietary**, ten families, eleven files: Arial Black,
+  Arial Bold, Comic Sans MS Bold, Courier New Bold, Georgia Bold, Impact,
+  Tahoma Bold, Trebuchet MS Bold Italic, Verdana Bold, `Copperplate.ttc`,
+  `Futura.ttc`. The app draws the system ones by name, never from a file
+  (Georgia and Courier New by the paper looks).
+- **Name tables the builder could not classify**, nineteen (empty id 13
+  and 14, or only an address): `Brew Today.otf`, `Brew Today HW.otf`,
+  `Chalcker.ttf`, `Cinbrows.ttf`, `Copperplate.ttc`, `Emoria Brush.otf`,
+  `Emoria Brush.ttf`, `Fruity Kiwi.otf`, `Futura.ttc`, `Kids Rainy.otf`,
+  `Loop Line.otf`, `Salted Fries.otf`, `Snasm Lt.otf`, `Snasm Lt It.otf`,
+  `Super Bouncer.ttf`, `Super Stamped.ttf`, `Taste Bread.otf`,
+  `Taste Bread HD.otf`, `Blize.ttf`. Copperplate and Futura are in both
+  lists; a critic read their id 0 as Linotype's and Neufville's "ALL
+  RIGHTS RESERVED".
+- **Personal-use, demo or commercial**, fifteen: `Anak Cakep` (.otf,
+  .ttf), `Blade Knight` (Italic, Regular), `Dunker_PERSONAL_USE_ONLY`,
+  `ERFNeot-Black`, `Faster Break`, `FirstEncounter_PERSONAL_USE_ONLY`,
+  `Gridbox`, `Impact Label SWL` and its Reversed, `Matcha Mint` (.otf,
+  .ttf), `Mooligat Demo`, `Robocode`. Faster Break and Blade Knight say so
+  only inside their name tables.
+
+No caption style, look, graphics style or paper look names a face left out
+(`tests/packFonts.test.ts`, by membership). A project or saved look that
+names one (a caption override in Faster Break, say) loses that face on a
+machine with pack v2.
+
 ## Titles — 50 SVG templates, 49 with editable text
 
 All 1920×1080, all carrying `<text>` nodes (1–2 slots each). This is the genuinely valuable
@@ -218,6 +261,61 @@ Step 4 must come last. Filling in the checksum is what makes `isPublished()`
 true, and that is what puts a live button in front of a user — so doing it
 earlier ships a download that 404s.
 
+### 2026-12-08: the library pack, v1 against v2
+
+**v1 is what the app installs today.** `BUILT_IN_MANIFEST`
+(`src/shared/assets/pack.ts`) names it: id `library`, "Asset library",
+version 1, `…/forge-assets/releases/download/assets-v1/library.tar.gz`,
+sha256 `d6daf449b1e4f014bc7f0a5f89d3c137bfef0b0ec5da3195f23295e2ba3cf985`,
+59,684,563 bytes, summary "88 fonts, 412 transitions, 1,239 emoji, 50
+titles, 23 sounds". It is public on `spyki-a/forge-assets` and holds the
+43 faces left out above.
+
+**v2 is built on the development Mac only, and NOT uploaded**:
+`dist/assets-v2/library.tar.gz`, 1,822 members, 54,609,954 bytes, sha256
+`63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`,
+summary "47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds".
+`fonts/` holds the 47 faces and 45 licence texts; its 1,730 other members
+are v1's byte for byte; `sfxx/cinematic` is left out (its credits are not
+settled). It is rebuilt, to the same sha, by:
+
+```bash
+node scripts/stage-library.mjs assets dist/library-v2
+node scripts/build-pack.mjs dist/library-v2 dist/assets-v2/library.tar.gz
+```
+
+`stage-library.mjs` copies only `PACK_FONTS`'s faces and their licences
+into `fonts/`, and `color`, `transitions`, `titles`, `props_3d` and `sfxx`
+as v1 has them; it refuses a listed face missing from the source and an
+output folder inside the source, and empties only a folder it staged.
+`build-pack.mjs` now also refuses, before writing, a font not on the list,
+a font not directly in `fonts/`, a font without its licence text, a
+licence text that is not the committed one byte for byte, and a member
+whose first bytes are a font's whatever its extension; a sticker or sound
+pack has no font and is unaffected. The raw `assets/` of the development
+Mac is refused with 88 problems.
+
+**The order** (the session's): upload v2 as `assets-v2` (a new tag, so v1
+stays fetchable for older builds; the owner's yes first); fetch it with no
+credentials and check the bytes and the sha (this file's rule above);
+only then move the library record to version 2, that url, sha and size,
+and that summary; change both "57 MB" in `docs/TESTERS.md` to 52 MB
+(`tests/testersGuide.test.ts` fails until both are); then the owner
+decides whether `assets-v1` comes down.
+
+**The stickers.** `scripts/build-stickers.mjs <vault> dist/stickers --pick
+<list>` builds only the clip-sticker categories a pick list names (one
+`<category folder>/<vault file name>` a line, `src/shared/assets/pickList.ts`)
+and leaves every other pack folder, `sfx-meme-sounds` included, untouched;
+`--dry-run` prints the selection and writes nothing; no list builds every
+clip. The owner's pick ("some 2, 3 hundred", their words of 2026-12-01)
+does not exist yet; nothing has been re-archived.
+
+**Not examined**: licences beyond fonts (the 1,239 Noto emoji SVGs, the 50
+titles, the 412 transitions ship in v2 as in v1, without licence texts);
+the titles' SVGs name "DejaVu Sans", which no pack ships; a listed face is
+checked by name, not by a hash of its bytes.
+
 **What remains before any of it can be used:** the packs have to be built and
 published. `BUILT_IN_MANIFEST` carries the library entry with an empty
 `sha256`, and `isPublished()` hides any pack in that state — so the UI offers
@@ -232,6 +330,9 @@ it on.
 The original three options, for the record:
 
 ## Open decision — where the files live
+
+*(2026-12-08: closed long ago as option 2, above; what remains open about
+the library is the v2 upload and whether v1 comes down, above.)*
 
 The six catalogued directories total ~75 MB (transitions 46 MB, fonts 21 MB, stickers 8 MB).
 Three options, none chosen yet:

@@ -1417,6 +1417,115 @@ beats.
 `tests/integration/beats.int.test.ts` against the reference recordings'
 saved sidecar analyses; mutation: the period doubled.
 
+### The first-run setup screen, in R4's cheap route's place · a day and a half — DONE 2026-12-08 on the build side
+
+Your request of 2026-12-01 and the session's reading of it are the top
+block's "2026-12-01, later", decision (1); its estimate, 1.5 days, is
+counted there.
+
+**Built 2026-12-08** (`dbc90d8`, `020e61a`; `48bacf0`), run A's third piece
+and the whole review's fixes; the session's design and its agents';
+pushed with `48bacf0`. Read on the harness page only (below, "What the
+session read, 2026-12-08"); not seen in the development app or an
+installed one.
+- **When it opens** (`src/shared/setup.ts`, `SETUP_SETTING` `'setupSeen'`,
+  `SETUP_VERSION` 1): at a window's start, once, when the window's own
+  half of the settings file has no `setupSeen` that is a number at
+  `SETUP_VERSION` or above (`setupSeen()`; the store's `checkSetup`, from
+  `App.tsx`'s first render). Closing it in any way (Later, its X, Escape,
+  or Settings opening) writes `setupSeen` = `SETUP_VERSION` through the
+  existing `setSetting`: no channel of its own. A failed read of the
+  settings keeps it shut; a settings file main could not parse reads as
+  defaults, so that window shows the card once more, on purpose. A later
+  build that adds a row raises `SETUP_VERSION`. The harness bridge and the
+  fallback bridge start it seen, so a fresh harness page shows no card.
+  Reopened from **Help > Set Up…** (`src/main/menu.ts`, `send('setup')`)
+  and from Settings' last line, `Show the setup list` (`SETUP_REOPEN`);
+  opening it closes Settings, and opening Settings closes it, as a close.
+- **What it is** (`src/renderer/src/components/SetupScreen.tsx`): a card
+  over a dimmed window, titled `Set up 3dit` (`SETUP_TITLE`), under it
+  `All of this is optional, and nothing downloads until you press it.
+  Help > Set Up… brings this list back.` (`SETUP_INTRO`), then five rows,
+  each the component Settings or the Library already draws, split out of
+  `SettingsPanel.tsx` and `PackList.tsx` rather than copied: (1) **AI
+  helper (Python)** (`HelperStatusSection`: Install, Repair, Update,
+  Remove and Check again, as in Settings); (2) **Speech model**, `For
+  Transcribe, captions and Best clips from your own videos.`, then with the
+  helper able to transcribe Settings' three models, each with its own
+  sized press, else `Comes after the AI helper.` or `Not available on this
+  computer.`; (3) **Asset library** (the Library's `PackRow`: its press,
+  size, bar and X); (4) **Model servers** (`ModelServersSection`, Settings'
+  own, the write-only key field included: the card holds no key field of
+  its own); (5) **Subject finder**, `Used by depth moves on photos. Getting
+  it now shortens the wait at the first one.` (`48bacf0`; it said "saves
+  the wait", but the depth model still downloads at the first depth move),
+  then `Get the subject finder · 109 MB`, or while it downloads `Getting the
+  subject finder… N%` with an X (`Stop getting the subject finder`), or
+  `On this computer.`, or, when the status ask failed, `Could not check for
+  it just now. Close this list and open it again to try again.` Under the
+  rows `Graphics, titles and effects are built in: nothing to download.`;
+  at the foot `Downloads keep going after you close this.` and **Later**.
+  Nothing downloads without a press: opening it asks only statuses (the
+  packs' local listing, the speech models, the subject finder, the model
+  servers), and closing it cancels nothing. The header's X
+  (`Close the setup list`), Later and Escape all close it; a press on the
+  scrim does nothing.
+- **Its failure line** (`020e61a`, store `setupNotice`): the newest error
+  raised while the card is open, drawn as a red line above the foot
+  (`role="alert"`, at most three lines), since a toast would sit under the
+  card's scrim; a subject finder press that ends without the model says
+  `The subject finder could not be downloaded`
+  (`SUBJECT_MODEL_NOT_DOWNLOADED`, `src/shared/subjectModel.ts`).
+- **Its keys** (`020e61a`): a capture-phase listener on the window,
+  `setupStops(key, target, card, covered)`, stops any key but Escape
+  pressed outside the card while it is on top, before the editor's
+  shortcuts see it, and gives the card the focus back, so Space, S and the
+  arrows do not play, split or move the playhead under it; keys inside the
+  card stop at the card, Escape excepted. While a card App draws over it is
+  open (`covered`: Keyboard Shortcuts, Report a Problem, New project), it
+  lets every key go, Escape included, so one Escape closes only the card
+  on top. `App.tsx` draws it before the Shortcuts and Report cards, which
+  share its `z-[60]`, so Help's cards open over it; New project is
+  `z-[70]`. Native menu accelerators do not pass through the page's keys,
+  so they still act under it, as under Settings and the Report card.
+- **The subject finder's door in main** (`src/main/ipc.ts`, inside
+  `registerIpc`; `src/shared/subjectModel.ts`): `depth:subjectModel` takes
+  nothing, `{}` or `{ download: boolean }`, refuses any other key or a
+  non-boolean (`subjectModelRequest`), and fetches only on `download`
+  exactly `true`, one shared fetch at a time; `depth:subjectModelCancel`
+  takes nothing and aborts the fetch in flight; main sends
+  `depth:subjectModelProgress`. The fetch is the AI helper's own
+  (`vision.salientModel`, `sidecar/forge_sidecar/capabilities/salient.py`):
+  `onnx-community/BiRefNet_lite-ONNX`, file `onnx/model_fp16.onnx`
+  (`MODEL_BYTES` 114,538,221) at depth's pinned `MATTE_REVISION`, from
+  huggingface.co, which redirects to its `*.hf.co` store; the status ask is
+  a look in the local cache. The bridge's methods: `subjectModel`,
+  `cancelSubjectModel`, `onSubjectModelProgress`.
+- **The store**: `setupOpen`, `setupNotice`, `subjectModel`,
+  `subjectFetch`, `subjectAskFailed`; `setSetupOpen`, `checkSetup`,
+  `closeSetup` (which forgets the subject finder's status and the failure
+  line, so each opening asks again; a fetch still running keeps its own
+  state), `refreshSubjectModel`, `getSubjectModel`, `cancelSubjectModel`.
+- **Opening by itself runs Settings' model-server check once**
+  (`ModelServersSection`'s own refresh, `directorStatus` in
+  `src/main/director.ts`): Ollama's model list at its address (by default
+  this computer's), and the OpenAI-shaped server's at its address when
+  one is set up, with its key if the key's rule lets it go. The session
+  kept it (a fresh install has nothing saved; it is Settings' own check).
+- **Tests**: `tests/setupScreen.test.ts` (the card holds no key field, no
+  bridge call, no console, no request or link of its own; its words are
+  `setup.ts`'s constants; its shape at the smallest window; App's mount
+  before the cards Help opens; Help > Set Up… and the foot line through
+  the store); `tests/renderer/setupScreen.test.tsx` (when it opens and
+  what records it, opening asks only statuses, closing cancels nothing and
+  runs every cleanup, the subject finder's press, the failure line, the
+  key guard with and without a card over it, Settings' helper section in
+  its old order); `tests/subjectModelIpc.test.ts` (the payload rule, the
+  one shared fetch, the X, the preload); `tests/renderer/bridgeMethods.test.ts`,
+  `tests/renderer/overlapCheckWiring.test.ts`, `tests/fullScreen.test.ts`,
+  `tests/uiCensus.test.ts` (the census rows). The fixer's 21 mutations,
+  each caught.
+
 ### R5 — Portrait phone media · a day and a half
 
 **DONE 2026-10-08** (built in `CLIPS.md` §3.1): the probe reads the display
@@ -1449,7 +1558,7 @@ The moments' footage pre-pass already measures the frame that arrives
 the Windows one); the frame's shape is the upright one. Mutation: the probe
 ignores the matrix.
 
-### R6 — The library pack's fonts and licences · half a day
+### R6 — The library pack's fonts and licences · half a day — DONE 2026-12-08 on the build side
 
 **What is wrong.** The published pack ships Arial, Verdana, Impact, Comic
 Sans, Georgia, Futura, Copperplate and other system fonts that ASSETS.md
@@ -1480,7 +1589,129 @@ the same gap, found 2026-10-29. The session's estimate: half a day, on
 top of R6's half day. It needs a reading on an installed build (the top
 block's try 11).)*
 
-### R7 — Name, app id, icon, version · half a day
+**Built 2026-12-08** (`83a5747`, `cbd600e`, `21cb5d4`), run B's first
+piece; the session's design and its agents'; pushed with `81aab0a`.
+Nothing of it has been read on an installed build.
+- **The folder libass is handed** (`src/main/libassFonts.ts`
+  `libassFontsDir()`, returned by `prepareCaptions` in
+  `src/main/captions.ts`, the one value that reaches the plan's
+  `fontsdir` through `escapeFilterPath` as before), in order: (1)
+  `FORGE_FONTS_DIR`; (2) the app's own folder (`fontsDir()`) when
+  `FORGE_ASSETS_DIR` is set; (3) `<userData>/assets/library/fonts` when
+  the library pack's receipt says it is installed (`installedVersion
+  ('library')` not null) AND that folder holds at least one face (a
+  `FONT_EXT` file) at its top, so an empty or licence-only folder falls
+  through (`21cb5d4`); (4) else `fontsDir()`, as before. A failed read
+  falls through and logs nothing. `fontsDir()` itself is unchanged (the
+  scan still lists the app's two Noto faces from it). The path is main's
+  own (userData plus fixed names), nothing from the page or a project.
+  `tests/libassFontsDir.test.ts` (each rung, a receipt with no folder or a
+  file in its place, a folder with no receipt, an empty folder).
+- **The render check** (`tests/integration/libassPackFonts.int.test.ts`,
+  both CI runners): a stand-in userData named `O'Brien user data` (a space
+  and an apostrophe; a drive letter too on the runner) holding the receipt
+  and the tracked Noto Sans Devanagari face in `library/fonts`; a caption
+  track in that face with digit-only words, on the libass route; the same
+  `.ass` burned with the pack's folder, the app's folder and an empty one.
+  Read on the development Mac (the builder's and the fixer's): pack against
+  app folder 0 pixels differing, pack against empty folder 17,258 (libass
+  fell back to Helvetica). Read on CI at `81aab0a` (`windows-latest`, the
+  2018 ffmpeg, its notice "libass pack fonts: the readings"): pack against
+  app folder 0, pack against empty folder 19036, the empty folder's face
+  ArialMT; `macos-15`'s notice: 0 and 17258. So the Windows libass reads a
+  face from the pack's folder through a path with a drive letter, a space
+  and an apostrophe.
+- **The pack's fonts** (`src/shared/assets/packFonts.ts`, which imports
+  nothing): `PACK_FONTS`, 47 faces, each `{ file, licence, licenceFile }`,
+  46 `OFL-1.1` and 1 `Apache-2.0` (Permanent Marker): the library's 45
+  freely licensed faces and the app's two Noto faces, classified from each
+  file's own name table (id 13 the licence words, id 0 the copyright line).
+  `packFontProblems(members, bytes?)` names a font not directly in
+  `fonts/`, a font not on the list, a listed font without its licence text
+  beside it, and, given the bytes (the scripts always give them), a member
+  whose first bytes are a font's whatever its extension
+  (`looksLikeFontBytes`: `00 01 00 00`, `OTTO`, `true`, `typ1`, `ttcf`,
+  `wOFF`, `wOF2`, `%!PS`, `0x80 0x01`) and a licence text that is not the
+  committed one byte for byte (`21cb5d4`).
+- **The licence texts**: 45 under `scripts/library-pack/licences/`, one per
+  family stem (`OFL-<stem>.txt`, `Apache-PermanentMarker.txt`), each opening
+  with the face's own copyright line; the OFL body is the committed
+  `assets/fonts/OFL-NotoSansDevanagari.txt`'s, the Apache text the one in
+  `node_modules/typescript`. Nothing was downloaded.
+- **The scripts**: `scripts/stage-library.mjs` (new) stages the library's
+  tree with only the listed faces and their licences in `fonts/`, and
+  `color`, `transitions`, `titles`, `props_3d` and `sfxx` as pack v1 has
+  them, `sfxx/cinematic` left out (its credits are not settled); it refuses
+  a listed face missing from the source and an output folder inside the
+  source, empties only a folder it staged itself, and runs
+  `packFontProblems` on its own result. `scripts/build-pack.mjs` refuses,
+  before writing anything, a pack holding an unlisted face, a face without
+  its licence, a face in a subfolder, a licence text that differs from the
+  committed one, or a "font" judged by its first bytes; a pack with no
+  font (stickers, sounds) is unaffected. The raw `assets/` of the
+  development Mac is refused with 88 problems.
+- **The sticker pick** (`src/shared/assets/pickList.ts`: `parsePickList`,
+  `isPicked`, `unknownPicks`; `scripts/build-stickers.mjs --pick <file>`,
+  `--dry-run`): one `<category folder>/<vault file name>` a line; a pick
+  builds ONLY the categories it names and leaves every other pack folder,
+  `sfx-meme-sounds` included, untouched (`21cb5d4`); no list builds every
+  clip as before; an empty list, a name matching no clip, or `--pick` with
+  no file after it stops the build; picks are checked against the whole
+  vault. `--dry-run` prints the selection and writes nothing. Your pick
+  list does not exist yet.
+- **The installer**: `electron-builder.yml`'s `assets` entry in
+  `extraResources` lets through only the four tracked files
+  (`fonts/NotoSansDevanagari-Regular.ttf`, `fonts/NotoSansTelugu-Regular.ttf`,
+  `fonts/OFL-NotoSansDevanagari.txt`, `fonts/OFL-NotoSansTelugu.txt`), so an
+  installer packed on a machine holding the library no longer carries it;
+  `tests/packaging.test.ts` judges it with electron-builder's own matcher
+  (every `git ls-files assets` file ships, nothing else on the disk does).
+- **The 43 faces left out** (`tests/packFonts.test.ts` `NOT_SHIPPABLE`
+  names all 43, so a CI runner without the library catches one added to
+  the list): the system or proprietary faces of ten families (Arial Black,
+  Arial Bold, Comic Sans MS Bold, Courier New Bold, Georgia Bold, Impact,
+  Tahoma Bold, Trebuchet MS Bold Italic, Verdana Bold, `Copperplate.ttc`,
+  `Futura.ttc`: eleven files); the nineteen whose name tables the builder
+  could not classify (`Brew Today.otf`, `Brew Today HW.otf`, `Chalcker.ttf`,
+  `Cinbrows.ttf`, `Copperplate.ttc`, `Emoria Brush.otf`, `Emoria Brush.ttf`,
+  `Fruity Kiwi.otf`, `Futura.ttc`, `Kids Rainy.otf`, `Loop Line.otf`,
+  `Salted Fries.otf`, `Snasm Lt.otf`, `Snasm Lt It.otf`,
+  `Super Bouncer.ttf`, `Super Stamped.ttf`, `Taste Bread.otf`,
+  `Taste Bread HD.otf`, `Blize.ttf`; the two Apple faces are in both
+  lists); and fifteen personal-use, demo or commercial faces by their own
+  name tables (`Anak Cakep` .otf and .ttf, `Blade Knight` Italic and
+  Regular, `Dunker_PERSONAL_USE_ONLY`, `ERFNeot-Black`, `Faster Break`,
+  `FirstEncounter_PERSONAL_USE_ONLY`, `Gridbox`, `Impact Label SWL` and its
+  Reversed, `Matcha Mint` .otf and .ttf, `Mooligat Demo`, `Robocode`). No
+  caption style, look, graphics style or paper look names an excluded face
+  (`tests/packFonts.test.ts`, by membership); Georgia and Courier New are
+  drawn by name as system faces.
+- **Pack v2, built on the development Mac only, NOT uploaded**:
+  `dist/assets-v2/library.tar.gz`, 1,822 members, 54,609,954 bytes,
+  sha256 `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`
+  (rebuilt with `21cb5d4`'s checks to the same sha), summary "47 fonts, 412
+  transitions, 1,239 emoji, 50 titles, 23 sounds"; its 1,730 non-font
+  members are pack v1's byte for byte. `BUILT_IN_MANIFEST`
+  (`src/shared/assets/pack.ts`) still names v1 (59,684,563 bytes, "88
+  fonts, …"), which is public on `spyki-a/forge-assets` and holds the
+  excluded faces. The order before a tag (the session's): your upload of v2
+  as `assets-v2`; an unauthenticated fetch, its bytes and sha checked; the
+  manifest's library record moved to v2; both "57 MB" in `docs/TESTERS.md`
+  to 52 MB (`tests/testersGuide.test.ts` fails until both change); then
+  your choice whether `assets-v1` comes down. Until the manifest moves, a
+  machine with v1 hands libass v1's folder, which has no Noto face, so a
+  failed or empty bake of a Hindi or Telugu track (the libass fallback)
+  finds no Noto there (unmeasured on Windows; v2 carries them).
+- **Tests**: `tests/libassFontsDir.test.ts`,
+  `tests/integration/libassPackFonts.int.test.ts`, `tests/packFonts.test.ts`
+  (the list by membership, every licence text, the rule function,
+  build-pack's refusals, staging), `tests/stickerPick.test.ts` (a real
+  build, not only a dry run, since `21cb5d4`), `tests/packaging.test.ts`
+  (the assets matcher); `tests/integration/assetPackInstall.int.test.ts`
+  gives its made-up face the licence build-pack now requires. The
+  builder's 24 mutations and the fixer's 11, each caught.
+
+### R7 — Name, app id, icon, version · half a day — DONE 2026-12-08 on the build side
 
 `electron-builder.yml:29` still says `Forge` with a placeholder appId, and
 `userData` follows the name — renaming after the beta strands every tester's
@@ -1496,7 +1727,70 @@ and the app's version, `1.0.0` in `package.json`, is newer than any
 `0.x`, so no notice can show until R7 sets `0.1.0-beta.1` (the top
 block's decision (2) of 2026-12-01).)*
 
-### R8 — macOS opens · half a day, or days
+**Built 2026-12-08** (`671c820`, `f544f4e`), run A's second piece, on
+your decision of 2026-12-01 ("yes the blue icon beta 0.1 your pick");
+the session's design and its agents'; pushed with `48bacf0`. Nothing of
+it has been seen on an installed build.
+- **`electron-builder.yml`**: `appId: meme.threedit.app` (permanent once a
+  tester installs: the Mac's bundle id, and the Windows installer's product
+  id through a UUID made from it; a new id makes 3dit a new product beside
+  the old Forge); `productName: 3dit`; `extraMetadata: productName: 3dit`,
+  which electron-builder writes into the packaged `package.json` (its file
+  transformer, the only route), so the installed app is named 3dit and
+  keeps its data in a `3dit` folder (`~/Library/Application Support/3dit`,
+  `%APPDATA%\3dit`), while development, reading the repository's own
+  `package.json` (name `forge`, no `productName`), keeps its `forge`
+  folder: nothing moves anyone's data. The old installed Forge used the
+  same `forge` folder as development; 3dit does not. `copyright:
+  Copyright © 2026 3dit` (`f544f4e`); `icon: build/icon.png`; the artifact
+  names `${productName}-${version}-windows-${arch}.${ext}` and
+  `${productName}-${version}-mac-${arch}.${ext}`, so
+  `3dit-0.1.0-beta.1-windows-x64.exe` and `3dit-0.1.0-beta.1-mac-arm64.dmg`;
+  the microphone's line `3dit records voice-overs from your microphone into
+  your edit.`
+- **`package.json`**: `version` `0.1.0-beta.1` (the lock's two fields with
+  it, by hand), `name` still `forge`, description and author `3dit`.
+- **On screen** every name comes from `APP_NAME` = `'3dit'`
+  (`src/shared/appName.ts`): the window's title (`index.html`), the Mac's
+  app menu (was `app.getName()`, "forge" in development; its About, Hide
+  and Quit still read "forge" in development only), the microphone's
+  refusal (`MIC_NOT_ALLOWED`), the bridge's and the AI helper's refusals,
+  the Open and Save filter `3dit project` (the `.forge` extension stays),
+  the project file's sentences, the `.cube` header. Two console lines lost
+  the old name (`The window crashed while rendering:`, `The preload bridge
+  did not load; …`), since a log line is read in the Report card.
+- **The icon**: `build/icon.svg`, your blue design of 2026-09-27;
+  `scripts/render-icon.mjs` draws `build/icon.png` (1024 px, RGBA) from it
+  with sharp, replacing the orange placeholder; electron-builder makes the
+  icns and the ico from it at pack time. The Mac's own margin is R8's.
+- **The uninstaller** (`build/installer.nsh`): removes only
+  `$APPDATA\${PRODUCT_NAME}\python`, `%APPDATA%\3dit\python`, and nothing
+  else of userData, not on an update. The builder's second `RMDir` under
+  `${APP_PACKAGE_NAME}` was removed by the fixer: since R7 that name
+  (`forge`) is development's folder and the old installed Forge's, so
+  uninstalling 3dit would have taken the old Forge's pack.
+  `tests/packaging.test.ts` pins one `RMDir` and no `APP_PACKAGE_NAME`.
+- **Windows' version numbers**: the product version is `0.1.0.0` for every
+  `0.1.0-beta.N`; the exe's file version comes from resedit splitting the
+  version string, `0.1.0-beta.1` → `0.1.0.1`, and the release `0.1.0` →
+  `0.1.0.0`, below its betas. Nothing compares them today; both pinned in
+  `tests/packaging.test.ts`.
+- **Tests**: `tests/appName.test.ts` flags `APP_NAME` unequal to the yml's
+  `productName` or `extraMetadata.productName`, a `productName` in
+  `package.json`, the window's title or the Mac menu, and any bare "Forge"
+  on a non-comment line under `src/` outside the harness (JSX text
+  included, since `f544f4e`; its allow list is empty and pinned empty);
+  `tests/appVersion.test.ts` flags a version the update notice cannot read
+  or tag, a next beta or release that would show no notice, a notice for
+  the app's own version, and a lock file that disagrees;
+  `tests/appIcon.test.ts` (1024 px, the SVG's colours at sampled points,
+  equal to a fresh render); `tests/packaging.test.ts` (electron-builder's
+  own transformer writing `productName` 3dit and `name` forge, its schema,
+  its icon candidates, the Windows versions, the artifact names). The
+  fixer's eight mutation cases: seven caught, and the right bump to
+  beta.2 passing.
+
+### R8 — macOS opens · half a day, or days — DONE 2026-12-08 on the build side
 
 `identity: null` (`electron-builder.yml:101`) skips signing, and a
 downloaded unsigned arm64 app will say "damaged". Minimum: ad-hoc signing
@@ -1505,7 +1799,80 @@ downloaded unsigned arm64 app will say "damaged". Minimum: ad-hoc signing
 Anyway" route in the guide. Proper: Developer ID and notarisation, $99 a
 year, your call. No DMG has ever been installed on a Mac — R12 does that.
 
-### R9 — A download page · half a day
+**Built 2026-12-08** (`0e167f5`, `76599e8`), run B's second piece, the
+minimum route: no Apple Developer ID and no notarisation (the fee stays
+deferred, your decision of 2026-09-27); the session's design and its
+agents'; pushed with `81aab0a`. **No installer has been built from it:
+the signing itself has never run.**
+- **`electron-builder.yml`'s `mac` block**: `identity: '-'` (ad hoc,
+  quoted), `hardenedRuntime: true`, `gatekeeperAssess: false`, and ONE
+  file, `build/entitlements.mac.plist`, as both `entitlements` and
+  `entitlementsInherit`, so the app and every helper and binary inside it
+  (ffmpeg, sharp) get the same four keys. The DMG itself stays unsigned
+  (`dmg.sign` unset); `publish: null` is unchanged. The builder (26.15.3)
+  first looks in the keychain for a certificate whose line contains `-`
+  and goes ad hoc only if none; the CI check below wants
+  `Signature=adhoc`, which catches the other case (`76599e8`'s comment).
+- **`build/entitlements.mac.plist`**, four keys, each `<true/>`:
+  `com.apple.security.cs.allow-jit` and
+  `com.apple.security.cs.allow-unsigned-executable-memory` (electron-builder's
+  own template; V8 needs the JIT keys), `com.apple.security.cs.disable-library-validation`
+  (the template's third: under the hardened runtime with an ad-hoc
+  signature dyld refuses Electron Framework without it, "different Team
+  IDs", the builder's measurement on Electron 44.12.1 on the development
+  Mac, exit 134 with it set false), and
+  `com.apple.security.device.audio-input` (the microphone: the hardened
+  runtime refuses the device without it). No camera, no App Sandbox, no
+  network key.
+- **`scripts/check-mac-signature.sh`**, run by CI's package job on the
+  Mac leg after `npm run pack:mac` and before the upload ("Check the Mac
+  app's signature, and that it starts", `if: runner.os == 'macOS'`), in
+  order: `codesign --verify --deep --strict`; `Signature=adhoc`; `runtime`
+  among the CodeDirectory flags; on the app AND each helper app in
+  `Contents/Frameworks/*.app`, each of the four keys followed by `<true/>`
+  (`76599e8`; no helper at all is a failure); the signed binary started in
+  node mode (`ELECTRON_RUN_AS_NODE=1`), saying the expected Electron
+  version. Each failure is an `::error::` annotation. It proves the
+  entitlements are enough to start, not that a window opens or the
+  microphone records.
+- **`tests/integration/macSignatureCheck.int.test.ts`** (10 cases, macOS
+  only) runs that script on signed APFS clones of Electron's own app: the
+  right signature passes; no runtime, `audio-input` missing or `<false/>`,
+  a helper re-signed without it, library validation on, an unsigned copy,
+  a non-ad-hoc signature (a stand-in `codesign`) and a wrong version each
+  fail at their own check; it holds the script's list equal to the plist.
+  CI's first run of it (`81aab0a`, `macos-15`) failed nine of its ten
+  cases because `npm ci` had left Electron's binary out on the runner, and
+  the session's `252e8f9` fetches it before the suite (`docs/REFERENCES.md`,
+  the CI part; its CI reading was not in at the time of this record).
+- **The Mac's icon** (the session's addition, from run A's open item):
+  `build/icon-mac.png`, the same art from `build/icon.svg` drawn at 824 px
+  in a clear 1024 square (Apple's grid), by `scripts/render-icon.mjs`
+  (`MAC_ART_SIZE`, `renderMacIcon`), named by `mac.icon`; Windows and the
+  top-level `icon` keep the full square. `tests/appIcon.test.ts` (no
+  pixel in the 100 px margin that is not fully clear, the same art, equal
+  to a fresh render).
+- **One taskbar button on Windows** (the session's addition):
+  `src/shared/appId.ts` `APP_ID` `'meme.threedit.app'` and
+  `appUserModelId(platform, packaged)`, which answers the id only on
+  `win32` in an installed build; `src/main/index.ts` calls
+  `app.setAppUserModelId` with it once, at the top, before any window, so
+  a start from a pinned shortcut (electron-builder's installer stamps the
+  app id on the shortcuts) groups under one button. Development is
+  unchanged. `tests/appUserModelId.test.ts` holds `APP_ID` equal to the
+  yml's `appId` and pins the one call.
+- **What a tester meets**: macOS 15 and later say Apple could not verify
+  the app; it is opened once from System Settings > Privacy & Security >
+  Open Anyway; every new build asks for the microphone again (an ad-hoc
+  identity is the code's hash). `docs/TESTERS.md` describes it, with the
+  Terminal line as the last resort, and `docs/PACKAGING.md` has the
+  "damaged" triage. None of it has been seen on a real download.
+- **Tests** besides the two above: `tests/packaging.test.ts` (identity,
+  runtime, Gatekeeper, the entitlements file, each key true and nothing
+  else, the icons each platform takes). The builder's 34 mutations and the
+  fixer's 7, each caught.
+
+### R9 — A download page · half a day — DONE 2026-12-08 on the build side
 
 Installers are CI artifacts that expire in 14 days
 (`.github/workflows/ci.yml:206`); there are no tags or releases. A GitHub
@@ -1525,7 +1892,57 @@ must not be renamed without changing `RELEASES_ADDRESS` and
 refused. `docs/PACKAGING.md`'s note of that day. The session's estimate:
 small, inside R9.)*
 
-### R10 — The tester guide, and the Ollama run · a day
+**Built 2026-12-08** (`0e167f5`, `76599e8`), run B's second piece; the
+session's design and its agents'; pushed with `81aab0a`. **No tag has
+been pushed and the job has never run**; GitHub still has no release.
+CI makes a DRAFT; publishing it is your press.
+- **The `release` job** (`.github/workflows/ci.yml`, "draft release"):
+  `if: github.event_name == 'push' && startsWith(github.ref,
+  'refs/tags/v')`, so an ordinary push, a pull request and a manual run
+  (even one started on a tag) skip it; `needs: package`; `runs-on:
+  ubuntu-latest`; `permissions: contents: write` on this job and nowhere
+  else (no top-level permissions; GitHub's own token, no stored secret, no
+  third-party action); `actions/checkout@v5` with `persist-credentials:
+  false`, so the token is not kept in `.git/config` (gh reads `GH_TOKEN`
+  from its step). Its steps: `scripts/release-tag.mjs`; the installers
+  downloaded by pattern `forge-*`; exactly one `.dmg` and one `.exe`, else
+  an annotation; then the make step, three ways: a DRAFT found for the
+  tag is refreshed (`gh release upload --clobber`, then `gh release edit
+  --draft --prerelease --title --notes-file docs/TESTERS.md`); a
+  PUBLISHED release is refused, nothing changed; only gh's own "release
+  not found" leads to `gh release create "$TAG" … --draft --prerelease
+  --verify-tag --title "$TITLE" --notes-file docs/TESTERS.md`, and any
+  other failure to look stops the job with "Could not read whether … already
+  has a release", nothing changed (`76599e8`). gh's real "release not found"
+  words have not been read: proved against a stand-in gh only.
+- **`scripts/release-tag.mjs`**: the tag must be `v` + `package.json`'s
+  version, read through the app's own `tagVersion`
+  (`src/shared/update.ts`); else `::error::The tag '<tag>' is not
+  v<version>, …` and exit 1 (it refuses `v1.0.0`, a bare version, `V…`,
+  `v0.1.0-beta.2` and an empty tag). On success it writes `version=` and
+  `title=` (`APP_NAME` and the version, "3dit 0.1.0-beta.1").
+- **The package job**: the same tag check, before `npm ci`, only on a
+  PUSHED tag (`76599e8`), so a manual run started on any tag packs as
+  before, unchecked; its Mac leg is pinned to `macos-15` (was
+  `macos-latest`), so the artifact is `forge-macos-15`.
+- **What a draft hides and what it does not**: the update notice skips a
+  draft (`newestRelease` in `src/shared/update.ts` keeps only `draft ===
+  false`), and the public releases page does not list it; but a
+  tag run's installers, uploaded as artifacts for 14 days, can be
+  downloaded from the run's page by any signed-in GitHub user, as every
+  manual run's already could. A manual run on the tag's ref while the
+  tag's run is going cancels it (the concurrency group is per ref).
+- **Tests**: `tests/releaseCi.test.ts` (the triggers, the per-ref
+  concurrency, the test job's matrix, the package job's `if`, the one write
+  permission, one `gh release create` with its three flags and no
+  `--latest`, `git tag`, `git push`, delete or publish, only `actions/*`,
+  no `${{ }}` in a `run:` but `npm run ${{ matrix.script }}`, the
+  checkout's `persist-credentials`, the order of the steps, the tag
+  script on good and bad tags, and the make step run for real with a
+  stand-in gh answering not found, a 502, a draft and a published
+  release, skipped on Windows).
+
+### R10 — The tester guide, and the Ollama run · a day — the guide and the hints DONE 2026-12-08 on the build side; the Ollama run not done
 
 A README for testers: Gatekeeper and SmartScreen steps; Apple Silicon and
 x64 only; install the library first; LM Studio with `google/gemma-4-e2b`,
@@ -1553,6 +1970,64 @@ receiver is deployed, `CLIPS.md` §16.147), and where the log is: Help ›
 Show Logs, `main.log` in the `logs` folder of the app's data folder. It
 should also say "map a drive letter" for footage on a share (`CLIPS.md`
 §16.144).)*
+
+**Built 2026-12-08** (`ad69322`, `689dc67`, `bad6c77`; `81aab0a`), run B's
+third piece and the whole review's fixes; the session's design and its
+agents'; pushed with `81aab0a`. The second way of the last sentence above
+was taken: the hints point at LM Studio, and **the Ollama run was not
+made** (the session's decision: the guide says "Ollama also works in the
+same place, but it has not been tested in this beta. Please use LM
+Studio."; a real Ollama run is after the beta).
+- **Auto asks LM Studio first** (`src/shared/director/provider.ts`
+  `chooseProvider`, two sites, and `Director.tsx`, a third): on Auto a
+  ready OpenAI-shaped server on this computer is chosen before a ready
+  Ollama (`const local = [openai, ollama]`, was `[ollama, openai]`);
+  "No model available." lists LM Studio's reason before Ollama's
+  (`const reasons = [openai, ollama]`); and the Director's "who answers"
+  line now takes `chooseProvider`'s own choice instead of keeping an
+  order of its own, falling back to the OpenAI-shaped row when nothing is
+  ready. Local before hosted is unchanged, an explicit choice is still
+  honoured or fails, no sentence is reworded, and `directorStatus()` keeps
+  its `[ollama, openai]` order. Three consequences, by design: on Auto
+  with nothing ready and a hosted address set, the Director's line and
+  "No model available." now lead with the hosted row's reason instead of
+  Ollama's install hint; an LM Studio on another computer (not loopback,
+  so a `hosted` row) still ranks after a ready Ollama; and a person
+  running both servers, each with a model, now gets LM Studio on Auto
+  where they got Ollama (choosing Ollama still works). The line's two
+  hosted cases are rendered in `tests/renderer/directorWhoAnswers.test.ts`
+  (`bad6c77`).
+- **The guide** is `docs/TESTERS.md`, 2,200 words by `wc -w` at `81aab0a`,
+  and it is also the release's text: the release job passes it to gh as
+  the draft's notes, read at the tag, so corrections from R12 must land
+  before the tag. Its sections: "What this is, and what it is not",
+  "Which computers", "Download and open" (the Mac's Open Anyway route with
+  the Terminal line as the last resort; on Windows the browser's hold-back,
+  SmartScreen's More info and Run anyway, and the installer's
+  **Only for me** page, `81aab0a`), "The first screen", "Your first edit",
+  "The AI helper", "The speech model and the subject finder", "The
+  library", "Connecting a model", "What works with nothing installed",
+  "Footage on a network share", "Reporting a problem" (most file names
+  become `[file]`, titles and names with spaces may not, read the card
+  before Send, `bad6c77`), "Updates", "Removing 3dit", "Known limits".
+  Every step of a real download, an uninstall and an update is written as
+  expected: nobody has done them yet.
+- **`tests/testersGuide.test.ts`** holds the guide's on-screen words to
+  the source: the title is `# ${APP_NAME} ${version}`; the installer names
+  and the data folder are built from `package.json` and
+  `electron-builder.yml`; every bold span is the app's own words in `src/`
+  (whole words, comments stripped, `bad6c77`), a size built from the same
+  constants the app formats (the AI helper's, the three speech models', the
+  subject finder's, the library's `Get · <size>` from `BUILT_IN_MANIFEST`),
+  or one of a short list of the systems' and LM Studio's words; the
+  plain-text sizes are built from the constants too; a `Help > X` span is
+  exactly a menu label; links are absolute https; no stray markdown star
+  (GitHub renders the release text); no placeholder, no "sidecar", no bare
+  "Forge"; at most 2,200 words. So moving the manifest to pack v2 fails the
+  suite until both "57 MB" become 52 MB. The builder's 17 mutations and the
+  fixer's 11, each caught.
+- **Not done**: the Ollama run of this entry's heading; no Ollama run is
+  recorded in `docs/EVAL.md`.
 
 ### R11 — A log file · a day — DONE 2026-12-03 on the build side
 
@@ -1681,6 +2156,65 @@ of it. The pure half is `src/shared/logText.ts`, the writer
   `tests/ffmpegLogTail.test.ts` (40 lines carried, the message still 12).
   The builder's 24 mutations and the fixer's 14, each caught.
 
+**Changed 2026-12-08** (`6850863`, `20b7d51`; `48bacf0`), your answer of
+2026-12-08 to `CLIPS.md` §16.148 ("take them off"): **media file names and
+the person's folders are now taken out of the log**; "Kept on purpose:
+media file names" above is no longer true. Run A's first piece and the
+whole review's fixes; pushed with `48bacf0`.
+- **Where**: `withoutFileNames` (`src/shared/logText.ts`), called LAST in
+  `redactText`, after the keys, the account folders, the home and the
+  parse quote, so the account is already `~` where it under-reaches; and
+  so again on every line read back for a report (`lastLogLines` runs
+  `redactText` again), so a line an earlier build wrote is clean in the
+  report, though not in the raw file Help › Show Logs opens.
+- **Its passes, in order**: an earlier pass's `[file]` is turned into the
+  pass's own mark, which no rule spans (`20b7d51`); the app's own code is
+  set aside (a quoted or bracketed code path, a stack frame with no
+  brackets whose path may hold spaces, a bare code path: `app.asar`,
+  `node_modules`, `out/main` and the like, development's `src/main`…, the
+  AI helper's `forge_sidecar` and `site-packages` frames, and the bundled
+  ffmpeg and ffprobe); a quoted rooted path; an unquoted rooted path (a
+  `file:` address, `~`, a drive letter in either case and in ffmpeg's
+  filter escape or percent-encoded, a share, a separator after a space, a
+  quote, a bracket, `=`, a backtick, `;` or ": "), up to a known extension
+  or to ": ", ";", ")", " -> ", the next flag, a closing full stop or the
+  end; main's own sentences that start with a bare name (`<name> could
+  not be read`, `… could not be converted`); a bare name or a relative path
+  with no space and a known extension, never holding `=`. Each becomes
+  `[file]` plus its known extension in lower case (`FILE_WORD`), a folder
+  `[folder]` (`FOLDER_WORD`).
+- **`LOG_FILE_EXTENSIONS`**: every media kind the app imports
+  (`ALL_EXTENSIONS`), `forge`, `forgelook`, `cube`, `ass`, `srt`, `vtt`,
+  `svg`, `txt`, `json`, `part`, and `CAMERA_EXTENSIONS` (`48bacf0`): `mts`,
+  `m2ts`, `mxf`, `braw`, `r3d`, `cr2`, `cr3`, `nef`, `arw`, `dng`, `raf`,
+  `orf`, `rw2`, which the app does not import but a wedding's footage
+  often arrives as.
+- **Kept on purpose**: the app's own code paths, with their line and
+  column; a failed export's graph script's own name, `graph-<uuid>.txt`
+  (the app made it; its folders still go); `node:internal/…`.
+- **Running it twice changes nothing** (`20b7d51`): the idempotence corpus
+  in `tests/logFileNames.test.ts` (the measured subtitles line,
+  `subtitles=…`, `name=…`, `?p=…&x=1`, a `;`-joined pair among it) pins it.
+- **Known to get through** (the code's own comment, `cloud/report/README.md`,
+  `docs/TESTERS.md`): a bare name with spaces in a sentence the app does
+  not know ("Bride 5.30pm.jpg" loses only its last word); an extension not
+  on the list; a quoted name holding its own quote followed by a space; a
+  project's, a clip's or a linked video's title (a yt-dlp line keeps it);
+  a relative path with a space or with no known extension; the bytes
+  already on disk from an earlier build. And two that cost only diagnosis:
+  Node's unquoted `C:\Program Files\3dit\…\ffprobe.exe` comes out
+  half-eaten (nothing of the person's), and huggingface address paths
+  become `[file]`.
+- **Tests**: `tests/logFileNames.test.ts` (every measured shape, the kept
+  code, the camera names, the cut order, idempotence);
+  `tests/integration/logFileNames.int.test.ts` (the bundled ffmpeg's own
+  lines on both CI runners, passed on `windows-latest` at `48bacf0`);
+  `tests/logText.test.ts`, `tests/logWriter.test.ts` (end to end through
+  the real writer and read-back). The builder's 24 mutations, each caught
+  but one, whose step (the pre-pass) guarded nothing then and was removed,
+  and put back by the fixer with a job and a test; the fixer's 15, each
+  caught.
+
 **Report a Problem, built 2026-12-03** (`c8453ab`, `e7f473b`; `075df5c`),
 the decision of 2026-12-01, item (6), in the top block; pushed with
 `e866905`. The session's design and its agents'.
@@ -1796,6 +2330,43 @@ the decision of 2026-12-01, item (6), in the top block; pushed with
   `tests/fullScreen.test.ts` (its Escape). The builder's 32 mutations and
   the fixer's 16, each caught; the one-send-at-a-time mutation only by
   the test's 120 s time-out.
+
+**Changed 2026-12-08** (`6850863`, `20b7d51`; the receiver by the
+session), your answers of 2026-12-08 to `CLIPS.md` §16.147 and §16.150.
+- **The receiver is deployed** on your Cloudflare by the session, through
+  your Terminal, the same day: the `REPORTS` KV namespace made and bound in
+  the site's `wrangler.toml`, `functions/api/report.js` copied identical to
+  `cloud/report/functions/api/report.js`, the `RATE_SALT` secret set (made
+  by openssl, never shown), the site redeployed. Read afterwards: GET
+  `https://3dit.meme/api/report` 405 `{"ok":false}`; one test POST 200
+  `{"ok":true}`, stored under a `report:2026-12-08T15:34:45.624Z:…` key
+  (left there; its text says "Safe to delete"); a `text/plain` POST 415;
+  the front page 200; `/api/notify` answers GET with 405 as before. **Send
+  from the app itself has not been pressed.** Found, older than this work
+  and not fixed (it needs your word, since the fix redeploys the site): the
+  site serves its own `wrangler.toml` and `README.md` as files (KV ids and
+  local folder names, no secret), and its privacy page has no line about
+  reports.
+- **Help keeps one report item**, `Report a Problem…`: `Report an Issue`
+  and its `shell.openExternal` are gone from `src/main/menu.ts`; Help reads
+  `Keyboard Shortcuts`, `Set Up…`, `Show Logs`, `Report a Problem…`.
+- **The GitHub link is inside the card**, above Cancel, Copy and Send, in
+  every face but after a send that worked (`20b7d51`): `Or write it on the
+  project's GitHub page.` (`REPORT_ISSUES_LINK`, a button) and `That page
+  is public.` (`REPORT_ISSUES_PUBLIC`); the press opens the fixed
+  `REPORT_ISSUES_ADDRESS`, `https://github.com/spyki-a/forge/issues`,
+  through `window.open`, which main's window guard hands the browser.
+- **Copy leaves the email out**: `reportText` holds no email, and the card
+  hands `copyReport` an empty email (`20b7d51`), since the text may be
+  pasted on that public page; what Send sends, the email included, is
+  unchanged.
+- **`REPORT_NOT_SENT`** now reads "The report could not be sent. Press
+  Copy to keep it, then paste it on the project's GitHub page."
+- Tests changed: `tests/reportMenu.test.ts` (Help's one report item),
+  `tests/windowGuardMain.test.ts` (below, `docs/SECURITY.md` §16),
+  `tests/renderer/reportCard.test.tsx` (the link line in five faces and
+  not after a send, one window open by any spelling), `tests/report.test.ts`
+  and `tests/reportMain.test.ts` (no email in Copy).
 
 **The update notice, built 2026-12-03** (`b4837c3`, `efc181b`; `075df5c`),
 the decision of 2026-12-01, item (7), in the top block; stopped mid-build
@@ -1970,7 +2541,128 @@ pushed history keeps (no account and no secret in it; left as it is).
 `docs/SECURITY.md` §15 has the requests, the files and the channels in
 one place.
 
-### R12 — Clean-machine smoke test, both platforms · two days plus what it finds
+**What the session read, 2026-12-08** (for the setup screen, R6 to R10
+and R11's two changes; run A `e35b5a7..48bacf0`, run B
+`48bacf0..81aab0a`, each piece built by a builder, read by two critics
+and fixed by a fixer, then the whole run by two critics and a fixer). At
+**`48bacf0`**, the development Mac: `npm run typecheck` exit 0; `npx
+vitest run` exit 0, Test Files 482 passed | 6 skipped (488), Tests 7826
+passed | 67 skipped (7893) (475 | 6 (481) and 7737 | 67 (7804) at
+`e35b5a7`); `npm run build` exit 0. On the **harness page** in the
+Browser pane (not the app): `__forgeCensus()` 1347 checked, 12 skipped,
+missing []; `__forgeOverlapCheck()` on a fresh page, "126 states read at
+WxH, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways" at
+1100×680, 1440×900 and 1920×1080; BestClips ok, TileFile ok with 77
+checked, Look ok (15 of 15), CaptionLooks ok, Foldout ok; no setup card
+open on a fresh page. Looked at on that page at 1100×680: `setup-card`,
+`setup-card-tallest` (the header's X, the red failure line above the
+foot, `Downloads keep going after you close this.` and Later all in view,
+the body scrolling) and `report-card-tallest` (the GitHub line above
+Cancel, Copy and Send; the new could-not-send sentence). `build/icon.png`
+looked at: the blue "3" of bars on the dark rounded tile. **A probe in
+real Electron** 44.12.1 (the session's, on the Mac: the real log writer,
+the channel wrapper and the console capture bundled from `src`, a window
+and channels of its own; not the app, not Windows, not a packed build):
+three failing channels (a Mac path with spaces, an apostrophe and
+brackets; a Windows `D:\…\A001_C002.R3D`; a `\\NAS\…` share), a page
+console error with a bare name, the bundled ffmpeg's own words about a
+broken `.mov` and a `.NEF`, a main console error: in `main.log` none of
+the fifteen personal words, no key, no account name; the marks
+`[file].mov`, `[file].r3d`, `[file].mp4`, `[file].nef` and `[file]`; the
+app's own code line `…/app.asar/out/main/index.js:12:5` and a plain info
+line kept; each failed channel still two lines, both clean. A raw line
+appended as an earlier build would have written it came back from
+`lastLogLines` as `… ffmpeg: [file].mov: No such file or directory`.
+`reportText` (Copy) held no email, the Send body did. Frames of files
+outside the app's code (the probe's own) read `at [file]`. "(asked with
+Bearer <key>)" still loses its closing bracket (known since 2026-12-03).
+At **`81aab0a`** (`81aab0a964cbc226377686c12779dc40bce8666f`), before the
+push: typecheck exit 0; the suite exit 0, Test Files 491 passed | 6
+skipped (497), Tests 7930 passed | 67 skipped (7997); the build exit 0,
+each written to a file and its exit code read first; the harness page
+UNCHANGED from `48bacf0`, as expected (run B adds no on-screen line):
+1347 checked, 12 skipped, missing [], the 126 states at the three sizes
+with no fault, the five other checks ok. Read by eye: `docs/TESTERS.md`
+whole; `ci.yml`'s diff; `build/entitlements.mac.plist` (four keys, each
+true); `build/icon-mac.png` (the same "3" with a clear margin all round,
+1024 × 1024); `scripts/release-tag.mjs`; GitHub's API answered 200 for
+`actions/download-artifact@v7`. **Not read by anyone**: anything of a
+packed app (no installer has been built from these commits; the
+development Mac never packs), the Mac signature step (a manual run's),
+the release job (a tag's), gh's real "release not found" words,
+SmartScreen, Gatekeeper, the microphone prompt, the Dock icon, the
+taskbar button, the uninstaller, the setup card and the Report card in
+the real window, Send from the app. Nothing was tagged, uploaded or
+published. **CI**: at `48bacf0` (run 48131332876) `windows-latest` (job
+147707994466) passed, `tests/integration/logFileNames.int.test.ts`
+against the 2018 ffmpeg among it; the `macos-15` job (147707995009) was
+cancelled by GitHub before it started, for runner capacity ("The job was
+not acquired by Runner of type hosted even after multiple attempts"), so
+there is no macOS CI reading of `48bacf0`. At `81aab0a` (run 48164016488)
+`windows-latest` (job 147823874343) passed, with the libass notice in
+R6's note; `macos-15` (job 147823873899) failed in one file only,
+`tests/integration/macSignatureCheck.int.test.ts`, nine of ten cases, on
+`cp: …/node_modules/electron/dist/Electron.app: No such file or
+directory` (`npm ci` left Electron's binary out on the runner; the
+signing script was never reached); the installer and draft release jobs
+were skipped, as on every plain push. The session's `252e8f9` fetches the
+binary on the Mac leg before the suite (`docs/REFERENCES.md`); its CI
+reading was not in at the time of this record.
+
+**Left open, 2026-12-08** (each fixer's "open" and "declined", and both
+whole reviews', where no later commit closed them):
+- Yours, none blocking the build: the pack v2 upload and the manifest's
+  move; whether `assets-v1` comes down; Settings > Actions > Workflow
+  permissions at "Read repository contents" (the test and package jobs run
+  with the repository's default; top-level `permissions: contents: read`
+  was declined to keep the plain push run unchanged); the sticker pick;
+  a privacy-page line about reports and the update check, and the site
+  serving its own `wrangler.toml` and `README.md`; your Publish of the
+  draft. `CLIPS.md` §16.143: the session's recommendation (keep the rule:
+  a key only over https or to this computer) is in force unless you say
+  otherwise.
+- Kept by the session (run A's open questions): Settings' sub-heading
+  "OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API", also on
+  the setup card; the `[forge]` tags in log lines (a rename is after the
+  beta); the setup card opening by itself running Settings' model-server
+  check once.
+- The log: the known limits above; a raw-message cap before redaction
+  (declined: a cut before the keys are taken out could split a key; the
+  cost on long slash runs is not new); the half-eaten Windows `ffprobe.exe`
+  path and the huggingface address paths (declined, cosmetic, the safe
+  direction).
+- The name: a lowercase "forge" scan of string literals (declined: its 16
+  hits are code names and log tags); test fixtures still naming a `Forge`
+  data folder (left until next touched); the icon test re-implementing
+  electron-builder's root loop (declined, low value).
+- The setup card: native menu accelerators still act under it; no face
+  for a ready helper that lacks the method, no state for the helper
+  installing on the card, no `setup-card-unchecked` overlap state; the
+  name `Show the setup list` (kept); Escape on the card while Remove's
+  confirm is open (as Settings); `Comes after the AI helper.` while the
+  helper starts (kept).
+- The pack: a listed face is checked by name, not content (a sha256 per
+  `PACK_FONTS` record declined: the pack fixtures would need rebuilding
+  around the Noto faces); `.dfont` not recognised by its bytes; licences
+  beyond fonts (emoji, titles, transitions) unexamined; the titles name
+  "DejaVu Sans", which no pack ships; a project naming an excluded family
+  loses it on v2; a render's fonts folder chosen at `render:start`, so a
+  Remove of the library while a render waits makes that one export fall
+  back.
+- Signing and the release: the package job's "Report what the package
+  contains" step looks for a lowercase `resources` folder, so on the Mac
+  it most likely reports it missing (older than this work); ffmpeg,
+  ffprobe and sharp re-signed under the hardened runtime, exercised only
+  by a real export; `allow-unsigned-executable-memory` kept (narrowing it
+  needs a measured start); a re-run in the seconds around your Publish
+  would set the release back to a draft (the edit path passes
+  `--draft`); gh finding a draft by its tag on a re-run, unmeasured;
+  notarisation.
+- The guide and the hints: "Choose a model in the Director settings" is
+  stale wording (the settings are Settings > Model servers); LM Studio with
+  its server on and no model loaded still answers with words about the
+  key; the guide's comment strip is a regex (a false failure, never a
+  false pass); the H1 repeats the release's title (kept); Ollama never run.
 
 No installer has been built since 2026-09-19 — the package job runs only by
 hand or on a tag — so no installer contains any Phase C work; the only
@@ -1982,6 +2674,35 @@ helper's Install from Settings on both (`CLIPS.md` §3a.9's clean Mac and
 Surface runs are the same machines, so do them together). *(The Mac
 `python3` dialog question is gone: since 2026-10-14 a packaged app never
 starts a Python from PATH.)* What it finds goes back into R2.
+
+*(2026-12-08: what R12 now is, the session's reading after runs A and B;
+nothing of it is done or agreed.)* Every build step before it is built,
+and no installer has been built from them. In order: your one yes for
+two actions, the upload of pack v2 as `assets-v2` on
+`spyki-a/forge-assets` and a manual CI run; the session then checks an
+unauthenticated fetch of v2, its bytes and its sha, moves
+`BUILT_IN_MANIFEST`'s library record to v2, changes both "57 MB" in
+`docs/TESTERS.md` to 52 MB, runs the suite and commits, and the manual
+run (Actions > CI > Run workflow on main) is started on that commit; its
+Mac signature step is read ("entitlements: all 4 present and true, on the
+app and its N helpers", node mode saying 44.12.1); then your pass through
+the final check list, once on a clean Mac and once on the Surface, on
+the INSTALLED app from that run's installers; the fixes it finds, and
+your corrections to `docs/TESTERS.md`, before the tag (the release reads
+the guide at the tag); then, on your word, the tag `v0.1.0-beta.1`, its
+run read (the tag check, both installers, the Mac step, ONE draft
+pre-release; an annotation "Could not read whether …" means gh's real
+words differ, fix the grep and re-run), and your Publish. What only that
+pass can show (run B's whole review): a download's first open on the Mac
+(the refusal's words, Open Anyway, and "damaged" if it comes,
+`docs/PACKAGING.md`'s triage), the Dock icon's size, the microphone
+prompt and a take with sound, Edge's hold-back, SmartScreen, the
+installer's **Only for me** page, one taskbar button, the setup card on a
+new data folder, a first export, the caption faces Pop and Bold centre in
+their own faces with the pack, LM Studio on Auto, Send reaching the
+receiver, Show Logs, the uninstaller removing only `%APPDATA%\3dit\python`,
+and, once a second beta exists, the update bar. The list is
+`docs/CHECKLIST.md`, written after this record.
 
 ### R13 — The rest of C4: glitch and liquid · two to three days
 
@@ -2182,6 +2903,18 @@ a committed fixture of the font name records so CI and the Surface can
 check the face table; an overlap state for a long version text; the
 `WINDOW_BUTTONS` box (72×32, set by eye, not measured). Not designed,
 not estimated.
+
+**Added 2026-12-08:** what the builds of that day left for after the beta
+(run B's whole review, its "after the beta" line; §2's "Left open,
+2026-12-08"), not built: the log cleaner's gaps (titles, names with
+spaces) and the `[forge]` tags in log lines (a rename, the session's
+call); a sha256 for each `PACK_FONTS` record; licences beyond fonts
+(emoji, titles, transitions); the "DejaVu Sans" the titles name and no
+pack ships; a single-instance lock on Windows; the stale words "Choose a
+model in the Director settings"; the Mac report step's lowercase
+`resources`; a render's fonts folder chosen when its job starts rather
+than at `render:start`; notarisation (the fee stays deferred); a real
+Ollama run, recorded in `EVAL.md`. Not designed, not estimated.
 
 ## 4. Done means
 

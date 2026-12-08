@@ -33,7 +33,9 @@ in it at all**. The app installs, starts, and greets the user with
 That is why the packaging job is a matrix, not a cross-compile. The Windows
 installer is built on `windows-latest`, the macOS one on `macos-latest`. It also
 means **you cannot produce a Windows installer from the Mac** — get it from the
-CI artifact, or build it on the Surface itself.
+CI artifact, or build it on the Surface itself. *(2026-12-08: the Mac leg
+is pinned to `macos-15` since `0e167f5`, as the test job is, so its
+artifact is `forge-macos-15`.)*
 
 ---
 
@@ -122,12 +124,25 @@ The pack is about 0.7 GB on disk (pack 2: 166 MB to download on the Mac,
   include, one macro, the guard as its first and last lines, every `RMDir`
   inside it ending in `\python`, every line one of seven kinds, and the file
   the macro alone.
+  *(2026-12-08, `671c820`, `f544f4e`: no longer true of the folder. Since
+  R7 `extraMetadata.productName` writes `3dit` into the packaged
+  `package.json`, so an installed app's userData is `%APPDATA%\3dit` (and
+  `~/Library/Application Support/3dit` on the Mac), and the macro removes
+  only `RMDir /r "$APPDATA\${PRODUCT_NAME}\python"`, `%APPDATA%\3dit\python`.
+  The second line under `${APP_PACKAGE_NAME}` is gone: that name, `forge`,
+  is now development's folder and the old installed Forge's, which used
+  the same `forge` folder as development; 3dit does not, and uninstalling
+  3dit must not take the old Forge's pack. `tests/packaging.test.ts` pins
+  exactly one `RMDir` and no `APP_PACKAGE_NAME`.)*
 - **Unmeasured:** `makensis` has never compiled the macro (it comes with the
   package job, which runs only by hand or on a tag), and the guard has never
   run through a real update. Run the workflow by hand once before the
   Surface's update run (`docs/CLIPS.md` §3a.9): install, update from the
   next installer (the pack must still be there), then uninstall
-  (`%APPDATA%\Forge\python` must be gone, `models` kept).
+  (`%APPDATA%\Forge\python` must be gone, `models` kept). *(2026-12-08:
+  `%APPDATA%\3dit\python`; still unmeasured, and still true of every
+  installer built since: none has been built from the commits of that
+  day.)*
 - **On the Mac there is no uninstaller**: the guide says Settings → AI helper
   → Remove before dragging the app to the bin.
 
@@ -159,6 +174,19 @@ were all present and correct; `resources/assets/` was absent entirely. Since
 so `assetsRoot()` exists on a pack-free install; an installer built since has
 not been unpacked to confirm it.
 
+2026-12-08 (`cbd600e`; `docs/BETA.md` R6): **an installer carries only the
+four tracked files under `assets/`, wherever it is packed.** The `assets`
+entry of `extraResources` has a filter naming
+`fonts/NotoSansDevanagari-Regular.ttf`, `fonts/NotoSansTelugu-Regular.ttf`,
+`fonts/OFL-NotoSansDevanagari.txt` and `fonts/OFL-NotoSansTelugu.txt`, so a
+checkout holding the whole library (the development Mac's) no longer packs
+it. `tests/packaging.test.ts` judges it with electron-builder's own
+`getFileMatchers`: every `git ls-files assets` file ships, and nothing else
+on the packing machine does. A fifth tracked file without a line here
+fails the test. This is the belt for `docs/BETA.md` R6's old rule, "never
+pack an installer on this Mac"; the rule itself still holds for ffmpeg's
+sake (each platform builds itself).
+
 This is now reported in the packaging job — a warning before the pack, and a
 listing of what landed after it. The warning tests the library itself,
 `assets/sfxx`, not a non-empty `assets/`, and says the installer will carry
@@ -182,6 +210,17 @@ reading on an installed build. (2026-12-03, later: folded into
 `docs/BETA.md` R6 by the session, half a day, its estimate; the two ways and
 their costs are `docs/CLIPS.md` §16.152.)
 
+2026-12-08, **built** (`83a5747`, `21cb5d4`; `docs/BETA.md` R6): the second
+way. `libassFontsDir()` (`src/main/libassFonts.ts`) is the folder libass is
+handed, in order: `FORGE_FONTS_DIR`; the app's own folder when
+`FORGE_ASSETS_DIR` is set; `<userData>/assets/library/fonts` when the
+library pack's receipt says it is installed AND that folder holds a face
+at its top; else the app's own folder (`fontsDir()`, unchanged, which the
+scan still uses). Read on the development Mac and on both CI runners
+(`tests/integration/libassPackFonts.int.test.ts`); not yet on an
+installed build. With pack v1 installed, libass gets v1's folder, which
+has no Noto face; pack v2 carries them.
+
 **The three options are in `docs/ASSETS.md`, which already prefers shipping the
 assets as a separate first-run download** — the same shape as the models and as
 yt-dlp. Until that is built, a CI installer has no library.
@@ -191,16 +230,124 @@ yt-dlp. Until that is built, a CI installer has no library.
 - **Neither build is signed.** macOS will refuse to open the DMG without
   right-click → Open, and Windows SmartScreen will warn on first run. Signing
   needs a paid Apple Developer ID and a Windows code-signing certificate; both
-  are a decision, not a config change.
+  are a decision, not a config change. *(2026-12-08: the Mac app is now
+  signed AD HOC, below; still no Developer ID, no notarisation and no
+  Windows certificate. On macOS 15 and later right-click → Open no longer
+  opens it: System Settings > Privacy & Security > Open Anyway does.)*
 - **`yt-dlp` is not bundled** and should not be — it is fetched on first use
   into `userData` and can be refreshed without shipping anything. See
   `docs/INGEST.md`.
 - **The name is a placeholder.** `productName: Forge` and
   `appId: in.syncpod.forge` are in `electron-builder.yml`; changing them is a
   two-line edit, and it is much cheaper to do before installers exist in the
-  wild than after.
+  wild than after. *(2026-12-08, `671c820`: solved, below: `3dit`,
+  `meme.threedit.app`, `0.1.0-beta.1`.)*
 - **The icon is a placeholder** — `build/icon.png`, a shutter aperture in the
   app's own accent colour. Replace the file; nothing references it by content.
+  *(2026-12-08, `671c820`, `0e167f5`: solved, below: the blue design, with
+  a Mac icon of its own.)*
+
+---
+
+## The beta's name, signing and release (2026-12-08)
+
+`docs/BETA.md` R7, R8 and R9, built 2026-12-08; no installer has been
+built from them, so nothing here has been seen in a packed app.
+
+**The name, the id, the version, the files.** `electron-builder.yml`:
+`appId: meme.threedit.app` (permanent: the Mac's bundle id, and the Windows
+installer's product id through a UUID made from it; 3dit is a new product
+beside the old Forge), `productName: 3dit`, `extraMetadata: productName:
+3dit`, `copyright: Copyright © 2026 3dit`. `package.json`: `version`
+`0.1.0-beta.1`, `name` still `forge`. The artifacts are
+`3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`
+(`${productName}-${version}-mac-${arch}.${ext}` and
+`…-windows-${arch}.${ext}`). On Windows the product version is `0.1.0.0` for
+every `0.1.0-beta.N` and the exe's file version `0.1.0.N`; the release
+`0.1.0` would be `0.1.0.0`, below its betas (pinned in
+`tests/packaging.test.ts`; set `win.buildVersion` if it must only go up).
+
+**The data folder.** Electron names it after the packaged
+`package.json`'s `productName`, else its `name`; `extraMetadata` is the only
+thing that writes into that file. So an installed app keeps its data in
+`~/Library/Application Support/3dit` or `%APPDATA%\3dit`, and development,
+which reads the repository's own `package.json`, keeps `forge`. The
+Windows uninstaller removes only `%APPDATA%\3dit\python` (above). The log
+is that folder's `logs/main.log`.
+
+**The icons.** `build/icon.png` (1024 px, RGBA, drawn from `build/icon.svg`
+by `scripts/render-icon.mjs`) is the top-level `icon` and Windows' ico.
+`build/icon-mac.png` is the Mac's (`mac.icon`): the same art at 824 px in
+a clear 1024 square, so it sits the size of its neighbours in the Dock.
+electron-builder converts both at pack time.
+
+**One taskbar button on Windows.** An installed build calls
+`app.setAppUserModelId('meme.threedit.app')` before any window
+(`src/shared/appId.ts`, `src/main/index.ts`; win32 and packaged only), the
+id the NSIS installer stamps on its shortcuts; development does not.
+
+**Ad-hoc signing on the Mac.** `mac.identity: '-'`, `hardenedRuntime: true`,
+`gatekeeperAssess: false`, and `build/entitlements.mac.plist` as both
+`entitlements` and `entitlementsInherit`: `allow-jit`,
+`allow-unsigned-executable-memory`, `disable-library-validation` (without
+it dyld refuses Electron Framework under an ad-hoc signature, measured by
+the builder on Electron 44.12.1) and `device.audio-input`, each true. The
+DMG is unsigned; `publish: null` stays. electron-builder first looks in
+the keychain for a certificate whose line contains `-`, so a machine with
+a Developer certificate could sign with it; CI's check catches that. CI's
+package job runs `scripts/check-mac-signature.sh` on the Mac leg after
+packing, before the upload: the signature verifies deeply and strictly; it
+is `Signature=adhoc`; the `runtime` flag is on; the app and each helper app
+in `Contents/Frameworks` hold the four keys set to true; the signed
+binary starts in node mode and says its Electron version. It has run only
+on signed copies of Electron's own app (`tests/integration/macSignatureCheck.int.test.ts`),
+never on a real pack.
+
+**If a download says "damaged"** (run B's piece 2 fixer): first run
+`codesign --verify --deep --strict --verbose=2 /Applications/3dit.app` and
+read what it says; if CI's signature step passed and the download still
+says damaged, compare the DMG's sha256 with the artifact's; as the
+tester's last resort, `xattr -dr com.apple.quarantine /Applications/3dit.app`.
+`hardenedRuntime: false` is the remedy only for a crash at launch or a
+silent recording, never for "damaged".
+
+**The release, from a tag only.** A pushed `v*` tag runs the package job
+(its tag check first: the tag must be `v` + `package.json`'s version,
+`scripts/release-tag.mjs`, before `npm ci`) and then the `release` job:
+`contents: write` on that job only, GitHub's own token, no stored secret,
+`persist-credentials: false`; exactly one `.dmg` and one `.exe`; ONE
+draft pre-release titled `3dit <version>` with `docs/TESTERS.md` as its
+text (`--draft --prerelease --verify-tag`). It is safe to run again: a
+draft for the tag is refreshed (files `--clobber`, title and text), a
+published release is refused with nothing changed, and only gh's own
+"release not found" leads to a create; any other failure to look stops
+the job. **A manual run neither checks the tag nor releases**, even one
+started on a tag. **Do not start a manual run on the tag's ref while the
+tag's run is going**: the concurrency group is per ref, so it cancels the
+tag's run (what is left is at most a draft, which a re-run refreshes).
+Do not re-run the release job in the seconds around Publish: its refresh
+passes `--draft`. **"Draft" is not private**: it keeps the release off the
+public releases page and out of the update notice (`newestRelease` skips
+drafts), but the tag run's installers are artifacts any signed-in GitHub
+user can download from the run's page for 14 days. The job has never run
+and no tag has been pushed.
+
+**The order before the tag** (the session's): pack v2 uploaded as
+`assets-v2` on `spyki-a/forge-assets` (the owner's yes) → an unauthenticated
+fetch, its bytes and its sha checked → `BUILT_IN_MANIFEST`'s library
+record moved to v2 → both "57 MB" in `docs/TESTERS.md` changed to 52 MB
+(`tests/testersGuide.test.ts` fails until both are) → a manual run's
+installers through the final check list, and the guide corrected → the
+tag. The release reads `docs/TESTERS.md` at the tag.
+
+**The pack scripts** (`docs/ASSETS.md` has the rest):
+`scripts/stage-library.mjs` stages the library's tree with only
+`PACK_FONTS`'s faces and their licences; `scripts/build-pack.mjs` refuses
+a pack with an unlisted font, a font outside `fonts/`, a font without its
+licence text, a licence text that is not the committed one byte for
+byte, or a "font" by its first bytes under another name;
+`scripts/build-stickers.mjs --pick <file>` builds only the categories its
+list names and leaves every other pack folder untouched.
 
 ---
 
@@ -217,6 +364,10 @@ yt-dlp. Until that is built, a CI installer has no library.
    from a red commit is a thing someone will install.
 2. Open the run on GitHub → Artifacts → `forge-windows-latest`.
 3. Unzip, run the `.exe`.
+   *(2026-12-08: the Mac's is `forge-macos-15`, and the files are
+   `3dit-0.1.0-beta.1-windows-x64.exe` and
+   `3dit-0.1.0-beta.1-mac-arm64.dmg`; a pushed `v*` tag also makes a draft
+   release, above.)*
 
 2026-12-03, later: a `v*` tag or the manual run makes CI artifacts and
 nothing else; **no GitHub release**. The update notice (`docs/BETA.md`
@@ -233,7 +384,11 @@ renamed or moved without changing `RELEASES_ADDRESS` and
 `RELEASE_PAGE_PREFIX` in `src/shared/update.ts`: the check refuses a
 redirect, so a renamed repository reads as "Could not check for a new
 version. Try again later." (`UPDATE_NOT_CHECKED`). (2026-12-03, later:
-`docs/BETA.md` R9's note of that day: R9 must publish one.)
+`docs/BETA.md` R9's note of that day: R9 must publish one.) *(2026-12-08: still true. GitHub
+has no release and no `v*` tag exists; the release job built that day
+makes a DRAFT from a tag, and publishing it is the owner's press. The
+app's version is `0.1.0-beta.1` since R7, so a published
+`v0.1.0-beta.2` would show the notice to a beta.1.)*
 
 **On the Surface itself**, if you want one without waiting — but read
 `CLAUDE.md`'s "A fresh Windows checkout" first, because `npm ci` there exits 0,
@@ -298,6 +453,6 @@ answers:
    On Windows a missing Visual C++ runtime shows as "N of 9 helper features ·
    … needs Microsoft's Visual C++ runtime", with the link and **Check
    again**. `docs/CLIPS.md` §3a.9 is this run in full.
-8. **Uninstall (Windows).** `%APPDATA%\Forge\python` is gone afterwards and
+8. **Uninstall (Windows).** `%APPDATA%\Forge\python` (2026-12-08: `%APPDATA%\3dit\python`) is gone afterwards and
    `models` is kept; after an app update instead, the pack is still there
    (the `isUpdated` guard, unmeasured until this run).

@@ -20,6 +20,11 @@ the panel beside the picture, is the **Foldout** in the code and has no
 name on screen, only its tabs **Clips** and **Transcript**; "sidecar" is
 neither it nor the AI helper.)
 
+**Beside this map**: `docs/TESTERS.md` is what a tester reads (the
+release's text, its on-screen words held to the source by
+`tests/testersGuide.test.ts`), and `docs/CHECKLIST.md` is the list the
+owner goes through on both machines.
+
 ---
 
 ## The window at a glance
@@ -72,19 +77,20 @@ red for one that will not start.
 
 Above the header, two bars, each only when it has something to say, the
 second under the first:
-- **The recovery bar**, when there is something to recover: "Forge has
+- **The recovery bar**, when there is something to recover: "3dit has
   unsaved work from <name>, autosaved <time>." (the app's name from
   `src/shared/appName.ts` `APP_NAME`), with **Recover** and **Discard**. It
   is offered once and gone either way.
 - **The update bar** (`UpdateBar.tsx`, since 2026-12-03), only in a
   packaged app, when its one check of GitHub's release list, about 15 s
   after the window shows with the Settings switch on, found a newer
-  version: "Forge <version> is out." with **Download** (opens that
+  version: "3dit <version> is out." with **Download** (opens that
   release's own page on github.com in your browser; drawn only for such a
   page; the app downloads nothing) and **Later** (the bar goes, and comes
   back only for a still newer version). It cannot show yet: the project
-  has no GitHub release, and the app's version, 1.0.0, is newer than any
-  0.x (`docs/BETA.md` R11's notes).
+  has no published GitHub release. The app is `0.1.0-beta.1`, so a
+  published `v0.1.0-beta.2` or later would show it; a tag makes only a
+  draft, which the check skips (`docs/BETA.md` R9).
 
 On a Mac the window has no title bar of its own, so the system draws its
 close, minimise and zoom buttons over the top left of the page: outside
@@ -95,12 +101,49 @@ padding; 16 px elsewhere, and on Windows, which keeps its own title bar).
 For the same reason the header's name and path are cut with an ellipsis
 rather than run under the buttons or the gear.
 
+**The name.** The window's title, the Mac's app menu, the bars and every
+sentence that names the app say **3dit** (`src/shared/appName.ts`
+`APP_NAME`); the Open and Save dialogs list "3dit project" (the files
+keep the `.forge` extension). In the development app the Mac menu's About,
+Hide and Quit still say "forge" (`app.name`); an installed one says 3dit
+throughout.
+
 **The Help menu** (`src/main/menu.ts`), in order: **Keyboard Shortcuts**
-(⌘/; Ctrl+/ on Windows), the shortcuts sheet (`Shortcuts.tsx`); **Show Logs**, which shows the
-app's log file, `main.log`, selected in Finder or Explorer (made first if
-there is none; nothing happens when it cannot be made); **Report a
-Problem…**, the Report card (below); **Report an Issue**, the project's
-GitHub issues page in your browser.
+(⌘/; Ctrl+/ on Windows), the shortcuts sheet (`Shortcuts.tsx`); **Set
+Up…**, the setup card (below); **Show Logs**, which shows the app's log
+file, `main.log`, selected in Finder or Explorer (made first if there is
+none; nothing happens when it cannot be made); **Report a Problem…**, the
+Report card (below). One report item: the project's GitHub issues page is
+a line inside the Report card.
+
+**The setup card** (`SetupScreen.tsx`; `src/shared/setup.ts`), "Set up
+3dit", over the whole window. It opens by itself once, at a window's first
+start (when the window's settings have no `setupSeen`), and again from
+Help › Set Up… or the line **Show the setup list** at the foot of
+Settings; opening it closes Settings, and opening Settings closes it.
+Under the title: "All of this is optional, and nothing downloads until
+you press it. Help > Set Up… brings this list back." Then five rows, each
+the same one Settings or the Library draws: **AI helper (Python)**
+(Install, Repair, Update, Remove, as in Settings); **Speech model** ("For
+Transcribe, captions and Best clips from your own videos."; the three
+models and their presses once the helper can transcribe, else "Comes
+after the AI helper." or "Not available on this computer."); **Asset
+library** (the Library's row, with its size, bar and X); **Model
+servers** (Settings' own, its key field included); **Subject finder**
+("Used by depth moves on photos. Getting it now shortens the wait at the
+first one."; **Get the subject finder · 109 MB**, then "Getting the
+subject finder… N%" with an X, or "On this computer.", or "Could not check
+for it just now. Close this list and open it again to try again."). Under
+the rows "Graphics, titles and effects are built in: nothing to
+download."; a failure raised while it is open shows in red above the
+foot (e.g. "The subject finder could not be downloaded"); at the foot
+"Downloads keep going after you close this." and **Later**. Nothing
+downloads until a row's press, and closing it stops nothing. **Later**, its
+X ("Close the setup list") and Escape close it for good; a press on the
+dimmed window does not. Keyboard Shortcuts, the Report card and New
+project open over it and take the keys, and one Escape closes only the
+card on top; while it is on top, keys pressed outside it (Space, S, the
+arrows) do nothing to the timeline.
 
 **The Report card** (`ReportProblem.tsx`), from Help › Report a Problem…
 only, over the whole window: **What happened?** (the cursor starts there),
@@ -113,16 +156,25 @@ box (at most 200, keys and your folders already taken out; "The oldest
 <n> lines were left out to keep the report small." when cut; "Nothing in
 the log yet." when empty). **Cancel**, **Copy** (the same report on the
 clipboard; "Copied.") and **Send** (greyed until the report is read and
-words are written; "Sending…" while it goes). Opening it sends and fetches
-nothing. A failure shows its sentence above the buttons; today every Send
-says "The report could not be sent. Press Copy to keep it, and send it
-another way.", because the receiver it sends to is not deployed. After a
-success, "Sent. Thank you." and **Close**. Escape, its X or Cancel close
-it (Escape does not leave full screen); a press outside does not.
+words are written; "Sending…" while it goes). **Copy** leaves the email
+out (the text may go on a public page); **Send** sends it, to the
+receiver on 3dit.meme only. Opening the card sends and fetches nothing. A
+failure shows its sentence above the buttons, "The report could not be
+sent. Press Copy to keep it, then paste it on the project's GitHub page."
+when the receiver did not take it. Above Cancel, Copy and Send, in every
+face but after a send that worked: "Or write it on the project's GitHub
+page." (a link to the project's issues page, opened in your browser) and
+"That page is public." After a success, "Sent. Thank you." and
+**Close**. Escape, its X or Cancel close it (Escape does not leave full
+screen); a press outside does not.
 
 **The log file** is not a panel: `main.log` with `main.1.log` and
 `main.2.log` beside it, about 1 MB each, in the `logs` folder of the
 app's data folder (`userData/logs`). Help › Show Logs is the way to it.
+The data folder is `~/Library/Application Support/3dit` or
+`%APPDATA%\3dit` for an installed app, and `…/forge` for the development
+app. Keys, your folders and most file names are taken out of every line
+(`[file].mov`), not titles (`docs/SECURITY.md` §16).
 **File → New Project…** (⌘N; Ctrl+N on Windows) opens the New project screen:
 name, shape, frame rate, **Start** or **Cancel**. Nothing else opens it.
 
@@ -2083,6 +2135,11 @@ machine, **Hosted** otherwise). Each has its **Server** and **Model**; the
 OpenAI-shaped one has a **Key** that is write-only — **Save** sends it, **Clear**
 forgets it, and the field only ever says it is saved. **Check again** asks the
 servers afresh, and a line under each says why it is not ready when it is not.
+On **Auto** the Director asks a ready OpenAI-shaped server on this computer
+(LM Studio) before a ready Ollama, and a server on this computer before a
+hosted one; the Director's "who answers" line names the one it would ask,
+and with nothing ready it gives LM Studio's reason (or the hosted row's,
+when a hosted address is set).
 
 The two **Server** boxes save what you typed when you leave the box, press
 Enter, or close the panel (Escape, its X or a press elsewhere, so Escape
@@ -2116,7 +2173,8 @@ be used with a key (the second line) and is not set up without one.
 An https address in one of the panel's sentences (the AI helper row's
 Visual C++ line, say) is a link that opens in your browser; anywhere in the
 app a link opens there only when it starts with https, and the editor stays
-as it is. Help → Report an Issue opens the issues page in the browser.
+as it is. The Report card's "Or write it on the project's GitHub page."
+opens the issues page in the browser.
 
 **AI helper (Python)** — the one place it is installed (`HelperSection`; the
 reading is `shared/sidecar/row.ts`, the same one the gear's dot shows). Every
@@ -2145,7 +2203,7 @@ sentences under them:
 - **Not running · <why>** (red) — a pack that will not start ("Python is
   missing from the AI helper's folder (removed by antivirus?)", Windows'
   policy blocking programs in the user folder, …); **Repair** first, and
-  Remove. Grey with no button when another Forge window is repairing it.
+  Remove. Grey with no button when another 3dit window is repairing it.
 - **Not available on this computer** (grey) — macOS 13, or Windows on Arm;
   no button.
 - **Starting** (grey) — before the helper answers.
@@ -2201,14 +2259,18 @@ when a new version is out** (on by default; with it on, a packaged app
 checks once a run, about 15 s after its window shows, and the update bar
 above the header says when a newer version is out); **Check now**, greyed
 while it checks, which asks GitHub's release list once, and its line:
-"You have the newest version.", or "Forge <version> is out." with
+"You have the newest version.", or "3dit <version> is out." with
 **Download** (the release's own page in your browser), or a plain
 sentence when it could not check: "Could not check for a new version.
 Try again later.", "It took too long to answer. Try again." or "The
 internet could not be reached. Check the connection, then try again.".
 The development app never checks by itself; Check now works there too.
+The version reads `Version 0.1.0-beta.1`.
 
 **Hosted voice** and **Pexels** — listed, and marked "coming with Narration".
+
+Last, **Show the setup list**: it closes Settings and opens the setup card
+(above, under the Help menu).
 
 ---
 
@@ -2250,9 +2312,9 @@ unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the front
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
-or cut off, or make a column scroll sideways, read state by state (119
-states since 2026-12-03; a card over the whole window, the Report card or
-the Settings card, is read on its own, and the bars above the header are
+or cut off, or make a column scroll sideways, read state by state (126
+states since 2026-12-08; a card over the whole window, the setup card, the
+Report card or the Settings card, is read on its own, and the bars above the header are
 read with the Mac's window-button corner kept clear), on a fresh page (after `__forgeTileFileCheck()`
 its leftover toasts read as covered); start it with `void`, read
 `__forgeOverlapLast` until `running` is false; `{ plant: true }` proves it on made-up faults

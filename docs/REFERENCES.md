@@ -157,11 +157,63 @@ in EFFECTS.md; kept here so they are findable.
 
 Facts that live nowhere else now that the repo exists.
 
-- **Repository:** `https://github.com/spyki-a/forge` (private)
+- **Repository:** `https://github.com/spyki-a/forge`, public (it said "private" here until 2026-12-08; it is public, which is also why CI's minutes are free)
 - **CI:** `.github/workflows/ci.yml` — macOS **and Windows**, every push:
   typecheck, the full suite *including* the ffmpeg integration tests, then the
   build. The integration tests are in CI on purpose: a runner's `D:\a\forge\forge`
   path is exactly the shape that breaks filter arguments.
+  *(2026-12-08, the shape now.)* Three jobs. `test` on `windows-latest`
+  and `macos-15` on every push (typecheck, the full suite, the build, then
+  the AI helper's pack installed and its suites run from inside it); on
+  the Mac leg a step before the suite fetches Electron's binary
+  (`node node_modules/electron/install.js`, an `::error::` if
+  `dist/Electron.app` is still missing), since `252e8f9`.
+  `package` ("installer") only on a manual run (Actions → CI → Run
+  workflow) or a pushed `v*` tag, after `test`: Windows on
+  `windows-latest`, the Mac pinned to `macos-15` (artifacts
+  `forge-windows-latest` and `forge-macos-15`, kept 14 days); on a PUSHED
+  tag it first checks the tag is `v` + `package.json`'s version
+  (`scripts/release-tag.mjs`), and on the Mac it runs
+  `scripts/check-mac-signature.sh` after packing. `release` ("draft
+  release") only on a pushed `v*` tag, after `package`: the one job with
+  `contents: write`; it makes or refreshes a DRAFT pre-release with the two
+  installers and `docs/TESTERS.md` as its text, and refuses a published
+  one (`docs/PACKAGING.md`). The concurrency group is per ref. No tag has
+  been pushed; the release job has never run.
+- **CI readings of 2026-12-08** (read by the session from
+  `api.github.com`, jobs and annotations):
+  - `48bacf0`, run 48131332876: `windows-latest` (job 147707994466)
+    success, so `tests/integration/logFileNames.int.test.ts` passed
+    against the 2018 Windows ffmpeg, and the packaging tests on Windows;
+    `macos-15` (job 147707995009) CANCELLED by GitHub before it started
+    ("The job was not acquired by Runner of type hosted even after multiple
+    attempts", a capacity notice for macOS arm64): no macOS CI reading of
+    `48bacf0`. The same suite passed on the development Mac.
+  - `81aab0a`, run 48164016488: `windows-latest` (job 147823874343)
+    success, with the notice "libass pack fonts: the readings" (the
+    stand-in userData path with a drive letter, a space and an apostrophe;
+    the 2018 ffmpeg): "pack folder chose NotoSansDevanagari-Regular, 0,
+    NotoSansDevanagari-Regular; app folder chose NotoSansDevanagari-Regular,
+    0, NotoSansDevanagari-Regular; empty folder chose ArialMT, 0, ArialMT |
+    pixels differing: pack vs app folder 0, pack vs empty folder 19036";
+    on `macos-15` the same notice read pack against app 0, pack against
+    empty 17258 (Helvetica). `macos-15` (job 147823873899) FAILED in one
+    file only, `tests/integration/macSignatureCheck.int.test.ts`, nine of
+    its ten cases, each on "cp:
+    /Users/runner/work/forge/forge/node_modules/electron/dist/Electron.app:
+    No such file or directory": `npm ci` had left Electron's binary out on
+    the macOS runner too (CLAUDE.md's "A fresh Windows checkout" trap;
+    `ci.yml`'s package job had said it does not happen on macOS). Not a
+    fault in the signing script, which the test never reached. The
+    installer and draft release jobs were skipped, as on every plain push.
+  - `252e8f9` (the session's fix: the Mac leg's step above; the test's
+    `cloneElectron` now says "<path> is missing: run `node
+    node_modules/electron/install.js` (npm ci drops Electron's binary)"
+    instead of failing on cp's words, read with the path pointed at a
+    missing app; the package job's comment corrected; on the development
+    Mac before the push, typecheck exit 0 and the suite unchanged, 491
+    files and 7930 tests passed): its CI reading was not in at the time of
+    this record.
 - **The Windows machine** is a Surface, being reset at the time of writing. When
   it is ready, install the packaged `.exe` on it **before** installing any dev
   tools — a clean machine is a first-run test you only get once.
