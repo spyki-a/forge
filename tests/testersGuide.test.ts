@@ -36,9 +36,19 @@ const BUILDER = load(readFileSync(join(ROOT, 'electron-builder.yml'), 'utf8')) a
   mac: { artifactName: string; extendInfo: { NSMicrophoneUsageDescription: string } }
 }
 
-const fold = (text: string): string => text.replace(/&apos;|&#39;/g, "'").replace(/\s+/g, ' ')
+/** Whitespace folded, JSX's &apos; read, and markdown's escaped star (\\*) read as the star it shows. */
+const fold = (text: string): string => text.replace(/&apos;|&#39;/g, "'").replace(/\\\*/g, '*').replace(/\s+/g, ' ')
 
-/** Every .ts and .tsx under src/, but not the harness's stand-ins: what the app itself can show. */
+/**
+ * A file's code without its comments, so a sentence that lives only in a
+ * comment is not taken for one on screen: every block comment (JSX's too),
+ * then a line comment at a line's start or after a space (never the slashes
+ * of an address). No string in src/ holds a block comment's opener (checked
+ * when this was written); a mistake here can only drop text, never add it.
+ */
+const withoutComments = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+
+/** Every .ts and .tsx under src/, without comments and not the harness's stand-ins: what the app itself can show. */
 function sourceText(): string {
   const out: string[] = []
   const walk = (dir: string): void => {
@@ -46,7 +56,7 @@ function sourceText(): string {
       const path = join(dir, name)
       if (statSync(path).isDirectory()) {
         if (name !== 'harness') walk(path)
-      } else if (/\.tsx?$/.test(name)) out.push(readFileSync(path, 'utf8'))
+      } else if (/\.tsx?$/.test(name)) out.push(withoutComments(readFileSync(path, 'utf8')))
     }
   }
   walk(join(ROOT, 'src'))
@@ -72,6 +82,11 @@ const OUTSIDE_WORDS = new Set([
   'Uninstall',
   'Go',
   'Go to Folder…',
+  'OK',
+  'Open',
+  'Keep',
+  'Show more',
+  'Keep anyway',
   'Developer',
   'google/gemma-4-e2b'
 ])
@@ -162,6 +177,12 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     expect(SOURCE).toContain("'Local server (LM Studio, llama.cpp)'")
     // The microphone's sentence is macOS's prompt, from electron-builder.yml.
     expect(spans.has(BUILDER.mac.extendInfo.NSMicrophoneUsageDescription)).toBe(true)
+    // The plain-text sizes beside them, from the same constants: the helper on disk, the speech models' range, the library.
+    const guide = fold(GUIDE)
+    const disk = (platform: keyof typeof HELPER_PACK.platforms): string => formatBytes(HELPER_PACK.platforms[platform].bytesOnDisk)
+    expect(guide).toContain(`about ${disk('darwin-arm64')} on a Mac (${disk('win32-x64')} on Windows)`)
+    expect(guide).toContain(`a speech model ${formatBytes(SPEECH_MODELS[0].bytes)} to ${formatBytes(SPEECH_MODELS[SPEECH_MODELS.length - 1].bytes)}`)
+    expect(guide).toContain(`the asset library ${formatBytes(library.bytes)}`)
     // The report's log lines, as many as the card offers.
     expect(GUIDE).toContain(`up to ${REPORT_LOG_LINES} lines`)
   })
@@ -182,6 +203,15 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     expect(GUIDE).toContain(REPORT_ISSUES_ADDRESS)
   })
 
+  it('shows no stray star on GitHub: every * is bold’s ** or escaped as \\*', () => {
+    // A bare *.hf.co opens an italic in GitHub's markdown and eats the bold around it.
+    const prose = GUIDE.split('\n')
+      .filter((line) => !/^ {4}/.test(line))
+      .join('\n')
+      .replace(/`[^`]*`/g, '')
+    expect(prose.replace(/\*\*/g, '').replace(/\\\*/g, '')).not.toContain('*')
+  })
+
   it('leaves nothing unfilled and uses none of the code’s names', () => {
     expect(GUIDE).not.toMatch(/sidecar/i)
     expect(GUIDE).not.toMatch(/\bForge\b/)
@@ -193,6 +223,6 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
   it('is short enough to read once', () => {
     const words = GUIDE.split(/\s+/).filter(Boolean).length
     expect(words).toBeGreaterThanOrEqual(1500)
-    expect(words).toBeLessThanOrEqual(2300)
+    expect(words).toBeLessThanOrEqual(2200)
   })
 })

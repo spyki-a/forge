@@ -1,7 +1,6 @@
 # 3dit 0.1.0-beta.1
 
-Thank you for trying 3dit. This page is the whole guide: read it once
-before you start. It takes about ten minutes.
+Thank you for trying 3dit. Read this once before you start.
 
 ## What this is, and what it is not
 
@@ -45,7 +44,9 @@ https://github.com/spyki-a/forge/releases
 
 1. Open the .dmg and drag **3dit** into **Applications**.
 2. Open 3dit from Applications. macOS refuses the first time and says
-   Apple could not verify that it is free of malware. Press **Done**.
+   Apple could not verify that it is free of malware. Press **Done** (on
+   macOS 14 the button is **OK**, and Control-click > **Open** may be
+   enough there).
 3. Open **System Settings > Privacy & Security** and scroll down to the
    Security section. Beside the line about 3dit, press **Open Anyway**.
 4. macOS asks once more: press **Open Anyway**, then confirm with your
@@ -65,10 +66,13 @@ edit.** Allow it if you want to record.
 
 **On Windows**
 
-1. Run `3dit-0.1.0-beta.1-windows-x64.exe`.
-2. Windows may say **Windows protected your PC**. Press **More info**, then
+1. Your browser may first hold the file back as not commonly downloaded.
+   In Edge's download list, press the three dots, then **Keep**, then
+   **Show more** and **Keep anyway**.
+2. Run `3dit-0.1.0-beta.1-windows-x64.exe`.
+3. Windows may say **Windows protected your PC**. Press **More info**, then
    **Run anyway**.
-3. The installer asks where to install; the folder it suggests is fine. It
+4. The installer asks where to install; the folder it suggests is fine. It
    adds 3dit to the Start menu and the desktop.
 
 If the app does not start on Windows, install Microsoft's Visual C++
@@ -81,17 +85,22 @@ optional, and nothing downloads until you press it. Help > Set Up… brings
 this list back.**
 
 It lists, in order: **AI helper (Python)**, **Speech model**, **Asset
-library**, **Model servers** and **Subject finder**, each with its size on
-its own button. The sections below say what each one is for. **Graphics,
-titles and effects are built in: nothing to download.**
+library**, **Model servers** and **Subject finder**; the ones that download
+show their size on their button. **Graphics, titles and effects are built
+in: nothing to download.**
 
-You can press **Later** and do all of this from **Settings** (the gear at
-the top right of the window) whenever you like. **Downloads keep going
-after you close this.**
+Press **Later** to do it from **Settings** (the gear at the top right)
+whenever you like. **Downloads keep going after you close this.**
+
+## Your first edit
+
+Press the **Upload** tile at the top left and choose your clips and
+photos, drag them onto the timeline, then press **Export** in the
+**EXPORT** strip.
 
 ## The AI helper
 
-The AI helper is a small Python of the app's own. It runs on your computer
+The AI helper is a Python of the app's own. It runs on your computer
 and does **transcription, beat finding, depth, stem splitting, the local
 voice and the Director's look at your photos. The editor works without
 it.**
@@ -104,8 +113,8 @@ it.**
 
 It downloads from github.com (which hands the file over from
 release-assets.githubusercontent.com) and files.pythonhosted.org. On a
-work or school network those must be allowed. It has not been tried behind
-a proxy yet. It never touches any other Python on your computer.
+work or school network those must be allowed. It never touches any other
+Python on your computer.
 
 On Windows, if the row says it **needs Microsoft's Visual C++ runtime**,
 install it from the link in the row, then press **Check again**. On a
@@ -131,9 +140,9 @@ it **needs the speech model**.
 shortens the wait at the first one.** Its button is **Get the subject
 finder · 109 MB**, in the setup list.
 
-Both download from huggingface.co (and *.hf.co). These downloads need a
+Both download from huggingface.co (and \*.hf.co). These downloads need a
 direct connection: **Each model downloads on its own press, from
-huggingface.co and *.hf.co, or storage.googleapis.com for the face finder.
+huggingface.co and \*.hf.co, or storage.googleapis.com for the face finder.
 Those presses need a direct connection, or a proxy set in HTTPS_PROXY.**
 
 ## The library
@@ -154,8 +163,7 @@ computer. Nothing is paid per use. The route we have tested is LM Studio
 with the model google/gemma-4-e2b:
 
 1. Install LM Studio from https://lmstudio.ai
-2. In LM Studio, search for and download **google/gemma-4-e2b**. This is
-   your own download, inside LM Studio.
+2. In LM Studio, search for and download **google/gemma-4-e2b**.
 3. Load the model in LM Studio.
 4. In LM Studio's **Developer** tab, start the server. It listens on port
    1234.
@@ -187,8 +195,8 @@ flashes**, colour and export all work with no downloads. The Director
 still builds an ad without a model or the AI helper: a simpler one, from
 the recipe alone, with a note saying the model's plan was not used; and
 without the AI helper it cuts at the recipe's own tempo instead of the
-song's beats, and says so on its own line. **Beat sync** and **One photo**
-say what to install when they need it.
+song's beats, and says so on its own line. **Beat sync / Cut to words**
+and **One photo** say what to install when they need it.
 
 Pasting a link (a YouTube video, say) in the **URL** tile needs a small
 tool the first time; the app says **downloading yt-dlp (~30MB, first time
@@ -215,9 +223,11 @@ from the app's log. **This is what will be sent. Nothing is sent until you
 press Send.**
 
 Before the log lines reach the card, saved keys become [key], your account's
-folders become ~, and the names of your files become [file] with their
-ending (so a clip reads [file].mov). Your words and your email are sent as
-you typed them.
+folders become ~, and most file names become [file] with their ending (so a
+clip reads [file].mov). Project and clip titles are not taken out, and a
+name with spaces may be only partly caught: read the lines in the card
+before you press Send. Your words and your email are sent as you typed
+them.
 
 Press **Send**. If it says **The report could not be sent. Press Copy to
 keep it, then paste it on the project's GitHub page.**, press **Copy** (it
@@ -275,7 +285,7 @@ Things you will meet in this beta, already on our list:
   minutes.
 - Hindi and Telugu captions are drawn by the app itself. On Windows, a note
   says when they could not be drawn that way.
-- 3dit can be opened twice at once. Please do not: the two windows do not
-  know about each other.
+- On Windows, 3dit can be opened twice at once. Please do not: the two
+  windows do not know about each other.
 - Behaviour behind a proxy, and on managed work computers, has not been
   tried yet.

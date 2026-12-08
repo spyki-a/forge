@@ -439,7 +439,7 @@ export function openaiConfigured(config: OpenAiConfig | undefined): boolean {
  * and has the open think:false schema bug (ask.ts). Then a hosted endpoint —
  * local before hosted. The "nothing works" reasons follow the same order, so
  * a person with nothing installed is pointed at LM Studio first
- * (docs/BETA.md R10). An explicit choice is honoured or fails; the only thing
+ * (docs/BETA.md R10, 2026-12-08). An explicit choice is honoured or fails; the only thing
  * `auto` may do is fall back. Same rule as speech, same reasoning.
  */
 export function chooseProvider(

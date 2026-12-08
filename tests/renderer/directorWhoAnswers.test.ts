@@ -41,6 +41,11 @@ const ollama = (ready: boolean): LlmStatus => ({
 const openai = (ready: boolean): LlmStatus => ({
   id: 'openai', label: LM_LABEL, kind: 'local', ready, reason: ready ? null : LM_REASON
 })
+// main's openai row when its address is not on this computer (main/director.ts: label 'Hosted API', NO_ENDPOINT).
+const HOSTED_REASON = 'Add the endpoint and your key in the Director settings'
+const hosted = (ready: boolean): LlmStatus => ({
+  id: 'openai', label: 'Hosted API', kind: 'hosted', ready, reason: ready ? null : HOSTED_REASON
+})
 const config = (provider: DirectorConfig['provider']): DirectorConfig => ({
   ...DEFAULT_DIRECTOR,
   provider,
@@ -80,6 +85,18 @@ describe('the Director’s “who answers” line (BETA.md R10)', () => {
     const ready = render([ollama(true), openai(true)], 'ollama')
     expect(ready).toContain(OLLAMA_LABEL)
     expect(ready).toContain('gemma4:e2b')
+  })
+
+  it('with nothing running on Auto and a hosted address set, gives the hosted row’s reason, not Ollama’s', () => {
+    const page = render([ollama(false), hosted(false)], 'auto')
+    expect(page).toContain(HOSTED_REASON)
+    expect(page).not.toContain('ollama.com')
+  })
+
+  it('with a ready Ollama and a ready hosted address on Auto, still names Ollama: local before hosted', () => {
+    const page = render([ollama(true), hosted(true)], 'auto')
+    expect(page).toContain(OLLAMA_LABEL)
+    expect(page).not.toContain('Hosted API')
   })
 
   it('Ollama alone ready on Auto is still the one named', () => {
