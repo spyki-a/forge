@@ -433,10 +433,14 @@ export function openaiConfigured(config: OpenAiConfig | undefined): boolean {
  * `auto` prefers the local one — not because it is better but because it is
  * the one that costs nothing per use, and a default that quietly starts
  * spending someone's credits is a bad default however good it sounds. Among
- * the two shapes, Ollama first (its schema support is the most direct), then
- * an OpenAI-shaped endpoint — local before hosted. An explicit choice is
- * honoured or fails; the only thing `auto` may do is fall back. Same rule as
- * speech, same reasoning.
+ * the local ones, the OpenAI shape (LM Studio, llama.cpp) first, then Ollama:
+ * LM Studio with google/gemma-4-e2b is the only route ever measured here
+ * (docs/EVAL.md), while Ollama has never been run against a real model here
+ * and has the open think:false schema bug (ask.ts). Then a hosted endpoint —
+ * local before hosted. The "nothing works" reasons follow the same order, so
+ * a person with nothing installed is pointed at LM Studio first
+ * (docs/BETA.md R10). An explicit choice is honoured or fails; the only thing
+ * `auto` may do is fall back. Same rule as speech, same reasoning.
  */
 export function chooseProvider(
   choice: LlmProviderChoice,
@@ -453,13 +457,13 @@ export function chooseProvider(
 
   const ollama = byId('ollama')
   const openai = byId('openai')
-  const local = [ollama, openai].filter((p): p is LlmStatus => Boolean(p && p.ready && p.kind === 'local'))
+  const local = [openai, ollama].filter((p): p is LlmStatus => Boolean(p && p.ready && p.kind === 'local'))
   if (local.length > 0) return { id: local[0].id }
   if (openai?.ready) return { id: 'openai' }
 
   // Nothing works: report every reason, so someone who meant to use their
-  // key is not sent off to install Ollama.
-  const reasons = [ollama, openai]
+  // key is not sent off to install Ollama. LM Studio's reason first, as above.
+  const reasons = [openai, ollama]
     .filter((p): p is LlmStatus => Boolean(p))
     .map((p) => `${p.label}: ${p.reason ?? 'not ready'}`)
   return {

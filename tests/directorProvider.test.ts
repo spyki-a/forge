@@ -64,6 +64,25 @@ describe('chooseProvider', () => {
     expect(message).toContain('no key yet')
   })
 
+  it('on Auto prefers LM Studio (the local OpenAI shape) to Ollama when both are ready (BETA.md R10)', () => {
+    // LM Studio is the only route measured here (docs/EVAL.md); Ollama never was.
+    expect(chooseProvider('auto', [status('ollama'), status('openai')])).toEqual({ id: 'openai' })
+    // The array's own order is not what decides.
+    expect(chooseProvider('auto', [status('openai'), status('ollama')])).toEqual({ id: 'openai' })
+    // An explicit Ollama is still Ollama, and a ready Ollama still beats a hosted key.
+    expect(chooseProvider('ollama', [status('ollama'), status('openai')])).toEqual({ id: 'ollama' })
+    expect(chooseProvider('auto', [status('ollama'), status('openai', { kind: 'hosted' })])).toEqual({ id: 'ollama' })
+  })
+
+  it('names LM Studio’s reason before Ollama’s when nothing works', () => {
+    const lm = 'No server answering at 127.0.0.1:1234 — in LM Studio, start the server from the Developer tab'
+    const ol = 'Ollama is not running. Start it, or install it from ollama.com'
+    const message = (chooseProvider('auto', [missing('ollama', ol), missing('openai', lm)]) as { error: string }).error
+    expect(message.startsWith('No model available. ')).toBe(true)
+    expect(message.indexOf(lm)).toBeGreaterThan(-1)
+    expect(message.indexOf(ol)).toBeGreaterThan(message.indexOf(lm))
+  })
+
   it('says so when a provider does not exist at all', () => {
     expect(chooseProvider('ollama', [status('openai')])).toEqual({
       error: 'There is no ollama model provider'

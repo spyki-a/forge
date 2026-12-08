@@ -402,9 +402,12 @@ describe('complete — OpenAI shape', () => {
     expect((await complete(request)).provider).toBe('openai')
   })
 
-  it('is not picked by auto over a ready Ollama', async () => {
-    serve({ tags: [{ name: 'gemma4:e2b' }], models: [{ id: 'google/gemma-4-e2b' }], chat: () => ollamaAnswer('{}') })
-    expect((await complete(request)).provider).toBe('ollama')
+  it('is picked by auto over a ready Ollama, when it is on this computer (BETA.md R10)', async () => {
+    // LM Studio is the only route measured here (docs/EVAL.md); Ollama never was.
+    // Until R10 this case held the opposite order.
+    serve({ tags: [{ name: 'gemma4:e2b' }], models: [{ id: 'google/gemma-4-e2b' }], chat: () => openaiAnswer('{}') })
+    expect((await complete(request)).provider).toBe('openai')
+    expect(seen.some((s) => s.url.endsWith('/api/chat'))).toBe(false)
   })
 })
 

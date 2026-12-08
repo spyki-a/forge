@@ -4,7 +4,7 @@ import { DIRECTOR_RULES } from '@shared/director/apply'
 import { RECIPES, type RecipeId } from '@shared/director/recipes'
 import { BEATS_NOTES, expectedRecipe } from '@shared/director/run'
 import { buildSlots, isLeftOut, labelFor, poolOf } from '@shared/director/menu'
-import type { LlmStatus } from '@shared/director/provider'
+import { chooseProvider, type LlmStatus } from '@shared/director/provider'
 import { TONES } from '@shared/director/schema'
 import { framesToSeconds, type MediaAsset } from '@shared/timeline'
 import { plainError } from '@shared/errorText'
@@ -207,11 +207,18 @@ export function Director(): ReactNode {
   const recipeSeconds = expectedRecipe(brief, pinned).defaultSeconds
   const defaultSeconds = Math.min(recipeSeconds, musicSeconds ?? recipeSeconds)
 
-  /* Which provider would answer, and what it would say if asked now. */
+  /*
+   * Which provider would answer, and what it would say if asked now: main's
+   * own choice (chooseProvider), so this line never names one server while
+   * the other answers. With nothing ready on Auto, the local OpenAI shape's
+   * reason (LM Studio), the one chooseProvider would try first.
+   */
   const chosen: LlmStatus | undefined = (() => {
     if (!status) return undefined
     if (config && config.provider !== 'auto') return status.find((p) => p.id === config.provider)
-    return status.find((p) => p.ready && p.kind === 'local') ?? status.find((p) => p.ready) ?? status[0]
+    const pick = chooseProvider('auto', status)
+    if ('id' in pick) return status.find((p) => p.id === pick.id)
+    return status.find((p) => p.id === 'openai') ?? status[0]
   })()
   const modelName =
     chosen?.id === 'ollama' ? config?.ollama.model : chosen?.id === 'openai' ? config?.openai.model : ''
