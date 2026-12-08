@@ -18,7 +18,10 @@
 #      This is the part that proves the entitlements are ENOUGH: without
 #      disable-library-validation dyld refuses Electron Framework under the
 #      hardened runtime ("different Team IDs", measured 2026-12-08), and the
-#      JIT keys are what V8 needs. It does not prove the window opens or the
+#      JIT keys are what V8 needs. NOT ON EVERY MACHINE: the macos-15 CI
+#      runner started an app whose library validation was on (run
+#      48184928230, 2026-12-08), so there this start proves less, and check 4
+#      is what holds that key. It does not prove the window opens or the
 #      microphone records: only a real download can (docs/CHECKLIST.md).
 #
 # tests/integration/macSignatureCheck.int.test.ts runs this script on a

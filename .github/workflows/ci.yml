@@ -445,8 +445,11 @@ jobs:
       # entitlements (electron-builder.yml, docs/BETA.md R8), and none of that
       # can be tried on the development Mac, which never packs. So here: the
       # signature verifies, it is ad hoc, the runtime flag is on, the four
-      # entitlements are there, and the signed binary STARTS (in node mode),
-      # which is what proves the entitlements are enough. Each failure is an
+      # entitlements are there, and the signed binary STARTS (in node mode).
+      # On a Mac that enforces library validation the start is what proves
+      # the entitlements are enough; this runner does not enforce it (run
+      # 48184928230 started an app with library validation on), so here the
+      # entitlement check is what holds that key. Each failure is an
       # annotation. It cannot prove the window opens or the microphone
       # records: a real download does (docs/CHECKLIST.md).
       - name: Check the Mac app's signature, and that it starts

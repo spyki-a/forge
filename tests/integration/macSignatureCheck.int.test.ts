@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { ciNotice } from './helperDiag'
 
 /*
  * scripts/check-mac-signature.sh is what CI's package job runs on the built
@@ -24,6 +25,9 @@ import { afterAll, describe, expect, it } from 'vitest'
  *   disable-library-validation     the entitlement check catches it; hidden from that
  *     present but <false/>           check, dyld refuses Electron Framework ("different
  *                                    Team IDs", exit 134) and the start check catches it
+ *                                    ON THE DEVELOPMENT MAC. The macos-15 CI runner starts
+ *                                    that app (run 48184928230): library validation is not
+ *                                    enforced there, so on CI only check 4 sees this key
  *   Electron's own linker-signed   fails verification (no sealed resources)
  *     app, unsigned by us
  *
@@ -155,10 +159,20 @@ describe.skipIf(!isMac)('scripts/check-mac-signature.sh, on signed copies of Ele
     )
     const hidden = spawnSync('bash', [SCRIPT, app, electronVersion], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
     const out = `${hidden.stdout}${hidden.stderr}`
-    expect(hidden.status).toBe(1)
     expect(out).toContain('entitlements: all 4 present and true')
-    expect(out).toContain('::error::The signed Mac app did not start')
-    expect(out).toContain('different Team IDs')
+    // Whether the START then catches it depends on the machine. This Mac refuses the load (exit 134,
+    // "different Team IDs"). The macos-15 CI runner did not: run 48184928230 (2026-12-08) started the
+    // same app with exit 0, so library validation is not enforced there, and on CI the reading is
+    // written down, not asserted. Anywhere else a start that gets through is a failure.
+    const sip = spawnSync('csrutil', ['status'], { encoding: 'utf8' })
+    const sipLine = `${sip.stdout ?? ''}${sip.stderr ?? ''}`.trim().split('\n')[0] || 'csrutil said nothing'
+    const refused = hidden.status === 1 && out.includes('::error::The signed Mac app did not start')
+    ciNotice(
+      'mac signature: the start with library validation on',
+      `${refused ? 'refused' : `NOT refused (the script's exit ${hidden.status})`}; ${sipLine}; ${out.trim().split('\n').slice(-2).join(' / ').slice(0, 400)}`
+    )
+    if (refused) expect(out).toContain('different Team IDs')
+    else expect(process.env.CI, `the app started with library validation on:\n${out}`).toBeTruthy()
   })
 
   it('fails Electron’s own app as it comes, which nobody re-signed', () => {
