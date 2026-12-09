@@ -1045,9 +1045,14 @@ Added 2026-12-03, later (§15):
     *(2026-12-08, later: the function is `safeDownloadPage`, the prefix
     `DOWNLOAD_PAGE_PREFIX` `https://3dit.meme/` with `download` and
     lowercase words under it, and a refused page becomes the fixed
-    `DOWNLOAD_PAGE` instead of no button, §17 (a). Rule 12 holds for the
-    packs too since `d41a826`: a request to the owner's storage refuses a
-    redirect and sends no credentials, §17 (c).)*
+    `DOWNLOAD_PAGE` instead of no button, §17 (a). Since `d41a826` the
+    packs' requests to the owner's storage keep rule 12's redirect and
+    credentials parts (`PACK_REQUEST`: a redirect refused, no credentials)
+    and the download's read stops at the manifest's `bytes`; the refresh's
+    read of `manifest.json` still has no byte cap, and a pack's address
+    comes from the manifest, not a fixed constant (§17 (c), (g)). And
+    nothing a tester's machine runs may name the owner's GitHub:
+    `tests/noOwnerGitHub.test.ts`, §17 (d).)*
 
 Added 2026-12-08 (§16):
 
@@ -1685,7 +1690,12 @@ not tell a passed case from a skipped one.
   (`docs/PACKAGING.md`).
 - The test samples naming the owner's repository could be neutral: after
   the beta.
-- **Once the repositories go private** (the owner's time): the session
+- `git worktree prune`, run by the owner outside the sandbox: stale
+  `.git/worktrees` entries make git's gc fail after each commit.
+- **Once the repositories go private** (the owner's time): first, before
+  the switch, decide how the session reads CI (the owner signed in, or a
+  token), since CLAUDE.md's `api.github.com` reading stops that day (the
+  session's suggestion, not the owner's decision); the session
   can no longer read CI through `api.github.com` without a sign-in; a
   build older than `528cbea` checks `api.github.com/repos/spyki-a/forge/releases`,
   which answers 404 then, and one older than `d41a826` fetches its packs

@@ -284,4 +284,5 @@ Facts that live nowhere else now that the repo exists.
   it is ready, install the packaged `.exe` on it **before** installing any dev
   tools — a clean machine is a first-run test you only get once.
 - Writes to `.git/` are blocked in the assistant's sandbox, so **commits and
-  pushes are run by hand**.
+  pushes are run by hand**. *(No longer true: git works in the sandbox,
+  CLAUDE.md "Working across two machines".)*

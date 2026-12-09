@@ -360,7 +360,9 @@ record moved to v2 → both "57 MB" in `docs/TESTERS.md` changed to 52 MB
 (`tests/testersGuide.test.ts` fails until both are) → a manual run's
 installers through the final check list, and the guide corrected → the
 tag. The release reads `docs/TESTERS.md` at the tag. *(Later on
-2026-12-08: done up to the manual run, below; the installers for the
+2026-12-08: done up to and including a manual run, at `4baaa71`, below,
+whose installers are superseded; the check list needs a new build after
+the nine fixes (approved 2026-12-09, being built); the installers for the
 check list now come from the owner's storage.)*
 
 **Off GitHub: the owner's storage, the publish script, release day

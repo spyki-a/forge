@@ -148,8 +148,9 @@ names and the person's folders are taken out of every line
 (`src/shared/logText.ts`), but that cleaner has known gaps (a title, a name
 with spaces) and is not a licence to log anything more. `src/main/menu.ts`
 opens no link, and neither does the Report card (it has none since 2026-12-08):
-the page's one `window.open` is the update bar's Download, which goes through
-the window guard.
+the page's one `window.open` is Download (the update bar's and Settings >
+Updates', `UpdateBar.tsx`), and like the https links in Settings' sentences
+it goes through the window guard.
 
 **The renderer has no `node:path`.** Join asset paths with
 `src/shared/assetPath.ts`, never a template literal — the two sides of the IPC
@@ -182,7 +183,10 @@ where the Mac app's signature is checked; a pushed `v*` tag that equals
 job, `docs/PACKAGING.md`), which is now only the archive: a version reaches
 testers when `scripts/publish-downloads.mjs`, run by hand from the user's
 Terminal, has put the two installers and then `latest.json` on the user's
-own storage, downloads.3dit.meme. Nothing publishes itself. A commit that touches only
+own storage, downloads.3dit.meme. From beta.2 on, the user's download page
+must link the new files before that run (`docs/PACKAGING.md`, release day);
+the session may put packs, installers and `latest.json` there, and anything
+else on the user's Cloudflare needs their word. Nothing publishes itself. A commit that touches only
 docs or `*.md` starts no run (`paths-ignore`). **Read the result after every
 push**: it is at
 github.com/spyki-a/forge/actions (the `gh` CLI cannot reach GitHub from the

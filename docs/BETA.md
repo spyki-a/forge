@@ -1095,7 +1095,10 @@
 > all, and a failed Send says again "The report could not be sent. Press
 > Copy to keep it, and send it another way."; Get in the Library downloads
 > from downloads.3dit.meme, and a library installed from GitHub still reads
-> as installed. **What needs you**, none of it blocking the build: make
+> as installed. **What needs you**, none of it blocking the build: run
+> `git worktree prune` in the repository from your own Terminal, outside
+> the sandbox (stale `.git/worktrees` entries make git's gc fail after
+> each commit); make
 > `https://3dit.meme/download`, at exactly that address, linking the two
 > installers; when the two repositories go private (from that day a push's
 > runs cost minutes, private artifact storage has a quota, the session can
@@ -1115,7 +1118,11 @@
 > own `wrangler.toml` and `README.md`; §16.143, the session's
 > recommendation in force unless you say otherwise. **Next**, in order: the
 > nine small fixes of `docs/PRODUCT.md` §7, approved 2026-12-09 and being
-> built; then the final installers put on your storage; then your one run
+> built; then the final installers put on your storage (from a manual run
+> at the commit after the nine, the plan of 2026-12-08; how they are put
+> there before any tag, and whether the tag's own installers then replace
+> them at the same `releases/0.1.0-beta.1/` addresses, is not yet settled:
+> R9's release day starts from the tag); then your one run
 > of `docs/CHECKLIST.md` on both machines, from a download on the website;
 > the fixes it finds; then your word for the tag `v0.1.0-beta.1`. The R
 > list, its estimates and the deadline, 25 December 2026, are unchanged.
@@ -2406,23 +2413,12 @@ release no longer lives on GitHub.
   key: wrangler's sign-in is yours. `tests/publishDownloads.test.ts`, 17
   cases, one only on Windows. Only its tests' `--dry-run` has run; never a
   real run.
-- **Release day, as it now is** (the session's order): (1) your word, then
-  the tag `v<version>` on `main`; CI builds both installers and makes the
-  DRAFT (the archive). (2) The two artifacts downloaded (from your Terminal
-  with `gh run download`, or the run's page, signed in) and unpacked into
-  ONE folder holding exactly `3dit-<version>-mac-arm64.dmg` and
-  `3dit-<version>-windows-x64.exe`. (3) `node scripts/publish-downloads.mjs
-  <folder> --dry-run` from your Terminal: each file's bytes and sha256 and
-  the three wrangler commands, `latest.json` last. (4) From beta.2 on: the
-  download page links the new files first. (5) The real run (macOS only;
-  wrangler signed in as you). (6) `curl -sI` on both installer addresses
-  (200, the right Content-Length) and on `latest.json` (the new version).
-  (7) On an installed older build: Check now shows the bar; Download opens
-  `https://3dit.meme/download`. Step (4) is there because the script puts
-  `latest.json` straight after the installers, and the page Download opens
-  is yours, by hand: if it still links the old files, a tester sees the
-  bar and gets the old installer. beta.1 is exempt (no older app exists);
-  splitting the script is left for later (`docs/PACKAGING.md`).
+- **Release day, as it now is**: seven steps from your word and the tag
+  to `curl -sI` and an installed older build's Check now, with why the
+  download page links the new files before the real run from beta.2 on
+  (beta.1 exempt): `docs/PACKAGING.md`, "Off GitHub", the one place they
+  are written out. This order, or a split of the script, is yours to
+  decide.
 - **What a tester downloads**: from `https://3dit.meme/download` (yours to
   make; 404 on 2026-12-09), which is to link
   `https://downloads.3dit.meme/releases/<version>/<file>`. No installer is
@@ -3329,7 +3325,11 @@ it, or from the two addresses the session gives you, in a browser, as a
 tester would. `docs/CHECKLIST.md` was brought to that on 2026-12-09
 (`50cf8fb`): its download, report, update and library steps. The order
 now: the nine small fixes of `docs/PRODUCT.md` §7 (approved 2026-12-09,
-being built); the final installers on your storage; your one pass through
+being built); the final installers on your storage (from a manual run at
+the commit after the nine, the plan of 2026-12-08; how they are put there
+before any tag, and whether the tag's own installers then replace them at
+the same `releases/0.1.0-beta.1/` addresses, is not yet settled: R9's
+release day starts from the tag); your one pass through
 the check list on both machines from that download; the fixes it finds;
 your word for the tag `v0.1.0-beta.1`, whose run makes the draft (the
 archive), and the release itself by `scripts/publish-downloads.mjs`

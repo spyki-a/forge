@@ -410,7 +410,11 @@ merges); and the same order as above, the upload fetched back with no
 credentials before the checksum is written. Moving a pack's address alone
 changes nothing for an installed copy: a library installed from GitHub
 still reads as installed (`tests/assetPackFetch.test.ts`, with receipts as
-they were written before 2026-12-08).
+they were written before 2026-12-08). `tests/assetPackAddresses.test.ts` holds the twelve
+records' addresses, so it changes with `BUILT_IN_MANIFEST`. The
+`--content-type` each pack was put with was not recorded (the facts give
+it as `…`), so an upload cannot be repeated from this note exactly; read
+an existing pack's Content-Type with `curl -sI` before putting the next.
 
 The original three options, for the record:
 
