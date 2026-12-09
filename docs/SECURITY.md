@@ -1396,7 +1396,7 @@ project has no licence to hand on** (the ten system or proprietary
 families, the personal-use and demo faces, and the nineteen unclassified,
 `docs/ASSETS.md`). Pack v2 (54,609,954 bytes, sha256
 `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`) is
-built on the development Mac and **not uploaded**. An installer now
+built on the development Mac and **not uploaded**. *(Done later on 2026-12-08, on your "yes go ahead": v2 was uploaded as release `assets-v2` on `spyki-a/forge-assets`; the session fetched it with no credentials, 54,609,954 bytes and the same sha256; `BUILT_IN_MANIFEST`'s library record now names v2 and both sizes in `docs/TESTERS.md` read 52 MB. `assets-v1` is still up: whether it comes down is your choice.)* An installer now
 carries only the four tracked files under `assets/` (the
 `extraResources` filter, `tests/packaging.test.ts`).
 

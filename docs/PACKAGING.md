@@ -344,6 +344,13 @@ drafts), but the tag run's installers are artifacts any signed-in GitHub
 user can download from the run's page for 14 days. The job has never run
 and no tag has been pushed.
 
+*(Its first four steps were done later on 2026-12-08, on your "yes go
+ahead": v2 was uploaded as release `assets-v2` on `spyki-a/forge-assets`;
+the session fetched it with no credentials, 54,609,954 bytes and the same
+sha256; `BUILT_IN_MANIFEST`'s library record now names v2 and both sizes in
+`docs/TESTERS.md` read 52 MB. `assets-v1` is still up: whether it comes down
+is your choice.)*
+
 **The order before the tag** (the session's): pack v2 uploaded as
 `assets-v2` on `spyki-a/forge-assets` (the owner's yes) → an unauthenticated
 fetch, its bytes and its sha checked → `BUILT_IN_MANIFEST`'s library

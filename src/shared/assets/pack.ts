@@ -67,9 +67,14 @@ export const BUILT_IN_MANIFEST: PackManifest = {
     {
       id: 'library',
       name: 'Asset library',
-      summary: '88 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds',
+      summary: '47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds',
       group: 'library',
-      version: 1,
+      /*
+       * v2 since 2026-12-08 (docs/BETA.md R6): only the faces in PACK_FONTS
+       * (src/shared/assets/packFonts.ts), each beside its licence text. v1
+       * held 88 faces, among them ones the project may not hand on.
+       */
+      version: 2,
       /*
        * A SEPARATE, PUBLIC repo, not the source one.
        *
@@ -81,7 +86,7 @@ export const BUILT_IN_MANIFEST: PackManifest = {
        * by fetching it before publishing the checksum, which is the whole
        * reason that order exists.
        */
-      url: 'https://github.com/spyki-a/forge-assets/releases/download/assets-v1/library.tar.gz',
+      url: 'https://github.com/spyki-a/forge-assets/releases/download/assets-v2/library.tar.gz',
       /*
        * Both printed by `scripts/build-pack.mjs`, and both verified against the
        * PUBLISHED file with no credentials before being written here — see
@@ -89,8 +94,8 @@ export const BUILT_IN_MANIFEST: PackManifest = {
        * `bytes` is the compressed size, because it is what the button asks
        * somebody to spend.
        */
-      sha256: 'd6daf449b1e4f014bc7f0a5f89d3c137bfef0b0ec5da3195f23295e2ba3cf985',
-      bytes: 59_684_563
+      sha256: '63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0',
+      bytes: 54_609_954
     },
     {
       id: 'sfx-meme-sounds',

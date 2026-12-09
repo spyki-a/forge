@@ -903,7 +903,14 @@
 > the microphone prompt, the Dock icon, the taskbar button and the
 > uninstaller are built and tested by the suite where they are, and not
 > yet run for real. Pack v2 exists only on the development Mac's disk;
-> `BUILT_IN_MANIFEST` still names v1. R10's Ollama run was not made (after
+> `BUILT_IN_MANIFEST` still names v1.
+> *(Done later on 2026-12-08, on your "yes go ahead": v2 was uploaded as
+> release `assets-v2` on `spyki-a/forge-assets`; the session fetched it with
+> no credentials, 54,609,954 bytes and the same sha256;
+> `BUILT_IN_MANIFEST`'s library record now names v2 and both sizes in
+> `docs/TESTERS.md` read 52 MB. `assets-v1` is still up: whether it comes
+> down is your choice.)*
+> R10's Ollama run was not made (after
 > the beta). R12 has not started. **The day sum, the session's
 > arithmetic**, on the figures of the block "2026-12-03, later": there,
 > 7.5 estimated days done on the build side and 6.5 to 8.5 left (the setup
@@ -1881,6 +1888,12 @@ Nothing of it has been read on an installed build.
   caption style, look, graphics style or paper look names an excluded face
   (`tests/packFonts.test.ts`, by membership); Georgia and Courier New are
   drawn by name as system faces.
+- *(Done later on 2026-12-08, on your "yes go ahead": v2 was uploaded as
+  release `assets-v2` on `spyki-a/forge-assets`; the session fetched it with
+  no credentials, 54,609,954 bytes and the same sha256;
+  `BUILT_IN_MANIFEST`'s library record now names v2 and both sizes in
+  `docs/TESTERS.md` read 52 MB. `assets-v1` is still up: whether it comes
+  down is your choice.)*
 - **Pack v2, built on the development Mac only, NOT uploaded**:
   `dist/assets-v2/library.tar.gz`, 54,609,954 bytes, sha256
   `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`,

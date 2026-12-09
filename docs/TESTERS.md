@@ -30,7 +30,7 @@ can switch that off (see "Updates").
 
 The app itself is small. The optional downloads are not: the AI helper uses
 about 636 MB on a Mac (685 MB on Windows), a speech model 464 MB to 2.9 GB,
-and the asset library 57 MB. An 8 GB computer works; more memory helps.
+and the asset library 52 MB. An 8 GB computer works; more memory helps.
 
 ## Download and open
 
@@ -150,7 +150,7 @@ Those presses need a direct connection, or a proxy set in HTTPS_PROXY.**
 
 The **Asset library** adds fonts, transitions, emoji, titles and sounds.
 Open the **Library** tile, then the package button at the top, and press
-**Get · 57 MB** beside **Asset library**. The sticker packs and the meme
+**Get · 52 MB** beside **Asset library**. The sticker packs and the meme
 sound effects are listed under it, each its own download.
 
 Without the library, the Fonts drawer holds only the two faces the app
