@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ensureYtDlp, ytDlpManifest } from '../src/main/ingest/binary'
+import { RENAME_TRIES, ensureYtDlp, ytDlpManifest } from '../src/main/ingest/binary'
 import { choiceOf, createLinkTool } from '../src/main/ingest/fresh'
 import { CHECKSUMS_ASSET, installedName, releaseAsset, releaseUrl } from '@shared/ingest/release'
 import { YTDLP_GETTING_NEWEST } from '@shared/ingest/fresh'
@@ -18,14 +18,14 @@ import { YTDLP_GETTING_NEWEST } from '@shared/ingest/fresh'
  * tests/ytdlpBinary.test.ts); nothing touches the network.
  */
 
-const refuse = vi.hoisted(() => ({ on: false, tries: 0 }))
+const refuse = vi.hoisted(() => ({ on: false, tries: 0, times: Infinity }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...real,
     rename: async (from: Parameters<typeof real.rename>[0], to: Parameters<typeof real.rename>[1]) => {
-      if (refuse.on && basename(String(to)) === installedName(process.platform)) {
+      if (refuse.on && basename(String(to)) === installedName(process.platform) && refuse.tries < refuse.times) {
         refuse.tries++
         throw Object.assign(new Error(`EPERM: operation not permitted, rename '${String(from)}' -> '${String(to)}'`), { code: 'EPERM', errno: -4048, syscall: 'rename' })
       }
@@ -72,6 +72,7 @@ beforeEach(async () => {
   tools = join(dir, 'userData', 'tools')
   refuse.on = false
   refuse.tries = 0
+  refuse.times = Infinity
 })
 
 afterEach(async () => {
@@ -101,11 +102,25 @@ describe('a refresh whose rename is refused (a running yt-dlp.exe on Windows)', 
     fakeGitHub(Buffer.concat([standIn, Buffer.from('\n')]))
     refuse.on = true
     await expect(ensureYtDlp(undefined, { refresh: true, retry: QUICK })).rejects.toThrow(/^Downloads need yt-dlp, and it could not be fetched: EPERM/)
-    expect(refuse.tries).toBe(1)
+    expect(refuse.tries).toBe(RENAME_TRIES)
 
     expect((await readFile(join(tools, installedName(process.platform)))).equals(before.bytes)).toBe(true)
     expect(await readFile(join(tools, 'yt-dlp.json'), 'utf8')).toBe(before.manifest)
     // `.download`, and `.download.exe` on Windows, where the temporary copy is started to ask its version.
+    expect((await readdir(tools)).filter((n) => n.includes('.download'))).toEqual([])
+  })
+
+  it('tries the rename again when it is refused only for a moment (a scanner holding the just-started copy), and the new copy goes into place', async () => {
+    expect(RENAME_TRIES).toBeGreaterThan(1)
+    await installed(30)
+    const next = Buffer.concat([standIn, Buffer.from('\n')])
+    fakeGitHub(next)
+    refuse.on = true
+    refuse.times = 1
+    const got = await ensureYtDlp(undefined, { refresh: true, retry: QUICK })
+    expect(refuse.tries).toBe(1)
+    expect(got.source).toBe('managed')
+    expect((await readFile(join(tools, installedName(process.platform)))).equals(next)).toBe(true)
     expect((await readdir(tools)).filter((n) => n.includes('.download'))).toEqual([])
   })
 
@@ -130,7 +145,7 @@ describe('a refresh whose rename is refused (a running yt-dlp.exe on Windows)', 
     )
 
     expect(answer).toBe('done')
-    expect(refuse.tries).toBe(1)
+    expect(refuse.tries).toBe(RENAME_TRIES)
     expect(heard[0]).toBe(YTDLP_GETTING_NEWEST)
     expect(ran).toEqual([join(tools, installedName(process.platform))])
   })

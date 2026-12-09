@@ -26,10 +26,10 @@ import type { MediaAsset, Project } from '../timeline'
 
 /** Imported only: an audio track already holds a clip, and the sync reads the first one there with sound. */
 export const MUSIC_HELD_LINE =
-  'The song is in your media, not on the timeline, as an audio track already holds a clip. Drag it onto an audio track: the sync uses the first clip there that has sound.'
+  'The song is in Upload, not on the timeline, as an audio track already holds a clip. Drag it onto an audio track: the sync uses the first clip there that has sound.'
 
 /** Imported only: there is no audio track to put it on. */
-export const MUSIC_NO_TRACK_LINE = 'The song is in your media, not on the timeline: there is no audio track to put it on.'
+export const MUSIC_NO_TRACK_LINE = 'The song is in Upload, not on the timeline: there is no audio track to put it on. Add an audio track in the timeline, then drag the song onto it.'
 
 /** What Add music did with the song, for the panel's line: nothing to say when placed, or when no song was chosen. */
 export type AddMusicNote = 'held' | 'no-track'

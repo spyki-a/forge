@@ -322,7 +322,7 @@
     "newHome": "Shelf tile Beat sync"
   },
   {
-    "label": "The song is in your media, not on the timeline, as an audio track already holds a clip. Drag it onto an audio track: the sync uses the first clip there that has sound.",
+    "label": "The song is in Upload, not on the timeline, as an audio track already holds a clip. Drag it onto an audio track: the sync uses the first clip there that has sound.",
     "match": "text",
     "home": "beatsync",
     "needs": "add-music-held",
@@ -332,7 +332,7 @@
     "note": "Beta, the nine, item 3 (the owner, 2026-12-09; docs/PRODUCT.md 4.8): Add music puts the song on the first audio track, unless an audio track already holds a clip (one with no sound, as with a song there the button is not shown); then the song is imported only and this line says so (MUSIC_HELD_LINE)."
   },
   {
-    "label": "The song is in your media, not on the timeline: there is no audio track to put it on.",
+    "label": "The song is in Upload, not on the timeline: there is no audio track to put it on. Add an audio track in the timeline, then drag the song onto it.",
     "match": "text",
     "home": "beatsync",
     "needs": "add-music-no-track",

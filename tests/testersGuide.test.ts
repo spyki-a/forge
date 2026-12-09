@@ -251,6 +251,18 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     }
   })
 
+  it('claims no titles among what works with nothing installed: the 50 title templates come with the asset library', () => {
+    // The guide's own Asset library line says the library adds titles, and the
+    // setup card no longer says titles are built in (src/shared/setup.ts).
+    expect(fold(GUIDE)).toMatch(/\*\*Asset library\*\* adds [^.]*\btitles\b/)
+    const start = GUIDE.indexOf('## What works with nothing installed')
+    expect(start).toBeGreaterThan(-1)
+    const end = GUIDE.indexOf('\n## ', start + 1)
+    const section = fold(GUIDE.slice(start, end === -1 ? undefined : end))
+    expect(section).toContain('all work with no downloads')
+    expect(section.toLowerCase()).not.toMatch(/\btitles\b/)
+  })
+
   it('is short enough to read once', () => {
     const words = GUIDE.split(/\s+/).filter(Boolean).length
     expect(words).toBeGreaterThanOrEqual(1500)

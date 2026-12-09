@@ -266,7 +266,7 @@ async function fetchYtDlp(
             : 'yt-dlp downloaded but would not start'
         )
       }
-      await rename(temp, final)
+      await renameIntoPlace(temp, final)
     } catch (err) {
       await rm(temp, { force: true }).catch(() => undefined)
       throw err
@@ -282,6 +282,32 @@ async function fetchYtDlp(
     if (err instanceof Error && err.name === 'CancelledError') throw err
     if (signal?.aborted) throw new CancelledError()
     throw new Error(fetchFailureMessage(err instanceof Error ? err.message : String(err)))
+  }
+}
+
+/** How many times the rename into place is tried, and the wait between tries. */
+export const RENAME_TRIES = 4
+const RENAME_WAIT_MS = 250
+
+/**
+ * The rename into place, tried again a few times on Windows' "file in use"
+ * answers. The new copy has just been started for its version, and a scanner
+ * such as Defender may hold a just-run .exe for a moment; before the version
+ * was asked first, the rename came straight after the write and never met
+ * that. A copy truly held (a running yt-dlp.exe) is still refused after the
+ * last try, and the caller keeps the copy there was.
+ */
+async function renameIntoPlace(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rename(from, to)
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | null)?.code
+      const inUse = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+      if (!inUse || attempt >= RENAME_TRIES) throw err
+      await new Promise((resolve) => setTimeout(resolve, RENAME_WAIT_MS))
+    }
   }
 }
 
