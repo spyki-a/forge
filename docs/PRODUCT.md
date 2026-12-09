@@ -10,6 +10,19 @@ Words used here:
 - **the AI helper**: the optional Python download that does beats, transcription, depth and face finding.
 - **a language model**: a chat model the person runs on their own computer (LM Studio or Ollama), used only by the Director and Best clips.
 - **the asset library**: the free 52 MB download of fonts, transitions, emoji, titles, sounds and props.
+- **CI**: the automatic test machines, one Mac and one Windows, that run all the tests on every push.
+- **unit-tested**: tests of the logic, with no video made. **render-checked** (or render-tested): a test that really makes a video file with ffmpeg and measures it. **mutation-checked**: the test was shown to fail when the bug was put back.
+- **proxy media**: smaller copies of big videos, used only for playback. **in-point**: where a clip starts inside its file. **LUFS**: the unit for loudness. **AV1**: a video format the older Windows ffmpeg cannot read. **notarised**: checked and stamped by Apple, which costs a paid account.
+
+**Your questions, in one line each** (the detail is in the section named):
+- **The panel**: before the launch, hide Strip flashes, move Narration to the end, put the 8 built-in transitions in the Transitions drawer; as an update, regroup into four labelled groups (section 5).
+- **Library**: before the launch, the Transitions drawer is never empty; as updates, click to place, emoji found by word, moving previews, then sections (6.1).
+- **3D props**: the On/Off switch goes before the launch; today it is six flat pictures on business words; props that pop on wedding words come as an update (6.2).
+- **Transitions**: one list, the 8 built-ins first; the separate tile goes in the regroup (6.2).
+- **Strip flashes**: hide it now; rebuild it as "Flash accents" inside Beat sync as the first update (6.3).
+- **Beat sync and Cut to words**: before the launch, Add music puts the song on the timeline; word cuts work on English lyrics only (6.4).
+- **Depth / Parallax**: fix the wrong wait lines now; a "Bake this photo" button is the first depth update (6.5).
+- **Before the launch in all**: about 2 to 3 days of building and testing, then 2 days for you to run the check list on the installed app: about 5 days (section 7).
 
 ---
 
@@ -20,7 +33,7 @@ Words used here:
 The one promise that holds it together: **it runs on your own computer, and nothing is paid per use.** There is no account, no subscription in the app, no credits, and no watermark.
 
 What that promise does and does not mean:
-- It **does** mean: editing, the AI parts and the export all run on your computer. Nobody charges per caption, per export or per minute.
+- It **does** mean: editing, the AI parts and the export all run on your computer. Nobody charges per caption, per export or per minute. The one exception is a person who chooses a **Hosted** model in Settings: that server then receives the Director's photos (for its look at each picture) and brief, and Best clips' transcript text.
 - It **does not** mean "never online". The app checks once for a new version about 15 seconds after it starts (you can switch this off). Every optional download (the AI helper, the speech models, the asset library, the link downloader) needs the network once, when you press it. A video link needs the network. A problem report is sent only when you press **Send**.
 - It **does not** mean "everything is in the installer". The installer holds the editor. Captions, beat finding, depth and the asset library are separate free downloads, each with its size shown before you press.
 - The Director's best mode needs a language model that the person installs themselves (LM Studio is the one tested). If they choose a hosted model instead, that costs money on their own account.
@@ -57,7 +70,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Trimmer dock | works, with limits | rich; no trim before timeline |
 | Keys & curves tray | works, with limits | keys for few properties |
 | Undo, shortcuts, Edit menu | solid | 100 undo steps |
-| OUTPUT and captions | works, with limits | deep; needs ~680 MB downloads |
+| OUTPUT and captions | works, with limits | deep; needs about 630 MB downloads |
 | EXPORT | solid | mp4/mov, up to 4K, queue |
 | Reframing to 9:16 | works, with limits | follows faces; needs helper |
 | Settings | works, with limits | two "coming with Narration" rows |
@@ -65,7 +78,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Help, Report, log | works, with limits | receiver live; Send never pressed |
 | Saving and crash recovery | solid | autosave every minute |
 
-What has never been run for real: **no person has installed 3dit yet**; the first installers have only just been built, and the 40-step check list (docs/CHECKLIST.md) has not been run on them on either machine. You tried "some" of an earlier list in the development app on the Mac and nothing on Windows, so every "works" above rests on automated tests (7,930 passing on the Mac at 81aab0a, CI green on Windows and macOS at 25aedcc, per docs/BETA.md) and on a test page with services faked, not on the app a visitor will download. No speed, quality or accuracy figure exists for the installed app, and the Director's blind quality rating and Best clips' ten-link rating have never been done.
+What has never been run for real: **no person has installed 3dit yet**; the first installers are being built now (the first ones date from 2026-12-09), and the 40-step check list (docs/CHECKLIST.md) has not been run on them on either machine. You tried "some" of an earlier list in the development app on the Mac and nothing on Windows, so every "works" above rests on automated tests (7,930 passing on the Mac at 81aab0a, CI green on Windows and macOS at 25aedcc, per docs/BETA.md) and on a test page with services faked, not on the app a visitor will download. No speed, quality or accuracy figure exists for the installed app, and the Director's blind quality rating and Best clips' ten-link rating have never been done.
 
 ---
 
@@ -74,9 +87,20 @@ What has never been run for real: **no person has installed 3dit yet**; the firs
 **The computers** (docs/TESTERS.md, electron-builder.yml `mac.target` dmg arm64, `win.target` nsis x64):
 - Mac with Apple Silicon (M1 or newer), macOS 14 or newer. No Intel build.
 - 64-bit Windows 10 or 11 on Intel or AMD. On a Windows Arm computer the app may start, but the AI helper says it is not available.
-- An 8 GB computer works (TESTERS.md); not measured by anyone on an installed build.
+- Memory: TESTERS.md says 8 GB should be enough; nobody has measured it on any build, so the site should not state a minimum yet.
 
-**The app**: version 0.1.0-beta.1 (package.json), named 3dit (electron-builder.yml `productName: 3dit`). Files: `3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`. Their sizes were not measured in anything read for this file. The installer carries the editor and two Noto fonts; everything below is optional.
+**The launch**: 0.1.0-beta.1, a public beta, on 25 December 2026, downloaded from https://3dit.meme/download.
+
+**Contact**: inside the app, Help > Report a Problem. Outside the app: not decided yet; you choose an address before the site goes up.
+
+**The app**: version 0.1.0-beta.1, named 3dit [package.json; electron-builder.yml]. Files: `3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`. Their sizes were not measured in anything read for this file: read them from the built files before writing the download button. The installer carries the editor and two Noto fonts; everything below is optional.
+
+**What a person meets on first open**:
+1. The system's warning (below), and Open Anyway / Run anyway.
+2. The "Set up 3dit" card: every row optional, each with its size; **Later** closes it.
+3. Import, editing, text, Grade, Grid split and export work at once, with nothing installed.
+4. Beat sync and One photo build nothing until the AI helper is installed, and say so.
+5. Captions need the AI helper and a speech model first.
 
 **Each optional download** (pressed by the person; nothing downloads by itself):
 
@@ -88,12 +112,12 @@ What has never been run for real: **no person has installed 3dit yet**; the firs
 | Depth model | about 27 MB, fetched at the first depth bake, no row of its own | depth layers | huggingface.co |
 | Face finder | 1.1 MB, on first use | Follow the subject, Reframe to 9:16 | storage.googleapis.com |
 | Asset library | 52 MB | 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props (src/shared/assets/pack.ts:70; props by scripts/stage-library.mjs:36) | the owner's download host |
-| Ten sticker packs | each its own size, about 226 MB together, 636 stickers | meme stickers by category | the owner's download host |
-| Meme sound effects | 6.6 MB | meme sounds | the owner's download host |
+| Ten sticker packs | each its own size, about 215 MB together as the app shows sizes, 636 stickers | meme stickers by category | the owner's download host |
+| Meme sound effects | 6 MB (as the button shows it) | meme sounds | the owner's download host |
 | yt-dlp (the link downloader) | about 30 MB, on the first link download | every URL tile download | github.com/yt-dlp, checked against its published checksum (src/main/ingest/binary.ts) |
 | A language model | not downloaded by 3dit | the Director's planning and copy, Best clips' titles and reasons | the person installs LM Studio or Ollama themselves |
 
-**What the app sends and fetches by itself**: only two things. (1) The update check, once, about 15 seconds after start, switchable off in Settings (UPDATE_LAUNCH_DELAY_MS, src/shared/update.ts:32). At this commit it reads GitHub's release list; it is being moved to the owner's own file. (2) When the setup card first opens it asks this same computer whether LM Studio or Ollama is running (addresses 127.0.0.1; nothing leaves the computer). Everything else happens on a press: the downloads above, a link, a report's **Send** (to https://3dit.meme/api/report, src/shared/report.ts:20), and model servers the person sets up.
+**What the app sends and fetches by itself**: only two things. (1) The update check, once, about 15 seconds after start, switchable off in Settings [src/shared/update.ts:32]. At this commit it reads GitHub's release list; it is being moved to the owner's own file. (2) When the setup card first opens it asks this same computer whether LM Studio or Ollama is running (addresses 127.0.0.1; nothing leaves the computer). Everything else happens on a press: the downloads above, a link, a report's **Send** (to https://3dit.meme/api/report, src/shared/report.ts:20), and model servers the person sets up.
 
 **No paid signing**: the Mac build is signed "ad hoc" (no Apple Developer certificate) and not notarised by Apple; the Windows build is not signed. A person meets:
 - Mac: "Apple could not verify..." on first open. Fix: System Settings > Privacy & Security > Open Anyway (TESTERS.md). This may come back after each update.
@@ -158,7 +182,7 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 - **How it works**: the talk is cut into windows on sentence ends and scored by six signals (YouTube's "Most replayed", word density, sentence endings, hooks, quiet); then one question to the language model if one is set up. Times always come from the windows, never from the model. With no model the signals pick, and the card says "Picked from the talk's own signals". [src/shared/bestclips/, src/renderer/src/components/tools/BestClips.tsx]
 - **What it needs**: words first. Picking works with nothing; titles and reasons need a language model; following the speaker and music fitting need the AI helper.
 - **Where it stands**: works, with limits. Built end to end and render-checked on CI, but its quality test (ten real links rated by you, at least 7 with a card worth posting) has never been done.
-- **The website may say**: Paste a talk or podcast link and get 1 to 10 suggested clips of 1 to 4 minutes, picked from its words. It works without any AI model; connect a local model for titles and reasons. **Must not say**: "finds your viral moments" or any hit rate; "adds B-roll" (not built).
+- **The website may say**: Paste a YouTube talk or podcast link (one with captions, or any video once the free AI helper and a speech model are installed) and get 1 to 10 suggested clips of 1 to 4 minutes, picked from its words. The picking works without a language model; connect a local one for titles and reasons. **Must not say**: "finds your viral moments" or any hit rate; "adds B-roll" (not built).
 
 ### 4.3 Narration
 
@@ -234,9 +258,9 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 **What it needs**: nothing for a standard cut. Beats and photo measurements need the AI helper. The planning and headlines need a language model (tested: LM Studio with google/gemma-4-e2b; Ollama untested this beta). Sound design needs the asset library.
 
-**Where it stands**: works, with limits. Heavily unit- and render-tested; with nothing installed it still renders a playable ad of the asked length (tests/integration/degraded.int.test.ts). Model runs happened through a test rig, not the app: 10 of 10 plans landed on synthetic media, a median of 11.2 s a plan, and one real four-photo run in 8.5 s on your Mac (docs/EVAL.md). Never run in an installed app or with a model inside the real app; its quality has never been rated. **A bug a wedding demo will hit**: leaving Call to action empty gives "Shop now" (DEFAULT_CTA, src/shared/director/run.ts:58, used at :123), so a wedding ad can end on "Shop now". The wedding swell sound is not in the library pack (sfxx/cinematic is left out), so a wedding ad has no swell.
+**Where it stands**: works, with limits. Heavily unit- and render-tested; with nothing installed it still renders a playable ad of the asked length (tests/integration/degraded.int.test.ts). Model runs happened through a test rig, not the app: 10 of 10 plans landed on synthetic media, a median of 11.2 s a plan, and one real four-photo run in 8.5 s on your Mac (docs/EVAL.md). Never run in an installed app or with a model inside the real app; its quality has never been rated. **A bug a wedding demo will hit**: leaving Call to action empty gives "Shop now", so a wedding ad can end on "Shop now" [src/shared/director/run.ts:58, :123]. The wedding swell sound is not in the library pack (sfxx/cinematic is left out), so a wedding ad has no swell.
 
-**The website may say**: Type one line, add your photos and a song, press Direct: 3dit builds a whole ad on your timeline, cut to the beat. Five recipes (Wedding highlight, Product reveal, Energy, Trailer, Fashion / perfume) or let the model choose. It works without any AI installed (you get an ad from the recipe alone, and it tells you so); with a model on your own computer it plans the ad and writes the headlines. Everything it builds is ordinary clips, and one Undo takes the whole ad back.
+**The website may say**: Type one line, add your photos and a song, press Direct: 3dit builds a whole ad on your timeline. With the free AI helper it is cut to the song's beats; without it, to the recipe's own tempo. Five recipes (Wedding highlight, Product reveal, Energy, Trailer, Fashion / perfume) or let the model choose. It works without any AI installed (you get an ad from the recipe alone, and it tells you so); with a model on your own computer it plans the ad and writes the headlines. Everything it builds is ordinary clips, and one Undo takes the whole ad back.
 
 **The website must not say**: "Ads like Apple and Nike" or any quality claim (never rated). "Ready in seconds" (never timed end to end). "Works with Ollama". "Picks your best photo" without saying it needs the AI helper. "Works out of the box with AI" (the person sets up LM Studio and picks the model by hand). "Arranges your story" (it never reorders pictures).
 
@@ -254,7 +278,7 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 **What it needs**: the AI helper, plus the depth model (about 27 MB) and the subject finder (109 MB), fetched the first time.
 
-**Where it stands**: thin. The render pipeline is tested on synthetic layers (near layers move further, flat fallback, text behind subject). No test runs the depth model on a real photo, and nobody has looked at a bake of a real wedding photo (hair, veils, groups). The tile's own line says "A few seconds a photo", but every bake also runs the subject cut-out: about 11 to 14 s a photo on your Mac in September (docs/PARALLAX.md §5); Windows unmeasured.
+**Where it stands**: thin. The render pipeline is tested on synthetic layers (near layers move further, flat fallback, text behind subject). No test runs the depth model on a real photo, and nobody has looked at a bake of a real wedding photo (hair, veils, groups). The tile's own line says "A few seconds a photo" (and Beat sync's Depth parallax checkbox says "Takes a few seconds per photo the first time"), but every bake also runs the subject cut-out: about 11 to 14 s a photo on your Mac in September (docs/PARALLAX.md §5); Windows unmeasured.
 
 **The website may say**: 3dit can cut a photo into depth layers on your own computer, so a slow camera move makes near things travel further than far ones. Turn it on and a beat-synced reel gives each photo that separates a depth move. It needs the free AI helper and a one-time download of about 140 MB.
 
@@ -283,7 +307,7 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 ### 4.9 Transitions
 
-**What it is**: the Library again, opened on its Transitions drawer (`<Library initialKind="transition" />`, src/renderer/src/components/shelf/panels.tsx:50-51). Not a separate tool.
+**What it is**: the Library again, opened on its Transitions drawer. Not a separate tool. [src/renderer/src/components/shelf/panels.tsx:50-51]
 
 **How you use it**
 1. Press **Transitions**. On a fresh install: "Nothing here." and the pack list.
@@ -343,14 +367,14 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 ### 4.12 Strip flashes
 
-**What it is**: hundreds of very short clips laid over one shot: each is a column, band or diagonal slice of that same picture, brightened, lasting one sixteenth of a beat, flashing on and off with the song.
+**What it is**: hundreds of very short clips laid over one shot: each is a column, band or diagonal slice of that same picture, brightened, lasting a quarter of a beat (a sixteenth note) at the default rate, flashing on and off with the song.
 
 **How you use it**
-1. First place a shot by hand on a video track, with an empty video track above it.
+1. First place a photo or video by hand on a video track, with another video track above it.
 2. Open **Strip flashes**. Choose **Columns** / **Bands** / **Diagonal**, **Slices**, **At once**, **Rate**, **Look** (Blown out, Bleached, Crushed), **Stutters**.
 3. Press **Add flashes**; then **Rebuild flashes** or **Clear**.
 
-**How it works**: the base is the clip under the playhead, else the longest, but only a clip **you** placed: clips made by Beat sync, One photo, Grid split or the Director are excluded (src/renderer/src/store.ts:6816-6822). Flashes go on four subdivisions a beat with gaps and bursts of three. Every flash clip starts at the file's beginning (`inPoint: 0`, src/shared/automation/strips.ts:203), so over video each slice shows the first frames of the file, not the moment playing under it. [src/shared/automation/strips.ts, src/shared/render/strips.ts]
+**How it works**: the base is the clip under the playhead, else the longest, but only a photo or video **you** placed: clips made by a tool (Beat sync, One photo, Grid split, the Director), cards, graphics and adjustment layers are all excluded. Flashes go on four subdivisions a beat with gaps and bursts of three, on the topmost video track. Every flash clip starts at the very beginning of its file, so over video each slice shows the first frames of the file, not the moment playing under it. [src/renderer/src/store.ts:6815-6840; src/shared/automation/strips.ts:203; src/shared/render/strips.ts]
 
 **What it needs**: nothing to build; landing on the beat needs the AI helper (without it: an even pace, and the message says so).
 
@@ -382,9 +406,9 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 **How you use it**
 1. Open **3D props**. Press **Off**; it turns **On**, and only then do **Frequency** and **Place props** appear.
-2. Press **Place props**. You get "Placed N props", "No keywords matched", or "No props found in the asset library", and a "Why these fired" list.
+2. Press **Place props**. You get "Placed N props", a message that no keyword matched, or "No props found in the asset library", and a "Why these fired" list.
 
-**How it works**: the switch is only a reveal: nothing else in the app reads it, and it is Off at every start (`propsEnabled: false`, store.ts:5170; read only by Props3d.tsx). Words are matched without a model: fire on flame, burn, hot, lit; rocket on launch, grow, boost; coin on money, price, pay; target on goal, aim; brain on think, idea; badge on award, win, best. At most 4 a minute. Each prop is a 1.5 s still clip, full size, with no pop or fade. [src/shared/automation/keywords.ts, apply.ts; store.ts:5177-5270]
+**How it works**: the switch is only a reveal: nothing else in the app reads it, and it is Off at every start. Words are matched without a model: fire on flame, burn, hot, lit; rocket on launch, grow, boost; coin on money, price, pay; target on goal, aim; brain on think, idea; badge on award, win, best. 4 a minute by default (**Frequency** sets 1 to 20), and the same prop at most once every 12 s. Each prop is a 1.5 s still clip, full size, with no pop or fade. [store.ts:5170, 5177-5270; Props3d.tsx; src/shared/automation/keywords.ts:44-47, apply.ts]
 
 **What it needs**: a transcript (AI helper and speech model, or a YouTube link's captions) and the asset library (which carries the six props).
 
@@ -430,7 +454,7 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 **What it is**: an adjustment layer: a clip that is never drawn itself but grades every track below it for as long as it runs.
 
-**How you use it**: press **+ Grade**; set Colour, a Look or a .cube LUT in the Trimmer; the tone curve is in the Curves tray; stretch the clip over the part to grade.
+**How you use it**: press **+ Grade**; set Colour, a Look or a .cube LUT in the Trimmer; the tone curve is under **Curves**, on the rail at the right end of the timeline; stretch the clip over the part to grade.
 
 **How it works**: a see-through clip marked as an adjustment; the export grades what is below it. [store.ts:5834-5882]
 
@@ -501,13 +525,13 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 **How it works**: captions come from a clip's transcript, with the spoken word lit. Plain styles are burned in during the encode; styled, animated, Hindi and Telugu captions are drawn by the app and laid on in the same pass, so their letters join correctly. Loudness is measured on the final mix. [src/shared/captions/, OutputStrip.tsx, src/shared/render/loudness.ts]
 
-**What it needs**: a transcript: the AI helper (166 / 201 MB) plus a speech model (464 MB or more), or a YouTube link's captions. The presets' fonts (Anton, Bebas Neue, Montserrat) come with the asset library; without it the captions use another font and **nothing on screen says so** (src/main/libassFonts.ts:39-53). Smart placement needs the AI helper and a reframed clip.
+**What it needs**: a transcript: the AI helper plus the Small speech model, about 630 MB on a Mac and 665 MB on Windows, or a YouTube link's captions. The presets' fonts (Anton, Bebas Neue, Montserrat) come with the asset library; without it the captions use another font and **nothing on screen says so** (src/main/libassFonts.ts:39-53). Smart placement needs the AI helper and a reframed clip.
 
 **Where it stands**: works, with limits. Render tests pass on both CI machines, including Hindi and Telugu drawn captions and fonts read from the library folder on Windows. Captions landed within one frame of their words on your real links (docs/CLIPS.md §3b.9). Never seen in an installed app (CHECKLIST step 29). Whisper's accuracy on Telugu or Hindi speech has not been measured.
 
-**The website may say**: Word-by-word captions with the spoken word lit up, in four ready presets and 42 styles with 9 animations, burned into your export. Hindi and Telugu captions are drawn with their letters properly joined. Loudness set for social (−14 LUFS), podcast or broadcast, measured on the final mix.
+**The website may say**: Word-by-word captions with the spoken word lit up, in four ready presets and 42 styles with 9 animations, burned into your export. Hindi and Telugu captions are drawn by the app with their letters joined (on Windows, if that drawing step fails, the export still finishes and a note says the letters may not be joined). Loudness set for social (−14 LUFS), podcast or broadcast, measured on the final mix.
 
-**The website must not say**: "Auto captions out of the box" or "with no download" (about 630 MB first). "Accurate Telugu captions" (unmeasured). "Captions never cover faces" (only on reframed clips). "Avoids text already in the video".
+**The website must not say**: "Auto captions out of the box" or "with no download" (about 630 MB on a Mac, 665 MB on Windows first, and 52 MB more for the presets' fonts). "Accurate Telugu captions" (unmeasured). "Captions never cover faces" (only on reframed clips). "Avoids text already in the video".
 
 ### 4.22 EXPORT
 
@@ -521,7 +545,7 @@ The panel's tiles are listed in their on-screen order (src/renderer/src/componen
 
 **Where it stands**: solid in code and renders (CI green on both machines). Never run in an installed app. Which hardware encoders appear on Windows has not been read.
 
-**The website may say**: Export H.264, HEVC or ProRes at 720p, 1080p or 4K, as .mp4 or .mov, using your computer's hardware encoder when it works on your computer. One click exports the same edit as a 9:16 reel, a 1:1 post and a 16:9 video. Exports run in the background while you keep editing.
+**The website may say**: Export H.264, HEVC or ProRes at 720p, 1080p or 4K, as .mp4 or .mov, using your computer's hardware encoder when it works on your computer. Saved settings export the same edit as a 9:16 reel, a 1:1 post or a 16:9 video, one click each. Exports run in the background while you keep editing.
 
 **The website must not say**: "Post straight to Instagram or TikTok". "GPU-accelerated on every computer".
 
@@ -597,18 +621,18 @@ Today the order is your sketch's (sheet 20), not grouped: each row mixes kinds.
 - **Library's props and the 3D props tile**: the Library's Props drawer shows the six prop pictures (they arrive with the asset library); the 3D props tile places the same six pictures on spoken words. Its On/Off switch turns nothing on; it only shows the button.
 - Also: **Depth / Parallax** has no action of its own; it mirrors Beat sync's checkbox. **Text** has a second door in the tool strip. Three tiles open the same panel beside the picture (Transcript tile, URL's two toggles).
 
-**Smallest change before the launch** (about 3 to 4 hours, plus re-running the tests that pin the order):
+**Smallest change before the launch** (about 5.5 to 7 hours, plus re-running the tests that pin the order; every row is also an item in section 7):
 
 | before | after | cost |
 |---|---|---|
 | Narration, third in row 1, "soon" | moved to the last place, hover text starting "Coming soon:" | about 1 h |
-| Strip flashes | hidden for 0.1 (code kept) | about 1 h |
+| Strip flashes | hidden for 0.1 (code kept); its step comes out of CHECKLIST.md step 15 and out of TESTERS.md's list of tools that need no download | about 1 h |
 | 3D props: Off switch, then button | button and Frequency shown at once | 0.5 to 1 h |
 | Transitions tile: empty on a fresh install | its drawer starts with the 8 built-in transitions as tiles | 3 to 4 h (listed in section 7) |
 
 Everything else keeps its place. Reordering by kind is your call (the order is your sketch); it is about 1 to 2 hours and can wait.
 
-**The shape to aim for in an update** (about 3 to 5 days): four labelled groups, about 13 tiles, so the folded strip fits one row with room for words.
+**The shape to aim for in an update** (about 3 to 5 days): four labelled groups, 10 tiles (9 until Narration is built), so the folded strip fits one row with room for words.
 
 | group | tiles |
 |---|---|
@@ -635,8 +659,9 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **The plan**
 - Options: (a) small fixes to the current drawer; (b) the sections layout of section 5; (c) both, in order.
-- Recommended: (c). Before the launch: open on Graphics while the library is empty and put the Graphics chip first (1 to 2 h); put the 8 built-in transitions at the top of the Transitions drawer (3 to 4 h). Then as updates: a click places a tile at the playhead (0.5 day); find emoji by word, using the standard Unicode names as tags (0.5 to 1 day); a moving preview on hover for transitions (1 to 1.5 days); group transitions by what they measurably do (Wipe left, Iris, Blinds) and show about 24 picked ones first (1 day); favourites and a recently used row (1 day); Fonts that apply on click (0.5 to 1 day); wedding props with words (ring, heart, champagne, cake, camera, confetti: asset work, 1 to 3 days); then the sections layout (3 to 5 days).
+- Recommended: (c). Required before the launch: the 8 built-in transitions at the top of the Transitions drawer (3 to 4 h; section 7, item 4). Before the launch only if time allows: open on Graphics while the library is empty and put the Graphics chip first (1 to 2 h). Then as updates: a click places a tile at the playhead (0.5 day); find emoji by word, using the standard Unicode names as tags (0.5 to 1 day); a moving preview on hover for transitions (1 to 1.5 days); group transitions by what they measurably do (Wipe left, Iris, Blinds) and show about 24 picked ones first (1 day); favourites and a recently used row (1 day); Fonts that apply on click (0.5 to 1 day); wedding props with words (ring, heart, champagne, cake, camera, confetti: asset work, 1 to 3 days); then the sections layout (3 to 5 days).
 - What a person sees: the Library opens on working graphics; typing "heart" finds hearts; hovering a wipe plays it; a click drops the item where the playhead is.
+- **What can be promised today**: a free 52 MB library of 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props, plus ten sticker packs; ten graphics with nothing downloaded.
 
 ### 6.2 3D props and Transitions
 
@@ -649,10 +674,11 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 **How others do it**: tools that put graphics on words do it as part of a caption style, and any overlay can be tapped to replace it (Captions' AI Edit, captions.ai/features/edit-with-ai; Submagic's auto emojis, submagic.co). Vendor writing now calls bare emoji pops cheap (docs/research/graphics-motion-research-2026-10-17.md §3.5). Nobody sells real 3D objects for this.
 
 **The plan**
-- 3D props, before the launch: remove the switch (0.5 to 1 h). Optional: rename to "Props on words" with an honest hint; the name is from your sketch, so your call (0.5 h).
+- 3D props, before the launch: remove the switch so Frequency and Place props show at once (0.5 to 1 h; section 7, item 6). Optional: rename to "Props on words" with an honest hint; the name is from your sketch, so your call (0.5 h).
 - 3D props, as updates: a real pop (scale in and out over a few frames, placed in a corner; 0.5 day); wedding props and words (1 to 3 days); let a person choose the picture for a word (1 day); then move the button into the Library's Props section and drop the tile (with the section 5 regroup).
-- Transitions, before the launch: the 8 built-ins at the top of the drawer (3 to 4 h). As an update: remove the tile in the regroup; or, if you keep it, make it a real tool that applies one family to every cut of a track at once (1 to 1.5 days). Wiring your custom curve to transition easing is in your sketch and not sized in the code.
+- Transitions, before the launch: the 8 built-ins at the top of the drawer (3 to 4 h). As an update: remove the tile when the panel is regrouped (section 5). Do not build a separate transitions tool. Wiring your custom curve to transition easing is in your sketch and not sized in the code.
 - What a person sees: a Transitions drawer that is never empty; props that pop on wedding words.
+- **What can be promised today**: 8 transitions with nothing installed and 412 more with the asset library; pictures that appear on spoken English words. Not 3D, not animated.
 
 ### 6.3 Strip flashes
 
@@ -676,6 +702,8 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **Build A first.** It reuses what exists, needs nothing extra from the person, and matches the template's "triples, then a gap". Then B, which makes flashes work on footage. C when templates come (docs/MARKET.md). **Before the launch: hide the tile** (about 1 hour). The alternative, fixing the moment and the base choice with render checks, is 4 to 6 hours and still leaves the 330-clip design; not worth it before 25 December.
 
+**What can be promised today**: nothing (the tile is hidden for the beta).
+
 ### 6.4 Beat sync and Cut to words
 
 **What you imagined**: sheet ④ item 1 "Beat Sync Reel + Add music", ticked 100%; the CapCut template as the feel. The tile name "Beat Sync / Cut to words" is yours; how cutting to words should work is not written anywhere; the hard-consonant design is the session's.
@@ -694,7 +722,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 **How others do it**: CapCut desktop's Auto Cut has a "Beat Sync" choice that makes the cuts (capcut.com/help/how-to-use-auto-cut); Final Cut shows a beat grid and leaves cutting to you (support.apple.com, Final Cut beat detection); Canva shows beat points and has "Sync now" (canva.com/help/syncing-audio-with-video). Premiere has no automatic beat detection; the request has been open since 2014 (community.adobe.com). No product found cuts pictures on sung words.
 
 **The plan**
-- Before the launch (about 4 to 5 h together): **Add music** places the song on the first audio track at the start (1 to 2 h); stretch the first shot back to the song's start (1 h); cap word cuts to at least about 0.5 s apart and make the message say how many word cuts landed, or that the words are not in English letters (2 h).
+- Before the launch, required: **Add music** places the song on the first audio track at the start (1 to 2 h; section 7, item 3). Only if time allows: stretch the first shot back to the song's start, and keep word cuts at least 0.5 s apart with a message saying how many landed, or that the words are not in English letters (3 h together).
 - Updates, in order: choose which photos and their order (1 to 2 days); show the beat points on the music clip so cuts can be checked (1 to 2 days); half-bar cuts on slow songs and denser peaks (0.5 to 1 day); word cuts for Telugu and Hindi from the voice's attacks rather than spelling (2 to 3 days); a more accurate beat finder (Beat This!, MIT licence) measured on 10 real songs against hand-marked beats (3 to 5 days); video clips in the reel (3 to 5 days); rename to "Beat sync" with the checkbox "Cut on the sung words" in the regroup.
 - **What can be promised today**: your photos cut to the beat of your song, on your own computer, after the free AI helper download; word cuts for English lyrics as an option. Nothing about accuracy, any song, videos or Indian-language lyrics.
 
@@ -709,8 +737,8 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 **How others do it**: CapCut's "3D Zoom" is one effect dropped on a clip (capcut.com/resource/capcut-3d-zoom); Resolve Studio gives a depth matte and leaves the move to you (larryjordan.com article on Resolve 21); Immersity AI does it in the cloud for credits (immersity.ai/faqs). Research names the "cardboard cut-out" look and stretched edges as the usual faults (Eurographics paper, diglib.eg.org).
 
 **The plan**
-- Before the launch (about 1 h, plus your look): correct the wait line to "about ten seconds a photo, and the first one fetches the depth model and the subject finder" (0.5 h); point the "Put behind the subject" refusal at Beat sync or One photo (0.5 h); bake three real photos (portrait with hair or veil, a couple, a group) in the installed app on each machine and look before the site claims it (no code, about 1 h).
-- First update: a **Bake this photo** button in the tile for the selected photo, greyed with "needs the AI helper" when absent (3 to 4 h; it could go before the launch if your check list leaves time). Then: three named moves (push in, drift left, orbit) on a selected photo in one press (1 day); automatic baking in the background after import (1 to 2 days); a better fill behind the person to allow bigger moves (2 to 4 days); a real 3D camera through the layers (3 to 5 days).
+- Before the launch (both in section 7): correct both wait lines (the Depth tile's and Beat sync's checkbox) to "about ten seconds a photo, and the first one fetches the depth model and the subject finder", and point the "Put behind the subject" refusal at Beat sync or One photo (inside item 9's wording fixes, about 1 h); bake three real photos (portrait with hair or veil, a couple, a group) in the installed app on each machine and look (inside item 10, your time, about 1 h). Until that look, the site says nothing about depth on wedding photos.
+- First update: a **Bake this photo** button in the tile for the selected photo, greyed with "needs the AI helper" when absent (3 to 4 h; it could go before the launch only if items 1 to 9 finish early). Then: three named moves (push in, drift left, orbit) on a selected photo in one press (1 day); automatic baking in the background after import (1 to 2 days); a better fill behind the person to allow bigger moves (2 to 4 days); a real 3D camera through the layers (3 to 5 days).
 - What a person would see: select a photo, press one button, pick "push in", and the photo moves like a place.
 - **What can be promised today**: depth moves on photos inside a beat-synced reel and One photo, on your own computer, after the AI helper and about 140 MB of models. Not "any photo", not "like CapCut's 3D zoom", not quick.
 
@@ -720,18 +748,20 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 ### Before the launch (short on purpose; every change must be built, tested and re-checked)
 
-1. **Run docs/CHECKLIST.md from the installers on both machines** (about 2 days, your time). Skip it and the first visitor is the first person ever to install 3dit.
-2. **yt-dlp refresh**: when a link download fails, or the copy is older than about 14 days, fetch a fresh one once and retry (3 to 4 h). Skip it and every URL download breaks for everyone within weeks of launch.
-3. **Director: no "Shop now" when Call to action is empty** (1 to 2 h). Skip it and a wedding ad ends on "Shop now".
-4. **Beat sync: Add music puts the song on the first audio track** (1 to 2 h). Skip it and the first try stops at a greyed button.
-5. **Transitions drawer starts with the 8 built-in transitions** (3 to 4 h). Skip it and both transition tiles are empty on a fresh install.
-6. **Hide Strip flashes for 0.1** (about 1 h). Skip it and visitors meet a tool that refuses their reel and flashes the wrong frames.
+**The order of work**: do the code items 1 to 9 first (about 14 to 20 hours, so 2 to 3 days of building and testing in all), then build the installers **once**, then run the check list on both machines (item 10, 2 days). Total: about 5 days. If time runs short, drop items from the bottom of 1 to 9, never item 10. Item 10 is the most important on the list; it comes last only because it must check the final build.
+
+1. **yt-dlp refresh**: when a link download fails, or the copy is older than about 14 days, fetch a fresh one once and retry (3 to 4 h). Skip it and every URL download breaks for everyone within weeks of launch.
+2. **Director: no "Shop now" when Call to action is empty** (1 to 2 h). Skip it and a wedding ad ends on "Shop now".
+3. **Beat sync: Add music puts the song on the first audio track** (1 to 2 h). Skip it and the first try stops at a greyed button.
+4. **Transitions drawer starts with the 8 built-in transitions** (3 to 4 h). Skip it and both transition tiles are empty on a fresh install.
+5. **Hide Strip flashes for 0.1**, and take it out of CHECKLIST.md step 15 and TESTERS.md's list of tools that need no download (about 1 h together). Skip it and visitors meet a tool that refuses their reel and flashes the wrong frames; forget the two docs and step 15 fails on the very installers it checks.
+6. **3D props: remove the On/Off switch**, so Frequency and Place props show at once (0.5 to 1 h; one test changes, it expects three buttons). Skip it and the tile looks like a switch that does nothing.
 7. **Narration to the last place, hover text "Coming soon: …"** (about 1 h). Skip it and the third tile a person presses is a dead end.
 8. **Captions: one line when a preset's font needs the asset library** (2 to 3 h). Skip it and Pop exports in another font with no word why.
-9. **Four wording fixes**: the setup card's "titles are built in" line, the Depth tile's "A few seconds a photo", 3D props without its switch, Grid split's "one per beat" (about 2 h together). Skip them and the screen says things that are not true.
-10. **Run the Director once with LM Studio in the installed app on each machine, and time it** (about 30 min each, your time). Skip it and the site cannot say anything about the Director with AI.
+9. **Wording fixes** (about 1.5 to 2 h together): the setup card's "titles are built in" line; both depth wait lines (the Depth tile's "A few seconds a photo" and Beat sync's "Takes a few seconds per photo the first time") to about ten seconds a photo, the first one fetching the models; the "Put behind the subject" refusal pointing at Beat sync or One photo; Grid split's "one per beat". Skip them and the screen says things that are not true.
+10. **Run docs/CHECKLIST.md on the installed app on both machines** (about 2 days, your time). Skip it and the first visitor is the first person ever to install 3dit. This can be your own first try: put the download page up without announcing it, download from it on both machines, and run the check list on that download. Announce only after a clean pass. Inside the same run: one Direct with LM Studio on each machine, timed (about 30 min each; without it the site can say nothing about the Director with AI), and three real photos baked for depth and looked at (a portrait with hair or veil, a couple, a group; about 1 h; until then the site says nothing about depth on wedding photos).
 
-Optional only if the check list leaves time: Beat sync's first-shot gap and word-cut cap (3 h); Library opens on Graphics when empty (1 to 2 h); Bake this photo (3 to 4 h); the ten-link Best clips rating (2 to 3 h, your time); the 45-minute Director rating (your time).
+Optional, only if items 1 to 9 finish early, before the installers are built (a code change after the check-list run means running it again): Beat sync's first-shot gap and word-cut cap (3 h); Library opens on Graphics when empty (1 to 2 h); Bake this photo (3 to 4 h). Your time, at any point, no rebuild needed: the ten-link Best clips rating (2 to 3 h) and the 45-minute Director rating; until they are done the site quotes no quality figure for either.
 
 ### As updates, most valuable first
 
@@ -759,18 +789,18 @@ Optional only if the check list leaves time: Beat sync's first-shot gap and word
 | It's free | yes, with this condition | free to download in the beta; no payment, subscription or credit exists in the app; the price after the beta is not decided in anything read | no payment code in src |
 | No per-use cost for the AI | yes, with this condition | true for local models and the AI helper; a hosted model, if the person chooses one, costs on their own account | docs/TESTERS.md; src/shared/director/provider.ts |
 | No account or sign-in | yes | no sign-in anywhere in the window | no sign-in or login text in src/renderer/src/components |
-| No watermark | yes | the word does not appear in the export code or anywhere in src | grep "watermark" in src: none |
-| Runs on your own computer | yes, with this condition | editing, AI and export run locally; downloads, links, reports and the update check use the network | section 3 |
+| No watermark | yes | nothing in the export draws a mark: its inputs are the project's own clips, captions and graphics; no watermark code exists | src/shared/render/plan.ts; grep "watermark" in src: none |
+| Runs on your own computer | yes, with this condition | editing, AI and export run locally, unless you choose a Hosted model in Settings, which then receives your photos (for the Director's look) and the brief or transcript text; downloads, links, reports and the update check use the network | section 3; src/renderer/src/store.ts:4489-4500 |
 | Works offline | yes, with this condition | editing and export need no network; the AI parts work offline once their downloads are in place; links and first downloads need it | src/shared/update.ts; section 3 |
 | Mac and Windows | yes, with this condition | Apple Silicon with macOS 14+, and 64-bit Windows 10/11 on Intel or AMD; nobody has installed either build yet | electron-builder.yml; TESTERS.md |
 | Intel Macs / Windows on Arm with AI | no | no Intel build; the AI helper is not available on Windows on Arm | electron-builder.yml (dmg arm64 only) |
-| Auto captions | yes, with this condition | after the free AI helper and a speech model (about 630 MB or more), or from a YouTube link's own captions | 4.21 |
+| Auto captions | yes, with this condition | after the free AI helper and the Small speech model (about 630 MB on a Mac, 665 MB on Windows, and 52 MB more for the presets' fonts), or from a YouTube link's own captions | 4.21 |
 | Captions with no download | no | the first caption needs the downloads above | 4.21 |
-| Captions in Hindi and Telugu | yes, with this condition | drawn with their letters joined (render-tested); how well Whisper hears Telugu or Hindi speech is not measured | docs/CLIPS.md §16.66; 4.21 |
+| Captions in Hindi and Telugu | yes, with this condition | drawn by the app with their letters joined (render-tested); on Windows, if that drawing step fails, the export still finishes and a note says the letters may not be joined; how well Whisper hears Telugu or Hindi speech is not measured | src/renderer/src/components/ExportStrip.tsx:191-216; docs/CLIPS.md §16.66; 4.21 |
 | 42 caption and text styles, 9 animations | yes | the counts on screen | WHERE-THINGS-ARE.md; OutputStrip.tsx |
 | Beat sync | yes, with this condition | photos only, needs the AI helper; accuracy on real songs not measured | 4.8 |
 | Cut to the words of the song | yes, with this condition | English lyrics only; needs the AI helper and a speech model | src/shared/automation/lyrics.ts:77 |
-| AI director that makes an ad | yes, with this condition | always builds an ad; the AI planning needs a local model the person installs (LM Studio tested); quality never rated, never timed | 4.6 |
+| AI director that makes an ad | yes, with this condition | always builds an ad; cut to the song's beats only with the AI helper (otherwise to the recipe's own tempo); the AI planning needs a local model the person installs (LM Studio tested); quality never rated, never timed | 4.6; src/shared/director/run.ts:165-199 |
 | Ads as good as big brands | no | the quality rating has never been done | docs/PLAN.md §0; CHECKLIST step 40 |
 | Download from YouTube in 4K | yes, with this condition | 4K, 1080p, 720p, 480p, or sound; the downloader can go stale until an update | 4.2; src/main/ingest/binary.ts |
 | Works with any video site | not established | other sites are passed to the downloader but only YouTube was run for real; a real download from each site named would establish it | docs/INGEST.md |
@@ -780,7 +810,7 @@ Optional only if the check list leaves time: Beat sync's first-shot gap and word
 | Words behind the person in a photo | yes, with this condition | only on a photo that a reel or One photo has already baked | src/shared/automation/sandwich.ts |
 | Export in 4K | yes | 720p, 1080p, 4K | src/shared/render/exportShape.ts:24-27 |
 | Smooth 4K editing | not established | no proxy media; preview speed never measured on either machine | 4.20 |
-| File formats out | yes | .mp4 or .mov; H.264, HEVC, ProRes; frame rates 24 to 60 | src/shared/render/encode.ts:38; frameRate.ts:26 |
+| File formats out | yes | .mp4 or .mov; H.264, HEVC, ProRes; frame rates 24, 25, 30, 50 or 60 | src/shared/render/encode.ts:38; frameRate.ts:26 |
 | File formats in | yes, with this condition | common video, audio and image types; iPhone HEIC photos are refused | src/shared/media.ts; 4.1 |
 | How fast it is | not established | no installed-app speed exists; the only figures are from your Mac through tests (a plan 8 to 13 s, a 10-minute talk reframed in 44 s); timing real runs on both machines would establish it | docs/EVAL.md; CLIPS.md §4.10 |
 | Free library of fonts, transitions, stickers, sounds | yes, with this condition | one free 52 MB download, plus sticker packs; not in the installer | src/shared/assets/pack.ts:64-210 |
@@ -791,5 +821,5 @@ Optional only if the check list leaves time: Beat sync's first-shot gap and word
 | Updates | yes, with this condition | a notice with Download; you install by hand; it does not update itself | src/shared/update.ts |
 | Signed / verified by Apple and Microsoft | no | ad hoc on Mac, unsigned on Windows; a warning at first open | SECURITY.md §16(e) |
 | Problem reports are private | yes, with this condition | you see everything before Send and nothing is sent without it; kept 180 days; project titles can be in the log lines; not anonymous | src/shared/report.ts; SECURITY.md §15-16 |
-| Your projects stay on your computer | yes | projects are files you save; nothing uploads them | 4.25 |
+| Your projects stay on your computer | yes, with this condition | projects are files you save; nothing uploads them, unless you choose a Hosted model in Settings, which then receives the Director's photos and brief, or Best clips' transcript text | 4.25; src/renderer/src/store.ts:4489-4500 |
 | Tested by creators | no | nobody has installed it yet | docs/CHECKLIST.md |
