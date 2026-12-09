@@ -23,12 +23,19 @@ import { resolveStyle, type StyleOverrides } from './style'
  * (Helvetica on the development Mac, measured: looks.ts LOOK_FAMILIES' note);
  * no document records the same face on Windows, so the line says "another font".
  *
+ * "MAY use": a computer that has the face installed as a system font draws it
+ * anyway. The page registers faces only for the catalogue's files (renderer
+ * catalog.ts), so CSS and the canvas find a family by name among the system's
+ * fonts, and libass's provider is the system's too; the page cannot tell
+ * (document.fonts.check answers true for any name: catalog.ts). So the line
+ * does not promise the other font, only warns of it (the critics, 2026-12-09).
+ *
  * Read from the state the page already has: the catalogue's font families
  * (renderer catalog.ts `useCatalog`), which a pack install rescans
  * (renderer packs.ts `rescanCatalog`), so the line goes as soon as the library
  * is in. No channel of its own.
  */
-export const LOOK_FONT_NEEDS_LIBRARY = 'This look’s font comes with the asset library. Until you get it, captions use another font.'
+export const LOOK_FONT_NEEDS_LIBRARY = 'This look’s font comes with the asset library. Until you get it, captions may use another font.'
 
 const key = (family: string): string => family.trim().toLowerCase()
 

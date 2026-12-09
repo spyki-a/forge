@@ -39,6 +39,29 @@ export function addMusicLine(note: AddMusicNote): string {
   return note === 'held' ? MUSIC_HELD_LINE : MUSIC_NO_TRACK_LINE
 }
 
+/** What the store keeps after Add music imported a song only: why, and which song. */
+export interface AddMusicNoteState {
+  reason: AddMusicNote
+  assetId: string
+}
+
+/**
+ * The line the panel draws now, or null: the note is a snapshot of the moment
+ * Add music ran, and the line is drawn only while it is still true. The song
+ * must still be in the media (an undo of the import takes it out), no clip of
+ * it on an audio track (dragged there, it is on the timeline), and the reason
+ * must still hold (`songPlacement`: a track added after "no-track", or the
+ * holding clip deleted after "held", makes the line false).
+ */
+export function addMusicLineFor(project: Project, note: AddMusicNoteState | null): string | null {
+  if (!note) return null
+  if (!project.assets.some((a) => a.id === note.assetId)) return null
+  const audio = new Set(project.tracks.filter((t) => t.kind === 'audio').map((t) => t.id))
+  if (project.clips.some((c) => c.assetId === note.assetId && audio.has(c.trackId))) return null
+  if (songPlacement(project) !== note.reason) return null
+  return addMusicLine(note.reason)
+}
+
 /**
  * The song among the files chosen: the first, in the order chosen, that is in
  * the project as a sound file with sound (a file already in the project counts,

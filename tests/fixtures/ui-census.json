@@ -668,7 +668,7 @@
     "note": "Step 10: each tool opens on its own header now, under the Shelf’s “← Tools · <tile>” — the successor of the Automation panel’s “Automation” header (Automation.tsx:170 at 422801b), which went with the panel when it split into one per tool."
   },
   {
-    "label": "One photo cut into pieces that arrive on the beat, as often as Cadence says, until the picture is whole. This is the one place cutting on every beat is right — the frame is not changing, it is filling in.",
+    "label": "One photo cut into pieces that arrive one after another, as often as Cadence says, until the picture is whole. With a song whose beats can be read, they land on the beat. This is the one place cutting on every beat is right — the frame is not changing, it is filling in.",
     "match": "text",
     "home": "gridsplit",
     "needs": "none",
@@ -6370,7 +6370,7 @@
     "note": "A place: Pop, the empty project's style, is lit here."
   },
   {
-    "label": "This look’s font comes with the asset library. Until you get it, captions use another font.",
+    "label": "This look’s font comes with the asset library. Until you get it, captions may use another font.",
     "match": "text",
     "home": "url",
     "needs": "link-best-captions",
@@ -12471,7 +12471,7 @@
     "note": "Both: a Hindi or Telugu track and a text style (LOOKS_LINE_INDIC_TEXT_STYLE)."
   },
   {
-    "label": "This look’s font comes with the asset library. Until you get it, captions use another font.",
+    "label": "This look’s font comes with the asset library. Until you get it, captions may use another font.",
     "match": "text",
     "home": "output",
     "needs": "none",

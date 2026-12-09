@@ -180,3 +180,18 @@ describe('Best clips’ captions choice', () => {
     expect(best).toMatch(/families=\{choiceFamilies\(captions, choice\)\}/)
   })
 })
+
+describe('the line’s words and how it reads the catalogue (the critics, 2026-12-09)', () => {
+  it('says "may": a computer with the face installed as a system font draws it anyway, and the page cannot tell', () => {
+    expect(LOOK_FONT_NEEDS_LIBRARY).toBe('This look’s font comes with the asset library. Until you get it, captions may use another font.')
+    expect(LOOK_FONT_NEEDS_LIBRARY).not.toMatch(/captions use another font/)
+  })
+
+  it('subscribes to the catalogue through the hook, so a pack install takes the line away without a restart', () => {
+    const line = source('src/renderer/src/components/LibraryFontLine.tsx')
+    // The hook re-renders on a rescan; a getState() read would leave the line up until something else redrew it.
+    expect([...line.matchAll(/useCatalog\(\(s\) => s\.catalog\)/g)]).toHaveLength(1)
+    expect([...line.matchAll(/useCatalog\.getState\(\)/g)]).toHaveLength(0)
+    expect([...line.matchAll(/s\.catalog/g)]).toHaveLength(1)
+  })
+})

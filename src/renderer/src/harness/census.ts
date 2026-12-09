@@ -1381,6 +1381,20 @@ function job(id: string, presetId: string, status: Job['status'], progress: numb
 
 let silence: string | null = null
 
+/** A sound file in the media, on the silent WAV, with or without sound as the probe would say. */
+function censusAudio(id: string, name: string, hasAudio: boolean, fps: number): MediaAsset {
+  return { id, path: silentWav(), name, kind: 'audio', durationFrames: 30 * fps, width: null, height: null, fps, hasVideo: false, hasAudio, size: 1 }
+}
+
+/** A plain clip of a whole file at the start of a track. */
+function placedClip(id: string, assetId: string, trackId: string, duration: number): Clip {
+  return {
+    id, assetId, trackId, start: 0, duration, inPoint: 0, volume: 1,
+    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+    color: { brightness: 0, contrast: 1, saturation: 1 }
+  }
+}
+
 /** One second of silence as a WAV blob, for a song the preview's audio element can actually open. */
 function silentWav(seconds = 1, rate = 8000): string {
   if (silence) return silence
@@ -3992,16 +4006,34 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   /*
    * Add music's song imported only (shared/edit/addMusic.ts): an audio track
-   * already held a clip, or there was no audio track. The store's note alone,
-   * as Add music leaves it: the picker is the system's, which the harness
-   * cannot press. No song on an audio track, so the line shows under the button.
+   * already held a clip, or there was no audio track. The picker is the
+   * system's, which the harness cannot press, so the recipe makes the timeline
+   * Add music would have met, the song in the media, and the store's note as
+   * Add music leaves it. The line is drawn only while its reason holds
+   * (`addMusicLineFor`), so the timeline has to be the real one.
    */
   'add-music-held': async () => {
-    useEditor.setState({ addMusicNote: 'held' })
+    const fps = editor().project.settings.fps
+    const audioTrack = editor().project.tracks.find((t) => t.kind === 'audio')
+    if (!audioTrack) throw new Error('census: the project has no audio track')
+    editor().update((p) => ({
+      ...p,
+      assets: [...p.assets, censusAudio('census-room-tone', 'census room tone', false, fps), censusAudio('census-added-song', 'census added song', true, fps)],
+      // A clip with no sound on the audio track: the sync does not read it, and Add music does not place over it.
+      clips: [...p.clips, placedClip('census-room-tone-clip', 'census-room-tone', audioTrack.id, 10 * fps)]
+    }))
+    useEditor.setState({ addMusicNote: { reason: 'held', assetId: 'census-added-song' } })
     return {}
   },
   'add-music-no-track': async () => {
-    useEditor.setState({ addMusicNote: 'no-track' })
+    const fps = editor().project.settings.fps
+    editor().update((p) => ({
+      ...p,
+      tracks: p.tracks.filter((t) => t.kind !== 'audio'),
+      clips: p.clips.filter((c) => p.tracks.find((t) => t.id === c.trackId)?.kind !== 'audio'),
+      assets: [...p.assets, censusAudio('census-added-song', 'census added song', true, fps)]
+    }))
+    useEditor.setState({ addMusicNote: { reason: 'no-track', assetId: 'census-added-song' } })
     return {}
   },
   /* a reel under way: Beat sync's progress and Stop, and One photo's mirrors of them */

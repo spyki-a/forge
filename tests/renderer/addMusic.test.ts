@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import { MUSIC_HELD_LINE, MUSIC_NO_TRACK_LINE, addMusicLine, songOf, songPlacement } from '@shared/edit/addMusic'
+import { MUSIC_HELD_LINE, MUSIC_NO_TRACK_LINE, addMusicLine, addMusicLineFor, songOf, songPlacement, type AddMusicNote } from '@shared/edit/addMusic'
 import { musicOf } from '../../src/renderer/src/components/tools/shared'
 
 /*
@@ -142,8 +142,9 @@ describe('Add music, imported only', () => {
     await state().addMusic()
     expect(state().project.assets.map((a) => a.path)).toEqual(['/media/room tone.wav', SONG])
     expect(songClips()).toEqual([])
-    expect(state().addMusicNote).toBe('held')
+    expect(state().addMusicNote).toEqual({ reason: 'held', assetId: 'asset-first dance.mp3' })
     expect(addMusicLine('held')).toBe(MUSIC_HELD_LINE)
+    expect(addMusicLineFor(state().project, state().addMusicNote)).toBe(MUSIC_HELD_LINE)
     // The import's one step, as before.
     expect(state().past.length).toBe(depth + 1)
   })
@@ -153,8 +154,9 @@ describe('Add music, imported only', () => {
     await state().addMusic()
     expect(state().project.assets.map((a) => a.path)).toEqual([SONG])
     expect(state().project.clips).toEqual([])
-    expect(state().addMusicNote).toBe('no-track')
+    expect(state().addMusicNote).toEqual({ reason: 'no-track', assetId: 'asset-first dance.mp3' })
     expect(addMusicLine('no-track')).toBe(MUSIC_NO_TRACK_LINE)
+    expect(addMusicLineFor(state().project, state().addMusicNote)).toBe(MUSIC_NO_TRACK_LINE)
   })
 
   it('a later song that is placed clears the line; a new or opened project starts without it', async () => {
@@ -170,9 +172,57 @@ describe('Add music, imported only', () => {
   })
 })
 
-function useNote(note: 'held' | 'no-track'): void {
-  editor.setState({ addMusicNote: note })
+function useNote(reason: AddMusicNote, assetId = 'asset-earlier.mp3'): void {
+  editor.setState({ addMusicNote: { reason, assetId } })
 }
+
+describe('the line is drawn only while it is still true (the critics, 2026-12-09)', () => {
+  const silent: MediaAsset = { ...asset('/media/room tone.wav'), hasAudio: false }
+  const line = (): string | null => addMusicLineFor(state().project, state().addMusicNote)
+
+  it('no-track, then an audio track is added: the line goes', async () => {
+    state().loadProject(project((p) => ({ ...p, tracks: p.tracks.filter((t) => t.kind !== 'audio') })), '/p.forge', [])
+    await state().addMusic()
+    expect(line()).toBe(MUSIC_NO_TRACK_LINE)
+    state().addTrack('audio')
+    expect(state().project.tracks.some((t) => t.kind === 'audio')).toBe(true)
+    expect(line()).toBeNull()
+  })
+
+  it('held, then the holding clip is deleted: the line goes', async () => {
+    state().loadProject(project((p) => ({ ...p, assets: [silent], clips: [clip('held', silent.id, 'a2')] })), '/p.forge', [])
+    await state().addMusic()
+    expect(line()).toBe(MUSIC_HELD_LINE)
+    state().update((p) => ({ ...p, clips: p.clips.filter((c) => c.id !== 'held') }))
+    expect(line()).toBeNull()
+  })
+
+  it('held, then one undo takes the import back: the song is not in the media, and the line goes', async () => {
+    state().loadProject(project((p) => ({ ...p, assets: [silent], clips: [clip('held', silent.id, 'a2')] })), '/p.forge', [])
+    await state().addMusic()
+    expect(line()).toBe(MUSIC_HELD_LINE)
+    state().undo()
+    expect(state().project.assets.map((a) => a.path)).toEqual(['/media/room tone.wav'])
+    expect(line()).toBeNull()
+  })
+
+  it('held, then the song is dragged onto an audio track: the line goes', async () => {
+    state().loadProject(project((p) => ({ ...p, assets: [silent], clips: [clip('held', silent.id, 'a2')] })), '/p.forge', [])
+    await state().addMusic()
+    expect(line()).toBe(MUSIC_HELD_LINE)
+    state().update((p) => ({ ...p, clips: [...p.clips, clip('song', 'asset-first dance.mp3', 'a1')] }))
+    // Still 'held' by songPlacement, so only the song's own clip can say the line is false.
+    expect(songPlacement(state().project)).toBe('held')
+    expect(line()).toBeNull()
+  })
+
+  it('a pick whose import brings no song clears the earlier song’s line', async () => {
+    useNote('held')
+    pickAnswer = [VIDEO]
+    await state().addMusic()
+    expect(state().addMusicNote).toBeNull()
+  })
+})
 
 describe('a closed picker', () => {
   it('changes nothing: no import, no clip, no undo step, the line as it was', async () => {
@@ -184,7 +234,7 @@ describe('a closed picker', () => {
     expect(state().project).toBe(before)
     expect(state().past.length).toBe(depth)
     expect(probed).toEqual([])
-    expect(state().addMusicNote).toBe('held')
+    expect(state().addMusicNote).toEqual({ reason: 'held', assetId: 'asset-earlier.mp3' })
   })
 })
 
@@ -211,7 +261,8 @@ describe('the panel', () => {
     expect([...panel.matchAll(/useEditor\(\(s\) => s\.addMusic\)/g)]).toHaveLength(1)
     expect([...panel.matchAll(/await addMusicToTimeline\(\)/g)]).toHaveLength(1)
     expect(panel).not.toMatch(/importAssets/)
-    expect([...panel.matchAll(/\{!musicClip && addMusicNote !== null && \(/g)]).toHaveLength(1)
-    expect([...panel.matchAll(/\{addMusicLine\(addMusicNote\)\}/g)]).toHaveLength(1)
+    expect([...panel.matchAll(/const addMusicText = addMusicLineFor\(project, addMusicNote\)/g)]).toHaveLength(1)
+    expect([...panel.matchAll(/\{!musicClip && addMusicText !== null && \(/g)]).toHaveLength(1)
+    expect([...panel.matchAll(/\{addMusicText\}/g)]).toHaveLength(1)
   })
 })

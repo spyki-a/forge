@@ -3,7 +3,7 @@ import { Layers, Loader2, Mic, Music, Plus } from 'lucide-react'
 import { generatedCount } from '@shared/automation/apply'
 import { REEL_RULE } from '@shared/automation/reel'
 import { isPhoto } from '@shared/edit/photos'
-import { addMusicLine } from '@shared/edit/addMusic'
+import { addMusicLineFor } from '@shared/edit/addMusic'
 import { useEditor } from '../../store'
 import { MusicRange } from '../MusicRange'
 import { useBakeStatus, useMusicClip } from './shared'
@@ -47,6 +47,8 @@ export function BeatSync(): ReactNode {
   const images = project.assets.filter(isPhoto).length
 
   const { musicClip, musicAsset } = useMusicClip()
+  // The line under Add music, re-read against the timeline as it is now (a snapshot can go false).
+  const addMusicText = addMusicLineFor(project, addMusicNote)
   const { bakeMessage, bakeProgress } = useBakeStatus()
 
   const addMusic = async (): Promise<void> => {
@@ -89,10 +91,10 @@ export function BeatSync(): ReactNode {
           Add music
         </button>
       )}
-      {/* Why the song Add music chose is in the media only (shared/edit/addMusic.ts); gone once a song is on an audio track. */}
-      {!musicClip && addMusicNote !== null && (
+      {/* Why the song Add music chose is in the media only (shared/edit/addMusic.ts): only while that is still true, and gone once a song is on an audio track. */}
+      {!musicClip && addMusicText !== null && (
         <p data-add-music-note="" className="text-[10.5px] leading-snug text-ink-600">
-          {addMusicLine(addMusicNote)}
+          {addMusicText}
         </p>
       )}
 

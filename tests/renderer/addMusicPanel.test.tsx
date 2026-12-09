@@ -34,6 +34,7 @@ const SONG: MediaAsset = {
   id: 'song', path: '/media/song.mp3', name: 'song.mp3', kind: 'audio', durationFrames: 900,
   width: null, height: null, fps: 30, hasVideo: false, hasAudio: true, size: 1
 }
+const ROOM_TONE: MediaAsset = { ...SONG, id: 'tone', path: '/media/tone.wav', name: 'tone.wav', hasAudio: false }
 const onA1: Clip = {
   id: 'c', assetId: 'song', trackId: 'a1', start: 0, duration: 900, inPoint: 0, volume: 1,
   transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
@@ -44,17 +45,25 @@ describe('Beat sync’s Add music line', () => {
   it('is drawn under Add music for each reason, and not with nothing to say', () => {
     useEditor.setState({ ...useEditor.getInitialState(), project: emptyProject(), addMusicNote: null })
     expect(html()).not.toContain('data-add-music-note')
-    useEditor.setState({ addMusicNote: 'held' })
+    // The timeline Add music met: a clip with no sound on A1, the song in the media.
+    useEditor.setState({ project: { ...emptyProject(), assets: [SONG, ROOM_TONE], clips: [{ ...onA1, assetId: 'tone' }] }, addMusicNote: { reason: 'held', assetId: 'song' } })
     const held = html()
     expect(held).toContain(`<p data-add-music-note="" class="text-[10.5px] leading-snug text-ink-600">${MUSIC_HELD_LINE}</p>`)
     // Under the button it is about.
     expect(held.indexOf('Add music</button>')).toBeLessThan(held.indexOf(MUSIC_HELD_LINE))
-    useEditor.setState({ addMusicNote: 'no-track' })
+    const bare = emptyProject()
+    useEditor.setState({ project: { ...bare, tracks: bare.tracks.filter((t) => t.kind !== 'audio'), assets: [SONG] }, addMusicNote: { reason: 'no-track', assetId: 'song' } })
     expect(html()).toContain(MUSIC_NO_TRACK_LINE)
   })
 
+  it('is not drawn once its reason no longer holds: an audio track added after "no audio track"', () => {
+    useEditor.setState({ ...useEditor.getInitialState(), project: { ...emptyProject(), assets: [SONG] }, addMusicNote: { reason: 'no-track', assetId: 'song' } })
+    expect(html()).not.toContain('data-add-music-note')
+    expect(html()).toContain('Add music</button>')
+  })
+
   it('goes with the button once a song is on an audio track', () => {
-    useEditor.setState({ ...useEditor.getInitialState(), project: { ...emptyProject(), assets: [SONG], clips: [onA1] }, addMusicNote: 'held' })
+    useEditor.setState({ ...useEditor.getInitialState(), project: { ...emptyProject(), assets: [SONG], clips: [onA1] }, addMusicNote: { reason: 'held', assetId: 'song' } })
     const shown = html()
     expect(shown).not.toContain('Add music</button>')
     expect(shown).not.toContain(MUSIC_HELD_LINE)

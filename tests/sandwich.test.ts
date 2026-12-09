@@ -4,7 +4,8 @@ import { emptyProject, type Clip, type MediaAsset, type ParallaxBake, type Proje
 
 const photoAsset: MediaAsset = {
   id: 'img', path: '/p.jpg', name: 'p.jpg', kind: 'image', durationFrames: 90,
-  width: 1920, height: 1080, fps: null, hasVideo: true, hasAudio: false, size: 0
+  // A measured file, as an imported photo is (shared/edit/photos.ts isPhoto): the builds that bake depth take only those.
+  width: 1920, height: 1080, fps: null, hasVideo: true, hasAudio: false, size: 1
 }
 
 function bake(over: Partial<ParallaxBake> = {}): ParallaxBake {

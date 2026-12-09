@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Job } from '@shared/types'
 import { samePath } from '@shared/assetPath'
-import { songOf, songPlacement, type AddMusicNote } from '@shared/edit/addMusic'
+import { songOf, songPlacement, type AddMusicNoteState } from '@shared/edit/addMusic'
 import { linkCacheKey, linkProblem, LINK_PROBLEM_TEXT, parseLink } from '@shared/ingest/url'
 import { offsetIntoDownload, trimToRequestedRange, type Range } from '@shared/ingest/section'
 import { captionKeys, type IngestRequest, type IngestWant, type AudioFormat, type LinkMeta } from '@shared/ingest/args'
@@ -1698,8 +1698,12 @@ interface EditorState {
    * audio track holds a clip. A closed picker changes nothing.
    */
   addMusic: () => Promise<void>
-  /** Why Add music's last song was imported only, for Beat sync's line; null when it was placed or nothing was asked. Window state, never saved. */
-  addMusicNote: AddMusicNote | null
+  /**
+   * Why Add music's last song was imported only, and which song, for Beat sync's line
+   * (drawn only while still true: `addMusicLineFor`); null when it was placed or nothing
+   * was asked. Window state, never saved.
+   */
+  addMusicNote: AddMusicNoteState | null
   /**
    * The Upload panel's "Remove from project" question (MediaPool.tsx): the
    * file whose clips it is asking about, or null. Asked in place, in the
@@ -3735,12 +3739,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     const paths = await window.forge.pickMedia()
     // A closed picker: nothing imported, nothing placed, the line as it was.
     if (paths.length === 0) return
+    // A new choice: the earlier song's line is not about it (and stays gone if this import fails).
+    set({ addMusicNote: null })
     await get().importAssets(paths)
     const song = songOf(get().project, paths)
     if (!song) return
     const where = songPlacement(get().project)
     if (where !== 'place') {
-      set({ addMusicNote: where })
+      set({ addMusicNote: { reason: where, assetId: song.id } })
       return
     }
     get().addAssetToTimeline(song.id)

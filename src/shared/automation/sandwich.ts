@@ -1,5 +1,6 @@
 import type { Clip, Project } from '../timeline'
 import { addTrack, clipEnd } from '../timeline'
+import { isPhoto } from '../edit/photos'
 
 /**
  * Text behind a person.
@@ -47,6 +48,20 @@ export function subjectClipFor(project: Project, textClip: Clip): Clip | null {
  */
 export const BAKE_DEPTH_FIRST = 'Bake depth for that photo first: build a Beat sync reel with Depth parallax ticked, or build One photo from it.'
 
+/**
+ * The clip under the text is not one of the person's photos (a video, a
+ * sticker, a drawn card): those two builds bake only photos (`isPhoto`, as
+ * store.ts buildReel and buildOnePhotoReel choose them), so pointing there
+ * would send the person nowhere.
+ */
+export const PHOTO_ONLY = 'Only a photo can be split around its subject: put the text over a photo'
+
+/**
+ * The photo was baked and came out flat (fewer than two planes). Both builds
+ * reuse a bake the project already holds, so building again changes nothing.
+ */
+export const TOO_FLAT = 'That photo is too flat to separate into planes, so there is nothing to go behind'
+
 export interface SandwichResult {
   project: Project
   /** Null when nothing could be done, with `reason` saying why. */
@@ -66,8 +81,12 @@ export function sandwich(project: Project, textClip: Clip): SandwichResult {
   }
 
   const bake = project.parallax?.[photo.assetId]
-  if (!bake || bake.layers.length < 2) {
-    return { project, frontClipId: null, reason: BAKE_DEPTH_FIRST }
+  if (!bake) {
+    const asset = project.assets.find((a) => a.id === photo.assetId)
+    return { project, frontClipId: null, reason: asset && isPhoto(asset) ? BAKE_DEPTH_FIRST : PHOTO_ONLY }
+  }
+  if (bake.layers.length < 2) {
+    return { project, frontClipId: null, reason: TOO_FLAT }
   }
   if (!bake.subject) {
     return {

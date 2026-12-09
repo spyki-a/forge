@@ -3,10 +3,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
+import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { SETUP_BUILT_IN } from '@shared/setup'
-import { BAKE_DEPTH_FIRST, sandwich } from '@shared/automation/sandwich'
-import { CADENCE_LABEL } from '@shared/automation/grid'
+import { BAKE_DEPTH_FIRST, PHOTO_ONLY, TOO_FLAT, sandwich } from '@shared/automation/sandwich'
+import { CADENCE_LABEL, planGridSplit } from '@shared/automation/grid'
+import { DEFAULT_GRID } from '@shared/render/grid'
 import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
 import { DepthParallax } from '../../src/renderer/src/components/tools/DepthParallax'
 import { BeatSync } from '../../src/renderer/src/components/tools/BeatSync'
@@ -76,7 +77,7 @@ describe('(b) and (c) the depth wait lines', () => {
 describe('(d) Put behind the subject, with no depth yet', () => {
   const photo: MediaAsset = {
     id: 'img', path: '/p.jpg', name: 'p.jpg', kind: 'image', durationFrames: 90,
-    width: 1920, height: 1080, fps: null, hasVideo: true, hasAudio: false, size: 0
+    width: 1920, height: 1080, fps: null, hasVideo: true, hasAudio: false, size: 1
   }
   const clip = (id: string, trackId: string): Clip => ({
     id, assetId: 'img', trackId, start: 0, duration: 90, inPoint: 0, volume: 1,
@@ -98,6 +99,28 @@ describe('(d) Put behind the subject, with no depth yet', () => {
     expect(BAKE_DEPTH_FIRST).not.toMatch(/— tick Depth parallax$/)
   })
 
+  it('says something else when that pointer would lead nowhere: a clip that is not a photo, or a photo baked flat', () => {
+    const base = emptyProject()
+    const [v1, v2] = base.tracks.filter((t) => t.kind === 'video')
+    const text = clip('text', v2.id)
+    const under = clip('photo', v1.id)
+    const reason = (assets: MediaAsset[], parallax?: Project['parallax']): string | undefined =>
+      sandwich({ ...base, assets, clips: [under, text], ...(parallax ? { parallax } : {}) }, text).reason
+    // A video: the builds bake only photos.
+    const video: MediaAsset = { ...photo, kind: 'video', fps: 30, hasAudio: true }
+    expect(reason([video])).toBe(PHOTO_ONLY)
+    // A Library sticker or a drawn still is no photo either (isPhoto).
+    expect(reason([{ ...photo, library: true }])).toBe(PHOTO_ONLY)
+    expect(reason([{ ...photo, size: 0 }])).toBe(PHOTO_ONLY)
+    // A clip whose file is not in the project.
+    expect(reason([])).toBe(PHOTO_ONLY)
+    // A photo baked flat: the builds reuse that bake, so building again would change nothing.
+    const flat = { width: 1920, height: 1080, separated: false, spread: 0, subject: false, layers: [{ file: '/b.png', index: 0, depth: 0.1, coverage: 1 }] }
+    expect(reason([photo], { img: flat })).toBe(TOO_FLAT)
+    expect(reason([photo], { img: { ...flat, layers: [] } })).toBe(TOO_FLAT)
+    for (const line of [PHOTO_ONLY, TOO_FLAT]) expect(line).not.toContain('Bake depth')
+  })
+
   it('names the two builds that bake, as the store makes them', () => {
     const store = read('src', 'renderer', 'src', 'store.ts')
     // The reel bakes each photo when the box is ticked; One photo always bakes its own.
@@ -110,10 +133,37 @@ describe('(e) Grid split’s line', () => {
   it('says the pieces arrive as often as Cadence says, which starts at twice a beat, not one per beat', () => {
     const shown = text(GridSplit)
     expect(shown).not.toMatch(/one per beat/i)
-    expect(shown).toContain('One photo cut into pieces that arrive on the beat, as often as Cadence says, until the picture is whole.')
+    expect(shown).toContain('One photo cut into pieces that arrive one after another, as often as Cadence says, until the picture is whole. With a song whose beats can be read, they land on the beat.')
     expect(shown).toContain('Cadence')
     const start = useEditor.getState().gridBeatsPerCell
     expect(start).not.toBe(1)
     expect(CADENCE_LABEL[start]).toBe('Twice a beat')
+  })
+})
+
+describe('(e) Grid split’s line, with no song (the critics, 2026-12-09)', () => {
+  it('does not promise the beat: with no song, or beats that cannot be read, the pieces still arrive, one after another on an even cadence', () => {
+    const shown = text(GridSplit)
+    // The tile builds with no song (store.ts buildGrid: "this rule does not require it").
+    expect(shown).not.toMatch(/pieces that arrive on the beat/)
+    expect(shown).toContain('arrive one after another, as often as Cadence says')
+    expect(shown).toContain('With a song whose beats can be read, they land on the beat.')
+    const store = read('src', 'renderer', 'src', 'store.ts')
+    expect(store).toContain('Unlike the reel, this rule does not require it.')
+    const pieces = planGridSplit({
+      fps: 30,
+      source: { width: 4000, height: 3000 },
+      canvas: { width: 1080, height: 1920 },
+      spec: { ...DEFAULT_GRID, rows: 2, cols: 2 },
+      order: 'rows',
+      analysis: null,
+      beatsPerCell: 0.5
+    })
+    const starts = pieces.map((p) => p.startFrame)
+    expect(starts).toHaveLength(4)
+    // One after another, evenly, and faster at a faster Cadence: no beat to land on.
+    expect(new Set(starts).size).toBe(4)
+    const gaps = starts.slice(1).map((s, i) => s - starts[i])
+    expect(new Set(gaps).size).toBe(1)
   })
 })
