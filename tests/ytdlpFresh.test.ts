@@ -46,28 +46,35 @@ interface Stand {
   calls: { find: number; refresh: number }
   /** The signal each refresh was given. */
   refreshSignals: AbortSignal[]
+  /** Why each refresh was asked for. */
+  whys: string[]
 }
 
 function stand(over: {
-  found?: LinkToolChoice
+  /** The copy found; a list gives one per call, the last repeated. */
+  found?: LinkToolChoice | LinkToolChoice[]
   manifest?: unknown | (() => Promise<unknown>)
   refresh?: (signal: AbortSignal) => Promise<LinkToolChoice>
   now?: () => number
 } = {}): Stand {
   const calls = { find: 0, refresh: 0 }
   const refreshSignals: AbortSignal[] = []
+  const whys: string[] = []
   const manifest = over.manifest === undefined ? { version: OLD.version, fetchedAt: iso(NOW - 3 * DAY) } : over.manifest
   return {
     calls,
     refreshSignals,
+    whys,
     deps: {
       find: async () => {
         calls.find++
-        return over.found ?? OLD
+        const found = over.found ?? OLD
+        return Array.isArray(found) ? found[Math.min(calls.find, found.length) - 1] : found
       },
-      refresh: async (_onMessage, signal) => {
+      refresh: async (_onMessage, signal, why) => {
         calls.refresh++
         refreshSignals.push(signal)
+        whys.push(why)
         return (over.refresh ?? (async () => NEW))(signal)
       },
       manifest: typeof manifest === 'function' ? (manifest as () => Promise<unknown>) : async () => manifest,
@@ -130,6 +137,8 @@ describe('a stale copy is fetched again before the action runs', () => {
     expect(s.calls.refresh).toBe(1)
     expect(w.ran).toEqual(['new-yt-dlp'])
     expect(heard).toEqual([YTDLP_GETTING_NEWEST])
+    // One try: the copy there works, so the network being away costs no minute of waits.
+    expect(s.whys).toEqual(['stale'])
   })
 
   it('a copy fetched thirteen days ago: not refreshed, the action runs it as today', async () => {
@@ -286,6 +295,8 @@ describe('a failure in yt-dlp itself fetches a newer one and tries once more', (
     expect(s.calls.refresh).toBe(1)
     expect(w.ran).toEqual(['old-yt-dlp', 'new-yt-dlp'])
     expect(heard).toEqual([YTDLP_FAILED_GETTING_NEWEST, YTDLP_TRYING_AGAIN])
+    // The full retry: here the fetch is the only way on.
+    expect(s.whys).toEqual(['failed'])
   })
 
   it('the same version: no retry, and the first failure exactly as it was', async () => {
@@ -341,8 +352,21 @@ describe('a failure in yt-dlp itself fetches a newer one and tries once more', (
     expect(s.calls.refresh).toBe(0)
   })
 
-  it('but for an older copy, when the one fetched during this run is another version', async () => {
+  it('but for an older copy, when the one fetched during this run is another version: that newer copy runs, and nothing is fetched again', async () => {
     // The action ran the old copy; another action's refresh has since written a newer one this run.
+    let clock = NOW
+    const s = stand({ found: [OLD, NEW], manifest: async () => ({ version: NEW.version, fetchedAt: iso(NOW + 60_000) }), now: () => clock })
+    const tool = createLinkTool(s.deps)
+    clock = NOW + 60 * 60_000
+    const heard: string[] = []
+    const w = work(PRIVATE(), 'second')
+    expect(await tool.use(w.run, { signal: signal(), onMessage: (m) => heard.push(m) })).toBe('second')
+    expect(s.calls.refresh).toBe(0)
+    expect(w.ran).toEqual(['old-yt-dlp', 'new-yt-dlp'])
+    expect(heard).toEqual([YTDLP_TRYING_AGAIN])
+  })
+
+  it('and when the copy found now is not the one the manifest names, it is fetched as before', async () => {
     let clock = NOW
     const s = stand({ manifest: async () => ({ version: NEW.version, fetchedAt: iso(NOW + 60_000) }), now: () => clock })
     const tool = createLinkTool(s.deps)
@@ -455,5 +479,27 @@ describe('the network being away, as yt-dlp says it', () => {
     ).toBe(true)
     expect(looksOffline(['ERROR: [youtube] abc: Video unavailable. This video is private'])).toBe(false)
     expect(looksOffline(['ERROR: [youtube] abc: Sign in to confirm you’re not a bot'])).toBe(false)
+  })
+
+  it('reads only the line the failure is reported by: a slow fragment or a warning on the way is not the network being away', () => {
+    expect(looksOffline(['[download] Got error: Read timed out. Retrying fragment 3 (1/10)...', 'ERROR: unable to download video data: HTTP Error 403: Forbidden'])).toBe(false)
+    expect(looksOffline(['WARNING: [youtube] x: Read timed out. Retrying (1/3)...', 'ERROR: [youtube] x: Requested format is not available'])).toBe(false)
+    // A timed-out line that IS the reported one still reads as away; with no ERROR line, the last line is the one.
+    expect(looksOffline(['WARNING: something', "ERROR: [generic] v: Unable to download webpage: HTTPSConnectionPool(host='x.invalid', port=443): Read timed out."])).toBe(true)
+    expect(looksOffline(['[download] Destination: x', "Failed to resolve 'x.invalid'"])).toBe(true)
+    // The last ERROR line, even with a line after it.
+    expect(looksOffline(['ERROR: [youtube] x: Video unavailable', 'WARNING: Read timed out. Retrying (1/3)...'])).toBe(false)
+    expect(looksOffline(["ERROR: [generic] v: Unable to download webpage: Failed to resolve 'x.invalid'", '[info] cleaning up'])).toBe(true)
+  })
+
+  it('through the tool: a site that changed, after a slow fragment, fetches a newer yt-dlp', async () => {
+    const s = stand()
+    const changed = new YtDlpExitError('unable to download video data: HTTP Error 403: Forbidden', [
+      '[download] Got error: Read timed out. Retrying fragment 3 (1/10)...',
+      'ERROR: unable to download video data: HTTP Error 403: Forbidden'
+    ])
+    const w = work(changed, 'second')
+    expect(await createLinkTool(s.deps).use(w.run, { signal: signal() })).toBe('second')
+    expect(s.calls.refresh).toBe(1)
   })
 })

@@ -8,7 +8,9 @@ import { spine2Prompt } from '@shared/director/prompt2'
 import { validateSpine2 } from '@shared/director/validate2'
 import { applyRecipe, endCardText } from '@shared/director/apply2'
 import { COPY_RULE } from '@shared/director/apply'
-import { PRODUCT_REVEAL, WEDDING_HIGHLIGHT, type Recipe } from '@shared/director/recipes'
+import { PRODUCT_REVEAL, RECIPES, WEDDING_HIGHLIGHT, type Recipe } from '@shared/director/recipes'
+import { NO_END_CARD_NOTE } from '@shared/director/rhythm'
+import { NO_END_CARD_NO_CTA_NOTE } from '@shared/director/compose'
 import type { Shot2, SpinePlan2 } from '@shared/director/schema2'
 
 /*
@@ -29,17 +31,17 @@ const asset = (id: string, kind: MediaAsset['kind'] = 'image', over: Partial<Med
   id, path: `/m/${id}`, name: `${id}.jpg`, kind, durationFrames: kind === 'video' ? 120 : 150, width: 1080, height: 1350, fps: kind === 'video' ? 30 : null, hasVideo: kind !== 'audio', hasAudio: kind !== 'image', size: 100, ...over
 })
 
-function project(): Project {
-  const photos = ['p1', 'p2', 'p3', 'p4', 'p5']
+function project(count = 5, songSeconds = 20): Project {
+  const photos = Array.from({ length: count }, (_, i) => `p${i + 1}`)
   const placed: Clip[] = photos.map((id, i) => ({
     id: `c-${id}`, assetId: id, trackId: 'v1', start: i * 60, duration: 60, inPoint: 0, volume: 1,
     transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }
   }))
-  const music: Clip = { id: 'music', assetId: 'song', trackId: 'a1', start: 0, duration: 20 * fps, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
+  const music: Clip = { id: 'music', assetId: 'song', trackId: 'a1', start: 0, duration: songSeconds * fps, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
   return {
     ...emptyProject(),
     settings: { ...emptyProject().settings, width: 1080, height: 1920, fps },
-    assets: [...photos.map((id) => asset(id)), asset('song', 'audio', { width: null, height: null, hasVideo: false, durationFrames: 20 * fps })],
+    assets: [...photos.map((id) => asset(id)), asset('song', 'audio', { width: null, height: null, hasVideo: false, durationFrames: songSeconds * fps })],
     clips: [...placed, music]
   }
 }
@@ -71,11 +73,12 @@ function answerFor(recipe: Recipe, slots: { id: string }[]): SpinePlan2 {
 }
 
 /** The ad as `direct()` makes it: the brief, the menu, the answer settled (the plan, or the standard cut), applied. */
-function direct(draft: BriefDraft, recipe: Recipe, answer: 'model' | 'none') {
-  const p = project()
-  const brief = briefFor(draft, SECONDS)
+function direct(draft: BriefDraft, recipe: Recipe, answer: 'model' | 'none', seconds = SECONDS, photos = 5) {
+  const songSeconds = Math.max(20, seconds + 4)
+  const p = project(photos, songSeconds)
+  const brief = briefFor({ ...draft, seconds }, seconds)
   const music = musicFor(p)
-  const grids = gridsFor(p, music, song(100, 20), SECONDS)
+  const grids = gridsFor(p, music, song(100, songSeconds), seconds)
   const slots = buildSlots(p)
   const menu = menu2For(p, gate(slots, {}, {}, { wantsPeople: false }), grids, brief, { pinned: recipe })
   const asked = answer === 'model' ? { value: answerFor(recipe, menu.slots), truncated: false } : { error: 'no model' }
@@ -156,3 +159,62 @@ describe('an empty Call to action is no call to action', () => {
     }
   }
 })
+
+/** Where the ad's time goes: the end, the end card, the black, and every shot kept, with its frames. */
+const timing = (d: ReturnType<typeof direct>): unknown => {
+  const l = d.settled.composed.layout
+  return { end: l.endFrame, endCard: l.endCard, black: l.black, shots: l.shots.map((s) => [s.slotId, s.startFrame, s.endFrame]) }
+}
+
+describe('every recipe, at every length: an empty Call to action changes the words, never the time or the pictures', () => {
+  for (const recipe of RECIPES) {
+    const draft = recipe === WEDDING_HIGHLIGHT ? WEDDING : SERUM
+    for (const [seconds, photos] of [[4, 5], [6, 5], [16, 5], [30, 8]] as const) {
+      for (const answer of ['model', 'none'] as const) {
+        it(`${recipe.name}, ${seconds} s, ${answer === 'model' ? 'the model’s plan' : 'the standard cut'}`, () => {
+          const empty = direct(draft, recipe, answer, seconds, photos)
+          const typed = direct({ ...draft, cta: 'Shop now' }, recipe, answer, seconds, photos)
+          expect(empty.recipe.id).toBe(recipe.id)
+          const words = empty.cards.map((c) => c.text!.content).join('\n')
+          for (const invented of ['Shop now', 'Book now']) expect(words).not.toContain(invented)
+          expect(empty.settled.composed.plan.shots.filter((s) => s.role === 'cta' && s.headline !== '')).toEqual([])
+          const end = empty.cards.find((c) => c.generatedBy?.reason === 'the end card')
+          if (empty.settled.composed.layout.endCard) expect(end!.text!.content).toBe(draft.product)
+          // No note says the ad carries a call to action it does not have.
+          expect(empty.settled.problems.map((p) => p.message).filter((m) => /call to action/i.test(m))).toEqual([])
+          // The same time, and the same pictures kept: the call-to-action shot still closes the ad when the music cannot hold them all.
+          expect(timing(empty)).toEqual(timing(typed))
+        })
+      }
+    }
+  }
+
+  it('a song too short for an end card: the note says the ad ends on its last shot, and a typed call to action keeps today’s words', () => {
+    for (const answer of ['model', 'none'] as const) {
+      const empty = direct(WEDDING, WEDDING_HIGHLIGHT, answer, 4)
+      const typed = direct({ ...WEDDING, cta: 'Shop now' }, WEDDING_HIGHLIGHT, answer, 4)
+      expect(empty.settled.composed.layout.endCard).toBeNull()
+      expect(empty.settled.problems.map((p) => p.message)).toContain(NO_END_CARD_NO_CTA_NOTE)
+      expect(typed.settled.problems.map((p) => p.message)).toContain(NO_END_CARD_NOTE)
+      expect(NO_END_CARD_NOTE).toBe('the song is too short for an end card — the last shot carries the call to action')
+    }
+  })
+
+  it('a typed call to action is laid out as before: a call-to-action shot the model left without a line is still the first to go', () => {
+    // Fashion at 16 s with five photos cannot hold every shot. The model's call-to-action shot has no line here, and the brief has
+    // a typed call to action: as at 50cf8fb, a shot without a headline goes before one with, the latest first, so it is that one.
+    const p = project()
+    const brief = briefFor({ ...SERUM, cta: 'Shop now' }, SECONDS)
+    const grids = gridsFor(p, musicFor(p), song(100, 20), SECONDS)
+    const recipe = RECIPES.find((r) => r.id === 'fashion')!
+    const menu = menu2For(p, gate(buildSlots(p), {}, {}, { wantsPeople: false }), grids, brief, { pinned: recipe })
+    const plan = answerFor(recipe, menu.slots)
+    plan.shots[3] = { ...plan.shots[3], headline: '', punch_word: '' }
+    const settled = settle2({ value: plan, truncated: false }, menu, brief, grids)
+    expect(settled.baseline).toBe(false)
+    const kept = settled.composed.layout.shots.map((s) => s.slotId)
+    expect(kept).not.toContain(plan.shots[3].slot)
+    expect(kept).toContain(plan.shots[2].slot)
+  })
+})
+

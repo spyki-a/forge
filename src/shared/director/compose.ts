@@ -1,7 +1,7 @@
 import type { Problem } from './conforms'
 import type { Measure } from './gate'
 import { headlineCapacity } from './validate'
-import { layout, type Grid, type Layout, type ShotIntent } from './rhythm'
+import { layout, NO_END_CARD_NOTE, type Grid, type Layout, type ShotIntent } from './rhythm'
 import type { Recipe } from './recipes'
 import type { Menu2, SpinePlan2 } from './schema2'
 import { headlineKey } from './validate2'
@@ -40,6 +40,13 @@ export function graphemes(text: string): number {
 /** The note when a call to action too long for its card is replaced by the brief's own (docs/BETA.md R3). */
 export const CTA_REPLACED_NOTE = "The call to action was too long for its card, so it shows the brief's own."
 
+/**
+ * NO_END_CARD_NOTE for a brief whose Call to action was left empty: the last
+ * shot carries none then (validate2.ts clears that shot's line), so the note
+ * says what is true of it.
+ */
+export const NO_END_CARD_NO_CTA_NOTE = 'the song is too short for an end card — the ad ends on its last shot'
+
 export const SLOW_SPEED = 0.5
 /**
  * The Director's ramp: normal speed easing to 0.4× across the shot — the
@@ -71,6 +78,8 @@ export function composeAd(
 ): Composed {
   const problems: Problem[] = []
   const slotById = new Map(menu.slots.map((s) => [s.id, s]))
+  /** The brief left its Call to action empty (run.ts `briefFor`): there is none. A caller that passes none says nothing either way. */
+  const noCta = typeof extras.cta === 'string' && extras.cta.trim() === ''
 
   const intents: ShotIntent[] = plan.shots.map((shot) => {
     const slot = slotById.get(shot.slot)!
@@ -84,6 +93,8 @@ export function composeAd(
       face,
       hero: shot.slot === plan.hero,
       headline: shot.headline,
+      // Its line was cleared for having no call to action; the picture still closes the ad.
+      ...(noCta && shot.role === 'cta' ? { keep: true } : {}),
       ...(measure ? { sharpness: measure.sharpness, luma: measure.luma } : {}),
       hasSubject: extras.subjects?.has(slot.assetId) ?? false
     }
@@ -91,7 +102,7 @@ export function composeAd(
 
   const timed = layout(recipe, grid, intents, { installed: extras.installed })
   for (const d of timed.dropped) problems.push({ path: '$.shots', message: `${d.slotId} left out — ${d.why}` })
-  for (const n of timed.notes) problems.push({ path: '$.layout', message: n })
+  for (const n of timed.notes) problems.push({ path: '$.layout', message: noCta && n === NO_END_CARD_NOTE ? NO_END_CARD_NO_CTA_NOTE : n })
 
   // The plan as it was laid out: without the dropped shots.
   // Copies: a headline dropped below must not reach back into the caller's plan.

@@ -46,6 +46,11 @@ import { YtDlpExitError } from './exitError'
  * with it (STALE) or shows its first failure (FAILED). Skipping instead would
  * still need the catch, for whatever else holds the file (a virus scanner).
  *
+ * A copy that another action's refresh has already replaced during this run
+ * is not fetched again: a failure on the old copy runs the newer one at once.
+ * A stale refresh is one try (STALE_REFRESH_RETRY): offline, the action runs
+ * the copy it has without a minute of waits first.
+ *
  * The refresh is single-flight here: two actions failing together make one
  * fetch, and an action that starts while one is under way waits for it and
  * runs what it brings. Each waiter can stop waiting on its own cancel; the
@@ -68,13 +73,27 @@ export function choiceOf(tool: YtDlpTool): LinkToolChoice {
 export interface FreshDeps {
   /** The copy there is, fetching one if there is none: `ensureYtDlp(onMessage, { signal })`. */
   find: (onMessage: ((message: string) => void) | undefined, signal: AbortSignal) => Promise<LinkToolChoice>
-  /** Fetch the current release over the managed copy: `ensureYtDlp(onMessage, { refresh: true, signal })`. */
-  refresh: (onMessage: (message: string) => void, signal: AbortSignal) => Promise<LinkToolChoice>
+  /**
+   * Fetch the current release over the managed copy: `ensureYtDlp(onMessage, { refresh: true, signal })`.
+   * `why` is 'stale' when a copy that works is only old (tried once, with no waits between tries:
+   * STALE_REFRESH_RETRY), 'failed' when yt-dlp itself failed (the full FETCH_RETRY).
+   */
+  refresh: (onMessage: (message: string) => void, signal: AbortSignal, why: RefreshWhy) => Promise<LinkToolChoice>
   /** What the last fetch recorded (`ytDlpManifest`), or null. */
   manifest: () => Promise<unknown>
   /** The clock, passed in. */
   now: () => number
 }
+
+export type RefreshWhy = 'stale' | 'failed'
+
+/**
+ * The stale refresh's fetch: one try. The copy there works, so a network that
+ * is away costs this action a failed try, not a minute of waits before it runs
+ * the copy it had (FETCH_RETRY: waits of 8, 16 and 32 s). A failure in yt-dlp
+ * itself still gets the full retry: there the fetch is the only way on.
+ */
+export const STALE_REFRESH_RETRY = { attempts: 1 } as const
 
 export interface LinkToolUse {
   signal: AbortSignal
@@ -103,7 +122,7 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
   const readManifest = (): Promise<unknown> => deps.manifest().catch(() => null)
 
   /** Join the refresh under way, or start it; this caller's cancel ends only its own wait. */
-  function refreshShared(signal: AbortSignal, onMessage?: (message: string) => void): Promise<LinkToolChoice> {
+  function refreshShared(signal: AbortSignal, why: RefreshWhy, onMessage?: (message: string) => void): Promise<LinkToolChoice> {
     if (!flight) {
       const controller = new AbortController()
       const listeners = new Set<(message: string) => void>()
@@ -112,9 +131,13 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
         waiters: 0,
         listeners,
         promise: deps
-          .refresh((message) => {
-            for (const listen of listeners) listen(message)
-          }, controller.signal)
+          .refresh(
+            (message) => {
+              for (const listen of listeners) listen(message)
+            },
+            controller.signal,
+            why
+          )
           .finally(() => {
             if (flight === started) flight = null
           })
@@ -158,7 +181,7 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
   /** A refresh whose failure is not this action's failure: the copy it had, unless it was cancelled. */
   async function softly(signal: AbortSignal, had: LinkToolChoice, onMessage?: (message: string) => void): Promise<LinkToolChoice> {
     try {
-      return await refreshShared(signal, onMessage)
+      return await refreshShared(signal, 'stale', onMessage)
     } catch (err) {
       if (signal.aborted || err instanceof CancelledError) throw new CancelledError()
       return had
@@ -178,6 +201,22 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
     const at = fetchedAtMs(manifest, deps.now())
     const version = manifest && typeof manifest === 'object' ? (manifest as { version?: unknown }).version : undefined
     return at !== null && at >= startedAt && version === choice.version
+  }
+
+  /**
+   * Another action's refresh has already put another copy in place since this
+   * action found its own (the manifest names another version, and it is the
+   * managed copy found now): the copy to try again with, fetching nothing.
+   * Null otherwise. Only a refresh during this run can have done that: the
+   * copy this action found was the managed one, or one PATH holds only while
+   * there is no managed copy.
+   */
+  async function newerThisRun(choice: LinkToolChoice, signal: AbortSignal): Promise<LinkToolChoice | null> {
+    const manifest = await readManifest()
+    const version = manifest && typeof manifest === 'object' ? (manifest as { version?: unknown }).version : undefined
+    if (typeof version !== 'string' || version === choice.version) return null
+    const found = await deps.find(undefined, signal)
+    return found.source === 'managed' && found.version === version ? found : null
   }
 
   return {
@@ -221,16 +260,24 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
         if (await fetchedThisRun(choice)) throw first
         stopped()
 
+        const newer = await newerThisRun(choice, signal)
+        stopped()
+        if (newer) {
+          say(YTDLP_TRYING_AGAIN)
+          return work(newer.tool)
+        }
+
         say(YTDLP_FAILED_GETTING_NEWEST)
         let fresh: LinkToolChoice
         try {
-          fresh = await refreshShared(signal, onMessage)
+          fresh = await refreshShared(signal, 'failed', onMessage)
         } catch (err) {
           if (signal.aborted || err instanceof CancelledError) throw new CancelledError()
           throw first
         }
         if (fresh.version === choice.version) throw first
-        stopped()
+        // No cancel check here: nothing from outside (a cancel arrives as an event) can land between
+        // the refresh resolving and this line, and the work checks its own signal first.
         say(YTDLP_TRYING_AGAIN)
         return work(fresh.tool)
       }

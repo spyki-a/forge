@@ -507,7 +507,7 @@ describe('a refresh over a copy that works (docs/PRODUCT.md §7, item 1: src/mai
     expect(await readFile(manifest, 'utf8')).toBe(manifestBefore)
     // No temporary file left beside it.
     const { readdir } = await import('node:fs/promises')
-    expect((await readdir(join(dir, 'userData', 'tools'))).filter((n) => n.endsWith('.download'))).toEqual([])
+    expect((await readdir(join(dir, 'userData', 'tools'))).filter((n) => n.includes('.download'))).toEqual([])
     // And the copy is what a job finds next, without fetching.
     process.env.PATH = dir
     const tool = await ensureYtDlp()
@@ -515,4 +515,71 @@ describe('a refresh over a copy that works (docs/PRODUCT.md §7, item 1: src/mai
     expect(tool.version).toBe(standInVersion)
     expect(gh.calls).toEqual({ sums: 1, binary: 1 })
   }, 20_000)
+
+  it('a release that passes its checksum but will not start: the working copy stays byte for byte, and is still the tool', async () => {
+    fakeGitHub({})
+    await ensureYtDlp(undefined, { refresh: true, retry: QUICK })
+    const before = await readFile(managed)
+    const manifest = join(dir, 'userData', 'tools', 'yt-dlp.json')
+    const manifestBefore = await readFile(manifest, 'utf8')
+
+    // Verified, and dead: a script that exits 3 (on Windows, not an exe at all).
+    vi.unstubAllGlobals()
+    const dead = Buffer.from('#!/bin/sh\nexit 3\n')
+    const gh = { calls: { sums: 0, binary: 0 } }
+    vi.stubGlobal('fetch', async (input: string): Promise<Response> => {
+      gh.calls[input === SUMS_URL ? 'sums' : 'binary']++
+      return input === SUMS_URL ? new Response(`${sha256(dead)}  ${ASSET}\n`) : new Response(new Uint8Array(dead))
+    })
+    const err = await failure(ensureYtDlp(undefined, { refresh: true, retry: QUICK }))
+    expect(err.message).toContain('yt-dlp downloaded but would not start')
+    expect(gh.calls).toEqual({ sums: 1, binary: 1 })
+
+    expect((await readFile(managed)).equals(before)).toBe(true)
+    expect(await readFile(manifest, 'utf8')).toBe(manifestBefore)
+    const { readdir } = await import('node:fs/promises')
+    expect((await readdir(join(dir, 'userData', 'tools'))).filter((n) => n.includes('.download'))).toEqual([])
+    process.env.PATH = dir
+    const tool = await ensureYtDlp()
+    expect(tool.source).toBe('managed')
+    expect(tool.version).toBe(standInVersion)
+  }, 20_000)
+
+  it('a refresh when the copy here is already the current release: no 30MB fetched, and its date written again', async () => {
+    fakeGitHub({})
+    await ensureYtDlp(undefined, { refresh: true, retry: QUICK })
+    const manifest = join(dir, 'userData', 'tools', 'yt-dlp.json')
+    const old = JSON.stringify({ version: standInVersion, asset: ASSET, fetchedAt: '2026-01-01T00:00:00.000Z' }, null, 2)
+    const { writeFile } = await import('node:fs/promises')
+    await writeFile(manifest, old)
+    const before = await readFile(managed)
+
+    vi.unstubAllGlobals()
+    const gh = fakeGitHub({})
+    const heard: string[] = []
+    const tool = await ensureYtDlp((m) => heard.push(m), { refresh: true, retry: QUICK })
+    expect(gh.calls).toEqual({ sums: 1, binary: 0 })
+    expect(heard.some((m) => m.startsWith('downloading'))).toBe(false)
+    expect(tool).toEqual({ path: managed, source: 'managed', version: standInVersion })
+    expect((await readFile(managed)).equals(before)).toBe(true)
+    const written = JSON.parse(await readFile(manifest, 'utf8')) as { version: string; fetchedAt: string }
+    expect(written.version).toBe(standInVersion)
+    expect(Date.now() - Date.parse(written.fetchedAt)).toBeLessThan(60_000)
+  }, 20_000)
+
+  it('a copy here that hashes to the release but will not start is not taken as fetched: the release is downloaded, and judged', async () => {
+    const dead = Buffer.from('#!/bin/sh\nexit 3\n')
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    await mkdir(join(dir, 'userData', 'tools'), { recursive: true })
+    await writeFile(managed, dead, { mode: 0o755 })
+    const calls = { sums: 0, binary: 0 }
+    vi.stubGlobal('fetch', async (input: string): Promise<Response> => {
+      calls[input === SUMS_URL ? 'sums' : 'binary']++
+      return input === SUMS_URL ? new Response(`${sha256(dead)}  ${ASSET}\n`) : new Response(new Uint8Array(dead))
+    })
+    const err = await failure(ensureYtDlp(undefined, { refresh: true, retry: QUICK }))
+    expect(err.message).toContain('yt-dlp downloaded but would not start')
+    expect(calls).toEqual({ sums: 1, binary: 1 })
+  }, 20_000)
 })
+

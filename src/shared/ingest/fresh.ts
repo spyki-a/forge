@@ -61,8 +61,18 @@ export function ytDlpIsStale(manifest: unknown, nowMs: number): boolean {
  */
 const OFFLINE = /Failed to resolve|Failed to establish a new connection|Unable to connect to proxy|\btimed out\b/i
 
+/**
+ * Read on the line the failure is reported by, as `humanError` (args.ts)
+ * chooses it: the last `ERROR:` line, else the last line. Never on the lines
+ * before it: a retry or a warning that timed out on the way ("Got error: Read
+ * timed out. Retrying fragment 3") says nothing about why the run failed, and
+ * a site that changed, after one slow fragment, is exactly what a newer yt-dlp
+ * is fetched for.
+ */
 export function looksOffline(stderr: readonly string[]): boolean {
-  return stderr.some((line) => OFFLINE.test(line))
+  const lines = stderr.map((line) => line.trim()).filter(Boolean)
+  const reported = lines.findLast((line) => /^ERROR:/i.test(line)) ?? lines.at(-1)
+  return reported !== undefined && OFFLINE.test(reported)
 }
 
 /*

@@ -105,7 +105,8 @@ describe('a refresh whose rename is refused (a running yt-dlp.exe on Windows)', 
 
     expect((await readFile(join(tools, installedName(process.platform)))).equals(before.bytes)).toBe(true)
     expect(await readFile(join(tools, 'yt-dlp.json'), 'utf8')).toBe(before.manifest)
-    expect((await readdir(tools)).filter((n) => n.endsWith('.download'))).toEqual([])
+    // `.download`, and `.download.exe` on Windows, where the temporary copy is started to ask its version.
+    expect((await readdir(tools)).filter((n) => n.includes('.download'))).toEqual([])
   })
 
   it('through the link tool: a stale copy, its refresh refused, and the action runs the copy there was', async () => {

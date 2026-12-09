@@ -37,6 +37,13 @@ export interface ShotIntent {
   face: boolean
   hero: boolean
   headline: string
+  /**
+   * Kept as a shot with a headline is, when the music cannot hold them all,
+   * though it has none: the call-to-action shot of a brief with no call to
+   * action (compose.ts), so the ad still ends on the picture it was planned
+   * to end on.
+   */
+  keep?: boolean
   /** For choosing which shot to drop when the music cannot hold them all. */
   sharpness?: number
   luma?: number
@@ -119,6 +126,9 @@ export const CARD_CPS = 16
 export const MIN_CARD_SECONDS = 1.5
 /** A shot shorter than this is a glitch, not a cut. */
 export const MIN_SHOT_SECONDS = MIN_SEGMENT_SECONDS
+
+/** The layout's note when the song cannot hold an end card. compose.ts words it otherwise for a brief with no call to action. */
+export const NO_END_CARD_NOTE = 'the song is too short for an end card — the last shot carries the call to action'
 
 const WEIGHT: Record<ShotIntent['weight'], number> = { quick: 0.6, normal: 1, hold: 1.5 }
 
@@ -241,7 +251,7 @@ export function layout(recipe: Recipe, grid: Grid, intents: ShotIntent[], option
   if (last - cardBeats - blackBeats < minBody) cardBeats = beatsFor(MIN_CARD_SECONDS)
   if (last - cardBeats - blackBeats < minBody) {
     cardBeats = 0
-    notes.push('the song is too short for an end card — the last shot carries the call to action')
+    notes.push(NO_END_CARD_NOTE)
   }
   let bodyIdx = last - cardBeats - blackBeats
   let endIdx = last
@@ -446,8 +456,8 @@ function dropCandidate(shots: ShotIntent[]): number | null {
   const candidates = shots.map((s, i) => ({ s, i })).filter(({ s, i }) => i > 0 && !s.hero)
   if (candidates.length === 0) return null
   candidates.sort((a, b) => {
-    const ha = a.s.headline ? 1 : 0
-    const hb = b.s.headline ? 1 : 0
+    const ha = a.s.headline || a.s.keep ? 1 : 0
+    const hb = b.s.headline || b.s.keep ? 1 : 0
     if (ha !== hb) return ha - hb
     const sa = a.s.sharpness ?? Infinity
     const sb = b.s.sharpness ?? Infinity

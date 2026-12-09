@@ -99,7 +99,7 @@ import type { FootageRequest } from '@shared/render/moment'
 import { tagMasks } from './transitions/maskTags'
 import { downloadMedia, downloadsDir, type IngestHandle } from './ingest/download'
 import { ensureYtDlp, ytDlpManifest, ytDlpStatus } from './ingest/binary'
-import { choiceOf, createLinkTool } from './ingest/fresh'
+import { choiceOf, createLinkTool, STALE_REFRESH_RETRY } from './ingest/fresh'
 import { LinkRuns, captionTrackHandler, captionsHandler, metaHandler } from './ingest/meta'
 import { CancelledError } from './ffmpeg/run'
 import { needsStems, outputStem } from '@shared/ingest/args'
@@ -140,7 +140,8 @@ const linkRuns = new LinkRuns()
  */
 const linkTool = createLinkTool({
   find: async (onMessage, signal) => choiceOf(await ensureYtDlp(onMessage, { signal })),
-  refresh: async (onMessage, signal) => choiceOf(await ensureYtDlp(onMessage, { refresh: true, signal })),
+  refresh: async (onMessage, signal, why) =>
+    choiceOf(await ensureYtDlp(onMessage, { refresh: true, signal, ...(why === 'stale' ? { retry: STALE_REFRESH_RETRY } : {}) })),
   manifest: ytDlpManifest,
   now: Date.now
 })

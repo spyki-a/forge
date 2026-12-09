@@ -205,6 +205,23 @@ async function fetchYtDlp(
     const expected = sums.get(asset)
     if (!expected) throw new Error(`the release does not publish a checksum for ${asset}`)
 
+    /*
+     * The copy already here IS the current release (a refresh over a copy that
+     * is still the newest): nothing to download. Its date is written again, so
+     * it counts as fetched now, and the 30MB is not fetched to arrive at the
+     * same bytes. Only when it still runs: a copy that will not start is
+     * fetched again whatever it hashes to.
+     */
+    const final = managedPath()
+    const already = await readFile(final).catch(() => null)
+    if (already && createHash('sha256').update(already).digest('hex') === expected) {
+      const version = await ytDlpVersion(final)
+      if (version) {
+        await writeFile(manifestPath(), JSON.stringify({ version, asset, fetchedAt: new Date().toISOString() }, null, 2))
+        return { path: final, source: 'managed', version }
+      }
+    }
+
     // "first time only" is true of the first fetch; over a copy already there (a refresh) it would not be.
     onMessage?.((await runnable(managedPath())) ? YTDLP_DOWNLOADING_NEWEST : 'downloading yt-dlp (~30MB, first time only)')
     const bytes = await withRetry(
@@ -225,27 +242,34 @@ async function fetchYtDlp(
       throw new Error(`the download did not match its published checksum (${actual.slice(0, 12)}… vs ${expected.slice(0, 12)}…)`)
     }
 
-    const final = managedPath()
     // Unique: two first-run jobs sharing one temp name meant the second's
     // rename hit a file the first had already moved, and that job reported
     // "could not be fetched" for a binary that was sitting there working.
-    const temp = `${final}.${process.pid}.${randomUUID().slice(0, 8)}.download`
+    // On Windows it ends in .exe, so it can be started, with no shell, to ask
+    // its version before it goes into place.
+    const temp = `${final}.${process.pid}.${randomUUID().slice(0, 8)}.download${process.platform === 'win32' ? '.exe' : ''}`
+    let version: string | null
     try {
       await writeFile(temp, bytes)
       if (process.platform !== 'win32') await chmod(temp, 0o755)
+      /*
+       * Asked BEFORE the rename: a release that passes its checksum but will
+       * not start on this machine (a raised system floor, a missing runtime, a
+       * scanner holding it) must not take the place of a copy that works. A
+       * refresh over a working copy then fails with the copy still there.
+       */
+      version = await ytDlpVersion(temp)
+      if (!version) {
+        throw new Error(
+          process.platform === 'win32'
+            ? 'yt-dlp downloaded but would not start. On Windows this usually means the Visual C++ runtime is missing.'
+            : 'yt-dlp downloaded but would not start'
+        )
+      }
       await rename(temp, final)
     } catch (err) {
       await rm(temp, { force: true }).catch(() => undefined)
       throw err
-    }
-
-    const version = await ytDlpVersion(final)
-    if (!version) {
-      throw new Error(
-        process.platform === 'win32'
-          ? 'yt-dlp downloaded but would not start. On Windows this usually means the Visual C++ runtime is missing.'
-          : 'yt-dlp downloaded but would not start'
-      )
     }
 
     await writeFile(
