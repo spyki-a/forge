@@ -14,6 +14,8 @@ import {
   type CardCaptionChoice
 } from '@shared/bestclips/captionChoice'
 import { fontFamilies, useCatalog } from '../../catalog'
+import { LibraryFontLine } from '../LibraryFontLine'
+import { choiceFamilies } from '@shared/captions/libraryFonts'
 import { questionLive, useEditor, urlSourceFor } from '../../store'
 import { foldDownChoices, foldDownKeyDown, refocus } from '../ui/FoldDown'
 import { LIT, lit, UNLIT } from '../ui/lit'
@@ -665,6 +667,18 @@ function CaptionsCustom(): ReactNode {
 }
 
 /**
+ * Under the captions choice, on the list's line: the one line when the look
+ * chosen draws a font that comes with the asset library and is not here
+ * (LibraryFontLine; the families as Clip it's step 4 would write the choice,
+ * captions/libraryFonts.ts `choiceFamilies`).
+ */
+export function CaptionsFontLine(): ReactNode {
+  const choice = useEditor((s) => s.bestClipsCaptions)
+  const captions = useEditor((s) => s.project.captions)
+  return <LibraryFontLine families={choiceFamilies(captions, choice)} className="mt-0.5 basis-full text-[10px] leading-snug text-ink-600" />
+}
+
+/**
  * Best clips in the URL tile: its heading with the Clips toggle at the row's
  * end, then ONE row of choices that wraps, read left to right like a check
  * list and ending in Analyse, then the pointer line. The cards are
@@ -931,7 +945,12 @@ export function BestClips(): ReactNode {
               keepOpen: (value) => value === 'custom',
               choiceData: 'data-best-captions',
               className: listAt,
-              after: captionChoice === 'custom' ? <CaptionsCustom /> : null
+              after: (
+                <>
+                  {captionChoice === 'custom' ? <CaptionsCustom /> : null}
+                  <CaptionsFontLine />
+                </>
+              )
             })
         })}
 

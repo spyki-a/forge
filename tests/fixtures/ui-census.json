@@ -6350,6 +6350,16 @@
     "note": "A place: Pop, the empty project's style, is lit here."
   },
   {
+    "label": "This look’s font comes with the asset library. Until you get it, captions use another font.",
+    "match": "text",
+    "home": "url",
+    "needs": "link-best-captions",
+    "file": "src/shared/captions/libraryFonts.ts",
+    "line": 31,
+    "newHome": "Shelf tile URL, Best clips' captions list, on the list's line",
+    "note": "Beta, the nine, item 8: the same line under Best clips' captions choice (BestClips.tsx CaptionsFontLine), for the families Clip it's step 4 would write for the choice (choiceFamilies): One look over Pop, Anton missing in the harness's empty catalogue."
+  },
+  {
     "label": "Music",
     "match": "text",
     "home": "url",
@@ -12439,6 +12449,16 @@
     "line": 139,
     "newHome": "output strip (the caption block, the Looks row under the style presets; the clip maker's lane 3, piece 2)",
     "note": "Both: a Hindi or Telugu track and a text style (LOOKS_LINE_INDIC_TEXT_STYLE)."
+  },
+  {
+    "label": "This look’s font comes with the asset library. Until you get it, captions use another font.",
+    "match": "text",
+    "home": "output",
+    "needs": "none",
+    "file": "src/shared/captions/libraryFonts.ts",
+    "line": 31,
+    "newHome": "OUTPUT strip, under the caption Looks row",
+    "note": "Beta, the nine, item 8 (the owner, 2026-12-09; docs/PRODUCT.md 4.21): the look chosen draws a font that comes with the asset library and the catalogue does not hold it (LibraryFontLine, LOOK_FONT_NEEDS_LIBRARY). The harness's catalogue is empty, as a fresh install's is but for its two Noto faces, so Pop's Anton is missing on a fresh page and the line shows."
   },
   {
     "label": "Leave out",

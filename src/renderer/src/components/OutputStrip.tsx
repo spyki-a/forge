@@ -11,6 +11,7 @@ import { FRAME_RATES } from '@shared/project/frameRate'
 import { outputSummary } from '@shared/project/outputSummary'
 import { smartPlacementState } from '@shared/captions/smart'
 import type { CaptionLooks } from '@shared/captions/looks'
+import { lookFamilies } from '@shared/captions/libraryFonts'
 import { GRAPHIC_STYLES, GRAPHIC_TEXT_STYLES, graphicStyleOf, resolveGraphicStyle, type GraphicStyle } from '@shared/graphics/style'
 import type { GraphicSpec } from '@shared/graphics/template'
 import { textSpecOf, type DrawList, type TextMeasure } from '@shared/graphics/items'
@@ -23,6 +24,7 @@ import { useEditor } from '../store'
 import { HelperPointer } from './SettingsPanel'
 import { useCatalog } from '../catalog'
 import { FontPicker } from './FontPicker'
+import { LibraryFontLine } from './LibraryFontLine'
 import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
 import { Slider } from './Slider'
@@ -817,6 +819,10 @@ export function OutputStrip(): ReactNode {
             with two or three looks can always be set back to one.
           */}
           <CaptionLooksRow indic={captionRouting.indic} textStyle={style.textStyleId !== undefined} />
+          {/* Under the look chosen: its font comes with the asset library and is not here (LibraryFontLine). */}
+          {project.captions.enabled && (
+            <LibraryFontLine families={lookFamilies(style, project.captions.looks)} className="mt-1 text-[10px] leading-snug text-ink-600" />
+          )}
           {project.captions.enabled && (
             <div className="mt-1.5">
               {/*
