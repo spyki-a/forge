@@ -54,8 +54,6 @@ export interface BriefDraft {
 
 /** The ad's default length when the brief leaves it blank and no recipe says otherwise: this, or the music, whichever is shorter. */
 export const DEFAULT_AD_SECONDS = 30
-/** The call to action when the brief leaves it blank. */
-export const DEFAULT_CTA = 'Shop now'
 export const DEFAULT_LANGUAGE = 'English'
 
 export interface MusicChoice {
@@ -112,7 +110,15 @@ export function expectedRecipe(draft: Pick<BriefDraft, 'product' | 'benefit' | '
   return pinned ?? recipeForTone(draft.tone, { briefText: [draft.product, draft.benefit, draft.audience, draft.cta].join(' '), peopleInSet: false })
 }
 
-/** The brief as the model sees it: trimmed, with the blanks filled in. */
+/**
+ * The brief as the model sees it: trimmed, with the blanks filled in — all but
+ * the call to action. An empty Call to action means NO call to action (the
+ * owner's word of 2026-12-09, docs/PRODUCT.md §7 item 2): it was "Shop now",
+ * and a wedding ad ended on it. So it stays empty, the prompt does not ask for
+ * one (prompt2.ts), a line the model writes on a call-to-action shot anyway is
+ * dropped (validate2.ts), and the end card shows the product alone (apply2.ts
+ * `endCardText`). A typed one is used exactly as typed.
+ */
 export function briefFor(draft: BriefDraft, seconds: number): Brief {
   const product = draft.product.trim()
   return {
@@ -120,7 +126,7 @@ export function briefFor(draft: BriefDraft, seconds: number): Brief {
     benefit: draft.benefit.trim() || product,
     audience: draft.audience.trim(),
     tone: draft.tone,
-    cta: draft.cta.trim() || DEFAULT_CTA,
+    cta: draft.cta.trim(),
     seconds,
     language: draft.language.trim() || DEFAULT_LANGUAGE
   }

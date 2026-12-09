@@ -933,12 +933,12 @@
     "newHome": "Shelf tile 3D props"
   },
   {
-    "label": "Shop now",
+    "label": "Leave empty for none",
     "match": "placeholder",
     "home": "director",
     "needs": "director-more",
     "file": "src/renderer/src/components/Director.tsx",
-    "line": 212,
+    "line": 339,
     "newHome": "Shelf tile Director"
   },
   {

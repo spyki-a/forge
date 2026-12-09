@@ -485,7 +485,7 @@ function readme(
     `- product: ${draft.product}`,
     `- benefit: ${draft.benefit || '(the product)'}`,
     `- audience: ${draft.audience || '(none)'}`,
-    `- tone: ${draft.tone} · cta: ${draft.cta || 'Shop now'} · language: ${draft.language}`,
+    `- tone: ${draft.tone} · cta: ${draft.cta || 'none'} · language: ${draft.language}`,
     `- length: ${brief.seconds} s${draft.seconds === null ? ' (the default)' : ''} · recipe: ${draft.recipe ?? 'the model chooses'}`,
     '',
     '## The song',

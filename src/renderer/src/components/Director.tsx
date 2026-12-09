@@ -336,7 +336,7 @@ export function Director(): ReactNode {
         <input
           className={input}
           value={brief.cta}
-          placeholder="Shop now"
+          placeholder="Leave empty for none"
           onChange={(e) => setBrief({ cta: e.target.value })}
         />
       </Field>

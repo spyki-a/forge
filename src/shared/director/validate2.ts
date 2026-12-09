@@ -64,10 +64,11 @@ export function validateSpine2(
   options: {
     truncated?: boolean
     /**
-     * The brief's product, for the brand rule. Optional: a caller without it
-     * (the render checks, the older tests) gets every rule but that one.
+     * The brief's product, for the brand rule, and its call to action, for
+     * the no-call-to-action rule. Optional, each: a caller without them (the
+     * render checks, the older tests) gets every rule but those.
      */
-    brief?: { product: string }
+    brief?: { product: string; cta?: string }
   } = {}
 ): Spine2Verdict {
   const problems: Problem[] = []
@@ -203,6 +204,23 @@ export function validateSpine2(
       hook.headline = ''
       hook.punch_word = ''
       problems.push({ path: '$', message: BRAND_SCRIPT_NOTE })
+    }
+  }
+
+  /*
+   * No call to action the brief did not ask for (docs/PRODUCT.md §7 item 2, the
+   * owner's word of 2026-12-09). An empty Call to action means none: the
+   * prompt does not ask for one (prompt2.ts), and a line the model writes on a
+   * call-to-action shot anyway — "Shop now", "Book today" — is not the
+   * person's, so that shot has no card. The shot itself stays, and so does its
+   * time: a card lies over a shot and takes none. Without a note: an empty box
+   * asked for exactly this. A typed call to action is not touched here.
+   */
+  if (typeof options.brief?.cta === 'string' && options.brief.cta.trim() === '') {
+    for (const s of shots) {
+      if (s.role !== 'cta') continue
+      s.headline = ''
+      s.punch_word = ''
     }
   }
 

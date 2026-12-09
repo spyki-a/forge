@@ -86,9 +86,9 @@ describe('how long the ad is', () => {
 })
 
 describe('the brief the model sees', () => {
-  it('is trimmed, with the blanks filled from the product and the defaults', () => {
+  it('is trimmed, with the blanks filled from the product and the defaults — all but the call to action, which stays empty (no "Shop now" of the app’s own; docs/PRODUCT.md §7 item 2)', () => {
     expect(briefFor(draft(), 20)).toEqual({
-      product: 'Serum', benefit: 'Serum', audience: 'women', tone: 'premium', cta: 'Shop now', seconds: 20, language: 'English'
+      product: 'Serum', benefit: 'Serum', audience: 'women', tone: 'premium', cta: '', seconds: 20, language: 'English'
     })
   })
 
