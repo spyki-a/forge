@@ -1,7 +1,7 @@
 # 3dit: the app as it stands, section by section
 
 Written 2026-12-08, at commit 4baaa71 (branch docs-product), from the code and the docs at that commit.
-While it was written, the update check, the Report card and the asset packs' download addresses were being moved from the owner's GitHub to the owner's Cloudflare (https://downloads.3dit.meme and https://3dit.meme/download). A person sees one difference: the Report card loses its line "Or write it on the project's GitHub page."
+While it was written, the update check, the Report card and the asset packs' download addresses were being moved from the owner's GitHub to the owner's Cloudflare (https://downloads.3dit.meme and https://3dit.meme/download). That move is built (commits 528cbea to aeaff11, 2026-12-08). A person sees one difference: the Report card has lost its line "Or write it on the project's GitHub page."
 
 Who this is for: first you, the owner. Then the assistant that builds https://3dit.meme from it. Every section stands on its own. Every line under "The website may say" is true today. Where a reader's report and the code disagreed, the code decided.
 
@@ -117,7 +117,7 @@ What has never been run for real: **no person has installed 3dit yet**; the firs
 | yt-dlp (the link downloader) | about 30 MB, on the first link download | every URL tile download | github.com/yt-dlp, checked against its published checksum (src/main/ingest/binary.ts) |
 | A language model | not downloaded by 3dit | the Director's planning and copy, Best clips' titles and reasons | the person installs LM Studio or Ollama themselves |
 
-**What the app sends and fetches by itself**: only two things. (1) The update check, once, about 15 seconds after start, switchable off in Settings [src/shared/update.ts:32]. At this commit it reads GitHub's release list; it is being moved to the owner's own file. (2) When the setup card first opens it asks this same computer whether LM Studio or Ollama is running (addresses 127.0.0.1; nothing leaves the computer). Everything else happens on a press: the downloads above, a link, a report's **Send** (to https://3dit.meme/api/report, src/shared/report.ts:20), and model servers the person sets up.
+**What the app sends and fetches by itself**: only two things. (1) The update check, once, about 15 seconds after start, switchable off in Settings (src/shared/update.ts, UPDATE_LAUNCH_DELAY_MS). It reads one small file on the owner's own storage, https://downloads.3dit.meme/latest.json, and nothing on GitHub. (2) When the setup card first opens it asks this same computer whether LM Studio or Ollama is running (addresses 127.0.0.1; nothing leaves the computer). Everything else happens on a press: the downloads above, a link, a report's **Send** (to https://3dit.meme/api/report, src/shared/report.ts:20), and model servers the person sets up.
 
 **No paid signing**: the Mac build is signed "ad hoc" (no Apple Developer certificate) and not notarised by Apple; the Windows build is not signed. A person meets:
 - Mac: "Apple could not verify..." on first open. Fix: System Settings > Privacy & Security > Open Anyway (TESTERS.md). This may come back after each update.

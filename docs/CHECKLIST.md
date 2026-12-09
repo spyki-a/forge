@@ -6,16 +6,17 @@ tried some of that one on the Mac ("they worked") and none on Windows, and
 the session does not know which steps, so what still matters of it is
 folded in here.
 
-Nothing in this list has been tried on an installed app by anyone. No
-installer has been built from this work yet. The session has seen these
-screens only in its own test page and test windows, never in an installed
-app.
+Nothing in this list has been tried on an installed app by anyone. The
+session has seen these screens only in its own test page and test windows,
+never in an installed app. (Installers were built once on GitHub's machines
+on 2026-12-08, and the Mac one passed its signature check there, but nobody
+has installed one.)
 
 You run it once on the Mac and once on the Surface, on the **installed**
-app, from the two installers the session hands you:
+app, from the two installers on your own storage:
 `3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`,
-from a run on GitHub that the session starts by hand. Not with
-`npm run dev`. So the Surface needs no `npm ci` and no `git pull` for this.
+downloaded as a tester will download them. Not with `npm run dev`. So the
+Surface needs no `npm ci` and no `git pull` for this.
 
 Anything that differs from "You should see" goes back to the session in
 your own words, with the step's number ("12 was different"). A screenshot
@@ -23,18 +24,19 @@ helps.
 
 ## Before you start
 
-**The one yes.** The session asks you once for two things: to upload the
-new asset library to `spyki-a/forge-assets`, and to start a run on GitHub
-that builds the two installers. After the upload the session
-checks the download, points the app at the new library, runs the tests and
-pushes, then starts the run on that commit and sends you the link to its
-page when it is green.
+**Where everything comes from now (your decision of 2026-12-08).** The app
+no longer needs anything of yours on GitHub. The twelve asset packs, the
+installers and the small file the update check reads are all on your own
+Cloudflare storage, `downloads.3dit.meme`. Before it hands you the
+installers, the session checks that each of those addresses answers.
 
-**Getting the installers.** Open the run's page in your browser (Safari on
-the Mac, Edge on the Surface; you must be signed in to GitHub), download
-`forge-macos-15` on the Mac and `forge-windows-latest` on the Surface, and
-unzip it if the browser did not. It must come through a browser, so that
-your computer treats it as a download, as a tester's will.
+**Getting the installers.** From your download page,
+`https://3dit.meme/download`, once you have made it, or straight from the
+two addresses the session gives you
+(`https://downloads.3dit.meme/releases/0.1.0-beta.1/` and the file's name).
+Use a browser (Safari on the Mac, Edge on the Surface), so that your
+computer treats the file as a download, as a tester's will. No sign-in is
+needed anywhere.
 
 **The Mac is not a clean machine.** It is the development Mac. That weakens
 this much: something you installed for development (a font, a runtime)
@@ -91,9 +93,9 @@ folder path.
 | 18 | Open the Help menu. | Exactly **Keyboard Shortcuts**, **Set Up…**, **Show Logs**, **Report a Problem…**. No "Report an Issue". |
 | 19 | Make a folder `Wedding 2026` in Documents. File > Save As… into it, named `Bride 5.30pm (take 2)`. File > New Project…. Rename the folder `Wedding 2026` to `Wedding old`. Then File > Open Recent > `Bride 5.30pm (take 2).forge`. | The project does not open: "A file this needs is no longer where it was. If it was moved, renamed or on a drive that was unplugged, put it back and try again." |
 | 20 | Help > Show Logs. Open `main.log` and read its newest lines. Search it for your account name, `Bride`, `Wedding` and `take 2`. | Finder or Explorer opens with `main.log` selected, in the `3dit` data folder's `logs`. A newest line with "error ipc project:open failed:" and `[file].forge` in it. None of the four words anywhere; if a folder of yours appears at all, it starts with `~` or reads `[folder]`. The newest line with "started" in it has, after the time, "info app 3dit 0.1.0-beta.1 started (packaged);". |
-| 21 | Help > **Report a Problem…**. Switch **Include the last lines of the log** off and on. Press "Or write it on the project's GitHub page." | The card **Report a problem**: What happened?, the email box, **Version** 0.1.0-beta.1, **System** (Mac: "macOS", its version, "Apple silicon"; Windows: like "Windows 11, x64"), and the log's lines with `~` and `[file]`, as they would be sent. "This is what will be sent. Nothing is sent until you press Send." The lines go and come back with the switch. Under them "Or write it on the project's GitHub page. That page is public."; pressing the first sentence opens `github.com/spyki-a/forge/issues` in your browser, and the editor stays. |
-| 22 | Type a line such as `check list, Mac` (or `Surface`) and `me@` as the email, press **Send**. Then a real email, press **Copy**, and paste into a note. Then press **Send**. | First: "That email address does not look right. Check it, or leave the box empty." Copy shows "Copied.", and the pasted text has your line, the version, the system and the log lines, and no email. Send: "Sent. Thank you.", and the GitHub line is gone. Tell the session the time: it will confirm the report arrived. |
-| 23 | Settings > **Updates**. Press **Check now**. Then turn Wi-Fi off, press **Check now** again, and turn Wi-Fi back on. | "Version 0.1.0-beta.1", the switch "Tell me when a new version is out" on, and "You have the newest version." (no release exists yet). With Wi-Fi off, one plain sentence, one of "The internet could not be reached. Check the connection, then try again.", "It took too long to answer. Try again." or "Could not check for a new version. Try again later.". Copy which for the session. |
+| 21 | Help > **Report a Problem…**. Switch **Include the last lines of the log** off and on. | The card **Report a problem**: What happened?, the email box, **Version** 0.1.0-beta.1, **System** (Mac: "macOS", its version, "Apple silicon"; Windows: like "Windows 11, x64"), and the log's lines with `~` and `[file]`, as they would be sent. "This is what will be sent. Nothing is sent until you press Send." The lines go and come back with the switch. There is no line about GitHub and no link anywhere on the card. |
+| 22 | Type a line such as `check list, Mac` (or `Surface`) and `me@` as the email, press **Send**. Then a real email, press **Copy**, and paste into a note. Then press **Send**. | First: "That email address does not look right. Check it, or leave the box empty." Copy shows "Copied.", and the pasted text has your line, the version, the system and the log lines, and no email. Send: "Sent. Thank you." Tell the session the time: it will confirm the report arrived. |
+| 23 | Settings > **Updates**. Press **Check now**. Then turn Wi-Fi off, press **Check now** again, and turn Wi-Fi back on. | "Version 0.1.0-beta.1", the switch "Tell me when a new version is out" on, and "You have the newest version." (the file on your storage names 0.1.0-beta.1; if you see "Could not check for a new version. Try again later." with Wi-Fi on, that file is missing: tell the session). With Wi-Fi off, one plain sentence, one of "The internet could not be reached. Check the connection, then try again.", "It took too long to answer. Try again." or "Could not check for a new version. Try again later.". Copy which for the session. |
 | 24 | With clips on the timeline, Help > Set Up…. Press Space, S and the arrow keys. Then Help > Report a Problem… and type in it. Press Escape once, then once more. | With the setup card open, nothing plays, splits or moves. The Report card is on top and takes your typing. The first Escape closes only the Report card; the second closes the setup card. |
 
 ## Part 3: after the downloads
@@ -103,7 +105,7 @@ folder path.
 | 25 | Settings > **AI helper (Python)** > **Install the AI helper**. | "Its bar and its X are in EXPORT." The bar runs in EXPORT. The row ends on **Running**. |
 | 26 | Under the speech model choose **Small · 464 MB · fastest** and press **Get the speech model · 464 MB**. Then **Transcribe** a clip with speech. | The model says **used by Transcribe**. Transcribe gives the words that were spoken. |
 | 27 | Help > Set Up… > **Get the subject finder · 109 MB**. Press **Later** while it runs, then open Help > Set Up… again. | "Getting the subject finder… N%" with an X. After Later the download keeps going; the row ends on "On this computer." |
-| 28 | The **Library** tile, then the package button at the top. Look at **Asset library** and press **Get**. | **Get · 52 MB**. If it says 57 MB, the installer was built before the new library: tell the session. The fonts, transitions and titles appear. |
+| 28 | The **Library** tile, then the package button at the top. Look at **Asset library** and press **Get**. | **Get · 52 MB**. If it says 57 MB, the installer was built before the new library: tell the session. It downloads from `downloads.3dit.meme`, and the fonts, transitions and titles appear. If it says "could not be fetched" or that there was no answer, copy the sentence for the session. |
 | 29 | On the transcribed clip, OUTPUT › captions: **Pop**, one look, export. Then **Bold centre**, export. Then **Clean**, export. Play all three. | Pop in Anton (tall narrow capitals) and Bold centre in Bebas Neue, as in the preview, not a plain fallback face. Clean in Montserrat, at the preview's size and place, and the caption note ends "Burned in, these captions would come out in another font.". |
 | 30 | The **URL** tile: paste a link to a short video and fetch it. | The first time, "downloading yt-dlp (~30MB, first time only)". Then the video imports and plays. |
 | 31 | LM Studio: the guide's steps 1 to 6 (`docs/TESTERS.md`, "Connecting a model"): load google/gemma-4-e2b, start the server, in 3dit Settings > **Model servers** on **Auto**, pick the model under **choose a model…**, **Check again**. On the Surface, install LM Studio first if it is not there. | The **Server** box already reads `http://127.0.0.1:1234/v1`. The Director's line names **Local server (LM Studio, llama.cpp)** and google/gemma-4-e2b. |
@@ -132,17 +134,23 @@ An update over an installed copy (the bar "3dit <version> is out." with
 
 ## What the session needs from you
 
-1. **The one yes** (see "Before you start").
+1. **Your download page**, `https://3dit.meme/download` (you are designing
+   it in another chat). It must be at exactly that address, because the
+   app's **Download** button opens it, and it links the two installers.
 2. **After a clean pass and its fixes**: your word for the tag
-   `v0.1.0-beta.1`. CI then makes a **draft** pre-release. A draft is
-   hidden from the releases page and from the update notice, but its
-   installers can be downloaded from the run's page by any signed-in GitHub
-   user for 14 days. Then your own press on **Publish**: the session cannot
-   press it.
+   `v0.1.0-beta.1`. CI then builds the final installers and keeps a
+   **draft** on GitHub, which is now only an archive: nobody is told
+   anything by it. The session then puts the two installers on your storage
+   with `scripts/publish-downloads.mjs` from your Terminal, and the update
+   file last. That is the moment the version is out.
 3. **Choices that block nothing**, one line each:
    - whether the old asset library, `assets-v1`, comes down from
      `spyki-a/forge-assets` (it is public and holds the fonts the new one
-     leaves out);
+     leaves out). The app no longer names that repository at all, so it can
+     go private or come down once no older build of yours is in use;
+   - when the two repositories go private: from that day the pushes' runs
+     cost minutes (the Mac one most), and the session can no longer read
+     their results without you;
    - GitHub > the repository's Settings > Actions > General > Workflow
      permissions set to "Read repository contents";
    - your sticker pick ("some 2, 3 hundred", your words of 2026-12-01);
