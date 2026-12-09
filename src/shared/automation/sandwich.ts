@@ -38,6 +38,15 @@ export function subjectClipFor(project: Project, textClip: Clip): Clip | null {
   return candidates[0] ?? null
 }
 
+/**
+ * "Put behind the subject" on a photo with no depth yet: where depth is made
+ * today (the owner, 2026-12-09; docs/PRODUCT.md 6.5). Ticking Depth parallax
+ * alone bakes nothing: Beat sync bakes each photo it builds with the box
+ * ticked (store.ts buildReel), and One photo always bakes the photo it builds
+ * from (buildOnePhotoReel), both onto the photo's file, so every clip of it.
+ */
+export const BAKE_DEPTH_FIRST = 'Bake depth for that photo first: build a Beat sync reel with Depth parallax ticked, or build One photo from it.'
+
 export interface SandwichResult {
   project: Project
   /** Null when nothing could be done, with `reason` saying why. */
@@ -58,7 +67,7 @@ export function sandwich(project: Project, textClip: Clip): SandwichResult {
 
   const bake = project.parallax?.[photo.assetId]
   if (!bake || bake.layers.length < 2) {
-    return { project, frontClipId: null, reason: 'Bake depth for that photo first — tick Depth parallax' }
+    return { project, frontClipId: null, reason: BAKE_DEPTH_FIRST }
   }
   if (!bake.subject) {
     return {

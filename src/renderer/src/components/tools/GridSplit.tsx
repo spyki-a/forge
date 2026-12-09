@@ -23,7 +23,8 @@ import { useMusicClip } from './shared'
 import { SourceLine } from './SourceLine'
 
 /**
- * The Grid split tile: one photo cut into pieces that land one per beat
+ * The Grid split tile: one photo cut into pieces that land on the beat, as often
+ * as Cadence says (twice a beat at first, store.ts gridBeatsPerCell)
  * (docs/WINDOW.md §3.12, §6 Step 10). The Grid split section of the
  * Automation panel, moved as it was.
  *
@@ -80,8 +81,8 @@ export function GridSplit(): ReactNode {
       <SourceLine tool="grid-split" choose={{ chosen, onChoose: setChosen }} />
 
       <p className="text-[10.5px] leading-snug text-ink-600">
-        One photo cut into pieces that arrive one per beat, until the picture is
-        whole. This is the one place cutting on every beat is right — the frame
+        One photo cut into pieces that arrive on the beat, as often as Cadence
+        says, until the picture is whole. This is the one place cutting on every beat is right — the frame
         is not changing, it is filling in.
       </p>
 

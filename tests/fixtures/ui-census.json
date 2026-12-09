@@ -563,6 +563,16 @@
     "newHome": "Shelf tile Beat sync (mirrored in Depth/Parallax)"
   },
   {
+    "label": "Cuts each photo into depth planes so near things move faster than far ones. Takes about 11 to 14 seconds per photo the first time, then it is cached; the first photo on this computer also downloads the depth model and, unless you have it already, the subject finder. Photos too flat to separate keep the ordinary move.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 128,
+    "newHome": "Shelf tile Beat sync, under Depth parallax",
+    "note": "Beta, the nine, item 9 (c), 2026-12-09: the box's line, rowed when it was made true; it said \"Takes a few seconds per photo the first time\". The figure is docs/PARALLAX.md §5's measured 11 to 14 s with the subject cut-out; the first bake downloads the depth model and the subject finder (capabilities/depth.py)."
+  },
+  {
     "label": "Direct",
     "match": "text",
     "home": "director",
@@ -656,6 +666,16 @@
     "line": 64,
     "newHome": "Shelf tile Grid split",
     "note": "Step 10: each tool opens on its own header now, under the Shelf’s “← Tools · <tile>” — the successor of the Automation panel’s “Automation” header (Automation.tsx:170 at 422801b), which went with the panel when it split into one per tool."
+  },
+  {
+    "label": "One photo cut into pieces that arrive on the beat, as often as Cadence says, until the picture is whole. This is the one place cutting on every beat is right — the frame is not changing, it is filling in.",
+    "match": "text",
+    "home": "gridsplit",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/GridSplit.tsx",
+    "line": 84,
+    "newHome": "Shelf tile Grid split, under the source line",
+    "note": "Beta, the nine, item 9 (e), 2026-12-09: rowed when made true; it said \"arrive one per beat\" while the Cadence starts at twice a beat (store.ts gridBeatsPerCell 0.5; automation/grid.ts CADENCE_LABEL)."
   },
   {
     "label": "Gutter",
@@ -8949,14 +8969,14 @@
     "note": "Says the box is a mirror of Beat sync’s Depth parallax (the same `reelParallax`)."
   },
   {
-    "label": "Where a photo’s depth comes from: Beat sync bakes each photo the first time it builds with Depth parallax on, and One photo always bakes its photo. A few seconds a photo; the bake is kept with the project.",
+    "label": "Where a photo’s depth comes from: Beat sync bakes each photo the first time it builds with Depth parallax on, and One photo always bakes its photo. About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept with the project.",
     "match": "text",
     "home": "depthparallax",
     "needs": "none",
     "file": "src/renderer/src/components/tools/DepthParallax.tsx",
     "line": 71,
     "newHome": "Shelf tile Depth / Parallax",
-    "note": "The pointer to where depth is baked: the reel (store.ts buildReel, with reelParallax) and One photo (buildOnePhotoReel, always). Baking a chosen photo from this panel is phase 2 (Decision 5)."
+    "note": "The pointer to where depth is baked: the reel (store.ts buildReel, with reelParallax) and One photo (buildOnePhotoReel, always). Baking a chosen photo from this panel is phase 2 (Decision 5). Beta, the nine, item 9 (b), 2026-12-09: \"A few seconds a photo\" made true: about 11 to 14 seconds with the subject cut-out (docs/PARALLAX.md §5, \"Subject matting and anchored shake\"), and the first bake downloads the depth model and the subject finder (sidecar capabilities/depth.py _session, _matte_session)."
   },
   {
     "label": "For one clip: select a photo on the timeline, and in the Trimmer below choose Camera → Depth — offered once that photo has been baked into planes.",
@@ -12999,14 +13019,14 @@
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
   },
   {
-    "label": "Graphics, titles and effects are built in: nothing to download.",
+    "label": "Graphics and effects are built in: nothing to download.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 76,
+    "line": 80,
     "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
-    "note": "The owner listed graphics: said once, with no row and no press."
+    "note": "The owner listed graphics: said once, with no row and no press. Beta, the nine, item 9 (a), 2026-12-09: \"titles\" taken out, as the 50 title templates come with the asset library (docs/PRODUCT.md 4.4, 4.24)."
   },
   {
     "label": "Downloads keep going after you close this.",

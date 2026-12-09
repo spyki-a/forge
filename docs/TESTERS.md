@@ -87,8 +87,8 @@ this list back.**
 
 It lists, in order: **AI helper (Python)**, **Speech model**, **Asset
 library**, **Model servers** and **Subject finder**; the ones that download
-show their size on their button. **Graphics, titles and effects are built
-in: nothing to download.**
+show their size on their button. **Graphics and effects are built in:
+nothing to download.**
 
 Press **Later** to do it from **Settings** (the gear at the top right)
 whenever you like. **Downloads keep going after you close this.**

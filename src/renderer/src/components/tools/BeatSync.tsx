@@ -126,8 +126,10 @@ export function BeatSync(): ReactNode {
           </span>
           <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
             Cuts each photo into depth planes so near things move faster than far
-            ones. Takes a few seconds per photo the first time, then it is cached.
-            Photos too flat to separate keep the ordinary move.
+            ones. Takes about 11 to 14 seconds per photo the first time, then it is
+            cached; the first photo on this computer also downloads the depth model
+            and, unless you have it already, the subject finder. Photos too flat to
+            separate keep the ordinary move.
           </span>
         </span>
       </label>

@@ -72,8 +72,12 @@ export const SETUP_SUBJECT_UNLOCKS = 'Used by depth moves on photos. Getting it 
 export const SETUP_SUBJECT_PRESENT = 'On this computer.'
 /** The subject finder's status ask failed (the helper did not answer): no size, so no press. Reopening asks again. */
 export const SETUP_SUBJECT_NOT_CHECKED = 'Could not check for it just now. Close this list and open it again to try again.'
-/** Graphics need no row: said once, at the foot of the list. */
-export const SETUP_BUILT_IN = 'Graphics, titles and effects are built in: nothing to download.'
+/**
+ * Graphics need no row: said once, at the foot of the list. Not titles: the 50
+ * title templates come with the asset library (its row above lists them;
+ * docs/PRODUCT.md 4.4, 4.24; the owner, 2026-12-09).
+ */
+export const SETUP_BUILT_IN = 'Graphics and effects are built in: nothing to download.'
 /** Over the foot's press: closing stops nothing. */
 export const SETUP_KEEPS_GOING = 'Downloads keep going after you close this.'
 /** The foot's press: closes the card, for good (it is reopened from Help or Settings). */
