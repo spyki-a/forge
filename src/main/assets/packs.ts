@@ -282,8 +282,12 @@ async function download(
     const chunks: Uint8Array[] = []
     let received = 0
 
+    /*
+     * No body to stream is no pack. Not read some other way: `arrayBuffer()`
+     * would take an answer of any length into memory, past the cap below.
+     */
     const reader = response.body?.getReader()
-    if (!reader) return Buffer.from(await response.arrayBuffer())
+    if (!reader) throw new Error(`${pack.name} could not be fetched (${response.status})`)
 
     for (;;) {
       const { done, value } = await reader.read()

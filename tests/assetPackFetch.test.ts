@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -98,13 +98,21 @@ describe('a pack’s download', () => {
     expect(handedOut).toBeLessThanOrEqual(PACK.bytes + 3 * CHUNK)
   })
 
-  it('a file of exactly the published size is read whole', async () => {
+  it('a file of the published size reaches the unpacking', async () => {
     const { createHash } = await import('node:crypto')
     const body = new Uint8Array(PACK.bytes).fill(7)
     const sha256 = createHash('sha256').update(body).digest('hex')
     standIn(() => new Response(body, { status: 200 }))
     // Past the checksum (so all of it was read), to the unpacking, which a run of 7s is not.
     await expect(packs.installPack({ ...PACK, sha256 })).rejects.not.toThrow(/checksum/)
+  })
+
+  it('an answer with no body to stream is refused, never read whole some other way', async () => {
+    // Node's fetch gives a 200 a body; this is the shape it would take if not.
+    const arrayBuffer = vi.fn(async () => new ArrayBuffer(10 * PACK.bytes))
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, headers: new Headers(), body: null, arrayBuffer }))
+    await expect(packs.installPack(PACK)).rejects.toThrow('Asset library could not be fetched (200)')
+    expect(arrayBuffer).not.toHaveBeenCalled()
   })
 
   it('a refusal by status names the status, as before', async () => {
@@ -130,5 +138,28 @@ describe('the pack list’s refresh', () => {
     const { calls } = standIn(() => new Response(null, { status: 500 }))
     await packs.listPacks()
     expect(calls).toEqual([])
+  })
+})
+
+describe('a pack installed from its old address', () => {
+  afterEach(async () => {
+    await rm(packs.packRoot(), { recursive: true, force: true })
+  })
+
+  it('still reads as installed once its url moves: the receipt is keyed by id and holds no url', async () => {
+    // The receipt installPack writes, as a build before 2026-12-08 wrote it
+    // for a pack fetched from GitHub: id, version, time, count; no address.
+    const dir = join(packs.packRoot(), '.packs')
+    await mkdir(dir, { recursive: true })
+    for (const pack of BUILT_IN_MANIFEST.packs) {
+      const receipt = { id: pack.id, version: pack.version, installedAt: '2026-12-01T00:00:00.000Z', files: 1 }
+      await writeFile(join(dir, `${pack.id}.json`), JSON.stringify(receipt))
+    }
+    const listed = await packs.listPacks()
+    expect(listed.length).toBe(BUILT_IN_MANIFEST.packs.length)
+    for (const p of listed) {
+      expect(p.url.startsWith('https://downloads.3dit.meme/packs/')).toBe(true)
+      expect(p.state).toEqual({ kind: 'installed', version: p.version })
+    }
   })
 })
