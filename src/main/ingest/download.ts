@@ -17,6 +17,7 @@ import { createIngestProgress, formatSpeed } from '@shared/ingest/progress'
 import { sectionPlan } from '@shared/ingest/section'
 import type { IngestOutcome } from '@shared/ingest/collect'
 import { ALL_EXTENSIONS } from '@shared/media'
+import { YtDlpExitError } from './exitError'
 
 /**
  * Running one download.
@@ -359,7 +360,7 @@ export function downloadMedia(
           return
         }
 
-        discard(new Error(humanError(stderrLines, code)))
+        discard(new YtDlpExitError(humanError(stderrLines, code), stderrLines))
       })
     })
   }

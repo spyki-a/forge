@@ -14,7 +14,7 @@ import {
 } from '@shared/ingest/listen'
 import type { Transcript } from '@shared/transcript'
 import { downloadMedia } from './download'
-import { urlCacheDir, type FindTool, type LinkRuns } from './meta'
+import { urlCacheDir, withTool, type LinkRuns, type ToolSource } from './meta'
 
 /**
  * "Transcribe with Whisper" for a link (the clip maker's lane 2, piece 3;
@@ -47,8 +47,8 @@ import { urlCacheDir, type FindTool, type LinkRuns } from './meta'
  */
 
 export interface ListenDeps {
-  /** yt-dlp: `ensureYtDlp` in the app, the fake in a test. */
-  findTool: FindTool
+  /** yt-dlp: the link tool that keeps it fresh in the app (fresh.ts), the fake in a test. */
+  findTool: ToolSource
   /** Rejects with the reason when the press could not be transcribed: run before anything is downloaded. */
   ready: (signal: AbortSignal) => Promise<void>
   /** The AI helper's transcription of one file. */
@@ -132,26 +132,31 @@ export function listenHandler(runs: LinkRuns, deps: ListenDeps): ListenHandler {
       stopped()
       // 2. The sound.
       tell('sound', null)
-      const tool = await deps.findTool(signal)
-      stopped()
-      const dir = dirFor(linkKey)
-      await mkdir(dir, { recursive: true })
-      await sweepListen(dir)
-      const staging = await mkdtemp(join(dir, LISTEN_STAGING_PREFIX))
+      let staging: string | null = null
       try {
-        stopped()
-        const download = downloadMedia(listenSoundRequest(link), tool, (progress) => tell('sound', progress), { destDir: staging })
-        const onAbort = (): void => download.cancel()
-        signal.addEventListener('abort', onAbort, { once: true })
-        let sound: string
-        try {
-          sound = (await download.promise).path
-        } catch (err) {
+        // The download is the yt-dlp run: with the app's link tool (fresh.ts) it may run once more with a newer copy,
+        // into the same staging folder, which the failed run left empty (download.ts removes its partials).
+        const sound = await withTool(deps.findTool, signal, async (tool) => {
           stopped()
-          throw err
-        } finally {
-          signal.removeEventListener('abort', onAbort)
-        }
+          if (staging === null) {
+            const dir = dirFor(linkKey)
+            await mkdir(dir, { recursive: true })
+            await sweepListen(dir)
+            staging = await mkdtemp(join(dir, LISTEN_STAGING_PREFIX))
+          }
+          stopped()
+          const download = downloadMedia(listenSoundRequest(link), tool, (progress) => tell('sound', progress), { destDir: staging })
+          const onAbort = (): void => download.cancel()
+          signal.addEventListener('abort', onAbort, { once: true })
+          try {
+            return (await download.promise).path
+          } catch (err) {
+            stopped()
+            throw err
+          } finally {
+            signal.removeEventListener('abort', onAbort)
+          }
+        })
         stopped()
         // 3. The words.
         tell('words', null)
@@ -169,7 +174,7 @@ export function listenHandler(runs: LinkRuns, deps: ListenDeps): ListenHandler {
         // Retried: on Windows the helper may still hold the file open for a
         // moment after a Stop during the words (EBUSY/EPERM until it lets go);
         // whatever still stays is swept at the next start (sweepAllListen).
-        await rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => undefined)
+        if (staging !== null) await rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => undefined)
       }
     })
     const release = (): void => {

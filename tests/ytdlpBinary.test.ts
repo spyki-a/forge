@@ -480,3 +480,39 @@ describe('a job that is not refreshing, as the app’s downloads call it', () =>
     expect(gh.calls).toEqual({ sums: 2, binary: 1 })
   }, 10_000)
 })
+
+describe('a refresh over a copy that works (docs/PRODUCT.md §7, item 1: src/main/ingest/fresh.ts)', () => {
+  it('a refresh that fails leaves the working copy byte for byte, its manifest untouched, and it is still the tool', async () => {
+    fakeGitHub({})
+    const first: string[] = []
+    await ensureYtDlp((m) => first.push(m), { refresh: true, retry: QUICK })
+    // The first fetch, onto nothing: "first time only" is true then.
+    expect(first).toContain('downloading yt-dlp (~30MB, first time only)')
+    const before = await readFile(managed)
+    const manifest = join(dir, 'userData', 'tools', 'yt-dlp.json')
+    const manifestBefore = await readFile(manifest, 'utf8')
+
+    // The next release's checksum does not match what arrives: the refresh fails, closed.
+    vi.unstubAllGlobals()
+    const gh = fakeGitHub({}, sha256(Buffer.from('a different binary')))
+    const heard: string[] = []
+    const err = await failure(ensureYtDlp((m) => heard.push(m), { refresh: true, retry: QUICK }))
+    expect(err.message).toContain('the download did not match its published checksum')
+    expect(gh.calls).toEqual({ sums: 1, binary: 1 })
+    // Over a copy already there the line does not say "first time only", which would not be true.
+    expect(heard).toContain('downloading the newest yt-dlp (~30MB)')
+    expect(heard.some((m) => m.includes('first time only'))).toBe(false)
+
+    expect((await readFile(managed)).equals(before)).toBe(true)
+    expect(await readFile(manifest, 'utf8')).toBe(manifestBefore)
+    // No temporary file left beside it.
+    const { readdir } = await import('node:fs/promises')
+    expect((await readdir(join(dir, 'userData', 'tools'))).filter((n) => n.endsWith('.download'))).toEqual([])
+    // And the copy is what a job finds next, without fetching.
+    process.env.PATH = dir
+    const tool = await ensureYtDlp()
+    expect(tool.source).toBe('managed')
+    expect(tool.version).toBe(standInVersion)
+    expect(gh.calls).toEqual({ sums: 1, binary: 1 })
+  }, 20_000)
+})

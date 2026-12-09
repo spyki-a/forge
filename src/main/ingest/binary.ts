@@ -14,6 +14,7 @@ import {
   releaseAsset,
   releaseUrl
 } from '@shared/ingest/release'
+import { YTDLP_DOWNLOADING_NEWEST } from '@shared/ingest/fresh'
 
 /**
  * Finding, or fetching, yt-dlp.
@@ -204,7 +205,8 @@ async function fetchYtDlp(
     const expected = sums.get(asset)
     if (!expected) throw new Error(`the release does not publish a checksum for ${asset}`)
 
-    onMessage?.('downloading yt-dlp (~30MB, first time only)')
+    // "first time only" is true of the first fetch; over a copy already there (a refresh) it would not be.
+    onMessage?.((await runnable(managedPath())) ? YTDLP_DOWNLOADING_NEWEST : 'downloading yt-dlp (~30MB, first time only)')
     const bytes = await withRetry(
       'downloading yt-dlp',
       (answerMs) => tryOnce(releaseUrl(asset), answerMs, f),

@@ -16,6 +16,8 @@
  *   FAKE_DELAY_MS   pause between them (default 20) — raise it to test cancel
  *   FAKE_EXT        extension of the finished file (default mp4)
  *   FAKE_FAIL       exit 1 with an ERROR line instead of finishing
+ *   FAKE_ERROR      with FAKE_FAIL, the ERROR line a metadata read or a download
+ *                   writes instead of "Video unavailable" (a network away, say)
  *   FAKE_NO_PRINT   finish without printing the path, to test the fallback
  *   FAKE_TITLE      the title to print (default has every Windows-illegal char)
  *
@@ -157,7 +159,7 @@ if (argv.includes('--simulate')) {
     ...JSON.parse(process.env.FAKE_META ?? '{}')
   }
   if (process.env.FAKE_FAIL) {
-    process.stderr.write('ERROR: [youtube] fake: Video unavailable. This video is private\n')
+    process.stderr.write(`${process.env.FAKE_ERROR ?? 'ERROR: [youtube] fake: Video unavailable. This video is private'}\n`)
     process.exit(1)
   }
   await sleep(Number(process.env.FAKE_HOLD_MS ?? 0))
@@ -366,7 +368,7 @@ for (let i = 1; i <= steps; i++) {
 
 if (process.env.FAKE_FAIL) {
   process.stderr.write('[youtube] fake: Downloading webpage\n')
-  process.stderr.write('ERROR: [youtube] fake: Video unavailable. This video is private\n')
+  process.stderr.write(`${process.env.FAKE_ERROR ?? 'ERROR: [youtube] fake: Video unavailable. This video is private'}\n`)
   process.exit(1)
 }
 

@@ -21,6 +21,8 @@ import {
 import { linkCacheKey, parseLink, type ParsedLink } from '@shared/ingest/url'
 import { json3Kind, transcriptFromTracks, type CaptionFetch, type CaptionTrack } from '@shared/ingest/captions'
 import type { IngestTool } from './download'
+import { YtDlpExitError } from './exitError'
+import type { LinkTool } from './fresh'
 
 /**
  * A link's metadata and its caption tracks, without the media (docs/CLIPS.md
@@ -139,7 +141,7 @@ function captionFetchFailure(stderr: readonly string[], keys: readonly string[])
 /** The metadata subset (args.ts `buildMetaArgs`), nothing downloaded. */
 export async function runMeta(url: string, tool: IngestTool, options: { signal?: AbortSignal } = {}): Promise<LinkMeta> {
   const run = await runTool(tool, buildMetaArgs(url), options.signal)
-  if (run.code !== 0) throw new Error(humanError(run.stderr, run.code))
+  if (run.code !== 0) throw new YtDlpExitError(humanError(run.stderr, run.code), run.stderr)
   const value = lastMark(run, 'meta')
   if (value === null) throw new Error('yt-dlp did not print the video’s details')
   return { ...parseMeta(value), hasCaptions: parseTrackFlags(lastMark(run, 'tracks')) }
@@ -224,7 +226,7 @@ export async function runCaptions(
   } catch (err) {
     return discard(err)
   }
-  if (run.code !== 0) return discard(new Error(humanError(run.stderr, run.code)))
+  if (run.code !== 0) return discard(new YtDlpExitError(humanError(run.stderr, run.code), run.stderr))
 
   const printed = lastMark(run, 'subs')
   if (printed === null) return discard(new Error('yt-dlp did not say which captions it wrote'))
@@ -393,6 +395,24 @@ export class LinkRuns {
 /** How a handler finds yt-dlp: `ensureYtDlp` in the app, the fake in a test. */
 export type FindTool = (signal: AbortSignal) => Promise<IngestTool>
 
+/**
+ * Where a handler's yt-dlp comes from: a plain find (a test's fake), or, in
+ * the app, the link tool that keeps it fresh (fresh.ts) and may run the work
+ * a second time with a newer copy.
+ */
+export type ToolSource = FindTool | LinkTool
+
+/** Run `work` with the tool `source` gives, under `signal`. */
+export async function withTool<T>(
+  source: ToolSource,
+  signal: AbortSignal,
+  work: (tool: IngestTool) => Promise<T>,
+  onMessage?: (message: string) => void
+): Promise<T> {
+  if (typeof source === 'function') return work(await source(signal))
+  return source.use(work, { signal, onMessage })
+}
+
 /*
  * How long yt-dlp may take before the ask gives up. Measured (EFFECTS.md §40):
  * a metadata read 1.5–1.8 s (6.9 s cold), a caption fetch 1.3–3.5 s. Without
@@ -433,34 +453,35 @@ async function bounded<T>(
  */
 export function metaHandler(
   runs: LinkRuns,
-  findTool: FindTool,
+  findTool: ToolSource,
   options: { timeoutMs?: number } = {}
 ): (payload: unknown) => Promise<LinkMeta> {
   const ms = options.timeoutMs ?? META_TIMEOUT_MS
   return (payload) => {
     const { link } = metaRequest(payload)
-    return runs.run(`meta:${linkCacheKey(link)}`, async (signal) => {
-      const tool = await findTool(signal)
-      return bounded(signal, ms, 'reading the link', (both) => runMeta(link.url, tool, { signal: both }))
-    })
+    return runs.run(`meta:${linkCacheKey(link)}`, (signal) =>
+      // Each run of yt-dlp under its own bound: a second run with a newer copy (fresh.ts) gets its own.
+      withTool(findTool, signal, (tool) => bounded(signal, ms, 'reading the link', (both) => runMeta(link.url, tool, { signal: both })))
+    )
   }
 }
 
 /** The body of `ingest:captions`; the files land in `userData/url/<linkKey>/`. */
 export function captionsHandler(
   runs: LinkRuns,
-  findTool: FindTool,
+  findTool: ToolSource,
   options: { timeoutMs?: number } = {}
 ): (payload: unknown) => Promise<CaptionFetch> {
   const ms = options.timeoutMs ?? CAPTIONS_TIMEOUT_MS
   return (payload) => {
     const { link, keys } = captionsRequest(payload)
     const linkKey = linkCacheKey(link)
-    return runs.run(`captions:${linkKey}`, async (signal) => {
-      const tool = await findTool(signal)
-      return bounded(signal, ms, 'fetching the captions', (both) =>
-        runCaptions(link.url, keys, tool, { signal: both, dir: urlCacheDir(linkKey) })
+    return runs.run(`captions:${linkKey}`, (signal) =>
+      withTool(findTool, signal, (tool) =>
+        bounded(signal, ms, 'fetching the captions', (both) =>
+          runCaptions(link.url, keys, tool, { signal: both, dir: urlCacheDir(linkKey) })
+        )
       )
-    })
+    )
   }
 }

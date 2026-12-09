@@ -98,7 +98,8 @@ import { extractMomentFrames } from './render/momentFrames'
 import type { FootageRequest } from '@shared/render/moment'
 import { tagMasks } from './transitions/maskTags'
 import { downloadMedia, downloadsDir, type IngestHandle } from './ingest/download'
-import { ensureYtDlp, ytDlpStatus } from './ingest/binary'
+import { ensureYtDlp, ytDlpManifest, ytDlpStatus } from './ingest/binary'
+import { choiceOf, createLinkTool } from './ingest/fresh'
 import { LinkRuns, captionTrackHandler, captionsHandler, metaHandler } from './ingest/meta'
 import { CancelledError } from './ffmpeg/run'
 import { needsStems, outputStem } from '@shared/ingest/args'
@@ -129,6 +130,20 @@ interface ExportRequest {
  * key and kind (LinkRuns), each with its own AbortController.
  */
 const linkRuns = new LinkRuns()
+
+/**
+ * yt-dlp for every link action — a download, a link's details and captions,
+ * "Transcribe with Whisper" — kept fresh by those actions alone (ingest/fresh.ts):
+ * a copy over two weeks old is fetched again first, once a run, and a failure in
+ * yt-dlp itself fetches a newer one and tries once more. Made once, so "once a
+ * run" and "fetched during this run" are this run's.
+ */
+const linkTool = createLinkTool({
+  find: async (onMessage, signal) => choiceOf(await ensureYtDlp(onMessage, { signal })),
+  refresh: async (onMessage, signal) => choiceOf(await ensureYtDlp(onMessage, { refresh: true, signal })),
+  manifest: ytDlpManifest,
+  now: Date.now
+})
 
 /**
  * The app-wide speech model choice (shared/asr/speechModel.ts
@@ -304,50 +319,57 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       // The signal matters: without it, cancelling during the first-run fetch
       // only set a flag, and the job sat at "running" for up to five minutes
       // waiting on a transfer nobody wanted.
-      let tool
+      //
+      // The link tool (ingest/fresh.ts) may fetch a newer yt-dlp first (a copy
+      // over two weeks old), or after a failure in yt-dlp itself, and then run
+      // the download once more: everything from the stem's wait on is the work.
+      let downloaded
       try {
-        tool = await ensureYtDlp((message) => onProgress(0, message), { signal: fetching.signal })
+        downloaded = await linkTool.use(
+          async (tool) => {
+            if (cancelled) throw new CancelledError()
+
+            /*
+             * One download per stem at a time.
+             *
+             * The queue runs two jobs at once, and two jobs for the same video wrote
+             * to the same `.part`: yt-dlp resumes by default, so the second appended
+             * from wherever the first had reached, one rename won and the other
+             * failed — and cancelling either removed the shared partials. Waiting
+             * here means the second job finds a finished file and takes the cache
+             * path. It cannot be a straight "return the other job", because
+             * instrumental and vocal share the audio stem and need different
+             * post-processing.
+             */
+            const stem = outputStem(parseLink(entry.request.url)!, entry.request)
+            while (inFlightStems.has(stem)) {
+              onProgress(0, 'waiting for the same download to finish')
+              await inFlightStems.get(stem)!.catch(() => undefined)
+              if (cancelled) throw new CancelledError()
+            }
+
+            // With a split to follow, the download is the first 80% of the bar. The
+            // split is minutes with Demucs and instant with mid/side, and we do not
+            // know which until the sidecar answers, so the last 20% is the honest
+            // compromise: the bar never reaches the end before the file exists.
+            const scale = split ? 0.8 : 1
+            inner = downloadMedia(entry.request, tool, (p, s) => onProgress(p * scale, s))
+            const claim = inner.promise.then(
+              () => undefined,
+              () => undefined
+            )
+            inFlightStems.set(stem, claim)
+            try {
+              return await inner.promise
+            } finally {
+              if (inFlightStems.get(stem) === claim) inFlightStems.delete(stem)
+            }
+          },
+          { signal: fetching.signal, onMessage: (message) => onProgress(0, message) }
+        )
       } catch (err) {
         if (cancelled) throw new CancelledError()
         throw err
-      }
-      if (cancelled) throw new CancelledError()
-
-      /*
-       * One download per stem at a time.
-       *
-       * The queue runs two jobs at once, and two jobs for the same video wrote
-       * to the same `.part`: yt-dlp resumes by default, so the second appended
-       * from wherever the first had reached, one rename won and the other
-       * failed — and cancelling either removed the shared partials. Waiting
-       * here means the second job finds a finished file and takes the cache
-       * path. It cannot be a straight "return the other job", because
-       * instrumental and vocal share the audio stem and need different
-       * post-processing.
-       */
-      const stem = outputStem(parseLink(entry.request.url)!, entry.request)
-      while (inFlightStems.has(stem)) {
-        onProgress(0, 'waiting for the same download to finish')
-        await inFlightStems.get(stem)!.catch(() => undefined)
-        if (cancelled) throw new CancelledError()
-      }
-
-      // With a split to follow, the download is the first 80% of the bar. The
-      // split is minutes with Demucs and instant with mid/side, and we do not
-      // know which until the sidecar answers, so the last 20% is the honest
-      // compromise: the bar never reaches the end before the file exists.
-      const scale = split ? 0.8 : 1
-      inner = downloadMedia(entry.request, { command: tool.path }, (p, s) => onProgress(p * scale, s))
-      const claim = inner.promise.then(
-        () => undefined,
-        () => undefined
-      )
-      inFlightStems.set(stem, claim)
-      let downloaded
-      try {
-        downloaded = await inner.promise
-      } finally {
-        if (inFlightStems.get(stem) === claim) inFlightStems.delete(stem)
       }
       if (cancelled) throw new CancelledError()
 
@@ -1452,11 +1474,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * above), each with its own AbortController and a time bound; yt-dlp is
    * found or fetched first.
    */
-  const findYtDlp = async (signal: AbortSignal): Promise<{ command: string }> => ({
-    command: (await ensureYtDlp(undefined, { signal })).path
-  })
-  const linkMeta = metaHandler(linkRuns, findYtDlp)
-  const linkCaptions = captionsHandler(linkRuns, findYtDlp)
+  const linkMeta = metaHandler(linkRuns, linkTool)
+  const linkCaptions = captionsHandler(linkRuns, linkTool)
 
   ipcMain.handle('ingest:meta', (_e, payload: unknown) => linkMeta(payload))
   ipcMain.handle('ingest:captions', (_e, payload: unknown) => linkCaptions(payload))
@@ -1481,7 +1500,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * a quit aborts it with the others (`abortLinkRuns`).
    */
   const listen = listenHandler(linkRuns, {
-    findTool: findYtDlp,
+    findTool: linkTool,
     ready: async (signal) => {
       const helper = getSidecar()
       /** Why the helper cannot transcribe, in its own plain words, or null when it can. */
