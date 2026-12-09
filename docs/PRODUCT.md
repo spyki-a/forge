@@ -66,7 +66,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Colour cards | thin | black card covers the picture |
 | Grade | solid | real adjustment layer, render-tested |
 | Newspaper clipping | works, with limits | four looks, drawn pages |
-| Card ring | works, with limits | export of a ring unverified |
+| Card ring | works, with limits | exported once by the owner; no automated export test |
 | Timeline, preview, canvas | works, with limits | full editor; no proxies, markers |
 | Trimmer dock | works, with limits | rich; no trim before timeline |
 | Keys & curves tray | works, with limits | keys for few properties |
@@ -496,7 +496,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing.
 
-**Where it stands**: works, with limits. Geometry unit-tested; no test exports a ring to a file, and docs/CAROUSEL.md says the export is unverified on real hardware. You cannot choose which photos.
+**Where it stands**: works, with limits. Geometry unit-tested; no test exports a ring to a file, and docs/CAROUSEL.md says the export is unverified on real hardware. The owner has since exported one: on 2026-12-09 they reported "ive tried the carausal card and exported it and it worked well and it was long back too ive tried with my own photos and also draged into the clip on top and it was good" (which machine and which build, they did not say). On that report the website shows the 3D carousel card. You cannot choose which photos.
 
 **The website may say**: Spin your photos on a 3D ring of cards, and set how many, how big, how far round and how fast.
 

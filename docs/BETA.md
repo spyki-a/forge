@@ -1413,6 +1413,23 @@
 > **Next**: your recordings; your one run of `docs/CHECKLIST.md` on both
 > machines, now from `https://3dit.meme/download`; after a clean pass,
 > your word for the tag.
+>
+> **2026-12-09, later the same evening: three changes to the live site,
+> on your words.** (1) "ive tried the carausal card and exported it and
+> it worked well and it was long back too ive tried with my own photos":
+> the 3D carousel card and its lines are shown again (the gate above is
+> open; `docs/PRODUCT.md` 4.19 carries your report). (2) "in the price
+> page there is only download for mac no downlaod for win": the pricing
+> page now has both buttons, Mac on the left and Windows on the right.
+> (3) "yes i neeed the viditors numbers we need that for showing traction
+> in the future": the site's policy header now lets Cloudflare Web
+> Analytics load (`static.cloudflareinsights.com`), and the privacy page
+> says so in place of "no analytics" (what it reports, that it stores
+> nothing on the device; facts read from Cloudflare's documentation the
+> same day). Seen on `3dit.meme` in the Browser pane: the counting script
+> answers 200 and its report 204. On the beta being public before your
+> check-list run: "yesh that s fine ive didnot posted anywhere so no
+> issues". Still open: the recordings; the welcome email's "Coming soon".
 
 ## 0. What "beta" means
 
