@@ -23,7 +23,7 @@ Words used here:
 - **Strip flashes**: hidden for 0.1 (done 2026-12-09); rebuild it as "Flash accents" inside Beat sync as the first update (6.3).
 - **Beat sync and Cut to words**: Add music puts the song on the timeline (done 2026-12-09); word cuts work on English lyrics only (6.4).
 - **Depth / Parallax**: the wait lines corrected (done 2026-12-09); a "Bake this photo" button is the first depth update (6.5).
-- **Before the launch in all**: the nine code items are built (2026-12-09). The installers were built again from them and put on your storage the same day. Left: your download page, and your one run of the check list on the installed app, about 2 days (section 7).
+- **Before the launch in all**: the nine code items are built (2026-12-09). The installers were built again from them and put on your storage the same day. The website and its download page went live on 2026-12-09 (`https://3dit.meme`). Left: your one run of the check list on the installed app, about 2 days (section 7).
 
 ---
 

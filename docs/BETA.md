@@ -1382,6 +1382,37 @@
 > **Next**: your one run of `docs/CHECKLIST.md` on both machines, from the
 > two addresses until the page exists; a fix means a new manual build put
 > over the same addresses; after a clean pass, your word for the tag.
+>
+> **2026-12-09, evening: the website is live at `https://3dit.meme`, and
+> the download page exists.** Your words: the layout from your three
+> sketches the same day, then "perfect you can deploy it", and, asked
+> about the recordings first, "ill record it later give me some time in
+> the mean while can we deploy and do that rest of the work". The site is
+> built outside this repository, in `~/3dit-marketing/site` (`launch` is
+> the working draft, `note` the folder every deploy goes from; the old
+> coming-soon site is whole in `backups/note-before-launch-2026-12-09`).
+> Six pages: home, `/download`, `/pricing` (the beta free, v1 "Coming
+> soon" with no word about a price), `/privacy`, `/terms`, the not-found
+> page. First a preview at `https://launch.3dit-dlg.pages.dev`, read with
+> `curl` and in the Browser pane (every page and asset 200, a missing
+> address 404, the two functions answer, no console error), then
+> production, read the same way on `3dit.meme`. `/download` links the two
+> installers on your storage and shows their sizes and sha256;
+> `latest.json` already names that page, so the app's **Download** button
+> now opens a page that exists. **Known and left**: four recording frames
+> on the home page are empty until you record them; the 3D carousel card
+> is hidden until a Card ring is exported on a real machine (`[data-gate=
+> "card-ring"]`); the welcome email still says "Coming soon" (your word
+> needed); Cloudflare's visitor-counting script, switched on in your
+> account, is refused by the site's own policy, which matches the privacy
+> page's "no analytics"; the old `README.md` and `og.png` still answer
+> from the network's cache for up to a week. **This supersedes** "the
+> download page does not exist" wherever this file, `docs/CHECKLIST.md`
+> and `docs/PRODUCT.md` said it. **The beta is public from today**: anyone
+> can download both installers, and nobody has yet installed either.
+> **Next**: your recordings; your one run of `docs/CHECKLIST.md` on both
+> machines, now from `https://3dit.meme/download`; after a clean pass,
+> your word for the tag.
 
 ## 0. What "beta" means
 

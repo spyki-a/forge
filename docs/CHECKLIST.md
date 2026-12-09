@@ -36,8 +36,8 @@ Cloudflare storage, `downloads.3dit.meme`. The session has read each of
 those addresses back (2026-12-09).
 
 **Getting the installers.** From your download page,
-`https://3dit.meme/download`, once you have made it (it does not exist
-yet), or straight from their two addresses, which work today:
+`https://3dit.meme/download` (live since 2026-12-09: use it, because a
+tester will), which links these two addresses:
 
 - Mac (165 MB): `https://downloads.3dit.meme/releases/0.1.0-beta.1/3dit-0.1.0-beta.1-mac-arm64.dmg`
 - Windows (159 MB): `https://downloads.3dit.meme/releases/0.1.0-beta.1/3dit-0.1.0-beta.1-windows-x64.exe`
@@ -151,10 +151,11 @@ An update over an installed copy (the bar "3dit <version> is out." with
 
 ## What the session needs from you
 
-1. **Your download page**, `https://3dit.meme/download`. It does not exist
-   yet: the website waits for your direction. It must be at exactly that
+1. **Your download page**, `https://3dit.meme/download`: DONE, live since
+   2026-12-09 with the rest of the website. It is at exactly that
    address, because the app's **Download** button opens it, and it links
-   the two installers.
+   the two installers. Left on the website: your four screen recordings
+   (the frames are empty until then).
 2. **The order, so that testers get what you checked** (the session's,
    2026-12-09). A manual run on GitHub built the two installers from the
    commit you check (`e56fff9`, done 2026-12-09), and the session put them
