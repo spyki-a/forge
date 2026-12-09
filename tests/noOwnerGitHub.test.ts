@@ -21,21 +21,41 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = join(__dirname, '..')
 const SRC = join(ROOT, 'src')
+/**
+ * Beyond src/, what a tester's machine also runs or reads: the AI helper's
+ * Python (shipped through extraResources), the installer's own script and
+ * icons, and the two files that shape the package.
+ */
+const SHIPPED_DIRS = [join(ROOT, 'sidecar', 'forge_sidecar'), join(ROOT, 'build')]
+const SHIPPED_FILES = [join(ROOT, 'package.json'), join(ROOT, 'electron-builder.yml')]
 
 /** Third-party owners whose GitHub releases the app downloads from. */
 const ALLOWED_OWNERS = ['astral-sh', 'yt-dlp']
 /** The owner's own name on GitHub: in no file of src/. */
 const OWNER = 'spyki-a'
+/**
+ * GitHub's asset hosts (release-assets.githubusercontent.com,
+ * objects.githubusercontent.com, ...) carry no owner's name in their
+ * addresses, so the owner check cannot see one pasted in. Only the AI
+ * helper's download, whose interpreter GitHub redirects there, may name them.
+ */
+const ASSET_HOST_FILES = [
+  'src/shared/sidecar/row.ts',
+  'src/shared/sidecar/pack.ts',
+  'src/main/net/fetchFile.ts',
+  'src/main/net/chromiumFetch.ts'
+]
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name)
-    if (e.isDirectory()) return walk(path)
-    return /\.(ts|tsx|mts|cts|js|mjs|cjs|html|css|json)$/.test(e.name) ? [path] : []
+    if (e.isDirectory()) return e.name === '__pycache__' ? [] : walk(path)
+    return /\.(ts|tsx|mts|cts|js|mjs|cjs|html|css|json|py|nsh|plist|svg|yml|yaml|txt)$/.test(e.name) ? [path] : []
   })
 }
 
-const files = walk(SRC).map((path) => ({ name: relative(ROOT, path).split(sep).join('/'), text: readFileSync(path, 'utf8') }))
+const named = (path: string) => ({ name: relative(ROOT, path).split(sep).join('/'), text: readFileSync(path, 'utf8') })
+const files = [...walk(SRC), ...SHIPPED_DIRS.flatMap(walk), ...SHIPPED_FILES].map(named)
 
 /**
  * Every github.com address's owner in a text: the first path part after the
@@ -57,9 +77,14 @@ function gitHubOwners(text: string): string[] {
   return owners
 }
 
-describe('nothing in src/ needs the owner’s GitHub', () => {
+describe('nothing in src/ or what ships beside it needs the owner’s GitHub', () => {
   it('the scan reads src/, and finds the third parties it allows', () => {
     expect(files.length).toBeGreaterThan(100)
+    // Membership: what ships beside src/ is read too.
+    const names = files.map((f) => f.name)
+    expect(names).toEqual(
+      expect.arrayContaining(['package.json', 'electron-builder.yml', 'build/installer.nsh', 'sidecar/forge_sidecar/rpc.py'])
+    )
     const all = files.flatMap((f) => gitHubOwners(f.text))
     // Membership: the helper's interpreter and yt-dlp are found, so an empty scan cannot pass for a clean one.
     expect(all).toEqual(expect.arrayContaining(['astral-sh', 'yt-dlp']))
@@ -87,6 +112,16 @@ describe('nothing in src/ needs the owner’s GitHub', () => {
         .map((owner) => `${f.name}: ${owner}`)
     )
     expect(foreign).toEqual([])
+  })
+
+  it('names GitHub’s asset hosts only in the AI helper’s download', () => {
+    const named = files
+      .filter((f) => /githubusercontent\.com/i.test(f.text) && !ASSET_HOST_FILES.includes(f.name))
+      .map((f) => f.name)
+    expect(named).toEqual([])
+    // Membership: the helper's files still name it, so the allowance is not stale.
+    const allowed = files.filter((f) => /githubusercontent\.com/i.test(f.text)).map((f) => f.name)
+    expect(allowed).toEqual(expect.arrayContaining(['src/shared/sidecar/row.ts']))
   })
 
   it('names the owner nowhere, by any host', () => {

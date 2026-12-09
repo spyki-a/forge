@@ -40,8 +40,8 @@ const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
  *
  * The packs and the manifest beside them are on the owner's own storage,
  * downloads.3dit.meme, which answers 200 itself. Until 2026-12-08 they were
- * GitHub release assets, which answer with a redirect to
- * release-assets.githubusercontent.com, so a redirect was followed to any
+ * GitHub release assets, which answer with a redirect to GitHub's own
+ * asset host, so a redirect was followed to any
  * host; with nothing left that redirects, a redirect is now refused (Node's
  * fetch throws, which the screen reads as no answer), as main's other
  * requests refuse one (docs/SECURITY.md §13 rule 12). The checksum still

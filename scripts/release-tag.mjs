@@ -2,14 +2,17 @@
 /**
  * `node scripts/release-tag.mjs [tag]` checks that a release tag is "v" +
  * package.json's version, read through the app's own tagVersion
- * (src/shared/update.ts), so CI and the update notice read a tag the same
- * way (docs/BETA.md R9). The tag is the argument, else GITHUB_REF_NAME.
+ * (src/shared/update.ts), so a tag always names the version the installers
+ * carry (docs/BETA.md R9). The tag is the argument, else GITHUB_REF_NAME.
+ * The update notice no longer reads tags: it reads the bare version in
+ * latest.json on downloads.3dit.meme, which scripts/publish-downloads.mjs
+ * writes from package.json.
  *
  * Wrong: a GitHub annotation saying what to do, and exit 1. CI's package job
  * runs it on a tag before `npm ci` (a wrong tag packs nothing), and the
- * release job runs it again before making the draft. The danger it closes: a
- * release named above every beta (v1.0.0, say) would put a wrong "is out"
- * bar on every tester's app.
+ * release job runs it again before making the draft, the private archive of
+ * the release. The danger it closes: installers and a draft filed under a
+ * version they do not carry.
  *
  * Right: it prints the version and the release's title (APP_NAME and the
  * version, "3dit 0.1.0-beta.1"), and when GITHUB_OUTPUT is set it writes
