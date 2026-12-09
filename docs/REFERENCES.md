@@ -247,6 +247,39 @@ Facts that live nowhere else now that the repo exists.
     `macos-15` runner has System Integrity Protection off and starts an app
     whose library validation is on, which the development Mac (protection
     on) refuses.
+  - `4baaa71` (pack v2 in the manifest): CI green on both runners. The
+    same commit's manual run 48201968067, all green: installer
+    (`windows-latest`) job 147964062837 and installer (`macos-15`) job
+    147964062944, the Mac signature step passing on a real pack; artifacts
+    `forge-macos-15` 164,958,336 bytes and `forge-windows-latest`
+    159,007,331 bytes (zipped, kept 14 days). The first real installers;
+    nobody installed them, and they are superseded (that build still read
+    GitHub for updates and packs).
+- **CI reading of 2026-12-09**: `50cf8fb`
+  (`50cf8fb81e2e1236711e0a26f3144fefc6a27520`, the head of `main` and
+  `origin` after the push of `528cbea..aeaff11` and the docs commits; not
+  `50cf83b`, a different commit), run 48222513456: success on
+  `windows-latest` (job 148025994023) and `macos-15` (job 148025994437);
+  the installer and draft release jobs skipped, as on every push. No
+  installer has been built from `50cf8fb` or later.
+- **Where releases live** (since 2026-12-08, the owner's words, `docs/BETA.md`'s
+  top block of 2026-12-08/09): not on GitHub. Testers download from the
+  owner's page `https://3dit.meme/download` (the owner's to make; 404 on
+  2026-12-09), which is to link
+  `https://downloads.3dit.meme/releases/<version>/<file>` on the owner's R2
+  bucket `3dit-downloads`; the update notice reads
+  `https://downloads.3dit.meme/latest.json`; the packs are under
+  `https://downloads.3dit.meme/packs/`. `scripts/publish-downloads.mjs`
+  puts a release there by hand (`docs/PACKAGING.md`). A pushed `v*` tag
+  still makes a DRAFT on GitHub: only the archive.
+- **Public today, private later.** The repository is public and stays so
+  for now; the owner will make it private at a time not yet named ("im
+  saying in general not private right away it stays we can use it"). Once
+  it is private the session loses what this file's readings rest on: runs,
+  jobs and annotations through `api.github.com` without a sign-in (a
+  private repository answers 404), so the owner reads Actions signed in,
+  or decides about a token; and the free minutes (a push's runs then cost
+  minutes, macOS at a multiple: the agents' estimate, not measured).
 - **The Windows machine** is a Surface, being reset at the time of writing. When
   it is ready, install the packaged `.exe` on it **before** installing any dev
   tools — a clean machine is a first-run test you only get once.

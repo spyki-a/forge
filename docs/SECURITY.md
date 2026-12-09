@@ -222,7 +222,8 @@ mentions `openPath`, `'shell:open'` or `shell.openPath`.
 handed on (to the probe's stand-in for the system browser). **Only read**:
 the Settings panel's links and Help → Report an Issue in the real app.
 (2026-12-08: Help → Report an Issue is gone; its link is a line in the
-Report card, opened through the guard, §16 (b).)
+Report card, opened through the guard, §16 (b). Later that day, `bb480c7`,
+that line went too: the card opens no link, §17 (b).)
 
 ## 4. B3 — a value of the wrong kind never reaches a filter
 
@@ -818,6 +819,19 @@ Added 2026-12-08 (§16 (g) says why each waits):
 - The site that serves 3dit.meme serves its own `wrangler.toml` and
   `README.md` (§16 (b)); its privacy page says nothing of reports.
 
+Added 2026-12-08, later (the app off the owner's GitHub; §17 (g) says why
+each waits):
+- `mergeManifest` still takes any https `url` for a pack named in a
+  fetched `manifest.json`; the refresh now asks the owner's storage, where
+  nothing is published today (404 on 2026-12-09).
+- The refresh's read of `manifest.json` has no byte cap of its own (only
+  its 15 s limit); the pack download's has one.
+- A stalled pack download has no idle limit, only the 30-minute one.
+- `npx wrangler` in `scripts/publish-downloads.mjs` is not pinned to a
+  version; its 314,572,800-byte limit was read in wrangler 4.172.1.
+- The privacy page's line should name downloads.3dit.meme as the update
+  check's address (the owner's word, since it redeploys the site).
+
 Folded into the fixes from the review's after-the-beta list: the web
 permission handler and the packaged gate on the development address (§2),
 the sandbox policy on served files (§7).
@@ -855,7 +869,11 @@ serves nothing back; it is not deployed (2026-12-08: deployed, §16 (b)). **The 
 https address, a strict version (`parseVersion`, 64 characters at most);
 Download is the answer's `html_url` only when it equals
 `RELEASE_PAGE_PREFIX` + `tag/v` + the parsed version, so never another
-address. The first-run setup screen and the release page are not built.)
+address. The first-run setup screen and the release page are not built.
+2026-12-08, later: the notice's one fixed address is the owner's own
+`https://downloads.3dit.meme/latest.json`, and Download is the file's
+`page` only under `https://3dit.meme/download`, else that fixed page,
+§17 (a).)
 
 (2026-12-08: the other two are built, and two of R11's "not as asked" are
 closed, §16. **The log** now takes media file names and folders out of
@@ -867,7 +885,9 @@ in the helper, started only on `download` exactly `true`; the card holds
 no key field of its own (Settings' write-only one, bound to its address
 as before). **The release page**: built only from a pushed `v*` tag that
 equals the app's version, as a DRAFT the owner publishes; no SHA256SUMS
-and no attestations (after the beta, below).)
+and no attestations (after the beta, below). Later that day: the draft
+is only the archive; a release reaches testers through
+`scripts/publish-downloads.mjs`, run by hand, §17 (e).)
 
 **Declined in the fixes** (each by a piece's fixer):
 - A 405 for anything but GET and HEAD at the media address: it closes no
@@ -1022,6 +1042,12 @@ Added 2026-12-03, later (§15):
     (`safeReleasePage`: the parsed address equal to what was written and
     `RELEASE_PAGE_PREFIX` + `tag/` + a tag), and opened through
     `window.open`, so the window guard's https rule still decides.
+    *(2026-12-08, later: the function is `safeDownloadPage`, the prefix
+    `DOWNLOAD_PAGE_PREFIX` `https://3dit.meme/` with `download` and
+    lowercase words under it, and a refused page becomes the fixed
+    `DOWNLOAD_PAGE` instead of no button, §17 (a). Rule 12 holds for the
+    packs too since `d41a826`: a request to the owner's storage refuses a
+    redirect and sends no credentials, §17 (c).)*
 
 Added 2026-12-08 (§16):
 
@@ -1134,6 +1160,11 @@ servers you set (the model servers, the voice) and the downloads a press
 starts (the AI helper's pack, the models, yt-dlp, the library pack), these
 two are the app's only requests, and the launch check is the one that
 runs with no press at all (the session's reading).
+*(2026-12-08, later, `528cbea`: the second row is gone. The update check
+is `GET https://downloads.3dit.meme/latest.json` (`UPDATE_FILE_ADDRESS`),
+`accept: application/json`, at most 4 KiB read, one object's `version` and
+`page` only, at the same moments; the asset packs and their list moved to
+downloads.3dit.meme too, `d41a826`. The present table is §17's.)*
 
 **(b) The files the app now writes.** `userData/logs/main.log`,
 `main.1.log` and `main.2.log`, about 1 MB each, three at most; and
@@ -1335,6 +1366,8 @@ every line written and again on every line read back for a report.
   Copy's text may be pasted on a public page; Send's body
   (`src/main/report.ts`, `bodyFor`) still carries the email, to the
   receiver only.
+- *(Later on 2026-12-08, `bb480c7`: the card's link below is gone, and
+  the card opens no link at all, §17 (b).)*
 - **The card's one link** (`ReportProblem.tsx` `openIssuesPage`):
   `window.open(REPORT_ISSUES_ADDRESS, '_blank', 'noopener,noreferrer')`,
   the fixed `https://github.com/spyki-a/forge/issues`, never built from
@@ -1383,6 +1416,8 @@ every line written and again on every line read back for a report.
   no press. Kept by the session.
 - **The update check** is unchanged (§15 (a)); the app's version is now
   `0.1.0-beta.1`, so a published release above it would show the notice.
+  *(Later on 2026-12-08: the check reads the owner's `latest.json`, not
+  GitHub's releases, §17 (a).)*
 
 **(d) The library pack.** `scripts/build-pack.mjs` and
 `scripts/stage-library.mjs` now refuse, before writing, a pack holding a
@@ -1424,7 +1459,10 @@ carries only the four tracked files under `assets/` (the
   public releases page and from the update notice (`newestRelease` skips
   drafts), but the tag run's installers are artifacts any signed-in GitHub
   user can download from the run's page for 14 days, as every manual
-  run's already were. The test and package jobs run `npm ci` with the
+  run's already were. *(Later on 2026-12-08: the notice reads no release
+  at all and the draft is only the archive; testers get the installers
+  from the owner's storage, §17 (e). The artifacts stay downloadable by
+  any signed-in user while the repository is public.)* The test and package jobs run `npm ci` with the
   repository's default token permission; the owner is asked to set
   Settings > Actions > Workflow permissions to "Read repository contents".
 - **Windows**: an installed build claims `meme.threedit.app` as its
@@ -1464,10 +1502,199 @@ beyond CI.
 - A hash per `PACK_FONTS` record: the pack fixtures would need rebuilding
   around the Noto faces.
 - Pack v2's upload, the manifest's move, and whether `assets-v1` comes
-  down: the owner's yes first.
+  down: the owner's yes first. *(Later on 2026-12-08: the upload and the
+  move done; `assets-v1` still the owner's choice.)*
 - The log's gaps (titles, names with spaces) and its `[forge]` tags: after
   the beta.
 - The site's own files served, and a privacy line about reports: the
   owner's word, since the fix redeploys the site.
 - A release-job re-run in the seconds around Publish would set it back to
-  a draft: a note, not a change.
+  a draft: a note, not a change. *(Later on 2026-12-08: the draft is only
+  the archive, §17 (e).)*
+
+---
+
+## 17. The app off the owner's GitHub (2026-12-08)
+
+For the owner's words of 2026-12-08 (`docs/BETA.md`, the top block of
+2026-12-08/09: "i dont want to add the git link my site everything in the
+cloudflare becauuse after it ill keep the repo private only in the
+website stays public", and then "im saying in general not private right
+away it stays we can use it"). The repository is public today and stays
+so for now. Commits `528cbea`, `bb480c7`, `2673002` (the update check and
+the Report card), `d41a826`, `50cf83b`, `63ff2d2`, `3cc4b98` (the packs,
+the tester guide's host, the publish script) and `aeaff11` (the whole
+review's fixes); the session's design and its agents'; written 2026-12-09
+at `50cf8fb`. It says what each request asks and trusts, what opens a
+link, what guards the rest and what was measured; it does not make the
+storage or the release private.
+
+**(a) The update file.**
+
+| request | when | what it carries | what it trusts of the answer |
+|---|---|---|---|
+| `POST https://3dit.meme/api/report` (`REPORT_ADDRESS`) | Send on the Report card | unchanged, §15 (a) | unchanged, §15 (a) |
+| `GET https://downloads.3dit.meme/latest.json` (`UPDATE_FILE_ADDRESS`, `src/shared/update.ts`; `src/main/update.ts`) | Check now in Settings › Updates; and once per run, 15 s after the window is ready, in a packaged app with the switch on (unchanged) | `accept: application/json`, `user-agent: 3dit`; nothing of the app's version or of the person | only status 200; at most `UPDATE_ANSWER_MAX_BYTES`, 4 KiB, read, else refused; JSON; one object's `version` and `page` only; a redirect is an error; 10 s |
+| `GET` a pack's `url`, `https://downloads.3dit.meme/packs/<release>/<file>` (`BUILT_IN_MANIFEST`, `src/shared/assets/pack.ts`; `download`, `src/main/assets/packs.ts`) | Get or Update on a pack, a press | no header of the app's own; no credentials | a 2xx (`response.ok`) with a body to stream; read no further than the manifest's `bytes`; the sha256 equal to the manifest's before anything is unpacked; a redirect is an error; 30 minutes in all |
+| `GET https://downloads.3dit.meme/packs/assets-v2/manifest.json` (`manifestAddress()`, beside the library's archive) | the pack list's refresh button (`Library.tsx`, `PackList.tsx`), a press | no header of the app's own; no credentials | a 2xx read as JSON, merged over the built-in list by `mergeManifest`; anything else leaves the built-in list; a redirect is an error; 15 s |
+
+`readUpdateFile` refuses an array (even one carrying a `version`), a
+string, a number, `null`, `{}`, a `version` that is not a string or does
+not parse as `parseVersion` reads it (capped at `VERSION_MAX`, 64, before
+it is matched), and the tag form (`v0.1.0-beta.2`): each is a failed
+check, `UPDATE_NOT_CHECKED`, as are a non-200, an empty body, text that is
+not JSON and an answer past the cap; a time-out or no network is
+`PLAIN_TOO_SLOW` or `PLAIN_NO_NETWORK` through `networkFailure`. Anything
+else in the object is ignored. **The page rule**: `safeDownloadPage` takes
+a `page` only when it is a string of at most `PAGE_MAX` (512) characters
+whose WHATWG parse is exactly what was written, starts
+`DOWNLOAD_PAGE_PREFIX` `https://3dit.meme/`, and goes on with `download`
+and, if any, lowercase words under it (`/^download(?:\/[a-z0-9-]+)*$/`).
+So it refuses http, another host (the storage's included),
+`3dit.meme.evil.example`, a sub-host, a user name or password, a port
+(`:443` written out too), a backslash, an encoded slash or walk, dot
+segments, capitals, a line break, a file (any dot), a query, a fragment, a
+trailing slash, the home page, another page of the site (`/pricing`,
+`/api/report`, `/downloads`), `file:`, `javascript:`, and the old GitHub
+release page. **The fallback**: `downloadPageFor` gives the fixed
+`DOWNLOAD_PAGE`, `https://3dit.meme/download`, for no page or a refused
+one, so a newer version always has its Download and the button only ever
+opens an address under that page; main reads the file this way and the
+page reads main's notice again the same way (`readUpdateFound`). **Never
+logged**: the launch check's failure is one line, `the update check
+failed: <sentence>`, the sentence one of the app's own; no status, header
+or byte of the answer (`tests/updateMain.test.ts`, with a made-up secret
+in the body and headers). Beside the requests above, the AI helper's
+pack, its models, the subject finder, yt-dlp and the servers you set are
+unchanged (§15 (a), §16 (c)): none goes to the owner's GitHub.
+
+**(b) The Report card opens no link** (`bb480c7`). Its GitHub line, the
+issues address and `openIssuesPage` are gone; `REPORT_NOT_SENT` is again
+"The report could not be sent. Press Copy to keep it, and send it another
+way."; Copy still leaves the email out. `tests/renderer/reportCard.test.tsx`
+finds no link, `href`, `window.open` by any spelling or `openExternal` in
+the card. **The window guard's rule is unchanged**: `linkToOpen`
+(`src/shared/windowGuard.ts`) answers any `https:` address with a host and
+null for anything else, with no list of addresses; `guardWebContents`
+(`src/main/windowGuard.ts`) hands that answer to `shell.openExternal` and
+always denies the window. So today it lets through every https address a
+page asks to open. What asks, in the page's code today: the update bar's
+and the Settings row's Download, through `openDownloadPage`
+(`UpdateBar.tsx`), the page's ONE `window.open`
+(`tests/renderer/updateNotice.test.ts` scans `src/renderer/src` and finds
+it only there), always an address under `https://3dit.meme/download`;
+and an https address inside one of the AI helper row's sentences in
+Settings (`linked`, `SettingsPanel.tsx`, an `<a target="_blank">`, the
+Visual C++ line, say). `src/main/menu.ts` opens no link.
+`tests/renderer/updateNotice.test.ts` also holds
+`linkToOpen(DOWNLOAD_PAGE)` equal to `DOWNLOAD_PAGE`, so a narrower guard
+cannot silently leave Download doing nothing.
+
+**(c) The packs** (`d41a826`, `3cc4b98`). The twelve `url`s moved from
+GitHub's release assets to `https://downloads.3dit.meme/packs/`; ids,
+versions, sizes and sha256 unchanged. One `PACK_REQUEST`, `{ redirect:
+'error', credentials: 'omit' }`, on the download and on the refresh: until
+2026-12-08 a redirect was followed to any host (GitHub answers an asset
+with one); now a redirect is refused, which the screen reads as no answer.
+The download's read stops once it passes the manifest's `bytes`, and what
+was read then fails the checksum sentence; an answer with no body to
+stream is refused with "<name> could not be fetched (<status>)", never
+read whole by `arrayBuffer()`. The sha256 still decides what is unpacked,
+before anything is written; `safeMemberPath` and the staging swap are
+unchanged. **What the refresh may still accept**: a `manifest.json`
+published beside the library's archive is merged over the built-in list,
+and `mergeManifest`'s `isPack` takes any `url` that starts `https://`, any
+id that passes `isValidPackId`, and any sha256 string; the refresh's read
+has no byte cap of its own. Nothing is published there (404 on
+2026-12-09). Left for after the beta.
+
+**(d) `tests/noOwnerGitHub.test.ts`** reads, comments included, every
+source file under `src/` and what a tester's machine also runs or reads:
+`sidecar/forge_sidecar` (its Python, `__pycache__` skipped), `build/`
+(the installer's script, plist and icons), `package.json` and
+`electron-builder.yml`. It requires: no `api.github.com` anywhere; every
+`github.com/<owner>` (with or without `www.`, in any case, and an owner
+held in a `const` read through it, as yt-dlp's `${OWNER_REPO}`) to be one
+of `ALLOWED_OWNERS`, `astral-sh` and `yt-dlp`, the third parties the app
+really downloads from (the AI helper's interpreter, yt-dlp's release); the
+owner's name, `spyki-a`, nowhere, in any case; and
+`*.githubusercontent.com` only in the AI helper's four download files
+(`src/shared/sidecar/row.ts`, `src/shared/sidecar/pack.ts`,
+`src/main/net/fetchFile.ts`, `src/main/net/chromiumFetch.ts`), because
+GitHub's asset hosts carry no owner's name and a pasted asset address
+would pass the owner check. Self-checks make sure the scan finds the two
+third parties and reads each kind of shipped file, so an empty scan cannot
+pass for a clean one. Why: the owner's decision that the app needs nothing
+of theirs on GitHub, and once the repositories are private any such
+address answers 404. Not read by it: `.github/`, `docs/`, `CLAUDE.md` and
+`tests/`, which no tester's machine runs; the samples in
+`tests/logFileNames.test.ts` and `tests/windowGuard.test.ts` still name
+the owner's repository as test data.
+
+**(e) The publish script** (`scripts/publish-downloads.mjs`, `63ff2d2`).
+Run by hand, from the owner's Terminal on the Mac, after a `v*` tag's CI
+run: never CI, never the app. It holds no key and reads none: wrangler's
+own sign-in (`npx wrangler login`) is the owner's. It checks the folder
+holds exactly one `.dmg` and one `.exe` named as `electron-builder.yml`
+makes them for `package.json`'s version, refuses an empty file or one over
+314,572,800 bytes, prints each file's bytes and sha256, builds `latest.json`
+from the app's `DOWNLOAD_PAGE` and checks it with the app's
+`readUpdateFile`. It runs `npx wrangler r2 object put …` through
+`execFileSync` with an argument array, never a shell string, the
+installers first and `latest.json` LAST, and stops at a failed put before
+`latest.json`; the real puts refuse on Windows, where `npx` is a `.cmd`
+that Node runs only through a shell. `--dry-run` prints the commands and
+puts nothing. Bucket `3dit-downloads`, keys `releases/<version>/<name>` and
+`latest.json`. `tests/publishDownloads.test.ts` drives it with a stand-in
+`npx` on a PATH that cannot reach wrangler. The CI `release` job still
+makes a DRAFT (the archive, `contents: write` on that job alone, as §16
+(e)); nothing on GitHub announces a version.
+
+**(f) What was measured, and what was only read or tested.** Measured by
+the session, 2026-12-08/09, with `curl` and no credentials: the twelve
+packs at the code's final addresses each 200 directly, no Location
+header, Content-Length equal to the manifest's bytes; the smallest
+fetched whole, its sha256 equal; `manifest.json` beside the library 404
+with no redirect; `latest.json` 200 directly, `application/json`, 62
+bytes, `public, max-age=60`, the body
+`{"version":"0.1.0-beta.1","page":"https://3dit.meme/download"}`;
+`https://3dit.meme/download` 404. At `aeaff11`: typecheck, the suite
+(8007 passed | 68 skipped (8075)) and the build exit 0; on the harness
+page (not the app) the census 1345 checked and the Report card's failed
+state with no GitHub word and no link. CI green on both runners at
+`50cf8fb` (run 48222513456). **Not run by anyone**: the update check
+against the live file from the app, Check now, the bar, Download, a
+pack's Get and the Report card in an installed app; a redirect answer
+against `redirect: 'error'` on a live socket (the critic's sandbox refused
+a local listen; undici's documented behaviour and the stand-in fetch
+model it); a real run of the publish script (only its tests'
+`--dry-run`). Its Windows refusal is guarded only by a case that runs on
+the Windows runner, whose job was green at `50cf8fb`; the annotations do
+not tell a passed case from a skipped one.
+
+**(g) What is left**, one line each:
+- `mergeManifest` takes any https `url` from a fetched `manifest.json`, and
+  the refresh's read has no byte cap: after the beta.
+- A stalled pack download has no idle limit (only the 30 minutes): after
+  the beta.
+- `npx wrangler` is not pinned; the size limit was read in 4.172.1: after
+  the beta.
+- The release-day order from beta.2 on: the script puts `latest.json`
+  straight after the installers, so the owner's download page must link
+  the new files before the real run, or the script is split
+  (`docs/PACKAGING.md`).
+- The test samples naming the owner's repository could be neutral: after
+  the beta.
+- **Once the repositories go private** (the owner's time): the session
+  can no longer read CI through `api.github.com` without a sign-in; a
+  build older than `528cbea` checks `api.github.com/repos/spyki-a/forge/releases`,
+  which answers 404 then, and one older than `d41a826` fetches its packs
+  from `spyki-a/forge-assets`, so that repository stays up until the
+  owner's own older installs are replaced by a build at or after `aeaff11`
+  (no tester holds one: GitHub has no published release); a push's runs
+  cost minutes and artifact storage has a quota (the agents' figures,
+  about 80 to 130 billed minutes a push against 2,000 free private minutes
+  a month, and 500 MB, are estimates, not measured); `ci.yml`'s header
+  comments that say the repository is public change then.
+- A contact for "send it another way", and the privacy page's line naming
+  downloads.3dit.meme: the owner's word.

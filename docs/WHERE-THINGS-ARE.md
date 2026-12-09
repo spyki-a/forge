@@ -82,15 +82,17 @@ second under the first:
   `src/shared/appName.ts` `APP_NAME`), with **Recover** and **Discard**. It
   is offered once and gone either way.
 - **The update bar** (`UpdateBar.tsx`, since 2026-12-03), only in a
-  packaged app, when its one check of GitHub's release list, about 15 s
-  after the window shows with the Settings switch on, found a newer
-  version: "3dit <version> is out." with **Download** (opens that
-  release's own page on github.com in your browser; drawn only for such a
-  page; the app downloads nothing) and **Later** (the bar goes, and comes
-  back only for a still newer version). It cannot show yet: the project
-  has no GitHub release yet. The app is `0.1.0-beta.1`, so a
-  published `v0.1.0-beta.2` or later would show it; a tag makes only a
-  draft, which the check skips (`docs/BETA.md` R9).
+  packaged app, when its one check of the owner's update file,
+  `https://downloads.3dit.meme/latest.json`, about 15 s after the window
+  shows with the Settings switch on, found a newer version: "3dit
+  <version> is out." with **Download** (opens
+  `https://3dit.meme/download`, or a page under it that the file names, in
+  your browser; drawn for every newer version; the app downloads nothing)
+  and **Later** (the bar goes, and comes back only for a still newer
+  version). It cannot show yet: the file names `0.1.0-beta.1`, the app's
+  own version; a version reaches it when `scripts/publish-downloads.mjs`
+  writes a newer one (`docs/BETA.md` R9, "Changed 2026-12-08"). Nothing of
+  GitHub's is asked.
 
 On a Mac the window has no title bar of its own, so the system draws its
 close, minimise and zoom buttons over the top left of the page: outside
@@ -114,8 +116,8 @@ R12).
 Up…**, the setup card (below); **Show Logs**, which shows the app's log
 file, `main.log`, selected in Finder or Explorer (made first if there is
 none; nothing happens when it cannot be made); **Report a Problem…**, the
-Report card (below). One report item: the project's GitHub issues page is
-a line inside the Report card.
+Report card (below). One report item; no item and no line anywhere opens
+a GitHub page.
 
 **The setup card** (`SetupScreen.tsx`; `src/shared/setup.ts`), "Set up
 3dit", over the whole window. It opens by itself once, at a window's first
@@ -160,14 +162,11 @@ out; "The oldest
 the log yet." when empty). **Cancel**, **Copy** (the same report on the
 clipboard; "Copied.") and **Send** (greyed until the report is read and
 words are written; "Sending…" while it goes). **Copy** leaves the email
-out (the text may go on a public page); **Send** sends it, to the
-receiver on 3dit.meme only. Opening the card sends and fetches nothing. A
-failure shows its sentence above the buttons, "The report could not be
-sent. Press Copy to keep it, then paste it on the project's GitHub page."
-when the receiver did not take it. Above Cancel, Copy and Send, in every
-face but after a send that worked: "Or write it on the project's GitHub
-page." (a link to the project's issues page, opened in your browser) and
-"That page is public." After a success, "Sent. Thank you." and
+out; **Send** sends it, to the receiver on 3dit.meme only. Opening the
+card sends and fetches nothing. A failure shows its sentence above the
+buttons, "The report could not be sent. Press Copy to keep it, and send
+it another way." when the receiver did not take it. The card has no link
+of any kind. After a success, "Sent. Thank you." and
 **Close**. Escape, its X or Cancel close it (Escape does not leave full
 screen); a press outside does not.
 
@@ -915,7 +914,12 @@ Fonts; `docs/CLIPS.md` §6.20), which do not count as a library, so "Nothing
 here." or those two tiles is where most people start and the
 offer has to be in it. An empty drawer in a library that is not empty offers
 **Get stickers →** (or whichever drawer it is). See `docs/ASSETS.md`. Nothing
-in the editor needs a pack; they add choices.
+in the editor needs a pack; they add choices. Each pack's **Get** (or
+**Update**) downloads it from the owner's storage,
+`https://downloads.3dit.meme/packs/…`, never GitHub, reads no more than
+the size the app holds, checks the sha256 it holds and only then unpacks
+it; the list's
+refresh button looks for a newer list beside the library's file there.
 
 **Graphics** (since 2026-11-15, try-out 1's piece 6; `docs/CLIPS.md` §6.6's
 try-out note, `graphics/library.ts`) is the last chip, after SFX, with its
@@ -2177,8 +2181,8 @@ be used with a key (the second line) and is not set up without one.
 An https address in one of the panel's sentences (the AI helper row's
 Visual C++ line, say) is a link that opens in your browser; anywhere in the
 app a link opens there only when it starts with https, and the editor stays
-as it is. The Report card's "Or write it on the project's GitHub page."
-opens the issues page in the browser.
+as it is. The other link that opens your browser is the update bar's and
+the Updates row's **Download**; the Report card has none.
 
 **AI helper (Python)** — the one place it is installed (`HelperSection`; the
 reading is `shared/sidecar/row.ts`, the same one the gear's dot shows). Every
@@ -2262,10 +2266,12 @@ your blends: that needs the AI helper.")
 when a new version is out** (on by default; with it on, a packaged app
 checks once a run, about 15 s after its window shows, and the update bar
 above the header says when a newer version is out); **Check now**, greyed
-while it checks, which asks GitHub's release list once, and its line:
-"You have the newest version.", or "3dit <version> is out." with
-**Download** (the release's own page in your browser), or a plain
-sentence when it could not check: "Could not check for a new version.
+while it checks, which asks the owner's update file,
+`https://downloads.3dit.meme/latest.json`, once, and its line: "You have
+the newest version.", or "3dit <version> is out." with **Download**
+(`https://3dit.meme/download`, or a page under it that the file names, in
+your browser), or a plain sentence when it could not check (also when the
+file is missing or not one the app reads): "Could not check for a new version.
 Try again later.", "It took too long to answer. Try again." or "The
 internet could not be reached. Check the connection, then try again.".
 The development app never checks by itself; Check now works there too.

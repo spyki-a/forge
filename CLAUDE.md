@@ -24,10 +24,11 @@ measurements and paper sketches that do not survive a new session.
 | `docs/FIX.md` | the fix list that closed those gaps — Phases A and B, both DONE, each item with what was actually built — then the agreed summary of Phase C and the record of Phase D (folded into C) |
 | `docs/PLAN.md` | **the current plan: Phase C, the ad-maker** — recipes, eyes, the rhythm engine, sound design, the three.js moments engine — step by step with files, schemas, tests, render checks and an exit bar each. Read before building anything in C |
 | `docs/WINDOW.md` | **the new window — its fourteen steps built 2026-10-02/03; this file is the record** — the "Shelf" of tool tiles on the left (the user says "sidecar"; the code never does), the Trimmer dock that appears on selection, the OUTPUT and EXPORT strips, the Curve tray on the timeline, the settings panel; §3 is every control's planned home (now mostly history) and each step's "As built" note says what landed and what was measured. `WHERE-THINGS-ARE.md` is the map of the result; read WINDOW.md before touching any renderer component |
-| `docs/BETA.md` | the plan to the beta and its record — the R steps in order, each with its Built note, the dated blocks at the top (the user's answers, the day sums, what needs the user), the beta.2 list; written 2026-09-27, and by 2026-12-08 everything through R11 is built on the build side and R12 is what is left |
-| `docs/TESTERS.md` | the tester guide, which is also the release's text (the release job hands it to the draft as its notes, read at the tag); its words are held by `tests/testersGuide.test.ts`, so change a sentence there and in the source together |
+| `docs/BETA.md` | the plan to the beta and its record — the R steps in order, each with its Built note, the dated blocks at the top (the user's answers, the day sums, what needs the user), the beta.2 list; written 2026-09-27, and by 2026-12-08 everything through R11 is built on the build side and R12 is what is left; since 2026-12-08 the app needs nothing of the owner's on GitHub (the top block of 2026-12-08/09: the owner's storage, downloads.3dit.meme, and what waits on them) |
+| `docs/TESTERS.md` | the tester guide, which is also the release's text (the release job hands it to the draft, now only the archive, as its notes, read at the tag); its words are held by `tests/testersGuide.test.ts`, so change a sentence there and in the source together |
+| `docs/PRODUCT.md` | the app as it stands, section by section, written 2026-12-08 for the owner and the website (`8049a62`, `b8f6680`, `50cf8fb`): what each tile does today, what it downloads, and §7, the small fixes before the launch. Read before writing anything the website or a tester will read |
 | `docs/CHECKLIST.md` | the one final check list (rewritten 2026-12-08), run by the user on the INSTALLED app on both machines, once, after all the work: it replaces the mid-way lists. Bring it up to date when a build adds something they must try |
-| `docs/SECURITY.md` | the security review of 2026-12-01 and its fixes B1-B7 — what was found, what closed each, what was measured in real Electron and what was not, the after-the-beta list, and **§13: ten rules for new code**. Read before adding an IPC channel, a link, a request to the network, or anything that takes a path from a project file |
+| `docs/SECURITY.md` | the security review of 2026-12-01 and its fixes B1-B7 — what was found, what closed each, what was measured in real Electron and what was not, the after-the-beta list, **§13: the rules for new code**, and §17: the app off the owner's GitHub (the update file, the packs' fetch, the guard test, the publish script). Read before adding an IPC channel, a link, a request to the network, or anything that takes a path from a project file |
 | `docs/MARKET.md` | the later part: templates with slots, free packs, then a store — its prerequisites, rights rules, money and risks. Not current work |
 | `docs/STACK.md`, `docs/SIDECAR.md` | architecture and the optional Python capabilities |
 
@@ -146,7 +147,9 @@ so never put a caption, a brief or a model's answer in one. Keys, media file
 names and the person's folders are taken out of every line
 (`src/shared/logText.ts`), but that cleaner has known gaps (a title, a name
 with spaces) and is not a licence to log anything more. `src/main/menu.ts`
-opens no link: the Report card's GitHub line goes through the window guard.
+opens no link, and neither does the Report card (it has none since 2026-12-08):
+the page's one `window.open` is the update bar's Download, which goes through
+the window guard.
 
 **The renderer has no `node:path`.** Join asset paths with
 `src/shared/assetPath.ts`, never a template literal — the two sides of the IPC
@@ -176,8 +179,10 @@ also lists the pack's native imports (`docs/CLIPS.md` §3a.6). The installers
 are built only on a manual run or a tag, on `windows-latest` and `macos-15`,
 where the Mac app's signature is checked; a pushed `v*` tag that equals
 `v` + `package.json`'s version also makes a DRAFT pre-release (the `release`
-job, `docs/PACKAGING.md`), which the user publishes: nothing publishes
-itself. A commit that touches only
+job, `docs/PACKAGING.md`), which is now only the archive: a version reaches
+testers when `scripts/publish-downloads.mjs`, run by hand from the user's
+Terminal, has put the two installers and then `latest.json` on the user's
+own storage, downloads.3dit.meme. Nothing publishes itself. A commit that touches only
 docs or `*.md` starts no run (`paths-ignore`). **Read the result after every
 push**: it is at
 github.com/spyki-a/forge/actions (the `gh` CLI cannot reach GitHub from the
@@ -185,7 +190,9 @@ sandbox), and a failure's message is in its annotations without signing in:
 `curl` `api.github.com/repos/spyki-a/forge/actions/runs?head_sha=<the FULL
 40-character sha>` (a short sha finds nothing), then
 `…/check-runs/<job id>/annotations`. The job's log needs admin rights (403),
-so a run's own test totals cannot be read that way.
+so a run's own test totals cannot be read that way. Reading CI through
+`api.github.com` works only while the repository is public (it is today;
+the user will make it private later).
 CI was red on Windows for a day in B3 before anyone looked. The integration tests are
 in CI deliberately: a runner's `D:\a\forge\forge` path is exactly the shape that
 breaks filter arguments.

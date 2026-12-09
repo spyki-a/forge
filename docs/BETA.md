@@ -650,7 +650,10 @@
 > receiver, `cloud/report`, is written and tested and NOT deployed. The
 > update notice (`b4837c3`, `efc181b`): a Settings row, `Updates`, with
 > Check now, and in a packaged app one check of GitHub's release list
-> about 15 s after the window shows; a bar when a newer version is out.
+> about 15 s after the window shows; a bar when a newer version is out
+> (2026-12-08: the check reads the owner's own update file,
+> `https://downloads.3dit.meme/latest.json`, not GitHub; R11's note on the
+> update notice, "Changed 2026-12-08").
 > The Clean captions' face (`259e62b`, `5be7cb4`): a one-look caption
 > track in one of the 14 library families libass cannot find by name,
 > Clean's Montserrat among them, is drawn by the canvas route (`CLIPS.md`
@@ -675,7 +678,10 @@
 > list (R11's notes). **Two findings change what is left.** GitHub holds no release of
 > the project at all (a `v*` tag builds installers as CI artifacts only),
 > so no notice can show until R7 sets the version below the next release
-> and R9 publishes one (R7's and R9's notes; `docs/PACKAGING.md`). And in
+> and R9 publishes one (R7's and R9's notes; `docs/PACKAGING.md`)
+> (2026-12-08: no GitHub release is needed any more; a notice shows when
+> `latest.json` on downloads.3dit.meme names a newer version, written by
+> `scripts/publish-downloads.mjs`; R9's "Changed 2026-12-08"). And in
 > an installed build the fonts folder libass is given is the app's own
 > (`src/main/fontsDir.ts`), where a CI-built installer carries the two Noto
 > faces, so Pop's Anton, Bold centre's Bebas Neue and Paytone One may
@@ -698,11 +704,14 @@
 > switch "Tell me when a new version is out" on (the default) asks GitHub
 > for the release list once a run, about 15 seconds after its window
 > shows: the one request the app makes that nobody pressed; the
-> development app never does. Send fails today with "The report could not
+> development app never does (2026-12-08: it asks
+> `https://downloads.3dit.meme/latest.json` instead, at the same moment). Send fails today with "The report could not
 > be sent. Press Copy to keep it, and send it another way.", because the
 > receiver is not deployed (2026-12-08: deployed by the session, and the
 > sentence now ends "then paste it on the project's GitHub page."; Send
-> from the app not yet pressed). A one-look Clean track now exports in
+> from the app not yet pressed; later on 2026-12-08, `bb480c7`: the
+> sentence is back to "…and send it another way." and the card has no
+> GitHub line). A one-look Clean track now exports in
 > Montserrat, the preview's face, instead of Helvetica, about 9% taller
 > and 13 px higher than before (the agent's figures), and its export's
 > ffmpeg pass took about 4× as long in the agent's measurement
@@ -785,7 +794,9 @@
 >     and under the recovery bar; Download opens
 >     `https://github.com/spyki-a/forge/releases/tag/<tag>` in the browser;
 >     Later hides it, and it does not come back after a restart until a
->     newer tag exists.
+>     newer tag exists. (2026-12-08: the bar reads `latest.json` on
+>     downloads.3dit.meme, not a tag, and Download opens
+>     `https://3dit.meme/download`.)
 > 11. An installed build: export Pop and Bold centre and look at the face
 >     (libass sees only the Noto faces there; §16.152).
 > The short list for both machines that the user asked for ("once this
@@ -820,7 +831,8 @@
 > https address or to this computer) and proceeds on it: the session's
 > recommendation, in force unless you say otherwise; the entry stays open.
 > (4) §16.150: Help keeps one report item, `Report a Problem…`, and the
-> GitHub issues link is inside its card (`6850863`, `20b7d51`). Of the
+> GitHub issues link is inside its card (`6850863`, `20b7d51`; later that
+> day taken out again, `bb480c7`, the block of 2026-12-08/09 below). Of the
 > check list of 2026-12-03 you had tried some on the Mac ("they worked")
 > and none on Windows; nothing more of it is reported. And you asked for
 > no more lists mid-way: all the work first, then one final list, which
@@ -889,7 +901,8 @@
 > file names or your folders: most names become `[file].<ext>`, and a
 > title or a bare name with spaces can still get through (`SECURITY.md`
 > §16 (a)). Help has one report item, `Report a Problem…`; the issues link
-> is a line in its card, Copy leaves the email out, and Send now goes to
+> is a line in its card (later that day gone: the card opens no link,
+> `bb480c7`), Copy leaves the email out, and Send now goes to
 > the deployed receiver (read by the session's own requests; Send from the
 > app not yet pressed). On Auto the Director asks LM Studio (an OpenAI-shaped
 > server on this computer) before Ollama, so a person running both now
@@ -945,11 +958,18 @@
 > session checks an unauthenticated fetch, the bytes and the sha, moves
 > `BUILT_IN_MANIFEST`'s library record to v2, changes both "57 MB" in
 > `docs/TESTERS.md` to 52 MB, runs the suite, commits and pushes; the
-> manual run is started on that commit. (2) The final check list,
+> manual run is started on that commit. (Answered later on 2026-12-08:
+> "yes go ahead"; both done that day, at `4baaa71`; the block of
+> 2026-12-08/09 below.) (2) The final check list,
 > `docs/CHECKLIST.md`, once on the Mac and once on the Surface, on the
 > INSTALLED app from that run's installers. (3) After a clean pass and its
 > fixes: your word for the tag `v0.1.0-beta.1` (CI then makes a DRAFT
-> pre-release) and your own press on Publish. (4) Your choices, none
+> pre-release) and your own press on Publish. (2026-12-08, later: the
+> draft is now only the archive and Publish announces nothing; a version
+> reaches testers when `scripts/publish-downloads.mjs` puts its installers
+> and then `latest.json` on your storage, by hand; and the installers for
+> the check list come from your storage too: the block of 2026-12-08/09
+> below.) (4) Your choices, none
 > blocking the build: whether `assets-v1` comes down (`CLIPS.md`
 > §16.153); Settings > Actions > General > Workflow permissions set to "Read
 > repository contents" (§16.154); the sticker pick ("some 2, 3 hundred",
@@ -961,6 +981,144 @@
 > captions on the timeline, the hand spike and phase 4; R13 and R14;
 > `docs/SECURITY.md`'s after-the-beta list; the rename of the `[forge]`
 > tags in log lines; a real Ollama run; §3's "Added 2026-12-08".
+>
+> **2026-12-08/09: pack v2 up, the first installers built, and the app off
+> your GitHub.** Your words, as they stand, in order, and what the session
+> did at each. On 2026-12-08: (1) "yes go ahead", to the one yes above
+> (pack v2 as release `assets-v2` on `spyki-a/forge-assets`, and a manual
+> CI run for the two installers). Both were done that day: v2 uploaded, the
+> manifest moved to it in `4baaa71` (CI green on both runners), and the
+> manual run 48201968067 at `4baaa71`, all green: installer
+> (`windows-latest`) job 147964062837 and installer (`macos-15`) job
+> 147964062944, the Mac signature step passing on a real pack; artifacts
+> `forge-macos-15` 164,958,336 bytes and `forge-windows-latest`
+> 159,007,331 bytes (zipped, kept 14 days). Nobody installed them, and
+> they are superseded: that build still read GitHub for updates and packs.
+> (2) "so how to put directly in the website and atttached the link
+> cloudflare?", then "no in the cloudflare we have 10 on the storage on r10
+> or something link they offer we can directly host there": you chose
+> Cloudflare's storage (R2) for the installers; then "r2 is on now".
+> (3) "yes connect downloads.3dit.meme and put the test installers on r2".
+> (4) The zone id of 3dit.meme, given so the domain could be connected,
+> "and also i dont want to add the git link my site everything in the
+> cloudflare becauuse after it ill keep the repo private only in the
+> website stays public". (5) "im sorry we shoudve discussed it before".
+> (6) To the session's three points (the Report card loses its GitHub
+> line; the download page; when the repository goes private): "yea i
+> understand 1) got it 2) sure i have it on another chat ill desigin the
+> site there no worries 3) im saying in general not private right away it
+> stays we can use it". So the repository stays PUBLIC for now and CI is
+> unchanged; it goes private at a time you have not named; and
+> `https://3dit.meme/download` is yours to design and deploy, in another
+> chat: the session does not build it. On 2026-12-09: (7) "ill go with
+> your recommendation", to building the nine small fixes of
+> `docs/PRODUCT.md` §7 before the final installers. They were approved
+> that day and are being built while this is written; nothing of them is
+> in this record. **On your Cloudflare, made by the session on those
+> words**: an R2 bucket, `3dit-downloads`, served at
+> `https://downloads.3dit.meme` (the custom domain connected 2026-12-08,
+> minimum TLS 1.2), public read, no listing (the root and a missing object
+> answer 404); the twelve asset packs, the same files as on GitHub,
+> uploaded 2026-12-08 from your Terminal with `npx wrangler r2 object put
+> 3dit-downloads/<path> --file <f> --content-type … --remote` (wrangler
+> 4.172.1, your own sign-in; the session holds no key),
+> `packs/assets-v2/library.tar.gz` and eleven under `packs/stickers-v1/`,
+> each downloaded back afterwards with its size and sha256 equal to the
+> manifest's; and on 2026-12-09 the update file, `latest.json` (below).
+> What the session may put there without asking again: packs, installers
+> and `latest.json`; anything else on your Cloudflare still needs your
+> word. **The build** (one workflow run: per piece a builder, two critics
+> and a fixer, then two critics and a fixer over the whole; the session's
+> design and its agents'), eight commits on `main`, `528cbea..aeaff11`:
+> piece 1, `528cbea` (the update check reads your own update file),
+> `bb480c7` (the Report card loses its line to the project's GitHub page),
+> `2673002` (the critics' fixes); piece 2, `d41a826` (the twelve packs come
+> from your own storage), `50cf83b` (the tester guide names the packs'
+> download host), `63ff2d2` (the publish script), `3cc4b98` (the critics'
+> fixes); `aeaff11` (the whole review's fixes, the last code commit). Each
+> is its "Changed 2026-12-08" note in §2: R6 (the packs), R9 (the release),
+> and R11's two (the Report card; the update notice); `docs/SECURITY.md`
+> §17 has the requests, the guard test and the publish script;
+> `docs/PACKAGING.md` and `docs/ASSETS.md` their parts. `docs/TESTERS.md`
+> was changed inside the build, piece 1 for the update and report
+> sentences (`tests/testersGuide.test.ts` holds every bold span to `src`,
+> so the suite would have gone red otherwise) and piece 2 for the packs'
+> host. Then three docs-only commits: `8049a62` and `b8f6680`,
+> `docs/PRODUCT.md` (the app as it stands, section by section, for you and
+> the website, written at `4baaa71`), and `50cf8fb`, `docs/CHECKLIST.md`'s
+> download, report, update and library steps brought to the move and two
+> lines of `docs/PRODUCT.md`. **The session's readings**, on the
+> development Mac at `aeaff11` on 2026-12-09: `npm run typecheck` exit 0;
+> `npx vitest run` exit 0, Test Files 495 passed | 6 skipped (501), Tests
+> 8007 passed | 68 skipped (8075) (491 passed | 6 skipped (497) and 7930
+> passed | 67 skipped (7997) at `4baaa71`); `npm run build` exit 0. On the
+> harness page in the Browser pane (not the app): `__forgeCensus()` 1345
+> checked, 12 skipped, missing [] (1347 at `4baaa71`: the two labels gone
+> are "Or write it on the project's GitHub page." and "That page is
+> public."); `__forgeOverlapCheck()` on a fresh page "126 states read at
+> W×H, 0 skipped: 0 overlaps, 0 covered, 0 cut off, 0 sideways" at
+> 1100×680, 1440×900 and 1920×1080; BestClips ok, TileFile ok with 77
+> checked, Look ok ("15 of 15 cases pass"), CaptionLooks and Foldout ok.
+> Looked at on that page at 1440×900: the Report card in its failed state
+> (no word "GitHub" in the page's text, no link element, the restored
+> sentence) and Settings > Updates with a newer version offered (Download
+> drawn). **Your storage, read with `curl` on 2026-12-09** (no `-L`, no
+> credentials): the twelve packs at the code's final addresses each 200
+> directly, Content-Length equal to the manifest's bytes, no Location
+> header; the smallest, `stickers-spongebob-cutaways.tar.gz` (438,123
+> bytes), fetched whole, its sha256 equal to the manifest's; objects served
+> with `cf-cache-status: DYNAMIC` (read on a pack);
+> `https://downloads.3dit.meme/packs/assets-v2/manifest.json` 404 with no
+> redirect, so the built-in list stands. `latest.json` was uploaded by the
+> session on 2026-12-09 from your Terminal with `--content-type
+> application/json --cache-control "public, max-age=60"`, and read back:
+> 200 directly, `content-type` application/json, `content-length` 62,
+> `cache-control` `public, max-age=60`, the body exactly
+> `{"version":"0.1.0-beta.1","page":"https://3dit.meme/download"}`.
+> `https://3dit.meme/download` answered 404 (with and without a trailing
+> slash): until you make it, the bar's Download and `docs/TESTERS.md` point
+> at a page that is not there. No installer is on the storage yet; their
+> addresses will be `https://downloads.3dit.meme/releases/<version>/<file>`.
+> **Pushed** 2026-12-09: `main` = `origin` = `50cf8fb`
+> (`50cf8fb81e2e1236711e0a26f3144fefc6a27520`; not `50cf83b`, a different
+> commit). **CI** run 48222513456: success on `windows-latest` (job
+> 148025994023) and `macos-15` (job 148025994437); the installer and draft
+> release jobs skipped, as on every push. **Not read, by anyone**: Check
+> now, the bar, Download, a pack's Get and the Report card in an installed
+> app; the update check against the live `latest.json` from the app (only
+> the file itself, with `curl`); `scripts/publish-downloads.mjs` beyond its
+> tests' `--dry-run`, never a real run. No installer has been built from
+> `50cf8fb` or later. **What changes for the person**: the update check
+> asks `https://downloads.3dit.meme/latest.json`, nothing of GitHub's, at
+> the same moments as before; Download opens `https://3dit.meme/download`
+> (or a page under it that the file names); the Report card has no link at
+> all, and a failed Send says again "The report could not be sent. Press
+> Copy to keep it, and send it another way."; Get in the Library downloads
+> from downloads.3dit.meme, and a library installed from GitHub still reads
+> as installed. **What needs you**, none of it blocking the build: make
+> `https://3dit.meme/download`, at exactly that address, linking the two
+> installers; when the two repositories go private (from that day a push's
+> runs cost minutes, private artifact storage has a quota, the session can
+> no longer read CI through `api.github.com` without a sign-in, and
+> `spyki-a/forge-assets` must stay up until your own older installs are
+> replaced by a build at or after `aeaff11`; the agents' figures for the
+> minutes and the quota are estimates, not measured, `docs/SECURITY.md`
+> §17 (g)); whether the GitHub draft is still wanted (today it is the
+> archive); a contact for "send it another way" (the Report card's failure
+> and `docs/TESTERS.md`); the release-day order from beta.2 on (the
+> publish script puts `latest.json` straight after the installers, so the
+> download page must link the new files BEFORE the real run, beta.1 being
+> exempt as no older app exists, or the script is split later); and, still
+> open from before: whether `assets-v1` comes down; Workflow permissions
+> read-only; the sticker pick; the privacy page's line (it should now name
+> downloads.3dit.meme as the update check's address); 3dit.meme serving its
+> own `wrangler.toml` and `README.md`; §16.143, the session's
+> recommendation in force unless you say otherwise. **Next**, in order: the
+> nine small fixes of `docs/PRODUCT.md` §7, approved 2026-12-09 and being
+> built; then the final installers put on your storage; then your one run
+> of `docs/CHECKLIST.md` on both machines, from a download on the website;
+> the fixes it finds; then your word for the tag `v0.1.0-beta.1`. The R
+> list, its estimates and the deadline, 25 December 2026, are unchanged.
 
 ## 0. What "beta" means
 
@@ -1920,6 +2078,44 @@ Nothing of it has been read on an installed build.
   gives its made-up face the licence build-pack now requires. The
   builder's 24 mutations and the fixer's 11, each caught.
 
+**Changed 2026-12-08** (`d41a826`, `3cc4b98`; the session's design and its
+agents'), your words of that day (the top block of 2026-12-08/09): the
+packs no longer come from GitHub.
+- **The addresses**: all twelve `url`s in `BUILT_IN_MANIFEST`
+  (`src/shared/assets/pack.ts`) are
+  `https://downloads.3dit.meme/packs/<release>/<file>`:
+  `packs/assets-v2/library.tar.gz` for the library and
+  `packs/stickers-v1/<the same file name>` for the eleven others. No id,
+  name, summary, version, sha256 or size changed. The files are the same
+  ones GitHub held, uploaded to your storage by the session on 2026-12-08
+  and each downloaded back with its size and sha256 equal; read again on
+  2026-12-09 at these addresses, each 200 directly with no redirect (the
+  top block). `tests/assetPackAddresses.test.ts` holds the twelve records
+  and the address's form (https, the exact host, under `/packs/`, no user,
+  port, query or fragment, the same file name, no "github").
+- **The fetch** (`src/main/assets/packs.ts`): one `PACK_REQUEST`,
+  `{ redirect: 'error', credentials: 'omit' }`, on the pack's download and
+  on the list's refresh. A redirect was followed to any host until then,
+  because GitHub answers a release asset with one; now it is refused, so a
+  redirect rule on the storage would turn every Get into the no-answer
+  sentence. The read stops past the manifest's `bytes`, and what was read
+  then fails the checksum sentence; an answer with no body to stream is
+  refused with "<name> could not be fetched (<status>)" (`3cc4b98`), never
+  read whole some other way. The checksum still decides what is unpacked;
+  no new sentence. The refresh asks `manifest.json` beside the library's
+  archive (`manifestAddress()`, today
+  `https://downloads.3dit.meme/packs/assets-v2/manifest.json`, 404 on
+  2026-12-09, so the built-in list stands).
+- **A pack installed from GitHub still reads as installed**: the receipt
+  under `userData/assets/.packs/<id>.json` is keyed by id and holds no
+  address, and `packState` compares only its `version` with the pack's
+  (`tests/assetPackFetch.test.ts`, with receipts shaped as before
+  2026-12-08; not read in a real app).
+- **`spyki-a/forge-assets`**: `assets-v1` is still public there (with the
+  faces the project may not hand on) beside `assets-v2`; the app at
+  `d41a826` or later names neither, and a build before it still fetches
+  from there. Whether `assets-v1` comes down is yours.
+
 ### R7 — Name, app id, icon, version · half a day — DONE 2026-12-08 on the build side
 
 `electron-builder.yml:29` still says `Forge` with a placeholder appId, and
@@ -2122,12 +2318,16 @@ page is `RELEASE_PAGE_PREFIX` + `tag/` + that tag; and the repository
 must not be renamed without changing `RELEASES_ADDRESS` and
 `RELEASE_PAGE_PREFIX` in `src/shared/update.ts`, because a redirect is
 refused. `docs/PACKAGING.md`'s note of that day. The session's estimate:
-small, inside R9.)*
+small, inside R9. 2026-12-08: no longer; the notice reads `latest.json` on
+your storage and `RELEASES_ADDRESS` and `RELEASE_PAGE_PREFIX` are gone,
+"Changed 2026-12-08" below.)*
 
 **Built 2026-12-08** (`0e167f5`, `76599e8`), run B's second piece; the
 session's design and its agents'; pushed with `81aab0a`. **No tag has
 been pushed and the job has never run**; GitHub still has no release.
-CI makes a DRAFT; publishing it is your press.
+CI makes a DRAFT; publishing it is your press. *(2026-12-08: the draft is
+now only the archive; publishing it announces nothing. A version reaches
+testers through your own storage, "Changed 2026-12-08" below.)*
 - **The `release` job** (`.github/workflows/ci.yml`, "draft release"):
   `if: github.event_name == 'push' && startsWith(github.ref,
   'refs/tags/v')`, so an ordinary push, a pull request and a manual run
@@ -2159,7 +2359,8 @@ CI makes a DRAFT; publishing it is your press.
   `macos-latest`), so the artifact is `forge-macos-15`.
 - **What a draft hides and what it does not**: the update notice skips a
   draft (`newestRelease` in `src/shared/update.ts` keeps only `draft ===
-  false`), and the public releases page does not list it; but a
+  false`; 2026-12-08: `newestRelease` is gone and the notice reads no
+  release at all, below), and the public releases page does not list it; but a
   tag run's installers, uploaded as artifacts for 14 days, can be
   downloaded from the run's page by any signed-in GitHub user, as every
   manual run's already could. A manual run on the tag's ref while the
@@ -2173,6 +2374,60 @@ CI makes a DRAFT; publishing it is your press.
   script on good and bad tags, and the make step run for real with a
   stand-in gh answering not found, a 502, a draft and a published
   release, skipped on Windows).
+
+**Changed 2026-12-08** (`63ff2d2`, `aeaff11`; the session's design and its
+agents'), your words of that day (the top block of 2026-12-08/09): the
+release no longer lives on GitHub.
+- **The draft stays, as the archive.** A pushed `v*` tag still runs the
+  tag check, both installers and the `release` job's DRAFT pre-release
+  with `docs/TESTERS.md` as its text; `ci.yml` changed only in its
+  comments, which now call the draft the private archive: nothing
+  publishes from it, and Publish on it announces nothing. The update
+  notice reads `latest.json` (R11's note on the update notice).
+  `scripts/release-tag.mjs`'s header says so since `aeaff11` (a comment
+  only). Whether the draft is still wanted is yours.
+- **`scripts/publish-downloads.mjs <folder> [--dry-run]`** puts a release
+  on your storage, by hand, from your Terminal on the Mac, never CI. The
+  folder must hold exactly one `.dmg` and one `.exe` (anything else is left
+  alone), each named as `electron-builder.yml` makes it for
+  `package.json`'s version (`3dit-<version>-mac-arm64.dmg`,
+  `3dit-<version>-windows-x64.exe`); an empty file, or one over 314,572,800
+  bytes (what wrangler 4.172.1 puts at once, read in its code), is refused.
+  It prints each file's bytes, sha256 and future address, and builds the
+  update file from the app's own `DOWNLOAD_PAGE` and checks it with the
+  app's own `readUpdateFile`. With `--dry-run` it prints the three wrangler
+  commands and stops. Without it: `npx wrangler r2 object put
+  3dit-downloads/releases/<version>/<name> --file <path> --remote` for the
+  dmg, then the exe, then LAST `3dit-downloads/latest.json` with
+  `--content-type application/json --cache-control 'public, max-age=60'`
+  from a temporary file it removes; a failed put stops it before
+  `latest.json`. It runs `npx` through `execFileSync` with an argument
+  array, never a shell, and refuses the real puts on Windows. It holds no
+  key: wrangler's sign-in is yours. `tests/publishDownloads.test.ts`, 17
+  cases, one only on Windows. Only its tests' `--dry-run` has run; never a
+  real run.
+- **Release day, as it now is** (the session's order): (1) your word, then
+  the tag `v<version>` on `main`; CI builds both installers and makes the
+  DRAFT (the archive). (2) The two artifacts downloaded (from your Terminal
+  with `gh run download`, or the run's page, signed in) and unpacked into
+  ONE folder holding exactly `3dit-<version>-mac-arm64.dmg` and
+  `3dit-<version>-windows-x64.exe`. (3) `node scripts/publish-downloads.mjs
+  <folder> --dry-run` from your Terminal: each file's bytes and sha256 and
+  the three wrangler commands, `latest.json` last. (4) From beta.2 on: the
+  download page links the new files first. (5) The real run (macOS only;
+  wrangler signed in as you). (6) `curl -sI` on both installer addresses
+  (200, the right Content-Length) and on `latest.json` (the new version).
+  (7) On an installed older build: Check now shows the bar; Download opens
+  `https://3dit.meme/download`. Step (4) is there because the script puts
+  `latest.json` straight after the installers, and the page Download opens
+  is yours, by hand: if it still links the old files, a tester sees the
+  bar and gets the old installer. beta.1 is exempt (no older app exists);
+  splitting the script is left for later (`docs/PACKAGING.md`).
+- **What a tester downloads**: from `https://3dit.meme/download` (yours to
+  make; 404 on 2026-12-09), which is to link
+  `https://downloads.3dit.meme/releases/<version>/<file>`. No installer is
+  on the storage yet; the first real installers (manual run 48201968067 at
+  `4baaa71`, the top block) were built before the move and are superseded.
 
 ### R10 — The tester guide, and the Ollama run · a day — the guide and the hints DONE 2026-12-08 on the build side; the Ollama run not done
 
@@ -2589,17 +2844,41 @@ session), your answers of 2026-12-08 to `CLIPS.md` §16.147 and §16.150.
   is public.` (`REPORT_ISSUES_PUBLIC`); the press opens the fixed
   `REPORT_ISSUES_ADDRESS`, `https://github.com/spyki-a/forge/issues`,
   through `window.open`, which main's window guard hands the browser.
+  *(Later on 2026-12-08, `bb480c7`: gone, "Changed again" below.)*
 - **Copy leaves the email out**: `reportText` holds no email, and the card
   hands `copyReport` an empty email (`20b7d51`), since the text may be
   pasted on that public page; what Send sends, the email included, is
   unchanged.
 - **`REPORT_NOT_SENT`** now reads "The report could not be sent. Press
   Copy to keep it, then paste it on the project's GitHub page."
+  *(Later on 2026-12-08, `bb480c7`: back to "…and send it another way.",
+  below.)*
 - Tests changed: `tests/reportMenu.test.ts` (Help's one report item),
   `tests/windowGuardMain.test.ts` (below, `docs/SECURITY.md` §16),
   `tests/renderer/reportCard.test.tsx` (the link line in five faces and
   not after a send, one window open by any spelling), `tests/report.test.ts`
   and `tests/reportMain.test.ts` (no email in Copy).
+
+**Changed again 2026-12-08** (`bb480c7`), your words of that day (the top
+block of 2026-12-08/09; your "1) got it" to the session's first point):
+the card opens no link.
+- **The GitHub line is gone**: `REPORT_ISSUES_ADDRESS`,
+  `REPORT_ISSUES_LINK`, `REPORT_ISSUES_PUBLIC`, `openIssuesPage`, its
+  `window.open` and the `data-report-issues-line` markup are removed. The
+  card has no link of any kind in any face.
+- **`REPORT_NOT_SENT`** is again "The report could not be sent. Press Copy
+  to keep it, and send it another way." (`src/shared/report.ts`), the
+  sentence before `20b7d51`, word for word. Where "another way" points has
+  no contact yet: yours to name.
+- **Copy still leaves the email out**, and Send, the preview, the
+  receiver's address `REPORT_ADDRESS` and Help's one item are unchanged.
+- **Tests**: `tests/renderer/reportCard.test.tsx` (no GitHub line, no
+  link, no `href` in six faces; the exact restored sentence; no
+  `window.open` by any spelling and no `openExternal` in the card);
+  `tests/renderer/updateNotice.test.ts` holds the page's ONE `window.open`
+  to `components/UpdateBar.tsx`. The census lost the card's two labels
+  (1347 to 1345 checked, read on the harness page on 2026-12-09). Not
+  read in the real window or an installed app.
 
 **The update notice, built 2026-12-03** (`b4837c3`, `efc181b`; `075df5c`),
 the decision of 2026-12-01, item (7), in the top block; stopped mid-build
@@ -2676,6 +2955,62 @@ pushed with `e866905`. The session's design and its agents'.
   `tests/renderer/fallbackBridge.test.ts`. The builder's 27 mutations and
   the fixer's 12, each caught.
 
+**Changed 2026-12-08** (`528cbea`, `2673002`; the session's design and its
+agents'), your words of that day (the top block of 2026-12-08/09): the
+check reads your own update file, nothing of GitHub's. The notes above
+on `RELEASES_ADDRESS`, `RELEASE_PAGE_PREFIX`, `newestRelease`,
+`safeReleasePage` and GitHub's release list are the record of 2026-12-03.
+- **The file**: `UPDATE_FILE_ADDRESS`
+  `https://downloads.3dit.meme/latest.json` (`src/shared/update.ts`), one
+  JSON object, `{"version":"0.1.0-beta.1","page":"https://3dit.meme/download"}`
+  as it stands on your storage since 2026-12-09, written by
+  `scripts/publish-downloads.mjs` (R9's "Changed 2026-12-08").
+  `readUpdateFile` reads only `version` and `page`; anything else in the
+  object is ignored. `version` must be a version as `parseVersion` reads
+  it (capped at `VERSION_MAX`, 64, before it is matched): the BARE version,
+  so `v0.1.0-beta.2` is refused. An array (even one carrying a version), a
+  string, a number, `null`, `{}`, a version that does not parse or GitHub's
+  old list is a failed check, `UPDATE_NOT_CHECKED`. "Newer" is still
+  `compareVersions`; the app's own version or an older one is "the
+  newest".
+- **The request** (`src/main/update.ts`): one GET, `accept:
+  application/json` and `user-agent: 3dit` only, `redirect: 'error'`,
+  `credentials: 'omit'`, `cache: 'no-store'`, `AbortSignal.timeout`
+  (10 s); only status 200; the answer read no further than
+  `UPDATE_ANSWER_MAX_BYTES`, now 4 KiB (was 2 MB); a non-200, a wrong
+  shape, text that is not JSON, an empty body or an answer past the cap
+  throws `UPDATE_NOT_CHECKED`; a time-out or no network is still
+  `PLAIN_TOO_SLOW` or `PLAIN_NO_NETWORK`. Nothing of the answer (status,
+  headers, text) reaches the log: the launch check's failure is still one
+  line, `the update check failed: <sentence>`. When the check runs, the
+  switch, Later and every sentence on screen are unchanged. While no file
+  answers, Check now says "Could not check for a new version. Try again
+  later." (under GitHub an empty list gave "You have the newest version.").
+- **Download** (`safeDownloadPage`, `downloadPageFor`): a page is taken
+  only when the address as the browser parses it is exactly what was
+  written, starts `DOWNLOAD_PAGE_PREFIX` `https://3dit.meme/`, and goes on
+  with `download` and, if any, lowercase words under it
+  (`/^download(?:\/[a-z0-9-]+)*$/`, `2673002`), at most `PAGE_MAX` (512)
+  characters: so no other host, port, user, dot, `%`, query, fragment,
+  trailing slash or other page of the site. A file with no page, or one
+  refused, gets the fixed `DOWNLOAD_PAGE` `https://3dit.meme/download`. So
+  a newer version always has its Download, in the bar and in the Settings
+  row (before, the button was hidden for a page that failed the rule), and
+  `openDownloadPage` (`UpdateBar.tsx`) opens only `downloadPageFor(page)`
+  through `window.open`, which the window guard hands the browser; the
+  page side reads a notice again the same way (`readUpdateFound`).
+- **Tests**: `tests/update.test.ts` (the file's shape, its refusals, the
+  fallback, the page rule's refusals and caps), `tests/updateMain.test.ts`
+  (the exact request, the 4 KiB cap at its boundary, 14 failure shapes,
+  nothing of the answer in the log), `tests/updateIpc.test.ts`,
+  `tests/appVersion.test.ts`, `tests/renderer/updateNotice.test.ts` (and
+  `linkToOpen(DOWNLOAD_PAGE)` equal to `DOWNLOAD_PAGE`, so the guard lets
+  the fallback through), `tests/renderer/updateStore.test.ts`; the guard
+  test `tests/noOwnerGitHub.test.ts` (`docs/SECURITY.md` §17 (d)). The
+  harness's offered page is `https://3dit.meme/download/mac`, not the
+  fallback. Read on the harness page only; never from an installed app,
+  and the live file only with `curl` (the top block).
+
 **What the session read, for the three** (2026-12-03, evening, at
 `075df5c`, the development Mac): `npm run typecheck` exit 0; the full suite
 exit 0, Test Files 475 passed | 6 skipped (481), Tests 7737 passed | 67
@@ -2723,7 +3058,9 @@ release (the app is `1.0.0`, newer than any `0.x`; 2026-12-08:
 never run yet) and R9 publishes a
 GitHub release (a pre-release counts, a draft does not) tagged `v` + its
 version; and the repository must not be renamed without changing the two
-addresses, since a redirect is refused. **Not run**: the development
+addresses, since a redirect is refused. (2026-12-08: the check no longer
+reads GitHub; a notice needs only `latest.json` on your storage naming a
+newer version, the note "Changed 2026-12-08" above.) **Not run**: the development
 app, Show Logs opening Finder, the card in the real window, Send to the
 real address, Check now in the real Settings, Windows (beyond CI), a
 packaged build. **CI** at `e866905` (this build with the earlier record's
@@ -2751,7 +3088,9 @@ keeping them and saying so on the card. For R7 and R9: the version and the name 
 and a published release, above. *(2026-12-08: you answered §16.147
 (deployed), §16.148 (taken out) and §16.150 (one item, the link in the
 card); §16.149 closed with it; §16.151 open; R7 built, `APP_NAME` is
-`'3dit'`; R9 built, no release yet.)* Left by the whole review, not built:
+`'3dit'`; R9 built, no release yet. Later on 2026-12-08 the link left the
+card again, `bb480c7`, and "send it another way" points nowhere named
+yet.)* Left by the whole review, not built:
 `report:send` can send the same previewed report again in a loop (main's
 one-at-a-time rule and the receiver's 20 an hour bound it) and
 `update:check` has no bound in main, both only if the page's own code
@@ -2772,7 +3111,8 @@ the AI helper's stderr is terminal-only; the KV counter is read then
 written, so a burst can pass 20; whether Pages takes the receiver's inner
 functions, and the README's `wrangler` flags, unchecked; GitHub's 60
 requests an hour without a key make a 403 read as "Could not check for a new
-version. Try again later.";
+version. Try again later." (2026-12-08: no longer; the check asks your
+storage, not GitHub);
 `WINDOW_BUTTONS_END`/`BOTTOM` (72×32) set by eye; `e7f473b`'s README named
 your local site folder, which `075df5c` removed from the file and the
 pushed history keeps (no account and no secret in it; left as it is).
@@ -2871,7 +3211,9 @@ whole reviews', where no later commit closed them):
   was declined to keep the plain push run unchanged); the sticker pick;
   a privacy-page line about reports and the update check, and the site
   serving its own `wrangler.toml` and `README.md`; your Publish of the
-  draft. `CLIPS.md` §16.143: the session's recommendation (keep the rule:
+  draft. *(Later on 2026-12-08: the upload and the move are done; Publish
+  announces nothing now, the draft being the archive; the top block of
+  2026-12-08/09 has what is yours today.)* `CLIPS.md` §16.143: the session's recommendation (keep the rule:
   a key only over https or to this computer) is in force unless you say
   otherwise.
 - Kept by the session (run A's open questions): Settings' sub-heading
@@ -2915,7 +3257,7 @@ whole reviews', where no later commit closed them):
   `requestSingleInstanceLock` in `src`; after the beta); a re-run in the
   seconds around your Publish
   would set the release back to a draft (the edit path passes
-  `--draft`); gh finding a draft by its tag on a re-run, unmeasured;
+  `--draft`; 2026-12-08: harmless now, the draft being only the archive); gh finding a draft by its tag on a re-run, unmeasured;
   notarisation.
 - The guide and the hints: "Choose a model in the Director settings" is
   stale wording (the settings are Settings > Model servers); LM Studio with
@@ -2974,6 +3316,25 @@ Windows on Arm under emulation, a CI installer's `resources/assets`
 holding only the four tracked files, and, once a second beta exists, the
 update bar. The list is
 `docs/CHECKLIST.md`, written after this record.
+
+*(2026-12-09: what R12 is after the move off GitHub, the session's
+reading; the top block of 2026-12-08/09.)* The one yes is answered and
+done (pack v2 up, the manifest on it at `4baaa71`, the manual run
+48201968067 green with the Mac signature step passing on a real pack);
+that run's installers are superseded, and none has been built since the
+move. The installers for your pass now come from your storage: the
+session puts them at `https://downloads.3dit.meme/releases/<version>/`
+and you take them from `https://3dit.meme/download` once you have made
+it, or from the two addresses the session gives you, in a browser, as a
+tester would. `docs/CHECKLIST.md` was brought to that on 2026-12-09
+(`50cf8fb`): its download, report, update and library steps. The order
+now: the nine small fixes of `docs/PRODUCT.md` §7 (approved 2026-12-09,
+being built); the final installers on your storage; your one pass through
+the check list on both machines from that download; the fixes it finds;
+your word for the tag `v0.1.0-beta.1`, whose run makes the draft (the
+archive), and the release itself by `scripts/publish-downloads.mjs`
+(R9's "Changed 2026-12-08"). "Once a second beta exists, the update bar"
+above now means a `latest.json` naming it.
 
 ### R13 — The rest of C4: glitch and liquid · two to three days
 

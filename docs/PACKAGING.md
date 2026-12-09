@@ -342,7 +342,9 @@ passes `--draft`. **"Draft" is not private**: it keeps the release off the
 public releases page and out of the update notice (`newestRelease` skips
 drafts), but the tag run's installers are artifacts any signed-in GitHub
 user can download from the run's page for 14 days. The job has never run
-and no tag has been pushed.
+and no tag has been pushed. *(Later on 2026-12-08: the update notice
+reads no release at all, and the draft is only the archive; a version
+reaches testers through the owner's storage, "Off GitHub" below.)*
 
 *(Its first four steps were done later on 2026-12-08, on your "yes go
 ahead": v2 was uploaded as release `assets-v2` on `spyki-a/forge-assets`;
@@ -357,7 +359,78 @@ fetch, its bytes and its sha checked → `BUILT_IN_MANIFEST`'s library
 record moved to v2 → both "57 MB" in `docs/TESTERS.md` changed to 52 MB
 (`tests/testersGuide.test.ts` fails until both are) → a manual run's
 installers through the final check list, and the guide corrected → the
-tag. The release reads `docs/TESTERS.md` at the tag.
+tag. The release reads `docs/TESTERS.md` at the tag. *(Later on
+2026-12-08: done up to the manual run, below; the installers for the
+check list now come from the owner's storage.)*
+
+**Off GitHub: the owner's storage, the publish script, release day
+(2026-12-08/09).** The owner's words of 2026-12-08 (`docs/BETA.md`, the
+top block of 2026-12-08/09) moved the release off GitHub: Cloudflare's
+storage (R2) for the installers, and nothing of the owner's on GitHub that
+the app needs (`528cbea..aeaff11`). The repository stays public for now.
+- **The first real installer build** (before the move; superseded): the
+  manual run 48201968067 at `4baaa71`, all green, installer
+  (`windows-latest`) job 147964062837 and installer (`macos-15`) job
+  147964062944; the Mac signature step passed on a real pack. Artifacts
+  `forge-macos-15` 164,958,336 bytes and `forge-windows-latest`
+  159,007,331 bytes (zipped, kept 14 days). Nobody installed them; that
+  build still read GitHub for updates and packs. **No installer has been
+  built since the move** (from `50cf8fb` or later).
+- **The storage**: the R2 bucket `3dit-downloads`, served at
+  `https://downloads.3dit.meme` (custom domain connected 2026-12-08,
+  minimum TLS 1.2), public read, no listing (the root and a missing object
+  answer 404). Three kinds of address: the packs,
+  `https://downloads.3dit.meme/packs/<release>/<file>` (`docs/ASSETS.md`);
+  the update file, `https://downloads.3dit.meme/latest.json`; the
+  installers, `https://downloads.3dit.meme/releases/<version>/<file>`, for
+  0.1.0-beta.1 `3dit-0.1.0-beta.1-mac-arm64.dmg` and
+  `3dit-0.1.0-beta.1-windows-x64.exe`. The packs and `latest.json` are up
+  (read 2026-12-09, `docs/BETA.md`'s top block); no installer is.
+- **`scripts/publish-downloads.mjs <folder> [--dry-run]`**, by hand, from
+  the owner's Terminal on the Mac only (the real puts refuse on Windows,
+  where `npx` runs only through a shell; `--dry-run` works on both). In
+  order, stopping at the first thing wrong: the folder holds exactly one
+  `.dmg` and one `.exe` (anything else is left alone), each named as
+  `electron-builder.yml`'s `artifactName` makes it for `package.json`'s
+  version; neither empty nor over 314,572,800 bytes (wrangler 4.172.1's
+  limit for one put); each file's bytes, sha256 and future address
+  printed; `latest.json`, `{"version":"<version>","page":"https://3dit.meme/download"}`
+  (the bare version, `DOWNLOAD_PAGE` from `src/shared/update.ts`), checked
+  with the app's own `readUpdateFile`; with `--dry-run`, the three commands
+  printed and nothing put; else `npx wrangler r2 object put
+  3dit-downloads/releases/<version>/<name> --file <path> --remote` for the
+  dmg, then the exe, then LAST `3dit-downloads/latest.json` with
+  `--content-type application/json --cache-control 'public, max-age=60'`.
+  A failed put stops it before `latest.json`, so the notice never names a
+  version whose files are not up. It holds no key; wrangler's sign-in is
+  the owner's. Never run for real; only its tests' `--dry-run`.
+- **Release day, as it now is**: (1) the owner's word, then the tag
+  `v<version>` on `main`; CI builds both installers and makes the DRAFT
+  (the archive). (2) The two artifacts downloaded (from the owner's
+  Terminal with `gh run download`, or the run's page, signed in) and
+  unpacked into ONE folder holding exactly `3dit-<version>-mac-arm64.dmg`
+  and `3dit-<version>-windows-x64.exe`. (3) `node
+  scripts/publish-downloads.mjs <folder> --dry-run` from the owner's
+  Terminal: each file's bytes and sha256 and the three wrangler commands,
+  `latest.json` last. (4) From beta.2 on: the download page links the new
+  files first. (5) The real run (macOS only; wrangler signed in as the
+  owner). (6) `curl -sI` both installer addresses (200, the right
+  Content-Length) and `latest.json` (the new version). (7) On an installed
+  older build: Check now shows the bar; Download opens
+  `https://3dit.meme/download`. Why (4) comes before (5): the script puts
+  `latest.json` straight after the installers, and Download opens the
+  owner's hand-made page, which the script does not touch; if the page
+  still links the old files when `latest.json` names the new version, a
+  tester sees the bar and gets the old installer. beta.1 is exempt (no
+  older app exists). Splitting the script (installers, then the notice
+  once the page is updated) was declined by the build's fixer as a change
+  to the release procedure; this order, or a split later, is the owner's
+  to decide.
+- **What a tester downloads, and from where**: the page
+  `https://3dit.meme/download` (the owner's to make, in another chat; 404
+  on 2026-12-09), which is to link the two files under
+  `https://downloads.3dit.meme/releases/<version>/`. Not GitHub: the
+  draft and the run's artifacts are the owner's archive.
 
 **The pack scripts** (`docs/ASSETS.md` has the rest):
 `scripts/stage-library.mjs` stages the library's tree with only
@@ -386,7 +459,10 @@ list names and leaves every other pack folder untouched.
    *(2026-12-08: the Mac's is `forge-macos-15`, and the files are
    `3dit-0.1.0-beta.1-windows-x64.exe` and
    `3dit-0.1.0-beta.1-mac-arm64.dmg`; a pushed `v*` tag also makes a draft
-   release, above.)*
+   release, above.)* *(2026-12-09: this is how the owner gets them, signed
+   in once the repository is private; testers get them only from
+   `https://3dit.meme/download`, once the publish script has put them on
+   the owner's storage, "Off GitHub" above.)*
 
 2026-12-03, later: a `v*` tag or the manual run makes CI artifacts and
 nothing else; **no GitHub release**. The update notice (`docs/BETA.md`
@@ -407,7 +483,11 @@ version. Try again later." (`UPDATE_NOT_CHECKED`). (2026-12-03, later:
 has no release and no `v*` tag exists; the release job built that day
 makes a DRAFT from a tag, and publishing it is the owner's press. The
 app's version is `0.1.0-beta.1` since R7, so a published
-`v0.1.0-beta.2` would show the notice to a beta.1.)*
+`v0.1.0-beta.2` would show the notice to a beta.1.)* *(Later on
+2026-12-08, `528cbea`: none of this holds now. The notice reads
+`https://downloads.3dit.meme/latest.json`, written by
+`scripts/publish-downloads.mjs`; a GitHub release, published or not, and
+a renamed repository change nothing for it. "Off GitHub" above.)*
 
 **On the Surface itself**, if you want one without waiting — but read
 `CLAUDE.md`'s "A fresh Windows checkout" first, because `npm ci` there exits 0,

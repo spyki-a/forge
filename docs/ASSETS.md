@@ -144,6 +144,9 @@ whoosh on the audio track at `beat_88` and it renders correctly today.
 **This section's "open decision" is closed.** Option 2 was chosen and built:
 `src/shared/assets/pack.ts`, `src/shared/assets/tar.ts` and
 `src/main/assets/packs.ts`, with `tests/assetPacks.test.ts` covering them.
+*(2026-12-08: the packs are fetched from the owner's own storage,
+`https://downloads.3dit.meme/packs/…`, no longer from GitHub; "2026-12-08/09:
+where the files live now", below.)*
 
 Two things the original three options did not anticipate:
 
@@ -239,7 +242,10 @@ changed checksum means changed content rather than a changed clock. Names over
 
 ### Packs are published from a separate, PUBLIC repo
 
-`spyki-a/forge-assets`, not the source repo.
+`spyki-a/forge-assets`, not the source repo. *(2026-12-08: no longer;
+the packs are on the owner's own storage, "2026-12-08/09: where the files
+live now" below. The rule that follows, an address anyone can fetch with
+no credentials and fetched before the checksum is written, still holds.)*
 
 The app fetches a pack with a plain `fetch` and no credentials, and it has to
 stay that way: a token that reaches your own assets is a token in every user's
@@ -342,12 +348,79 @@ person reading four greyed buttons with no explanation reasonably concludes the
 feature is broken. Filling in the checksum and cutting the release is what turns
 it on.
 
+### 2026-12-08/09: where the files live now
+
+**The owner's storage.** On 2026-12-08 the owner decided the app needs
+nothing of theirs on GitHub ("i dont want to add the git link my site
+everything in the cloudflare becauuse after it ill keep the repo private
+only in the website stays public"; `docs/BETA.md`, the top block of
+2026-12-08/09). The twelve packs live in the owner's R2 bucket
+`3dit-downloads`, served at `https://downloads.3dit.meme`, public read, no
+listing. Their addresses (`BUILT_IN_MANIFEST`, `d41a826`):
+`https://downloads.3dit.meme/packs/assets-v2/library.tar.gz` for the
+library and `https://downloads.3dit.meme/packs/stickers-v1/<file>` for the
+eleven others, each under the release it was cut as and with the same
+file name it had on GitHub. No id, version, sha256 or size changed.
+
+**v2 is uploaded and verified.** On the owner's "yes go ahead" of
+2026-12-08, v2 went up as release `assets-v2` on `spyki-a/forge-assets`,
+was fetched with no credentials (54,609,954 bytes, the same sha256), and
+the manifest moved to it in `4baaa71`. The same day the session put the
+twelve packs, the same files, on the storage from the owner's Terminal
+(`npx wrangler r2 object put 3dit-downloads/<path> --file <f>
+--content-type … --remote`, wrangler 4.172.1, the owner's own sign-in),
+and downloaded each back: size and sha256 equal to the manifest's. On
+2026-12-09, at the code's final addresses, with `curl -sI`, no `-L` and
+no credentials: all twelve 200 directly, Content-Length equal to the
+manifest's bytes, no Location header; the smallest,
+`stickers-spongebob-cutaways.tar.gz` (438,123 bytes), fetched whole, its
+sha256 equal to the manifest's
+(`4cccd0923960fce996e6395983b2c6dc2755f1c7494abbaff25c8bc84b3e9c32`).
+`https://downloads.3dit.meme/packs/assets-v2/manifest.json`, where the
+refresh button looks, answered 404 with no redirect: nothing is published
+there, so the built-in list stands. A pack's Get from the storage has not
+been pressed in an app.
+
+**Why "answers 200 itself" matters now.** Since `d41a826` the app refuses
+a redirect for a pack and for the list (`PACK_REQUEST`,
+`src/main/assets/packs.ts`), sends no credentials, reads no further than
+the manifest's `bytes`, and refuses an answer with no body; the sha256
+still decides what is unpacked. A redirect rule on the storage would make
+every Get fail with the no-answer sentence. GitHub needed the opposite: it
+answers a release asset with a redirect.
+
+**`spyki-a/forge-assets`.** `assets-v1` is still public there and holds
+the faces the project may not hand on; whether it comes down is the
+owner's choice. A build before `d41a826` still fetches its packs from
+there, so the repository stays up until the owner's own older installs
+are replaced by a build at or after `aeaff11` (no tester holds one: GitHub
+has no published release).
+
+**A later pack version.** The storage serves whatever is put under a key,
+and an installed app offers an update by version alone: `packState`
+(`src/shared/assets/pack.ts`) compares the version in the pack's receipt
+(`userData/assets/.packs/<id>.json`, keyed by id, holding no address)
+with the manifest's `version`, and says `stale` (Update) only when the
+installed one is lower. So a new version needs a new file name or folder
+(`packs/assets-v3/…`, as `assets-v2` took a new tag), so that the old key
+keeps answering the bytes and sha256 that older builds hold; a new
+version number and that address, sha256 and size in `BUILT_IN_MANIFEST`
+(or in a `manifest.json` beside the library's archive, which the refresh
+merges); and the same order as above, the upload fetched back with no
+credentials before the checksum is written. Moving a pack's address alone
+changes nothing for an installed copy: a library installed from GitHub
+still reads as installed (`tests/assetPackFetch.test.ts`, with receipts as
+they were written before 2026-12-08).
+
 The original three options, for the record:
 
 ## Open decision — where the files live
 
 *(2026-12-08: closed long ago as option 2, above; what remains open about
-the library is the v2 upload and whether v1 comes down, above.)*
+the library is the v2 upload and whether v1 comes down, above. Later on
+2026-12-08: v2 is uploaded, and the files live on the owner's storage,
+downloads.3dit.meme, "2026-12-08/09: where the files live now" above;
+whether `assets-v1` comes down is still the owner's.)*
 
 The six catalogued directories total ~75 MB (transitions 46 MB, fonts 21 MB, stickers 8 MB).
 Three options, none chosen yet:
