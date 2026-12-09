@@ -122,7 +122,7 @@ function ShelfTile({ tool, onOpen }: { tool: ShelfTool; onOpen: (tool: ShelfTool
  * The strip an open tool folds the home grid into: the Home tile, then every
  * tool in the registry's order, all icon-only (Tile `xs`).
  *
- * Ten to a row, so the twenty tiles are two rows: about 20 px square in the
+ * Ten to a row, so the nineteen tiles (Home and the eighteen shown tools) are two rows: about 20 px square in the
  * 240 px column, never more than 24 px (the tile's `max-w-6`, each centred in
  * its column), so the strip is 65 px at 240 px and at most 73 px however wide
  * the column is dragged (8 + 24 + 8 + 24 + 8 + the 1 px rule) — the Shelf's

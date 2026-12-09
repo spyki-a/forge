@@ -93,13 +93,13 @@ function registry(): { id: string; panel: string }[] {
   const file = parse(REGISTRY)
   const found: ts.ArrayLiteralExpression[] = []
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'SHELF_TOOLS' && node.initializer && ts.isArrayLiteralExpression(node.initializer)) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'SHELF_REGISTRY' && node.initializer && ts.isArrayLiteralExpression(node.initializer)) {
       found.push(node.initializer)
     }
     ts.forEachChild(node, visit)
   }
   visit(file)
-  expect(found, 'export const SHELF_TOOLS = [ … ]').toHaveLength(1)
+  expect(found, 'export const SHELF_REGISTRY = [ … ]').toHaveLength(1)
   return found[0].elements.map((element) => {
     const props = new Map<string, ts.Expression>()
     for (const p of (element as ts.ObjectLiteralExpression).properties) {

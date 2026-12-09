@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHELF_TOOLS, shelfToolById } from '../../src/renderer/src/components/shelf/tools'
+import { HIDDEN_TOOLS, SHELF_REGISTRY, SHELF_TOOLS, shelfToolById } from '../../src/renderer/src/components/shelf/tools'
 import { Director } from '../../src/renderer/src/components/Director'
 import { IngestPanel } from '../../src/renderer/src/components/IngestPanel'
 import { MediaPool } from '../../src/renderer/src/components/MediaPool'
@@ -26,8 +26,9 @@ import { useEditor } from '../../src/renderer/src/store'
 
 describe('the Shelf registry, loaded', () => {
   it('gives every entry a component to open, an icon and a tooltip of its own', () => {
-    expect(SHELF_TOOLS).toHaveLength(19)
-    for (const tool of SHELF_TOOLS) {
+    // Every tool the app has, shown or hidden.
+    expect(SHELF_REGISTRY).toHaveLength(19)
+    for (const tool of SHELF_REGISTRY) {
       expect(typeof tool.panel, `${tool.id}: panel`).toBe('function')
       // A lucide icon is a forwardRef component: an object React can render.
       expect(['function', 'object'], `${tool.id}: icon`).toContain(typeof tool.icon)
@@ -36,7 +37,18 @@ describe('the Shelf registry, loaded', () => {
       expect(typeof tool.takesMedia, `${tool.id}: takesMedia`).toBe('boolean')
     }
     // Every tooltip its own: they are the tiles' census rows.
-    expect(new Set(SHELF_TOOLS.map((tool) => tool.hint)).size).toBe(SHELF_TOOLS.length)
+    expect(new Set(SHELF_REGISTRY.map((tool) => tool.hint)).size).toBe(SHELF_REGISTRY.length)
+  })
+
+  it('shows every tool but the hidden ones, in the registry’s order, and opens none that is hidden', () => {
+    // Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md 6.3).
+    expect(HIDDEN_TOOLS).toContain('strip-flashes')
+    expect(SHELF_TOOLS.map((tool) => tool.id)).not.toContain('strip-flashes')
+    expect(SHELF_TOOLS.map((tool) => tool.id)).toEqual(SHELF_REGISTRY.filter((tool) => !HIDDEN_TOOLS.includes(tool.id)).map((tool) => tool.id))
+    // Opening it finds nothing, so the Shelf shows its home grid (Shelf.tsx).
+    expect(shelfToolById('strip-flashes')).toBeNull()
+    // Every other tool is still reachable.
+    for (const tool of SHELF_REGISTRY) if (!HIDDEN_TOOLS.includes(tool.id)) expect(shelfToolById(tool.id), tool.id).toBe(tool)
   })
 
   it('opens the source tiles on the panels that held them before the Shelf', () => {
@@ -65,18 +77,20 @@ describe('the Shelf registry, loaded', () => {
       'film-strip': FilmStrip,
       'props-3d': Props3d
     } as const
+    // From the registry, so the hidden Strip flashes keeps its own panel too.
+    const registered = (id: string): (typeof SHELF_REGISTRY)[number] | undefined => SHELF_REGISTRY.find((tool) => tool.id === id)
     for (const [id, panel] of Object.entries(own) as [keyof typeof own, (typeof own)[keyof typeof own]][]) {
-      expect(shelfToolById(id)?.panel, id).toBe(panel)
+      expect(registered(id)?.panel, id).toBe(panel)
     }
     // Eight panels for eight tiles: none shared, none another tile's.
-    const panels = Object.keys(own).map((id) => shelfToolById(id as keyof typeof own)?.panel)
+    const panels = Object.keys(own).map((id) => registered(id)?.panel)
     expect(new Set(panels).size).toBe(8)
-    const elsewhere = SHELF_TOOLS.filter((tool) => !(tool.id in own)).map((tool) => tool.panel)
+    const elsewhere = SHELF_REGISTRY.filter((tool) => !(tool.id in own)).map((tool) => tool.panel)
     expect(panels.filter((panel) => elsewhere.includes(panel as never))).toEqual([])
   })
 
   it('marks Narration, and only Narration, as coming soon — with what it will do', () => {
-    expect(SHELF_TOOLS.filter((tool) => tool.soon !== undefined).map((tool) => tool.id)).toEqual(['narration'])
+    expect(SHELF_REGISTRY.filter((tool) => tool.soon !== undefined).map((tool) => tool.id)).toEqual(['narration'])
     const soon = shelfToolById('narration')?.soon ?? ''
     expect(soon).toContain('Topic and length in, narration and a cut out.')
     // The keys live in Settings now; "the only part … that needs paid services" went.
@@ -86,12 +100,13 @@ describe('the Shelf registry, loaded', () => {
   it('reads busy from the store’s own flags, for the tools that run', () => {
     const base = useEditor.getState()
     const busy = (id: Parameters<typeof shelfToolById>[0], patch: Partial<typeof base>): boolean => {
-      const tool = shelfToolById(id)
+      // From the registry: the hidden Strip flashes keeps its selector.
+      const tool = SHELF_REGISTRY.find((t) => t.id === id)
       expect(tool?.busy, `${id} has a busy selector`).toBeDefined()
       return tool!.busy!({ ...base, ...patch })
     }
     // Nothing under way in a fresh store.
-    expect(SHELF_TOOLS.filter((tool) => tool.busy?.(base)).map((tool) => tool.id)).toEqual([])
+    expect(SHELF_REGISTRY.filter((tool) => tool.busy?.(base)).map((tool) => tool.id)).toEqual([])
     expect(busy('beat-sync', { reelBuilding: true })).toBe(true)
     expect(busy('one-photo', { reelBuilding: true })).toBe(true)
     expect(busy('grid-split', { gridBuilding: true })).toBe(true)

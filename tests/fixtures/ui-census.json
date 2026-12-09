@@ -313,15 +313,6 @@
     "note": "Step 10: each tool opens on its own header now, under the Shelf’s “← Tools · <tile>” — the successor of the Automation panel’s “Automation” header (Automation.tsx:170 at 422801b), which went with the panel when it split into one per tool."
   },
   {
-    "label": "Add flashes",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 167,
-    "newHome": "Shelf tile Strip flashes"
-  },
-  {
     "label": "Add music",
     "match": "text",
     "home": "beatsync",
@@ -347,24 +338,6 @@
     "file": "src/renderer/src/components/tools/BeatSync.tsx",
     "line": 167,
     "newHome": "Shelf tile Beat sync (mirrored in One photo)"
-  },
-  {
-    "label": "At once",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 98,
-    "newHome": "Shelf tile Strip flashes"
-  },
-  {
-    "label": "Bands",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/shared/render/strips.ts",
-    "line": 29,
-    "newHome": "Shelf tile Strip flashes"
   },
   {
     "label": "Beat-synced reel",
@@ -534,16 +507,6 @@
   {
     "label": "Clear",
     "match": "text",
-    "home": "stripflashes",
-    "needs": "generated",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 174,
-    "newHome": "Shelf tile Strip flashes",
-    "note": "Step 10: one of the seven Clears the Automation panel showed together — one row, count 7, while every automation tile opened the whole panel — each in its own tool’s home now."
-  },
-  {
-    "label": "Clear",
-    "match": "text",
     "home": "filmstrip",
     "needs": "generated",
     "file": "src/renderer/src/components/tools/FilmStrip.tsx",
@@ -562,15 +525,6 @@
     "note": "Step 10: one of the seven Clears the Automation panel showed together — one row, count 7, while every automation tile opened the whole panel — each in its own tool’s home now."
   },
   {
-    "label": "Columns",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/shared/render/strips.ts",
-    "line": 28,
-    "newHome": "Shelf tile Strip flashes"
-  },
-  {
     "label": "Cut to the words",
     "match": "text",
     "home": "beatsync",
@@ -587,15 +541,6 @@
     "file": "src/renderer/src/components/tools/BeatSync.tsx",
     "line": 112,
     "newHome": "Shelf tile Beat sync (mirrored in Depth/Parallax)"
-  },
-  {
-    "label": "Diagonal",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/shared/render/strips.ts",
-    "line": 30,
-    "newHome": "Shelf tile Strip flashes"
   },
   {
     "label": "Direct",
@@ -748,15 +693,6 @@
     "newHome": "Shelf tile Film strip"
   },
   {
-    "label": "Look",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 129,
-    "newHome": "Shelf tile Strip flashes"
-  },
-  {
     "label": "Model servers — open Settings",
     "match": "title",
     "home": "director",
@@ -859,15 +795,6 @@
     "newHome": "Shelf tile 3D props"
   },
   {
-    "label": "Rate",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 114,
-    "newHome": "Shelf tile Strip flashes"
-  },
-  {
     "label": "Rebuild",
     "match": "text",
     "home": "beatsync",
@@ -886,15 +813,6 @@
     "line": 119,
     "newHome": "Shelf tile One photo",
     "note": "Step 10: one of the two Rebuilds (Beat sync’s and One photo’s; the other Rebuilds say what they rebuild) — one row, count 2, while every automation tile opened the whole Automation panel — each in its own tool’s home now."
-  },
-  {
-    "label": "Rebuild flashes",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "generated",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 167,
-    "newHome": "Shelf tile Strip flashes"
   },
   {
     "label": "Rebuild grid",
@@ -942,15 +860,6 @@
     "newHome": "Shelf tile Director"
   },
   {
-    "label": "Slices",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 82,
-    "newHome": "Shelf tile Strip flashes"
-  },
-  {
     "label": "Square",
     "match": "text",
     "home": "gridsplit",
@@ -967,25 +876,6 @@
     "file": "src/renderer/src/components/tools/BeatSync.tsx",
     "line": 174,
     "newHome": "Shelf tile Beat sync (mirrored in One photo)"
-  },
-  {
-    "label": "Strip flashes",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 51,
-    "newHome": "Shelf tile Strip flashes",
-    "note": "Step 10: each tool opens on its own header now, under the Shelf’s “← Tools · <tile>” — the successor of the Automation panel’s “Automation” header (Automation.tsx:170 at 422801b), which went with the panel when it split into one per tool."
-  },
-  {
-    "label": "Stutters",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 145,
-    "newHome": "Shelf tile Strip flashes"
   },
   {
     "label": "The reel covers the highlighted part only.",
@@ -1082,27 +972,6 @@
     "line": 174,
     "newHome": "Shelf tile One photo",
     "note": "Step 12: the rest of the note whose first sentence became the \"Uses:\" line (OnePhoto.tsx:163 at 15f1c87)."
-  },
-  {
-    "label": "the shot under the playhead",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "photo-clip",
-    "part": true,
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 163,
-    "newHome": "Shelf tile Strip flashes — the source line at the top of its panel",
-    "note": "Step 12: the successor of “Uses the shot under the playhead” (StripFlashes.tsx:180 at 15f1c87) — the \"Uses:\" line, naming the shot; it needs a shot, so it is counted with the census’s photo under the playhead."
-  },
-  {
-    "label": "Lays the flashes on the track above the shot. Every one is an ordinary clip — delete them all and the shot is exactly as it was.",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/StripFlashes.tsx",
-    "line": 185,
-    "newHome": "Shelf tile Strip flashes",
-    "note": "Step 12: the rest of the note whose first clause became the \"Uses:\" line (StripFlashes.tsx:180 at 15f1c87)."
   },
   {
     "label": "Waves",
@@ -8574,16 +8443,6 @@
     "note": "Step 9: the tile on the Shelf’s home grid that opens the Grid split section of the Create tab. With the other automation tiles, the successor of the left panel’s Create tab (LeftPanel.tsx:33), whose row went in this step."
   },
   {
-    "label": "Strip flashes",
-    "match": "text",
-    "home": "shelf",
-    "needs": "none",
-    "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 221,
-    "newHome": "Shelf tile Strip flashes",
-    "note": "Step 9: the tile on the Shelf’s home grid that opens the Strip flashes section of the Create tab. With the other automation tiles, the successor of the left panel’s Create tab (LeftPanel.tsx:33), whose row went in this step."
-  },
-  {
     "label": "Film strip",
     "match": "text",
     "home": "shelf",
@@ -8730,16 +8589,6 @@
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
     "line": 214,
-    "newHome": "Shelf home (the tile’s tooltip)",
-    "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
-  },
-  {
-    "label": "Slices of a shot that flash on the beat",
-    "match": "title",
-    "home": "shelf",
-    "needs": "none",
-    "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 223,
     "newHome": "Shelf home (the tile’s tooltip)",
     "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
   },
@@ -8977,16 +8826,6 @@
     "note": "Step 11: the strip’s face of the Grid split tile — icon only, its name its tooltip; the home grid’s face is the “Grid split” text row (needs none)."
   },
   {
-    "label": "Strip flashes",
-    "match": "title",
-    "home": "shelf",
-    "needs": "shelf-tool-open",
-    "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 221,
-    "newHome": "Shelf strip (a tool open): the Strip flashes tile",
-    "note": "Step 11: the strip’s face of the Strip flashes tile — icon only, its name its tooltip; the home grid’s face is the “Strip flashes” text row (needs none)."
-  },
-  {
     "label": "Film strip",
     "match": "title",
     "home": "shelf",
@@ -9194,26 +9033,6 @@
     "file": "src/renderer/src/components/tools/SourceLine.tsx",
     "line": 218,
     "newHome": "Shelf tile Grid split — the source line at the top of its panel",
-    "note": "Step 12 (WINDOW.md §6): every tool that takes media starts with “Upload a file” and what it will use, read from the project by its store action’s own rule (tools/SourceLine.tsx) — the user, sheet 20: “upload a file, or choose from the media”."
-  },
-  {
-    "label": "Upload a file",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 214,
-    "newHome": "Shelf tile Strip flashes — the source line at the top of its panel",
-    "note": "Step 12 (WINDOW.md §6): every tool that takes media starts with “Upload a file” and what it will use, read from the project by its store action’s own rule (tools/SourceLine.tsx) — the user, sheet 20: “upload a file, or choose from the media”. The Upload tile’s pair, pickMedia then importAssets, busy while it runs."
-  },
-  {
-    "label": "Uses:",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 218,
-    "newHome": "Shelf tile Strip flashes — the source line at the top of its panel",
     "note": "Step 12 (WINDOW.md §6): every tool that takes media starts with “Upload a file” and what it will use, read from the project by its store action’s own rule (tools/SourceLine.tsx) — the user, sheet 20: “upload a file, or choose from the media”."
   },
   {
@@ -9510,27 +9329,6 @@
     "line": 68,
     "newHome": "Shelf tile Grid split — the source line at the top of its panel",
     "note": "Step 12: the tooltip on the song’s name (“<song> on A1”), which is data; the store’s rule (tools/shared.ts musicOf)."
-  },
-  {
-    "label": "no shot on the timeline yet — put one there first",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 64,
-    "newHome": "Shelf tile Strip flashes — the source line at the top of its panel",
-    "note": "Step 12: the \"Uses:\" line with no shot to flash over."
-  },
-  {
-    "label": "the longest shot, as none is under the playhead",
-    "match": "text",
-    "home": "stripflashes",
-    "needs": "playhead-at-end",
-    "part": true,
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 163,
-    "newHome": "Shelf tile Strip flashes — the source line at the top of its panel",
-    "note": "Step 12: the store’s fallback, said (store.ts buildStrips): the playhead past every clip, so the longest shot."
   },
   {
     "label": "your pictures below, in order, less any left out",

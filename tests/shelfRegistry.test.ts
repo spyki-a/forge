@@ -58,17 +58,17 @@ interface Entry {
   str: (name: string) => string | null
 }
 
-/** The entries of `export const SHELF_TOOLS = [ … ]`, in order. Throws unless it is one array of object literals. */
+/** The entries of `export const SHELF_REGISTRY = [ … ]`, in order. Throws unless it is one array of object literals. */
 function entries(): Entry[] {
   const found: ts.ArrayLiteralExpression[] = []
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'SHELF_TOOLS' && node.initializer) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'SHELF_REGISTRY' && node.initializer) {
       if (ts.isArrayLiteralExpression(node.initializer)) found.push(node.initializer)
     }
     ts.forEachChild(node, visit)
   }
   visit(file)
-  expect(found, 'export const SHELF_TOOLS = [ … ]').toHaveLength(1)
+  expect(found, 'export const SHELF_REGISTRY = [ … ]').toHaveLength(1)
   return found[0].elements.map((element, i) => {
     expect(ts.isObjectLiteralExpression(element), `entry ${i} is an object literal`).toBe(true)
     const props = new Map<string, ts.Expression>()
@@ -124,6 +124,34 @@ describe('the Shelf registry', () => {
       expect((tool.str('hint') ?? '').length, `${ids[i]}: hint`).toBeGreaterThan(10)
       expect(tool.props.get('takesMedia')?.kind, `${ids[i]}: takesMedia`).toBeOneOf([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword])
     }
+  })
+
+  it('hides Strip flashes for 0.1, through one list of the tools that are shown, saying why and since when', () => {
+    // The hidden list: an array of ids, each one the registry has. Membership: Strip flashes is in it.
+    const hidden: string[] = []
+    let shown: ts.VariableDeclaration | null = null
+    let hiddenStatement: ts.VariableStatement | null = null
+    for (const statement of file.statements) {
+      if (!ts.isVariableStatement(statement)) continue
+      for (const d of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name)) continue
+        if (d.name.text === 'HIDDEN_TOOLS' && d.initializer && ts.isArrayLiteralExpression(d.initializer)) {
+          hiddenStatement = statement
+          for (const el of d.initializer.elements) if (ts.isStringLiteral(el)) hidden.push(el.text)
+        }
+        if (d.name.text === 'SHELF_TOOLS') shown = d
+      }
+    }
+    expect(hidden).toContain('strip-flashes')
+    for (const id of hidden) expect(ids, id).toContain(id)
+    // The shown list is the registry less the hidden ones, and nothing else.
+    expect(shown?.initializer?.getText(file)).toBe('SHELF_REGISTRY.filter((tool) => !HIDDEN_TOOLS.includes(tool.id))')
+    // Why and since when, in the comment above the hidden list.
+    const comment = text.slice(hiddenStatement!.getFullStart(), hiddenStatement!.getStart(file))
+    expect(comment).toContain('2026-12-09')
+    expect(comment).toContain('docs/PRODUCT.md 6.3')
+    // Its code stays: the registry still has the entry, with its panel.
+    expect(tools.find((tool) => tool.str('id') === 'strip-flashes')?.props.get('panel')?.getText(file)).toBe('StripFlashes')
   })
 
   it('marks Narration, and only Narration, as coming soon', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
+import { HIDDEN_TOOLS, SHELF_REGISTRY, SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
 import { FOLDOUT_NOTHING_YET, HOMES, LINK_ONLY, TOOL_HOMES, fileIsSource, toolHomeOf } from '../../src/renderer/src/harness/census'
 
 /**
@@ -25,6 +25,20 @@ describe('the census’s Shelf homes', () => {
     expect(Object.keys(TOOL_HOMES)).toHaveLength(SHELF_TOOLS.length)
     for (const tool of SHELF_TOOLS) {
       expect(TOOL_HOMES[toolHomeOf(tool.id)], tool.id).toBe(tool.id)
+    }
+  })
+
+  it('has no home and no row for a hidden tool: the census counts only what a person can reach', () => {
+    // Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md 6.3): its panel is never on screen.
+    expect(HIDDEN_TOOLS).toContain('strip-flashes')
+    const rows = JSON.parse(readFileSync(resolve(__dirname, '../fixtures/ui-census.json'), 'utf8')) as { label: string; home: string }[]
+    for (const id of HIDDEN_TOOLS) {
+      expect(Object.values(TOOL_HOMES), id).not.toContain(id)
+      expect(HOMES, id).not.toContain(toolHomeOf(id))
+      expect(rows.filter((row) => row.home === toolHomeOf(id)).map((row) => row.label), id).toEqual([])
+      // Nor its tile's name or tooltip on the Shelf.
+      const tool = SHELF_REGISTRY.find((t) => t.id === id)!
+      expect(rows.filter((row) => row.home === 'shelf' && (row.label === tool.label || row.label === tool.hint)).map((row) => row.label), id).toEqual([])
     }
   })
 

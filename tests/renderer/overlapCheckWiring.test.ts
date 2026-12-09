@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
+import { HIDDEN_TOOLS, SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
 import { CENSUS_STATES, HOMES, toolHomeOf } from '../../src/renderer/src/harness/census'
 import { BY_DESIGN, CONTROL, OVERHANG_BY_DESIGN, OVERLAP_STATES, installOverlapCheck } from '../../src/renderer/src/harness/overlapCheck'
 
@@ -56,6 +56,11 @@ describe('what it stands up', () => {
       OVERLAP_STATES.some((s) => (needs === null || s.needs === needs) && homes.every((h) => s.homes.includes(h)))
     expect(has(null, ['shelf'])).toBe(true)
     for (const tool of SHELF_TOOLS) expect(has('none', [toolHomeOf(tool.id)]), tool.id).toBe(true)
+    // And no state for a hidden tool, whose panel is never on screen (Strip flashes, hidden for 0.1: docs/PRODUCT.md 6.3).
+    expect(HIDDEN_TOOLS).toContain('strip-flashes')
+    for (const id of HIDDEN_TOOLS) {
+      expect(OVERLAP_STATES.filter((s) => s.state === `tool-${id}` || s.homes.includes(toolHomeOf(id))).map((s) => s.state), id).toEqual([])
+    }
     // A clip selected: the dock is on screen in every one of these.
     for (const homes of [['shelf'], ['url'], ['transcript'], ['library'], ['director']]) expect(has('video-clip', homes), homes[0]).toBe(true)
     expect(has('link-best-clips', ['foldclips'])).toBe(true)

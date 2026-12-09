@@ -107,7 +107,11 @@ const any = (record: Record<string, unknown>): boolean => Object.keys(record).le
 const downloading = (s: Editor): boolean =>
   s.jobs.some((job) => Boolean(s.pendingIngests[job.id]) && (job.status === 'running' || job.status === 'queued'))
 
-export const SHELF_TOOLS: readonly ShelfTool[] = [
+/**
+ * Every tool the app has, shown or not, in the grid's order. Nothing draws
+ * or opens a tool from this list: they read SHELF_TOOLS, below.
+ */
+export const SHELF_REGISTRY: readonly ShelfTool[] = [
   /* row 1 — where material comes from, and the library */
   {
     id: 'upload',
@@ -287,7 +291,28 @@ export const SHELF_TOOLS: readonly ShelfTool[] = [
   }
 ]
 
-/** The tool with this id, or null for an id the registry does not have. */
+/**
+ * The tools that are not shown.
+ *
+ * Strip flashes is hidden for 0.1, on the owner's word of 2026-12-09
+ * (docs/PRODUCT.md 6.3): it makes about 330 tiny clips and shows the wrong
+ * frames over video. It comes back later as "Flash accents" inside Beat sync.
+ * Only its tile goes: its panel (tools/StripFlashes.tsx), the store's
+ * buildStrips and shared/automation/strips.ts all stay, and a project that
+ * already holds clips it made opens, plays and exports as before.
+ */
+export const HIDDEN_TOOLS: readonly ShelfToolId[] = ['strip-flashes']
+
+/**
+ * The tools a person can reach, in the grid's order: the registry less
+ * HIDDEN_TOOLS. The ONE list every reader that draws or opens a tool reads —
+ * the home grid, the folded strip, `shelfToolById` (so a tool that is open
+ * when it is hidden falls back to the home grid), and the harness's census
+ * and overlap check.
+ */
+export const SHELF_TOOLS: readonly ShelfTool[] = SHELF_REGISTRY.filter((tool) => !HIDDEN_TOOLS.includes(tool.id))
+
+/** The shown tool with this id, or null for an id that is hidden or that the registry does not have. */
 export function shelfToolById(id: ShelfToolId): ShelfTool | null {
   return SHELF_TOOLS.find((tool) => tool.id === id) ?? null
 }

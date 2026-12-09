@@ -235,6 +235,10 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     expect(GUIDE).not.toMatch(/\b(TODO|TBD|XXX)\b|placeholder/i)
   })
 
+  it('names no tool that is hidden: Strip flashes is not on screen in 0.1 (docs/PRODUCT.md 6.3)', () => {
+    expect(fold(GUIDE)).not.toMatch(/strip\s+flashes/i)
+  })
+
   it('is short enough to read once', () => {
     const words = GUIDE.split(/\s+/).filter(Boolean).length
     expect(words).toBeGreaterThanOrEqual(1500)

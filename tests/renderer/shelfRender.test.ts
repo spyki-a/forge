@@ -269,6 +269,27 @@ describe('an open tool', () => {
     fake.state.shelfTool = 'no-such-tool'
     expect(render()).toContain('data-shelf-tool="home"')
   })
+
+  /*
+   * Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md
+   * 6.3). Named here by its id, never through the shown list, so a list that
+   * stopped leaving it out fails.
+   */
+  it('draws no Strip flashes tile, on the home grid or in any open tool’s strip', () => {
+    expect(tiles(render()).map((t) => t.id)).not.toContain('strip-flashes')
+    expect(render()).not.toContain('Strip flashes')
+    for (const open of SHELF_TOOLS) {
+      expect(tiles(openFace(open.id).strip).map((t) => t.id), open.id).not.toContain('strip-flashes')
+    }
+  })
+
+  it('falls back to the home grid, with no error, when the hidden Strip flashes is the open tool', () => {
+    fake.state.shelfTool = 'strip-flashes'
+    const html = render()
+    expect(html).toContain('data-shelf-tool="home"')
+    expect(html).not.toContain('data-shelf-panel')
+    expect(html).not.toContain('Add flashes')
+  })
 })
 
 /*

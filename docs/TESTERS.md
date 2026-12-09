@@ -192,8 +192,8 @@ computer in your home, over plain http, cannot take a key.
 
 ## What works with nothing installed
 
-Importing, editing, preview, titles, text, **Grid split**, **Strip
-flashes**, colour and export all work with no downloads. The Director
+Importing, editing, preview, titles, text, **Grid split**, colour and
+export all work with no downloads. The Director
 still builds an ad without a model or the AI helper: a simpler one, from
 the recipe alone, with a note saying the model's plan was not used; and
 without the AI helper it cuts at the recipe's own tempo instead of the
