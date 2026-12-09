@@ -206,7 +206,8 @@ landed well"); not read on the Surface.
 With no tool open the Shelf is a grid of eighteen tiles, in the order the user
 drew them (sheet 20) but for two changes on the owner's word of 2026-12-09:
 Narration, not built yet, is last, and Strip flashes is hidden for 0.1.
-`shelf/tools.ts` is the list: `SHELF_REGISTRY` holds every tool, and
+`shelf/tools.ts` is the list (`tests/shelfRegistry.test.ts` holds the order
+whole): `SHELF_REGISTRY` holds every tool, and
 `SHELF_TOOLS`, the registry less `HIDDEN_TOOLS`, is the one list the grid, the
 folded strip and the harness read. The order:
 
@@ -232,7 +233,17 @@ after Grid split, with its panel (`tools/StripFlashes.tsx`), the store's
 holds its clips opens, plays and exports as before. Its section below
 describes the panel as it is in the code. Nothing opens a hidden tool: an open
 tool's id that is hidden gives no tool (`shelfToolById`), and the Shelf shows
-the home grid; which tool is open is never saved in a file.
+the home grid; which tool is open is never saved in a file. To show it
+again, take its id out of `HIDDEN_TOOLS`; no other source line changes. The
+tests that say it is hidden change with it: `tests/renderer/shelfTools.test.ts`,
+`tests/renderer/censusHomes.test.ts`, `tests/renderer/overlapCheckWiring.test.ts`,
+`tests/renderer/shelfRender.test.ts` and `tests/shelfRegistry.test.ts`, whose
+order test (it holds the order whole) then lists Strip flashes after Grid
+split. The census's home and the overlap check's `tool-strip-flashes` state
+come back by themselves, since both read `SHELF_TOOLS`; its 21 census rows,
+taken out in `c8425bb`, go back into `tests/fixtures/ui-census.json` by
+hand. `docs/TESTERS.md` may name it again: `tests/testersGuide.test.ts`
+refuses only a hidden tool.
 
 ### The Shelf, with a tool open
 
@@ -546,15 +557,16 @@ card's Clip it, Clip it on your video's words). Top to bottom:
 - While downloads run, a line says how many and that the progress is under
   EXPORT, at the bottom left. The first download fetches yt-dlp (about 30
   MB) and says so beforehand. Since 2026-12-09 a link action you press
-  (Download, the link's details, Get transcript, Transcribe with Whisper)
-  also fetches the newest yt-dlp first when the app's own copy is more than
+  (Download; Get transcript and Transcribe with Whisper, which both read
+  the link's details first) also fetches the newest yt-dlp first when the app's own copy is more than
   14 days old, once a run, and once more when yt-dlp itself fails on a
   copy not fetched this run; a download's row then says "getting the
   newest yt-dlp" (or "yt-dlp failed, getting the newest yt-dlp", "trying
-  again with the newest yt-dlp"). The other three show no line: the fetch
-  happens behind their spinner. A copy from `FORGE_YTDLP` is never
-  replaced, and a failed refresh keeps the copy there was
-  (`src/main/ingest/fresh.ts`).
+  again with the newest yt-dlp"). Get transcript and Transcribe with Whisper
+  show no line: the fetch happens behind their spinner. A copy from
+  `FORGE_YTDLP` is never replaced, and a failed refresh keeps the copy there
+  was (`src/main/ingest/fresh.ts`; the full rules are `docs/INGEST.md`'s
+  note of 2026-12-09 under "yt-dlp is fetched on first use").
 
 **Get transcript** is greyed until the box holds a link, and while that
 link's Whisper press runs (`tools/LinkTranscript.tsx`; `docs/CLIPS.md`
@@ -926,7 +938,8 @@ appears above the grid.
 
 Drag anything onto the timeline, or onto the picture (on the timeline a graphic
 tile goes only onto a video track, since 2026-11-15). Transitions are dropped
-on a clip's incoming edge. A title template lands as a clip whose words are
+on a clip's incoming edge; the eight Built in ones also apply on a click to
+the selected clip (Transitions, below). A title template lands as a clip whose words are
 edited in the dock (Title text). The font drawer is a specimen book: fonts are
 chosen in the font pickers, and a font tile cannot be dragged.
 
@@ -1189,9 +1202,12 @@ brief and the pictures; without a model, by the brief's words, then the tone
 wedding, then a product, then fashion, `recipes/index.ts` `recipeForTone`).
 **More** folds away the refinements — Benefit, Audience, Tone, Call to action,
 Length, Language — and says how many are set. **Call to action**'s grey hint
-reads "Leave empty for none": left empty, the ad has none (the prompt asks for
-none, a line the model writes on the call-to-action shot anyway is dropped,
-and the end card is the product's name alone); typed, it is used as typed.
+reads "Leave empty for none": left empty, the ad is not given one: the
+prompt carries no call-to-action line, a line the model writes on the
+call-to-action shot anyway is dropped (`validate2.ts`), and the end card is
+the product's name alone; a call to action the model writes on a shot of
+another role is not caught (`docs/LLM.md`, "Built — no call to action of
+its own"). Typed, it is used as typed.
 **Length** defaults to the
 recipe's — sixty seconds for a wedding teaser, thirty otherwise — or the
 music, if shorter. It takes what you type when you leave it or press Enter,
@@ -1268,10 +1284,11 @@ with two handles — drag them to use a section rather than the whole track,
 the file picker, imports what you choose, and puts the first song chosen (a
 sound file with sound; a video or a photo chosen with it is only imported)
 onto the timeline the way the store's own add does: the first audio track
-that is not locked, at its start, whole, as one undo step of its own after
+that is not locked, else the first audio track, at its start, whole, as one undo step of its own after
 the import's (`addMusic` in the store, `src/shared/edit/addMusic.ts`). When
-an audio track already holds a clip, or there is no audio track, the song is
-only imported, and a line under the button says so, only while it is still
+an audio track already holds a clip (one with no sound: with a song there
+Add music is not shown), or there is no audio track, the song is only
+imported, and a line under the button says so, only while it is still
 true: "The song is in Upload, not on the timeline, as an audio track already
 holds a clip. Drag it onto an audio track: the sync uses the first clip there
 that has sound." or "The song is in Upload, not on the timeline: there is no
@@ -1622,13 +1639,17 @@ it — the letters carry the picture they are cut from.
 
 **Put behind the subject** — splits the photo underneath into background and
 subject, with this clip between them. On the cut-out it makes, the button reads
-"put the photo back together". It needs the photo's depth bake, and says
-which of three things stops it: a photo never baked, "Bake depth for that
-photo first: build a Beat sync reel with Depth parallax ticked, or build One
-photo from it."; a video, a sticker or a drawn card under the text, "Only a
-photo can be split around its subject: put the text over a photo"; a bake
-that came out flat, "That photo is too flat to separate into planes, so
-there is nothing to go behind" (`src/shared/automation/sandwich.ts`).
+"put the photo back together". It needs the photo's depth bake. When it
+cannot split, a note says why (`src/shared/automation/sandwich.ts`): no
+photo under the text, "Put the text on a track above a photo first"; a
+photo never baked, "Bake depth for that photo first: build a Beat sync reel
+with Depth parallax ticked, or build One photo from it."; a video, a
+sticker or a drawn card under the text, "Only a photo can be split around
+its subject: put the text over a photo"; a bake that came out flat, "That
+photo is too flat to separate into planes, so there is nothing to go
+behind"; a bake that found no subject, "No subject was found in that photo,
+so there is nothing to go behind"; no video track could be added above the
+text, "No room for another video track".
 
 **Layout** — **Stacked** and **Side by side** split this clip with the one on
 the track below: each takes half the frame and fills it, rather than

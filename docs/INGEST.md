@@ -73,7 +73,12 @@ on a copy not fetched this run, fetches the newest once with the full
 `FETCH_RETRY`, and runs the action once more only when the version
 differs; else the first failure shows, as it always read. One refresh is in
 flight for all actions; a cancel ends only its own wait. `FORGE_YTDLP` is
-never refreshed or retried around; a PATH copy is never refreshed for age.
+never refreshed or retried around. A PATH copy is never written and never
+refreshed for age; but a failure in yt-dlp on it fetches the app's own
+managed copy, which `binary.ts` ranks above PATH, so from then on the app
+runs its own copy and not the PATH one. An action that already went through
+a refresh in the same press (stale, or waiting on another action's) does
+not fetch again when it fails.
 In `binary.ts` the new copy is asked `--version` before the rename (on
 Windows under `<name>.<pid>.<8 hex>.download.exe`), the rename is tried up
 to `RENAME_TRIES` (4) times 250 ms apart on `EPERM`, `EBUSY` or `EACCES`, a

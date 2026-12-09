@@ -1156,8 +1156,10 @@
 > nothing of that first start was committed. (3) In the morning: "can you
 > start now good mornirng"; the run started again from `50cf8fb`. (4) While
 > it worked, about the website: "or is  that possible to do here in thias
-> chat it self ? the change of whole website?"; a first draft was made beside
-> the live site and deployed nowhere, and then "wait ill see the similar
+> chat it self ? the change of whole website?"; then, on your "design it
+> fresh here and use the old background layout and add everything else on it
+> ?" and "we will remove the orbit background here", a first draft was made
+> beside the live site and deployed nowhere, and then "wait ill see the similar
 > apps and ill give the layout theres lot of missing thing in the websites
 > so give me sometime ill comeup with a direction": the website waits for
 > your direction. **The build** (one workflow run of Opus agents, the
@@ -1180,14 +1182,22 @@
 >    exit, not one `looksOffline` reads as the network away) on a copy not
 >    fetched this run fetches the newest once (the full `FETCH_RETRY`) and
 >    runs again once only if the version differs. `FORGE_YTDLP`'s copy is
->    never refreshed; a copy on PATH never for age. A new copy is asked its
+>    never refreshed; a copy on PATH is never written and never refreshed
+>    for age, but a failure in yt-dlp on it fetches the app's own copy,
+>    which `binary.ts` ranks above PATH, so the app runs its own from then
+>    on. One refresh is in flight for all actions; an action that already
+>    went through one in the same press does not fetch again when it fails.
+>    A new copy is asked its
 >    version BEFORE it replaces the working one (on Windows under a
 >    `.download.exe` name), the rename is tried up to `RENAME_TRIES` (4)
 >    times 250 ms apart on `EPERM`, `EBUSY` or `EACCES`, and a release whose
 >    checksum equals the copy already there downloads nothing. The row's
 >    words: "getting the newest yt-dlp", "yt-dlp failed, getting the newest
 >    yt-dlp", "trying again with the newest yt-dlp", "downloading the newest
->    yt-dlp (~30MB)". Nothing at launch, no timer.
+>    yt-dlp (~30MB)", beside the existing "checking the yt-dlp release" and
+>    "waiting for yt-dlp to finish downloading". Nothing at launch, no timer.
+>    The rules in full, in order: `docs/INGEST.md`, the note of 2026-12-09
+>    under "yt-dlp is fetched on first use".
 > 2. **The Director writes no call to action of its own** (`de76b36`,
 >    `bc39f2f`): `DEFAULT_CTA` ("Shop now") is gone, `briefFor` keeps an
 >    empty Call to action empty, the prompt sends no call-to-action line,
@@ -1230,16 +1240,17 @@
 >    page already has, gone once the library is installed.
 > 9. **Five lines made true** (`a5282d3`, `11d7b96`, `9e3d294`): the setup
 >    card's "Graphics and effects are built in: nothing to download."; the
->    Depth / Parallax tile's and Beat sync's depth lines now "about 11 to 14
->    seconds" a photo (`docs/PARALLAX.md` §5, measured on the development
->    Mac; `docs/PRODUCT.md` §7 said "about ten") and the first bake's
+>    Depth / Parallax tile's line now "About 11 to 14 seconds a photo" and
+>    Beat sync's "about 11 to 14 seconds per photo" (`docs/PARALLAX.md` §5,
+>    measured on the development Mac; `docs/PRODUCT.md` §7 said "about
+>    ten") and the first bake's
 >    download of the depth model and, unless you have it already, the
->    subject finder; "Put behind the subject"'s three refusals
+>    subject finder; "Put behind the subject"'s three changed refusals
 >    (`BAKE_DEPTH_FIRST`, `PHOTO_ONLY`, `TOO_FLAT`,
->    `src/shared/automation/sandwich.ts`); Grid split's line, "One photo cut
->    into pieces that arrive one after another, as often as Cadence says,
->    until the picture is whole. With a song whose beats can be read, they
->    land on the beat." `docs/TESTERS.md` lost **Strip flashes** and
+>    `src/shared/automation/sandwich.ts`); Grid split's line, its first two
+>    sentences "One photo cut into pieces that arrive one after another, as
+>    often as Cadence says, until the picture is whole. With a song whose
+>    beats can be read, they land on the beat." `docs/TESTERS.md` lost **Strip flashes** and
 >    "titles, " from "What works with nothing installed" and took the setup
 >    line's new words (`tests/testersGuide.test.ts` holds each).
 >
@@ -1315,7 +1326,8 @@
 > Mac measurement; Windows is not measured. Whether a system-installed face
 > is drawn by the preview and by libass was not measured (the line says
 > "may"). An old project with Strip flashes clips was not opened in an
-> installed app. Every page figure above is the harness page's.
+> installed app. Every page figure above is the harness page's. The publish
+> script has never run for real; no installer is on the storage.
 >
 > **What needs you**, none of it blocking: your choices from the agents'
 > reports, one line each: the Transitions tile's hint ("Wipes and blends to
@@ -1323,7 +1335,10 @@
 > clip selected" is one option); the library's mask tiles applying on a
 > click too; Add music's "held" meaning a song the sync would read; the two
 > "another font" sentences on a Clean track merged; "Put behind the
-> subject"'s refusals ending alike (one has a full stop, two do not);
+> subject"'s three new refusals ending alike (one has a full stop, two do
+> not; of all five, one has and four do not); Beat sync's source line, still
+> "no music yet — upload a song, then drag it onto an audio track"
+> (`SourceLine.tsx`'s `NO_MUSIC`) though Add music now places a song;
 > "waiting for yt-dlp to finish downloading" while nothing downloads; a
 > copy "fetched this run" healing again within a long run; a prompt line
 > "call to action: none" for an empty box; one sentence on the two-week
@@ -1572,7 +1587,8 @@ build; its code, its `tileBeatsLine` toast and `noBeatsTools`' tests stay,
 untouched. **Grid split's panel line** no longer says the pieces arrive
 "one per beat": "One photo cut into pieces that arrive one after another,
 as often as Cadence says, until the picture is whole. With a song whose
-beats can be read, they land on the beat." (`GridSplit.tsx`; with no song,
+beats can be read, they land on the beat." (its first two sentences;
+`GridSplit.tsx`; with no song,
 or beats unread, the even cadence above). Its toasts are unchanged.
 
 ### R2 — The first-hour bugs · a day and a half — DONE 2026-12-01 on the build side
@@ -3849,6 +3865,16 @@ model in the Director settings"; the Mac report step's lowercase
 `resources`; a render's fonts folder chosen when its job starts rather
 than at `render:start`; notarisation (the fee stays deferred); a real
 Ollama run, recorded in `EVAL.md`. Not designed, not estimated.
+
+**Added 2026-12-09:** what the nine left for after the beta (the top block
+of 2026-12-09, from the build agents' reports), not built: Strip flashes
+back as "Flash accents" inside Beat sync (`docs/PRODUCT.md` 6.3; hidden, not
+removed, `WHERE-THINGS-ARE.md`'s Shelf); Narration; the depth bake measured
+on Windows (the 11 to 14 seconds are the Mac's, `docs/PARALLAX.md` §5);
+"Looked in {root}" showing the asset folder's path on a fresh install's
+Transitions drawer; a census that checks more than row to source (today it
+checks only that); yt-dlp pinned to a version and hash (already in
+`docs/SECURITY.md` §11). Not designed, not estimated.
 
 ## 4. Done means
 

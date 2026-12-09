@@ -812,7 +812,7 @@ The Updates row reads `Version 0.1.0-beta.1` since R7.)
 
 (2026-12-09, the nine, `a7f1614`, `11d7b96`, `9e3d294`; §6's note of that
 date. Add music no longer only imports: the store's `addMusic` places the
-song on the first unlocked audio track, or, when an audio track holds a
+song on the first unlocked audio track (else the first audio track), or, when an audio track holds a
 clip or there is none, imports it only with a line under the button. The
 Depth parallax line now gives "about 11 to 14 seconds per photo" and the
 first bake's downloads.)
@@ -2038,7 +2038,8 @@ Anchors are counted with `matchAll` before being trusted.
   pick-then-import. Census: 723 → 766 rows (three "Uses the …" texts replaced with two successors
   each); a `source-chosen` recipe clicks the second choice; 758 checked, 0 missing. Depth / Parallax
   is `takesMedia: false` now — it is a pointer panel with no media controls. Known: Beat sync shows
-  two import-only buttons (Upload a file, its own Add music) until phase 2 places a song;
+  two import-only buttons (Upload a file, its own Add music) until phase 2 places a song
+  (2026-12-09: Add music places the song; §6's note of that date);
   `SourceLine.tsx` exports helpers beside the component, so Vite cannot fast-refresh it (dev only).
 
 ### Step 13 — The map, the sheets, and a last census · DONE 2026-10-03

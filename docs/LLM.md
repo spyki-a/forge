@@ -325,8 +325,9 @@ and a wedding ad ended on it.
   `briefFor`. The spine@1 files, which the app does not call, were left
   alone.
 - **The brief keeps it empty**: `briefFor` (`src/shared/director/run.ts`)
-  trims the box and fills every other blank as before, but `cta` stays `''`.
-  A typed one is used exactly as typed.
+  trims every field, fills an empty benefit (with the product) and language
+  (`DEFAULT_LANGUAGE`) as before, and leaves `cta` `''`. A typed one is used
+  as typed, trimmed.
 - **The prompt**: `spine2Prompt` (`prompt2.ts`) already wrote `call to
   action: …` only when the brief has one, so an empty box sends no such
   line and the model is not asked for one. Nothing says "none".

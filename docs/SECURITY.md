@@ -1753,7 +1753,9 @@ fetch and `tests/fixtures/fake-yt-dlp.mjs`); the `.download.exe` start and
 the rename only on CI's Windows runner with a node stand-in, never on the
 Surface, never with Defender. The release is still yt-dlp's latest, not a
 pinned version and hash (§11's list, after the beta): the refresh fetches
-it more often, every 14 days at most a run, and after yt-dlp itself fails.
+it more often: at most once a run when the app's own copy is more than 14
+days old, and once after yt-dlp itself fails (the rules: `docs/INGEST.md`,
+the note of 2026-12-09).
 
 §13's rules stand as written: the refresh is no new request (rule 12's
 "new request to the network" is not met), and it opens no link and writes
