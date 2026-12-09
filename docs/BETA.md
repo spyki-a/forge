@@ -868,7 +868,16 @@
 > validation on started on the runner, which does not enforce it (R8's
 > note). The session's second fix, `25aedcc`, pushed to `main` that day,
 > asserts that refusal only off CI; its CI reading was not in at the time
-> of this record. **What changes for the person.** The app is called 3dit
+> of this record.
+> Read later the same day: at `25aedcc` CI was green on both runners
+> (`windows-latest` job 147910956346, `macos-15` job 147910956908; the
+> installer and draft release jobs skipped), the first macOS pass since
+> `e866905`. The Mac job's notice "mac signature: the start with library
+> validation on" reads "NOT refused (the script's exit 0); System Integrity
+> Protection status: disabled.": so it is measured that the `macos-15`
+> runner has System Integrity Protection off and starts an app whose library
+> validation is on, which the development Mac (protection on) refuses.
+> **What changes for the person.** The app is called 3dit
 > on screen and in its installers' names, version `0.1.0-beta.1`, and an
 > installed copy keeps its data in a folder `3dit`
 > (`~/Library/Application Support/3dit`, `%APPDATA%\3dit`), not `forge`,
@@ -2043,10 +2052,18 @@ the signing itself has never run.**
   STARTED on the runner and failed its assertion at line 158,
   `expect(hidden.status).toBe(1)`: "expected +0 to be 1". On the
   development Mac the same case is refused at the start. Why the runner
-  differs is not measured. The session's second fix, `25aedcc` (pushed
+  differs was not measured at that run. The session's second fix, `25aedcc` (pushed
   2026-12-08, in `main`, not on this record's branch), asserts that
   refusal only off CI; its CI reading was not in at the time of this
   record.
+  Read later the same day: at `25aedcc` CI was green on both runners
+  (`windows-latest` job 147910956346, `macos-15` job 147910956908; the
+  installer and draft release jobs skipped), the first macOS pass since
+  `e866905`. The Mac job's notice "mac signature: the start with library
+  validation on" reads "NOT refused (the script's exit 0); System Integrity
+  Protection status: disabled.": so it is measured that the `macos-15`
+  runner has System Integrity Protection off and starts an app whose library
+  validation is on, which the development Mac (protection on) refuses.
 - **The Mac's icon** (the session's addition, from run A's open item):
   `build/icon-mac.png`, the same art from `build/icon.svg` drawn at 824 px
   in a clear 1024 square (Apple's grid), by `scripts/render-icon.mjs`
@@ -2823,6 +2840,14 @@ check blinded) started on the runner, "expected +0 to be 1" at its line
 158, so the runner does not enforce library validation (R8's note). The
 session's second fix, `25aedcc` (pushed 2026-12-08), asserts that refusal
 only off CI; its CI reading was not in at the time of this record.
+Read later the same day: at `25aedcc` CI was green on both runners
+(`windows-latest` job 147910956346, `macos-15` job 147910956908; the
+installer and draft release jobs skipped), the first macOS pass since
+`e866905`. The Mac job's notice "mac signature: the start with library
+validation on" reads "NOT refused (the script's exit 0); System Integrity
+Protection status: disabled.": so it is measured that the `macos-15` runner
+has System Integrity Protection off and starts an app whose library
+validation is on, which the development Mac (protection on) refuses.
 
 **Left open, 2026-12-08** (each fixer's "open" and "declined", and both
 whole reviews', where no later commit closed them):
@@ -2909,8 +2934,9 @@ unauthenticated fetch of v2, its bytes and its sha, moves
 run (Actions > CI > Run workflow on main) is started on that commit; its
 Mac signature step is read ("entitlements: all 4 present and true, on the
 app and its N helpers", node mode saying 44.12.1); then your pass through
-the final check list, once on a clean Mac and once on the Surface, on
-the INSTALLED app from that run's installers; the fixes it finds, and
+the final check list, once on the Mac and once on the Surface (neither
+is a clean machine: the list's "Before you start" says what that weakens),
+on the INSTALLED app from that run's installers; the fixes it finds, and
 your corrections to `docs/TESTERS.md`, before the tag (the release reads
 the guide at the tag); then, on your word, the tag `v0.1.0-beta.1`, its
 run read (the tag check, both installers, the Mac step, ONE draft
@@ -2924,9 +2950,12 @@ installer's **Only for me** page, one taskbar button, the setup card on a
 new data folder, a first export, the caption faces Pop and Bold centre in
 their own faces with the pack, LM Studio on Auto, Send reaching the
 receiver, Show Logs, the uninstaller removing only `%APPDATA%\3dit\python`,
-`3dit.exe` › Properties › Details (Product version 0.1.0.0, File version
-0.1.0.1, `Copyright © 2026 3dit` as `electron-builder.yml` has it: run A's
-name fixer), whether the app starts on a
+`3dit.exe` › Properties › Details (`Copyright © 2026 3dit` as
+`electron-builder.yml` has it; run A's name fixer gave Product version
+0.1.0.0 and File version 0.1.0.1, the check list's writer read
+electron-builder as leaving the file version the bare `0.1.0-beta.1`
+without a build number, and neither was read on a built exe: the list's
+step 37 asks for both fields as they stand), whether the app starts on a
 clean Windows without the VC++ runtime, whether the x64 app starts on
 Windows on Arm under emulation, a CI installer's `resources/assets`
 holding only the four tracked files, and, once a second beta exists, the

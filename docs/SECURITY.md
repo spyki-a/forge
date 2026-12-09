@@ -1444,7 +1444,9 @@ R8; at `252e8f9`, run 48184928230, nine of its ten cases passed on
 `macos-15`, and the tenth showed that the runner does not enforce library
 validation: an app signed with it ON started there, while the development
 Mac refuses it at the start, so on CI only the entitlement check holds
-`disable-library-validation`; why the runner differs is not measured), the
+`disable-library-validation`; why the runner differs was not measured
+then, and was at `25aedcc`, green on both runners later that day: the Mac
+job's notice reads "System Integrity Protection status: disabled."), the
 release job (never run; gh's real "release not found" words not
 read), the entitlements in a real pack's helpers, Gatekeeper, SmartScreen,
 the microphone under the hardened runtime, the uninstaller, Send from the

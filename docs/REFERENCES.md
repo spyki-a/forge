@@ -230,14 +230,23 @@ Facts that live nowhere else now that the repo exists.
     runner does not enforce library validation, and there the start does
     not prove that key: the entitlement check (each key present and true,
     on the app and each helper) holds it on CI, and a real download on the
-    owner's Mac is what settles it. Why the runner differs is not measured
-    (the session's guess, System Integrity Protection off there, is
-    unchecked).
+    owner's Mac is what settles it. Why the runner differs was not measured
+    at this run (the session's guess, System Integrity Protection off
+    there; the next entry has the reading).
   - `25aedcc` (the session's second fix, pushed 2026-12-08: the test's
     blinded half asserts the refusal only off CI, and on CI writes the
     reading as a notice; on the development Mac before the push, typecheck
     exit 0 and the suite unchanged): its CI reading was not in at the time
     of this record.
+    Read later the same day: at `25aedcc` CI was green on both runners
+    (`windows-latest` job 147910956346, `macos-15` job 147910956908; the
+    installer and draft release jobs skipped), the first macOS pass since
+    `e866905`. The Mac job's notice "mac signature: the start with library
+    validation on" reads "NOT refused (the script's exit 0); System
+    Integrity Protection status: disabled.": so it is measured that the
+    `macos-15` runner has System Integrity Protection off and starts an app
+    whose library validation is on, which the development Mac (protection
+    on) refuses.
 - **The Windows machine** is a Surface, being reset at the time of writing. When
   it is ready, install the packaged `.exe` on it **before** installing any dev
   tools — a clean machine is a first-run test you only get once.

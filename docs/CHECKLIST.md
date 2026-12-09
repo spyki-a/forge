@@ -14,8 +14,8 @@ app.
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers the session hands you:
 `3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`,
-from a run on GitHub that the session starts by hand. Not with `npm run dev`. So the Surface needs no
-`npm ci` and no `git pull` for this.
+from a run on GitHub that the session starts by hand. Not with
+`npm run dev`. So the Surface needs no `npm ci` and no `git pull` for this.
 
 Anything that differs from "You should see" goes back to the session in
 your own words, with the step's number ("12 was different"). A screenshot
