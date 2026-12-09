@@ -1540,7 +1540,7 @@ storage or the release private.
 |---|---|---|---|
 | `POST https://3dit.meme/api/report` (`REPORT_ADDRESS`) | Send on the Report card | unchanged, §15 (a) | unchanged, §15 (a) |
 | `GET https://downloads.3dit.meme/latest.json` (`UPDATE_FILE_ADDRESS`, `src/shared/update.ts`; `src/main/update.ts`) | Check now in Settings › Updates; and once per run, 15 s after the window is ready, in a packaged app with the switch on (unchanged) | `accept: application/json`, `user-agent: 3dit`; nothing of the app's version or of the person | only status 200; at most `UPDATE_ANSWER_MAX_BYTES`, 4 KiB, read, else refused; JSON; one object's `version` and `page` only; a redirect is an error; 10 s |
-| `GET` a pack's `url`, `https://downloads.3dit.meme/packs/<release>/<file>` (`BUILT_IN_MANIFEST`, `src/shared/assets/pack.ts`; `download`, `src/main/assets/packs.ts`) | Get or Update on a pack, a press | no header of the app's own; no credentials | a 2xx (`response.ok`) with a body to stream; read no further than the manifest's `bytes`; the sha256 equal to the manifest's before anything is unpacked; a redirect is an error; 30 minutes in all |
+| `GET` a pack's `url`, `https://downloads.3dit.meme/packs/<release>/<file>` (`BUILT_IN_MANIFEST`, `src/shared/assets/pack.ts`; `download`, `src/main/assets/packs.ts`) | Get or Update on a pack, a press | no header of the app's own; no credentials | a 2xx (`response.ok`) with a body to stream; the read stops past the manifest's `bytes`; the sha256 equal to the manifest's before anything is unpacked; a redirect is an error; 30 minutes in all |
 | `GET https://downloads.3dit.meme/packs/assets-v2/manifest.json` (`manifestAddress()`, beside the library's archive) | the pack list's refresh button (`Library.tsx`, `PackList.tsx`), a press | no header of the app's own; no credentials | a 2xx read as JSON, merged over the built-in list by `mergeManifest`; anything else leaves the built-in list; a redirect is an error; 15 s |
 
 `readUpdateFile` refuses an array (even one carrying a `version`), a
@@ -1637,8 +1637,10 @@ address answers 404. Not read by it: `.github/`, `docs/`, `CLAUDE.md` and
 the owner's repository as test data.
 
 **(e) The publish script** (`scripts/publish-downloads.mjs`, `63ff2d2`).
-Run by hand, from the owner's Terminal on the Mac, after a `v*` tag's CI
-run: never CI, never the app. It holds no key and reads none: wrangler's
+Run by hand, from the owner's Terminal on the Mac, after a CI run has
+built both installers (for beta.1 a manual run at the commit the owner
+then checks, before any tag; from beta.2 on a `v*` tag's run,
+`docs/PACKAGING.md`): never CI, never the app. It holds no key and reads none: wrangler's
 own sign-in (`npx wrangler login`) is the owner's. It checks the folder
 holds exactly one `.dmg` and one `.exe` named as `electron-builder.yml`
 makes them for `package.json`'s version, refuses an empty file or one over
@@ -1698,7 +1700,8 @@ not tell a passed case from a skipped one.
   session's suggestion, not the owner's decision); the session
   can no longer read CI through `api.github.com` without a sign-in; a
   build older than `528cbea` checks `api.github.com/repos/spyki-a/forge/releases`,
-  which answers 404 then, and one older than `d41a826` fetches its packs
+  which GitHub answers 404 for a private repository without a sign-in
+  (not read here), and one older than `d41a826` fetches its packs
   from `spyki-a/forge-assets`, so that repository stays up until the
   owner's own older installs are replaced by a build at or after `aeaff11`
   (no tester holds one: GitHub has no published release); a push's runs

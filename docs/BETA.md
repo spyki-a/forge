@@ -939,14 +939,18 @@
 > receiver's deploy, and the three items that block found "not in these
 > figures": the installed build's caption fonts, built inside R6 (not read
 > on an installed build); the release, of which R9 built the job (never
-> run; the release itself waits on your tag and Publish, inside R12); the
+> run; the release itself waits on your tag and Publish (2026-12-08, later: on
+> the publish script, not Publish), inside R12); the
 > deploy, done. Done: 7.5 + 4.5 = 12 to 7.5 + 6.5 = 14 of the
 > estimated 14 to 16. Left: R12, 2 days and what it finds (12 + 2 = 14,
 > 14 + 2 = 16: the block of 2026-12-01's sum, checked), with these steps
 > inside it, each needing you: the pack v2 upload and the manifest's move
 > to it; a manual CI run for the two installers; your pass through the
 > final check list on both machines; the fixes it finds; the tag
-> `v0.1.0-beta.1`; your Publish. Weekdays left from Wednesday 9 December
+> `v0.1.0-beta.1`; your Publish (2026-12-08, later: Publish announces
+> nothing, the draft being only the archive; a version reaches testers
+> through `scripts/publish-downloads.mjs` on your storage, the block of
+> 2026-12-08/09 below). Weekdays left from Wednesday 9 December
 > to Friday 25 December: 13 (9, 10, 11, 14 to 18, 21 to 25). 13 − 2 = 11
 > to spare before what R12 finds. The R list and every estimate in it are
 > unchanged; the deadline is unchanged, 25 December 2026. **What needs
@@ -1118,13 +1122,27 @@
 > own `wrangler.toml` and `README.md`; §16.143, the session's
 > recommendation in force unless you say otherwise. **Next**, in order: the
 > nine small fixes of `docs/PRODUCT.md` §7, approved 2026-12-09 and being
-> built; then the final installers put on your storage (from a manual run
-> at the commit after the nine, the plan of 2026-12-08; how they are put
-> there before any tag, and whether the tag's own installers then replace
-> them at the same `releases/0.1.0-beta.1/` addresses, is not yet settled:
-> R9's release day starts from the tag); then your one run
-> of `docs/CHECKLIST.md` on both machines, from a download on the website;
-> the fixes it finds; then your word for the tag `v0.1.0-beta.1`. The R
+> built; then the final installers put on your storage: a manual CI run
+> at the commit after the nine (no tag yet), its two artifacts downloaded
+> from your Terminal and put at `releases/0.1.0-beta.1/` by
+> `scripts/publish-downloads.mjs`, dry run first, then for real (it also
+> rewrites `latest.json`, which already names 0.1.0-beta.1, so nothing
+> changes for anyone); then your one run of `docs/CHECKLIST.md` on both
+> machines, from a download on the website or the two addresses; for each
+> fix it needs, a new commit, a new manual run and the publish script
+> again, which overwrites the same two addresses (the storage serves what
+> is put), and you check the affected steps again on the new download;
+> then, after a clean pass, your word for the tag `v0.1.0-beta.1` on the
+> very commit you checked. The tag's run builds its own pair into the
+> GitHub DRAFT, the archive, and that pair is NOT put on the storage, so
+> what testers download stays byte for byte what you checked (the
+> archive's two files are a second build of the same commit, not the same
+> bytes; the session keeps the publish script's printed sha256 of the
+> public pair). From beta.2 on, release day is R9's (tag first, then the
+> publish script) unless you ask for this order again. (2026-12-09: this
+> order is the session's decision of that day, not your words, written out
+> once in `docs/PACKAGING.md`, "Off GitHub", "beta.1's installers"; until
+> then this block called it not yet settled.) The R
 > list, its estimates and the deadline, 25 December 2026, are unchanged.
 
 ## 0. What "beta" means
@@ -1160,7 +1178,7 @@ more to a careful closed beta.
 | R6 | the library pack's fonts and licences — DONE 2026-12-08 on the build side | 0.5 |
 | R7 | name, app id, icon, version — DONE 2026-12-08 on the build side | 0.5 (once you decide) |
 | R8 | macOS signing, at least ad hoc — DONE 2026-12-08 on the build side, ad hoc | 0.5 to days |
-| R9 | a release page from a tag — DONE 2026-12-08 on the build side, never run | 0.5 |
+| R9 | a release page from a tag — DONE 2026-12-08 on the build side, never run (2026-12-08: the release is on your storage; the draft is the archive) | 0.5 |
 | R10 | the tester guide, and the Ollama run — the guide and hints DONE 2026-12-08 on the build side; the Ollama run not done | 1 |
 | R11 | a log file and Help › Show Logs — DONE 2026-12-03 on the build side | 1 |
 | R12 | clean-machine smoke test, both platforms | 2 + what it finds |
@@ -2388,7 +2406,9 @@ release no longer lives on GitHub.
 - **The draft stays, as the archive.** A pushed `v*` tag still runs the
   tag check, both installers and the `release` job's DRAFT pre-release
   with `docs/TESTERS.md` as its text; `ci.yml` changed only in its
-  comments, which now call the draft the private archive: nothing
+  comments, which now call the draft the private archive (its word; the
+  run's artifacts stay downloadable by any signed-in user while the
+  repository is public): nothing
   publishes from it, and Publish on it announces nothing. The update
   notice reads `latest.json` (R11's note on the update notice).
   `scripts/release-tag.mjs`'s header says so since `aeaff11` (a comment
@@ -2400,9 +2420,9 @@ release no longer lives on GitHub.
   `package.json`'s version (`3dit-<version>-mac-arm64.dmg`,
   `3dit-<version>-windows-x64.exe`); an empty file, or one over 314,572,800
   bytes (what wrangler 4.172.1 puts at once, read in its code), is refused.
-  It prints each file's bytes, sha256 and future address, and builds the
-  update file from the app's own `DOWNLOAD_PAGE` and checks it with the
-  app's own `readUpdateFile`. With `--dry-run` it prints the three wrangler
+  It then builds the update file from the app's own `DOWNLOAD_PAGE` and
+  checks it with the app's own `readUpdateFile`, and only then prints each
+  file's bytes, sha256 and future address. With `--dry-run` it prints the three wrangler
   commands and stops. Without it: `npx wrangler r2 object put
   3dit-downloads/releases/<version>/<name> --file <path> --remote` for the
   dmg, then the exe, then LAST `3dit-downloads/latest.json` with
@@ -2418,7 +2438,13 @@ release no longer lives on GitHub.
   download page links the new files before the real run from beta.2 on
   (beta.1 exempt): `docs/PACKAGING.md`, "Off GitHub", the one place they
   are written out. This order, or a split of the script, is yours to
-  decide.
+  decide. (2026-12-09, the session's decision, not yours: for beta.1 the
+  order is reversed. A manual run at the commit after the nine, the
+  publish script before any tag, your check-list pass on that download,
+  then the tag on the commit you checked, whose pair stays in the draft
+  and is not put on the storage; the top block of 2026-12-08/09 and
+  `docs/PACKAGING.md`, "Off GitHub", "beta.1's installers". These seven
+  steps apply from beta.2 on, unless you ask for beta.1's order again.)
 - **What a tester downloads**: from `https://3dit.meme/download` (yours to
   make; 404 on 2026-12-09), which is to link
   `https://downloads.3dit.meme/releases/<version>/<file>`. No installer is
@@ -3275,7 +3301,8 @@ Surface runs are the same machines, so do them together). *(The Mac
 starts a Python from PATH.)* What it finds goes back into R2.
 
 *(2026-12-08: what R12 now is, the session's reading after runs A and B;
-nothing of it is done or agreed.)* Every build step before it is built,
+nothing of it is done or agreed. Superseded in its order and its
+installers' source by the note of 2026-12-09 below.)* Every build step before it is built,
 and no installer has been built from them. In order: your one yes for
 two actions, the upload of pack v2 as `assets-v2` on
 `spyki-a/forge-assets` and a manual CI run; the session then checks an
@@ -3325,15 +3352,19 @@ it, or from the two addresses the session gives you, in a browser, as a
 tester would. `docs/CHECKLIST.md` was brought to that on 2026-12-09
 (`50cf8fb`): its download, report, update and library steps. The order
 now: the nine small fixes of `docs/PRODUCT.md` §7 (approved 2026-12-09,
-being built); the final installers on your storage (from a manual run at
-the commit after the nine, the plan of 2026-12-08; how they are put there
-before any tag, and whether the tag's own installers then replace them at
-the same `releases/0.1.0-beta.1/` addresses, is not yet settled: R9's
-release day starts from the tag); your one pass through
-the check list on both machines from that download; the fixes it finds;
-your word for the tag `v0.1.0-beta.1`, whose run makes the draft (the
-archive), and the release itself by `scripts/publish-downloads.mjs`
-(R9's "Changed 2026-12-08"). "Once a second beta exists, the update bar"
+being built); the final installers on your storage (a manual run at the
+commit after the nine, no tag; the session puts its two artifacts at
+`releases/0.1.0-beta.1/` with `scripts/publish-downloads.mjs`, dry run
+first; the session's decision of 2026-12-09, the top block, written out in
+`docs/PACKAGING.md`, "Off GitHub", "beta.1's installers"; this note first
+called it not yet settled); your one pass through the check list on both
+machines from that download; for each fix, a new commit, a new manual run
+and the publish script again over the same two addresses, and the
+affected steps checked again; then your word for the tag `v0.1.0-beta.1`
+on the commit you checked, whose run makes the draft (the archive) with
+its own second build. That pair is not put on the storage: testers get
+the bytes you checked. From beta.2 on, release day is R9's "Changed
+2026-12-08" order. "Once a second beta exists, the update bar"
 above now means a `latest.json` naming it.
 
 ### R13 — The rest of C4: glitch and liquid · two to three days

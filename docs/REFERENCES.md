@@ -276,13 +276,13 @@ Facts that live nowhere else now that the repo exists.
   for now; the owner will make it private at a time not yet named ("im
   saying in general not private right away it stays we can use it"). Once
   it is private the session loses what this file's readings rest on: runs,
-  jobs and annotations through `api.github.com` without a sign-in (a
-  private repository answers 404), so the owner reads Actions signed in,
+  jobs and annotations through `api.github.com` without a sign-in (GitHub
+  answers 404 for a private repository without a sign-in; not read here), so the owner reads Actions signed in,
   or decides about a token; and the free minutes (a push's runs then cost
   minutes, macOS at a multiple: the agents' estimate, not measured).
 - **The Windows machine** is a Surface, being reset at the time of writing. When
   it is ready, install the packaged `.exe` on it **before** installing any dev
   tools — a clean machine is a first-run test you only get once.
 - Writes to `.git/` are blocked in the assistant's sandbox, so **commits and
-  pushes are run by hand**. *(No longer true: git works in the sandbox,
+  pushes are run by hand**. *(2026-12-09: no longer true: git works in the sandbox,
   CLAUDE.md "Working across two machines".)*

@@ -360,7 +360,7 @@ record moved to v2 → both "57 MB" in `docs/TESTERS.md` changed to 52 MB
 (`tests/testersGuide.test.ts` fails until both are) → a manual run's
 installers through the final check list, and the guide corrected → the
 tag. The release reads `docs/TESTERS.md` at the tag. *(Later on
-2026-12-08: done up to and including a manual run, at `4baaa71`, below,
+2026-12-08/09: done up to and including a manual run, at `4baaa71`, below,
 whose installers are superseded; the check list needs a new build after
 the nine fixes (approved 2026-12-09, being built); the installers for the
 check list now come from the owner's storage.)*
@@ -395,10 +395,10 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   `.dmg` and one `.exe` (anything else is left alone), each named as
   `electron-builder.yml`'s `artifactName` makes it for `package.json`'s
   version; neither empty nor over 314,572,800 bytes (wrangler 4.172.1's
-  limit for one put); each file's bytes, sha256 and future address
-  printed; `latest.json`, `{"version":"<version>","page":"https://3dit.meme/download"}`
+  limit for one put); `latest.json`, `{"version":"<version>","page":"https://3dit.meme/download"}`
   (the bare version, `DOWNLOAD_PAGE` from `src/shared/update.ts`), checked
-  with the app's own `readUpdateFile`; with `--dry-run`, the three commands
+  with the app's own `readUpdateFile`; each file's bytes, sha256 and
+  future address printed; with `--dry-run`, the three commands
   printed and nothing put; else `npx wrangler r2 object put
   3dit-downloads/releases/<version>/<name> --file <path> --remote` for the
   dmg, then the exe, then LAST `3dit-downloads/latest.json` with
@@ -425,9 +425,33 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   still links the old files when `latest.json` names the new version, a
   tester sees the bar and gets the old installer. beta.1 is exempt (no
   older app exists). Splitting the script (installers, then the notice
-  once the page is updated) was declined by the build's fixer as a change
-  to the release procedure; this order, or a split later, is the owner's
-  to decide.
+  once the page is updated) was declined by the build's fixer: "the
+  session's design choice and touches the owner's website", a risk only
+  from beta.2 on; this order, or a split later, is the owner's to decide.
+  *(2026-12-09: these seven steps are release day from beta.2 on; beta.1
+  goes the other way, the next bullet.)*
+- **beta.1's installers (2026-12-09, decided by the session, a design of
+  the session's and not the owner's words)**: (1) the installers the owner
+  checks come from a MANUAL CI run at the commit after the nine fixes
+  (`docs/PRODUCT.md` §7, approved 2026-12-09, being built), with no tag.
+  The session downloads its two artifacts from the owner's Terminal and
+  puts them at `releases/0.1.0-beta.1/` with this script, dry run first,
+  then for real; it also rewrites `latest.json`, which already names
+  0.1.0-beta.1, so nothing changes for anyone. (2) The owner downloads
+  them from the website (or the two addresses) and runs
+  `docs/CHECKLIST.md`. (3) A fix means a new commit, a new manual run and
+  the script again, which overwrites the same two addresses (the storage
+  serves what is put; its objects were read as `cf-cache-status:
+  DYNAMIC`), and the owner checks the affected steps again on the new
+  download. (4) After a clean pass and on the owner's word, the tag
+  `v0.1.0-beta.1` goes on the very commit that was checked. Its run builds
+  its own pair and keeps it in the DRAFT, the archive; that pair is NOT
+  put on the storage, so what testers download stays byte for byte what
+  the owner checked, and the archive's two files are a second build of the
+  same commit, not the same bytes. The script prints the public pair's
+  sha256 when it runs; the session keeps that output. (5) From beta.2 on,
+  release day is the seven steps above (tag first, then the script),
+  unless the owner asks for this check-before-tag order again.
 - **What a tester downloads, and from where**: the page
   `https://3dit.meme/download` (the owner's to make, in another chat; 404
   on 2026-12-09), which is to link the two files under

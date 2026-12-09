@@ -2,9 +2,11 @@
 
 When someone presses **Send** on the app's Help > Report a Problem card, the
 app sends one small report to `https://3dit.meme/api/report`. This folder is
-the piece that receives it on your own Cloudflare account. **Nothing here is
-deployed yet**: until you add it, every report fails politely in the app
-("The report could not be sent…") and the person can press Copy instead.
+the piece that receives it on your own Cloudflare account. **It is
+deployed** on your Cloudflare since 2026-12-08 (`docs/SECURITY.md` §16 (b)
+has what was deployed and read; Send from the app has not been pressed
+yet). A report the receiver does not take fails politely in the app ("The
+report could not be sent…") and the person can press Copy instead.
 
 ## What it is
 
