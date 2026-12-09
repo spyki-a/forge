@@ -9,7 +9,7 @@ Who this is for: first you, the owner. Then the assistant that builds https://3d
 Words used here:
 - **the panel**: the column of tiles on the left of the window (in code, "the Shelf").
 - **the AI helper**: the optional Python download that does beats, transcription, depth and face finding.
-- **a language model**: a chat model the person runs on their own computer (LM Studio or Ollama), used only by the Director (with its Find graphics) and Best clips.
+- **a language model**: a chat model the person runs on their own computer (LM Studio or Ollama), used only by the Director, Find graphics (in the transcript) and Best clips.
 - **the asset library**: the free 52 MB download of fonts, transitions, emoji, titles, sounds and props.
 - **CI**: the automatic test machines, one Mac and one Windows, that run all the tests on every push.
 - **unit-tested**: tests of the logic, with no video made. **render-checked** (or render-tested): a test that really makes a video file with ffmpeg and measures it. **mutation-checked**: the test was shown to fail when the bug was put back.
@@ -48,7 +48,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | part | mark | why, in about five words |
 |---|---|---|
 | Upload | works, with limits | imports well; no HEIC, no trim |
-| URL | works, with limits | real links ran; downloader refreshes itself |
+| URL | works, with limits | real links ran; refresh built, untried for real |
 | Best clips (inside URL) | works, with limits | built end to end; picks unrated |
 | Narration | not built | last tile, says "soon" |
 | Library | works, with limits | mostly empty until download; clumsy browsing |
@@ -171,7 +171,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: the network. Download, Get transcript, Clip download and the parts need nothing installed. Transcribe with Whisper needs the AI helper and a speech model.
 
-**Where it stands**: works, with limits. On 2026-10-13 your ten real YouTube links ran through it in development: 8 of 8 caption links landed each clip as exactly its words; both no-caption links said so at once (docs/CLIPS.md §3b.9). Never run in an installed app; the first downloader fetch on a clean Windows machine is untested. **The downloader refreshes itself** (since 2026-12-09, 8614c95, bc39f2f, 9e3d294, 40479dc; src/main/ingest/fresh.ts, binary.ts), only inside a link action the person pressed, never at launch or in the background: a copy over 14 days old (or whose date cannot be read) is fetched again first, once a run of the app, in one try, so offline a stale copy runs at once; when yt-dlp itself fails (not for want of a network), a newer one is fetched and, if it is another version, the action is tried once more. A release that will not start never replaces a working copy; a copy that is already the newest is not downloaded again; a copy named by FORGE_YTDLP is never touched. On Windows the new copy's rename is tried up to four times, about a second in all, in case a virus scanner holds it; a refresh while another download runs that copy keeps the old one, and the action carries on. Tested with a stand-in, never against a real release in the app, and the Windows rename only on CI's machine, never on the Surface.
+**Where it stands**: works, with limits. On 2026-10-13 your ten real YouTube links ran through it in development: 8 of 8 caption links landed each clip as exactly its words; both no-caption links said so at once (docs/CLIPS.md §3b.9). Never run in an installed app; the first downloader fetch on a clean Windows machine is untested. **The downloader refreshes itself** (since 2026-12-09, 8614c95, bc39f2f, 9e3d294, 40479dc; src/main/ingest/fresh.ts, binary.ts), only inside a link action the person pressed, never at launch or in the background: a copy over 14 days old (or whose date cannot be read) is fetched again first, once a run of the app, in one try, so offline a stale copy runs at once; when yt-dlp itself fails (not for want of a network), a newer one is fetched and, if it is another version, the action is tried once more. A release that will not start never replaces a working copy; a copy that is already the newest is not downloaded again; a copy named by FORGE_YTDLP is never touched. On Windows the new copy's rename is tried up to four times, under a second in all, in case a virus scanner holds it; a refresh while another download runs that copy keeps the old one, and the action carries on. Tested with a stand-in, never against a real release in the app, and the Windows rename only on CI's machine, never on the Surface.
 
 **The website may say**: Paste a YouTube link, choose 4K, 1080p, 720p or 480p, or take just the sound as m4a or mp3; it lands on your timeline. Download only the part you need, by times or by picking the words from the video's captions. No captions? Transcribe the sound on your own computer with Whisper (after the free AI helper and a speech model).
 
@@ -187,7 +187,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 ### 4.3 Narration
 
-**What it is**: a placeholder. The tile shows "soon"; pressing it opens one sentence and a "not built yet" badge.
+**What it is**: a placeholder. The tile shows "soon"; pressing it opens two sentences ("Topic and length in, narration and a cut out. …") and a "not built yet" badge.
 
 **How you use it**: you cannot. Its hover text, on the home grid and in the folded strip, reads "Coming soon: give a topic; the edit is written and assembled for you".
 
@@ -361,15 +361,15 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing. Landing on the beat needs the AI helper; without it the pieces come at an even pace and the message says so.
 
-**Where it stands**: works, with limits. The geometry is render-checked with the real ffmpeg (pieces go back where they came from, no seams, waves interlock; tests/integration/grid.int.test.ts). At the default 4 pieces and 120 BPM the picture is whole in under a second. Since 2026-12-09 (a5282d3, 11d7b96) the panel says what happens: "One photo cut into pieces that arrive one after another, as often as Cadence says, until the picture is whole. With a song whose beats can be read, they land on the beat."
+**Where it stands**: works, with limits. The geometry is render-checked with the real ffmpeg (pieces go back where they came from, no seams, waves interlock; tests/integration/grid.int.test.ts). At the default 4 pieces and 120 BPM the picture is whole in under a second. Since 2026-12-09 (a5282d3, 11d7b96) the panel's line begins: "One photo cut into pieces that arrive one after another, as often as Cadence says, until the picture is whole. With a song whose beats can be read, they land on the beat."
 
-**The website may say**: Break one photo into 2 to 36 pieces (squares, circles or interlocking waves) that land on the beat until the picture is whole. Choose the order: left to right, out from the middle, a diagonal sweep, scattered, or all at once.
+**The website may say**: Break one photo into 2 to 36 pieces (squares, circles or interlocking waves) that land on the beat (with the free AI helper) until the picture is whole. Choose the order: left to right, out from the middle, a diagonal sweep, scattered, or all at once.
 
 **The website must not say**: "Turns your photos into a grid video" (one photo, a few seconds). "3D tilt" (flat rotation). "Unique" (the idea is a CapCut template).
 
 ### 4.12 Strip flashes
 
-**Hidden for 0.1** since 2026-12-09 (c8425bb): no tile on the home grid or in the folded strip. Its code, its tests and its panel stay. A project that already holds its clips opens, plays and exports as before; they are ordinary clips, and since the one-click **Clear** and **Rebuild flashes** went with the tile, they are removed by hand. What follows is the tool as it was.
+**Hidden for 0.1** since 2026-12-09 (c8425bb): no tile on the home grid or in the folded strip. Its code, its tests and its panel stay. A project that already holds its clips opens, plays and exports as before (by the tests; not yet opened in an installed app, CHECKLIST step 34); they are ordinary clips, and since the one-click **Clear** and **Rebuild flashes** went with the tile, they are removed by hand. What follows is the tool as it was.
 
 **What it is**: hundreds of very short clips laid over one shot: each is a column, band or diagonal slice of that same picture, brightened, lasting a quarter of a beat (a sixteenth note) at the default rate, flashing on and off with the song.
 
@@ -754,7 +754,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 ### Before the launch (short on purpose; every change must be built, tested and re-checked)
 
-**The order of work**: do the code items 1 to 9 first, then build the installers **once**, then run the check list on both machines (item 10, 2 days). If time runs short, drop items from the bottom of 1 to 9, never item 10. Item 10 is the most important on the list; it comes last only because it must check the final build.
+**The order of work**: the code items 1 to 9 first (done, below), then a manual build of the two installers at the commit to be checked, put on your storage, then the check list on both machines from that download (item 10, 2 days); a fix means a new build over the same two addresses. Item 10 is the most important on the list; it comes last only because it must check the final build.
 
 **Items 1 to 9 are DONE** (2026-12-09, on your "ill go with your recommendation"; commits 8614c95 to 9e3d294, then 40479dc; each piece read by two critics and fixed, then a whole review). What each became, in one line:
 
@@ -767,7 +767,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 7. **Narration to the last place, hover text "Coming soon: …"**: DONE (3a2bea1, bf34748). Last tile, marked "soon", the tip in the grid and in the folded strip (4.3).
 8. **Captions: one line when a preset's font needs the asset library**: DONE (6287217, 11d7b96). "…Until you get it, captions may use another font.", in OUTPUT and Best clips, gone once the library is in (4.21).
 9. **Wording fixes**: DONE (a5282d3, 11d7b96). The setup card's line without "titles" (4.24); both depth lines "about 11 to 14 seconds", the first bake fetching the models (4.7); "Put behind the subject" with three refusals (4.7); Grid split's line (4.11).
-10. **Run docs/CHECKLIST.md on the installed app on both machines** (about 2 days, your time): NOT DONE, the one item left. Skip it and the first visitor is the first person ever to install 3dit. First a manual build of the two installers at the commit to be checked, put on your storage by the session; you download them from your download page (which does not exist yet) or straight from the storage, as a tester will, and run the list on that download. A fix means a new build over the same addresses. Announce only after a clean pass; then the tag goes on the checked commit. Inside the same run: one Direct with LM Studio on each machine (step 32), the depth bake timed on each machine (step 27a; Windows never timed), and three real photos baked for depth and looked at (a portrait with hair or veil, a couple, a group; about 1 h; until then the site says nothing about depth on wedding photos).
+10. **Run docs/CHECKLIST.md on the installed app on both machines** (about 2 days, your time): NOT DONE, the one item left. Skip it and the first visitor is the first person ever to install 3dit. First a manual build of the two installers at the commit to be checked, put on your storage by the session; you download them from your download page (which does not exist yet) or straight from the storage, as a tester will, and run the list on that download. A fix means a new build over the same addresses. Announce only after a clean pass; then, on your word, the tag goes on the checked commit, and CI keeps that build as a draft on GitHub, not put on your storage, so testers get exactly the files you checked. Inside the same run: one Direct with LM Studio on each machine (step 32), the depth bake timed on each machine (step 29a; Windows never timed), and three real photos baked for depth and looked at (a portrait with hair or veil, a couple, a group; about 1 h; until then the site says nothing about depth on wedding photos).
 
 Optional, not built (a code change after the check-list run means running it again): Beat sync's first-shot gap and word-cut cap (3 h); Library opens on Graphics when empty (1 to 2 h); Bake this photo (3 to 4 h). Your time, at any point, no rebuild needed: the ten-link Best clips rating (2 to 3 h) and the 45-minute Director rating; until they are done the site quotes no quality figure for either.
 
