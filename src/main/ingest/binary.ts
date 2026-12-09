@@ -92,16 +92,28 @@ async function runnable(path: string): Promise<boolean> {
  */
 export function ytDlpVersion(path: string): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile(
-      path,
-      ['--version'],
-      { windowsHide: true, timeout: VERSION_TIMEOUT_MS, encoding: 'utf8' },
-      (err, stdout) => {
-        if (err) return resolve(null)
-        const version = String(stdout).trim().split(/\r?\n/)[0]
-        resolve(version || null)
-      }
-    )
+    /*
+     * Node THROWS from the spawn itself for some failures instead of handing
+     * them to the callback: on Windows a file that is not an executable at all
+     * ("spawn UNKNOWN"; read on CI's Windows runner, 2026-12-09, where a
+     * verified download that was not an exe was reported as "could not be
+     * fetched" rather than "would not start"), anywhere a path the system
+     * refuses outright. Each is a binary that will not run, which is null.
+     */
+    try {
+      execFile(
+        path,
+        ['--version'],
+        { windowsHide: true, timeout: VERSION_TIMEOUT_MS, encoding: 'utf8' },
+        (err, stdout) => {
+          if (err) return resolve(null)
+          const version = String(stdout).trim().split(/\r?\n/)[0]
+          resolve(version || null)
+        }
+      )
+    } catch {
+      resolve(null)
+    }
   })
 }
 

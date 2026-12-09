@@ -3,7 +3,7 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ensureYtDlp, FETCH_RETRY } from '../src/main/ingest/binary'
+import { ensureYtDlp, FETCH_RETRY, ytDlpVersion } from '../src/main/ingest/binary'
 import { CHECKSUMS_ASSET, installedName, releaseAsset, releaseUrl } from '@shared/ingest/release'
 
 /*
@@ -583,3 +583,19 @@ describe('a refresh over a copy that works (docs/PRODUCT.md §7, item 1: src/mai
   }, 20_000)
 })
 
+/*
+ * `ytDlpVersion` is the health check, and its answer for a binary that will
+ * not run is null. Node THROWS from the spawn itself for some failures rather
+ * than passing them to the callback: on Windows a file that is not an
+ * executable at all is "spawn UNKNOWN". Read on CI's Windows runner,
+ * 2026-12-09: the two tests above that download a verified file which is not
+ * an exe got "could not be fetched: spawn UNKNOWN" where the app means
+ * "yt-dlp downloaded but would not start", because the throw escaped the
+ * check. Those two hold it on Windows; this holds it on every system, with a
+ * path every system's spawn refuses outright (a NUL in it).
+ */
+describe('the version check, when the spawn itself throws', () => {
+  it('answers null, as for any binary that will not run, and does not reject', async () => {
+    await expect(ytDlpVersion(join(tmpdir(), 'yt-dlp\0refused'))).resolves.toBeNull()
+  })
+})
