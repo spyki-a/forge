@@ -65,7 +65,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Text | solid | one click, deep editor |
 | Colour cards | thin | black card covers the picture |
 | Grade | solid | real adjustment layer, render-tested |
-| Newspaper clipping | works, with limits | one look, drawn pages |
+| Newspaper clipping | works, with limits | four looks, drawn pages |
 | Card ring | works, with limits | export of a ring unverified |
 | Timeline, preview, canvas | works, with limits | full editor; no proxies, markers |
 | Trimmer dock | works, with limits | rich; no trim before timeline |
@@ -480,7 +480,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing; the display fonts come with the asset library (missing ones fall back).
 
-**Where it stands**: works, with limits. Unit tests and a real-ffmpeg render of the picture sequence. One look only; the default word is an English news word.
+**Where it stands**: works, with limits. Unit tests and a real-ffmpeg render of the picture sequence. Four looks (Newsprint, Tabloid, Aged, Press release) and three shapes (Clipping, Full page, Column), read on the harness page 2026-12-09; this line said "One look only" until then, which was wrong. The default word is an English news word, and so are the headlines around your word.
 
 **The website may say**: Make a word land again and again across torn newspaper clippings: a hook in one click, with the word, look and pace yours to change.
 
