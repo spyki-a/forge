@@ -3990,6 +3990,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setSourceRange(S, 0, 15 * fps)
     return { ids: { S } }
   },
+  /*
+   * Add music's song imported only (shared/edit/addMusic.ts): an audio track
+   * already held a clip, or there was no audio track. The store's note alone,
+   * as Add music leaves it: the picker is the system's, which the harness
+   * cannot press. No song on an audio track, so the line shows under the button.
+   */
+  'add-music-held': async () => {
+    useEditor.setState({ addMusicNote: 'held' })
+    return {}
+  },
+  'add-music-no-track': async () => {
+    useEditor.setState({ addMusicNote: 'no-track' })
+    return {}
+  },
   /* a reel under way: Beat sync's progress and Stop, and One photo's mirrors of them */
   'reel-building': async () => {
     useEditor.setState({ reelBuilding: true, reelStage: null })

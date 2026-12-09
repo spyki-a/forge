@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Job } from '@shared/types'
 import { samePath } from '@shared/assetPath'
+import { songOf, songPlacement, type AddMusicNote } from '@shared/edit/addMusic'
 import { linkCacheKey, linkProblem, LINK_PROBLEM_TEXT, parseLink } from '@shared/ingest/url'
 import { offsetIntoDownload, trimToRequestedRange, type Range } from '@shared/ingest/section'
 import { captionKeys, type IngestRequest, type IngestWant, type AudioFormat, type LinkMeta } from '@shared/ingest/args'
@@ -1690,6 +1691,15 @@ interface EditorState {
 
   importAssets: (paths: string[]) => Promise<void>
   addAssetToTimeline: (assetId: string) => void
+  /**
+   * Beat sync's Add music (docs/PRODUCT.md 4.8, §7 item 3; shared/edit/addMusic.ts):
+   * the file picker, the import, then the song onto the timeline as
+   * `addAssetToTimeline` places a file, in an undo step of its own, when no
+   * audio track holds a clip. A closed picker changes nothing.
+   */
+  addMusic: () => Promise<void>
+  /** Why Add music's last song was imported only, for Beat sync's line; null when it was placed or nothing was asked. Window state, never saved. */
+  addMusicNote: AddMusicNote | null
   /**
    * The Upload panel's "Remove from project" question (MediaPool.tsx): the
    * file whose clips it is asking about, or null. Asked in place, in the
@@ -3717,6 +3727,24 @@ export const useEditor = create<EditorState>((set, get) => ({
 
     get().update((p) => ({ ...p, clips: [...p.clips, clip] }))
     get().revealClip(clip.id)
+  },
+
+  addMusicNote: null,
+
+  addMusic: async () => {
+    const paths = await window.forge.pickMedia()
+    // A closed picker: nothing imported, nothing placed, the line as it was.
+    if (paths.length === 0) return
+    await get().importAssets(paths)
+    const song = songOf(get().project, paths)
+    if (!song) return
+    const where = songPlacement(get().project)
+    if (where !== 'place') {
+      set({ addMusicNote: where })
+      return
+    }
+    get().addAssetToTimeline(song.id)
+    set({ addMusicNote: null })
   },
 
   placeAssetRange: (assetId, startMs, endMs) => {
@@ -8379,6 +8407,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       foldedFolders: [],
       // What "My look" last said was about the project being closed (an export, a refused file).
       lookNotes: [],
+      // Beat sync's Add music line was about a song of the project being closed.
+      addMusicNote: null,
       aspect: aspectOf(project.settings),
       past: [],
       future: []
@@ -8409,6 +8439,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       foldedFolders: [],
       // What "My look" last said was about the project being closed (an export, a refused file).
       lookNotes: [],
+      // Beat sync's Add music line was about a song of the project being closed.
+      addMusicNote: null,
       /*
        * The aspect comes back with the project.
        *

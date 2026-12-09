@@ -120,6 +120,9 @@ const TOOLS = SHELF_TOOLS.map((tool) => ({ id: tool.id, home: toolHomeOf(tool.id
 export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'shelf-home', needs: 'none', homes: ['shelf'] },
   ...TOOLS.map(({ id, home }) => ({ state: `tool-${id}`, needs: 'none', homes: [home] })),
+  // Beat sync's line under Add music when the song was imported only (shared/edit/addMusic.ts): the longer and the shorter.
+  { state: 'beat-sync-music-held', needs: 'add-music-held', homes: ['beatsync'] },
+  { state: 'beat-sync-music-no-track', needs: 'add-music-no-track', homes: ['beatsync'] },
   // A clip selected: the Trimmer dock under the Shelf, alone and under the tiles that share its column.
   { state: 'dock', needs: 'video-clip', dock: true, homes: ['shelf'] },
   { state: 'dock-url', needs: 'video-clip', dock: true, homes: ['url'] },

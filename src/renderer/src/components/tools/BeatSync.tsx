@@ -3,6 +3,7 @@ import { Layers, Loader2, Mic, Music, Plus } from 'lucide-react'
 import { generatedCount } from '@shared/automation/apply'
 import { REEL_RULE } from '@shared/automation/reel'
 import { isPhoto } from '@shared/edit/photos'
+import { addMusicLine } from '@shared/edit/addMusic'
 import { useEditor } from '../../store'
 import { MusicRange } from '../MusicRange'
 import { useBakeStatus, useMusicClip } from './shared'
@@ -36,7 +37,8 @@ export function BeatSync(): ReactNode {
   const setReelLyrics = useEditor((s) => s.setReelLyrics)
   const reelStage = useEditor((s) => s.reelStage)
   const cancelReel = useEditor((s) => s.cancelReel)
-  const importAssets = useEditor((s) => s.importAssets)
+  const addMusicToTimeline = useEditor((s) => s.addMusic)
+  const addMusicNote = useEditor((s) => s.addMusicNote)
   // The grid writes onto the same lane: its run holds this build back (below).
   const gridBuilding = useEditor((s) => s.gridBuilding)
 
@@ -50,8 +52,8 @@ export function BeatSync(): ReactNode {
   const addMusic = async (): Promise<void> => {
     setAdding(true)
     try {
-      const paths = await window.forge.pickMedia()
-      if (paths.length > 0) await importAssets(paths)
+      // The picker, the import, and the song onto the first audio track (store.ts addMusic).
+      await addMusicToTimeline()
     } finally {
       setAdding(false)
     }
@@ -86,6 +88,12 @@ export function BeatSync(): ReactNode {
           {adding ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
           Add music
         </button>
+      )}
+      {/* Why the song Add music chose is in the media only (shared/edit/addMusic.ts); gone once a song is on an audio track. */}
+      {!musicClip && addMusicNote !== null && (
+        <p data-add-music-note="" className="text-[10.5px] leading-snug text-ink-600">
+          {addMusicLine(addMusicNote)}
+        </p>
       )}
 
       <div className="flex items-center gap-2">
