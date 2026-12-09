@@ -223,12 +223,18 @@ describe('an open tool', () => {
         expect(button.includes('shadow-pressed'), `${open.id}: ${t.id} inset`).toBe(down)
         expect(button.includes('shadow-raised-xs'), `${open.id}: ${t.id} raised`).toBe(!down)
       }
-      // Icon-only: each tool's name is its tooltip and its name, and no text is drawn.
+      // Icon-only: each tool's name is its tooltip and its name, and no text is drawn —
+      // but a tool not built yet warns in its tooltip, as its home tile does (2026-12-09).
       for (const [i, tool] of SHELF_TOOLS.entries()) {
-        expect(drawn[i].markup, tool.id).toContain(`title="${escape(tool.label)}"`)
+        expect(drawn[i].markup, tool.id).toContain(`title="${escape(tool.soon ? tool.hint : tool.label)}"`)
+        if (tool.soon) expect(tool.hint, tool.id).toMatch(/^Coming soon: /)
         expect(drawn[i].markup, tool.id).toContain(`aria-label="${escape(tool.label)}"`)
         expect(drawn[i].markup.replace(/<[^>]*>/g, ''), tool.id).toBe('')
       }
+      // Narration, the one not built, says so in the folded strip too: never its bare name.
+      const narration = drawn.find((t) => t.id === 'narration')!
+      expect(narration.markup, open.id).toMatch(/title="Coming soon: give a topic;/)
+      expect(narration.markup, open.id).not.toContain('title="Narration"')
       // The ← header is gone: no way back but the tiles, no "Tools" text.
       expect(html, open.id).not.toContain('Back to all the tools')
       expect(strip.replace(/<[^>]*>/g, ''), open.id).toBe('')

@@ -8720,14 +8720,14 @@
     "note": "Step 11: the strip’s face of the URL tile — icon only, its name its tooltip; the home grid’s face is the “URL” text row (needs none)."
   },
   {
-    "label": "Narration",
+    "label": "Coming soon: give a topic; the edit is written and assembled for you",
     "match": "title",
     "home": "shelf",
     "needs": "shelf-tool-open",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 133,
+    "line": 292,
     "newHome": "Shelf strip (a tool open): the Narration tile",
-    "note": "Step 11: the strip’s face of the Narration tile — icon only, its name its tooltip; the home grid’s face is the “Narration” text row (needs none)."
+    "note": "Step 11: the strip’s face of the Narration tile — icon only. Since 2026-12-09 (the owner; docs/PRODUCT.md §7 item 7) its tooltip is the home tile’s “Coming soon: …” hint, not its bare name, so the folded strip warns before the click as the home grid does (Shelf.tsx StripTile)."
   },
   {
     "label": "Library",

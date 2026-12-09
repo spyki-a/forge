@@ -239,7 +239,9 @@ describe('the Shelf', () => {
     expect(tiles).toHaveLength(1)
     expect(attr(tiles[0], 'pressed', shelf)).toBe('{pressed}')
     expect(attr(tiles[0], 'onClick', shelf)).toBe('{() => onGo(pressed ? null : tool.id)}')
-    expect(attr(tiles[0], 'title', shelf)).toBe('{tool.label}')
+    // Its tooltip is its name, but a tool not built yet warns with its home
+    // tile's "Coming soon: …" hint (the owner, 2026-12-09; shelfRender.test.ts).
+    expect(attr(tiles[0], 'title', shelf)).toBe('{tool.soon ? tool.hint : tool.label}')
     expect(attr(tiles[0], 'label', shelf)).toBe('{tool.label}')
     expect(attr(tiles[0], 'size', shelf)).toBe('"xs"')
     expect(attr(tiles[0], 'busy', shelf)).toBe('{busy}')

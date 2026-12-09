@@ -236,7 +236,19 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
   })
 
   it('names no tool that is hidden: Strip flashes is not on screen in 0.1 (docs/PRODUCT.md 6.3)', () => {
-    expect(fold(GUIDE)).not.toMatch(/strip\s+flashes/i)
+    // Read from the registry's source (it imports the renderer's panels, which a
+    // node test cannot load): every id in HIDDEN_TOOLS, and that entry's label.
+    const tools = readFileSync(join(ROOT, 'src', 'renderer', 'src', 'components', 'shelf', 'tools.ts'), 'utf8')
+    const hidden = /export const HIDDEN_TOOLS[^=]*=\s*\[([^\]]*)\]/.exec(tools)
+    expect(hidden, 'HIDDEN_TOOLS in shelf/tools.ts').not.toBeNull()
+    const ids = [...hidden![1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const guide = fold(GUIDE).toLowerCase()
+    for (const id of ids) {
+      const entries = [...tools.matchAll(new RegExp(`id: '${id}',\\s*label: '([^']+)'`, 'g'))]
+      expect(entries, id).toHaveLength(1)
+      const label = entries[0][1].toLowerCase().replace(/\s+/g, ' ')
+      expect(guide, `${id}: ${label}`).not.toContain(label)
+    }
   })
 
   it('is short enough to read once', () => {

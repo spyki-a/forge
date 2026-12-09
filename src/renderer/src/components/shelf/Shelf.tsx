@@ -122,11 +122,12 @@ function ShelfTile({ tool, onOpen }: { tool: ShelfTool; onOpen: (tool: ShelfTool
  * The strip an open tool folds the home grid into: the Home tile, then every
  * tool in the registry's order, all icon-only (Tile `xs`).
  *
- * Ten to a row, so the nineteen tiles (Home and the eighteen shown tools) are two rows: about 20 px square in the
- * 240 px column, never more than 24 px (the tile's `max-w-6`, each centred in
- * its column), so the strip is 65 px at 240 px and at most 73 px however wide
- * the column is dragged (8 + 24 + 8 + 24 + 8 + the 1 px rule) — the Shelf's
- * floor counts on it (dock.ts SHELF_FLOOR, tests/windowStrips.test.ts). Three
+ * Ten to a row, so the nineteen tiles (Home and the eighteen shown tools) are
+ * two rows: about 20 px square in the 240 px column, never more than 24 px
+ * (the tile's `max-w-6`, each centred in its column), so the strip is 65 px
+ * at 240 px and at most 73 px however wide the column is dragged (8 + 24 +
+ * 8 + 24 + 8 + the 1 px rule) — the Shelf's floor counts on it (dock.ts
+ * SHELF_FLOOR, tests/windowStrips.test.ts). Three
  * pixels across and eight down are the small tile's shadow's reach.
  */
 function ShelfStrip({ open, onGo }: { open: ShelfToolId; onGo: (tool: ShelfToolId | null) => void }): ReactNode {
@@ -145,8 +146,11 @@ function ShelfStrip({ open, onGo }: { open: ShelfToolId; onGo: (tool: ShelfToolI
 
 /**
  * One tool in the strip: a toggle — pressed while its tool is open, and
- * pressing it then goes home. Its name is its tooltip; its busy badge is the
- * home tile's, so a run started in one tool shows while another is open.
+ * pressing it then goes home. Its name is its tooltip, except for a tool not
+ * built yet: that one's tooltip is its home tile's "Coming soon: …" hint, so
+ * the folded strip warns before the click as the home grid does (item 7 of
+ * docs/PRODUCT.md §7, 2026-12-09). Its busy badge is the home tile's, so a
+ * run started in one tool shows while another is open.
  */
 function StripTile({
   tool,
@@ -163,7 +167,7 @@ function StripTile({
       data-shelf-tile={tool.id}
       icon={tool.icon}
       label={tool.label}
-      title={tool.label}
+      title={tool.soon ? tool.hint : tool.label}
       pressed={pressed}
       busy={busy}
       size="xs"
