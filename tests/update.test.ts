@@ -187,7 +187,11 @@ describe('the Download button’s address', () => {
     ['a script', 'javascript:alert(1)'],
     ['the old release page', 'https://github.com/spyki-a/forge/releases/tag/v0.1.0-beta.2'],
     ['not a string', 7],
-    ['too long', `${DOWNLOAD_PAGE_PREFIX}${'a'.repeat(PAGE_MAX)}`]
+    ['too long', `${DOWNLOAD_PAGE_PREFIX}download/${'a'.repeat(PAGE_MAX)}`],
+    ['another page of the site', `${DOWNLOAD_PAGE_PREFIX}pricing`],
+    ['the report receiver', `${DOWNLOAD_PAGE_PREFIX}api/report`],
+    ['a page whose name only begins with download', `${DOWNLOAD_PAGE_PREFIX}downloads`],
+    ['download further down', `${DOWNLOAD_PAGE_PREFIX}x/download`]
   ])('refuses %s', (_why, address) => {
     expect(safeDownloadPage(address)).toBeNull()
     // And the button opens the fixed page instead, never the refused one.
@@ -195,7 +199,7 @@ describe('the Download button’s address', () => {
   })
 
   it('the cap is the cap: a page just under it is taken, just over it is not', () => {
-    const at = (n: number): string => `${DOWNLOAD_PAGE_PREFIX}${'a'.repeat(n - DOWNLOAD_PAGE_PREFIX.length)}`
+    const at = (n: number): string => `${PAGE}/${'a'.repeat(n - PAGE.length - 1)}`
     expect(safeDownloadPage(at(PAGE_MAX))).toBe(at(PAGE_MAX))
     expect(safeDownloadPage(at(PAGE_MAX + 1))).toBeNull()
   })

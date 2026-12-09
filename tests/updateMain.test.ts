@@ -154,11 +154,11 @@ describe('Check now: the one request', () => {
       })
   })
 
-  it('a list that never comes is "too slow" once the limit passes', async () => {
+  it('a file that never comes is "too slow" once the limit passes', async () => {
     await expect(checkForUpdate(hangs(false))).rejects.toThrow(PLAIN_TOO_SLOW)
   })
 
-  it('a list that starts and never ends is "too slow" too: the limit holds over the reading', async () => {
+  it('a file that starts and never ends is "too slow" too: the limit holds over the reading', async () => {
     await expect(checkForUpdate(hangs(true))).rejects.toThrow(PLAIN_TOO_SLOW)
   })
 

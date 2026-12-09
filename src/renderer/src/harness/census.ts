@@ -38,7 +38,7 @@ import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
 import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, type harnessReport, type harnessUpdate } from './bridge'
-import type { UpdateCheck } from '@shared/update'
+import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
@@ -1029,7 +1029,8 @@ async function curveOnMotion(): Promise<void> {
 }
 
 /** The newer version the update states offer, with its page on the owner's website (under DOWNLOAD_PAGE_PREFIX). */
-export const HARNESS_UPDATE = { version: '0.1.0-beta.2', page: 'https://3dit.meme/download' }
+/** A page under the rule but not the fallback DOWNLOAD_PAGE, so a refused page replaced by the fallback cannot pass for one read. */
+export const HARNESS_UPDATE = { version: '0.1.0-beta.2', page: `${DOWNLOAD_PAGE}/mac` }
 
 /**
  * The recovery bar, the update bar or both, put in the store as main's

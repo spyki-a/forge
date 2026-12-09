@@ -45,14 +45,15 @@ const files = walk(SRC).map((path) => ({ name: relative(ROOT, path).split(sep).j
  */
 function gitHubOwners(text: string): string[] {
   const owners: string[] = []
-  for (const m of text.matchAll(/(?<![a-z0-9.-])github\.com\/([^\s/'"`)\]>]+)/gi)) {
+  for (const m of text.matchAll(/(?<![a-z0-9.-])(?:www\.)?github\.com\/([^\s/'"`)\]>]+)/gi)) {
     let owner = m[1]
     const held = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(owner)
     if (held) {
       const value = new RegExp(`const ${held[1]}\\s*=\\s*['"\`]([^'"\`]+)['"\`]`).exec(text)
       owner = value ? value[1].split('/')[0] : owner
     }
-    owners.push(owner)
+    // GitHub reads an owner's name in any case: compare it in lower case.
+    owners.push(owner.toLowerCase())
   }
   return owners
 }
@@ -70,6 +71,9 @@ describe('nothing in src/ needs the owner’s GitHub', () => {
     expect(gitHubOwners('see GitHub (github.com) for it')).toEqual([])
     expect(gitHubOwners("const OWNER_REPO = 'yt-dlp/yt-dlp'\n`https://github.com/${OWNER_REPO}/releases`")).toEqual(['yt-dlp'])
     expect(gitHubOwners('https://api.github.com/repos/someone/x')).toEqual([])
+    expect(gitHubOwners('https://www.github.com/someone/x')).toEqual(['someone'])
+    expect(gitHubOwners('https://github.com/Spyki-A/forge')).toEqual(['spyki-a'])
+    expect(gitHubOwners('https://notgithub.com/someone/x')).toEqual([])
   })
 
   it('names no GitHub API address at all', () => {
@@ -87,7 +91,8 @@ describe('nothing in src/ needs the owner’s GitHub', () => {
   })
 
   it('names the owner nowhere, by any host', () => {
-    const named = files.filter((f) => f.text.includes(OWNER) && !TEMPORARY.has(f.name)).map((f) => f.name)
+    // In any case: GitHub reads 'Spyki-A' as the owner too.
+    const named = files.filter((f) => f.text.toLowerCase().includes(OWNER) && !TEMPORARY.has(f.name)).map((f) => f.name)
     expect(named).toEqual([])
   })
 })

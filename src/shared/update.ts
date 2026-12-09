@@ -173,10 +173,11 @@ export function isNewer(candidate: unknown, current: unknown): boolean {
  * exactly what was written (a dot segment, a backslash, a host in capitals,
  * a line break: each read otherwise, so refused), begins DOWNLOAD_PAGE_PREFIX
  * (https, the exact host 3dit.meme: no name or password before it, no port,
- * no "3dit.meme.evil.example"), and goes on with a path of lowercase words
- * only ("download", "download/mac"): no dot, so never a file the browser
- * would fetch at once; no "%", so no encoded slash; no query and no
- * fragment. The prefix alone (the home page) is not a download page.
+ * no "3dit.meme.evil.example"), and goes on with "download" and, if any,
+ * lowercase words under it ("download", "download/mac"): never another page
+ * of the site; no dot, so never a file the browser would fetch at once; no
+ * "%", so no encoded slash; no query and no fragment. The prefix alone (the
+ * home page) is not a download page.
  * Anything else → null.
  */
 export function safeDownloadPage(address: unknown): string | null {
@@ -190,7 +191,7 @@ export function safeDownloadPage(address: unknown): string | null {
   // The browser goes where the parsed address says: hold THAT to the prefix, and only when it is what was written.
   if (u.href !== address) return null
   if (!u.href.startsWith(DOWNLOAD_PAGE_PREFIX)) return null
-  if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(u.href.slice(DOWNLOAD_PAGE_PREFIX.length))) return null
+  if (!/^download(?:\/[a-z0-9-]+)*$/.test(u.href.slice(DOWNLOAD_PAGE_PREFIX.length))) return null
   return u.href
 }
 

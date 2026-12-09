@@ -4,9 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/appName'
+import { linkToOpen } from '@shared/windowGuard'
 import {
   DOWNLOAD_PAGE,
   DOWNLOAD_PAGE_PREFIX,
+  safeDownloadPage,
   UPDATE_CHECK_NOW,
   UPDATE_DOWNLOAD,
   UPDATE_LATER,
@@ -86,6 +88,17 @@ describe('the bar', () => {
     const refused = [null, undefined, 'https://evil.example/', 'javascript:alert(1)', `${DOWNLOAD_PAGE_PREFIX}../../evil`, 'https://3dit.meme.evil.example/download']
     for (const page of refused) expect(openDownloadPage(page), String(page)).toBe(DOWNLOAD_PAGE)
     expect(opened.slice(1)).toEqual(refused.map(() => [DOWNLOAD_PAGE, '_blank', 'noopener,noreferrer']))
+  })
+
+  it('the pages Download opens get through the window guard: the fallback above all, so a tighter guard cannot leave the button doing nothing', () => {
+    expect(linkToOpen(DOWNLOAD_PAGE)).toBe(DOWNLOAD_PAGE)
+    expect(linkToOpen(PAGE)).toBe(PAGE)
+  })
+
+  it('the harness offers a page the rule takes, and not the fallback, so a refused page cannot pass for one read', async () => {
+    const { HARNESS_UPDATE } = await import('../../src/renderer/src/harness/census')
+    expect(safeDownloadPage(HARNESS_UPDATE.page)).toBe(HARNESS_UPDATE.page)
+    expect(HARNESS_UPDATE.page).not.toBe(DOWNLOAD_PAGE)
   })
 
   it('the bar and the row open a page only through openDownloadPage', () => {
