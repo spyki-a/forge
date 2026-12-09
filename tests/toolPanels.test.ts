@@ -215,8 +215,10 @@ describe('each tool panel has one build button, and only the tools that build ha
   it('Props3d places props instead: no build button, one that runs the prop rule', () => {
     const file = parse(`${TOOLS}/Props3d.tsx`)
     const all = mounts(file, 'button')
-    // The On/Off switch, Place props / Regenerate, and Clear.
-    expect(all).toHaveLength(3)
+    // Place props / Regenerate, and Clear. The On/Off switch, which turned
+    // nothing on, went on 2026-12-09 (docs/PRODUCT.md 4.14); what it guarded
+    // here, that no button builds and one runs the prop rule, is below.
+    expect(all).toHaveLength(2)
     expect(all.map((b) => buildCalled(b, file)).filter(Boolean)).toEqual([])
     const runs = all.filter((b) => attrs(b, file).onClick === '{() => void run()}')
     expect(runs).toHaveLength(1)

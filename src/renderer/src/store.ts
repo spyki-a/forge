@@ -1885,10 +1885,12 @@ interface EditorState {
   buildOnePhotoReel: (assetId?: string) => Promise<void>
   clearOnePhotoReel: () => void
 
-  /** Automation rule settings, persisted with nothing — they drive generation. */
-  propsEnabled: boolean
+  /**
+   * Automation rule settings, persisted with nothing — they drive generation.
+   * (The props' On/Off switch and its `propsEnabled` went on 2026-12-09: it
+   * turned nothing on, docs/PRODUCT.md 4.14.)
+   */
   propsPerMinute: number
-  setPropsEnabled: (enabled: boolean) => void
   setPropsPerMinute: (rate: number) => void
   applyPropRule: () => Promise<void>
   clearPropRule: () => void
@@ -5167,9 +5169,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  propsEnabled: false,
   propsPerMinute: DEFAULT_TRIGGER_OPTIONS.perMinute,
-  setPropsEnabled: (propsEnabled) => set({ propsEnabled }),
   setPropsPerMinute: (propsPerMinute) => set({ propsPerMinute: Math.max(1, Math.min(30, propsPerMinute)) }),
 
   clearPropRule: () => get().update((p) => clearGenerated(p, PROP_RULE)),

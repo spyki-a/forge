@@ -308,7 +308,7 @@
     "home": "props",
     "needs": "none",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 42,
+    "line": 45,
     "newHome": "Shelf tile 3D props",
     "note": "Step 10: each tool opens on its own header now, under the Shelf’s “← Tools · <tile>” — the successor of the Automation panel’s “Automation” header (Automation.tsx:170 at 422801b), which went with the panel when it split into one per tool."
   },
@@ -520,7 +520,7 @@
     "home": "props",
     "needs": "generated",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 91,
+    "line": 84,
     "newHome": "Shelf tile 3D props",
     "note": "Step 10: one of the seven Clears the Automation panel showed together — one row, count 7, while every automation tile opened the whole panel — each in its own tool’s home now."
   },
@@ -621,10 +621,11 @@
     "label": "Frequency",
     "match": "text",
     "home": "props",
-    "needs": "props-on",
+    "needs": "none",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 62,
-    "newHome": "Shelf tile 3D props"
+    "line": 55,
+    "newHome": "Shelf tile 3D props",
+    "note": "Since 2026-12-09 shown at once: the On/Off switch that revealed it went (docs/PRODUCT.md 4.14)."
   },
   {
     "label": "Grid split",
@@ -730,25 +731,6 @@
     "newHome": "Shelf tile Grid split"
   },
   {
-    "label": "Off",
-    "match": "text",
-    "home": "props",
-    "needs": "none",
-    "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 50,
-    "newHome": "Shelf tile 3D props"
-  },
-  {
-    "label": "On",
-    "match": "text",
-    "home": "props",
-    "needs": "props-on",
-    "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 50,
-    "newHome": "Shelf tile 3D props",
-    "note": "The Props switch, turned on."
-  },
-  {
     "label": "One photo",
     "match": "text",
     "home": "onephoto",
@@ -789,10 +771,11 @@
     "label": "Place props",
     "match": "text",
     "home": "props",
-    "needs": "props-on",
+    "needs": "none",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 84,
-    "newHome": "Shelf tile 3D props"
+    "line": 77,
+    "newHome": "Shelf tile 3D props",
+    "note": "Since 2026-12-09 shown at once: the On/Off switch that revealed it went (docs/PRODUCT.md 4.14)."
   },
   {
     "label": "Rebuild",
@@ -847,7 +830,7 @@
     "home": "props",
     "needs": "generated",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 84,
+    "line": 77,
     "newHome": "Shelf tile 3D props"
   },
   {
@@ -908,10 +891,11 @@
     "label": "Transcribe a clip first — props fire on spoken words.",
     "match": "text",
     "home": "props",
-    "needs": "props-on",
+    "needs": "none",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 98,
-    "newHome": "Shelf tile 3D props"
+    "line": 91,
+    "newHome": "Shelf tile 3D props",
+    "note": "Since 2026-12-09 shown at once: the On/Off switch that revealed it went (docs/PRODUCT.md 4.14)."
   },
   {
     "label": "Transitions",
@@ -988,7 +972,7 @@
     "home": "props",
     "needs": "generated",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 113,
+    "line": 104,
     "newHome": "Shelf tile 3D props"
   },
   {
@@ -1093,7 +1077,7 @@
     "home": "props",
     "needs": "generated",
     "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 104,
+    "line": 97,
     "newHome": "Shelf tile 3D props"
   },
   {

@@ -3990,10 +3990,6 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setSourceRange(S, 0, 15 * fps)
     return { ids: { S } }
   },
-  'props-on': async () => {
-    editor().setPropsEnabled(true)
-    return {}
-  },
   /* a reel under way: Beat sync's progress and Stop, and One photo's mirrors of them */
   'reel-building': async () => {
     useEditor.setState({ reelBuilding: true, reelStage: null })
@@ -4106,7 +4102,6 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         }))
       ]
     }))
-    editor().setPropsEnabled(true)
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [], baseline: true } })
     return { ids: { P } }
   }
