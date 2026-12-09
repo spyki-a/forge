@@ -4,10 +4,13 @@
  * two installers on the owner's own storage, then the update file that makes
  * every tester's app say the version is out.
  *
- * Run BY HAND, from the owner's Terminal on the Mac, after a `v*` tag's CI
- * run has built both installers (download its two artifacts into one
- * folder). Never CI, never the app. It holds no key and reads none: wrangler's
- * own sign-in (`npx wrangler login`) is the owner's.
+ * Run BY HAND, from the owner's Terminal on the Mac, after a CI run has built
+ * both installers (download its two artifacts into one folder): a `v*` tag's
+ * run from beta.2 on; for 0.1.0-beta.1 a MANUAL run at the commit the owner
+ * checks, put again over the same addresses after each fix, and the tag's
+ * own pair is not put (docs/PACKAGING.md, "Off GitHub"). Never CI, never the
+ * app. It holds no key and reads none: wrangler's own sign-in
+ * (`npx wrangler login`) is the owner's.
  *
  * What it does, in this order, and it stops at the first thing wrong:
  *
