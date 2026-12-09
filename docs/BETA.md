@@ -1429,7 +1429,14 @@
 > same day). Seen on `3dit.meme` in the Browser pane: the counting script
 > answers 200 and its report 204. On the beta being public before your
 > check-list run: "yesh that s fine ive didnot posted anywhere so no
-> issues". Still open: the recordings; the welcome email's "Coming soon".
+> issues". Still open: the recordings; the welcome email's "Coming soon"
+> (closed the same night: "yes change the welcome email to say the beta
+> is out"; the email a new address receives now says the free beta is
+> out, with a Download button to `/download`, and its last line tells how
+> to leave the list; only its words and subject changed, in
+> `functions/api/notify.js` of the site; seen as a rendered page and by
+> the function's answers on the live site, 405 to a GET and 400 to an
+> address that is not one; no real address was signed up to try it).
 
 ## 0. What "beta" means
 
