@@ -31,7 +31,7 @@ import { PLAIN_NO_NETWORK, PLAIN_TOO_SLOW } from '@shared/errorText'
  *   one request to REPORT_ADDRESS: no cookie, no key, no redirect followed, a
  *   time limit. A "yes" is only the receiver's own `{"ok":true}`.
  * - `copyReport`, on Copy: the same report as text without the email (it may
- *   be pasted on the project's public GitHub page), to the clipboard.
+ *   be pasted anywhere), to the clipboard.
  *
  * What a failure throws is always one of the app's own sentences, never the
  * email or the person's words (the channel wrapper writes every thrown
@@ -184,7 +184,7 @@ async function post(json: string, deps: ReportDeps): Promise<{ ok: true }> {
   return { ok: true }
 }
 
-/** Copy: the report as text, without the email (it may be pasted on a public page), to the clipboard, for when there is no network. */
+/** Copy: the report as text, without the email (it may be pasted anywhere), to the clipboard, for when there is no network. */
 export async function copyReport(raw: unknown, deps: ReportDeps): Promise<void> {
   await deps.writeClipboard(reportText(bodyFor(raw)))
 }

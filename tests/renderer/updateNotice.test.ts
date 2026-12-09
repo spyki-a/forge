@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/appName'
 import {
@@ -97,6 +97,20 @@ describe('the bar', () => {
     const settings = read('SettingsPanel.tsx')
     expect(settings).not.toMatch(/window\.open\(/)
     expect([...settings.matchAll(/openDownloadPage\(check\.found\.page\)/g)]).toHaveLength(1)
+  })
+
+  it('is the page’s ONE window.open: the Report card opens no link since the repository went private (2026-12-08)', () => {
+    const root = join(__dirname, '..', '..', 'src', 'renderer', 'src')
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []))
+    const files = walk(root)
+    // The scan read the components, so an empty list cannot pass for a clean one.
+    expect(files.some((f) => f.endsWith('UpdateBar.tsx'))).toBe(true)
+    const sites = files.flatMap((file) => {
+      const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+      return [...code.matchAll(/\bwindow\s*(?:\.|\[)\s*['"`]?open\b/g)].map(() => file.slice(root.length + 1).split('\\').join('/'))
+    })
+    expect(sites).toEqual(['components/UpdateBar.tsx'])
   })
 })
 

@@ -231,10 +231,8 @@ before you press Send. Your words and your email are sent as you typed
 them.
 
 Press **Send**. If it says **The report could not be sent. Press Copy to
-keep it, then paste it on the project's GitHub page.**, press **Copy** (it
-leaves your email out) and use the line **Or write it on the project's
-GitHub page.** in the card. **That page is public.** It is
-https://github.com/spyki-a/forge/issues
+keep it, and send it another way.**, press **Copy** (it leaves your email
+out) and send it to us another way.
 
 **Help > Show Logs** opens the folder that holds main.log, the app's log.
 A screenshot or a short screen recording helps.

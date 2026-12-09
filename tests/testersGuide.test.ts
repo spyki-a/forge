@@ -10,7 +10,7 @@ import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { SETUP_TITLE } from '@shared/setup'
 import { subjectModelLabel } from '@shared/subjectModel'
 import { DOWNLOAD_PAGE, UPDATE_FILE_ADDRESS, UPDATE_IS_OUT } from '@shared/update'
-import { REPORT_ISSUES_ADDRESS, REPORT_LOG_LINES } from '@shared/report'
+import { REPORT_LOG_LINES } from '@shared/report'
 
 /*
  * docs/TESTERS.md, the tester guide and the GitHub release's text (the
@@ -196,7 +196,7 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     }
   })
 
-  it('links only to absolute https addresses, the download page and the issues page among them', () => {
+  it('links only to absolute https addresses, the download page among them, and to no GitHub page of the owner’s', () => {
     const links = [...GUIDE.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1])
     for (const link of links) expect(link).toMatch(/^https:\/\//)
     // The one http address is what LM Studio's Server box reads, on this computer.
@@ -206,7 +206,8 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     expect(GUIDE).toContain(new URL(UPDATE_FILE_ADDRESS).host)
     expect(GUIDE).not.toContain('github.com/spyki-a/forge/releases')
     expect(GUIDE).not.toMatch(/looks once on GitHub/)
-    expect(GUIDE).toContain(REPORT_ISSUES_ADDRESS)
+    // The issues page went with the Report card's line (the repository goes private): the guide names no page of the owner's on GitHub.
+    expect(GUIDE).not.toMatch(/github\.com\/spyki-a/)
   })
 
   it('shows no stray star on GitHub: every * is bold’s ** or escaped as \\*', () => {

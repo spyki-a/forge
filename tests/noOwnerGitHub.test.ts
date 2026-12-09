@@ -25,8 +25,8 @@ const SRC = join(ROOT, 'src')
 const ALLOWED_OWNERS = ['astral-sh', 'yt-dlp']
 /** The owner's own name on GitHub: in no file of src/ but the ones TEMPORARY still lists. */
 const OWNER = 'spyki-a'
-/** Files that may still name the owner's GitHub: the Report card's line until the next commit, the packs until piece 2 moves them to downloads.3dit.meme. Piece 2 empties this. */
-const TEMPORARY = new Set(['src/shared/assets/pack.ts', 'src/shared/report.ts'])
+/** Files that may still name the owner's GitHub until piece 2 moves the packs to downloads.3dit.meme. Piece 2 empties this. */
+const TEMPORARY = new Set(['src/shared/assets/pack.ts'])
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

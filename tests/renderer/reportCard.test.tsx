@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -8,9 +8,6 @@ import {
   REPORT_CLOSE,
   REPORT_EMAIL_REFUSED,
   REPORT_INCLUDE_LOG,
-  REPORT_ISSUES_ADDRESS,
-  REPORT_ISSUES_LINK,
-  REPORT_ISSUES_PUBLIC,
   REPORT_LOG_EMPTY,
   REPORT_NOT_SENT,
   REPORT_SENT,
@@ -20,8 +17,7 @@ import {
   logCutNote,
   type ReportPreview
 } from '@shared/report'
-import { linkToOpen } from '@shared/windowGuard'
-import { ReportCard, openIssuesPage, type ReportCardProps } from '../../src/renderer/src/components/ReportProblem'
+import { ReportCard, type ReportCardProps } from '../../src/renderer/src/components/ReportProblem'
 
 /*
  * Help > Report a Problem…'s card, each face rendered (ReportCard holds no
@@ -109,7 +105,7 @@ describe('the card’s faces', () => {
     expect(cardClasses).not.toContain('overflow-y-auto')
     expect(classes(opening('data-report-preview=""'))).toContain('min-h-0')
     expect(classes(opening('data-report-log=""'))).toEqual(expect.arrayContaining(['min-h-0', 'overflow-y-auto']))
-    for (const attr of ['data-report-buttons=""', 'data-report-error=""', 'data-report-cut=""', 'data-report-message=""', 'data-report-issues-line=""']) {
+    for (const attr of ['data-report-buttons=""', 'data-report-error=""', 'data-report-cut=""', 'data-report-message=""']) {
       const tag = attr === 'data-report-message=""' ? /<label[^>]*>(?=<span[^>]*>What happened\?)/.exec(markup)![0] : opening(attr)
       expect(classes(tag), attr).toContain('shrink-0')
     }
@@ -140,42 +136,24 @@ describe('the card’s faces', () => {
   })
 })
 
-describe("the link to the project's issues page (the owner's answer of 2026-12-08)", () => {
-  afterEach(() => vi.unstubAllGlobals())
+describe('the card opens no link (the owner’s decision of 2026-12-08: the repository goes private)', () => {
+  const source = readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 'components', 'ReportProblem.tsx'), 'utf8')
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-  it('shows in every face but after a send that worked: before the report arrives, idle, after a failure, with Copied', () => {
-    expect(lines(card({ status: 'sent' as const }))).not.toContain(REPORT_ISSUES_LINK)
-    expect(lines(card({ status: 'sent' as const }))).not.toContain(REPORT_ISSUES_PUBLIC)
-    for (const over of [{ preview: null }, {}, { error: REPORT_NOT_SENT }, { copied: true }, { preview: null, error: REPORT_NOT_SENT }]) {
+  it('no face has a line to a GitHub page, or any link or extra button', () => {
+    for (const over of [{ preview: null }, {}, { error: REPORT_NOT_SENT }, { copied: true }, { status: 'sent' as const }, { preview: null, error: REPORT_NOT_SENT }]) {
       const markup = card(over)
-      const shown = lines(markup)
-      expect(shown, JSON.stringify(over)).toContain(REPORT_ISSUES_LINK)
-      expect(shown, JSON.stringify(over)).toContain(REPORT_ISSUES_PUBLIC)
-      // The first sentence is the link, a button the page presses, not an <a> that would try to leave the editor.
-      expect(markup).toMatch(new RegExp(`<button type="button" data-report-issues=""[^>]*>${REPORT_ISSUES_LINK.replace(/'/g, '(?:&#x27;|&#39;|\')').replace(/\./g, '\\.')}</button>`))
-      expect(markup).not.toMatch(/<a\b/)
+      expect(markup, JSON.stringify(over)).not.toMatch(/GitHub|github\.com|data-report-issues/i)
+      expect(markup, JSON.stringify(over)).not.toMatch(/<a\b|href=/)
     }
-    // The failure's sentence points at the same page.
-    expect(REPORT_NOT_SENT).toMatch(/GitHub page/)
   })
 
-  it('opens the fixed https address, through window.open only, which the window guard lets through', () => {
-    expect(REPORT_ISSUES_ADDRESS).toBe('https://github.com/spyki-a/forge/issues')
-    expect(linkToOpen(REPORT_ISSUES_ADDRESS)).toBe(REPORT_ISSUES_ADDRESS)
-    const opened: unknown[][] = []
-    vi.stubGlobal('window', { open: (...args: unknown[]) => opened.push(args) })
-    openIssuesPage()
-    expect(opened).toEqual([[REPORT_ISSUES_ADDRESS, '_blank', 'noopener,noreferrer']])
+  it('the failure’s sentence is the one it was before the GitHub line: Copy, and send it another way', () => {
+    expect(REPORT_NOT_SENT).toBe('The report could not be sent. Press Copy to keep it, and send it another way.')
   })
 
-  it('is the card\'s only window.open, and its address is the constant, never one from props or the network', () => {
-    const source = readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 'components', 'ReportProblem.tsx'), 'utf8')
-    const opens = [...source.matchAll(/window\.open\(([^,)]*)/g)]
-    expect(opens).toHaveLength(1)
-    expect(opens[0][1].trim()).toBe('REPORT_ISSUES_ADDRESS')
-    // Nor an open reached another way: window['open'], or window.open held in a name and called later.
-    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-    expect([...code.matchAll(/\bwindow\s*(?:\.|\[)\s*['"`]?open\b/g)]).toHaveLength(1)
+  it('has no window.open by any spelling, no openExternal and no href', () => {
+    expect([...code.matchAll(/\bwindow\s*(?:\.|\[)\s*['"`]?open\b/g)]).toHaveLength(0)
     expect([...source.matchAll(/openExternal|href=/g)]).toHaveLength(0)
   })
 })
@@ -204,7 +182,7 @@ describe('the card’s own calls to main', () => {
     expect(sends[0].index!).toBeGreaterThan(sendFn)
     expect(sends[0].index!).toBeLessThan(copyFn)
     expect(source.indexOf('emailRefusal(email)', sendFn)).toBeLessThan(sends[0].index!)
-    // The page hands main its three values, never a log or an address; Copy hands it no email at all (the copied text is for a public page).
+    // The page hands main its three values, never a log or an address; Copy hands it no email at all (the copied text may be pasted anywhere).
     expect([...source.matchAll(/\.sendReport\(\{ message, email, includeLog \}\)/g)]).toHaveLength(1)
     expect([...source.matchAll(/\.copyReport\(\{ message, email: '', includeLog \}\)/g)]).toHaveLength(1)
     expect([...source.matchAll(/\.copyReport\(/g)]).toHaveLength(1)

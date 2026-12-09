@@ -181,7 +181,7 @@ describe("main's wiring", () => {
     )
     // The scan matched something (the guard's own call), so an empty list cannot pass for a clean one.
     expect(sites.filter((site) => site.file === 'src/main/windowGuard.ts').length).toBeGreaterThan(0)
-    // Since the owner's answer of 2026-12-08 the Help menu opens no link: the issues page is the Report card's, through the guard.
+    // Since the owner's answer of 2026-12-08 the Help menu opens no link, and the Report card none either (the repository goes private).
     const allowed = new Set(['src/main/windowGuard.ts', 'src/main/index.ts'])
     for (const site of sites) expect(allowed.has(site.file), `${site.file} at ${site.index}`).toBe(true)
     // Nor reached past the word: shell['open' + 'External'] or Reflect.get(shell, …).

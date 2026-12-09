@@ -37,7 +37,7 @@ describe('Help', () => {
     expect(help.map((i) => i.label)).not.toContain('Report an Issue')
     help.find((i) => i.label === 'Report a Problem…')!.click!()
     expect(sent).toEqual([['menu:command', 'report']])
-    // Every Help item pressed: main hands the system no link (the issues page is the card's, through the window guard).
+    // Every Help item pressed: main hands the system no link (main does so only in the window guard).
     for (const item of help) item.click?.()
     expect(electron.opened).toEqual([])
   })
