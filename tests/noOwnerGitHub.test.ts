@@ -13,8 +13,9 @@ import { describe, expect, it } from 'vitest'
  *
  * The update check (src/shared/update.ts) and the Report card
  * (src/shared/report.ts) left GitHub in piece 1 of the run "Beta, off
- * GitHub"; the asset packs' addresses move in piece 2, which empties
- * TEMPORARY below. Read by text, comments included: a comment that names the
+ * GitHub"; the asset packs' addresses (src/shared/assets/pack.ts) moved to
+ * downloads.3dit.meme in piece 2, so no file of src/ is excepted any more.
+ * Read by text, comments included: a comment that names the
  * owner's GitHub is as wrong as an address.
  */
 
@@ -23,10 +24,8 @@ const SRC = join(ROOT, 'src')
 
 /** Third-party owners whose GitHub releases the app downloads from. */
 const ALLOWED_OWNERS = ['astral-sh', 'yt-dlp']
-/** The owner's own name on GitHub: in no file of src/ but the ones TEMPORARY still lists. */
+/** The owner's own name on GitHub: in no file of src/. */
 const OWNER = 'spyki-a'
-/** Files that may still name the owner's GitHub until piece 2 moves the packs to downloads.3dit.meme. Piece 2 empties this. */
-const TEMPORARY = new Set(['src/shared/assets/pack.ts'])
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -84,7 +83,7 @@ describe('nothing in src/ needs the owner’s GitHub', () => {
   it('names no github.com owner but the third parties', () => {
     const foreign = files.flatMap((f) =>
       gitHubOwners(f.text)
-        .filter((owner) => !ALLOWED_OWNERS.includes(owner) && !(TEMPORARY.has(f.name) && owner === OWNER))
+        .filter((owner) => !ALLOWED_OWNERS.includes(owner))
         .map((owner) => `${f.name}: ${owner}`)
     )
     expect(foreign).toEqual([])
@@ -92,7 +91,7 @@ describe('nothing in src/ needs the owner’s GitHub', () => {
 
   it('names the owner nowhere, by any host', () => {
     // In any case: GitHub reads 'Spyki-A' as the owner too.
-    const named = files.filter((f) => f.text.toLowerCase().includes(OWNER) && !TEMPORARY.has(f.name)).map((f) => f.name)
+    const named = files.filter((f) => f.text.toLowerCase().includes(OWNER)).map((f) => f.name)
     expect(named).toEqual([])
   })
 })

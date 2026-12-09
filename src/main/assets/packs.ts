@@ -35,6 +35,30 @@ import { CancelledError } from '../ffmpeg/run'
 const MANIFEST_TIMEOUT_MS = 15_000
 const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
 
+/*
+ * Every request here: no credentials, and no redirect followed.
+ *
+ * The packs and the manifest beside them are on the owner's own storage,
+ * downloads.3dit.meme, which answers 200 itself. Until 2026-12-08 they were
+ * GitHub release assets, which answer with a redirect to
+ * release-assets.githubusercontent.com, so a redirect was followed to any
+ * host; with nothing left that redirects, a redirect is now refused (Node's
+ * fetch throws, which the screen reads as no answer), as main's other
+ * requests refuse one (docs/SECURITY.md §13 rule 12). The checksum still
+ * decides what is unpacked; this decides only where the bytes may come from.
+ */
+const PACK_REQUEST = { redirect: 'error', credentials: 'omit' } as const satisfies RequestInit
+
+/**
+ * Where a newer pack list would be: `manifest.json` beside the library's
+ * archive (today https://downloads.3dit.meme/packs/assets-v2/manifest.json).
+ * Derived, never an address the page could name. While nothing is published
+ * there, a refresh's 404 leaves the built-in list standing.
+ */
+export function manifestAddress(): string | undefined {
+  return BUILT_IN_MANIFEST.packs[0]?.url.replace(/[^/]+$/, 'manifest.json')
+}
+
 /** Where installed packs live. `assetsRoot()` prefers this when it has content. */
 export function packRoot(): string {
   return join(app.getPath('userData'), 'assets')
@@ -107,12 +131,12 @@ export async function listPacks(options: { refresh?: boolean } = {}): Promise<Pa
 
   if (options.refresh) {
     try {
-      const url = BUILT_IN_MANIFEST.packs[0]?.url.replace(/[^/]+$/, 'manifest.json')
+      const url = manifestAddress()
       if (url) {
         const controller = new AbortController()
         const timer = setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS)
         try {
-          const response = await fetch(url, { signal: controller.signal })
+          const response = await fetch(url, { signal: controller.signal, ...PACK_REQUEST })
           if (response.ok) packs = mergeManifest(BUILT_IN_MANIFEST, await response.json()).packs
         } finally {
           clearTimeout(timer)
@@ -250,7 +274,7 @@ async function download(
   const combined = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal
 
   try {
-    const response = await fetch(pack.url, { signal: combined, redirect: 'follow' })
+    const response = await fetch(pack.url, { signal: combined, ...PACK_REQUEST })
     if (!response.ok) throw new Error(`${pack.name} could not be fetched (${response.status})`)
 
     const declared = Number(response.headers.get('content-length'))
@@ -270,6 +294,16 @@ async function download(
       }
       chunks.push(value)
       received += value.byteLength
+      /*
+       * Never more than the manifest's size, read. An answer longer than
+       * `pack.bytes` cannot be the published file, so the rest is not
+       * fetched into memory; what was read already fails the checksum below,
+       * with its own sentence, and nothing is unpacked.
+       */
+      if (received > pack.bytes) {
+        await reader.cancel().catch(() => undefined)
+        break
+      }
       onProgress?.(packProgress(received, total), `fetching ${pack.name}`)
     }
     return Buffer.concat(chunks)
