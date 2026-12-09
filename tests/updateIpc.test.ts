@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { RELEASES_ADDRESS, RELEASE_PAGE_PREFIX, UPDATE_CHANNELS, UPDATE_NOT_CHECKED, type UpdateState } from '@shared/update'
+import { DOWNLOAD_PAGE_PREFIX, UPDATE_FILE_ADDRESS, UPDATE_CHANNELS, UPDATE_NOT_CHECKED, type UpdateState } from '@shared/update'
 
 /*
  * The update notice through main's real channels (src/main/ipc.ts
@@ -10,7 +10,7 @@ import { RELEASES_ADDRESS, RELEASE_PAGE_PREFIX, UPDATE_CHANNELS, UPDATE_NOT_CHEC
  * network) and settings.json in a temp userData. What it holds at the
  * channel: the page hands main a switch's on or off and nothing else; Later
  * keeps the version MAIN offered, whatever the page passes; only Check now
- * fetches, and only the fixed list; a failure reaches the page as the app's
+ * fetches, and only the owner's update file; a failure reaches the page as the app's
  * own sentence. And the preload passes nothing of the page's but the switch.
  */
 
@@ -41,7 +41,7 @@ vi.mock('electron', () => ({
 }))
 
 const scratch: string[] = []
-const page = (tag: string): string => `${RELEASE_PAGE_PREFIX}tag/${tag}`
+const PAGE = `${DOWNLOAD_PAGE_PREFIX}download`
 let fetched: string[] = []
 let status = 200
 
@@ -55,7 +55,7 @@ beforeEach(() => {
   status = 200
   vi.stubGlobal('fetch', async (url: string) => {
     fetched.push(String(url))
-    return new Response(JSON.stringify([{ draft: false, tag_name: 'v0.1.0-beta.3', html_url: page('v0.1.0-beta.3') }]), { status })
+    return new Response(JSON.stringify({ version: '0.1.0-beta.3', page: PAGE }), { status })
   })
 })
 
@@ -103,14 +103,14 @@ describe("the update notice's channels", () => {
     expect(fetched).toEqual([])
   })
 
-  it('Check now fetches the fixed list only', async () => {
+  it('Check now fetches the owner’s update file only', async () => {
     const call = await channels()
     expect(await call(UPDATE_CHANNELS.check, { address: 'https://elsewhere.example/' })).toEqual({
       kind: 'newer',
       version: '0.1.0-beta.3',
-      page: page('v0.1.0-beta.3')
+      page: PAGE
     })
-    expect(fetched).toEqual([RELEASES_ADDRESS])
+    expect(fetched).toEqual([UPDATE_FILE_ADDRESS])
   })
 
   it('a failed check reaches the page as the app’s own sentence', async () => {
@@ -134,7 +134,7 @@ describe("the update notice's channels", () => {
     await update.launchCheck({ ...updateDeps(), packaged: true, notice: () => true, later: () => '', show: () => undefined, log: () => undefined })
     await call(UPDATE_CHANNELS.later, '99.0.0')
     expect(saved().updates).toEqual({ notice: true, later: '0.1.0-beta.3' })
-    expect(fetched).toEqual([RELEASES_ADDRESS, RELEASES_ADDRESS])
+    expect(fetched).toEqual([UPDATE_FILE_ADDRESS, UPDATE_FILE_ADDRESS])
   })
 
   it('the window’s own settings channel cannot write the notice’s settings', async () => {

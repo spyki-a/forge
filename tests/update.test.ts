@@ -1,42 +1,48 @@
 import { describe, expect, it } from 'vitest'
 import {
-  RELEASES_ADDRESS,
-  RELEASE_PAGE_PREFIX,
+  DOWNLOAD_PAGE,
+  DOWNLOAD_PAGE_PREFIX,
+  PAGE_MAX,
+  UPDATE_ANSWER_MAX_BYTES,
+  UPDATE_FILE_ADDRESS,
   UPDATE_LAUNCH_DELAY_MS,
   UPDATE_TIMEOUT_MS,
   UPDATE_USER_AGENT,
+  VERSION_MAX,
+  downloadPageFor,
   isNewer,
-  newestRelease,
   noticeFor,
   parseVersion,
+  readUpdateFile,
   readUpdateFound,
-  safeReleasePage,
+  safeDownloadPage,
   tagVersion,
   updateLine
 } from '@shared/update'
 
 /*
  * The update notice's pure half (src/shared/update.ts): which version is
- * newer, which release in GitHub's answer is the newest, and which address
- * the Download button may open. Main's request is tests/updateMain.test.ts.
+ * newer, what the owner's update file (one JSON object on
+ * downloads.3dit.meme) is read as, and which address the Download button may
+ * open. Main's request is tests/updateMain.test.ts.
  */
 
-const page = (tag: string): string => `${RELEASE_PAGE_PREFIX}tag/${tag}`
-const release = (tag: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
-  draft: false,
-  prerelease: typeof tag === 'string' && tag.includes('-'),
-  tag_name: tag,
-  html_url: typeof tag === 'string' ? page(tag) : null,
-  ...extra
-})
+const PAGE = `${DOWNLOAD_PAGE_PREFIX}download`
 
 describe('the fixed parts', () => {
-  it('asks the project’s public list, with a generic name and the limits the design gives', () => {
-    expect(RELEASES_ADDRESS).toBe('https://api.github.com/repos/spyki-a/forge/releases?per_page=20')
-    expect(RELEASE_PAGE_PREFIX).toBe('https://github.com/spyki-a/forge/releases/')
+  it('asks the owner’s update file, with a generic name and the limits the design gives', () => {
+    expect(UPDATE_FILE_ADDRESS).toBe('https://downloads.3dit.meme/latest.json')
+    expect(DOWNLOAD_PAGE_PREFIX).toBe('https://3dit.meme/')
+    expect(DOWNLOAD_PAGE).toBe('https://3dit.meme/download')
     expect(UPDATE_USER_AGENT).toBe('3dit')
     expect(UPDATE_TIMEOUT_MS).toBe(10_000)
     expect(UPDATE_LAUNCH_DELAY_MS).toBe(15_000)
+    // One small object: the cap is a few KiB, not the 2 MiB a list of releases needed.
+    expect(UPDATE_ANSWER_MAX_BYTES).toBe(4 * 1024)
+  })
+
+  it('the fixed page is itself a page the rule takes', () => {
+    expect(safeDownloadPage(DOWNLOAD_PAGE)).toBe(DOWNLOAD_PAGE)
   })
 
   it('says the line with the name it is given', () => {
@@ -64,13 +70,15 @@ describe('"newer"', () => {
 
   it('an app at 1.0.0 (package.json’s version before R7) gets no notice for the first beta: why R7 set 0.1.0-beta.1 (tests/appVersion.test.ts reads package.json)', () => {
     expect(isNewer('0.1.0-beta.1', '1.0.0')).toBe(false)
-    expect(noticeFor({ version: '0.1.0-beta.1', page: page('v0.1.0-beta.1') }, '1.0.0', '')).toBeNull()
+    expect(noticeFor({ version: '0.1.0-beta.1', page: PAGE }, '1.0.0', '')).toBeNull()
   })
 
   it('a version longer than the cap is not one, though its form is right: it never reaches the bar or Later', () => {
     expect(parseVersion('0.1.0-' + 'a'.repeat(100))).toBeNull()
     expect(tagVersion('v0.1.0-' + 'a'.repeat(10000))).toBeNull()
-    expect(newestRelease([release('v9.0.0-' + 'a'.repeat(10000)), release('v0.1.0-beta.1')])?.version).toBe('0.1.0-beta.1')
+    expect(readUpdateFile({ version: '9.0.0-' + 'a'.repeat(10000) })).toBeUndefined()
+    expect(readUpdateFile({ version: '9.0.0-' + 'a'.repeat(VERSION_MAX - 6) })?.version).toHaveLength(VERSION_MAX)
+    expect(readUpdateFile({ version: '9.0.0-' + 'a'.repeat(VERSION_MAX - 5) })).toBeUndefined()
   })
 
   it('the same version is not newer', () => {
@@ -99,82 +107,110 @@ describe('"newer"', () => {
   })
 })
 
-describe('the newest release in the answer', () => {
-  it('is the highest version, not the first in the list, and a pre-release counts', () => {
-    const found = newestRelease([release('v0.1.0-beta.9'), release('v0.1.0-beta.10'), release('v0.1.0-beta.2')])
-    expect(found).toEqual({ version: '0.1.0-beta.10', page: page('v0.1.0-beta.10') })
+describe('the update file', () => {
+  it('is one object: its version, and its page when the page is the owner’s', () => {
+    expect(readUpdateFile({ version: '0.1.0-beta.2', page: PAGE })).toEqual({ version: '0.1.0-beta.2', page: PAGE })
+    expect(readUpdateFile({ version: '0.1.0-beta.2', page: `${DOWNLOAD_PAGE_PREFIX}download/mac` })).toEqual({
+      version: '0.1.0-beta.2',
+      page: `${DOWNLOAD_PAGE_PREFIX}download/mac`
+    })
   })
 
-  it('leaves out a draft, and a release with no draft field', () => {
-    expect(newestRelease([release('v0.1.0-beta.1'), release('v0.9.0', { draft: true })])?.version).toBe('0.1.0-beta.1')
-    const unsaid = release('v0.9.0')
-    delete unsaid.draft
-    expect(newestRelease([release('v0.1.0-beta.1'), unsaid])?.version).toBe('0.1.0-beta.1')
+  it('a file read through JSON, as main reads it', () => {
+    expect(readUpdateFile(JSON.parse('{"version":"0.1.0-beta.2","page":"https://3dit.meme/download"}'))).toEqual({ version: '0.1.0-beta.2', page: DOWNLOAD_PAGE })
   })
 
-  it('ignores a tag that is not a version', () => {
-    expect(newestRelease([release('nightly'), release('v0.1.0-beta.3'), release('v9'), release(42)])?.version).toBe('0.1.0-beta.3')
+  it('ignores everything but "version" and "page"', () => {
+    const found = readUpdateFile({ version: '0.2.0', page: PAGE, notes: '<script>', assets: [{ url: 'https://evil.example/x.exe' }], tag_name: 'v9.9.9', draft: true })
+    expect(found).toEqual({ version: '0.2.0', page: PAGE })
+    expect(Object.keys(found!).sort()).toEqual(['page', 'version'])
   })
 
-  it('reads no further than the first 100 entries of the answer', () => {
-    const list = [...Array.from({ length: 100 }, () => release('v0.1.0-beta.1')), release('v9.0.0')]
-    expect(newestRelease(list)?.version).toBe('0.1.0-beta.1')
+  it('a file with no page, or a page that is not the owner’s, still has one: the fixed download page', () => {
+    expect(readUpdateFile({ version: '0.2.0' })).toEqual({ version: '0.2.0', page: DOWNLOAD_PAGE })
+    for (const page of ['https://evil.example/download', 'http://3dit.meme/download', 42, null, ['x'], { href: PAGE }, `${DOWNLOAD_PAGE_PREFIX}${'a'.repeat(PAGE_MAX)}`]) {
+      expect(readUpdateFile({ version: '0.2.0', page }), JSON.stringify(page)).toEqual({ version: '0.2.0', page: DOWNLOAD_PAGE })
+    }
   })
 
-  it('a release’s page is kept only when it is that release’s own tag page', () => {
-    expect(newestRelease([release('v0.2.0', { html_url: page('v0.1.0') })])).toEqual({ version: '0.2.0', page: null })
-  })
-
-  it('a release whose page is not the project’s own is still newer, with no page', () => {
-    expect(newestRelease([release('v0.2.0', { html_url: 'https://evil.example/forge/releases/tag/v0.2.0' })])).toEqual({ version: '0.2.0', page: null })
-  })
-
-  it('none at all is null, and an answer that is not a list is undefined (a failed check)', () => {
-    expect(newestRelease([])).toBeNull()
-    expect(newestRelease([release('nightly')])).toBeNull()
-    expect(newestRelease({ message: 'API rate limit exceeded' })).toBeUndefined()
-    expect(newestRelease(null)).toBeUndefined()
+  it.each([
+    ['a list (GitHub’s old answer)', [{ draft: false, tag_name: 'v0.2.0', html_url: 'https://github.com/x/y/releases/tag/v0.2.0' }]],
+    ['a list carrying a version of its own', Object.assign(['x'], { version: '0.2.0' })],
+    ['a string', '0.2.0'],
+    ['a number', 2],
+    ['null', null],
+    ['undefined', undefined],
+    ['true', true],
+    ['an empty object', {}],
+    ['a version that does not parse', { version: 'latest', page: PAGE }],
+    ['a tag, not a version', { version: 'v0.2.0', page: PAGE }],
+    ['a version that is not a string', { version: 2, page: PAGE }],
+    ['a version as an object', { version: { major: 9 }, page: PAGE }],
+    ['the release list’s own fields, no version', { tag_name: 'v0.2.0', html_url: PAGE }]
+  ])('refuses %s: a failed check, never a notice', (_why, answer) => {
+    expect(readUpdateFile(answer)).toBeUndefined()
   })
 })
 
 describe('the Download button’s address', () => {
-  it('is a page under the project’s own releases, over https, as written', () => {
-    expect(safeReleasePage(page('v0.1.0-beta.2'))).toBe(page('v0.1.0-beta.2'))
+  it('is a page on the owner’s website, over https, as written', () => {
+    expect(safeDownloadPage(PAGE)).toBe(PAGE)
+    expect(safeDownloadPage(`${DOWNLOAD_PAGE_PREFIX}download/windows-x64`)).toBe(`${DOWNLOAD_PAGE_PREFIX}download/windows-x64`)
   })
 
   it.each([
-    ['http, not https', 'http://github.com/spyki-a/forge/releases/tag/v1.0.0'],
-    ['another project', 'https://github.com/someone/forge/releases/tag/v1.0.0'],
-    ['another host', 'https://github.com.evil.example/spyki-a/forge/releases/tag/v1.0.0'],
-    ['a name in it', 'https://x@github.com/spyki-a/forge/releases/tag/v1.0.0'],
-    ['a walk out of the releases', 'https://github.com/spyki-a/forge/releases/../../../evil'],
-    ['an encoded walk', 'https://github.com/spyki-a/forge/releases/%2e%2e/%2e%2e/evil'],
-    ['the prefix alone', RELEASE_PAGE_PREFIX],
-    ['a dot segment that stays inside (read otherwise than written)', `${RELEASE_PAGE_PREFIX}tag/../v1.0.0`],
-    ['a host in capitals (read otherwise than written)', 'https://GITHUB.com/spyki-a/forge/releases/tag/v1.0.0'],
-    ['a line break inside (read otherwise than written)', `${RELEASE_PAGE_PREFIX}tag/v1.0.0\n`],
-    ['a release asset', 'https://objects.githubusercontent.com/github-production-release-asset/1/x.exe'],
-    ['a file under the releases (the browser would download it)', `${RELEASE_PAGE_PREFIX}download/v1.0.0/3dit.exe`],
-    ['the releases list, not a release', `${RELEASE_PAGE_PREFIX}latest`],
-    ['a tag page with more after it', `${RELEASE_PAGE_PREFIX}tag/v1.0.0/x`],
-    ['a tag page of something that is not a version', `${RELEASE_PAGE_PREFIX}tag/nightly`],
-    ['a file address', 'file:///Users/someone/forge/releases/x'],
+    ['http, not https', 'http://3dit.meme/download'],
+    ['another host', 'https://evil.example/download'],
+    ['the storage host (a file there, not a page)', 'https://downloads.3dit.meme/latest.json'],
+    ['a host that starts with the name', 'https://3dit.meme.evil.example/download'],
+    ['a host that ends with the name', 'https://evil3dit.meme/download'],
+    ['a sub-host', 'https://www.3dit.meme/download'],
+    ['a name in it', 'https://x@3dit.meme/download'],
+    ['a name and password in it', 'https://x:y@3dit.meme/download'],
+    ['a port', 'https://3dit.meme:8443/download'],
+    ['the default port written out (read otherwise than written)', 'https://3dit.meme:443/download'],
+    ['a backslash for a slash (read otherwise than written)', 'https://3dit.meme\\download'],
+    ['an encoded slash', `${DOWNLOAD_PAGE_PREFIX}download%2F..%2Fevil`],
+    ['an encoded walk', `${DOWNLOAD_PAGE_PREFIX}%2e%2e/%2e%2e/evil`],
+    ['a walk out and back', `${DOWNLOAD_PAGE_PREFIX}x/../download`],
+    ['a dot segment that stays inside (read otherwise than written)', `${DOWNLOAD_PAGE_PREFIX}./download`],
+    ['a host in capitals (read otherwise than written)', 'https://3DIT.meme/download'],
+    ['a path in capitals', `${DOWNLOAD_PAGE_PREFIX}Download`],
+    ['a line break inside (read otherwise than written)', `${DOWNLOAD_PAGE_PREFIX}download\n`],
+    ['a file the browser would download', `${DOWNLOAD_PAGE_PREFIX}download/3dit-0.1.0-beta.2-windows-x64.exe`],
+    ['a query', `${DOWNLOAD_PAGE_PREFIX}download?x=1`],
+    ['a fragment', `${DOWNLOAD_PAGE_PREFIX}download#x`],
+    ['a slash at the end', `${DOWNLOAD_PAGE_PREFIX}download/`],
+    ['the prefix alone (the home page)', DOWNLOAD_PAGE_PREFIX],
+    ['the host with no slash (read otherwise than written)', 'https://3dit.meme'],
+    ['a file address', 'file:///Users/someone/3dit.meme/download'],
+    ['a script', 'javascript:alert(1)'],
+    ['the old release page', 'https://github.com/spyki-a/forge/releases/tag/v0.1.0-beta.2'],
     ['not a string', 7],
-    ['too long', `${RELEASE_PAGE_PREFIX}${'a'.repeat(600)}`]
+    ['too long', `${DOWNLOAD_PAGE_PREFIX}${'a'.repeat(PAGE_MAX)}`]
   ])('refuses %s', (_why, address) => {
-    expect(safeReleasePage(address)).toBeNull()
+    expect(safeDownloadPage(address)).toBeNull()
+    // And the button opens the fixed page instead, never the refused one.
+    expect(downloadPageFor(address)).toBe(DOWNLOAD_PAGE)
   })
 
-  it('a notice the page is handed is read again: a bad page is dropped, a bad version drops the notice', () => {
-    expect(readUpdateFound({ version: '0.2.0', page: page('v0.2.0') })).toEqual({ version: '0.2.0', page: page('v0.2.0') })
-    expect(readUpdateFound({ version: '0.2.0', page: 'https://evil.example/' })).toEqual({ version: '0.2.0', page: null })
-    expect(readUpdateFound({ version: '<img>', page: page('v0.2.0') })).toBeNull()
+  it('the cap is the cap: a page just under it is taken, just over it is not', () => {
+    const at = (n: number): string => `${DOWNLOAD_PAGE_PREFIX}${'a'.repeat(n - DOWNLOAD_PAGE_PREFIX.length)}`
+    expect(safeDownloadPage(at(PAGE_MAX))).toBe(at(PAGE_MAX))
+    expect(safeDownloadPage(at(PAGE_MAX + 1))).toBeNull()
+  })
+
+  it('a notice the page is handed is read again: a bad page becomes the fixed one, a bad version drops the notice', () => {
+    expect(readUpdateFound({ version: '0.2.0', page: PAGE })).toEqual({ version: '0.2.0', page: PAGE })
+    expect(readUpdateFound({ version: '0.2.0', page: 'https://evil.example/' })).toEqual({ version: '0.2.0', page: DOWNLOAD_PAGE })
+    expect(readUpdateFound({ version: '0.2.0', page: null })).toEqual({ version: '0.2.0', page: DOWNLOAD_PAGE })
+    expect(readUpdateFound({ version: '<img>', page: PAGE })).toBeNull()
     expect(readUpdateFound('0.2.0')).toBeNull()
   })
 })
 
 describe('the launch notice and Later', () => {
-  const found = { version: '0.1.0-beta.3', page: page('v0.1.0-beta.3') }
+  const found = { version: '0.1.0-beta.3', page: PAGE }
 
   it('shows a version newer than the app', () => {
     expect(noticeFor(found, '0.1.0-beta.2', '')).toBe(found)
@@ -188,5 +224,18 @@ describe('the launch notice and Later', () => {
     expect(noticeFor(found, '0.1.0-beta.1', '0.1.0-beta.2')).toBe(found)
     // A Later that is not a version puts nothing off.
     expect(noticeFor(found, '0.1.0-beta.1', 'junk')).toBe(found)
+  })
+})
+
+describe('the file against the app (the comparison main makes)', () => {
+  const file = (version: string): ReturnType<typeof readUpdateFile> => readUpdateFile({ version, page: PAGE })
+
+  it('the same version, an older one, a newer one, a release against its beta', () => {
+    expect(noticeFor(file('0.1.0-beta.2'), '0.1.0-beta.2', '')).toBeNull()
+    expect(noticeFor(file('0.1.0-beta.1'), '0.1.0-beta.2', '')).toBeNull()
+    expect(noticeFor(file('0.0.9'), '0.1.0-beta.2', '')).toBeNull()
+    expect(noticeFor(file('0.1.0-beta.3'), '0.1.0-beta.2', '')).toEqual({ version: '0.1.0-beta.3', page: PAGE })
+    expect(noticeFor(file('0.1.0'), '0.1.0-beta.9', '')).toEqual({ version: '0.1.0', page: PAGE })
+    expect(noticeFor(file('0.1.0-beta.9'), '0.1.0', '')).toBeNull()
   })
 })

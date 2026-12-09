@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RELEASE_PAGE_PREFIX, isNewer, noticeFor, parseVersion, tagVersion } from '@shared/update'
+import { DOWNLOAD_PAGE, isNewer, noticeFor, parseVersion, tagVersion } from '@shared/update'
 
 /*
  * The app's own version (package.json, read by app.getVersion()) as the
@@ -37,12 +37,11 @@ describe('the app’s version', () => {
     const release = pkg.version.split('-')[0]
     for (const next of [nextBeta, release]) {
       expect(isNewer(next, pkg.version), next).toBe(true)
-      const page = `${RELEASE_PAGE_PREFIX}tag/v${next}`
-      expect(noticeFor({ version: next, page }, pkg.version, ''), next).not.toBeNull()
+      expect(noticeFor({ version: next, page: DOWNLOAD_PAGE }, pkg.version, ''), next).not.toBeNull()
     }
     expect(isNewer(pkg.version, pkg.version)).toBe(false)
     // The app's own version is not a notice, through the notice's own rule and not only the compare.
-    expect(noticeFor({ version: pkg.version, page: `${RELEASE_PAGE_PREFIX}tag/v${pkg.version}` }, pkg.version, '')).toBeNull()
+    expect(noticeFor({ version: pkg.version, page: DOWNLOAD_PAGE }, pkg.version, '')).toBeNull()
   })
 
   it('is the lock file’s too (edited by hand: npm install drops Electron’s binary)', () => {

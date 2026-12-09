@@ -1,37 +1,57 @@
 /**
  * The update notice (docs/BETA.md, the owner's decisions of 2026-12-01, item
  * 7): for the beta, a notice that a newer version is out, with a Download
- * button that opens the release's own page in the browser. No silent
- * self-update: the app downloads nothing and installs nothing.
+ * button that opens the download page on the owner's website in the browser.
+ * No silent self-update: the app downloads nothing and installs nothing.
  *
  * Pure: main's half is src/main/update.ts (the one request, when it runs),
  * the bar is components/UpdateBar.tsx and the row is SettingsPanel.tsx's
  * UpdatesSection.
  *
  * The rules this file keeps:
- * - Main asks one fixed address (RELEASES_ADDRESS), GitHub's public list of
- *   this project's releases, with no key and nothing about the person or the
- *   app's version: the comparison is made here, on this machine.
- * - "Newer" is a version comparison (`compareVersions`), never a date or the
- *   list's order: pre-releases count, because the beta's builds are
- *   pre-releases.
- * - The Download button opens only an https address under the project's own
- *   releases (`safeReleasePage`): an answer naming anything else gets no
- *   button.
+ * - Main asks one fixed address (UPDATE_FILE_ADDRESS): one small file on the
+ *   owner's own storage (Cloudflare, downloads.3dit.meme), nothing of
+ *   GitHub's (the owner's decision of 2026-12-08: the repository goes
+ *   private after the launch). The file is ONE JSON object,
+ *   {"version":"0.1.0-beta.2","page":"https://3dit.meme/download"}, written
+ *   by scripts/publish-downloads.mjs after a release's installers are up.
+ *   No key, and nothing about the person or the app's version goes with the
+ *   request: the comparison is made here, on this machine.
+ * - Only "version" and "page" are read (`readUpdateFile`), each a string held
+ *   to its cap before it is looked at; anything else in the object is
+ *   ignored, and an answer of any other shape is a failed check. "version"
+ *   is a version as `parseVersion` reads it, with no leading "v" (the tag
+ *   form is not taken).
+ * - "Newer" is a version comparison (`compareVersions`), never a date:
+ *   pre-releases count, because the beta's builds are pre-releases. A file
+ *   naming this app's own version or an older one is "the newest".
+ * - The Download button opens only an https address on the owner's website,
+ *   held to DOWNLOAD_PAGE_PREFIX (`safeDownloadPage`); a file with no page,
+ *   or a page that fails the rule, gets the fixed DOWNLOAD_PAGE instead
+ *   (`downloadPageFor`), so a newer version always has its button and the
+ *   button only ever opens an address this file holds to the prefix.
  */
 
-/** GitHub's public list of the project's releases: the newest first, drafts hidden from anyone without a key. */
-export const RELEASES_ADDRESS = 'https://api.github.com/repos/spyki-a/forge/releases?per_page=20'
-/** Where a release's own page must be. */
-export const RELEASE_PAGE_PREFIX = 'https://github.com/spyki-a/forge/releases/'
-/** The only thing the request says about who asks: GitHub refuses a request with no User-Agent. */
+/** The owner's update file: one small JSON object, public, fetched with no key. */
+export const UPDATE_FILE_ADDRESS = 'https://downloads.3dit.meme/latest.json'
+/** Where a download page must be: the owner's website, https, the exact host, nothing before it. */
+export const DOWNLOAD_PAGE_PREFIX = 'https://3dit.meme/'
+/** The page Download opens when the file names none, or one that is not under the prefix. */
+export const DOWNLOAD_PAGE = 'https://3dit.meme/download'
+/** A page address is never longer than this (a stranger's string is capped before it is read). */
+export const PAGE_MAX = 512
+/** The only thing the request says about who asks: a generic name, never the app's version. */
 export const UPDATE_USER_AGENT = '3dit'
-/** How long main waits for the list. */
+/** How long main waits for the file. */
 export const UPDATE_TIMEOUT_MS = 10_000
 /** How long after the window is ready the launch check runs (a packaged app only, with the switch on). */
 export const UPDATE_LAUNCH_DELAY_MS = 15_000
-/** The most of the answer main reads: twenty releases with their notes are far less. */
-export const UPDATE_ANSWER_MAX_BYTES = 2 * 1024 * 1024
+/**
+ * The most of the answer main reads: the file is one object of two fields,
+ * at most VERSION_MAX and PAGE_MAX characters, so well under 1 KiB; 4 KiB
+ * leaves room for spacing and a field added later, and no more.
+ */
+export const UPDATE_ANSWER_MAX_BYTES = 4 * 1024
 /** A version is never longer than this (a stranger's string is capped before it is read). */
 export const VERSION_MAX = 64
 
@@ -101,7 +121,7 @@ export function parseVersion(text: unknown): Version | null {
   }
 }
 
-/** A tag's version: "v" then a version ("v0.1.0-beta.2"); anything else → null. */
+/** A tag's version: "v" then a version ("v0.1.0-beta.2"); anything else → null. The release tag's check (scripts/release-tag.mjs); the update file takes the bare version only. */
 export function tagVersion(tag: unknown): string | null {
   if (typeof tag !== 'string' || !tag.startsWith('v')) return null
   const version = tag.slice(1)
@@ -145,20 +165,22 @@ export function isNewer(candidate: unknown, current: unknown): boolean {
   return compareVersions(a, b) > 0
 }
 
-/* ----------------------------------------------------------- releases */
+/* ------------------------------------------------------- the update file */
 
 /**
- * A release's page, if it is the project's own: the address the browser
- * will read (WHATWG's parse, so "../" and "%2e%2e" are already resolved)
- * begins RELEASE_PAGE_PREFIX + "tag/" and then a tag ("v" and a version),
- * so never a file under the releases; the prefix fixes https, github.com with no name or
- * password before it, and the project's releases; and that parsed form is
- * exactly what was written, so an address the browser would read otherwise
- * (a dot segment inside, a host in capitals) is not taken. Anything else →
- * null, and the bar has no Download button.
+ * A download page, if it is the owner's own: the address the browser will
+ * read (WHATWG's parse, so "../" and "%2e%2e" are already resolved) is
+ * exactly what was written (a dot segment, a backslash, a host in capitals,
+ * a line break: each read otherwise, so refused), begins DOWNLOAD_PAGE_PREFIX
+ * (https, the exact host 3dit.meme: no name or password before it, no port,
+ * no "3dit.meme.evil.example"), and goes on with a path of lowercase words
+ * only ("download", "download/mac"): no dot, so never a file the browser
+ * would fetch at once; no "%", so no encoded slash; no query and no
+ * fragment. The prefix alone (the home page) is not a download page.
+ * Anything else → null.
  */
-export function safeReleasePage(address: unknown): string | null {
-  if (typeof address !== 'string' || address.length > 512) return null
+export function safeDownloadPage(address: unknown): string | null {
+  if (typeof address !== 'string' || address.length > PAGE_MAX) return null
   let u: URL
   try {
     u = new URL(address)
@@ -167,47 +189,40 @@ export function safeReleasePage(address: unknown): string | null {
   }
   // The browser goes where the parsed address says: hold THAT to the prefix, and only when it is what was written.
   if (u.href !== address) return null
-  // A release's own page, "<prefix>tag/v<version>", and nothing else under the releases: never a file
-  // to download (".../releases/download/..."), which the browser would fetch at once.
-  const tagPage = `${RELEASE_PAGE_PREFIX}tag/`
-  if (!u.href.startsWith(tagPage) || tagVersion(u.href.slice(tagPage.length)) === null) return null
+  if (!u.href.startsWith(DOWNLOAD_PAGE_PREFIX)) return null
+  if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(u.href.slice(DOWNLOAD_PAGE_PREFIX.length))) return null
   return u.href
 }
 
-/** A newer version found, with its page when the page is the project's own. */
+/** The page Download opens: the file's own when it is the owner's (`safeDownloadPage`), else the fixed DOWNLOAD_PAGE. */
+export function downloadPageFor(address: unknown): string {
+  return safeDownloadPage(address) ?? DOWNLOAD_PAGE
+}
+
+/** A version that is out, with the page its Download opens (always one under DOWNLOAD_PAGE_PREFIX). */
 export interface UpdateFound {
   version: string
-  /** null: the answer named no page of the project's, so there is no Download button. */
-  page: string | null
+  page: string
 }
 
 /**
- * The newest release in GitHub's answer: not a draft, its tag "v" and a
- * version. null when the answer has none; undefined when the answer is not a
- * list at all (an answer that could not be read, which the check reports as a
- * failure). Nothing in the answer but `draft`, `tag_name` and `html_url` is
- * read: an asset's address is never looked at.
+ * The owner's update file, read as a stranger's: one JSON object whose
+ * "version" is a version (`parseVersion`: a string, capped at VERSION_MAX
+ * before it is matched; no leading "v") and whose "page", if any, is read
+ * through `downloadPageFor` (capped at PAGE_MAX before it is parsed).
+ * Nothing else in the object is read. undefined for anything that is not
+ * that shape (an array, a string, a number, null, an object whose version
+ * does not parse): a failed check.
  */
-export function newestRelease(answer: unknown): UpdateFound | null | undefined {
-  if (!Array.isArray(answer)) return undefined
-  let best: { found: UpdateFound; version: Version } | null = null
-  for (const item of answer.slice(0, 100)) {
-    if (typeof item !== 'object' || item === null) continue
-    const release = item as { draft?: unknown; tag_name?: unknown; html_url?: unknown }
-    if (release.draft !== false) continue
-    const version = tagVersion(release.tag_name)
-    const parsed = version === null ? null : parseVersion(version)
-    if (version === null || parsed === null) continue
-    if (best && compareVersions(parsed, best.version) <= 0) continue
-    // The page only when it is this very release's own: the page of its own tag.
-    const page = safeReleasePage(release.html_url)
-    best = { found: { version, page: page === `${RELEASE_PAGE_PREFIX}tag/v${version}` ? page : null }, version: parsed }
-  }
-  return best ? best.found : null
+export function readUpdateFile(answer: unknown): UpdateFound | undefined {
+  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return undefined
+  const file = answer as { version?: unknown; page?: unknown }
+  if (!parseVersion(file.version)) return undefined
+  return { version: file.version as string, page: downloadPageFor(file.page) }
 }
 
 /**
- * What the launch check shows: the newest release when it is newer than this
+ * What the launch check shows: the version out when it is newer than this
  * app AND newer than the version the person said Later to. The app's own
  * version unreadable → nothing.
  */
@@ -219,7 +234,7 @@ export function noticeFor(found: UpdateFound | null | undefined, current: unknow
 }
 
 /** What "Check now" answers: a newer version with its page, or that this one is the newest. */
-export type UpdateCheck = { kind: 'newer'; version: string; page: string | null } | { kind: 'newest' }
+export type UpdateCheck = { kind: 'newer'; version: string; page: string } | { kind: 'newest' }
 
 /** The app's version and the switch, as the Settings row shows them. */
 export interface UpdateState {
@@ -229,12 +244,13 @@ export interface UpdateState {
 
 /**
  * A notice the page was handed (main's `update:available`, or a check's
- * answer), read as a stranger's: a version, and a page only when it is the
- * project's own. Anything else → null, and nothing is shown.
+ * answer), read as a stranger's: a version, and its page only when it is
+ * the owner's own (else the fixed DOWNLOAD_PAGE). No version → null, and
+ * nothing is shown.
  */
 export function readUpdateFound(raw: unknown): UpdateFound | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as { version?: unknown; page?: unknown }
   if (!parseVersion(r.version)) return null
-  return { version: r.version as string, page: safeReleasePage(r.page) }
+  return { version: r.version as string, page: downloadPageFor(r.page) }
 }

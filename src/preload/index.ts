@@ -229,7 +229,7 @@ const api = {
     ipcRenderer.invoke(REPORT_CHANNELS.copy, input),
   /*
    * The update notice (src/main/update.ts). The page hands main a switch's
-   * on or off, nothing else: Later names no version, and the release's page
+   * on or off, nothing else: Later names no version, and the download page
    * comes from main. Only `checkUpdate` reaches the network.
    */
   updateState: (): Promise<UpdateState> => ipcRenderer.invoke(UPDATE_CHANNELS.state),

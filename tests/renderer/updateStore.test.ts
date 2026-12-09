@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { RELEASE_PAGE_PREFIX, UPDATE_NOT_CHECKED, type UpdateCheck } from '@shared/update'
+import { DOWNLOAD_PAGE, DOWNLOAD_PAGE_PREFIX, UPDATE_NOT_CHECKED, type UpdateCheck } from '@shared/update'
 import { PLAIN_TOO_SLOW } from '@shared/errorText'
 
 /*
@@ -36,7 +36,7 @@ vi.stubGlobal('window', {
 })
 
 const { useEditor } = await import('../../src/renderer/src/store')
-const PAGE = `${RELEASE_PAGE_PREFIX}tag/v0.1.0-beta.3`
+const PAGE = `${DOWNLOAD_PAGE_PREFIX}download/mac`
 
 beforeEach(() => {
   bridge.answer = { kind: 'newest' }
@@ -47,11 +47,11 @@ beforeEach(() => {
 })
 
 describe('the bar’s notice', () => {
-  it('is read as a stranger’s: a page not the project’s own is dropped, a bad version shows nothing', () => {
+  it('is read as a stranger’s: a page not the owner’s own becomes the fixed download page, a bad version shows nothing', () => {
     useEditor.getState().offerUpdate({ version: '0.1.0-beta.3', page: PAGE })
     expect(useEditor.getState().updateOffer).toEqual({ version: '0.1.0-beta.3', page: PAGE })
     useEditor.getState().offerUpdate({ version: '0.1.0-beta.3', page: 'https://evil.example/' })
-    expect(useEditor.getState().updateOffer).toEqual({ version: '0.1.0-beta.3', page: null })
+    expect(useEditor.getState().updateOffer).toEqual({ version: '0.1.0-beta.3', page: DOWNLOAD_PAGE })
     useEditor.getState().offerUpdate({ version: 'soon', page: PAGE })
     expect(useEditor.getState().updateOffer).toBeNull()
   })
@@ -81,10 +81,10 @@ describe('Check now', () => {
     expect(bridge.checks).toBe(1)
   })
 
-  it('an answer naming a page not the project’s own loses the page; one with no version is a failure', async () => {
+  it('an answer naming a page not the owner’s own gets the fixed download page; one with no version is a failure', async () => {
     bridge.answer = { kind: 'newer', version: '0.1.0-beta.3', page: 'https://evil.example/' }
     await useEditor.getState().checkForUpdate()
-    expect(useEditor.getState().updateCheck).toEqual({ kind: 'newer', found: { version: '0.1.0-beta.3', page: null } })
+    expect(useEditor.getState().updateCheck).toEqual({ kind: 'newer', found: { version: '0.1.0-beta.3', page: DOWNLOAD_PAGE } })
     bridge.answer = { kind: 'newer', version: '<b>', page: PAGE } as UpdateCheck
     await useEditor.getState().checkForUpdate()
     expect(useEditor.getState().updateCheck).toEqual({ kind: 'failed', message: UPDATE_NOT_CHECKED })

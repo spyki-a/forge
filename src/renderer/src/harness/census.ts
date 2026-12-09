@@ -1028,8 +1028,8 @@ async function curveOnMotion(): Promise<void> {
   if (tab) await click(tab)
 }
 
-/** The newer version the update states offer, with its page under the project's releases. */
-export const HARNESS_UPDATE = { version: '0.1.0-beta.2', page: 'https://github.com/spyki-a/forge/releases/tag/v0.1.0-beta.2' }
+/** The newer version the update states offer, with its page on the owner's website (under DOWNLOAD_PAGE_PREFIX). */
+export const HARNESS_UPDATE = { version: '0.1.0-beta.2', page: 'https://3dit.meme/download' }
 
 /**
  * The recovery bar, the update bar or both, put in the store as main's
@@ -1045,8 +1045,8 @@ function topBars(o: { recovery?: boolean; update?: boolean }): Built {
       for (const [on, bar] of [[o.recovery, 'data-recovery-bar'], [o.update, 'data-update-bar']] as const) {
         if (on && document.querySelectorAll(`[${bar}]`).length !== 1) throw new Error(`census: the ${bar} is not on screen after the store was given it`)
       }
-      // An offer whose page is the project's own has its Download: read here, so a bar that lost it is not counted clean.
-      if (o.update && !document.querySelector('[data-update-bar] [data-update-download]')) throw new Error('census: the update bar has no Download for a release page of the project’s own')
+      // A newer version always has its Download: read here, so a bar that lost it is not counted clean.
+      if (o.update && !document.querySelector('[data-update-bar] [data-update-download]')) throw new Error('census: the update bar has no Download')
     },
     close: async () => {
       useEditor.setState({ recoveryOffer: null, updateOffer: null })

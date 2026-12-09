@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { APP_NAME } from '@shared/appName'
 import { windowButtonsRoom } from '@shared/windowButtons'
-import { UPDATE_DOWNLOAD, UPDATE_IS_OUT, UPDATE_LATER, safeReleasePage, type UpdateFound } from '@shared/update'
+import { UPDATE_DOWNLOAD, UPDATE_IS_OUT, UPDATE_LATER, downloadPageFor, type UpdateFound } from '@shared/update'
 import { useEditor } from '../store'
 
 /**
@@ -11,11 +11,13 @@ import { useEditor } from '../store'
  * kept for the Mac's window buttons (shared/windowButtons.ts), the same
  * height, and drawn under it when both show.
  *
- * Download opens the release's own page in the browser, through the page's
- * window.open, which main's window guard hands the system for an https
- * address only (shared/windowGuard.ts). It is drawn only for a page under
- * the project's releases (`safeReleasePage`), checked again at the press.
- * The app downloads nothing and installs nothing.
+ * Download opens the download page on the owner's website in the browser,
+ * through the page's window.open, which main's window guard hands the system
+ * for an https address only (shared/windowGuard.ts). The address is held to
+ * DOWNLOAD_PAGE_PREFIX again at the press (`downloadPageFor`): the found
+ * version's page when it is the owner's, else the fixed DOWNLOAD_PAGE, so a
+ * newer version always has its Download. The app downloads nothing and
+ * installs nothing.
  *
  * Later hides the bar, and main keeps the version it offered, so the bar
  * comes back only for a still newer one.
@@ -23,12 +25,11 @@ import { useEditor } from '../store'
 
 const PLATFORM = typeof navigator === 'undefined' ? '' : navigator.platform
 
-/** Open a release's page in the browser: only the project's own, and only through window.open. */
-export function openReleasePage(page: string | null): boolean {
-  const safe = safeReleasePage(page)
-  if (safe === null) return false
-  window.open(safe, '_blank', 'noopener,noreferrer')
-  return true
+/** Open the download page in the browser: only one under DOWNLOAD_PAGE_PREFIX, and only through window.open. Returns the address opened. */
+export function openDownloadPage(page: unknown): string {
+  const address = downloadPageFor(page)
+  window.open(address, '_blank', 'noopener,noreferrer')
+  return address
 }
 
 /** The bar as drawn from what it is given: no state, so a test renders it. */
@@ -44,7 +45,6 @@ export function UpdateBarView({
   onDownload: () => void
   onLater: () => void
 }): ReactNode {
-  const page = safeReleasePage(found.page)
   return (
     <div
       data-update-bar=""
@@ -55,15 +55,13 @@ export function UpdateBarView({
       <span className="min-w-0 truncate text-ink-200">
         {APP_NAME} <strong>{found.version}</strong> {UPDATE_IS_OUT}
       </span>
-      {page !== null && (
-        <button
-          data-update-download=""
-          onClick={onDownload}
-          className="shrink-0 rounded bg-accent-500 px-2 py-1 font-medium text-ink-950 hover:bg-accent-400"
-        >
-          {UPDATE_DOWNLOAD}
-        </button>
-      )}
+      <button
+        data-update-download=""
+        onClick={onDownload}
+        className="shrink-0 rounded bg-accent-500 px-2 py-1 font-medium text-ink-950 hover:bg-accent-400"
+      >
+        {UPDATE_DOWNLOAD}
+      </button>
       <button
         data-update-later=""
         onClick={onLater}
@@ -84,7 +82,7 @@ export function UpdateBar({ fullScreen }: { fullScreen: boolean }): ReactNode {
     <UpdateBarView
       found={found}
       room={windowButtonsRoom(PLATFORM, fullScreen)}
-      onDownload={() => void openReleasePage(found.page)}
+      onDownload={() => void openDownloadPage(found.page)}
       onLater={() => void later()}
     />
   )

@@ -29,10 +29,9 @@ import {
   UPDATE_NEWEST,
   UPDATE_ROW_TITLE,
   UPDATE_SWITCH,
-  UPDATE_VERSION,
-  safeReleasePage
+  UPDATE_VERSION
 } from '@shared/update'
-import { openReleasePage } from './UpdateBar'
+import { openDownloadPage } from './UpdateBar'
 
 /**
  * Settings: every outside service the app talks to, in one place under the
@@ -454,8 +453,8 @@ export function SpeechModelSection({ legend = true }: { legend?: boolean }): Rea
  * The update notice's row (src/shared/update.ts): the version the app is, the
  * switch for the launch check (on by default), Check now and its result line.
  * Check now is the only press here that reaches the network, and only main
- * makes the request; Download opens the release's page in the browser, as the
- * bar's does. Asks main for the version and the switch when drawn.
+ * makes the request; Download opens the download page on the owner's
+ * website in the browser, as the bar's does. Asks main for the version and the switch when drawn.
  */
 export function UpdatesSection(): ReactNode {
   const info = useEditor((s) => s.updateInfo)
@@ -500,11 +499,9 @@ export function UpdatesSection(): ReactNode {
             <span className="min-w-0 break-words text-[10.5px] text-ink-200">
               {APP_NAME} <strong>{check.found.version}</strong> {UPDATE_IS_OUT}
             </span>
-            {safeReleasePage(check.found.page) !== null && (
-              <button data-updates-download="" className={small} onClick={() => void openReleasePage(check.found.page)}>
-                {UPDATE_DOWNLOAD}
-              </button>
-            )}
+            <button data-updates-download="" className={small} onClick={() => void openDownloadPage(check.found.page)}>
+              {UPDATE_DOWNLOAD}
+            </button>
           </>
         )}
       </div>

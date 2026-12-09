@@ -17,8 +17,8 @@ below). It does not update itself.
 
 Your projects stay on your computer. The app reaches the internet only when
 you press something that downloads or sends, with one exception: about 15
-seconds after it opens, it looks once on GitHub for a newer version. You
-can switch that off (see "Updates").
+seconds after it opens, it checks our own downloads.3dit.meme once for a
+newer version. You can switch that off (see "Updates").
 
 ## Which computers
 
@@ -34,8 +34,8 @@ and the asset library 52 MB. An 8 GB computer works; more memory helps.
 
 ## Download and open
 
-Get the file for your computer from the release page:
-https://github.com/spyki-a/forge/releases
+Get the file for your computer from the download page:
+https://3dit.meme/download
 
 - Mac: `3dit-0.1.0-beta.1-mac-arm64.dmg`
 - Windows: `3dit-0.1.0-beta.1-windows-x64.exe`
@@ -245,11 +245,11 @@ A screenshot or a short screen recording helps.
 new version is out** (on to begin with) and **Check now**.
 
 When a newer beta is out, a bar at the top says, for example, **3dit
-0.1.0-beta.2 is out.** with **Download** and **Later**. Download opens the
-release page in your browser. Nothing installs itself: download the new
-file and install it over the old one. On Windows, run the new installer; on
-a Mac, replace 3dit in Applications (macOS may ask you to press **Open
-Anyway** again). Your settings and downloads are kept.
+0.1.0-beta.2 is out.** with **Download** and **Later**. Download opens
+https://3dit.meme/download in your browser. Nothing installs itself:
+download the new file and install it over the old one. On Windows, run the
+new installer; on a Mac, replace 3dit in Applications (macOS may ask you to
+press **Open Anyway** again). Your settings and downloads are kept.
 
 ## Removing 3dit
 

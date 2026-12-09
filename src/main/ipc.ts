@@ -1964,7 +1964,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * The Settings row's and the bar's calls (src/main/update.ts). The page
    * hands main a switch's on or off and nothing else: never an address and
    * never a version (Later puts off the version main itself offered). Only
-   * `check` reaches the network, and only to RELEASES_ADDRESS.
+   * `check` reaches the network, and only to UPDATE_FILE_ADDRESS.
    */
   ipcMain.handle(UPDATE_CHANNELS.state, (): UpdateState => ({ version: app.getVersion(), notice: updateSettings().notice }))
   ipcMain.handle(UPDATE_CHANNELS.notice, (_e, on: unknown) => {

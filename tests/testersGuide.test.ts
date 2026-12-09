@@ -9,7 +9,7 @@ import { SPEECH_MODELS, speechModelLabel } from '@shared/asr/speechModel'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { SETUP_TITLE } from '@shared/setup'
 import { subjectModelLabel } from '@shared/subjectModel'
-import { RELEASE_PAGE_PREFIX, UPDATE_IS_OUT } from '@shared/update'
+import { DOWNLOAD_PAGE, UPDATE_FILE_ADDRESS, UPDATE_IS_OUT } from '@shared/update'
 import { REPORT_ISSUES_ADDRESS, REPORT_LOG_LINES } from '@shared/report'
 
 /*
@@ -196,12 +196,16 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     }
   })
 
-  it('links only to absolute https addresses, the release page and the issues page among them', () => {
+  it('links only to absolute https addresses, the download page and the issues page among them', () => {
     const links = [...GUIDE.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1])
     for (const link of links) expect(link).toMatch(/^https:\/\//)
     // The one http address is what LM Studio's Server box reads, on this computer.
     for (const url of GUIDE.matchAll(/\b[a-z]+:\/\/[^\s)]+/gi)) expect(url[0]).toMatch(/^(https:\/\/|http:\/\/127\.0\.0\.1:1234\/v1\.?$)/)
-    expect(GUIDE).toContain(RELEASE_PAGE_PREFIX.replace(/\/$/, ''))
+    // The download page and the update file's host, from the app's own constants (the owner's site, never GitHub's releases).
+    expect(GUIDE).toContain(DOWNLOAD_PAGE)
+    expect(GUIDE).toContain(new URL(UPDATE_FILE_ADDRESS).host)
+    expect(GUIDE).not.toContain('github.com/spyki-a/forge/releases')
+    expect(GUIDE).not.toMatch(/looks once on GitHub/)
     expect(GUIDE).toContain(REPORT_ISSUES_ADDRESS)
   })
 

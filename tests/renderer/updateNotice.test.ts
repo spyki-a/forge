@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/appName'
 import {
-  RELEASE_PAGE_PREFIX,
+  DOWNLOAD_PAGE,
+  DOWNLOAD_PAGE_PREFIX,
   UPDATE_CHECK_NOW,
   UPDATE_DOWNLOAD,
   UPDATE_LATER,
@@ -15,17 +16,19 @@ import {
   UPDATE_SWITCH,
   UPDATE_VERSION
 } from '@shared/update'
-import { UpdateBarView, openReleasePage } from '../../src/renderer/src/components/UpdateBar'
+import { UpdateBarView, openDownloadPage } from '../../src/renderer/src/components/UpdateBar'
 import { UpdatesSection } from '../../src/renderer/src/components/SettingsPanel'
 
 /*
  * The update notice on the page: the bar (UpdateBar.tsx) and the Settings
  * row (SettingsPanel.tsx UpdatesSection), drawn to static markup over a plain
  * stand-in for the store (as settingsPanelRender.test.ts does). What it
- * holds: Download is drawn, and opens, only for a page under the project's
- * releases, and only through window.open (which main's window guard hands
- * the system for https only); the bar keeps the Mac's window buttons' room
- * as the recovery bar does; the row's words and its three results.
+ * holds: a newer version always has its Download, which opens only a page
+ * under DOWNLOAD_PAGE_PREFIX (the version's own when it is the owner's, else
+ * the fixed DOWNLOAD_PAGE), and only through window.open (which main's
+ * window guard hands the system for https only), the page's ONE window.open;
+ * the bar keeps the Mac's window buttons' room as the recovery bar does; the
+ * row's words and its three results.
  */
 
 const fake = vi.hoisted(() => ({ state: {} as Record<string, unknown> }))
@@ -33,7 +36,7 @@ vi.mock('../../src/renderer/src/store', () => ({
   useEditor: (select: (s: Record<string, unknown>) => unknown) => select(fake.state)
 }))
 
-const PAGE = `${RELEASE_PAGE_PREFIX}tag/v0.1.0-beta.3`
+const PAGE = `${DOWNLOAD_PAGE_PREFIX}download/mac`
 let opened: unknown[][] = []
 
 beforeEach(() => {
@@ -50,7 +53,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-const bar = (page: string | null, room = 84): string =>
+const bar = (page: string, room = 84): string =>
   renderToStaticMarkup(createElement(UpdateBarView, { found: { version: '0.1.0-beta.3', page }, room, onDownload: () => undefined, onLater: () => undefined }))
 const row = (): string => renderToStaticMarkup(createElement(UpdatesSection))
 
@@ -62,11 +65,13 @@ describe('the bar', () => {
     expect(html).toContain(`>${UPDATE_LATER}</button>`)
   })
 
-  it('has no Download for a page that is not the project’s own, and keeps Later', () => {
-    for (const page of [null, 'https://evil.example/forge/releases/tag/v1', 'http://github.com/spyki-a/forge/releases/tag/v1']) {
+  it('has its Download whatever the page (the press opens the fixed page for one not the owner’s), and keeps Later', () => {
+    for (const page of [DOWNLOAD_PAGE, 'https://evil.example/download', 'http://3dit.meme/download']) {
       const html = bar(page)
-      expect(html, String(page)).not.toContain('data-update-download')
+      expect(html, String(page)).toContain(`>${UPDATE_DOWNLOAD}</button>`)
       expect(html, String(page)).toContain(`>${UPDATE_LATER}</button>`)
+      // The address is never in the markup: the button carries no link of its own.
+      expect(html, String(page)).not.toContain('href=')
     }
   })
 
@@ -75,23 +80,23 @@ describe('the bar', () => {
     expect(bar(PAGE, 0)).toContain('padding-left:16px')
   })
 
-  it('Download opens the release’s page through window.open, and nothing else', () => {
-    expect(openReleasePage(PAGE)).toBe(true)
+  it('Download opens the owner’s page through window.open, and for any other address the fixed page, never that address', () => {
+    expect(openDownloadPage(PAGE)).toBe(PAGE)
     expect(opened).toEqual([[PAGE, '_blank', 'noopener,noreferrer']])
-    for (const page of [null, 'https://evil.example/', 'javascript:alert(1)', `${RELEASE_PAGE_PREFIX}../../evil`]) {
-      expect(openReleasePage(page), String(page)).toBe(false)
-    }
-    expect(opened).toHaveLength(1)
+    const refused = [null, undefined, 'https://evil.example/', 'javascript:alert(1)', `${DOWNLOAD_PAGE_PREFIX}../../evil`, 'https://3dit.meme.evil.example/download']
+    for (const page of refused) expect(openDownloadPage(page), String(page)).toBe(DOWNLOAD_PAGE)
+    expect(opened.slice(1)).toEqual(refused.map(() => [DOWNLOAD_PAGE, '_blank', 'noopener,noreferrer']))
   })
 
-  it('the bar and the row open a page only through openReleasePage', () => {
+  it('the bar and the row open a page only through openDownloadPage', () => {
     const read = (name: string): string => readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 'components', name), 'utf8')
     const barSource = read('UpdateBar.tsx')
     expect([...barSource.matchAll(/window\.open\(/g)]).toHaveLength(1)
-    expect(barSource).toContain('onDownload={() => void openReleasePage(found.page)}')
+    expect([...barSource.matchAll(/window\.open\(address, /g)]).toHaveLength(1)
+    expect(barSource).toContain('onDownload={() => void openDownloadPage(found.page)}')
     const settings = read('SettingsPanel.tsx')
     expect(settings).not.toMatch(/window\.open\(/)
-    expect([...settings.matchAll(/openReleasePage\(check\.found\.page\)/g)]).toHaveLength(1)
+    expect([...settings.matchAll(/openDownloadPage\(check\.found\.page\)/g)]).toHaveLength(1)
   })
 })
 
@@ -118,12 +123,10 @@ describe('the Settings row', () => {
     let html = row()
     expect(html).toContain(`${APP_NAME} <strong>0.1.0-beta.3</strong> is out.`)
     expect(html).toContain(`>${UPDATE_DOWNLOAD}</button>`)
-    fake.state.updateCheck = { kind: 'newer', found: { version: '0.1.0-beta.3', page: null } }
-    expect(row()).not.toContain(`>${UPDATE_DOWNLOAD}</button>`)
-    // The row's Download is held to the releases page as the bar's is: a page that is not one has no button.
-    for (const page of ['https://evil.example/forge/releases/tag/v1', 'http://github.com/spyki-a/forge/releases/tag/v1']) {
+    // The row's Download is there for any newer version, as the bar's is: its press holds the address to the prefix.
+    for (const page of [DOWNLOAD_PAGE, 'https://evil.example/download', 'http://3dit.meme/download']) {
       fake.state.updateCheck = { kind: 'newer', found: { version: '0.1.0-beta.3', page } }
-      expect(row(), page).not.toContain(`>${UPDATE_DOWNLOAD}</button>`)
+      expect(row(), page).toContain(`>${UPDATE_DOWNLOAD}</button>`)
     }
     fake.state.updateCheck = { kind: 'failed', message: UPDATE_NOT_CHECKED }
     html = row()

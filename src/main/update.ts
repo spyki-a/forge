@@ -1,13 +1,13 @@
 import {
-  RELEASES_ADDRESS,
   UPDATE_ANSWER_MAX_BYTES,
+  UPDATE_FILE_ADDRESS,
   UPDATE_LAUNCH_DELAY_MS,
   UPDATE_NOT_CHECKED,
   UPDATE_TIMEOUT_MS,
   UPDATE_USER_AGENT,
-  newestRelease,
   noticeFor,
   parseVersion,
+  readUpdateFile,
   readUpdateFound,
   isNewer,
   type UpdateCheck,
@@ -18,12 +18,14 @@ import { networkFailure } from './report'
 /**
  * The update notice, main's half (src/shared/update.ts says what it is).
  *
- * - `checkForUpdate`: the one request, to RELEASES_ADDRESS: GET, no key, no
+ * - `checkForUpdate`: the one request, to UPDATE_FILE_ADDRESS (the owner's
+ *   own update file on downloads.3dit.meme, never GitHub): GET, no key, no
  *   cookie, a generic User-Agent and nothing about the app's version or the
  *   person, no redirect followed, a time limit, at most
  *   UPDATE_ANSWER_MAX_BYTES of the answer read. Nothing else is fetched: not
- *   a release's files, not its page. A failure throws one of the app's own
- *   sentences (the channel wrapper writes it to the log).
+ *   an installer, not the download page. A failure throws one of the app's
+ *   own sentences (the channel wrapper writes it to the log); nothing of the
+ *   answer (its status, its headers, its text) is ever in that sentence.
  * - `scheduleLaunchCheck`: in a packaged app, once, UPDATE_LAUNCH_DELAY_MS
  *   after the window is ready, only with the switch on. Its failure is one
  *   line in the log and nothing on screen; a newer version that is also newer
@@ -69,14 +71,14 @@ async function answerText(response: Response, max: number): Promise<string | nul
   return new TextDecoder().decode(all)
 }
 
-/** GitHub's list of releases, or a thrown sentence of the app's. */
-async function releases(deps: UpdateDeps): Promise<unknown> {
+/** The update file, parsed, or a thrown sentence of the app's. */
+async function updateFile(deps: UpdateDeps): Promise<unknown> {
   let response: Response
   try {
-    response = await deps.fetch(RELEASES_ADDRESS, {
+    response = await deps.fetch(UPDATE_FILE_ADDRESS, {
       method: 'GET',
-      // GitHub's own media type, and a User-Agent that says nothing about who asks or which version.
-      headers: { accept: 'application/vnd.github+json', 'user-agent': UPDATE_USER_AGENT },
+      // JSON, and a User-Agent that says nothing about who asks or which version.
+      headers: { accept: 'application/json', 'user-agent': UPDATE_USER_AGENT },
       // No redirect is followed: an answer that sends the check elsewhere is a failure.
       redirect: 'error',
       credentials: 'omit',
@@ -104,9 +106,9 @@ async function releases(deps: UpdateDeps): Promise<unknown> {
   }
 }
 
-/** The newest release, or null for none; throws a sentence of the app's when the list could not be had or read. */
-async function newest(deps: UpdateDeps): Promise<UpdateFound | null> {
-  const found = newestRelease(await releases(deps))
+/** The version the update file names; throws a sentence of the app's when the file could not be had or read. */
+async function newest(deps: UpdateDeps): Promise<UpdateFound> {
+  const found = readUpdateFile(await updateFile(deps))
   if (found === undefined) throw new Error(UPDATE_NOT_CHECKED)
   return found
 }
@@ -121,7 +123,7 @@ export async function checkForUpdate(deps: UpdateDeps): Promise<UpdateCheck> {
   if (!parseVersion(current)) throw new Error(UPDATE_NOT_CHECKED)
   const found = await newest(deps)
   // Not an offer for Later: the row has no Later, and the bar's Later puts off only what the bar showed.
-  if (found && isNewer(found.version, current)) {
+  if (isNewer(found.version, current)) {
     return { kind: 'newer', version: found.version, page: found.page }
   }
   return { kind: 'newest' }
@@ -184,7 +186,7 @@ export async function launchCheck(deps: LaunchDeps): Promise<void> {
     const shown = noticeFor(await newest(deps), current, deps.later())
     if (!shown) return
     offered = shown
-    // Read again as the page will read it: a version, and a page only when it is the project's own.
+    // Read again as the page will read it: a version, and a page only when it is the owner's own (else the fixed one).
     const found = readUpdateFound(shown)
     if (found) deps.show(found)
   } catch (err) {
