@@ -1711,3 +1711,50 @@ not tell a passed case from a skipped one.
   comments that say the repository is public change then.
 - A contact for "send it another way", and the privacy page's line naming
   downloads.3dit.meme: the owner's word.
+
+## 18. The nine (2026-12-09)
+
+For the nine small fixes of `docs/PRODUCT.md` §7, on the owner's "ill go
+with your recommendation" (`docs/BETA.md`, the top block of 2026-12-09):
+`8614c95..9e3d294`, then `40479dc`; the session's design and its agents';
+written at `e56fff9`. Only one of them touches what this file is about, and
+it adds no request, no channel and no host.
+
+**No new channel, no new host, no new log line.** Counted by the session
+with `git grep` at `50cf8fb` and at `e56fff9`: 90 `ipcMain.handle(` in
+`src/main/ipc.ts` and 4 `ipcMain.on(` in `src/main/index.ts`, both times
+(the whole review's count, 90 before and after, agrees). No `console.`
+line was added under `src/` between them. `tests/noOwnerGitHub.test.ts`
+(§17 (d)) is unchanged and green.
+
+**yt-dlp's refresh** (`docs/BETA.md`'s top block, item 1;
+`src/main/ingest/fresh.ts`). What changed is when the existing fetch runs,
+not what it asks. `ensureYtDlp(…, { refresh: true })` fetches yt-dlp's
+current release from the same fixed address as the first-run fetch
+(`releaseUrl`, `https://github.com/yt-dlp/yt-dlp/releases/latest/download/<asset>`,
+and its `SHA2-256SUMS`), with the same rule: nothing is written into place
+unless its sha256 equals the published one. It is reached only from the
+four link actions, each a press (a link's download job, its details, its
+captions, its sound for Transcribe with Whisper: `src/main/ipc.ts` hands
+each `linkTool`, held by `tests/ytdlpLinkWiring.test.ts`); nothing runs at
+launch and there is no timer. **The new copy is asked its version before
+it replaces the working one** (`bc39f2f`): a release that passes its
+checksum but will not start is removed and the working copy stays; on
+Windows it is started under a `.download.exe` name, with no shell, and
+since `40479dc` a spawn that throws (a file Windows will not start) counts
+as a copy that will not start. **The rename is retried for a moment on
+Windows** (`9e3d294`, `renameIntoPlace`, `src/main/ingest/binary.ts`): up
+to `RENAME_TRIES` (4) tries, 250 ms apart, on `EPERM`, `EBUSY` or `EACCES`
+only, for a scanner holding the just-started file; a copy truly held (a
+running `yt-dlp.exe`) is still refused, and the refresh fails with the old
+copy kept. `FORGE_YTDLP`'s copy is never refreshed or replaced. **Not
+run**: a real release fetched by the refresh (the tests use a stand-in
+fetch and `tests/fixtures/fake-yt-dlp.mjs`); the `.download.exe` start and
+the rename only on CI's Windows runner with a node stand-in, never on the
+Surface, never with Defender. The release is still yt-dlp's latest, not a
+pinned version and hash (§11's list, after the beta): the refresh fetches
+it more often, every 14 days at most a run, and after yt-dlp itself fails.
+
+§13's rules stand as written: the refresh is no new request (rule 12's
+"new request to the network" is not met), and it opens no link and writes
+no line to the log.

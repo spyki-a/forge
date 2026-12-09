@@ -301,6 +301,11 @@ close this." and Later all in view, the body scrolling) and
 | Automation column header | `Automation.tsx:186` | — | drop | each tool has its own header |
 | Tile busy badges | none | Shelf home | build | from `reelBuilding`, `gridBuilding`, `stripsBuilding`, `directing`, `baking`, `transcribing`, `pendingIngests` — a run started in a tile stays visible from Home |
 
+(2026-12-09, the nine, `c8425bb`, `3a2bea1`, `bf34748`; §6's note of that
+date. The grid is 18 tiles, no longer the sketch's order in two places:
+Narration last, Strip flashes hidden for 0.1 by `HIDDEN_TOOLS`, so its busy
+badge (`stripsBuilding`) is drawn nowhere.)
+
 ### 3.3 Upload tile ("Upload and Import are same")
 
 | control | today | new home | how | note |
@@ -574,6 +579,10 @@ Surface.)
 |---|---|---|---|---|
 | Narration mode ("soon") + not-built-yet + soon sentence | `SourceBar.tsx:38`, `84, 100, 107-111` | Shelf tile Narration | coming-soon | reword `SourceBar.tsx:43` "the only part … that needs paid services" — it will not be once keys live in Settings |
 
+(2026-12-09, the nine, `3a2bea1`, `bf34748`; §6's note of that date. The
+tile moved from third to last; its tooltip, "Coming soon: give a topic; the
+edit is written and assembled for you", is the folded strip's too.)
+
 ### 3.6 Library tile
 
 | control | today | new home | how | note |
@@ -705,6 +714,10 @@ timeline is never in it (`MediaAsset.library`). The result box shows a
 no-beats note on its own line (`data-no-beats-note`), and the Recipe line on
 Auto reads `RECIPE_AUTO_HINT`. Read on the harness page on the Mac only.)
 
+(2026-12-09, the nine, `de76b36`; `docs/LLM.md`'s "Built — no call to action
+of its own". The Call to action box's placeholder reads "Leave empty for
+none" (it read "Shop now"); left empty, the ad has no call to action.)
+
 ### 3.9 Settings panel (top right)
 
 | control | today | new home | how | note |
@@ -797,6 +810,13 @@ The Updates row reads `Version 0.1.0-beta.1` since R7.)
 | Orientation mismatch banner + Switch | `Automation.tsx:342` | canvas | move | see 3.15 |
 | Notes (import photos / N placed) | `Automation.tsx:358` | Shelf tile Beat sync | move | |
 
+(2026-12-09, the nine, `a7f1614`, `11d7b96`, `9e3d294`; §6's note of that
+date. Add music no longer only imports: the store's `addMusic` places the
+song on the first unlocked audio track, or, when an audio track holds a
+clip or there is none, imports it only with a line under the button. The
+Depth parallax line now gives "about 11 to 14 seconds per photo" and the
+first bake's downloads.)
+
 ### 3.11 One photo tile
 
 | control | today | new home | how | note |
@@ -847,6 +867,11 @@ The Updates row reads `Version 0.1.0-beta.1` since R7.)
 | Warnings | `Automation.tsx:850` | Shelf tile 3D props | move | |
 | Why these fired | `Automation.tsx:865` | Shelf tile 3D props | move | |
 
+(2026-12-09, the nine, `c8425bb`, `b1f1640`; §6's note of that date. The
+Strip flashes rows have no home on screen in 0.1: the tile is hidden, its
+panel kept. **Props On/Off** is gone: Frequency and Place props show at
+once.)
+
 ### 3.14 One-click tools: Text, Colour cards, Grade, Newspaper clipping, Card ring, Transitions, Depth/Parallax
 
 | control | today | new home | how | note |
@@ -859,6 +884,11 @@ The Updates row reads `Version 0.1.0-beta.1` since R7.)
 | Transitions (library drawer) | `Library.tsx:168` (kind `transition`, `KINDS 13-20`) | Shelf tile Transitions | move | the tile opens Library on Transitions; Library keeps the chip too |
 | Depth/Parallax tile | none (reel checkbox `Automation.tsx:236`; Camera Depth `CameraPanel.tsx:64`) | Shelf tile Depth/Parallax | build | phase 1: a pointer panel that mirrors the reel toggle and says where Depth lives; "bake this photo" on `bakeParallax` (`store.ts:4683`) is phase 2 — Decision 5 |
 | Text on the picture (Toolbox) | `Toolbox.tsx:149` | canvas (unchanged) | — | |
+
+(2026-12-09, the nine, `0076064`, `a5282d3`; §6's note of that date. The
+Transitions tile's drawer begins with a **Built in** row, the eight
+built-in transitions; the Depth/Parallax pointer's line gives the wait,
+"About 11 to 14 seconds a photo".)
 
 ### 3.15 Canvas
 
@@ -2402,6 +2432,69 @@ expected (run B adds no on-screen line). Looked at by the session at
 1100×680: `setup-card`, `setup-card-tallest` and `report-card-tallest`
 (§3.1's notes of that date). Not read: the development app, an installed
 app, the Surface.
+
+**2026-12-09 (the nine, `8614c95..9e3d294`, then the session's `25ca045`;
+`docs/BETA.md`'s top block of that date): the Shelf, the drawers, the
+harness checks.** On the owner's "ill go with your recommendation" (items 4
+to 7 of `docs/PRODUCT.md` §7, among the nine); the session's design and its
+agents'. **The order**: `src/renderer/src/components/shelf/tools.ts` now
+holds `SHELF_REGISTRY`, every tool in the sketch's order but Narration,
+which moved from third to last (`3a2bea1`); the shown order is Upload, URL,
+Library, Transcript, Director, Depth / Parallax, Beat sync / Cut to words,
+Transitions, One photo, Grid split, Film strip, 3D props, Text, Colour
+cards, Grade, Newspaper clipping, Card ring, Narration
+(`tests/shelfRegistry.test.ts` holds it whole). **The hidden tile**
+(`c8425bb`): `HIDDEN_TOOLS` = `['strip-flashes']`, and `SHELF_TOOLS` is the
+registry less it, the ONE exported list that the home grid, the folded
+strip, `shelfToolById` and the harness's census and overlap check read;
+none of them changed to hide it. An open tool's id that is hidden makes
+`shelfToolById` answer null, and the Shelf falls back to the home grid
+(`tests/renderer/shelfRender.test.ts`); `shelfTool` is store state, never
+saved. Strip flashes keeps its registry place after Grid split, its panel,
+`buildStrips` and `shared/automation/strips.ts`. So the grid is 18 tiles
+and the folded strip 19 (Home and 18), still two rows of ten, so the
+strip's height (`tests/windowStrips.test.ts` `SHELF_STRIP`, 73 px at most)
+is unchanged. **The folded strip's tip for a "soon" tile**
+(`bf34748`): `StripTile` takes `title={tool.soon ? tool.hint : tool.label}`,
+so Narration's strip tile carries the home tile's "Coming soon: give a
+topic; the edit is written and assembled for you"; its aria-label is still
+the name. **3D props** (`b1f1640`): the On/Off button and its gate are gone
+from `tools/Props3d.tsx`, with the store's `propsEnabled` and
+`setPropsEnabled`, which nothing saved. **The Built in row** (`0076064`):
+`Library.tsx`, on the Transitions drawer only, draws the heading `Built in`
+and a two-column grid of `BuiltInTransitionTile` buttons at the top of the
+scroller, before the packs and the library's tiles, with or without a
+catalogue; the list is `TRANSITIONS` (`src/shared/transitions/registry.ts`)
+through `src/shared/transitions/builtIn.ts`, the table the Trimmer's
+Transition in starts from. A click applies the tile to the selected clip
+(`setTransition` with no length); a drag uses the drop path the library's
+transitions use. **The census** (`tests/fixtures/ui-census.json`) went from
+1357 rows to 1351, still 12 skipped: 21 Strip flashes rows, the props'
+`Off` and `On` and Narration's old tip out; Narration's new tip, 11 rows of
+the Built in row (the heading, the eight names, the tile title, the
+library line), the two Add music lines, the two font lines, Beat sync's
+depth line and Grid split's line in; labels changed in place for the
+Director's placeholder, the setup line, the Depth / Parallax line, the
+Props rows now needing nothing, and the strip's Narration tip. The recipe
+`props-on` went; `add-music-held` and `add-music-no-track` build the
+timelines their lines describe. `25ca045`: the empty-project count leaves
+the home grid out for a recipe that opens a tool (`SHELF_GRID`,
+`SHELF_FOLDED`, `shelfIsFolded`), because the grid's Narration tile and the
+strip's carry the same tip; `tests/renderer/censusHomes.test.ts`. **The
+overlap check** reads 127 states: `tool-strip-flashes` gone,
+`beat-sync-music-held` and `beat-sync-music-no-track` new. **The session's
+readings** (the harness page in the Browser pane, the development Mac): at
+`25ca045`, the census 1339 checked, 12 skipped, missing [] (1345 at
+`aeaff11`); "127 states read at 1100×680, 0 skipped: 0 overlaps, 0 covered,
+0 cut off, 0 sideways", the same at 1440×900 and 1920×1080, each on a fresh
+page; BestClips ok, TileFile ok with 77 checked, Look ok, 15 of 15,
+CaptionLooks and Foldout ok. Looked at by the session at 1100×680: the home
+grid (18 tiles, Narration last with "soon", no Strip flashes), the
+Transitions drawer (BUILT IN, the eight tiles in two columns, then under
+the packs "More transitions come with the asset library." and a "Looked
+in" line), 3D props, Beat sync with the song held and with no audio track,
+Grid split, the Director's Call to action and OUTPUT with the looks open.
+Not read: the development app, an installed app, the Surface.
 
 ---
 

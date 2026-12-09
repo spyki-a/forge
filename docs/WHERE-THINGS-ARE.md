@@ -137,8 +137,8 @@ servers** (Settings' own, its key field included); **Subject finder**
 first one."; **Get the subject finder · 109 MB**, then "Getting the
 subject finder… N%" with an X, or "On this computer.", or "Could not check
 for it just now. Close this list and open it again to try again."). Under
-the rows "Graphics, titles and effects are built in: nothing to
-download."; a failure raised while it is open shows in red above the
+the rows "Graphics and effects are built in: nothing to download." (the
+title templates come with the asset library); a failure raised while it is open shows in red above the
 foot (e.g. "The subject finder could not be downloaded"); at the foot
 "Downloads keep going after you close this." and **Later**. Nothing
 downloads until a row's press, and closing it stops nothing. **Later**, its
@@ -203,36 +203,47 @@ landed well"); not read on the Surface.
 
 ### The Shelf, home
 
-With no tool open the Shelf is a grid of nineteen tiles, in the order the user
-drew them (sheet 20; `shelf/tools.ts` is the list), four to a row on the
-sketch:
+With no tool open the Shelf is a grid of eighteen tiles, in the order the user
+drew them (sheet 20) but for two changes on the owner's word of 2026-12-09:
+Narration, not built yet, is last, and Strip flashes is hidden for 0.1.
+`shelf/tools.ts` is the list: `SHELF_REGISTRY` holds every tool, and
+`SHELF_TOOLS`, the registry less `HIDDEN_TOOLS`, is the one list the grid, the
+folded strip and the harness read. The order:
 
-| sketch row | tiles |
-|---|---|
-| 1 | Upload · URL · Narration · Library |
-| 2 | Transcript · Director · Depth / Parallax · Beat sync / Cut to words |
-| 3 | Transitions · One photo · Grid split · Strip flashes |
-| 4 | Film strip · 3D props · Text · Colour cards |
-| 5 | Grade · Newspaper clipping · Card ring |
+Upload · URL · Library · Transcript · Director · Depth / Parallax · Beat sync /
+Cut to words · Transitions · One photo · Grid split · Film strip · 3D props ·
+Text · Colour cards · Grade · Newspaper clipping · Card ring · Narration
 
-On screen it is three to a row in the 240 px column (Upload, URL, Narration,
-then Library, Transcript, Director…) and four from about 290 px; it is the same
-order either way, read row by row. Each tile's tooltip says what the tool is
-for. Narration's tile says **soon**. A tile whose tool has a run under way
-wears a small spinning badge — a transcription (Upload, Transcript), Find
-graphics (Transcript), a download
-(URL), the Director directing, a depth bake (Depth / Parallax), a reel (Beat
-sync and One photo, which share one), a grid, the strip flashes — so a reel
-started in Beat sync can still be seen from anywhere else.
+On screen it is three to a row in the 240 px column (Upload, URL, Library,
+then Transcript, Director, Depth / Parallax…) and four from about 290 px; it is
+the same order either way, read row by row. Each tile's tooltip says what the
+tool is for. Narration's tile says **soon**, and its tooltip reads "Coming
+soon: give a topic; the edit is written and assembled for you". A tile whose
+tool has a run under way wears a small spinning badge — a transcription
+(Upload, Transcript), Find graphics (Transcript), a download (URL), the
+Director directing, a depth bake (Depth / Parallax), a reel (Beat sync and One
+photo, which share one), a grid — so a reel started in Beat sync can still be
+seen from anywhere else.
+
+**Strip flashes is hidden, not removed.** `HIDDEN_TOOLS` (`['strip-flashes']`)
+keeps its tile off the grid and the strip; its entry stays in the registry,
+after Grid split, with its panel (`tools/StripFlashes.tsx`), the store's
+`buildStrips` and `shared/automation/strips.ts`, so a project that already
+holds its clips opens, plays and exports as before. Its section below
+describes the panel as it is in the code. Nothing opens a hidden tool: an open
+tool's id that is hidden gives no tool (`shelfToolById`), and the Shelf shows
+the home grid; which tool is open is never saved in a file.
 
 ### The Shelf, with a tool open
 
 Pressing a tile opens its tool, and the grid folds into a **strip** at the top
-of the Shelf: a house tile ("All the tools") and then all nineteen tools again
-as small icons, two rows of ten. The open tool's icon is **pressed** — a pale
-blue fill and a blue icon. Click another icon to switch tools; click the house,
-or the pressed icon again, to go back to the grid. The icons carry no words;
-the tooltip names each one. The Director and the automation tools open on a
+of the Shelf: a house tile ("All the tools") and then all eighteen tools again
+as small icons, nineteen tiles in two rows of ten. The open tool's icon is
+**pressed** — a pale blue fill and a blue icon. Click another icon to switch
+tools; click the house, or the pressed icon again, to go back to the grid. The
+icons carry no words; the tooltip names each one, except Narration's, which
+carries its home tile's "Coming soon: …" tooltip, so the strip warns before
+the click as the grid does. The Director and the automation tools open on a
 header of their own; the other panels open straight onto their controls, and
 the pressed icon is what says which tool is open.
 
@@ -253,7 +264,7 @@ read from the project by the same rule its build applies.
 | Beat sync, Film strip | all N photos in Upload |
 | Card ring | the first 12 of the N photos in Upload (all of them, when 12 or fewer) |
 | One photo, Grid split | *name* — the selected photo, or the first one; or *name* — chosen below |
-| Strip flashes | *name* — the shot under the playhead (or the longest shot, when none is) |
+| Strip flashes (hidden for 0.1) | *name* — the shot under the playhead (or the longest shot, when none is) |
 | Director | your pictures below, in order, less any left out |
 
 The three tools that keep time to music — Beat sync, One photo, Grid split — add
@@ -277,11 +288,11 @@ every photo in the project, in a folder or in none, and no tool takes a
 folder as what it uses. A file taken out with Remove from project is no
 longer counted.
 
-**Not yet:** placing a chosen song from these tools (Beat sync's **Add
-music** and Upload a file both only import — the song still has to be
-dragged onto an audio track; only Best clips' **Music** chip in the URL
-tile has a song laid for you, by Clip it); choosing several photos for the reel or the film strip; and choosing from a
-selection made in Upload.
+**Not yet:** placing a song chosen with Upload a file (it only imports — the
+song still has to be dragged onto an audio track; Beat sync's **Add music**
+places one, below, and Best clips' **Music** chip in the URL tile has a song
+laid for you, by Clip it); choosing several photos for the reel or the film
+strip; and choosing from a selection made in Upload.
 
 ---
 
@@ -534,7 +545,16 @@ card's Clip it, Clip it on your video's words). Top to bottom:
   pointer line.
 - While downloads run, a line says how many and that the progress is under
   EXPORT, at the bottom left. The first download fetches yt-dlp (about 30
-  MB) and says so beforehand.
+  MB) and says so beforehand. Since 2026-12-09 a link action you press
+  (Download, the link's details, Get transcript, Transcribe with Whisper)
+  also fetches the newest yt-dlp first when the app's own copy is more than
+  14 days old, once a run, and once more when yt-dlp itself fails on a
+  copy not fetched this run; a download's row then says "getting the
+  newest yt-dlp" (or "yt-dlp failed, getting the newest yt-dlp", "trying
+  again with the newest yt-dlp"). The other three show no line: the fetch
+  happens behind their spinner. A copy from `FORGE_YTDLP` is never
+  replaced, and a failed refresh keeps the copy there was
+  (`src/main/ingest/fresh.ts`).
 
 **Get transcript** is greyed until the box holds a link, and while that
 link's Whisper press runs (`tools/LinkTranscript.tsx`; `docs/CLIPS.md`
@@ -703,6 +723,12 @@ before the download lines. **In the tile**, top to bottom:
     and Open leave it as it is, and an app restart puts it back to One
     look. It is read when a card's Clip it is pressed (or when the size
     question is answered), so changing it later does not change that card.
+    While the list is open, a last line on it (after Custom's controls)
+    when the look chosen draws a font that comes with the asset library
+    and is not here, the families as Clip it would write the choice: "This
+    look’s font comes with the asset library. Until you get it, captions
+    may use another font." (`CaptionsFontLine`, the OUTPUT strip's line
+    below); gone once the library is installed.
   - **Music** ("Music · Off", unlit; with a song "Music · " and its name,
     cut in the middle with "…" past 14 characters, lit; its tooltip "A
     song of yours under the clips Clip it makes, softer while anyone
@@ -883,7 +909,9 @@ Choose and no song through Choose a song….
 
 ### Narration
 
-Not built. The panel says what it will do — topic and length in, narration and
+Not built. The last tile on the grid and in the strip, marked **soon**, its
+tooltip "Coming soon: give a topic; the edit is written and assembled for
+you". The panel says what it will do — topic and length in, narration and
 a cut out — and that the keys it will use, a hosted voice and Pexels, are in
 Settings (sheet 28).
 
@@ -956,11 +984,28 @@ found or over no footage.
 
 ### Transitions
 
-The same Library, opened on its Transitions drawer. A transition is applied by
-dragging it onto a clip; its family, its length and the tag filter are in the
-dock's **Transition in** once that clip is selected, and on the timeline a
-transition is a striped chip across the cut — click it to edit, double-click to
-remove.
+The same Library, opened on its Transitions drawer. At its top, under the
+heading **Built in**, the app's eight own transitions as tiles in two
+columns, each its name: **Dissolve, Quick dissolve, Slide from right, Slide
+from left, Slide from below, Slide from above, Slide and fade, Zoom in**.
+They are `TRANSITIONS` (`src/shared/transitions/registry.ts`), the same table
+the dock's **Transition in** reads, imported by
+`src/shared/transitions/builtIn.ts`, never copied; they need nothing
+installed and show with or without the asset library, and the search and
+the drawer's count include them (Transitions 8 on an empty library). A
+tile's tooltip is its name and "— click to apply it to the selected clip,
+or drag onto a clip". **Click** one with a clip selected: that clip's
+transition in becomes it, at the transition's own default length, as one
+undo step, and "<name> applied"; with no clip selected, "Select a clip
+first, then click a transition to apply it.". **Drag** it onto a clip:
+the same drop path as the library's. Under them come the asset packs and
+the library's own transitions, which are applied by dragging only; with no
+library transitions the drawer says "More transitions come with the asset
+library." where it said "Nothing here.", with its way to the library
+under it. A transition's family, its length and the tag filter are in the
+dock's **Transition in** once its clip is selected, and on the timeline a
+transition is a striped chip across the cut — click it to edit,
+double-click to remove.
 
 Clip it lays one itself (since 2026-11-30, `docs/CLIPS.md` §10a, lane 4):
 with Best clips' **Transitions** chip On, each card of your own video
@@ -1143,7 +1188,11 @@ brief and the pictures; without a model, by the brief's words, then the tone
 (an urgent tone is always Energy)." (`RECIPE_AUTO_HINT`; the words are a
 wedding, then a product, then fashion, `recipes/index.ts` `recipeForTone`).
 **More** folds away the refinements — Benefit, Audience, Tone, Call to action,
-Length, Language — and says how many are set. **Length** defaults to the
+Length, Language — and says how many are set. **Call to action**'s grey hint
+reads "Leave empty for none": left empty, the ad has none (the prompt asks for
+none, a line the model writes on the call-to-action shot anyway is dropped,
+and the end card is the product's name alone); typed, it is used as typed.
+**Length** defaults to the
 recipe's — sixty seconds for a wedding teaser, thirty otherwise — or the
 music, if shorter. It takes what you type when you leave it or press Enter,
 held to 6 to 90 whole seconds (its tooltip: "From 6 to 90 seconds"); Escape
@@ -1215,9 +1264,23 @@ work back, music included.
 The beat-synced reel: many photos cut to music (`tools/BeatSync.tsx`). The
 source block, then the music: once a song is on an audio track, its waveform
 with two handles — drag them to use a section rather than the whole track,
-**Use all** to go back — and before that, an **Add music** button, which only
-imports. **Motion**, **Depth parallax** (cuts each photo into depth planes the
-first time; the same switch as the Depth / Parallax tile's), **Cut to the
+**Use all** to go back — and before that, an **Add music** button. It opens
+the file picker, imports what you choose, and puts the first song chosen (a
+sound file with sound; a video or a photo chosen with it is only imported)
+onto the timeline the way the store's own add does: the first audio track
+that is not locked, at its start, whole, as one undo step of its own after
+the import's (`addMusic` in the store, `src/shared/edit/addMusic.ts`). When
+an audio track already holds a clip, or there is no audio track, the song is
+only imported, and a line under the button says so, only while it is still
+true: "The song is in Upload, not on the timeline, as an audio track already
+holds a clip. Drag it onto an audio track: the sync uses the first clip there
+that has sound." or "The song is in Upload, not on the timeline: there is no
+audio track to put it on. Add an audio track in the timeline, then drag the
+song onto it." **Motion**, **Depth parallax** (cuts each photo into depth
+planes the first time — "Takes about 11 to 14 seconds per photo the first
+time, then it is cached; the first photo on this computer also downloads the
+depth model and, unless you have it already, the subject finder."; the same
+switch as the Depth / Parallax tile's), **Cut to the
 words** (splits the song, reads the vocal, and cuts on the words that land
 hardest; instrumental tracks fall back to beats), **Transitions**, then
 **Analyse & build** (**Rebuild** once there is a reel), **Stop** while it runs
@@ -1241,8 +1304,10 @@ builds nothing and says the same as Beat sync.
 
 ### Grid split
 
-One photo cut into pieces that arrive one per beat until the picture is whole
-(`tools/GridSplit.tsx`; sheet 18). The source block with **Choose from media**,
+One photo cut into pieces that arrive one after another, as often as
+**Cadence** says (twice a beat at first), until the picture is whole; with a
+song whose beats can be read, they land on the beat (`tools/GridSplit.tsx`;
+sheet 18). The source block with **Choose from media**,
 then **Pieces** (the rows × columns it makes are shown before you build),
 **Square / Circle / Waves**, **Order**, **Landing**, **Cadence**, **Gutter**,
 **Tilt**, and **Build grid**. Without music on the timeline the pieces arrive
@@ -1252,6 +1317,11 @@ that even cadence, and the toast says which and, when the AI helper is the way
 to the beats, where to get it.
 
 ### Strip flashes
+
+**Hidden for 0.1** (since 2026-12-09, the owner's word): no tile on the grid
+or in the strip (`HIDDEN_TOOLS`, above), so nobody reaches this panel. It
+stays in the code as described here, and a project holding its clips is
+untouched; it is to come back as "Flash accents" inside Beat sync.
 
 Slices of a brightened copy flashing over the shot that is already there
 (`tools/StripFlashes.tsx`). The source block names the shot. **Columns / Bands /
@@ -1270,8 +1340,10 @@ the playhead (`tools/FilmStrip.tsx`). **Panels** (how many across), **Length**,
 ### 3D props
 
 Props that pop up when a matching word is spoken — fire on "flame", a rocket on
-"launch" (`tools/Props3d.tsx`). **On / Off**; with it on, **Frequency** (per
-minute) and **Place props**, which needs a transcript and says so. Once props
+"launch" (`tools/Props3d.tsx`). **Frequency** (per minute) and **Place
+props** show at once (no On / Off switch since 2026-12-09); Place props needs
+a transcript and says so: "Transcribe a clip first — props fire on spoken
+words." Once props
 are placed the button reads **Regenerate**, with **Clear** beside it, and **Why
 these fired** lists the reasons. The props themselves come from the Library's
 Props drawer; with none installed, Place props says so.
@@ -1282,8 +1354,11 @@ A pointer, not a tool of its own yet (`tools/DepthParallax.tsx`). It holds the
 reel's **Depth parallax** switch (ticking it here ticks it in Beat sync), shows
 a depth bake while one runs, and says where depth comes from: Beat sync bakes
 each photo the first time it builds with the switch on, and One photo always
-bakes its photo. For one clip, select a baked photo and choose **Camera →
-Depth** in the dock.
+bakes its photo. Then the wait: "About 11 to 14 seconds a photo; the first
+bake on this computer also downloads the depth model and, unless you have it
+already, the subject finder. The bake is kept with the project." (the figure
+is `docs/PARALLAX.md` §5's, measured on the development Mac). For one clip,
+select a baked photo and choose **Camera → Depth** in the dock.
 
 **Not yet:** baking one chosen photo from here.
 
@@ -1547,7 +1622,13 @@ it — the letters carry the picture they are cut from.
 
 **Put behind the subject** — splits the photo underneath into background and
 subject, with this clip between them. On the cut-out it makes, the button reads
-"put the photo back together".
+"put the photo back together". It needs the photo's depth bake, and says
+which of three things stops it: a photo never baked, "Bake depth for that
+photo first: build a Beat sync reel with Depth parallax ticked, or build One
+photo from it."; a video, a sticker or a drawn card under the text, "Only a
+photo can be split around its subject: put the text over a photo"; a bake
+that came out flat, "That photo is too flat to separate into planes, so
+there is nothing to go behind" (`src/shared/automation/sandwich.ts`).
 
 **Layout** — **Stacked** and **Side by side** split this clip with the one on
 the track below: each takes half the frame and fills it, rather than
@@ -1626,6 +1707,17 @@ Telugu letters keep their own font." The
 controls below edit look 1; looks 2 and 3 follow it, look 3's colours
 fixed. Best clips' **Captions** chip (the URL tile) sets the same for what
 Clip it places.
+
+Under the Looks row, while captions are on, one more line when the look
+chosen draws a font that comes with the asset library and is not here (Pop's
+and Kinetic's Anton, Clean's Montserrat, Bold centre's Bebas Neue, and the
+looks' Paytone One are the pack's): "This look’s font comes with the asset
+library. Until you get it, captions may use another font." It is read from
+the library's catalogue, so it goes as soon as the library is installed;
+a face only the system has never raises it (`LibraryFontLine.tsx`,
+`src/shared/captions/libraryFonts.ts`). On a Clean track with no library it
+stands beside the drawn-captions note's "Burned in, these captions would
+come out in another font.".
 
 **Smart placement** (`SmartPlacementToggle` in `OutputStrip.tsx`) is a
 switch under Place and Margin that keeps the captions off the speaker's

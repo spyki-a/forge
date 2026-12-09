@@ -52,6 +52,39 @@ publishes, and can be refreshed without shipping anything. Same precedent as
 the depth model and Kokoro's voice files. Order of preference: `FORGE_YTDLP`,
 our managed copy, then a copy already on PATH.
 
+(2026-12-09, `8614c95`, `bc39f2f`, `9e3d294`, `40479dc`; item 1 of
+`docs/PRODUCT.md` §7, on the owner's "ill go with your recommendation",
+`docs/BETA.md`'s top block of that date: **the refresh is now made, by the
+link actions themselves.** Until then nothing called `ensureYtDlp` with
+`refresh: true`, so a managed copy never changed after its first fetch.
+`createLinkTool` (`src/main/ingest/fresh.ts`, built once in `ipc.ts` and
+handed to the download job, `ingest:meta`, `ingest:captions` and the
+listen) decides when, only inside an action the person pressed: STALE, a
+managed copy fetched more than `YTDLP_STALE_DAYS` (14) days ago, or whose
+`yt-dlp.json` cannot say when (none, unreadable, no or an unparsable
+`fetchedAt`, a date in the future), is fetched again before the action
+runs, at most once a run whatever the result, one try
+(`STALE_REFRESH_RETRY`), and a failure leaves the copy there was; FAILED,
+a run that exited non-zero in yt-dlp itself (`YtDlpExitError`,
+`src/main/ingest/exitError.ts`, thrown in `download.ts` and `meta.ts` with
+the same message as before) and not read as the network away
+(`looksOffline`, on the reported line only, `src/shared/ingest/fresh.ts`),
+on a copy not fetched this run, fetches the newest once with the full
+`FETCH_RETRY`, and runs the action once more only when the version
+differs; else the first failure shows, as it always read. One refresh is in
+flight for all actions; a cancel ends only its own wait. `FORGE_YTDLP` is
+never refreshed or retried around; a PATH copy is never refreshed for age.
+In `binary.ts` the new copy is asked `--version` before the rename (on
+Windows under `<name>.<pid>.<8 hex>.download.exe`), the rename is tried up
+to `RENAME_TRIES` (4) times 250 ms apart on `EPERM`, `EBUSY` or `EACCES`, a
+release whose checksum equals the copy there downloads nothing and writes
+the date again, and the transfer line over an existing copy is
+"downloading the newest yt-dlp (~30MB)". Tests: `tests/ytdlpFresh.test.ts`,
+`tests/ytdlpBinary.test.ts`, `tests/ytdlpRefreshRename.test.ts`,
+`tests/ytdlpLinkWiring.test.ts`, `tests/integration/ingestFresh.int.test.ts`,
+all against a stand-in fetch and `tests/fixtures/fake-yt-dlp.mjs`; no real
+release was fetched by it, and the Windows rename ran only on CI's runner.)
+
 **When GitHub has a bad minute, the fetch tries again.** On 2026-10-07 Windows
 CI run 37655072539 went red with no readable reason, and the same code re-run as
 37655616322 was green, in an hour GitHub was answering pushes with "Internal

@@ -1018,7 +1018,9 @@
 > your recommendation", to building the nine small fixes of
 > `docs/PRODUCT.md` §7 before the final installers. They were approved
 > that day and are being built while this is written; nothing of them is
-> in this record. **On your Cloudflare, made by the session on those
+> in this record. *(2026-12-09, later: built, `8614c95..9e3d294`, and
+> pushed at `e56fff9`, CI green on both runners; the block of 2026-12-09
+> below.)* **On your Cloudflare, made by the session on those
 > words**: an R2 bucket, `3dit-downloads`, served at
 > `https://downloads.3dit.meme` (the custom domain connected 2026-12-08,
 > minimum TLS 1.2), public read, no listing (the root and a missing object
@@ -1122,7 +1124,8 @@
 > own `wrangler.toml` and `README.md`; §16.143, the session's
 > recommendation in force unless you say otherwise. **Next**, in order: the
 > nine small fixes of `docs/PRODUCT.md` §7, approved 2026-12-09 and being
-> built; then the final installers put on your storage: a manual CI run
+> built (2026-12-09, later: built and pushed, the block below); then the
+> final installers put on your storage: a manual CI run
 > at the commit after the nine (no tag yet), its two artifacts downloaded
 > from your Terminal and put at `releases/0.1.0-beta.1/` by
 > `scripts/publish-downloads.mjs`, dry run first, then for real (it also
@@ -1144,6 +1147,200 @@
 > once in `docs/PACKAGING.md`, "Off GitHub", "beta.1's installers"; until
 > then this block called it not yet settled.) The R
 > list, its estimates and the deadline, 25 December 2026, are unchanged.
+>
+> **2026-12-09: the nine built, checked and pushed.** Your words, as they
+> stand, in order: (1) "ill go with your recommendation", to the session's
+> question "Shall I build the nine?" (items 1 to 9 of `docs/PRODUCT.md` §7).
+> (2) A quarter of an hour into the build: "can you hold thw work please we
+> will continue in the morning?"; the session stopped the run at once, and
+> nothing of that first start was committed. (3) In the morning: "can you
+> start now good mornirng"; the run started again from `50cf8fb`. (4) While
+> it worked, about the website: "or is  that possible to do here in thias
+> chat it self ? the change of whole website?"; a first draft was made beside
+> the live site and deployed nowhere, and then "wait ill see the similar
+> apps and ill give the layout theres lot of missing thing in the websites
+> so give me sometime ill comeup with a direction": the website waits for
+> your direction. **The build** (one workflow run of Opus agents, the
+> session's design and its agents': three pieces, each built, read by two
+> critics and fixed, then a whole review by two critics and its fixes), 13
+> commits on `main`, `8614c95..9e3d294`; then the session's `25ca045` (the
+> census, below), `a8aefdd` (the publish script's header comment only),
+> `40479dc` and `e56fff9` (CI, below). Each item as the code at `e56fff9`
+> has it:
+> 1. **yt-dlp keeps itself fresh** (`8614c95`, `bc39f2f`, `9e3d294`,
+>    `40479dc`; `src/main/ingest/fresh.ts` `createLinkTool`,
+>    `src/shared/ingest/fresh.ts`, `src/main/ingest/binary.ts`). Only inside
+>    the four link actions (a link's download job, its details, its
+>    captions, its sound for Transcribe with Whisper; `src/main/ipc.ts`
+>    hands each `linkTool`): the app's own copy fetched more than
+>    `YTDLP_STALE_DAYS` (14) days ago, or with a `yt-dlp.json` that cannot
+>    say when, is fetched again first, once a run, one try
+>    (`STALE_REFRESH_RETRY`), and a refresh that fails leaves the copy there
+>    was; a run that fails in yt-dlp itself (`YtDlpExitError`, a non-zero
+>    exit, not one `looksOffline` reads as the network away) on a copy not
+>    fetched this run fetches the newest once (the full `FETCH_RETRY`) and
+>    runs again once only if the version differs. `FORGE_YTDLP`'s copy is
+>    never refreshed; a copy on PATH never for age. A new copy is asked its
+>    version BEFORE it replaces the working one (on Windows under a
+>    `.download.exe` name), the rename is tried up to `RENAME_TRIES` (4)
+>    times 250 ms apart on `EPERM`, `EBUSY` or `EACCES`, and a release whose
+>    checksum equals the copy already there downloads nothing. The row's
+>    words: "getting the newest yt-dlp", "yt-dlp failed, getting the newest
+>    yt-dlp", "trying again with the newest yt-dlp", "downloading the newest
+>    yt-dlp (~30MB)". Nothing at launch, no timer.
+> 2. **The Director writes no call to action of its own** (`de76b36`,
+>    `bc39f2f`): `DEFAULT_CTA` ("Shop now") is gone, `briefFor` keeps an
+>    empty Call to action empty, the prompt sends no call-to-action line,
+>    `validateSpine2` clears the line of every `cta`-role shot, the end card
+>    is the product alone, and the box's placeholder reads "Leave empty for
+>    none". `docs/LLM.md`, "Built — no call to action of its own".
+> 3. **Add music puts the song on the timeline** (`a7f1614`, `11d7b96`,
+>    `9e3d294`; the store's `addMusic`, `src/shared/edit/addMusic.ts`): with
+>    no audio track holding a clip, the song goes where the store's own
+>    `addAssetToTimeline` puts it, as one more undo step; otherwise it is
+>    imported only, and a line under the button says why, only while that
+>    is still true: "The song is in Upload, not on the timeline, as an
+>    audio track already holds a clip. Drag it onto an audio track: the sync
+>    uses the first clip there that has sound." or "The song is in Upload,
+>    not on the timeline: there is no audio track to put it on. Add an audio
+>    track in the timeline, then drag the song onto it."
+> 4. **The Transitions drawer starts with the eight built-ins** (`0076064`;
+>    `src/shared/transitions/builtIn.ts`): under **Built in**, `TRANSITIONS`
+>    itself (the Trimmer's table, imported, never copied), with or without
+>    the library; a drag onto a clip, or a click with a clip selected
+>    (`setTransition` with no length: the transition's own default length,
+>    one undo step); with none selected "Select a clip first, then click a
+>    transition to apply it."; with no library transitions "More transitions
+>    come with the asset library." in place of "Nothing here.".
+> 5. **Strip flashes is hidden for 0.1** (`c8425bb`, `bf34748`):
+>    `HIDDEN_TOOLS` (`['strip-flashes']`) in `shelf/tools.ts`; its panel,
+>    `buildStrips`, `shared/automation/strips.ts` and their tests stay, and
+>    a project holding its clips is untouched.
+> 6. **3D props has no On/Off switch** (`b1f1640`): Frequency and Place
+>    props show at once; the store field `propsEnabled`, saved nowhere, is
+>    gone.
+> 7. **Narration is last** (`3a2bea1`, `bf34748`), still **soon**, its tip
+>    "Coming soon: give a topic; the edit is written and assembled for you"
+>    on the home grid and in the folded strip.
+> 8. **One line when a look's font comes with the library** (`6287217`,
+>    `11d7b96`; `src/shared/captions/libraryFonts.ts`,
+>    `LibraryFontLine.tsx`): "This look’s font comes with the asset library.
+>    Until you get it, captions may use another font." under OUTPUT's Looks
+>    (captions on) and on Best clips' Captions list, from the catalogue the
+>    page already has, gone once the library is installed.
+> 9. **Five lines made true** (`a5282d3`, `11d7b96`, `9e3d294`): the setup
+>    card's "Graphics and effects are built in: nothing to download."; the
+>    Depth / Parallax tile's and Beat sync's depth lines now "about 11 to 14
+>    seconds" a photo (`docs/PARALLAX.md` §5, measured on the development
+>    Mac; `docs/PRODUCT.md` §7 said "about ten") and the first bake's
+>    download of the depth model and, unless you have it already, the
+>    subject finder; "Put behind the subject"'s three refusals
+>    (`BAKE_DEPTH_FIRST`, `PHOTO_ONLY`, `TOO_FLAT`,
+>    `src/shared/automation/sandwich.ts`); Grid split's line, "One photo cut
+>    into pieces that arrive one after another, as often as Cadence says,
+>    until the picture is whole. With a song whose beats can be read, they
+>    land on the beat." `docs/TESTERS.md` lost **Strip flashes** and
+>    "titles, " from "What works with nothing installed" and took the setup
+>    line's new words (`tests/testersGuide.test.ts` holds each).
+>
+> **What the critics and the whole review changed** (each fix
+> mutation-checked by its fixer): a new yt-dlp copy asked its version
+> before the rename (it was after, so a release that would not start could
+> replace a working copy); `looksOffline` read on the reported line only;
+> `tests/ytdlpLinkWiring.test.ts` holding `ipc.ts`'s wiring; the no-end-card
+> note true with no call to action; the `keep` flag; the stale refresh one
+> try; a copy another action already refreshed run at once; the folded
+> strip's Narration tip; the guide test reading `HIDDEN_TOOLS`; Add music's
+> line only while true, and a failed import clearing it; the three refusals
+> and Grid split's line; "may" in the font line; the rename tried again
+> (a regression of the first-run path the version-first order made);
+> "titles" out of `docs/TESTERS.md`'s list; Add music's lines naming Upload
+> and the way out. **Declined**, each left to you or to after the beta: a
+> prompt line "call to action: none"; healing a stale copy again within one
+> long run; the Transitions tile's hint; the library's mask tiles applying
+> on a click; merging the two "another font" sentences; "held" meaning a
+> song with sound; the refusals' full stops; a census test requiring a row
+> for every on-screen constant.
+>
+> **The session's check**, on the development Mac. At `9e3d294`, tree
+> clean: `npm run typecheck` exit 0; `npx vitest run` to a file, `$?` read,
+> exit 0, Test Files 507 passed | 6 skipped (513), Tests 8179 passed | 68
+> skipped (8247) (+12 files and +172 tests on `aeaff11`'s); `npm run build`
+> exit 0. On the harness page in the Browser pane (never the app): the
+> first `__forgeCensus()` read ONE row missing, the folded strip's Narration
+> tooltip, with the tooltip on screen: the app was right and the count was
+> not (the home tile carries the same sentence in the empty project), fixed
+> in `25ca045` and proved on the page both ways; at `25ca045`
+> `__forgeCensus()` 1339 checked, 12 skipped, missing [] at 1100×680 (1345
+> at `aeaff11`); `__forgeOverlapCheck()` on a fresh page, the size held for
+> the run, "127 states read at 1100×680, 0 skipped: 0 overlaps, 0 covered,
+> 0 cut off, 0 sideways", the same at 1440×900 and 1920×1080 (126 at
+> `aeaff11`: `tool-strip-flashes` gone, `beat-sync-music-held` and
+> `beat-sync-music-no-track` new); BestClips ok, TileFile ok with 77
+> checked, Look ok ("15 of 15 cases pass"), CaptionLooks and Foldout ok.
+> Looked at by eye at 1100×680: the home grid (18 tiles, Narration last
+> with "soon", no Strip flashes), the Transitions drawer (BUILT IN and the
+> eight tiles in two columns, the library line and a "Looked in" line under
+> the packs), 3D props, Beat sync with the song held and with no audio
+> track, Grid split, the Director's Call to action placeholder and OUTPUT
+> with the looks open, each line read from the page. At `3d9f494` (with
+> `25ca045`, `a8aefdd` and three docs commits): typecheck exit 0, the suite
+> exit 0, 507 | 6 (513) files and 8182 | 68 (8250) tests, the build exit 0.
+> **Pushed and CI**, three pushes, read through `api.github.com` (jobs and
+> annotations; not the logs): `3d9f494`, run 48330871599, `windows-latest`
+> FAILED (job 148398689438) in two cases of `tests/ytdlpBinary.test.ts`,
+> "would not start" expected and "could not be fetched: spawn UNKNOWN"
+> got, because on Windows Node throws from the spawn itself for a file that
+> is not an executable; `macos-15` never ran (job 148398689991, not
+> acquired by a runner). `40479dc` (`ytDlpVersion` answers null when the
+> spawn throws), run 48334506938: `macos-15` success (job 148411686829),
+> `windows-latest` FAILED (job 148411685937) on one line,
+> `tests/ytdlpRefreshRename.test.ts:58` "Hook timed out in 10000ms" under
+> the full suite's load. `e56fff9` (`vitest.config.ts`'s `hookTimeout` 120
+> s, as `testTimeout`; no app or test code), run 48338954436: success on
+> `windows-latest` (job 148427724280) and `macos-15` (job 148427724828);
+> the installer and draft release jobs skipped. So `main` = `origin` =
+> `e56fff9`. The session's suite at `40479dc`: 8183 passed | 68 skipped
+> (8251), exit 0; typecheck exit 0 there and at `e56fff9`.
+>
+> **Not run, by anyone**: nothing of the nine in an installed app (no
+> installer has been built since them; the manual run of 2026-12-08 is
+> superseded); you have tried none of it. The yt-dlp refresh never fetched
+> a real release (its tests use a stand-in fetch and
+> `tests/fixtures/fake-yt-dlp.mjs`); the `.download.exe` start and the
+> rename ran only on CI's Windows runner with the node stand-in, never on
+> the Surface, never with Defender. No ad was made by a real model with the
+> box empty; the guard clears only the `cta`-role shot, so a model can
+> still write a call to action on another shot. The 11 to 14 seconds are a
+> Mac measurement; Windows is not measured. Whether a system-installed face
+> is drawn by the preview and by libass was not measured (the line says
+> "may"). An old project with Strip flashes clips was not opened in an
+> installed app. Every page figure above is the harness page's.
+>
+> **What needs you**, none of it blocking: your choices from the agents'
+> reports, one line each: the Transitions tile's hint ("Wipes and blends to
+> drag onto a clip"; "Wipes and blends: drag onto a clip, or click with a
+> clip selected" is one option); the library's mask tiles applying on a
+> click too; Add music's "held" meaning a song the sync would read; the two
+> "another font" sentences on a Clean track merged; "Put behind the
+> subject"'s refusals ending alike (one has a full stop, two do not);
+> "waiting for yt-dlp to finish downloading" while nothing downloads; a
+> copy "fetched this run" healing again within a long run; a prompt line
+> "call to action: none" for an empty box; one sentence on the two-week
+> refresh in `docs/TESTERS.md` (its words today are still true).
+> `https://3dit.meme/download` at exactly that address (404 on 2026-12-09);
+> your one run of `docs/CHECKLIST.md` on both machines; your word for the
+> tag. **After the beta** (the agents'): "Looked in {root}" shows the asset
+> folder's path on a fresh install's Transitions drawer; the census checks
+> only row to source; Strip flashes back as "Flash accents" inside Beat
+> sync; Narration; the depth bake measured on Windows. **Next**, in the
+> session's order (`docs/PACKAGING.md`, "Off GitHub"): these docs, one more
+> full suite, the push; a manual CI run at the pushed commit for the two
+> installers, put on your storage with `scripts/publish-downloads.mjs`
+> (dry run first) and read back; your download page; your one check-list
+> run from a website download; after a clean pass, your word for the tag
+> `v0.1.0-beta.1`. The R list, its estimates and the deadline, 25 December
+> 2026, are unchanged.
 
 ## 0. What "beta" means
 
@@ -1366,6 +1563,17 @@ the file sampled two frames either side of every cut (the cuts at frames
 162 and 180, piece 1's fixer's reading). Unit and store tests:
 `tests/directorBeats.test.ts`, `tests/renderer/noBeatsTools.test.ts`,
 `tests/renderer/directStore.test.ts`, `tests/renderer/directorNotes.test.tsx`.
+
+**Changed 2026-12-09** (`c8425bb`, `11d7b96`; the session's design and its
+agents'), your "ill go with your recommendation" (the top block of
+2026-12-09): **Strip flashes' tile is hidden for 0.1** (`HIDDEN_TOOLS` in
+`src/renderer/src/components/shelf/tools.ts`), so no person reaches its
+build; its code, its `tileBeatsLine` toast and `noBeatsTools`' tests stay,
+untouched. **Grid split's panel line** no longer says the pieces arrive
+"one per beat": "One photo cut into pieces that arrive one after another,
+as often as Cadence says, until the picture is whole. With a song whose
+beats can be read, they land on the beat." (`GridSplit.tsx`; with no song,
+or beats unread, the even cadence above). Its toasts are unchanged.
 
 ### R2 — The first-hour bugs · a day and a half — DONE 2026-12-01 on the build side
 
@@ -1645,6 +1853,20 @@ the 45-minute blind rating**, `npm run eval:rate` then `npm run
 eval:report`, which is yours; the ratings would be of September's copy,
 from before these rules.
 
+**Changed 2026-12-09** (`de76b36`, `bc39f2f`; the session's design and its
+agents'), your "ill go with your recommendation" (the top block of
+2026-12-09; `docs/PRODUCT.md` §7 item 2): **an empty Call to action is no
+call to action.** "The brief's own" above was "Shop now" whenever the box
+was empty (`DEFAULT_CTA`, now removed); `briefFor` (`run.ts`) keeps it
+empty, so the replacement of a too-long call to action happens only with a
+typed one (`compose.ts` needs a non-empty `cta`). A fourth rule in
+`validateSpine2`, after the name rule and before "No line twice": with the
+brief's `cta` empty or blank, every shot of role `cta` loses its headline
+and punch word, silently, for the model's plan and the standard cut alike
+(`settle2` passes the brief to both). A typed call to action is untouched.
+`docs/LLM.md`, "Built — no call to action of its own", has the rest;
+`tests/directorNoCta.test.ts`.
+
 **R1, R2 and R3 together: what the session read, CI, and what is left**
 (2026-12-02/03). The session checked and pushed day one on 2026-12-02. At
 `baa41a0`: `npm run typecheck` exit 0; the full suite exit 0, Test Files
@@ -1844,7 +2066,8 @@ installed one.
   subject finder… N%` with an X (`Stop getting the subject finder`), or
   `On this computer.`, or, when the status ask failed, `Could not check for
   it just now. Close this list and open it again to try again.` Under the
-  rows `Graphics, titles and effects are built in: nothing to download.`;
+  rows `Graphics, titles and effects are built in: nothing to download.`
+  *(2026-12-09: now without "titles", the note below)*;
   at the foot `Downloads keep going after you close this.` and **Later**.
   Nothing downloads without a press: opening it asks only statuses (the
   packs' local listing, the speech models, the subject finder, the model
@@ -1908,6 +2131,16 @@ installed one.
   `tests/renderer/overlapCheckWiring.test.ts`, `tests/fullScreen.test.ts`,
   `tests/uiCensus.test.ts` (the census rows). The fixer's 21 mutations,
   each caught.
+
+**Changed 2026-12-09** (`a5282d3`; the session's design and its agents'),
+your "ill go with your recommendation" (the top block of 2026-12-09;
+`docs/PRODUCT.md` §7 item 9): the line under the rows, `SETUP_BUILT_IN`
+(`src/shared/setup.ts`), is `Graphics and effects are built in: nothing
+to download.`: the 50 title templates come with the asset library, whose
+row above lists them. `docs/TESTERS.md`'s bold quote of it changed with it
+(`tests/testersGuide.test.ts`). The rows, their order and `SETUP_VERSION`
+are unchanged, so the card does not open again for a window that has seen
+it.
 
 ### R5 — Portrait phone media · a day and a half
 
@@ -2140,6 +2373,26 @@ packs no longer come from GitHub.
   faces the project may not hand on) beside `assets-v2`; the app at
   `d41a826` or later names neither, and a build before it still fetches
   from there. Whether `assets-v1` comes down is yours.
+
+**Changed 2026-12-09** (`6287217`, `11d7b96`; the session's design and its
+agents'), your "ill go with your recommendation" (the top block of
+2026-12-09; `docs/PRODUCT.md` §7 item 8): **a caption look whose font comes
+with the library now says so.** `LOOK_FONT_NEEDS_LIBRARY`
+(`src/shared/captions/libraryFonts.ts`), "This look’s font comes with the
+asset library. Until you get it, captions may use another font.", drawn by
+`LibraryFontLine.tsx` in the two places a look is chosen: under OUTPUT's
+Looks row while captions are on (`lookFamilies` of the style and its
+looks), and on Best clips' Captions list (`choiceFamilies`, as Clip it's
+step 4 would write the choice). `needsLibraryFont` is true only for a
+family the library pack carries (`PACK_FONTS` through the catalogue's own
+`fontFamilyFromFilename`) that the catalogue's font families lack, so no
+system face and no face outside the pack claims the library; nothing
+while the catalogue is unread. The catalogue is the page's own
+`useCatalog` state, which a pack install rescans, so the line goes once
+the library is in; no channel. "May", not "will" (`11d7b96`): the page
+cannot tell a face installed in the system, and whether such a face is
+drawn by the preview and by libass was not measured. Not read on an
+installed build. `tests/renderer/libraryFontLine.test.tsx`.
 
 ### R7 — Name, app id, icon, version · half a day — DONE 2026-12-08 on the build side
 
@@ -2537,6 +2790,22 @@ Studio."; a real Ollama run is after the beta).
   fixer's 11, each caught.
 - **Not done**: the Ollama run of this entry's heading; no Ollama run is
   recorded in `docs/EVAL.md`.
+
+**Changed 2026-12-09** (`c8425bb`, `bf34748`, `a5282d3`, `9e3d294`; the
+build's agents, inside the build because `tests/testersGuide.test.ts`
+holds every bold span to `src`), your "ill go with your recommendation"
+(the top block of 2026-12-09): three changes to `docs/TESTERS.md`, and
+nothing else in it. "What works with nothing installed" lost the bold
+**Strip flashes** (hidden for 0.1) and "titles, " (the 50 title templates
+come with the asset library): it reads "Importing, editing, preview, text,
+**Grid split**, colour and export all work with no downloads."; the setup
+card's bold quote became **Graphics and effects are built in: nothing to
+download.** The test gained two cases: "names no tool that is hidden: …",
+which reads `HIDDEN_TOOLS` and each hidden label from `shelf/tools.ts`'s
+source (`bf34748`), and "claims no titles among what works with nothing
+installed: …" (`9e3d294`); each mutation-checked. Not taken: one sentence on
+yt-dlp's two-week refresh (yours; the guide's words today are still
+true).
 
 ### R11 — A log file · a day — DONE 2026-12-03 on the build side
 
@@ -3352,7 +3621,8 @@ it, or from the two addresses the session gives you, in a browser, as a
 tester would. `docs/CHECKLIST.md` was brought to that on 2026-12-09
 (`50cf8fb`): its download, report, update and library steps. The order
 now: the nine small fixes of `docs/PRODUCT.md` §7 (approved 2026-12-09,
-being built); the final installers on your storage (a manual run at the
+being built; 2026-12-09, later: built, `8614c95..9e3d294`, pushed at
+`e56fff9`, the top block of 2026-12-09); the final installers on your storage (a manual run at the
 commit after the nine, no tag; the session puts its two artifacts at
 `releases/0.1.0-beta.1/` with `scripts/publish-downloads.mjs`, dry run
 first; the session's decision of 2026-12-09, the top block, written out in

@@ -262,6 +262,36 @@ Facts that live nowhere else now that the repo exists.
   `windows-latest` (job 148025994023) and `macos-15` (job 148025994437);
   the installer and draft release jobs skipped, as on every push. No
   installer has been built from `50cf8fb` or later.
+- **CI readings of 2026-12-09, the nine** (`8614c95..9e3d294` and the
+  session's commits after them, `docs/BETA.md`'s top block of that date;
+  read by the session from `api.github.com`, jobs and annotations, not the
+  logs), three pushes:
+  - `3d9f494` (`3d9f4946d0309f22627193be6c8fe8de1ab5bccc`), run
+    48330871599: `windows-latest` (job 148398689438) FAILED in two cases
+    of `tests/ytdlpBinary.test.ts` (lines 535 and 581): expected "yt-dlp
+    downloaded but would not start", got "Downloads need yt-dlp, and it
+    could not be fetched: spawn UNKNOWN". On Windows Node throws from the
+    spawn itself for a file that is not an executable, instead of handing
+    the error to `execFile`'s callback, so the throw escaped `ytDlpVersion`
+    (`src/main/ingest/binary.ts`); the working copy was kept either way,
+    only the sentence was wrong. `macos-15` (job 148398689991) never ran:
+    cancelled by GitHub, "The job was not acquired by Runner of type
+    hosted even after multiple attempts".
+  - `40479dc` (`ytDlpVersion` answers null when the spawn throws; a test
+    for every system with a path the spawn refuses, a NUL in it,
+    mutation-checked), run 48334506938: `macos-15` (job 148411686829)
+    success; `windows-latest` (job 148411685937) FAILED on one line,
+    `tests/ytdlpRefreshRename.test.ts:58` "Hook timed out in 10000ms": the
+    `beforeAll` that only reads `node.exe` as the stand-in binary took
+    longer than vitest's default 10 s for a hook under the full suite's
+    load (the run before had passed that file on the same test code). The
+    two `ytdlpBinary` cases passed.
+  - `e56fff9` (`e56fff9e17de4857ee95ef38ca396b139769783c`;
+    `vitest.config.ts`'s `hookTimeout` 120 s, as `testTimeout`; no app or
+    test code), run 48338954436: success on `windows-latest` (job
+    148427724280) and `macos-15` (job 148427724828); the installer and
+    draft release jobs skipped. So `main` = `origin` = `e56fff9`, green on
+    both runners. No installer has been built since the nine.
 - **Where releases live** (since 2026-12-08, the owner's words, `docs/BETA.md`'s
   top block of 2026-12-08/09): not on GitHub. Testers download from the
   owner's page `https://3dit.meme/download` (the owner's to make; 404 on

@@ -312,6 +312,75 @@ three months.
 
 ---
 
+## Built — no call to action of its own, 9 December 2026
+
+An empty **Call to action** in the Director's brief now means none (the
+owner's "ill go with your recommendation", 2026-12-09, item 2 of
+`docs/PRODUCT.md` §7; `de76b36`, then the critics' `bc39f2f`; the session's
+design and its agents'; `docs/BETA.md`'s top block of that date and R3's
+"Changed 2026-12-09"). Until then an empty box was filled with "Shop now",
+and a wedding ad ended on it.
+
+- **Removed**: `DEFAULT_CTA` (`'Shop now'`, `run.ts`), used only through
+  `briefFor`. The spine@1 files, which the app does not call, were left
+  alone.
+- **The brief keeps it empty**: `briefFor` (`src/shared/director/run.ts`)
+  trims the box and fills every other blank as before, but `cta` stays `''`.
+  A typed one is used exactly as typed.
+- **The prompt**: `spine2Prompt` (`prompt2.ts`) already wrote `call to
+  action: …` only when the brief has one, so an empty box sends no such
+  line and the model is not asked for one. Nothing says "none".
+- **The guard** (`validateSpine2`, `validate2.ts`, its `brief` option now
+  `{ product: string; cta?: string }`): when the brief's `cta` is a string
+  that is empty or blank, every shot whose `role` is `cta` loses its
+  `headline` and `punch_word`, with no note (the empty box asked for exactly
+  this). Only that role: the shot itself and its time stay. It runs after
+  the name rule and before "No line twice", for the model's plan and for
+  the standard cut, since `settle2` passes the brief to both. A caller
+  with no `cta` (the render checks, older tests) and a typed one are not
+  touched. `compose.ts`'s R3 replacement of a call to action too long for
+  its card needs a non-empty `cta`, so with the box empty it never fires.
+- **The keep flag** (`bc39f2f`): with the box empty, `composeAd` gives the
+  `cta`-role shot `keep: true` (`ShotIntent.keep`, `rhythm.ts`), and
+  `dropCandidate` counts it as a shot with a headline when the music cannot
+  hold every shot, so the ad still ends on the picture it was planned to
+  end on, and its timing equals the same brief's with a call to action
+  typed.
+- **The end card** is the product alone (`apply2.ts` `endCardText`: the
+  product, then the call to action on a second line only when there is
+  one). The Director cannot direct without a product, so no card is ever
+  empty.
+- **The note when the song is too short for an end card**: `rhythm.ts`'s
+  `NO_END_CARD_NOTE`, "the song is too short for an end card — the last shot
+  carries the call to action", is shown by `composeAd` as
+  `NO_END_CARD_NO_CTA_NOTE`, "the song is too short for an end card — the
+  ad ends on its last shot", when the box is empty; a typed call to action,
+  or a caller with none, keeps the old words.
+- **On screen**: the box's placeholder reads "Leave empty for none"
+  (`Director.tsx`); it read "Shop now", the only place the app itself
+  showed those words. The guard adds no sentence.
+- **Tests**: `tests/directorNoCta.test.ts`: the brief ("the brief keeps it
+  empty; a typed one is kept exactly"); the prompt ("the prompt asks for
+  none when the brief has none, …"); the guard, with `'  '`, a typed one and
+  a caller with no `cta` ("the app’s own check drops a call-to-action line
+  the model wrote anyway, and keeps the rest"); every one of the five
+  recipes at 4, 6, 16 and 30 s with the model's plan and the standard cut
+  (no call-to-action words on any card, no `cta` shot with a line, an end
+  card that is the product alone, no note mentioning a call to action, the
+  timing equal to the typed brief's); the short-song note; and "a typed
+  call to action is laid out as before: …", which fails if `keep` is given
+  whatever the brief says. Mutation-checked by the builder and the fixer.
+  Every existing Director test with "Shop now" typed passes unchanged.
+- **The limit**: the guard reads the `cta` role only. A call to action the
+  model writes on a shot of another role ("Order today" on an offer shot)
+  can still reach the timeline with the box empty; the app cannot tell such
+  a line from any other. **Declined**: a prompt line "call to action: none"
+  for an empty box, which would add an instruction to every such prompt;
+  it is the owner's choice. No ad has been made by a real model with the
+  box empty: the tests use recorded and built plans.
+
+---
+
 ## Built — the hosted key and its address, 3 December 2026
 
 What changed in how the OpenAI-shaped server's key is kept and sent
@@ -576,6 +645,10 @@ and never throws, so a song with no readable beats is cut at the recipe's own
 tempo with a note; `validate2.ts` and `compose.ts` carry the copy rules (the
 name as typed, no line twice, the brief's call to action on a card too short
 for the model's).
+
+Changed 2026-12-09: an empty Call to action is no call to action;
+`DEFAULT_CTA` is gone and `validate2.ts` clears the `cta` role's line when
+the brief has none ("Built — no call to action of its own", above).
 
 **The recipe is the user's too**: the panel's Recipe picker pins one (Auto
 lets the model choose among them all; without a model the tone decides —
