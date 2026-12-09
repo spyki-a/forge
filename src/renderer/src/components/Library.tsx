@@ -7,6 +7,15 @@ import { assetPath } from '@shared/assetPath'
 import { LIBRARY_GRAPHICS, TILE_FRAME, libraryDragPayload, librarySampleFace, searchLibraryGraphics, tileFit, type LibraryGraphic } from '@shared/graphics/library'
 import { paintDrawList2d } from '@shared/graphics/paint'
 import { graphicStyleOf, type GraphicStyle } from '@shared/graphics/style'
+import {
+  BUILT_IN_HEADING,
+  BUILT_IN_TILE_TITLE,
+  MORE_WITH_LIBRARY,
+  applyBuiltInTransition,
+  builtInDragPayload,
+  searchBuiltInTransitions
+} from '@shared/transitions/builtIn'
+import type { TransitionDef } from '@shared/transitions/registry'
 import { useCatalog } from '../catalog'
 import { useEditor } from '../store'
 import { assetUrl } from '../media'
@@ -67,6 +76,8 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const audition = useEditor((s) => s.audition)
   const setAudition = useEditor((s) => s.setAudition)
   const placeLibraryGraphic = useEditor((s) => s.placeLibraryGraphic)
+  const setTransition = useEditor((s) => s.setTransition)
+  const notify = useEditor((s) => s.notify)
   const graphicsLook = useEditor((s) => s.project.graphics)
   const [kind, setKind] = useState<LibraryDrawer>(initialKind)
   const graphicsDrawer = kind === 'graphic'
@@ -120,11 +131,16 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
     setShowPacks(true)
   }
 
+  // The library's own transitions, before the built-ins are counted in: none means the drawer says more come with it.
+  const libraryTransitions = useMemo(() => (catalog?.entries ?? []).filter((entry) => entry.kind === 'transition').length, [catalog])
+
   const counts = useMemo(() => {
     const totals: Partial<Record<LibraryDrawer, number>> = { graphic: LIBRARY_GRAPHICS.length }
     for (const entry of catalog?.entries ?? []) {
       totals[entry.kind] = (totals[entry.kind] ?? 0) + 1
     }
+    // The built-in transitions are tiles of this drawer too, library or none (shared/transitions/builtIn.ts).
+    totals.transition = (totals.transition ?? 0) + searchBuiltInTransitions('').length
     return totals
   }, [catalog])
 
@@ -132,6 +148,8 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
     () => (kind === 'graphic' ? [] : searchEntries(catalog, query, kind)),
     [catalog, query, kind]
   )
+  // The built-in transitions, searched by name: they need no catalogue (transitions/builtIn.ts).
+  const builtInMatches = useMemo(() => (kind === 'transition' ? searchBuiltInTransitions(query) : []), [kind, query])
   // The Graphics drawer's tiles, searched by name: they need no catalogue (graphics/library.ts).
   const graphicMatches = useMemo(() => (kind === 'graphic' ? searchLibraryGraphics(query) : []), [kind, query])
   // The project's look, overrides included, as OUTPUT's sample draws it: a tile redraws when it changes.
@@ -200,7 +218,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
           className="min-w-0 flex-1 bg-transparent text-[11.5px] text-ink-200 outline-none placeholder:text-ink-600"
         />
         <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-600">
-          {graphicsDrawer ? graphicMatches.length : matches.length}
+          {graphicsDrawer ? graphicMatches.length : matches.length + builtInMatches.length}
         </span>
         <button
           onClick={() => setShowPacks((open) => !open)}
@@ -267,6 +285,33 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
       )}
 
       <div ref={scrollerRef} className="flex-1 overflow-y-auto p-2">
+        {/*
+          The built-in transitions first, library or none: they need nothing
+          installed. A click applies one to the selected clip, a drag onto a
+          clip applies it there, as the library's own transitions do.
+        */}
+        {builtInMatches.length > 0 && (
+          <div data-builtin-transitions className="mb-2">
+            <div className="mb-1 px-0.5 text-[10px] uppercase tracking-wide text-ink-600">{BUILT_IN_HEADING}</div>
+            <div className="grid grid-cols-2 gap-1">
+              {builtInMatches.map((transition) => (
+                <BuiltInTransitionTile
+                  key={transition.id}
+                  transition={transition}
+                  onApply={(chosen) => {
+                    const state = useEditor.getState()
+                    applyBuiltInTransition(chosen, {
+                      project: state.project,
+                      selectedClipId: state.selectedClipId,
+                      setTransition,
+                      notify
+                    })
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         {/* The Graphics drawer needs no catalogue: its tiles show while one loads, when it failed, and when there is none. */}
         {error && !graphicsDrawer && (
           <div className="px-2 py-4 text-center text-[11px] text-red-800">{error}</div>
@@ -316,9 +361,14 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
           </div>
         )}
 
-        {catalog && !graphicsDrawer && matches.length === 0 && (
+        {catalog && !graphicsDrawer && matches.length === 0 && (kind !== 'transition' || libraryTransitions === 0 || builtInMatches.length === 0) && (
           <div className="px-2 py-6 text-center text-[11px] leading-relaxed text-ink-600">
-            Nothing here.
+            {/*
+              On Transitions with the library holding none, the built-ins are
+              above, so "Nothing here." would not be true: more come with the
+              library, and the way to it follows.
+            */}
+            {kind === 'transition' && libraryTransitions === 0 ? MORE_WITH_LIBRARY : 'Nothing here.'}
             <br />
             {/*
               An empty DRAWER is not an empty library, and it needs its own way
@@ -540,6 +590,34 @@ function Tile({
         </span>
       )}
     </div>
+  )
+}
+
+/**
+ * A built-in transition's tile: its name, a button. A click hands it to
+ * `onApply` (the Library applies it to the selected clip); a drag carries it
+ * as a library transition is carried, onto a clip. No hook of its own, so a
+ * test can call it as a function and press it.
+ */
+export function BuiltInTransitionTile({
+  transition,
+  onApply
+}: {
+  transition: TransitionDef
+  onApply: (transition: TransitionDef) => void
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      draggable
+      data-builtin-transition={transition.id}
+      onDragStart={(e: React.DragEvent) => setDragPayload(e, builtInDragPayload(transition))}
+      onClick={() => onApply(transition)}
+      title={`${transition.label} ${BUILT_IN_TILE_TITLE}`}
+      className="cursor-grab rounded bg-ink-800 px-2 py-1.5 text-left text-[11px] leading-tight text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-200 active:cursor-grabbing"
+    >
+      {transition.label}
+    </button>
   )
 }
 

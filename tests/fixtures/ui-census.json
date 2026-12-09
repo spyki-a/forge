@@ -8960,6 +8960,118 @@
     "note": "Step 9: one transition in the library; only the Transitions drawer shows its tile, so this is how the census knows the tile opens the Library there and not on Stickers."
   },
   {
+    "label": "Built in",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/builtIn.ts",
+    "line": 20,
+    "newHome": "Shelf tile Transitions — the head of the Library’s Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts). The heading over the tiles."
+  },
+  {
+    "label": "Dissolve",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 297,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Quick dissolve",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 305,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Slide from right",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 313,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Slide from left",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 321,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Slide from below",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 329,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Slide from above",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 337,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Slide and fade",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 345,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "Zoom in",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/registry.ts",
+    "line": 353,
+    "newHome": "Shelf tile Transitions — a built-in tile at the head of the Transitions drawer",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
+  },
+  {
+    "label": "— click to apply it to the selected clip, or drag onto a clip",
+    "match": "title",
+    "home": "transitions",
+    "needs": "none",
+    "part": true,
+    "count": 8,
+    "file": "src/shared/transitions/builtIn.ts",
+    "line": 23,
+    "newHome": "Shelf tile Transitions — each built-in tile’s tooltip, after its name",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts). One per built-in, after its name."
+  },
+  {
+    "label": "More transitions come with the asset library.",
+    "match": "text",
+    "home": "transitions",
+    "needs": "none",
+    "file": "src/shared/transitions/builtIn.ts",
+    "line": 32,
+    "newHome": "Shelf tile Transitions — the Transitions drawer with no library transition",
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts). In place of “Nothing here.”, which the built-in tiles above it would make untrue."
+  },
+  {
     "label": "Upload a file",
     "match": "text",
     "home": "beatsync",

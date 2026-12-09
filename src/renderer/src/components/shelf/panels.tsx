@@ -45,7 +45,9 @@ export function LibraryPanel(): ReactNode {
  * The Transitions tile: the Library, opened on its Transitions drawer. The
  * chip stays in the Library too; a transition is applied by dragging it onto
  * a clip, and its length and family are in the Trimmer once that clip is
- * selected (Transition in).
+ * selected (Transition in). The drawer begins with the built-in transitions
+ * (since 2026-12-09, shared/transitions/builtIn.ts), which a click also
+ * applies to the selected clip, library or none.
  */
 export function TransitionsPanel(): ReactNode {
   return <Library initialKind="transition" />
