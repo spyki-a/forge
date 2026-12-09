@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
  * The Shelf, rendered (docs/WINDOW.md §3.2, §6 Steps 9 and 11). The source
  * half is tests/shelf.test.ts.
  *
- * Home: the nineteen tiles, in the registry's order, each with its label and
+ * Home: the eighteen shown tiles, in the registry's order, each with its label and
  * its tooltip, plain buttons that say nothing about being pressed; "soon"
  * under Narration; a busy badge on exactly the tiles whose tool has a run
  * under way. Pressing a tile opens its own tool. An open tool (step 11): the

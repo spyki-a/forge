@@ -5264,14 +5264,14 @@
     "note": "The link's button with no words shown: \"Download\", the sketch's word (the clip maker's layout, piece 4, 2026-11-27), where it read \"Get\". Step 9: shown as soon as the URL tile opens, so its state is \"none\" — `ingest-range` only opened the YouTube form, which opening the url home now does, and with the form in the empty project’s count too a row that kept it would never add one."
   },
   {
-    "label": "Give a topic; the edit is written and assembled for you",
+    "label": "Coming soon: give a topic; the edit is written and assembled for you",
     "match": "title",
     "home": "shelf",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 135,
+    "line": 292,
     "newHome": "Shelf tile Narration (coming-soon)",
-    "note": "Step 9: the mode’s tooltip is the Narration tile’s, on the Shelf’s home grid."
+    "note": "Step 9: the mode’s tooltip is the Narration tile’s, on the Shelf’s home grid. Since 2026-12-09 (the owner): the tile is last on the grid and its tooltip starts \"Coming soon: \"."
   },
   {
     "label": "Instrumental",

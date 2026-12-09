@@ -49,12 +49,15 @@ import {
  * The Shelf's tools: one tile each on the home grid, and the panel the tile
  * opens (docs/WINDOW.md §2, §3.2–3.14, §6 Step 9).
  *
- * In the sketch's order, row by row — the user's "order yes" (sheet 20):
- *   Upload · URL · Narration · Library
- *   Transcript · Director · Depth / Parallax · Beat sync / Cut to words
- *   Transitions · One photo · Grid split · Strip flashes
- *   Film strip · 3D props · Text · Colour cards
- *   Grade · Newspaper clipping · Card ring
+ * In the sketch's order (the user's "order yes", sheet 20), but for two
+ * departures on the owner's word of 2026-12-09: Narration, not built yet,
+ * moved from third to last, and Strip flashes is hidden for 0.1 (HIDDEN_TOOLS,
+ * below). So the shown order is:
+ *   Upload · URL · Library · Transcript · Director · Depth / Parallax ·
+ *   Beat sync / Cut to words · Transitions · One photo · Grid split ·
+ *   Film strip · 3D props · Text · Colour cards · Grade ·
+ *   Newspaper clipping · Card ring · Narration
+ * and the registry keeps Strip flashes in its old place, after Grid split.
  * The grid reflows to three a row in the 240 px column, but the reading order
  * stays this one (tests/shelfRegistry.test.ts pins it). The labels are the
  * sketch's words.
@@ -112,7 +115,7 @@ const downloading = (s: Editor): boolean =>
  * or opens a tool from this list: they read SHELF_TOOLS, below.
  */
 export const SHELF_REGISTRY: readonly ShelfTool[] = [
-  /* row 1 — where material comes from, and the library */
+  /* the sketch's row 1 — where material comes from, and the library */
   {
     id: 'upload',
     label: 'Upload',
@@ -133,15 +136,6 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     busy: downloading
   },
   {
-    id: 'narration',
-    label: 'Narration',
-    icon: Clapperboard,
-    hint: 'Give a topic; the edit is written and assembled for you',
-    panel: NarrationPanel,
-    takesMedia: false,
-    soon: NARRATION_SOON
-  },
-  {
     id: 'library',
     label: 'Library',
     icon: LibraryIcon,
@@ -150,7 +144,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     takesMedia: false
   },
 
-  /* row 2 */
+  /* the sketch's row 2 */
   {
     id: 'transcript',
     label: 'Transcript',
@@ -192,7 +186,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     busy: (s) => s.reelBuilding
   },
 
-  /* row 3 */
+  /* the sketch's row 3 */
   {
     id: 'transitions',
     label: 'Transitions',
@@ -230,7 +224,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     busy: (s) => s.stripsBuilding
   },
 
-  /* row 4 */
+  /* the sketch's row 4 */
   {
     id: 'film-strip',
     label: 'Film strip',
@@ -264,7 +258,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     takesMedia: false
   },
 
-  /* row 5 */
+  /* the sketch's row 5 */
   {
     id: 'grade',
     label: 'Grade',
@@ -288,6 +282,17 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     hint: 'Your photographs on a rotating ring, in 3D',
     panel: CardRingPanel,
     takesMedia: true
+  },
+
+  /* last: not built yet, so it is not where a first click lands (the owner, 2026-12-09) */
+  {
+    id: 'narration',
+    label: 'Narration',
+    icon: Clapperboard,
+    hint: 'Coming soon: give a topic; the edit is written and assembled for you',
+    panel: NarrationPanel,
+    takesMedia: false,
+    soon: NARRATION_SOON
   }
 ]
 

@@ -8,12 +8,15 @@ import { describe, expect, it } from 'vitest'
  * in the sketch's order, each with the panel its tile opens.
  *
  * The order is the user's ("order yes", sheet 20), read row by row from the
- * sketch, and it is the grid's reading order whatever the column's width:
- *   Upload · URL · Narration · Library
- *   Transcript · Director · Depth / Parallax · Beat sync / Cut to words
- *   Transitions · One photo · Grid split · Strip flashes
- *   Film strip · 3D props · Text · Colour cards
- *   Grade · Newspaper clipping · Card ring
+ * sketch, and it is the grid's reading order whatever the column's width —
+ * with two departures on the owner's word of 2026-12-09: Narration, not
+ * built yet, moved from third to last, and Strip flashes is hidden for 0.1
+ * (it stays in the registry, after Grid split, and is not shown). So the
+ * registry reads:
+ *   Upload · URL · Library · Transcript · Director · Depth / Parallax ·
+ *   Beat sync / Cut to words · Transitions · One photo · Grid split ·
+ *   (Strip flashes, hidden) · Film strip · 3D props · Text · Colour cards ·
+ *   Grade · Newspaper clipping · Card ring · Narration
  *
  * Each id is checked for membership on its own — so a dropped tool is named —
  * and the order as one ordered shape, so a swap fails even though every id is
@@ -32,7 +35,6 @@ const file = ts.createSourceFile(PATH, text, ts.ScriptTarget.Latest, true, ts.Sc
 const SKETCH: [id: string, label: string][] = [
   ['upload', 'Upload'],
   ['url', 'URL'],
-  ['narration', 'Narration'],
   ['library', 'Library'],
   ['transcript', 'Transcript'],
   ['director', 'Director'],
@@ -48,7 +50,8 @@ const SKETCH: [id: string, label: string][] = [
   ['colour-cards', 'Colour cards'],
   ['grade', 'Grade'],
   ['newspaper', 'Newspaper clipping'],
-  ['card-ring', 'Card ring']
+  ['card-ring', 'Card ring'],
+  ['narration', 'Narration']
 ]
 
 interface Entry {
@@ -156,5 +159,37 @@ describe('the Shelf registry', () => {
 
   it('marks Narration, and only Narration, as coming soon', () => {
     expect(tools.filter((tool) => tool.props.has('soon')).map((tool) => tool.str('id'))).toEqual(['narration'])
+  })
+
+  it('puts Narration last, its tooltip opening "Coming soon: " and then what it will do (the owner, 2026-12-09)', () => {
+    expect(ids[ids.length - 1]).toBe('narration')
+    const hint = tools[tools.length - 1].str('hint') ?? ''
+    expect(hint).toBe('Coming soon: give a topic; the edit is written and assembled for you')
+  })
+
+  it('shows, with the hidden tool left out, exactly the owner’s order of 2026-12-09', () => {
+    const hidden = /export const HIDDEN_TOOLS: readonly ShelfToolId\[\] = \[([^\]]*)\]/.exec(text)
+    expect(hidden).not.toBeNull()
+    const out = [...hidden![1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
+    expect(tools.filter((tool) => !out.includes(tool.str('id') ?? '')).map((tool) => tool.str('label'))).toEqual([
+      'Upload',
+      'URL',
+      'Library',
+      'Transcript',
+      'Director',
+      'Depth / Parallax',
+      'Beat sync / Cut to words',
+      'Transitions',
+      'One photo',
+      'Grid split',
+      'Film strip',
+      '3D props',
+      'Text',
+      'Colour cards',
+      'Grade',
+      'Newspaper clipping',
+      'Card ring',
+      'Narration'
+    ])
   })
 })
