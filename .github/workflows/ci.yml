@@ -42,8 +42,10 @@ name: CI
 #
 # The installers stay on request (Actions -> CI -> Run workflow) or a `v*`
 # tag: see the `if` on `package`. A pushed `v*` tag also makes a DRAFT
-# pre-release with both installers (the `release` job, docs/BETA.md R9),
-# which the owner reads and publishes by hand: nothing here publishes.
+# pre-release with both installers (the `release` job, docs/BETA.md R9), the
+# private archive of each release: nothing here publishes. Testers get the
+# installers from the owner's own storage, which scripts/publish-downloads.mjs
+# fills by hand from the owner's Terminal, never from here.
 on:
   push:
     branches: [main]
@@ -366,9 +368,12 @@ jobs:
       # On a pushed tag, the tag must be "v" + package.json's version, read
       # through the app's own tagVersion (scripts/release-tag.mjs), before
       # anything is installed: a wrong tag fails here in seconds and packs
-      # nothing. A release named above every beta would put a wrong "is out"
-      # bar on every tester's app (docs/BETA.md R9). A manual run started on
-      # a tag makes no release, so it packs as it always did, unchecked.
+      # nothing. The installers' names carry package.json's version, and
+      # scripts/publish-downloads.mjs puts only files named for that version
+      # (and writes the update file every tester's app reads, naming it), so
+      # a tag that is not the version would archive installers the publish
+      # refuses. A manual run started on a tag makes no release, so it packs
+      # as it always did, unchecked.
       - name: The tag is v + package.json's version
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         shell: bash
@@ -473,7 +478,8 @@ jobs:
 
       # Uploaded, for a manual run's "something to install on the Surface
       # this afternoon". On a `v*` tag the release job below takes these two
-      # files into a DRAFT release; publishing it stays a deliberate act.
+      # files into a DRAFT release, the private archive; testers get them
+      # only once scripts/publish-downloads.mjs puts them up, by hand.
       - uses: actions/upload-artifact@v6
         with:
           name: forge-${{ matrix.os }}
@@ -497,10 +503,13 @@ jobs:
   #                         (no top-level permissions): GitHub's own token,
   #                         scoped to this job. No third-party action: gh is
   #                         on the runner.
-  #   a DRAFT               invisible to the public and to the update notice
-  #                         (src/shared/update.ts newestRelease skips drafts).
-  #                         The owner reads it, checks both files and presses
-  #                         Publish; a pre-release is what the notice counts.
+  #   a DRAFT               the private archive of the release. The update
+  #                         notice never reads GitHub: it reads the owner's
+  #                         update file (src/shared/update.ts
+  #                         UPDATE_FILE_ADDRESS, downloads.3dit.meme), which
+  #                         scripts/publish-downloads.mjs writes by hand, LAST,
+  #                         after the two installers are up there. Publishing
+  #                         this draft announces nothing to any tester.
   #   --verify-tag          gh refuses to make a tag: the pushed one or nothing.
   #   twice is safe         a re-run finds its draft and replaces the files and
   #                         the text; it refuses to touch a published release.
