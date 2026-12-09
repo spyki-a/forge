@@ -11,11 +11,11 @@ matters of it is folded in here. You have tried nothing of the nine yet.
 
 Nothing in this list has been tried on an installed app by anyone. The
 session has seen these screens only in its own test page and test windows,
-never in an installed app. (Installers were built once on GitHub's machines
-on 2026-12-08, and the Mac one passed its signature check there, but nobody
-has installed one. They were built before the nine fixes, so they are out
-of date: the two you check are built again first, see "What the session
-needs from you", item 2.)
+never in an installed app. (The two installers you check were built on
+GitHub's machines on 2026-12-09, from the commit that holds the nine fixes,
+`e56fff9`; the job that builds the Mac one checks its signature, and it
+passed. The session put both on your storage and downloaded each one back:
+the same bytes. Nobody has installed one.)
 
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers on your own storage:
@@ -32,17 +32,21 @@ helps.
 **Where everything comes from now (your decision of 2026-12-08).** The app
 no longer needs anything of yours on GitHub. The twelve asset packs, the
 installers and the small file the update check reads are all on your own
-Cloudflare storage, `downloads.3dit.meme`. Before it hands you the
-installers, the session checks that each of those addresses answers.
+Cloudflare storage, `downloads.3dit.meme`. The session has read each of
+those addresses back (2026-12-09).
 
 **Getting the installers.** From your download page,
 `https://3dit.meme/download`, once you have made it (it does not exist
-yet), or straight from the
-two addresses the session gives you
-(`https://downloads.3dit.meme/releases/0.1.0-beta.1/` and the file's name).
+yet), or straight from their two addresses, which work today:
+
+- Mac (165 MB): `https://downloads.3dit.meme/releases/0.1.0-beta.1/3dit-0.1.0-beta.1-mac-arm64.dmg`
+- Windows (159 MB): `https://downloads.3dit.meme/releases/0.1.0-beta.1/3dit-0.1.0-beta.1-windows-x64.exe`
+
 Use a browser (Safari on the Mac, Edge on the Surface), so that your
 computer treats the file as a download, as a tester's will. No sign-in is
-needed anywhere.
+needed anywhere. If the browser shows the file as a page of text instead
+of saving it, stop and tell the session: the session has fetched both
+files, but never through a browser.
 
 **The Mac is not a clean machine.** It is the development Mac. That weakens
 this much: something you installed for development (a font, a runtime)
@@ -152,9 +156,9 @@ An update over an installed copy (the bar "3dit <version> is out." with
    address, because the app's **Download** button opens it, and it links
    the two installers.
 2. **The order, so that testers get what you checked** (the session's,
-   2026-12-09). Before you start this list, a manual run on GitHub builds
-   the two installers from the commit you will check, and the session puts
-   them on your storage with `scripts/publish-downloads.mjs`, from your
+   2026-12-09). A manual run on GitHub built the two installers from the
+   commit you check (`e56fff9`, done 2026-12-09), and the session put them
+   on your storage with `scripts/publish-downloads.mjs`, from your
    Terminal. You download those. A fix means a new build, put over the same
    two addresses. After a clean pass and on your word, the tag
    `v0.1.0-beta.1` goes on that same commit. CI then builds once more and

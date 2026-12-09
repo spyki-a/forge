@@ -377,7 +377,16 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   `forge-macos-15` 164,958,336 bytes and `forge-windows-latest`
   159,007,331 bytes (zipped, kept 14 days). Nobody installed them; that
   build still read GitHub for updates and packs. **No installer has been
-  built since the move** (from `50cf8fb` or later).
+  built since the move** (from `50cf8fb` or later). *(2026-12-09, later:
+  built. Manual run 48343341163 at `e56fff9`, the commit that holds the nine
+  fixes and is green on both runners; the Mac installer job was cancelled
+  by GitHub for want of a runner on the first attempt and succeeded on
+  `gh run rerun --failed`, job 148469312889; the Windows one is job
+  148456216934. `3dit-0.1.0-beta.1-mac-arm64.dmg` 165,255,576 bytes,
+  sha256 `deb0802cad74dfb30ccd4be5bf64dee0020d1b5f7cbaf0b12426ad207ec66fdd`;
+  `3dit-0.1.0-beta.1-windows-x64.exe` 159,002,137 bytes, sha256
+  `46fd45bda9e56df49982789d8bd918efcf0a12d1ac5fa8aa9429380de5a65c18`.
+  Nobody has installed either.)*
 - **The storage**: the R2 bucket `3dit-downloads`, served at
   `https://downloads.3dit.meme` (custom domain connected 2026-12-08,
   minimum TLS 1.2), public read, no listing (the root and a missing object
@@ -388,6 +397,13 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   0.1.0-beta.1 `3dit-0.1.0-beta.1-mac-arm64.dmg` and
   `3dit-0.1.0-beta.1-windows-x64.exe`. The packs and `latest.json` are up
   (read 2026-12-09, `docs/BETA.md`'s top block); no installer is.
+  *(2026-12-09, later: both installers of 0.1.0-beta.1 are up. Each address
+  answers 200 with the built file's length, and each file downloaded from
+  its address has the built file's sha256. The `.exe` is served as
+  `application/x-msdownload`; the `.dmg` carries NO Content-Type, because
+  the script gives wrangler none for the installers: if a browser shows it
+  as text instead of saving it, put a content type on that object. No
+  browser download has been tried.)*
 - **`scripts/publish-downloads.mjs <folder> [--dry-run]`**, by hand, from
   the owner's Terminal on the Mac only (the real puts refuse on Windows,
   where `npx` runs only through a shell; `--dry-run` works on both). In
@@ -406,6 +422,9 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   A failed put stops it before `latest.json`, so the notice never names a
   version whose files are not up. It holds no key; wrangler's sign-in is
   the owner's. Never run for real; only its tests' `--dry-run`.
+  *(2026-12-09, later: run for real for the first time, for 0.1.0-beta.1:
+  `--dry-run` exit 0, then the real run from the owner's Terminal, the dmg,
+  the exe, then `latest.json`, exit 0, "Done: 0.1.0-beta.1 is up".)*
 - **Release day, as it now is**: (1) the owner's word, then the tag
   `v<version>` on `main`; CI builds both installers and makes the DRAFT
   (the archive). (2) The two artifacts downloaded (from the owner's

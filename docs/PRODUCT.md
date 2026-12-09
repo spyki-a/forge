@@ -23,7 +23,7 @@ Words used here:
 - **Strip flashes**: hidden for 0.1 (done 2026-12-09); rebuild it as "Flash accents" inside Beat sync as the first update (6.3).
 - **Beat sync and Cut to words**: Add music puts the song on the timeline (done 2026-12-09); word cuts work on English lyrics only (6.4).
 - **Depth / Parallax**: the wait lines corrected (done 2026-12-09); a "Bake this photo" button is the first depth update (6.5).
-- **Before the launch in all**: the nine code items are built (2026-12-09). Left: the installers built again and put on your storage, your download page, and your one run of the check list on the installed app, about 2 days (section 7).
+- **Before the launch in all**: the nine code items are built (2026-12-09). The installers were built again from them and put on your storage the same day. Left: your download page, and your one run of the check list on the installed app, about 2 days (section 7).
 
 ---
 
@@ -79,7 +79,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Help, Report, log | works, with limits | receiver live; Send never pressed |
 | Saving and crash recovery | solid | autosave every minute |
 
-What has never been run for real: **no person has installed 3dit yet**; installers were built once, on 2026-12-08, before the nine, and none has been built since; the ones the check list (docs/CHECKLIST.md) is to run on will be built again after the nine, and it has not been run on either machine. You tried "some" of an earlier list in the development app on the Mac and nothing on Windows, and nothing of the nine, so every "works" above rests on automated tests (8,183 passing on the Mac at 40479dc, CI green on Windows and macOS at e56fff9) and on a test page with services faked, not on the app a visitor will download. No speed, quality or accuracy figure exists for the installed app, and the Director's blind quality rating and Best clips' ten-link rating have never been done.
+What has never been run for real: **no person has installed 3dit yet**; the two installers the check list (docs/CHECKLIST.md) is to run on were built on 2026-12-09 from the commit that holds the nine (e56fff9), put on your storage and read back by their checksums, and nobody has installed one; the check list has not been run on either machine. You tried "some" of an earlier list in the development app on the Mac and nothing on Windows, and nothing of the nine, so every "works" above rests on automated tests (8,183 passing on the Mac at 40479dc, CI green on Windows and macOS at e56fff9) and on a test page with services faked, not on the app a visitor will download. No speed, quality or accuracy figure exists for the installed app, and the Director's blind quality rating and Best clips' ten-link rating have never been done.
 
 ---
 
@@ -754,7 +754,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 ### Before the launch (short on purpose; every change must be built, tested and re-checked)
 
-**The order of work**: the code items 1 to 9 first (done, below), then a manual build of the two installers at the commit to be checked, put on your storage, then the check list on both machines from that download (item 10, 2 days); a fix means a new build over the same two addresses. Item 10 is the most important on the list; it comes last only because it must check the final build.
+**The order of work**: the code items 1 to 9 first (done, below), then a manual build of the two installers at the commit to be checked, put on your storage (done 2026-12-09, at e56fff9), then the check list on both machines from that download (item 10, 2 days); a fix means a new build over the same two addresses. Item 10 is the most important on the list; it comes last only because it must check the final build.
 
 **Items 1 to 9 are DONE** (2026-12-09, on your "ill go with your recommendation"; commits 8614c95 to 9e3d294, then 40479dc; each piece read by two critics and fixed, then a whole review). What each became, in one line:
 

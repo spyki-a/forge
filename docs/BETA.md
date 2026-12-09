@@ -1356,6 +1356,32 @@
 > run from a website download; after a clean pass, your word for the tag
 > `v0.1.0-beta.1`. The R list, its estimates and the deadline, 25 December
 > 2026, are unchanged.
+>
+> **2026-12-09, later: the installers of 0.1.0-beta.1 are on your
+> storage.** After the docs of the nine, a manual CI run (48343341163, from
+> your Terminal) at `e56fff9`, the commit that is green on both runners,
+> built the two installers. GitHub cancelled the Mac installer job on the
+> first attempt (no runner free: "The job was not acquired by Runner of
+> type hosted even after multiple attempts"); `gh run rerun --failed` built
+> it (job 148469312889; the Windows one is job 148456216934).
+> `scripts/publish-downloads.mjs` then ran for real for the first time, dry
+> run first: the dmg, the exe, `latest.json` last, exit 0. The session read
+> back: `https://downloads.3dit.meme/releases/0.1.0-beta.1/3dit-0.1.0-beta.1-mac-arm64.dmg`,
+> 200, 165,255,576 bytes, and `…/3dit-0.1.0-beta.1-windows-x64.exe`, 200,
+> 159,002,137 bytes; each downloaded whole from its address and hashed,
+> equal to the built file (the sha256 of each: `docs/PACKAGING.md`, "Off
+> GitHub"); `latest.json` unchanged in its words. This supersedes "no
+> installer is on the storage" and "the publish script has never run for
+> real" in the block above. **Not done**: nobody has installed either file;
+> no browser download was tried (the `.dmg` carries no Content-Type on the
+> storage); `https://3dit.meme/download` does not exist (the website: a
+> first draft was made in a folder beside the live site and shown to you;
+> you said "wait ill see the similar apps and ill give the layout theres
+> lot of missing thing in the websites so give me sometime ill comeup with
+> a direction", so it waits for your direction; nothing of it is deployed).
+> **Next**: your one run of `docs/CHECKLIST.md` on both machines, from the
+> two addresses until the page exists; a fix means a new manual build put
+> over the same addresses; after a clean pass, your word for the tag.
 
 ## 0. What "beta" means
 

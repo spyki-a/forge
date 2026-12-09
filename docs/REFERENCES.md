@@ -291,7 +291,14 @@ Facts that live nowhere else now that the repo exists.
     test code), run 48338954436: success on `windows-latest` (job
     148427724280) and `macos-15` (job 148427724828); the installer and
     draft release jobs skipped. So `main` = `origin` = `e56fff9`, green on
-    both runners. No installer has been built since the nine.
+    both runners. *(Later on 2026-12-09: a manual run, 48343341163 at
+    `e56fff9`, built both installers. Attempt 1: `windows-latest` job
+    148443634148 and `macos-15` job 148443634848 success, installer
+    (`windows-latest`) job 148456216934 success, installer (`macos-15`) job
+    148456217070 cancelled by GitHub ("The job was not acquired by Runner
+    of type hosted even after multiple attempts"). `gh run rerun --failed`,
+    attempt 2: installer (`macos-15`) job 148469312889 success, the run
+    success. The files: `docs/PACKAGING.md`, "Off GitHub".)*
 - **Where releases live** (since 2026-12-08, the owner's words, `docs/BETA.md`'s
   top block of 2026-12-08/09): not on GitHub. Testers download from the
   owner's page `https://3dit.meme/download` (the owner's to make; 404 on
