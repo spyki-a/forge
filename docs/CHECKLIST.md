@@ -1,16 +1,21 @@
 # The final check list
 
 Written 2026-12-08 by the session, after all the work before the beta was
-built. This is the one list. It replaces the list of 2026-12-03 whole: you
-tried some of that one on the Mac ("they worked") and none on Windows, and
-the session does not know which steps, so what still matters of it is
-folded in here.
+built. Brought up to date on 2026-12-09, after the nine small fixes you said
+yes to that day ("ill go with your recommendation") were built: the steps
+they added carry a letter (15a, 26a and so on), so every number below still
+means what it meant. This is the one list. It replaces the list of
+2026-12-03 whole: you tried some of that one on the Mac ("they worked") and
+none on Windows, and the session does not know which steps, so what still
+matters of it is folded in here. You have tried nothing of the nine yet.
 
 Nothing in this list has been tried on an installed app by anyone. The
 session has seen these screens only in its own test page and test windows,
 never in an installed app. (Installers were built once on GitHub's machines
 on 2026-12-08, and the Mac one passed its signature check there, but nobody
-has installed one.)
+has installed one. They were built before the nine fixes, so they are out
+of date: the two you check are built again first, see "What the session
+needs from you", item 2.)
 
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers on your own storage:
@@ -31,7 +36,8 @@ Cloudflare storage, `downloads.3dit.meme`. Before it hands you the
 installers, the session checks that each of those addresses answers.
 
 **Getting the installers.** From your download page,
-`https://3dit.meme/download`, once you have made it, or straight from the
+`https://3dit.meme/download`, once you have made it (it does not exist
+yet), or straight from the
 two addresses the session gives you
 (`https://downloads.3dit.meme/releases/0.1.0-beta.1/` and the file's name).
 Use a browser (Safari on the Mac, Edge on the Surface), so that your
@@ -61,14 +67,14 @@ Both machines, unless a step says Mac or Windows.
 
 | # | Do | You should see |
 |---|---|---|
-| 1 | Mac: open the .dmg and drag **3dit** into **Applications**. | The window with 3dit and Applications in it. |
+| 1 | Mac: in Safari, download `3dit-0.1.0-beta.1-mac-arm64.dmg` (see "Getting the installers"). Open it and drag **3dit** into **Applications**. | The window with 3dit and Applications in it. |
 | 2 | Mac: open 3dit from Applications. | macOS refuses: it says Apple could not verify that it is free of malware, with **Done**. Copy the words for the session. Press **Done**. |
 | 3 | Mac: **System Settings > Privacy & Security**, scroll to the Security section, press **Open Anyway** beside the line about 3dit. Press **Open Anyway** again and confirm with your password or Touch ID. | 3dit opens. If there is no **Open Anyway**, or macOS says the app "is damaged", stop and tell the session before you use the guide's Terminal line. |
-| 4 | Windows: download `forge-windows-latest` from the run's page in Edge, then unzip it. | Edge may hold it back as not commonly downloaded: press the three dots, **Keep**, **Show more**, **Keep anyway**. If it does, copy Edge's words for the session. Inside is `3dit-0.1.0-beta.1-windows-x64.exe`. |
+| 4 | Windows: in Edge, download `3dit-0.1.0-beta.1-windows-x64.exe` (see "Getting the installers"). | Edge may hold it back as not commonly downloaded: press the three dots, **Keep**, **Show more**, **Keep anyway**. If it does, copy Edge's words for the session. In Downloads is `3dit-0.1.0-beta.1-windows-x64.exe` itself: there is nothing to unzip. |
 | 5 | Windows: run `3dit-0.1.0-beta.1-windows-x64.exe`. | Maybe **Windows protected your PC**: **More info**, then **Run anyway**. |
 | 6 | Windows: the installer asks who it is for. Choose **Only for me**, then accept the folder it suggests. | Copy the words of the "who is it for" page for the session. 3dit is in the Start menu and on the desktop. |
 | 7 | Look at the icon. Windows: pin 3dit to the taskbar from the Start menu, close it, and start it from the pin. | The blue "3" on a dark rounded tile. Mac: in the Dock, the same size as the icons beside it. Windows: exactly **one** taskbar button. |
-| 8 | Look at the first window. | The Mac's first menu is **3dit**; the Windows title bar reads **3dit**. A card **Set up 3dit** opens by itself: "All of this is optional, and nothing downloads until you press it. Help > Set Up… brings this list back." Then five rows in order: **AI helper (Python)**, **Speech model**, **Asset library**, **Model servers**, **Subject finder**. Under them "Graphics, titles and effects are built in: nothing to download.", and at the foot "Downloads keep going after you close this." and **Later**. |
+| 8 | Look at the first window. | The Mac's first menu is **3dit**; the Windows title bar reads **3dit**. A card **Set up 3dit** opens by itself: "All of this is optional, and nothing downloads until you press it. Help > Set Up… brings this list back." Then five rows in order: **AI helper (Python)**, **Speech model**, **Asset library**, **Model servers**, **Subject finder**. Under them "Graphics and effects are built in: nothing to download.", and at the foot "Downloads keep going after you close this." and **Later**. |
 | 9 | Press **Later**. Quit 3dit and open it again. Then Help > Set Up…. | The card does not open by itself the second time. Help > Set Up… brings it back. The end of Settings has **Show the setup list**. |
 
 ## Part 2: with nothing downloaded
@@ -85,9 +91,13 @@ folder path.
 | 10 | Settings (the gear) > **AI helper (Python)**. | **Not installed**, and **Install the AI helper · 166 MB** (Windows: **Install the AI helper · 201 MB**). Do not press it yet. If it says **Running**, stop and tell the session. |
 | 11 | Your first edit: the **Upload** tile, then its **Upload** button. Choose a `.MOV`, an `.mp4`, an upper-case `.JPG`, a `.png` and a song. Drag them onto the timeline and press **Export** in the **EXPORT** strip. Play the file. | Everything shows with thumbnails, plays and scrubs with sound. The exported file plays, with sound. On the Surface this matters most: its video engine is older. |
 | 12 | File > New Project…. Import exactly nine photos and a song, and put the song on an audio track. Open the Director and type `Priya & Arjun wedding` as the Product. | The hint under Recipe ends "(an urgent tone is always Energy).". |
-| 13 | **More**, then the Length box: type 3, then 0. Press **Direct**. | The box shows 30, never 60. An ad of about 30 seconds, a note that starts "The model's plan could not be used, so the standard cut was built.", and a line of its own: "Cutting on the song's beats needs the AI helper, so the cuts follow the recipe's own tempo. Install it in Settings, then direct again." |
+| 13 | **More**, then the Length box: type 3, then 0. Press **Direct**. | The box shows 30, never 60. An ad of about 30 seconds, a note that starts "The model's plan could not be used, so the standard cut was built.", and a line of its own: "Cutting on the song's beats needs the AI helper, so the cuts follow the recipe's own tempo. Install it in Settings, then direct again." The **Call to action** box under **More** is empty, with the grey hint "Leave empty for none", so the ad's end card reads `Priya & Arjun wedding` alone: no "Shop now" anywhere in the ad. |
 | 14 | Press **Leave out** on one picture, then **Direct again**. Then Undo. | The header reads "8 of 9 in the ad" and the button reads **Put back**. That picture is not in the new ad and is still in Upload. Undo brings it back. |
-| 15 | Try **Beat sync / Cut to words**, **One photo**, **Grid split** and **Strip flashes**. Then point at the **Transcribe** button on the song in Upload. | Beat sync / Cut to words and One photo build nothing: "This tool cuts on the song's beats, and reading them needs the AI helper. Install it in Settings, then try again." Grid split and Strip flashes build, with a message ending "Install it in Settings, then try again.". Transcribe is greyed, and its tip reads "needs the AI helper — install it in Settings". |
+| 15 | Try **Beat sync / Cut to words**, **One photo** and **Grid split**. Then point at the **Transcribe** button on the song in Upload. | Beat sync / Cut to words and One photo build nothing: "This tool cuts on the song's beats, and reading them needs the AI helper. Install it in Settings, then try again." Grid split builds, with a message ending "Install it in Settings, then try again.". There is no **Strip flashes** tile, on the home grid or in the folded strip: it is hidden for this beta. Transcribe is greyed, and its tip reads "needs the AI helper — install it in Settings". |
+| 15a | Go back to all the tiles (the house icon). Read their order, then point at the last one, **Narration**, and press it. Open any other tile, and in the narrow strip of tiles that appears, point at Narration again. Then open **3D props**. | Eighteen tiles, in this order: Upload, URL, Library, Transcript, Director, Depth / Parallax, Beat sync / Cut to words, Transitions, One photo, Grid split, Film strip, 3D props, Text, Colour cards, Grade, Newspaper clipping, Card ring, Narration. Narration is marked "soon", and its tip reads "Coming soon: give a topic; the edit is written and assembled for you", on the big tiles and in the narrow strip alike. Pressed, it shows one sentence and "not built yet". 3D props has no On/Off switch: **Frequency** and **Place props** show at once, Place props greyed, with "Transcribe a clip first — props fire on spoken words." |
+| 15b | Open the **Transitions** tile. Click an empty part of the timeline so nothing is selected, and press **Dissolve**. Then select the second picture on a video track and press **Dissolve** again. Press Undo once. Then drag **Slide from left** onto a cut between two pictures. | At the top, **BUILT IN** and eight tiles in two columns: Dissolve, Quick dissolve, Slide from right, Slide from left, Slide from below, Slide from above, Slide and fade, Zoom in. Under them the list of asset packs, "More transitions come with the asset library." and a line "Looked in" followed by a folder's path: that line is known and stays for this beta, the one folder path you should see in Part 2. With nothing selected: "Select a clip first, then click a transition to apply it." With the picture: "Dissolve applied", and the Trimmer's **Transition in** shows Dissolve, at its own length. One Undo puts back what that picture had before. The drag says "Slide from left applied". |
+| 15c | File > New Project…. Open **Beat sync / Cut to words**, press **Add music** and choose a song. Press Undo once. Then remove both audio tracks (the small bin on each audio track's header, its tip "Remove track and its clips"), press **Add music** and choose the song again. Then press **+A** above the track headers (its tip "Add an audio track"). | The song lands at the start of the first audio track, and **Add music** gives way to the song's waveform with two handles. Undo takes it off the timeline; it is still in Upload, and **Add music** is back. With no audio track, the song goes into Upload only, and under Add music: "The song is in Upload, not on the timeline: there is no audio track to put it on. Add an audio track in the timeline, then drag the song onto it." Once the new audio track is there, that line is gone. |
+| 15d | In the same project, import one photo and the `.MOV` of step 11. Drag the photo onto **V1** at the start, and the video onto V1 after it. Put the playhead over the photo, open the **Text** tile and press **+ Text**. In the Trimmer press **Put behind the subject**. Then drag the text over the video and press it again. | Over the photo: "Bake depth for that photo first: build a Beat sync reel with Depth parallax ticked, or build One photo from it." Over the video: "Only a photo can be split around its subject: put the text over a photo". Nothing on the timeline changes either time. |
 | 16 | From Finder or Explorer, drop a photo onto the tiles on the left, the OUTPUT strip and Settings; then a link dragged from a browser. Then drop a photo onto Upload, the preview and the timeline, and a folder onto Upload. | The first ones: nothing happens. The photo imports and lands where you dropped it. The folder becomes a project folder. |
 | 17 | Press the small red dot on an audio track's header in the timeline (its tip starts "Record a voice-over here"), speak a few seconds, press it again. | Mac: macOS asks once, with "3dit records voice-overs from your microphone into your edit." Allow it. On both, the take plays back **with sound**. A crash or a silent take on the Mac: tell the session. |
 | 18 | Open the Help menu. | Exactly **Keyboard Shortcuts**, **Set Up…**, **Show Logs**, **Report a Problem…**. No "Report an Issue". |
@@ -104,14 +114,17 @@ folder path.
 |---|---|---|
 | 25 | Settings > **AI helper (Python)** > **Install the AI helper**. | "Its bar and its X are in EXPORT." The bar runs in EXPORT. The row ends on **Running**. |
 | 26 | Under the speech model choose **Small · 464 MB · fastest** and press **Get the speech model · 464 MB**. Then **Transcribe** a clip with speech. | The model says **used by Transcribe**. Transcribe gives the words that were spoken. |
+| 26a | On the transcribed clip, open **OUTPUT** and under Captions choose **Pop**. Read the lines under the looks. | "This look’s font comes with the asset library. Until you get it, captions may use another font." |
 | 27 | Help > Set Up… > **Get the subject finder · 109 MB**. Press **Later** while it runs, then open Help > Set Up… again. | "Getting the subject finder… N%" with an X. After Later the download keeps going; the row ends on "On this computer." |
-| 28 | The **Library** tile, then the package button at the top. Look at **Asset library** and press **Get**. | **Get · 52 MB**. If it says 57 MB, the installer was built before the new library: tell the session. It downloads from `downloads.3dit.meme`, and the fonts, transitions and titles appear. If it says "could not be fetched" or that there was no answer, copy the sentence for the session. |
-| 29 | On the transcribed clip, OUTPUT › captions: **Pop**, one look, export. Then **Bold centre**, export. Then **Clean**, export. Play all three. | Pop in Anton (tall narrow capitals) and Bold centre in Bebas Neue, as in the preview, not a plain fallback face. Clean in Montserrat, at the preview's size and place, and the caption note ends "Burned in, these captions would come out in another font.". |
-| 30 | The **URL** tile: paste a link to a short video and fetch it. | The first time, "downloading yt-dlp (~30MB, first time only)". Then the video imports and plays. |
+| 27a | Open **Depth / Parallax** and read its lines. Then File > New Project…, import three photos with people in them and a song, and press **Add music** in **Beat sync / Cut to words** for the song. Tick **Depth parallax**, press **Analyse & build**, and time it from the press until the reel is on the timeline. Then press **Rebuild** and time that too. Then put the playhead over one of the reel's photos, press **+ Text** in the **Text** tile, and in the Trimmer press **Put behind the subject**. | The tile says "About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept with the project." The reel builds. Copy both times for the session, on both machines and on the Surface most of all: 11 to 14 seconds was measured on the Mac only, and Windows has never been timed. The text step says "The photo is now two clips — its subject sits above the text" (if it says "Put the text on a track above a photo first", drag the text onto a track above the photo and press again). If a build ever says a photo is too flat to separate, put text over that photo and press the same button: "That photo is too flat to separate into planes, so there is nothing to go behind". |
+| 28 | The **Library** tile, then the package button at the top. Look at **Asset library** and press **Get**. | **Get · 52 MB**. If it says 57 MB, the installer was built before the new library: tell the session. It downloads from `downloads.3dit.meme`, and the fonts, transitions and titles appear. On the **Transitions** tile the eight **Built in** tiles stay first, the library's follow, and "More transitions come with the asset library." is gone. If it says "could not be fetched" or that there was no answer, copy the sentence for the session. |
+| 29 | On the transcribed clip, OUTPUT › captions: **Pop**, one look, export. Then **Bold centre**, export. Then **Clean**, export. Play all three. | Pop in Anton (tall narrow capitals) and Bold centre in Bebas Neue, as in the preview, not a plain fallback face. Clean in Montserrat, at the preview's size and place, and the caption note ends "Burned in, these captions would come out in another font.". The line of step 26a, "This look’s font comes with the asset library…", is gone, with no restart. |
+| 30 | The **URL** tile: paste a link to a short video and fetch it. | The first time, "downloading yt-dlp (~30MB, first time only)". Then the video imports and plays. On the Surface this is the first link on a fresh install, and it matters: if instead the line says yt-dlp could not be fetched (for example with "EPERM" in it), copy the line for the session. |
+| 30a | Quit 3dit. Open its data folder (Mac: Finder **Go > Go to Folder…** `~/Library/Application Support/3dit`; Windows: `%APPDATA%\3dit` in File Explorer's address bar), open `tools`, and delete only `yt-dlp.json`, nothing else. Open 3dit, and in the **URL** tile paste a link and press **Download**, as in step 30. Do this before any **Get transcript** or **Transcribe with Whisper** in this run: they would use up the one refresh 3dit makes in a run, and they show no line for it. | The download's row first reads "getting the newest yt-dlp", then "checking the yt-dlp release". Usually there is no ~30MB line, because the copy of step 30 is still the newest; if yt-dlp has put out a new version since, "downloading the newest yt-dlp (~30MB)" shows, and that is right too. The video imports and plays, and `yt-dlp.json` is back in `tools`. |
 | 31 | LM Studio: the guide's steps 1 to 6 (`docs/TESTERS.md`, "Connecting a model"): load google/gemma-4-e2b, start the server, in 3dit Settings > **Model servers** on **Auto**, pick the model under **choose a model…**, **Check again**. On the Surface, install LM Studio first if it is not there. | The **Server** box already reads `http://127.0.0.1:1234/v1`. The Director's line names **Local server (LM Studio, llama.cpp)** and google/gemma-4-e2b. |
-| 32 | Director: the brief, about nine pictures and a song. Press **Direct** (or **Direct again**). Export the ad and play it. | An ad cut on the song's beats: no line about the AI helper, and no note that the model's plan could not be used. The file plays with sound. If a note appears, copy its words for the session. This is the Director over a real model in an installed app, which nobody has seen yet. |
+| 32 | Director: the brief, about nine pictures and a song. Press **Direct** (or **Direct again**). Export the ad and play it. | An ad cut on the song's beats: no line about the AI helper, and no note that the model's plan could not be used. The file plays with sound. If a note appears, copy its words for the session. The Call to action is still empty, so no card should ask the viewer to do anything ("Shop now", "Book today"): if one does, copy its words for the session. This is the Director over a real model in an installed app, which nobody has seen yet. |
 | 33 | In LM Studio, eject the model but keep the server on, and press **Direct**. Then stop the server. | First a plain note: copy its words for the session. With the server stopped, the Director's line reads "No server answering at 127.0.0.1:1234 — in LM Studio, start the server from the Developer tab". |
-| 34 | Open three projects saved before this week, one made on the other machine if you have one. Export each. | Every clip, title, caption and look as it was, nothing newly missing, and the exports look and sound as before. |
+| 34 | Open three projects saved before this week, one made on the other machine if you have one, and one that holds **Strip flashes** clips, if you have one. Export each. | Every clip, title, caption and look as it was, nothing newly missing, and the exports look and sound as before. Strip flashes clips open, play and export as before, though the tile is hidden. |
 
 ## Part 4: only on the Surface
 
@@ -134,15 +147,21 @@ An update over an installed copy (the bar "3dit <version> is out." with
 
 ## What the session needs from you
 
-1. **Your download page**, `https://3dit.meme/download` (you are designing
-   it in another chat). It must be at exactly that address, because the
-   app's **Download** button opens it, and it links the two installers.
-2. **After a clean pass and its fixes**: your word for the tag
-   `v0.1.0-beta.1`. CI then builds the final installers and keeps a
-   **draft** on GitHub, which is now only an archive: nobody is told
-   anything by it. The session then puts the two installers on your storage
-   with `scripts/publish-downloads.mjs` from your Terminal, and the update
-   file last. That is the moment the version is out.
+1. **Your download page**, `https://3dit.meme/download`. It does not exist
+   yet: the website waits for your direction. It must be at exactly that
+   address, because the app's **Download** button opens it, and it links
+   the two installers.
+2. **The order, so that testers get what you checked** (the session's,
+   2026-12-09). Before you start this list, a manual run on GitHub builds
+   the two installers from the commit you will check, and the session puts
+   them on your storage with `scripts/publish-downloads.mjs`, from your
+   Terminal. You download those. A fix means a new build, put over the same
+   two addresses, and the steps it touches run again. After a clean pass,
+   your word for the tag `v0.1.0-beta.1`, on that same commit. CI then
+   builds once more and keeps a **draft** on GitHub, which is only an
+   archive: nobody is told anything by it, and its two files are NOT put on
+   your storage. So a tester downloads, byte for byte, the files you
+   checked.
 3. **Choices that block nothing**, one line each:
    - whether the old asset library, `assets-v1`, comes down from
      `spyki-a/forge-assets` (it is public and holds the fonts the new one
