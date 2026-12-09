@@ -218,6 +218,22 @@ export const LINK_ONLY = '[data-link-only]'
 /** A recipe whose state has the person's own video as the URL tile's source: every one is named 'file-…', and each starts from `fileChosen()`. */
 export const fileIsSource = (need: string): boolean => need.startsWith('file-')
 /**
+ * The Shelf's home grid (Shelf.tsx ShelfHome). With a tool open the grid is
+ * not drawn — the strip is, in its place — so what the grid's tiles say is not
+ * there for a folded Shelf's state to add to, and the empty-project count
+ * leaves the grid out for the rows of a recipe that opens a tool
+ * (`shelfIsFolded`). The same reason as FOLDOUT_NOTHING_YET, one home over.
+ *
+ * Found on the page, 2026-12-09: since that day the strip's Narration tile
+ * carries the home tile's own tooltip ("Coming soon: give a topic; …"), so the
+ * row for the strip's tooltip was read absent with the tooltip on screen: one
+ * on the grid before, one on the strip after.
+ */
+export const SHELF_GRID = '[data-shelf-tool="home"]'
+/** The recipes that show the Shelf with a tool open, so its strip and not its grid: each one's `show` is `shelfShows('upload')`. */
+export const SHELF_FOLDED: readonly string[] = ['shelf-tool-open', 'reel-building-strip']
+export const shelfIsFolded = (need: string): boolean => SHELF_FOLDED.includes(need)
+/**
  * The OUTPUT and EXPORT strips under the Shelf (step 7), each a home in
  * two faces, as the tray is: open (`output`, `export`) — the body, the settings
  * themselves — and closed (`outputbar`, `exportbar`) — the header row, and what
@@ -4475,10 +4491,12 @@ export async function runCensus(options: CensusOptions = {}): Promise<CensusResu
           const gone = home in FOLDOUT_FACES ? screen(homeRoots(home).flatMap((root) => [...root.querySelectorAll(FOLDOUT_NOTHING_YET)])) : null
           // A link's own controls are not drawn with a file as the source: not counted for a file's rows (LINK_ONLY).
           const linkOnly = screen(homeRoots(home).flatMap((root) => [...root.querySelectorAll(LINK_ONLY)]))
+          // The Shelf's home grid is not drawn with a tool open: not counted for a folded Shelf's rows (SHELF_GRID).
+          const grid = home === SHELF_HOME ? screen(homeRoots(home).flatMap((root) => (root.matches(SHELF_GRID) ? [root] : [...root.querySelectorAll(SHELF_GRID)]))) : null
           for (const row of needBase.filter((r) => r.home === home)) {
             const was = base.get(row) ?? { own: 0, other: 0 }
             const replaced = (part: boolean): number =>
-              (gone ? gone(row, part).shown : 0) + (fileIsSource(row.needs) ? linkOnly(row, part).shown : 0)
+              (gone ? gone(row, part).shown : 0) + (fileIsSource(row.needs) ? linkOnly(row, part).shown : 0) + (grid && shelfIsFolded(row.needs) ? grid(row, part).shown : 0)
             base.set(row, {
               own: Math.max(was.own, count(row, Boolean(row.part)).shown - replaced(Boolean(row.part))),
               other: Math.max(was.other, count(row, !row.part).shown - replaced(!row.part))

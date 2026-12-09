@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { HIDDEN_TOOLS, SHELF_REGISTRY, SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
-import { FOLDOUT_NOTHING_YET, HOMES, LINK_ONLY, TOOL_HOMES, fileIsSource, toolHomeOf } from '../../src/renderer/src/harness/census'
+import { FOLDOUT_NOTHING_YET, HOMES, LINK_ONLY, SHELF_FOLDED, SHELF_GRID, TOOL_HOMES, fileIsSource, shelfIsFolded, toolHomeOf } from '../../src/renderer/src/harness/census'
 
 /**
  * The UI census's Shelf homes (src/renderer/src/harness/census.ts, docs/WINDOW.md
@@ -194,5 +194,59 @@ describe('the census’s empty-project count for a file as the URL tile’s sour
     const census = src('harness', 'census.ts')
     expect([...census.matchAll(/const linkOnly = screen\(homeRoots\(home\)\.flatMap\(\(root\) => \[\.\.\.root\.querySelectorAll\(LINK_ONLY\)\]\)\)/g)]).toHaveLength(1)
     expect([...census.matchAll(/ \+ \(fileIsSource\(row\.needs\) \? linkOnly\(row, part\)\.shown : 0\)/g)]).toHaveLength(1)
+  })
+})
+
+/*
+ * The Shelf's home grid is left out of the empty-project count for the rows
+ * of a recipe that opens a tool (census.ts SHELF_GRID, shelfIsFolded): with a
+ * tool open the strip is drawn in the grid's place, so what the grid's tiles
+ * say is not there to add to. Found on the page, 2026-12-09: the strip's
+ * Narration tile took the home tile's own tooltip ("Coming soon: …") that
+ * day, and its row was read absent with the tooltip on screen: one on the
+ * grid before, one on the strip after. The page's census proves the count;
+ * this holds the mark to the component, the rule to the recipes that fold the
+ * Shelf, and the subtraction to the loop.
+ */
+describe('the census’s empty-project count for a folded Shelf', () => {
+  const src = (...parts: string[]): string => readFileSync(resolve(__dirname, '..', '..', 'src', 'renderer', 'src', ...parts), 'utf8')
+  const rows = JSON.parse(readFileSync(resolve(__dirname, '../fixtures/ui-census.json'), 'utf8')) as { label: string; match: string; home: string; needs: string }[]
+
+  it('names the home grid by the mark its component draws once, and the strip is not inside it', () => {
+    expect(SHELF_GRID).toBe('[data-shelf-tool="home"]')
+    const shelf = src('components', 'shelf', 'Shelf.tsx')
+    expect([...shelf.matchAll(/<div data-shelf-tool="home"/g)]).toHaveLength(1)
+    // The strip is drawn by the open tool's face (`data-shelf-tool={tool.id}`), never under the grid's mark.
+    const home = shelf.slice(shelf.indexOf('function ShelfHome('), shelf.indexOf('function ShelfTile('))
+    expect(home).toContain('data-shelf-tool="home"')
+    expect(home).not.toContain('ShelfStrip')
+  })
+
+  it('is for the recipes that open a tool, each read from the source, and for no other', () => {
+    const census = src('harness', 'census.ts')
+    // Every recipe whose `show` opens a tool on the Shelf, by its body.
+    // (a recipe's text runs from its own header line to the next recipe's).
+    const heads = [...census.matchAll(/^ {2}'([a-z0-9-]+)': async \(/gm)]
+    expect(heads.length).toBeGreaterThan(100)
+    const folding = heads
+      .filter((m, i) => /show: async \(\) => shelfShows\('[a-z0-9-]+'\)/.test(census.slice(m.index, heads[i + 1]?.index ?? m.index + 2000)))
+      .map((m) => m[1])
+    expect(folding.length).toBeGreaterThanOrEqual(2)
+    expect([...SHELF_FOLDED].sort()).toEqual([...folding].sort())
+    for (const need of SHELF_FOLDED) expect(shelfIsFolded(need), need).toBe(true)
+    for (const need of ['none', 'reel-building', 'transcribing', 'ingest-running']) expect(shelfIsFolded(need), need).toBe(false)
+    // The row it was found on: the strip's tooltip for the one tile whose grid tooltip is the same words.
+    const strip = rows.filter((row) => row.home === 'shelf' && row.needs === 'shelf-tool-open' && row.label.startsWith('Coming soon: '))
+    expect(strip).toHaveLength(1)
+    const grid = rows.filter((row) => row.home === 'shelf' && row.needs === 'none' && row.label === strip[0].label && row.match === strip[0].match)
+    expect(grid).toHaveLength(1)
+  })
+
+  it('takes the grid out of both counts, for those rows only', () => {
+    const census = src('harness', 'census.ts')
+    expect(
+      [...census.matchAll(/const grid = home === SHELF_HOME \? screen\(homeRoots\(home\)\.flatMap\(\(root\) => \(root\.matches\(SHELF_GRID\) \? \[root\] : \[\.\.\.root\.querySelectorAll\(SHELF_GRID\)\]\)\)\) : null/g)]
+    ).toHaveLength(1)
+    expect([...census.matchAll(/ \+ \(grid && shelfIsFolded\(row\.needs\) \? grid\(row, part\)\.shown : 0\)\n/g)]).toHaveLength(1)
   })
 })
