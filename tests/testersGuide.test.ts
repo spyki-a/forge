@@ -210,6 +210,14 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     expect(GUIDE).not.toMatch(/github\.com\/spyki-a/)
   })
 
+  it('names the host every pack downloads from, in the library’s section, from the manifest itself', () => {
+    // One host for all twelve packs (the owner's storage since 2026-12-08), read from BUILT_IN_MANIFEST.
+    const hosts = [...new Set(BUILT_IN_MANIFEST.packs.map((p) => new URL(p.url).host))]
+    expect(hosts).toHaveLength(1)
+    const section = fold(GUIDE.split('\n## The library\n')[1].split('\n## ')[0])
+    expect(section).toContain(`download from ${hosts[0]}, which a work or school network must allow`)
+  })
+
   it('shows no stray star on GitHub: every * is bold’s ** or escaped as \\*', () => {
     // A bare *.hf.co opens an italic in GitHub's markdown and eats the bold around it.
     const prose = GUIDE.split('\n')

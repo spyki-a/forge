@@ -151,7 +151,8 @@ Those presses need a direct connection, or a proxy set in HTTPS_PROXY.**
 The **Asset library** adds fonts, transitions, emoji, titles and sounds.
 Open the **Library** tile, then the package button at the top, and press
 **Get · 52 MB** beside **Asset library**. The sticker packs and the meme
-sound effects are listed under it, each its own download.
+sound effects are listed under it, each its own download. They all download
+from downloads.3dit.meme, which a work or school network must allow.
 
 Without the library, the Fonts drawer holds only the two faces the app
 ships for Hindi and Telugu. Nothing in the editor needs a pack; they add
