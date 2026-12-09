@@ -1437,6 +1437,22 @@
 > `functions/api/notify.js` of the site; seen as a rendered page and by
 > the function's answers on the live site, 405 to a GET and 400 to an
 > address that is not one; no real address was signed up to try it).
+>
+> **2026-12-09, night: the live site checked for search engines and
+> answer engines** ("can you please check the seo and aeo now?"). An
+> audit by four readers, each checked by a second, gave the site as it
+> stood 4 of 10 for search and 3 of 10 for answer engines: the pages
+> themselves are sound, but the site is a day old, one other site links
+> to it, and the web reads the name as "3D". Changed on the site the
+> same night: the name is explained ("said like edit", not about 3D) on
+> the home page and in its description and structured data; the download
+> page's questions grew from eight to twelve; the Pages project's own
+> address is marked not to be indexed. In your Search Console (you signed
+> in; the session clicked): the sitemap submitted (5 pages found),
+> indexing asked for all five pages, the broken entry of October removed.
+> Bing and the other IndexNow engines were told of the five addresses.
+> Yours still: a redirect from `www.3dit.meme` to the bare domain in
+> Cloudflare, Bing Webmaster Tools, the Instagram bio, a listing or two.
 
 ## 0. What "beta" means
 
