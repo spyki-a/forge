@@ -1453,6 +1453,47 @@
 > Bing and the other IndexNow engines were told of the five addresses.
 > Yours still: a redirect from `www.3dit.meme` to the bare domain in
 > Cloudflare, Bing Webmaster Tools, the Instagram bio, a listing or two.
+> *(Later the same night, with you signed in and the session clicking:
+> the redirect is a Cloudflare redirect rule, seen keeping the path and
+> the query; Bing Webmaster Tools has the site, its sitemap and the five
+> addresses; and on your "AI training if its thats we can do it do it
+> please" the robots file says search, answer engines and training are
+> all allowed. The Instagram bio and the listings are still yours.)*
+>
+> **2026-12-10: you installed both, and the tag `v0.1.0-beta.1` is
+> pushed.** Your words: "it landed on both win and mac downloaded and but
+> ive tried and did not recorded yet tho", then, on the tag, "actually we
+> can tag that a s beta it was well so now on everything we will do it
+> as. an update?". So the two installers on `https://3dit.meme/download`
+> have been installed and tried by you on the Mac and on Windows. Which
+> steps of `docs/CHECKLIST.md` you ran the session does not know, so no
+> step of it is marked passed; nothing came back as different. **The
+> tag**: annotated, on `e56fff9`, the commit both public installers were
+> built from; `scripts/release-tag.mjs` exit 0; pushed. Its CI run,
+> 48619559305: on the first attempt GitHub gave the `macos-15` test job
+> no runner (cancelled, as on 2026-12-09; `windows-latest` green), so the
+> installers and the draft were skipped; after `gh run rerun --failed`
+> from your Terminal the second attempt was green throughout: `macos-15`
+> job 149425899807, installer (`windows-latest`) job 149439549472,
+> installer (`macos-15`, the one that checks the Mac signature) job
+> 149439549518, draft release job 149444296386, ended 19:26 UTC. Read
+> from your Terminal with `gh release view`: a DRAFT pre-release titled
+> "3dit 0.1.0-beta.1" holding `3dit-0.1.0-beta.1-mac-arm64.dmg`,
+> 165,256,281 bytes, and `3dit-0.1.0-beta.1-windows-x64.exe`, 158,997,816
+> bytes; read without signing in, GitHub's public list of releases is
+> still empty. **Those two files are not the ones you installed**: the
+> same commit built a second time gives other bytes (the public pair is
+> 165,255,576 and 159,002,137 bytes). The draft is the archive only: it
+> is not published and its files are not put on your storage;
+> `/download` and `latest.json` are as they were. **This supersedes**
+> "nobody has installed either" and "no tag has been pushed" wherever
+> this file, `docs/CHECKLIST.md`, `docs/PRODUCT.md` and
+> `docs/PACKAGING.md` said them. **From now on a change to the app ships
+> as an update**: 0.1.0-beta.2 next, by `docs/PACKAGING.md`'s release-day
+> steps (the tag first, the installers from the tag's run, the download
+> page linking the new files before `latest.json` changes). **Still
+> yours**: the four screen recordings for the home page; anything from
+> the check list that looked different, with its number.
 
 ## 0. What "beta" means
 

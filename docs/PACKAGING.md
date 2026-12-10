@@ -342,7 +342,18 @@ passes `--draft`. **"Draft" is not private**: it keeps the release off the
 public releases page and out of the update notice (`newestRelease` skips
 drafts), but the tag run's installers are artifacts any signed-in GitHub
 user can download from the run's page for 14 days. The job has never run
-and no tag has been pushed. *(Later on 2026-12-08: the update notice
+and no tag has been pushed. *(2026-12-10: no longer. The tag
+`v0.1.0-beta.1` was pushed on the owner's word, on `e56fff9`, and the job
+ran: run 48619559305, green on its second attempt, after GitHub gave the
+`macos-15` test job no runner on the first and `gh run rerun --failed`
+was run from the owner's Terminal; draft release job 149444296386. The
+draft is titled "3dit 0.1.0-beta.1" and holds
+`3dit-0.1.0-beta.1-mac-arm64.dmg`, 165,256,281 bytes, and
+`3dit-0.1.0-beta.1-windows-x64.exe`, 158,997,816 bytes. These are a
+second build of the same commit and NOT the bytes of the public pair
+under "Off GitHub" below, so the draft's files never go on the storage
+and the draft is never published: the public installers stay the pair
+the owner installed.)* *(Later on 2026-12-08: the update notice
 reads no release at all, and the draft is only the archive; a version
 reaches testers through the owner's storage, "Off GitHub" below.)*
 
@@ -386,7 +397,10 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   sha256 `deb0802cad74dfb30ccd4be5bf64dee0020d1b5f7cbaf0b12426ad207ec66fdd`;
   `3dit-0.1.0-beta.1-windows-x64.exe` 159,002,137 bytes, sha256
   `46fd45bda9e56df49982789d8bd918efcf0a12d1ac5fa8aa9429380de5a65c18`.
-  Nobody has installed either.)*
+  Nobody has installed either.)* *(2026-12-10: the owner has, both, on
+  the Mac and on Windows: "it landed on both win and mac downloaded and
+  but ive tried". These two files are the public pair and stay it; the
+  tag's run built the commit again with other bytes, above.)*
 - **The storage**: the R2 bucket `3dit-downloads`, served at
   `https://downloads.3dit.meme` (custom domain connected 2026-12-08,
   minimum TLS 1.2), public read, no listing (the root and a missing object

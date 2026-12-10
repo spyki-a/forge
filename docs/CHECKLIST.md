@@ -9,13 +9,21 @@ means what it meant. This is the one list. It replaces the list of
 none on Windows, and the session does not know which steps, so what still
 matters of it is folded in here. You have tried nothing of the nine yet.
 
-Nothing in this list has been tried on an installed app by anyone. The
-session has seen these screens only in its own test page and test windows,
-never in an installed app. (The two installers you check were built on
-GitHub's machines on 2026-12-09, from the commit that holds the nine fixes,
-`e56fff9`; the job that builds the Mac one checks its signature, and it
-passed. The session put both on your storage and downloaded each one back:
-the same bytes. Nobody has installed one.)
+When this list was written, nothing in it had been tried on an installed
+app by anyone. The session has seen these screens only in its own test page
+and test windows, never in an installed app. (The two installers you check
+were built on GitHub's machines on 2026-12-09, from the commit that holds
+the nine fixes, `e56fff9`; the job that builds the Mac one checks its
+signature, and it passed. The session put both on your storage and
+downloaded each one back: the same bytes.)
+
+**2026-12-10: you have installed both.** Your words: "it landed on both win
+and mac downloaded and but ive tried", and "it was well"; on that word the
+tag `v0.1.0-beta.1` was pushed. The session does not know which steps below
+you ran, so none is marked passed and the list stays whole: whatever you
+meet that differs from "You should see", now or later, still comes back
+with its number. A fix now ships as an update (0.1.0-beta.2), not as a new
+build over the same addresses.
 
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers on your own storage:
