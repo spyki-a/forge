@@ -25,7 +25,8 @@ export function PackList(): ReactNode {
 
   useLoadedPacks()
 
-  const anyPublished = packs.some((pack) => pack.state.kind !== 'unpublished')
+  // A held pack (Coming soon) is no more on offer than an unreleased one.
+  const anyPublished = packs.some((pack) => pack.state.kind !== 'unpublished' && pack.state.kind !== 'held')
 
   return (
     <div className="flex flex-col gap-2 p-2">
@@ -81,8 +82,8 @@ export function PackList(): ReactNode {
 }
 
 /**
- * The pack list read once (the built-in listing, no manifest fetch: `load()`
- * without refresh) and main's progress watched while drawn. PackList's and
+ * The pack list read once (the built-in listing, no request: `load()`
+ * without refresh, so the release file is never read on its own) and main's progress watched while drawn. PackList's and
  * the first-run setup card's (SetupScreen.tsx), so the two read one list.
  */
 export function useLoadedPacks(): void {
@@ -139,11 +140,13 @@ export function PackRow({
             "88 fonts, 412 transitions…", but the reason a download failed is
             the one line here somebody actually has to read, and "did not match
             its…" tells them nothing they can act on.
+            Red only when the line IS the failure: a held row keeps its
+            summary over a stored failure, and that is not an error message.
           */}
           <div
             title={button.detail}
             className={`mt-0.5 text-[10px] leading-snug ${
-              error ? 'text-red-800' : 'line-clamp-2 text-ink-400'
+              error && button.detail === error ? 'text-red-800' : 'line-clamp-2 text-ink-400'
             }`}
           >
             {button.detail}

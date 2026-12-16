@@ -44,6 +44,17 @@ interface PacksState {
  */
 const cancelled = new Set<string>()
 
+/**
+ * A refresh asked for while a load was running, run when it ends.
+ *
+ * A refresh reads the owner's release file, and it is only ever a press (the
+ * list's refresh, opening the list with its button, an install finishing):
+ * dropped by the `loading` guard, a press during the self-opened list's
+ * first load would leave the held packs reading Coming soon for no reason
+ * the person could see. A plain load asked for meanwhile is still dropped:
+ * the running one answers it.
+ */
+let refreshAfter = false
 
 /** After a pack lands or leaves, the library on screen is a different library. */
 async function rescanCatalog(): Promise<void> {
@@ -63,13 +74,20 @@ export const usePacks = create<PacksState>((set, get) => ({
   failed: new Map(),
 
   load: async (refresh = false) => {
-    if (get().loading) return
+    if (get().loading) {
+      if (refresh) refreshAfter = true
+      return
+    }
     set({ loading: true, error: null })
     try {
       const packs = await window.forge.assetPacks(refresh)
       set({ packs: orderPacks(packs), loaded: true, loading: false })
     } catch (err) {
       set({ loading: false, loaded: true, error: caughtError(err, 'pack') })
+    }
+    if (refreshAfter) {
+      refreshAfter = false
+      await get().load(true)
     }
   },
 
@@ -88,6 +106,8 @@ export const usePacks = create<PacksState>((set, get) => ({
     try {
       const listing = await window.forge.installAssetPack(id)
       set((s) => ({ packs: s.packs.map((p) => (p.id === id ? listing : p)) }))
+      // The list read again after the press, as a refresh: it asks the release file too.
+      void get().load(true)
       await rescanCatalog()
     } catch (err) {
       /*
@@ -100,7 +120,7 @@ export const usePacks = create<PacksState>((set, get) => ({
        */
       if (cancelled.has(id)) {
         cancelled.delete(id)
-        void get().load()
+        void get().load(true)
       } else {
         set((s) => ({ failed: new Map(s.failed).set(id, caughtError(err, 'pack')) }))
       }

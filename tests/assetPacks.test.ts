@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib'
 import {
   BUILT_IN_MANIFEST,
   formatBytes,
+  HELD_PACK_IDS,
   isPublished,
   isValidPackId,
   MANIFEST_VERSION,
@@ -11,11 +12,17 @@ import {
   packButton,
   packProgress,
   packState,
+  PACK_COMING_SOON_LABEL,
+  PACK_HELD,
+  PACK_HELD_INSTALLED,
+  PACK_RELEASE_ADDRESS,
+  releasedPacks,
   safeMemberPath,
   type Pack,
   type PackListing
 } from '@shared/assets/pack'
 import { readTar, TarError } from '@shared/assets/tar'
+import { plainError } from '@shared/errorText'
 
 const PACK: Pack = {
   id: 'library',
@@ -393,5 +400,126 @@ describe('what the button says', () => {
     // The library changes what the rest of the app can do; a category only adds
     // stickers to it.
     expect(ordered.map((p) => p.id)).toEqual(['library', 'stickers-hindi', 'stickers-telugu'])
+  })
+})
+
+/*
+ * The held packs (the owner, 2026-12-16): the sticker packs and the meme
+ * sounds are listed as Coming soon and cannot be downloaded until a file on
+ * the owner's storage releases them. The asset library is never held.
+ */
+describe('the held packs', () => {
+  const sticker = BUILT_IN_MANIFEST.packs.find((p) => p.id.startsWith('stickers-'))!
+  const library = BUILT_IN_MANIFEST.packs.find((p) => p.id === 'library')!
+
+  it('holds every built-in sticker pack and the meme sounds, and nothing else', () => {
+    const stickers = BUILT_IN_MANIFEST.packs.filter((p) => p.id.startsWith('stickers-'))
+    // Membership over every sticker pack, not the first: the list has ten today.
+    expect(stickers.length).toBeGreaterThan(1)
+    for (const p of stickers) expect(HELD_PACK_IDS.has(p.id), p.id).toBe(true)
+    expect(HELD_PACK_IDS.has('sfx-meme-sounds')).toBe(true)
+    expect(BUILT_IN_MANIFEST.packs.some((p) => p.id === 'sfx-meme-sounds')).toBe(true)
+    // The rule, both ways: every held id is a built-in pack with that prefix or the meme sounds.
+    for (const id of HELD_PACK_IDS) {
+      expect(BUILT_IN_MANIFEST.packs.some((p) => p.id === id), id).toBe(true)
+      expect(id.startsWith('stickers-') || id === 'sfx-meme-sounds', id).toBe(true)
+    }
+    expect(HELD_PACK_IDS.size).toBe(stickers.length + 1)
+    expect(HELD_PACK_IDS.has('library')).toBe(false)
+  })
+
+  it('a held pack with nothing on disk is held; the library never is', () => {
+    expect(packState(sticker, null, true)).toEqual({ kind: 'held' })
+    expect(packState(sticker, null, false)).toEqual({ kind: 'available' })
+    expect(packState(library, null)).toEqual({ kind: 'available' })
+    // Unpublished still comes first.
+    expect(packState({ ...sticker, sha256: '' }, null, true)).toEqual({ kind: 'unpublished' })
+  })
+
+  it('a held pack on disk keeps Remove and is never offered an install, even when older', () => {
+    expect(packState(sticker, sticker.version, true)).toEqual({ kind: 'installed', version: sticker.version, held: true })
+    expect(packState(sticker, sticker.version - 1, true)).toEqual({ kind: 'installed', version: sticker.version - 1, held: true })
+    for (const installed of [null, sticker.version - 1, sticker.version, sticker.version + 1]) {
+      const state = packState(sticker, installed, true)
+      for (const error of [null, 'some failure']) {
+        expect(packButton(sticker, state, null, error).action, `${installed} ${error}`).not.toBe('install')
+      }
+    }
+    // Released, the old one is stale again.
+    expect(packState(sticker, sticker.version - 1, false)).toEqual({ kind: 'stale', installed: sticker.version - 1 })
+  })
+
+  it('reads Coming soon, cannot be pressed, and a stored failure never makes it Try again', () => {
+    expect(PACK_COMING_SOON_LABEL).toBe('Coming soon')
+    expect(packButton(sticker, { kind: 'held' }, null, null)).toEqual({
+      action: null,
+      label: 'Coming soon',
+      progress: null,
+      detail: sticker.summary,
+      busy: false
+    })
+    const failed = packButton(sticker, { kind: 'held' }, null, 'some failure')
+    expect(failed.action).toBeNull()
+    expect(failed.label).toBe('Coming soon')
+    expect(failed.detail).toBe(sticker.summary)
+  })
+
+  it('installed and held: Remove, saying it cannot be downloaded again until released', () => {
+    expect(packButton(sticker, { kind: 'installed', version: 2, held: true }, null, null)).toEqual({
+      action: 'remove',
+      label: 'Remove',
+      progress: null,
+      detail: PACK_HELD_INSTALLED,
+      busy: false
+    })
+    // A failed Remove of a held pack keeps Remove and shows the failure's reason.
+    expect(packButton(sticker, { kind: 'installed', version: 2, held: true }, null, 'some failure')).toEqual({
+      action: 'remove',
+      label: 'Remove',
+      progress: null,
+      detail: 'some failure',
+      busy: false
+    })
+    expect(PACK_HELD_INSTALLED).not.toMatch(/\u2014/)
+    // Not held: still plain Installed.
+    expect(packButton(sticker, { kind: 'installed', version: 2 }, null, null).detail).toBe('Installed')
+  })
+
+  it('main’s refusal and the release file’s address are fixed sentences of the app', () => {
+    expect(PACK_HELD).toBe('That pack is coming soon; it cannot be downloaded yet.')
+    expect(PACK_RELEASE_ADDRESS).toBe('https://downloads.3dit.meme/packs/released.json')
+  })
+
+  it('main’s refusal reaches the screen as written, through the IPC’s wrapping too', () => {
+    expect(plainError(new Error(PACK_HELD))).toBe(PACK_HELD)
+    expect(plainError(new Error(`Error invoking remote method 'assets:installPack': Error: ${PACK_HELD}`))).toBe(PACK_HELD)
+  })
+})
+
+describe('the release file', () => {
+  const held = [...HELD_PACK_IDS]
+
+  it('releases the held ids it names, and only those', () => {
+    expect([...releasedPacks({ released: [held[0], held[1]] })].sort()).toEqual([held[0], held[1]].sort())
+    expect([...releasedPacks({ released: [...held, 'library'] })].sort()).toEqual([...HELD_PACK_IDS].sort())
+  })
+
+  it('ignores unknown ids, the library, and anything that is not a string', () => {
+    expect([...releasedPacks({ released: ['stickers-nope', '../x', 'library', 1, null, { id: held[0] }, [held[0]]] })]).toEqual([])
+    expect([...releasedPacks({ released: [1, 2, true] })]).toEqual([])
+  })
+
+  it('releases nothing for any other shape', () => {
+    for (const raw of [null, undefined, 'released', 42, true, [held[0]], [{ released: held }], { released: 'all' }, { released: { 0: held[0] } }, {}, { manifestVersion: 1, packs: [] }]) {
+      expect(releasedPacks(raw).size, JSON.stringify(raw)).toBe(0)
+    }
+    // An array at the top is not the file, even one carrying a "released" of its own.
+    expect(releasedPacks(Object.assign([held[0]], { released: [held[0]] })).size).toBe(0)
+  })
+
+  it('changes nothing of the built-in list', () => {
+    const before = structuredClone(BUILT_IN_MANIFEST)
+    releasedPacks({ released: held, packs: [{ id: 'library', url: 'https://example.com/x' }] })
+    expect(BUILT_IN_MANIFEST).toEqual(before)
   })
 })

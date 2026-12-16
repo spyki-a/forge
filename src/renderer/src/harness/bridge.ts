@@ -1,5 +1,5 @@
 import type { MediaAsset } from '@shared/timeline'
-import type { PackListing } from '@shared/assets/pack'
+import { HELD_PACK_IDS, PACK_HELD, type PackListing } from '@shared/assets/pack'
 import { LOOKS, cubeFor } from '@shared/render/looks'
 import { LOOK_EXPORT_FAILED, LOOK_EXTENSION, lookFileBase, lookSizeRefusal, parseLook, readLookText, serializeLook, type LookRead } from '@shared/look'
 import type { Job } from '@shared/types'
@@ -1735,8 +1735,11 @@ export function installHarnessBridge(): void {
      */
     assetPacks: async () => harnessPacks.map((pack) => ({ ...pack })),
     installAssetPack: async (id: string) => {
+      // As main refuses one (src/main/assets/packs.ts): a held pack, before anything is fetched.
+      if (HELD_PACK_IDS.has(id)) throw new Error(PACK_HELD)
       const pack = harnessPacks.find((p) => p.id === id)
       if (!pack) throw new Error(`There is no pack called ${id}`)
+      if (pack.state.kind === 'held') throw new Error(PACK_HELD)
       packCancels.delete(id)
 
       for (let step = 0; step <= 10; step++) {
@@ -1761,7 +1764,8 @@ export function installHarnessBridge(): void {
     },
     removeAssetPack: async (id: string) => {
       const pack = harnessPacks.find((p) => p.id === id)
-      if (pack) pack.state = { kind: 'available' }
+      // A held pack removed is held again, as main lists it: it cannot be got back.
+      if (pack) pack.state = HELD_PACK_IDS.has(id) ? { kind: 'held' } : { kind: 'available' }
       return harnessPacks.map((entry) => ({ ...entry }))
     },
     onPackProgress: (cb: (update: { id: string; progress: number | null; message: string }) => void) => {

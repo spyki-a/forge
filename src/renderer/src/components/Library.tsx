@@ -22,6 +22,7 @@ import { assetUrl } from '../media'
 import { setDragPayload } from '../dragPayload'
 import { graphicMeasure } from '../graphicCanvas'
 import { PackList } from './PackList'
+import { usePacks } from '../packs'
 
 const KINDS: { id: AssetKind; label: string }[] = [
   { id: 'font', label: 'Fonts' },
@@ -69,6 +70,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const loading = useCatalog((s) => s.loading)
   const error = useCatalog((s) => s.error)
   const load = useCatalog((s) => s.load)
+  const loadPacks = usePacks((s) => s.load)
   const ensureFont = useCatalog((s) => s.ensureFont)
   const loadedFonts = useCatalog((s) => s.loadedFonts)
   const failedFonts = useCatalog((s) => s.failedFonts)
@@ -221,7 +223,15 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
           {graphicsDrawer ? graphicMatches.length : matches.length + builtInMatches.length}
         </span>
         <button
-          onClick={() => setShowPacks((open) => !open)}
+          onClick={() => {
+            /*
+             * Opening the list with its button is a press, so it reads the
+             * owner's release file (a refresh); the list that opens itself on
+             * an empty library, above, asks nothing.
+             */
+            if (!showPacks) void loadPacks(true)
+            setShowPacks(!showPacks)
+          }}
           title="Asset packs — download more fonts, transitions and stickers"
           className={`shrink-0 rounded p-0.5 hover:bg-ink-800 hover:text-ink-200 ${
             showPacks ? 'text-accent-400' : 'text-ink-600'
@@ -381,7 +391,10 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
               <span className="text-ink-600">Looked in {root || 'the assets folder'}</span>
             ) : (
               <button
-                onClick={() => setShowPacks(true)}
+                onClick={() => {
+                  setShowPacks(true)
+                  void loadPacks(true)
+                }}
                 className="mt-1.5 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-200"
               >
                 Get {KINDS.find((k) => k.id === kind)?.label.toLowerCase() ?? 'assets'} →

@@ -91,6 +91,7 @@ import {
 } from './director'
 import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot, bundledAssetsRoot } from './assets/scan'
 import { installPack, listPacks, refreshPacksInstalled, removePack } from './assets/packs'
+import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
 import { preparePlaceableFile, placeableName } from './assets/place'
 import { markLibraryAssets } from './assets/libraryMark'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
@@ -870,15 +871,15 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * Fetch and install one pack, by id.
    *
    * The id is the only thing the renderer gets to choose. The URL, checksum and
-   * size all come from the manifest main already holds — a renderer that could
-   * pass a URL here would be a renderer that could make the app download and
-   * unpack anything at all.
+   * size all come from the built-in list this build ships — a renderer that
+   * could pass a URL here would be a renderer that could make the app download
+   * and unpack anything at all. A held pack is refused by installPack itself.
    */
   ipcMain.handle('assets:installPack', async (_e, id: unknown) => {
     if (typeof id !== 'string') throw new Error('Installing a pack needs its id')
     if (installs.has(id)) throw new Error('That pack is already downloading')
 
-    const pack = (await listPacks()).find((entry) => entry.id === id)
+    const pack = BUILT_IN_MANIFEST.packs.find((entry) => entry.id === id)
     if (!pack) throw new Error(`There is no pack called ${id}`)
 
     const controller = new AbortController()

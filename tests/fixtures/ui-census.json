@@ -4064,6 +4064,16 @@
     "note": "A pack download in flight."
   },
   {
+    "label": "Coming soon",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-held",
+    "file": "src/shared/assets/pack.ts",
+    "line": 305,
+    "newHome": "Shelf tile Library",
+    "note": "A held pack (the owner's request of 2026-12-16: the sticker packs and the meme sounds are not for the public yet)."
+  },
+  {
     "label": "Check for newer packs",
     "match": "title",
     "home": "library",

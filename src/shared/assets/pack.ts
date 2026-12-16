@@ -55,7 +55,9 @@ export interface PackManifest {
  * is a second network dependency and a second thing that can be wrong, and the
  * Library must open instantly whether or not a server is up. `mergeManifest`
  * exists so a newer list can be layered on top when one is available — current
- * packs without making a working panel depend on a request.
+ * packs without making a working panel depend on a request. (Since 2026-12-16
+ * main no longer layers one: a refresh reads only the release file, below,
+ * and an install always takes its address, checksum and size from here.)
  *
  * Entries live here with an empty `sha256` until their release is cut;
  * `isPublished` hides those, because a button that 404s makes a working app
@@ -283,11 +285,62 @@ function isPack(value: unknown): value is Pack {
   )
 }
 
+/**
+ * The packs this build lists but does not yet offer (the owner, 2026-12-16:
+ * the sticker packs and the meme sounds are not for the public yet).
+ *
+ * Derived from the built-in list, so it can only ever name a built-in pack,
+ * and the asset library is never in it. Pack gets no field for this on
+ * purpose: a field would ride through `mergeManifest`, which stores a remote
+ * entry whole, and a remote entry that left it out would release the pack.
+ * A held pack reads Coming soon until `releasedPacks` names it.
+ */
+export const HELD_PACK_IDS: ReadonlySet<string> = new Set(
+  BUILT_IN_MANIFEST.packs
+    .filter((p) => p.id.startsWith('stickers-') || p.id === 'sfx-meme-sounds')
+    .map((p) => p.id)
+)
+
+/** A held pack's button. */
+export const PACK_COMING_SOON_LABEL = 'Coming soon'
+
+/** Main's refusal of a held pack, before any request. */
+export const PACK_HELD = 'That pack is coming soon; it cannot be downloaded yet.'
+
+/** Under a held pack that is installed: its Remove cannot be undone yet. */
+export const PACK_HELD_INSTALLED = 'Installed. Once removed, it cannot be downloaded again until it is released.'
+
+/**
+ * The owner's release switch: a file on their own storage, read only after a
+ * press (the pack list's refresh, or opening the list with its button).
+ * One fixed address, never derived from a pack's folder and never one the
+ * page could name; deleting the file holds the packs again.
+ */
+export const PACK_RELEASE_ADDRESS = 'https://downloads.3dit.meme/packs/released.json'
+
+/**
+ * The held packs a fetched release file releases.
+ *
+ * `{ "released": ["sfx-meme-sounds", ...] }`. Only a plain object's
+ * `released` array is read, and of it only strings that name a held pack:
+ * the file can release a built-in held pack and do nothing else. It cannot
+ * add a pack, change an address, checksum or size, hold anything, or touch
+ * the asset library. Anything else is nothing released.
+ */
+export function releasedPacks(raw: unknown): ReadonlySet<string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return new Set()
+  const list = (raw as { released?: unknown }).released
+  if (!Array.isArray(list)) return new Set()
+  return new Set(list.filter((id): id is string => typeof id === 'string' && HELD_PACK_IDS.has(id)))
+}
+
 export type PackState =
   | { kind: 'unpublished' }
   | { kind: 'available' }
+  | { kind: 'held' }
   | { kind: 'stale'; installed: number }
-  | { kind: 'installed'; version: number }
+  /** `held`: installed, but the pack is held, so its Remove cannot be undone yet. */
+  | { kind: 'installed'; version: number; held?: true }
 
 /**
  * What to say about one pack, given what is on disk.
@@ -297,9 +350,15 @@ export type PackState =
  * as installed. Somebody who pointed `FORGE_ASSETS_DIR` at their own folder has
  * not made a mistake and should not be told to download anything.
  */
-export function packState(pack: Pack, installed: number | null): PackState {
+export function packState(pack: Pack, installed: number | null, held = false): PackState {
   if (!isPublished(pack)) return { kind: 'unpublished' }
-  if (installed === null) return { kind: 'available' }
+  if (installed === null) return held ? { kind: 'held' } : { kind: 'available' }
+  /*
+   * A held pack already on disk (installed under beta.1) keeps Remove and is
+   * never offered Update, even when its receipt is older: an update would be
+   * a download of a held pack.
+   */
+  if (held) return { kind: 'installed', version: installed, held: true }
   if (installed < pack.version) return { kind: 'stale', installed }
   return { kind: 'installed', version: installed }
 }
@@ -342,6 +401,8 @@ export interface PackButton {
  *   "Remove" there answers a question nobody asked — the user wants another go.
  * - Unpublished is last, and unreachable from the other two: nothing can be
  *   fetched or fail before its release is cut.
+ * - A held pack (`HELD_PACK_IDS`) is never turned into "Try again" by a
+ *   stored failure: it reads Coming soon, or Remove when it is on disk.
  */
 export function packButton(
   pack: Pack,
@@ -359,7 +420,9 @@ export function packButton(
     }
   }
 
-  if (error && state.kind !== 'unpublished') {
+  // A held pack is never offered another go: that would be a download main refuses.
+  const held = state.kind === 'held' || (state.kind === 'installed' && state.held === true)
+  if (error && state.kind !== 'unpublished' && !held) {
     return { action: 'install', label: 'Try again', progress: null, detail: error, busy: false }
   }
 
@@ -368,6 +431,14 @@ export function packButton(
       return {
         action: null,
         label: 'Not yet released',
+        progress: null,
+        detail: pack.summary,
+        busy: false
+      }
+    case 'held':
+      return {
+        action: null,
+        label: PACK_COMING_SOON_LABEL,
         progress: null,
         detail: pack.summary,
         busy: false
@@ -389,7 +460,14 @@ export function packButton(
         busy: false
       }
     case 'installed':
-      return { action: 'remove', label: 'Remove', progress: null, detail: 'Installed', busy: false }
+      return {
+        action: 'remove',
+        label: 'Remove',
+        progress: null,
+        // A held pack's failure here can only be a failed Remove: show its reason.
+        detail: state.held ? (error ?? PACK_HELD_INSTALLED) : 'Installed',
+        busy: false
+      }
   }
 }
 

@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { BUILT_IN_MANIFEST, type Pack } from '@shared/assets/pack'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BUILT_IN_MANIFEST, HELD_PACK_IDS, PACK_HELD, PACK_RELEASE_ADDRESS, type Pack } from '@shared/assets/pack'
 
 /*
  * The packs' requests, against a stand-in fetch (no network, a temp userData).
@@ -24,8 +24,14 @@ beforeAll(async () => {
   packs = await import('../src/main/assets/packs')
 })
 
+beforeEach(() => {
+  // main's last release answer is module state: every test starts held, whatever ran before it.
+  packs.resetReleasedForTests()
+})
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 afterAll(async () => {
@@ -121,23 +127,169 @@ describe('a pack’s download', () => {
   })
 })
 
-describe('the pack list’s refresh', () => {
-  it('asks manifest.json beside the library, on downloads.3dit.meme, refusing a redirect, with no credentials', async () => {
-    expect(packs.manifestAddress()).toBe('https://downloads.3dit.meme/packs/assets-v2/manifest.json')
+/** A 200 answering `body` as the release file. */
+const file = (body: unknown): (() => Response) => () => new Response(JSON.stringify(body), { status: 200 })
+
+const HELD = [...HELD_PACK_IDS]
+const stateOf = (listed: { id: string; state: { kind: string } }[], id: string): string => listed.find((p) => p.id === id)!.state.kind
+
+describe('the pack list’s refresh: the owner’s release file', () => {
+  it('asks exactly the release file, once, refusing a redirect, with no credentials, and nothing else', async () => {
     const { calls } = standIn(() => new Response(null, { status: 404 }))
     const listed = await packs.listPacks({ refresh: true })
     expect(calls).toHaveLength(1)
-    expect(calls[0].url).toBe(packs.manifestAddress())
+    expect(calls[0].url).toBe(PACK_RELEASE_ADDRESS)
+    expect(calls[0].url).toBe('https://downloads.3dit.meme/packs/released.json')
     expect(calls[0].init?.redirect).toBe('error')
     expect(calls[0].init?.credentials).toBe('omit')
-    // A 404 leaves the built-in list standing.
+    expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal)
+    // Always the built-in list.
     expect(listed.map((p) => p.id)).toEqual(BUILT_IN_MANIFEST.packs.map((p) => p.id))
   })
 
-  it('without a refresh asks nothing', async () => {
+  it('without a refresh asks nothing, and every held pack reads held', async () => {
     const { calls } = standIn(() => new Response(null, { status: 500 }))
-    await packs.listPacks()
+    const listed = await packs.listPacks()
     expect(calls).toEqual([])
+    for (const id of HELD) expect(stateOf(listed, id), id).toBe('held')
+    expect(stateOf(listed, 'library')).toBe('available')
+  })
+
+  it('a 2xx releases what it names; the list without a refresh then shows the same', async () => {
+    standIn(file({ released: [HELD[0], HELD[1], 'library', 'stickers-nope'] }))
+    const listed = await packs.listPacks({ refresh: true })
+    expect(stateOf(listed, HELD[0])).toBe('available')
+    expect(stateOf(listed, HELD[1])).toBe('available')
+    for (const id of HELD.slice(2)) expect(stateOf(listed, id), id).toBe('held')
+    expect(stateOf(listed, 'library')).toBe('available')
+    // The install handler's path (no refresh) sees the release too.
+    const { calls } = standIn(() => new Response(null, { status: 500 }))
+    const again = await packs.listPacks()
+    expect(calls).toEqual([])
+    expect(stateOf(again, HELD[0])).toBe('available')
+    expect(packs.isHeld(HELD[0])).toBe(false)
+    expect(packs.isHeld(HELD[2])).toBe(true)
+    expect(packs.isHeld('library')).toBe(false)
+  })
+
+  it('a 404 after a release holds every pack again (the owner deleted the file)', async () => {
+    standIn(file({ released: HELD }))
+    for (const id of HELD) expect(stateOf(await packs.listPacks({ refresh: true }), id)).toBe('available')
+    standIn(() => new Response(null, { status: 404 }))
+    const listed = await packs.listPacks({ refresh: true })
+    for (const id of HELD) expect(stateOf(listed, id), id).toBe('held')
+  })
+
+  it('a request that throws (offline, a redirect) keeps the last answer', async () => {
+    standIn(file({ released: [HELD[0]] }))
+    await packs.listPacks({ refresh: true })
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') })
+    })
+    const listed = await packs.listPacks({ refresh: true })
+    expect(stateOf(listed, HELD[0])).toBe('available')
+    expect(stateOf(listed, HELD[1])).toBe('held')
+  })
+
+  it('an answer over 64 KiB in BYTES releases nothing, multi-byte characters included', async () => {
+    // Fewer than 64 Ki characters but more than 64 KiB: a check on the text's length would let it through.
+    const pad = 'é'.repeat(40_000)
+    const body = JSON.stringify({ released: HELD, pad })
+    expect(body.length).toBeLessThan(packs.RELEASE_MAX_BYTES)
+    expect(Buffer.byteLength(body)).toBeGreaterThan(packs.RELEASE_MAX_BYTES)
+    standIn(() => new Response(body, { status: 200 }))
+    const listed = await packs.listPacks({ refresh: true })
+    for (const id of HELD) expect(stateOf(listed, id), id).toBe('held')
+    // And an ASCII one over the cap too.
+    standIn(() => new Response(JSON.stringify({ released: HELD }) + ' '.repeat(packs.RELEASE_MAX_BYTES), { status: 200 }))
+    for (const id of HELD) expect(stateOf(await packs.listPacks({ refresh: true }), id)).toBe('held')
+    // The same file under the cap releases them: the cap, not the content, held them.
+    standIn(file({ released: HELD, pad: 'é'.repeat(100) }))
+    for (const id of HELD) expect(stateOf(await packs.listPacks({ refresh: true }), id)).toBe('available')
+  })
+
+  it('reads no further than the cap of an answer that never ends', async () => {
+    let handedOut = 0
+    standIn(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              handedOut += 1000
+              controller.enqueue(new Uint8Array(1000).fill(32))
+              if (handedOut > 10_000_000) controller.close()
+            }
+          }),
+          { status: 200 }
+        )
+    )
+    await packs.listPacks({ refresh: true })
+    expect(handedOut).toBeLessThanOrEqual(packs.RELEASE_MAX_BYTES + 3000)
+  })
+
+  it('a 2xx that is not JSON, or not the file’s shape, releases nothing', async () => {
+    for (const body of ['<html>captive portal</html>', '', 'null', '"released"', JSON.stringify(HELD), JSON.stringify({ released: 'all' })]) {
+      standIn(file({ released: HELD }))
+      await packs.listPacks({ refresh: true })
+      standIn(() => new Response(body, { status: 200 }))
+      const listed = await packs.listPacks({ refresh: true })
+      for (const id of HELD) expect(stateOf(listed, id), body).toBe('held')
+    }
+  })
+
+  it('a body that never ends settles within the time limit and keeps the last answer', async () => {
+    standIn(file({ released: [HELD[0]] }))
+    await packs.listPacks({ refresh: true })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let cancelled = false
+    standIn(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              // A first piece of a good-looking file, then nothing, ever.
+              controller.enqueue(new TextEncoder().encode('{"released":['))
+            },
+            cancel() {
+              cancelled = true
+            }
+          }),
+          { status: 200 }
+        )
+    )
+    let settled = false
+    const pending = packs.listPacks({ refresh: true }).then((listed) => {
+      settled = true
+      return listed
+    })
+    await vi.advanceTimersByTimeAsync(packs.RELEASE_TIMEOUT_MS - 1)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    const listed = await pending
+    expect(settled).toBe(true)
+    expect(packs.RELEASE_TIMEOUT_MS).toBe(10_000)
+    expect(stateOf(listed, HELD[0])).toBe('available')
+    expect(stateOf(listed, HELD[1])).toBe('held')
+    expect(cancelled).toBe(true)
+  })
+})
+
+describe('installing a held pack', () => {
+  const held = BUILT_IN_MANIFEST.packs.find((p) => HELD_PACK_IDS.has(p.id))!
+
+  it('is refused before any request, with the app’s own sentence', async () => {
+    const { calls } = standIn(() => new Response(new Uint8Array(10), { status: 200 }))
+    await expect(packs.installPack(held)).rejects.toThrow(PACK_HELD)
+    expect(calls).toEqual([])
+  })
+
+  it('once released, goes ahead to its own address', async () => {
+    standIn(file({ released: [held.id] }))
+    await packs.listPacks({ refresh: true })
+    const { calls } = standIn(() => new Response(new Uint8Array(10), { status: 200 }))
+    // The stand-in's ten bytes fail the checksum: the request was made, which is the point.
+    await expect(packs.installPack(held)).rejects.toThrow(/checksum/)
+    expect(calls.map((c) => c.url)).toEqual([held.url])
   })
 })
 
@@ -159,7 +311,8 @@ describe('a pack installed from its old address', () => {
     expect(listed.length).toBe(BUILT_IN_MANIFEST.packs.length)
     for (const p of listed) {
       expect(p.url.startsWith('https://downloads.3dit.meme/packs/')).toBe(true)
-      expect(p.state).toEqual({ kind: 'installed', version: p.version })
+      // A held pack on disk reads installed too (with Remove), never held or stale.
+      expect(p.state).toEqual(HELD_PACK_IDS.has(p.id) ? { kind: 'installed', version: p.version, held: true } : { kind: 'installed', version: p.version })
     }
   })
 })

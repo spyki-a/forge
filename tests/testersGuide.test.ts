@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- js-yaml ships no types; packaging.test.ts reads the config the same way
 import { load } from 'js-yaml'
 import { APP_NAME } from '@shared/appName'
-import { BUILT_IN_MANIFEST, formatBytes } from '@shared/assets/pack'
+import { BUILT_IN_MANIFEST, formatBytes, HELD_PACK_IDS, PACK_COMING_SOON_LABEL } from '@shared/assets/pack'
 import { SPEECH_MODELS, speechModelLabel } from '@shared/asr/speechModel'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { SETUP_TITLE } from '@shared/setup'
@@ -208,6 +208,17 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     expect(GUIDE).not.toMatch(/looks once on GitHub/)
     // The issues page went with the Report card's line (the repository goes private): the guide names no page of the owner's on GitHub.
     expect(GUIDE).not.toMatch(/github\.com\/spyki-a/)
+  })
+
+  it('says the held packs are Coming soon, in the library’s section, while this build holds any', () => {
+    // The owner, 2026-12-16: the sticker packs and the meme sounds are listed but cannot be downloaded yet.
+    const section = fold(GUIDE.split('\n## The library\n')[1].split('\n## ')[0])
+    if (HELD_PACK_IDS.size > 0) {
+      expect(section).toContain(`**${PACK_COMING_SOON_LABEL}**: they cannot be downloaded yet.`)
+      expect(section).not.toContain('each its own download')
+    } else {
+      expect(section).not.toContain(`**${PACK_COMING_SOON_LABEL}**`)
+    }
   })
 
   it('names the host every pack downloads from, in the library’s section, from the manifest itself', () => {

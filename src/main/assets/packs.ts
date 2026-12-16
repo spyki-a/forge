@@ -5,10 +5,13 @@ import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import {
   BUILT_IN_MANIFEST,
+  HELD_PACK_IDS,
   isValidPackId,
-  mergeManifest,
+  PACK_HELD,
+  PACK_RELEASE_ADDRESS,
   packProgress,
   packState,
+  releasedPacks,
   safeMemberPath,
   type Pack,
   type PackListing
@@ -32,13 +35,16 @@ import { CancelledError } from '../ffmpeg/run'
  * network, and "we published it" is not the same as "it arrived intact".
  */
 
-const MANIFEST_TIMEOUT_MS = 15_000
+/** The release file's one time limit, the body's read included. */
+export const RELEASE_TIMEOUT_MS = 10_000
+/** The release file is a short list of ids: an answer longer than this, in bytes, releases nothing. */
+export const RELEASE_MAX_BYTES = 64 * 1024
 const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
 
 /*
  * Every request here: no credentials, and no redirect followed.
  *
- * The packs and the manifest beside them are on the owner's own storage,
+ * The packs and the release file are on the owner's own storage,
  * downloads.3dit.meme, which answers 200 itself. Until 2026-12-08 they were
  * GitHub release assets, which answer with a redirect to GitHub's own
  * asset host, so a redirect was followed to any
@@ -50,13 +56,93 @@ const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
 const PACK_REQUEST = { redirect: 'error', credentials: 'omit' } as const satisfies RequestInit
 
 /**
- * Where a newer pack list would be: `manifest.json` beside the library's
- * archive (today https://downloads.3dit.meme/packs/assets-v2/manifest.json).
- * Derived, never an address the page could name. While nothing is published
- * there, a refresh's 404 leaves the built-in list standing.
+ * The held packs the owner's release file last released, in memory only:
+ * nothing is written to disk or to settings, so a fresh start holds them
+ * again until the next press reads the file.
  */
-export function manifestAddress(): string | undefined {
-  return BUILT_IN_MANIFEST.packs[0]?.url.replace(/[^/]+$/, 'manifest.json')
+let released: ReadonlySet<string> = new Set()
+
+/** A held pack (`HELD_PACK_IDS`) the release file has not released: listed as Coming soon, never installed. */
+export function isHeld(id: string): boolean {
+  return HELD_PACK_IDS.has(id) && !released.has(id)
+}
+
+/** For tests only: forget the last release answer, as a fresh start does. */
+export function resetReleasedForTests(): void {
+  released = new Set()
+}
+
+/**
+ * Read the owner's release file (`PACK_RELEASE_ADDRESS`), only after a press.
+ *
+ * A 2xx releases what `releasedPacks` takes from it; an answer over
+ * `RELEASE_MAX_BYTES`, or not JSON, releases nothing. Any other status (404
+ * while there is no file) releases nothing, so deleting the file holds the
+ * packs again. A request that throws (offline, a redirect, the time limit)
+ * keeps the last answer. One time limit covers the request and the body's
+ * read. Nothing of the file is ever logged.
+ */
+async function readReleaseFile(): Promise<void> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('the release file stopped responding'))
+    }, RELEASE_TIMEOUT_MS)
+  })
+  try {
+    released = await Promise.race([askReleaseFile(controller.signal), deadline])
+  } catch {
+    // Offline, a redirect, or no answer in time: the last answer stands.
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function askReleaseFile(signal: AbortSignal): Promise<ReadonlySet<string>> {
+  const response = await fetch(PACK_RELEASE_ADDRESS, { signal, ...PACK_REQUEST })
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined)
+    return new Set()
+  }
+  const bytes = await bytesUpTo(response, RELEASE_MAX_BYTES, signal)
+  if (bytes === null) return new Set()
+  try {
+    return releasedPacks(JSON.parse(new TextDecoder().decode(bytes)))
+  } catch {
+    return new Set()
+  }
+}
+
+/** The whole body when it is at most `max` BYTES, else null; the read stops at the cap and when `signal` aborts. */
+async function bytesUpTo(response: Response, max: number, signal: AbortSignal): Promise<Uint8Array | null> {
+  const reader = response.body?.getReader()
+  if (!reader) return new Uint8Array(0)
+  const stop = (): void => void reader.cancel().catch(() => undefined)
+  signal.addEventListener('abort', stop, { once: true })
+  const chunks: Uint8Array[] = []
+  let received = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (signal.aborted) throw new Error('the release file stopped responding')
+      received += value.byteLength
+      if (received > max) return null
+      chunks.push(value)
+    }
+  } finally {
+    signal.removeEventListener('abort', stop)
+    await reader.cancel().catch(() => undefined)
+  }
+  const all = new Uint8Array(received)
+  let at = 0
+  for (const chunk of chunks) {
+    all.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return all
 }
 
 /** Where installed packs live. `assetsRoot()` prefers this when it has content. */
@@ -121,34 +207,20 @@ export type { PackListing }
 /**
  * Every pack this build knows about, with what is installed.
  *
- * The built-in list answers instantly; a fetched list is layered over it when
- * one is reachable. A failed refresh is not an error worth showing — the
- * built-in list is a complete, working answer, and the panel must open whether
- * or not a server is up.
+ * Always the built-in list: since 2026-12-16 a refresh no longer reads a
+ * newer pack list (`manifest.json`), only the owner's release file, which can
+ * release a held pack and nothing more. A failed refresh is not an error worth
+ * showing: the built-in list is a complete, working answer, and the panel must
+ * open whether or not a server is up.
  */
 export async function listPacks(options: { refresh?: boolean } = {}): Promise<PackListing[]> {
-  let packs = BUILT_IN_MANIFEST.packs
-
-  if (options.refresh) {
-    try {
-      const url = manifestAddress()
-      if (url) {
-        const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS)
-        try {
-          const response = await fetch(url, { signal: controller.signal, ...PACK_REQUEST })
-          if (response.ok) packs = mergeManifest(BUILT_IN_MANIFEST, await response.json()).packs
-        } finally {
-          clearTimeout(timer)
-        }
-      }
-    } catch {
-      // Offline, or no manifest published yet. The built-in list stands.
-    }
-  }
+  if (options.refresh) await readReleaseFile()
 
   return Promise.all(
-    packs.map(async (pack) => ({ ...pack, state: packState(pack, await installedVersion(pack.id)) }))
+    BUILT_IN_MANIFEST.packs.map(async (pack) => ({
+      ...pack,
+      state: packState(pack, await installedVersion(pack.id), isHeld(pack.id))
+    }))
   )
 }
 
@@ -169,6 +241,8 @@ export interface InstallOptions {
 export async function installPack(pack: Pack, options: InstallOptions = {}): Promise<PackListing> {
   const { signal, onProgress } = options
   if (!isValidPackId(pack.id)) throw new Error(`Refusing a pack with an unusable id: ${pack.id}`)
+  // The one door: whoever asks, a held pack is refused before any request.
+  if (isHeld(pack.id)) throw new Error(PACK_HELD)
   const stop = (): void => {
     if (signal?.aborted) throw new CancelledError()
   }
@@ -247,7 +321,7 @@ export async function installPack(pack: Pack, options: InstallOptions = {}): Pro
   }
 
   onProgress?.(1, `${pack.name} installed`)
-  return { ...pack, state: packState(pack, pack.version) }
+  return { ...pack, state: packState(pack, pack.version, isHeld(pack.id)) }
 }
 
 /** Remove a pack and its receipt. The library simply has fewer choices after. */

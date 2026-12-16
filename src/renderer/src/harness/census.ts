@@ -3182,6 +3182,11 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     packsAre({ packs: [pack('unreleased', { kind: 'unpublished' })] })
     return {}
   },
+  /* a held pack (the sticker packs and the meme sounds since 2026-12-16): Coming soon, not pressable */
+  'packs-held': async () => {
+    packsAre({ packs: [pack('held', { kind: 'held' })] })
+    return {}
+  },
   /*
    * A sound picked in the Library, in the Trimmer dock before it is placed —
    * the dock shows for it with nothing selected. Its rows are all in `dock`,
