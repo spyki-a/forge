@@ -378,11 +378,16 @@ sha256 equal to the manifest's
 (`4cccd0923960fce996e6395983b2c6dc2755f1c7494abbaff25c8bc84b3e9c32`).
 `https://downloads.3dit.meme/packs/assets-v2/manifest.json`, where the
 refresh button looks, answered 404 with no redirect: nothing is published
-there, so the built-in list stands. A pack's Get from the storage has not
+there, so the built-in list stands. *(2026-12-16: the refresh button no
+longer looks there. Since `2e72e1b` it reads only the release file,
+`https://downloads.3dit.meme/packs/released.json`, which can release a
+held pack and nothing else: "Holding and releasing packs (2026-12-16)"
+below.)* A pack's Get from the storage has not
 been pressed in an app.
 
 **Why "answers 200 itself" matters now.** Since `d41a826` the app refuses
-a redirect for a pack and for the list (`PACK_REQUEST`,
+a redirect for a pack and for the pack list (since 2026-12-16,
+`2e72e1b`, for the release file instead) (`PACK_REQUEST`,
 `src/main/assets/packs.ts`), sends no credentials, reads no further than
 the manifest's `bytes`, and refuses an answer with no body; the sha256
 still decides what is unpacked. A redirect rule on the storage would make
@@ -404,9 +409,10 @@ with the manifest's `version`, and says `stale` (Update) only when the
 installed one is lower. So a new version needs a new file name or folder
 (`packs/assets-v3/…`, as `assets-v2` took a new tag), so that the old key
 keeps answering the bytes and sha256 that older builds hold; a new
-version number and that address, sha256 and size in `BUILT_IN_MANIFEST`
-(or in a `manifest.json` beside the library's archive, which the refresh
-merges); and the same order as above, the upload fetched back with no
+version number and that address, sha256 and size in `BUILT_IN_MANIFEST`,
+which means a new build (since 2026-12-16, `2e72e1b`, the refresh reads no
+pack list and an install takes these from the built-in list alone; before,
+a `manifest.json` beside the library's archive could be merged); and the same order as above, the upload fetched back with no
 credentials before the checksum is written. Moving a pack's address alone
 changes nothing for an installed copy: a library installed from GitHub
 still reads as installed (`tests/assetPackFetch.test.ts`, with receipts as
@@ -439,3 +445,63 @@ Option 2 fits the existing plan best: the app already has to fetch ~600 MB of mo
 run, so an assets bundle rides along with the same download, progress and integrity
 machinery. Nothing here is blocked in the meantime — the catalog's relative paths mean the
 decision can be made later without rework.
+
+## Holding and releasing packs (2026-12-16)
+
+On the owner's words of 2026-12-16 (`docs/BETA.md`, the top block of
+2026-12-11/16), from 0.1.0-beta.2 on the ten sticker packs and Meme sound
+effects stay in the pack list with a greyed button reading **Coming
+soon**, and main refuses to install them (`2e72e1b`). The asset library is
+never held. The held ids are `HELD_PACK_IDS` in
+`src/shared/assets/pack.ts`, derived from `BUILT_IN_MANIFEST`. A pack
+already installed keeps Remove, with the line "Installed. Once removed, it
+cannot be downloaded again until it is released.", and is never offered
+Update.
+
+**To release them (no new app version):**
+
+1. A file `released.json` holding exactly `{ "released": [ ...the ids to
+   release... ] }`, the ids as in `BUILT_IN_MANIFEST`. All eleven:
+
+   ```json
+   { "released": [
+     "sfx-meme-sounds",
+     "stickers-epic-fails-accidents",
+     "stickers-global-editing-memes",
+     "stickers-global-memes-and-streamers-2025-2026",
+     "stickers-hindi-meme-punchlines",
+     "stickers-indian-media-and-tv-debates",
+     "stickers-indian-standup-and-reality-tv",
+     "stickers-middle-eastern-and-global-culture",
+     "stickers-spongebob-cutaways",
+     "stickers-tech-and-business-titans",
+     "stickers-telugu-memes-and-punchlines"
+   ] }
+   ```
+
+   A partial release is the same file with fewer ids. An unknown id, or
+   `library`, is ignored without notice.
+2. It goes to the bucket `3dit-downloads` as the object
+   `packs/released.json`, served at
+   `https://downloads.3dit.meme/packs/released.json`. The session can put
+   it there on the owner's word (it is the owner's Cloudflare; nothing is
+   there today: the address answered 404 on 2026-12-16).
+   `scripts/publish-downloads.mjs` does not upload this file today.
+3. In a copy of the next version, a person then sees **Get** on those
+   rows after pressing the list's Refresh, or after opening the list with
+   the Library's package button, or after an install finishes. The list
+   that opens by itself on an empty library shows Coming soon until one
+   of those presses. After a restart the app holds them again until the
+   next such press (the answer is kept in memory only).
+4. **To hold them again**: delete the object. The packs are held again at
+   the next read.
+5. **0.1.0-beta.1 is not affected either way**: its copies never read this
+   file and already offer Get on all twelve packs.
+
+The read: no redirect, no credentials, one 10 s limit that covers the
+body, a 64 KiB cap in bytes; over the cap, not JSON or another shape
+releases nothing; a 404 releases nothing; a request that throws keeps the
+last answer (`src/main/assets/packs.ts`). No real release has been tried:
+no file was ever put at the address, and whether Cloudflare's edge keeps
+an old answer for a while after the file is put or deleted was not
+measured.

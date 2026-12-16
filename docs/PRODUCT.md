@@ -4,7 +4,7 @@ Written 2026-12-08, at commit 4baaa71 (branch docs-product), from the code and t
 While it was written, the update check, the Report card and the asset packs' download addresses were being moved from the owner's GitHub to the owner's Cloudflare (https://downloads.3dit.meme and https://3dit.meme/download). That move is built (commits 528cbea to aeaff11, 2026-12-08). A person sees one difference: the Report card has lost its line "Or write it on the project's GitHub page."
 On 2026-12-09 the owner answered "Shall I build the nine?" with "ill go with your recommendation", and the nine small before-launch items of section 7 were built the same day (commits 8614c95 to 9e3d294, then the session's 40479dc). Every sentence below that they made false was changed in place on 2026-12-09, from the code at e56fff9. The nine are done. On 2026-12-10 the owner installed the build that holds them on the Mac and on Windows ("it landed on both win and mac downloaded and but ive tried"); which of the nine they tried is not recorded.
 
-Who this is for: first you, the owner. Then the assistant that builds https://3dit.meme from it. Every section stands on its own. Every line under "The website may say" is true today. Where a reader's report and the code disagreed, the code decided.
+Who this is for: first you, the owner. Then the assistant that builds https://3dit.meme from it. Every section stands on its own. Every line under "The website may say" is true today. *(2026-12-16: one exception, 4.4's, which is written for the day 0.1.0-beta.2 is released: the sticker packs and the meme sounds read Coming soon from that version, and the site changes that day, not before.)* Where a reader's report and the code disagreed, the code decided.
 
 Words used here:
 - **the panel**: the column of tiles on the left of the window (in code, "the Shelf").
@@ -113,8 +113,8 @@ What has been run for real is little: **you installed 3dit on the Mac and on Win
 | Depth model | about 27 MB, fetched at the first depth bake, no row of its own | depth layers | huggingface.co |
 | Face finder | 1.1 MB, on first use | Follow the subject, Reframe to 9:16 | storage.googleapis.com |
 | Asset library | 52 MB | 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props (src/shared/assets/pack.ts:70; props by scripts/stage-library.mjs:36) | the owner's download host |
-| Ten sticker packs | each its own size, about 215 MB together as the app shows sizes, 636 stickers | meme stickers by category | the owner's download host |
-| Meme sound effects | 6 MB (as the button shows it) | meme sounds | the owner's download host |
+| Ten sticker packs | each its own size, about 215 MB together as the app shows sizes, 636 stickers | meme stickers by category | the owner's download host. Held from 0.1.0-beta.2: they read **Coming soon** until you release them (2026-12-16, `2e72e1b`); 0.1.0-beta.1 still offers them |
+| Meme sound effects | 6 MB (as the button shows it) | meme sounds | the owner's download host. Held from 0.1.0-beta.2 like the sticker packs: **Coming soon** until you release it; 0.1.0-beta.1 still offers it |
 | yt-dlp (the link downloader) | about 30 MB, on the first link download, and again inside a link press when the copy is over 14 days old or yt-dlp itself fails (4.2) | every URL tile download | github.com/yt-dlp, checked against its published checksum (src/main/ingest/binary.ts, fresh.ts) |
 | A language model | not downloaded by 3dit | the Director's planning and copy, Best clips' titles and reasons | the person installs LM Studio or Ollama themselves |
 
@@ -207,7 +207,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**
 1. Press **Library**. It opens on Stickers. On a fresh install a list headed "Asset packs" opens by itself and the drawer says "Nothing here."
-2. Press **Get · 52 MB** on "Asset library". The drawers fill.
+2. Press **Get · 52 MB** on "Asset library". The drawers fill. (From 0.1.0-beta.2 the ten sticker packs and Meme sound effects below it read **Coming soon**, greyed, until you release them; 0.1.0-beta.1 still offers Get on them.)
 3. Pick a drawer chip; type in "Search the library".
 4. Drag a tile onto the timeline or the picture. A transition must be dropped within half a second of a cut.
 5. Clicking a sound plays it and opens it in the Trimmer, where "Add at playhead" places it. Clicking a Graphics tile places it. Clicking a built-in transition applies it to the selected clip (4.9). Clicking any other tile does nothing.
@@ -218,9 +218,9 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **Where it stands**: works, with limits. Pack install, the catalogue scan and the drop routes have tests; pack v2 was fetched from its published address by the session and its checksum matched (docs/ASSETS.md). No pack install from an installed app has been reported. The first screen (Stickers) is empty; the Transitions drawer is not, since 2026-12-09 (4.9); the 1,239 emoji cannot be found by a word (they are named by their code); transitions show as grey mask pictures with names like "twirl 13".
 
-**The website may say**: A free library of 47 fonts, 412 transitions, 1,239 emoji, 50 title templates, 23 sound effects and 6 props, in one 52 MB download inside the app. Ten sticker packs (636 cut-out meme stickers, including Telugu and Hindi packs) download one by one, so you fetch only what you use. Ten animated graphics work with nothing downloaded.
+**The website may say**: A free library of 47 fonts, 412 transitions, 1,239 emoji, 50 title templates, 23 sound effects and 6 props, in one 52 MB download inside the app. Ten animated graphics work with nothing downloaded. Sticker packs and meme sound effects: coming soon. *(2026-12-16: this list is written for the day 0.1.0-beta.2 is released, in which the ten sticker packs and the meme sounds read Coming soon until you release them. Until that day the public version is 0.1.0-beta.1, which still offers them, so the site keeps its sentence "Ten sticker packs (636 cut-out meme stickers, including Telugu and Hindi packs) download one by one, so you fetch only what you use." and changes on that day, not before.)*
 
-**The website must not say**: "Search thousands of stickers" (emoji cannot be found by word). "Preview transitions before applying" (still pictures only). "Hundreds of fonts" (47). "Everything included" (it is a download). "3D props library" (6 still pictures). "Music library" (there is none).
+**The website must not say**: from the day 0.1.0-beta.2 is released, that the sticker packs or the meme sounds can be downloaded (they read Coming soon until you release them). "Search thousands of stickers" (emoji cannot be found by word). "Preview transitions before applying" (still pictures only). "Hundreds of fonts" (47). "Everything included" (it is a download). "3D props library" (6 still pictures). "Music library" (there is none).
 
 ### 4.5 Transcript
 
@@ -657,7 +657,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **What you imagined** (sheet ⑨ and sheet ③ in docs/SHEETS.md): tabs for fonts, sounds, stickers, 3D props, memes, meme stickers, transitions; a search box; categories like Telugu, Hindi, trending; a grid. A transition library of preset tiles plus a "custom draw" curve. Later (WINDOW.md §7.6): the families become their own sections.
 
-**What it does today**: seven drawers, opening on Stickers. A fresh install shows "Nothing here." over twelve download rows; only Graphics works at once, and it is the last chip. Search covers one drawer and cannot find emoji by word. Previews are still pictures. The Transitions drawer starts with the 8 built-in transitions (since 2026-12-09). Only sounds, Graphics and the built-in transitions react to a click; everything else must be dragged. Font tiles do nothing.
+**What it does today**: seven drawers, opening on Stickers. A fresh install shows "Nothing here." over twelve download rows (from 0.1.0-beta.2, eleven of them, the sticker packs and Meme sound effects, read Coming soon until you release them; 0.1.0-beta.1 still offers all twelve); only Graphics works at once, and it is the last chip. Search covers one drawer and cannot find emoji by word. Previews are still pictures. The Transitions drawer starts with the 8 built-in transitions (since 2026-12-09). Only sounds, Graphics and the built-in transitions react to a click; everything else must be dragged. Font tiles do nothing.
 
 **The gap**: the first screen (Stickers) is empty; browsing 412 grey masks and 1,239 unnamed emoji is guesswork; no favourites, no recently used, no moving preview.
 
@@ -667,7 +667,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 - Options: (a) small fixes to the current drawer; (b) the sections layout of section 5; (c) both, in order.
 - Recommended: (c). Required before the launch: the 8 built-in transitions at the top of the Transitions drawer (section 7, item 4: DONE 2026-12-09). Before the launch only if time allows: open on Graphics while the library is empty and put the Graphics chip first (1 to 2 h). Then as updates: a click places a tile at the playhead (0.5 day); find emoji by word, using the standard Unicode names as tags (0.5 to 1 day); a moving preview on hover for transitions (1 to 1.5 days); group transitions by what they measurably do (Wipe left, Iris, Blinds) and show about 24 picked ones first (1 day); favourites and a recently used row (1 day); Fonts that apply on click (0.5 to 1 day); wedding props with words (ring, heart, champagne, cake, camera, confetti: asset work, 1 to 3 days); then the sections layout (3 to 5 days).
 - What a person would see: the Library opens on working graphics; typing "heart" finds hearts; hovering a wipe plays it; a click drops the item where the playhead is.
-- **What can be promised today**: a free 52 MB library of 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props, plus ten sticker packs; ten graphics with nothing downloaded.
+- **What can be promised today**: a free 52 MB library of 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props, plus ten sticker packs; ten graphics with nothing downloaded. *(2026-12-16: from 0.1.0-beta.2 the ten sticker packs and the meme sounds are held, reading Coming soon until you release them, so from the day it is released the promise is the library and the graphics, with the sticker packs coming soon; 0.1.0-beta.1 still offers them.)*
 
 ### 6.2 3D props and Transitions
 
@@ -836,7 +836,7 @@ Optional, not built (a code change after the check-list run means running it aga
 | File formats out | yes | .mp4 or .mov; H.264, HEVC, ProRes; frame rates 24, 25, 30, 50 or 60 | src/shared/render/encode.ts:38; frameRate.ts:26 |
 | File formats in | yes, with this condition | common video, audio and image types; iPhone HEIC photos are refused | src/shared/media.ts; 4.1 |
 | How fast it is | not established | no installed-app speed exists; the only figures are from your Mac through tests (a plan 8 to 13 s, a 10-minute talk reframed in 44 s); timing real runs on both machines would establish it | docs/EVAL.md; CLIPS.md §4.10 |
-| Free library of fonts, transitions, stickers, sounds | yes, with this condition | one free 52 MB download, plus sticker packs; not in the installer | src/shared/assets/pack.ts:64-210 |
+| Free library of fonts, transitions, stickers, sounds | yes, with this condition | one free 52 MB download, plus sticker packs; not in the installer. From 0.1.0-beta.2 the sticker packs and the meme sounds read Coming soon until you release them (0.1.0-beta.1 still offers them) | src/shared/assets/pack.ts:64-210; HELD_PACK_IDS |
 | Thousands of searchable stickers | no | the 1,239 emoji cannot be found by word | src/shared/assets/scan.ts |
 | Narration / AI voiceover | no | not built | 4.3 |
 | AI vocal separation | no | Instrumental and Vocal use a centre/sides split | src/main/stems.ts |

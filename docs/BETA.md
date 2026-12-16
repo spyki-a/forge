@@ -1494,6 +1494,77 @@
 > page linking the new files before `latest.json` changes). **Still
 > yours**: the four screen recordings for the home page; anything from
 > the check list that looked different, with its number.
+>
+> **2026-12-11/16: the first recording on the site, and the sticker packs
+> held as Coming soon for 0.1.0-beta.2.** **2026-12-11**: you asked "the i
+> want to know the next steps and a plan thats it i dont want to
+> complicate it now". The session's plan, which you did not answer either
+> way: your four screen clips go on the site the day each arrives; you use
+> the installed app until about 2026-12-17 (Thu) and send what is wrong; one
+> update, 0.1.0-beta.2, by about 2026-12-21 (Mon), fixes first; no app change
+> from then to the launch on 2026-12-25 (Fri); after it, an update every week or
+> two from `docs/PRODUCT.md` §7. Your Instagram access expires 2026-12-23
+> (yours to renew). The first recording is live: your 3 min 51 s clip cut
+> to 9.4 s, silent, 1600x1000, 397 KB, with a poster picture, as
+> `demo-long-to-short` on the home page's "Long video to Shorts" card. The
+> video in it is a third party's podcast; the session warned "someone else's
+> video ... they could ask you to take it down", and you chose "we will use
+> this one? right the reframing and everything looks as it is so". Deployed
+> (preview, then production) and read back on `3dit.meme`: the pages 200,
+> the clip's bytes equal to the file, the 9 media files untouched. On "can
+> you remeove all the needs sections i guess we dont need it" the seven
+> "Needs:" lines are off the home page's cards, read back live; the
+> download page still says what each tool downloads. Three recordings are
+> still yours: the Director, music sync, stickers (the stickers one waits,
+> below). On 2026-12-12 another session of yours posted two Instagram
+> reels saying the beta is out; not this session's work, noted because the
+> beta is now announced there. **2026-12-16**: "can we disable the
+> sticker pack in our app? for public i dont it go now", then, offered the removal of the files and the
+> card, "no i want to do is why do we build a button and keep it
+> desabled?", and on the downloads meanwhile "to be honest no body
+> downloaded it so". So **nothing was deleted or moved**: the eleven
+> archives are still on your storage, the public GitHub release
+> `stickers-v1` on `spyki-a/forge-assets` still lists 11 files (read
+> 2026-12-16), and **0.1.0-beta.1, the public version, still offers Get
+> on all twelve packs**. The hold exists from the next version
+> on. **Built** (`2e72e1b`, pushed 2026-12-16): the ten sticker packs and
+> Meme sound effects stay in the pack list with a greyed button reading
+> **Coming soon**, and main refuses to install one whoever asks; the asset
+> library is never held. A pack already installed keeps Remove and is never
+> offered Update. The switch is one file on your storage,
+> `https://downloads.3dit.meme/packs/released.json`, read only after a
+> press, kept in memory only; it answers 404 today, so every copy of the
+> next version holds the eleven. The refresh no longer reads
+> `manifest.json`. **Checked** on the Mac: typecheck exit 0; `npm test`
+> exit 0, 512 files passed and 6 skipped, 8,222 tests passed and 68
+> skipped; build exit 0; seven mutations of the session's own, each with
+> one anchor match, each caught; the census state `packs-held` drawn (the
+> button reads Coming soon and is disabled) and the whole census at
+> 1324x882: missing none, 1,340 checked, 12 skipped. CI:
+> run 49804181622 at `2e72e1b`, green on both runners on the first attempt (`windows-latest` job 153443811247, `macos-15` job 153443810795). **Not checked**: nothing was run in an installed
+> app or in real Electron; the real request, its time limit and its cap
+> were exercised only with stand-ins in tests; no file was ever put at the release
+> address, so a real release has never been tried; Windows was not run by
+> the session; whether Cloudflare's edge keeps an old 404 or 200 for a
+> while after the file is put or deleted; the overlap census at three
+> sizes was not re-run. **To switch them on later** (no new version): the
+> file `{ "released": [ ...ids ] }` as `packs/released.json` in
+> `3dit-downloads`, which the session can put there on your word;
+> deleting it holds them again (`docs/ASSETS.md`, "Holding and releasing
+> packs"). **Waits for the release of 0.1.0-beta.2, on your word**: the
+> version bump, the tag, the installers, the download page and
+> `latest.json`; the website's lines that offer the sticker packs (the
+> home page's Stickers card and its structured data, the pricing page,
+> `llms.txt`) change to "coming soon" that day, not before; the stickers
+> recording waits too. **Later on 2026-12-16, the deadline is gone**:
+> "now we have no deadline so we need work on the finetuning the exiting
+> without adding the features, there are lot of thing in my head but you
+> tell me what we need to do so". So the dates in the plan above
+> (2026-12-17, 2026-12-21, the launch on 2026-12-25) no longer bind, and
+> neither does "the deadline, 25 December 2026" wherever this file says
+> it. The work from here is fine-tuning what exists, with no new
+> features; the session started a read-only check of the whole app to say
+> what needs doing, and its list is not written here yet.
 
 ## 0. What "beta" means
 
@@ -2517,7 +2588,10 @@ packs no longer come from GitHub.
   no new sentence. The refresh asks `manifest.json` beside the library's
   archive (`manifestAddress()`, today
   `https://downloads.3dit.meme/packs/assets-v2/manifest.json`, 404 on
-  2026-12-09, so the built-in list stands).
+  2026-12-09, so the built-in list stands). *(2026-12-16: no longer.
+  Since `2e72e1b` the refresh reads only the release file
+  `https://downloads.3dit.meme/packs/released.json`, and
+  `manifestAddress()` is gone; see the top block of 2026-12-11/16.)*
 - **A pack installed from GitHub still reads as installed**: the receipt
   under `userData/assets/.packs/<id>.json` is keyed by id and holds no
   address, and `packState` compares only its `version` with the pack's

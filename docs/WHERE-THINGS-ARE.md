@@ -960,7 +960,20 @@ in the editor needs a pack; they add choices. Each pack's **Get** (or
 `https://downloads.3dit.meme/packs/…`, never GitHub, reads no more than
 the size the app holds, checks the sha256 it holds and only then unpacks
 it; the list's
-refresh button looks for a newer list beside the library's file there.
+refresh button reads the owner's release file there,
+`https://downloads.3dit.meme/packs/released.json` (since 2026-12-16,
+`2e72e1b`; before, it looked for a newer list beside the library's file).
+**Coming soon**: from 0.1.0-beta.2, the ten sticker packs and **Meme sound
+effects** stay in this list with a greyed button reading **Coming soon**
+and their summary under it; pressing does nothing, and main refuses to
+install them. **Asset library** above them still offers **Get**. A held
+pack already installed keeps **Remove**, with the line "Installed. Once
+removed, it cannot be downloaded again until it is released.". They read
+**Get** again once the release file names them, after a press of the
+list's refresh, opening the list with the package button, the empty
+drawer's **Get … →**, or an install finishing; the list that opens by itself on an empty library does not ask
+(`docs/ASSETS.md`, "Holding and releasing packs (2026-12-16)").
+0.1.0-beta.1 still offers Get on all twelve.
 
 **Graphics** (since 2026-11-15, try-out 1's piece 6; `docs/CLIPS.md` §6.6's
 try-out note, `graphics/library.ts`) is the last chip, after SFX, with its

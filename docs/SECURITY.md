@@ -826,6 +826,12 @@ each waits):
   nothing is published today (404 on 2026-12-09).
 - The refresh's read of `manifest.json` has no byte cap of its own (only
   its 15 s limit); the pack download's has one.
+  *(2026-12-16: both lines above no longer hold since `2e72e1b`: the
+  refresh no longer reads a pack list; it reads only the release file
+  `https://downloads.3dit.meme/packs/released.json`, with a 64 KiB cap
+  and a 10 s limit that covers the body. `mergeManifest` is used by
+  nothing in main, and an install takes its address, checksum and size
+  from the built-in list by a direct lookup. §17 (h).)*
 - A stalled pack download has no idle limit, only the 30-minute one.
 - `npx wrangler` in `scripts/publish-downloads.mjs` is not pinned to a
   version; its 314,572,800-byte limit was read in wrangler 4.172.1.
@@ -1052,7 +1058,12 @@ Added 2026-12-03, later (§15):
     read of `manifest.json` still has no byte cap, and a pack's address
     comes from the manifest, not a fixed constant (§17 (c), (g)). And
     nothing a tester's machine runs may name the owner's GitHub:
-    `tests/noOwnerGitHub.test.ts`, §17 (d).)*
+    `tests/noOwnerGitHub.test.ts`, §17 (d).)* *(2026-12-16: the refresh
+    no longer reads `manifest.json` (`2e72e1b`): it reads only the
+    release file at the fixed `PACK_RELEASE_ADDRESS`, with a 64 KiB cap
+    and a 10 s limit that covers the body; an install takes its address,
+    checksum and size from the built-in list by a direct lookup, and
+    `mergeManifest` is used by nothing in main. §17 (h).)*
 
 Added 2026-12-08 (§16):
 
@@ -1541,7 +1552,7 @@ storage or the release private.
 | `POST https://3dit.meme/api/report` (`REPORT_ADDRESS`) | Send on the Report card | unchanged, §15 (a) | unchanged, §15 (a) |
 | `GET https://downloads.3dit.meme/latest.json` (`UPDATE_FILE_ADDRESS`, `src/shared/update.ts`; `src/main/update.ts`) | Check now in Settings › Updates; and once per run, 15 s after the window is ready, in a packaged app with the switch on (unchanged) | `accept: application/json`, `user-agent: 3dit`; nothing of the app's version or of the person | only status 200; at most `UPDATE_ANSWER_MAX_BYTES`, 4 KiB, read, else refused; JSON; one object's `version` and `page` only; a redirect is an error; 10 s |
 | `GET` a pack's `url`, `https://downloads.3dit.meme/packs/<release>/<file>` (`BUILT_IN_MANIFEST`, `src/shared/assets/pack.ts`; `download`, `src/main/assets/packs.ts`) | Get or Update on a pack, a press | no header of the app's own; no credentials | a 2xx (`response.ok`) with a body to stream; the read stops past the manifest's `bytes`; the sha256 equal to the manifest's before anything is unpacked; a redirect is an error; 30 minutes in all |
-| `GET https://downloads.3dit.meme/packs/assets-v2/manifest.json` (`manifestAddress()`, beside the library's archive) | the pack list's refresh button (`Library.tsx`, `PackList.tsx`), a press | no header of the app's own; no credentials | a 2xx read as JSON, merged over the built-in list by `mergeManifest`; anything else leaves the built-in list; a redirect is an error; 15 s |
+| `GET https://downloads.3dit.meme/packs/released.json` (`PACK_RELEASE_ADDRESS`, `src/shared/assets/pack.ts`; `readReleaseFile`, `src/main/assets/packs.ts`). *(2026-12-16, `2e72e1b`: replaces the read of `manifest.json` beside the library's archive, `manifestAddress()`, which is gone.)* | only after a press: the pack list's Refresh, opening the list with the Library's package button, the empty drawer's Get button, the list's reload after an install the person pressed (one on the setup card included) or a cancelled one; never at start, never by the list that opens by itself, never by the setup card's own opening | no header of the app's own; no credentials | a 2xx, read to at most `RELEASE_MAX_BYTES` (64 KiB, in bytes), as JSON; of it only a plain object's `released` array, and of that only strings in `HELD_PACK_IDS` (`releasedPacks`): it can release a held built-in pack and nothing else; over the cap, not JSON or another shape releases nothing; any other status (404) releases nothing; a throw (offline, a redirect, the limit) keeps the last answer; a redirect is an error; one 10 s limit (`RELEASE_TIMEOUT_MS`) covering the body; kept in memory only |
 
 `readUpdateFile` refuses an array (even one carrying a `version`), a
 string, a number, `null`, `{}`, a `version` that is not a string or does
@@ -1611,7 +1622,11 @@ published beside the library's archive is merged over the built-in list,
 and `mergeManifest`'s `isPack` takes any `url` that starts `https://`, any
 id that passes `isValidPackId`, and any sha256 string; the refresh's read
 has no byte cap of its own. Nothing is published there (404 on
-2026-12-09). Left for after the beta.
+2026-12-09). Left for after the beta. *(2026-12-16: no longer, since
+`2e72e1b`: the refresh no longer reads a pack list, so no fetched entry
+is merged; `mergeManifest` and its tests remain in shared code, used by
+nothing in main; the install handler takes the pack from
+`BUILT_IN_MANIFEST.packs` by id. (h).)*
 
 **(d) `tests/noOwnerGitHub.test.ts`** reads, comments included, every
 source file under `src/` and what a tester's machine also runs or reads:
@@ -1681,7 +1696,10 @@ not tell a passed case from a skipped one.
 
 **(g) What is left**, one line each:
 - `mergeManifest` takes any https `url` from a fetched `manifest.json`, and
-  the refresh's read has no byte cap: after the beta.
+  the refresh's read has no byte cap: after the beta. *(2026-12-16: closed
+  by `2e72e1b`: the refresh reads only the release file, with a 64 KiB cap
+  and a 10 s limit that covers the body, and `mergeManifest` is used by
+  nothing in main. (h).)*
 - A stalled pack download has no idle limit (only the 30 minutes): after
   the beta.
 - `npx wrangler` is not pinned; the size limit was read in 4.172.1: after
@@ -1711,6 +1729,39 @@ not tell a passed case from a skipped one.
   comments that say the repository is public change then.
 - A contact for "send it another way", and the privacy page's line naming
   downloads.3dit.meme: the owner's word.
+
+**(h) The held packs and the release file (2026-12-16, `2e72e1b`).** On
+the owner's words of 2026-12-16 (`docs/BETA.md`, the top block of
+2026-12-11/16): the ten sticker packs and Meme sound effects
+(`HELD_PACK_IDS`, derived from `BUILT_IN_MANIFEST`: every id starting
+`stickers-` and `sfx-meme-sounds`, never `library`) read Coming soon from
+0.1.0-beta.2 on. **What the release file can do**: release a held
+built-in pack, nothing else. It cannot add a pack, change an address,
+checksum or size, hold anything else, or touch the asset library; an
+unknown id is ignored. **When it is read**: only after a press (the row of
+(a)); app start, the first-run setup card and the list that opens by
+itself make no request. **Nothing is stored**: the answer is a module
+variable in main, in memory only; a fresh start holds the packs again
+until a press reads the file. **The one refusal door**: `installPack`
+refuses a held id with `PACK_HELD` before any request, whoever asks, and
+the `assets:installPack` handler takes the pack from
+`BUILT_IN_MANIFEST.packs.find(...)`, never from a listing. **No new
+channel, host or log line**: counted by the session with `git grep` at
+`2e72e1b^` and `2e72e1b`, 90 `ipcMain.handle(` in `src/main/ipc.ts` and
+4 `ipcMain.on(` in `src/main/index.ts` both times; the diff adds no
+`console.` line under `src/`; the host is the storage the packs already
+come from. The read uses its own byte reader (`bytesUpTo`) and timer, not
+`answerHead` or `AbortSignal.timeout`, and fails silently (the built-in
+list stands), as the read it replaces did. **Measured**: the address
+answered 404 on 2026-12-16. **Not measured**: the real request, its time
+limit and its cap were exercised only with stand-ins in tests; nothing was
+run in real Electron or an installed app; no file was ever put at the
+address, so a real release has never been tried; whether Cloudflare's edge
+keeps answering 404 or 200 for a while after the file is put or deleted.
+Left as notes, not fixed: two refreshes overlapping in main are not
+ordered (unreachable through the page's one-at-a-time guard); `PACK_HELD`
+is not in `PLAIN_ERROR_SENTENCES` (a test pins that it passes
+`plainError`).
 
 ## 18. The nine (2026-12-09)
 
