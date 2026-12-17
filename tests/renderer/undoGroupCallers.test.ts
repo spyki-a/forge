@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startDrag } from '../../src/renderer/src/drag'
 
@@ -13,12 +13,15 @@ import { startDrag } from '../../src/renderer/src/drag'
 
 const RENDERER = resolve(__dirname, '../../src/renderer/src')
 
+/** A source file's name from the renderer's folder, with forward slashes on every system (Windows joins with a backslash). */
+const named = (path: string): string => path.slice(RENDERER.length + 1).split(sep).join('/')
+
 function sources(dir: string): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) out.push(...sources(path))
-    else if (/\.tsx?$/.test(entry.name)) out.push({ file: path.slice(RENDERER.length + 1), text: readFileSync(path, 'utf8') })
+    else if (/\.tsx?$/.test(entry.name)) out.push({ file: named(path), text: readFileSync(path, 'utf8') })
   }
   return out
 }
