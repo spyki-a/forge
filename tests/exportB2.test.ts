@@ -211,9 +211,28 @@ describe('the delivery choice', () => {
     expect(wild.crf).toBeGreaterThanOrEqual(14)
   })
 
-  it('puts ProRes in a .mov whatever was stored', () => {
-    expect(saneChoice({ encoder: 'prores_ks', container: 'mp4' }).container).toBe('mov')
+  it('puts ProRes in a .mov when the export is built, and keeps the container the person picked (Round 2, item 15)', () => {
+    // The export: ProRes is a QuickTime codec, whatever was stored.
     expect(encodeSpecOf({ ...DEFAULT_CHOICE, encoder: 'prores_ks' }).container).toBe('mov')
+    expect(encodeSpecOf(saneChoice({ encoder: 'prores_ks', container: 'mp4' })).container).toBe('mov')
+    // The stored choice keeps the person's .mp4, so going through ProRes and
+    // back to H.264 does not leave a .mov behind.
+    const prores = saneChoice({ encoder: 'prores_ks', container: 'mp4' })
+    expect(prores.container).toBe('mp4')
+    const back = saneChoice({ ...prores, encoder: 'libx264' })
+    expect(back.container).toBe('mp4')
+    expect(encodeSpecOf(back).container).toBe('mp4')
+    // A .mov picked for H.264 stays a .mov.
+    expect(encodeSpecOf(saneChoice({ encoder: 'libx264', container: 'mov' })).container).toBe('mov')
+  })
+
+  it('shows ProRes’s .mov on the File row and in a saved setting’s tooltip (Round 2, item 15)', () => {
+    const settings = source('src/renderer/src/components/ExportSettings.tsx')
+    expect([...settings.matchAll(/className=\{segment\(containerFor\(shown, choice\.container\) === c\)\}/g)]).toHaveLength(1)
+    expect([...settings.matchAll(/choice\.container === c/g)]).toHaveLength(0)
+    const strip = source('src/renderer/src/components/ExportStrip.tsx')
+    expect([...strip.matchAll(/ · \.\$\{containerFor\(item\.encoder, item\.container\)\}/g)]).toHaveLength(1)
+    expect([...strip.matchAll(/\.\$\{item\.container\}/g)]).toHaveLength(0)
   })
 
   it('turns a choice into a spec: bitrate when one is set, constant quality when not', () => {
@@ -348,6 +367,46 @@ describe('the export button sends what the panel shows', () => {
     expect(onExport).toContain('loudness: preset.loudness ?? undefined')
     expect(onExport).toContain('enabled: preset.captions')
     expect(onExport).toContain('project: exported,')
+  })
+
+  it('writes exactly the path the dialog returned, and suggests a name Windows accepts (Round 2, items 6 and 14)', () => {
+    anchored()
+    // The dialog's path, unchanged: the name its replace question was about.
+    expect([...onExport.matchAll(/const outputPath = chosen\n/g)]).toHaveLength(1)
+    expect([...onExport.matchAll(/const outputPath\b/g)]).toHaveLength(1)
+    expect(strip).not.toContain('pathForPreset(')
+    expect(strip).not.toContain('withContainerExtension(')
+    // And that path is what reaches startRender, untouched: the shorthand in its object, and no other use.
+    expect([...onExport.matchAll(/await window\.forge\.startRender\(\{/g)]).toHaveLength(1)
+    const from = onExport.indexOf('await window.forge.startRender({')
+    const request = onExport.slice(from, onExport.indexOf('\n      })', from))
+    expect(request).toContain('captionOverlay: captionOverlay')
+    expect([...request.matchAll(/\n\s*outputPath,\n/g)]).toHaveLength(1)
+    expect([...onExport.matchAll(/\boutputPath\b/g)], 'declared, named in the Preparing row, handed to startRender').toHaveLength(3)
+    // The suggestion through the one pure name (exportShape.ts exportFileName).
+    expect([...onExport.matchAll(/exportFileName\(/g)]).toHaveLength(1)
+    expect(onExport).toContain(
+      "const suggested = exportFileName(current.name, preset ? preset.suffix : `-${wanted.replace(':', 'x')}`, marked !== null, spec.container)"
+    )
+    expect(onExport).not.toContain("current.name || 'Untitled'")
+    const suggest = onExport.indexOf('const suggested = ')
+    const dialog = onExport.indexOf('await window.forge.chooseExportPath(suggested)')
+    expect(suggest).toBeGreaterThan(-1)
+    expect(dialog).toBeGreaterThan(suggest)
+  })
+
+  it('says a saved setting’s bars after the dialog, not before it, and still exports (Round 2, item 12)', () => {
+    anchored()
+    expect([...onExport.matchAll(/barsNotice\(/g)]).toHaveLength(1)
+    expect([...onExport.matchAll(/if \(!chosen\) return\n/g)]).toHaveLength(1)
+    const back = onExport.indexOf('if (!chosen) return\n')
+    const bars = onExport.indexOf('const bars = barsNotice(current, aspect, wanted)')
+    const said = onExport.indexOf("if (bars) notify(bars, 'info')")
+    const bake = onExport.indexOf('await bakeForExport(')
+    expect(back).toBeGreaterThan(-1)
+    expect(bars).toBeGreaterThan(back)
+    expect(said).toBeGreaterThan(bars)
+    expect(bake).toBeGreaterThan(said)
   })
 
   it('falls back from an encoder the machine cannot run', () => {

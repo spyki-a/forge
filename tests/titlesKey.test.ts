@@ -84,7 +84,8 @@ describe('a clip id that climbs out of the title cache (B4)', () => {
 
   it('writes an id of the app’s own shape, the export’s suffix included, as one file in the cache', async () => {
     const t = await titles()
-    for (const id of ['text-mo3x2k-abcde-export', 'auto-props.keyword-0-mo3x2k', 'graphic-mo3x2k-abcde']) {
+    // An export's key since Round 2 (shared/render/exportId.ts), and beta.1's `-export` one.
+    for (const id of ['e-0123456789ab-3', 'text-mo3x2k-abcde-export', 'auto-props.keyword-0-mo3x2k', 'graphic-mo3x2k-abcde']) {
       for (const [name, write] of writers(t)) {
         if (name === 'clearTitleFrames' || name === 'writeTitleFrame') continue
         const written = (await write(id)) as string

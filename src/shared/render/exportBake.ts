@@ -16,9 +16,10 @@
  *   And a paper run redrawn for a portrait export was what the landscape
  *   preview then played.
  *
- * So an export draws its own copies, under a key of its own (`<clip>-export`,
- * so no file the edit points at is overwritten), and gets back a COPY of the
- * project pointing at them. The edit is never written to.
+ * So an export draws its own copies, under keys of its own (`e-<export id>-<n>`,
+ * render/exportId.ts: no file the edit points at is overwritten, and no file
+ * another export is still reading), and gets back a COPY of the project
+ * pointing at them. The edit is never written to.
  *
  * Pure apart from the drawing, which is passed in: the renderer supplies the
  * canvas bakers, and the tests supply fakes that record what was asked for.
@@ -34,6 +35,10 @@ import { momentTextures, type MomentTextures } from './momentTextures'
 import type { FootageRequest } from './moment'
 import { isScreenCard, screenCardFootage, screenCardPulledFrames, strikeScreenCardKeys } from '../graphics/screenCard'
 import { followCanvas, identityPlaced } from './plan'
+import { drawsItself } from '../edit/recipes'
+import { ExportStopped, exportKey, isExportId, newExportId, type PrepControl } from './exportId'
+
+export { exportKey } from './exportId'
 
 type Size = { width: number; height: number }
 type Sequence = { pattern: string; frames: number } | null
@@ -99,9 +104,6 @@ export interface Bakers {
   ) => Promise<GraphicSequence>
 }
 
-/** The key an export's copy of a clip's card is written under. */
-export const exportKey = (clipId: string): string => `${clipId}-export`
-
 function even(n: number): number {
   return Math.max(2, Math.round(n / 2) * 2)
 }
@@ -134,23 +136,39 @@ export function exportBakeSizes(canvas: Size, exportCanvas: Size): { stills: Siz
  *
  * A card that will not draw keeps the asset the edit already had — the last
  * picture of it — rather than failing the export; `onError` hears about it.
+ *
+ * `exportId` names this export's files (render/exportId.ts); a fresh one when
+ * not given. `control` reports each card drawn (`progress(done, total)`, the
+ * total being the clips that draw themselves) and is asked before each one
+ * whether the person stopped the preparation: then `ExportStopped` is thrown.
+ * A card already being drawn finishes first.
  */
 export async function bakeForExport(
   project: Project,
   exportCanvas: Size,
   bakers: Bakers,
-  onError: (clip: Clip, err: unknown) => void = () => undefined
+  onError: (clip: Clip, err: unknown) => void = () => undefined,
+  exportId: string = newExportId(),
+  control: PrepControl = {}
 ): Promise<Project> {
+  // It becomes part of file names: the shape main checks too (SECURITY.md §13 rule 3).
+  if (!isExportId(exportId)) throw new Error('An export needs an id of its own')
   const { fps } = project.settings
   const { stills, runs } = exportBakeSizes(project.settings, exportCanvas)
   const repointed = new Map<string, MediaAsset>()
   /** Moments that could not be drawn: left out of the export, so the shots beneath cut. */
   const dropped = new Set<string>()
+  const drawn = (clip: Clip): boolean => drawsItself(clip) && project.assets.some((a) => a.id === clip.assetId)
+  const total = project.clips.filter(drawn).length
+  let done = 0
+  control.progress?.(0, total)
 
-  for (const clip of project.clips) {
+  for (const [index, clip] of project.clips.entries()) {
+    // Asked here, outside the try below, whose catch would take the stop for a card that failed.
+    if (control.stopped?.()) throw new ExportStopped()
     const asset = project.assets.find((a) => a.id === clip.assetId)
     if (!asset) continue
-    const key = exportKey(clip.id)
+    const key = exportKey(exportId, index)
     try {
       if (clip.carousel) {
         const photos = clip.carousel.assetIds
@@ -238,6 +256,7 @@ export async function bakeForExport(
       if (clip.graphic) dropped.add(clip.id)
       onError(clip, err)
     }
+    if (drawn(clip)) control.progress?.(++done, total)
   }
 
   if (repointed.size === 0 && dropped.size === 0) return project

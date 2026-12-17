@@ -1,14 +1,15 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { execFile } from 'node:child_process'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
-import { mkdtemp, rm, access } from 'node:fs/promises'
+import { mkdtemp, rm, access, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
 import { JobQueue } from '../../src/main/queue'
 import { startRender } from '../../src/main/render/renderJob'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Job } from '@shared/types'
+import { ciNote } from './output'
 
 const run = promisify(execFile)
 const FFMPEG = ffmpegInstaller.path
@@ -144,5 +145,116 @@ describe('render through the job queue', () => {
     expect(results.map((r) => r.status)).toEqual(['done', 'done'])
     expect(await exists(outs[0])).toBe(true)
     expect(await exists(outs[1])).toBe(true)
+  }, 180_000)
+
+  /*
+   * Replacing a file that is already there (Round 2 item 3). ffmpeg's `-y`
+   * used to truncate the chosen file at the start, and a cancel or a failure
+   * then removed it: neither the old export nor a new one was left. ffmpeg
+   * writes a temporary beside it now, moved over the chosen name only at the
+   * end. Each case has a folder of its own, and reads the whole folder after.
+   */
+  const OLD = Buffer.from('the export that was already there')
+
+  async function caseFolder(name: string): Promise<string> {
+    const folder = join(dir, name)
+    await mkdir(folder, { recursive: true })
+    return folder
+  }
+
+  function exportOver(out: string, p: Project, preset: string): { queue: JobQueue; job: Job } {
+    const queue = new JobQueue((job, onProgress) => startRender({ project: p, outputPath: job.output, crf: 18, preset, tempDir: dir }, onProgress), 1)
+    const job = queue.add({ presetId: 'render', input: source, inputName: basename(out), output: out, params: {} })
+    return { queue, job }
+  }
+
+  it('a cancel while replacing a file leaves the old file as it was, and nothing else in the folder', async () => {
+    const folder = await caseFolder('replace-cancel')
+    const out = join(folder, 'Final.mp4')
+    await writeFile(out, OLD)
+    const { queue, job } = exportOver(out, project(600), 'veryslow')
+    await waitForStatus(queue, job.id, ['running'])
+    // The temporary is being written beside it, under its own name. Waited for, not timed: a loaded runner opens its output late.
+    const partThere = async (): Promise<boolean> => (await readdir(folder)).some((f) => /^Final\.mp4\.[0-9a-f]{8}\.part$/.test(f))
+    for (let waited = 0; waited < 20_000 && !(await partThere()); waited += 100) await new Promise((r) => setTimeout(r, 100))
+    expect(await partThere()).toBe(true)
+    queue.cancel(job.id)
+    const finished = await waitForStatus(queue, job.id, ['cancelled', 'done', 'failed'])
+    expect(finished.status).toBe('cancelled')
+    expect((await readFile(out)).equals(OLD), 'the old file, byte for byte').toBe(true)
+    expect(await readdir(folder)).toEqual(['Final.mp4'])
+  }, 180_000)
+
+  it('a failure while replacing a file leaves the old file as it was, and nothing else in the folder', async () => {
+    const folder = await caseFolder('replace-fail')
+    const out = join(folder, 'Final.mp4')
+    await writeFile(out, OLD)
+    const broken = project(60)
+    broken.assets[0] = { ...broken.assets[0], path: join(folder, 'gone.mp4') }
+    const { queue, job } = exportOver(out, broken, 'ultrafast')
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const finished = await waitForStatus(queue, job.id, ['cancelled', 'done', 'failed'])
+      expect(finished.status).toBe('failed')
+    } finally {
+      quiet.mockRestore()
+    }
+    expect((await readFile(out)).equals(OLD)).toBe(true)
+    expect(await readdir(folder)).toEqual(['Final.mp4'])
+  }, 180_000)
+
+  it('a finished export replaces the old file, and leaves no temporary', async () => {
+    const folder = await caseFolder('replace-done')
+    const out = join(folder, 'Final.mp4')
+    await writeFile(out, OLD)
+    const { queue, job } = exportOver(out, project(30), 'ultrafast')
+    const finished = await waitForStatus(queue, job.id, ['cancelled', 'done', 'failed'])
+    expect(finished.status).toBe('done')
+    expect(finished.output).toBe(out)
+    const made = await readFile(out)
+    expect(made.equals(OLD)).toBe(false)
+    expect(made.subarray(4, 8).toString('latin1'), 'an MP4 (ftyp first)').toBe('ftyp')
+    expect(await readdir(folder)).toEqual(['Final.mp4'])
+  }, 180_000)
+
+  /*
+   * Windows only: a file another app holds open with no sharing cannot be
+   * replaced. The export is kept beside it as "Final (new).mp4", the held
+   * file is unchanged, and the job names the new file. A hidden PowerShell
+   * holds it, as a player would; the code the rename gets is noted for the
+   * record (ciNote), since only this runner can say it.
+   */
+  it.runIf(process.platform === 'win32')('a file held open by another app is left as it is, and the export is kept beside it (Windows)', async () => {
+    const folder = await caseFolder('replace-held')
+    const out = join(folder, 'Final.mp4')
+    await writeFile(out, OLD)
+    const holder = spawn(
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-Command', `$f = [System.IO.File]::Open('${out.replace(/'/g, "''")}', 'Open', 'Read', 'None'); Write-Output held; Start-Sleep -Seconds 120`],
+      { windowsHide: true }
+    )
+    try {
+      await new Promise<void>((resolve, reject) => {
+        holder.stdout.on('data', (d: Buffer) => { if (String(d).includes('held')) resolve() })
+        holder.on('error', reject)
+        holder.on('exit', () => reject(new Error('the holder ended before it held the file')))
+      })
+      const { queue, job } = exportOver(out, project(30), 'ultrafast')
+      const finished = await waitForStatus(queue, job.id, ['cancelled', 'done', 'failed'])
+      expect(finished.status, finished.error ?? '').toBe('done')
+      expect(basename(finished.output)).toBe('Final (new).mp4')
+      expect(finished.inputName).toBe('Final (new).mp4')
+      // What the move met: one plain rename onto the held file, its code for the record.
+      const probe = join(folder, 'probe.bin')
+      await writeFile(probe, 'x')
+      const code = await rename(probe, out).then(() => 'none, it replaced the held file', (e: NodeJS.ErrnoException) => e.code ?? 'no code')
+      ciNote('export-held-file-rename', `rename onto a file held with no sharing on ${process.platform}: ${code}`)
+      await rm(probe, { force: true })
+    } finally {
+      holder.kill()
+    }
+    await new Promise((r) => setTimeout(r, 500))
+    expect((await readFile(out)).equals(OLD), 'the held file is unchanged').toBe(true)
+    expect((await readdir(folder)).sort()).toEqual(['Final (new).mp4', 'Final.mp4'])
   }, 180_000)
 })

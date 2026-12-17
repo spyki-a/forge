@@ -1472,8 +1472,28 @@
     "home": "export",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 363,
+    "line": 442,
     "newHome": "export strip"
+  },
+  {
+    "label": "Name these settings",
+    "match": "aria-label",
+    "home": "export",
+    "needs": "preset-naming",
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 473,
+    "newHome": "export strip (Saved settings)",
+    "note": "Round 2, item 7: the field '+ Save current' opens, seeded with the default name; Enter saves, Escape closes. window.prompt asked before, and Electron does not answer it."
+  },
+  {
+    "label": "Save",
+    "match": "text",
+    "home": "export",
+    "needs": "preset-naming",
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 491,
+    "newHome": "export strip (Saved settings)",
+    "note": "The name field's Save, held off while the name is blank. No other whole 'Save' text in EXPORT ('+ Save current' is its own whole text)."
   },
   {
     "label": "10-bit 4:2:2",
@@ -1833,7 +1853,7 @@
     "home": "export",
     "needs": "export-jobs",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 422,
+    "line": 578,
     "newHome": "export strip"
   },
   {
@@ -1906,7 +1926,7 @@
     "home": "export",
     "needs": "export-jobs",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 411,
+    "line": 540,
     "newHome": "export strip"
   },
   {
@@ -2122,7 +2142,7 @@
     "home": "exportbar",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 318,
+    "line": 411,
     "newHome": "export strip (header, visible when collapsed)",
     "note": "The Export button, in the strip’s header: counted with the strip closed, where it has to stay in reach; its open-face row is the next one."
   },
@@ -2132,7 +2152,7 @@
     "home": "export",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 318,
+    "line": 411,
     "newHome": "export strip (header)",
     "note": "The same Export button with the strip open: the header is the same in both faces."
   },
@@ -2151,7 +2171,7 @@
     "home": "export",
     "needs": "export-jobs",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 406,
+    "line": 535,
     "newHome": "export strip"
   },
   {
@@ -2196,7 +2216,7 @@
     "home": "export",
     "needs": "saved-preset",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 385,
+    "line": 514,
     "newHome": "export strip"
   },
   {
@@ -2652,6 +2672,16 @@
     "newHome": "export strip"
   },
   {
+    "label": "marks only",
+    "match": "text",
+    "home": "exportbar",
+    "needs": "timeline-marks",
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 353,
+    "newHome": "export strip header (closed)",
+    "note": "Round 2, item 11: the closed strip's two words when the marks really cut the export (not when they cover the whole edit, nor with the box unticked); short, because the header has about 70 px beside the Export button. The census photo is longer than the marks' 0..30."
+  },
+  {
     "label": "Opacity",
     "match": "text",
     "home": "dock",
@@ -3018,7 +3048,7 @@
     "home": "export",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 340,
+    "line": 432,
     "newHome": "export strip"
   },
   {
@@ -3072,7 +3102,7 @@
     "home": "export",
     "needs": "export-jobs",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 431,
+    "line": 587,
     "newHome": "export strip"
   },
   {
@@ -8192,7 +8222,7 @@
     "home": "exportbar",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 258,
+    "line": 348,
     "newHome": "export strip (header)",
     "note": "The strip’s name, counted closed."
   },
@@ -8202,7 +8232,7 @@
     "home": "export",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 258,
+    "line": 348,
     "newHome": "export strip (header)",
     "note": "The strip’s name, counted open."
   },
@@ -8293,7 +8323,7 @@
     "home": "exportbar",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 261,
+    "line": 351,
     "newHome": "export strip (header)",
     "note": "The triangle’s tooltip with the strip closed (ui/Strip.tsx draws it; aria-expanded says the same)."
   },
@@ -8303,7 +8333,7 @@
     "home": "export",
     "needs": "none",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 262,
+    "line": 352,
     "newHome": "export strip (header)",
     "note": "The triangle’s tooltip with the strip open (ui/Strip.tsx draws it; aria-expanded says the same)."
   },
@@ -8369,7 +8399,7 @@
     "needs": "export-jobs",
     "part": true,
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 273,
+    "line": 366,
     "newHome": "export strip (header)",
     "note": "The running job’s bar in the header, beside the Export button: there with the strip closed (§3.17). Its tooltip names the job and its per cent."
   },
@@ -8380,7 +8410,7 @@
     "needs": "export-waiting",
     "part": true,
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 274,
+    "line": 367,
     "newHome": "export strip (header)",
     "note": "Nothing running and a job queued: the header's bar is the waiting one's (shared/render/exportHeadline.ts)."
   },
@@ -8390,7 +8420,7 @@
     "home": "exportbar",
     "needs": "export-done",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 289,
+    "line": 382,
     "newHome": "export strip (header)",
     "note": "How the last export ended, in the header, so it shows with the strip closed: both strips start closed and the Exports list is in the hidden body (exportHeadline.ts)."
   },
@@ -8401,7 +8431,7 @@
     "needs": "export-done",
     "part": true,
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 285,
+    "line": 378,
     "newHome": "export strip (header)",
     "note": "The header's Done reveals the file, as the list's folder button does."
   },
@@ -8411,9 +8441,20 @@
     "home": "exportbar",
     "needs": "export-failed",
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 300,
+    "line": 393,
     "newHome": "export strip (header)",
     "note": "A failed export, in the header: reported nowhere else (main/queue.ts only sets the status). It opens the strip on the list."
+  },
+  {
+    "label": "The video engine could not finish this export. Try again. If it fails again, send a report with Help > Report a Problem.",
+    "match": "title",
+    "home": "exportbar",
+    "needs": "export-failed",
+    "part": true,
+    "file": "src/shared/errorText.ts",
+    "line": 108,
+    "newHome": "export strip (header)",
+    "note": "Round 2, items 5 and 10: what main stores for an export that failed with no cause it can name (shared/errorText.ts exportFailure, wrapped around the export queue's executor), in the header's Failed title and the list's line; the census state stores it as main does."
   },
   {
     "label": "Open EXPORT to see the list.",
@@ -8422,7 +8463,7 @@
     "needs": "export-failed",
     "part": true,
     "file": "src/renderer/src/components/ExportStrip.tsx",
-    "line": 296,
+    "line": 389,
     "newHome": "export strip (header)"
   },
   {
@@ -9782,6 +9823,58 @@
     "line": 33,
     "newHome": "export strip (the Exports list)",
     "note": "The Update's job row (helperJobLabel)."
+  },
+  {
+    "label": "Cancel",
+    "match": "title",
+    "home": "export",
+    "needs": "export-waiting",
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 578,
+    "newHome": "export strip (the Exports list)",
+    "note": "Round 2, item 8: an export waiting behind the one rendering has its X too (ExportStrip.tsx `cancellable`); main removes its prepared cards and captions when it is cancelled."
+  },
+  {
+    "label": "Preparing",
+    "match": "text",
+    "home": "export",
+    "needs": "export-preparing",
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 566,
+    "newHome": "export strip (the Exports list)",
+    "note": "Round 2, item 9: the export being prepared (its cards and captions drawn before it is queued), the list's first row, from the store's exportPreparing."
+  },
+  {
+    "label": "drawing the cards",
+    "match": "text",
+    "home": "export",
+    "needs": "export-preparing",
+    "part": true,
+    "file": "src/shared/render/exportHeadline.ts",
+    "line": 65,
+    "newHome": "export strip (the Exports list)",
+    "note": "The Preparing row's detail: 'drawing the cards · 3 of 12' (preparingDetail); 'getting ready' and 'drawing the captions · n of N' are its other two."
+  },
+  {
+    "label": "Cancel",
+    "match": "title",
+    "home": "export",
+    "needs": "export-preparing",
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 556,
+    "newHome": "export strip (the Exports list)",
+    "note": "The Preparing row's X: the drawing stops after the card or picture under way, and no export starts."
+  },
+  {
+    "label": "Preparing:",
+    "match": "title",
+    "home": "exportbar",
+    "needs": "export-preparing",
+    "part": true,
+    "file": "src/renderer/src/components/ExportStrip.tsx",
+    "line": 364,
+    "newHome": "export strip (header)",
+    "note": "The header's bar, with the strip closed, while an export is prepared and no job is under way: 'Preparing: <file> · <what is being drawn>'."
   },
   {
     "label": "used instead of FORGE_PYTHON once installed",

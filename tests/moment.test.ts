@@ -517,7 +517,7 @@ describe('an export redraws a moment', () => {
   })
   const unused = async (): Promise<never> => { throw new Error('not this one') }
 
-  it('at the export’s own shape — the stills’ size — from the shots’ pictures placed at the moment’s start, under `<clip>-export`', async () => {
+  it('at the export’s own shape — the stills’ size — from the shots’ pictures placed at the moment’s start, under the export’s own key', async () => {
     const calls: { key: string; width: number; height: number; from: string | null; to: string; at: (number | null)[] }[] = []
     const bakers: Bakers = {
       moment: async (_s, key, textures, width, height, frames) => {
@@ -527,12 +527,13 @@ describe('an export redraws a moment', () => {
       text: unused, textSequence: async () => null, solid: unused, title: unused, paper: unused, carousel: unused, graphic: unused
     }
     const edit = project({ width: 1080, height: 1920 })
-    const baked = await bakeForExport(edit, { width: 1920, height: 1080 }, bakers)
+    const baked = await bakeForExport(edit, { width: 1920, height: 1080 }, bakers, undefined, '0123456789ab')
     // The shots as they are 54 frames into the outgoing and 6 before the incoming — not their first frames.
-    expect(calls).toEqual([{ key: exportKey('m'), width: 1920, height: 1080, from: '/media/p1.jpg', to: '/media/p2.jpg', at: [54, -6] }])
+    // `m` is the third clip: `e-<id>-2` (render/exportId.ts).
+    expect(calls).toEqual([{ key: exportKey('0123456789ab', 2), width: 1920, height: 1080, from: '/media/p1.jpg', to: '/media/p2.jpg', at: [54, -6] }])
     const drawn = baked.assets.find((a) => a.id === 'm')!
-    expect(drawn.frames).toEqual({ pattern: '/cache/m-export.seq/%05d.png', count: 12 })
-    expect(drawn.path).toBe('/cache/m-export.seq/00000.png')
+    expect(drawn.frames).toEqual({ pattern: '/cache/e-0123456789ab-2.seq/%05d.png', count: 12 })
+    expect(drawn.path).toBe('/cache/e-0123456789ab-2.seq/00000.png')
     expect(drawn.width).toBe(1920)
     expect(drawn.height).toBe(1080)
     // The edit is untouched.

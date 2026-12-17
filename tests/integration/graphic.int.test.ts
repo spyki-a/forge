@@ -616,6 +616,10 @@ function p1Project(shot: string, graphic: boolean): Project {
   }
 }
 
+/** The one export id p1Export bakes under; `g` is p1Project's second clip, so its key is `e-<id>-1` (render/exportId.ts). */
+const P1_EXPORT_ID = '0123456789ab'
+const P1_KEY = exportKey(P1_EXPORT_ID, 1)
+
 interface P1Export {
   file: string
   /** The plan's argv, as the export ran it. */
@@ -637,7 +641,7 @@ async function p1Export(dir: string, name: string, project: Project, shape: P1Sh
   const canvas = P1_SHAPES[shape]
   const baked = await bakeForExport(project, canvas, p1Bakers(route, out, asks), (clip, err) => {
     notes.push(`${clip.id}: ${err instanceof Error ? err.message : String(err)}`)
-  })
+  }, P1_EXPORT_ID)
   const file = join(out, 'export.mp4')
   const plan = buildRenderPlan({ project: baked, outputPath: file, canvas })
   await writeFile(join(out, 'graph.txt'), plan.args.join(' ').replace(/;/g, ';\n'), 'utf8')
@@ -861,7 +865,7 @@ describe('phase 1: a graphic through bakeForExport, the plan and the bundled ffm
       for (const [route, e] of [['box', boxed[shape]], ['canvas', canvased[shape]]] as const) {
         expect(e.notes, `${shape} ${route}: onError`).toEqual([])
         expect(e.asks.map(({ key, width, height, frames, fps, boxAllowed }) => ({ key, width, height, frames, fps, boxAllowed })), `${shape} ${route}: what the export asked for`).toEqual([
-          { key: exportKey('g'), ...size, frames: P1_FRAMES, fps: FPS, boxAllowed: true }
+          { key: P1_KEY, ...size, frames: P1_FRAMES, fps: FPS, boxAllowed: true }
         ])
         expect(e.pngs, `${shape} ${route}: PNGs written, against graphicMovingFrames`).toBe(graphicMovingFrames(P1_SPEC, CLEAN_GRAPHIC_STYLE, FPS, P1_FRAMES))
         expect(e.pngs, `${shape} ${route}: PNGs written, hand-derived`).toBe(P1_MOVING)
@@ -1029,7 +1033,7 @@ describe('phase 1: a graphic through bakeForExport, the plan and the bundled ffm
     for (const shape of P1_SHAPE_NAMES) {
       const e = await p1Export(dir, `${shape}-null`, p1Project(join(dir, 'red.mp4'), true), shape, 'null')
       expect(e.notes, `${shape}: onError`).toEqual(['g: the graphic could not be drawn'])
-      expect(e.asks.map((a) => a.key), `${shape}: asked once`).toEqual([exportKey('g')])
+      expect(e.asks.map((a) => a.key), `${shape}: asked once`).toEqual([P1_KEY])
       expect(e.baked.clips.map((c) => c.id), `${shape}: the clip is dropped`).toEqual(['red'])
       const nulled = await framemd5(e.file)
       expect(nulled, `${shape}: the null bake's export against the base's`).toEqual(md5[shape].base)

@@ -8,6 +8,10 @@
 
 import { ASPECTS, type AspectKey } from './aspect'
 import type { Container } from './encode'
+import type { Project } from '../timeline'
+import { safeTakeBase } from './voiceover'
+import { NEAR_SHAPE } from './plan'
+import { drawsItself } from '../edit/recipes'
 
 /* ------------------------------------------------------------ resolution */
 
@@ -84,18 +88,63 @@ export function exportRange(
 /* ------------------------------------------------------------ the file */
 
 /**
- * A path with the container's extension, whatever it was chosen with.
+ * The name the save dialog suggests: the project's name, then the ending (a
+ * saved setting's own suffix, or `-9x16` for the shape), `-range` when only
+ * the marks are exported, then the container.
  *
- * The save dialog offers both, and someone switching to ProRes after picking a
- * name ending `.mp4` should get a `.mov`, not a QuickTime file wearing an MP4
- * name. The render also names the muxer outright (`-f`), so a wrong extension
- * can never choose the container; this keeps the NAME honest too.
+ * The project's name is held to the Windows filename rules first, because
+ * `Bride 5:30pm` is an ordinary title and Windows refuses the colon: `/` and
+ * `\` become `-` (so `Bride 5/30` keeps both parts), then `safeTakeBase`
+ * takes out the rest of the illegal set, the dots and spaces at the ends and
+ * a reserved device name (`CON`), with `Untitled` when nothing is left.
+ *
+ * Only the SUGGESTION is built here. Whatever the person then chooses in the
+ * dialog is the path the export writes, exactly (Round 2, item 6): renaming
+ * it afterwards wrote a file the dialog never asked about.
  */
-export function withContainerExtension(path: string, container: Container): string {
-  const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  const dot = path.lastIndexOf('.')
-  const stem = dot > slash && /^\.(mp4|mov|m4v)$/i.test(path.slice(dot)) ? path.slice(0, dot) : path
-  return `${stem}.${container}`
+export function exportFileName(projectName: string, ending: string, marked: boolean, container: Container): string {
+  const base = safeTakeBase(`${projectName ?? ''}`.replace(/[/\\]/g, '-'), 'Untitled')
+  return `${base}${ending}${marked ? '-range' : ''}.${container}`
+}
+
+/* ------------------------------------------------------------ the bars */
+
+/**
+ * The note shown after the save dialog when a saved setting exports at a
+ * shape other than the edit's, and some footage or photo will not fill that
+ * frame, so it gets bars (Round 2, item 12). Null when nothing gets bars.
+ *
+ * The export redraws the clips that draw themselves (cards, titles) at its
+ * own shape, and only the shape switch over the preview (CanvasBar.tsx)
+ * re-solves each clip's crop; a saved setting changes only the canvas. So:
+ * a picture on a shown video track, not drawn by the app, not set to fill
+ * (`cover`), whose shape (its crop's, else the file's) is not the frame's
+ * (`NEAR_SHAPE`, as the plan's own `fitFor` reads it). Kept small on
+ * purpose: a clip moved or scaled by hand is not followed here.
+ */
+export function barsNotice(
+  project: Pick<Project, 'clips' | 'assets' | 'tracks'>,
+  editAspect: AspectKey,
+  exportAspect: AspectKey
+): string | null {
+  if (editAspect === exportAspect) return null
+  const frame = ASPECTS[exportAspect]
+  if (!frame) return null
+  const want = frame.width / frame.height
+  const bars = project.clips.some((clip) => {
+    if (drawsItself(clip)) return false
+    const track = project.tracks.find((t) => t.id === clip.trackId)
+    if (!track || track.kind !== 'video' || track.hidden) return false
+    const asset = project.assets.find((a) => a.id === clip.assetId)
+    if (!asset || (asset.kind !== 'video' && asset.kind !== 'image')) return false
+    if (clip.transform?.fit === 'cover') return false
+    const width = clip.crop ? clip.crop.width : asset.width
+    const height = clip.crop ? clip.crop.height : asset.height
+    if (!width || !height || width <= 0 || height <= 0) return false
+    return Math.abs(width / height / want - 1) >= NEAR_SHAPE
+  })
+  if (!bars) return null
+  return `This edit is ${editAspect}, so clips that do not fill a ${exportAspect} frame get bars. To fill it, pick ${exportAspect} above the preview first.`
 }
 
 /* ----------------------------------------------------------- time left */

@@ -2007,7 +2007,8 @@ function faceState(family: string): string {
  * `writeTitleFrame`, `clipId` keeps only that clip's writes: in the
  * development app a store bake (a text clip's rebake once the catalogue
  * lands, a title's) can write while the check's runs, and its frames would
- * otherwise sit under the check's indices. `writeCaptionFrame` names no clip.
+ * otherwise sit under the check's indices. `writeCaptionFrame` names no clip
+ * (its first argument is the export's id).
  */
 export async function recordingWrites<T>(
   method: 'writeTitleFrame' | 'writeCaptionFrame',
@@ -2017,8 +2018,8 @@ export async function recordingWrites<T>(
   const forge = window.forge as unknown as Record<string, unknown>
   const original = forge[method] as (...args: unknown[]) => Promise<string>
   const writes = new Map<number, { bytes: ArrayBuffer; at: number }>()
-  // writeTitleFrame(clipId, frame, bytes); writeCaptionFrame(index, bytes).
-  const at = method === 'writeTitleFrame' ? 1 : 0
+  // writeTitleFrame(clipId, frame, bytes); writeCaptionFrame(exportId, index, bytes).
+  const at = 1
   const recorder = (...args: unknown[]): Promise<string> => {
     if (clipId === undefined || method !== 'writeTitleFrame' || args[0] === clipId) {
       writes.set(args[at] as number, { bytes: args[at + 1] as ArrayBuffer, at: performance.now() })

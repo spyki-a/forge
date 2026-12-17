@@ -5,6 +5,7 @@ import { buildRenderPlan } from '@shared/render/plan'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { SteadyPlan } from '@shared/render/steady'
 import { analyseSteady, probeVidstab } from '../../src/main/render/steady'
+import { startRender } from '../../src/main/render/renderJob'
 import { FFMPEG, run, outputDir, saveFrame, writeNote } from './output'
 
 /*
@@ -59,6 +60,18 @@ async function render(p: Project, name: string, steady?: Record<string, SteadyPl
   return file
 }
 
+/**
+ * Through the export job itself (renderJob.ts `startRender`): its own
+ * analysis into `steadyDir`, then the render, run from that folder so the
+ * transform's bare file name is found there (Round 2 item 4).
+ */
+async function exported(p: Project, name: string, steadyDir: string): Promise<string> {
+  const file = join(dir, `${name}.mp4`)
+  await startRender({ project: p, outputPath: file, steadyDir, tempDir: dir }, () => undefined).promise
+  await saveFrame(file, 1, join(dir, `${name}.png`))
+  return file
+}
+
 /** The spread of the marker's centre across the frames, px across and down. */
 async function spread(file: string): Promise<[number, number]> {
   const raw = join(dir, 'frames.gray')
@@ -106,7 +119,7 @@ describe('Steady, rendered', () => {
       return
     }
     expect(plans.c.kind).toBe('vidstab')
-    const [x, y] = await spread(await render(p, 'vidstab', plans))
+    const [x, y] = await spread(await exported(p, 'vidstab', join(dir, 'analysis')))
     expect(x, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
     expect(y, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
   }, 300_000)
@@ -117,7 +130,8 @@ describe('Steady, rendered', () => {
     // would be for the wrong frame and the shake would come back doubled.
     const p = project({ steady: true, inPoint: 30, duration: 60 })
     const plans = await analyseSteady(p, join(dir, 'analysis'), () => undefined).promise
-    const [x, y] = await spread(await render(p, 'vidstab-late', plans))
+    expect(plans.c.kind).toBe('vidstab')
+    const [x, y] = await spread(await exported(p, 'vidstab-late', join(dir, 'analysis')))
     expect(x, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
     expect(y, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
   }, 300_000)

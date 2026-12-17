@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Job } from '@shared/types'
+import { PLAIN_EXPORT_FAILED } from '@shared/errorText'
 import { ExportStrip } from '../../src/renderer/src/components/ExportStrip'
 import { OutputStrip } from '../../src/renderer/src/components/OutputStrip'
 
@@ -145,12 +146,16 @@ describe('EXPORT, rendered', () => {
   })
 
   it('closed, after a failed export: says Failed, with why, and opens the list', () => {
-    fake.state.jobs = [job('failed', 0.3, { error: 'ffmpeg exited with code 1' })]
+    // What main stores for an export that failed with no cause it can name (Round 2 items 5 and 10, shared/errorText.ts exportFailure).
+    fake.state.jobs = [job('failed', 0.3, { error: PLAIN_EXPORT_FAILED })]
     const { header } = parts(render(ExportStrip), 'export')
-    // Why, in plain words (R2 item 5): main's ffmpeg text is never shown, and the sentence's own full stop is not doubled.
-    // ffmpeg's own failure gets the engine's sentence (the critics' fix: not "restart the app"); the pointer promises only the list, which shows the same sentence.
-    expect(header).toMatch(/<button[^>]*title="Failed: render failed — The video engine could not finish this\. Check that the files it uses are still in place, then try again\. Open EXPORT to see the list\."[^>]*>(?:(?!<\/button>)[^])*Failed<\/button>/)
-    expect(header).not.toContain('exited with code')
+    // Why, in plain words, as stored, and the sentence's own full stop is not doubled; the pointer promises only the list, which shows the same sentence.
+    expect(header).toMatch(/<button[^>]*title="Failed: render failed — The video engine could not finish this export\. Try again\. If it fails again, send a report with Help &gt; Report a Problem\. Open EXPORT to see the list\."[^>]*>(?:(?!<\/button>)[^])*Failed<\/button>/)
+    // ffmpeg's own raw text, from before main stored the plain sentence, is still never shown.
+    fake.state.jobs = [job('failed', 0.3, { error: 'ffmpeg exited with code 1' })]
+    const raw = parts(render(ExportStrip), 'export').header
+    expect(raw).toContain('title="Failed: render failed — The video engine could not finish this. Check that the files it uses are still in place, then try again. Open EXPORT')
+    expect(raw).not.toContain('exited with code')
     // A main sentence that is already plain is kept as written.
     fake.state.jobs = [job('failed', 0.3, { error: 'That clip’s audio could not be read' })]
     expect(parts(render(ExportStrip), 'export').header).toContain('title="Failed: render failed — That clip’s audio could not be read. Open EXPORT')
@@ -164,6 +169,147 @@ describe('EXPORT, rendered', () => {
     expect(header).toContain('title="Waiting: render queued — it starts when the one before it ends"')
     // Something under way says that, not how an older one ended.
     expect(header).not.toMatch(/>Done</)
+  })
+
+  /*
+   * Round 2, item 8: an export waiting behind the one rendering has its X
+   * (ExportStrip.tsx `cancellable`); main cancels a queued job before it runs.
+   */
+  it('gives a waiting export its X, as a running one has', () => {
+    fake.state.exportOpen = true
+    const cancels = (): number => [...parts(render(ExportStrip), 'export').body.matchAll(/title="Cancel"/g)].length
+    fake.state.jobs = [job('running', 0.4), { ...job('queued', 0), id: 'job-queued' }]
+    expect(cancels()).toBe(2)
+    fake.state.jobs = [job('done', 1), job('queued', 0)]
+    expect(cancels()).toBe(1)
+    // A waiting download keeps none (presetId 'ingest'): only exports changed.
+    fake.state.jobs = [job('done', 1), job('queued', 0, { presetId: 'ingest' })]
+    expect(cancels()).toBe(0)
+  })
+
+  /*
+   * Round 2, item 9: the export being prepared (its cards and captions drawn
+   * before it is queued) is the list's first row, from the store, with its X;
+   * with the strip closed, the header's bar shows it when nothing runs.
+   */
+  const preparing = { id: '0123456789ab', name: 'Wedding-9x16.mp4', stage: 'cards', done: 3, total: 12 }
+
+  it('shows the export being prepared as the list’s first row: its name, its X, its bar and how far it is', () => {
+    fake.state.exportOpen = true
+    fake.state.exportPreparing = preparing
+    fake.state.jobs = [job('done', 1)]
+    const { body } = parts(render(ExportStrip), 'export')
+    expect(body).toContain('Exports')
+    const row = body.slice(body.indexOf('Wedding-9x16.mp4'), body.indexOf('render done'))
+    expect(body.indexOf('Wedding-9x16.mp4')).toBeGreaterThan(-1)
+    expect(body.indexOf('Wedding-9x16.mp4'), 'before the jobs').toBeLessThan(body.indexOf('render done'))
+    expect([...row.matchAll(/title="Cancel"/g)]).toHaveLength(1)
+    expect(row).toContain('style="width:25%"')
+    expect(row).toContain('>Preparing<')
+    expect(row).toContain('drawing the cards · 3 of 12')
+  })
+
+  it('shows the list for a preparation alone, before any job', () => {
+    fake.state.exportOpen = true
+    fake.state.exportPreparing = { ...preparing, stage: 'ready', done: 0, total: 0 }
+    const { body } = parts(render(ExportStrip), 'export')
+    expect(body).toContain('Exports')
+    expect(body).toContain('>Preparing<')
+    expect(body).toContain('getting ready')
+    expect([...body.matchAll(/title="Cancel"/g)]).toHaveLength(1)
+  })
+
+  it('closed, while an export is prepared and nothing runs: the header’s bar says so', () => {
+    fake.state.exportPreparing = { ...preparing, stage: 'captions', done: 40, total: 160 }
+    const { header } = parts(render(ExportStrip), 'export')
+    expect(header).toContain('role="progressbar"')
+    expect(header).toContain('title="Preparing: Wedding-9x16.mp4 · drawing the captions · 40 of 160"')
+    expect(header).toContain('style="width:25%"')
+    // Its X is in the list, not the header.
+    expect(header).not.toContain('title="Cancel"')
+    // A running job keeps the bar.
+    fake.state.jobs = [job('running', 0.42)]
+    expect(parts(render(ExportStrip), 'export').header).toContain('title="Running: render running — 42%"')
+  })
+
+  /*
+   * Round 2, item 11: with the strip shut, "Only between the marks" is out of
+   * sight, so the header says the export is only the marked part, when it is.
+   */
+  const withMarks = (rangeIn: number | null, rangeOut: number | null): void => {
+    const project = fake.initial.project as { clips: unknown[] }
+    fake.state.project = { ...project, clips: [{ id: 'c1', assetId: 'a1', trackId: 'v1', start: 0, duration: 150, inPoint: 0 }] }
+    fake.state.rangeIn = rangeIn
+    fake.state.rangeOut = rangeOut
+  }
+
+  it('closed, with marks that cut the export: the header says marks only', () => {
+    withMarks(0, 30)
+    const { header, body } = parts(render(ExportStrip), 'export')
+    expect([...header.matchAll(/>marks only</g)]).toHaveLength(1)
+    expect(body).not.toContain('marks only')
+    // Open, the box itself says it: not the header.
+    fake.state.exportOpen = true
+    expect(parts(render(ExportStrip), 'export').header).not.toContain('marks only')
+  })
+
+  it('leaves the words out while the header’s bar is shown: the bar takes their room in the column', () => {
+    withMarks(0, 30)
+    expect(parts(render(ExportStrip), 'export').header).toContain('>marks only<')
+    // An export under way.
+    fake.state.jobs = [job('running', 0.42)]
+    const running = parts(render(ExportStrip), 'export').header
+    expect(running).toContain('role="progressbar"')
+    expect(running).not.toContain('marks only')
+    // One waiting behind another kind of job shows the bar too.
+    fake.state.jobs = [job('queued', 0)]
+    expect(parts(render(ExportStrip), 'export').header).not.toContain('marks only')
+    // One being prepared.
+    fake.state.jobs = []
+    fake.state.exportPreparing = { ...preparing, stage: 'cards', done: 1, total: 4 }
+    const prepared = parts(render(ExportStrip), 'export').header
+    expect(prepared).toContain('role="progressbar"')
+    expect(prepared).not.toContain('marks only')
+    // Done: the words are back.
+    fake.state.exportPreparing = null
+    fake.state.jobs = [job('done', 1)]
+    expect(parts(render(ExportStrip), 'export').header).toContain('>marks only<')
+  })
+
+  it('says nothing about the marks when they cover the whole edit, or there are none', () => {
+    withMarks(0, 150)
+    expect(parts(render(ExportStrip), 'export').header).not.toContain('marks only')
+    withMarks(null, null)
+    expect(parts(render(ExportStrip), 'export').header).not.toContain('marks only')
+    // Marks that enclose nothing are refused at the press, not announced.
+    withMarks(60, 60)
+    expect(parts(render(ExportStrip), 'export').header).not.toContain('marks only')
+  })
+
+  /*
+   * Round 2, item 13: an export's row says how far it is, never ffmpeg's bare
+   * speed; the other kinds of row keep what they put there.
+   */
+  it('shows an export’s percentage, not its speed, and other rows their own words', () => {
+    fake.state.exportOpen = true
+    fake.state.jobs = [job('running', 0.4, { speed: '1.23x' })]
+    const exported = parts(render(ExportStrip), 'export').body
+    expect(exported).toMatch(/>40%/)
+    expect(exported).not.toContain('1.23x')
+    fake.state.jobs = [job('running', 0.4, { presetId: 'ingest', speed: '2.1 MB/s' })]
+    expect(parts(render(ExportStrip), 'export').body).toContain('2.1 MB/s')
+  })
+
+  /*
+   * Round 2, item 7: '+ Save current' opens a name field in the strip (its
+   * own state, so the census clicks it open); none is drawn before the click,
+   * and window.prompt, which Electron does not answer, is gone.
+   */
+  it('draws no name field until + Save current is pressed, and asks through no prompt', () => {
+    fake.state.exportOpen = true
+    const { body } = parts(render(ExportStrip), 'export')
+    expect(body).toContain('+ Save current')
+    expect(body).not.toContain('aria-label="Name these settings"')
   })
 
   it('says nothing about a cancelled last export', () => {

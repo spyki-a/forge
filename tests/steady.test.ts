@@ -44,9 +44,19 @@ describe('the filters', () => {
     const f = steadyFilter({ kind: 'vidstab', transforms: 'C:\\cache\\abc.trf' })
     expect(f).toContain(`smoothing=${STEADY_SMOOTHING}`)
     expect(f).toContain(':optzoom=1')
-    // The drive letter's colon escaped for both parsers (captions/timeline.ts).
-    expect(f).toContain('input=C\\\\:')
     expect(steadyFilter({ kind: 'deshake' })).toBe('deshake')
+  })
+
+  it('names the transform by its bare file name, with no folder, drive letter or letters of the folder (Round 2 item 4)', () => {
+    // The analysis's own name shape (main/render/steady.ts), under a Windows profile and a POSIX one, with letters outside Windows-1252.
+    const name = '0123456789abcdef01234567.trf'
+    for (const transforms of [`C:\\Users\\\u0416\u0435\u043d\u044f\\AppData\\Roaming\\3dit\\steady\\${name}`, `/Users/\u0416\u0435\u043d\u044f/Library/3dit/steady/${name}`]) {
+      const f = steadyFilter({ kind: 'vidstab', transforms })
+      expect(f, transforms).toContain(`vidstabtransform=input=${name}:`)
+      const input = /input=([^:]*):/.exec(f)?.[1] ?? ''
+      expect(input, 'no folder before the name').toBe(name)
+      expect(f, 'no letter of the folder').not.toMatch(/[\u0400-\u04ff]/)
+    }
     expect(STEADY_SMOOTHING).toBe(30)
   })
 
@@ -85,7 +95,7 @@ describe('the plan', () => {
   it('steadies first, on the decoded frames — before speed, crop and fit', () => {
     const graph = project({ steady: true, speed: 2, crop: { x: 10, y: 10, width: 300, height: 160 } }, { c: { kind: 'vidstab', transforms: '/cache/x.trf' } })
     const chain = graph.split(';').find((f) => f.startsWith('[0:v]'))!
-    expect(chain.startsWith('[0:v]vidstabtransform=input=/cache/x.trf')).toBe(true)
+    expect(chain.startsWith('[0:v]vidstabtransform=input=x.trf:')).toBe(true)
     expect(chain.indexOf('vidstabtransform')).toBeLessThan(chain.indexOf('setpts'))
     expect(chain.indexOf('vidstabtransform')).toBeLessThan(chain.indexOf('crop='))
   })
@@ -107,6 +117,15 @@ describe('the wiring', () => {
     expect(job).toContain('const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))')
     expect(job).toContain('const render = run({ ...options, steady } as RenderRequest')
     expect(source('src/main/ipc.ts')).toContain("steadyDir: join(app.getPath('userData'), 'steady'),")
+  })
+
+  it('the export runs from the steady folder, where its bare transform name is found (Round 2 item 4)', () => {
+    const job = source('src/main/render/renderJob.ts')
+    // One spawn in the job, and it is the one that takes the folder.
+    expect([...job.matchAll(/runFfmpeg\(\{/g)]).toHaveLength(1)
+    expect([...job.matchAll(/cwd: renderCwd\(request\.steady, options\.steadyDir\),/g)]).toHaveLength(1)
+    const spawn = job.slice(job.indexOf('runFfmpeg({'), job.indexOf('})', job.indexOf('runFfmpeg({')))
+    expect(spawn).toContain('cwd: renderCwd(request.steady, options.steadyDir),')
   })
 
   it('the Inspector offers Steady on footage only', () => {

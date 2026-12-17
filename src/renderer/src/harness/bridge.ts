@@ -1679,15 +1679,15 @@ export function installHarnessBridge(): void {
      * caption timings and the animation, and a regression that quietly baked one
      * picture per frame would look identical in every other respect.
      */
-    writeCaptionFrame: async (index: number, bytes: ArrayBuffer) => {
+    writeCaptionFrame: async (_exportId: string, index: number, bytes: ArrayBuffer) => {
       captionFrames.push(bytes.byteLength)
       return `harness://captions/${String(index).padStart(5, '0')}.png`
     },
-    writeCaptionList: async (text: string) => {
+    writeCaptionList: async (_exportId: string, text: string) => {
       captionList.text = text
       return 'harness://captions/captions.txt'
     },
-    clearCaptionFrames: async () => {
+    clearCaptionFrames: async (_exportId: string) => {
       captionFrames.length = 0
       captionList.text = ''
     },

@@ -373,8 +373,9 @@ describe('one caption route, asked by every caller (captionRoute, docs/CLIPS.md 
         '\\? await captionBakeOrFallback\\(',
         'routing,',
         "typeof navigator === 'undefined' \\? '' : navigator\\.platform,",
-        '\\(\\) => bakeCaptions\\(exported, canvas\\),',
-        "\\(message\\) => notify\\(message, 'info'\\)",
+        // The export's own id and the Preparing row's control (Round 2, items 2 and 9); a stopped bake's notice is not said.
+        "\\(\\) => bakeCaptions\\(exported, canvas, exportId, control\\('captions'\\)\\),",
+        "\\(message\\) => stopped\\(\\) \\|\\| notify\\(message, 'info'\\)",
         '\\)',
         ': undefined\\n'
       ].join('\\s*'),

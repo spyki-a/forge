@@ -11,9 +11,13 @@ import { layoutText } from '@shared/render/textLayout'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Word } from '@shared/transcript'
 import { clearCaptionFrames, prepareCaptions, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { libassFindsByName, libraryFamilies, type FaceNames } from '../fontNames'
 import { ciNotice, oneLine } from './helperDiag'
 import { FFMPEG, outputDir, run, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * THE FACES libass cannot find, on both ffmpegs (beta piece 4, docs/CLIPS.md
@@ -166,13 +170,13 @@ async function bake(project: Project): Promise<{ overlay: { listPath: string; y:
   })
   const band = captionBand(baked.layers.map((l, i) => ({ spec: l.spec, top: blocks[i].top, bottom: blocks[i].bottom - 1 })), SIZE.width, SIZE.height)
   if (!band) throw new Error('no band')
-  await clearCaptionFrames()
+  await clearCaptionFrames(bakeId)
   const files: string[] = []
   for (const [i, picture] of baked.plan.pictures.entries()) {
     const layer = picture.layer < 0 ? null : baked.layers[picture.layer]
     const b = picture.layer < 0 ? null : blocks[picture.layer]
     files.push(
-      await writeCaptionFrame(
+      await writeCaptionFrame(bakeId, 
         i,
         png(SIZE.width, band.height, (x, y) => {
           if (!layer || !b) return null
@@ -183,7 +187,7 @@ async function bake(project: Project): Promise<{ overlay: { listPath: string; y:
       )
     )
   }
-  const listPath = await writeCaptionList(concatList(baked.plan, (q) => files[q]))
+  const listPath = await writeCaptionList(bakeId, concatList(baked.plan, (q) => files[q]))
   return { overlay: { listPath, y: band.y, height: band.height }, tops: blocks.map((b) => b.top), bottoms: blocks.map((b) => b.bottom) }
 }
 

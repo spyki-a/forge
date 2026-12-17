@@ -1,8 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { cpus } from 'node:os'
+import { basename } from 'node:path'
 import type { Job, JobStatus } from '@shared/types'
 import { jobEntries, stderrTailOf } from '@shared/logText'
+import { exportFailure } from '@shared/errorText'
 import { writeLog } from './log'
 
 /** A finished job's lines in the log (docs/BETA.md R11): its kind and time, and a failure's last ffmpeg lines. */
@@ -13,7 +15,13 @@ function logJobEnd(job: Job | undefined, outcome: 'done' | 'failed' | 'cancelled
 }
 
 export interface ExecutionHandle {
-  promise: Promise<void>
+  /**
+   * Settles when the work ends. It may resolve with the file the work really
+   * wrote, when that is not the job's `output`: an export that could not
+   * replace the chosen file keeps its result beside it (render/renderJob.ts
+   * `keepRender`), and the job's output and shown name become that file.
+   */
+  promise: Promise<void | { output: string }>
   cancel: () => void
 }
 
@@ -25,6 +33,28 @@ export type Executor = (
   job: Job,
   onProgress: (progress: number, speed: string | null) => void
 ) => ExecutionHandle
+
+/**
+ * The export queue's executor, its failures in the words an export needs
+ * (shared/errorText.ts `exportFailure`): a synchronous throw and a rejection
+ * both pass through it, and a cancel comes back as it is.
+ */
+export function withExportFailure(execute: Executor): Executor {
+  return (job, onProgress) => {
+    let handle: ExecutionHandle
+    try {
+      handle = execute(job, onProgress)
+    } catch (err) {
+      throw exportFailure(err)
+    }
+    return {
+      cancel: handle.cancel,
+      promise: handle.promise.catch((err: unknown) => {
+        throw exportFailure(err)
+      })
+    }
+  }
+}
 
 export function defaultConcurrency(): number {
   return Math.max(1, Math.min(4, Math.floor(cpus().length / 2) || 1))
@@ -171,9 +201,11 @@ export class JobQueue extends EventEmitter {
     this.running.set(job.id, handle)
 
     handle.promise
-      .then(() => {
+      .then((result) => {
         logJobEnd(this.jobs.get(job.id), 'done')
-        this.patch(job.id, { status: 'done', progress: 1, finishedAt: Date.now(), speed: null })
+        // The file the work really wrote, when it is not the one asked for (ExecutionHandle).
+        const kept = result && typeof result.output === 'string' ? { output: result.output, inputName: basename(result.output) } : {}
+        this.patch(job.id, { ...kept, status: 'done', progress: 1, finishedAt: Date.now(), speed: null })
       })
       .catch((err: unknown) => {
         const cancelled = err instanceof Error && err.name === 'CancelledError'

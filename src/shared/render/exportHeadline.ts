@@ -42,3 +42,25 @@ export function exportHeadline(jobs: readonly Job[]): ExportHeadline {
   if (last.status === 'failed') return { kind: 'failed', job: last }
   return null
 }
+
+/**
+ * An export being prepared: its cards and caption pictures drawn, before it is
+ * queued (Round 2, item 9). Held by the store, shown as the Exports list's
+ * first row with its X. `id` is the export's (render/exportId.ts); `stage`
+ * is 'ready' until the cards' count is known.
+ */
+export interface ExportPreparing {
+  id: string
+  /** The file's name, as the person chose it. */
+  name: string
+  stage: 'ready' | 'cards' | 'captions'
+  done: number
+  total: number
+}
+
+/** The row's detail: what is being drawn, and how far. */
+export function preparingDetail(preparing: Pick<ExportPreparing, 'stage' | 'done' | 'total'>): string {
+  const { stage, done, total } = preparing
+  if (stage === 'ready' || total <= 0) return 'getting ready'
+  return `${stage === 'cards' ? 'drawing the cards' : 'drawing the captions'} · ${done} of ${total}`
+}

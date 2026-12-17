@@ -10,6 +10,7 @@ import { startRequest } from '../../src/main/ingest/start'
 import { probeMany } from '../../src/main/ffmpeg/probe'
 import { toAsset } from '../../src/main/assets'
 import { clearCaptionFrames, prepareCaptions, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { collectDownload, type IngestEntry } from '@shared/ingest/collect'
 import type { IngestRequest, LinkMeta } from '@shared/ingest/args'
 import type { WordRun } from '@shared/ingest/captions'
@@ -25,6 +26,9 @@ import type { MediaAsset, Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
 import type { Range } from '@shared/ingest/section'
 import { FFMPEG, outputDir, run, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * The render check for Clip it (docs/CLIPS.md §3b.8, §7.7): a link's run of
@@ -557,14 +561,14 @@ async function exportAs(name: string, project: Project, route: Route): Promise<{
     await run(FFMPEG, bare.args, { maxBuffer: 64 * 1024 * 1024 })
     return { file, frames: bare.durationFrames }
   }
-  await clearCaptionFrames()
+  await clearCaptionFrames(bakeId)
   const files: string[] = []
   for (const [i, picture] of plan.pictures.entries()) {
     // The word the painter would light: the line's own text, by the picture's word — what bakeCaptions draws from (spec.content, highlight.word).
     const text = picture.layer < 0 ? null : picture.word < 0 ? undefined : (layers[picture.layer].spec.content.split(' ')[picture.word] ?? '')
-    files.push(await writeCaptionFrame(i, standIn(text)))
+    files.push(await writeCaptionFrame(bakeId, i, standIn(text)))
   }
-  const listPath = await writeCaptionList(concatList(plan, (p) => files[p]))
+  const listPath = await writeCaptionList(bakeId, concatList(plan, (p) => files[p]))
   await copyFile(listPath, join(dir, `${name}-bake-list.txt`))
   const render = buildRenderPlan({ project: baked, outputPath: file, canvas: CANVAS, captionOverlay: { listPath, y: BAKE_Y, height: BAKE_H } })
   await run(FFMPEG, render.args, { maxBuffer: 64 * 1024 * 1024 })

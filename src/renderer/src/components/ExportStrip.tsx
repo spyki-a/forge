@@ -9,24 +9,25 @@ import {
   encodeSpecOf,
   isBuiltIn,
   newPresetId,
-  pathForPreset,
   saneChoice,
   type ExportPreset
 } from '@shared/render/presets'
-import { encoderInfo, usableEncoder } from '@shared/render/encode'
+import { containerFor, encoderInfo, usableEncoder } from '@shared/render/encode'
 import {
+  barsNotice,
   exportCanvas,
+  exportFileName,
   exportRange,
   formatRemaining,
-  timeRemainingMs,
-  withContainerExtension
+  timeRemainingMs
 } from '@shared/render/exportShape'
-import { exportHeadline } from '@shared/render/exportHeadline'
+import { exportHeadline, preparingDetail } from '@shared/render/exportHeadline'
 import { ExportSettings } from './ExportSettings'
 import { bakeForExport } from '@shared/render/exportBake'
+import { ExportStopped, newExportId, type PrepControl } from '@shared/render/exportId'
 import { liveBakers } from '../exportBakers'
 import { takeGraphicBakeNotes } from '../graphicCanvas'
-import { offlineAssets } from '@shared/project/relink'
+import { baseNameOf, offlineAssets } from '@shared/project/relink'
 import { BigButton } from './ui/Tile'
 import { REFRAME_PRESET, reframeJobLabel } from '@shared/reframe/job'
 import { HELPER_PRESET, helperJobKind, helperJobLabel } from '@shared/sidecar/install'
@@ -62,16 +63,25 @@ export function jobName(job: Pick<Job, 'presetId' | 'inputName'> & { params?: Jo
   return job.inputName
 }
 
-/** Neither a reframe analysis nor the AI helper's job writes a file to show, and each waits on a queue of one: its X is there while it waits too. */
+/** Neither a reframe analysis nor the AI helper's job writes a file to show, and each waits on a queue of one. */
 const ownQueue = (job: Pick<Job, 'presetId'>): boolean => job.presetId === REFRAME_PRESET || job.presetId === HELPER_PRESET
 
-const cancellable = (job: Pick<Job, 'presetId' | 'status'>): boolean => job.status === 'running' || (job.status === 'queued' && ownQueue(job))
+/**
+ * A running job's X, and a waiting one's for those two and for an export
+ * (presetId 'render', main/ipc.ts), which waits behind the one rendering:
+ * cancelled before it starts, it never runs, and main removes its prepared
+ * cards and captions (Round 2, item 8). A waiting download keeps none.
+ */
+export const cancellable = (job: Pick<Job, 'presetId' | 'status'>): boolean =>
+  job.status === 'running' || (job.status === 'queued' && (ownQueue(job) || job.presetId === 'render'))
 
 export function ExportStrip(): ReactNode {
   const project = useEditor((s) => s.project)
   const aspect = useEditor((s) => s.aspect)
   const jobs = useEditor((s) => s.jobs)
   const notify = useEditor((s) => s.notify)
+  const preparing = useEditor((s) => s.exportPreparing)
+  const stopExportPreparing = useEditor((s) => s.stopExportPreparing)
   const open = useEditor((s) => s.exportOpen)
   const setExportOpen = useEditor((s) => s.setExportOpen)
 
@@ -82,6 +92,28 @@ export function ExportStrip(): ReactNode {
   const exportPresets = useEditor((s) => s.exportPresets)
   const savePreset = useEditor((s) => s.savePreset)
   const removePreset = useEditor((s) => s.removePreset)
+  /** '+ Save current''s name, while its field is shown (null: not naming). */
+  const [naming, setNaming] = useState<string | null>(null)
+  const rangeIn = useEditor((s) => s.rangeIn)
+  const rangeOut = useEditor((s) => s.rangeOut)
+  /*
+   * With the strip closed, the box "Only between the marks" is out of sight,
+   * so the header says it when the marks really cut the export (Round 2,
+   * item 11): not when they cover the whole edit, nor with the box unticked.
+   * Two short words, 'marks only': the header has about 70 px beside the
+   * Export button in the column's own width, and the box's whole sentence
+   * was cut off there (measured in the harness at 1100x680). Not while the
+   * header's bar is shown (an export under way or being prepared): the bar
+   * takes that room, and the words would be squeezed to a letter.
+   */
+  const markedNow = useRange ? exportRange(rangeIn, rangeOut, projectDuration(project)) : null
+  /**
+   * One preparation at a time. The header's button and the saved settings are
+   * disabled while one runs, but File > Export reaches onExport through the
+   * listener below, and a second flow drawing while the first one draws is
+   * what Round 2's item 2 found.
+   */
+  const preparingRef = useRef(false)
 
   /**
    * Export, optionally through a saved preset.
@@ -89,13 +121,14 @@ export function ExportStrip(): ReactNode {
    * A preset carries the canvas, the quality, the loudness target and the
    * caption decision, so exporting the same edit as a reel and as a YouTube
    * cut is two clicks rather than six settings changed from memory twice. Its
-   * suffix goes in the filename, because without one the second export would
-   * silently overwrite the first — they are both named after the project.
+   * suffix ends the name the save dialog suggests, so the three do not all
+   * suggest one name; the name chosen there is the file written, unchanged.
    */
   const onExport = useCallback(async (preset?: ExportPreset) => {
     // Read at the moment of the click, not from the closure: the export is of
     // the edit as it is NOW, and the in/out marks are not project state.
     const state = useEditor.getState()
+    if (preparingRef.current) return
     const current = state.project
     if (current.clips.length === 0) {
       notify('Add something to the timeline first', 'info')
@@ -126,7 +159,20 @@ export function ExportStrip(): ReactNode {
       notify('The in and out points mark nothing — move them apart, or untick “Only between the marks”', 'info')
       return
     }
+    preparingRef.current = true
     setExporting(true)
+    // This export's id: its cards and caption pictures are named by it, and main removes them when it ends (shared/render/exportId.ts).
+    const exportId = newExportId()
+    /*
+     * The Preparing row's X (store `stopExportPreparing`) takes the row away;
+     * the two drawing loops ask this between one card or picture and the
+     * next, so the one being drawn is finished first: a stop is not instant.
+     */
+    const stopped = (): boolean => useEditor.getState().exportPreparing?.id !== exportId
+    const control = (stage: 'cards' | 'captions'): PrepControl => ({
+      stopped,
+      progress: (done, total) => useEditor.getState().advanceExportPreparing(exportId, stage, done, total)
+    })
     try {
       /*
        * The delivery: the preset's when exporting through one, otherwise the
@@ -142,12 +188,22 @@ export function ExportStrip(): ReactNode {
 
       const wanted: AspectKey = preset?.aspect ?? aspect
       const canvas = exportCanvas(wanted, choice.resolution)
-      const suggested =
-        `${current.name || 'Untitled'}-${wanted.replace(':', 'x')}${marked ? '-range' : ''}.${spec.container}`
+      // A name Windows accepts, ending in the setting's suffix or the shape (exportShape.ts).
+      const suggested = exportFileName(current.name, preset ? preset.suffix : `-${wanted.replace(':', 'x')}`, marked !== null, spec.container)
       const chosen = await window.forge.chooseExportPath(suggested)
       if (!chosen) return
-      // The container's extension, whatever the name was typed with.
-      const outputPath = withContainerExtension(preset ? pathForPreset(chosen, preset) : chosen, spec.container)
+      /*
+       * Exactly the path the dialog returned, which is the one its replace
+       * question was about (Round 2, item 6). The muxer is named with -f in
+       * the plan, so a name typed with another extension still holds the
+       * right file.
+       */
+      const outputPath = chosen
+      // A saved setting at another shape: clips that will not fill its frame get bars. Said now, after the dialog, and the export runs.
+      const bars = barsNotice(current, aspect, wanted)
+      if (bars) notify(bars, 'info')
+      // The Exports list's first row from here until the export is queued (Round 2, item 9).
+      useEditor.getState().setExportPreparing({ id: exportId, name: baseNameOf(outputPath), stage: 'ready', done: 0, total: 0 })
 
       /*
        * Draw the generated cards to disk, here, once — for THIS export.
@@ -167,7 +223,9 @@ export function ExportStrip(): ReactNode {
         notify(
           `A card could not be redrawn, so its last picture is used. ${caughtError(err, 'card redraw')}`,
           'info'
-        )
+        ),
+        exportId,
+        control('cards')
       )
       for (const note of takeGraphicBakeNotes()) notify(`A graphic was ${note}`, 'info')
 
@@ -204,7 +262,9 @@ export function ExportStrip(): ReactNode {
        * lose the export: no overlay goes to main, which burns the track in
        * plain with libass, and the strip says so, unshaped included where it is
        * (`captionBakeOrFallback`). The platform is read as SettingsPanel reads
-       * it.
+       * it. A bake stopped by the Preparing row's X gives nothing, and says
+       * nothing: the fallback's notice would be about an export that will not
+       * start.
        */
       const routing = captionRoute(exported)
       const captionOverlay =
@@ -212,15 +272,18 @@ export function ExportStrip(): ReactNode {
           ? await captionBakeOrFallback(
               routing,
               typeof navigator === 'undefined' ? '' : navigator.platform,
-              () => bakeCaptions(exported, canvas),
-              (message) => notify(message, 'info')
+              () => bakeCaptions(exported, canvas, exportId, control('captions')),
+              (message) => stopped() || notify(message, 'info')
             )
           : undefined
+      // Stopped: no export starts, and nothing is said (the person pressed the X).
+      if (stopped()) return
 
-      await window.forge.startRender({
+      const queued = await window.forge.startRender({
         // The copy pointing at the export's freshly drawn cards.
         project: exported,
         outputPath,
+        exportId,
         canvas,
         encode: spec,
         range: marked ?? undefined,
@@ -232,9 +295,14 @@ export function ExportStrip(): ReactNode {
             }
           : undefined
       })
+      // The X pressed while main was queueing it: the row is gone, so its export is cancelled too, as a waiting export's own X does.
+      if (stopped()) void window.forge.cancelRender(queued.id)
     } catch (err) {
-      notify(caughtError(err, 'export'))
+      // The cards' loop stopped by the X (`ExportStopped`): nothing to say.
+      if (!(err instanceof ExportStopped)) notify(caughtError(err, 'export'))
     } finally {
+      if (useEditor.getState().exportPreparing?.id === exportId) useEditor.getState().setExportPreparing(null)
+      preparingRef.current = false
       setExporting(false)
     }
     // `useRange` has to be here: a callback that closes over a stale toggle
@@ -270,7 +338,9 @@ export function ExportStrip(): ReactNode {
    */
   const headline = exportHeadline(jobs)
   const active = headline?.kind === 'running' || headline?.kind === 'waiting' ? headline.job : null
-  const percent = active ? Math.round(active.progress * 100) : 0
+  /** An export being prepared, in the same bar when no job is under way (its X is in the list). */
+  const preparingPercent = preparing && preparing.total > 0 ? Math.round((preparing.done / preparing.total) * 100) : 0
+  const percent = active ? Math.round(active.progress * 100) : preparingPercent
 
   return (
     <Strip
@@ -280,18 +350,21 @@ export function ExportStrip(): ReactNode {
       onToggle={() => setExportOpen(!open)}
       showTitle="Show the export settings and the exports"
       hideTitle="Hide the export settings"
+      summary={!active && !preparing && markedNow !== null && markedNow !== 'empty' ? 'marks only' : undefined}
       aside={
         <>
-          {active && (
+          {(active || preparing) && (
             <div
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={percent}
               title={
-                headline?.kind === 'running'
-                  ? `Running: ${jobName(active)} — ${percent}%`
-                  : `Waiting: ${jobName(active)} — it starts when the one before it ends`
+                !active
+                  ? `Preparing: ${preparing?.name} · ${preparing ? preparingDetail(preparing) : ''}`
+                  : headline?.kind === 'running'
+                    ? `Running: ${jobName(active)} — ${percent}%`
+                    : `Waiting: ${jobName(active)} — it starts when the one before it ends`
               }
               className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-ink-800"
             >
@@ -350,9 +423,8 @@ export function ExportStrip(): ReactNode {
           
           The same ad goes out as a reel, a square and a wide cut, and each of
           those is six decisions made again from memory. A preset carries all
-          six and puts its own suffix in the filename, because otherwise the
-          second export silently overwrites the first — both are named after
-          the project.
+          six, and its suffix ends the name the save dialog suggests, so two
+          of them do not suggest one name.
         */}
         <div className="mt-2">
           <div className="mb-1 flex items-center justify-between">
@@ -360,11 +432,27 @@ export function ExportStrip(): ReactNode {
               Saved settings
             </span>
             <button
-              onClick={() => {
-                const name = window.prompt(
-                  'Name these settings',
-                  `${ASPECTS[aspect].label} ${exportChoice.resolution} ${encoderInfo(exportChoice.encoder).label}`
+              onClick={() =>
+                setNaming((was) =>
+                  was === null ? `${ASPECTS[aspect].label} ${exportChoice.resolution} ${encoderInfo(exportChoice.encoder).label}` : null
                 )
+              }
+              className="rounded px-1.5 py-0.5 text-[10px] text-ink-400 hover:bg-ink-800 hover:text-ink-200"
+            >
+              + Save current
+            </button>
+          </div>
+          {/*
+            The name, asked here: window.prompt does nothing in Electron, so
+            '+ Save current' saved nothing and said nothing (Round 2, item 7).
+            Enter saves, Escape closes.
+          */}
+          {naming !== null && (
+            <form
+              className="mb-1 flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const name = naming.trim()
                 if (!name) return
                 // Everything the panel shows, as it shows it — a preset that
                 // saved less than was on screen would export something else.
@@ -377,12 +465,33 @@ export function ExportStrip(): ReactNode {
                   captions: project.captions.enabled,
                   suffix: `-${aspect.replace(':', 'x')}-${exportChoice.resolution}`
                 })
+                setNaming(null)
               }}
-              className="rounded px-1.5 py-0.5 text-[10px] text-ink-400 hover:bg-ink-800 hover:text-ink-200"
             >
-              + Save current
-            </button>
-          </div>
+              <input
+                autoFocus
+                aria-label="Name these settings"
+                value={naming}
+                maxLength={60}
+                onChange={(e) => setNaming(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setNaming(null)
+                  }
+                }}
+                className="min-w-0 flex-1 rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-200 outline-none"
+              />
+              <button
+                type="submit"
+                disabled={naming.trim() === ''}
+                className="shrink-0 rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-300 hover:bg-ink-800 hover:text-ink-100 disabled:opacity-50"
+              >
+                Save
+              </button>
+            </form>
+          )}
           <div className="space-y-1">
             {exportPresets.map((item) => (
               <div key={item.id} className="group/preset flex items-center gap-1">
@@ -391,7 +500,7 @@ export function ExportStrip(): ReactNode {
                   disabled={exporting}
                   title={`${item.aspect} · ${item.resolution} · ${encoderInfo(item.encoder).label} · ${
                     item.bitrateKbps === null ? `CRF ${item.crf}` : `${item.bitrateKbps / 1000} Mbps`
-                  } · .${item.container}${item.loudness === null ? '' : ` · ${item.loudness} LUFS`}${
+                  } · .${containerFor(item.encoder, item.container)}${item.loudness === null ? '' : ` · ${item.loudness} LUFS`}${
                     item.captions ? ' · captions' : ''
                   }`}
                   className="flex min-w-0 flex-1 items-center gap-1.5 rounded bg-ink-850 px-2 py-1 text-left text-[11px] text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-50"
@@ -420,7 +529,7 @@ export function ExportStrip(): ReactNode {
         not fall off-screen; here the strip's body scrolls and the header
         carries the running job's bar, so it is plain.
       */}
-      {jobs.length > 0 && (
+      {(jobs.length > 0 || preparing) && (
         <div className="border-t border-ink-700 bg-ink-900">
           <div className="flex items-center justify-between border-b border-ink-800 px-3 py-2">
             <span className="text-[11px] font-medium uppercase tracking-wide text-ink-400">Exports</span>
@@ -432,6 +541,33 @@ export function ExportStrip(): ReactNode {
             </button>
           </div>
           <div>
+            {/*
+              The export being prepared, first, in a row's own shape: its
+              cards and captions are drawn before it is queued, which on a
+              long edit is a wait (Round 2, item 9). Its X stops the drawing
+              after the card or picture under way, and no export starts.
+            */}
+            {preparing && (
+              <div className="border-b border-ink-850 px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[11px] text-ink-200">{preparing.name}</span>
+                  <button
+                    onClick={stopExportPreparing}
+                    title="Cancel"
+                    className="shrink-0 rounded p-0.5 text-ink-600 hover:bg-ink-800 hover:text-ink-200"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+                <div className="mt-1 h-1 overflow-hidden rounded-full bg-ink-800">
+                  <div className="h-full bg-accent-500 transition-[width]" style={{ width: `${preparingPercent}%` }} />
+                </div>
+                <div className="mt-1 flex justify-between gap-2 text-[10px] text-ink-600">
+                  <span className="shrink-0">Preparing</span>
+                  <span className="min-w-0 text-right tabular-nums [overflow-wrap:anywhere]">{preparingDetail(preparing)}</span>
+                </div>
+              </div>
+            )}
             {jobs.map((job) => (
               <div key={job.id} className="border-b border-ink-850 px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
@@ -475,7 +611,8 @@ export function ExportStrip(): ReactNode {
                 <div className="mt-1 flex justify-between gap-2 text-[10px] text-ink-600">
                   <span className="shrink-0 capitalize">{job.status}</span>
                   <span className="min-w-0 text-right tabular-nums [overflow-wrap:anywhere]">
-                    {job.speed ?? `${Math.round(job.progress * 100)}%`}
+                    {/* An export's row: how far, never ffmpeg's bare speed ('1.23x'). Other rows keep their words here. */}
+                    {job.presetId === 'render' ? `${Math.round(job.progress * 100)}%` : (job.speed ?? `${Math.round(job.progress * 100)}%`)}
                     {/*
                       Time left, from the rate so far. Recomputed on every
                       progress report, which is what re-renders this row.

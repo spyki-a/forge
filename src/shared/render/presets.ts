@@ -43,7 +43,7 @@ export interface ExportPreset {
   loudness: number | null
   /** Burn the captions in. Off means the picture has no words on it. */
   captions: boolean
-  /** Added to the file name, so three presets do not overwrite each other. */
+  /** The ending of the name the save dialog suggests (exportFileName), so three presets do not suggest one name. */
   suffix: string
   /*
    * B2's delivery choices. A preset file written before them has none of these,
@@ -99,8 +99,10 @@ export function saneChoice(raw: Partial<EncodeChoice>, fallback: EncodeChoice = 
           : fallback.bitrateKbps,
     preset: speeds.includes(raw.preset as SpeedPreset) ? (raw.preset as SpeedPreset) : fallback.preset,
     audioKbps: typeof raw.audioKbps === 'number' ? audioKbpsFor(raw.audioKbps) : fallback.audioKbps,
-    // ProRes is a QuickTime codec: whatever was stored, it goes in a .mov.
-    container: containerFor(encoder, wanted)
+    // The container the person picked, kept: ProRes's .mov is applied when the
+    // export is built (encodeSpecOf), so going through ProRes and back to
+    // H.264 does not leave a .mov behind (Round 2, item 15).
+    container: wanted
   }
 }
 
@@ -219,20 +221,4 @@ export function sanePreset(raw: Partial<ExportPreset>, fallback: ExportPreset): 
         ? raw.suffix.replace(/[<>:"|?*\\/]/g, '').replace(/[. ]+$/, '').slice(0, 24)
         : fallback.suffix
   }
-}
-
-/**
- * The output path for one preset, given the name the user chose.
- *
- * Suffixes exist so three presets of one edit do not overwrite each other —
- * which they silently would, since each export names itself after the project.
- */
-export function pathForPreset(basePath: string, preset: ExportPreset): string {
-  if (!preset.suffix) return basePath
-  const dot = basePath.lastIndexOf('.')
-  // No extension, or a dot that is part of a directory name rather than the
-  // file's: append and let the caller's extension logic stand.
-  const slash = Math.max(basePath.lastIndexOf('/'), basePath.lastIndexOf('\\'))
-  if (dot <= slash) return `${basePath}${preset.suffix}`
-  return `${basePath.slice(0, dot)}${preset.suffix}${basePath.slice(dot)}`
 }

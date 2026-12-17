@@ -582,15 +582,17 @@ export async function evalRenderPlan(project: Project, out: string, options: Eva
   const unused = async (): Promise<never> => {
     throw new Error('not drawn in an eval render')
   }
+  // The clip an export key names: `e-<export id>-<n>` is the n-th clip of what is baked (shared/render/exportId.ts).
+  const clipOf = (key: string): string => withLook.clips[Number(key.slice(key.lastIndexOf('-') + 1))]?.id ?? key
   const baked = await bakeForExport(withLook, canvas, {
     solid: (spec, key, w, h) => drawSolid(join(drawn, `${key}.png`), spec.color, spec.opacity, w, h),
-    // The card the harness drew for this clip (key is `<clip id>-export`, exportBake.ts); stills only.
-    text: async (_spec, key) => drawnCard(key.replace(/-export$/, '')) ?? unused(),
+    // The card the harness drew for this clip; stills only.
+    text: async (_spec, key) => drawnCard(clipOf(key)) ?? unused(),
     textSequence: async () => null,
     title: unused, paper: unused, carousel: unused,
     // The frames the harness drew for this moment — every one that moves (a clip without them all was left out above).
     moment: async (spec, key, _textures, _w, _h, frames, fps) => {
-      const id = key.replace(/-export$/, '')
+      const id = clipOf(key)
       const drawn = drawnMomentFrames(options.moments, id)
       return drawn === movingFrames(spec, fps, frames) ? { pattern: join(options.moments!, `${id}.seq`, '%05d.png'), frames: drawn } : unused()
     },

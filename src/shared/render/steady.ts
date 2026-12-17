@@ -51,10 +51,19 @@ export function steadyDetectFilter(file: string): string {
 /**
  * The export's step. `optzoom=1` zooms just enough that the moved picture
  * never shows its edge — the stabiliser's own answer to the blank border.
+ *
+ * The transform is named by its bare file name, as the analysis wrote it: the
+ * export runs with the cache folder as its working directory
+ * (main/render/renderJob.ts `renderCwd`). So no folder reaches the filter: no
+ * drive-letter colon, and none of the person's letters, which the 2018
+ * Windows build's file open may not take (Round 2 item 4). The name is a hash
+ * (main/render/steady.ts `steadyFileName`); still escaped, as every path in a
+ * filter is.
  */
 export function steadyFilter(plan: SteadyPlan): string {
   if (plan.kind === 'deshake') return 'deshake'
-  return `vidstabtransform=input=${escapeFilterPath(plan.transforms)}:smoothing=${STEADY_SMOOTHING}:optzoom=1:interpol=bicubic`
+  const file = plan.transforms.split(/[\\/]/).pop() ?? ''
+  return `vidstabtransform=input=${escapeFilterPath(file)}:smoothing=${STEADY_SMOOTHING}:optzoom=1:interpol=bicubic`
 }
 
 /**

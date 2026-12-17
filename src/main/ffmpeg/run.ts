@@ -167,7 +167,8 @@ export function runFfmpeg(options: RunOptions): RunHandle {
     child.stderr?.on('data', (chunk: string) => stderr.push(chunk))
 
     child.on('error', (err) => {
-      reject(new Error(`Could not start ffmpeg: ${err.message}`))
+      // The cause keeps the system's code (ENAMETOOLONG: a command line too long), which shared/errorText.ts `exportFailure` reads, and only that: Node's error carries the whole argv (`spawnargs`), which the log must not get.
+      reject(new Error(`Could not start ffmpeg: ${err.message}`, { cause: { code: (err as NodeJS.ErrnoException).code } }))
     })
 
     /*

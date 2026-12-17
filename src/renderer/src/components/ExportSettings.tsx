@@ -5,6 +5,7 @@ import {
   FALLBACK_ENCODER,
   QUALITY_PRESETS,
   bitrateForCrf,
+  containerFor,
   encoderInfo,
   offeredEncoders,
   type SpeedPreset
@@ -217,9 +218,11 @@ export function ExportSettings({
               <button
                 key={c}
                 onClick={() => setChoice({ container: c })}
-                // ProRes is a QuickTime codec; an MP4 of it is not a thing.
+                // ProRes is a QuickTime codec; an MP4 of it is not a thing. The
+                // choice keeps the person's own container, and the row shows
+                // what the export will use (Round 2, item 15).
                 disabled={info.requires !== undefined && info.requires !== c}
-                className={segment(choice.container === c)}
+                className={segment(containerFor(shown, choice.container) === c)}
               >
                 .{c}
               </button>

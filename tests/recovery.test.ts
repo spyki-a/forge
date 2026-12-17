@@ -12,7 +12,6 @@ import {
   BUILT_IN_PRESETS,
   isBuiltIn,
   newPresetId,
-  pathForPreset,
   sanePreset,
   CRF_MIN,
   CRF_MAX
@@ -165,15 +164,7 @@ describe('export presets', () => {
     expect(suffixes.every((s) => s.length > 0)).toBe(true)
   })
 
-  it('puts the suffix before the extension, not after it', () => {
-    const preset = { ...BUILT_IN_PRESETS[0], suffix: '-9x16' }
-    expect(pathForPreset('/out/ad.mp4', preset)).toBe('/out/ad-9x16.mp4')
-    // A path whose only dot is in a DIRECTORY name has no extension to sit
-    // before — appending is right, and inserting would corrupt the folder.
-    expect(pathForPreset('/out.dir/ad', preset)).toBe('/out.dir/ad-9x16')
-    expect(pathForPreset('C:\\a.b\\ad', preset)).toBe('C:\\a.b\\ad-9x16')
-    expect(pathForPreset('/out/ad.mp4', { ...preset, suffix: '' })).toBe('/out/ad.mp4')
-  })
+  // The suffix's place in the name: exportFileName, tests/exportShape.test.ts (Round 2, item 6).
 
   it('brings a hand-edited preset back into range', () => {
     /*

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Job } from '@shared/types'
+import type { ExportPreparing } from '@shared/render/exportHeadline'
 import { samePath } from '@shared/assetPath'
 import { songOf, songPlacement, type AddMusicNoteState } from '@shared/edit/addMusic'
 import { linkCacheKey, linkProblem, LINK_PROBLEM_TEXT, parseLink } from '@shared/ingest/url'
@@ -1287,6 +1288,13 @@ interface EditorState {
   /** The EXPORT strip in the left column, expanded. Its listener runs either way. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
+  /** The export being prepared before it is queued: the Exports list's first row (shared/render/exportHeadline.ts). */
+  exportPreparing: ExportPreparing | null
+  setExportPreparing: (preparing: ExportPreparing | null) => void
+  /** How far preparation `id` has got; nothing once it was stopped, or another began. */
+  advanceExportPreparing: (id: string, stage: ExportPreparing['stage'], done: number, total: number) => void
+  /** The row's X: the preparation stops after the card or picture being drawn, and no export starts (ExportStrip.tsx). */
+  stopExportPreparing: () => void
   /** The Curve tray beside the timeline, open past its rail. */
   trayOpen: boolean
   setTrayOpen: (open: boolean) => void
@@ -2612,6 +2620,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   setOutputOpen: (outputOpen) => set({ outputOpen }),
   exportOpen: false,
   setExportOpen: (exportOpen) => set({ exportOpen }),
+  exportPreparing: null,
+  setExportPreparing: (exportPreparing) => set({ exportPreparing }),
+  advanceExportPreparing: (id, stage, done, total) =>
+    set((s) => (s.exportPreparing?.id === id ? { exportPreparing: { ...s.exportPreparing, stage, done, total } } : {})),
+  stopExportPreparing: () => set({ exportPreparing: null }),
   trayOpen: false,
   setTrayOpen: (trayOpen) => set({ trayOpen }),
   trayTab: 'keys',

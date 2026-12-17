@@ -29,6 +29,7 @@ import { voiceFilters } from './voice'
 import { audioRole, clampGain, isAudible, type AudioRole } from './audibility'
 import { loudnessFilters } from './loudness'
 import { filterNumber } from './filterNumber'
+import { extOf } from '../media'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '../localPath'
 import {
   DEFAULT_SHAKE_DECAY,
@@ -155,6 +156,29 @@ export class RenderError extends Error {}
 export function localInput(path: unknown): string {
   if (!isLocalAbsolutePath(path)) throw new RenderError(NOT_A_LOCAL_FILE)
   return path
+}
+
+/**
+ * A still's input: its own options (`-loop 1`, its length, its rate), then
+ * the file. A GIF goes through image2 with the gif decoder named (Round 2
+ * item 1): the gif demuxer has no `-loop` and refuses the export with
+ * "Option loop not found.", while image2 hands the decoder the whole file and
+ * the decoder gives its FIRST picture, held for the clip as any still is
+ * (measured on the Mac's build: a pink-then-blue GIF gives 60 pink frames for
+ * 2 s at 30). Never the animation: no `ignore_loop`, no `stream_loop`. A
+ * frame rate is added when the site gives none, so the held frames are the
+ * export's own rate, not image2's 25. `-pattern_type none`: image2 reads a
+ * path as a numbered pattern, so a GIF under '100% wedding' was refused
+ * ("Could find no file with path ...", measured); png, jpeg and webp stills
+ * are probed to their *_pipe demuxers and never met it. Every other still gets exactly today's
+ * arguments. `-f image2`, input `-c:v` and image2's `-loop` all long predate
+ * the 2018-12-17 Windows floor; tests/integration/importGif.int.test.ts runs
+ * it on that build.
+ */
+export function stillInputArgs(path: string, options: readonly string[], fps: number): string[] {
+  if (extOf(path) !== 'gif') return [...options, '-i', path]
+  const rate = options.includes('-framerate') ? [] : ['-framerate', String(fps)]
+  return ['-f', 'image2', '-pattern_type', 'none', '-c:v', 'gif', ...options, ...rate, '-i', path]
 }
 
 /** Even dimensions — H.264 chroma subsampling requires it. */
@@ -1161,7 +1185,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       } else {
         // A still needs an explicit length or it produces a single frame. Speed
         // means nothing to a photograph, so it takes exactly its timeline length.
-        args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', localInput(asset.path))
+        args.push(...stillInputArgs(localInput(asset.path), ['-loop', '1', '-t', seconds(clip.duration, fps)], fps))
       }
     } else {
       /*
@@ -1211,10 +1235,11 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     // The mask outlives the wipe on purpose: alphamerge needs a frame for every
     // frame of the clip, and the expression saturates once the wipe is done.
     args.push(
-      '-loop', '1',
-      '-framerate', String(fps),
-      '-t', seconds(clip.duration, fps),
-      '-i', request.resolveAsset(definition.mask)
+      ...stillInputArgs(
+        request.resolveAsset(definition.mask),
+        ['-loop', '1', '-framerate', String(fps), '-t', seconds(clip.duration, fps)],
+        fps
+      )
     )
     maskInputs.set(clip.id, inputIndex)
     inputIndex++

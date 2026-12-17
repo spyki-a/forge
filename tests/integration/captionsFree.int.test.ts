@@ -17,8 +17,12 @@ import { SUBJECT_TRACK_VERSION, type SubjectTrack, type UnitRect } from '@shared
 import { emptyProject, type Clip, type MediaAsset, type Project, type TextSpec } from '@shared/timeline'
 import { segmentIntoSentences, type Word } from '@shared/transcript'
 import { clearCaptionFrames, prepareCaptions, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { ciNotice, oneLine } from './helperDiag'
 import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * THE RENDER CHECK for Smart placement (docs/CLIPS.md §5.5), on BOTH caption
@@ -377,13 +381,13 @@ async function bake(project: Project, canvas: { width: number; height: number },
   if (!baked) throw new Error(`${name}: nothing to bake`)
   const band = bandOf(baked.layers, canvas)
   const blocks = baked.layers.map((l) => blockOf(l.spec, canvas))
-  await clearCaptionFrames()
+  await clearCaptionFrames(bakeId)
   const files: string[] = []
   for (const [i, picture] of baked.plan.pictures.entries()) {
     const b = picture.layer < 0 ? null : blocks[picture.layer]
-    files.push(await writeCaptionFrame(i, bandPicture(canvas.width, band.height, b && { ...b, top: b.top - band.y, bottom: b.bottom - band.y })))
+    files.push(await writeCaptionFrame(bakeId, i, bandPicture(canvas.width, band.height, b && { ...b, top: b.top - band.y, bottom: b.bottom - band.y })))
   }
-  const listPath = await writeCaptionList(concatList(baked.plan, (q) => files[q]))
+  const listPath = await writeCaptionList(bakeId, concatList(baked.plan, (q) => files[q]))
   await copyFile(listPath, join(dir, `${name}-list.txt`))
   return {
     listPath,

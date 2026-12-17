@@ -1,5 +1,5 @@
 import { mkdir, writeFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import type { Project } from '@shared/timeline'
@@ -7,6 +7,8 @@ import { buildTimelineCaptions } from '@shared/captions/timeline'
 import { smartPlacement } from '@shared/captions/smart'
 import { resolveStyle, type StyleOverrides } from '@shared/captions/style'
 import { libassFontsDir } from './libassFonts'
+import { isExportId } from '@shared/render/exportId'
+import { SOMETHING_WENT_WRONG } from '@shared/errorText'
 
 export interface PreparedCaptions {
   subtitlesPath: string
@@ -25,18 +27,32 @@ export interface PreparedCaptions {
  * without a subtitles filter at all.
  */
 /**
- * Where a bake's pictures and its concat list live.
+ * Where one export's caption pictures and its concat list live:
+ * `caption-bake/<export id>/`, and nowhere else.
  *
- * One folder, emptied before each bake, so a shorter edit cannot leave a longer
- * edit's frames behind for ffmpeg to find.
+ * A folder per export (Round 2, item 2): one shared folder was emptied by the
+ * next export's bake while the last one's ffmpeg was still reading it. It is
+ * emptied before its own bake, so a bake run again cannot leave pictures
+ * behind for ffmpeg to find, and removed when its export ends
+ * (render/exportPrep.ts). The id comes from the page, so it is checked here,
+ * where it becomes a folder's name (SECURITY.md §13 rule 3).
  */
-function bakeDir(): string {
-  return join(app.getPath('userData'), 'caption-bake')
+export function captionBakeDir(exportId: unknown): string {
+  if (!isExportId(exportId)) throw new Error(SOMETHING_WENT_WRONG)
+  const root = join(app.getPath('userData'), 'caption-bake')
+  const dir = join(root, exportId)
+  if (dirname(resolve(dir)) !== resolve(root)) throw new Error(SOMETHING_WENT_WRONG)
+  return dir
+}
+
+/** The concat list's path for one export: the only list render:start accepts for it. */
+export function captionListPath(exportId: unknown): string {
+  return join(captionBakeDir(exportId), 'captions.txt')
 }
 
 /** One distinct caption picture. Returns the path the concat list will name. */
-export async function writeCaptionFrame(index: number, bytes: Buffer): Promise<string> {
-  const dir = bakeDir()
+export async function writeCaptionFrame(exportId: string, index: number, bytes: Buffer): Promise<string> {
+  const dir = captionBakeDir(exportId)
   await mkdir(dir, { recursive: true })
   const target = join(dir, `${String(index).padStart(5, '0')}.png`)
   await writeFile(target, bytes)
@@ -49,16 +65,15 @@ export async function writeCaptionFrame(index: number, bytes: Buffer): Promise<s
  * Written last, after every picture it names exists, so a cancelled bake leaves
  * no list pointing at files that were never finished.
  */
-export async function writeCaptionList(text: string): Promise<string> {
-  const dir = bakeDir()
-  await mkdir(dir, { recursive: true })
-  const target = join(dir, 'captions.txt')
+export async function writeCaptionList(exportId: string, text: string): Promise<string> {
+  const target = captionListPath(exportId)
+  await mkdir(dirname(target), { recursive: true })
   await writeFile(target, text, 'utf8')
   return target
 }
 
-export async function clearCaptionFrames(): Promise<void> {
-  await rm(bakeDir(), { recursive: true, force: true }).catch(() => undefined)
+export async function clearCaptionFrames(exportId: string): Promise<void> {
+  await rm(captionBakeDir(exportId), { recursive: true, force: true }).catch(() => undefined)
 }
 
 /**

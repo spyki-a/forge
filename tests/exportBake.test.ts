@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { bakeForExport, exportBakeSizes, exportKey, type Bakers } from '@shared/render/exportBake'
+import { ExportStopped } from '@shared/render/exportId'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { GraphicSpec } from '@shared/graphics/template'
 import type { GraphicTargets } from '@shared/graphics/items'
@@ -85,6 +86,11 @@ function landscape(): Project {
   }
 }
 
+/** One export's id, so the keys it draws under can be written down (render/exportId.ts). */
+const ID = '0123456789ab'
+/** The key the export draws clip `clipId` of `project` under: `e-<id>-<its place in the clips>`. */
+const keyOf = (project: Project, clipId: string): string => exportKey(ID, project.clips.findIndex((c) => c.id === clipId))
+
 const sizeOf = (calls: Call[], kind: string): { width: number; height: number } => {
   const call = calls.find((c) => c.kind === kind)!
   return { width: call.width, height: call.height }
@@ -129,12 +135,12 @@ describe('baking for one export', () => {
 
   it('points the copy at the export’s files, with their real sizes', async () => {
     const { bakers } = fakeBakers()
-    const out = await bakeForExport(landscape(), { width: 1080, height: 1920 }, bakers)
+    const out = await bakeForExport(landscape(), { width: 1080, height: 1920 }, bakers, undefined, ID)
     const card = out.assets.find((a) => a.id === 's')!
-    expect(card.path).toBe(`/cache/${exportKey('card')}.png`)
+    expect(card.path).toBe(`/cache/${keyOf(landscape(), 'card')}.png`)
     expect({ width: card.width, height: card.height }).toEqual({ width: 1080, height: 1920 })
     const news = out.assets.find((a) => a.id === 'p')!
-    expect(news.frames).toEqual({ pattern: `/cache/${exportKey('news')}.seq/%05d.png`, count: 60 })
+    expect(news.frames).toEqual({ pattern: `/cache/${keyOf(landscape(), 'news')}.seq/%05d.png`, count: 60 })
     // A still caption has no frames — it must not inherit the edit's old ones.
     const words = out.assets.find((a) => a.id === 't')!
     expect(words.frames).toBeUndefined()
@@ -146,8 +152,11 @@ describe('baking for one export', () => {
     const before = structuredClone(edit)
     await bakeForExport(edit, { width: 1080, height: 1920 }, bakers)
     expect(edit).toEqual(before)
-    // Every file drawn is the export's own, never a name the edit points at.
-    for (const call of calls) expect(call.key.endsWith('-export'), call.key).toBe(true)
+    // Every file drawn is the export's own, never a name the edit points at (an edit's card is named by its clip's id).
+    for (const call of calls) {
+      expect(call.key, call.key).toMatch(/^e-[0-9a-f]{12}-\d+$/)
+      expect(edit.clips.map((c) => c.id)).not.toContain(call.key)
+    }
   })
 
   it('leaves footage alone', async () => {
@@ -159,14 +168,67 @@ describe('baking for one export', () => {
   })
 
   it('uses a card’s last picture when it will not redraw, and says so', async () => {
-    const { bakers } = fakeBakers([exportKey('card')])
+    const { bakers } = fakeBakers([keyOf(landscape(), 'card')])
     const heard: string[] = []
     const edit = landscape()
-    const out = await bakeForExport(edit, { width: 1080, height: 1920 }, bakers, (c) => heard.push(c.id))
+    const out = await bakeForExport(edit, { width: 1080, height: 1920 }, bakers, (c) => heard.push(c.id), ID)
     expect(heard).toEqual(['card'])
     expect(out.assets.find((a) => a.id === 's')).toEqual(edit.assets.find((a) => a.id === 's'))
     // And the rest were still drawn.
-    expect(out.assets.find((a) => a.id === 't')!.path).toBe(`/cache/${exportKey('words')}.png`)
+    expect(out.assets.find((a) => a.id === 't')!.path).toBe(`/cache/${keyOf(edit, 'words')}.png`)
+  })
+})
+
+/*
+ * Round 2, items 2 and 9: each export's cards under keys of its own, how far
+ * the drawing has got, and the Preparing row's X.
+ */
+describe('one export’s own cards, counted, and stoppable between them', () => {
+  it('two exports draw under disjoint keys of the export shape, so the second never rewrites the first’s', async () => {
+    const first = fakeBakers()
+    const second = fakeBakers()
+    await bakeForExport(landscape(), { width: 1080, height: 1920 }, first.bakers, undefined, ID)
+    await bakeForExport(landscape(), { width: 1920, height: 1080 }, second.bakers, undefined, 'ba9876543210')
+    const keys = (calls: Call[]): Set<string> => new Set(calls.map((c) => c.key))
+    expect(first.calls.length).toBeGreaterThan(0)
+    for (const key of keys(first.calls)) {
+      expect(key).toMatch(/^e-0123456789ab-\d+$/)
+      expect(keys(second.calls).has(key), key).toBe(false)
+    }
+    for (const key of keys(second.calls)) expect(key).toMatch(/^e-ba9876543210-\d+$/)
+  })
+
+  it('makes an id of its own when none is given, and refuses one that is not of the shape before drawing', async () => {
+    const { bakers, calls } = fakeBakers()
+    await bakeForExport(landscape(), { width: 1080, height: 1920 }, bakers)
+    expect(calls.every((c) => /^e-[0-9a-f]{12}-\d+$/.test(c.key))).toBe(true)
+    for (const bad of ['../x', 'CON', '0123456789AB', '0123456789a']) {
+      const refused = fakeBakers()
+      await expect(bakeForExport(landscape(), { width: 1080, height: 1920 }, refused.bakers, undefined, bad), bad).rejects.toThrow()
+      expect(refused.calls, bad).toEqual([])
+    }
+  })
+
+  it('reports each card drawn against the cards that draw themselves, a card that failed included', async () => {
+    // landscape(): a video clip and five cards; the colour card will not draw.
+    const { bakers } = fakeBakers([keyOf(landscape(), 'card')])
+    const heard: [number, number][] = []
+    await bakeForExport(landscape(), { width: 1080, height: 1920 }, bakers, () => undefined, ID, { progress: (done, total) => heard.push([done, total]) })
+    expect(heard).toEqual([[0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5]])
+  })
+
+  it('stops between cards when asked, drawing no further card, and says so by ExportStopped', async () => {
+    const { bakers, calls } = fakeBakers()
+    let drawn = 0
+    const run = bakeForExport(landscape(), { width: 1080, height: 1920 }, bakers, () => undefined, ID, {
+      stopped: () => drawn >= 2,
+      progress: (done) => {
+        drawn = done
+      }
+    })
+    await expect(run).rejects.toBeInstanceOf(ExportStopped)
+    // The words (text and its sequence) and the colour card, then nothing: the title, the clipping and the ring never drawn.
+    expect(calls.map((c) => c.kind)).toEqual(['text', 'textSequence', 'solid'])
   })
 })
 
@@ -226,12 +288,12 @@ describe('a graphic', () => {
     ]
   })
 
-  it('is baked at the stills’ size, the export canvas exactly, under <clip>-export, with the project’s style, for the clip’s frames at its rate', async () => {
+  it('is baked at the stills’ size, the export canvas exactly, under the export’s own key, with the project’s style, for the clip’s frames at its rate', async () => {
     const { bakers: b, asks } = bakers({ pattern: '/cache/g-export.seq/%05d.png', frames: 31 })
-    await bakeForExport(edit(), { width: 1080, height: 1920 }, b)
+    await bakeForExport(edit(), { width: 1080, height: 1920 }, b, undefined, ID)
     expect(asks).toHaveLength(1)
     // The project's style with its override, as `graphicStyleOf` resolves it (the one call the store and the preview make too).
-    expect(asks[0]).toMatchObject({ key: exportKey('g'), width: 1080, height: 1920, frames: 60, fps: 30, boxAllowed: true, styleId: 'clean', accent: '#2563EB' })
+    expect(asks[0]).toMatchObject({ key: keyOf(edit(), 'g'), width: 1080, height: 1920, frames: 60, fps: 30, boxAllowed: true, styleId: 'clean', accent: '#2563EB' })
     expect(asks[0].accent).toBe(graphicStyleOf({ graphics: GRAPHICS }, spec()).palette.accent)
     // At 4K, the stills' size is the export canvas: 4K lines and type, not 1080's blown up.
     asks.length = 0

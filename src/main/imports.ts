@@ -43,7 +43,15 @@ import { probeMany } from './ffmpeg/probe'
  * 3.5 MB and 193 ms, and at 47 dB from the lossless turn it is closer to it
  * than ffmpeg's own decode of the original is to sharp's (40 dB).
  */
-export const CONVERT_EXT: ReadonlySet<string> = new Set(['avif', 'heic', 'heif'])
+/*
+ * A GIF too (Round 2 item 1): both builds read one, but a still on the
+ * timeline is held with image2's `-loop 1`, which the gif demuxer refuses
+ * ("Option loop not found."), so an export holding a GIF failed. As a PNG it
+ * is an ordinary still: sharp reads the first picture only, its transparency
+ * kept (measured). A project that already holds a .gif keeps it, and the
+ * render reads it through image2 (shared/render/plan.ts `stillInputArgs`).
+ */
+export const CONVERT_EXT: ReadonlySet<string> = new Set(['avif', 'heic', 'heif', 'gif'])
 
 /**
  * The most of the original's name the cache file carries. A name legal on its

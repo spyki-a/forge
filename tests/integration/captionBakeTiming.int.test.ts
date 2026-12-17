@@ -9,7 +9,11 @@ import { concatList, planBakeOf } from '@shared/captions/bake'
 import { emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { segmentIntoSentences, type Word } from '@shared/transcript'
 import { clearCaptionFrames, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { FFMPEG, makeColour, outputDir, run, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * Every baked caption picture starts on the frame the plan gave it.
@@ -251,13 +255,13 @@ beforeAll(async () => {
       const baked = planBakeOf(specWith(p, spans, fixture.animated))
       if (!baked) throw new Error(`${name}: nothing to bake`)
       const { plan } = baked
-      await clearCaptionFrames()
+      await clearCaptionFrames(bakeId)
       const files: string[] = []
       for (const [i, picture] of plan.pictures.entries()) {
         // The line's number, as the painter would draw that line: 0 (no blocks) for the blank.
-        files.push(await writeCaptionFrame(i, standIn(picture.layer < 0 ? 0 : picture.layer + 1)))
+        files.push(await writeCaptionFrame(bakeId, i, standIn(picture.layer < 0 ? 0 : picture.layer + 1)))
       }
-      const listPath = await writeCaptionList(concatList(plan, (q) => files[q]))
+      const listPath = await writeCaptionList(bakeId, concatList(plan, (q) => files[q]))
       await copyFile(listPath, join(dir, `${name}-list.txt`))
       const file = join(dir, `${name}.mp4`)
       const render = buildRenderPlan({ project: p, outputPath: file, canvas: CANVAS, captionOverlay: { listPath, y: BAND_Y, height: BAND_H } })

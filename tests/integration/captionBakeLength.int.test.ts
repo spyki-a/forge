@@ -8,7 +8,11 @@ import { concatList, planBakeOf } from '@shared/captions/bake'
 import { emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { segmentIntoSentences, type Word } from '@shared/transcript'
 import { clearCaptionFrames, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { FFMPEG, makeColour, outputDir, run, saveFrame, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * A baked caption must not decide how long the export is.
@@ -136,12 +140,12 @@ async function bake(name: string, p: Project, frames?: number): Promise<{ listPa
   const baked = planBakeOf(frames === undefined ? spec : { ...spec, durationFrames: frames })
   if (!baked) return null
   const { plan } = baked
-  await clearCaptionFrames()
+  await clearCaptionFrames(bakeId)
   const files: string[] = []
   for (const [i, picture] of plan.pictures.entries()) {
-    files.push(await writeCaptionFrame(i, await standIn(picture.layer >= 0)))
+    files.push(await writeCaptionFrame(bakeId, i, await standIn(picture.layer >= 0)))
   }
-  const listPath = await writeCaptionList(concatList(plan, (q) => files[q]))
+  const listPath = await writeCaptionList(bakeId, concatList(plan, (q) => files[q]))
   await copyFile(listPath, join(dir, `${name}-list.txt`))
   return { listPath, totalFrames: plan.totalFrames }
 }

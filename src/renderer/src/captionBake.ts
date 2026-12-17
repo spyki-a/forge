@@ -4,6 +4,7 @@ import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
 import { captionBand, concatList, planBakeOf, type LineInk } from '@shared/captions/bake'
 import { drawTextOnto, facesFor } from '@shared/render/textPaint'
 import { useCatalog } from './catalog'
+import { newExportId, type PrepControl } from '@shared/render/exportId'
 
 /**
  * Bake styled captions for the export.
@@ -90,9 +91,19 @@ function measureBand(
   return captionBand(inks, width, height)
 }
 
+/**
+ * `exportId` names the export's own caption folder in main (render/exportId.ts),
+ * a fresh one when not given. `control` hears each picture written and is
+ * asked before each is drawn whether the person stopped the preparation: then
+ * nothing more is drawn or written and the bake gives null (the export strip
+ * starts no export after a stop, so no fallback is reached). Pictures already
+ * on their way to disk are let finish first.
+ */
 export async function bakeCaptions(
   project: Project,
-  canvas: { width: number; height: number }
+  canvas: { width: number; height: number },
+  exportId: string = newExportId(),
+  control: PrepControl = {}
 ): Promise<BakedCaptions | null> {
   const spec = buildCaptionLayers(project, canvas)
   if (!spec) return null
@@ -116,7 +127,7 @@ export async function bakeCaptions(
   const band = measureBand(layers, canvas.width, canvas.height)
   if (!band) return null
 
-  await window.forge.clearCaptionFrames()
+  await window.forge.clearCaptionFrames(exportId)
 
   /*
    * Several pictures encode at once.
@@ -138,8 +149,15 @@ export async function bakeCaptions(
 
   const pending: (Promise<string> | undefined)[] = new Array(DEPTH).fill(undefined)
   const files: string[] = new Array(plan.pictures.length)
+  const total = plan.pictures.length
+  let written = 0
+  control.progress?.(0, total)
 
   for (const [index, picture] of plan.pictures.entries()) {
+    if (control.stopped?.()) {
+      await Promise.allSettled(pending)
+      return null
+    }
     const slot = index % DEPTH
     // Reclaim the canvas only once whatever was drawn on it has been encoded.
     const inflight = pending[slot]
@@ -182,7 +200,9 @@ export async function bakeCaptions(
     pending[slot] = (async () => {
       const blob = await new Promise<Blob | null>((resolve) => strip.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('Could not encode a caption frame')
-      return window.forge.writeCaptionFrame(index, await blob.arrayBuffer())
+      const file = await window.forge.writeCaptionFrame(exportId, index, await blob.arrayBuffer())
+      control.progress?.(++written, total)
+      return file
     })()
   }
 
@@ -197,7 +217,9 @@ export async function bakeCaptions(
     })
   )
 
+  if (control.stopped?.()) return null
   const listPath = await window.forge.writeCaptionList(
+    exportId,
     concatList(plan, (picture) => files[picture])
   )
 

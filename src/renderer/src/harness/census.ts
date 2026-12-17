@@ -1,5 +1,5 @@
 import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
-import { plainError } from '@shared/errorText'
+import { PLAIN_EXPORT_FAILED, plainError } from '@shared/errorText'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { defaultMask } from '@shared/render/mask'
@@ -2874,7 +2874,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   'export-failed': async () => {
     editor().setJobs([
-      { ...job('census-render', 'render', 'failed', 0.3), finishedAt: Date.now() - 1000, error: 'census: a failed render' }
+      // What main stores for an export that failed with no cause it can name (shared/errorText.ts exportFailure).
+      { ...job('census-render', 'render', 'failed', 0.3), finishedAt: Date.now() - 1000, error: PLAIN_EXPORT_FAILED }
     ])
     return {}
   },
@@ -2882,6 +2883,30 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().setJobs([job('census-render', 'render', 'queued', 0)])
     return {}
   },
+  /*
+   * An export being prepared (Round 2, item 9): its cards drawn before it is
+   * queued, three of twelve so far. The Exports list's first row, with its X,
+   * and the header's bar with the strip closed. The store's own state, as
+   * onExport sets it (the harness's chooseExportPath gives no file, so the
+   * flow itself never gets this far here).
+   */
+  'export-preparing': async () => {
+    editor().setExportPreparing({ id: '0123456789ab', name: 'census-9x16.mp4', stage: 'cards', done: 3, total: 12 })
+    return {}
+  },
+  /*
+   * '+ Save current' pressed (Round 2, item 7): the field that names the
+   * settings, the component's own state, so it is opened the way a person
+   * opens it, by the click, once the strip is open; a second press closes it.
+   */
+  'preset-naming': async () => ({
+    show: async () => click(buttonByText((t) => t === '+ Save current', 'EXPORT’s + Save current')),
+    close: async () => {
+      if (document.querySelector('[aria-label="Name these settings"]')) {
+        await click(buttonByText((t) => t === '+ Save current', 'EXPORT’s + Save current'))
+      }
+    }
+  }),
   'saved-preset': async () => {
     await editor().savePreset({
       ...editor().exportChoice,

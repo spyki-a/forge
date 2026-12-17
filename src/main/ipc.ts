@@ -15,7 +15,7 @@ import {
 import { dirNameOf, matchByName } from '@shared/project/relink'
 import { countFlatDepth } from '@shared/project/flatDepth'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
-import { SOMETHING_WENT_WRONG } from '@shared/errorText'
+import { PLAIN_EXPORT_NAME_IN_USE, SOMETHING_WENT_WRONG } from '@shared/errorText'
 import { SAVE_QUESTION, leaveAnswer, type LeaveAnswer } from '@shared/leaveWords'
 import { safeTakeBase, voiceOverArgs } from '@shared/render/voiceover'
 import {
@@ -57,9 +57,11 @@ import {
   type SpeechModelStatus
 } from '@shared/asr/speechModel'
 import { VOCABULARY_MAX_CHARS, joinSplitNumbers, segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
-import { JobQueue } from './queue'
+import { JobQueue, withExportFailure } from './queue'
 import { queuesBusy, stopQueues, STOP_WORK_LIMIT_MS } from './leaving'
-import { releasesTemporaries, startRender, sweepTemporaries, type RenderOptions } from './render/renderJob'
+import { outputInUse, releasesTemporaries, startRender, sweepTemporaries, type RenderOptions } from './render/renderJob'
+import { heldPreparations, removeOtherPreparations, removePreparation, sweepPreparations, takeEnded } from './render/exportPrep'
+import { isExportId } from '@shared/render/exportId'
 import { probeEncoders } from './render/encoders'
 import { keyDistanceScale } from './render/keyScale'
 import type { EncodeSpec } from '@shared/render/encode'
@@ -72,6 +74,7 @@ import { fileKey, toAsset } from './assets'
 import { locateAsset, probeImports, relinkable } from './imports'
 import { listDropped } from './dropFolder'
 import {
+  captionListPath,
   captionsForExport,
   writeCaptionFrame,
   writeCaptionList,
@@ -127,6 +130,8 @@ interface ExportRequest {
   range?: FrameRange
   /** Styled captions the renderer baked, ready to composite in the one pass. */
   captionOverlay?: { listPath: string; y: number; height: number }
+  /** This export's id: its cards and caption pictures are named by it (shared/render/exportId.ts). */
+  exportId: string
 }
 
 /**
@@ -312,12 +317,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   const renders = new Map<string, RenderOptions>()
   /** Temp files to remove once a render reaches a terminal state. */
   const cleanups = new Map<string, () => Promise<void>>()
+  /** Each queued export's id (job id to export id): its preparation goes when the job ends, however it ends. */
+  const preparations = new Map<string, string>()
   /*
    * What failed exports kept — each one's graph script and captions, for the
    * command it logged (renderJob.ts `releasesTemporaries`) — goes after a week.
    * Not awaited: nothing waits on it, and a folder it cannot read is skipped.
    */
   void sweepTemporaries(join(app.getPath('userData'), 'tmp'), 7 * 24 * 60 * 60 * 1000)
+  // Preparations a quit left behind, after the same week, and beta.1's shared caption files (render/exportPrep.ts).
+  void sweepPreparations(app.getPath('userData'), 7 * 24 * 60 * 60 * 1000)
 
   /*
    * Every export is one pass now.
@@ -330,11 +339,15 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * Captions are drawn on a canvas now, so they are baked to a handful of
    * pictures and composited by the ordinary graph. See docs/EFFECTS.md §13.
    */
-  const queue = new JobQueue((job, onProgress) => {
-    const options = renders.get(job.id)
-    if (!options) throw new Error('This export is missing its render settings')
-    return startRender(options, onProgress)
-  }, 1)
+  const queue = new JobQueue(
+    // A failed export's words (shared/errorText.ts `exportFailure`): its cause when it names one, else the export's own sentence.
+    withExportFailure((job, onProgress) => {
+      const options = renders.get(job.id)
+      if (!options) throw new Error('This export is missing its render settings')
+      return startRender(options, onProgress)
+    }),
+    1
+  )
   exportQueue = queue
 
   /*
@@ -505,6 +518,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
         }
       }
     }
+    // Each ended export's cards and caption pictures, on every ending, a failure's too: a paper run's are hundreds of files.
+    for (const exportId of takeEnded(jobs, preparations)) void removePreparation(app.getPath('userData'), exportId)
     broadcast()
   })
   downloads.on('changed', broadcast)
@@ -708,22 +723,27 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
 
   /* Styled captions, baked in the renderer where the fonts are. */
+  // Each names its export (shared/render/exportId.ts): the id is checked where it becomes a folder (captions.ts `captionBakeDir`).
   ipcMain.handle('captions:frame', async (_e, payload: unknown) => {
-    const { index, bytes } = (payload ?? {}) as { index?: unknown; bytes?: unknown }
+    const { exportId, index, bytes } = (payload ?? {}) as { exportId?: unknown; index?: unknown; bytes?: unknown }
+    if (!isExportId(exportId)) throw new Error(SOMETHING_WENT_WRONG)
     if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) {
       throw new Error('A caption frame needs an index')
     }
     if (!(bytes instanceof ArrayBuffer)) throw new Error('A caption frame needs its pixels')
-    return writeCaptionFrame(index, Buffer.from(bytes))
+    return writeCaptionFrame(exportId, index, Buffer.from(bytes))
   })
 
-  ipcMain.handle('captions:list', async (_e, text: unknown) => {
+  ipcMain.handle('captions:list', async (_e, payload: unknown) => {
+    const { exportId, text } = (payload ?? {}) as { exportId?: unknown; text?: unknown }
+    if (!isExportId(exportId)) throw new Error(SOMETHING_WENT_WRONG)
     if (typeof text !== 'string') throw new Error('A caption list needs its contents')
-    return writeCaptionList(text)
+    return writeCaptionList(exportId, text)
   })
 
-  ipcMain.handle('captions:clearFrames', async () => {
-    await clearCaptionFrames()
+  ipcMain.handle('captions:clearFrames', async (_e, exportId: unknown) => {
+    if (!isExportId(exportId)) throw new Error(SOMETHING_WENT_WRONG)
+    await clearCaptionFrames(exportId)
   })
 
   ipcMain.handle('titles:write', async (_e, payload: unknown) => {
@@ -1409,6 +1429,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (!request?.project || typeof request.outputPath !== 'string') {
       throw new Error('Export is missing a project or an output path')
     }
+    // Main moves the finished file over this name and removes its temporary beside it: a file of this computer only (SECURITY.md §13 rule 1).
+    if (!isLocalAbsolutePath(request.outputPath)) throw new Error(NOT_A_LOCAL_FILE)
+    // Its files are named by it: the shape, before anything else uses it (SECURITY.md §13 rule 3).
+    if (!isExportId(request.exportId)) throw new Error(SOMETHING_WENT_WRONG)
+    // The caption list ffmpeg reads with `-safe 0` is only the one main wrote for this export (SECURITY.md §11).
+    if (request.captionOverlay && request.captionOverlay.listPath !== captionListPath(request.exportId)) throw new Error(SOMETHING_WENT_WRONG)
+    /*
+     * A preparation no export holds goes now: one the person stopped, or one
+     * whose start failed. The page prepares one export at a time, so nothing
+     * but this export's own and the queued or running ones' is being written
+     * or read (render/exportPrep.ts).
+     */
+    await removeOtherPreparations(app.getPath('userData'), heldPreparations(request.exportId, queue.list(), preparations))
 
     const canvas = request.canvas ?? {
       width: request.project.settings.width,
@@ -1451,6 +1484,18 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       tempDir: join(app.getPath('userData'), 'tmp')
     }
 
+    /*
+     * Asked here, right before the job is queued, with no await between: an
+     * export writes a temporary and moves it over its name at the end, so the
+     * save dialog cannot see a name another export is still writing
+     * (renderJob.ts `outputInUse`).
+     */
+    if (outputInUse(request.outputPath, queue.list())) {
+      await captions?.cleanup()
+      await removePreparation(app.getPath('userData'), request.exportId)
+      throw new Error(PLAIN_EXPORT_NAME_IN_USE)
+    }
+
     return queue.add(
       {
         presetId: 'render',
@@ -1462,6 +1507,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       (id) => {
         renders.set(id, options)
         if (captions) cleanups.set(id, captions.cleanup)
+        preparations.set(id, request.exportId)
       }
     )
   })

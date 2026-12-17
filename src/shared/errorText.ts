@@ -39,6 +39,7 @@ import { HELPER_NEEDS_UPDATE, HELPER_NOT_INSTALLED } from './sidecar/status'
 import { HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE } from './sidecar/helperPython'
 import { REPORT_EMAIL_REFUSED, REPORT_NEEDS_WORDS, REPORT_NOT_SENT } from './report'
 import { UPDATE_NOT_CHECKED } from './update'
+import { STDERR_TAIL } from './logText'
 
 /* ----------------------------------------------------------- the sentences */
 
@@ -96,6 +97,17 @@ export const PLAIN_TOO_SLOW = 'It took too long to answer. Try again.'
 export const PLAIN_MODEL_UNREADABLE = "The model's answer could not be read. Try again, or try another model."
 export const PLAIN_MODEL_CUT_OFF = "The model's answer was cut off before its end. Try again, or try another model."
 export const PLAIN_APP_PART_MISSING = 'A part of the app is missing. Reinstall the app, then try again.'
+/**
+ * An export whose command line is longer than the system takes (Windows caps
+ * it at 32,767 characters; spawn refuses with ENAMETOOLONG, the Mac's E2BIG):
+ * every piece is an input on that line (docs/EFFECTS.md §47). A range export
+ * keeps only the pieces it overlaps, so the marks are the way out.
+ */
+export const PLAIN_TOO_MANY_PIECES = 'This edit has too many pieces for Windows to export in one go. Export it in parts, using Mark in and Mark out.'
+/** An export that failed for no cause the app can name (`exportFailure`): not the engine's general sentence, which tells the person to check files. */
+export const PLAIN_EXPORT_FAILED = 'The video engine could not finish this export. Try again. If it fails again, send a report with Help > Report a Problem.'
+/** render:start's refusal of a name an export in the list is already writing (main/render/renderJob.ts `outputInUse`). */
+export const PLAIN_EXPORT_NAME_IN_USE = 'Another export is already being saved under this name. Choose another name, or wait for it to finish.'
 /** Everything the app cannot put in plain words. Never carries the raw text. */
 export const SOMETHING_WENT_WRONG = 'Something went wrong. Try again; if it keeps happening, restart the app.'
 
@@ -127,6 +139,9 @@ export const PLAIN_ERROR_SENTENCES = [
   PLAIN_MODEL_UNREADABLE,
   PLAIN_MODEL_CUT_OFF,
   PLAIN_APP_PART_MISSING,
+  PLAIN_TOO_MANY_PIECES,
+  PLAIN_EXPORT_FAILED,
+  PLAIN_EXPORT_NAME_IN_USE,
   // Help > Report a Problem (src/shared/report.ts): main's own three; a 404 or a 405 from a receiver not yet there reads as the first.
   REPORT_NOT_SENT,
   REPORT_NEEDS_WORDS,
@@ -321,5 +336,47 @@ export function caughtError(err: unknown, where?: string): string {
   const plain = plainError(err)
   // The raw text with its stack, for the log; a key-shaped run taken out first (main redacts only the configured key).
   console.error(`[forge] ${where ?? 'failed'}:`, withoutKeys(err instanceof Error ? (err.stack ?? err.message) : messageOf(err)))
+  return plain
+}
+
+/** The sentences that name a failed export's real cause, which `exportFailure` keeps. */
+const EXPORT_CAUSES: readonly string[] = [
+  PLAIN_FILE_GONE,
+  PLAIN_FILE_LOCKED,
+  PLAIN_FILE_NOT_LOCAL,
+  PLAIN_FILE_UNREADABLE,
+  PLAIN_DISK_FULL,
+  PLAIN_APP_PART_MISSING,
+  PLAIN_TOO_MANY_PIECES
+]
+
+/** The system's refusal of a command line too long to start: Windows' ENAMETOOLONG, POSIX's E2BIG, on the error or its cause (main/ffmpeg/run.ts). */
+export function tooLongToStart(err: unknown): boolean {
+  const codeOf = (e: unknown): unknown => (e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined)
+  const cause = err && typeof err === 'object' ? (err as { cause?: unknown }).cause : undefined
+  return [codeOf(err), codeOf(cause)].some((code) => code === 'ENAMETOOLONG' || code === 'E2BIG')
+}
+
+/**
+ * What a failed export stores as its error (Round 2, items 5 and 10): the
+ * export queue's executor is wrapped in it (main/queue.ts `withExportFailure`).
+ *
+ * A cancel comes back as it is. So does a failure whose plain sentence names
+ * a real cause (a file gone, locked, not on this computer, unreadable, a full
+ * disk, a part of the app missing, too many pieces), so the person knows what
+ * to do. A command line the system would not start becomes
+ * PLAIN_TOO_MANY_PIECES. Everything else (ffmpeg's exit, the engine's general
+ * sentence, a raw line such as "Option loop not found.") becomes
+ * PLAIN_EXPORT_FAILED, with the original as its cause and ffmpeg's last lines
+ * copied, so the log still gets them (shared/logText.ts `stderrTailOf`).
+ * Pure.
+ */
+export function exportFailure(err: unknown): unknown {
+  if (err instanceof Error && err.name === 'CancelledError') return err
+  const tooLong = tooLongToStart(err)
+  if (!tooLong && EXPORT_CAUSES.includes(plainError(err))) return err
+  const plain = new Error(tooLong ? PLAIN_TOO_MANY_PIECES : PLAIN_EXPORT_FAILED, { cause: err })
+  const tail = err && typeof err === 'object' ? (err as Record<string, unknown>)[STDERR_TAIL] : undefined
+  if (tail !== undefined) Object.defineProperty(plain, STDERR_TAIL, { value: tail, enumerable: false })
   return plain
 }

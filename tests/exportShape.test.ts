@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { basename } from 'node:path'
+import { posix, win32 } from 'node:path'
 import {
   RESOLUTIONS,
   exportCanvas,
@@ -7,7 +7,8 @@ import {
   formatRemaining,
   isResolution,
   timeRemainingMs,
-  withContainerExtension
+  exportFileName,
+  barsNotice
 } from '@shared/render/exportShape'
 import { ASPECTS, aspectOf } from '@shared/render/aspect'
 
@@ -71,16 +72,98 @@ describe('export range', () => {
   })
 })
 
-describe('the exported file’s name', () => {
-  it('carries the container’s extension, whatever it was chosen with', () => {
-    expect(withContainerExtension('/out/Wedding reel.mp4', 'mov')).toBe('/out/Wedding reel.mov')
-    expect(withContainerExtension('/out/Wedding reel.mov', 'mp4')).toBe('/out/Wedding reel.mp4')
-    expect(withContainerExtension('/out/Wedding reel', 'mp4')).toBe('/out/Wedding reel.mp4')
+describe('the exported file’s name (Round 2, items 6 and 14)', () => {
+  /** A suggested name is a NAME: both platforms' basename give it back whole, so no separator is left in it. */
+  const named = (name: string): string => {
+    expect(posix.basename(name), name).toBe(name)
+    expect(win32.basename(name), name).toBe(name)
+    return name
+  }
+  /** Windows' rules for a name, checked on the part before the ending. */
+  const windowsSafe = (name: string, ending: string): void => {
+    const base = named(name).slice(0, name.length - ending.length)
+    expect(base, name).not.toMatch(/[<>:"|?*\\/\u0000-\u001f]/)
+    expect(base, name).not.toMatch(/^(con|prn|aux|nul|com[0-9]|lpt[0-9]) *(\..*)?$/i)
+    expect(base, name).not.toMatch(/[. ]$/)
+    expect(base, name).not.toMatch(/^[. ]/)
+    expect(base.length, name).toBeGreaterThan(0)
+  }
+
+  it('is the name, the ending once, -range when marked, then the container', () => {
+    expect(exportFileName('Wedding', '-9x16', false, 'mp4')).toBe('Wedding-9x16.mp4')
+    expect(exportFileName('Wedding', '-9x16', true, 'mp4')).toBe('Wedding-9x16-range.mp4')
+    expect(exportFileName('Wedding', '-16x9-1080p', false, 'mov')).toBe('Wedding-16x9-1080p.mov')
+    // A setting saved with no suffix ends at the name.
+    expect(exportFileName('Wedding', '', false, 'mp4')).toBe('Wedding.mp4')
+    expect([...exportFileName('Reel', '-9x16', false, 'mp4').matchAll(/-9x16/g)]).toHaveLength(1)
   })
 
-  it('never mistakes a dot in the name, or in a folder, for the extension', () => {
-    expect(basename(withContainerExtension('/out/v1.2 final', 'mov'))).toBe('v1.2 final.mov')
-    expect(withContainerExtension('C:\\Users\\a.b\\reel', 'mp4')).toBe('C:\\Users\\a.b\\reel.mp4')
+  it('holds a project’s title to the Windows filename rules (reader 0’s worked examples)', () => {
+    const cases: [string, string][] = [
+      ['Bride 5:30pm', 'Bride 530pm-9x16.mp4'],
+      ['Bride 5/30', 'Bride 5-30-9x16.mp4'],
+      ['a\\b', 'a-b-9x16.mp4'],
+      ['x"y|z?*<>', 'xyz-9x16.mp4'],
+      ['CON', '_CON-9x16.mp4'],
+      ['con.final', '_con.final-9x16.mp4'],
+      ['NUL ', '_NUL-9x16.mp4'],
+      ['...', 'Untitled-9x16.mp4'],
+      [' Wedding. ', 'Wedding-9x16.mp4'],
+      ['', 'Untitled-9x16.mp4']
+    ]
+    for (const [title, want] of cases) {
+      const name = exportFileName(title, '-9x16', false, 'mp4')
+      expect(name, JSON.stringify(title)).toBe(want)
+      windowsSafe(name, '-9x16.mp4')
+    }
+  })
+
+  it('shortens a long title, and still ends in the ending and the container', () => {
+    const name = exportFileName(`${'Sunset on the beach '.repeat(10)}`, '-9x16', true, 'mp4')
+    windowsSafe(name, '-9x16-range.mp4')
+    expect(name.endsWith('-9x16-range.mp4')).toBe(true)
+    expect(name.length).toBeLessThanOrEqual(80 + '-9x16-range.mp4'.length)
+  })
+})
+
+describe('the bars note after the dialog (Round 2, item 12)', () => {
+  const tracks = [
+    { id: 'v1', kind: 'video', hidden: false },
+    { id: 'v2', kind: 'video', hidden: true },
+    { id: 'a1', kind: 'audio', hidden: false }
+  ]
+  const asset = (id: string, kind: 'video' | 'image' | 'audio', width: number | null, height: number | null) => ({ id, kind, width, height })
+  const clip = (assetId: string, over: Record<string, unknown> = {}) => ({ id: `c-${assetId}`, assetId, trackId: 'v1', transform: {}, ...over })
+  const edit = (clips: unknown[], assets: unknown[]) => ({ clips, assets, tracks }) as never
+
+  const wide = asset('wide', 'video', 1920, 1080)
+
+  it('names both shapes and the switch over the preview, when landscape footage goes into a 9:16 frame', () => {
+    const note = barsNotice(edit([clip('wide')], [wide]), '16:9', '9:16')
+    expect(note).toBe('This edit is 16:9, so clips that do not fill a 9:16 frame get bars. To fill it, pick 9:16 above the preview first.')
+    // Plain words: at most two sentences, at most 147 characters, no em dash.
+    expect(note!.length).toBeLessThanOrEqual(147)
+    expect(note).not.toMatch(/—|Forge/)
+    // A photo too.
+    expect(barsNotice(edit([clip('p')], [asset('p', 'image', 4000, 3000)]), '16:9', '1:1')).toContain('1:1 frame')
+  })
+
+  it('says nothing when the shapes agree, or when nothing would get bars', () => {
+    expect(barsNotice(edit([clip('wide')], [wide]), '16:9', '16:9')).toBeNull()
+    // The plain Export, at the edit's own shape: a phone video in a 16:9 edit has its bars in the preview already, so nothing is said.
+    expect(barsNotice(edit([clip('tall')], [asset('tall', 'video', 1080, 1920)]), '16:9', '16:9')).toBeNull()
+    // Set to fill the frame.
+    expect(barsNotice(edit([clip('wide', { transform: { fit: 'cover' } })], [wide]), '16:9', '9:16')).toBeNull()
+    // A card the export redraws at its own shape.
+    expect(barsNotice(edit([clip('wide', { text: { content: 'Hi' } })], [wide]), '16:9', '9:16')).toBeNull()
+    // A phone video already the frame's shape.
+    expect(barsNotice(edit([clip('tall')], [asset('tall', 'video', 1080, 1920)]), '16:9', '9:16')).toBeNull()
+    // Cropped to the frame's shape.
+    expect(barsNotice(edit([clip('wide', { crop: { x: 656, y: 0, width: 608, height: 1080 } })], [wide]), '16:9', '9:16')).toBeNull()
+    // On a hidden track, or audio only.
+    expect(barsNotice(edit([clip('wide', { trackId: 'v2' })], [wide]), '16:9', '9:16')).toBeNull()
+    expect(barsNotice(edit([clip('s', { trackId: 'a1' })], [asset('s', 'audio', null, null)]), '16:9', '9:16')).toBeNull()
+    expect(barsNotice(edit([], []), '16:9', '9:16')).toBeNull()
   })
 })
 

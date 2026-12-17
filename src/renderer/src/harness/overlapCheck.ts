@@ -253,6 +253,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The caption note with its sentence for a face libass cannot find (the Clean preset, docs/CLIPS.md §16.131).
   { state: 'output-captions-face', needs: 'captions-drawn-face', homes: ['output'] },
   { state: 'export-open', needs: 'none', homes: ['export'] },
+  // The Exports list's Preparing row (Round 2, item 9): the file's name, its X, the bar and 'drawing the cards · 3 of 12'.
+  { state: 'export-preparing', needs: 'export-preparing', homes: ['export'] },
   // Help > Report a Problem…'s card (ReportProblem.tsx), read on its own: as it opens over an empty log, with a
   // message and the log shown (cut, with its note), and after a failed Send (the error line, Copy still there).
   { state: 'report-card', needs: 'report-open', homes: [], card: '[data-report-card]' },

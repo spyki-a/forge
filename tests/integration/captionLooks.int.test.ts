@@ -11,8 +11,12 @@ import { layoutText } from '@shared/render/textLayout'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Word } from '@shared/transcript'
 import { clearCaptionFrames, prepareCaptions, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { ciNotice, oneLine } from './helperDiag'
 import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * THE RENDER CHECK for caption looks in turn (the clip maker's lane 3,
@@ -171,14 +175,14 @@ async function bake(project: Project, name: string): Promise<{ listPath: string;
   })
   const band = captionBand(baked.layers.map((l, i) => ({ spec: l.spec, top: blocks[i].top, bottom: blocks[i].bottom - 1 })), SIZE.width, SIZE.height)
   if (!band) throw new Error(`${name}: no band`)
-  await clearCaptionFrames()
+  await clearCaptionFrames(bakeId)
   const files: string[] = []
   for (const [i, picture] of baked.plan.pictures.entries()) {
     const layer = picture.layer < 0 ? null : baked.layers[picture.layer]
     const b = picture.layer < 0 ? null : blocks[picture.layer]
     const words = layer ? layer.spec.content.split(' ').length : 1
     files.push(
-      await writeCaptionFrame(
+      await writeCaptionFrame(bakeId, 
         i,
         png(SIZE.width, band.height, (x, y) => {
           if (!layer || !b) return null
@@ -190,7 +194,7 @@ async function bake(project: Project, name: string): Promise<{ listPath: string;
       )
     )
   }
-  const listPath = await writeCaptionList(concatList(baked.plan, (q) => files[q]))
+  const listPath = await writeCaptionList(bakeId, concatList(baked.plan, (q) => files[q]))
   return { listPath, y: band.y, height: band.height }
 }
 

@@ -1,17 +1,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, parse, posix, win32 } from 'node:path'
 import type { Project } from '@shared/timeline'
-import type { JobStatus } from '@shared/types'
+import type { Job, JobStatus } from '@shared/types'
 import { framesToSeconds } from '@shared/timeline'
 import { buildRenderPlan, type RenderRequest } from '@shared/render/plan'
 import { commandLine, filterGraphOf, withGraphFile } from '@shared/render/graphFile'
 import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
+import { tooLongToStart } from '@shared/errorText'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { analyseSteady } from './steady'
+import { renameWithRetry } from '../net/fetchFile'
 import type { ExecutionHandle } from '../queue'
+import type { SteadyPlan } from '@shared/render/steady'
 import type { TransitionDef } from '@shared/transitions/registry'
 import type { EncodeSpec } from '@shared/render/encode'
 import type { FrameRange } from '@shared/render/exportShape'
@@ -99,6 +102,120 @@ export async function sweepTemporaries(dir: string, maxAgeMs: number, now = Date
 }
 
 /**
+ * The name an export writes while it runs: the chosen name with a token and
+ * `.part` after it, in the same folder, so the finished file is moved over
+ * the chosen one only when ffmpeg ended well (Round 2 item 3). Until then the
+ * chosen file is never opened: ffmpeg's `-y`, a failure's and a cancel's
+ * removal (ffmpeg/run.ts `discard`) all meet the temporary instead. The plan
+ * names the container with `-f` (plan.ts), so the muxer never comes from this
+ * name (measured for both containers and every encoder family).
+ *
+ * `null` too when the temporary's own name would pass 255 characters, which
+ * no disk takes (a chosen name of 242 characters or more): that export also
+ * goes straight to the chosen name, as today.
+ *
+ * `null` on Windows when the temporary would be longer than 259 characters:
+ * the 2018 ffmpeg there cannot open a longer path, and an export that works
+ * today must not stop working, so it goes straight to the chosen name as it
+ * always did.
+ */
+export function partialOutputPath(
+  outputPath: string,
+  platform: NodeJS.Platform = process.platform,
+  token: string = randomBytes(4).toString('hex')
+): string | null {
+  const part = `${outputPath}.${token}.part`
+  // A name of its own longer than 255 characters no disk takes (measured: the Mac refuses it with ENAMETOOLONG).
+  if ((platform === 'win32' ? win32 : posix).basename(part).length > 255) return null
+  return platform === 'win32' && part.length > 259 ? null : part
+}
+
+/** The move's tries on win32: 5, waits of 50 to 400 ms, 750 ms in all, about one second with the tries. Not the downloads' nine seconds: a person is waiting on a finished export. */
+const KEEP_ATTEMPTS = 5
+
+/** The first of "Name (new).ext", "Name (new 2).ext", … that is not there (`stat`). */
+export async function freeSibling(chosen: string, there: (path: string) => Promise<boolean> = exists): Promise<string> {
+  const { dir, name, ext } = parse(chosen)
+  for (let n = 1; n <= 99; n++) {
+    const candidate = join(dir, `${name} (new${n === 1 ? '' : ` ${n}`})${ext}`)
+    if (!(await there(candidate))) return candidate
+  }
+  throw new Error('Every name beside the export is taken')
+}
+
+function exists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    (err: NodeJS.ErrnoException) => err.code !== 'ENOENT'
+  )
+}
+
+/**
+ * Move a finished export into place; returns where it landed.
+ *
+ * Over the chosen name when it can be replaced (on win32 tried again for about
+ * a second, for a scanner or a player holding it). When it cannot, beside it,
+ * under the first free "Name (new).ext": the finished file is never thrown
+ * away, and the old one is never touched. When even that fails, the move's
+ * own error, the temporary left where it is.
+ */
+export async function keepRender(
+  part: string,
+  chosen: string,
+  o: {
+    platform?: NodeJS.Platform
+    rename?: (from: string, to: string) => Promise<void>
+    sleep?: (ms: number) => Promise<void>
+    there?: (path: string) => Promise<boolean>
+  } = {}
+): Promise<string> {
+  const move = (to: string, attempts: number | undefined): Promise<void> =>
+    renameWithRetry(part, to, { platform: o.platform, attempts, rename: o.rename, sleep: o.sleep })
+  try {
+    await move(chosen, KEEP_ATTEMPTS)
+    return chosen
+  } catch {
+    const sibling = await freeSibling(chosen, o.there)
+    // When this move is refused too, it is the finished file that is held (a scanner reading it just after ffmpeg closed it): the downloads' longer wait (`RENAME_RETRY`, about nine seconds) before giving up.
+    await move(sibling, undefined)
+    return sibling
+  }
+}
+
+/**
+ * Where the render runs: the steady folder when a clip is steadied by vidstab,
+ * whose transform the graph names by its bare file name (shared/render/steady.ts
+ * `steadyFilter`), so no folder, and no letter the 2018 build's file open
+ * might not take, reaches the filter. Every other path in the argv and the
+ * graph is absolute (plan.ts `localInput`, the graph script, the output, the
+ * captions), so the folder changes nothing else.
+ */
+export function renderCwd(steady: Record<string, SteadyPlan> | undefined, steadyDir: string | undefined): string | undefined {
+  if (!steadyDir || !steady) return undefined
+  return Object.values(steady).some((plan) => plan.kind === 'vidstab') ? steadyDir : undefined
+}
+
+/** Two export names that are one file: by case too on Windows and the Mac, whose disks ignore it. */
+function sameFile(a: string, b: string, platform: NodeJS.Platform): boolean {
+  if (platform === 'win32') return a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
+  if (platform === 'darwin') return a.toLowerCase() === b.toLowerCase()
+  return a === b
+}
+
+/**
+ * Whether an export that is queued or running already writes this name.
+ * render:start refuses it (PLAIN_EXPORT_NAME_IN_USE): the export writes a
+ * temporary and moves it into place at its end, so the save dialog cannot
+ * see the name as taken, and the second move would replace the first export
+ * unasked.
+ */
+export function outputInUse(outputPath: string, jobs: readonly Job[], platform: NodeJS.Platform = process.platform): boolean {
+  return jobs.some(
+    (job) => job.presetId === 'render' && (job.status === 'queued' || job.status === 'running') && sameFile(job.output, outputPath, platform)
+  )
+}
+
+/**
  * Turns a timeline into a running ffmpeg render with progress and cancellation.
  *
  * This is the whole reason the job queue was worth keeping from the converter
@@ -109,8 +226,13 @@ export function startRender(
   onProgress: (progress: number, speed: string | null) => void
 ): ExecutionHandle {
   const fps = options.project.settings.fps
+  // What ffmpeg writes: the temporary, moved over the chosen name at the end (`partialOutputPath`).
+  const part = partialOutputPath(options.outputPath)
+  const target = part ?? options.outputPath
+  // One cancel for every part of the job: the analysis, the render, and the moment between the render's end and the move.
+  let cancelled = false
   const run = (request: RenderRequest, progress: typeof onProgress): RunHandle => {
-    const plan = buildRenderPlan(request)
+    const plan = buildRenderPlan({ ...request, outputPath: target })
     // The plan keeps `-filter_complex <graph>`; the spawn takes the file instead.
     const script = writeGraph(plan.args, options.tempDir ?? tmpdir())
     const args = withGraphFile(plan.args, script)
@@ -118,7 +240,8 @@ export function startRender(
       args,
       complete: true,
       durationMs: Math.round(framesToSeconds(plan.durationFrames, fps) * 1000),
-      outputPath: options.outputPath,
+      outputPath: target,
+      cwd: renderCwd(request.steady, options.steadyDir),
       onProgress: progress
     })
     const removeScript = (): Promise<void> => rm(script, { force: true }).catch(() => undefined)
@@ -129,17 +252,42 @@ export function startRender(
          * A failure keeps its script and says how to run it again: the command,
          * pasteable, with the script's path where the graph used to be. ipc.ts
          * keeps its captions too (`releasesTemporaries`). A cancel is not a
-         * failure, and leaves nothing behind.
+         * failure, and leaves nothing behind. A command line the system would
+         * not start is not worth its 32,000 characters in the log.
          */
         if (err instanceof CancelledError) await removeScript()
-        else console.error(`[forge] export failed — its graph is in ${script}; the command:\n${commandLine(FFMPEG_PATH, args, process.platform)}`)
+        else console.error(`[forge] export failed — its graph is in ${script}; ${tooLongToStart(err) ? 'its command line is longer than this system starts' : `the command:\n${commandLine(FFMPEG_PATH, args, process.platform)}`}`)
         throw err
       })
     }
   }
 
+  /*
+   * ffmpeg ended well: the temporary goes over the chosen name. A cancel that
+   * came after ffmpeg ended and before this still wins: the temporary goes,
+   * and the chosen file is as it was.
+   */
+  const finish = async (): Promise<void | { output: string }> => {
+    if (part === null) return
+    if (cancelled) {
+      await rm(part, { force: true }).catch(() => undefined)
+      throw new CancelledError()
+    }
+    const output = await keepRender(part, options.outputPath)
+    return output === options.outputPath ? undefined : { output }
+  }
+
   const steadying = options.steadyDir !== undefined && options.project.clips.some((c) => c.steady)
-  if (!steadying) return run(options as RenderRequest, onProgress)
+  if (!steadying) {
+    const render = run(options as RenderRequest, onProgress)
+    return {
+      promise: render.promise.then(finish),
+      cancel: () => {
+        cancelled = true
+        render.cancel()
+      }
+    }
+  }
 
   /*
    * A steady clip needs its motion analysed before the render can use it, so
@@ -147,9 +295,8 @@ export function startRender(
    * the render (the rest). One cancel stops whichever is running.
    */
   const ANALYSIS_SHARE = 0.25
-  let cancelled = false
   let current: { cancel: () => void } | null = null
-  const promise = (async (): Promise<void> => {
+  const promise = (async (): Promise<void | { output: string }> => {
     const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))
     current = analysis
     const steady = await analysis.promise
@@ -159,6 +306,7 @@ export function startRender(
     )
     current = render
     await render.promise
+    return finish()
   })()
   return {
     promise,

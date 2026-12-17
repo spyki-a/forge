@@ -10,8 +10,12 @@ import { emptyProject, projectDuration, type Clip, type MediaAsset, type Project
 import type { Segment, Word } from '@shared/transcript'
 import { CARD_TRANSITION_ID, joinCard } from '@shared/bestclips/transitions'
 import { clearCaptionFrames, prepareCaptions, writeCaptionFrame, writeCaptionList } from '../../src/main/captions'
+import { newExportId } from '@shared/render/exportId'
 import { ciNotice, oneLine } from './helperDiag'
 import { FFMPEG, outputDir, run, saveFrame, writeNote } from './output'
+
+/** This file's own caption folder (caption-bake/<id>/): files run side by side and no longer share one. */
+const bakeId = newExportId()
 
 /*
  * THE RENDER CHECKS for the clip maker's transitions (lane 4, piece 2), into
@@ -215,13 +219,13 @@ async function bake(project: Project): Promise<NonNullable<RenderRequest['captio
   })
   const band = captionBand(baked.layers.map((l, i) => ({ spec: l.spec, top: blocks[i].top, bottom: blocks[i].bottom - 1 })), SIZE.width, SIZE.height)
   if (!band) throw new Error('no band')
-  await clearCaptionFrames()
+  await clearCaptionFrames(bakeId)
   const files: string[] = []
   for (const [i, picture] of baked.plan.pictures.entries()) {
     const layer = picture.layer < 0 ? null : baked.layers[picture.layer]
     const b = picture.layer < 0 ? null : blocks[picture.layer]
     files.push(
-      await writeCaptionFrame(
+      await writeCaptionFrame(bakeId, 
         i,
         png(SIZE.width, band.height, (x, y) => {
           if (!layer || !b) return null
@@ -232,7 +236,7 @@ async function bake(project: Project): Promise<NonNullable<RenderRequest['captio
       )
     )
   }
-  const listPath = await writeCaptionList(concatList(baked.plan, (q) => files[q]))
+  const listPath = await writeCaptionList(bakeId, concatList(baked.plan, (q) => files[q]))
   return { listPath, y: band.y, height: band.height }
 }
 

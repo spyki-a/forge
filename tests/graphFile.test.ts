@@ -111,7 +111,7 @@ const spawned = vi.hoisted(() => ({
 
 vi.mock('../src/main/ffmpeg/run', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/main/ffmpeg/run')>()
-  const { existsSync: exists, readFileSync: read } = await import('node:fs')
+  const { existsSync: exists, readFileSync: read, writeFileSync: write } = await import('node:fs')
   return {
     ...real,
     runFfmpeg: (options: { args: string[] }) => {
@@ -120,6 +120,8 @@ vi.mock('../src/main/ffmpeg/run', async (importOriginal) => {
       const at = options.args.indexOf('-filter_complex_script')
       const path = at >= 0 ? options.args[at + 1] : ''
       spawned.scripts.push({ path, text: path && exists(path) ? read(path, 'utf8') : null })
+      // A finished ffmpeg leaves its output, the temporary the export then moves into place (renderJob.ts `keepRender`).
+      if (spawned.outcome === 'ok') write(options.args[options.args.length - 1], '')
       const promise =
         spawned.outcome === 'ok'
           ? Promise.resolve()

@@ -103,6 +103,8 @@ const api = {
     range?: FrameRange
     /** Styled captions the renderer already drew, to composite in the one pass. */
     captionOverlay?: { listPath: string; y: number; height: number }
+    /** This export's id, which names its cards and caption pictures (shared/render/exportId.ts). */
+    exportId: string
   }): Promise<Job> => ipcRenderer.invoke('render:start', request),
   /** Which encoders work on this machine — probed once per launch, by encoding. */
   encoders: (): Promise<{ id: EncoderId; ok: boolean; reason?: string }[]> =>
@@ -319,12 +321,12 @@ const api = {
     ipcRenderer.invoke('titles:write', { clipId, bytes }),
 
   /** One distinct picture of a styled caption. Returns the path it was written to. */
-  writeCaptionFrame: (index: number, bytes: ArrayBuffer): Promise<string> =>
-    ipcRenderer.invoke('captions:frame', { index, bytes }),
+  writeCaptionFrame: (exportId: string, index: number, bytes: ArrayBuffer): Promise<string> =>
+    ipcRenderer.invoke('captions:frame', { exportId, index, bytes }),
   /** The concat list naming those pictures and how long each holds. */
-  writeCaptionList: (text: string): Promise<string> =>
-    ipcRenderer.invoke('captions:list', text),
-  clearCaptionFrames: (): Promise<void> => ipcRenderer.invoke('captions:clearFrames'),
+  writeCaptionList: (exportId: string, text: string): Promise<string> =>
+    ipcRenderer.invoke('captions:list', { exportId, text }),
+  clearCaptionFrames: (exportId: string): Promise<void> => ipcRenderer.invoke('captions:clearFrames', exportId),
 
   renderSolid: (options: {
     color: string
