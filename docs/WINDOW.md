@@ -1004,6 +1004,20 @@ buttons (scroll widths 55 and 56 in 50). `ExportSettings.tsx`'s
 text-[11px]`. A first fix, `px-1`, left "Balanced" at 52 in 50. Older than
 the lane; not measured on Windows' fonts.)
 
+(2026-12-17, `76db1bc`, Round 2 of `docs/POLISH.md`, built for
+0.1.0-beta.2, not released: three things the table did not have. An export
+being prepared is the Exports list's first row (its file's name, an X,
+a bar, "Preparing" and "drawing the cards · n of N" or "drawing the
+captions · n of N"), and the collapsed header's bar shows it when no job is
+under way. **+ Save current** opens a name field in the strip (its label
+"Name these settings", Enter or **Save**, Escape), in place of
+`window.prompt`, which does nothing in Electron. Closed, the header reads
+"marks only" when the marks cut the export, not while its bar is shown:
+the header has 69 px beside Export at the column's 240 px, "marks only" is
+54 px, and the builders' "only between the marks" needed 118 and read
+"only betwee…" (measured in the harness). The current map is
+`docs/WHERE-THINGS-ARE.md`.)
+
 ### 3.18 Trimmer dock (shown only when a clip — or a Library sound — is selected)
 
 | control | today | new home | how | note |

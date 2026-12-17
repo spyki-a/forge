@@ -1631,7 +1631,92 @@
 > `docs/CHECKLIST.md` (marked 2026-12-16) on an installed build once there
 > is one; and your word before any release. On 2026-12-17 you asked "after
 > thsi round 2?" and the session said yes: Round 2 (exports you can trust)
-> is next, and its read-only plan run was started that night.
+> is next, and its read-only plan run was started that night. *(2026-12-17:
+> those words were said on 2026-12-16; see the next block.)*
+>
+> **2026-12-17: Round 2 of the fine-tuning, exports you can trust, built
+> for 0.1.0-beta.2.** Your words, on 2026-12-16 after Round 1 was shown:
+> "after thsi round 2?", and the session said yes; then "can you save
+> anything imp i need to compact this sessions?", and on 2026-12-17, after
+> the plan was reported, "thank you nana". The standing direction is still
+> yours of 2026-12-16 ("now please check the in detail ... without adding
+> the features"). **Round 2** has seventeen items (`docs/POLISH.md`). A
+> read-only plan run of five Opus agents found all seventeen real, 2.4 only
+> partly. A build run of eight Opus agents built them; its four reviewers
+> found six things to fix, and all six were fixed. What you will notice: a
+> GIF no longer fails the export, it comes in as a still of its first
+> picture. An export over an existing file
+> writes a `.part` file beside it and replaces the old file only when it
+> ended well, so a cancel, a failure or a quit leaves the old file as it
+> was; when Windows will not let the old file go, the new one is kept as
+> "Name (new).ext". Each export prepares its own cards and captions, so a
+> second export no longer spoils the first, and they are removed when it
+> ends. The Exports list shows "Preparing" with a count and an X before the
+> bar, a waiting export has its X, and a row shows its percentage, not
+> "1.23x". The name the save dialog suggests is the name written (no
+> doubled "-9x16"), and follows the Windows filename rules. "+ Save
+> current" opens a name field. Closed, EXPORT's header says "marks only"
+> when the marks cut the export. A saved setting that will put bars on
+> clips says so. A failure says what to do, or "The video engine could not
+> finish this export. Try again. If it fails again, send a report with
+> Help > Report a Problem."; a Windows edit too long to start says "This
+> edit has too many pieces for Windows to export in one go. Export it in
+> parts, using Mark in and Mark out." Steady's export no longer puts a
+> folder name in the filter. Commit `76db1bc`, pushed to main 2026-12-17
+> (58 files, 3,278 lines added, 249 removed). **Checked** on the Mac:
+> typecheck exit 0, build exit 0, the full suite written to a file with
+> nothing else running, exit 0: 532 files passed, 6 skipped; 8,504 tests
+> passed, 69 skipped, in 238.7 s. 35 mutations of the session's own, each
+> anchor counted: all caught, one only after a fix (the bars note shown for
+> the plain Export at the edit's own shape was not caught at first, because
+> the test's clip filled the frame anyway; the session added the missing
+> case). The census at 1324x882: missing none, 1,350 checked, 13 skipped.
+> The overlap check, each size on a fresh page: 128 states at 1100x680,
+> 1440x900 and 1920x1080, 0 overlaps, 0 covered, 0 cut off, 0 sideways. A
+> first pass that ran the three sizes in one page reported a toast over
+> the Export button at 1100 wide; it was not the app (the same state is
+> clean on a fresh page, on this code and on `01024a1`), it was the sizes
+> sharing one page. A real-Electron probe of the built app (Electron
+> 44.12.1, a throwaway data folder, the save dialog answered by script, run
+> twice, no errors): the refusals of render:start, the old file untouched
+> after a cancel and after a failure, a finished export replacing it with
+> no `.part` left, a second export to the same name refused, a waiting
+> export cancelled with its X, the Preparing row's words and X, a GIF's
+> first picture held, "+ Save current", and a log with no `spawnargs` and
+> not the probe's folder name. CI: run 50039346493 at `76db1bc`, green on both
+> runners, every step (the jobs' logs need a sign-in, so the runners' test
+> totals were not read). On windows-latest, with the 2018 ffmpeg, that
+> proves the GIF route, the `.part` file and the "(new)" name for a file
+> held open (by a hidden PowerShell process), and Steady run from a folder
+> with Cyrillic and Greek letters. Of the four Windows notes the tests
+> print, only one reached the run's annotations (GitHub keeps ten notices
+> per step, and the suite's own readings already use nearly all of them):
+> **a look (`lut3d`) by its full path under a folder with non-Latin letters
+> cannot be opened on the Windows build**. Not fixed at `76db1bc`: under a
+> Windows account whose name has such letters, a look is expected to fail
+> the export, as it does in 0.1.0-beta.1, and burned-in captions (`ass=`)
+> are not known yet. The follow-up has begun: a tests-only commit
+> (`1579a11`, pushed 2026-12-17, no change to the app) runs every kind of
+> export under such a folder on both runners and reports the Windows
+> readings in one line; the fix follows those readings and gets its own
+> note here. **Not checked**: nothing
+> run on Windows by the session; nothing on the installed app; a quit in
+> the middle of an export in real Electron; a file held open by a real
+> player or by Defender; what each save dialog does with a name typed
+> without an extension; a real edit of about 400 cuts on Windows.
+> **Known edges you can meet**: a `.part` file can be left beside an
+> export after a quit cut short, or when Windows will not delete it at
+> that moment (delete it by hand; the app never sweeps your export folder);
+> exporting straight to a network share (`\\NAS\share\x.mp4`) worked in
+> 0.1.0-beta.1 and is refused from 0.1.0-beta.2 with the network-share
+> sentence (map the share to a drive letter); a stop with the X is not
+> instant, the card or picture being drawn is finished first. The rest are
+> in `docs/POLISH.md`'s record of Round 2. **Built for 0.1.0-beta.2;
+> nothing is released**: the public 0.1.0-beta.1 has none of this. **What
+> needs you**: the new rows of `docs/CHECKLIST.md` (marked 2026-12-17) on
+> an installed build once there is one; and your word before any release.
+> After the non-Latin follow-up, Round 3 (undo and the keyboard) is next on
+> the list; say so if you want another order.
 
 ## 0. What "beta" means
 

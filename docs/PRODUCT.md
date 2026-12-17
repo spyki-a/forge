@@ -144,7 +144,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 4. Right-click for **Add to timeline**, **Transcribe**, **Relink…**, **Show in Finder** / **Show in Explorer**, **Move to**, **Remove from project**.
 5. **New folder** sits at the right of the MEDIA heading; drag tiles onto a folder.
 
-**How it works**: the file picker accepts common video (mp4, mov, mkv, avi, webm, m4v and more), audio (mp3, wav, aac, flac, m4a, ogg, opus and more) and images (jpg, png, webp, avif, tiff, gif, bmp). A dropped folder becomes a project folder; nothing on disk moves. Transcribe sends the file to the AI helper's Whisper, which finds the language by itself and gives word timings. [src/renderer/src/components/MediaPool.tsx, src/shared/media.ts, src/main/dropFolder.ts]
+**How it works**: the file picker accepts common video (mp4, mov, mkv, avi, webm, m4v and more), audio (mp3, wav, aac, flac, m4a, ogg, opus and more) and images (jpg, png, webp, avif, tiff, gif, bmp; a GIF comes in as a still of its first picture, not animated, from 0.1.0-beta.2, where in 0.1.0-beta.1 a GIF on the timeline failed every export). A dropped folder becomes a project folder; nothing on disk moves. Transcribe sends the file to the AI helper's Whisper, which finds the language by itself and gives word timings. [src/renderer/src/components/MediaPool.tsx, src/shared/media.ts, src/main/dropFolder.ts]
 
 **What it needs**: nothing for import and folders. Transcribe needs the AI helper and a speech model.
 
@@ -543,7 +543,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: press **Export** (or ⌘E / Ctrl+E), choose where; watch the bar; "Done" shows the file. A saved setting like "Reel / TikTok (9:16)" exports the same edit in that shape.
 
-**How it works**: exports run in the background, up to four at once; a cancel leaves no half-written file. [src/shared/render/encode.ts, exportShape.ts, presets.ts; src/main/queue.ts]
+**How it works**: exports run in the background, one at a time; another export waits its turn in the list (from 0.1.0-beta.2 with an X that cancels it). From 0.1.0-beta.2: an export first draws its own cards and captions, shown as a "Preparing" row with a count and an X, then writes a file ending `.part` beside the name you chose and puts it in place only when it ended well. So a cancel, a failure or a quit leaves the file that was there as it was. A quit cut short can leave one `.part` file; delete it by hand. A finished export replaces the old file, and when Windows will not let the old file go, the new one is kept beside it as "Name (new).ext". The name the save dialog suggests is the name written, and a second export to a name already being written is refused. A failure names its cause when there is one, or says to try again and then send a report; an export straight to a network share is refused (map the share to a drive letter). In 0.1.0-beta.1 a cancel or a failure over an existing file could delete it, and a saved setting could add its ending to the chosen name a second time. [src/shared/render/encode.ts, exportShape.ts, presets.ts; src/main/queue.ts, render/renderJob.ts, render/exportPrep.ts]
 
 **What it needs**: nothing.
 

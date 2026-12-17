@@ -2440,6 +2440,29 @@ first in the chain, before `setpts`. `deshake` drops the alpha plane like `eq`
 does (0 in, 255 out) — harmless where it sits, on decoded footage before any
 padding exists.
 
+**The transform by its bare name (2026-12-17, Round 2 item 2.4).** The
+export's `vidstabtransform` names its transform file by the bare file name
+(`steadyFilter`, `src/shared/render/steady.ts`; the name is a hash, still
+escaped), and the render runs with the steady folder as its working
+directory (`renderCwd`, `src/main/render/renderJob.ts`), as the detect step
+already did. So no folder, no drive-letter colon and none of the person's
+letters reach the filter. Every other path in the argv and the graph is
+absolute, so the working folder changes nothing else. Measured on the Mac's
+build by the builders: the bare name opens from the steady folder and is
+refused from any other. `tests/integration/steady.int.test.ts` now runs two
+Steady exports through the export job itself, and
+`tests/integration/nonLatinPath.int.test.ts` runs the analysis and the
+transform by their bare names from a folder named in Cyrillic and Greek
+letters; both green on the 2018 Windows build (run 50039346493). The
+Steady test, like the table above, asserts the marker's spread, never an
+md5; the non-Latin test asserts that ffmpeg opens the files without an
+error. The same test
+NOTES the full-path readings on Windows; the one that reached the run's
+annotations says a look (`lut3d`) by its full path under such a folder
+fails there ("No such file or directory"). That is not fixed: only Steady
+was moved off the full path, and `ass=` and the fonts folder are not known
+yet.
+
 ---
 
 ## 30. Every clip on its own frames — `setpts` truncates, and six decimals is not a frame
@@ -2518,6 +2541,31 @@ remade if the cache lost it. A relink to an AVIF converts it before answering.
 HEIC nearly always carries and ffmpeg would never see. Nothing prunes the
 cache yet: every converted still, and every earlier version of a re-saved
 source, stays (a 6000×6000 AVIF of noise became a 103 MB PNG).
+
+**GIF, a still of its first picture (2026-12-17, Round 2 item 2.1 of
+`docs/POLISH.md`).** Upload offered `.gif` and every export with one failed:
+a still is held with `-loop 1`, and the gif demuxer has no such option
+(`-loop 1 -t 2 -i x.gif` on the Mac's build: "Option loop not found.", exit
+1). Measured on the Mac's build by the builders and reviewers: `-f image2
+-c:v gif -loop 1 -framerate 30 -t 2` gives 60 identical frames of the FIRST
+picture, for an animated GIF and a one-picture one, because image2 hands
+the decoder the whole file. Without `-pattern_type none` a GIF under a
+folder named `100% wed` is refused ("Could find no file with path ..."):
+image2 reads a path as a numbered pattern; png, jpeg and webp stills are
+probed to their `*_pipe` demuxers and never meet it. So `gif` is now one of
+`CONVERT_EXT`, and an import becomes a PNG of its first picture as AVIF and
+HEIC do; a `.gif` already in a project goes through `stillInputArgs`
+(`src/shared/render/plan.ts`): `-f image2 -pattern_type none -c:v gif`, then
+the still's own options, with `-framerate` added when the site gives none
+(image2's default is 25), at a still on the timeline and at a transition's
+mask. Every other still gets exactly the arguments it had. Never the
+animation: no `ignore_loop`, no `stream_loop`. `-f image2`, an input
+`-c:v` and image2's `-loop` all predate the 2018-12-17 floor, and Windows CI
+ran it on that build (run 50039346493, green): `tests/integration/importGif.int.test.ts`
+imports a GIF as a PNG and exports a `.gif` already in a project, named
+`Sale 50%d.gif` in a folder `100% wedding [final]`, as its first picture for
+the clip's whole length. The fallback (trim and tpad) was not needed and is
+not built. Unit: `tests/stillInput.test.ts`.
 
 ## 32. A blur over the whole picture needs no shape — `geq` is ten times the blur
 
@@ -4404,7 +4452,15 @@ graph is in …`); before this nothing reported the command at all, though
   `captions-<uuid>.ass` older than a week and nothing else (the folder is
   shared with `graphics/tier2.ts`'s base pass). The baked-caption route's
   concat list lives in `caption-bake/` and is replaced by the next bake;
-  that is unchanged. Tested in `tests/graphFile.test.ts`; the one line in
+  that is unchanged. *(2026-12-17: no longer. Each export has its own folder,
+  `caption-bake/<export id>/`, its pictures and its list, removed when the
+  export ends in any way, at the next export for one stopped while it was
+  prepared, and at launch after a week (`src/main/render/exportPrep.ts`,
+  `captionBakeDir` in `src/main/captions.ts`); render:start takes only the
+  list main wrote for that id. A failed export still keeps its script and
+  its `.ass` for a week, no longer its caption pictures. Tested in
+  `tests/exportPrep.test.ts`, also on Windows CI, and in the seven caption
+  render checks.)* Tested in `tests/graphFile.test.ts`; the one line in
   `ipc.ts` that calls the predicate is not (nothing here drives
   `registerIpc`).
 
@@ -4458,6 +4514,34 @@ measurement; the error it records is not known here). Rendered in 2.2 s.
   `-/` option, and the script's text is the graph the blocklist scanned.
   **Dated, not run:** the 2018 build reading the script, which
   `longGraph.int` measures in Windows CI on the next push.
+- **The refusal in words (2026-12-17, Round 2 item 2.5).** Still no length
+  is checked beforehand, and one input per media file is still not built
+  (Round 9 of `docs/POLISH.md`). When the system refuses to start the line
+  (Windows' ENAMETOOLONG, POSIX's E2BIG, on the error or its cause), the
+  export reads "This edit has too many pieces for Windows to export in one
+  go. Export it in parts, using Mark in and Mark out." (`exportFailure`,
+  `tooLongToStart`, `src/shared/errorText.ts`), and the failure's log line
+  says its command line is longer than this system starts instead of
+  carrying the command. The spawn error's cause keeps only `{ code }`:
+  Node's error carries `spawnargs`, the whole argv. Unit-tested in
+  `tests/exportFailure.test.ts`; `longGraph.int` still asserts the refusal's
+  code on Windows. A real edit of about 400 cuts was not run there.
+- **The output is a temporary (2026-12-17, Round 2 item 2.3).** ffmpeg no
+  longer writes the chosen file: it writes `<chosen name>.<8 hex>.part`
+  beside it (`partialOutputPath`, `renderJob.ts`), and the file is moved
+  over the chosen name only when ffmpeg ended well (`keepRender`; on
+  Windows, when the chosen file is held, kept as "Name (new).ext"). So `-y`,
+  and `run.ts`'s `discard` on a cancel or a failure, meet only the
+  temporary. The odd extension is safe because the plan always names the
+  muxer with `-f`: measured by the builders, the `.part` name writes a valid
+  file for libx264, libx265 and prores_ks in mp4 and mov, faststart
+  included. No temporary for a file name of 242 characters or more (its own
+  name would pass 255), nor on Windows for a path past 259 characters (the
+  2018 build's limit): those write straight to the chosen name, as before.
+  Tested in `tests/renderJobKeep.test.ts` and `tests/integration/queue.int.test.ts`
+  (a cancel and a failure over an existing file leave it byte for byte; on
+  Windows a file held open by a hidden PowerShell process is not replaced
+  and the export lands as `Final (new).mp4`), green on both runners.
 
 ## 48. A keyed track of about 93 keys is refused — ffmpeg's expression parser stops at 100 levels (2026-10-07)
 
@@ -4560,7 +4644,9 @@ exported on its side. sharp's `rotate()` (no argument) turns it.
   `-ss 0.000`, `-ss 0.001` and `-ss 0.02` before `-i photo.jpg` (the image2
   demuxer) each give "Output file is empty, nothing was encoded"; a PNG
   (`png_pipe`) gave its frame at 0, 0.000 and 0.001 and nothing at 0.02.
-  The render never seeks a still (`-loop 1 -t`, `plan.ts:851`, `:879`);
+  The render never seeks a still (`-loop 1 -t`, `plan.ts:851`, `:879`;
+  *(2026-12-17: a `.gif` still is read with `-f image2 -pattern_type none
+  -c:v gif` before those options, `stillInputArgs`, §31; still never seeked)*);
   the helper's `media.decode_rgb` now never seeks when `at_ms` is 0 or
   absent, which a face pass over a photograph would otherwise have met.
 

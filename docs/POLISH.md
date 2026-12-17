@@ -26,7 +26,7 @@ the code again before building (Round 1 did: all sixteen were real).
 | round | what it is | days | items | state |
 |---|---|---|---|---|
 | 1 | nothing is lost when opening, quitting or recovering | 3 | 16 | BUILT 2026-12-16 (`a819484`), see the record at the end of its section |
-| 2 | exports you can trust | 3 | 17 | not started |
+| 2 | exports you can trust | 3 | 17 | BUILT 2026-12-17 (`76db1bc`), see the record at the end of its section |
 | 3 | undo and the keyboard | 2.5 | 12 | not started |
 | 4 | the timeline does what you drag | 3.5 | 17 | not started |
 | 5 | captions and text match the export | 3.5 | 14 | not started |
@@ -395,6 +395,144 @@ About 3 days. What the owner will notice: A GIF no longer breaks the export. Two
 - The fix: Say exports wait their turn. Limit the half-written sentence to the X button, or fix the quit path first (round 1).
 - Where it was seen: PRODUCT.md:546; ipc.ts:276-280 concurrency 1; index.ts:397-425; run.ts discard().
 - *(2026-12-16: Round 1 (1.4) changed the quit path: quitting while an export or download runs now asks first, then cancels both queues and waits for their clean-up, at most 5 s. A failure after Replace, and how an export writes its file, are unchanged (2.3). Built for 0.1.0-beta.2, not released.)*
+
+### Round 2: the record (2026-12-17)
+
+Commit `76db1bc`, pushed to main 2026-12-17 (58 files, 3,278 lines added,
+249 removed). Built for the next version, 0.1.0-beta.2: the public
+0.1.0-beta.1 has none of it, and nothing is released. A read-only plan run
+found all seventeen items real, 2.4 only partly (nobody had seen the 2018
+Windows ffmpeg fail on a non-Latin path). Where what was built differs from
+an item's "The fix", goes further, or is partial:
+
+- 2.1: the fix's first route, plus a route of its own for a project that
+  already holds a `.gif` (not "leave the loop option off"). At import `gif` is one of `CONVERT_EXT`
+  (`src/main/imports.ts`): the file becomes a PNG of its first picture, as
+  AVIF and HEIC do. A `.gif` already in a project is read through
+  `stillInputArgs` (`src/shared/render/plan.ts`): `-f image2 -pattern_type
+  none -c:v gif`, at a still on the timeline and a transition's mask; every
+  other still gets the arguments it had. `-pattern_type none` because image2
+  reads a path as a numbered pattern: a GIF in a folder named "100% wedding"
+  was refused without it. No animated GIF: that would be a feature. Windows
+  CI's 2018 build runs it (`tests/integration/importGif.int.test.ts`).
+- 2.2 and 2.16: each export has an id of its own, 12 lowercase hex
+  characters made by the page at the press (`src/shared/render/exportId.ts`)
+  and checked by main wherever it becomes part of a file name. Its cards are
+  `titles/e-<id>-<n>.png` (or `.seq`), its caption pictures and their list
+  `caption-bake/<id>/`. Three removals (`src/main/render/exportPrep.ts`): an
+  export's own files when its job ends in any way, or when render:start
+  refuses it; at render:start, those of every id not queued or running (a
+  preparation stopped, a start that failed); at launch, those older than
+  seven days, and the plain files 0.1.0-beta.1 left at the top of
+  `caption-bake/`. An edit's own cards (`titles/<clip id>.png`) never match.
+  0.1.0-beta.1's `<clip>-export` cards are left where they are (a clip id
+  could end in `-export`). A failed export keeps its graph script and its
+  `.ass` for a week as before, but no longer its cards and caption pictures.
+  render:start accepts a caption list only when it is the one main wrote for
+  that export's id.
+- 2.3: the temporary is `<chosen name>.<8 hex>.part` beside the chosen file,
+  moved over it only when ffmpeg ended well (`partialOutputPath`,
+  `keepRender` in `src/main/render/renderJob.ts`); the chosen file is never
+  opened before that. When it cannot be replaced (on Windows, another app
+  holding it), the export is kept as "Name (new).ext", then "Name (new
+  2).ext", and the row shows that name; no new sentence. The move is tried
+  5 times on Windows (about a second), then up to about nine seconds toward
+  the "(new)" name. Further than the fix: a second export to a name a
+  waiting or running export is writing is refused (`outputInUse`, case
+  ignored on Windows and the Mac), and render:start refuses an output path
+  that is not a local absolute path, so exporting straight to a network
+  share (`\\NAS\share\x.mp4`), which worked in 0.1.0-beta.1, is refused with
+  the existing network-share sentence. Two cases have no temporary and write
+  straight to the chosen name as before: a file name of 242 characters or
+  more, and on Windows a whole path past 259 characters.
+- 2.4: PARTLY. Only Steady was changed: the transform is named by its bare
+  file name and the render runs from the steady folder (`steadyFilter` in
+  `src/shared/render/steady.ts`, `renderCwd`), proven on Windows CI under a
+  folder with Cyrillic and Greek letters. The caption file (`ass=`), a look
+  (`lut3d`) and the fonts folder still take full paths;
+  `tests/integration/nonLatinPath.int.test.ts` measures them on Windows CI.
+  The one reading that reached the run's notes: a look by its full path
+  under such a folder cannot be opened on the Windows build. Not fixed, and
+  so in 0.1.0-beta.1 too; `ass=` is not known yet.
+- 2.5: no length is checked beforehand. The system's refusal (Windows'
+  ENAMETOOLONG, POSIX's E2BIG) is named: the export reads "This edit has too
+  many pieces for Windows to export in one go. Export it in parts, using
+  Mark in and Mark out.", and the log names the refusal instead of the
+  command. The real fix, one input per media file, is still Round 9's.
+- 2.6 and 2.14: `exportFileName` (`src/shared/render/exportShape.ts`) builds
+  only the suggestion: the project's name held to the Windows filename rules
+  (`/` and `\` become `-`, the illegal characters go, a reserved name gets
+  `_`, an empty name is "Untitled"), the setting's suffix or the shape,
+  `-range`, the container. The path the dialog returns is written as it is.
+  `pathForPreset` and `withContainerExtension` are gone. A name typed with
+  another extension keeps it and still holds the right container (`-f`).
+- 2.9: the Preparing row shows "getting ready", "drawing the cards · n of N"
+  or "drawing the captions · n of N"; with the strip closed, the header's
+  bar shows it when no job is under way. File > Export cannot start a second
+  preparation. The X stops after the card or picture under way. The
+  session's own addition: an X pressed in the moment while main is queueing
+  the export cancels that export too.
+- 2.10: `exportFailure` (`src/shared/errorText.ts`) around the export
+  queue's executor (`withExportFailure`, `src/main/queue.ts`) keeps a
+  sentence that names a real cause (a file gone, locked, not on this
+  computer, unreadable, a full disk, a part of the app missing, too many
+  pieces); anything else, a raw ffmpeg line included, reads "The video
+  engine could not finish this export. Try again. If it fails again, send a
+  report with Help > Report a Problem.", with ffmpeg's last lines still in
+  the log. Further: the spawn error's cause keeps only the system's code,
+  never Node's `spawnargs`.
+- 2.11: the closed header reads "marks only", only when the marks really cut
+  the export, and not while the header's bar is shown. The session's
+  wording: the builders' "only between the marks" needed 118 px where the
+  header has 69 beside Export, and read "only betwee…"; "marks only" is 54.
+- 2.12: kept small, and shown after the save dialog, not before: a clip
+  moved or scaled by hand is not followed. The export still runs.
+- 2.15: the File row and a saved setting's tooltip show the container the
+  export will use.
+- 2.17: docs only. Exports run one at a time (the export queue's
+  concurrency is 1, `src/main/ipc.ts`); `docs/PRODUCT.md` now says so, and
+  that a cancel, a failure or a quit leaves the file that was there, and a
+  finished export replaces it.
+
+**The session's own changes**, after the build run: the late X (2.9);
+"marks only", and not while the bar is shown (2.11); a test for the plain
+Export at the edit's own shape (the session's mutation showed no test
+caught the bars note there); `queue.int`'s replace-cancel case waits for
+the `.part` file instead of a fixed 700 ms; the non-Latin Steady case
+asserts the build has vidstab instead of passing empty; the census rows for
+`ExportStrip.tsx` point at their real lines.
+
+**Known edges, left on purpose.** A `.part` file can be left beside an
+export after a quit cut short, or when Windows will not delete it at that
+moment; the app never sweeps your export folder. If both the chosen name
+and the "(new)" name cannot be written, the export fails and its finished
+`.part` stays. Two exports could in theory fall back to the same "(new)"
+name; not guarded. In a folder where you may not create files but may
+overwrite one, the export now fails safely (the old file untouched) where
+it used to overwrite in place. A Preparing row's X leaves that export's
+cards until the next export starts, or a week; so does a quit during a
+preparation, which asks nothing (it is not work for Round 1's busy
+question). The too-many-pieces sentence says "for Windows"; the Mac's limit
+is about a megabyte. The export's own "missing its render settings" error
+also reads the new failure sentence. 0.1.0-beta.1's `<clip>-export` cards
+are not swept. A stop with the X is not instant. In development only, a
+relative `FORGE_ASSETS_DIR` would resolve a transition mask against the
+steady folder in an export with a Steady clip. A reviewer's note not acted
+on: `removePreparation`'s own id check is redundant and no test holds it.
+
+**Not checked.** Nothing run on Windows by the session (what Windows CI
+showed is above and in `docs/BETA.md`'s block of 2026-12-17; three of its
+four notes did not reach the run's annotations, which keep ten notices per
+step); nothing on the
+installed app; a quit during an export in real Electron; a file held open
+by a real player or by Defender (CI holds it with a hidden PowerShell
+process); what each save dialog does with a name typed without an
+extension, or with another; hardware encoders other than the Mac's; a real
+edit of about 400 cuts on Windows; the bars note against every way a clip
+can be placed.
+
+**Your steps** are in `docs/CHECKLIST.md`, rows 11c to 11n, 29b to 29g and
+35a to 35d, with a note in 11a.
 
 ## Round 3: undo and the keyboard
 
@@ -1124,6 +1262,7 @@ About 3 days. What the owner will notice: Stickers and props drop at sticker siz
 - Where: The whole app's hidden folder
 - The fix: At launch, sweep files untouched for 30 days from the caches that are rebuilt on demand. Keep downloads and voice-overs.
 - Where it was seen: Sweeps only at ipc.ts:263, 1537 and momentFrames.ts:118; none in titles.ts:93, 107, stems.ts:76-78, steady.ts, place.ts, imports.ts:81, download.ts:63-65.
+- *(2026-12-17: Round 2 (2.2, 2.16) settled one part: an export's own copies of cards (`titles/e-<id>-<n>`) and its caption pictures (`caption-bake/<id>/`) are removed when the export ends, at the next export for a stopped one, and at launch after a week (`src/main/render/exportPrep.ts`). An edit's own cards, 0.1.0-beta.1's `<clip>-export` cards, downloads, split songs, steady data and converted stills are unchanged. Built for 0.1.0-beta.2, not released.)*
 
 ### 8.10 Steady shows nothing in the preview, then the export comes out zoomed in
 
@@ -1252,12 +1391,12 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 ## Only a person can check
 
 - Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back.
-- Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface).
+- Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface). *(2026-12-17: Round 2 (2.4) moved Steady's transform to its bare file name, run from the steady folder, and Windows CI proved it under a folder with Cyrillic and Greek letters. The same CI measured a look (`lut3d`) by its full path failing there; the caption file (`ass=`) and the fonts folder are not known yet. Built for 0.1.0-beta.2, not released.)*
 - How visible a Steady export's extra zoom is on real handheld wedding footage, and whether it crops titles.
 - Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size.
 - Microphone on Windows: whether a privacy setting that blocks the mic gives the 'mic unavailable' message or a silent take, on the installed app.
 - Long-session memory: many preview video players, notices and 100 undo snapshots with big transcripts, over an hour in the running app.
 - The real size of the app's folder after a week of use on each machine.
 - Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
-- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen.
+- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)*
 - Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export.

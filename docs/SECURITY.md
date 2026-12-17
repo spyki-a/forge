@@ -761,12 +761,20 @@ and §16.150: §16.)
 review's fixer; none was made worse):
 - `assets:fontData` reads any path: now the bridge's only file-read
   primitive, reachable only with a page foothold, which B1 closed.
-- `project:save` and `render:start` write any path.
+- `project:save` and `render:start` write any path. *(2026-12-17: for
+  `render:start`, partly closed: it now refuses an output path that is not
+  a local absolute path (`isLocalAbsolutePath`), and, except for a very
+  long name or path, writes a `.part` temporary beside it first; any local
+  absolute path is still taken. §20.
+  `project:save` is unchanged.)*
 - `project:open` and `project:recover` take a path other than a dialog's
   answer, the recent list or the autosave folder (a page foothold, which
   B1 closed).
 - The caption overlay's `listPath` (`concat -safe 0`, `plan.ts:1204` at
-  `baa41a0`) should be only what `captions:list` returned.
+  `baa41a0`) should be only what `captions:list` returned. *(2026-12-17:
+  closed: render:start accepts a `listPath` only when it equals main's own
+  list path for that export's id, `caption-bake/<id>/` (§20). Built for
+  0.1.0-beta.2, not released.)*
 - One sender check on every channel (only the main frame has a preload
   today).
 - Electron fuses and signing (with R8).
@@ -1128,7 +1136,9 @@ of `src/main/index.ts`, `src/main/ipc.ts`, `src/main/titles.ts`,
 for a request of the app's own that the new rules would refuse, and found
 none: a moment's frame request holds only numbers and yes-or-no values
 besides its path; every title file is named by a clip id or `<clip
-id>-export`; a title template resolves inside the library root.
+id>-export`; a title template resolves inside the library root. *(2026-12-17: from
+0.1.0-beta.2 an export's copies of cards are `e-<export id>-<n>` instead
+of `<clip id>-export`, an id of 12 hex characters checked by main (§20).)*
 
 **CI** (read from `api.github.com`, annotations and jobs only): at
 `9d51c68`, run 47179136192, `macos-15` (job 144513170208) success and
@@ -1883,3 +1893,74 @@ library's root is anchored on its last two folder names
 name would be looked for inside the shipped library. A second copy of a
 packaged app still runs its module-level set-up before it quits (it writes
 no log line and opens no window).
+
+## 20. Round 2 of the fine-tuning (2026-12-17)
+
+For Round 2 of `docs/POLISH.md`, "exports you can trust" (`docs/BETA.md`,
+the block of 2026-12-17): `76db1bc`, built for 0.1.0-beta.2, not released.
+The public 0.1.0-beta.1 has none of it. What §13's rules speak to:
+
+**No new channel, host, request, link or console line.** Counted by the
+session: 91 `ipcMain.handle(` in `src/main/ipc.ts`, before and after. One
+existing console line changed: the export-failure line in
+`src/main/render/renderJob.ts` names a too-long refusal ("its command line
+is longer than this system starts") instead of printing the command.
+
+**What render:start now checks** (rules 1 and 3, `src/main/ipc.ts`): the
+output path with `isLocalAbsolutePath` (§11's item about `render:start`
+writing any path: partly closed, a local absolute path is still taken); the
+export id against `/^[0-9a-f]{12}$/` (`EXPORT_ID`,
+`src/shared/render/exportId.ts`), as do `captions:frame`, `captions:list`,
+`captions:clearFrames` and `captionBakeDir` (`src/main/captions.ts`)
+wherever the id becomes part of a file name; and that
+`captionOverlay.listPath` equals main's own list path for that id (§11's
+item "only what `captions:list` returned": closed). A second export to a
+name a waiting or running export is already writing is refused
+(`outputInUse`, `renderJob.ts`). Each refusal comes before anything is
+queued or written.
+
+**New removals** (rule 3), all in `src/main/render/exportPrep.ts` and
+`captionBakeDir`: the names come from `readdir` of `userData/titles` and
+`userData/caption-bake` only, never from the page or a project; each is
+checked against `EXPORT_ID` or `EXPORT_CARD_NAME` and against its folder
+(`dirname(resolve(path)) === resolve(dir)`) right before its `rm`. An
+edit's own cards (`titles/<clip id>.png`) never match; 0.1.0-beta.1's
+`<clip>-export` cards are left alone, because a clip id could end in
+`-export`.
+
+**The person's own file.** Main renames `<chosen>.<8 hex>.part` to the
+chosen path, or to a "Name (new).ext" sibling in the same folder
+(`keepRender`, `freeSibling`, `renderJob.ts`). It never unlinks or
+truncates the chosen path when a temporary is used; `run.ts`'s `discard`
+unlinks the temporary.
+
+**The log** (rule 11): the spawn 'error' path's `cause` holds only
+`{ code }`, because Node's error carries `spawnargs`, the whole argv with
+the person's paths, and `src/main/queue.ts` logs the error object. A test
+asserts neither `spawnargs` nor the path is in what the log would print
+(`tests/exportFailure.test.ts`).
+
+**The words on screen** (rule 10): the three new sentences,
+`PLAIN_TOO_MANY_PIECES`, `PLAIN_EXPORT_FAILED` and
+`PLAIN_EXPORT_NAME_IN_USE`, are in `src/shared/errorText.ts`, and an
+export's failure goes through `exportFailure` there.
+
+**Checked** by the session on the Mac: typecheck, the full suite (532 files,
+8,504 tests passed) and build, each exit 0; 35 mutations of its own, all
+caught (`docs/BETA.md`'s block); a real-Electron probe of the built app
+with a throwaway data folder, where render:start refused a network-share
+path, a bad id, no id, and a caption list that was not its own, each before
+anything was queued or written; an edit's card and a 0.1.0-beta.1
+`c1-export.png` were kept while a stale export's planted files went; and
+`main.log` held no `spawnargs` and not the probe's folder name. CI: run
+50039346493 green on both runners; `tests/exportPrep.test.ts`'s removals
+ran on the Windows file system. **Not checked**: anything run on Windows by
+the session; the installed app.
+
+**Known and left**: `job.error` for a failure with a named cause is still
+ffmpeg's own line (a path included), as before this round; the page shows
+it only through `plainError`. `project:save` still writes any path, and
+`project:open` and `project:recover` still accept any path string from the
+page (§11). A reviewer's note not acted on: `removePreparation`'s own id
+check is redundant by construction and no test holds it. 0.1.0-beta.1's
+`<clip>-export` cards are not swept.

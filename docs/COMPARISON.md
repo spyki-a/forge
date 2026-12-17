@@ -155,7 +155,7 @@ speed-corrected window of the source (`ClipWaveform.tsx:85-87`).
 | **export choices** | **✓ mostly (B2)** — H.264 / H.265 / ProRes and hardware encoders, offered only when a test encode works here; CRF presets or a bitrate; AAC 128–256k; mp4 or mov; 720p / 1080p / 4K; in–out range; frame rate 24/25/30/50/60, convertible with work in the project (`render/encode.ts`, `render/exportShape.ts`, `project/frameRate.ts`, `components/ExportSettings.tsx`) | res 480p–4K/8K ✓~, fps, bitrate, format | Media Encoder presets | Deliver page, custom presets | Share presets + Compressor |
 | **project frame rate** | **✗ fixed at 30** — nothing writes `settings.fps` (`timeline.ts:656`) | ✓ | ✓ | ✓ | ✓ |
 | hardware encoding | ✗ software libx264 | ✓ toggle ~ | ✓ NVENC/VCN/QSV/VideoToolbox | ✓ | ✓ media engine |
-| background export queue with cancel | ✓ — and a cancel leaves no truncated file behind (`run.ts:130-157`) | modal ~ | ✓ Media Encoder | ✓ render queue | ✓ background |
+| background export queue with cancel | ✓ — and a cancel leaves no truncated file behind (`run.ts:130-157`) *(2026-12-17: exports run one at a time, and from 0.1.0-beta.2 a waiting one can be cancelled too; an export writes a `.part` temporary and replaces the chosen file only when it ended well, so a cancel, a failure or a quit leaves an existing file as it was (`src/main/render/renderJob.ts`). Built for 0.1.0-beta.2, not released.)* | modal ~ | ✓ Media Encoder | ✓ render queue | ✓ background |
 | publish to social | ✗ | ✓ | ✓ | ✗ | ✓ YouTube/Vimeo |
 | installers | unsigned, no auto-update, placeholder name | signed | signed | signed | App Store |
 
@@ -253,7 +253,8 @@ read the model name of in a requirements file.
   equal-power crossfades derived from overlap, `amix` gain measured and
   corrected, LUFS normalisation on the export panel, colour parity between
   preview and render, pitch-correct speed both sides, a cancel that leaves no
-  half-written file.
+  half-written file *(2026-12-17: from 0.1.0-beta.2, a cancel or a failure
+  that leaves the file it would have replaced as it was)*.
 - **The library and the effects nobody else has**: 636 keyed meme stickers
   with sound, 412 tagged luma wipes, grid split, strip flashes, filmstrip,
   one-photo framing, newspaper clippings, the card ring, depth parallax and

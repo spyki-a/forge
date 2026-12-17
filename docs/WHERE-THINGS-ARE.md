@@ -415,7 +415,10 @@ bundled ffmpeg cannot read either), and the pool shows the file under its own
 name. The project remembers the file you chose, not the copy: move the project,
 relink to a folder, or open it on the other machine and the AVIF is found and
 converted again there. A HEIC from a phone will not convert on this build (no
-HEVC decoder) — save it as JPEG or PNG first, as the message says.
+HEVC decoder) — save it as JPEG or PNG first, as the message says. From
+0.1.0-beta.2 a **GIF** is converted the same way, to a still of its first
+picture: it does not animate (in 0.1.0-beta.1 a GIF on the timeline failed
+every export).
 
 **Right-click a tile** for its menu (2026-11-20, `bb21eee`, `5b9160a`,
 `a0a16af`, `49c836e`; `MediaPool.tsx` `PoolMenu`, in the clip menu's look,
@@ -1928,30 +1931,64 @@ exports are doing: a bar while one runs (or waits), and once nothing is
 running, how the last one ended — **Done**, which shows the file in its folder
 when clicked, or **Failed**, which opens the strip on the list with the error
 in plain words (its tooltip ends "Open EXPORT to see the list.").
-**File → Export…** (⌘E) works whether the strip is open or not.
+From 0.1.0-beta.2 the bar also shows an export being prepared, when nothing
+runs (its tooltip "Preparing: <file> · <what is drawn>"), and, closed, the
+header reads **marks only** when the marks really cut the export (not when
+they cover the whole edit or the box is unticked, and not while the bar is
+shown).
+**File → Export…** (⌘E) works whether the strip is open or not; from
+0.1.0-beta.2 it starts nothing while an export is being prepared.
 
 Open, top to bottom (`ExportSettings.tsx` first):
 **Size** 720p / 1080p / 4K on the canvas's shape, with the pixel size beside
 it; **Codec**, listing only the encoders this machine test-encoded with at
 launch; **Quality** as High / Standard / Small or a fixed **Bitrate** in Mbps,
 with an encode-speed row (Fastest, Fast, Balanced, Smallest) for the software
-encoders; **Audio** AAC 128 / 192 / 256k; **File** .mp4 or .mov (ProRes forces
-.mov); and, when the timeline has in/out marks, **Only between the marks**.
+encoders; **Audio** AAC 128 / 192 / 256k; **File** .mp4 or .mov (ProRes
+exports .mov and lights it; from 0.1.0-beta.2 your own choice is kept, so
+going back to H.264 brings .mp4 back); and, when the timeline has in/out
+marks, **Only between the marks**.
 
 **Saved settings** — each is an export in one click, not a load: it opens the
 save dialog and exports with its own shape, size, codec, quality, loudness and
 captions, for that file only (the panel, the canvas and the project's own
-settings stay as they were), and puts its suffix in the filename so a reel and
-a wide cut of the same edit do not overwrite each other. Its tooltip lists what
-it carries. Three are built in — **Reel / TikTok (9:16)**, **Feed square
-(1:1)** and **YouTube (16:9)** (`render/presets.ts`) — and **+ Save current**
-names and keeps what the panel shows now; the X that appears on hover beside
-one of your own forgets it.
+settings stay as they were). Its suffix ends the name the save dialog suggests
+(`Wedding-9x16.mp4`), so a reel and a wide cut of the same edit are not
+suggested the same name; from 0.1.0-beta.2 the name chosen in the dialog is
+the file written, unchanged (0.1.0-beta.1 added the suffix again after it).
+The suggestion follows the Windows filename rules (`Bride 5:30pm` suggests
+`Bride 530pm-…`). Its tooltip lists what it carries, the container included.
+Three are built in — **Reel / TikTok (9:16)**, **Feed square (1:1)** and
+**YouTube (16:9)** (`render/presets.ts`) — and **+ Save current** keeps what
+the panel shows now: from 0.1.0-beta.2 it opens a name field in the strip
+(its label "Name these settings", seeded with a name such as "Landscape 1080p H.264";
+Enter or **Save** keeps it, Escape closes it). When a saved setting's shape
+is not the edit's and some footage will not fill it, a note after the save
+dialog says so ("This edit is 16:9, so clips that do not fill a 9:16 frame
+get bars. To fill it, pick 9:16 above the preview first."); the export
+still runs. The X that appears on hover beside one of your own forgets it.
 
 **Exports** — the list, downloads from the URL tile included. Each row has its
-bar, its status, its speed and, after its first few seconds, the time left; a
+bar, its status, its speed (from 0.1.0-beta.2 an export's row shows its
+percentage instead; a download's still shows its speed) and, after its first
+few seconds, the time left; a
 cancel while it runs and **Show in folder** when it is done. **Clear** takes the
-finished ones off.
+finished ones off. From 0.1.0-beta.2: an export being prepared is the first
+row, with its file's name, an X (tooltip "Cancel"), a bar, **Preparing** and
+"getting ready", "drawing the cards · 3 of 12" or "drawing the captions · 40
+of 160"; its X stops the drawing after the card or picture under way, and no
+export starts. A waiting export has its X too. An export's row shows its
+percentage ("42%"), never ffmpeg's speed. An export kept beside a file Windows
+would not let go shows its own name, such as "Final (new).mp4". A failed
+export keeps a sentence that names its cause (a file gone, locked, not on
+this computer, unreadable, a full disk, a part of the app missing), reads
+"This edit has too many pieces for Windows to export in one go. Export it in
+parts, using Mark in and Mark out." when the system will not start its
+command line, and otherwise "The video engine could not finish this export.
+Try again. If it fails again, send a report with Help > Report a Problem.". A
+second export to a name already being written is refused with "Another
+export is already being saved under this name. Choose another name, or wait
+for it to finish."
 
 The subject analyses are rows here too: **Finding the subject · <file>**, with
 its bar and its stage (finding the shots, finding faces, keeping the track) in
