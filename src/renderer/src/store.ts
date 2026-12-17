@@ -103,7 +103,6 @@ import {
   type ExportPreset
 } from '@shared/render/presets'
 import { defaultFadeFrames } from '@shared/render/audioFade'
-import { collapsesIntoBurst } from '@shared/edit/coalesce'
 import { isPhoto } from '@shared/edit/photos'
 import {
   closeGap,
@@ -770,17 +769,21 @@ export interface ClipRun {
  */
 const TEXT_COALESCE_MS = 160
 /**
- * Text bursts in flight, with the history depth each one left behind.
- *
- * `depth` is what makes a burst END when something else is edited: a keystroke
- * only collapses into the previous one when the history has grown by exactly
- * its own entry since then. Without it, moving a clip between two keystrokes
- * was swallowed by the burst and lost its undo point.
+ * Text bursts in flight: each clip's run key (`inOneStep`), alive until
+ * TEXT_COALESCE_MS after its last keystroke. The run itself is what makes a
+ * burst END when something else is edited: moving a clip between two
+ * keystrokes writes the history, so the next keystroke starts a new step.
  */
-const pendingText = new Map<
-  string,
-  { spec: TextSpec; timer: ReturnType<typeof setTimeout>; depth: number }
->()
+const textBursts = new Map<string, { key: object; timer: ReturnType<typeof setTimeout> }>()
+
+/** The run key of the typing burst named `id` (a caption's clip, or a title's `clip:line`), kept alive TEXT_COALESCE_MS more. */
+function burstKey(id: string): object {
+  const pending = textBursts.get(id)
+  if (pending) clearTimeout(pending.timer)
+  const key = pending?.key ?? {}
+  textBursts.set(id, { key, timer: setTimeout(() => textBursts.delete(id), TEXT_COALESCE_MS) })
+  return key
+}
 
 /** The placeholder auto-reframe for a project aspect (shared/render/crop.ts `solveCrop`). */
 export function solveCrop(asset: MediaAsset, aspect: AspectKey): CropRect | undefined {
@@ -958,6 +961,102 @@ function withPlacesAgain(project: Project, notes: string[]): Project {
   return next
 }
 
+/**
+ * What a background drawing was drawn for: the project open then, its canvas
+ * (none for a depth bake, which does not depend on it), the asset it lands
+ * on, and for text, solid and title the clip's spec object that was drawn.
+ */
+interface DrawnFor {
+  generation: number
+  canvas: { width: number; height: number; fps: number } | null
+  assetId: string
+  spec?: { clipId: string; field: 'text' | 'solid' | 'title'; drawn: unknown }
+}
+
+/**
+ * The one door for a background result (a redraw at a new canvas, a Card
+ * ring's frames, a depth bake): written WITHOUT an undo step, without
+ * clearing Redo and without ending a run, as `fillAssetPath` and
+ * `rebakeFollowed` write. Each of these used to land through update(): an
+ * invisible undo step the first presses of Cmd+Z took back, and a landing
+ * after an undo wiped Redo. Written only if it still applies — the same
+ * project, the asset still there, the canvas it was drawn at, and the very
+ * spec that was drawn; otherwise skipped (a newer draw is coming, or the
+ * change was undone). True when it landed.
+ */
+function landDrawing(drawn: DrawnFor, write: (project: Project) => Project): boolean {
+  const s = useEditor.getState()
+  if (s.projectGeneration !== drawn.generation) return false
+  const p = s.project
+  if (!drawingApplies(drawn, p)) return false
+  const next = write(p)
+  if (next === p) return false
+  useEditor.setState({ project: next, dirty: true })
+  landInRunStep((top) => drawingApplies(drawn, top), write)
+  return true
+}
+
+/** The canvas it was drawn at, its asset, and the very spec drawn, all still in `p`. */
+function drawingApplies(drawn: DrawnFor, p: Project): boolean {
+  const { canvas, spec } = drawn
+  if (canvas && (p.settings.width !== canvas.width || p.settings.height !== canvas.height || p.settings.fps !== canvas.fps)) return false
+  if (!p.assets.some((a) => a.id === drawn.assetId)) return false
+  if (spec && p.clips.find((c) => c.id === spec.clipId)?.[spec.field] !== spec.drawn) return false
+  return true
+}
+
+/**
+ * A history-less landing made while a run's step is the newest on the
+ * history (a slider dragged for seconds while a Card ring's frames or a depth
+ * bake came in) is written into that step's snapshot too, when it applies
+ * there: undoing the run restores that snapshot, and without this the landing
+ * went with it — an asset back at the old canvas size over files on disk in
+ * the new one. The run goes on (`lastRun.past` follows the new array).
+ */
+function landInRunStep(applies: (top: Project) => boolean, write: (project: Project) => Project): void {
+  const { past } = useEditor.getState()
+  if (lastRun === null || lastRun.past !== past || lastRun.epoch !== historyEpoch || past.length === 0) return
+  const top = past[past.length - 1]
+  if (!applies(top)) return
+  const patched = write(top)
+  if (patched === top) return
+  const next = [...past.slice(0, -1), patched]
+  lastRun = { ...lastRun, past: next }
+  useEditor.setState({ past: next })
+}
+
+/** The newest picture version issued per clip this session (solid and title). */
+const issuedVersions = new Map<string, number>()
+
+/**
+ * A solid's or a title's next picture version: one past both its spec's and
+ * the highest this session ever issued for the clip, so two different
+ * pictures never share a version (the preview keys its element and its URL
+ * by it) — `spec.version + 1` re-issued an undone state's number after an undo.
+ */
+function nextPictureVersion(clipId: string, specVersion: number): number {
+  const next = Math.max(specVersion, issuedVersions.get(clipId) ?? 0) + 1
+  issuedVersions.set(clipId, next)
+  return next
+}
+
+/** A clip set to `frames` long, clamped as setClipDuration clamps (setPaper's retime uses the same). */
+function withClipDuration(p: Project, clipId: string, frames: number): Project {
+  return {
+    ...p,
+    clips: p.clips.map((c) => {
+      if (c.id !== clipId) return c
+      const asset = p.assets.find((a) => a.id === c.assetId)
+      // A still can be held as long as you like; a video or a sound cannot be
+      // stretched past what is left of it after its in-point.
+      // Divided by speed: at half speed a second of footage covers two
+      // seconds of timeline, so the ceiling is twice as far away.
+      const ceiling = maxDurationAtSpeed(c, asset, clipSpeed(c))
+      return { ...c, duration: Math.max(1, Math.min(ceiling, Math.round(frames))) }
+    })
+  }
+}
+
 /** The one bake a run of trims costs, `GRAPHIC_TRIM_REBAKE_MS` after the last of them. */
 function rebakeWhenTrimRests(clipId: string, rebake: () => Promise<void>): void {
   const pending = trimRebakes.get(clipId)
@@ -969,6 +1068,121 @@ function rebakeWhenTrimRests(clipId: string, rebake: () => Promise<void>): void 
       void rebake()
     }, GRAPHIC_TRIM_REBAKE_MS)
   )
+}
+
+/** Each colour card's or title's picture being drawn, per clip: the next draw starts when it is over. */
+const cardDraws = new Map<string, Promise<void>>()
+
+/**
+ * A colour card's or a title's picture drawn again, from its spec as it is
+ * when the draw STARTS, at the canvas as it is then, landed history-less
+ * through `landDrawing` with a fresh version (`nextPictureVersion`) — and
+ * only if that spec, that canvas and that project are still the ones open.
+ * Serialised per clip: main writes ONE file per clip (titles.ts), so two
+ * draws of one card running at once could leave the older picture on disk
+ * under the newer version. Nothing for a project other than `generation`.
+ * Rejects when the render fails; the caller says so or not.
+ */
+function drawCard(clipId: string, generation: number): Promise<void> {
+  const drawing = (cardDraws.get(clipId) ?? Promise.resolve()).then(() => drawCardNow(clipId, generation))
+  const over = drawing.catch(() => undefined)
+  cardDraws.set(clipId, over)
+  void over.then(() => {
+    if (cardDraws.get(clipId) === over) cardDraws.delete(clipId)
+  })
+  return drawing
+}
+
+async function drawCardNow(clipId: string, generation: number): Promise<void> {
+  const s = useEditor.getState()
+  if (s.projectGeneration !== generation) return
+  const clip = s.project.clips.find((c) => c.id === clipId)
+  if (!clip) return
+  const { width, height, fps } = s.project.settings
+  const at = (field: 'solid' | 'title', drawn: unknown): DrawnFor => ({
+    generation,
+    canvas: { width, height, fps },
+    assetId: clip.assetId,
+    spec: { clipId, field, drawn }
+  })
+  /*
+   * The new path AND the new size.
+   *
+   * A generated card is redrawn at the current canvas size, but the asset
+   * kept whatever dimensions it was probed with when it was created. So
+   * after an aspect change the file was 1080x1920 and the project still
+   * believed 1920x1080 — and everything measured against an asset's size
+   * (the crop solver, the camera move's pre-scale) worked from the wrong
+   * number for the rest of the session. The file is overwritten in place,
+   * so the version is what tells the preview to reload it.
+   */
+  const repoint = (path: string) => (p: Project): Project => ({
+    ...p,
+    assets: p.assets.map((a) => (a.id === clip.assetId ? { ...a, path, width, height } : a))
+  })
+  if (clip.solid) {
+    const spec = clip.solid
+    const drawn = { ...spec, version: nextPictureVersion(clipId, spec.version) }
+    const path = await window.forge.renderSolid({ ...drawn, clipId, width, height })
+    landDrawing(at('solid', spec), (p) => ({
+      ...repoint(path)(p),
+      clips: p.clips.map((c) => (c.id === clipId ? { ...c, solid: drawn } : c))
+    }))
+  } else if (clip.title) {
+    const spec = clip.title
+    const drawn = { ...spec, version: nextPictureVersion(clipId, spec.version) }
+    const path = await window.forge.renderTitle({ template: drawn.template, texts: drawn.texts, clipId, width, height })
+    landDrawing(at('title', spec), (p) => ({
+      ...repoint(path)(p),
+      clips: p.clips.map((c) => (c.id === clipId ? { ...c, title: drawn } : c))
+    }))
+  }
+}
+
+/** `drawCard`, with a failure said on screen as the old setSolid and setTitleText said it. */
+function drawCardSaying(clipId: string, generation: number): Promise<void> {
+  return drawCard(clipId, generation).catch((err) => useEditor.getState().notify(caughtError(err)))
+}
+
+/**
+ * The one redraw a run of edits to a colour card or a title costs: after the
+ * control rests (`rebakeWhenTrimRests`, the per-clip timer), from the latest
+ * spec. The timer is the store's, so closing the control or changing the
+ * selection mid-drag loses nothing.
+ */
+function drawCardWhenRests(clipId: string): void {
+  const generation = useEditor.getState().projectGeneration
+  rebakeWhenTrimRests(clipId, () => drawCardSaying(clipId, generation))
+}
+
+/**
+ * After an undo or a redo: the colour cards and titles whose picture on disk
+ * may no longer be the restored one's — their spec differs between the
+ * project left and the one restored, or the canvas does, or the card was not
+ * in the project left at all (an undone delete, a redone paste: a pasted card
+ * undone before its own picture landed came back pointing at its source's
+ * file) — drawn again. Nothing else: every other drawn kind is drawn from its
+ * spec in the preview and again on the way to an export.
+ */
+function redrawRestoredCards(left: Project, restored: Project): void {
+  const canvasMoved = left.settings.width !== restored.settings.width || left.settings.height !== restored.settings.height
+  const generation = useEditor.getState().projectGeneration
+  for (const clip of restored.clips) {
+    const field = clip.solid ? 'solid' : clip.title ? 'title' : null
+    if (!field) continue
+    const was = left.clips.find((c) => c.id === clip.id)
+    if (canvasMoved || was === undefined || was[field] !== clip[field]) void drawCardSaying(clip.id, generation)
+  }
+}
+
+/** A style change's graphic redraw, waiting for the control to rest (the accent colour well fires per move). */
+let graphicStyleRebake: ReturnType<typeof setTimeout> | undefined
+function rebakeGraphicClipsWhenRest(get: () => EditorState): void {
+  if (graphicStyleRebake !== undefined) clearTimeout(graphicStyleRebake)
+  graphicStyleRebake = setTimeout(() => {
+    graphicStyleRebake = undefined
+    rebakeGraphicClips(get)
+  }, GRAPHIC_TRIM_REBAKE_MS)
 }
 
 /** Said when Find graphics is pressed while a Find is still asking (docs/CLIPS.md §6.6; not the plan's words). */
@@ -1691,7 +1905,12 @@ interface EditorState {
   notify: (text: string, tone?: Notice['tone']) => void
   dismissNotice: (id: number) => void
 
-  begin: () => void
+  /**
+   * Opens a group (a timeline drag's one undo step). False, and nothing
+   * changed, when a group is already open: only the caller that got true
+   * calls commit().
+   */
+  begin: () => boolean
   commit: () => void
   update: (recipe: (project: Project) => Project) => void
   undo: () => void
@@ -1972,10 +2191,10 @@ interface EditorState {
   rebakeCarousel: (clipId: string) => Promise<void>
   /** A grade over everything on the tracks below, for as long as it runs. */
   addAdjustmentLayer: (trackId: string, startFrame: number) => Promise<string | null>
-  setSolid: (clipId: string, patch: Partial<Omit<SolidSpec, 'version'>>) => Promise<void>
+  setSolid: (clipId: string, patch: Partial<Omit<SolidSpec, 'version'>>) => void
   /** Drop a title template onto a track, rendered from its own placeholders. */
   placeTitle: (template: string, name: string, trackId: string, startFrame: number) => Promise<void>
-  setTitleText: (clipId: string, index: number, text: string) => Promise<void>
+  setTitleText: (clipId: string, index: number, text: string) => void
   /** Drop a library asset onto a track at a frame. */
   placeLibraryAsset: (
     file: string,
@@ -3644,20 +3863,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   /**
    * Transactions exist so a pointer drag is one undo step. begin() snapshots,
    * update() mutates freely, commit() pushes the snapshot onto the history.
+   *
+   * A begin() while a group is open changes nothing and says so (false): the
+   * second one used to overwrite the first's snapshot, so the state at the
+   * first could never be reached by undo again. Only the opener commits.
    */
-  begin: () => {
-    pendingSnapshot = get().project
-  },
+  begin: () => openGroup() !== null,
   commit: () => {
-    const snapshot = pendingSnapshot
-    pendingSnapshot = null
-    if (snapshot && snapshot !== get().project) {
-      set((s) => ({
-        past: [...s.past, snapshot].slice(-HISTORY_LIMIT),
-        future: [],
-        dirty: true
-      }))
-    }
+    closeGroup()
     // What arrived during the gesture and waited for it (a reframe's track landing): its own undo step, after it.
     for (const run of afterCommit.splice(0)) run()
   },
@@ -3681,17 +3894,19 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (was && was !== c && was.graphic?.version !== c.graphic?.version) rebakeWhenTrimRests(c.id, () => get().rebakeGraphic(c.id))
     }
 
-    // Outside a transaction every change is its own history entry.
-    if (pendingSnapshot === null) {
-      set((s) => ({
-        project: after,
-        past: [...s.past, before].slice(-HISTORY_LIMIT),
-        future: [],
-        dirty: true
-      }))
-    } else {
+    // Inside a transaction (an open group wins over a run) nothing is pushed: the group's commit is the step.
+    if (pendingSnapshot !== null || joinsRun(get().past)) {
       set({ project: after, dirty: true })
+      return
     }
+    // Outside one every change is its own history entry — or the first of a run's (`inOneStep`).
+    set((s) => ({
+      project: after,
+      past: [...s.past, before].slice(-HISTORY_LIMIT),
+      future: [],
+      dirty: true
+    }))
+    startedStep(get().past)
   },
 
   /*
@@ -3703,30 +3918,48 @@ export const useEditor = create<EditorState>((set, get) => ({
    * left a 9:16 switch undone with the settings back at 1920x1080 and the
    * picture still portrait, and the next clip cropped for the wrong shape.
    */
+  /*
+   * With a group open (Cmd+Z while a drag is still held): the group so far is
+   * closed as its own step, the undo acts, and the group opens again from the
+   * project undo restored, so the rest of the drag is ONE more step that the
+   * drag's own release closes. Acting inside the group used to pop the step
+   * BEFORE the drag, and the drag's commit then pushed a snapshot holding it
+   * again and cleared Redo. What waits on the group's commit keeps waiting.
+   */
   undo: () => {
+    const held = closeGroup()
     const { past, project, future } = get()
-    if (past.length === 0) return
-    const restored = past[past.length - 1]
-    set({
-      project: restored,
-      past: past.slice(0, -1),
-      future: [project, ...future].slice(0, HISTORY_LIMIT),
-      aspect: aspectOf(restored.settings),
-      dirty: true
-    })
+    if (past.length > 0) {
+      const restored = past[past.length - 1]
+      historyEpoch++
+      set({
+        project: restored,
+        past: past.slice(0, -1),
+        future: [project, ...future].slice(0, HISTORY_LIMIT),
+        aspect: aspectOf(restored.settings),
+        dirty: true
+      })
+      redrawRestoredCards(project, restored)
+    }
+    if (held) reopenGroup(held)
   },
 
   redo: () => {
+    const held = closeGroup()
     const { future, project, past } = get()
-    if (future.length === 0) return
-    const restored = future[0]
-    set({
-      project: restored,
-      future: future.slice(1),
-      past: [...past, project].slice(-HISTORY_LIMIT),
-      aspect: aspectOf(restored.settings),
-      dirty: true
-    })
+    if (future.length > 0) {
+      const restored = future[0]
+      historyEpoch++
+      set({
+        project: restored,
+        future: future.slice(1),
+        past: [...past, project].slice(-HISTORY_LIMIT),
+        aspect: aspectOf(restored.settings),
+        dirty: true
+      })
+      redrawRestoredCards(project, restored)
+    }
+    if (held) reopenGroup(held)
   },
 
   importAssets: async (paths) => {
@@ -3807,12 +4040,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     const whole = clipSourceWindow({ start: 0, inPoint: 0, duration: asset.durationFrames }, get().project.settings.fps)
     if (outsideWindow(whole, startMs, endMs)) return null
     // The asset, the clip and the cut: one action, one undo — as Clip it's collect is (`trimToRequestedRange` beside it).
-    get().begin()
+    // Inside a group already open (a caller's own), it joins that one and leaves the closing to its opener.
+    const opened = get().begin()
     const before = new Set(get().project.clips.map((c) => c.id))
     get().addAssetToTimeline(assetId)
     const placed = get().project.clips.find((c) => !before.has(c.id)) ?? null
     if (placed) get().update((p) => clipToRange(p, placed.id, startMs, endMs).project)
-    get().commit()
+    if (opened) get().commit()
     return placed?.id ?? null
   },
 
@@ -4137,34 +4371,22 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { width, height, fps } = project.settings
     const targets = project.clips.filter(drawsItself)
     if (targets.length === 0) return
+    // Every landing below is history-less and only if it still applies (`landDrawing`): this project, this canvas.
+    const generation = get().projectGeneration
+    const at = (assetId: string, spec?: DrawnFor['spec']): DrawnFor => ({ generation, canvas: { width, height, fps }, assetId, spec })
 
-    for (const clip of targets) {
+    for (const target of targets) {
+      // As it is now: an earlier card's wait may have seen it edited, and its spec is what is drawn (and must still be there to land).
+      const clip = get().project.clips.find((c) => c.id === target.id)
+      if (!clip) continue
       try {
-        /*
-         * The new path AND the new size.
-         *
-         * A generated card is redrawn at the current canvas size, but the asset
-         * kept whatever dimensions it was probed with when it was created. So
-         * after an aspect change the file was 1080x1920 and the project still
-         * believed 1920x1080 — and everything measured against an asset's size
-         * (the crop solver, the camera move's pre-scale) worked from the wrong
-         * number for the rest of the session.
-         */
-        const repoint = (path: string) => (p: Project): Project => ({
-          ...p,
-          assets: p.assets.map((a) =>
-            a.id === clip.assetId ? { ...a, path, width, height } : a
-          ),
-          clips: p.clips
-        })
-
         if (clip.moment) {
           // From the shots as they are NOW — their crops were just re-solved for the new shape.
           const textures = momentTextures(get().project, clip.moment, clip.start)
           const sequence = textures
             ? await bakeMomentSequence(clip.moment, clip.id, textures, width, height, clip.duration, fps)
             : null
-          if (sequence) get().update((p) => withMomentFrames(p, clip.assetId, sequence, width, height))
+          if (sequence) landDrawing(at(clip.assetId), (p) => withMomentFrames(p, clip.assetId, sequence, width, height))
           continue
         }
 
@@ -4174,7 +4396,7 @@ export const useEditor = create<EditorState>((set, get) => ({
             width, height, clip.duration, fps
           )
           if (sequence) {
-            get().update((p) => ({
+            landDrawing(at(clip.assetId), (p) => ({
               ...p,
               assets: p.assets.map((a) =>
                 a.id === clip.assetId
@@ -4209,7 +4431,7 @@ export const useEditor = create<EditorState>((set, get) => ({
             clip.duration
           )
           if (sequence) {
-            get().update((p) => ({
+            landDrawing(at(clip.assetId), (p) => ({
               ...p,
               assets: p.assets.map((a) =>
                 a.id === clip.assetId
@@ -4271,7 +4493,8 @@ export const useEditor = create<EditorState>((set, get) => ({
             await window.forge.clearTitleFrames(clip.id).catch(() => undefined)
           }
 
-          get().update((p) => ({
+          // Only over the words that were drawn: typed meanwhile, the newer words stay (and the export draws them).
+          landDrawing(at(clip.assetId, { clipId: clip.id, field: 'text', drawn: clip.text }), (p) => ({
             ...p,
             assets: p.assets.map((a) =>
               a.id === clip.assetId
@@ -4279,7 +4502,7 @@ export const useEditor = create<EditorState>((set, get) => ({
                     ...a,
                     path,
                     // Redrawn at the current canvas, so the recorded size has to
-                    // move with it — see the note on `repoint` above.
+                    // move with it — see the note on `repoint` in drawCardNow.
                     width,
                     height,
                     frames: sequence
@@ -4291,25 +4514,10 @@ export const useEditor = create<EditorState>((set, get) => ({
             clips: p.clips.map((c) => (c.id === clip.id ? { ...c, text: drawn } : c))
           }))
         } else if (clip.solid) {
-          const drawn = { ...clip.solid, version: clip.solid.version + 1 }
-          const path = await window.forge.renderSolid({ ...drawn, clipId: clip.id, width, height })
-          get().update((p) => ({
-            ...repoint(path)(p),
-            clips: p.clips.map((c) => (c.id === clip.id ? { ...c, solid: drawn } : c))
-          }))
+          // Through the card's own queue (`drawCard`): one draw at a time per clip, from its spec and canvas as they are then.
+          await drawCard(clip.id, generation)
         } else if (clip.title) {
-          const drawn = { ...clip.title, version: clip.title.version + 1 }
-          const path = await window.forge.renderTitle({
-            template: drawn.template,
-            texts: drawn.texts,
-            clipId: clip.id,
-            width,
-            height
-          })
-          get().update((p) => ({
-            ...repoint(path)(p),
-            clips: p.clips.map((c) => (c.id === clip.id ? { ...c, title: drawn } : c))
-          }))
+          await drawCard(clip.id, generation)
         }
       } catch {
         // One card that will not redraw must not stop the rest of them.
@@ -4514,17 +4722,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  fillAssetPath: (assetId, patch) =>
-    set((s) => {
-      if (!s.project.assets.some((a) => a.id === assetId)) return s
-      return {
-        project: {
-          ...s.project,
-          assets: s.project.assets.map((a) => (a.id === assetId ? { ...a, ...patch } : a))
-        },
-        dirty: true
-      }
-    }),
+  fillAssetPath: (assetId, patch) => {
+    const has = (p: Project): boolean => p.assets.some((a) => a.id === assetId)
+    const fill = (p: Project): Project => ({ ...p, assets: p.assets.map((a) => (a.id === assetId ? { ...a, ...patch } : a)) })
+    if (!has(get().project)) return
+    set((s) => ({ project: fill(s.project), dirty: true }))
+    // Written into a live run's step too, as `landDrawing` writes (an undo of the run keeps it).
+    landInRunStep(has, fill)
+  },
 
   clearDirectorOutput: () => {
     const { catalog, root } = useCatalog.getState()
@@ -5135,12 +5340,16 @@ export const useEditor = create<EditorState>((set, get) => ({
     const generation = get().projectGeneration
     const left = (): boolean => get().projectGeneration !== generation
     set({ reelBuilding: true, reelCancelled: false, reelStage: null })
+    // The build's own undo group, and whether it finished: committed then, rolled back otherwise (in `finally`).
+    let group: { dirty: boolean } | null = null
+    let built = false
     try {
       const fps = project.settings.fps
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
       const analysis = await readBeats(musicAsset.path, { startMs, endMs })
-      if (left()) return
+      // Stop is read here, not only after the subject is found: no depth bake starts after a Stop.
+      if (get().reelCancelled || left()) return
       if (!analysis) {
         notify(reelBeatsLine(get().helperStatus), 'info')
         return
@@ -5157,6 +5366,24 @@ export const useEditor = create<EditorState>((set, get) => ({
       const bake = get().project.parallax?.[photo.id] ?? (await get().bakeParallax(photo.id))
       set({ reelStage: null })
       if (get().reelCancelled || left()) return
+
+      /*
+       * Everything the build writes from here is ONE undo step: the shots,
+       * the transitions and every caption card with its words. Written as it
+       * was, it took about ten presses of Undo through half-made states. A
+       * group of its own, opened when the waits are over — or, if the person
+       * is holding a drag at that moment, after its release (the drag keeps
+       * its own step), and only if the project is still this one and Stop was
+       * not pressed meanwhile. A stopped or failed build is rolled back.
+       *
+       * Nothing else writes while it is open: every wait after this point
+       * (addTextClip, setText) settles in the same task, so no click or key
+       * runs in between. A wait that gave the page a turn here would let the
+       * person's own edits into the group, and a rollback would take them too.
+       */
+      const still = (): boolean => !get().reelCancelled && !left()
+      group = openGroup() ?? (await groupWhenFree(still))
+      if (!group) return
 
       const box = bake?.subjectBox
       const subject = box
@@ -5186,6 +5413,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       if (shots.length === 0) {
         get().update(() => cleared)
+        built = true
         notify('No beats found in that track', 'info')
         return
       }
@@ -5223,7 +5451,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (cards.length > 0) {
         const overlay = overlayTrackFor(get().project) ?? videoTrack
         for (const card of cards) {
-          if (get().reelCancelled) break
+          // Stopped while the cards are made: rolled back with the rest (`finally`).
+          if (get().reelCancelled) return
           const made = await get().addTextClip(overlay.id, card.startFrame + offset)
           if (left()) return
           if (!made) continue
@@ -5245,6 +5474,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
       }
 
+      built = true
       const shotWord = `${clips.length} shots from one photo`
       const framings = new Set(placed.map((s) => s.framing)).size
       const depthNote = placed.some((s) => s.motion?.kind === 'parallax') ? ', depth on the wides' : ''
@@ -5262,6 +5492,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     } catch (err) {
       notify(caughtError(err))
     } finally {
+      // Its own group only: a project swap ended it already, and then neither touches the project now open.
+      if (group) {
+        if (built) commitGroup(group)
+        else rollBackGroup(group)
+      }
       set({ reelBuilding: false, reelStage: null, reelCancelled: false })
     }
   },
@@ -5525,18 +5760,32 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   setPaper: (clipId, patch) => {
-    get().update((p) => ({
-      ...p,
-      clips: p.clips.map((c) =>
-        c.id === clipId && c.paper ? { ...c, paper: { ...c.paper, ...patch } } : c
-      )
-    }))
+    get().update((p) => {
+      const paged: Project = {
+        ...p,
+        clips: p.clips.map((c) =>
+          c.id === clipId && c.paper ? { ...c, paper: { ...c.paper, ...patch } } : c
+        )
+      }
+      /*
+       * Pages and Each page change how long the run lasts, so the clip's
+       * length follows IN THE SAME STEP: written as two, one Undo put the old
+       * length back with the new page count and the run stopped partway.
+       * From the clip as it is here, through `paperDuration` and
+       * setClipDuration's own clamp. No other field retimes: a style change
+       * must not undo a hand-trimmed length.
+       */
+      if (patch.clippings === undefined && patch.holdFrames === undefined) return paged
+      const paper = paged.clips.find((c) => c.id === clipId)?.paper
+      return paper ? withClipDuration(paged, clipId, paperDuration(paper, p.settings.fps)) : paged
+    })
     /*
      * The preview is live, so nothing waits on this. It exists so the file on
      * disk is warm before an export asks — and the export rebakes every
      * generated clip anyway, so a missed write cannot produce a wrong frame.
+     * Once the control rests (a slider drag is many writes), from the latest spec.
      */
-    void get().rebakePaper(clipId)
+    rebakeWhenTrimRests(clipId, () => get().rebakePaper(clipId))
   },
 
   rebakePaper: async (clipId) => {
@@ -5822,7 +6071,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         c.id === clipId && c.carousel ? { ...c, carousel: { ...c.carousel, ...patch } } : c
       )
     }))
-    void get().rebakeCarousel(clipId)
+    // Once the control rests (a slider drag is many writes), from the latest spec: one bake, not one per move.
+    rebakeWhenTrimRests(clipId, () => get().rebakeCarousel(clipId))
   },
 
   rebakeCarousel: async (clipId) => {
@@ -5830,13 +6080,15 @@ export const useEditor = create<EditorState>((set, get) => ({
     const clip = project.clips.find((c) => c.id === clipId)
     if (!clip?.carousel) return
     const { width, height, fps } = project.settings
+    const drawn: DrawnFor = { generation: get().projectGeneration, canvas: { width, height, fps }, assetId: clip.assetId }
     try {
       const baked = await bakeCarouselSequence(
         clip.carousel, clipId, assetPathsFor(project, clip.carousel.assetIds),
         width, height, clip.duration, fps
       )
       if (!baked) return
-      get().update((p) => ({
+      // History-less (`landDrawing`): the frames landing is not an edit, so adding a Card ring is one undo step, not two.
+      landDrawing(drawn, (p) => ({
         ...p,
         assets: p.assets.map((a) =>
           a.id === clip.assetId
@@ -5872,7 +6124,7 @@ export const useEditor = create<EditorState>((set, get) => ({
      * keystroke and closes when the typing stops.
      */
     /*
-     * Coalesced by COLLAPSING entries, not by holding a transaction open.
+     * Coalesced as a RUN (`inOneStep`), not by holding a transaction open.
      *
      * It used to call `begin()` on the first keystroke and `commit()` from a
      * timer — and `pendingSnapshot` is one module-level variable, so for those
@@ -5883,46 +6135,21 @@ export const useEditor = create<EditorState>((set, get) => ({
      * jumped back past work it had no business touching. Found by nudging a
      * selection right after setting some text and watching a clip disappear.
      *
-     * So: every keystroke is an ordinary update that pushes its own entry, and
-     * a continuing burst removes the entry IT just pushed. The burst still
-     * collapses to one undo step, and nothing else in the app can be caught in
-     * it — an unrelated edit landing mid-burst keeps its own entry and ENDS the
-     * run, because the history is no longer the depth this burst left it at.
+     * Then every keystroke pushed its own entry and a continuing burst popped
+     * it again (shared/edit/coalesce.ts) — but at a full history the push had
+     * already evicted the oldest step before the pop, so each keystroke still
+     * cost one. Now the decision is made BEFORE pushing: the burst is one key
+     * per clip, alive TEXT_COALESCE_MS after the last keystroke, and an
+     * unrelated edit landing mid-burst keeps its own entry and ENDS the run.
      */
-    const pending = pendingText.get(clipId)
-    if (pending) clearTimeout(pending.timer)
-
-    const priorProject = get().project
-    const priorDepth = get().past.length
-
+    const key = burstKey(clipId)
     const spec: TextSpec = { ...clip.text, ...patch }
-    get().update((p) => ({
-      ...p,
-      clips: p.clips.map((c) => (c.id === clipId ? { ...c, text: spec } : c))
-    }))
-
-    /*
-     * Only ever pops the entry this call created.
-     *
-     * Checked by identity rather than by depth alone: if anything else pushed
-     * in between, the top of the stack is not ours and removing it would
-     * silently drop somebody else's undo step.
-     */
-    const past = get().past
-    if (
-      collapsesIntoBurst({
-        burstDepth: pending?.depth,
-        depthBefore: priorDepth,
-        depthAfter: past.length,
-        topEntry: past[past.length - 1],
-        stateBefore: priorProject
-      })
-    ) {
-      set((s) => ({ past: s.past.slice(0, -1) }))
-    }
-
-    const timer = setTimeout(() => pendingText.delete(clipId), TEXT_COALESCE_MS)
-    pendingText.set(clipId, { spec, timer, depth: get().past.length })
+    inOneStep(key, () =>
+      get().update((p) => ({
+        ...p,
+        clips: p.clips.map((c) => (c.id === clipId ? { ...c, text: spec } : c))
+      }))
+    )
   },
 
   /**
@@ -6034,26 +6261,28 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  setSolid: async (clipId, patch) => {
-    const { project, notify } = get()
-    const clip = project.clips.find((c) => c.id === clipId)
+  /*
+   * A store write first, the picture after (docs/POLISH.md Round 3, item 11).
+   *
+   * It used to render the picture and only THEN write the spec: until the
+   * render came back the store held the old colour, so the well and the
+   * slider snapped back under the pointer; every step was an undo step of its
+   * own; and renders finishing out of order left an older colour on screen.
+   * Now the value is in the store at once (joining the control's run,
+   * `inOneStep`), the version is left alone (it names the bytes on disk), and
+   * the picture is drawn once the control rests, from the latest spec
+   * (`drawCardWhenRests`). A patch that changes nothing writes nothing.
+   */
+  setSolid: (clipId, patch) => {
+    const clip = get().project.clips.find((c) => c.id === clipId)
     if (!clip?.solid) return
-
-    const spec: SolidSpec = { ...clip.solid, ...patch, version: clip.solid.version + 1 }
-    try {
-      await window.forge.renderSolid({
-        ...spec,
-        clipId,
-        width: project.settings.width,
-        height: project.settings.height
-      })
-      get().update((p) => ({
-        ...p,
-        clips: p.clips.map((c) => (c.id === clipId ? { ...c, solid: spec } : c))
-      }))
-    } catch (err) {
-      notify(caughtError(err))
-    }
+    const was = clip.solid
+    if ((Object.keys(patch) as (keyof typeof patch)[]).every((k) => Object.is(was[k], patch[k]))) return
+    get().update((p) => ({
+      ...p,
+      clips: p.clips.map((c) => (c.id === clipId && c.solid ? { ...c, solid: { ...c.solid, ...patch } } : c))
+    }))
+    drawCardWhenRests(clipId)
   },
 
   placeTitle: async (template, name, trackId, startFrame) => {
@@ -6106,35 +6335,34 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  setTitleText: async (clipId, index, text) => {
-    const { project, notify } = get()
-    const clip = project.clips.find((c) => c.id === clipId)
-    if (!clip?.title) return
-
-    const texts = [...clip.title.texts]
-    texts[index] = text
-
-    try {
-      await window.forge.renderTitle({
-        template: clip.title.template,
-        texts,
-        clipId,
-        width: project.settings.width,
-        height: project.settings.height
-      })
-      // The file is overwritten in place, so the path is unchanged — the version
-      // is what tells the preview to reload it.
+  /*
+   * A store write first, the picture after (docs/POLISH.md Round 3, item 12),
+   * as setSolid. It used to render with the words copied from the clip at the
+   * call and write them only when the render came back: the box was put back
+   * to the old words after every key (a letter lost, the caret at the end),
+   * every key was an undo step, and a key in one line could write another
+   * line's old words back. Now the line is written at once, from the clip as
+   * it is in the recipe, and a run of typing in ONE line is one undo step (a
+   * key per clip and line, alive TEXT_COALESCE_MS after the last key, as
+   * setText's); the picture is drawn once the typing rests, from the latest
+   * words.
+   */
+  setTitleText: (clipId, index, text) => {
+    const clip = get().project.clips.find((c) => c.id === clipId)
+    if (!clip?.title || clip.title.texts[index] === text) return
+    const key = burstKey(`${clipId}:${index}`)
+    inOneStep(key, () =>
       get().update((p) => ({
         ...p,
-        clips: p.clips.map((c) =>
-          c.id === clipId && c.title
-            ? { ...c, title: { ...c.title, texts, version: c.title.version + 1 } }
-            : c
-        )
+        clips: p.clips.map((c) => {
+          if (c.id !== clipId || !c.title) return c
+          const texts = [...c.title.texts]
+          texts[index] = text
+          return { ...c, title: { ...c.title, texts } }
+        })
       }))
-    } catch (err) {
-      notify(caughtError(err))
-    }
+    )
+    drawCardWhenRests(clipId)
   },
 
   placeLibraryAsset: async (file, name, trackId, startFrame) => {
@@ -7092,19 +7320,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   setClipDuration: (clipId, frames) => {
-    get().update((p) => ({
-      ...p,
-      clips: p.clips.map((c) => {
-        if (c.id !== clipId) return c
-        const asset = p.assets.find((a) => a.id === c.assetId)
-        // A still can be held as long as you like; a video or a sound cannot be
-        // stretched past what is left of it after its in-point.
-        // Divided by speed: at half speed a second of footage covers two
-        // seconds of timeline, so the ceiling is twice as far away.
-        const ceiling = maxDurationAtSpeed(c, asset, clipSpeed(c))
-        return { ...c, duration: Math.max(1, Math.min(ceiling, Math.round(frames))) }
-      })
-    }))
+    get().update((p) => withClipDuration(p, clipId, frames))
   },
 
   setClipVolume: (clipId, volume) => {
@@ -7441,7 +7657,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         graphics: { styleId: CLEAN_GRAPHIC_STYLE.id, sound: true, ...p.graphics, overrides: next }
       }
     })
-    if (get().project !== before) rebakeGraphicClips(get)
+    // After the control rests: the accent colour's well writes on every move of the picker.
+    if (get().project !== before) rebakeGraphicClipsWhenRest(get)
   },
 
   setGraphicSounds: (on) => {
@@ -8077,8 +8294,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().selectMany(ids)
 
     for (const { clipId, from } of toBake) {
-      if (from.text) await get().setText(clipId, {})
-      else if (from.solid) await get().setSolid(clipId, {})
+      // A caption is drawn from its spec (the preview, the export): nothing to draw, and no second undo step.
+      if (from.text) continue
+      // The copy's own picture, under the copy's id, landed history-less: a paste is one undo step.
+      else if (from.solid) await drawCardSaying(clipId, get().projectGeneration)
       else if (from.paper) await get().rebakePaper(clipId)
       else if (from.carousel) await get().rebakeCarousel(clipId)
       else if (from.graphic) await get().rebakeGraphic(clipId)
@@ -8212,6 +8431,14 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
 
       /*
+       * A drag holding a group when the download lands: it waits for the
+       * release and lands after it, as its own undo step, rather than
+       * riding in the drag's (or, before, overwriting the drag's snapshot).
+       * Looped: a group opened again before this resumed is waited out too.
+       */
+      while (pendingSnapshot !== null) await new Promise<void>((resolve) => whenNoGroup(() => resolve()))
+
+      /*
        * Refuse to land it in the wrong project.
        *
        * A 4K download is minutes; opening another project meanwhile used to
@@ -8236,7 +8463,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // Clip it — the words and the credit. Without this the first three were
       // three, so a single Cmd+Z left the untrimmed padded clip behind — which
       // reads as the trim having failed rather than undo working.
-      get().begin()
+      const opened = get().begin()
 
       // The same guard `importAssets` uses, for the same reason: a second
       // download of one video must not add the asset twice.
@@ -8287,7 +8514,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         const words = shiftTranscript(picked, from.range, from.headOffsetMs, asset.id, runIn(picked, from) ?? undefined)
         get().update((p) => ({ ...p, transcripts: { ...p.transcripts, [asset.id]: words } }))
       }
-      get().commit()
+      if (opened) get().commit()
       if (wordsLost !== null) notify(`That clip landed without its words: ${wordsLost}`, 'info')
       settleCardDownload(jobId, placedId !== null ? { kind: 'landed', clipId: placedId } : { kind: 'failed' })
 
@@ -8342,11 +8569,17 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (get().baking[assetId]) return null
 
     set((s) => ({ baking: { ...s.baking, [assetId]: { progress: null } } }))
+    const drawn: DrawnFor = { generation: get().projectGeneration, canvas: null, assetId }
     try {
       const bake = await window.forge.bakeParallax({ assetId, path: asset.path })
       // Removed from the project while it baked: no record for a file that is not there.
       if (!get().project.assets.some((a) => a.id === assetId)) return null
-      get().update((p) => ({
+      /*
+       * History-less (`landDrawing`): a depth bake is a cache of the photo, not
+       * an edit. Through update() it was an invisible undo step (one per photo
+       * of a Beat sync build) and, landing after an undo, it wiped Redo.
+       */
+      landDrawing(drawn, (p) => ({
         ...p,
         parallax: { ...(p.parallax ?? {}), [assetId]: bake }
       }))
@@ -8467,7 +8700,7 @@ export const useEditor = create<EditorState>((set, get) => ({
      */
     const project = choice ? projectFromChoice(choice) : emptyProject()
     // A drag begun in the project being closed must not push it onto the new one's history.
-    pendingSnapshot = null
+    historyReplaced()
     set((s) => ({
       project,
       projectPath: null,
@@ -8499,10 +8732,11 @@ export const useEditor = create<EditorState>((set, get) => ({
       past: [],
       future: []
     }))
+    runLeftLandings()
   },
 
   loadProject: (project, path, decisions, opts) => {
-    pendingSnapshot = null
+    historyReplaced()
     set((s) => ({
       project,
       projectPath: path,
@@ -8545,6 +8779,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       past: [],
       future: []
     }))
+    runLeftLandings()
   },
 
   markSaved: (path) => set({ projectPath: path, dirty: false })
@@ -8598,12 +8833,176 @@ function withMomentFrames(
 /** Snapshot held between begin() and commit(); null when no transaction is open. */
 let pendingSnapshot: Project | null = null
 /**
+ * Who opened the group that is open, so only its opener closes or rolls it
+ * back: a build whose group a project swap ended must not close a group a
+ * later drag opened in the project now open.
+ */
+let groupOwner: { dirty: boolean } | null = null
+/**
  * Edits that arrived while a transaction was open and must not join it, run
  * by commit() once the gesture's own entry is on the history. update() writes
  * without history inside a transaction, so an analysis landing mid-drag would
- * otherwise ride in the drag's entry, and one Cmd+Z took back both.
+ * otherwise ride in the drag's entry, and one Cmd+Z took back both. Each one
+ * re-checks that its project is still open: newProject and loadProject run
+ * them at once, in the project that replaced theirs (`whenNoGroup`).
  */
 const afterCommit: (() => void)[] = []
+
+/**
+ * Bumped by every write to the history (`past`/`future`): an update's push,
+ * a commit's, undo, redo, newProject, loadProject. Never by a landing that
+ * writes no history (fillAssetPath, `landDrawing`, the vision cache): those
+ * must not end a run.
+ */
+let historyEpoch = 0
+/** The run in progress (`inOneStep`): its key, and the history as its step left it. */
+let lastRun: { key: object; epoch: number; past: Project[] } | null = null
+/** The key `inOneStep` is running a write under (the outermost run's), or null. */
+let activeRunKey: object | null = null
+
+/**
+ * Runs `write` (synchronously) as part of the run named by `key`: its
+ * update()s push one undo step for the whole run, however many writes it
+ * takes, as long as nothing else wrote to the history since the run's step
+ * (another key, an unrelated edit, an undo or redo, a commit, a project
+ * swap). Nothing is ever held open — the decision is made before each push —
+ * so a lost pointerup, an unmount or a window blur loses nothing, an
+ * unrelated edit is never swallowed (the lesson in shared/edit/coalesce.ts),
+ * and at a full history a run evicts no more than its one step. An open
+ * begin()/commit() group still wins: inside one, nothing is pushed at all.
+ */
+export function inOneStep(key: object, write: () => void): void {
+  /*
+   * Inside a run already writing, the OUTER run owns the step: a control's
+   * drag over a caption's size or colour calls setText, whose own burst key
+   * would otherwise split the drag at every pause of 160ms.
+   */
+  if (activeRunKey !== null) {
+    write()
+    return
+  }
+  activeRunKey = key
+  try {
+    write()
+  } finally {
+    activeRunKey = null
+  }
+}
+
+/** True when this update belongs to the run whose step is already on the history. */
+function joinsRun(past: Project[]): boolean {
+  return (
+    activeRunKey !== null &&
+    lastRun !== null &&
+    lastRun.key === activeRunKey &&
+    lastRun.epoch === historyEpoch &&
+    lastRun.past === past
+  )
+}
+
+/** An update just pushed a step: the history moved, and a run (if one is writing) now owns that step. */
+function startedStep(past: Project[]): void {
+  historyEpoch++
+  lastRun = activeRunKey === null ? null : { key: activeRunKey, epoch: historyEpoch, past }
+}
+
+/** Opens a group if none is open: its owner, or null (and nothing changed) when one already is. */
+function openGroup(): { dirty: boolean } | null {
+  if (pendingSnapshot !== null) return null
+  const s = useEditor.getState()
+  pendingSnapshot = s.project
+  groupOwner = { dirty: s.dirty }
+  return groupOwner
+}
+
+/**
+ * Closes the open group, pushing its snapshot when the project changed;
+ * afterCommit is NOT run here (commit() runs it). Returns the owner of the
+ * group it closed, or null when none was open.
+ */
+function closeGroup(): { dirty: boolean } | null {
+  const snapshot = pendingSnapshot
+  const owner = groupOwner
+  pendingSnapshot = null
+  groupOwner = null
+  if (snapshot && snapshot !== useEditor.getState().project) {
+    historyEpoch++
+    useEditor.setState((s) => ({
+      past: [...s.past, snapshot].slice(-HISTORY_LIMIT),
+      future: [],
+      dirty: true
+    }))
+  }
+  return snapshot ? owner : null
+}
+
+/** Opens the group again for the same owner, from the project as it is now (undo/redo mid-drag). */
+function reopenGroup(owner: { dirty: boolean }): void {
+  pendingSnapshot = useEditor.getState().project
+  groupOwner = owner
+}
+
+/** The opener's commit: closes its group (and runs what waited on it) only if that group is still the one open. */
+function commitGroup(owner: { dirty: boolean }): void {
+  if (groupOwner !== owner) return
+  useEditor.getState().commit()
+}
+
+/**
+ * The opener's way back: the project as it was when its group opened, with
+ * no step and Redo untouched. Nothing if its group is no longer the one open
+ * (a project swap ended it).
+ */
+function rollBackGroup(owner: { dirty: boolean }): void {
+  if (groupOwner !== owner || pendingSnapshot === null) return
+  const snapshot = pendingSnapshot
+  pendingSnapshot = null
+  groupOwner = null
+  useEditor.setState({ project: snapshot, dirty: owner.dirty })
+  for (const run of afterCommit.splice(0)) run()
+}
+
+/**
+ * Runs `land` now when no group is open, or after the open one's commit
+ * (its own undo step, after the gesture's). `left` is true when the project
+ * it was for has been replaced meanwhile.
+ */
+function whenNoGroup(land: (left: boolean) => void): void {
+  if (pendingSnapshot === null) {
+    land(false)
+    return
+  }
+  const generation = useEditor.getState().projectGeneration
+  afterCommit.push(() => {
+    const left = useEditor.getState().projectGeneration !== generation
+    // Another group opened in the same commit's queue (a build's): wait for that one too.
+    if (!left && pendingSnapshot !== null) whenNoGroup(land)
+    else land(left)
+  })
+}
+
+/**
+ * A group of its own for a build whose waits are over, opened after the open
+ * one's commit (a drag held when the waits ended keeps its own step), if
+ * `still()` says the build should go on; null otherwise or if the project was
+ * replaced meanwhile.
+ */
+function groupWhenFree(still: () => boolean): Promise<{ dirty: boolean } | null> {
+  return new Promise((resolve) => whenNoGroup((left) => resolve(left || !still() ? null : openGroup())))
+}
+
+/** A project swap: the group, the run and what waited on the group end with the project they were in. */
+function historyReplaced(): void {
+  pendingSnapshot = null
+  groupOwner = null
+  historyEpoch++
+  lastRun = null
+}
+
+/** After the swap's set(): each waiting landing is told its project was replaced. */
+function runLeftLandings(): void {
+  for (const run of afterCommit.splice(0)) run()
+}
 
 /**
  * Keyframes the store may write: a clip's own and its mask's. Never a
@@ -8811,7 +9210,10 @@ function takeAssetOut(assetId: string): void {
 function landTrack(assetId: string, track: SubjectTrack, clipIds: readonly string[]): void {
   // A gesture is open (a drag's begin() without its commit()): land after it, as an undo step of its own.
   if (pendingSnapshot !== null) {
-    afterCommit.push(() => landTrack(assetId, track, clipIds))
+    // Not into a project opened meanwhile, even one with an asset of the same id (the same file reopened).
+    whenNoGroup((left) => {
+      if (!left) landTrack(assetId, track, clipIds)
+    })
     return
   }
   const state = editor()

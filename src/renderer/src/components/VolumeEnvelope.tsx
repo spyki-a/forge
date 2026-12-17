@@ -2,7 +2,8 @@ import { faderPosition, gainAtPosition } from '@shared/render/audibility'
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Clip } from '@shared/timeline'
 import { normaliseKeys, valueAt, type Keyframe } from '@shared/render/keyframes'
-import { useEditor } from '../store'
+import { inOneStep, useEditor } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 
 /**
  * The volume line, drawn on the clip itself.
@@ -77,9 +78,12 @@ export function VolumeEnvelope({
     // the whole clip down the timeline instead.
     event.stopPropagation()
     event.preventDefault()
+    releaseFocusedField()
     dragging.current = index
     const target = event.currentTarget as HTMLElement
     target.setPointerCapture(event.pointerId)
+    // The whole drag is one undo step (the store's run): its own key, made at the press.
+    const drag = {}
 
     const move = (ev: PointerEvent): void => {
       const point = at(ev)
@@ -87,15 +91,18 @@ export function VolumeEnvelope({
       const next = keys.map((k, i) =>
         i === dragging.current ? { ...k, frame: point.frame, value: point.value } : k
       )
-      commit(next)
+      inOneStep(drag, () => commit(next))
     }
     const up = (): void => {
       dragging.current = null
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    // A drag the system takes away (a gesture, the window losing the pointer) ends here too.
+    window.addEventListener('pointercancel', up)
   }
 
   /**
@@ -126,6 +133,7 @@ export function VolumeEnvelope({
   const removePoint = (index: number) => (event: { stopPropagation: () => void; preventDefault: () => void }): void => {
     event.stopPropagation()
     event.preventDefault()
+    releaseFocusedField()
     commit(keys.filter((_, i) => i !== index))
   }
 

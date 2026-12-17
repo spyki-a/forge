@@ -368,6 +368,20 @@ describe('a track landing during a gesture', () => {
     expect(clipNow().follow).toBeDefined()
     expect(state().past).toHaveLength(1)
   })
+  it('waiting on a gesture when the same file is reopened: nothing lands in the project opened (its asset ids match)', async () => {
+    const collect = vi.spyOn(bridge, 'collectSubjects')
+    state().begin()
+    await state().reframeClip('c')
+    await until('the collect', () => collect.mock.calls.length === 1)
+    await collect.mock.results[0].value
+    await new Promise((r) => setTimeout(r, 5))
+    expect(clipNow().follow).toBeUndefined()
+    state().loadProject(structuredClone(state().project), PROJECT_PATH, [])
+    const opened = state().project
+    await new Promise((r) => setTimeout(r, 5))
+    expect(state().project, 'the reopened project is untouched').toBe(opened)
+    expect(state().project.subjects?.v).toBeUndefined()
+  })
 })
 
 describe('the harness stub, after Clear', () => {

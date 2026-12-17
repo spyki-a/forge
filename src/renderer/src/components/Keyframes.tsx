@@ -12,6 +12,7 @@ import {
   type Ease
 } from '@shared/render/keyframes'
 import { useEditor } from '../store'
+import { stepStarts, writeInStep } from '../oneStep'
 
 /** The Inspector's level slider's resolution — `faderPosition` × 1000. */
 const FADER_STEPS = 1000
@@ -104,13 +105,17 @@ export function Keyframes({ clip }: { clip: Clip }): ReactNode {
                  * value. Once a property is animated there is no such thing as
                  * "the value" — only the value here.
                  */
+                {...stepStarts}
                 onChange={(e) => {
                   const slid = Number(e.target.value)
-                  setKeyframe(
-                    clip.id,
-                    property,
-                    into,
-                    onFader ? valueAtAxis(property, slid / FADER_STEPS) : slid
+                  // One drag, one undo step (../oneStep.ts).
+                  writeInStep(e, () =>
+                    setKeyframe(
+                      clip.id,
+                      property,
+                      into,
+                      onFader ? valueAtAxis(property, slid / FADER_STEPS) : slid
+                    )
                   )
                 }}
                 className="min-w-0 flex-1 disabled:opacity-30"

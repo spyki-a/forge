@@ -108,8 +108,16 @@ export function readMenuState(next: unknown): MenuState {
  * for Cmd+A (it selected every clip while a link was half typed) and for the
  * forward Delete key (it deleted the selected clips from inside a text box).
  *
- * Undo and Redo stay the project's in both cases: a number box in the Trimmer
- * keeps the keyboard after a drag, and Cmd+Z there has to undo the edit.
+ * Undo and Redo too (Round 3, item 7): in a text box they are the text's, by
+ * role, so Cmd+Z takes back the typing and leaves the timeline alone. They
+ * used to stay the project's, for a number box in the Trimmer that kept the
+ * keyboard after a drag; no number box is dragged any more, and the
+ * timeline's own presses give a text box's focus up (shortcutKeys.ts
+ * releaseFieldFocus), so after a clip drag Cmd+Z is the project's again.
+ * Redo's role names CmdOrCtrl+Shift+Z itself: its own on Windows is Ctrl+Y.
+ *
+ * Duplicate keeps its click and loses its key in a text box (item 8's fault:
+ * Cmd+D while typing duplicated the selected clips).
  *
  * Pure (no `Menu`), so a test can read it.
  */
@@ -119,18 +127,22 @@ export function editSubmenu(
 ): MenuItemConstructorOptions[] {
   const text = state.textFocus
   return [
-    {
-      label: 'Undo',
-      accelerator: 'CmdOrCtrl+Z',
-      enabled: state.canUndo,
-      click: send('undo')
-    },
-    {
-      label: 'Redo',
-      accelerator: 'CmdOrCtrl+Shift+Z',
-      enabled: state.canRedo,
-      click: send('redo')
-    },
+    text
+      ? { role: 'undo' }
+      : {
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          enabled: state.canUndo,
+          click: send('undo')
+        },
+    text
+      ? { role: 'redo', accelerator: 'CmdOrCtrl+Shift+Z' }
+      : {
+          label: 'Redo',
+          accelerator: 'CmdOrCtrl+Shift+Z',
+          enabled: state.canRedo,
+          click: send('redo')
+        },
     { type: 'separator' },
     text
       ? { role: 'cut' }
@@ -149,12 +161,14 @@ export function editSubmenu(
           click: send('copy')
         },
     text ? { role: 'paste' } : { label: 'Paste', accelerator: 'CmdOrCtrl+V', click: send('paste') },
-    {
-      label: 'Duplicate',
-      accelerator: 'CmdOrCtrl+D',
-      enabled: state.hasSelection,
-      click: send('duplicate')
-    },
+    text
+      ? { label: 'Duplicate', enabled: state.hasSelection, click: send('duplicate') }
+      : {
+          label: 'Duplicate',
+          accelerator: 'CmdOrCtrl+D',
+          enabled: state.hasSelection,
+          click: send('duplicate')
+        },
     // No accelerator on the text's: the key itself already deletes in a text box.
     text
       ? { role: 'delete' }
@@ -166,6 +180,33 @@ export function editSubmenu(
         },
     { type: 'separator' },
     text ? { role: 'selectAll' } : { label: 'Select All', accelerator: 'CmdOrCtrl+A', click: send('selectAll') }
+  ]
+}
+
+/**
+ * The View menu's items.
+ *
+ * Zoom to Fit's key is a bare Shift+Z, a capital Z. In a text box it has no
+ * key (label and click kept), so a capital Z is a letter and the timeline's
+ * zoom stays as it was (Round 3, item 8).
+ *
+ * Pure (no `Menu`), so a test can read it.
+ */
+export function viewSubmenu(
+  state: MenuState,
+  send: (command: MenuCommand) => () => void
+): MenuItemConstructorOptions[] {
+  return [
+    { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: send('zoomIn') },
+    { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: send('zoomOut') },
+    state.textFocus
+      ? { label: 'Zoom to Fit', click: send('zoomFit') }
+      : { label: 'Zoom to Fit', accelerator: 'Shift+Z', click: send('zoomFit') },
+    { type: 'separator' },
+    { role: 'togglefullscreen' },
+    // Kept because this app's hardest bugs are in the renderer and the
+    // console is where they are read.
+    { role: 'toggleDevTools' }
   ]
 }
 
@@ -289,19 +330,7 @@ export function buildMenu(
       ]
     },
     { label: 'Edit', submenu: editSubmenu(state, send) },
-    {
-      label: 'View',
-      submenu: [
-        { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: send('zoomIn') },
-        { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: send('zoomOut') },
-        { label: 'Zoom to Fit', accelerator: 'Shift+Z', click: send('zoomFit') },
-        { type: 'separator' },
-        { role: 'togglefullscreen' },
-        // Kept because this app's hardest bugs are in the renderer and the
-        // console is where they are read.
-        { role: 'toggleDevTools' }
-      ]
-    },
+    { label: 'View', submenu: viewSubmenu(state, send) },
     {
       label: 'Help',
       submenu: [

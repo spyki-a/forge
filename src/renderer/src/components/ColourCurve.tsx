@@ -10,6 +10,8 @@ import {
   type CurvePoint,
   type Curves
 } from '@shared/render/colourCurve'
+import { inOneStep } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 
 /**
  * The grading curve.
@@ -60,7 +62,10 @@ export function ColourCurve({
   const startDrag = (index: number) => (e: ReactPointerEvent): void => {
     e.preventDefault()
     e.stopPropagation()
+    releaseFocusedField()
     const isEnd = index === 0 || index === points.length - 1
+    // The whole drag is one undo step (the store's run): its own key, made at the press.
+    const drag = {}
     const move = (ev: PointerEvent): void => {
       const at = fromEvent(ev)
       if (!at) return
@@ -71,7 +76,7 @@ export function ColourCurve({
             { x: isEnd ? p.x : at.x, y: at.y }
           : p
       )
-      write(next)
+      inOneStep(drag, () => write(next))
     }
     const up = (): void => {
       window.removeEventListener('pointermove', move)

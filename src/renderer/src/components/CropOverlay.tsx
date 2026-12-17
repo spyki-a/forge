@@ -12,6 +12,7 @@ import {
 } from '@shared/reframe/playback'
 import type { Clip, CropRect, MediaAsset } from '@shared/timeline'
 import { useEditor } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 import type { ViewTransform } from './Preview'
 
 type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se'
@@ -51,6 +52,8 @@ function StaticCrop({
   const begin = useEditor((s) => s.begin)
   const commit = useEditor((s) => s.commit)
   const drag = useRef<{ handle: Handle; startX: number; startY: number; origin: CropRect } | null>(null)
+  // Whether this drag's begin() opened the undo group: only then does its release commit it.
+  const opened = useRef(false)
 
   const crop = clip.crop
   const sourceW = asset.width ?? 0
@@ -61,9 +64,10 @@ function StaticCrop({
       if (!crop) return
       event.preventDefault()
       event.stopPropagation()
+      releaseFocusedField()
       ;(event.target as HTMLElement).setPointerCapture(event.pointerId)
       drag.current = { handle, startX: event.clientX, startY: event.clientY, origin: { ...crop } }
-      begin()
+      opened.current = begin() || opened.current
     },
     [crop, begin]
   )
@@ -131,7 +135,8 @@ function StaticCrop({
     if (!drag.current) return
     drag.current = null
     // One undo entry per gesture, not per pointer event.
-    commit()
+    if (opened.current) commit()
+    opened.current = false
   }, [commit])
 
   if (!crop) return null
@@ -225,6 +230,8 @@ function useFollowDrag(clip: Clip): {
   const commit = useEditor((s) => s.commit)
   const dragFollowOffset = useEditor((s) => s.dragFollowOffset)
   const drag = useRef<FollowDrag | null>(null)
+  // Whether this drag's begin() opened the undo group: only then does its release commit it.
+  const opened = useRef(false)
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent, half: 'top' | 'bottom' | null, perPixel: number) => {
@@ -233,10 +240,11 @@ function useFollowDrag(clip: Clip): {
       if (!started) return
       event.preventDefault()
       event.stopPropagation()
+      releaseFocusedField()
       ;(event.target as HTMLElement).setPointerCapture(event.pointerId)
       drag.current = started
       // One undo entry per gesture, as the static crop's drag is.
-      begin()
+      opened.current = begin() || opened.current
     },
     [clip, begin]
   )
@@ -263,7 +271,8 @@ function useFollowDrag(clip: Clip): {
   const onPointerUp = useCallback(() => {
     if (!drag.current) return
     drag.current = null
-    commit()
+    if (opened.current) commit()
+    opened.current = false
   }, [commit])
 
   return { onPointerDown, onPointerMove, onPointerUp }

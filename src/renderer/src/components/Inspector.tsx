@@ -1,4 +1,4 @@
-import { useMemo as useMemoLocal, useState as useLocalState, type ReactNode } from 'react'
+import { useMemo as useMemoLocal, useRef as useRefLocal, useState as useLocalState, type ReactNode } from 'react'
 import {
   NEUTRAL_COLOR_PATCH,
   clipEnd,
@@ -34,6 +34,8 @@ import { Slider } from './Slider'
 import { faderPosition, formatDb, gainAtPosition } from '@shared/render/audibility'
 import { followKeys } from '@shared/reframe/keys'
 import { followSummary } from '@shared/reframe/follow'
+import { stepStarts, writeInStep } from '../oneStep'
+import { titleLineStep, type TitleLineBox, type TitleLineEvent } from '../titleLine'
 
 function Field({ label, value }: { label: string; value: string }): ReactNode {
   return (
@@ -41,6 +43,42 @@ function Field({ label, value }: { label: string; value: string }): ReactNode {
       <span className="text-[11px] text-ink-400">{label}</span>
       <span className="font-mono text-[11px] tabular-nums text-ink-200">{value}</span>
     </div>
+  )
+}
+
+/**
+ * One line of a title's text (docs/POLISH.md Round 3, item 12).
+ *
+ * The box shows its OWN draft, not the store's words: it writes them on each
+ * key (never in the middle of an input method's composition, and once when
+ * the composition ends), and takes the store's words only when they differ
+ * from what it last wrote (an undo, a redo) and no composition is open
+ * (`titleLineStep`). So the box's value is never rewritten under the person
+ * typing: the caret stays where it is, the box keeps its own Undo, and a
+ * composition is never cut.
+ */
+function TitleLine({ text, index, onWrite }: { text: string; index: number; onWrite: (text: string) => void }): ReactNode {
+  const box = useRefLocal<TitleLineBox>({ draft: text, lastWritten: text, composing: false })
+  const [, shown] = useLocalState(0)
+  // The store's words for this line, taken in only as titleLineStep allows; the same answer however often it is asked.
+  box.current = titleLineStep(box.current, { kind: 'store', text }).box
+  const apply = (event: TitleLineEvent): void => {
+    const next = titleLineStep(box.current, event)
+    box.current = next.box
+    if (next.write !== null) onWrite(next.write)
+    shown((n) => n + 1)
+  }
+  return (
+    <input
+      value={box.current.draft}
+      onChange={(e) =>
+        apply({ kind: 'input', value: e.target.value, composing: (e.nativeEvent as { isComposing?: boolean }).isComposing === true })
+      }
+      onCompositionStart={() => apply({ kind: 'compositionstart' })}
+      onCompositionEnd={(e) => apply({ kind: 'compositionend', value: e.currentTarget.value })}
+      placeholder={`Line ${index + 1}`}
+      className="w-full rounded bg-ink-800 px-2 py-1.5 text-[11.5px] text-ink-200 outline-none placeholder:text-ink-600 focus:bg-ink-700"
+    />
   )
 }
 
@@ -142,7 +180,8 @@ export function Inspector(): ReactNode {
                 max={Math.round(fps * 15)}
                 step={1}
                 value={clip.duration}
-                onChange={(e) => setClipDuration(clip.id, Number(e.target.value))}
+                {...stepStarts}
+                onChange={(e) => writeInStep(e, () => setClipDuration(clip.id, Number(e.target.value)))}
                 className="min-w-0 flex-1"
               />
               <span className="w-14 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-ink-200">
@@ -626,7 +665,8 @@ export function Inspector(): ReactNode {
                     <input
                       type="color"
                       value={clip.text.color}
-                      onChange={(e) => void setText(clip.id, { color: e.target.value })}
+                      {...stepStarts}
+                      onChange={(e) => writeInStep(e, () => void setText(clip.id, { color: e.target.value }))}
                       className="h-6 w-10 cursor-pointer rounded border border-ink-700 bg-ink-800"
                     />
                     <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-ink-400">
@@ -663,7 +703,8 @@ export function Inspector(): ReactNode {
                       <input
                         type="color"
                         value={clip.text.strokeColor}
-                        onChange={(e) => void setText(clip.id, { strokeColor: e.target.value })}
+                        {...stepStarts}
+                        onChange={(e) => writeInStep(e, () => void setText(clip.id, { strokeColor: e.target.value }))}
                         className="h-6 w-10 cursor-pointer rounded border border-ink-700 bg-ink-800"
                       />
                       <span className="font-mono text-[10px] text-ink-600">
@@ -681,7 +722,8 @@ export function Inspector(): ReactNode {
                     <input
                       type="color"
                       value={clip.solid.color}
-                      onChange={(e) => void setSolid(clip.id, { color: e.target.value })}
+                      {...stepStarts}
+                      onChange={(e) => writeInStep(e, () => setSolid(clip.id, { color: e.target.value }))}
                       className="h-6 w-10 cursor-pointer rounded border border-ink-700 bg-ink-800"
                     />
                     <span className="font-mono text-[10px] text-ink-600">{clip.solid.color}</span>
@@ -692,7 +734,7 @@ export function Inspector(): ReactNode {
                     min={0}
                     max={100}
                     suffix="%"
-                    onChange={(v) => void setSolid(clip.id, { opacity: v / 100 })}
+                    onChange={(v) => setSolid(clip.id, { opacity: v / 100 })}
                   />
                 </div>
               )}
@@ -801,12 +843,11 @@ export function Inspector(): ReactNode {
           </div>
           <div className="space-y-1.5 px-3 py-2">
             {clip.title.texts.map((text, index) => (
-              <input
-                key={index}
-                value={text}
-                onChange={(e) => void setTitleText(clip.id, index, e.target.value)}
-                placeholder={`Line ${index + 1}`}
-                className="w-full rounded bg-ink-800 px-2 py-1.5 text-[11.5px] text-ink-200 outline-none placeholder:text-ink-600 focus:bg-ink-700"
+              <TitleLine
+                key={`${clip.id}:${index}`}
+                text={text}
+                index={index}
+                onWrite={(typed) => setTitleText(clip.id, index, typed)}
               />
             ))}
             <div className="text-[10.5px] leading-snug text-ink-600">
@@ -949,7 +990,8 @@ export function Inspector(): ReactNode {
                     max={Math.max(2, maxTransitionFrames(previousClip, clip))}
                     step={1}
                     value={clip.transitionIn.durationFrames}
-                    onChange={(e) => setTransition(clip.id, clip.transitionIn!.id, Number(e.target.value))}
+                    {...stepStarts}
+                    onChange={(e) => writeInStep(e, () => setTransition(clip.id, clip.transitionIn!.id, Number(e.target.value)))}
                     className="min-w-0 flex-1"
                   />
                   <span className="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-ink-600">

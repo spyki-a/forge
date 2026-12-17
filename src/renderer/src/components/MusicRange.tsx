@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import { framesToSeconds, secondsToFrames } from '@shared/timeline'
 import { useEditor } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 
 /**
  * Pick which part of the song the reel is built from.
@@ -43,6 +44,16 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
   const [peaks, setPeaks] = useState<Peaks | null>(null)
   const [loading, setLoading] = useState(false)
   const [dragging, setDragging] = useState<Handle>(null)
+  // Whether the handle drag's begin() opened the undo group: only then does its release commit it.
+  const opened = useRef(false)
+  // Taken away mid-drag (the clip removed, the panel closed): the group it opened is closed, not left open for ever.
+  useEffect(
+    () => () => {
+      if (opened.current) commit()
+      opened.current = false
+    },
+    [commit]
+  )
 
   /* A callback ref, not an effect: the box does not exist until peaks load, and
      an effect with [] deps would observe the null this ref held on mount. */
@@ -153,7 +164,8 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
 
     const onUp = (): void => {
       setDragging(null)
-      commit()
+      if (opened.current) commit()
+      opened.current = false
     }
 
     window.addEventListener('pointermove', onMove)
@@ -197,7 +209,8 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
               key={handle}
               onPointerDown={(e) => {
                 e.preventDefault()
-                begin()
+                releaseFocusedField()
+                opened.current = begin() || opened.current
                 setDragging(handle)
               }}
               title={handle === 'in' ? 'Drag where the reel starts' : 'Drag where the reel ends'}
@@ -219,9 +232,9 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
         {trimmed && (
           <button
             onClick={() => {
-              begin()
+              const own = begin()
               setSourceRange(clip.id, 0, total)
-              commit()
+              if (own) commit()
             }}
             className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-ink-500 hover:bg-ink-800 hover:text-ink-200"
           >

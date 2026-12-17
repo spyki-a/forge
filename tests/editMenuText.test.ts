@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_MENU_STATE, editSubmenu, textContextMenu, type MenuCommand } from '../src/main/menu'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { EMPTY_MENU_STATE, editSubmenu, textContextMenu, viewSubmenu, type MenuCommand } from '../src/main/menu'
 import { isTextEntry } from '../src/shared/textEntry'
 
 /*
@@ -77,17 +79,32 @@ describe('the Edit menu, with the keyboard in a text box', () => {
     expect(sent).toEqual([])
   })
 
-  it('leaves Undo and Redo the project’s: a number box keeps the keyboard after a drag', () => {
+  it('gives Undo and Redo to the text, by role, with no click: Cmd+Z takes back the typing, not a timeline edit', () => {
+    // Round 3, item 7. They used to stay the project's here; the timeline's presses now give a box's focus up.
     const { send, sent } = spy()
     const items = editSubmenu({ ...EMPTY_MENU_STATE, textFocus: true, canUndo: true, canRedo: true }, send) as Item[]
-    const undo = claims(items, 'CmdOrCtrl+Z')
-    const redo = claims(items, 'CmdOrCtrl+Shift+Z')
+    const undo = items.filter((i) => i.role === 'undo')
+    const redo = items.filter((i) => i.role === 'redo')
     expect(undo).toHaveLength(1)
     expect(redo).toHaveLength(1)
-    undo[0].click?.()
-    redo[0].click?.()
-    expect(sent).toEqual(['undo', 'redo'])
-    expect(items.some((i) => i.role === 'undo' || i.role === 'redo')).toBe(false)
+    // Exactly the role: the undo role's own key, and redo's named, so Ctrl+Shift+Z redoes text on Windows too.
+    expect(undo[0]).toEqual({ role: 'undo' })
+    expect(redo[0]).toEqual({ role: 'redo', accelerator: 'CmdOrCtrl+Shift+Z' })
+    // No plain item keeps the project's Undo or Redo key, and nothing sends the store either.
+    expect(items.filter((i) => i.role === undefined && (i.accelerator === 'CmdOrCtrl+Z' || i.accelerator === 'CmdOrCtrl+Shift+Z'))).toEqual([])
+    for (const i of items) if (i.label !== 'Duplicate') i.click?.()
+    expect(sent).toEqual([])
+  })
+
+  it('keeps Duplicate’s click and takes away its key, so Cmd+D while typing duplicates no clip', () => {
+    const { send, sent } = spy()
+    const items = editSubmenu({ ...EMPTY_MENU_STATE, textFocus: true, hasSelection: true }, send) as Item[]
+    const duplicate = items.filter((i) => i.label === 'Duplicate')
+    expect(duplicate).toHaveLength(1)
+    expect(duplicate[0].accelerator).toBeUndefined()
+    expect(claims(items, 'CmdOrCtrl+D')).toEqual([])
+    duplicate[0].click?.()
+    expect(sent).toEqual(['duplicate'])
   })
 })
 
@@ -109,6 +126,18 @@ describe('the Edit menu, with the keyboard on the timeline', () => {
     expect(sent).toEqual(['cut', 'copy', 'paste', 'delete', 'selectAll'])
   })
 
+  it('sends Undo, Redo and Duplicate to the store, on their keys', () => {
+    const { send, sent } = spy()
+    const items = editSubmenu({ ...EMPTY_MENU_STATE, hasSelection: true, canUndo: true, canRedo: true }, send) as Item[]
+    for (const key of ['CmdOrCtrl+Z', 'CmdOrCtrl+Shift+Z', 'CmdOrCtrl+D']) {
+      const mine = claims(items, key)
+      expect(mine, key).toHaveLength(1)
+      expect(mine[0].enabled, key).toBe(true)
+      mine[0].click?.()
+    }
+    expect(sent).toEqual(['undo', 'redo', 'duplicate'])
+  })
+
   it('greys Cut, Copy and Delete with nothing selected, and never Paste or Select All', () => {
     const items = editSubmenu(EMPTY_MENU_STATE, spy().send) as Item[]
     expect(claims(items, 'CmdOrCtrl+X')[0].enabled).toBe(false)
@@ -116,6 +145,68 @@ describe('the Edit menu, with the keyboard on the timeline', () => {
     expect(claims(items, 'Delete')[0].enabled).toBe(false)
     expect(claims(items, 'CmdOrCtrl+V')[0].enabled).toBeUndefined()
     expect(claims(items, 'CmdOrCtrl+A')[0].enabled).toBeUndefined()
+  })
+})
+
+describe('the page cancels the keys the menu also claims (Round 3, item 9)', () => {
+  const app = readFileSync(resolve(__dirname, '../src/renderer/src/App.tsx'), 'utf8')
+
+  /** Each page binding's text, from its key to the next binding (each key counted once). */
+  function binding(key: string): string {
+    const anchor = new RegExp(`\\n {6}${key.startsWith('$') ? `'${key.replace(/[$+/]/g, '\\$&')}'` : key}: `, 'g')
+    const found = [...app.matchAll(anchor)]
+    expect(found, key).toHaveLength(1)
+    const start = found[0].index!
+    const rest = app.slice(start + 1)
+    const next = rest.search(/\n {6}(?:'[^']+'|[A-Za-z]+): |\n {4}\}/)
+    return rest.slice(0, next)
+  }
+
+  it('every key of the Edit menu that the page also binds calls preventDefault there: copy, cut, paste and Delete too', () => {
+    const items = editSubmenu({ ...EMPTY_MENU_STATE, hasSelection: true }, () => () => undefined) as { accelerator?: string }[]
+    const keys = items
+      .map((i) => i.accelerator)
+      .filter((a): a is string => typeof a === 'string')
+      .map((a) => a.replace(/^CmdOrCtrl\+/, '$mod+').replace(/\+([A-Z])$/, (_m, letter: string) => `+${letter.toLowerCase()}`))
+    // Membership: the four this round cancelled, and the three that already were.
+    for (const key of ['$mod+c', '$mod+x', '$mod+v', 'Delete', '$mod+z', '$mod+a', '$mod+d']) expect(keys).toContain(key)
+    for (const key of keys) expect(binding(key), key).toContain('e.preventDefault()')
+  })
+})
+
+describe('the View menu: Zoom to Fit is a capital Z, so a text box takes its key', () => {
+  it('with the keyboard in a text box, Zoom to Fit has no key, and its click still fits', () => {
+    const { send, sent } = spy()
+    const items = viewSubmenu({ ...EMPTY_MENU_STATE, textFocus: true }, send) as Item[]
+    const fit = items.filter((i) => i.label === 'Zoom to Fit')
+    expect(fit).toHaveLength(1)
+    expect(fit[0].accelerator).toBeUndefined()
+    expect(claims(items, 'Shift+Z')).toEqual([])
+    fit[0].click?.()
+    expect(sent).toEqual(['zoomFit'])
+  })
+
+  it('on the timeline, Zoom to Fit is Shift+Z, exactly', () => {
+    const { send, sent } = spy()
+    const items = viewSubmenu(EMPTY_MENU_STATE, send) as Item[]
+    const fit = claims(items, 'Shift+Z')
+    expect(fit).toHaveLength(1)
+    expect(fit[0].label).toBe('Zoom to Fit')
+    fit[0].click?.()
+    expect(sent).toEqual(['zoomFit'])
+    // Zoom In and Out keep their keys in both states.
+    for (const textFocus of [false, true]) {
+      const view = viewSubmenu({ ...EMPTY_MENU_STATE, textFocus }, spy().send) as Item[]
+      expect(claims(view, 'CmdOrCtrl+=')).toHaveLength(1)
+      expect(claims(view, 'CmdOrCtrl+-')).toHaveLength(1)
+    }
+  })
+
+  it('buildMenu takes its View menu from viewSubmenu', () => {
+    const menu = readFileSync(resolve(__dirname, '../src/main/menu.ts'), 'utf8')
+    expect([...menu.matchAll(/viewSubmenu\(state, send\)/g)]).toHaveLength(1)
+    expect(menu).toContain("{ label: 'View', submenu: viewSubmenu(state, send) },")
+    expect([...menu.matchAll(/label: 'Zoom to Fit'/g)]).toHaveLength(2)
   })
 })
 

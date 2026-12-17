@@ -10,7 +10,8 @@ import { projectDuration } from '@shared/timeline'
 import { AUTOSAVE_INTERVAL_MS } from '@shared/project/recovery'
 import { reframeHelperFrom } from '@shared/reframe/job'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { useEditor } from './store'
+import { inOneStep, useEditor } from './store'
+import { focusArrival, heldNudge, runShortcut, selectGivesBackFocus, shortcutIgnored } from './shortcutKeys'
 import { useCatalog } from './catalog'
 import { activeCaptionStyle } from './captionPreview'
 import { stopVoiceOver } from './recorder'
@@ -529,6 +530,7 @@ export default function App(): ReactNode {
   // Keyboard is how an NLE is actually driven.
   useEffect(() => {
     const state = useEditor.getState
+    const nudge = heldNudge(inOneStep, (frames) => state().nudgeSelection(frames))
     const keys: Record<string, (e: KeyboardEvent) => void> = {
       Space: (e) => {
         e.preventDefault()
@@ -556,7 +558,10 @@ export default function App(): ReactNode {
        * automations place sits on a beat, so rippling by default would drag the
        * rest of a reel off the music. Rippling is the deliberate gesture.
        */
-      Delete: () => state().deleteSelection(),
+      Delete: (e) => {
+        e.preventDefault()
+        state().deleteSelection()
+      },
       Backspace: () => state().deleteSelection(),
       'Shift+Delete': () => state().rippleDeleteSelection(),
       'Shift+Backspace': () => state().rippleDeleteSelection(),
@@ -564,15 +569,31 @@ export default function App(): ReactNode {
       // I and O: Premiere's, Resolve's, and every NLE's since.
       i: () => state().setRangeIn(state().playhead),
       o: () => state().setRangeOut(state().playhead),
-      'Alt+x': () => state().clearRange(),
+      // By the key's place, not its letter: on a Mac Option+X types a character, so its `key` is never 'x'.
+      'Alt+KeyX': () => state().clearRange(),
 
       '$mod+a': (e) => {
         e.preventDefault()
         state().selectAll()
       },
-      '$mod+c': () => state().copySelection(),
-      '$mod+x': () => state().cutSelection(),
-      '$mod+v': () => void state().pasteClipboard(),
+      /*
+       * Copy, cut, paste and the forward Delete are the menu's keys too
+       * (main/menu.ts editSubmenu): cancelled here, as z, a and d are, so one
+       * press is one action whether or not the menu would also have taken it.
+       * In a text box the page ignores them, and the text's own copy, cut and paste run.
+       */
+      '$mod+c': (e) => {
+        e.preventDefault()
+        state().copySelection()
+      },
+      '$mod+x': (e) => {
+        e.preventDefault()
+        state().cutSelection()
+      },
+      '$mod+v': (e) => {
+        e.preventDefault()
+        void state().pasteClipboard()
+      },
       '$mod+d': (e) => {
         e.preventDefault()
         void state().duplicateSelection()
@@ -585,24 +606,13 @@ export default function App(): ReactNode {
        * step the PLAYHEAD one frame, which is the more fundamental gesture and
        * has been there since the beginning. Alt-arrow is what Premiere nudges
        * with, so this is the convention rather than a compromise. One frame,
-       * ten with shift, the whole selection, one undo entry.
+       * ten with shift, the whole selection, one undo entry: a HELD nudge
+       * repeats, and the whole hold is that one entry (shortcutKeys.ts heldNudge).
        */
-      'Alt+ArrowLeft': (e) => {
-        e.preventDefault()
-        state().nudgeSelection(-1)
-      },
-      'Alt+ArrowRight': (e) => {
-        e.preventDefault()
-        state().nudgeSelection(1)
-      },
-      'Alt+Shift+ArrowLeft': (e) => {
-        e.preventDefault()
-        state().nudgeSelection(-10)
-      },
-      'Alt+Shift+ArrowRight': (e) => {
-        e.preventDefault()
-        state().nudgeSelection(10)
-      },
+      'Alt+ArrowLeft': (e) => nudge(e, -1),
+      'Alt+ArrowRight': (e) => nudge(e, 1),
+      'Alt+Shift+ArrowLeft': (e) => nudge(e, -10),
+      'Alt+Shift+ArrowRight': (e) => nudge(e, 10),
       // Save and Open go through the same functions the menu uses, so the
       // hotkey and the menu item cannot drift apart.
       '$mod+s': (e) => {
@@ -624,9 +634,35 @@ export default function App(): ReactNode {
     }
     // Under the crash card only Save and Save As answer (`crashed`).
     const live = (key: string, run: (e: KeyboardEvent) => void) => (e: KeyboardEvent): void => {
-      if (!crashed.current || KEYS_WHILE_CRASHED.has(key)) run(e)
+      if (!crashed.current || KEYS_WHILE_CRASHED.has(key)) runShortcut(e, run)
     }
-    return tinykeys(window, Object.fromEntries(Object.entries(keys).map(([key, run]) => [key, live(key, run)])))
+    /*
+     * Which keys are the editor's and which the focused thing's
+     * (shortcutKeys.ts): text boxes, selects and a control reached with Tab
+     * keep theirs; a control the pointer clicked does not; only the arrows repeat.
+     */
+    const arrival = focusArrival()
+    const onPointer = (e: Event): void => arrival.pointerDown(e.target, document.activeElement)
+    const onKey = (): void => arrival.keyDown()
+    const onFocus = (e: FocusEvent): void => arrival.focusIn(e.target)
+    // A select the pointer opened gives the keys back once it is picked from.
+    const onChange = (e: Event): void => {
+      if (selectGivesBackFocus(e.target, arrival.byPointer)) (e.target as HTMLElement).blur()
+    }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('focusin', onFocus, true)
+    window.addEventListener('change', onChange, true)
+    const off = tinykeys(window, Object.fromEntries(Object.entries(keys).map(([key, run]) => [key, live(key, run)])), {
+      ignore: (e) => shortcutIgnored(e, arrival.byPointer)
+    })
+    return () => {
+      off()
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('focusin', onFocus, true)
+      window.removeEventListener('change', onChange, true)
+    }
   }, [notify, saveNow, openNow])
 
   return (

@@ -145,15 +145,20 @@ describe('a style change rebakes every graphic clip (§6.5’s UI)', () => {
     useEditor.getState().setGraphicsOverride('palette.accent', '#E11D48')
     useEditor.getState().setGraphicsOverride('textStyleId', undefined)
     useEditor.getState().setGraphicsStyle('bold')
-    await new Promise((r) => setTimeout(r, 0))
+    // Past the rest (150ms): the accent's redraw waits for it, so a wait of 0 would see nothing either way.
+    await new Promise((r) => setTimeout(r, 200))
     expect(rebaked).toEqual([])
     expect(history()).toBe(steps)
-    // While a real change of each still counts: one undo step and two bakes apiece.
+    // While a real change of each still counts: one undo step apiece, and the bakes. The two overrides
+    // in a row rest into ONE redraw from the latest value (the accent colour's well writes on every
+    // move of the picker: docs/POLISH.md Round 3, item 1), the preset redraws at once: four bakes.
     useEditor.getState().setGraphicsOverride('textStyleId', 'outline')
     useEditor.getState().setGraphicsOverride('textStyleId', undefined)
     useEditor.getState().setGraphicsStyle('neon')
     expect(history()).toBe(steps + 3)
-    await vi.waitFor(() => expect(rebaked).toHaveLength(6))
+    await vi.waitFor(() => expect(rebaked).toHaveLength(4))
+    await new Promise((r) => setTimeout(r, 200))
+    expect(rebaked, 'and no more after the rest').toHaveLength(4)
     // The same preset again over an override it resets is a change.
     useEditor.getState().setGraphicsOverride('radius', 0.05)
     useEditor.getState().setGraphicsStyle('neon')

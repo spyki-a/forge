@@ -11,6 +11,8 @@ import {
   type Keyframe
 } from '@shared/render/keyframes'
 import { keysFromStroke, type Sample } from '@shared/render/curve'
+import { inOneStep } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 
 /**
  * The curve, drawn and draggable.
@@ -156,6 +158,7 @@ export function CurveEditor({
     const first = fromEvent(e)
     if (!first) return
     e.preventDefault()
+    releaseFocusedField()
     setFrozen(view)
     setDrawing(true)
     strokeRef.current = [first]
@@ -187,14 +190,17 @@ export function CurveEditor({
   const startDragPoint = (index: number) => (e: ReactPointerEvent): void => {
     e.preventDefault()
     e.stopPropagation()
+    releaseFocusedField()
     setFrozen(view)
+    // The whole drag is one undo step (the store's run): its own key, made at the press.
+    const drag = {}
     const move = (ev: PointerEvent): void => {
       const sample = fromEvent(ev)
       if (!sample) return
       const next = points.map((k, i) =>
         i === index ? { ...k, frame: Math.round(sample.frame), value: sample.value } : k
       )
-      onChange(normaliseKeys(next, durationFrames))
+      inOneStep(drag, () => onChange(normaliseKeys(next, durationFrames)))
     }
     const up = (): void => {
       window.removeEventListener('pointermove', move)

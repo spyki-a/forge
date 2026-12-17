@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { stepStarts, writeInStep } from '../oneStep'
 
 /**
  * A labelled slider with its value beside it.
@@ -44,7 +45,13 @@ export function Slider({
         max={max}
         step={step}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        /*
+         * One gesture, one undo step (../oneStep.ts): a drag, or a held arrow
+         * key, writes on every step of the thumb, all into the one step its
+         * pointerdown or first keydown began.
+         */
+        {...stepStarts}
+        onChange={(e) => writeInStep(e, () => onChange(Number(e.target.value)))}
         className="min-w-0 flex-1"
       />
       <span className={`${display ? 'w-14' : 'w-11'} shrink-0 text-right font-mono text-[10px] tabular-nums text-ink-500`}>

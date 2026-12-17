@@ -70,6 +70,23 @@ describe('pasting a self-drawn clip', () => {
     expect(renders.map((r) => r.clipId)).toContain(copy.id)
   })
 
+  it('a pasted caption is one undo step: nothing is drawn for it, and one undo takes the copy away', async () => {
+    // A track above for the caption, as the app has when one is added.
+    const caption = (await state().addTextClip('v2', 0))!
+    expect(caption).toBeTruthy()
+    state().setText(caption, { content: 'Hello' })
+    state().select(caption)
+    const steps = state().past.length
+    await state().duplicateSelection()
+    const captions = state().project.clips.filter((c) => c.text)
+    expect(captions).toHaveLength(2)
+    expect(captions.map((c) => c.text!.content)).toEqual(['Hello', 'Hello'])
+    // It used to be two: the paste, and a setText of nothing after it.
+    expect(state().past.length).toBe(steps + 1)
+    state().undo()
+    expect(state().project.clips.filter((c) => c.text)).toHaveLength(1)
+  })
+
   it('keeps the original untouched when the copy is edited', async () => {
     const original = (await state().addSolidClip('v1', 0))!
     state().select(original)
@@ -78,7 +95,9 @@ describe('pasting a self-drawn clip', () => {
     const originalAssetBefore = state().project.assets.find((a) => a.id === state().project.clips.find((c) => c.id === original)!.assetId)!
 
     renders.length = 0
-    await state().setSolid(copy.id, { color: '#ff0000' })
+    state().setSolid(copy.id, { color: '#ff0000' })
+    // The picture is drawn once the control rests (docs/POLISH.md Round 3, item 11): wait for it.
+    await vi.waitFor(() => expect(renders).toHaveLength(1))
 
     const after = state().project
     expect(after.clips.find((c) => c.id === copy.id)!.solid!.color).toBe('#ff0000')

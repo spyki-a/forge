@@ -7,7 +7,8 @@ import {
 } from 'react'
 import type { Clip, TextSpec } from '@shared/timeline'
 import { centreFix, layoutText } from '@shared/render/textLayout'
-import { useEditor } from '../store'
+import { inOneStep, useEditor } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 import { startDrag as beginGesture } from '../drag'
 
 /**
@@ -93,11 +94,14 @@ export function TextOverlay({
     if (editing) return
     e.preventDefault()
     e.stopPropagation()
+    releaseFocusedField()
     const startX = e.clientX
     const startY = e.clientY
     const baseX = spec.offsetX ?? 0
     const baseY = spec.offsetY ?? 0
     let moved = false
+    // The whole move is one undo step (the store's run), however slow: setText's own burst ends at every pause.
+    const drag = {}
 
     beginGesture(e, {
       onFrame: (ev: PointerEvent) => {
@@ -112,7 +116,7 @@ export function TextOverlay({
           offsetY: clamp(baseY + dy / frame.height, -0.5, 0.5)
         }
         setLive(next)
-        void setText(clip.id, next)
+        inOneStep(drag, () => void setText(clip.id, next))
       },
       onEnd: () => {
         setLive(null)
@@ -128,12 +132,14 @@ export function TextOverlay({
     e.stopPropagation()
     const startY = e.clientY
     const baseSize = spec.size
+    // One undo step for the whole resize, as for the move.
+    const drag = {}
 
     beginGesture(e, {
       onFrame: (ev: PointerEvent) => {
         const next = { size: clamp(baseSize + (ev.clientY - startY) / frame.height, 0.02, 0.4) }
         setLive(next)
-        void setText(clip.id, next)
+        inOneStep(drag, () => void setText(clip.id, next))
       },
       onEnd: () => setLive(null)
     })

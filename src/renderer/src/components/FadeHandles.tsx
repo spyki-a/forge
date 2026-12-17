@@ -2,6 +2,7 @@ import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from '
 import type { Clip } from '@shared/timeline'
 import { clipFades } from '@shared/render/audioFade'
 import { useEditor } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 
 /**
  * Fade handles, at the top corners of the clip.
@@ -48,9 +49,11 @@ export function FadeHandles({
      */
     event.stopPropagation()
     event.preventDefault()
+    releaseFocusedField()
     const box = boxRef.current?.getBoundingClientRect()
     if (!box) return
-    begin()
+    // Only the drag that opened the undo group commits it (inside one already open, it joins that one).
+    const opened = begin()
 
     const move = (ev: PointerEvent): void => {
       const x = ev.clientX - box.left
@@ -61,7 +64,7 @@ export function FadeHandles({
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
-      commit()
+      if (opened) commit()
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -73,9 +76,10 @@ export function FadeHandles({
     (event: { stopPropagation: () => void; preventDefault: () => void }): void => {
       event.stopPropagation()
       event.preventDefault()
-      begin()
+      releaseFocusedField()
+      const opened = begin()
       setFade(clip.id, edge, 0)
-      commit()
+      if (opened) commit()
     }
 
   const inX = fades.in * zoom

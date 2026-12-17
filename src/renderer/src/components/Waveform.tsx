@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import { formatTimecode } from '@shared/timeline'
 import { useEditor } from '../store'
+import { releaseFocusedField } from '../shortcutKeys'
 
 interface Peaks {
   values: number[]
@@ -42,6 +43,17 @@ export function Waveform(): ReactNode {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState<Handle>(null)
+  // Whether the handle drag's begin() opened the undo group. It is committed on EVERY release, clip or
+  // audition: committed only with a clip selected, an audition's drag left the group open for ever.
+  const opened = useRef(false)
+  // Taken away mid-drag: the group it opened is closed, not left open.
+  useEffect(
+    () => () => {
+      if (opened.current) commit()
+      opened.current = false
+    },
+    [commit]
+  )
 
   const clip: Clip | null = project.clips.find((c) => c.id === selectedClipId) ?? null
   const asset: MediaAsset | null = clip
@@ -245,7 +257,8 @@ export function Waveform(): ReactNode {
 
     const onUp = (): void => {
       setDragging(null)
-      if (clip) commit()
+      if (opened.current) commit()
+      opened.current = false
     }
 
     window.addEventListener('pointermove', onMove)
@@ -299,6 +312,7 @@ export function Waveform(): ReactNode {
                     key={handle}
                     onPointerDown={(e) => {
                       e.preventDefault()
+                      releaseFocusedField()
                       setDragging(handle)
                     }}
                     title={handle === 'in' ? 'Drag the start point' : 'Drag the end point'}
@@ -356,8 +370,9 @@ export function Waveform(): ReactNode {
             key={handle}
             onPointerDown={(e) => {
               e.preventDefault()
+              releaseFocusedField()
               setDragging(handle)
-              begin()
+              opened.current = begin() || opened.current
             }}
             title={handle === 'in' ? 'Drag the start point' : 'Drag the end point'}
             className="absolute top-0 h-full w-3 -translate-x-1/2 cursor-ew-resize"

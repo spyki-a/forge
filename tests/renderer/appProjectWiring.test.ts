@@ -94,7 +94,7 @@ describe('the window’s crash boundary is inside App', () => {
     // App's own effects (the autosave, the menu, its state, the keys) are above its return, so the boundary never unmounts them.
     const appReturn = app.indexOf('  return (\n    <div className="relative flex h-full flex-col')
     expect(appReturn).toBeGreaterThan(0)
-    for (const effect of ['window.setInterval(', 'window.forge.onMenuCommand(', 'window.forge.reportMenuState(', 'return tinykeys(window,']) {
+    for (const effect of ['window.setInterval(', 'window.forge.onMenuCommand(', 'window.forge.reportMenuState(', 'const off = tinykeys(window,']) {
       expect(count(app, new RegExp(effect.replace(/[.(]/g, '\\$&'), 'g')), effect).toBe(1)
       expect(app.indexOf(effect), effect).toBeLessThan(appReturn)
     }
@@ -123,8 +123,14 @@ describe('the window’s crash boundary is inside App', () => {
     for (const kept of ['$mod+s', '$mod+Shift+s']) expect(keys).toContain(kept)
     for (const edit of ['Delete', 'Backspace', 'KeyS', '$mod+z', '$mod+v', '$mod+d', '$mod+o', '$mod+/']) expect(keys).not.toContain(edit)
     for (const key of keys) expect(['$mod+s', '$mod+Shift+s'], key).toContain(key)
-    // Every binding goes through `live`, which checks the flag.
-    expect(app).toContain('return tinykeys(window, Object.fromEntries(Object.entries(keys).map(([key, run]) => [key, live(key, run)])))')
-    expect(app).toMatch(/if \(!crashed\.current \|\| KEYS_WHILE_CRASHED\.has\(key\)\) run\(e\)/)
+    // Every binding goes through `live`, which checks the flag, and the one ignore of Round 3 items 5 and 6
+    // (shortcutKeys.ts) decides which keys reach them; tinykeys' own default ignore is not used.
+    expect(count(app, /tinykeys\(window,/g)).toBe(1)
+    expect(app).toMatch(
+      /const off = tinykeys\(window, Object\.fromEntries\(Object\.entries\(keys\)\.map\(\(\[key, run\]\) => \[key, live\(key, run\)\]\)\), \{\s*ignore: \(e\) => shortcutIgnored\(e, arrival\.byPointer\)\s*\}\)/
+    )
+    expect(app).toMatch(/if \(!crashed\.current \|\| KEYS_WHILE_CRASHED\.has\(key\)\) runShortcut\(e, run\)/)
+    // The listeners go when the effect does.
+    expect(app).toMatch(/return \(\) => \{\s*off\(\)\s*window\.removeEventListener\('pointerdown', onPointer, true\)/)
   })
 })

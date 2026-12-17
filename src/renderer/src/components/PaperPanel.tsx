@@ -8,8 +8,8 @@ import {
   paperFrames
 } from '@shared/render/paper'
 import { useEditor } from '../store'
-import { paperDuration } from '../paperCanvas'
 import { Slider } from './Slider'
+import { stepStarts, writeInStep } from '../oneStep'
 
 /**
  * The controls for a run of clippings.
@@ -21,7 +21,6 @@ import { Slider } from './Slider'
  */
 export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
   const setPaper = useEditor((s) => s.setPaper)
-  const setClipDuration = useEditor((s) => s.setClipDuration)
   const fps = useEditor((s) => s.project.settings.fps)
   const [open, setOpen] = useState(false)
   const paper = clip.paper
@@ -35,11 +34,11 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
    * short — the failure is in a different place from the control.
    */
   const retime = (patch: Parameters<typeof setPaper>[1]): void => {
+    // The store's setPaper retimes the clip itself, in the same undo step, from
+    // `paperDuration` (not a second copy of the arithmetic: the creator and this
+    // panel disagreeing by a few frames is a clip whose last page is clipped or
+    // held, depending on which one ran last).
     setPaper(clip.id, patch)
-    // `paperDuration`, not a second copy of the arithmetic. The creator and
-    // this panel disagreeing by a few frames is a clip whose last page is
-    // clipped or held, depending on which one ran last.
-    setClipDuration(clip.id, paperDuration({ ...paper, ...patch }, fps))
   }
 
   return (
@@ -228,7 +227,8 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
             <input
               type="color"
               value={paper.highlight ?? '#ffe14d'}
-              onChange={(e) => setPaper(clip.id, { highlight: e.target.value })}
+              {...stepStarts}
+              onChange={(e) => writeInStep(e, () => setPaper(clip.id, { highlight: e.target.value }))}
               className="h-6 w-10 rounded border border-ink-700 bg-transparent"
             />
             {/*

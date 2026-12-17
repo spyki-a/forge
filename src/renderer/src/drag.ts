@@ -26,6 +26,8 @@
  * roughly 1Hz: the drag was coarse, and the final position was exact.
  */
 
+import { releaseFocusedField } from './shortcutKeys'
+
 export interface DragHandle {
   /** Latest pointer event, already coalesced to one per frame. */
   onFrame: (event: PointerEvent) => void
@@ -37,17 +39,20 @@ export interface DragHandle {
  * Start an rAF-coalesced pointer drag.
  *
  * `begin` and `commit` are the store's transaction pair; passing them is what
- * turns the drag into one history entry.
+ * turns the drag into one history entry. Only a drag whose begin() opened the
+ * group commits it: inside a group already open, it joins and leaves the
+ * closing to that group's opener.
  */
 export function startDrag(
   event: { preventDefault: () => void; stopPropagation: () => void },
   handle: DragHandle,
-  begin?: () => void,
+  begin?: () => boolean,
   commit?: () => void
 ): void {
   event.preventDefault()
   event.stopPropagation()
-  begin?.()
+  releaseFocusedField()
+  const opened = begin?.() ?? false
 
   let pending: PointerEvent | null = null
   let frame = 0
@@ -83,7 +88,7 @@ export function startDrag(
     done = true
     pending = null
     handle.onEnd?.()
-    commit?.()
+    if (opened) commit?.()
   }
 
   window.addEventListener('pointermove', move)

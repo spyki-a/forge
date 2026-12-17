@@ -26,6 +26,12 @@
  *   throw that entry away — measured, and it lost the move's undo point.
  * - **The top of the stack must be the entry this edit created.** Checked by
  *   identity, because depth alone cannot tell one entry from another.
+ *
+ * The store no longer calls this (Round 3 of docs/POLISH.md): push-then-pop
+ * had one more fault, at a full history the push evicted the oldest step
+ * before the pop could decide. The store's `inOneStep` decides BEFORE
+ * pushing, with the same three rules: a run keeps its first step, anything
+ * else written to the history ends it, and only the run's own step is shared.
  */
 export function collapsesIntoBurst(args: {
   /** History depth when this burst last pushed, or undefined if none is open. */

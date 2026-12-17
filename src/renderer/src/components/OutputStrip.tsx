@@ -28,6 +28,7 @@ import { LibraryFontLine } from './LibraryFontLine'
 import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
 import { Slider } from './Slider'
+import { stepStarts, writeInStep } from '../oneStep'
 import { Strip } from './ui/Strip'
 import { lit } from './ui/lit'
 
@@ -377,7 +378,8 @@ export function GraphicsSection(): ReactNode {
                   type="color"
                   data-graphic-accent=""
                   value={colourInputValue(accent)}
-                  onChange={(e) => setGraphicsOverride('palette.accent', e.target.value)}
+                  {...stepStarts}
+                  onChange={(e) => writeInStep(e, () => setGraphicsOverride('palette.accent', e.target.value))}
                   className="h-5 w-8 shrink-0 cursor-pointer rounded border border-ink-700 bg-transparent"
                 />
               </label>
@@ -957,14 +959,16 @@ export function OutputStrip(): ReactNode {
                   <input
                     type="color"
                     value={style.primaryColor}
-                    onChange={(e) => setCaptionOverride('primaryColor', e.target.value)}
+                    {...stepStarts}
+                    onChange={(e) => writeInStep(e, () => setCaptionOverride('primaryColor', e.target.value))}
                     title="The words"
                     className="h-5 w-8 shrink-0 cursor-pointer rounded border border-ink-700 bg-transparent"
                   />
                   <input
                     type="color"
                     value={style.highlightColor}
-                    onChange={(e) => setCaptionOverride('highlightColor', e.target.value)}
+                    {...stepStarts}
+                    onChange={(e) => writeInStep(e, () => setCaptionOverride('highlightColor', e.target.value))}
                     title="The word being spoken"
                     className="h-5 w-8 shrink-0 cursor-pointer rounded border border-ink-700 bg-transparent"
                   />

@@ -22,6 +22,7 @@ import { ClipWaveform } from './ClipWaveform'
 import { FadeHandles } from './FadeHandles'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnTrack } from '../dropHandlers'
+import { releaseFieldFocus } from '../shortcutKeys'
 
 type DragMode = 'move' | 'trim-start' | 'trim-end'
 
@@ -106,6 +107,8 @@ export function Timeline(): ReactNode {
     group: string[] | null
     /** Where each of them started, so the move is applied to the ORIGIN. */
     groupOrigins: Map<string, number> | null
+    /** Whether this drag's begin() opened the undo group (only then does its release commit it). */
+    opened: boolean
   } | null>(null)
 
   /**
@@ -202,6 +205,7 @@ export function Timeline(): ReactNode {
   const onRulerPointer = useCallback(
     (event: ReactPointerEvent) => {
       event.preventDefault()
+      releaseFieldFocus(document.activeElement)
       ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
       setPlayhead(frameFromEvent(event.clientX))
     },
@@ -220,6 +224,12 @@ export function Timeline(): ReactNode {
     (mode: DragMode, clip: Clip) => (event: ReactPointerEvent) => {
       event.preventDefault()
       event.stopPropagation()
+      /*
+       * A cancelled press does not move the focus (measured): a text box kept
+       * it, so the next Cmd+Z undid the box's typing, not this drag, and Space
+       * typed into it. The ruler and the playhead do the same.
+       */
+      releaseFieldFocus(document.activeElement)
       ;(event.target as HTMLElement).setPointerCapture(event.pointerId)
 
       /*
@@ -246,6 +256,8 @@ export function Timeline(): ReactNode {
       const group = selection.includes(clip.id) ? selection : [clip.id]
       if (!selection.includes(clip.id)) select(clip.id)
 
+      // A second press while a drag is still held (a second finger, a pen and a finger) keeps the group the first opened.
+      const held = drag.current?.opened ?? false
       drag.current = {
         mode,
         clipId: clip.id,
@@ -260,9 +272,10 @@ export function Timeline(): ReactNode {
                   .project.clips.filter((c) => group.includes(c.id))
                   .map((c) => [c.id, c.start])
               )
-            : null
+            : null,
+        opened: false
       }
-      begin()
+      drag.current.opened = begin() || held
     },
     [select, selectMore, begin]
   )
@@ -426,8 +439,9 @@ export function Timeline(): ReactNode {
 
   const endDrag = useCallback(() => {
     if (!drag.current) return
+    const opened = drag.current.opened
     drag.current = null
-    commit()
+    if (opened) commit()
   }, [commit])
 
   /* --------------------------------------------------------------- ruler */
@@ -1133,6 +1147,7 @@ export function Timeline(): ReactNode {
                 onPointerDown={(e) => {
                   e.preventDefault()
                   e.stopPropagation()
+                  releaseFieldFocus(document.activeElement)
                   ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
                   scrubbingHead.current = true
                 }}
