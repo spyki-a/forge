@@ -23,7 +23,17 @@ import { FONT_EXT } from '@shared/media'
  *    with at least one face at its top (`installPack` unpacks the archive's
  *    `fonts/` there, at the top; a damaged, empty folder would make every
  *    face fall back, where the app's own folder still has Noto);
- * 4. else the app's own folder, as before.
+ * 4. else the app's own folder, as before;
+ * 5. how the folder is NAMED to the filter is the export job's choice, not
+ *    this one's (render/renderJob.ts with render/shortPath.ts): on Windows,
+ *    when the answer has a letter outside printable ASCII (the pack under a
+ *    profile named in such letters, `C:\Users\<name>\AppData\...`), the
+ *    2018 libass does not read the folder by its full path or by a relative
+ *    name, and burns every caption in ArialMT (measured, CI run
+ *    50069442597); by its short (8.3) path it found the face. So the job
+ *    asks cmd.exe for that short path and hands it on when it is plain
+ *    ASCII and the same folder, else the folder as answered here, with one
+ *    log line. The answer here stays the folder's own path.
  *
  * The path is main's own: `packRoot()` is userData, and the rest is fixed.
  * Nothing here comes from the page or from a project file, so it does not

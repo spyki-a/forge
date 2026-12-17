@@ -185,7 +185,8 @@ describe("main's wiring of the log", () => {
       [...code(readFileSync(file, 'utf8')).matchAll(/console\.(?:error|warn)\(([^\n]{0,24})/g)].map((m) => ({ file: file.slice(root.length + 1).split('\\').join('/'), first: m[1] }))
     )
     // 16 on 2026-12-03. Each is read for the person's words in the R11 record; a new site must be read too, then counted here.
-    expect(sites, JSON.stringify(sites)).toHaveLength(16)
+    // 17 on 2026-12-17: render/renderJob.ts's warning that the fonts folder has no plain short name (no path, nothing of the project).
+    expect(sites, JSON.stringify(sites)).toHaveLength(17)
     for (const site of sites) {
       // The first argument is the app's own literal words (a quote, or a template that does not open with a value).
       expect(site.first, site.file).toMatch(/^(?:'[^']|`(?!\$\{))/)

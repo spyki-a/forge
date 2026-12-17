@@ -26,8 +26,10 @@ import { renameWithRetry } from '../net/fetchFile'
  * it always went, on every system: every plan that worked is byte for byte
  * what it was. Steady's transform is already named this way (its bare name,
  * the export run from the steady folder). The fonts folder is not: a
- * relative fontsdir did not help libass find its face (measured), so it is
- * passed as it always was.
+ * relative fontsdir did not help libass find its face (measured), so on
+ * Windows, when its path has such letters, the job hands libass the folder's
+ * short (8.3) path instead when it has an ASCII one (shortPath.ts, measured in
+ * CI run 50069442597), and the folder as it always was when it has none.
  */
 
 /** The parts of node:path the decision uses: `posix` or `win32`, so both shapes are tested on any machine. */

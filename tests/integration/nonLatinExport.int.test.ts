@@ -27,9 +27,16 @@ import { ciWarning } from './helperDiag'
  * zeroes red is seen in a frame's pixel, and a libass caption is seen burned
  * in while it shows and gone after it ends.
  *
- * The fonts folder is not changed by the fix (a relative fontsdir did not
- * help libass find its face). The by-hand section stays as its measurement,
- * with a probe of the Windows short (8.3) path for it. On Windows those
+ * The fonts folder: a full path or a relative fontsdir did not help libass
+ * find its face there (CI run 50069442597); its Windows short (8.3) path
+ * did, so on Windows the export job hands libass that short path when the
+ * folder's own path has such letters (main/render/shortPath.ts). Three
+ * exports that differ only in their fonts folder check it: a plain folder,
+ * one under such letters in the system's temp folder (on C:, where short
+ * names are kept), and an empty one; the second must draw what the first
+ * draws, whenever this test's own probe finds a short path for it. The
+ * by-hand section stays as its measurement, with a probe of the Windows
+ * short path for it. On Windows those
  * readings go out in ONE annotation, a warning (`ciWarning`: a step keeps ten
  * notices and the suite's own readings already use them); on the Mac the
  * by-hand cases are asserted, as before.
@@ -45,6 +52,15 @@ const H = 200
 const FPS = 30
 const ID = '0123456789ab'
 const FONT = 'NotoSansDevanagari-Regular.ttf'
+/** The same style as the caption file below, with the face's own digits, shown for the first half second. */
+const DIGITS_ASS = [
+  '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, '',
+  '[V4+ Styles]',
+  'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+  'Style: Default,Noto Sans Devanagari,32,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1', '',
+  '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+  'Dialogue: 0,0:00:00.00,0:00:00.50,Default,,0,0,0,,2026 1999 42', ''
+].join('\n')
 /** The photo's colour, 0x336699. */
 const PHOTO = [0x33, 0x66, 0x99] as const
 
@@ -283,6 +299,64 @@ describe('an export with every file under a folder outside Windows-1252, on both
     await expectCaption(outOf('steady-all'), 'Steady with a look and libass captions')
   }, 600_000)
 
+  it('the fonts folder through the export: a plain folder, one under such letters in the temp folder, and an empty one', async () => {
+    /*
+     * Three exports that differ only in fontsDir. The face's own digits: the
+     * Noto Devanagari face has no Latin letters (libassPackFonts.int.test.ts),
+     * so a Latin caption would be drawn by a fallback from every folder alike
+     * and could not tell them apart.
+     */
+    const digits = join(userData, 'tmp', 'digits.ass')
+    await writeFile(digits, DIGITS_ASS, 'utf8')
+    const plain = join(dir, 'fonts-plain')
+    const empty = join(dir, 'fonts-empty')
+    await mkdir(plain, { recursive: true })
+    await mkdir(empty, { recursive: true })
+    // In the system's temp folder: the runner's workspace is on D:, where short names are off; the temp folder is on C:.
+    const temp = await mkdtemp(join(tmpdir(), 'forge-fonts-'))
+    const nonLatin = join(temp, FOLDER, 'fonts')
+    try {
+      await mkdir(nonLatin, { recursive: true })
+      if (hasFont) {
+        await copyFile(join(fonts, FONT), join(plain, FONT))
+        await copyFile(join(fonts, FONT), join(nonLatin, FONT))
+      }
+      const photo = project({}, true)
+      expect(await exported('fonts folder P (plain path)', 'fonts-p', photo, { subtitlesPath: digits, fontsDir: plain })).toBe('ok')
+      expect(await exported('fonts folder E (empty)', 'fonts-e', photo, { subtitlesPath: digits, fontsDir: empty })).toBe('ok')
+      // The app's own lookup runs for N on Windows (render/shortPath.ts); its one line says when it found nothing.
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      let appSaid: string
+      try {
+        expect(await exported('fonts folder N (under such letters, in the temp folder)', 'fonts-n', photo, { subtitlesPath: digits, fontsDir: nonLatin })).toBe('ok')
+      } finally {
+        appSaid = warned.mock.calls.some((c) => String(c[0]).includes('no plain short name')) ? 'the app found no short path' : 'the app said nothing'
+        warned.mockRestore()
+      }
+      const [p, n, e] = await Promise.all(['fonts-p', 'fonts-n', 'fonts-e'].map((name) => frameAt(outOf(name), 0.2)))
+      const pe = differingInBand(p, e)
+      const np = differingInBand(n, p)
+      expect(differingInBand(p, Buffer.alloc(p.length, 0)), 'a caption is drawn at all').toBeGreaterThan(0)
+      expect(lightInBand(p), 'the caption is burned in (P)').toBeGreaterThan(20)
+      if (!hasFont) {
+        readings.push(`fonts folder through the export: the face ${FONT} is not on this machine, P against E and N against P not asserted (${pe}, ${np} differing pixels)`)
+        return
+      }
+      // When the test's own probe says N has an ASCII short path on Windows, the app must have used it.
+      const probe = onWindows ? await testShortPath(nonLatin) : 'not Windows'
+      const asserted = !onWindows || probe === 'ascii'
+      readings.push(
+        `fonts folder through the export: P against E ${pe} differing pixels in the band, N against P ${np}; ${onWindows ? `the test's probe of N: ${probe}; ${appSaid}; ` : ''}${
+          asserted ? 'asserted' : 'short names are off for the temp folder here: not asserted'
+        }`
+      )
+      expect(pe, 'the control: the face from the folder is not the fallback').toBeGreaterThan(100)
+      if (asserted) expect(np, 'N draws the face from its folder, as P does').toBe(0)
+    } finally {
+      await rm(temp, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }, 300_000)
+
   it('the fonts folder, by hand: full path, relative name, and the Windows short path (a measurement)', async () => {
     const cwd = join(userData, 'steady')
     const assFull = await byHand('ass-full', `[0:v]ass=filename=${escapeFilterPath(ass)}:shaping=complex[v]`, dir)
@@ -314,6 +388,41 @@ describe('an export with every file under a folder outside Windows-1252, on both
     }
   }, 300_000)
 })
+
+/** Pixels in the caption's band (the bottom 50 rows) that differ by more than a little in any channel (an encode's noise is not a face). */
+function differingInBand(a: Buffer, b: Buffer): number {
+  expect(a.length, 'frames of the same size').toBe(b.length)
+  let n = 0
+  for (let i = (H - 50) * W * 3; i < a.length; i += 3) {
+    if (Math.abs(a[i] - b[i]) > 24 || Math.abs(a[i + 1] - b[i + 1]) > 24 || Math.abs(a[i + 2] - b[i + 2]) > 24) n++
+  }
+  return n
+}
+
+/**
+ * Windows only: the test's own probe of a folder's short path, apart from the
+ * app's module. 'ascii' when cmd.exe answers a printable-ASCII path with no
+ * '?' that stats as the very same folder (the same volume and file id, as
+ * the app's module checks: cmd.exe refusing a working folder answers the
+ * Windows folder); otherwise a reading of what it answered, cut to 120
+ * characters (a letter outside ASCII arrives there as '?' or a replacement
+ * character). Never throws.
+ */
+async function testShortPath(folder: string): Promise<string> {
+  try {
+    const { stdout } = await run('cmd.exe', ['/d', '/s', '/c', 'for %I in (.) do @echo %~sI'], { cwd: folder, windowsHide: true, timeout: 10_000 })
+    const short = String(stdout).trim().split(/\r?\n/).pop()?.trim() ?? ''
+    const ascii = short.length > 0 && /^[\x20-\x7e]*$/.test(short) && !short.includes('?')
+    if (!ascii) return `not ASCII (${short.slice(0, 120)})`
+    const same = await Promise.all([stat(short, { bigint: true }), stat(folder, { bigint: true })]).then(
+      ([a, b]) => (a.isDirectory() && b.isDirectory() && a.ino !== 0n && a.dev === b.dev && a.ino === b.ino ? 'same' : 'other'),
+      () => 'gone'
+    )
+    return same === 'same' ? 'ascii' : same === 'other' ? 'ASCII but another folder' : 'ASCII but not a folder'
+  } catch (err) {
+    return `the probe failed: ${said(err)}`
+  }
+}
 
 /**
  * Windows only, a measurement: the fonts folder's short (8.3) path, asked of
