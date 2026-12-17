@@ -123,9 +123,12 @@ describe('the wiring', () => {
     const job = source('src/main/render/renderJob.ts')
     // One spawn in the job, and it is the one that takes the folder.
     expect([...job.matchAll(/runFfmpeg\(\{/g)]).toHaveLength(1)
-    expect([...job.matchAll(/cwd: renderCwd\(request\.steady, options\.steadyDir\),/g)]).toHaveLength(1)
+    // The steady folder comes first in the working folder (renderJob.ts `workingFolder`), and the one spawn takes that folder.
+    expect([...job.matchAll(/renderCwd\(request\.steady, options\.steadyDir\)/g)]).toHaveLength(1)
+    expect(job).toContain('const steadyFolder = renderCwd(request.steady, options.steadyDir)')
+    expect([...job.matchAll(/const cwd = workingFolder\(steadyFolder, named, temp\)/g)]).toHaveLength(1)
     const spawn = job.slice(job.indexOf('runFfmpeg({'), job.indexOf('})', job.indexOf('runFfmpeg({')))
-    expect(spawn).toContain('cwd: renderCwd(request.steady, options.steadyDir),')
+    expect(spawn).toMatch(/\n\s+cwd,\n/)
   })
 
   it('the Inspector offers Steady on footage only', () => {

@@ -217,20 +217,3 @@ export async function bandVolumeDb(file: string, fromSeconds: number, seconds: n
 export async function writeNote(dir: string, lines: string[]): Promise<void> {
   await writeFile(join(dir, 'README.txt'), `${lines.join('\n')}\n`, 'utf8')
 }
-
-/**
- * One line the CI run's annotations carry, on GitHub Actions only (Round 2):
- * the job's log needs admin rights to read, its annotations do not, so this
- * is how a passing test on the Windows runner tells what it saw (a measured
- * code, whether the 2018 build opened a path). Nothing anywhere else.
- * `title` is [a-z0-9-] only; `text` is put on one line, '%' taken out (the
- * workflow command's own escape), and cut to 300 characters.
- */
-export function ciNote(title: string, text: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  if (!env.GITHUB_ACTIONS) return null
-  const safeTitle = title.toLowerCase().replace(/[^a-z0-9-]/g, '-')
-  const safeText = text.replace(/[\r\n]+/g, ' ').replace(/%/g, '').slice(0, 300)
-  const line = `::notice title=${safeTitle}::${safeText}`
-  console.log(line)
-  return line
-}

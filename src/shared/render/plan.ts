@@ -136,6 +136,21 @@ export interface RenderRequest {
    * what comes out is exactly that slice of the full render, not a re-edit.
    */
   range?: FrameRange
+  /**
+   * The name a filter opens a file by, keyed by the file's absolute path as
+   * given: a look's (`lut3d`) or the caption file's (`ass`). Made by the main
+   * process only (main/render/filterNames.ts), for a path with a letter
+   * outside printable ASCII, which the 2018 Windows build's filters cannot
+   * open: a name relative to the export's working folder. The path is still
+   * checked first (`localInput`); a path missing from the map goes as it is.
+   */
+  filterNames?: Readonly<Record<string, string>>
+}
+
+/** The name a filter opens `path` by: its entry in the request's map, or the path itself. */
+function filterName(request: Pick<RenderRequest, 'filterNames'>, path: string): string {
+  const names = request.filterNames
+  return names && Object.prototype.hasOwnProperty.call(names, path) ? names[path] : path
 }
 
 export interface RenderPlan {
@@ -1682,7 +1697,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * handling subtly different. `prefix` keeps the labels unique between them.
      */
     const applyLook = (input: string, prefix: string): string => {
-      const file = escapeFilterPath(localInput(lut!.file))
+      const file = escapeFilterPath(filterName(request, localInput(lut!.file)))
       if (lut!.intensity >= 0.999) {
         filters.push(`${input}${inRgb([`lut3d=file=${file}:interp=tetrahedral`])}[${prefix}r${i}]`)
       } else {
@@ -1761,7 +1776,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
 
       const look = clip.color?.lut
       if (look?.file && look.intensity > 0) {
-        const file = escapeFilterPath(localInput(look.file))
+        const file = escapeFilterPath(filterName(request, localInput(look.file)))
         if (look.intensity >= 0.999) {
           const out = nextLabel()
           filters.push(`${stream}${inRgb([`lut3d=file=${file}:interp=tetrahedral:${gate}`], 'yuv420p')}${out}`)
@@ -2028,7 +2043,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
 
   let videoOut = '[vmix]'
   if (request.subtitlesPath) {
-    const file = escapeFilterPath(request.subtitlesPath)
+    const file = escapeFilterPath(filterName(request, request.subtitlesPath))
     const fonts = request.fontsDir ? `:fontsdir=${escapeFilterPath(request.fontsDir)}` : ''
     /*
      * `ass`, with `shaping=complex` — not `subtitles`, which burnt Hindi and

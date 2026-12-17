@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { escapeFilterPath } from '@shared/captions/timeline'
 import { STEADY_SMOOTHING, steadyDetectFilter, steadyFilter } from '@shared/render/steady'
 import { probeVidstab } from '../../src/main/render/steady'
-import { FFMPEG, ciNote, outputDir, run, writeNote } from './output'
+import { FFMPEG, outputDir, run, writeNote } from './output'
+import { ciWarning } from './helperDiag'
 
 /*
  * A folder whose name has letters outside Windows-1252 (Round 2 item 4), as
@@ -18,9 +19,13 @@ import { FFMPEG, ciNote, outputDir, run, writeNote } from './output'
  * steady folder (renderJob.ts `renderCwd`): that MUST work on both builds,
  * and is asserted. Whether the transform's full path, a caption file through
  * `ass=` and a look through `lut3d` open under that folder's full path is
- * asserted on the Mac only, and on Windows noted for the record (ciNote:
- * the CI run's annotations), to be fixed in a later round if it fails.
- * Nothing about `ass=` or `lut3d` is changed by this round.
+ * asserted on the Mac only, and on Windows read for the record in ONE
+ * warning annotation (`ciWarning`, tests/integration/helperDiag.ts). They
+ * stay readings, not assertions: they describe the 2018 binary by full
+ * path, and an upgrade of ffmpeg must not turn them red. The export itself
+ * names such files relative to its working folder now
+ * (main/render/filterNames.ts); tests/integration/nonLatinExport.int.test.ts
+ * asserts that on both runners.
  */
 
 /** Cyrillic and Greek: outside Windows-1252, and not the scripts the app's own users write. */
@@ -97,18 +102,17 @@ describe('a folder whose name is outside Windows-1252', () => {
     // The old way, the full path in the graph: noted on Windows, asserted here.
     const full = await graph('steady-full', `[0:v]vidstabtransform=input=${escapeFilterPath(join(folder, TRANSFORM))}:smoothing=${STEADY_SMOOTHING}[v]`)
     notes.push(`vidstab, full path: ${full || 'opened'}`)
-    if (onWindows) ciNote('nonlatin-vidstab-full-path', `vidstabtransform with the full path under a non-Latin folder: ${full || 'opened'}`)
-    else expect(full).toBe('')
+    if (!onWindows) expect(full).toBe('')
   }, 120_000)
 
-  it('a caption file through ass= and a look through lut3d, by their full paths (noted on Windows, not changed this round)', async () => {
+  it('a caption file through ass= and a look through lut3d, by their full paths (read on Windows, asserted here)', async () => {
     const ass = await graph('ass-full', `[0:v]ass=filename=${escapeFilterPath(join(folder, 'captions.ass'))}:shaping=complex[v]`)
     const lut = await graph('lut-full', `[0:v]format=rgb24,lut3d=file=${escapeFilterPath(join(folder, 'look.cube'))}:interp=tetrahedral[v]`)
     notes.push(`ass=, full path: ${ass || 'opened'}`, `lut3d, full path: ${lut || 'opened'}`)
     await writeNote(dir, ['# nonLatinPath', '', `folder: ${FOLDER}`, ...notes])
+    // The file's readings, the vidstab one above included, in ONE warning: a step keeps ten of each kind.
     if (onWindows) {
-      ciNote('nonlatin-ass-full-path', `ass= with the full path under a non-Latin folder: ${ass || 'opened'}`)
-      ciNote('nonlatin-lut3d-full-path', `lut3d with the full path under a non-Latin folder: ${lut || 'opened'}`)
+      ciWarning('nonLatinPath: the readings by full path', notes.join(' | '))
       return
     }
     expect(ass).toBe('')

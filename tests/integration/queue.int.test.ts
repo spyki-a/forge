@@ -9,7 +9,7 @@ import { JobQueue } from '../../src/main/queue'
 import { startRender } from '../../src/main/render/renderJob'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Job } from '@shared/types'
-import { ciNote } from './output'
+import { ciWarning } from './helperDiag'
 
 const run = promisify(execFile)
 const FFMPEG = ffmpegInstaller.path
@@ -222,7 +222,8 @@ describe('render through the job queue', () => {
    * replaced. The export is kept beside it as "Final (new).mp4", the held
    * file is unchanged, and the job names the new file. A hidden PowerShell
    * holds it, as a player would; the code the rename gets is noted for the
-   * record (ciNote), since only this runner can say it.
+   * record (ciWarning: a reading, not an assertion), since only this runner
+   * can say it.
    */
   it.runIf(process.platform === 'win32')('a file held open by another app is left as it is, and the export is kept beside it (Windows)', async () => {
     const folder = await caseFolder('replace-held')
@@ -248,7 +249,7 @@ describe('render through the job queue', () => {
       const probe = join(folder, 'probe.bin')
       await writeFile(probe, 'x')
       const code = await rename(probe, out).then(() => 'none, it replaced the held file', (e: NodeJS.ErrnoException) => e.code ?? 'no code')
-      ciNote('export-held-file-rename', `rename onto a file held with no sharing on ${process.platform}: ${code}`)
+      ciWarning('queue: export-held-file-rename', `rename onto a file held with no sharing on ${process.platform}: ${code}`)
       await rm(probe, { force: true })
     } finally {
       holder.kill()

@@ -12,6 +12,7 @@ import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
 import { tooLongToStart } from '@shared/errorText'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { analyseSteady } from './steady'
+import { copyLooks, filterFilesOf, filterNamesOf, looksToCopy } from './filterNames'
 import { renameWithRetry } from '../net/fetchFile'
 import type { ExecutionHandle } from '../queue'
 import type { SteadyPlan } from '@shared/render/steady'
@@ -75,14 +76,21 @@ export function releasesTemporaries(status: JobStatus): boolean {
   return status === 'done' || status === 'cancelled'
 }
 
-/** What an export leaves in its temporaries folder: its graph's script, and its captions. */
-const TEMPORARY = /^(graph-[0-9a-f-]{36}\.txt|captions-[0-9a-f-]{36}\.ass)$/
+/**
+ * What an export leaves in its temporaries folder: its graph's script, its
+ * captions, and the copies of looks it could not name where they were
+ * (filterNames.ts `copyLooks`), with a copy's own temporary that a quit cut
+ * short.
+ */
+const TEMPORARY = /^(graph-[0-9a-f-]{36}\.txt|captions-[0-9a-f-]{36}\.ass|look-[0-9a-f]{32}\.[a-z0-9]{1,8}(\.[0-9a-f]{8}\.part)?)$/
 
 /**
- * Remove the scripts and captions failed exports kept, once they are older
- * than `maxAgeMs`; returns the names removed.
+ * Remove the scripts and captions failed exports kept, and the looks' copies,
+ * once they are older than `maxAgeMs`; returns the names removed. A look's
+ * copy has its time set to now each time an export uses it, so one in use is
+ * never this old.
  *
- * Only those two names: the folder is shared (graphics/tier2.ts renders its
+ * Only those names: the folder is shared (graphics/tier2.ts renders its
  * base pass there), and a file of another kind is not this sweep's to judge.
  * By age, so a launch while another instance is exporting cannot take a file
  * from under it.
@@ -195,6 +203,15 @@ export function renderCwd(steady: Record<string, SteadyPlan> | undefined, steady
   return Object.values(steady).some((plan) => plan.kind === 'vidstab') ? steadyDir : undefined
 }
 
+/**
+ * The working folder when the graph names a file relative to one
+ * (filterNames.ts): the steady folder when Steady needs it (`renderCwd`),
+ * else the temporaries folder. `undefined` when nothing needs one, as before.
+ */
+export function workingFolder(renderCwdFolder: string | undefined, named: boolean, tempDir: string): string | undefined {
+  return renderCwdFolder ?? (named ? tempDir : undefined)
+}
+
 /** Two export names that are one file: by case too on Windows and the Mac, whose disks ignore it. */
 function sameFile(a: string, b: string, platform: NodeJS.Platform): boolean {
   if (platform === 'win32') return a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
@@ -231,17 +248,35 @@ export function startRender(
   const target = part ?? options.outputPath
   // One cancel for every part of the job: the analysis, the render, and the moment between the render's end and the move.
   let cancelled = false
-  const run = (request: RenderRequest, progress: typeof onProgress): RunHandle => {
+  const temp = options.tempDir ?? tmpdir()
+  const shape = process.platform === 'win32' ? win32 : posix
+  // The files the graph's filters open by name (filterNames.ts): the looks and the caption file.
+  const filterFiles = filterFilesOf(options.project, options.subtitlesPath)
+  // The looks that need a copy before they can be named from the folder the render runs in.
+  const toCopy = (steady: RenderRequest['steady']): string[] => looksToCopy(filterFiles, renderCwd(steady, options.steadyDir) ?? temp, shape)
+  const run = (request: RenderRequest, progress: typeof onProgress, copies: Readonly<Record<string, string>> = {}): RunHandle => {
+    /*
+     * Where the render runs, and the names its filters open files by: the
+     * steady folder when Steady needs it, else the temporaries folder when a
+     * file needs a name relative to one, else nowhere in particular, as
+     * always. The map is made here, never taken from the request: whatever a
+     * caller's options carry under that name is replaced.
+     */
+    const steadyFolder = renderCwd(request.steady, options.steadyDir)
+    const names = filterNamesOf(filterFiles, steadyFolder ?? temp, shape, copies)
+    const named = Object.keys(names).length > 0
+    const cwd = workingFolder(steadyFolder, named, temp)
+    request = { ...request, filterNames: named ? names : undefined }
     const plan = buildRenderPlan({ ...request, outputPath: target })
     // The plan keeps `-filter_complex <graph>`; the spawn takes the file instead.
-    const script = writeGraph(plan.args, options.tempDir ?? tmpdir())
+    const script = writeGraph(plan.args, temp)
     const args = withGraphFile(plan.args, script)
     const handle = runFfmpeg({
       args,
       complete: true,
       durationMs: Math.round(framesToSeconds(plan.durationFrames, fps) * 1000),
       outputPath: target,
-      cwd: renderCwd(request.steady, options.steadyDir),
+      cwd,
       onProgress: progress
     })
     const removeScript = (): Promise<void> => rm(script, { force: true }).catch(() => undefined)
@@ -250,13 +285,17 @@ export function startRender(
       promise: handle.promise.then(removeScript, async (err: unknown) => {
         /*
          * A failure keeps its script and says how to run it again: the command,
-         * pasteable, with the script's path where the graph used to be. ipc.ts
-         * keeps its captions too (`releasesTemporaries`). A cancel is not a
-         * failure, and leaves nothing behind. A command line the system would
-         * not start is not worth its 32,000 characters in the log.
+         * pasteable, with the script's path where the graph used to be, and
+         * the folder it ran from when its graph names files relative to one
+         * (the app's own folder, as the script's is; named by its role too,
+         * because the log's cleaner takes the path out). ipc.ts keeps its
+         * captions too (`releasesTemporaries`), and a look's copy stays until
+         * the launch sweep. A cancel is not a failure, and leaves nothing
+         * behind. A command line the system would not start is not worth its
+         * 32,000 characters in the log.
          */
         if (err instanceof CancelledError) await removeScript()
-        else console.error(`[forge] export failed — its graph is in ${script}; ${tooLongToStart(err) ? 'its command line is longer than this system starts' : `the command:\n${commandLine(FFMPEG_PATH, args, process.platform)}`}`)
+        else console.error(`[forge] export failed — its graph is in ${script}; ${cwd ? `run it from ${steadyFolder ? 'the steady folder' : 'the temporaries folder'} (${cwd}); ` : ''}${tooLongToStart(err) ? 'its command line is longer than this system starts' : `the command:\n${commandLine(FFMPEG_PATH, args, process.platform)}`}`)
         throw err
       })
     }
@@ -278,7 +317,8 @@ export function startRender(
   }
 
   const steadying = options.steadyDir !== undefined && options.project.clips.some((c) => c.steady)
-  if (!steadying) {
+  // Everything at once, as always, unless a look must be copied first.
+  if (!steadying && toCopy(undefined).length === 0) {
     const render = run(options as RenderRequest, onProgress)
     return {
       promise: render.promise.then(finish),
@@ -292,18 +332,25 @@ export function startRender(
   /*
    * A steady clip needs its motion analysed before the render can use it, so
    * the job runs in two parts: the analysis (the first quarter of the bar) and
-   * the render (the rest). One cancel stops whichever is running.
+   * the render (the rest). A look that must be copied first (filterNames.ts
+   * `copyLooks`) is copied between them, or before the render alone. One
+   * cancel stops whichever is running; one that lands during the copy starts
+   * no ffmpeg, so the chosen file is untouched and no temporary is made.
    */
-  const ANALYSIS_SHARE = 0.25
+  const ANALYSIS_SHARE = steadying ? 0.25 : 0
   let current: { cancel: () => void } | null = null
   const promise = (async (): Promise<void | { output: string }> => {
-    const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))
-    current = analysis
-    const steady = await analysis.promise
+    let steady: RenderRequest['steady']
+    if (steadying) {
+      const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))
+      current = analysis
+      steady = await analysis.promise
+      if (cancelled) throw new CancelledError()
+    }
+    const looks = toCopy(steady)
+    const copies = looks.length > 0 ? await copyLooks(looks, temp) : {}
     if (cancelled) throw new CancelledError()
-    const render = run({ ...options, steady } as RenderRequest, (p, speed) =>
-      onProgress(ANALYSIS_SHARE + p * (1 - ANALYSIS_SHARE), speed)
-    )
+    const render = run({ ...options, steady } as RenderRequest, (p, speed) => onProgress(ANALYSIS_SHARE + p * (1 - ANALYSIS_SHARE), speed), copies)
     current = render
     await render.promise
     return finish()
