@@ -1764,7 +1764,44 @@
 > After the non-Latin follow-up, Round 3 (undo and the keyboard) is next on
 > the list; say so if you want another order. *(2026-12-17, later: the
 > follow-up is built, see above, and you said "go ahead with round 3 after
-> this". So Round 3 is next; nothing of it is built yet.)*
+> this". So Round 3 is next; nothing of it is built yet.)* *(2026-12-17,
+> later still: Round 3 is now built, see the next block.)*
+>
+> **2026-12-17, later: Round 3 of the fine-tuning, undo and the keyboard,
+> built for 0.1.0-beta.2.** Your words: "go ahead with round 3 after this".
+> What you will notice:
+>
+> - A drag of a slider, a colour well or a curve point is one undo step, so
+>   one Cmd/Ctrl+Z takes back the whole drag.
+> - After clicking a slider, Space, S and the arrows work again (to move a
+>   slider with the arrows, Tab to it). A held right or left arrow keeps
+>   moving the playhead.
+> - In a text box, Undo and a capital Z are the text's, and Cmd/Ctrl+D does
+>   nothing: no timeline edit is undone, no zoom, no copy of a clip.
+> - The colour card's slider and a title's box no longer fight your typing
+>   or your drag: nothing snaps back, no letter is lost.
+> - Build from one photo is one undo step, and Stop leaves nothing half
+>   built.
+> - Option+X clears the marks on the Mac.
+>
+> Commit `eff991d`, pushed to main 2026-12-17. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (8,663 tests passed, 69
+> skipped); 102 planted bugs: after four new tests, all caught but one with
+> no visible effect;
+> real clicks and keys in the session's test page. CI for `eff991d`: the Mac
+> green, Windows red on two cases of one new test that named files with
+> Windows' backslashes (the test's fault, not the app's); fixed in
+> `36ae75e`, green on both. **Not checked by the session**: nothing in real
+> Electron or on Windows, no real held key, no input method in a title
+> line, not the installed app. **You tried six things** in the development
+> app on the Mac (Undo, a capital Z and Cmd+D in a text box; one paste; held
+> arrows and a held nudge; a slider drag and Space after it): "all six
+> worked fine". **Waits on you**: the new rows 24b to
+> 24r, 29h to 29l, 35e and 35f of `docs/CHECKLIST.md`. The detail is in
+> `docs/POLISH.md`'s record of Round 3. **Built for 0.1.0-beta.2; nothing
+> is released**: the public 0.1.0-beta.1 has none of this. Round 4 (the
+> timeline does what you drag) is next, on your word of 2026-12-17: "go
+> ahead with round 4 after this". Nothing of it is built yet.
 
 ## 0. What "beta" means
 

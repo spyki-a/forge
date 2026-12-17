@@ -221,7 +221,20 @@ editable in place; not a checkbox, a slider or a button, nor a greyed box),
 the menu's **Cut**, **Copy**, **Paste**, **Delete** and **Select All** act on
 the box's text, as Electron's own roles, so ⌘V / Ctrl+V pastes a link into
 the URL box; anywhere else they act on the clips, as before. **Undo** and
-**Redo** are always the project's. **Right-click** in a text box opens
+**Redo**: from 0.1.0-beta.2 (Round 3 of `docs/POLISH.md`, `eff991d`), in a
+text box they are the text's too, as Electron's roles, so ⌘Z / Ctrl+Z takes
+back the typing and leaves the timeline alone (Redo keeps ⌘⇧Z /
+Ctrl+Shift+Z there); anywhere else they are the project's. In
+0.1.0-beta.1 they are always the project's. The timeline's presses (the
+ruler, a clip, the playhead) give a focused text box's focus up first. So
+do the other drags that hold the pointer (a caption or a transform in the
+Preview, a crop, a fade handle, the volume line, a curve, a range handle):
+`releaseFieldFocus` and `releaseFocusedField`,
+`src/renderer/src/shortcutKeys.ts`. So ⌘Z after such a drag undoes the
+drag, not the typing. In a text box **Duplicate** (Edit) and **Zoom to
+Fit** (View, `viewSubmenu`) keep their click and lose their key, so ⌘D /
+Ctrl+D duplicates no clip and a capital Z is a letter. Not tried in real
+Electron yet. **Right-click** in a text box opens
 **Cut**, **Copy**, **Paste** and **Select All**, each greyed as the box
 allows; on selected text that cannot be edited, **Copy** alone; anywhere
 else no text menu, so the page's own menus (a tile, a clip) are unchanged.
@@ -2211,13 +2224,17 @@ clips moves them all.
 **Editing.** Copy, cut, paste (at the playhead, keeping the arrangement) and
 duplicate (each copy straight after its original) are on ⌘C, ⌘X, ⌘V and ⌘D (⌘C, ⌘X and ⌘V
 only when no text box has the focus; in a text box they edit its text, "The
-Edit menu and text boxes" under The header) and
+Edit menu and text boxes" under The header; from 0.1.0-beta.2 ⌘D too does
+nothing to the clips while a text box has the focus) and
 on the clip's **right-click menu**, which also holds **Speed**, **Voice** (six
 presets: Chipmunk, Bright, Deep, Monster, Phone call, Radio), **Look** (the
 seven grades), **Split here**, **Detach audio** (and **Restore its own sound**),
 **Select all**, **Delete** and **Ripple delete** (`ClipMenu.tsx`). Delete leaves
 the gap and shift-Delete closes it; alt-arrows nudge the selection a frame, ten
-with shift. The shortcuts sheet (⌘/) has the rest.
+with shift. From 0.1.0-beta.2 a held alt-arrow keeps nudging and the whole
+hold is one undo step; of the editor's own shortcuts, only the left and
+right arrows repeat when held (a held S splits once), and a held ⌘Z or Tab
+is as before (`src/renderer/src/shortcutKeys.ts`). The shortcuts sheet (⌘/) has the rest.
 
 **A clip moves in both axes.** Drag it sideways in time and up or down through
 the layers in one gesture, onto a lane of the same kind. This did not exist

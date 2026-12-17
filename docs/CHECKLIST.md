@@ -35,6 +35,10 @@ for 0.1.0-beta.2, Round 1 of the fine-tuning (`docs/POLISH.md`); the public
 note in 11a. They are for 0.1.0-beta.2, Round 2 of the fine-tuning,
 exports you can trust (`docs/POLISH.md`); the public 0.1.0-beta.1 does not
 have these fixes, so skip them on it.)*
+*(2026-12-17, later: rows 24b to 24r, 29h to 29l, 35e and 35f are new.
+They are for 0.1.0-beta.2, Round 3 of the fine-tuning, undo and the
+keyboard (`docs/POLISH.md`); the public 0.1.0-beta.1 does not have these
+fixes, so skip them on it.)*
 
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers on your own storage:
@@ -153,6 +157,23 @@ folder path.
 | 23 | Settings > **Updates**. Press **Check now**. Then turn Wi-Fi off, press **Check now** again, and turn Wi-Fi back on. | "Version 0.1.0-beta.1", the switch "Tell me when a new version is out" on, and "You have the newest version." (the file on your storage names 0.1.0-beta.1; if you see "Could not check for a new version. Try again later." with Wi-Fi on, that file is missing: tell the session). With Wi-Fi off, one plain sentence, one of "The internet could not be reached. Check the connection, then try again.", "It took too long to answer. Try again." or "Could not check for a new version. Try again later.". Copy which for the session. |
 | 24 | With clips on the timeline, Help > Set Up…. Press Space, S and the arrow keys. Then Help > Report a Problem… and type in it. Press Escape once, then once more. | With the setup card open, nothing plays, splits or moves. The Report card is on top and takes your typing. The first Escape closes only the Report card; the second closes the setup card. |
 | 24a | Help > Report a Problem…, type a line, press Escape and open the card again. Then press **Cancel** and open it again. (For 0.1.0-beta.2 only.) | After Escape your line is still there. After Cancel the card is empty. |
+| 24b | Select a photo on the timeline. In the Trimmer, drag **Size** from one end to the other and back, then press Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | The photo is back at its size before the drag, in one press. |
+| 24c | Click the round knob of **Size** (not the track) once, without dragging, then press Space, and Space again. (For 0.1.0-beta.2 only.) | Playback starts and stops. The slider does not move. |
+| 24d | With the playhead over the photo, click the round knob of **Size** (not the track) once, then press S, then the right arrow. (For 0.1.0-beta.2 only.) | The clip splits at the playhead and the playhead moves one frame. The slider does not move. |
+| 24e | Click the round knob of **Size** (not the track) once, press Tab (the focus moves to the next slider, **Opacity**), then press the right arrow. (For 0.1.0-beta.2 only.) | **Opacity** moves. The playhead stays. |
+| 24f | Click an empty part of the timeline, then hold the right arrow for two seconds. (For 0.1.0-beta.2 only.) | The playhead keeps moving while you hold it. |
+| 24g | Select a clip, hold Option+Right (Windows: Alt+Right) for a second, release, then press Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | The clip moved on while you held, and one press puts it back where it was. |
+| 24h | Type a few letters in the **URL** tile's link box, then press Cmd/Ctrl+Z. (For 0.1.0-beta.2 only.) | The letters go. Nothing on the timeline changes. |
+| 24i | In the same box, type a capital Z. (For 0.1.0-beta.2 only.) | A Z appears in the box. The timeline's zoom does not change. |
+| 24j | Select a clip, click in the link box, then press Cmd/Ctrl+D. (For 0.1.0-beta.2 only.) | No copy of the clip appears on the timeline. |
+| 24k | Select a clip, press Cmd/Ctrl+C, then Cmd/Ctrl+V once. Then Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | Exactly one copy on the timeline, and one "Copied 1 clip" notice from the copy. The one undo removes it. Write down if you get two. |
+| 24l | Mac only: press I, move the playhead, press O, then Option+X. (For 0.1.0-beta.2 only.) | The marks are cleared and no character is typed anywhere. |
+| 24m | Type a word in the link box, then drag a clip along the timeline, then press Cmd/Ctrl+Z. (For 0.1.0-beta.2 only.) | The clip goes back. The word stays in the box. |
+| 24n | Press **+ Text** in the **Text** tile, type a word in its box in the Trimmer, drag the text in the picture, then press Cmd/Ctrl+Z. (For 0.1.0-beta.2 only.) | The text goes back to where it was. Your word stays. |
+| 24o | Press **+ Colour** in the **Colour cards** tile and select the card. Drag its **Opacity** slider slowly to the middle. (For 0.1.0-beta.2 only.) | The slider follows the pointer and never jumps back. The picture follows a moment after you stop. |
+| 24p | Pick two or three colours in the card's **Colour**, close the picker, then press Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | The card is back to its colour before the picks, and the picture shows it. (On the Mac, picks made with the colour panel left open between them go back together.) |
+| 24q | Put a newspaper clipping on the timeline (**Newspaper clipping** tile), select it, raise **Pages**, then press Cmd/Ctrl+Z once and play it. (For 0.1.0-beta.2 only.) | The old page count, and the clipping plays to its last page. |
+| 24r | With the colour card on the timeline, press **9:16** in the bar above the picture and wait a moment. Press Cmd/Ctrl+Z once, then Cmd/Ctrl+Shift+Z once. (For 0.1.0-beta.2 only.) | One undo brings back 16:9, with the card filling the picture. One redo brings back 9:16. |
 
 ## Part 3: after the downloads
 
@@ -172,6 +193,11 @@ folder path.
 | 29e | Start a long export of that edit as `A.mp4`. While it runs, press **Reel / TikTok (9:16)** and save as `B.mp4`. Let both finish and play both. (For 0.1.0-beta.2 only.) | B's row reads **Queued** and has an X. Each file has its own cards and captions, at its own shape. |
 | 29f | Do 29e again, but press B's X while it waits. (For 0.1.0-beta.2 only.) | B reads **Cancelled**. A finishes and plays. |
 | 29g | Do 11n again. (For 0.1.0-beta.2 only.) | The same: no `e-` names in `titles`, no folder in `caption-bake`. |
+| 29h | Put a title from the **Library** on the timeline and select it. In the Trimmer, type a sentence quickly into its first line. (For 0.1.0-beta.2 only.) | Every letter is there, and the picture shows the words a moment after you stop. |
+| 29i | Click in the middle of that line and type a word. (For 0.1.0-beta.2 only.) | The word goes in where you clicked, and the cursor stays after it, not at the end. |
+| 29j | Add a Hindi or Telugu keyboard in your system's keyboard settings. Switch to it and type a word into the title's line. (For 0.1.0-beta.2 only.) | The word comes out whole, as you composed it, with nothing cut or doubled. |
+| 29k | With a song on an audio track and a photo, press **Build from one photo** in the **One photo** tile. When it is done, press Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | The whole reel is gone in one press. |
+| 29l | Press **Build from one photo** again, and press **Stop** while it works. (For 0.1.0-beta.2 only.) | Nothing of the build is left on the timeline. |
 | 30 | The **URL** tile: paste a link to a short video and fetch it. | The first time, "downloading yt-dlp (~30MB, first time only)". Then the video imports and plays. On the Surface this is the first link on a fresh install, and it matters: if instead the line says yt-dlp could not be fetched (for example with "EPERM" in it), copy the line for the session. |
 | 30a | Quit 3dit. Open its data folder (Mac: Finder **Go > Go to Folder…** `~/Library/Application Support/3dit`; Windows: `%APPDATA%\3dit` in File Explorer's address bar), open `tools`, and delete only `yt-dlp.json`, nothing else (if `tools` has no `yt-dlp.json`, stop here and tell the session). Open 3dit, and in the **URL** tile paste a link and press **Download**, as in step 30. Do this before any **Get transcript** or **Transcribe with Whisper** in this run: they would use up the one refresh 3dit makes in a run, and they show no line for it. | The download's row may show, each for a moment, "getting the newest yt-dlp" and then "checking the yt-dlp release": write down which you saw (missing them is not a failure on its own). Usually there is no ~30MB line, because the copy of step 30 is still the newest; if yt-dlp has put out a new version since, "downloading the newest yt-dlp (~30MB)" shows, and that is right too. The video imports and plays, and `yt-dlp.json` is back in `tools`: that part must be true. |
 | 30b | With the project saved, paste a link in the **URL** tile and press **Download**. While it runs, quit 3dit and press **Quit**. (For 0.1.0-beta.2 only.) | The question of 11a. 3dit is gone within about 5 seconds, and no `yt-dlp` or `ffmpeg` is left in Activity Monitor or Task Manager. |
@@ -192,6 +218,8 @@ folder path.
 | 35b | Name a project `Bride 5:30pm` and press **Export**; then name it `a/b` and press **Export** again. (For 0.1.0-beta.2 only.) | The suggestions are `Bride 530pm-16x9.mp4` and `a-b-16x9.mp4`, and each saves. |
 | 35c | Export `Final.mp4`, open it in Media Player and leave it playing, then export again over `Final.mp4`. (For 0.1.0-beta.2 only.) | Either **Exports** lists `Final (new).mp4` and both files play, or the replace simply worked. Write down which. |
 | 35d | About 400 very short cuts from one video kept in a folder with a long path, then **Export**. Then mark half with **Mark in** and **Mark out** and export again. (For 0.1.0-beta.2 only.) | The row reads "This edit has too many pieces for Windows to export in one go. Export it in parts, using Mark in and Mark out." The marked half exports. |
+| 35e | Select one clip and press the forward Delete key (Del, not Backspace) once. Then Ctrl+Z once. (For 0.1.0-beta.2 only.) | Only that clip goes. One Ctrl+Z brings it back. |
+| 35f | Hold a clip drag with one finger, press another clip with a second finger, lift both, then make an edit and press Ctrl+Z. (For 0.1.0-beta.2 only.) | Ctrl+Z undoes only that last edit. |
 | 36 | Import clips from an SD card and from a OneDrive folder. | They import and play. |
 | 37 | Right-click the desktop shortcut > **Open file location**, then right-click `3dit.exe` > **Properties** > **Details**. | Product name **3dit** and "Copyright © 2026 3dit". Copy the Product version and the File version for the session. |
 | 38 | Windows' **Settings > Apps**: find 3dit, **Uninstall**. Then type `%APPDATA%` in File Explorer's address bar. | 3dit was listed once, as **3dit**, and is gone from the list and the Start menu. In `%APPDATA%\3dit` the `python` folder is gone, and `settings.json`, `logs` and `models` are still there. `%APPDATA%\forge` is untouched. |

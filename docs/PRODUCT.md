@@ -448,7 +448,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing.
 
-**Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it.
+**Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it. *(2026-12-17: from 0.1.0-beta.2, built and not released, its drag, its redraw and its one undo step have tests, `tests/renderer/cardRedraw.test.ts`.)*
 
 **The website may say**: Add a card of solid colour to write on or to wash between shots.
 
@@ -508,7 +508,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: 1. Drag media to the timeline. 2. Space plays, S splits, I and O mark in and out. 3. Click a clip: handles on the picture, its settings in the Trimmer. 4. Track headers: eye, mute, **S** (solo), record a voice-over.
 
-**How it works**: the preview and the export draw the same things (fades, volume lines, crossfades, music ducking under speech). Undo keeps the last 100 states (store.ts:2443). Missing files are marked offline and **Relink…** finds them. From 0.1.0-beta.2, a project from the other computer finds its Library sounds, props and transitions in this computer's own app folders, and when voice-overs or downloads are missing the offline bar says to copy the `voiceover` and `downloads` folders from there and press Relink; titles, colour cards, adjustment layers, and emoji, Library stickers and Library titles that this computer has not placed itself still come up offline, and Export refuses them. [Timeline.tsx, TrimmerDock.tsx, Inspector.tsx, CurveTray.tsx]
+**How it works**: the preview and the export draw the same things (fades, volume lines, crossfades, music ducking under speech). Undo keeps the last 100 states (`HISTORY_LIMIT`, store.ts:2698). Missing files are marked offline and **Relink…** finds them. From 0.1.0-beta.2, a project from the other computer finds its Library sounds, props and transitions in this computer's own app folders, and when voice-overs or downloads are missing the offline bar says to copy the `voiceover` and `downloads` folders from there and press Relink; titles, colour cards, adjustment layers, and emoji, Library stickers and Library titles that this computer has not placed itself still come up offline, and Export refuses them. [Timeline.tsx, TrimmerDock.tsx, Inspector.tsx, CurveTray.tsx]
 
 **What it needs**: nothing, except the microphone permission for a voice-over, and the AI helper for Follow the subject and depth moves.
 

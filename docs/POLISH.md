@@ -27,7 +27,7 @@ the code again before building (Round 1 did: all sixteen were real).
 |---|---|---|---|---|
 | 1 | nothing is lost when opening, quitting or recovering | 3 | 16 | BUILT 2026-12-16 (`a819484`), see the record at the end of its section |
 | 2 | exports you can trust | 3 | 17 | BUILT 2026-12-17 (`76db1bc`; follow-up `8583167`, `5be5313`), see the record at the end of its section |
-| 3 | undo and the keyboard | 2.5 | 12 | not started |
+| 3 | undo and the keyboard | 2.5 | 12 | BUILT 2026-12-17 (`eff991d`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 4 | the timeline does what you drag | 3.5 | 17 | not started |
 | 5 | captions and text match the export | 3.5 | 14 | not started |
 | 6 | getting media in | 3.5 | 13 | not started |
@@ -572,6 +572,7 @@ is gone: the readings now go out as three warnings, one a file.)*
 ## Round 3: undo and the keyboard
 
 About 2.5 days. What the owner will notice: Dragging a slider is now one undo step, so Cmd+Z reaches real edits again. Space, S and the arrows keep working after touching a slider. Holding an arrow rolls the playhead. Cmd+Z in a text box undoes the typing. Title boxes and colour cards keep up with typing and dragging.
+*(2026-12-17: built for 0.1.0-beta.2, not released. Space, S and the arrows are the editor's after a slider is clicked; a slider reached with Tab keeps them: see the record.)*
 
 ### 3.1 Each slider movement is its own undo step, so one drag wipes the undo history
 
@@ -668,6 +669,253 @@ About 2.5 days. What the owner will notice: Dragging a slider is now one undo st
 - Where: Trimmer > Title text
 - The fix: Keep the text being typed in the box itself, store it as one undo step, and redraw after a short pause.
 - Where it was seen: Inspector.tsx:803-808; store.ts:6041-6066; titles.ts:143.
+
+### Round 3: the record (2026-12-17)
+
+Commit `eff991d`, pushed to main 2026-12-17 (34 files: 24 changed, 10 new;
+three new source files, `src/renderer/src/oneStep.ts`,
+`src/renderer/src/shortcutKeys.ts` and `src/renderer/src/titleLine.ts`, and
+seven new test files). Built for the next version, 0.1.0-beta.2: the public
+0.1.0-beta.1 has none of it, and nothing is released. No on-screen words
+changed; no new IPC channel, `menu:state` field, host or log line. Your
+word: "go ahead with round 3 after this". Item by item, with where what was
+built differs from "The fix":
+
+- 3.1: a drag of any slider (the shared `Slider.tsx`), the Duration,
+  transition Length and Keyframes ranges, the colour wells, the volume
+  line's points, the colour curve, the Curve tray's points and a caption's
+  move and resize in the Preview is ONE undo step. Not by holding a step
+  open as the fix said: each control's writes go through the store's run,
+  `inOneStep` (`store.ts`), under a key the control makes fresh on a press,
+  on a key press that is not a repeat, and when the selected clip changes
+  (`stepStarts` and `writeInStep`, `oneStep.ts`). Nothing is held open, so
+  a lost release or a closed panel loses nothing, an edit elsewhere or an
+  undo ends the step, and at a full history a run pushes out no more than
+  its one step. The timeline's own drags keep `begin()`/`commit()`: a
+  second `begin()` while a group is open changes nothing, only the opener
+  commits, and Cmd/Ctrl+Z during a held drag makes the drag so far a step of
+  its own. The colour card, Clippings and Card ring redraws, and the OUTPUT
+  accent colour's, wait for the control to rest (150 ms) and draw from the
+  latest value.
+- 3.2: a redraw after a shape or frame-rate change, a Card ring's frames
+  and a depth bake land through `landDrawing` (`store.ts`): no undo step, Redo
+  kept, a run not ended, and only if the project, the canvas, the asset and
+  (for text, colour cards and titles) the drawn spec are still the same.
+  Adding a Card ring is one step, a Beat sync build with depth is one step,
+  not one per photo, and a shape change is one Undo and one Redo. Further:
+  after an undo or a redo, the colour cards and titles whose picture on
+  disk may not match are drawn again (`redrawRestoredCards`), with a
+  picture version never issued twice (`nextPictureVersion`).
+- 3.3: the whole build is one undo step (`buildOnePhotoReel`, `store.ts`),
+  and Stop is read right after the beats, so no depth bake starts after a
+  Stop. A stopped or failed build is rolled back whole (the session's
+  decision; before, it was left half built). A depth bake that already
+  landed stays, as a cache. If you are holding a drag when the build is
+  ready to write, it waits for the release, and the two are separate steps.
+- 3.4: Pages and Each page change the clip's length in the same step
+  (`setPaper`, through `withClipDuration`, setClipDuration's own clamp). Any
+  other Clippings control leaves a trimmed length alone.
+- 3.5: one rule, `shortcutIgnored` (`shortcutKeys.ts`), passed to tinykeys
+  as its ignore; App records how the focus arrived (`focusArrival`,
+  `App.tsx`), because `:focus-visible` was measured unable to tell. A text
+  box, a select and an open input method keep their keys. A slider,
+  checkbox, radio or colour well reached with Tab keeps them; one the
+  pointer clicked gives Space, S, the arrows, Home, End, I, O and the rest
+  to the editor, and the control does not also move or toggle
+  (`runShortcut`). A select the pointer opened gives the focus back once a
+  value is picked. The trade: after clicking a slider, the arrows move the
+  playhead; to fine-tune a slider with keys, Tab to it.
+- 3.6: only the left and right arrows repeat when held (the playhead,
+  Cmd/Ctrl+arrow, the nudges). A held S splits once; a held Space toggles
+  play once and cannot press the focused thing on release; a held Home or
+  End on a clicked slider moves the playhead once and does not jump the
+  slider. A held Cmd/Ctrl+Z, Tab or list key behaves as before. A held
+  Option/Alt+arrow nudge is one undo step (`heldNudge`).
+- 3.7: in a text box, Edit > Undo and Redo are the text's, as Electron's
+  roles (`editSubmenu`, `src/main/menu.ts`); Redo is given Cmd/Ctrl+Shift+Z
+  itself (the role's own key on Windows is Ctrl+Y), meant so that
+  Ctrl+Shift+Z works on Windows too; not tried on Windows. Outside a
+  text box they are the project's, as before. The presses that hold the
+  pointer (the timeline's ruler, clips and playhead; a caption, transform or
+  mask in the Preview; a crop; a fade handle; the volume line; the colour
+  curve; the Curve tray; the MusicRange and Waveform handles) give a
+  focused text box's focus up first (`releaseFieldFocus`,
+  `releaseFocusedField`), so typing, then a drag, then Cmd/Ctrl+Z undoes
+  the drag. A box that saves its words on blur saves them.
+- 3.8: in a text box View > Zoom to Fit has no key (`viewSubmenu`,
+  `menu.ts`), so a capital Z is a letter. Further, the session's decision:
+  Edit > Duplicate has no key there either, so Cmd/Ctrl+D while typing
+  duplicates no clip. Both items keep their click. Still not confirmed in
+  the running app.
+- 3.9: Cmd/Ctrl+C, X, V and the forward Delete cancel the key's default on
+  the page (`App.tsx`), as Z, A and D already did. In a text box nothing
+  changed. Whether one press really pasted twice before was not measured.
+- 3.10: bound by the key's place, `Alt+KeyX` (`App.tsx`). The Shortcuts
+  sheet is unchanged.
+- 3.11: the Colour well and the Opacity slider write the store at once,
+  inside the control's step (`setSolid`, `store.ts`), so nothing snaps back.
+  The picture is drawn once the control rests, one draw per card at a time
+  (`drawCard`), from the latest colour, with no undo step. A change that
+  changes nothing writes nothing. Pasting or duplicating a colour card is
+  one step (it was two).
+- 3.12: each line box keeps its own draft (`titleLineStep`, `titleLine.ts`;
+  `TitleLine` in `Inspector.tsx`). It writes on each key, never inside an
+  input method's composition (once when it ends), and takes the store's
+  words only on an undo, a redo or a change made elsewhere. So the caret
+  stays and no letter is lost. A run of typing in one line is one undo step
+  (`setTitleText`); the picture is drawn once typing rests.
+
+Also built: a pasted caption is one undo step (it was two). A Waveform
+handle drag with no clip selected no longer leaves the undo group open for
+good. A second press during a held drag (a second finger or a pen on the
+Surface) no longer does either. A link download that finishes during a held
+drag lands after the release, as its own step.
+
+**The session's decisions.** Only the left and right arrows repeat; a held
+Cmd/Ctrl+Z, Tab and list keys are as before; a held Space has its default
+cancelled. A held nudge is one undo step. Cmd/Ctrl+D in a text box no
+longer duplicates clips. A select keeps its keys however it was focused (on
+Windows its open list is steered by key events); one the pointer focused
+gives the focus back once its value changes. After an undo or redo only
+colour cards and titles are drawn again (their picture is one file per
+clip, overwritten in place); the other drawn kinds are drawn from their
+spec in the preview and again on export. A stopped or failed One photo
+build is rolled back whole.
+
+**How it was built and checked.** A read-only plan run of five Opus agents
+(four readers, a critic who found 13 holes in the first plan). Before the
+build the session measured in the harness page, with a real pointer and
+keys: a clicked checkbox has `:focus-visible` false, and true already on the
+next key press, so the app keeps its own record of how the focus came; with
+a clicked checkbox or slider focused, the arrows and Space went to the
+control and nothing played; with the cursor in the URL box, a click on the
+ruler or a clip left the focus in the box (a click on an empty lane did
+not); `preventDefault()` on keydown stops Space toggling a checkbox. Then a
+build run of nine Opus agents: three builders one after another, four
+reviewers, a mutation checker and a fixer, who handled 30 points (13 fixed,
+2 judged not real with the reason, 15 left as notes). The session's own
+checks, on the tree that became `eff991d`: typecheck exit 0; the round's 12
+test files, 162 tests, exit 0; 102 planted bugs of its own, each anchor's
+matches counted first and the files restored and checksummed after. The
+first pass planted 94: 89 caught, 5 missed. Four of the five got a test and
+are now caught (a redo that redraws nothing; a pasted caption costing two
+steps; a One photo build going on after Stop was pressed while it waited on
+a held drag; the Clippings panel retiming in a second call). The fifth is
+defensive code with no visible effect today (a landing's second wait when
+another group opened in the same release; each of its three callers checks
+again itself). The second pass planted 8 for the session's own three
+fixes: all caught. The full suite, nothing else running: exit 0; 542 files
+passed, 6 skipped; 8,663 tests passed, 69 skipped; 444 s. `npm run build`
+exit 0. In the harness page, with a real pointer and keys: a slider drag is
+one undo step; after a clicked slider Space plays, S splits, the right
+arrow and End move the playhead and the slider does not move; a slider
+reached with Tab keeps its keys; Option+X clears the marks; a title line
+typed and edited mid-line keeps every letter and its caret; a click on the
+ruler takes the focus out of a text box and Cmd+Z is then the project's;
+the colour card's Opacity drag is one step with no snap back. CI for
+`eff991d` (run 50125498031): `macos-15` green; `windows-latest` red on two
+cases of one new test, `tests/renderer/undoGroupCallers.test.ts`, which
+named source files with the backslashes Windows joins paths with and
+looked for them with forward slashes. The test's fault, not the app's:
+fixed in `36ae75e` (that test only), and its run (50131017471) is green on
+both runners.
+
+**The session's own three fixes**, on top of the build run. (1) A colour
+card or title that comes back (a delete undone, a paste redone) is drawn
+again too; the build redrew only cards whose spec had changed. (2) A
+control reached with Tab and then pressed with the pointer becomes the
+pointer's (no new focus event follows such a press, so the press itself is
+read). (3) The same control focused again with nothing focused in between
+(the window coming back from another app) keeps its record. (3) was not
+measured in a real window switch.
+
+**Known edges, left on purpose.** After clicking a slider, the arrow keys
+move the playhead, not the slider: Tab to it to fine-tune with keys. In a
+text box Cmd/Ctrl+Z is now the box's, so after typing a number and pressing
+Enter with the cursor still in the box, Cmd/Ctrl+Z undoes the typing, not
+the edit: click anywhere on the timeline first. On the Mac, with the colour
+panel left open, two picks are one undo step today. A select picked with
+the pointer but changed with keys loses the focus after the first change,
+and a select clicked and closed without a change keeps the keys. If
+Electron fires menu keys on a key's repeats, a held Cmd/Ctrl+Z still steps
+back through the history, and a held Cmd/Ctrl+V or Cmd/Ctrl+D may repeat
+(not measured). A background result that lands during a timeline drag held
+open by `begin()` is not written into that group's snapshot (as before the
+round). One photo's group stays safe only while nothing it waits on gives
+the page a turn; the code comment says so. Not held by a test of its own:
+the TitleLine box's wiring to its events (the pure step is), the
+MusicRange and Waveform groups closed on unmount, a track landing that
+waits on a drag when the same file is reopened, and each of the Trimmer's
+colour wells and raw ranges (held by a source guard, `oneStepSites`, and
+the shared Slider's test). The fixer left a tighter `oneStepSites` census
+unbuilt.
+
+**Not checked by the session** (you then tried some of it on the Mac, see
+"What you tried yourself" below). Nothing in real Electron: the Edit
+menu's Undo and Redo by role in a text box; a capital Z and Cmd/Ctrl+D in
+a text box; whether a page's `preventDefault` stops the menu's own key,
+which 3.9 rests on, so "one Cmd/Ctrl+V, one paste" is still unproven on
+Windows; Ctrl+Y and Ctrl+Shift+Z on Windows. No real held key (the browser
+tool sends separate presses): a held arrow, a held Space, a held nudge;
+the unit tests drive tinykeys' own handler with repeat events. An input method's composition in
+a title line (Hindi, Telugu). The Mac colour panel left open across two
+picks. A select's open list on Windows. One photo's build with a real song.
+Two fingers, or a pen and a finger, on the Surface. Nothing on Windows by
+hand, and not the installed app on either machine. Nor, by anyone:
+Cmd/Ctrl+Z during a held timeline drag; a download landing during a held
+drag; a clicked checkbox or a select picked with the mouse, then Space; a
+held S or a held End; Redo in a text box; Alt+X on Windows; pasting a
+colour card; the accent colour's single redraw.
+
+**What you tried yourself.** After your words "ill do the real clicks just
+open it and tell me if that passes the test ? your call", the session
+opened the development app for you on the Mac (your Terminal,
+`npm run dev`, the tree at `eff991d`; not the installed app) with six
+things to try: Cmd+Z in the link box takes back only the typing; a capital
+Z there types a Z and the zoom stays; Cmd+D there duplicates nothing; a
+clip copied, then one Cmd+V, gives one copy; a held right arrow keeps the
+playhead moving, and a held Option+right arrow slides a clip that one Cmd+Z
+puts back whole; a slider dragged goes back with one Cmd+Z, and Space plays
+after a slider is clicked. Your words: "all six worked fine". So on the
+Mac, in the development app, the menu's side of 3.7, 3.8 and 3.9 and a
+real held key have now been seen by a person. Windows by hand and the
+installed app on either machine are still to do.
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+24b to 24r, 29h to 29l, and 35e and 35f.
+
+**Found, not built** (siblings, not faults of the round):
+
+- The Clippings panel's text boxes still take an undo step per key, and its
+  keyword box's caret is left as it was; Cmd/Ctrl+Z inside that box will likely
+  do nothing, because the box rewrites its own value.
+- A pasted title points at its source's picture file until something draws
+  it again (`placeCopies` has no title branch).
+- `placeLibraryAsset` still makes two undo steps.
+- I and O on a non-Latin keyboard layout.
+- An em dash in the title note in the Trimmer (`Inspector.tsx`; on-screen
+  words, and the round changes none).
+- An undo across a shape change leaves Card ring, Clippings and moment
+  picture files in the new shape; only colour cards and titles are drawn
+  again, and the export draws all of them again.
+- A save or a close inside a colour card's or title's rest and draw leaves
+  its picture on disk behind its spec until the next edit; the export is
+  right.
+- The rest timers of the redraws are not cleared when another project is
+  opened; what they draw is that project's own spec.
+- Background results with no spec to check (a transcript, the Director's
+  graphics) still join a held drag's undo step, as before the round.
+- On a select, the menu's Delete and Shift+Z still fire (before the round
+  too).
+- After a stopped or failed One photo build, the selection can stay on a
+  card that no longer exists, as after any undo of a build.
+- `rebakePaper` still bakes 20 seconds of frames, while the shape-change
+  redraw bakes the clip's own length.
+- `collapsesIntoBurst` (`src/shared/edit/coalesce.ts`) is no longer called
+  by the store; it and its tests are kept, for the session to decide.
+- `tests/sidecarClient.test.ts`, "idle() waits for the work in flight",
+  failed once in a loaded full run and passes alone (a 350 ms wall-clock
+  wait).
 
 ## Round 4: the timeline does what you drag
 
