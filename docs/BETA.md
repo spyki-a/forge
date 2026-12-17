@@ -1601,7 +1601,9 @@
 > files (8,409 tests, 68 skipped), the one failure the same wall-clock bound
 > (1,817 ms against 1,500), which passed alone three more times. The agents'
 > own full runs earlier that day were green (the last: 522 files, 8,410
-> tests). Twelve mutations of the session's own, each anchor counted, all
+> tests). A fourth run by the session later that night, on the same code
+> with the machine quieter, was clean: 522 files, 8,410 tests passed, 68
+> skipped, in 424 s. Twelve mutations of the session's own, each anchor counted, all
 > caught. The census at 1324x882: missing none, 1,341 checked, 13 skipped.
 > A crash forced in the test page: the inner card showed Try again and
 > Save; Save reached the page's save (the test page's stand-in) and Try
