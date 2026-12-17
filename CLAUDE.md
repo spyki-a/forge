@@ -28,7 +28,7 @@ measurements and paper sketches that do not survive a new session.
 | `docs/TESTERS.md` | the tester guide, which is also the release's text (the release job hands it to the draft, now only the archive, as its notes, read at the tag); its words are held by `tests/testersGuide.test.ts`, so change a sentence there and in the source together |
 | `docs/PRODUCT.md` | the app as it stands, section by section, written 2026-12-08 for the owner and the website (`8049a62`, `b8f6680`, `50cf8fb`): what each tile does today, what it downloads, and §7, the small fixes before the launch (items 1 to 9 built 2026-12-09, `8614c95..9e3d294`; item 10, the check list on the installed app, is the owner's). Read before writing anything the website or a tester will read |
 | `docs/CHECKLIST.md` | the one final check list (rewritten 2026-12-08), run by the user on the INSTALLED app on both machines, once, after all the work: it replaces the mid-way lists. Bring it up to date when a build adds something they must try |
-| `docs/POLISH.md` | the fine-tuning list of 2026-12-16: nine rounds from a read-only audit of the whole app, fixes only, no new feature; Rounds 1 and 2 are built (`a819484`, `76db1bc`, for 0.1.0-beta.2, not released), each with its record at the end of its section. Read before any fine-tuning work, and bring a round's state up to date when it is built |
+| `docs/POLISH.md` | the fine-tuning list of 2026-12-16: nine rounds from a read-only audit of the whole app, fixes only, no new feature; Rounds 1 and 2 are built (`a819484`, `76db1bc`, for 0.1.0-beta.2, not released), each with its record at the end of its section. Round 2's follow-up (`8583167`, `5be5313`: a look, burned-in captions and their font under a Windows account with non-Latin letters) is built too, not released. Read before any fine-tuning work, and bring a round's state up to date when it is built |
 | `docs/SECURITY.md` | the security review of 2026-12-01 and its fixes B1-B7 — what was found, what closed each, what was measured in real Electron and what was not, the after-the-beta list, **§13: the rules for new code**, and §17: the app off the owner's GitHub (the update file, the packs' fetch, the guard test, the publish script), and §18: the nine (no new channel, host or log line; the yt-dlp refresh). Read before adding an IPC channel, a link, a request to the network, or anything that takes a path from a project file |
 | `docs/MARKET.md` | the later part: templates with slots, free packs, then a store — its prerequisites, rights rules, money and risks. Not current work |
 | `docs/STACK.md`, `docs/SIDECAR.md` | architecture and the optional Python capabilities |
@@ -130,8 +130,11 @@ about to go. A `.catch(() => undefined)` around setup turns that into dead code
 on one platform and a landmine on the other.
 
 **Spawning.** Every `execFile` of a bundled binary in `src/main` passes
-`windowsHide: true`. A packaged Electron app has no console of its own, so each
-console-subsystem child without it opens a visible window.
+`windowsHide: true`, and so does the one system program main starts
+besides taskkill, cmd.exe for a fonts folder's short path
+(`src/main/render/shortPath.ts`), started by its absolute path. A packaged
+Electron app has no console of its own, so each console-subsystem child
+without it opens a visible window.
 
 **A path, a link and a failure each have one door.** Since the security fixes
 of 2026-12-03 (`docs/SECURITY.md`): a path that came from a project file or

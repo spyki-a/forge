@@ -1713,7 +1713,38 @@
 > riser from random noise with no fixed seed, so its peak changes on every
 > run (measured here: -0.4 to -1.5 dB against the test's -0.5 line; about
 > one seed in twelve fails). Its fix is a fixed seed, also not built. So
-> main's last CI run is red on the Mac until that goes in. **Not
+> main's last CI run is red on the Mac until that goes in. *(2026-12-17,
+> later: you came back and said "im back, go ahead with the fixes". Three
+> commits followed, all pushed to main. `bbe8109` (tests only) gives the
+> sound test's noise a fixed seed. `8583167`: under a Windows account whose
+> name has letters outside the system's code page, an export with a look
+> or with captions burned in by libass now finishes, with the look and the
+> captions in the picture. `5be5313`: those captions keep their own font
+> there, not a fallback face. How each was proven. CI run 50057225465 at
+> `bbe8109` is green on both runners. CI run 50069442597 at `8583167` has
+> the Windows job green; its reading line gives "ok" for every export under
+> such a folder (plain, a photo, drawn captions, a look, a look outside the
+> app's folder, captions by libass, Steady, Steady with a look and libass
+> captions). The same run's Mac job did not run: GitHub had no Mac runner
+> free, so the run shows as failed for that reason only, nothing of the
+> app's. CI run 50082322695 at `5be5313` is green on both runners, every
+> step. On Windows, captions with the fonts folder under such letters drew
+> exactly what they draw from a plain folder (0 differing pixels), and that
+> was asserted, not skipped. It is also the first run in which the Mac job
+> ran with the fix in the tree. On the Mac the session ran the typecheck,
+> the full suite, the build and its own mutations (26, then 31, all
+> caught), and for `8583167` the real app with its data folder under such a
+> name: five exports finished, the look and the captions seen in the
+> frames. Not checked: a real Windows account with such a name, and the
+> installed app. Known edges: on a disk that keeps no short names (Windows
+> turns them on for the system drive by default; a profile moved to another
+> drive, or a machine where an administrator turned them off, has none),
+> the captions still come out in the fallback face, and the app's log says
+> so in one line. Before such an export starts, the app waits for Windows'
+> answer for at most five seconds, so a cancel in that moment is answered
+> when it ends. The sound test's seed is fixed and CI is green
+> again on both runners. All of it is built for 0.1.0-beta.2; nothing is
+> released, and the public 0.1.0-beta.1 has none of it.)* **Not
 > checked**: nothing
 > run on Windows by the session; nothing on the installed app; a quit in
 > the middle of an export in real Electron; a file held open by a real
@@ -1731,7 +1762,9 @@
 > needs you**: the new rows of `docs/CHECKLIST.md` (marked 2026-12-17) on
 > an installed build once there is one; and your word before any release.
 > After the non-Latin follow-up, Round 3 (undo and the keyboard) is next on
-> the list; say so if you want another order.
+> the list; say so if you want another order. *(2026-12-17, later: the
+> follow-up is built, see above, and you said "go ahead with round 3 after
+> this". So Round 3 is next; nothing of it is built yet.)*
 
 ## 0. What "beta" means
 

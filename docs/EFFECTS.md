@@ -2461,7 +2461,8 @@ NOTES the full-path readings on Windows; the one that reached the run's
 annotations says a look (`lut3d`) by its full path under such a folder
 fails there ("No such file or directory"). That is not fixed: only Steady
 was moved off the full path, and `ass=` and the fonts folder are not known
-yet.
+yet. *(2026-12-17, later: fixed in `8583167` and `5be5313`; see "The fix,
+built" below.)*
 
 **A folder with non-Latin letters, measured in full (2026-12-17, later;
 `tests/integration/nonLatinExport.int.test.ts`, `1579a11`, run 50044481872,
@@ -2492,7 +2493,101 @@ fonts folder. Not measured: a Windows short (8.3) path for it. NOT BUILT
 yet. The readings came out as one warning annotation (`ciWarning`,
 `tests/integration/helperDiag.ts`): a step keeps ten notices and the
 suite's own readings use them, which is how three of the four notes of
-`76db1bc` (printed by a second helper, `ciNote`) were lost.
+`76db1bc` (printed by a second helper, `ciNote`) were lost. *(2026-12-17,
+later: `ciNote` is gone with `8583167`, its test with it. The readings go
+out through `ciWarning`, one line a file: 'nonLatinExport: the readings',
+'nonLatinPath: the readings by full path' and 'queue:
+export-held-file-rename'. So a green Windows job carries three warning
+annotations that are readings, not problems.)*
+
+**The fix, built (2026-12-17, later; `8583167` for the look and the caption
+file, `5be5313` for the fonts folder; built for 0.1.0-beta.2, not
+released).** Only a path with a character outside printable ASCII (0x20 to
+0x7E) is touched, on every system; a path of printable ASCII goes into the
+graph byte for byte as before. Such a path, for `ass=filename=` and for
+each `lut3d=file=` (a clip's look and an adjustment layer's), is named
+relative to the export's working folder, with forward slashes, when that
+name is printable ASCII (`filterNameFate`, `filterNamesOf`,
+`src/main/render/filterNames.ts`). The working folder is the steady folder
+when Steady (vidstab) is in the export, else the temporaries folder
+(`userData/tmp`), and is set only when a name or Steady needs one
+(`workingFolder`, `src/main/render/renderJob.ts`). A look with no such
+name (the person's own look kept under another folder with such letters,
+or on another drive) is copied first into the temporaries folder as
+`look-<32 hex>.<its own extension, else .cube>`, the hex from a SHA-256 of
+the look's path, size and modified time, so an unchanged look reuses its
+copy (`copyLooks`, `lookCopyName`); at most 64 MiB (`LOOK_COPY_MAX`), a
+larger file goes by its own path as before. The job makes the map itself
+(`RenderRequest.filterNames`), and the plan reads it at three sites
+(`filterName`, `src/shared/render/plan.ts`): the two looks' after
+`localInput`, and the caption file, which is main's own
+(`src/main/captions.ts`).
+
+Windows CI, run 50069442597 at `8583167` (the Windows job green; the same
+run's Mac job was never given a runner by GitHub), the same table after
+the fix:
+
+| export | Windows 2018 build |
+|---|---|
+| plain, a photo, drawn captions, Steady | works |
+| a look, and a look kept outside the app's folder | works |
+| captions by libass, with and without the fonts folder | works (501 light pixels in the caption's band at 0.2 s, 0 at 1.2 s) |
+| Steady with a look and libass captions | works |
+
+Steady with a look read mean red 0.9 against 117.1 without (the test's
+look zeroes red). By hand, still: `ass=` by full path "Invalid argument",
+relative "opened"; `lut3d` by full path "No such file or directory",
+relative "opened"; `fontsdir` by full path and relative, libass chose
+ArialMT. So after `8583167` such captions were burned in, in a fallback
+face, where the export failed before.
+
+**The fonts folder's short path, measured in the same run.** For the fonts
+folder in the test's tree on D: (the runner's workspace), cmd.exe answered
+the LONG path with its letters as '?': short names are off on that drive.
+For a copy under such a folder in the system's temp folder on C: it
+answered `C:\Users\RUNNER~1\AppData\Local\Temp\FORGE-~1\A6C1~1\fonts`, all
+ASCII, and libass given that as `fontsdir` chose
+NotoSansDevanagari-Regular, the face in the folder. So an answer can be
+printable ASCII and still wrong ('?' stands for each letter the code page
+lacks).
+
+**The fonts step, built (`5be5313`).** Only on Windows, only when libass
+burns the captions and the fonts folder's path has a character outside
+printable ASCII (`needsShortPath`, `src/main/render/shortPath.ts`); `plan.ts`
+is not changed. The question: cmd.exe by its absolute path
+(`%SystemRoot%\System32\cmd.exe`, else `%windir%`, else `C:\Windows`; a
+bare name would be looked for in the working folder first), arguments `/d
+/s /c "for %I in (.) do @echo %~sI"`, the working folder set to the fonts
+folder (never in the command), hidden, a 5 second timeout, read as latin1
+(`windowsShortPath`). The answer, its last non-empty line, is used only
+when (1) it is printable ASCII, (2) it has no '?', (3) it is a local
+absolute path (`win32.isAbsolute` and `isLocalAbsolutePath`, so a share is
+refused before any stat), and (4) it stats as the very same folder (both
+directories, the same `dev`, the same non-zero `ino`, read as bigint):
+cmd.exe given a working folder it refuses runs in the Windows folder
+instead. The job asks in its async part, after Steady's analysis and a
+look's copy (`startRender`); a cancel during the question starts no
+ffmpeg. With no usable answer the export goes on as before and main logs
+one line, with no path: `[forge] the fonts folder has no plain short name
+on this disk; burned-in captions may use a fallback face`. "May", because
+letters the system's own code page has still open by the full path.
+
+The final reading, CI run 50082322695 at `5be5313` (green on both runners,
+every step): three exports that differ only in the fonts folder, P a plain
+path holding the face, N a folder under such letters inside the system's
+temp folder holding the same face, E an empty folder. "P against E 2829
+differing pixels in the band, N against P 0; the test's probe of N: ascii;
+the app said nothing; asserted". So on the 2018 Windows build the export
+drew exactly what it draws from a plain folder, the app's own lookup found
+the short path (it logged nothing), and the assertion ran.
+
+The edges: a disk that keeps no short names (Windows turns them on for the
+system drive by default; a profile moved to another drive, or a machine
+where an administrator turned them off, has none) still gives the
+fallback face, and the log says so; the wait for cmd.exe is at most 5
+seconds, and a cancel in that moment is answered when it ends; a look
+over 64 MiB is not copied. Not run on a real Windows account with such a
+name, nor on the installed app.
 
 **A test that fails by chance (2026-12-17).** The same run's Mac job failed
 on `tests/integration/soundDesign.int.test.ts:163`: true peak -0.499373
@@ -2503,7 +2598,10 @@ except seed 9 at -0.4, which fails. So about one run in twelve fails, on
 either runner, whatever the commit. The fix is a fixed seed (seed 8 gave
 -1.2 here; the same seed twice gives the same number), not built yet.
 `loudness.int` has the same line and three decibels of room (seeds 1 to
-12: -3.4 to -4.8), so it is not at risk.
+12: -3.4 to -4.8), so it is not at risk. *(2026-12-17, later: built in
+`bbe8109`, tests only: the riser is now
+`anoisesrc=d=2:c=pink:r=48000:a=0.5:seed=8`. CI run 50057225465, green on
+both runners.)*
 
 ---
 

@@ -26,7 +26,7 @@ the code again before building (Round 1 did: all sixteen were real).
 | round | what it is | days | items | state |
 |---|---|---|---|---|
 | 1 | nothing is lost when opening, quitting or recovering | 3 | 16 | BUILT 2026-12-16 (`a819484`), see the record at the end of its section |
-| 2 | exports you can trust | 3 | 17 | BUILT 2026-12-17 (`76db1bc`), see the record at the end of its section |
+| 2 | exports you can trust | 3 | 17 | BUILT 2026-12-17 (`76db1bc`; follow-up `8583167`, `5be5313`), see the record at the end of its section |
 | 3 | undo and the keyboard | 2.5 | 12 | not started |
 | 4 | the timeline does what you drag | 3.5 | 17 | not started |
 | 5 | captions and text match the export | 3.5 | 14 | not started |
@@ -460,7 +460,23 @@ an item's "The fix", goes further, or is partial:
   plain export, a photo, drawn captions and Steady work. Named relative to
   a working folder, the caption file and the look open; the fonts folder
   does not open by either name. The fix is not built: held on your word.
-  `docs/EFFECTS.md`, the Steady section, has the readings.)*
+  `docs/EFFECTS.md`, the Steady section, has the readings.)* *(2026-12-17,
+  later: built on your word, "im back, go ahead with the fixes": `8583167`
+  for the look and the caption file, `5be5313` for the fonts folder. A path
+  with a character outside printable ASCII is given to its filter by its
+  name relative to the export's working folder, and a look with no such
+  name is first copied into the temporaries folder under a hex name
+  (at most 64 MiB; a larger look goes by its own path as before)
+  (`src/main/render/filterNames.ts`). On Windows, when libass burns the
+  captions and the fonts folder has such a character, the app asks cmd.exe
+  for the folder's short (8.3) path and hands libass that
+  (`src/main/render/shortPath.ts`). Proven on Windows CI: run 50069442597
+  at `8583167` gives "ok" for every export under such a folder, and run
+  50082322695 at `5be5313`, green on both runners, shows the captions drawn
+  exactly as from a plain fonts folder (0 differing pixels, asserted). The
+  known edge: on a disk that keeps no short names the captions still come
+  out in a fallback face, and the log says so. Built for 0.1.0-beta.2, not
+  released.)*
 - 2.5: no length is checked beforehand. The system's refusal (Windows'
   ENAMETOOLONG, POSIX's E2BIG) is named: the export reads "This edit has too
   many pieces for Windows to export in one go. Export it in parts, using
@@ -526,6 +542,14 @@ are not swept. A stop with the X is not instant. In development only, a
 relative `FORGE_ASSETS_DIR` would resolve a transition mask against the
 steady folder in an export with a Steady clip. A reviewer's note not acted
 on: `removePreparation`'s own id check is redundant and no test holds it.
+*(2026-12-17, later, for 2.4's follow-up: on a disk that keeps no short
+names (Windows turns them on for the system drive by default; a profile moved
+to another drive, or a machine where an administrator turned them off, has
+none), burned-in captions under such an account still come out in a
+fallback face, and main logs one line that says so. The wait for cmd.exe's
+answer is at most five seconds, and a cancel in that moment is answered
+when it ends. A look's copy stays in the temporaries folder until the
+launch sweep takes it after a week, a failed export's too.)*
 
 **Not checked.** Nothing run on Windows by the session (what Windows CI
 showed is above and in `docs/BETA.md`'s block of 2026-12-17; three of its
@@ -536,7 +560,11 @@ by a real player or by Defender (CI holds it with a hidden PowerShell
 process); what each save dialog does with a name typed without an
 extension, or with another; hardware encoders other than the Mac's; a real
 edit of about 400 cuts on Windows; the bars note against every way a clip
-can be placed.
+can be placed. *(2026-12-17, later: 2.4's follow-up was not run on a real
+Windows account named in such letters, nor on the installed app. Windows
+CI proved it on Windows. A run of the real app on the Mac with its data
+folder under such a name checked the Mac side. The notes' helper that lost three of four lines
+is gone: the readings now go out as three warnings, one a file.)*
 
 **Your steps** are in `docs/CHECKLIST.md`, rows 11c to 11n, 29b to 29g and
 35a to 35d, with a note in 11a.
@@ -1398,7 +1426,7 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 ## Only a person can check
 
 - Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back.
-- Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface). *(2026-12-17: Round 2 (2.4) moved Steady's transform to its bare file name, run from the steady folder, and Windows CI proved it under a folder with Cyrillic and Greek letters. The same CI measured a look (`lut3d`) by its full path failing there; the caption file (`ass=`) and the fonts folder are not known yet. Built for 0.1.0-beta.2, not released.)*
+- Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface). *(2026-12-17: Round 2 (2.4) moved Steady's transform to its bare file name, run from the steady folder, and Windows CI proved it under a folder with Cyrillic and Greek letters. The same CI measured a look (`lut3d`) by its full path failing there; the caption file (`ass=`) and the fonts folder are not known yet. Built for 0.1.0-beta.2, not released.)* *(2026-12-17, later: all of it is now measured and fixed on Windows CI (`8583167`, `5be5313`): a look, burned-in captions and their font under such a folder, except on a disk that keeps no short names, where burned-in captions still use a fallback face and the log says so. What only a person can still check is the installed app under a real Windows account named in such letters. Built for 0.1.0-beta.2, not released.)*
 - How visible a Steady export's extra zoom is on real handheld wedding footage, and whether it crops titles.
 - Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size.
 - Microphone on Windows: whether a privacy setting that blocks the mic gives the 'mic unavailable' message or a silent take, on the installed app.

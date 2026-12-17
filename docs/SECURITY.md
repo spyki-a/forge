@@ -1964,3 +1964,95 @@ it only through `plainError`. `project:save` still writes any path, and
 page (§11). A reviewer's note not acted on: `removePreparation`'s own id
 check is redundant by construction and no test holds it. 0.1.0-beta.1's
 `<clip>-export` cards are not swept.
+
+**The follow-up for a Windows account with non-Latin letters (2026-12-17,
+later).** On the owner's word that day ("im back, go ahead with the
+fixes"), two commits
+closed Round 2's item 2.4 for a look, burned-in captions and their font
+under a Windows account whose name has letters outside the system's code
+page: `8583167` and `5be5313`, built for 0.1.0-beta.2, not released. The
+public 0.1.0-beta.1 has none of it. (`bbe8109`, the same day, touches only
+a test.) What §13's rules speak to:
+
+**The map of filter names is main's only** (rules 1 and 3). The names a
+look (`lut3d=file=`) or the caption file (`ass=filename=`) is opened by
+are a map, `RenderRequest.filterNames` (`src/shared/render/plan.ts`), made
+by the export job in main (`filterNamesOf`, `src/main/render/filterNames.ts`,
+called from `startRender`, `src/main/render/renderJob.ts`). The job
+replaces whatever a caller's options carry under that name, and the page
+cannot send one: `render:start` builds its options field by field. The
+plan looks each look's name up only after the look's own check
+(`localInput`), so a share path is still refused even with a map entry;
+the caption file is main's own, written by `src/main/captions.ts`. Only a path with a
+character outside printable ASCII gets an entry; every other path goes
+into the graph byte for byte as before.
+
+**The copy of a look** (rule 3). A look with no ASCII name relative to the
+export's working folder is copied by main into the temporaries folder
+(`userData/tmp`) as `look-<32 hex>.<its own extension, else .cube>`; the
+hex is made by main from a SHA-256 of the look's path, size and modified
+time, so nothing of the person's name reaches the file name (`copyLooks`,
+`lookCopyName`, `filterNames.ts`). At most 64 MiB (`LOOK_COPY_MAX`); a
+larger file is not copied and goes by its own path as before. It is
+written to `<name>.<8 hex>.part` and moved onto the name
+(`renameWithRetry`), so a copy cut short is never found under the real
+name. The same unchanged look reuses its copy, its time set to now. The
+launch sweep (`sweepTemporaries`, a week, `renderJob.ts`) takes such copies
+and their `.part` files by the pattern
+`look-[0-9a-f]{32}\.[a-z0-9]{1,8}(\.[0-9a-f]{8}\.part)?`, beside the graph
+scripts and caption files it already took, and nothing else in that shared
+folder. A copy stays after a failed export, so the logged command can be
+run again. A cancel during the copy starts no ffmpeg, and the chosen file
+is untouched.
+
+**The failure line** (rule 11). When the graph names files relative to a
+working folder, the failed export's existing log line also says where to
+run it from, by role: "run it from the steady folder (…)" or "run it from
+the temporaries folder (…)". The log's cleaner turns the path into
+`[file]`; the role's words stay.
+
+**The cmd.exe spawn** (`src/main/render/shortPath.ts`, main only). The
+first system program the app starts other than `taskkill`. Only on
+Windows, only when libass burns the captions and the fonts folder's path
+has a character outside printable ASCII. cmd.exe is started by its
+absolute path from the system's own environment (`%SystemRoot%\System32\cmd.exe`,
+else `%windir%`, else `C:\Windows`): a bare name would be looked for in
+the working folder first, and that is the fonts folder. Its arguments are
+fixed (`/d /s /c "for %I in (.) do @echo %~sI"`, `SHORT_PATH_ARGS`); the
+folder is only its working folder, never in the command or its arguments.
+`windowsHide: true`, a 5 second timeout. The answer is used only when it
+is printable ASCII, has no '?', is a local absolute path (`win32.isAbsolute`
+and `isLocalAbsolutePath`, so a share is refused BEFORE any stat), and
+stats as the very same folder (both directories, the same `dev`, the same
+non-zero `ino`, read as bigint): cmd.exe given a working folder it refuses
+runs in the Windows folder instead, and that answer must not get through.
+`windowsShortPath` never throws, logs nothing, and puts the folder in no
+error. A cancel during the question starts no ffmpeg (cmd.exe itself is
+not stopped: it ends by itself or at 5 seconds).
+
+**One new log line**, in `startRender`, with no path in it: `[forge] the
+fonts folder has no plain short name on this disk; burned-in captions may
+use a fallback face`. Logged once per export when there is no usable
+short path. `tests/logIpc.test.ts` counts main's `console.error` and
+`console.warn` sites: 17, was 16.
+
+**No new IPC channel** (91 `ipcMain.handle(`, before and after), no request
+to the network, no link.
+
+**Checked**: the session's typecheck, full suite and build on the Mac,
+each exit 0, with 26 and then 31 mutations of its own, all caught
+(`docs/BETA.md`'s block of 2026-12-17); the share refused with no stat,
+the real runner's options as they reach `execFile`, and each part of the
+identity check are held by `tests/shortPath.test.ts` and
+`tests/shortPathRunner.test.ts`. Windows CI: run 50069442597 at `8583167`
+(the Windows job green; the Mac job got no runner) and run 50082322695 at
+`5be5313`, green on both runners. **Not checked**: a real Windows account
+with such a name; the installed app; anything run on Windows by the
+session.
+
+**Known and left**: on a disk that keeps no short names, the captions are
+burned in a fallback face and the one log line says so. The wait for
+cmd.exe is at most 5 seconds, and a cancel in that moment is answered when
+it ends. A look over 64 MiB still goes by its full path. A look's copies
+stay in `userData/tmp` until a launch finds them a week unused (the launch
+sweep).
