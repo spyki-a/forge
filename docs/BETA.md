@@ -1698,8 +1698,23 @@
 > are not known yet. The follow-up has begun: a tests-only commit
 > (`1579a11`, pushed 2026-12-17, no change to the app) runs every kind of
 > export under such a folder on both runners and reports the Windows
-> readings in one line; the fix follows those readings and gets its own
-> note here. **Not checked**: nothing
+> readings in one line. **Its readings** (run 50044481872, the Windows job
+> green): with everything under such a folder, a plain export, a photo,
+> drawn captions and Steady work; **a look fails** ("No such file or
+> directory") and **captions burned in by libass fail** ("Invalid
+> argument"). By hand, the caption file and the look both open when they
+> are named relative to a working folder, so that is the fix. The fonts
+> folder does not open either way there (libass chose Arial, not the face
+> in the folder), so after the fix those captions would still come out in
+> a plain face; a Windows short path is the idea to measure next. **The
+> fix is NOT built**: you said to hold on 2026-12-17 ("can you hold that im
+> going to work we will do it there?"). The same run's Mac job is RED on
+> one test that has nothing to do with this: `soundDesign.int` makes its
+> riser from random noise with no fixed seed, so its peak changes on every
+> run (measured here: -0.4 to -1.5 dB against the test's -0.5 line; about
+> one seed in twelve fails). Its fix is a fixed seed, also not built. So
+> main's last CI run is red on the Mac until that goes in. **Not
+> checked**: nothing
 > run on Windows by the session; nothing on the installed app; a quit in
 > the middle of an export in real Electron; a file held open by a real
 > player or by Defender; what each save dialog does with a name typed

@@ -453,7 +453,14 @@ an item's "The fix", goes further, or is partial:
   `tests/integration/nonLatinPath.int.test.ts` measures them on Windows CI.
   The one reading that reached the run's notes: a look by its full path
   under such a folder cannot be opened on the Windows build. Not fixed, and
-  so in 0.1.0-beta.1 too; `ass=` is not known yet.
+  so in 0.1.0-beta.1 too. *(2026-12-17, later: measured in full by
+  `tests/integration/nonLatinExport.int.test.ts` (`1579a11`, run
+  50044481872). Under such a folder on the Windows build a look fails the
+  export, and so do captions burned in by libass ("Invalid argument"); a
+  plain export, a photo, drawn captions and Steady work. Named relative to
+  a working folder, the caption file and the look open; the fonts folder
+  does not open by either name. The fix is not built: held on your word.
+  `docs/EFFECTS.md`, the Steady section, has the readings.)*
 - 2.5: no length is checked beforehand. The system's refusal (Windows'
   ENAMETOOLONG, POSIX's E2BIG) is named: the export reads "This edit has too
   many pieces for Windows to export in one go. Export it in parts, using

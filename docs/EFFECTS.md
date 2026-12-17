@@ -2463,6 +2463,48 @@ fails there ("No such file or directory"). That is not fixed: only Steady
 was moved off the full path, and `ass=` and the fonts folder are not known
 yet.
 
+**A folder with non-Latin letters, measured in full (2026-12-17, later;
+`tests/integration/nonLatinExport.int.test.ts`, `1579a11`, run 50044481872,
+the 2018 Windows build).** Everything an export touches was put under a
+folder named in Cyrillic and Greek letters (the media, the output, the
+graph script, the caption file, the fonts, the look, the caption pictures,
+the Steady cache), as it is for a Windows account whose name has such
+letters, and seven exports were run through the export job:
+
+| export | Windows 2018 build | Mac build |
+|---|---|---|
+| plain, a photo, drawn captions (the concat list), Steady | work | work |
+| a look (`lut3d=file=<full path>`) | fails: "No such file or directory" | works |
+| captions by libass (`ass=filename=<full path>`), with or without `fontsdir` | fail: "Invalid argument" | work |
+
+So ffmpeg's own inputs, output, `-filter_complex_script` and the concat
+list take such a path on that build; a file a FILTER opens by name does
+not. The same filters by hand, named relative to a working folder under
+the same tree (`../tmp/captions.ass`, `../looks/v1/look.cube`, the process
+started with that `cwd`): **both open**. That is the fix to build, the one
+Steady already has: only for a path with a letter outside ASCII, name the
+file for the filter relative to the export's working folder (a look kept
+outside the app's folder would be copied in first). `fontsdir` is
+different: by its full path AND by a relative name libass chose ArialMT
+there, not the Noto face that was in the folder (on a plain path the
+suite's own reading chooses it), so a relative name does not help the
+fonts folder. Not measured: a Windows short (8.3) path for it. NOT BUILT
+yet. The readings came out as one warning annotation (`ciWarning`,
+`tests/integration/helperDiag.ts`): a step keeps ten notices and the
+suite's own readings use them, which is how three of the four notes of
+`76db1bc` (printed by a second helper, `ciNote`) were lost.
+
+**A test that fails by chance (2026-12-17).** The same run's Mac job failed
+on `tests/integration/soundDesign.int.test.ts:163`: true peak -0.499373
+against the test's line of -0.5. Its riser is `anoisesrc` with no `seed`,
+which is a new random noise on every run. Measured on the Mac's build:
+three plain runs gave -0.9, -1.5 and -1.0; seeds 1 to 12 gave -0.8 to -1.2,
+except seed 9 at -0.4, which fails. So about one run in twelve fails, on
+either runner, whatever the commit. The fix is a fixed seed (seed 8 gave
+-1.2 here; the same seed twice gives the same number), not built yet.
+`loudness.int` has the same line and three decibels of room (seeds 1 to
+12: -3.4 to -4.8), so it is not at risk.
+
 ---
 
 ## 30. Every clip on its own frames — `setpts` truncates, and six decimals is not a frame
