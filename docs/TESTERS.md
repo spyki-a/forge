@@ -286,7 +286,7 @@ Already on our list:
   minutes.
 - Hindi and Telugu captions are drawn by the app itself. On Windows, a note
   says when they could not be drawn that way.
-- On Windows, 3dit can be opened twice at once. Please do not: the two
-  windows do not know about each other.
+- From 0.1.0-beta.2, 3dit runs as one copy: opening it again brings its
+  window forward.
 - Behaviour behind a proxy, and on managed work computers, has not been
   tried yet.

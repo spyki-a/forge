@@ -1,0 +1,1263 @@
+# The fine-tuning list
+
+Written 2026-12-16, when the owner took the deadline away: "now we have no
+deadline so we need work on the finetuning the exiting without adding the
+features ... you tell me what we need to do so". This file is that answer:
+what needs fine-tuning in the app as it stands, in the order to do it.
+
+**The rule for every round: fixes only.** No new feature, no new panel, no
+rewording of things that are not part of a fix.
+
+## How the list was made
+
+A read-only audit of the whole app at `ec46270` (sixteen agents): seven
+parts of the app each audited and then read a second time by another agent,
+a pass for what falls between the parts, and one ranking. Nothing was run in
+the installed app for it, so every item below is a reading of the code that
+a second reader agreed with, and each round checks its own items against
+the code again before building (Round 1 did: all sixteen were real).
+
+132 merged items from about 152 findings in 9 rounds: 18 break or lose work, 17 stop a first-time person, 58 get in the way, 13 look unfinished, 26 minor. About 25 items need the running app to confirm. Rounds 1 to 8 take about 26 days. Round 9 takes about 3.5 days more, plus several days if the Windows long-timeline fix (one input per media file) is taken on. Roughly 29 to 31 working days in all. Most single fixes are under an hour. Six take a day or two; the rest of the larger ones are about half a day. One item, opening the Library on Graphics instead of Stickers, reverses the owner's own earlier choice and needs their word first.
+
+(The ranker's own count above says 132; counted in this file, the nine rounds hold 136 items.)
+
+## The rounds
+
+| round | what it is | days | items | state |
+|---|---|---|---|---|
+| 1 | nothing is lost when opening, quitting or recovering | 3 | 16 | BUILT 2026-12-16 (`a819484`), see the record at the end of its section |
+| 2 | exports you can trust | 3 | 17 | not started |
+| 3 | undo and the keyboard | 2.5 | 12 | not started |
+| 4 | the timeline does what you drag | 3.5 | 17 | not started |
+| 5 | captions and text match the export | 3.5 | 14 | not started |
+| 6 | getting media in | 3.5 | 13 | not started |
+| 7 | the automatic makers | 4 | 23 | not started |
+| 8 | the Library, the window and the app's folder | 3 | 21 | not started |
+| 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) | 3 | not started |
+
+An item marked "needs the running app" could not be settled from the code
+alone. "Where it was seen" gives file and line at `ec46270`; lines move, so
+search for the names.
+
+## Round 1: nothing is lost when opening, quitting or recovering
+
+About 3 days. What the owner will notice: Open, New and Recover now ask before throwing anything away. Cmd+Q on the Mac really quits. Quitting during an export or download asks first and leaves no broken file. The recovery bar goes away for good after Discard. Open Recent remembers projects across launches. A project copied to the other computer finds its Library items.
+*(2026-12-16: built for 0.1.0-beta.2, not released. The other computer finds Library sounds, props and transitions, not Library stickers or titles: see the record.)*
+
+### 1.1 A recovered project looks saved, so closing it asks nothing
+
+- How bad: breaks or loses work. Size of the fix: under an hour. **BUILT**
+- What a person meets: You press Recover and the work comes back with no unsaved dot. Closing asks nothing, so the project file on disk never gets the recovered work. It lives only in a hidden copy.
+- Where: Recovery bar at launch, then Recover
+- The fix: After a successful recover, mark the project unsaved so the header dot, autosave and the close question all apply.
+- Where it was seen: App.tsx:604-613 recover then loadProject; store.ts:8429 loadProject sets dirty:false; App.tsx:387-388 autosave runs only while dirty; menu.ts:83-85 close asks only when dirty or recording.
+
+### 1.2 Opening another project during a build drops the build into it, broken
+
+- How bad: breaks or loses work. Size of the fix: under an hour. **BUILT**
+- What a person meets: You start Beat sync, One photo or Director, then open or start another project while it works. When it finishes, its clips land in the new project, pointing at media that project does not have. Such a project can save and then fail to reopen.
+- Where: Beat sync, One photo, Director, during File > Open, New or Recover
+- The fix: After each wait, check that the media and track still exist in the current project (as the Grid split already does), or cancel builds in newProject and loadProject.
+- Where it was seen: store.ts buildReel (images and videoTrack captured before the awaits, update ~5011), buildOnePhotoReel ~5110-5157, direct ~4700-4715; newProject/loadProject 8383-8463 never reset the builds; Grid split's re-check ~6761-6780.
+
+### 1.3 Open, Open Recent and New Project throw away unsaved work without asking
+
+- How bad: breaks or loses work. Size of the fix: half a day. **BUILT**
+- What a person meets: You edit without saving, then open another project or start a new one. Your edits are replaced at once, with no question, and undo is cleared. Only the hidden autosave copy (up to a minute old) remains, and it is offered only at the next launch.
+- Where: File > Open, Open Recent, New Project, Cmd+O, opening a project from Finder
+- The fix: When the project is unsaved, ask Save / Don't Save / Cancel first, through one helper used by every open and new path.
+- Where it was seen: App.tsx:363-375 openNow, App.tsx:663-668 NewProject onStart; store.ts:8383-8463 set dirty:false, past:[], future:[] and never check dirty; the only guard is the close dialog main/index.ts:244-275.
+
+### 1.4 Quitting while an export or download runs asks nothing and can leave a broken file
+
+- How bad: breaks or loses work. Size of the fix: half a day. Needs the running app to confirm. **BUILT**
+- What a person meets: An export, link download or Clip it is running and the project is saved. Closing or quitting asks nothing. The export can leave a half-written, unplayable video under the real file name. The download is silently dropped, nothing says so at the next launch, and the engine may keep running in the background.
+- Where: Cmd+Q or closing the window while EXPORT or a URL download runs
+- The fix: Report running jobs in the menu state and ask 'An export or download is still running. Quit anyway?'. In before-quit, cancel the render and download queues so the processes are killed and the partial files removed.
+- Where it was seen: menu.ts:50-59, 83-85 (no jobs in the close state); index.ts:397-425 before-quit cancels neither the render queue (queue.ts:104 cancelAll is never called) nor the downloads queue (ipc.ts:303); renderJob.ts:121 writes straight to the final path; run.ts:136-138; download.ts:255 runs detached on macOS.
+
+### 1.5 After an interface crash, Save does nothing and the window will not close
+
+- How bad: breaks or loses work. Size of the fix: half a day. **BUILT**
+- What a person meets: The crash card says your project is still loaded, but Save and Cmd+S do nothing and autosave has stopped. Closing asks 'Save?', and Save waits 20 seconds and then does nothing. The only way out is Don't Save.
+- Where: The 'Something in the interface crashed' screen
+- The fix: Put the crash boundary inside the app around the panels, so save, autosave and the menu listener stay mounted. Or give the crash card a Save button, and let the close guard's timeout fall back to asking again.
+- Where it was seen: main.tsx:26-31 wraps all of App; App.tsx:385-391 autosave and 440-470 menu listener unmount with it; index.ts:261-271 20 s save wait, then returns without closing.
+
+### 1.6 A project opened on the other computer loses its Library items, voice-overs and downloads
+
+- How bad: breaks or loses work. Size of the fix: half a day. Needs the running app to confirm. **PARTLY (Library sounds, props and transitions are found; voice-overs and downloads come back by copying their folders and Relink; titles, colour cards, adjustment layers, emoji, Library stickers and Library titles this computer has not placed itself, and depth bakes, still come up offline: see the record)**
+- What a person meets: You copy a project from the Mac to the Surface, which has the same asset library. Every Library sticker, sound and emoji, every voice-over and every downloaded link comes up as 'Media offline'. Relink cannot find them, because the voice-overs and downloads were in the app's hidden folder on the first computer.
+- Where: Open, Open Recent, the Media pool's Relink
+- The fix: For Library items, also try the path after the library root, joined to this computer's library folder. Search this computer's voice-over and download folders by file name. Have the offline bar say these files live in the app's folder on the other computer.
+- Where it was seen: ipc.ts:822-823 stores absolute library paths; relink.ts:90-104 candidatePaths has no library-root rebase; libraryMark.ts:22-36; imports.ts:191-233 locateAsset; ipc.ts:713 voice-overs and download.ts:63-65 downloads under userData; ipc.ts:1942-1956 relink searches one level deep; CHECKLIST.md:143 step 34.
+
+### 1.7 The recovery bar comes back at every launch, even after Discard or Don't Save
+
+- How bad: gets in the way. Size of the fix: under an hour. **BUILT**
+- What a person meets: You press Discard and the same 'unsaved work' bar is back at the next launch, every launch. If you close with Don't Save after a minute of edits, the next launch offers back the work you chose to throw away.
+- Where: Recovery bar at launch; the close question's Don't Save
+- The fix: Discard deletes that project's autosave. Don't Save deletes it in main before closing.
+- Where it was seen: App.tsx:584-587 comment promises 'dismissed for good'; App.tsx:619-621 Discard only hides the bar; clearAutosave is called only after a save (App.tsx:353, store.ts:2979); index.ts:244-274 Don't Save; recovery.ts:46-53.
+
+### 1.8 On a Mac, Cmd+Q with unsaved work closes the window but leaves the app running
+
+- How bad: gets in the way. Size of the fix: under an hour. **BUILT**
+- What a person meets: You press Cmd+Q and answer the save question. The window closes, but 3dit stays in the Dock, and you must press Cmd+Q again.
+- Where: Quit on macOS with unsaved changes
+- The fix: Remember that a quit was asked for, and call app.quit() again once the close guard has its answer.
+- Where it was seen: index.ts:407-410 before-quit prevents the quit and closes the window; the close handler 219-276 never calls app.quit; window-all-closed 393-395 skips darwin.
+
+### 1.9 A reopened Mac window never asks to save when closed or quit
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm. **BUILT**
+- What a person meets: You close the window, click the Dock icon to get a new one and keep editing. Closing or quitting now asks nothing, so the last minute of edits is lost, and the menus do nothing while no window is open.
+- Where: macOS: close the window, reopen from the Dock
+- The fix: Reset the closing flag and the menu state when a window is created. Clear the window reference when it closes, and guard menu sends against a destroyed window.
+- Where it was seen: index.ts:124 closing is set at 240/273 and never reset; createWindow 157-170; guards at 220 and 407; menu.ts:222-224 send captures the old window; activate 385-387.
+
+### 1.10 Two copies of 3dit can run and overwrite each other's settings
+
+- How bad: gets in the way. Size of the fix: under an hour. **BUILT**
+- What a person meets: Double-clicking the shortcut again while the app starts (mostly on Windows) opens a second full app. A setting saved in one copy is wiped when the other saves, and both can save the same project.
+- Where: Launching the app a second time
+- The fix: Ask for the single-instance lock; on a second launch, focus the existing window and quit the new copy.
+- Where it was seen: No requestSingleInstanceLock or second-instance in src/main (grep); store.ts:33 cached settings, written whole at 199-210.
+
+### 1.11 Open Recent is empty every time the app starts
+
+- How bad: gets in the way. Size of the fix: under an hour. **BUILT**
+- What a person meets: You save or open a few projects, quit and reopen, and File > Open Recent says 'Nothing yet'.
+- Where: File > Open Recent
+- The fix: Keep the list in main's settings file, load it at start, and drop paths that no longer exist.
+- Where it was seen: index.ts:122 in-memory list, filled at 377-381, never saved; menu.ts:237-238.
+
+### 1.12 The Director's brief and last result follow you into another project and survive Undo
+
+- How bad: gets in the way. Size of the fix: under an hour. **BUILT**
+- What a person meets: After you Direct in one project and open another, the second shows the first one's product, recipe and result box. After you undo a Direct, the result box still describes an ad that is gone. After a restart the brief is gone.
+- Where: Director
+- The fix: Reset the brief and the last result in new and open. Hide the result box when nothing was made.
+- Where it was seen: store.ts:8383-8463 never reset directBrief or lastDirection; Director.tsx:459 shows the box whenever a last result exists.
+
+### 1.13 Depth moves turn flat on another computer with no message, and the tile claims the bake stays with the project
+
+- How bad: gets in the way. Size of the fix: under an hour. **BUILT**
+- What a person meets: The Depth tile says the bake is kept with the project. On another computer, or after the cache is cleared, every depth move quietly becomes a flat move and the export looks different. Nothing says why.
+- Where: Depth / Parallax tile; Trimmer > Camera > Depth; Open
+- The fix: Reword to 'The bake is kept on this computer'. Return a count of dropped bakes at open and show one notice telling the person to build again.
+- Where it was seen: DepthParallax.tsx:70-76; depth.py:109-117, 398 cache under userData; ipc.ts:1835-1858 drops missing bakes silently; PRODUCT.md:278.
+
+### 1.14 Pasting after opening another project makes 'missing' clips
+
+- How bad: minor. Size of the fix: under an hour. **BUILT**
+- What a person meets: You copy clips, open another project and paste. The clips land as empty 'missing' boxes, and nothing says why.
+- Where: Copy, then File > Open or New, then Paste
+- The fix: Empty the clipboard when a project is opened or started.
+- Where it was seen: store.ts:8392-8463 do not reset the clipboard; recipes.ts:298-306.
+
+### 1.15 Closing a never-saved project: a slow Save dialog leaves the window open
+
+- How bad: minor. Size of the fix: under an hour. **BUILT**
+- What a person meets: You choose Save on close and take more than 20 seconds in the Save dialog. The project saves, but the window stays open and nothing says why.
+- Where: Close or quit on an untitled project, then Save
+- The fix: Wait for the save reply without a timer, or close when a late reply arrives.
+- Where it was seen: index.ts:261-271 the 20 s timer starts before the dialog opens (App.tsx:343-358, ipc.ts:1795-1800).
+
+### 1.16 Escape on Report a Problem throws away a typed report
+
+- How bad: minor. Size of the fix: under an hour. **BUILT**
+- What a person meets: You type a long report and press Escape by habit. The card closes and the words are gone.
+- Where: Help > Report a Problem
+- The fix: Keep the draft until it is sent, or ask before closing when the message is not empty.
+- Where it was seen: ReportProblem.tsx:227-237 Escape closes unconditionally; draft is component state at 206-213.
+
+### Round 1: the record (2026-12-16)
+
+Commit `a819484`, pushed to main 2026-12-16. Built for the next version,
+0.1.0-beta.2: the public 0.1.0-beta.1 has none of it, and nothing is
+released. Where what was built differs from an item's "The fix", or is
+partial:
+
+- 1.2: no build is cancelled. A project number (`projectGeneration`) is
+  raised by New and Open, and Direct, Beat sync, One photo, the prop rule,
+  Grid, Strips and Direct's detached bakes (headline card, colour card,
+  moment) stop quietly after a wait if the project changed. Each build's
+  busy flag is still cleared by its own end, not by New or Open.
+- 1.3: the helper is `src/renderer/src/projectRoutes.ts`, and the question
+  is main's own close question, asked through one new channel,
+  `project:askSave`. It covers File > Open, Open Recent, Cmd/Ctrl+O, New
+  Project's Start and Recover. Open reads the chosen file first, then asks,
+  and after a Save reads it again. A Save that fails or is cancelled goes no
+  further. Don't Save deletes the autosave copy of the project being left. A
+  take being recorded is stopped first. Nothing was built for opening a
+  project from Finder or Explorer: that route does not exist in the app.
+- 1.4: the question is asked only when the app is really going to quit (on
+  a Mac, closing the window alone asks nothing and the export goes on). On
+  Quit both queues are cancelled and their clean-up awaited, at most 5 s.
+  How an export writes its file is unchanged: that is Round 2 (2.3).
+- 1.5: both halves. The crash boundary sits inside the app around the
+  layout, so saving, autosave and the menu stay alive, and the crash card has
+  a **Save**. Under the card only the menu's Save, Save As and Stop
+  recording, and Cmd/Ctrl+S and Cmd/Ctrl+Shift+S, get through. The card's
+  existing line was not reworded. The close guard has no timer now (1.15).
+- 1.6: PARTLY. A file in one of the app's own folders on the other computer
+  is looked for in this computer's same folder (`appFolderRebased` in
+  `src/shared/project/relink.ts`): the asset library, and under the app's
+  folder assets, raster, voiceover, downloads, url, stems and voice. So
+  Library sounds, props and transitions are found. Voice-overs and downloads are
+  looked for in this computer's own voiceover and downloads folders, where
+  they are not unless copied there; the offline bar's new second line says
+  to copy those folders from the other computer and press Relink. Still
+  offline: titles,
+  colour cards and adjustment layers (the app's `titles` folder), and emoji,
+  Library stickers and Library titles this computer has not placed itself
+  (they are drawn into the app's `raster` folder), and Export refuses them; depth bakes; a
+  project of the development app opened in the installed one; a Library item
+  from a pack not installed there.
+- 1.7: Discard deletes that autosave copy, unless its project is the one
+  open now. Don't Save on close deletes it in main, and an autosave already
+  being written for that project is refused until a window is made again.
+- 1.10: the lock is taken only by a packaged app; the development app takes
+  none. A second launch restores and focuses the first window, or makes one.
+- 1.11: the list keeps at most 10 projects, each a local path. Missing files
+  are dropped one at a time after the window shows, not at start.
+- 1.12: the result box shows only while the project holds a clip the
+  Director made, so Undo hides it and Redo brings it back.
+- 1.13: the tile says "The bake is kept on this computer, not in the
+  project file." The notice after File > Open is never shown after Recover.
+- 1.15: the wait has no timer. It is given up when the page is gone or does
+  not answer, and a second close press while it waits asks again.
+- 1.16: the draft is kept while the app runs (not between launches); Cancel
+  and a sent report clear it.
+
+**Known edges, left on purpose.** On a Mac, Cmd+Q while the close guard
+waits for a Save does not ask again: it waits for the save and then quits
+(only a close press asks again; if the page is hung, Cmd+Q seems to do
+nothing until a close press). The page's own Don't Save (Open, New,
+Recover) does not refuse an autosave already being written, so very rarely
+a recovery offer comes back for a project you chose not to save; no work is
+lost. A stale Direct still finishes looking at the closed project's photos
+(it writes nothing). The prop rule replaces edits made inside one project
+while it waits, as before (Undo brings them back). A second copy of a
+packaged app still runs its module-level set-up before it quits (no log
+line, no window). The offline bar's second line also shows on the same
+computer when a voice-over or download was deleted from 3dit's own folder.
+The depth notice says "depth move" for a shake or a behind-the-subject
+clip.
+
+**Not checked.** Nothing on Windows, and nothing on the installed app on
+either machine. In real Electron: the busy question, the single-instance
+lock and a second launch, a page that was really dirty, a real crash of the
+page. The overlap check at three sizes was not run; the offline line was
+measured by hand at 1324x882 and 1100x680.
+
+**Your steps** are in `docs/CHECKLIST.md`, rows 9a, 11a, 11b, 19a to 19g,
+24a, 29a (its new sentence), 30b, 34 (brought up to date) and 34a to 34b.
+
+## Round 2: exports you can trust
+
+About 3 days. What the owner will notice: A GIF no longer breaks the export. Two exports in a row both come out right. A failed or cancelled export never deletes the old file. Saved settings name files once and do not overwrite earlier exports. + Save current works. Waiting exports can be cancelled. A Preparing row with a count shows before the bar, and failures say what to do.
+
+### 2.1 A GIF on the timeline makes every export fail
+
+- How bad: breaks or loses work. Size of the fix: under an hour.
+- What a person meets: You import a GIF (Upload offers it) and put it on the timeline. The preview shows it, but every export fails with a sentence that does not mention the GIF.
+- Where: Upload tile, then timeline, then EXPORT
+- The fix: Convert a GIF to a PNG of its first frame on import (as AVIF is), or leave the loop option off for a .gif. Add a render test with a GIF.
+- Where it was seen: plan.ts:1159 '-loop 1' on every still; imports.ts:46 CONVERT_EXT has no gif, imports.ts:96; media.ts:5 lists gif; bundled ffmpeg measured: 'Option loop not found.', exit 1. The Windows 2018 build was not checked.
+
+### 2.2 Starting a second export while one renders can break or corrupt the first
+
+- How bad: breaks or loses work. Size of the fix: half a day.
+- What a person meets: While an export with text cards or styled captions renders, you press Export or a saved setting again. The first export fails ('a file this needs is no longer where it was') or comes out with the second export's captions or cards.
+- Where: EXPORT strip, Saved settings, File > Export
+- The fix: Give each export its own preparation folder (an export id in the caption and card paths), removed when that job ends.
+- Where it was seen: ExportStrip.tsx:236-238 re-enables Export once the job is queued; ipc.ts:276-280 one-at-a-time queue; captions.ts:33-62 one shared caption folder removed whole; captionBake.ts:119; exportBake.ts:103 fixed '-export' key; textCanvas.ts:214.
+
+### 2.3 Replacing an existing file, then a failure or cancel, leaves neither file
+
+- How bad: breaks or loses work. Size of the fix: half a day.
+- What a person meets: You export over Final.mp4 and accept Replace. The export fails, or you press X. Your earlier good Final.mp4 is deleted, and no new one was made.
+- Where: EXPORT to a name that already exists
+- The fix: Render to a temporary name in the same folder and rename it over the target only on success.
+- Where it was seen: run.ts:136 '-y' writes straight to the output; run.ts ~181-198 discard() deletes the output on cancel and failure.
+
+### 2.4 On Windows, a Steady export may fail when the user name has non-Latin letters
+
+- How bad: breaks or loses work. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: On a Windows account named in Telugu or Hindi script, an export with Steady on may fail with the generic engine sentence.
+- Where: EXPORT with Steady on, Windows
+- The fix: Probe on the Surface first. If it fails, run the transform step from the steady folder with a bare file name, as the detect step already does.
+- Where it was seen: steady.ts:41-49 detect uses a bare name; steady.ts:57 transform gets the full userData path (ipc.ts:1385). The fopen claim about the 2018 ffmpeg was not probed.
+
+### 2.5 Very long cut timelines fail on Windows with 'Something went wrong… restart'
+
+- How bad: breaks or loses work. Size of the fix: under an hour for a plain refusal now; several days for the real fix (one input per media file, round 9). Needs the running app to confirm.
+- What a person meets: On Windows, an edit with several hundred cuts fails before it starts and tells you to try again or restart. Neither helps, and the Mac exports the same project.
+- Where: EXPORT on Windows, several hundred clips
+- The fix: Check the command length before starting and refuse with a plain sentence. Later, open each media file once.
+- Where it was seen: EFFECTS.md:4350-4353 (about 370 inputs ceiling); run.ts:138 spawn throws ENAMETOOLONG; errorText.ts INTERNAL gives SOMETHING_WENT_WRONG. Not run on Windows.
+
+### 2.6 Saved-setting exports double the name ending and overwrite earlier exports unasked
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: You click Reel / TikTok and the dialog offers Wedding-9x16.mp4, but the app writes Wedding-9x16-9x16.mp4. The next identical export overwrites that file without asking.
+- Where: EXPORT > Saved settings
+- The fix: Put the setting's ending and the right extension into the suggested name before the dialog, and never change the chosen path afterwards.
+- Where it was seen: ExportStrip.tsx:145-150; presets.ts:153, 230-238 pathForPreset; exportShape.ts:94-99; plan.ts:1110 and run.ts:136 '-y'.
+
+### 2.7 + Save current under Saved settings does nothing
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: You click + Save current. No name box appears, nothing is saved and nothing is said.
+- Where: EXPORT > Saved settings > + Save current
+- The fix: Replace the browser prompt with a small name field in the strip.
+- Where it was seen: ExportStrip.tsx:362-384 uses window.prompt, which Electron does not provide; no handling in src (grep).
+
+### 2.8 An export waiting in the queue cannot be cancelled
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: A second export sits on 'Queued' with no X. You must wait for it to start before you can cancel it.
+- Where: EXPORT > Exports list
+- The fix: Allow the X on queued exports; the queue already cancels them cleanly.
+- Where it was seen: ExportStrip.tsx:66-68; queue.ts:98-101.
+
+### 2.9 Before an export appears there is a silent wait with no progress and no stop
+
+- How bad: gets in the way. Size of the fix: half a day. Needs the running app to confirm.
+- What a person meets: After you choose the file, nothing shows but a pressed Export button while every card and caption picture is redrawn. There is no row, no count and no cancel.
+- Where: EXPORT, after the save dialog, on edits with cards, graphics or styled captions
+- The fix: Show a 'Preparing: drawing captions n of N' row with an X that stops the drawing.
+- Where it was seen: ExportStrip.tsx:68, 136-220 (bakes awaited before startRender); captionBake.ts per-picture loop; exportBake.ts:121-129; EFFECTS.md:12036-12037. How long it takes was not measured.
+
+### 2.10 A failed export usually says to check your files, even when no file is at fault
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: An export that fails inside the engine says to check that the files are still in place. Trying again fails the same way, and nothing suggests sending a report.
+- Where: EXPORT > Exports list
+- The fix: For exports, end with 'if it fails again, send a report with Help > Report a Problem'. Keep the file wording for a missing file only.
+- Where it was seen: errorText.ts ENGINE_FAILED / PLAIN_ENGINE_FAILED; queue.ts:178-187; ExportStrip.tsx:491.
+
+### 2.11 Forgotten in and out marks silently export only part of the edit
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: You marked a section earlier, then press Export in the header. Only the marked part is exported. The only hint is '-range' in the file name.
+- Where: EXPORT button with the strip closed
+- The fix: When marks exist, say so beside the header Export button.
+- Where it was seen: ExportStrip.tsx:80 (on by default), 124, 146.
+
+### 2.12 A 9:16 or square setting on a landscape edit exports with bars and no warning
+
+- How bad: looks unfinished. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: On a 16:9 edit, clicking Reel / TikTok makes a tall file with black bands above and below each clip that was not reframed.
+- Where: EXPORT > Saved settings, Reel / TikTok or Feed square
+- The fix: When the setting's shape differs from the edit's, say before the dialog that landscape clips will have bars.
+- Where it was seen: ExportStrip.tsx:143-144; plan.ts:492 fit defaults to contain.
+
+### 2.13 The export row shows '1.23x' instead of a percentage
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: While rendering, the row shows an unlabelled speed number, not how far along it is.
+- Where: EXPORT > Exports list
+- The fix: Show the percentage for exports, and label or drop the speed.
+- Where it was seen: ExportStrip.tsx:477-479.
+
+### 2.14 A project name with ':' or '/' goes into the suggested export name unfiltered
+
+- How bad: minor. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: A project named 'Bride 5:30pm' suggests 'Bride 5:30pm-9x16.mp4', which Windows does not allow.
+- Where: EXPORT save dialog
+- The fix: Filter the project name with the same character rules as the ending.
+- Where it was seen: ExportStrip.tsx:145-147; ipc.ts:1568-1580; presets.ts:217-219. What each dialog does with it was not checked.
+
+### 2.15 After trying ProRes, the file type stays .mov for H.264
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: Switching back from ProRes to H.264 keeps .mov until you change the File row yourself.
+- Where: EXPORT > Codec and File
+- The fix: Keep the person's own container choice and pick the codec's container only when building the export.
+- Where it was seen: presets.ts:89-103; ExportSettings.tsx:219-222.
+
+### 2.16 Export copies of cards stay in the app's folder
+
+- How bad: minor. Size of the fix: half a day.
+- What a person meets: Each card's export-size pictures stay on disk after the export, and after the clip is deleted.
+- Where: The app's hidden folder
+- The fix: Remove a clip's export copies when the export job ends.
+- Where it was seen: exportBake.ts:103; titles.ts:93-95, 211-222; no sweep of titles in src/main (grep).
+
+### 2.17 The product text says exports run four at once and never leave a half-written file
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The website's source says up to four exports at once and no half-written file on cancel. Exports run one at a time, and a quit or a failure after Replace does leave or delete files.
+- Where: The EXPORT section of the product text
+- The fix: Say exports wait their turn. Limit the half-written sentence to the X button, or fix the quit path first (round 1).
+- Where it was seen: PRODUCT.md:546; ipc.ts:276-280 concurrency 1; index.ts:397-425; run.ts discard().
+- *(2026-12-16: Round 1 (1.4) changed the quit path: quitting while an export or download runs now asks first, then cancels both queues and waits for their clean-up, at most 5 s. A failure after Replace, and how an export writes its file, are unchanged (2.3). Built for 0.1.0-beta.2, not released.)*
+
+## Round 3: undo and the keyboard
+
+About 2.5 days. What the owner will notice: Dragging a slider is now one undo step, so Cmd+Z reaches real edits again. Space, S and the arrows keep working after touching a slider. Holding an arrow rolls the playhead. Cmd+Z in a text box undoes the typing. Title boxes and colour cards keep up with typing and dragging.
+
+### 3.1 Each slider movement is its own undo step, so one drag wipes the undo history
+
+- How bad: breaks or loses work. Size of the fix: half a day.
+- What a person meets: You drag the Level, Size or a caption slider, or a colour well, from end to end. Every tiny step becomes an undo step. Undo holds only 100, so one or two drags push your cuts and moves out of reach.
+- Where: Every slider: Trimmer, OUTPUT captions, colour card, clippings, Card ring, volume line points, Curve tray
+- The fix: Open one undo step when a slider or point drag starts and close it on release, keyup or blur. Debounce the colour-card render and the clippings and Card ring rebakes.
+- Where it was seen: Slider.tsx:30-60 onChange per input; store.ts:3637-3644 one entry per update outside begin/commit; store.ts:2459 HISTORY_LIMIT 100; no begin/commit in Inspector, SpeedPanel, Keyframes, VolumeEnvelope (67, 90), CurveEditor, OutputStrip:894-967, CarouselPanel:38-106; setPaper 5459-5472, setSolid 5969-5987.
+
+### 3.2 Background redraws land as invisible undo steps
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: After changing the shape or frame rate, adding a Card ring, or a depth bake, the first presses of Cmd+Z seem to do nothing. A redraw that lands after an undo also wipes Redo.
+- Where: Shape buttons, OUTPUT > Frame rate, Card ring, depth bakes
+- The fix: Land redraws and bake results without an undo entry, as followed-subject rebakes already do.
+- Where it was seen: store.ts:4088-4271 rebakeGenerated repoints through update(); rebakeCarousel ~5760-5779; bakeParallax ~8273; compare rebakeFollowed's set() at 4309-4318.
+
+### 3.3 Undo after One photo takes back a caption card's words, not the reel
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: After Build from one photo, it takes about ten presses of Undo through half-made states to remove the build. Stop pressed while the beats are being read is only honoured later.
+- Where: One photo
+- The fix: Make the whole build one undo step, and check for Stop right after the beats are read.
+- Where it was seen: store.ts buildOnePhotoReel ~5082-5182 (cards added by addTextClip, update and setText separately); update() 3637-3643.
+
+### 3.4 Undoing a Pages change leaves the clipping run cut short
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: After raising Pages, one Undo puts back the old length but keeps the new page count, so the run stops partway.
+- Where: Trimmer > Clippings > Pages
+- The fix: Write the pages and the length in one step.
+- Where it was seen: PaperPanel.tsx:37-43; store.ts:5459-5465 and setClipDuration.
+
+### 3.5 After touching a slider or checkbox, Space, S and the arrow keys stop working
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: You drag a slider, then press Space and nothing plays. The arrows move the slider (changing the clip) instead of the playhead, and S does not split, until you click the timeline.
+- Where: Editor shortcuts after any slider, checkbox or select
+- The fix: Give the shortcut handler its own ignore rule that skips only real text boxes, using the app's text-entry check.
+- Where it was seen: tinykeys.mjs:52-55 ignores any input, select or textarea; App.tsx:486 no ignore option; Slider.tsx:41-48; Timeline.tsx:204, 221 preventDefault keeps the focus.
+
+### 3.6 Holding an arrow key moves the playhead or a nudge only once
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Holding the right arrow moves one frame and stops. Holding Option+arrow moves a clip once. Every step needs its own press.
+- Where: Arrows, Cmd/Ctrl+arrows, Option/Alt+arrows
+- The fix: In the same ignore rule, let key repeats through for the arrow and nudge keys.
+- Where it was seen: tinykeys.mjs:54 ignores event.repeat; App.tsx:492-495, 544-559.
+
+### 3.7 In a text box, Cmd+Z undoes a timeline edit instead of the typing
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: You make a typo in the link box or a brief and press Cmd+Z. The box does not change; a timeline edit is undone out of sight.
+- Where: Every text box
+- The fix: When a real text box has focus, use the system undo and redo for those menu items.
+- Where it was seen: menu.ts:118-129; menu.ts:107-108; App.tsx:437.
+
+### 3.8 Typing a capital Z in a text box can zoom the timeline
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: Typing 'Z' in a caption or brief may make the timeline jump to fit, and the letter may not appear.
+- Where: View > Zoom to Fit while typing
+- The fix: Drop the Shift+Z menu shortcut while a text box has focus, as was done for Delete.
+- Where it was seen: menu.ts:291; menu.ts:154-162 (Delete's fix); App.tsx:448.
+
+### 3.9 Cmd+V on the timeline probably pastes twice
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: One paste probably drops the copied clips twice, once at the playhead and again just after, and Copy says 'Copied' twice.
+- Where: Timeline: Cmd/Ctrl+C, X, V
+- The fix: Mark the copy, cut and paste keys as handled on the page (or leave them to the menu). Check one press on both machines.
+- Where it was seen: App.tsx:527-529 no preventDefault (z, a and d have it); menu.ts:131-147 same accelerators; menu.ts:99-105.
+
+### 3.10 Option+X (clear the marked range) does nothing on a Mac
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The Shortcuts sheet lists Option+X, but on a Mac it does nothing.
+- Where: Keyboard, macOS
+- The fix: Bind the physical key (Alt+KeyX).
+- Where it was seen: App.tsx:521; tinykeys.mjs:100-103; Shortcuts.tsx:29.
+
+### 3.11 The colour card's Colour and Opacity snap back while you drag
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: Dragging the Opacity slider or the colour picker keeps jumping back to the old value until each redraw lands, and the preview can show an older colour.
+- Where: Trimmer > Colour card
+- The fix: Store the new value at once (inside one undo step) and redraw the picture afterwards from the latest value.
+- Where it was seen: Inspector.tsx:680-696; store.ts:5969-5987 awaits the render before storing; titles.ts:225-238 one file per clip.
+
+### 3.12 Typing in a title's text boxes loses letters and jumps the caret
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Letters typed in a Library title's text drop out and the caret jumps to the end, because each key waits for a full redraw. Each key is also its own undo step.
+- Where: Trimmer > Title text
+- The fix: Keep the text being typed in the box itself, store it as one undo step, and redraw after a short pause.
+- Where it was seen: Inspector.tsx:803-808; store.ts:6041-6066; titles.ts:143.
+
+## Round 4: the timeline does what you drag
+
+About 3.5 days. What the owner will notice: A photo can be held as long as you like. Ripple delete and trims no longer pile clips on top of each other. Slow drags move smoothly, and short clips can be picked up. Copies of colour cards and titles keep their own look. The preview and the export agree on opacity keys and ramped sound.
+
+### 4.1 A photo cannot be dragged past 5 seconds, and the Duration slider stops at 15
+
+- How bad: breaks or loses work. Size of the fix: under an hour.
+- What a person meets: A dropped photo is 5 s, and dragging its edge outwards stops there. A longer photo snaps back to 5 s the moment its edge is touched. The Duration slider goes only to 15 s, and touching it on a 40 s clip cuts the clip to 15 s.
+- Where: Timeline trim handles on photos, text and cards; Trimmer > Duration
+- The fix: Give photos and self-drawn clips no length ceiling when trimming, and let a photo's start move earlier. Set the slider's top to at least the clip's own length. Add a test that extends a photo past 5 s.
+- Where it was seen: store.ts:3950-3961; timeline.ts:1487, 1508-1526; main/assets.ts:8, 19; Inspector.tsx:139-146 (max 15 s); setClipDuration store.ts:7018-7032.
+
+### 4.2 Ripple delete stacks a later clip on top of a transition
+
+- How bad: breaks or loses work. Size of the fix: under an hour.
+- What a person meets: On a track with a transition, ripple-deleting an earlier clip leaves a gap and slides the clip after the transition on top of it. The picture and sound now overlap.
+- Where: Timeline, Shift+Delete or right-click > Ripple delete
+- The fix: Treat clips joined by a transition as part of the sequence and move them together; leave only true stacks in place.
+- Where it was seen: recipes.ts:128-161 (any same-track overlap is a 'layer' and stays).
+
+### 4.3 A copied or split colour card, title or clipping shows or exports the wrong picture
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: A copied colour card set to red still shows the original colour. After a split, changing one half makes the export show whichever half was drawn last on both. Split clippings share one run.
+- Where: Duplicate, copy-paste and split on colour cards, titles, text and clippings
+- The fix: Point a card at its own new picture after each redraw. Draw titles for copies. Give the right half of a split its own media record.
+- Where it was seen: recipes.ts:298-305; store.ts:5969-5989, 8003-8009, 3985-3990; Preview.tsx:1238-1252; exportBake.ts:150-232.
+
+### 4.4 Edge trims, Duration and nudges silently overlap the next clip
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: Dragging an edge past the next clip, raising Duration or nudging into a neighbour is not stopped. The clips overlap, with an unwanted sound blend and one covering the other.
+- Where: Timeline trims and nudges, Trimmer > Duration and waveform handles, group drags
+- The fix: Stop trims, Duration, the waveform's out handle, nudges and group moves at the neighbour's edge.
+- Where it was seen: store.ts:3933-3964, 7018-7032, 7142-7157; recipes.ts:80-99, 146-155.
+
+### 4.5 Slow, careful clip drags and trims jump in big steps
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: Dragging a clip slowly makes it stick, then jump about 12 frames. It cannot be placed between those steps.
+- Where: Timeline, dragging clips and edges
+- The fix: Leave the dragged clip out of the snap targets during a drag.
+- Where it was seen: Timeline.tsx:39, 41-47, 174-190, 276; store.ts:2567.
+
+### 4.6 Short clips can only be trimmed, not moved, at the normal zoom
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: A half-second photo is almost all trim handle, so pressing it trims instead of moving it. You must zoom in first.
+- Where: Timeline, clips under about 1 second
+- The fix: Shrink the handles on narrow clips and hide them below about 16 pixels.
+- Where it was seen: Timeline.tsx:986, 1067-1080; store.ts:2567.
+
+### 4.7 The Trimmer's waveform handles are wrong on a sped-up or slowed clip
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: At 2x the kept region is drawn half as long. Dragging a handle doubles the clip's length on the timeline, so it runs over what follows.
+- Where: Trimmer waveform, clips not at 1x
+- The fix: Draw and set the range with the clip's speed taken into account.
+- Where it was seen: Waveform.tsx:173, 209-210, 225-229; store.ts:7142-7157.
+
+### 4.8 Changing the shape, or re-clicking the current one, throws away hand reframes
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: After reframing ten shots, clicking the shape button that is already lit snaps them all back to centre without a word.
+- Where: Canvas bar shape buttons and the 'Switch to' chip
+- The fix: Do nothing when the shape is unchanged.
+- Where it was seen: store.ts:4034-4073 no same-shape check, solveCrop at 4068; CanvasBar.tsx:152.
+
+### 4.9 With opacity keys, the export ignores the Opacity slider while the preview uses it
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Opacity set to 50% plus a key at 100% shows 50% in the preview and 100% in the export.
+- Where: Trimmer > Opacity with Keys > Opacity
+- The fix: Use one rule in both: multiply the slider into the keys in the export.
+- Where it was seen: Preview.tsx:1148-1152, 1621; plan.ts:707-741.
+
+### 4.10 A speed-ramped clip plays its sound in the preview but is silent in the export
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: A ramped clip with talking plays in the preview, but the exported file has no sound for it, and nothing says so.
+- Where: Speed ramp, then EXPORT
+- The fix: Silence ramped clips in the preview too, and say in the speed panel that a ramp has no sound.
+- Where it was seen: plan.ts:2267-2268; Preview.tsx:864-883, 964-981.
+
+### 4.11 A transition added by hand moves only its own track, leaving titles and music behind
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: Adding a dissolve pulls every later clip on that track earlier, but titles, captions and music on other tracks stay put, so the rest drifts off the beat. Each step of the Length slider moves it again.
+- Where: Trimmer > Transition in
+- The fix: Use the non-shifting transition for hand edits when the clip has spare footage, or at least say the other tracks do not move.
+- Where it was seen: store.ts:7162-7168; anchorTransition only in automations (store.ts:5008, 5155); Inspector.tsx:946-953, 962-964.
+
+### 4.12 With several clips selected, the Trimmer changes one and does not say so
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: With twelve clips selected, a Look applies to one. Right-click Speed, Voice and Look act on one while Cut and Delete act on all. The transport's bin removes one while Delete removes all.
+- Where: Trimmer, right-click menu, transport bin
+- The fix: Show 'N clips selected, changes apply to <name>' in the dock, and make the bin delete the whole selection.
+- Where it was seen: Inspector.tsx:91; TrimmerDock.tsx:40-42; ClipMenu.tsx:105-201; Transport.tsx:125.
+
+### 4.13 Mute says 'Muted' but the clip is still heard when it has a volume line
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: With a point on the volume line, Mute lights up but the clip still plays at the line's level.
+- Where: Trimmer > Sound > Mute
+- The fix: Disable Mute while a volume line exists, or make mute win.
+- Where it was seen: Inspector.tsx:260-270, 293-296; audibility.ts:172-180; plan.ts:2151.
+
+### 4.14 Pressing Play at the end of the edit does nothing
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: After playback ends, Space does nothing until you press Home.
+- Where: Space / Play
+- The fix: When at the end (or past the out mark), jump to the start (or the in mark) and play.
+- Where it was seen: clock.ts:103; store.ts:7576; Preview.tsx:2018-2034.
+
+### 4.15 'Split here' splits at the playhead, not where you right-clicked
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: You right-click where you want the cut; it lands at the playhead, or a message tells you to move the playhead.
+- Where: Clip right-click menu
+- The fix: Move the playhead to the clicked spot first, or rename it 'Split at playhead'.
+- Where it was seen: ClipMenu.tsx:186; Timeline.tsx:987-996; store.ts:3966-3980.
+
+### 4.16 Clicking a filter tag in Transition in applies a wipe and shifts the timeline
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: A tag chip meant to narrow the list applies the first wipe with that tag and moves the rest of the track.
+- Where: Trimmer > Transition in, tag chips
+- The fix: Make the chip only filter.
+- Where it was seen: Inspector.tsx:902-907.
+
+### 4.17 A project saved from the first session still reads 'Untitled'
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: After Save As 'Priya wedding', the header, export names and recovery bar still say 'Untitled', and there is no rename.
+- Where: Header, export names, recovery bar
+- The fix: When an Untitled project is saved to a new file, take the file's name.
+- Where it was seen: App.tsx:127, 343-354; store.ts:8465; ExportStrip.tsx:146; ipc.ts:1798.
+
+## Round 5: captions and text match the export
+
+About 3.5 days. What the owner will notice: The default Pop captions export at the size the preview shows. Fonts work right after the library install, without a restart. Captions stay in sync on sped-up clips. Library titles sit at the top or bottom of a tall frame. + Colour no longer blacks out the picture.
+
+### 5.1 Caption fonts stay in a fallback face after the asset library is installed, until a restart
+
+- How bad: breaks or loses work. Size of the fix: under an hour.
+- What a person meets: On a fresh install the captions draw in a system face. After you install the library, they still do, and the note that explained it disappears. Fonts asked for earlier show 'cannot load'. Quitting and reopening fixes it.
+- Where: Preview captions, OUTPUT captions, Library > Fonts
+- The fix: When a new catalogue arrives, forget the 'not in the catalogue' failures and ask for the caption font again.
+- Where it was seen: catalog.ts:162, 182-184, 201 (failedFonts never cleared), 119-131; packs.ts:60-66; App.tsx:332-334; style.ts:61 Anton; only 4 files under assets/ in git. Whether the drawn export also uses the fallback was not run.
+
+### 5.2 Captions on a sped-up or slowed clip drift in the export only
+
+- How bad: breaks or loses work. Size of the fix: a day or two.
+- What a person meets: At 2x the preview stays in sync, but the exported captions come late and the second half of the speech has none. At half speed they run ahead. Nothing warns.
+- Where: Trimmer > Speed, ramp or hold with captions on, then EXPORT
+- The fix: Map word times through the clip's speed in both export routes. Until then, show a warning line on the captions block.
+- Where it was seen: captionPreview.ts:83; speed.ts:85-93; captions/timeline.ts:127-152; placement.ts:54, 71; fromTimeline.ts:236-246.
+
+### 5.3 The default Pop captions export about half the size the preview shows
+
+- How bad: stops a first-time person. Size of the fix: half a day.
+- What a person meets: With the default Pop (or Bold centre), the exported captions come out at about 0.57 of the preview's height (Bebas Neue about 0.77). You size them against a preview that does not match the file.
+- Where: OUTPUT > Captions, then EXPORT
+- The fix: Scale the burned-in size by each measured font's ratio (Anton 0.577, Bebas Neue 0.768, Paytone One 0.614), and add a render check comparing the two.
+- Where it was seen: ass.ts:133-144; line.ts:61; fromTimeline.ts:84-95, 106-120; style.ts:57-128; timeline.ts:1959 Pop default; EFFECTS.md:8413-8426 ('not fixed here'), 12046-12048. Windows' ratio was not measured.
+
+### 5.4 + Colour after + Text covers the text and blacks out the picture
+
+- How bad: stops a first-time person. Size of the fix: under an hour.
+- What a person meets: The tile says the card is for text to sit on, but it lands above the text as solid black, hiding text and footage. There is no Send to back.
+- Where: Colour cards tile
+- The fix: Place the card under any overlay already there, and start it partly see-through.
+- Where it was seen: panels.tsx:59-63, 114-121; timeline.ts:1282-1305; store.ts:821-843, 5926; sendToBack has no caller.
+
+### 5.5 Without the library, the font picker shows only two Indian-script fonts and no way back
+
+- How bad: stops a first-time person. Size of the fix: under an hour.
+- What a person meets: The picker lists only Noto Sans Devanagari and Telugu, says nothing about the library, and has no row for the default face, so only Undo gets it back.
+- Where: Text card > Font, OUTPUT > Captions > Font
+- The fix: Show the library line at the top when it is not installed, and list the default face first.
+- Where it was seen: electron-builder.yml:107-110; FontPicker.tsx:27, 86-96; catalog.ts:260-289.
+
+### 5.6 Correcting a word into two words shifts the lit word
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: After correcting 'gonna' to 'going to', the highlighted word runs one ahead of the voice for the rest of that line in the preview and drawn export.
+- Where: Transcript > Edit, captions on
+- The fix: Split a multi-word correction into separate words sharing the original time.
+- Where it was seen: transcript.ts:323-331; line.ts:64; textPaint.ts:116, 161; ass.ts:236-250.
+
+### 5.7 A selected text card shows a flat copy over its styled words
+
+- How bad: looks unfinished. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: While a text card is selected, a plain flat copy sits over the gradient, glow or animation you picked, and can wrap differently.
+- Where: The picture, with a text card selected
+- The fix: Draw the editing copy invisible (keep the box and handles) and give it the same width rule.
+- Where it was seen: Preview.tsx:2177-2184; TextOverlay.tsx:141-152, 165, 213-230.
+
+### 5.8 Library titles shrink into a band across the middle in tall and square projects
+
+- How bad: looks unfinished. Size of the fix: half a day.
+- What a person meets: In 9:16 every title becomes a small strip in the middle, so Header and Footer titles are not at the top or bottom. You move and scale each by hand.
+- Where: Library > Titles on 9:16 or 1:1
+- The fix: Draw at the frame's width and pin the band to the edge the title names.
+- Where it was seen: titles.ts:143-147 fit 'contain'; assets/titles all 1920x1080.
+
+### 5.9 Kinetic captions cannot be made still
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: Pressing None for Kinetic's animation does nothing; the words keep popping.
+- Where: OUTPUT > Captions > Kinetic > Animation
+- The fix: Store None as an explicit 'no animation'.
+- Where it was seen: style.ts:76-92; line.ts:99; store.ts:7276-7290; OutputStrip.tsx:843-845.
+
+### 5.10 Fixing one word in a link's transcript merges its rows into long paragraphs
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: After one correction, the short rows become long paragraphs and caption line grouping shifts.
+- Where: Transcript > Edit on a link's captions
+- The fix: Keep the existing rows when no sentence end changed, or reuse the length cap.
+- Where it was seen: ingest/captions.ts:318; transcript.ts:216-241, 330.
+
+### 5.11 On a trimmed clip, the drawn export shows fewer words of a cut line than the preview
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: Where a trim cuts a caption line, the preview shows the whole line and the export only part of it.
+- Where: Captions on trimmed clips
+- The fix: Use one rule (visible words only) everywhere.
+- Where it was seen: fromTimeline.ts:251-268; ass.ts:243-250; captionPreview.ts:87-97.
+
+### 5.12 The drawn-captions note says 'a little more' time; it was measured at about four times
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The note promises a small cost, but exports with styled or Clean captions are noticeably slower.
+- Where: OUTPUT > Captions note
+- The fix: Say 'The export takes longer than with burned-in captions.' (This is the owner's open wording choice.)
+- Where it was seen: OutputStrip.tsx:997-999; EFFECTS.md:12033-12055; BETA.md:3598-3604.
+
+### 5.13 Clean captions without the library show two clashing font notes
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: One note says the font may be replaced, the other implies the slower route keeps the right font; neither has it, and the slower route is used anyway.
+- Where: OUTPUT > Captions > Clean, no library
+- The fix: Take the slower route and its note only when the font is actually installed.
+- Where it was seen: OutputStrip.tsx:118, 822-824, 1001-1006; LibraryFontLine.tsx:17-26; fromTimeline.ts:113.
+
+### 5.14 Sticker layout's hover says it sits in a corner; it lands top-centre
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The hover text promises a corner, and the header says 'one line' above a two-line box.
+- Where: Text card > Sticker
+- The fix: Say 'at the top like a label' and drop 'one line'.
+- Where it was seen: textPresets.ts:96-111; Inspector.tsx:458-467, 484.
+
+## Round 6: getting media in
+
+About 3.5 days. What the owner will notice: iPhone photos import on the Mac. A failed batch makes one notice, not one per file, and notices clear themselves. Dropping a big folder shows progress. YouTube refusals say what happened. Long waits (transcribing, fetching the link tool, Best clips) show progress and a Stop.
+
+### 6.1 A video the preview cannot play imports and then shows black with no message
+
+- How bad: breaks or loses work. Size of the fix: half a day. Needs the running app to confirm.
+- What a person meets: Some camera or broadcast files import with a duration, but the thumbnail is blank and the picture black, with no message, though the export may work.
+- Where: Upload pool, the picture
+- The fix: When the preview still fails after its retry, mark the clip, badge it and say once that it will export but cannot be previewed; suggest converting to MP4.
+- Where it was seen: Preview.tsx:223-234 silent retry; MediaPool.tsx:75-83; probe.ts:105 videoCodec unused. Which formats fail needs the app.
+
+### 6.2 iPhone HEIC photos are offered by Upload, then each one is refused
+
+- How bad: stops a first-time person. Size of the fix: half a day.
+- What a person meets: Every .heic photo fails with a jargon sentence about an HEVC decoder, the file name printed twice, one notice per photo. For wedding photographers this is an everyday file.
+- Where: Upload tile
+- The fix: On the Mac, convert with the system's own image tool when the usual converter fails. On Windows, give a plain sentence.
+- Where it was seen: media.ts:5; imports.ts:46, 126-133; installed sharp reads only .avif for heif; store.ts:3698, 3884. Whether sips handles every HEIC was not run.
+
+### 6.3 Failed imports make one sticky notice per file, each with the name twice
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: A batch of unreadable files adds one red notice per file, four at a time, each saying the name twice, and none goes away by itself. 150 failures take 150 clicks.
+- Where: Upload and drop; the notices at the bottom
+- The fix: One notice per import ('12 files could not be imported: …'), the name once, and info notices that close after a few seconds.
+- Where it was seen: store.ts:3589-3595, 3698, 3884; App.tsx:70-98; imports.ts:108, 133, 135.
+
+### 6.4 YouTube's bot check and age gate say 'Something went wrong… restart the app'
+
+- How bad: stops a first-time person. Size of the fix: under an hour.
+- What a person meets: When YouTube asks for a sign-in, you are told to try again or restart, which does nothing. When a quality is not offered, you see command-line advice.
+- Where: URL tile: Download, Get transcript, Whisper, Clip download, Clip it
+- The fix: Map the sign-in lines to 'This video needs a YouTube sign-in that 3dit cannot do; try another link', and the format line to 'that quality is not offered, choose a lower one'.
+- Where it was seen: args.ts:595-623; errorText.ts:216, 256, 311 (over 240 characters becomes the generic line); ran plainError on both lines.
+
+### 6.5 Dropping a big folder shows no progress and starts a probe per file at once
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: Dropping several hundred wedding files gives a long silent wait. Upload shows a busy button; dropping shows nothing.
+- Where: Upload tile, drop
+- The fix: Probe about eight at a time and show 'Importing N files…' on drop too.
+- Where it was seen: probe.ts:112-115 unbounded; imports.ts:155-170; MediaPool.tsx:598-623 vs 636-644.
+
+### 6.6 After Clip download the panel keeps saying 'Clipping…' even after it lands or fails
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: The 'Clipping' line never changes, whether the clip arrived or the download failed. Nothing says how to retry.
+- Where: Fold-out Transcript tab on a link's words
+- The fix: Follow the job and show 'It is on the timeline', or bring the button back with the reason.
+- Where it was seen: LinkTranscript.tsx:229-232; store.ts:3131-3133; nothing clears it on settle.
+
+### 6.7 Full download clears the link's words from the tile, and the video lands without them
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: After Get transcript, Full download empties the box, so the rows and Best clips cards vanish, and the video arrives without its words, so the Transcript tile asks you to run Whisper.
+- Where: URL tile, Full download
+- The fix: Pass the fetched words with a plain download, and keep the box filled while it has words.
+- Where it was seen: store.ts:2740, 713-716, 2736-2738.
+
+### 6.8 Fetching the link tool shows only 'Reading the link…' with no Stop
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: On first use, or every two weeks, Get transcript downloads about 30 MB with only 'Reading the link…' and no Stop. The tile still says the download is needed after it is done.
+- Where: URL tile: Get transcript, Whisper for a link
+- The fix: Show 'Getting the link tool…', add a Stop, and re-read the status after the fetch.
+- Where it was seen: meta.ts:454-486; listen.ts:139; LinkTranscript.tsx:367-391, 448; IngestPanel.tsx:391-398, 521-525.
+
+### 6.9 The Transcript tile's Transcribe shows no percent and has no Stop
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: On a long clip the button reads 'Transcribing…' for minutes, greyed, with no percent and no way to stop.
+- Where: Transcript tile > Transcribe
+- The fix: Show the percent and an X, as the Upload pool tile already does.
+- Where it was seen: TranscriptPanel.tsx:437-453; MediaPool.tsx:715-720.
+
+### 6.10 With a slow model, Best clips' Analyse can spin for three minutes with no Stop
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Analyse spins up to 180 seconds, and pressing again only says one runs at a time.
+- Where: URL tile > Best clips > Analyse
+- The fix: A Stop that drops the model's answer and shows the cards from the signals.
+- Where it was seen: session.ts:52; store.ts:2775-2840.
+
+### 6.11 A second download of the same link lands named after its cache file
+
+- How bad: looks unfinished. Size of the fix: under an hour.
+- What a person meets: Downloading the same link again gives a pool item named like 'dQw4w9WgXcQ.video-1080p.r60000-90000.mp4'.
+- Where: Upload pool after a URL download
+- The fix: Save the title next to the cached file and read it back.
+- Where it was seen: download.ts:183-202; collect.ts:133.
+
+### 6.12 Transcribe is offered on photo clips and silent videos
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: With a photo selected, the Transcript tile offers Transcribe, which then says images have no audio. The pool shows the captions button on silent videos.
+- Where: Transcript tile; Upload pool hover button
+- The fix: Offer it only for clips that have sound, and say so otherwise.
+- Where it was seen: wordsClip.ts:21-26; TranscriptPanel.tsx:182, 195; store.ts:8308-8311; MediaPool.tsx:722 vs 292.
+
+### 6.13 Instrumental and Vocal always say 'Demucs is not installed'
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: Every Instrumental or Vocal download names a tool you cannot install from the app.
+- Where: URL tile > Instrumental / Vocal
+- The fix: Say it is a quick centre/sides split, or drop the line.
+- Where it was seen: store.ts:8218-8221.
+
+## Round 7: the automatic makers
+
+About 4 days. What the owner will notice: Beat sync and One photo stay on the beat even when the track already holds something, and tools no longer run over each other. The Director picks up a loaded model by itself, gives a wedding brief the wedding recipe, and says honestly how many photos were used. Every long build has a Stop that really stops.
+
+### 7.1 Beat sync and One photo slide their shots off the beat when the track holds anything
+
+- How bad: breaks or loses work. Size of the fix: half a day.
+- What a person meets: After a Director ad, another reel or your own clip on the main track, a new Beat sync or One photo build starts after that material, so it is no longer cut to the music and runs past the song. Nothing says so.
+- Where: Beat sync / Cut to words, One photo
+- The fix: Check the track over the song first; build on a free track, or refuse with a line naming what is in the way, as the Director does.
+- Where it was seen: reel.ts reelClips and onePhoto.ts:264 use findFreeSlot; timeline.ts:1250-1265, 1320; Director refusal store.ts ~4597-4606; Grid comment ~6685-6696.
+
+### 7.2 Direct can run during Beat sync, One photo or Grid split, and they collide
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Starting Direct while a reel builds (or the other way round) leaves the second one overlapping or pushed off the beat.
+- Where: Director against the reel tools
+- The fix: Disable each while another build runs, with a line naming it.
+- Where it was seen: Director.tsx:225; BeatSync.tsx:180; OnePhoto.tsx:126.
+
+### 7.3 Film strip lands at the playhead on top of whatever is on the footage track
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Build strip with the playhead inside a reel puts every panel on top of the reel's shots. The heading says 'Filmstrip' while the tile says 'Film strip'.
+- Where: Film strip
+- The fix: Build on an overlay track as the Grid does, or refuse when busy; fix the heading.
+- Where it was seen: store.ts buildFilmstrip ~6604-6622; filmstrip.ts:92-121; FilmStrip.tsx:32.
+
+### 7.4 With a model loaded, the Director still waits for you to pick it, and its line goes stale
+
+- How bad: stops a first-time person. Size of the fix: under an hour.
+- What a person meets: With LM Studio or Ollama running one model, the Director says 'Choose a model… X is available' (cut off in the narrow panel) and builds the standard cut until you pick it in Settings. Starting the server after opening the panel leaves 'No server answering' showing.
+- Where: Director's model line; Settings > Model servers
+- The fix: Use the suggested model when none is chosen and save it. Refresh before Direct and on window focus. Put the full line in a tooltip.
+- Where it was seen: provider.ts:80, 83; director.ts:248-255, 317-324, 337-346; Director.tsx:183-185, ~419; BETA.md:3887 R14.
+
+### 7.5 A wedding brief with Auto and no model gets the fast Energy recipe
+
+- How bad: stops a first-time person. Size of the fix: under an hour.
+- What a person meets: You type the couple's names as Product and leave Recipe on Auto. You get fast Energy cuts instead of Wedding highlight, and nothing before Direct says which recipe Auto picked.
+- Where: Director, Recipe Auto
+- The fix: Show 'Auto: <recipe>' under the list, and mention the couple in the Product placeholder.
+- Where it was seen: recipes/index.ts:164-207; store.ts ~4422-4426; run.ts:109-111; Director.tsx:207, 259; PRODUCT.md:252.
+
+### 7.6 The Director says 'N in the ad' but an ad holds at most twelve
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: With 30 photos it says '30 in the ad'. With no model it uses the first twelve in import order (often all getting-ready shots) and says nothing about the rest.
+- Where: Director
+- The fix: Say 'up to 12 of 30', and spread the twelve across the set.
+- Where it was seen: baseline2.ts:32-33; schema.ts MAX_SEGMENTS; gate.ts; Director.tsx ~100.
+
+### 7.7 Pressing Stop while Beat sync bakes depth still builds a new reel
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: You press Stop during 'depth k of n', and the reel still gets replaced with a new one and the message says it was built. Undo brings the old one back.
+- Where: Beat sync with Depth parallax
+- The fix: Return right after the depth loop when Stop was pressed.
+- Where it was seen: store.ts depth loop ~4945, then clearGenerated ~4957 and update ~5011 with no check; cancelReel 4411-4415.
+
+### 7.8 Beat sync says it uses all photos but uses only as many as there are cuts, and bakes depth for all
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: With 40 photos, the line says all 40, but only as many as there are cuts appear, and depth is baked for every one first. With few photos they repeat in a cycle without a word.
+- Where: Beat sync
+- The fix: Bake only the photos that will be used, and say 'N of M photos used' in the result.
+- Where it was seen: reel.ts:173; store.ts depth loop over all images; SourceLine.tsx usesOf 'beat-sync'.
+
+### 7.9 Depth in Beat sync piles up a notice per photo, then blames the photos for failed bakes
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Each flat or failed photo makes its own notice, so 20 clicks to clear. When every bake failed, the result says no photo had enough depth.
+- Where: Beat sync with Depth parallax
+- The fix: One summary notice with counts and the real reason, and stop after the first real error.
+- Where it was seen: store.ts bakeParallax ~8270-8283, depthNote ~5018-5022, notify 3589-3594; App.tsx:69-97.
+
+### 7.10 Cut to the words reads the whole song, shows no progress and Stop cannot end it
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: For a 20-second section of a 4-minute song, the whole song is transcribed, the bar only pulses, Stop does not stop it, and a failure gives no reason.
+- Where: Beat sync, Cut to the words
+- The fix: Make Stop cancel the transcription, show its progress, keep the reason, and transcribe only the section.
+- Where it was seen: store.ts lyrics block ~4900-4933, cancelReel 4411-4415; BeatSync.tsx ~204-222.
+
+### 7.11 The Director has no Stop; the first Direct with a model can take minutes
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: With many new photos and a slow model, Direct looks at each picture in turn with no way to stop.
+- Where: Director
+- The fix: A Stop checked between pictures and stages that ends with nothing placed or the standard cut, and aborts the request in flight.
+- Where it was seen: Director.tsx ~443-457, 225; store.ts seeSlots ~4505-4553; provider.ts:331; BETA.md R14.
+
+### 7.12 Find graphics waits on the model with no count and no Stop
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: 'Finding graphics…' can sit for minutes on a long clip with a slow model, with no count and no way to stop.
+- Where: Transcript tile > Graphics > Find
+- The fix: Show 'window k of n' and a Stop that keeps what was found.
+- Where it was seen: store.ts:1154-1167, 7388-7440; provider.ts:331; TranscriptGraphics.tsx.
+
+### 7.13 Follow the subject's 'Finding the subject…' has no Stop where it is shown
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: The button sits greyed with a percent for the whole analysis. The only X is in the Exports list, and nothing points there.
+- Where: Trimmer > Follow the subject
+- The fix: Put an X beside the busy button, or at least the 'Its bar and X are in EXPORT' line.
+- Where it was seen: ReframePanel.tsx:128-154; ExportStrip.tsx:59-68, 422-446; row.ts:103.
+
+### 7.14 The model name box saves and asks the servers on every keystroke
+
+- How bad: gets in the way. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: Typing a model name can drop letters and jump the caret, and each letter re-asks the servers (with a hosted key, each letter sends it).
+- Where: Settings > Model servers > Model
+- The fix: Save on blur or Enter, as the Server box already does.
+- Where it was seen: SettingsPanel.tsx:656-666 vs AddressBox 80-124; store.ts:4468-4476.
+
+### 7.15 The Director's notes show internal picture codes
+
+- How bad: looks unfinished. Size of the fix: under an hour.
+- What a person meets: Notes read 'shots: slot_07 left out' and 'shots[3]: …', and you cannot tell which picture is meant.
+- Where: Director, the folded notes
+- The fix: Replace codes with the picture's name and drop the path prefix.
+- Where it was seen: store.ts:1206-1209, 1224-1227; compose.ts:104; rhythm.ts:548, 596; menu.ts:134.
+
+### 7.16 Beat sync's progress repeats the same words three times, and the depth count lags
+
+- How bad: looks unfinished. Size of the fix: under an hour.
+- What a person meets: The stage words appear in the button and twice in the progress row, and the counter reads one behind the photo being baked.
+- Where: Beat sync, One photo
+- The fix: Show the stage once, and set the count before each bake.
+- Where it was seen: BeatSync.tsx:184, ~204-214; OnePhoto.tsx:130, 152-162.
+
+### 7.17 Follow the subject shows a greyed 'Follow:' box saying 'not built yet'
+
+- How bad: looks unfinished. Size of the fix: under an hour.
+- What a person meets: Every video clip's dock shows a disabled box and a line saying part of the control is unfinished.
+- Where: Trimmer > Follow the subject
+- The fix: Hide the box and its line.
+- Where it was seen: ReframePanel.tsx:87, 219-236.
+
+### 7.18 The Depth / Parallax tile does nothing by itself
+
+- How bad: looks unfinished. Size of the fix: under an hour.
+- What a person meets: The tile has one checkbox that does nothing until you go to another tile, plus two paragraphs of directions.
+- Where: Shelf > Depth / Parallax
+- The fix: Say plainly it is a switch for Beat sync and One photo, and add buttons that open those tiles.
+- Where it was seen: DepthParallax.tsx:6-18, 39-56; PRODUCT.md:57, 270-273.
+- *(2026-12-16: Round 1 (1.13) changed only the tile's last sentence, to "The bake is kept on this computer, not in the project file." The rest of this item stands.)*
+
+### 7.19 The Director's ad can be shorter than the Length typed, with no word
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: You type 60 with a 20-second song and get a 20-second ad; the box still says 60.
+- Where: Director > More > Length
+- The fix: Put the real length in the result line.
+- Where it was seen: rhythm.ts:161; Director.tsx:351.
+
+### 7.20 Grid split promises beats when the AI helper is missing, and forgets the chosen photo
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The line says pieces land on the beats, but without the helper they come at an even pace. A photo picked from media is forgotten when the tile reopens.
+- Where: Grid split, One photo
+- The fix: Word the line from the helper's status, and keep the chosen photo in the store.
+- Where it was seen: GridSplit.tsx:38, 229-233; OnePhoto.tsx:29; store.ts ~6786-6792.
+
+### 7.21 3D props says 'No props found' without saying they come with the library
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: On a fresh install, Place props says no props were found, not that they are a download.
+- Where: 3D props
+- The fix: Say they come with the asset library, and enable the button only when a video clip has a transcript.
+- Where it was seen: store.ts applyPropRule ~5211-5235; Props3d.tsx:27; apply.ts:50.
+
+### 7.22 No 'Hosted' choice until an address is typed, and messages name a screen that does not exist
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The buttons read Auto, Ollama and LM Studio, with no Hosted option. Failures say 'Director settings', a name no screen uses.
+- Where: Settings > Model servers; Director failure lines
+- The fix: Label it 'LM Studio / Hosted' and say 'Settings > Model servers'.
+- Where it was seen: SettingsPanel.tsx:648, 705; errorText.ts:81, 83, 87; director.ts:253-255, 273, 298, 322-324.
+
+### 7.23 The Director tells people to lock a track, and nothing can
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: A message says to lock the track and add another; there is no track lock in the app.
+- Where: Director > Direct with clips on V1
+- The fix: Say 'add a video track and move them onto it'.
+- Where it was seen: store.ts:4598-4602; no setter of Track.locked.
+
+## Round 8: the Library, the window and the app's folder
+
+About 3 days. What the owner will notice: Stickers and props drop at sticker size and are not copied each time. Sounds stop when another is clicked. An empty search says so plainly, with no folder paths. Remove asks first. The window fits a small Windows laptop. The developer clock and developer tools are gone from the public build. The app's hidden folder stops growing forever.
+
+### 8.1 An emoji or prop dropped on the picture covers the whole frame, cropped
+
+- How bad: stops a first-time person. Size of the fix: half a day.
+- What a person meets: A dropped sticker is blown up to fill the tall frame and cropped, wherever you dropped it.
+- Where: Library, dragged onto the picture
+- The fix: Land stickers and props at sticker size, ideally where they were dropped.
+- Where it was seen: dropHandlers.ts dropOnCanvas applies 'fill'; dropIntent.ts.
+
+### 8.2 Library opens on Stickers, now the drawer with the least in it
+
+- How bad: stops a first-time person. Size of the fix: under an hour.
+- What a person meets: A new person opens the Library onto twelve pack rows (eleven 'Coming soon'), then 'Nothing here' and a folder path. Graphics, the drawer that works with nothing downloaded, is last. Hints still promise sticker downloads.
+- Where: Library, first open
+- The fix: Open on Graphics while the library is empty, and take 'stickers' out of the hints while packs are held. This reverses the owner's own choice, so ask first.
+- Where it was seen: Library.tsx initialKind and DRAWERS; panels.tsx:39-41; tools.ts:142; pack.ts:298-311; WINDOW.md §7.6.
+
+### 8.3 After installing the library, the new tiles sit below twelve pack rows
+
+- How bad: stops a first-time person. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: The pack list stays open after the install, so the new tiles are probably below the fold and the install looks like it did nothing.
+- Where: Library after Get on Asset library
+- The fix: Fold the held rows into one line, or close the list after a successful install.
+- Where it was seen: Library.tsx auto-open latch; PackList.tsx:58-65; pack.ts 12 entries.
+
+### 8.4 On a small Windows laptop the window opens taller than the screen
+
+- How bad: stops a first-time person. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: Every launch opens at a fixed large size, with the timeline and EXPORT strip under the taskbar until you maximise.
+- Where: Window at launch, Windows
+- The fix: Fit the first size to the screen's work area, or maximise when it is smaller.
+- Where it was seen: index.ts:158-163; no screen code (grep).
+
+### 8.5 Each emoji or prop drop adds another copy to the Media pool, named by a code
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Dropping the same emoji three times adds three pool items named like '2764'. A pool file with the same name as a Library item can be placed instead.
+- Where: Library stickers and props; Media pool
+- The fix: Reuse by the library file, and store the Library's own name.
+- Where it was seen: store.ts placeLibraryAsset name match; ipc.ts assets:place; place.ts placeableName; scan.ts:352.
+
+### 8.6 Clicking sounds plays them on top of each other with no way to stop
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Clicking down the SFX list stacks sounds, and a long one keeps playing after the Library closes.
+- Where: Library > SFX
+- The fix: One shared player: a new click replaces the sound, a second click on the same row stops it.
+- Where it was seen: Library.tsx sfx Tile onClick creates a new Audio each time; unmount clears only the audition.
+
+### 8.7 An empty search says 'Nothing here.' and offers a download or a folder path
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: Searching 'heart' in Stickers finds nothing and offers a download of Coming soon packs, or shows a raw folder path. The Transitions drawer on a fresh install also ends with a folder path, and its hint says drag where a click works.
+- Where: Library drawers; Shelf > Transitions
+- The fix: Say 'No matches for "heart" in Stickers', drop the folder-path line everywhere, write 'sounds' and fix the hint.
+- Where it was seen: Library.tsx empty block; scan.ts:168-179, 346-355; catalog.ts searchCatalog; tools.ts:194.
+
+### 8.8 Remove deletes a pack at once, with no question
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: One press deletes the pack. A held sticker or sound pack cannot be downloaded again, and the project's stickers and wipes from it go missing.
+- Where: Library > Asset packs > Remove
+- The fix: Ask before removing, and say when a held pack cannot be fetched again yet.
+- Where it was seen: PackList.tsx:118-122; packs.ts:141-153; ipc.ts:919-927; pack.ts:311; plan.ts:1197-1204, 1291.
+
+### 8.9 The app's folder grows forever
+
+- How bad: gets in the way. Size of the fix: half a day.
+- What a person meets: Over weeks, downloads, split songs, card pictures, steady data and converted stills pile up in a hidden folder that nothing shows or cleans, and a laptop disk fills with no visible cause.
+- Where: The whole app's hidden folder
+- The fix: At launch, sweep files untouched for 30 days from the caches that are rebuilt on demand. Keep downloads and voice-overs.
+- Where it was seen: Sweeps only at ipc.ts:263, 1537 and momentFrames.ts:118; none in titles.ts:93, 107, stems.ts:76-78, steady.ts, place.ts, imports.ts:81, download.ts:63-65.
+
+### 8.10 Steady shows nothing in the preview, then the export comes out zoomed in
+
+- How bad: gets in the way. Size of the fix: under an hour.
+- What a person meets: The preview still shakes, and the export is framed tighter than anything you saw, which can crop a title or face at the edge.
+- Where: Trimmer > Steady
+- The fix: Say by the switch that the export smooths the clip and zooms in slightly.
+- Where it was seen: SteadyToggle.tsx:21-26; no steady in Preview.tsx; steady.ts:55-58 optzoom=1.
+
+### 8.11 The pack row keeps a Cancel button after the install finished
+
+- How bad: looks unfinished. Size of the fix: under an hour.
+- What a person meets: After the library installs, the row stays busy with a full bar and a Cancel that does nothing, for a few seconds.
+- Where: Library > Asset packs
+- The fix: Clear the busy state as soon as the install reports done.
+- Where it was seen: packs.ts:106-133; ipc.ts:895-910; maskTags.ts.
+
+### 8.12 A developer build clock sits in the title bar
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: Every build shows a bare time like '14:32:07' in the header, with a tooltip meant for a developer.
+- Where: Header
+- The fix: Show it only in development, or move it to Settings > About.
+- Where it was seen: App.tsx:131-136, 201; electron.vite.config.ts:13.
+
+### 8.13 The View menu offers Toggle Developer Tools in the public build
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: A stray shortcut opens a confusing inspector panel over the editor.
+- Where: View menu
+- The fix: Add it only in development.
+- Where it was seen: menu.ts:293-296.
+
+### 8.14 Mask transitions ignore a click while the built-ins apply on click; two fonts are listed twice
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The built-in transitions apply on a click; the 412 that look the same below them do nothing. Kanit and Poppins each appear twice.
+- Where: Library > Transitions, Fonts
+- The fix: Apply a mask on click like a built-in, and list each font family once.
+- Where it was seen: Library.tsx Tile vs BuiltInTransitionTile; packFonts.ts; catalog.ts:195-207.
+
+### 8.15 An offline pack download shows a sentence about model servers
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: Offline, Get fails with a line about checking a model's server.
+- Where: Library > Asset packs
+- The fix: Say the pack could not be downloaded; check the internet connection.
+- Where it was seen: main/assets/packs.ts download(); errorText.ts NO_ANSWER; packs.ts:125.
+
+### 8.16 A stalled pack download freezes for minutes, then likely fails with a bare word
+
+- How bad: minor. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: The bar stops for about five minutes, then probably shows just 'terminated'.
+- Where: Library > Asset packs during Get
+- The fix: Abort after about 60 seconds with no data, saying the download stopped responding.
+- Where it was seen: packs.ts:42 DOWNLOAD_TIMEOUT_MS, single timer; no 'terminated' rule in errorText.ts. Undici's timeout was not measured.
+
+### 8.17 The pack refresh button says 'Check for newer packs' but cannot find any
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The tooltip promises newer packs; it only checks whether a held pack was released.
+- Where: Library > Asset packs header
+- The fix: Retitle 'Check which packs are available'.
+- Where it was seen: PackList.tsx:37-43; packs.ts listPacks.
+
+### 8.18 A failed catalogue scan retries in an endless loop while the Library is open
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The error flickers with the spinner without end, and each failure is written to the log.
+- Where: Library
+- The fix: Do not retry on its own after an error; Rescan stays the retry.
+- Where it was seen: Library.tsx load effect; catalog.ts:119-131; errorText.ts:320-324.
+
+### 8.19 The crash dialog says the window closed, but it stays open and blank
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: After the page dies, a dialog says the window closed; after OK the empty window is still there.
+- Where: Renderer crash dialog
+- The fix: Reload the window after the dialog (the recovery bar then offers the autosave), and word the dialog to match.
+- Where it was seen: index.ts:285-294; crashWords.ts:15.
+
+### 8.20 'Check now' gives no sign that it is checking
+
+- How bad: minor. Size of the fix: under an hour.
+- What a person meets: The button only greys out for up to ten seconds.
+- Where: Settings > Updates
+- The fix: Show 'Checking…' while it runs.
+- Where it was seen: SettingsPanel.tsx:493-495; update.ts:46.
+
+### 8.21 Some buttons appear only on mouse hover, so touch cannot reach them
+
+- How bad: minor. Size of the fix: under an hour. Needs the running app to confirm.
+- What a person meets: On the Surface's touch screen, the pool's Transcribe button, the X on a saved export setting and fade grips stay invisible.
+- Where: Media pool, EXPORT saved settings, timeline fades
+- The fix: Show them on keyboard focus too, and faintly on touch devices.
+- Where it was seen: MediaPool.tsx:736; ExportStrip.tsx:406; FadeHandles.tsx:135.
+
+## Round 9: heavier work: smooth playback and honest previews
+
+About 3.5 (plus several days if the Windows long-timeline real fix is taken on) days. What the owner will notice: Long edits play smoothly, especially on the Surface. Voice effects are heard in the preview. Clip downloads show real progress. Very long timelines export on Windows.
+
+### 9.1 Playback redraws the whole timeline every frame, and each clip keeps its own video player
+
+- How bad: gets in the way. Size of the fix: a day or two. Needs the running app to confirm.
+- What a person meets: On long edits (hundreds of clips, one 4K file cut into many pieces), playback probably drops frames and memory grows, especially on the Surface.
+- Where: Preview playback on long edits
+- The fix: Move the playhead line into a small part of its own and stop clip rows redrawing every frame. Share video players per file and release far-away ones.
+- Where it was seen: Preview.tsx:633-744, 2035-2038, 2046; Timeline.tsx:43, 52, 967-1102. Real cost not measured.
+
+### 9.2 Voice effects (Chipmunk, Deep, Phone…) are not heard in the preview
+
+- How bad: gets in the way. Size of the fix: a day or two.
+- What a person meets: Picking a voice effect changes nothing when you play; only the export has it, so the menu seems broken.
+- Where: Clip right-click > Voice
+- The fix: Apply the same effects in the preview's sound mixer: pitch through playback rate, filters for Phone and Radio.
+- Where it was seen: ClipMenu.tsx:129-155; voice.ts and plan.ts; no clip.voice in Preview.tsx or audioGraph.ts.
+
+### 9.3 Clip download and Clip it sit at 0% for the whole cut
+
+- How bad: gets in the way. Size of the fix: a day or two (the wording alone is under an hour). Needs the running app to confirm.
+- What a person meets: An exact cut can take minutes with the row stuck at 0% and the words 'cutting with ffmpeg', so a slow cut looks stuck.
+- Where: EXPORT list rows for range downloads
+- The fix: Feed the engine's progress into the bar, or at least show elapsed time; say 'cutting'.
+- Where it was seen: download.ts:258-268; store.ts:646.
+
+## Only a person can check
+
+- Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back.
+- Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface).
+- How visible a Steady export's extra zoom is on real handheld wedding footage, and whether it crops titles.
+- Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size.
+- Microphone on Windows: whether a privacy setting that blocks the mic gives the 'mic unavailable' message or a silent take, on the installed app.
+- Long-session memory: many preview video players, notices and 100 undo snapshots with big transcripts, over an hour in the running app.
+- The real size of the app's folder after a week of use on each machine.
+- Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
+- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen.
+- Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export.

@@ -1565,6 +1565,71 @@
 > it. The work from here is fine-tuning what exists, with no new
 > features; the session started a read-only check of the whole app to say
 > what needs doing, and its list is not written here yet.
+>
+> **2026-12-16, later: the detailed check, and Round 1 of the fine-tuning,
+> built for 0.1.0-beta.2.** Your words: "now please check the in detail as i
+> said it before but now we have no deadline so we need work on the
+> finetuning the exiting without adding the features, there are lot of
+> thing in my head but you tell me what we need to do so", then, after a
+> hold, "hey lets do it now", and after the list was shown, "shall we begin
+> now?". **The check**: a read-only audit of the whole app at `ec46270`,
+> sixteen Opus agents (seven parts each audited and read a second time, a
+> pass for what falls between them, one ranking). Its list is now
+> `docs/POLISH.md`: nine rounds, fixes only, 136 items counted in the file
+> (the ranker's own sentence says 132). **Round 1, "nothing is lost when
+> opening, quitting or recovering"** (sixteen items; every agent on Opus):
+> File > Open, Open Recent, Cmd/Ctrl+O, New Project's Start and Recover now
+> ask the close question ("Save this project before closing?") when the
+> project has changes, and Cancel leaves everything. A recovered project
+> shows the unsaved dot. Discard and Don't Save delete the autosave copy, so
+> the recovery bar does not come back. Quitting while an export or a
+> download runs asks "An export or download is still running. Quit
+> anyway?". On a Mac, Cmd+Q really quits after the question, and a window
+> made again from the Dock asks again. The installed app runs one copy.
+> Open Recent is kept between launches. After an interface crash, the card
+> has a Save. A project from the other computer finds its Library sounds,
+> props and transitions; the Depth tile now says the bake is kept on this computer, and Open says
+> when depth layers were lost. Report a Problem keeps what you typed across
+> Escape. Commit `a819484`, pushed to main 2026-12-16 (46 files, 4,618 lines
+> added, 431 removed). **Checked** on the Mac: typecheck exit 0, build exit
+> 0. The full suite did not come out clean on this machine, which ran about
+> four times slower than earlier that day: two runs at full parallel passed
+> 520 of 522 files (8,402 tests), the two failures a 300 s hook timeout in
+> `tests/integration/salient.int.test.ts` and the wall-clock bound in
+> `tests/bestClips.test.ts`, both in code this round does not touch, both
+> passing alone (45 of 45); a third run with four workers passed 521 of 522
+> files (8,409 tests, 68 skipped), the one failure the same wall-clock bound
+> (1,817 ms against 1,500), which passed alone three more times. The agents'
+> own full runs earlier that day were green (the last: 522 files, 8,410
+> tests). Twelve mutations of the session's own, each anchor counted, all
+> caught. The census at 1324x882: missing none, 1,341 checked, 13 skipped.
+> A crash forced in the test page: the inner card showed Try again and
+> Save; Save reached the page's save (the test page's stand-in) and Try
+> again brought the layout back. A real-Electron probe of the built app on macOS
+> (a throwaway data folder, the native questions answered by script): one
+> window, the recent list kept local only, the close question's Cancel,
+> Save and Don't Save, a second close press during a slow Save, a window
+> made again asking again, and quit really quitting; no page error. CI:
+> run 49967459149 green on both runners at the first attempt
+> (windows-latest job 154017298223, macos-15 job 154017298737), so the
+> local failures were this machine's load. **Not checked**: nothing on Windows, nothing on the installed
+> app on either machine; in real Electron not the busy question, not the
+> single-instance lock or a second launch (packaged only), not a page that
+> was really dirty, not a real crash of the page; the overlap check at three
+> sizes was not run (the offline line was measured by hand at two sizes).
+> **Not fixed**: on the other computer, titles, colour cards, adjustment
+> layers, and emoji, Library stickers and Library titles this computer has
+> not placed itself still come up offline (and
+> Export refuses them), depth bakes are not carried over, a project of the
+> development app is not found by the installed one, and a Library item from
+> a pack not installed there stays offline; how an export writes its file
+> is Round 2's. The known edges left on purpose are in `docs/POLISH.md`'s
+> record of Round 1. **Built for 0.1.0-beta.2; nothing is released**: the
+> public 0.1.0-beta.1 has none of this. **What needs you**: the new rows of
+> `docs/CHECKLIST.md` (marked 2026-12-16) on an installed build once there
+> is one; and your word before any release. On 2026-12-17 you asked "after
+> thsi round 2?" and the session said yes: Round 2 (exports you can trust)
+> is next, and its read-only plan run was started that night.
 
 ## 0. What "beta" means
 
@@ -3773,7 +3838,10 @@ whole reviews', where no later commit closed them):
   ffprobe and sharp re-signed under the hardened runtime, exercised only
   by a real export; `allow-unsigned-executable-memory` kept (narrowing it
   needs a measured start); no single-instance lock on Windows (no
-  `requestSingleInstanceLock` in `src`; after the beta); a re-run in the
+  `requestSingleInstanceLock` in `src`; after the beta) *(2026-12-16: a
+  packaged app now takes the lock, `a819484`, Round 1 of `docs/POLISH.md`,
+  built for 0.1.0-beta.2 and not released; the development app takes
+  none)*; a re-run in the
   seconds around your Publish
   would set the release back to a draft (the edit path passes
   `--draft`; 2026-12-08: harmless now, the draft being only the archive); gh finding a draft by its tag on a re-run, unmeasured;
@@ -3974,7 +4042,9 @@ Things testers will notice but can follow the first installer:
   the session the same day, R6's note; `CLIPS.md` §16.152.)*
 - Single-instance lock; a "new version" check against the release page.
   *(2026-12-03, later: the version check is built as the update notice,
-  R11's third note; the single-instance lock is not.)*
+  R11's third note; the single-instance lock is not.)* *(2026-12-16:
+  built by Round 1 of `docs/POLISH.md`, `a819484`, in a packaged app only;
+  for 0.1.0-beta.2, not released.)*
 - Keep or drop the meme packs from the manifest.
 - **Cmd+C with nothing selected copies nothing, anywhere in the window.**
   Seen 2026-10-22 in the development app on the Mac (`CLIPS.md` §6.15's
@@ -4077,6 +4147,8 @@ model in the Director settings"; the Mac report step's lowercase
 `resources`; a render's fonts folder chosen when its job starts rather
 than at `render:start`; notarisation (the fee stays deferred); a real
 Ollama run, recorded in `EVAL.md`. Not designed, not estimated.
+*(2026-12-16: the single-instance lock is built, `a819484`, packaged app
+only, for 0.1.0-beta.2, not released.)*
 
 **Added 2026-12-09:** what the nine left for after the beta (the top block
 of 2026-12-09, from the build agents' reports), not built: Strip flashes

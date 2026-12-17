@@ -1811,3 +1811,75 @@ the note of 2026-12-09).
 §13's rules stand as written: the refresh is no new request (rule 12's
 "new request to the network" is not met), and it opens no link and writes
 no line to the log.
+
+## 19. Round 1 of the fine-tuning (2026-12-16)
+
+For Round 1 of `docs/POLISH.md`, "nothing is lost when opening, quitting
+or recovering" (`docs/BETA.md`, the block of 2026-12-16, later): `a819484`,
+built for 0.1.0-beta.2, not released. The public 0.1.0-beta.1 has none of
+it. What §13's rules speak to:
+
+**One new channel, `project:askSave`** (`src/main/ipc.ts`, an
+`ipcMain.handle` inside `registerIpc`; the bridge's `askSave` in
+`src/preload/index.ts`). It takes no argument from the page and answers one
+of three fixed words, `save`, `discard` or `cancel` (`cancel` when there is
+no window); the question's words are `SAVE_QUESTION` in
+`src/shared/leaveWords.ts`, the same the close guard asks. Counted by the
+session at `a819484`: 91 `ipcMain.handle(` in `src/main/ipc.ts` (90 before
+this round) and 4 `ipcMain.on(` in `src/main/index.ts`, as before
+(`menu:state` twice, `window:exitFullScreen`, `menu:recent`).
+
+**What main now takes from the page** (rules 1 and 3):
+- `menu:state`'s new `projectId` (`readMenuState`, `src/main/menu.ts`): a
+  string of 1 to 128 characters, otherwise null. It reaches a file name
+  only through `autosaveName` (`src/shared/project/recovery.ts`), when the
+  close question's Don't Save deletes that project's autosave copy
+  (`src/main/leaving.ts`); an autosave already in flight for that id is then
+  refused until a window is made again.
+- `menu:recent`'s path (`src/main/index.ts`) now goes through
+  `isLocalAbsolutePath`, by `addRecent` (`src/shared/recentProjects.ts`); a
+  share or an address is not kept.
+
+**From a project file** (rule 1): an asset's saved path may now be looked
+for under this computer's own app folders (`appFolderRebased`,
+`src/shared/project/relink.ts`, called from `candidatePaths` by
+`locateAsset`, `src/main/imports.ts`, and by `project:open`). It refuses a
+path that is not local, an empty rest, `.` and `..` segments, and a `:` in
+a segment under a Windows root, and its answer is always inside one of this
+computer's own app folders and passes `isLocalAbsolutePath` again.
+
+**A new main-only settings key, `recentProjects`** (`src/main/store.ts`):
+hidden from the page and refused from it like every main key; read through
+`cleanRecent` (local paths only, each once, at most 10); only
+`src/main/store.ts` names the settings file. Missing files are checked one
+at a time after the window shows (`missingRecent`).
+
+**The single-instance lock** (`src/main/index.ts`): taken only by a
+packaged app (`!app.isPackaged || app.requestSingleInstanceLock()`); a
+second launch restores and focuses the first window, or makes one, and its
+arguments are never read or logged. The development app takes no lock.
+
+**No new host, request, link, `shell.openExternal` or console line**, and
+no path, no recent list and no launch argument in any log line (rules 5,
+11 and 12).
+
+**Checked** by the session on the Mac: typecheck and build exit 0; the
+suite (two time-bound failures in code this round does not touch, each
+passing alone: `docs/BETA.md`'s block); twelve mutations of its own, among
+them the recent list taking a share path and the rebase climbing out with
+`..`, each caught; a real-Electron probe of the built app on macOS with a
+throwaway data folder, which saw the recent list keep only a local path, on
+disk and in the menu, and the page's `askSave` show the question on the
+window. **Not checked**: anything on Windows or on the installed app; in
+real Electron, the single-instance lock and a second launch (packaged only)
+and the busy question.
+
+**Known and left**: `project:open` and `project:recover` still accept any
+path string from the page (§11's list, after the beta; no refusal was added
+in this round, by decision). The rebase does not refuse Windows reserved
+names (its answer still stays inside the app's own folders). The shipped
+library's root is anchored on its last two folder names
+(`Resources/assets`), so a person's own missing file under a folder of that
+name would be looked for inside the shipped library. A second copy of a
+packaged app still runs its module-level set-up before it quits (it writes
+no log line and opens no window).

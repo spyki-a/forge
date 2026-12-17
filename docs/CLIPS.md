@@ -3786,7 +3786,11 @@ sweep does nothing while another live instance holds the lock; Repair,
 Remove and Update refuse, with the reason ("the AI helper is in use by
 another Forge window"), while another live instance holds the lock or has
 the pack in use. Whether to make the app single-instance outright is its
-own question (§16.50).
+own question (§16.50). *(2026-12-16: decided by Round 1 of `docs/POLISH.md`,
+`a819484`, built for 0.1.0-beta.2, not released: a packaged app takes the
+single-instance lock and a second launch brings the first window forward;
+the development app takes none, so the pack's own lock above still
+matters there.)*
 
 **The download.** The retry rules are `ensureYtDlp`'s (`binary.ts:562-639`,
 `FETCH_RETRY`): four tries, a stall is `idleMs` of nothing, retries only for

@@ -67,7 +67,8 @@ menu, a picker, a text edit, the Settings panel, the Report card — is using it
 ## The header
 
 The project's name in the middle, a blue dot beside it while there are unsaved
-changes, and the file's path after it. On the right, the **build stamp** — a
+changes (from 0.1.0-beta.2 also after **Recover**, since a recovered project is
+not yet in its file), and the file's path after it. On the right, the **build stamp** — a
 time of day, whose tooltip says the running app is stale if that time is old —
 and the **gear**, which opens the Settings panel (below). The small dot on the
 gear is the AI helper's, the same reading as its row in Settings: green only
@@ -79,8 +80,14 @@ Above the header, two bars, each only when it has something to say, the
 second under the first:
 - **The recovery bar**, when there is something to recover: "3dit has
   unsaved work from <name>, autosaved <time>." (the app's name from
-  `src/shared/appName.ts` `APP_NAME`), with **Recover** and **Discard**. It
-  is offered once and gone either way.
+  `src/shared/appName.ts` `APP_NAME`), with **Recover** and **Discard**.
+  From 0.1.0-beta.2 (Round 1 of `docs/POLISH.md`): **Recover** first asks
+  the close question when the project in the window has changes, then loads
+  the copy marked unsaved (the dot shows, and closing asks); **Discard**
+  deletes that autosave copy, unless its project is the one open now, so the
+  bar does not come back; **Don't Save** on the close question deletes the
+  copy of the project being closed too. (0.1.0-beta.1 only hides the bar, so
+  it is offered again at the next launch.)
 - **The update bar** (`UpdateBar.tsx`, since 2026-12-03), only in a
   packaged app, when its one check of the owner's update file,
   `https://downloads.3dit.meme/latest.json`, about 15 s after the window
@@ -168,7 +175,10 @@ buttons, "The report could not be sent. Press Copy to keep it, and send
 it another way." when the receiver did not take it. The card has no link
 of any kind. After a success, "Sent. Thank you." and
 **Close**. Escape, its X or Cancel close it (Escape does not leave full
-screen); a press outside does not.
+screen); a press outside does not. From 0.1.0-beta.2, what was typed (the
+message and the email) is kept, while the app runs, when Escape or the X
+closes the card, and is back when it opens again; **Cancel** and a report
+sent clear it.
 
 **The log file** is not a panel: `main.log` with `main.1.log` and
 `main.2.log` beside it, about 1 MB each, in the `logs` folder of the
@@ -180,6 +190,29 @@ app. Keys, your folders and most file names are taken out of every line
 (`[file].mov`), not titles (`docs/SECURITY.md` §16).
 **File → New Project…** (⌘N; Ctrl+N on Windows) opens the New project screen:
 name, shape, frame rate, **Start** or **Cancel**. Nothing else opens it.
+
+**File → Open…** (⌘O; Ctrl+O on Windows) and **File → Open Recent**, and
+closing or quitting (`src/renderer/src/projectRoutes.ts`,
+`src/main/leaving.ts`, the words in `src/shared/leaveWords.ts`). From
+0.1.0-beta.2: when the project in the window has changes, Open (after you
+pick the file), Open Recent, New Project's **Start** and the recovery bar's
+**Recover** ask the close question first, "Save this project before
+closing?" with **Save**, **Don't Save** and **Cancel**. Cancel leaves
+everything (the New project screen stays open); a Save that fails or is
+cancelled goes no further. With no changes nothing is asked. Opening or
+starting a project also empties the clipboard and the Director's brief.
+Open Recent keeps up to ten projects between launches (main's settings);
+one whose file is gone leaves the list a moment after the window shows;
+with none, it reads "Nothing yet". Quitting while an export, a link download
+or Clip it runs asks "An export or download is still running. Quit
+anyway?", "Quitting stops it and removes the unfinished file.", with
+**Quit** and **Cancel** (the default); on a Mac, closing the window alone
+asks nothing about it and the work goes on. On a Mac, Cmd+Q quits once the
+question allows it, and a window made again from the Dock asks again. The
+installed app runs one copy: starting it again brings the open window
+forward (the development app takes no such lock). 0.1.0-beta.1 asks none
+of this before Open, Open Recent, New Project or Recover, and forgets Open
+Recent at each start.
 
 **The Edit menu and text boxes** (since 2026-11-25, `7553972`;
 `src/main/menu.ts` `editSubmenu`, `src/shared/textEntry.ts`). With a text
@@ -261,7 +294,11 @@ the pressed icon is what says which tool is open.
 The panel takes everything below the strip, and scrolls. Each panel runs inside
 its own error boundary: a crash in one tool replaces that panel with the crash
 message, not the whole window, and opening another tool starts clean. The
-message is a plain line, with no stack.
+message is a plain line, with no stack. A crash outside a panel shows the
+window's own crash card (`App.tsx`'s boundary around the layout) with **Try
+again** and, from 0.1.0-beta.2, **Save**: saving, autosave and the menu stay
+alive under it, and only the menu's Save, Save As and Stop recording, and
+⌘S / Ctrl+S and ⌘⇧S / Ctrl+Shift+S, get through to the project.
 
 ### Upload a file, and "Uses:"
 
@@ -354,7 +391,18 @@ Settings, downloads, the press is greyed with no X, its tooltip "Another
 speech model is downloading. Stop it first, or wait for it to finish".
 
 When files have gone missing, a red bar above the grid says how many, with one
-**Relink…** for all of them. A missing file's tile says Offline. A file or a
+**Relink…** for all of them. From 0.1.0-beta.2, when some of them are
+voice-overs or downloads from 3dit's own folder, a second line says so: "1
+of them is a voice-over or download, which 3dit keeps in its own folder. To
+bring it from another computer, copy the voiceover and downloads folders
+from there (Help > Show Logs opens the folder next to them), then press
+Relink and pick the folder you copied them into." (for more, "{k} of them
+are voice-overs or downloads, …" and "To bring them …"). It also shows on
+the same computer when such a file was deleted from that folder. A project
+from the other computer finds its Library sounds, props and transitions in
+this computer's own app folders by itself; titles, colour cards, adjustment
+layers, and emoji, Library stickers and Library titles that this computer
+has not placed itself still show as missing. A missing file's tile says Offline. A file or a
 folder picked on a network share by its `\\` path is refused with the
 same sentence and nothing is relinked: relink to a copy on this computer or
 to the share's drive letter. A project kept on a share does not find the
@@ -1278,7 +1326,10 @@ a clip the shot cuts with a note in the result box, and so does a whip between
 a picture shown whole and one that fills the frame. They clear with the ad,
 lanes and all.
 
-The result box names the recipe and the picture the ad was built around. When
+The result box names the recipe and the picture the ad was built around.
+From 0.1.0-beta.2 it shows only while the project holds a clip the Director
+made: Undo of the run hides it and Redo brings it back, and New Project and
+Open clear it with the brief. When
 the model's plan cannot be used you get the standard cut of the recipe and a
 note saying why, in plain words. When the song gave no beats to cut on, the ad
 is still built, cut at the recipe's own tempo, and a line of its own under the
@@ -1386,7 +1437,10 @@ a depth bake while one runs, and says where depth comes from: Beat sync bakes
 each photo the first time it builds with the switch on, and One photo always
 bakes its photo. Then the wait: "About 11 to 14 seconds a photo; the first
 bake on this computer also downloads the depth model and, unless you have it
-already, the subject finder. The bake is kept with the project." (the figure
+already, the subject finder. The bake is kept on this computer, not in the
+project file." (0.1.0-beta.1 ends "The bake is kept with the project."; from
+0.1.0-beta.2 File → Open says once when a project's photos have lost their
+depth layers on this computer) (the figure
 is `docs/PARALLAX.md` §5's, measured on the development Mac). For one clip,
 select a baked photo and choose **Camera → Depth** in the dock.
 
