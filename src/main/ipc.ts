@@ -13,8 +13,10 @@ import {
   type AutosaveRecord
 } from '@shared/project/recovery'
 import { dirNameOf, matchByName } from '@shared/project/relink'
+import { countFlatDepth } from '@shared/project/flatDepth'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
 import { SOMETHING_WENT_WRONG } from '@shared/errorText'
+import { SAVE_QUESTION, leaveAnswer, type LeaveAnswer } from '@shared/leaveWords'
 import { safeTakeBase, voiceOverArgs } from '@shared/render/voiceover'
 import {
   LOOK_CHANNELS,
@@ -56,6 +58,7 @@ import {
 } from '@shared/asr/speechModel'
 import { VOCABULARY_MAX_CHARS, joinSplitNumbers, segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
 import { JobQueue } from './queue'
+import { queuesBusy, stopQueues, STOP_WORK_LIMIT_MS } from './leaving'
 import { releasesTemporaries, startRender, sweepTemporaries, type RenderOptions } from './render/renderJob'
 import { probeEncoders } from './render/encoders'
 import { keyDistanceScale } from './render/keyScale'
@@ -170,6 +173,20 @@ function libraryRoots(): string[] {
   return [assetsRoot(), bundledAssetsRoot(), join(userData, 'assets'), join(userData, 'raster'), join(userData, 'titles')]
 }
 
+/**
+ * The app's folders where a file it made on one computer is the same file on
+ * another (relink.ts appFolderRebased): the libraries, the emoji rasters, the
+ * voice-overs, the downloads and the URL tile's files, the split songs and
+ * the spoken lines. Not `titles` (a card drawn there may be an older text of
+ * the same clip) and not `converted` (a converted still is looked for by the
+ * file it was made from).
+ */
+function appFolders(): string[] {
+  const userData = app.getPath('userData')
+  const inUserData = ['assets', 'raster', 'voiceover', 'downloads', 'url', 'stems', 'voice'].map((name) => join(userData, name))
+  return [...new Set([assetsRoot(), bundledAssetsRoot(), ...inUserData])]
+}
+
 /** Abort every link read, for a quit: yt-dlp runs detached and would outlive the app. */
 export function abortLinkRuns(): void {
   linkRuns.abortAll()
@@ -187,6 +204,46 @@ let analyses: ReframeJobs | null = null
  */
 export function cancelAnalyses(): void {
   analyses?.queue.cancelAll()
+}
+
+/** The exports and the downloads, once registerIpc has made them: what a quit asks about and stops. */
+let exportQueue: JobQueue | null = null
+let downloadQueue: JobQueue | null = null
+const workQueues = (): JobQueue[] => [exportQueue, downloadQueue].filter((q): q is JobQueue => q !== null)
+
+/** An export or a download is queued or running (the quit's busy question, src/main/leaving.ts). */
+export function busyWork(): boolean {
+  return queuesBusy(workQueues())
+}
+
+/**
+ * For a quit that goes ahead: cancel every export and download, and wait for
+ * their clean-up (the unfinished file removed), at most `limitMs`.
+ */
+export function stopRunningWork(limitMs = STOP_WORK_LIMIT_MS): Promise<void> {
+  return stopQueues(workQueues(), limitMs)
+}
+
+const autosaveDir = (): string => join(app.getPath('userData'), 'autosave')
+
+/** The autosave name not written again until a window is made: the copy Don't Save deleted. */
+let refusedAutosave: string | null = null
+
+/**
+ * The close question's Don't Save (src/main/leaving.ts): delete the project's
+ * autosave copy, so the next launch does not offer it back, and refuse an
+ * autosave of it still on its way from the closing page. The id reaches the
+ * file name only through autosaveName.
+ */
+export async function discardAutosave(projectId: string): Promise<void> {
+  const name = autosaveName(projectId)
+  refusedAutosave = name
+  await unlink(join(autosaveDir(), name)).catch(() => undefined)
+}
+
+/** A window was made: its autosaves are written again. */
+export function allowAutosaves(): void {
+  refusedAutosave = null
 }
 
 /** The AI helper's install, Repair and Update jobs, once registerIpc has made them. */
@@ -278,6 +335,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (!options) throw new Error('This export is missing its render settings')
     return startRender(options, onProgress)
   }, 1)
+  exportQueue = queue
 
   /*
    * Downloads get a queue of their own.
@@ -401,6 +459,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       }
     }
   }, 2)
+  downloadQueue = downloads
 
   /*
    * The reframe's analysis gets a queue of its own too, at one at a time:
@@ -1695,8 +1754,6 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
 
   /* ------------------------------------------------- autosave & recovery */
 
-  const autosaveDir = (): string => join(app.getPath('userData'), 'autosave')
-
   ipcMain.handle('project:autosave', async (_e, payload: unknown) => {
     const { project, path, decisions } = (payload ?? {}) as {
       project?: Project
@@ -1706,13 +1763,21 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (!project) return null
 
     const dir = autosaveDir()
+    const name = autosaveName(project.id ?? 'untitled')
+    // The copy the close question's Don't Save deleted is not written back.
+    if (name === refusedAutosave) return null
     await mkdir(dir, { recursive: true })
-    const target = join(dir, autosaveName(project.id ?? 'untitled'))
+    const target = join(dir, name)
     const file = serializeProject(project, { appVersion: app.getVersion(), decisions })
     await writeAtomic(
       target,
       JSON.stringify({ ...file, autosave: { projectPath: typeof path === 'string' ? path : null } })
     )
+    // Deleted while this one was being written: delete it again.
+    if (name === refusedAutosave) {
+      await unlink(target).catch(() => undefined)
+      return null
+    }
     return target
   })
 
@@ -1780,6 +1845,26 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     await unlink(join(autosaveDir(), autosaveName(projectId))).catch(() => undefined)
   })
 
+  /*
+   * The close question, asked before the page replaces a project that has
+   * changes (File > Open, Open Recent, New Project's Start, Recover): the
+   * close guard's own words (shared/leaveWords.ts). It takes nothing from the
+   * page and touches no file; the page saves, or not, by the answer.
+   */
+  ipcMain.handle('project:askSave', async (): Promise<LeaveAnswer> => {
+    const window = getWindow()
+    if (!window) return 'cancel'
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      buttons: [...SAVE_QUESTION.buttons],
+      defaultId: SAVE_QUESTION.defaultId,
+      cancelId: SAVE_QUESTION.cancelId,
+      message: SAVE_QUESTION.message,
+      detail: SAVE_QUESTION.detail
+    })
+    return leaveAnswer(response)
+  })
+
   ipcMain.handle('project:save', async (_e, payload: unknown) => {
     const { project, path, decisions, forceDialog } = (payload ?? {}) as {
       project?: Project
@@ -1841,6 +1926,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * dropped here, the clip quietly falls back to a flat move and the user can
      * re-bake, which is cheap because the cache is keyed by content.
      */
+    // Which photos lost their bake, for the one notice the page shows after the open (flatDepth.ts).
+    const dropped: string[] = []
     if (file.project.parallax) {
       const surviving: NonNullable<Project['parallax']> = {}
       for (const [assetId, bake] of Object.entries(file.project.parallax)) {
@@ -1853,6 +1940,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
           )
         )
         if (present.every(Boolean)) surviving[assetId] = bake
+        else dropped.push(assetId)
       }
       file.project = { ...file.project, parallax: surviving }
     }
@@ -1883,15 +1971,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * draws itself perfectly well. Everything else: found, remade (a converted
      * still whose copy the cache lost), or marked offline — imports.ts.
      */
+    const ownFolders = appFolders()
     file.project = {
       ...file.project,
-      assets: await Promise.all(file.project.assets.map((asset) => locateAsset(asset, projectDir, searchFolders)))
+      assets: await Promise.all(
+        file.project.assets.map((asset) => locateAsset(asset, projectDir, searchFolders, undefined, ownFolders))
+      )
     }
     // An older project's Library items, marked as 'assets:place' marks them now (docs/BETA.md R2 item 2).
     file.project = { ...file.project, assets: markLibraryAssets(file.project.assets, libraryRoots()) }
 
     app.addRecentDocument(target)
-    return { path: target, ...file }
+    const { flatDepth, behindLost } = countFlatDepth(file.project, dropped)
+    return { path: target, ...file, ...(flatDepth > 0 ? { flatDepth, behindLost } : {}) }
   })
 
   /**

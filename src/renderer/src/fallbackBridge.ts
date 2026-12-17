@@ -54,6 +54,8 @@ export function installFallbackBridge(): void {
     recoveries: async () => [],
     recoverProject: async () => null,
     clearAutosave: async () => undefined,
+    // Only from a press (Open, New Project's Start, Recover), by which time the warning is on screen.
+    askSave: unavailable,
     reportMenuState: () => undefined,
     rememberRecent: () => undefined,
     reportSaved: () => undefined,

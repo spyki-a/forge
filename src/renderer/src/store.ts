@@ -1357,8 +1357,8 @@ interface EditorState {
    * View state, in the store so the bar's every face can be stood up the way
    * the rest of the window's are.
    */
-  recoveryOffer: { file: string; name: string; savedAt: number } | null
-  setRecoveryOffer: (offer: { file: string; name: string; savedAt: number } | null) => void
+  recoveryOffer: { file: string; name: string; savedAt: number; projectId: string | null } | null
+  setRecoveryOffer: (offer: { file: string; name: string; savedAt: number; projectId: string | null } | null) => void
   /**
    * The update bar (components/UpdateBar.tsx): a newer version main's launch
    * check found, read as a stranger's (readUpdateFound), or none.
@@ -2438,7 +2438,19 @@ interface EditorState {
   cancelTranscribe: (assetId: string) => void
   setTranscribeProgress: (assetId: string, progress: number | null, message?: string) => void
   newProject: (choice?: NewProjectChoice) => void
-  loadProject: (project: Project, path: string, decisions: DecisionRecord[]) => void
+  /**
+   * Open a project into the window. Clean, as a file just read is; Recover
+   * passes `unsaved`, since an autosave holds work no file has yet.
+   */
+  loadProject: (project: Project, path: string, decisions: DecisionRecord[], opts?: { unsaved?: boolean }) => void
+  /**
+   * Raised by newProject and loadProject. A long run (Direct, Beat sync,
+   * one-photo reel, props) reads it before its first wait and stops quietly
+   * after any wait that finds it changed: what it was building belongs to a
+   * project no longer open. Not the project's id: reopening the same file, or
+   * recovering the open project, keeps the id.
+   */
+  projectGeneration: number
   markSaved: (path: string) => void
 }
 
@@ -2458,6 +2470,27 @@ export interface HelperUi {
 
 const HISTORY_LIMIT = 100
 let noticeId = 0
+
+/** The Director's brief as a new window has it, and as New and Open put it back (the brief is not saved with a project). */
+const DIRECT_BRIEF_DEFAULT: DirectBrief = {
+  product: '',
+  benefit: '',
+  audience: '',
+  tone: 'energetic',
+  cta: '',
+  seconds: null,
+  language: 'English'
+}
+
+/**
+ * What New and Open leave with the project being closed: the Director's brief,
+ * its notes on that project's pictures and its last result (they are about
+ * that project's ad), and the copied clips (their files are that project's,
+ * so pasted into another they would be missing).
+ */
+function leftWithTheProject(): { directBrief: DirectBrief; slotNotes: Record<string, string>; lastDirection: null; clipboard: null } {
+  return { directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null }
+}
 
 /**
  * Downloads being collected right now, and failures already reported.
@@ -2624,6 +2657,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   recoveryOffer: null,
+  projectGeneration: 0,
   setRecoveryOffer: (recoveryOffer) => set({ recoveryOffer }),
   updateOffer: null,
   offerUpdate: (raw) => set({ updateOffer: readUpdateFound(raw) }),
@@ -2956,8 +2990,8 @@ export const useEditor = create<EditorState>((set, get) => ({
          * The File > New Project route (App.tsx → newProject), which does not
          * check for unsaved work itself: so this saves first, the way Save does
          * (a saved project's own file; an untitled one through the Save dialog).
-         * Unsaved means changed OR never written to a file of its own: a
-         * project recovered from autosave opens clean with no path. A closed
+         * Unsaved means changed OR never written to a file of its own (a
+         * project recovered from autosave opens marked changed). A closed
          * dialog starts nothing and keeps the question open: the work is never
          * dropped.
          */
@@ -4418,15 +4452,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   /* ------------------------------------------------------------ director */
 
-  directBrief: {
-    product: '',
-    benefit: '',
-    audience: '',
-    tone: 'energetic',
-    cta: '',
-    seconds: null,
-    language: 'English'
-  },
+  directBrief: DIRECT_BRIEF_DEFAULT,
   setDirectBrief: (patch) => set((s) => ({ directBrief: { ...s.directBrief, ...patch } })),
   slotNotes: {},
   setSlotNote: (assetId, note) => set((s) => ({ slotNotes: { ...s.slotNotes, [assetId]: note } })),
@@ -4605,6 +4631,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
 
+    // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     set({ directing: true, directStage: musicClip ? 'reading the music' : 'laying out the beats' })
     try {
       // Only the part of the song the clip actually keeps, as the reel does. No beats is not no ad (docs/BETA.md R1):
@@ -4613,6 +4642,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const beats = await beatsFor(music, (path, range) => window.forge.analyseBeats(path, range), {
         helperAbsent: get().helperStatus?.state === 'absent'
       })
+      if (left()) return
       const analysis = beats.analysis
       const brief = briefFor(directBrief, seconds)
       const notes: string[] = beats.note ? [beats.note] : []
@@ -4623,7 +4653,9 @@ export const useEditor = create<EditorState>((set, get) => ({
        * flagged so it is never the product shot. Cached on the project by
        * file, so this costs time once per photo, not once per run.
        */
-      notes.push(...(await get().seeSlots(slots, brief)))
+      const seen = await get().seeSlots(slots, brief)
+      if (left()) return
+      notes.push(...seen)
       const { looks, measures } = eyesOf(get().project, slots)
       const gated = gate(slots, looks, measures, { wantsPeople: false })
       notes.push(...gated.leftOut.map((l) => gateNote(l, slots)), ...gated.loosened)
@@ -4661,6 +4693,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       } catch (err) {
         answer = { error: caughtError(err) }
       }
+      if (left()) return
 
       /* Validated and timed — or, when the plan cannot be used, the standard cut. Never nothing. */
       const current = get().project
@@ -4692,6 +4725,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         } catch (err) {
           console.warn('The looks could not be listed', err)
         }
+        if (left()) return
       }
 
       /* Apply, as ONE update: the whole plan is one undo. */
@@ -4744,7 +4778,9 @@ export const useEditor = create<EditorState>((set, get) => ({
         const card = applied.project.clips.find((c) => c.id === clipId)
         if (!card?.text) continue
         bakeText(card.text, clipId, width, height)
-          .then((path) => get().fillAssetPath(card.assetId, { path }))
+          .then((path) => {
+            if (!left()) get().fillAssetPath(card.assetId, { path })
+          })
           .catch((err) => console.warn('A headline card did not bake', err))
       }
       for (const clipId of applied.solidClipIds) {
@@ -4755,7 +4791,9 @@ export const useEditor = create<EditorState>((set, get) => ({
           : { color: '#000000', opacity: 0, width: 16, height: 16 }
         Promise.resolve()
           .then(() => window.forge.renderSolid({ ...picture, clipId }))
-          .then((path) => get().fillAssetPath(clip.assetId, { path, width: picture.width, height: picture.height }))
+          .then((path) => {
+            if (!left()) get().fillAssetPath(clip.assetId, { path, width: picture.width, height: picture.height })
+          })
           .catch((err) => console.warn('A colour card did not draw', err))
       }
       /*
@@ -4772,7 +4810,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           if (!textures) continue
           try {
             const baked = await bakeMomentSequence(clip.moment, clipId, textures, width, height, clip.duration, fps)
-            if (baked) {
+            if (baked && !left()) {
               get().fillAssetPath(clip.assetId, {
                 path: baked.pattern.replace('%05d', '00000'),
                 width,
@@ -4801,6 +4839,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         try {
           set({ directStage: 'finding graphics' })
           const run = await askGraphicsPass(spineProject, shots)
+          if (left()) return
           const current = get().project
           const covered = shots.map((c) => c.id)
           const landed = applyGraphics(current, run.pair.kept, covered, GRAPHIC_RULE, { fps: current.settings.fps, sounds: pack })
@@ -4861,6 +4900,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
 
     const musicAsset = project.assets.find((a) => a.id === musicClip.assetId)!
+    // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     set({ reelBuilding: true, reelCancelled: false, reelStage: null })
     try {
       const fps = project.settings.fps
@@ -4876,7 +4918,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
       const analysis = await readBeats(musicAsset.path, { startMs, endMs })
-      if (get().reelCancelled) return
+      if (get().reelCancelled || left()) return
       if (!analysis) {
         notify(reelBeatsLine(get().helperStatus), 'info')
         return
@@ -4901,14 +4943,14 @@ export const useEditor = create<EditorState>((set, get) => ({
         try {
           set({ reelStage: 'splitting the song' })
           const stems = await window.forge.splitStems(musicAsset.path)
-          if (get().reelCancelled) return
+          if (get().reelCancelled || left()) return
 
           set({ reelStage: 'reading the words' })
           const heard = await window.forge.transcribe({
             assetId: `lyrics:${musicAsset.id}`,
             path: stems.voice
           })
-          if (get().reelCancelled) return
+          if (get().reelCancelled || left()) return
 
           /*
            * Transcript times are relative to the FILE, and the reel is built
@@ -4926,6 +4968,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           }))
           set({ reelStage: null })
         } catch (err) {
+          if (left()) return
           console.warn('No lyrics for this track; building on beats alone', err)
           notify('Could not read the words — building on beats alone', 'info')
           lyrics = []
@@ -4946,6 +4989,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           if (get().reelCancelled) break
           const existing = get().project.parallax?.[image.id]
           const bake = existing ?? (await get().bakeParallax(image.id))
+          if (left()) return
           if (bake?.separated) parallaxAssets.add(image.id)
           set({ reelStage: `depth ${index + 1}/${images.length}` })
         }
@@ -5074,12 +5118,16 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
 
     const musicAsset = project.assets.find((a) => a.id === musicClip.assetId)!
+    // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     set({ reelBuilding: true, reelCancelled: false, reelStage: null })
     try {
       const fps = project.settings.fps
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
       const analysis = await readBeats(musicAsset.path, { startMs, endMs })
+      if (left()) return
       if (!analysis) {
         notify(reelBeatsLine(get().helperStatus), 'info')
         return
@@ -5095,7 +5143,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ reelStage: 'finding the subject' })
       const bake = get().project.parallax?.[photo.id] ?? (await get().bakeParallax(photo.id))
       set({ reelStage: null })
-      if (get().reelCancelled) return
+      if (get().reelCancelled || left()) return
 
       const box = bake?.subjectBox
       const subject = box
@@ -5164,6 +5212,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         for (const card of cards) {
           if (get().reelCancelled) break
           const made = await get().addTextClip(overlay.id, card.startFrame + offset)
+          if (left()) return
           if (!made) continue
           written++
           get().update((p) => ({
@@ -5179,6 +5228,7 @@ export const useEditor = create<EditorState>((set, get) => ({
             )
           }))
           await get().setText(made, { content: card.text })
+          if (left()) return
         }
       }
 
@@ -5221,8 +5271,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
 
+    // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     try {
       const { catalog } = await window.forge.assetCatalog()
+      if (left()) return
       const props = entriesOfKind(catalog, 'prop').map((entry) => ({
         assetId: entry.id,
         file: entry.file,
@@ -5260,6 +5314,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           continue
         }
         const asset = await window.forge.placeAsset(plan.file, fps)
+        if (left()) return
         assetByFile.set(plan.file, asset.id)
         cleared.assets.push({ ...asset, name: plan.name })
       }
@@ -5300,7 +5355,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       get().update(() => working)
       notify(`Placed ${clips.length} prop${clips.length === 1 ? '' : 's'}`, 'info')
     } catch (err) {
-      notify(caughtError(err))
+      if (!left()) notify(caughtError(err))
     }
   },
 
@@ -6706,6 +6761,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       return lane?.kind === 'audio' && asset?.hasAudio
     })
 
+    // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     set({ gridBuilding: true })
     try {
       /*
@@ -6727,6 +6785,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
           // Unread beats (no AI helper) are no beats: the even cadence, from where the music starts (R1).
           analysis = await readBeats(musicAsset.path, { startMs, endMs })
+          if (left()) return
           unread = analysis === null
           // Beat times are relative to the analysed window, so the grid starts
           // where the music does rather than where the playhead happens to be.
@@ -6901,6 +6960,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       return lane?.kind === 'audio' && track?.hasAudio
     })
 
+    // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     set({ stripsBuilding: true })
     try {
       let analysis = null
@@ -6912,6 +6974,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
           // Unread beats (no AI helper) are no beats: the even pace (R1).
           analysis = await readBeats(musicAsset.path, { startMs, endMs })
+          if (left()) return
           unread = analysis === null
         }
       }
@@ -8390,11 +8453,15 @@ export const useEditor = create<EditorState>((set, get) => ({
      * session that was showing 16:9 would look vertical and crop horizontal.
      */
     const project = choice ? projectFromChoice(choice) : emptyProject()
-    set({
+    // A drag begun in the project being closed must not push it onto the new one's history.
+    pendingSnapshot = null
+    set((s) => ({
       project,
       projectPath: null,
       decisions: [],
       dirty: false,
+      projectGeneration: s.projectGeneration + 1,
+      ...leftWithTheProject(),
       playhead: 0,
       selectedClipIds: [],
       selectedClipId: null,
@@ -8418,15 +8485,19 @@ export const useEditor = create<EditorState>((set, get) => ({
       aspect: aspectOf(project.settings),
       past: [],
       future: []
-    })
+    }))
   },
 
-  loadProject: (project, path, decisions) =>
-    set({
+  loadProject: (project, path, decisions, opts) => {
+    pendingSnapshot = null
+    set((s) => ({
       project,
       projectPath: path,
       decisions,
-      dirty: false,
+      // A recovered autosave is work no file holds yet: the dot, the autosave and the close question all follow `dirty`.
+      dirty: opts?.unsaved === true,
+      projectGeneration: s.projectGeneration + 1,
+      ...leftWithTheProject(),
       playhead: 0,
       // The selection and the marks belong to the project being closed, as in
       // newProject: ids that are not in the new file, and frames on its timeline.
@@ -8460,7 +8531,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       aspect: aspectOf(project.settings),
       past: [],
       future: []
-    }),
+    }))
+  },
 
   markSaved: (path) => set({ projectPath: path, dirty: false })
 }))

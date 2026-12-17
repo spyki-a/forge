@@ -347,3 +347,43 @@ describe('Transcribe on the CHOSEN speech model (since 2026-11-20, a choice of t
     expect(state().speechChoice).toBe('medium')
   })
 })
+
+/*
+ * Round 1, item 6: the offline bar's second line, only when some of the
+ * missing files are voice-overs or downloads the app made in its own folder
+ * (on the other computer, which Relink cannot reach).
+ */
+describe('the offline bar: what was made on the other computer', () => {
+  const missing = (id: string, path: string): MediaAsset => ({ ...TALK, id, path, offline: true })
+  const withAssets = (assets: MediaAsset[]): void => {
+    useEditor.setState({ ...useEditor.getInitialState(), project: { ...emptyProject(), assets }, helperStatus: null })
+  }
+  const line = (html: string): string | null => /data-pool-made-elsewhere="[^"]*"[^>]*>([^<]*)</.exec(html)?.[1] ?? null
+
+  it('counts the voice-overs and downloads among the missing files, in the plural', () => {
+    withAssets([
+      missing('v', 'C:\\Users\\Ravi Kumar\\AppData\\Roaming\\3dit\\voiceover\\take.wav'),
+      missing('d', '/Users/Ravi Kumar/Library/Application Support/3dit/downloads/x.mp4'),
+      missing('m', '/Users/Ravi Kumar/Movies/ceremony.mp4')
+    ])
+    const html = render()
+    expect(html).toContain('3 files missing')
+    expect(line(html)?.replace(/&gt;/g, '>')).toBe(
+      '2 of them are voice-overs or downloads, which 3dit keeps in its own folder. To bring them from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
+    )
+  })
+
+  it('one, in the singular', () => {
+    withAssets([missing('v', '/Users/Ravi Kumar/Library/Application Support/3dit/voiceover/take.wav')])
+    expect(line(render())?.replace(/&gt;/g, '>')).toBe(
+      '1 of them is a voice-over or download, which 3dit keeps in its own folder. To bring it from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
+    )
+  })
+
+  it('no line when none of the missing files was made in the app’s folder', () => {
+    withAssets([missing('m', '/Users/Ravi Kumar/Movies/voiceover/ceremony.mp4')])
+    const html = render()
+    expect(html).toContain('1 file missing')
+    expect(html).not.toContain('data-pool-made-elsewhere')
+  })
+})

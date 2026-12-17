@@ -28,7 +28,7 @@ describe('Help', () => {
   it('has Report a Problem…, which sends the page its command and opens nothing', async () => {
     const { buildMenu, EMPTY_MENU_STATE } = await import('../src/main/menu')
     const sent: unknown[] = []
-    const window = { webContents: { send: (...args: unknown[]) => void sent.push(args) } }
+    const window = { isDestroyed: () => false, webContents: { send: (...args: unknown[]) => void sent.push(args) } }
     const template = buildMenu(window as never, EMPTY_MENU_STATE) as unknown as Item[]
     const help = template.find((item) => item.label === 'Help')!.submenu!
     // Membership: the Help items this touches (a later item must not fail this), and ONE report item.
@@ -40,6 +40,27 @@ describe('Help', () => {
     // Every Help item pressed: main hands the system no link (main does so only in the window guard).
     for (const item of help) item.click?.()
     expect(electron.opened).toEqual([])
+  })
+
+  it('a closed window is never touched: its items, the recent projects among them, send nothing and do not throw', async () => {
+    /*
+     * The polish audit's round 1, item 9: on a Mac the menu outlives its
+     * window, and a closed window's webContents throw when touched. Every
+     * item that sends is pressed, File > Open Recent's project included.
+     */
+    const { buildMenu, EMPTY_MENU_STATE } = await import('../src/main/menu')
+    const window = {
+      isDestroyed: () => true,
+      get webContents(): never {
+        throw new Error('Object has been destroyed')
+      }
+    }
+    const template = buildMenu(window as never, EMPTY_MENU_STATE, ['/Users/a/Bride.forge']) as unknown as Item[]
+    const every = (items: Item[]): Item[] => items.flatMap((i) => [i, ...every(i.submenu ?? [])])
+    const pressed = every(template).filter((i) => i.click && i.label !== 'Show Logs')
+    // The items that send: New, Open, Save, Report… and the recent project.
+    expect(pressed.map((i) => i.label)).toEqual(expect.arrayContaining(['New Project…', 'Open…', 'Save', 'Report a Problem…', 'Bride.forge']))
+    for (const item of pressed) expect(() => item.click!(), item.label).not.toThrow()
   })
 
   it("the page opens the card on that command, as it opens the shortcuts card", async () => {

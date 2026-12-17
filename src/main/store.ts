@@ -6,6 +6,7 @@ import { DEFAULT_DIRECTOR } from '@shared/director/provider'
 import { keyOriginOf } from '@shared/director/keyBinding'
 import { defaultConcurrency } from './queue'
 import { parseVersion } from '@shared/update'
+import { cleanRecent } from '@shared/recentProjects'
 
 /**
  * A tiny JSON settings file. electron-store would do this too, but it is
@@ -50,7 +51,8 @@ function defaults(): Settings {
       ollama: { ...DEFAULT_DIRECTOR.ollama },
       openai: { ...DEFAULT_DIRECTOR.openai }
     },
-    updates: { notice: true, later: '' }
+    updates: { notice: true, later: '' },
+    recentProjects: []
   }
 }
 
@@ -72,7 +74,8 @@ function sanitize(raw: unknown): Settings {
         : 'auto',
     voiceHosted: voiceHosted(input.voiceHosted, base.voiceHosted!),
     director: director(input.director, base.director!),
-    updates: updates(input.updates, base.updates!)
+    updates: updates(input.updates, base.updates!),
+    recentProjects: cleanRecent(input.recentProjects)
   }
 }
 

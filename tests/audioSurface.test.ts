@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { EMPTY_MENU_STATE, mustAskBeforeClosing } from '../src/main/menu'
+import { createLeaving } from '../src/main/leaving'
 import {
   MAX_GAIN,
   SILENT_DB,
@@ -711,16 +711,55 @@ describe('the take name the main process accepts', () => {
 })
 
 describe('closing mid-take', () => {
-  it('asks before closing while a take is in progress, even with nothing unsaved', () => {
-    /*
-     * The close guard asked only about unsaved changes — and a take in
-     * progress is exactly when a project is often clean, because the take lands
-     * on the timeline only when it stops. Found by the B1 review.
-     */
-    expect(mustAskBeforeClosing({ ...EMPTY_MENU_STATE, recording: true })).toBe(true)
-    expect(mustAskBeforeClosing({ ...EMPTY_MENU_STATE, dirty: true })).toBe(true)
-    expect(mustAskBeforeClosing(EMPTY_MENU_STATE)).toBe(false)
-  })
+  /*
+   * The close guard asked only about unsaved changes — and a take in
+   * progress is exactly when a project is often clean, because the take lands
+   * on the timeline only when it stops. Found by the B1 review. The rule is
+   * src/main/leaving.ts's now: driven here with fake hands.
+   */
+  function leavingWith(platform: NodeJS.Platform, recording: boolean, dirty: boolean) {
+    const asked: string[] = []
+    const never = <T,>(name: string) => (): Promise<T> => {
+      asked.push(name)
+      return new Promise<T>(() => undefined)
+    }
+    const leaving = createLeaving({
+      platform,
+      hasWindow: () => true,
+      // As Electron does: closing the window runs its 'close', which is the guard.
+      closeWindow: () => void leaving.onClose(),
+      state: () => ({ recording, dirty, projectId: 'p1' }),
+      busy: () => false,
+      askTake: never<boolean>('take'),
+      stopTake: never<boolean>('stopTake'),
+      askBusy: never<boolean>('busy'),
+      askSave: never('save'),
+      requestSave: () => ({ promise: new Promise<boolean>(() => undefined), disarm: () => undefined }),
+      discardAutosave: async () => undefined,
+      stopWork: async () => undefined,
+      quit: () => undefined
+    })
+    return { leaving, asked }
+  }
+
+  for (const platform of ['darwin', 'win32'] as const) {
+    it(`${platform}: a take in progress holds the close and the quit, even with nothing unsaved`, () => {
+      const close = leavingWith(platform, true, false)
+      expect(close.leaving.onClose()).toBe(false)
+      expect(close.asked).toEqual(['take'])
+      const quit = leavingWith(platform, true, false)
+      expect(quit.leaving.onBeforeQuit()).toBe(false)
+      expect(quit.asked).toEqual(['take'])
+    })
+
+    it(`${platform}: unsaved changes hold the close; nothing at all lets it go`, () => {
+      expect(leavingWith(platform, false, true).leaving.onClose()).toBe(false)
+      const clean = leavingWith(platform, false, false)
+      expect(clean.leaving.onClose()).toBe(true)
+      expect(clean.leaving.onBeforeQuit()).toBe(true)
+      expect(clean.asked).toEqual([])
+    })
+  }
 })
 
 /* ------------------------------------------------------------ the wiring */
@@ -783,11 +822,20 @@ describe('the sites the review found now ask the shared rules', () => {
   })
 
   it('both ways out of the app ask about a take in progress', () => {
+    /*
+     * Both are leaving.ts's decisions since the polish audit's round 1
+     * (tests/leaving.test.ts drives a take through each); main's two events
+     * hand themselves to it, and hold the close or the quit when it says so.
+     */
     const main = source('src/main/index.ts')
-    const close = blockAfter(main, "mainWindow.on('close', (event) =>")
-    expect(close).toMatch(/^[^]*?\{\s*if \(closing \|\| !mustAskBeforeClosing\(menuState\)\) return/)
+    const close = blockAfter(main, "window.on('close', (event) =>")
+    expect(close).toMatch(/^[^]*?\{\s*if \(!leaving\.onClose\(\)\) event\.preventDefault\(\)\s*\}$/)
     const quit = blockAfter(main, "app.on('before-quit', (event) =>")
-    expect(quit).toContain('mustAskBeforeClosing(menuState)')
+    expect(quit).toMatch(/^[^]*?\{\s*(?:\/\*[^]*?\*\/\s*)?if \(!leaving\.onBeforeQuit\(\)\) \{\s*event\.preventDefault\(\)\s*return\s*\}/)
+    // The take in leaving.ts's own question list, for a close and for a quit alike.
+    const leaving = source('src/main/leaving.ts')
+    expect(blockAfter(leaving, 'const owed = (): boolean =>')).toContain('s.recording ||')
+    expect(blockAfter(leaving, 'onBeforeQuit: () => {')).toContain('!s.recording &&')
     // And the renderer tells it, and stops the take when asked.
     const app = source('src/renderer/src/App.tsx')
     expect(app).toContain('recording: s.recording !== null')

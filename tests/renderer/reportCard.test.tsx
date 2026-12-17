@@ -17,7 +17,7 @@ import {
   logCutNote,
   type ReportPreview
 } from '@shared/report'
-import { ReportCard, type ReportCardProps } from '../../src/renderer/src/components/ReportProblem'
+import { ReportCard, ReportProblem, dropReportDraft, reportDraft, type ReportCardProps } from '../../src/renderer/src/components/ReportProblem'
 
 /*
  * Help > Report a Problem…'s card, each face rendered (ReportCard holds no
@@ -188,3 +188,77 @@ describe('the card’s own calls to main', () => {
     expect([...source.matchAll(/\.copyReport\(/g)]).toHaveLength(1)
   })
 })
+
+/*
+ * The words typed are kept while the app runs (the polish audit's round 1,
+ * item 16): Escape and the X close the card as before, and the words are back
+ * when it opens again; Cancel and a report sent empty them.
+ */
+describe('the draft', () => {
+  type Element = { type: unknown; props: { children?: unknown; onClick?: () => void; [k: string]: unknown } }
+  const elements = (node: unknown): Element[] => {
+    if (Array.isArray(node)) return node.flatMap(elements)
+    if (!node || typeof node !== 'object' || !('props' in node)) return []
+    const el = node as Element
+    return [el, ...elements(el.props.children)]
+  }
+  const source = readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 'components', 'ReportProblem.tsx'), 'utf8')
+
+  it('opens with the words typed before it was closed', () => {
+    reportDraft.message = 'The export stopped at 80 percent'
+    reportDraft.email = 'me@example.com'
+    try {
+      const markup = renderToStaticMarkup(createElement(ReportProblem, { onClose: noop }))
+      expect(markup).toMatch(/<textarea[^>]*data-report-message=""[^>]*>The export stopped at 80 percent<\/textarea>/)
+      expect(markup).toMatch(/data-report-email=""[^>]*value="me@example.com"/)
+    } finally {
+      dropReportDraft()
+    }
+    // And empty once dropped.
+    expect(renderToStaticMarkup(createElement(ReportProblem, { onClose: noop }))).toMatch(/<textarea[^>]*data-report-message=""[^>]*><\/textarea>/)
+  })
+
+  it('Cancel calls its own press; the X calls close (the draft stays); with no Cancel press given, Cancel is close', () => {
+    const pressed: string[] = []
+    const tree = ReportCard({ ...cardProps(), onClose: () => pressed.push('close'), onCancel: () => pressed.push('cancel') })
+    const buttons = elements(tree).filter((e) => e.type === 'button')
+    buttons.find((b) => b.props['aria-label'] === REPORT_CLOSE)!.props.onClick!()
+    buttons.find((b) => b.props.children === REPORT_CANCEL)!.props.onClick!()
+    expect(pressed).toEqual(['close', 'cancel'])
+    const plain = elements(ReportCard({ ...cardProps(), onClose: () => pressed.push('close') })).filter((e) => e.type === 'button')
+    plain.find((b) => b.props.children === REPORT_CANCEL)!.props.onClick!()
+    expect(pressed.at(-1)).toBe('close')
+  })
+
+  it('the card keeps the draft as it is typed, drops it on Cancel and on a report sent, and nowhere else', () => {
+    expect([...source.matchAll(/reportDraft\.message = text/g)]).toHaveLength(1)
+    expect([...source.matchAll(/reportDraft\.email = text/g)]).toHaveLength(1)
+    // Two drops: the Cancel press and the report sent (the function's own line is not a call).
+    const drops = [...source.matchAll(/(?<!function )dropReportDraft\(\)/g)]
+    expect(drops).toHaveLength(2)
+    const sent = source.indexOf("setStatus('sent')")
+    const failed = source.indexOf(".catch((err: unknown) => {", sent)
+    expect(drops.some((d) => d.index! > sent && d.index! < failed)).toBe(true)
+    expect(source).toMatch(/onCancel=\{\(\) => \{\s*dropReportDraft\(\)\s*onClose\(\)\s*\}\}/)
+    // Escape still closes, as before: no drop there.
+    expect(source).toMatch(/if \(e\.key === 'Escape'\) \{\s*\/\/[^\n]*\n\s*e\.preventDefault\(\)\s*\n\s*onClose\(\)/)
+  })
+})
+
+function cardProps(): ReportCardProps {
+  return {
+    preview: PREVIEW,
+    message: '',
+    email: '',
+    includeLog: true,
+    status: 'idle',
+    error: null,
+    copied: false,
+    onMessage: noop,
+    onEmail: noop,
+    onIncludeLog: noop,
+    onSend: noop,
+    onCopy: noop,
+    onClose: noop
+  }
+}

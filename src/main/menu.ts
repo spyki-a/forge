@@ -56,6 +56,12 @@ export interface MenuState {
   recording: boolean
   /** The keyboard is in a text box (`shared/textEntry.ts`): Cut, Copy, Paste and Select All are the text's. */
   textFocus: boolean
+  /**
+   * The project's id, for the close question's Don't Save to delete its
+   * autosave copy (src/main/leaving.ts). It reaches a file name only through
+   * autosaveName; null when there is none, or when it is not a short string.
+   */
+  projectId: string | null
 }
 
 export const EMPTY_MENU_STATE: MenuState = {
@@ -64,24 +70,22 @@ export const EMPTY_MENU_STATE: MenuState = {
   hasSelection: false,
   dirty: false,
   recording: false,
-  textFocus: false
+  textFocus: false,
+  projectId: null
 }
 
-/**
- * Whether closing the window has to ask anything first.
- *
- * Unsaved changes, and a take in progress. The guard used to ask only about
- * the first, so closing the window — or Cmd+Q — mid-take tore the renderer
- * down with the microphone open and the take went with it: never saved, never
- * placed, not even a file in the voice-over folder. And a take in progress is
- * the one time the project is often NOT dirty yet, because the take lands on
- * the timeline only when it stops. Found by the B1 review.
- *
- * The take is asked about FIRST, because stopping it is what makes the project
- * dirty; asked the other way round, "Save" would save an edit without the take.
- */
-export function mustAskBeforeClosing(state: MenuState): boolean {
-  return state.recording || state.dirty
+/** The longest project id kept from the page's report. */
+export const MENU_PROJECT_ID_MAX = 128
+
+/** The page's report as main keeps it: over the empty state, the project id only a string of at most 128 characters. */
+export function readMenuState(next: unknown): MenuState {
+  const raw = (typeof next === 'object' && next !== null ? next : {}) as Partial<Record<keyof MenuState, unknown>>
+  const id = raw.projectId
+  return {
+    ...EMPTY_MENU_STATE,
+    ...(raw as Partial<MenuState>),
+    projectId: typeof id === 'string' && id.length > 0 && id.length <= MENU_PROJECT_ID_MAX ? id : null
+  }
 }
 
 /**
@@ -219,8 +223,10 @@ export function buildMenu(
   state: MenuState,
   recents: string[] = []
 ): Menu {
+  // A closed window's items do nothing: its webContents are gone, and touching them throws.
+  const live = (): BrowserWindow | null => (window && !window.isDestroyed() ? window : null)
   const send = (command: MenuCommand) => (): void => {
-    window?.webContents.send('menu:command', command)
+    live()?.webContents.send('menu:command', command)
   }
 
   const isMac = process.platform === 'darwin'
@@ -239,7 +245,7 @@ export function buildMenu(
       : recents.slice(0, 10).map((path) => ({
           label: path.split(/[\\/]/).pop() ?? path,
           toolTip: path,
-          click: () => window?.webContents.send('menu:open', path)
+          click: () => live()?.webContents.send('menu:open', path)
         }))
 
   const template: MenuItemConstructorOptions[] = [

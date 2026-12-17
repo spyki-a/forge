@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { caughtError } from '@shared/errorText'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { tinykeys } from 'tinykeys'
@@ -33,6 +33,8 @@ import { SettingsPanel, dotClass, useHelperRow } from './components/SettingsPane
 import { SetupScreen } from './components/SetupScreen'
 import { OutputStrip } from './components/OutputStrip'
 import { ExportStrip } from './components/ExportStrip'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { discardedAutosave, makeProjectRoutes } from './projectRoutes'
 import { isTextEntry } from '@shared/textEntry'
 
 /** The house divider between two side-by-side panels: shared with FoldoutDivider, so the two never drift apart. */
@@ -203,6 +205,15 @@ const BUILD_STAMP = typeof __BUILD_STAMP__ === 'string' ? __BUILD_STAMP__ : 'dev
 /** Which system the window is on, for the room its own buttons need (shared/windowButtons.ts). */
 const PLATFORM = typeof navigator === 'undefined' ? '' : navigator.platform
 
+/**
+ * The menu's commands that still run under the window's crash card (App's `crashed`): none of them edits the
+ * project, and none opens a card (a card sits inside the crashed layout: it showed nothing, then came up after
+ * Try again).
+ */
+const WHILE_CRASHED = new Set(['save', 'saveAs', 'stopRecording'])
+/** The keys that still answer under it: Save and Save As. */
+const KEYS_WHILE_CRASHED = new Set(['$mod+s', '$mod+Shift+s'])
+
 export default function App(): ReactNode {
   const setJobs = useEditor((s) => s.setJobs)
   const notify = useEditor((s) => s.notify)
@@ -360,19 +371,51 @@ export default function App(): ReactNode {
     [notify]
   )
 
+  /*
+   * Every way the project in the window is replaced (File > Open, Open
+   * Recent, Cmd/Ctrl+O, New Project's Start, Recover) goes through one flow
+   * that asks the close question first when there are changes
+   * (projectRoutes.ts, where its rules are and are tested).
+   */
+  const routes = useMemo(
+    () =>
+      makeProjectRoutes({
+        current: () => {
+          const s = useEditor.getState()
+          return { dirty: s.dirty, recording: s.recording !== null, projectId: s.project.id ?? null }
+        },
+        stopRecording: () => stopVoiceOver(),
+        askSave: () => window.forge.askSave(),
+        save: () => saveNow(),
+        clearAutosave: (projectId) => window.forge.clearAutosave(projectId),
+        openProject: (path) => window.forge.openProject(path),
+        recoverProject: (file) => window.forge.recoverProject(file),
+        load: (opened, opts) => useEditor.getState().loadProject(opened.project, opened.path, opened.decisions, opts),
+        newProject: (choice) => useEditor.getState().newProject(choice),
+        rememberRecent: (path) => window.forge.rememberRecent(path),
+        notify: (text) => useEditor.getState().notify(text, 'info')
+      }),
+    [saveNow]
+  )
+
+  /** File > Open, Open Recent and Cmd/Ctrl+O: routes.openFromFile, which returns the project it loaded. */
   const openNow = useCallback(
     async (path?: string): Promise<void> => {
       try {
-        const opened = await window.forge.openProject(path)
-        if (!opened) return
-        useEditor.getState().loadProject(opened.project, opened.path, opened.decisions)
-        if (opened.path) window.forge.rememberRecent(opened.path)
+        await routes.openFromFile(path)
       } catch (err) {
         notify(caughtError(err))
       }
     },
-    [notify]
+    [notify, routes]
   )
+
+  /**
+   * The window-level crash card is up (the inner ErrorBoundary below): the
+   * editing keys do nothing to a project nobody can see. Save, Save As and
+   * Open still work, from the keys and the menu.
+   */
+  const crashed = useRef(false)
 
   /*
    * Autosave, every minute, only while there is something to save.
@@ -406,10 +449,12 @@ export default function App(): ReactNode {
         canRedo: s.future.length > 0,
         hasSelection: s.selectedClipIds.length > 0,
         dirty: s.dirty,
-        // Closing mid-take asks first; see mustAskBeforeClosing in main/menu.ts.
+        // Closing or quitting mid-take asks first (main/leaving.ts).
         recording: s.recording !== null,
         // In a text box, Cut, Copy, Paste and Select All are the text's (main/menu.ts editSubmenu).
-        textFocus: isTextEntry(document.activeElement)
+        textFocus: isTextEntry(document.activeElement),
+        // The close question's Don't Save deletes this project's autosave copy (main/leaving.ts).
+        projectId: s.project.id ?? null
       })
     }
     report()
@@ -428,6 +473,7 @@ export default function App(): ReactNode {
   useEffect(() => {
     const offCommand = window.forge.onMenuCommand((command) => {
       const s = useEditor.getState()
+      if (crashed.current && !WHILE_CRASHED.has(command)) return
       switch (command) {
         case 'new': setNewOpen(true); break
         case 'open': void openNow(); break
@@ -483,7 +529,7 @@ export default function App(): ReactNode {
   // Keyboard is how an NLE is actually driven.
   useEffect(() => {
     const state = useEditor.getState
-    return tinykeys(window, {
+    const keys: Record<string, (e: KeyboardEvent) => void> = {
       Space: (e) => {
         e.preventDefault()
         state().setPlaying(!state().playing)
@@ -575,243 +621,269 @@ export default function App(): ReactNode {
         e.preventDefault()
         setShortcutsOpen(true)
       }
-    })
+    }
+    // Under the crash card only Save and Save As answer (`crashed`).
+    const live = (key: string, run: (e: KeyboardEvent) => void) => (e: KeyboardEvent): void => {
+      if (!crashed.current || KEYS_WHILE_CRASHED.has(key)) run(e)
+    }
+    return tinykeys(window, Object.fromEntries(Object.entries(keys).map(([key, run]) => [key, live(key, run)])))
   }, [notify, saveNow, openNow])
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden text-ink-200">
       {/*
-        Work the app saved for you while you were not looking.
-        
-        Shown only when an autosave is genuinely newer than its file — which
-        means something was lost — and dismissed for good either way, so a
-        prompt that appeared once does not appear again at the next launch.
+        The window's own crash boundary, inside App: a throw while drawing the layout shows the crash card here
+        and App stays mounted, so the autosave, the menu (Save, and the close question's Save) and the keys keep
+        working, and the card has a Save of its own. The Notices stay outside, so a failed save still shows over
+        the card. main.tsx's boundary around App is the last resort, for a throw in App itself.
       */}
-      {recovery && (
-        <div
-          data-recovery-bar
-          // On a Mac the window's own close, minimise and zoom buttons are drawn over this corner.
-          style={{ paddingLeft: Math.max(16, windowButtonsRoom(PLATFORM, fullScreen)) }}
-          className="flex items-center gap-3 border-b border-accent-500/40 bg-accent-500/10 px-4 py-2 text-[12px]"
-        >
-          <span className="text-ink-200">
-            {`${APP_NAME} has unsaved work from `}<strong>{recovery.name}</strong>, autosaved{' '}
-            {new Date(recovery.savedAt).toLocaleString()}.
-          </span>
-          <button
-            onClick={() => {
-              const file = recovery.file
-              setRecovery(null)
-              void window.forge
-                .recoverProject(file)
-                .then((opened) => {
-                  if (opened) {
-                    useEditor.getState().loadProject(opened.project, opened.path, opened.decisions)
-                  }
-                })
-                .catch((err: unknown) =>
-                  notify(caughtError(err))
-                )
-            }}
-            className="rounded bg-accent-500 px-2 py-1 font-medium text-ink-950 hover:bg-accent-400"
-          >
-            Recover
-          </button>
-          <button
-            onClick={() => setRecovery(null)}
-            className="rounded px-2 py-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200"
-          >
-            Discard
-          </button>
-        </div>
-      )}
-
-      {/* A newer version is out (src/shared/update.ts): under the recovery bar, above the header, the same room for the Mac's buttons. */}
-      <UpdateBar fullScreen={fullScreen} />
-
-      {/*
-        The first-run setup card (shared/setup.ts); draws nothing while closed (store `setupOpen`). Drawn BEFORE the
-        Shortcuts and Report cards, which share its z-[60]: a later sibling paints on top, so Help's cards open over
-        it, not under its scrim. `covered` hands them the keyboard (and Escape) while they are open; New project is
-        z-[70], over it too.
-      */}
-      <SetupScreen covered={shortcutsOpen || reportOpen || newOpen} />
-
-      {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
-      {reportOpen && <ReportProblem onClose={() => setReportOpen(false)} />}
-
-      {/* Under the header's gear; draws nothing while closed (store `settingsOpen`). */}
-      <SettingsPanel />
-
-      {/*
-        The way out of full screen, where anyone looks for it. On Windows full
-        screen hides the menu bar, so without this the toggle that went in was
-        the only thing that could come out — and it was hidden.
-      */}
-      {fullScreen && (
-        <button
-          onClick={() => window.forge.exitFullScreen()}
-          title="Leave full screen (Esc)"
-          className="absolute left-1/2 top-2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-ink-700 bg-ink-900/90 px-3 py-1 text-[11px] text-ink-200 shadow-lg backdrop-blur hover:bg-ink-800"
-        >
-          <Minimize2 size={12} />
-          Exit full screen
-          <span className="text-ink-600">Esc</span>
-        </button>
-      )}
-
-      {newOpen && (
-        <NewProject
-          onStart={(choice) => {
-            useEditor.getState().newProject(choice)
-            setNewOpen(false)
-          }}
-          onCancel={() => setNewOpen(false)}
-        />
-      )}
-
-      <Header />
-
-      {/*
-        Sizes: a NUMBER is pixels and a STRING is percent in
-        react-resizable-panels 4.x — and every string here says its unit. The
-        library writes `defaultSize` straight into the panel's flex-basis for
-        the first frame, so a bare "17" is invalid CSS there: the panels take
-        their content's width, the library measures the group as the sum of
-        those, converts a pixel minSize against that short sum, and keeps the
-        percentage it got when the real width arrives. That opened the left
-        column at its maxSize, then 30 % (420 px at 1400 px), instead of 17 %
-        (tests/trimmerDock.test.ts); with maxSize now 45 % the same trap would
-        open it at 45 % (630 px).
-      */}
-      <Group orientation="horizontal" className="flex-1">
+      <ErrorBoundary
+        onSave={() => void saveNow()}
+        onCrashChange={(down) => {
+          crashed.current = down
+        }}
+      >
         {/*
-          The left column, full height (the user's answers to WINDOW.md §7.1
-          and §7.2), and the only side panel: the Inspector column on the right
-          is gone, its clip editor now the Trimmer dock in here, so the picture
-          has the room. About 240 px at the 1400 px default — 17 %, and never
-          under 240 px, the width a Slider row's fixed chrome and the Camera
-          rows need. At most 45 % — it was 30 % until the clip maker's layout
-          (the user, 2026-11-27: "now there is a boundry just extend it a
-          little bit").
+          Work the app saved for you while you were not looking.
+        
+          Shown only when an autosave is genuinely newer than its file — which
+          means something was lost — and dismissed for good either way, so a
+          prompt that appeared once does not appear again at the next launch.
         */}
-        <Panel id="left" defaultSize="17%" minSize={240} maxSize="45%" panelRef={leftColumn}>
-          {/*
-            The Shelf with the Trimmer dock under it (LeftSplit), then the
-            OUTPUT and EXPORT strips (WINDOW.md §3.16-3.17), at the foot of
-            the column. Where material comes from is three of the Shelf's
-            tiles now (Upload, URL, Narration), so nothing heads the column
-            any more. Both strips are rendered unconditionally — closing one
-            hides its body by class — because EXPORT holds the export flow and
-            the File › Export listener, which must run with the strip shut
-            (tests/windowStrips.test.ts). An open strip takes what the Shelf
-            and the dock leave, and its body scrolls; they do not give way to
-            it (dock.ts holderFloor).
-          */}
-          <div className="flex h-full flex-col">
-            <LeftSplit />
-            <OutputStrip />
-            <ExportStrip />
+        {recovery && (
+          <div
+            data-recovery-bar
+            // On a Mac the window's own close, minimise and zoom buttons are drawn over this corner.
+            style={{ paddingLeft: Math.max(16, windowButtonsRoom(PLATFORM, fullScreen)) }}
+            className="flex items-center gap-3 border-b border-accent-500/40 bg-accent-500/10 px-4 py-2 text-[12px]"
+          >
+            <span className="text-ink-200">
+              {`${APP_NAME} has unsaved work from `}<strong>{recovery.name}</strong>, autosaved{' '}
+              {new Date(recovery.savedAt).toLocaleString()}.
+            </span>
+            <button
+              onClick={() => {
+                // The bar goes once the autosave is in the window: Cancel on the question keeps it.
+                void routes
+                  .recover(recovery.file)
+                  .then((recovered) => {
+                    if (recovered) setRecovery(null)
+                  })
+                  .catch((err: unknown) =>
+                    notify(caughtError(err))
+                  )
+              }}
+              className="rounded bg-accent-500 px-2 py-1 font-medium text-ink-950 hover:bg-accent-400"
+            >
+              Recover
+            </button>
+            <button
+              onClick={() => {
+                // Discarded for good: the autosave copy goes, so the next launch does not offer it again,
+                // unless it is the copy of the project open now (projectRoutes.ts discardedAutosave).
+                const projectId = discardedAutosave(recovery.projectId, useEditor.getState().project.id)
+                setRecovery(null)
+                if (projectId) void window.forge.clearAutosave(projectId).catch(() => undefined)
+              }}
+              className="rounded px-2 py-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200"
+            >
+              Discard
+            </button>
           </div>
-        </Panel>
-        <Divider />
-        <Panel defaultSize="83%" minSize="30%">
+        )}
+
+        {/* A newer version is out (src/shared/update.ts): under the recovery bar, above the header, the same room for the Mac's buttons. */}
+        <UpdateBar fullScreen={fullScreen} />
+
+        {/*
+          The first-run setup card (shared/setup.ts); draws nothing while closed (store `setupOpen`). Drawn BEFORE the
+          Shortcuts and Report cards, which share its z-[60]: a later sibling paints on top, so Help's cards open over
+          it, not under its scrim. `covered` hands them the keyboard (and Escape) while they are open; New project is
+          z-[70], over it too.
+        */}
+        <SetupScreen covered={shortcutsOpen || reportOpen || newOpen} />
+
+        {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
+        {reportOpen && <ReportProblem onClose={() => setReportOpen(false)} />}
+
+        {/* Under the header's gear; draws nothing while closed (store `settingsOpen`). */}
+        <SettingsPanel />
+
+        {/*
+          The way out of full screen, where anyone looks for it. On Windows full
+          screen hides the menu bar, so without this the toggle that went in was
+          the only thing that could come out — and it was hidden.
+        */}
+        {fullScreen && (
+          <button
+            onClick={() => window.forge.exitFullScreen()}
+            title="Leave full screen (Esc)"
+            className="absolute left-1/2 top-2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-ink-700 bg-ink-900/90 px-3 py-1 text-[11px] text-ink-200 shadow-lg backdrop-blur hover:bg-ink-800"
+          >
+            <Minimize2 size={12} />
+            Exit full screen
+            <span className="text-ink-600">Esc</span>
+          </button>
+        )}
+
+        {newOpen && (
+          <NewProject
+            onStart={(choice) => {
+              // The card stays open when the question is answered Cancel or the Save is not made.
+              void routes
+                .startNew(choice)
+                .then((started) => {
+                  if (started) setNewOpen(false)
+                })
+                .catch((err: unknown) => notify(caughtError(err)))
+            }}
+            onCancel={() => setNewOpen(false)}
+          />
+        )}
+
+        <Header />
+
+        {/*
+          Sizes: a NUMBER is pixels and a STRING is percent in
+          react-resizable-panels 4.x — and every string here says its unit. The
+          library writes `defaultSize` straight into the panel's flex-basis for
+          the first frame, so a bare "17" is invalid CSS there: the panels take
+          their content's width, the library measures the group as the sum of
+          those, converts a pixel minSize against that short sum, and keeps the
+          percentage it got when the real width arrives. That opened the left
+          column at its maxSize, then 30 % (420 px at 1400 px), instead of 17 %
+          (tests/trimmerDock.test.ts); with maxSize now 45 % the same trap would
+          open it at 45 % (630 px).
+        */}
+        <Group orientation="horizontal" className="flex-1">
           {/*
-            The right column: the picture over the timeline, which runs under
-            the picture only. The picture's share is 64 % — not the 62 % it had
-            when a source row ran across the whole window above it — so a 9:16
-            frame is taller than it was before the step (tests/trimmerDock.test.ts),
-            and the timeline keeps the height it had.
+            The left column, full height (the user's answers to WINDOW.md §7.1
+            and §7.2), and the only side panel: the Inspector column on the right
+            is gone, its clip editor now the Trimmer dock in here, so the picture
+            has the room. About 240 px at the 1400 px default — 17 %, and never
+            under 240 px, the width a Slider row's fixed chrome and the Camera
+            rows need. At most 45 % — it was 30 % until the clip maker's layout
+            (the user, 2026-11-27: "now there is a boundry just extend it a
+            little bit").
           */}
-          <Group orientation="vertical">
-            <Panel defaultSize="64%" minSize="30%">
-              {/*
-                The canvas bar sits over the picture it shapes, and is always
-                rendered: the Preview below it must never move or remount (its
-                rAF loop is the playback clock, WINDOW.md §5).
-              */}
-              <div className="flex h-full flex-col">
-                <CanvasBar />
-                {/* The tool strip belongs to the picture, so it travels with it. */}
-                <div className="flex min-h-0 flex-1">
-                  <Toolbox />
-                  {/*
-                    The fold-out panel (Clips, Transcript) and the picture, in
-                    the user's sketch's order: tool strip, panel, picture. This
-                    Group is ALWAYS rendered and the panel's Panel collapses to
-                    nothing, so opening and closing it only resizes — the
-                    Preview never moves or remounts (its rAF loop is the
-                    playback clock). Open: 40 % of the row at first, never under
-                    280 px nor over 60 %, and the picture never under 35 %: it
-                    shrinks beside the panel, never covered by it. The height is
-                    the picture's, so the divider over the timeline sets it.
-                    Shut, the panel and its divider take no width at all.
-                  */}
-                  <Group orientation="horizontal" className="min-w-0 flex-1">
-                    <Panel
-                      id="foldout"
-                      collapsible
-                      collapsedSize={0}
-                      defaultSize={0}
-                      minSize={280}
-                      maxSize="60%"
-                      panelRef={foldout.panelRef}
-                      onResize={foldout.onResize}
-                    >
-                      <Foldout />
-                    </Panel>
-                    <FoldoutDivider />
-                    <Panel id="picture" minSize="35%">
-                      <div className="h-full min-w-0">
-                        <Preview />
-                      </div>
-                    </Panel>
-                  </Group>
-                </div>
-              </div>
-            </Panel>
-
-            <Divider vertical />
-
-            <Panel defaultSize="36%" minSize="18%">
-              {/*
-                The curve sits beside the timeline, on the same horizontal axis, so
-                the shape of a move and the clip it belongs to line up.
-
-                In the Curve tray (WINDOW.md §3.19): closed to a 28 px rail by
-                default, and opened only by a person. The timeline takes
-                whatever the tray leaves, so it has no default of its own; and the
-                tray keeps its width in pixels when the window is resized, so the
-                rail stays a rail. Always rendered, open or closed: CurveTray
-                draws the rail itself.
-              */}
-              <Group orientation="horizontal">
-                <Panel minSize="40%">
-                  <div className="flex h-full flex-col">
-                    <Transport />
-                    <div className="min-h-0 flex-1">
-                      <Timeline />
-                    </div>
+          <Panel id="left" defaultSize="17%" minSize={240} maxSize="45%" panelRef={leftColumn}>
+            {/*
+              The Shelf with the Trimmer dock under it (LeftSplit), then the
+              OUTPUT and EXPORT strips (WINDOW.md §3.16-3.17), at the foot of
+              the column. Where material comes from is three of the Shelf's
+              tiles now (Upload, URL, Narration), so nothing heads the column
+              any more. Both strips are rendered unconditionally — closing one
+              hides its body by class — because EXPORT holds the export flow and
+              the File › Export listener, which must run with the strip shut
+              (tests/windowStrips.test.ts). An open strip takes what the Shelf
+              and the dock leave, and its body scrolls; they do not give way to
+              it (dock.ts holderFloor).
+            */}
+            <div className="flex h-full flex-col">
+              <LeftSplit />
+              <OutputStrip />
+              <ExportStrip />
+            </div>
+          </Panel>
+          <Divider />
+          <Panel defaultSize="83%" minSize="30%">
+            {/*
+              The right column: the picture over the timeline, which runs under
+              the picture only. The picture's share is 64 % — not the 62 % it had
+              when a source row ran across the whole window above it — so a 9:16
+              frame is taller than it was before the step (tests/trimmerDock.test.ts),
+              and the timeline keeps the height it had.
+            */}
+            <Group orientation="vertical">
+              <Panel defaultSize="64%" minSize="30%">
+                {/*
+                  The canvas bar sits over the picture it shapes, and is always
+                  rendered: the Preview below it must never move or remount (its
+                  rAF loop is the playback clock, WINDOW.md §5).
+                */}
+                <div className="flex h-full flex-col">
+                  <CanvasBar />
+                  {/* The tool strip belongs to the picture, so it travels with it. */}
+                  <div className="flex min-h-0 flex-1">
+                    <Toolbox />
+                    {/*
+                      The fold-out panel (Clips, Transcript) and the picture, in
+                      the user's sketch's order: tool strip, panel, picture. This
+                      Group is ALWAYS rendered and the panel's Panel collapses to
+                      nothing, so opening and closing it only resizes — the
+                      Preview never moves or remounts (its rAF loop is the
+                      playback clock). Open: 40 % of the row at first, never under
+                      280 px nor over 60 %, and the picture never under 35 %: it
+                      shrinks beside the panel, never covered by it. The height is
+                      the picture's, so the divider over the timeline sets it.
+                      Shut, the panel and its divider take no width at all.
+                    */}
+                    <Group orientation="horizontal" className="min-w-0 flex-1">
+                      <Panel
+                        id="foldout"
+                        collapsible
+                        collapsedSize={0}
+                        defaultSize={0}
+                        minSize={280}
+                        maxSize="60%"
+                        panelRef={foldout.panelRef}
+                        onResize={foldout.onResize}
+                      >
+                        <Foldout />
+                      </Panel>
+                      <FoldoutDivider />
+                      <Panel id="picture" minSize="35%">
+                        <div className="h-full min-w-0">
+                          <Preview />
+                        </div>
+                      </Panel>
+                    </Group>
                   </div>
-                </Panel>
-                <Divider />
-                <Panel
-                  collapsible
-                  collapsedSize={28}
-                  minSize={240}
-                  defaultSize={28}
-                  maxSize="45%"
-                  groupResizeBehavior="preserve-pixel-size"
-                  panelRef={tray.panelRef}
-                  onResize={tray.onResize}
-                >
-                  <CurveTray />
-                </Panel>
-              </Group>
-            </Panel>
-          </Group>
-        </Panel>
-      </Group>
+                </div>
+              </Panel>
+
+              <Divider vertical />
+
+              <Panel defaultSize="36%" minSize="18%">
+                {/*
+                  The curve sits beside the timeline, on the same horizontal axis, so
+                  the shape of a move and the clip it belongs to line up.
+
+                  In the Curve tray (WINDOW.md §3.19): closed to a 28 px rail by
+                  default, and opened only by a person. The timeline takes
+                  whatever the tray leaves, so it has no default of its own; and the
+                  tray keeps its width in pixels when the window is resized, so the
+                  rail stays a rail. Always rendered, open or closed: CurveTray
+                  draws the rail itself.
+                */}
+                <Group orientation="horizontal">
+                  <Panel minSize="40%">
+                    <div className="flex h-full flex-col">
+                      <Transport />
+                      <div className="min-h-0 flex-1">
+                        <Timeline />
+                      </div>
+                    </div>
+                  </Panel>
+                  <Divider />
+                  <Panel
+                    collapsible
+                    collapsedSize={28}
+                    minSize={240}
+                    defaultSize={28}
+                    maxSize="45%"
+                    groupResizeBehavior="preserve-pixel-size"
+                    panelRef={tray.panelRef}
+                    onResize={tray.onResize}
+                  >
+                    <CurveTray />
+                  </Panel>
+                </Group>
+              </Panel>
+            </Group>
+          </Panel>
+        </Group>
+      </ErrorBoundary>
 
       <Notices />
     </div>

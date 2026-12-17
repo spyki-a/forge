@@ -20,6 +20,7 @@
  */
 
 import type { MediaAsset, Project } from '../timeline'
+import { isLocalAbsolutePath } from '../localPath'
 
 /** Split a path on either separator, so one function reads both platforms. */
 export function baseNameOf(path: string): string {
@@ -82,20 +83,98 @@ export function relativeToProject(assetPath: string, projectDir: string): string
 }
 
 /**
+ * A file the app made in its own folder on another computer, named in this
+ * computer's same folder.
+ *
+ * A Library sticker, a voice-over, a download is saved by its absolute path
+ * in the app's folder (`…/Application Support/3dit/assets/…` on a Mac,
+ * `…\AppData\Roaming\3dit\assets\…` on Windows), so on the other computer it
+ * names a folder that is not there. Each of `localRoots` is one of THIS
+ * computer's app folders; its last two folder names (`3dit/assets`,
+ * `resources/assets`, compared without case) are looked for in the file's
+ * path, and what follows them is put under the root.
+ *
+ * The answer is always inside one of this computer's own app folders: a path
+ * that is not this computer's shape (a share), names no app folder, ends at
+ * the folder, or would climb out of it (`..`, `.`, an empty name, a `:` under
+ * a Windows root) gives nothing.
+ */
+export function appFolderRebased(file: string, localRoots: readonly string[]): string[] {
+  if (!isLocalAbsolutePath(file)) return []
+  const parts = file.split(/[\\/]/)
+  const folded = parts.map((p) => p.toLowerCase())
+  const out: string[] = []
+  for (const root of localRoots) {
+    const anchor = root.split(/[\\/]/).filter((p) => p.length > 0).slice(-2).map((p) => p.toLowerCase())
+    if (anchor.length < 2) continue
+    let at = -1
+    for (let i = 0; i + 1 < folded.length; i++) {
+      if (folded[i] === anchor[0] && folded[i + 1] === anchor[1]) {
+        at = i + 2
+        break
+      }
+    }
+    if (at < 0) continue
+    const rest = parts.slice(at)
+    if (rest.length === 0) continue
+    const windowsRoot = /^[A-Za-z]:[\\/]/.test(root)
+    if (rest.some((p) => p === '' || p === '.' || p === '..' || (windowsRoot && p.includes(':')))) continue
+    const candidate = joinPath(root, rest.join('/'))
+    if (candidate !== file && isLocalAbsolutePath(candidate) && !out.includes(candidate)) out.push(candidate)
+  }
+  return out
+}
+
+/**
+ * Is this the path of a voice-over or a download the app made (its
+ * `voiceover` or `downloads` folder, in a folder named `3dit`, or `forge` for
+ * the development app)? Those exist only on the computer that made them, so
+ * the offline bar says where to copy them from.
+ */
+export function madeInAppFolder(path: string): boolean {
+  const parts = path.split(/[\\/]/).map((p) => p.toLowerCase())
+  for (let i = 0; i + 2 < parts.length; i++) {
+    if ((parts[i] === '3dit' || parts[i] === 'forge') && (parts[i + 1] === 'voiceover' || parts[i + 1] === 'downloads')) return true
+  }
+  return false
+}
+
+/**
+ * The offline bar's second line, when `count` of the missing files are
+ * voice-overs or downloads kept in the app's own folder (madeInAppFolder):
+ * made on another computer, or deleted from this one's folder.
+ * Help > Show Logs shows the log file in its folder, `logs`, which sits beside
+ * `voiceover` and `downloads` in the app's folder; Relink's folder search
+ * looks in the chosen folder and one level of folders in it (ipc.ts
+ * 'project:relink').
+ */
+export function madeElsewhereNote(count: number): string | null {
+  if (count <= 0) return null
+  return count === 1
+    ? '1 of them is a voice-over or download, which 3dit keeps in its own folder. To bring it from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
+    : `${count} of them are voice-overs or downloads, which 3dit keeps in its own folder. To bring them from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.`
+}
+
+/**
  * Every place an asset might be, in the order to try them.
  *
  * Absolute first: on the machine that made the project it is simply right, and
  * trying anything else first would find a same-named file in the wrong folder.
+ * Then relative to the project, then the same file in this computer's app
+ * folders (`appFolders`, appFolderRebased), and only then by name in the
+ * folders the project has found media in.
  */
 export function candidatePaths(
   asset: Pick<MediaAsset, 'path' | 'relativeTo' | 'source'>,
   projectDir: string | null,
-  searchFolders: string[] = []
+  searchFolders: string[] = [],
+  appFolders: readonly string[] = []
 ): string[] {
   // A converted still is looked for as the file the user imported, not as its copy in the app's cache.
   const file = fileOf(asset)
   const out = [file]
   if (asset.relativeTo && projectDir) out.push(joinPath(projectDir, asset.relativeTo))
+  out.push(...appFolderRebased(file, appFolders))
   const name = baseNameOf(file)
   for (const folder of searchFolders) out.push(joinPath(folder, name))
   // Deduplicated, because a stat per candidate is the expensive part and the

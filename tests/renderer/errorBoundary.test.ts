@@ -48,3 +48,69 @@ describe('the crash screen', () => {
     log.mockRestore()
   })
 })
+
+/*
+ * The window's own boundary (App.tsx, the polish audit's round 1, item 5):
+ * inside App, so the autosave, the menu and the keys live on under the card,
+ * with a Save on the card and the editing keys stopped while it shows. The
+ * Shelf's and the fold-out's boundaries pass nothing and keep the card as it was.
+ */
+type Element = { type: unknown; props: { children?: unknown; onClick?: () => void; [k: string]: unknown } }
+
+/** Every element of a rendered tree, depth first. */
+function elements(node: unknown): Element[] {
+  if (Array.isArray(node)) return node.flatMap(elements)
+  if (!node || typeof node !== 'object' || !('props' in node)) return []
+  const el = node as Element
+  return [el, ...elements(el.props.children)]
+}
+const text = (el: Element): string =>
+  elements(el)
+    .flatMap((e) => (Array.isArray(e.props.children) ? e.props.children : [e.props.children]))
+    .filter((c): c is string => typeof c === 'string')
+    .join('')
+const button = (tree: unknown, label: string): Element | undefined =>
+  elements(tree).find((e) => e.type === 'button' && text(e) === label)
+
+function boundary(props: Partial<ConstructorParameters<typeof ErrorBoundary>[0]> = {}): ErrorBoundary {
+  const b = new ErrorBoundary({ children: null, ...props })
+  b.state = { error: new Error('boom') }
+  b.setState = ((patch: object) => {
+    b.state = { ...b.state, ...patch }
+  }) as typeof b.setState
+  return b
+}
+
+describe('the window’s crash card', () => {
+  it('has a Save that calls the save it was given', () => {
+    let saved = 0
+    const b = boundary({ onSave: () => saved++ })
+    const save = button(b.render(), 'Save')
+    expect(save).toBeDefined()
+    save!.props.onClick!()
+    expect(saved).toBe(1)
+    expect(renderToStaticMarkup(b.render() as React.ReactElement)).toContain('>Save</button>')
+  })
+
+  it('a boundary given no save (the Shelf’s, the fold-out’s) has no Save', () => {
+    const b = boundary()
+    expect(button(b.render(), 'Save')).toBeUndefined()
+    expect(button(b.render(), 'Try again')).toBeDefined()
+    expect(renderToStaticMarkup(b.render() as React.ReactElement)).not.toContain('>Save</button>')
+  })
+
+  it('says when it shows and when Try again takes it away', () => {
+    const told: boolean[] = []
+    const b = boundary({ onCrashChange: (down) => told.push(down) })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      b.componentDidCatch(new Error('boom'), { componentStack: '' } as never)
+    } finally {
+      log.mockRestore()
+    }
+    expect(told).toEqual([true])
+    button(b.render(), 'Try again')!.props.onClick!()
+    expect(told).toEqual([true, false])
+    expect(b.state.error).toBeNull()
+  })
+})

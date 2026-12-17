@@ -65,6 +65,8 @@ export interface ReportCardProps {
   onSend: () => void
   onCopy: () => void
   onClose: () => void
+  /** The Cancel (Close once sent) button; without it, the same as the X. */
+  onCancel?: () => void
 }
 
 export function ReportCard(p: ReportCardProps): ReactNode {
@@ -179,7 +181,7 @@ export function ReportCard(p: ReportCardProps): ReactNode {
         {p.copied && <p className="shrink-0 text-[11px] text-ink-400">{REPORT_COPIED}</p>}
 
         <div data-report-buttons="" className="flex shrink-0 items-center justify-end gap-2">
-          <button onClick={p.onClose} className="rounded px-3 py-1 text-[12px] text-ink-400 hover:bg-ink-800 hover:text-ink-200">
+          <button onClick={p.onCancel ?? p.onClose} className="rounded px-3 py-1 text-[12px] text-ink-400 hover:bg-ink-800 hover:text-ink-200">
             {status === 'sent' ? REPORT_CLOSE : REPORT_CANCEL}
           </button>
           <button
@@ -204,10 +206,24 @@ export function ReportCard(p: ReportCardProps): ReactNode {
   )
 }
 
+/**
+ * What was typed in the card, kept while the app runs: the card is unmounted
+ * when it closes (App.tsx), so Escape or the X would otherwise throw the words
+ * away. Back in the boxes when the card opens again; emptied by a report sent
+ * and by Cancel, which is the person saying to drop it. Never written anywhere.
+ */
+export const reportDraft = { message: '', email: '' }
+
+/** Cancel and a report sent: the draft goes. */
+export function dropReportDraft(): void {
+  reportDraft.message = ''
+  reportDraft.email = ''
+}
+
 export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
   const [preview, setPreview] = useState<ReportPreview | null>(null)
-  const [message, setMessage] = useState('')
-  const [email, setEmail] = useState('')
+  const [message, setMessage] = useState(reportDraft.message)
+  const [email, setEmail] = useState(reportDraft.email)
   const [includeLog, setIncludeLog] = useState(true)
   const [status, setStatus] = useState<ReportStatus>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -254,6 +270,7 @@ export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
         // Nothing of the email is kept: the boxes are emptied, and nothing was written anywhere.
         setMessage('')
         setEmail('')
+        dropReportDraft()
       })
       .catch((err: unknown) => {
         setStatus('idle')
@@ -280,6 +297,7 @@ export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
       copied={copied}
       onMessage={(text) => {
         setMessage(text)
+        reportDraft.message = text
         setCopied(false)
         // A refusal or a failure answers what was there before: the words changed, so it goes.
         if (preview) setError(null)
@@ -287,6 +305,7 @@ export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
       }}
       onEmail={(text) => {
         setEmail(text)
+        reportDraft.email = text
         setCopied(false)
         if (preview) setError(null)
       }}
@@ -297,6 +316,10 @@ export function ReportProblem({ onClose }: { onClose: () => void }): ReactNode {
       onSend={send}
       onCopy={copy}
       onClose={onClose}
+      onCancel={() => {
+        dropReportDraft()
+        onClose()
+      }}
     />
   )
 }

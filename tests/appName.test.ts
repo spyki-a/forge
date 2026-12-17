@@ -79,7 +79,7 @@ describe('the app’s name on the page', () => {
     Object.defineProperty(process, 'platform', { value: 'darwin' })
     try {
       const { buildMenu, EMPTY_MENU_STATE } = await import('../src/main/menu')
-      const window = { webContents: { send: () => undefined } }
+      const window = { isDestroyed: () => false, webContents: { send: () => undefined } }
       const template = buildMenu(window as never, EMPTY_MENU_STATE) as unknown as { label?: string; submenu?: { role?: string }[] }[]
       const appMenu = template.find((item) => item.submenu?.some((i) => i.role === 'about'))
       expect(appMenu?.label).toBe(APP_NAME)

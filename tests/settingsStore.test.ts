@@ -280,3 +280,29 @@ describe('the IPC goes through the store', () => {
     expect(naming).toEqual(['src/main/store.ts'])
   })
 })
+
+describe('File > Open Recent is kept for the next launch, and is main’s alone', () => {
+  it('a list in the file loads as its local paths only, each once, the first ten', async () => {
+    const paths = Array.from({ length: 15 }, (_, i) => `/Users/a/Project ${i}.forge`)
+    const store = await launch({
+      ...seed,
+      recentProjects: ['\\\\host\\share\\a.forge', '//host/share/b.forge', 'file:/c.forge', 42, paths[0], ...paths]
+    })
+    expect(store.getSettings().recentProjects).toEqual(paths.slice(0, 10))
+    // Never in the window's half.
+    expect(store.rendererSettings()).not.toHaveProperty('recentProjects')
+  })
+
+  it('written through the settings module, it is there after a relaunch', async () => {
+    const store = await launch()
+    store.setSettings({ recentProjects: ['C:\\Users\\a\\Bride.forge', '/Users/a/Groom.forge'] })
+    expect((await onDisk()).recentProjects).toEqual(['C:\\Users\\a\\Bride.forge', '/Users/a/Groom.forge'])
+    const again = await relaunch()
+    expect(again.getSettings().recentProjects).toEqual(['C:\\Users\\a\\Bride.forge', '/Users/a/Groom.forge'])
+  })
+
+  it('the window cannot write it', async () => {
+    const store = await launch()
+    expect(() => store.setRendererSetting('recentProjects', ['/Users/a/x.forge'])).toThrow(/recentProjects/)
+  })
+})

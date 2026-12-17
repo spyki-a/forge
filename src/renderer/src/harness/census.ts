@@ -1056,7 +1056,7 @@ export const HARNESS_UPDATE = { version: '0.1.0-beta.2', page: `${DOWNLOAD_PAGE}
 function topBars(o: { recovery?: boolean; update?: boolean }): Built {
   return {
     show: async () => {
-      if (o.recovery) editor().setRecoveryOffer({ file: '/census/autosave/census.forge', name: 'Census wedding', savedAt: Date.UTC(2026, 11, 3, 10, 0) })
+      if (o.recovery) editor().setRecoveryOffer({ file: '/census/autosave/census.forge', name: 'Census wedding', savedAt: Date.UTC(2026, 11, 3, 10, 0), projectId: 'census-recovered' })
       if (o.update) editor().offerUpdate(HARNESS_UPDATE)
       await frames()
       for (const [on, bar] of [[o.recovery, 'data-recovery-bar'], [o.update, 'data-update-bar']] as const) {
@@ -1333,6 +1333,21 @@ async function photoClip(env: Env): Promise<{ m: Media; P: string }> {
   editor().select(P)
   editor().setPlayhead(10)
   return { m, P }
+}
+
+/**
+ * The Director's result is drawn only while its ad is in the project
+ * (Director.tsx: an Undo of the run, New or Open takes it): one clip of the
+ * ad, a census photo under the Director's rule, nothing selected.
+ */
+async function directorAd(env: Env): Promise<void> {
+  const m = await media(env)
+  const P = place(m.photos[0].id)
+  editor().update((p) => ({
+    ...p,
+    clips: p.clips.map((c) => (c.id === P ? { ...c, generatedBy: { rule: SPINE_RULE, reason: 'census' } } : c))
+  }))
+  editor().select(null)
 }
 
 async function videoClip(env: Env): Promise<{ m: Media; V: string }> {
@@ -3062,6 +3077,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return {}
   },
   /*
+   * The offline bar's second line (relink.ts madeElsewhereNote): one missing
+   * file in the app's own voiceover folder, so the line is drawn.
+   */
+  'offline-voiceover': async (env) => {
+    const m = await media(env)
+    editor().update((p) => ({
+      ...p,
+      assets: p.assets.map((a) =>
+        a.id === m.photos[0].id ? { ...a, offline: true, path: '/Users/x/Library/Application Support/3dit/voiceover/take.wav' } : a
+      )
+    }))
+    return {}
+  },
+  /*
    * Something dragged over the Upload tile. The drop zone is the pool's own
    * root (MediaPool.tsx), found by structure — the first element in the open
    * tool's panel — never by the Upload button's words, which are counted.
@@ -3322,7 +3351,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * and found to have none): the note on its own line under the result, never
    * folded among the notes. Set through the store, as a run leaves it.
    */
-  'director-no-beats': async () => {
+  'director-no-beats': async (env) => {
+    await directorAd(env)
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [NO_BEATS_NOTE], baseline: true } })
     return {}
   },
@@ -3331,11 +3361,13 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * failed with the AI helper installed (stopped, broken) or not installed —
    * each its own line, so a fresh install is not told its song has no beats.
    */
-  'director-beats-unread': async () => {
+  'director-beats-unread': async (env) => {
+    await directorAd(env)
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [BEATS_UNREAD_NOTE], baseline: true } })
     return {}
   },
-  'director-beats-need-helper': async () => {
+  'director-beats-need-helper': async (env) => {
+    await directorAd(env)
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [BEATS_NEED_HELPER_NOTE], baseline: true } })
     return {}
   },
@@ -3344,7 +3376,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * the store's describeProblem gives them (their words alone), shown by
    * clicking "3 notes" open as a person does — the list is the panel's own state.
    */
-  'director-copy-notes': async () => {
+  'director-copy-notes': async (env) => {
+    await directorAd(env)
     useEditor.setState({
       lastDirection: { model: '', reasoning: '', problems: [BRAND_SCRIPT_NOTE, REPEATED_HEADLINE_NOTE, CTA_REPLACED_NOTE], baseline: true }
     })

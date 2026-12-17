@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { BEATS_NEED_HELPER_NOTE, BEATS_UNREAD_NOTE, NO_BEATS_NOTE } from '@shared/director/run'
 import { BRAND_SCRIPT_NOTE } from '@shared/director/validate2'
 import { buildSlots } from '@shared/director/menu'
-import { emptyProject, type MediaAsset } from '@shared/timeline'
+import { SPINE_RULE } from '@shared/director/apply'
+import { emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
 
 /*
  * The Director's result, rendered (docs/BETA.md R1, R2 item 4): an ad cut
@@ -36,7 +37,34 @@ const lines = (markup: string): string[] => text(markup).split('\n').map((l) => 
 
 afterEach(() => useEditor.setState({ lastDirection: null, directRecipe: 'auto' }))
 
+/** A project holding one clip of the Director's ad: the result is shown only while its ad is in the project. */
+function withAd(): ReturnType<typeof emptyProject> {
+  const empty = emptyProject()
+  const shot: Clip = {
+    id: 'ad-shot', assetId: 'ad-photo', trackId: empty.tracks[0].id, start: 0, duration: 30, inPoint: 0, volume: 1,
+    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+    color: { brightness: 0, contrast: 1, saturation: 1 },
+    generatedBy: { rule: SPINE_RULE, reason: 'test' }
+  }
+  return { ...empty, clips: [shot] }
+}
+
 describe('the Director’s result', () => {
+  const before = useEditor.getState().project
+  beforeEach(() => useEditor.setState({ project: withAd() }))
+  afterEach(() => useEditor.setState({ project: before }))
+
+  it('is not shown when the project holds none of the ad (an Undo of the run, New, Open)', () => {
+    useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [NO_BEATS_NOTE, BRAND_SCRIPT_NOTE], baseline: true } })
+    // With the ad in the project the result is there: the check below is not passing on an empty panel.
+    expect(lines(html())).toContain('standard cut')
+    useEditor.setState({ project: emptyProject() })
+    const markup = html()
+    expect(lines(markup)).not.toContain('standard cut')
+    expect(markup).not.toContain('data-no-beats-note')
+    expect(lines(markup)).not.toContain('1 note')
+  })
+
   it('shows the no-beats note on its own line, and counts the other notes without it', () => {
     useEditor.setState({ lastDirection: { model: '', reasoning: '', problems: [NO_BEATS_NOTE, BRAND_SCRIPT_NOTE], baseline: true } })
     const markup = html()

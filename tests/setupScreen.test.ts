@@ -199,7 +199,7 @@ describe('Help > Set Up…', () => {
     }))
     const { buildMenu, EMPTY_MENU_STATE } = await import('../src/main/menu')
     const sent: unknown[] = []
-    const window = { webContents: { send: (...args: unknown[]) => void sent.push(args) } }
+    const window = { isDestroyed: () => false, webContents: { send: (...args: unknown[]) => void sent.push(args) } }
     type Item = { label?: string; click?: () => void; submenu?: Item[] }
     const template = buildMenu(window as never, EMPTY_MENU_STATE) as unknown as Item[]
     const help = template.find((item) => item.label === 'Help')!.submenu!

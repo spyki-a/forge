@@ -72,7 +72,7 @@ export function DepthParallax(): ReactNode {
         it builds with Depth parallax on, and One photo always bakes its photo.
         About 11 to 14 seconds a photo; the first bake on this computer also
         downloads the depth model and, unless you have it already, the subject
-        finder. The bake is kept with the project.
+        finder. The bake is kept on this computer, not in the project file.
       </div>
       <div className="text-[10px] leading-snug text-ink-600">
         For one clip: select a photo on the timeline, and in the Trimmer below

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Job } from '@shared/types'
 import type { MediaAsset, ParallaxBake, Project, TextSpec } from '@shared/timeline'
 import type { DecisionRecord } from '@shared/project'
+import type { LeaveAnswer } from '@shared/leaveWords'
 import type { DroppedMedia } from '@shared/dropped'
 import type { Transcript } from '@shared/transcript'
 import type { ModelStatus } from '@shared/sidecar/protocol'
@@ -54,6 +55,10 @@ export interface OpenedProject {
   project: Project
   decisions: DecisionRecord[]
   savedAt: string
+  /** project:open only: photos whose depth layers are not on this computer and that a clip draws as depth (shared/project/flatDepth.ts). */
+  flatDepth?: number
+  /** project:open only: one of those clips is the front of "Put behind the subject". */
+  behindLost?: boolean
 }
 
 /**
@@ -177,6 +182,8 @@ const api = {
     ipcRenderer.invoke('project:recover', file),
   clearAutosave: (projectId: string): Promise<void> =>
     ipcRenderer.invoke('project:clearAutosave', projectId),
+  /** The close question, asked before a project with changes is replaced in the window (shared/leaveWords.ts). */
+  askSave: (): Promise<LeaveAnswer> => ipcRenderer.invoke('project:askSave'),
 
   /* ------------------------------------------------------------- menu */
 
@@ -193,6 +200,7 @@ const api = {
     dirty: boolean
     recording: boolean
     textFocus: boolean
+    projectId: string | null
   }): void => {
     ipcRenderer.send('menu:state', state)
   },

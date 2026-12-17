@@ -5,7 +5,7 @@ import { app } from 'electron'
 import sharp from 'sharp'
 import type { MediaAsset } from '@shared/timeline'
 import { extOf, kindForExt } from '@shared/media'
-import { candidatePaths, type Relinked } from '@shared/project/relink'
+import { appFolderRebased, candidatePaths, fileOf, type Relinked } from '@shared/project/relink'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
 import { toAsset } from './assets'
 import { probeMany } from './ffmpeg/probe'
@@ -186,13 +186,15 @@ export async function probeImports(
  * (relink.ts `candidatePaths` — absolute, relative to the project, the folders
  * the project knows), and for a converted still the copy remade when the
  * cache has lost it. Marked offline when it is nowhere; a self-drawn asset has
- * no file to find.
+ * no file to find. `appFolders` are this computer's app folders, where a file
+ * the app made on another computer is looked for (relink.ts appFolderRebased).
  */
 export async function locateAsset(
   asset: MediaAsset,
   projectDir: string,
   searchFolders: string[],
-  dir = convertedDir()
+  dir = convertedDir(),
+  appFolders: readonly string[] = []
 ): Promise<MediaAsset> {
   /*
    * Whether the loader marked it missing or not, it is looked for afresh
@@ -218,9 +220,24 @@ export async function locateAsset(
    * file, which the export refuses, so it is missing here, and the person
    * maps the share to a drive letter (a path of this computer) or copies it.
    */
-  for (const candidate of candidatePaths(asset, projectDir, searchFolders).filter(isLocalAbsolutePath)) {
+  const rebased = appFolderRebased(fileOf(asset), appFolders)
+  /*
+   * A clip sticker found in this computer's app folder: its matte, saved
+   * beside it on the other computer, is looked for there too. Not found, it
+   * keeps the path it had, as before.
+   */
+  const matteHere = async (matte: string): Promise<string | undefined> => {
+    if (await exists(matte)) return undefined
+    for (const other of appFolderRebased(matte, appFolders)) if (await exists(other)) return other
+    return undefined
+  }
+  for (const candidate of candidatePaths(asset, projectDir, searchFolders, appFolders).filter(isLocalAbsolutePath)) {
     if (!(await exists(candidate))) continue
-    if (asset.source === undefined) return candidate === asset.path ? found : { ...found, path: candidate }
+    if (asset.source === undefined) {
+      if (candidate === asset.path) return found
+      const matte = asset.matte && rebased.includes(candidate) ? await matteHere(asset.matte) : undefined
+      return matte ? { ...found, path: candidate, matte } : { ...found, path: candidate }
+    }
     // A converted still: the file it was made from, wherever it is now — and its copy, remade if the cache lost it.
     if (candidate === asset.source && isLocalAbsolutePath(asset.path) && (await exists(asset.path))) return found
     try {

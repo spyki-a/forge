@@ -1425,6 +1425,17 @@
     "note": "Shown only after a component throws while rendering, and React logs every caught throw as a console error — a census that crashed the window would fail its own clean-console check. A render test with a throwing child is the right guard."
   },
   {
+    "label": "Save",
+    "match": "text",
+    "home": "header",
+    "needs": "render-crash",
+    "file": "src/renderer/src/components/ErrorBoundary.tsx",
+    "line": 63,
+    "newHome": "the window's own crash card only (App.tsx's inner boundary), beside Try again; the Shelf's and the fold-out's cards have none",
+    "harnessOnly": false,
+    "note": "Shown only after a component throws while rendering, and React logs every caught throw as a console error, so a census that crashed the window would fail its own clean-console check. tests/renderer/errorBoundary.test.ts renders the card with and without it."
+  },
+  {
     "label": "Untitled",
     "match": "text",
     "home": "header",
@@ -4400,6 +4411,15 @@
     "needs": "offline-asset",
     "file": "src/renderer/src/components/MediaPool.tsx",
     "line": 52,
+    "newHome": "Shelf tile Upload"
+  },
+  {
+    "label": "1 of them is a voice-over or download, which 3dit keeps in its own folder. To bring it from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.",
+    "match": "text",
+    "home": "upload",
+    "needs": "offline-voiceover",
+    "file": "src/shared/project/relink.ts",
+    "line": 154,
     "newHome": "Shelf tile Upload"
   },
   {
@@ -8979,7 +8999,7 @@
     "note": "Says the box is a mirror of Beat sync’s Depth parallax (the same `reelParallax`)."
   },
   {
-    "label": "Where a photo’s depth comes from: Beat sync bakes each photo the first time it builds with Depth parallax on, and One photo always bakes its photo. About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept with the project.",
+    "label": "Where a photo’s depth comes from: Beat sync bakes each photo the first time it builds with Depth parallax on, and One photo always bakes its photo. About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept on this computer, not in the project file.",
     "match": "text",
     "home": "depthparallax",
     "needs": "none",

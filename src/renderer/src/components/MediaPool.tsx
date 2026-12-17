@@ -15,6 +15,7 @@ import { speechFetchText, transcribeGate, type TranscribeGate } from '@shared/si
 import { assetClipCount, assetClipsGoing } from '@shared/edit/removeAssets'
 import { MENU_WIDTH, MenuDivider, MenuItem, MenuShell, SUBMENU_WIDTH, Submenu, swallowSecondClick, useMenuDismiss } from './ui/Menu'
 import { FOLDER_NAME_MAX, cleanFolderName, folderList, folderNameProblem } from '@shared/edit/folders'
+import { madeElsewhereNote, madeInAppFolder } from '@shared/project/relink'
 
 const ICON = { video: Film, audio: Music, image: ImageIcon }
 
@@ -501,6 +502,8 @@ export function MediaPool(): ReactNode {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
   const offline = project.assets.filter((a) => a.offline)
+  // Voice-overs and downloads kept in the app's own folder: the bar says where to copy them from.
+  const madeElsewhere = madeElsewhereNote(offline.filter((a) => madeInAppFolder(a.source ?? a.path)).length)
   const notify = useEditor((s) => s.notify)
   const [over, setOver] = useState(false)
   const depth = useRef(0)
@@ -798,17 +801,24 @@ export function MediaPool(): ReactNode {
         use — so the folder case is the one the header offers.
       */}
       {offline.length > 0 && (
-        <div className="flex items-center gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5">
-          <FileWarning size={13} className="shrink-0 text-red-800" />
-          <span className="min-w-0 flex-1 truncate text-[11px] text-red-800">
-            {offline.length} file{offline.length === 1 ? '' : 's'} missing
-          </span>
-          <button
-            onClick={() => void relinkMedia()}
-            className="flex shrink-0 items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[11px] text-red-800 hover:bg-red-500/30"
-          >
-            <Link2 size={11} /> Relink…
-          </button>
+        <div className="border-b border-red-500/30 bg-red-500/10 px-3 py-1.5">
+          <div className="flex items-center gap-2">
+            <FileWarning size={13} className="shrink-0 text-red-800" />
+            <span className="min-w-0 flex-1 truncate text-[11px] text-red-800">
+              {offline.length} file{offline.length === 1 ? '' : 's'} missing
+            </span>
+            <button
+              onClick={() => void relinkMedia()}
+              className="flex shrink-0 items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[11px] text-red-800 hover:bg-red-500/30"
+            >
+              <Link2 size={11} /> Relink…
+            </button>
+          </div>
+          {madeElsewhere && (
+            <div data-pool-made-elsewhere="" className="mt-1 text-[10.5px] leading-snug text-red-800">
+              {madeElsewhere}
+            </div>
+          )}
         </div>
       )}
 

@@ -7,7 +7,10 @@ import {
   candidatePaths,
   matchByName,
   applyRelink,
-  offlineAssets
+  offlineAssets,
+  appFolderRebased,
+  madeInAppFolder,
+  madeElsewhereNote
 } from '@shared/project/relink'
 import { serializeProject } from '@shared/project'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -310,5 +313,124 @@ describe('a stranger’s path of many separators (the whole review)', () => {
     expect(relativeToProject(hostile, '/a')).toBe(`${'/'.repeat(99_999)}b${'/'.repeat(100_000)}x`)
     expect(relativeToProject('/a/clip.mp4', `/a${'/'.repeat(100_000)}`)).toBe('clip.mp4')
     expect(performance.now() - began).toBeLessThan(1000)
+  })
+})
+
+/*
+ * Round 1, item 6: a file the app made in its own folder on the other
+ * computer (a Library sticker, an emoji raster, a voice-over, a download) is
+ * looked for in this computer's same folder. Worked examples in both
+ * directions, a person's name with a space, and every refusal on its own.
+ */
+describe('a file the app made on the other computer, looked for in this computer’s app folder', () => {
+  const MAC_HOME = '/Users/Ravi Kumar/Library/Application Support/3dit'
+  const WIN_HOME = 'C:\\Users\\Ravi Kumar\\AppData\\Roaming\\3dit'
+  const macRoots = [`${MAC_HOME}/assets`, '/Applications/3dit.app/Contents/Resources/assets', `${MAC_HOME}/raster`, `${MAC_HOME}/voiceover`, `${MAC_HOME}/downloads`]
+  const winRoots = [`${WIN_HOME}\\assets`, 'C:\\Users\\Ravi Kumar\\AppData\\Local\\Programs\\3dit\\resources\\assets', `${WIN_HOME}\\raster`, `${WIN_HOME}\\voiceover`, `${WIN_HOME}\\downloads`]
+
+  it('a Mac project on Windows: a Library sound lands in this computer’s library, with Windows separators', () => {
+    expect(appFolderRebased(`${MAC_HOME}/assets/library/sfxx/whoosh.wav`, winRoots)).toEqual([`${WIN_HOME}\\assets\\library\\sfxx\\whoosh.wav`])
+  })
+
+  it('a Mac project on Windows: the shipped library (Resources/assets matches resources/assets without case)', () => {
+    expect(appFolderRebased('/Applications/3dit.app/Contents/Resources/assets/fonts/x.ttf', winRoots)).toEqual([
+      'C:\\Users\\Ravi Kumar\\AppData\\Local\\Programs\\3dit\\resources\\assets\\fonts\\x.ttf'
+    ])
+  })
+
+  it('a Windows project on a Mac: a download and a voice-over, forward slashes out, the space kept', () => {
+    expect(appFolderRebased(`${WIN_HOME}\\downloads\\abc123-720.mp4`, macRoots)).toEqual([`${MAC_HOME}/downloads/abc123-720.mp4`])
+    expect(appFolderRebased(`${WIN_HOME}\\voiceover\\Voice-over take 1 mj0k3x2.wav`, macRoots)).toEqual([`${MAC_HOME}/voiceover/Voice-over take 1 mj0k3x2.wav`])
+    expect(appFolderRebased(`${WIN_HOME}\\raster\\9f2c1a0b3d4e5f60.png`, macRoots)).toEqual([`${MAC_HOME}/raster/9f2c1a0b3d4e5f60.png`])
+  })
+
+  it('mixed separators in one path are read as one path', () => {
+    expect(appFolderRebased('C:\\Users\\Ravi Kumar/AppData\\Roaming/3dit\\assets/library\\x.png', macRoots)).toEqual([`${MAC_HOME}/assets/library/x.png`])
+  })
+
+  it('refuses a path that climbs out of the folder with ..', () => {
+    expect(appFolderRebased(`${MAC_HOME}/assets/../../../../Documents/a.mov`, winRoots)).toEqual([])
+    expect(appFolderRebased(`${WIN_HOME}\\voiceover\\..\\..\\secret.wav`, macRoots)).toEqual([])
+  })
+
+  it('refuses a . or an empty name in what follows', () => {
+    expect(appFolderRebased(`${MAC_HOME}/assets/./x.png`, winRoots)).toEqual([])
+    expect(appFolderRebased(`${MAC_HOME}/assets//x.png`, winRoots)).toEqual([])
+  })
+
+  it('refuses the folder itself, with nothing after it', () => {
+    expect(appFolderRebased(`${MAC_HOME}/assets`, winRoots)).toEqual([])
+    expect(appFolderRebased(`${MAC_HOME}/assets/`, winRoots)).toEqual([])
+  })
+
+  it('refuses a path under no app folder', () => {
+    expect(appFolderRebased('D:\\Weddings\\Assets\\IMG_0001.jpg', macRoots)).toEqual([])
+    expect(appFolderRebased('/Users/Ravi Kumar/Movies/voiceover/take.wav', winRoots)).toEqual([])
+  })
+
+  it('refuses a share, even one naming an app folder', () => {
+    expect(appFolderRebased('\\\\nas\\share\\3dit\\assets\\library\\x.png', macRoots)).toEqual([])
+    expect(appFolderRebased('//nas/share/3dit/assets/library/x.png', winRoots)).toEqual([])
+  })
+
+  it('refuses a colon in a name under a Windows root (a stream or a second drive), and keeps it under a Mac one', () => {
+    expect(appFolderRebased(`${MAC_HOME}/assets/library/a:b.png`, winRoots)).toEqual([])
+    // A Mac name may hold a colon: under a Mac root it is only a name.
+    expect(appFolderRebased('D:\\Old\\3dit\\assets\\library\\a:b.png', macRoots)).toEqual([`${MAC_HOME}/assets/library/a:b.png`])
+  })
+
+  it('every answer is inside one of this computer’s app folders', () => {
+    const tries = [
+      `${MAC_HOME}/assets/library/sfxx/whoosh.wav`,
+      `${WIN_HOME}\\downloads\\x.mp4`,
+      '/Applications/3dit.app/Contents/Resources/assets/fonts/x.ttf',
+      `${WIN_HOME}\\raster\\k.png`
+    ]
+    for (const roots of [macRoots, winRoots]) {
+      for (const t of tries) {
+        for (const got of appFolderRebased(t, roots)) {
+          expect(roots.some((r) => got.startsWith(r)), got).toBe(true)
+          expect(got.split(/[\\/]/)).not.toContain('..')
+        }
+      }
+    }
+  })
+
+  it('candidatePaths: absolute, then beside the project, then the app folder, then by name in known folders', () => {
+    const a = { path: 'C:\\Users\\Ravi Kumar\\AppData\\Roaming\\3dit\\voiceover\\take.wav', relativeTo: 'audio/take.wav' }
+    const paths = candidatePaths(a, '/work/ad', ['/drive/audio'], macRoots)
+    const rebased = `${MAC_HOME}/voiceover/take.wav`
+    expect(paths).toContain(rebased)
+    expect(paths.indexOf(a.path)).toBe(0)
+    expect(paths.indexOf('/work/ad/audio/take.wav')).toBeLessThan(paths.indexOf(rebased))
+    expect(paths.indexOf(rebased)).toBeLessThan(paths.indexOf('/drive/audio/take.wav'))
+    // No app folders given: as before.
+    expect(candidatePaths(a, '/work/ad', ['/drive/audio'])).not.toContain(rebased)
+  })
+
+  it('a voice-over or a download is known as made in the app’s folder; the person’s own folder of that name is not', () => {
+    expect(madeInAppFolder(`${MAC_HOME}/voiceover/take.wav`)).toBe(true)
+    expect(madeInAppFolder(`${WIN_HOME}\\downloads\\x.mp4`)).toBe(true)
+    expect(madeInAppFolder('C:\\Users\\x\\AppData\\Roaming\\forge\\voiceover\\t.wav')).toBe(true)
+    expect(madeInAppFolder('/Users/Ravi Kumar/Movies/voiceover/x.wav')).toBe(false)
+    expect(madeInAppFolder(`${MAC_HOME}/assets/library/x.png`)).toBe(false)
+    expect(madeInAppFolder(`${MAC_HOME}/downloads`)).toBe(false)
+  })
+
+  it('the offline bar’s line: singular, plural, and none', () => {
+    expect(madeElsewhereNote(0)).toBeNull()
+    const one = madeElsewhereNote(1)!
+    expect(one).toBe(
+      '1 of them is a voice-over or download, which 3dit keeps in its own folder. To bring it from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
+    )
+    const three = madeElsewhereNote(3)!
+    expect(three).toBe(
+      '3 of them are voice-overs or downloads, which 3dit keeps in its own folder. To bring them from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
+    )
+    for (const line of [one, three]) {
+      // Not "on the other computer": a voice-over deleted from this computer's own folder is missing too.
+      expect(line).not.toMatch(/the other computer/)
+      expect(line).not.toMatch(/Forge|\u2014|[\u2018\u2019\u201c\u201d]/)
+    }
   })
 })

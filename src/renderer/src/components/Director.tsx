@@ -456,7 +456,8 @@ export function Director(): ReactNode {
         )}
       </div>
 
-      {last && (
+      {/* Only while the ad is in the project: an Undo of the run, New or Open takes the result with it. */}
+      {last && made > 0 && (
         <div className="space-y-1 rounded bg-ink-950/60 px-2 py-1.5">
           <div className="text-[10.5px] text-ink-300">
             {last.recipe ? `${last.recipe.name} · ` : ''}

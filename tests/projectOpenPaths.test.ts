@@ -303,3 +303,149 @@ describe('the preview’s own requests for a stranger’s project (B5)', () => {
     expect(reachedHost()).toEqual([])
   })
 })
+
+/*
+ * Round 1, item 6: a project from the other computer names the files the app
+ * made there by that computer's app folder. Opened here, through the real
+ * project:open, they are found in this computer's same folder. userData is a
+ * folder named `3dit`, as the installed app's is. Both shapes of path are
+ * tried on every system: both are accepted on both (localPath.ts).
+ */
+describe('a project from the other computer: what the app made there is found in this computer’s app folder (item 6)', () => {
+  const FOREIGN = {
+    windows: 'C:\\Users\\Ravi Kumar\\AppData\\Roaming\\3dit',
+    mac: '/Users/Ravi Kumar/Library/Application Support/3dit'
+  }
+  const foreign = (shape: 'windows' | 'mac', ...rest: string[]): string =>
+    shape === 'windows' ? [FOREIGN.windows, ...rest].join('\\') : [FOREIGN.mac, ...rest].join('/')
+
+  async function openWith(edit: (project: ReturnType<typeof richProject>) => void): Promise<ReturnType<typeof richProject>> {
+    electron.userData = join(dir, '3dit')
+    const project = richProject(dir)
+    edit(project)
+    const file = join(dir, 'from-the-other-computer.forge')
+    writeFileSync(file, JSON.stringify(serializeProject(project, { appVersion: '0.1.0' })))
+    const opened = (await (await handler('project:open'))(file)) as { project: typeof project }
+    return opened.project
+  }
+  const place = (...rest: string[]): string => {
+    const at = join(dir, '3dit', ...rest)
+    mkdirSync(join(at, '..'), { recursive: true })
+    writeFileSync(at, 'x')
+    return at
+  }
+  const sticker = (p: ReturnType<typeof richProject>) => p.assets.find((a) => a.id === 'asset-sticker')!
+  const song = (p: ReturnType<typeof richProject>) => p.assets.find((a) => a.id === 'asset-song')!
+
+  for (const shape of ['windows', 'mac'] as const) {
+    it(`a Library sticker and its matte, named in a ${shape} app folder, come back here`, async () => {
+      const colour = place('assets', 'library', 'stickers', 'heart.mp4')
+      const matte = place('assets', 'library', 'stickers', 'heart.matte.mp4')
+      const opened = await openWith((p) => {
+        Object.assign(sticker(p), {
+          path: foreign(shape, 'assets', 'library', 'stickers', 'heart.mp4'),
+          matte: foreign(shape, 'assets', 'library', 'stickers', 'heart.matte.mp4'),
+          relativeTo: undefined
+        })
+      })
+      expect(sticker(opened).offline).toBeUndefined()
+      expect(sticker(opened).path).toBe(colour)
+      expect(sticker(opened).matte).toBe(matte)
+    })
+
+    it(`a ${shape} voice-over copied into this computer’s voiceover folder is found; one not copied stays missing`, async () => {
+      const take = place('voiceover', 'Voice-over take 1 mj0k3x2.wav')
+      const found = await openWith((p) => {
+        Object.assign(song(p), { path: foreign(shape, 'voiceover', 'Voice-over take 1 mj0k3x2.wav'), relativeTo: undefined })
+      })
+      expect(song(found).offline).toBeUndefined()
+      expect(song(found).path).toBe(take)
+      const gone = foreign(shape, 'voiceover', 'Voice-over take 2 mj0k3x9.wav')
+      const missing = await openWith((p) => {
+        Object.assign(song(p), { path: gone, relativeTo: undefined })
+      })
+      expect(song(missing).offline).toBe(true)
+      expect(song(missing).path).toBe(gone)
+    })
+  }
+
+  it('a sticker found here whose matte is not keeps its old matte and is not marked missing (as before)', async () => {
+    const colour = place('assets', 'library', 'stickers', 'heart.mp4')
+    const oldMatte = foreign('mac', 'assets', 'library', 'stickers', 'heart.matte.mp4')
+    const opened = await openWith((p) => {
+      Object.assign(sticker(p), { path: foreign('mac', 'assets', 'library', 'stickers', 'heart.mp4'), matte: oldMatte, relativeTo: undefined })
+    })
+    expect(sticker(opened).offline).toBeUndefined()
+    expect(sticker(opened).path).toBe(colour)
+    expect(sticker(opened).matte).toBe(oldMatte)
+  })
+
+  it('a path that climbs out of the app folder finds nothing outside it', async () => {
+    // A file that IS there, beside the app folder (in no folder the project knows): the .. must not reach it.
+    mkdirSync(join(dir, 'elsewhere'), { recursive: true })
+    const outside = join(dir, 'elsewhere', 'secret.wav')
+    writeFileSync(outside, 'x')
+    const climbing = foreign('mac', 'voiceover', '..', '..', 'elsewhere', 'secret.wav')
+    const opened = await openWith((p) => {
+      Object.assign(song(p), { path: climbing, relativeTo: undefined })
+    })
+    expect(song(opened).offline).toBe(true)
+    expect(touched).not.toContain(`access ${outside}`)
+  })
+
+  it('a share naming an app folder is never looked at, here or there', async () => {
+    place('assets', 'library', 'stickers', 'heart.mp4')
+    const share = `\\\\${HOST}\\s\\3dit\\assets\\library\\stickers\\heart.mp4`
+    const opened = await openWith((p) => {
+      Object.assign(sticker(p), { path: share, matte: undefined, relativeTo: undefined })
+    })
+    expect(sticker(opened).offline).toBe(true)
+    expect(sticker(opened).path).toBe(share)
+    expect(reachedHost()).toEqual([])
+  })
+})
+
+/*
+ * Round 1, item 13: depth layers are kept on the computer that baked them.
+ * The real project:open says how many photos' depth moves turned flat, so the
+ * page can say it once.
+ */
+describe('depth layers that are not on this computer (item 13)', () => {
+  async function open(edit: (project: ReturnType<typeof richProject>) => void = () => undefined): Promise<Record<string, unknown> & { project: ReturnType<typeof richProject> }> {
+    const project = richProject(dir)
+    edit(project)
+    const file = join(dir, 'depth.forge')
+    writeFileSync(file, JSON.stringify(serializeProject(project, { appVersion: '0.1.0' })))
+    return (await (await handler('project:open'))(file)) as Record<string, unknown> & { project: typeof project }
+  }
+
+  it('a bake whose layers are gone, under a depth move and the front of a text-behind pair: 1 photo, and the text is covered', async () => {
+    const opened = await open()
+    expect(opened.project.parallax?.['asset-photo']).toBeUndefined()
+    expect(opened.flatDepth).toBe(1)
+    expect(opened.behindLost).toBe(true)
+  })
+
+  it('a dropped bake that no clip draws as depth says nothing', async () => {
+    const opened = await open((p) => {
+      for (const c of p.clips) {
+        if (c.assetId !== 'asset-photo') continue
+        c.motion = { kind: 'kenburns', direction: 'inLeft', amount: 0.1 } as typeof c.motion
+        delete c.planes
+      }
+    })
+    expect(opened.project.parallax?.['asset-photo']).toBeUndefined()
+    expect('flatDepth' in opened).toBe(false)
+  })
+
+  it('a bake whose layers are here says nothing', async () => {
+    const opened = await open((p) => {
+      for (const layer of p.parallax!['asset-photo'].layers) {
+        mkdirSync(join(layer.file, '..'), { recursive: true })
+        writeFileSync(layer.file, 'x')
+      }
+    })
+    expect(opened.project.parallax?.['asset-photo']).toBeDefined()
+    expect('flatDepth' in opened).toBe(false)
+  })
+})

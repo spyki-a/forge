@@ -2,16 +2,31 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'e
 import { BINARIES_BODY, BINARIES_TITLE, CRASH_BODY, CRASH_TITLE, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
+import { access } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { LOG_FOLDER, startMessage } from '@shared/logText'
 import { captureConsole, fatalMessage, flushLog, initLog, logIpcFailures, pageConsoleLine, writeLog } from './log'
-import { savedKeys } from './store'
+import { getSettings, savedKeys, setSettings } from './store'
 import { appPages, devRendererUrl } from '@shared/windowGuard'
 import { guardEveryWindow, guardPermissions } from './windowGuard'
-import { abortLinkRuns, cancelAnalyses, quitHelperJobs, registerIpc, updateDeps, updateSettings } from './ipc'
+import {
+  abortLinkRuns,
+  allowAutosaves,
+  busyWork,
+  cancelAnalyses,
+  discardAutosave,
+  quitHelperJobs,
+  registerIpc,
+  stopRunningWork,
+  updateDeps,
+  updateSettings
+} from './ipc'
 import { scheduleLaunchCheck } from './update'
 import { UPDATE_CHANNELS } from '@shared/update'
-import { applyMenu, EMPTY_MENU_STATE, installTextContextMenu, mustAskBeforeClosing, type MenuState } from './menu'
+import { applyMenu, EMPTY_MENU_STATE, installTextContextMenu, readMenuState, type MenuState } from './menu'
+import { createLeaving, secondLaunch, waitForSaveReply } from './leaving'
+import { BUSY_QUESTION, SAVE_QUESTION, leaveAnswer } from '@shared/leaveWords'
+import { addRecent, cleanRecent, missingRecent } from '@shared/recentProjects'
 import { registerMediaProtocol } from './mediaProtocol'
 import { assertBinaries } from './ffmpeg/paths'
 import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from './sidecar/service'
@@ -19,6 +34,17 @@ import { helperInstallOptions } from './sidecar/installDeps'
 import { appUserModelId } from '@shared/appId'
 
 let mainWindow: BrowserWindow | null = null
+
+/*
+ * One copy of the installed app at a time (the polish audit's round 1, item
+ * 10): two copies would write over each other's settings and recent list. A
+ * second launch hands over to the first (its 'second-instance' below) and
+ * quits before anything of its own starts: no log line, no window. Only when
+ * packaged: in development electron-vite starts the new copy before the old
+ * one has gone, and a lock would end the dev server.
+ */
+const singleCopy = !app.isPackaged || app.requestSingleInstanceLock()
+if (!singleCopy) app.quit()
 
 /*
  * The log file (docs/BETA.md R11, src/main/log.ts), first of all, so every
@@ -40,7 +66,7 @@ process.on('uncaughtExceptionMonitor', (err, origin) => {
 process.on('warning', (warning) => {
   if (warning.name === 'UnhandledPromiseRejectionWarning') writeLog('error', 'app', fatalMessage(warning, 'unhandledRejection'))
 })
-writeLog(
+if (singleCopy) writeLog(
   'info',
   'app',
   startMessage({
@@ -119,9 +145,8 @@ protocol.registerSchemesAsPrivileged([
  * round-trip per rebuild would make the menu bar lag behind the editor.
  */
 let menuState: MenuState = EMPTY_MENU_STATE
-let recentProjects: string[] = []
-/** True once the close guard has had its answer, so it does not ask twice. */
-let closing = false
+/** File > Open Recent, kept in the settings (src/shared/recentProjects.ts): never logged, it is the person's folders. */
+let recentProjects: readonly string[] = []
 
 /**
  * Ask the renderer to stop the take, and wait until it is on the timeline.
@@ -154,7 +179,78 @@ function stopRecording(window: BrowserWindow): Promise<boolean> {
   })
 }
 
+/** The take question: true for Stop and Keep. */
+async function askTake(window: BrowserWindow): Promise<boolean> {
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'warning',
+    buttons: ['Stop and Keep', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    message: 'A voice-over is recording.',
+    detail: 'Stop it to keep the take — it goes on the timeline where it began. Closing without stopping would lose it.'
+  })
+  return response === 0
+}
+
+/** The busy question (shared/leaveWords.ts), over the window, or alone when there is none (a Mac whose window was closed). */
+async function askBusy(): Promise<boolean> {
+  const options = {
+    type: 'warning' as const,
+    buttons: [...BUSY_QUESTION.buttons],
+    defaultId: BUSY_QUESTION.defaultId,
+    cancelId: BUSY_QUESTION.cancelId,
+    message: BUSY_QUESTION.message,
+    detail: BUSY_QUESTION.detail
+  }
+  const window = mainWindow
+  const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)
+  return response === 0
+}
+
+/*
+ * Do not let the window, or a quit, take an hour of work with it: every
+ * decision is src/main/leaving.ts's (the take, an export or a download still
+ * running, the unsaved project, a save the page has not answered yet, and a
+ * Mac's quit that has to wait for the window), and these are its hands.
+ */
+const leaving = createLeaving({
+  platform: process.platform,
+  hasWindow: () => mainWindow !== null,
+  closeWindow: () => mainWindow?.close(),
+  state: () => menuState,
+  busy: busyWork,
+  askTake: async () => (mainWindow ? askTake(mainWindow) : false),
+  stopTake: async () => (mainWindow ? stopRecording(mainWindow) : false),
+  askBusy,
+  askSave: async () => {
+    const window = mainWindow
+    if (!window) return 'cancel'
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      buttons: [...SAVE_QUESTION.buttons],
+      defaultId: SAVE_QUESTION.defaultId,
+      cancelId: SAVE_QUESTION.cancelId,
+      message: SAVE_QUESTION.message,
+      detail: SAVE_QUESTION.detail
+    })
+    return leaveAnswer(response)
+  },
+  /*
+   * Wait for the save to finish before closing: the renderer owns the project
+   * and the save is asynchronous, so closing on the reply alone would race the
+   * write. No timer: a Save dialog may stay open as long as the person likes.
+   */
+  requestSave: () => waitForSaveReply(ipcMain, () => mainWindow?.webContents.send('menu:command', 'save')),
+  discardAutosave,
+  stopWork: () => stopRunningWork(),
+  quit: () => app.quit()
+})
+
 function createWindow(): void {
+  // A window made again (a Mac's Dock, a second launch) starts with fresh flags, an empty menu state and its autosaves allowed.
+  leaving.windowCreated()
+  menuState = EMPTY_MENU_STATE
+  allowAutosaves()
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -205,75 +301,24 @@ function createWindow(): void {
   mainWindow.on('leave-full-screen', () => mainWindow?.webContents.send('window:fullscreen', false))
 
   /*
-   * Do not let the window take an hour of work with it.
-   *
-   * There was no `close` handler at all, so closing the window discarded
-   * everything since the last manual save with no prompt of any kind. This
-   * asks the renderer whether there is anything to lose, and only then asks
-   * the person.
-   *
-   * `closing` guards the second pass: answering "Save" or "Don't save" ends in
-   * `close()` being called again, and without the flag that would ask a second
-   * time — forever.
+   * The close guard: leaving.ts asks what has to be asked (a take, an export
+   * still running on a quit, the unsaved project) and closes the window again
+   * once it may. There was no `close` handler at all once, and closing the
+   * window discarded everything since the last save with no prompt.
    */
-  mainWindow.on('close', (event) => {
-    if (closing || !mustAskBeforeClosing(menuState)) return
-    event.preventDefault()
-    void (async () => {
-      const window = mainWindow
-      if (!window) return
-      if (menuState.recording) {
-        const { response } = await dialog.showMessageBox(window, {
-          type: 'warning',
-          buttons: ['Stop and Keep', 'Cancel'],
-          defaultId: 0,
-          cancelId: 1,
-          message: 'A voice-over is recording.',
-          detail: 'Stop it to keep the take — it goes on the timeline where it began. Closing without stopping would lose it.'
-        })
-        if (response === 1) return
-        // The take on the timeline makes the project dirty, so the question
-        // below is asked about the edit WITH the take in it.
-        if (!(await stopRecording(window))) return
-      }
-      if (!menuState.dirty) {
-        closing = true
-        window.close()
-        return
-      }
-      const { response } = await dialog.showMessageBox(window, {
-        type: 'warning',
-        buttons: ['Save', "Don't Save", 'Cancel'],
-        defaultId: 0,
-        cancelId: 2,
-        message: 'Save this project before closing?',
-        detail: 'Your changes since the last save will be lost otherwise.'
-      })
-      if (response === 2) return
-      if (response === 0) {
-        /*
-         * Wait for the save to finish before closing.
-         *
-         * The renderer owns the project and the save is asynchronous, so
-         * closing on the reply alone would race the write — and the one time
-         * that race is lost is the one time it matters.
-         */
-        const saved = await new Promise<boolean>((resolve) => {
-          const timer = setTimeout(() => resolve(false), 20_000)
-          ipcMain.once('project:saved', (_e, ok: boolean) => {
-            clearTimeout(timer)
-            resolve(ok)
-          })
-          window.webContents.send('menu:command', 'save')
-        })
-        // A refused dialog or a failed write is a reason to stay open, not a
-        // reason to close and hope.
-        if (!saved) return
-      }
-      closing = true
-      window.close()
-    })()
+  const window = mainWindow
+  window.on('close', (event) => {
+    if (!leaving.onClose()) event.preventDefault()
   })
+
+  // A closed window is let go of: nothing is sent to it again, and the menu is built with none.
+  window.on('closed', () => {
+    if (mainWindow === window) mainWindow = null
+    menuState = EMPTY_MENU_STATE
+    applyMenu(null, menuState, [...recentProjects])
+    leaving.windowClosed()
+  })
+  window.webContents.on('destroyed', () => leaving.pageGone())
 
   /*
    * Say something when the renderer dies or stops responding.
@@ -291,10 +336,13 @@ function createWindow(): void {
     // Nothing in a dead window can be saved or stopped: closing it must not ask "Save?" (which waits on the dead renderer and
     // never closes). The autosave holds the work, and the next launch offers it, as the dialog says.
     menuState = EMPTY_MENU_STATE
+    leaving.pageGone()
   })
 
   mainWindow.on('unresponsive', () => {
     console.error('[forge] renderer is unresponsive — still working, or stuck')
+    // A save it was asked for may never be answered: the close press after this asks again.
+    leaving.pageGone()
   })
   mainWindow.on('responsive', () => {
     console.error('[forge] renderer responsive again')
@@ -328,12 +376,17 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // A second copy hands over to the first and starts nothing of its own.
+  if (!singleCopy) return
+  // The list as it was left, local paths only, with no check of the disk before the window: that is below, once it shows.
+  recentProjects = cleanRecent(getSettings().recentProjects)
   // The microphone for a voice-over, from the editor's page; every other web permission refused (the session exists once ready).
   guardPermissions(session.defaultSession, pages)
   registerMediaProtocol(pages)
   // The AI helper's install job with its real workers: the fetcher, the unpacker, pip and the check (docs/CLIPS.md §3a.3).
   registerIpc(() => mainWindow, helperInstallOptions())
   createWindow()
+  mainWindow?.once('ready-to-show', () => void dropMissingRecent())
 
   const binaries = assertBinaries()
   if (!binaries.ok) {
@@ -367,28 +420,69 @@ app.whenReady().then(() => {
    * built, and rebuilding a menu of this size is cheap next to anything else
    * that happens when a selection changes.
    */
-  ipcMain.on('menu:state', (_e, next: MenuState) => {
-    menuState = { ...EMPTY_MENU_STATE, ...next }
-    applyMenu(mainWindow, menuState, recentProjects)
+  ipcMain.on('menu:state', (_e, next: unknown) => {
+    menuState = readMenuState(next)
+    applyMenu(mainWindow, menuState, [...recentProjects])
   })
 
   ipcMain.on('window:exitFullScreen', () => mainWindow?.setFullScreen(false))
 
-  ipcMain.on('menu:recent', (_e, path: string) => {
-    if (typeof path !== 'string' || path.length === 0) return
-    recentProjects = [path, ...recentProjects.filter((p) => p !== path)].slice(0, 10)
-    applyMenu(mainWindow, menuState, recentProjects)
+  // A project the page has really saved or loaded; kept for the next launch.
+  ipcMain.on('menu:recent', (_e, path: unknown) => {
+    const next = addRecent(recentProjects, path)
+    if (next === recentProjects) return
+    recentProjects = next
+    setSettings({ recentProjects: [...next] })
+    applyMenu(mainWindow, menuState, [...recentProjects])
   })
 
-  applyMenu(mainWindow, menuState, recentProjects)
+  applyMenu(mainWindow, menuState, [...recentProjects])
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    // The editor's own window: an export's hidden frame window is a window too.
+    if (!mainWindow) createWindow()
   })
 })
 
 // Whatever the log still holds, written before the process goes.
 app.on('will-quit', () => flushLog())
+
+/**
+ * File > Open Recent without the projects that are gone, checked once the
+ * window shows and without blocking (an unplugged drive can take long to
+ * answer). An entry added meanwhile stays.
+ */
+async function dropMissingRecent(): Promise<void> {
+  const missing = await missingRecent(recentProjects, (path) =>
+    access(path).then(
+      () => true,
+      () => false
+    )
+  )
+  if (missing.size === 0) return
+  recentProjects = recentProjects.filter((path) => !missing.has(path))
+  setSettings({ recentProjects: [...recentProjects] })
+  applyMenu(mainWindow, menuState, [...recentProjects])
+}
+
+/*
+ * A second launch of the installed app (the lock at the top): the window this
+ * copy has comes to the front, restored if it was minimised, or one is made
+ * if a Mac has none open. What the second launch was started with is never
+ * read: no route opens a project from it, and it holds the person's folders.
+ */
+app.on('second-instance', () => {
+  const window = mainWindow
+  const action = secondLaunch(window ? { minimized: window.isMinimized() } : null)
+  if (action === 'create') {
+    if (app.isReady()) createWindow()
+    return
+  }
+  if (!window) return
+  if (action === 'restore') window.restore()
+  window.show()
+  window.focus()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
@@ -401,12 +495,12 @@ app.on('before-quit', (event) => {
    * Without this, Cmd+Q walked straight past the close guard — the window's
    * `close` handler does not run for a quit that has already been accepted —
    * so the one gesture people use to leave an app was the one that lost their
-   * work. Routed through the window's own guard so there is one dialog and one
-   * answer.
+   * work. leaving.ts routes it through the window's own guard (one dialog, one
+   * answer), asks about an export still running, and quits once the answer
+   * allows it, on a Mac too.
    */
-  if (!closing && mustAskBeforeClosing(menuState) && mainWindow) {
+  if (!leaving.onBeforeQuit()) {
     event.preventDefault()
-    mainWindow.close()
     return
   }
   // Closing stdin lets Python finish in-flight work and exit cleanly. Not
@@ -418,4 +512,6 @@ app.on('before-quit', (event) => {
   cancelAnalyses()
   // The AI helper's install: cancelled, and its lock released now, not when the job's clean-up would have run.
   quitHelperJobs()
+  // The exports and downloads: stopped already when a question was answered; cancelled again here, as a belt.
+  void stopRunningWork(0)
 })

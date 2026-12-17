@@ -123,6 +123,11 @@ export interface Settings {
     notice: boolean
     later: string
   }
+  /**
+   * File > Open Recent (src/shared/recentProjects.ts): local paths only, the
+   * newest first. Main's alone: never sent to the window, never logged.
+   */
+  recentProjects?: string[]
 }
 
 export interface JobRequest {

@@ -280,6 +280,17 @@ function fitFilter(width: number, height: number, mode: 'contain' | 'cover' = 'c
 }
 
 
+/** Does this clip draw its photo's depth planes when they are there (a depth move, an anchored shake, half of a text-behind pair)? */
+export function wantsPlanes(clip: Clip): boolean {
+  const motion = clip.motion
+  return (
+    motion?.kind === 'parallax' ||
+    (motion?.kind === 'shake' && motion.anchor === 'subject') ||
+    // A clip drawing only part of its bake needs the planes whatever it is doing.
+    clip.planes !== undefined
+  )
+}
+
 /**
  * Is this clip actually going to render as parallax?
  *
@@ -290,13 +301,7 @@ function fitFilter(width: number, height: number, mode: 'contain' | 'cover' = 'c
  * it.
  */
 export function parallaxBakeFor(project: Project, clip: Clip): ParallaxBake | null {
-  const motion = clip.motion
-  const wantsPlanes =
-    motion?.kind === 'parallax' ||
-    (motion?.kind === 'shake' && motion.anchor === 'subject') ||
-    // A clip drawing only part of its bake needs the planes whatever it is doing.
-    clip.planes !== undefined
-  if (!wantsPlanes) return null
+  if (!wantsPlanes(clip)) return null
   const bake = project.parallax?.[clip.assetId]
   if (!bake || !bake.separated || bake.layers.length < 2) return null
   return bake

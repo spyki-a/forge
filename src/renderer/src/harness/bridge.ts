@@ -2023,6 +2023,8 @@ export function installHarnessBridge(): void {
     recoveries: async () => [],
     recoverProject: async () => null,
     clearAutosave: async () => undefined,
+    // The harness saves nothing: a project with changes is replaced as if Don't Save were pressed.
+    askSave: async () => 'discard' as const,
     reportMenuState: () => undefined,
     rememberRecent: () => undefined,
     reportSaved: () => undefined,
