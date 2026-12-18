@@ -4,7 +4,7 @@
 // too, where a canvas does not exist and where a stray `document` would be a
 // real bug — so the lib is asked for here rather than widened for everything.
 import type { Clip, TextSpec } from '../timeline'
-import { ASCENT, LINE_HEIGHT, fontPxOf, layoutText, type TextLayout } from './textLayout'
+import { ASCENT, LINE_HEIGHT, fontPxOf, layoutText, wrapRows, type TextLayout } from './textLayout'
 import { piecesOf, stepAt, textAnimationById, type TextAnimation } from './textAnimation'
 import {
   gradientVector,
@@ -110,21 +110,11 @@ export function drawTextOnto(
       return
     }
 
-    // Greedy wrapping, the same rule a browser and libass both use.
-    let current = ''
-    let firstWord = wordsSoFar
-    for (const word of cased.split(/\s+/).filter(Boolean)) {
-      const candidate = current ? `${current} ${word}` : word
-      if (current && ctx.measureText(candidate).width > safeWidth) {
-        rows.push({ text: current, paint, px, firstWord })
-        firstWord = wordsSoFar
-        current = word
-      } else {
-        current = candidate
-      }
-      wordsSoFar++
+    // Greedy wrapping (textLayout.ts `wrapRows`, the one rule the burned-in captions call too).
+    for (const row of wrapRows(cased.split(/\s+/).filter(Boolean), (text) => ctx.measureText(text).width, safeWidth)) {
+      rows.push({ text: row.join(' '), paint, px, firstWord: wordsSoFar })
+      wordsSoFar += row.length
     }
-    rows.push({ text: current, paint, px, firstWord })
   })
 
   /*

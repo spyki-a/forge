@@ -18,6 +18,14 @@ interface CatalogState {
   loadedFonts: Set<string>
   /** Families that failed, with the reason — shown on the card, not swallowed. */
   failedFonts: Map<string, string>
+  /**
+   * Moves each time a new catalogue forgets the failures (`load`), so a face
+   * marked missing before the asset library landed is asked for again: the
+   * font effects (App.tsx, Preview.tsx) list it, and the preview caches of a
+   * text card and a graphic (textCanvas.ts, graphicCanvas.ts) carry it in
+   * their signatures, so a picture drawn in the fallback face is drawn again.
+   */
+  fontsEpoch: number
 
   /** Built-ins plus every mask wipe found in the asset library. */
   transitions: TransitionDef[]
@@ -77,6 +85,28 @@ export function faceSettled(
   return SYSTEM_FONT_FAMILIES.has(family) || state.loadedFonts.has(family) || state.failedFonts.has(family)
 }
 
+/**
+ * The catalogue's font families by name, or null while the catalogue is unread.
+ *
+ * The one list `captionRoute` is handed by its three callers (the export,
+ * the preview's placement and the OUTPUT strip's note) and that
+ * LibraryFontLine reads, so all of them take the same answer.
+ */
+export function catalogFamilies(catalog: AssetCatalog | null): string[] | null {
+  return catalog ? fontFamilies(catalog).map((entry) => (entry.meta as FontMeta).family) : null
+}
+
+/**
+ * A load asked for while one was running, run once when it ends.
+ *
+ * Dropped by the `loading` guard, the catalogue a pack install asks for
+ * (packs.ts `rescanCatalog`) during the startup load, or during a Rescan,
+ * never arrived, and the faces it brings stayed failed. As packs.ts's
+ * `refreshAfter`: however many are asked meanwhile, one more load runs, and a
+ * forced one if any of them was.
+ */
+let loadAfter: { force: boolean } | null = null
+
 /** Registrations in flight, so a family is never fetched twice. */
 const pending = new Map<string, Promise<boolean>>()
 
@@ -99,6 +129,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   error: null,
   loadedFonts: new Set(),
   failedFonts: new Map(),
+  fontsEpoch: 0,
   transitions: TRANSITIONS,
   transitionsError: null,
   looks: [],
@@ -117,16 +148,39 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   },
 
   load: async (force = false) => {
-    if (get().loading) return
+    if (get().loading) {
+      loadAfter = { force: force || (loadAfter?.force ?? false) }
+      return
+    }
     set({ loading: true, error: null })
     try {
       const { catalog, root, exists } = await window.forge.assetCatalog(force)
-      set({ catalog, root, exists, loading: false })
+      /*
+       * A new catalogue settles nothing the old one said (fine-tuning Round 5,
+       * item 1): a face recorded "not in the catalog" before the asset library
+       * landed would otherwise be answered false for good, so the preview and
+       * the drawn export kept the fallback face until a restart. Every failure
+       * is forgotten, a load error too (asked again, it is recorded again), and
+       * the epoch moves so the font effects ask again and the preview caches
+       * draw again. Registered faces stay registered.
+       */
+      set((s) => ({
+        catalog,
+        root,
+        exists,
+        loading: false,
+        ...(s.failedFonts.size > 0 ? { failedFonts: new Map<string, string>(), fontsEpoch: s.fontsEpoch + 1 } : {})
+      }))
     } catch (err) {
       set({
         loading: false,
         error: caughtError(err, 'library')
       })
+    }
+    if (loadAfter) {
+      const again = loadAfter
+      loadAfter = null
+      await get().load(again.force)
     }
   },
 
@@ -175,15 +229,22 @@ export const useCatalog = create<CatalogState>((set, get) => ({
     const existing = pending.get(family)
     if (existing) return existing
 
-    const promise = (async () => {
-      const entry = fontFamilies(get().catalog).find(
-        (f) => (f.meta as FontMeta).family === family
-      )
-      if (!entry) {
-        set((s) => ({ failedFonts: new Map(s.failedFonts).set(family, 'not in the catalog') }))
-        return false
-      }
+    /*
+     * Answered here, before a promise goes into `pending`: inside it, this
+     * return ran before `pending.set` and outside the `finally` that clears a
+     * load, so the answered false stayed in the map for good, and an ask after
+     * a new catalogue had forgotten the failure was handed that old false
+     * (fine-tuning Round 5, item 1).
+     */
+    const entry = fontFamilies(get().catalog).find(
+      (f) => (f.meta as FontMeta).family === family
+    )
+    if (!entry) {
+      set((s) => ({ failedFonts: new Map(s.failedFonts).set(family, 'not in the catalog') }))
+      return false
+    }
 
+    const promise = (async () => {
       try {
         // Bytes, not a URL: a URL source goes through a CORS fetch that the
         // custom protocol cannot satisfy cleanly. An ArrayBuffer source has no

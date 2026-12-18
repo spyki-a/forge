@@ -1,8 +1,8 @@
 import type { Clip, Project, Track } from '../timeline'
 import { clipsOnTrack, framesToSeconds } from '../timeline'
 import type { CaptionStyle } from './style'
-import { buildAss, toAssTime } from './ass'
-import { libassLineFrame, type ThirdLookup } from './placement'
+import { buildAss, toAssTime, type AssOptions } from './ass'
+import { captionFrameAt, captionPlayedWindowMs, captionRetimed, libassLineFrame, type ThirdLookup } from './placement'
 import { captionLookStyles } from './looks'
 import type { Segment, Word } from '../transcript'
 
@@ -89,6 +89,16 @@ export function captionSourceClip(project: Project, frame: number): Clip | null 
   return onTrack.find((c, i) => frame >= c.start && frame < ends[i]) ?? null
 }
 
+/** Where `clip`'s captions end (`captionEnds`): where the next clip on the caption track takes them over, else its own end. */
+export function captionEndOf(project: Project, clip: Clip): number {
+  const own = clip.start + clip.duration
+  const track = captionTrack(project)
+  if (!track) return own
+  const onTrack = clipsOnTrack(project, track.id)
+  const i = onTrack.findIndex((c) => c.id === clip.id)
+  return i < 0 ? own : captionEnds(onTrack)[i]
+}
+
 /**
  * `placement` is Smart placement's lookup (captions/smart.ts
  * `smartPlacement`, which the export's caller passes): each line is asked at
@@ -96,6 +106,12 @@ export function captionSourceClip(project: Project, frame: number): Clip | null 
  * cue's own shift and centiseconds, rounded up to a frame as the `ass` filter
  * draws it (measured) — and buildAss writes the third onto its events.
  * Absent or null, every line is where the style puts it.
+ *
+ * `fontScale` is each face's libass size factor (captions/ass.ts, main's
+ * `prepareCaptions` reads it from the font files, Round 5, item 3); absent,
+ * every Fontsize is what it always was. `fontMeasure` is each face's advance
+ * widths from the same file (buildAss decides a line's rows with it as the
+ * canvas does); absent, libass wraps every line itself, as it always did.
  *
  * The project's caption looks (captions/looks.ts `captionLookStyles`, the
  * one reader of `captions.looks`) go to buildAss for every clip: each file's
@@ -106,7 +122,9 @@ export function buildTimelineCaptions(
   project: Project,
   style: CaptionStyle,
   canvas: { width: number; height: number },
-  placement?: ThirdLookup | null
+  placement?: ThirdLookup | null,
+  fontScale?: AssOptions['fontScale'],
+  fontMeasure?: AssOptions['fontMeasure']
 ): string | null {
   const fps = project.settings.fps
   const videoTrack = captionTrack(project)
@@ -124,8 +142,9 @@ export function buildTimelineCaptions(
     const cut = clip !== whole
     // Wholly under the next clip: none of its words are this clip's to show.
     if (cut && !(clip.duration > 0)) continue
+    // A hold (a freeze) shows one frame of footage and plays no speech: no captions (Round 5, item 2), as in the preview.
+    if (clip.hold) continue
     const transcript = project.transcripts[clip.assetId]
-    const clipDurationMs = framesToSeconds(clip.duration, fps) * 1000
 
     if (transcript) {
       const inPointMs = framesToSeconds(clip.inPoint, fps) * 1000
@@ -139,6 +158,17 @@ export function buildTimelineCaptions(
        * timeline that no longer exists.
        */
       const offsetMs = inPointMs - framesToSeconds(clip.start, fps) * 1000
+      /*
+       * The source the clip plays (placement.ts `captionPlayedWindowMs`): at
+       * normal speed [in-point, in-point + duration), the numbers it always
+       * was; at another speed or on a ramp what it really plays, each cue
+       * written at the time of the frame the preview lights its word on
+       * (`captionFrameAt`, Round 5, item 2). buildAss holds every cue inside
+       * the clip (item 11).
+       */
+      // Through the WHOLE clip, held to its caption end (a ramp's curve is the whole clip's): placement.ts `captionPart`.
+      const rangeMs = captionPlayedWindowMs(whole, fps, ends[i])
+      const retimed = captionRetimed(clip)
 
       const ass = buildAss(transcript.segments as Segment[], transcript.words as Word[], {
         width: canvas.width,
@@ -146,10 +176,15 @@ export function buildTimelineCaptions(
         style,
         ...(looks.length > 1 ? { looks } : {}),
         offsetMs,
-        rangeMs: { startMs: inPointMs, endMs: inPointMs + clipDurationMs },
-        // A line cut by the next clip ends at the cut (only then: a whole clip's events are what they were).
-        ...(cut ? { untilMs: inPointMs + clipDurationMs } : {}),
-        ...(placement ? { thirdAt: (ms: number) => placement(libassLineFrame(clip, fps, ms)) } : {})
+        rangeMs,
+        // A line cut by the next clip ends at the cut (a retimed clip's clock is held to its cut part already).
+        ...(cut && !retimed ? { untilMs: rangeMs.endMs } : {}),
+        ...(retimed ? { timeAt: (ms: number) => framesToSeconds(captionFrameAt(whole, ms, fps, ends[i]) ?? clip.start, fps) * 1000 } : {}),
+        ...(placement ? { thirdAt: (ms: number) => placement(libassLineFrame(whole, fps, ms, ends[i])) } : {}),
+        // Each face's own libass size (Round 5, item 3): main reads it from the font file; absent, every Fontsize as it was.
+        ...(fontScale ? { fontScale } : {}),
+        // Each face's advance widths (Round 5, the wrap): a line's rows decided once, as the canvas wraps it; absent, libass wraps.
+        ...(fontMeasure ? { fontMeasure } : {})
       })
 
       const lines = ass.split('\n')

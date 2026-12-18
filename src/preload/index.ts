@@ -344,6 +344,8 @@ const api = {
     clipId: string
     width: number
     height: number
+    /** At the edge its template draws at (Clip.title.pin), not centred. */
+    pin?: boolean
   }): Promise<string> => ipcRenderer.invoke('titles:render', options),
 
   /** Times come back relative to `startMs`, not to the file. */

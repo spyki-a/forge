@@ -135,15 +135,15 @@ describe('the rule (captionEnds)', () => {
       }
     }
     // libass: the events are those of the three clips butted, unlengthened (the lengthened tails add none), each
-    // ending no later than it did butted: an outgoing clip's last line is held to its cut (butted, a word straddling
-    // the clip's end still runs past it, as it always has; the rule clamps it only in an overlap).
+    // ending no later than it did butted: an outgoing clip's last line is held to its cut (butted too, since
+    // fine-tuning Round 5, item 11: no cue of a clip runs past its end).
     const lines = dialogue(buildTimelineCaptions(p, style(p), CANVAS)).map(times)
     const butt = dialogue(buildTimelineCaptions(two, style(two), CANVAS)).map(times)
     expect(lines.length).toBeGreaterThan(0)
     expect(lines.map((t) => t.start)).toEqual(butt.map((t) => t.start))
     for (const [i, t] of lines.entries()) expect(t.end).toBeLessThanOrEqual(butt[i].end)
-    // (An incoming clip's word straddling its in point is still cued from that word's start, a little before the
-    // clip, at a butt join and at a blend alike: the routes differ there, the canvas clamping it to the clip's start.)
+    // (An incoming clip's word straddling its in point is cued from the clip's start, at a butt join and at a blend
+    // alike, as the canvas draws it: Round 5, item 11, tests/renderer/captionCutLine.test.ts.)
   })
 
   it('the words a route is chosen by (captionWords) are the captioned words: an anchored tail adds none', () => {
@@ -158,7 +158,7 @@ describe('in the overlap only the incoming clip’s line is cued, on every route
       const cutMs = (CUT / FPS) * 1000
       const lines = dialogue(buildTimelineCaptions(p, style(p), CANVAS))
       // B's lines are B's alone: the same events, the same looks (lane 3's line numbers did not move). (A word of B's
-      // straddling its in point is cued from that word's start, a little before B: that was so before, butted or alone.)
+      // straddling its in point is cued from B's first frame, butted or alone: Round 5, item 11.)
       const ofB = dialogue(buildTimelineCaptions(onlyB(looks), style(p), CANVAS))
       expect(lines.slice(lines.length - ofB.length)).toEqual(ofB)
       const outgoing = lines.slice(0, lines.length - ofB.length)

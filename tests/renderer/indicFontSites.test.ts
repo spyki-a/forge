@@ -215,6 +215,27 @@ describe('the text clip’s preview', () => {
     expect(redraws()).toBe(1)
     expect(asked).not.toContain(DEVANAGARI)
   })
+
+  /*
+   * Fine-tuning Round 5, item 1: a Latin card whose face failed (no library)
+   * is cached in the fallback face. The library lands: a new catalogue forgets
+   * the failure and moves the epoch, and the next ask draws the card again and
+   * asks for its face, rather than handing back the fallback picture.
+   */
+  it('a card cached in a fallback face is drawn again, and its face asked for, once the epoch moves', () => {
+    const { redraws } = countingDocument()
+    useCatalog.setState({ failedFonts: new Map([['Anton', 'not in the catalog']]) })
+    const spec = text({ content: 'Shop the sale' })
+    textPreviewCanvas('epoch-preview', spec, 1080, 1920)
+    textPreviewCanvas('epoch-preview', spec, 1080, 1920)
+    expect(redraws()).toBe(1)
+    expect(asked).not.toContain('Anton')
+
+    useCatalog.setState((s) => ({ failedFonts: new Map(), fontsEpoch: s.fontsEpoch + 1 }))
+    textPreviewCanvas('epoch-preview', spec, 1080, 1920)
+    expect(redraws()).toBe(2)
+    expect(asked).toContain('Anton')
+  })
 })
 
 function words(spec: [string, number, number][]): Word[] {

@@ -103,3 +103,30 @@ export function layoutText(spec: TextSpec, width: number, height: number): TextL
 export function centreFix(layout: TextLayout): number {
   return layout.anchor === 'middle' ? layout.tracking / 2 : 0
 }
+
+/**
+ * Greedy wrapping, the canvas's rule for one paragraph's words: a word joins
+ * the row while the row with it measures no more than `maxWidth`, else it
+ * starts the next row; a word wider than `maxWidth` on its own still takes a
+ * row of its own (the painter shrinks the block for it after). `width` is the
+ * width of a row's text, its words joined by one space.
+ *
+ * One function so the two places that decide rows cannot drift: the painter
+ * (textPaint.ts `drawTextOnto`, measuring with its canvas) and the burned-in
+ * captions (captions/ass.ts, measuring with the face's own advance widths,
+ * Round 5) both call it.
+ */
+export function wrapRows(words: readonly string[], width: (text: string) => number, maxWidth: number): string[][] {
+  const rows: string[][] = []
+  let current: string[] = []
+  for (const word of words) {
+    if (current.length > 0 && width([...current, word].join(' ')) > maxWidth) {
+      rows.push(current)
+      current = [word]
+    } else {
+      current.push(word)
+    }
+  }
+  if (current.length > 0) rows.push(current)
+  return rows
+}

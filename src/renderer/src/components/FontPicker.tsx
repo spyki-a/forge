@@ -1,7 +1,37 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Search, X } from 'lucide-react'
-import type { FontMeta } from '@shared/assets/catalog'
+import { isAppFont, type AssetCatalog, type CatalogEntry, type FontMeta } from '@shared/assets/catalog'
+import { FONTS_WITH_LIBRARY } from '@shared/captions/libraryFonts'
 import { fontFamilies, useCatalog } from '../catalog'
+
+/** A row of the picker: the catalogue's face, or the default one the catalogue does not list (`listed` false). */
+export interface PickerRow {
+  font: Pick<FontMeta, 'family'> & Partial<FontMeta>
+  listed: boolean
+  isDefault: boolean
+}
+
+/** The picker's rows: the default face first, from the catalogue when it lists it (so it is asked for like any row), else a plain row; then the rest. */
+export function fontPickerRows(fonts: readonly CatalogEntry[], defaultFamily: string): PickerRow[] {
+  const listed = fonts.map((f) => f.meta as FontMeta)
+  const own = listed.find((f) => f.family === defaultFamily)
+  return [
+    { font: own ?? { family: defaultFamily }, listed: own !== undefined, isDefault: true },
+    ...listed.filter((f) => f.family !== defaultFamily).map((font) => ({ font, listed: true, isDefault: false }))
+  ]
+}
+
+/** The rows a search keeps, the default one included: matched like any other, by its family's name. */
+export function filterFontRows(rows: readonly PickerRow[], query: string): readonly PickerRow[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return rows
+  return rows.filter((row) => row.font.family.toLowerCase().includes(needle))
+}
+
+/** Whether the catalogue is read and holds no font but the app's own two: the picker then says where the rest come from. */
+export function onlyAppFonts(catalog: AssetCatalog | null): boolean {
+  return catalog !== null && !fontFamilies(catalog).some((entry) => !isAppFont(entry))
+}
 
 /**
  * Font picker over the whole library.
@@ -9,13 +39,25 @@ import { fontFamilies, useCatalog } from '../catalog'
  * Each row previews in its own face, which means loading a font file per visible
  * row — so only the rows actually on screen are registered, via an
  * IntersectionObserver. Registering all 88 up front stalls the UI for seconds.
+ *
+ * The first row is always the default face (`defaultFamily`: a caption
+ * preset's own font, or a text card's first one), tagged "default", so it can
+ * be picked back without Undo or Reset (fine-tuning Round 5, item 5). Drawn
+ * from the catalogue's entry when it has one; otherwise a plain row that asks
+ * for nothing, its specimen in the fallback face. When the catalogue is read
+ * and holds no font but the app's own two (`isAppFont`), one line at the top
+ * says where the rest come from. Not `libraryIsEmpty`: a sound or sticker pack
+ * would make that false with no font in it.
  */
 export function FontPicker({
   value,
+  defaultFamily,
   onChange,
   onClose
 }: {
   value: string
+  /** The face the caller starts from, listed first and tagged "default". */
+  defaultFamily: string
   onChange: (family: string) => void
   onClose: () => void
 }): ReactNode {
@@ -24,7 +66,10 @@ export function FontPicker({
   const catalog = useCatalog((s) => s.catalog)
   const ensureFont = useCatalog((s) => s.ensureFont)
   const loadedFonts = useCatalog((s) => s.loadedFonts)
+  const failedFonts = useCatalog((s) => s.failedFonts)
   const fonts = useMemo(() => fontFamilies(catalog), [catalog])
+  const rows = useMemo(() => fontPickerRows(fonts, defaultFamily), [fonts, defaultFamily])
+  const noLibrary = onlyAppFonts(catalog)
   const [query, setQuery] = useState('')
   const listRef = useRef<HTMLDivElement | null>(null)
 
@@ -39,12 +84,7 @@ export function FontPicker({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    const rows = fonts.map((f) => f.meta as FontMeta)
-    if (!needle) return rows
-    return rows.filter((f) => f.family.toLowerCase().includes(needle))
-  }, [fonts, query])
+  const filtered = useMemo(() => filterFontRows(rows, query), [rows, query])
 
   // Load only what is visible.
   useEffect(() => {
@@ -72,7 +112,7 @@ export function FontPicker({
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search ${fonts.length} fonts`}
+          placeholder={`Search ${rows.length} fonts`}
           className="min-w-0 flex-1 bg-transparent text-[11.5px] text-ink-200 outline-none placeholder:text-ink-600"
         />
         <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-600">
@@ -84,28 +124,23 @@ export function FontPicker({
       </div>
 
       <div ref={listRef} className="flex-1 overflow-y-auto">
-        {filtered.length === 0 && (
-          <div className="px-3 py-6 text-center text-[11px] leading-relaxed text-ink-600">
-            {fonts.length === 0 ? (
-              <>
-                No font library found.
-                <br />
-                <span className="text-ink-600">
-                  Expected a fonts folder under the assets directory.
-                </span>
-              </>
-            ) : (
-              'No match'
-            )}
-          </div>
+        {noLibrary && (
+          <p data-fonts-with-library="" className="border-b border-ink-850 px-3 py-2 text-[11px] leading-snug text-ink-500">
+            {FONTS_WITH_LIBRARY}
+          </p>
         )}
-        {filtered.map((font) => {
+        {filtered.length === 0 && (
+          <div className="px-3 py-6 text-center text-[11px] leading-relaxed text-ink-600">No match</div>
+        )}
+        {filtered.map(({ font, listed, isDefault }) => {
           const selected = font.family === value
-          const ready = loadedFonts.has(font.family) || font.source === 'system'
+          // A face that failed is drawn in its fallback, not left pulsing; a row the catalogue does not list asks for nothing.
+          const ready = !listed || loadedFonts.has(font.family) || font.source === 'system' || failedFonts.has(font.family)
           return (
             <button
               key={font.family}
-              data-family={font.family}
+              data-family={listed ? font.family : undefined}
+              data-font-default={isDefault ? '' : undefined}
               onClick={() => onChange(font.family)}
               className={`flex w-full items-center gap-3 border-b border-ink-850 px-3 py-2.5 text-left transition-colors ${
                 selected ? 'bg-accent-500/15' : 'hover:bg-ink-850'
@@ -138,6 +173,7 @@ export function FontPicker({
                   system
                 </span>
               )}
+              {isDefault && <span className="shrink-0 text-[9px] text-ink-600">default</span>}
               {selected && <Check size={12} className="shrink-0 text-accent-500" />}
             </button>
           )

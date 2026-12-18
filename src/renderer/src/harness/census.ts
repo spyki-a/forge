@@ -47,7 +47,7 @@ import { INDIC_CLUSTERS } from './graphicCheck'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 import { harnessDropsTranscript, harnessGraphicsRun, type HarnessWordSource } from './graphicsStub'
 import { stubComplete, STUB_READY } from './bestClipsStub'
-import { useCatalog } from '../catalog'
+import { catalogFamilies, useCatalog } from '../catalog'
 import { usePacks } from '../packs'
 import { SHELF_TOOLS } from '../components/shelf/tools'
 import type { SidecarStatus } from '@shared/sidecar/status'
@@ -2974,12 +2974,30 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * preset's Montserrat, captions/libassFaces.ts, docs/CLIPS.md §16.131), so
    * the canvas draws it and the note says why. Throws when captionRoute does
    * not answer `face`, so the row cannot pass on another route's note.
+   *
+   * The face reason holds only when the catalogue has the face (fine-tuning
+   * Round 5, item 13), and the harness's catalogue is empty: one Montserrat
+   * font entry is put in it, and the catalogue the page had is put back on
+   * close (the font picker's library line and LibraryFontLine's rows rely on
+   * it being empty). Its file is never read: the bridge refuses font loading,
+   * so the canvas draws the fallback face, which is all the note's row needs.
    */
   'captions-drawn-face': async () => {
+    const { catalog, root, exists, loadedFonts, failedFonts } = useCatalog.getState()
+    catalogWith([
+      {
+        id: 'census-font-montserrat',
+        kind: 'font',
+        name: 'Montserrat',
+        file: 'fonts/Montserrat-ExtraBold.ttf',
+        tags: [],
+        meta: { family: 'Montserrat', source: 'bundled' } as unknown as CatalogEntry['meta']
+      }
+    ])
     editor().setCaptionStyle('clean')
-    const routing = captionRoute(editor().project)
+    const routing = captionRoute(editor().project, catalogFamilies(useCatalog.getState().catalog))
     if (!routing.face || routing.route !== 'canvas') throw new Error('census: the Clean preset is not read as a face libass cannot find')
-    return {}
+    return { close: async () => useCatalog.setState({ catalog, root, exists, loadedFonts, failedFonts }) }
   },
   /* the captions switch reads the other way */
   'captions-flipped': async () => {

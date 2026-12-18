@@ -5,6 +5,7 @@ import { projectDuration } from '@shared/timeline'
 import { ASPECTS, useEditor, type AspectKey } from '../store'
 import { captionBakeOrFallback, captionRoute } from '@shared/graphics/fromTimeline'
 import { bakeCaptions } from '../captionBake'
+import { catalogFamilies, useCatalog } from '../catalog'
 import {
   encodeSpecOf,
   isBuiltIn,
@@ -265,8 +266,12 @@ export function ExportStrip(): ReactNode {
        * it. A bake stopped by the Preparing row's X gives nothing, and says
        * nothing: the fallback's notice would be about an export that will not
        * start.
+       *
+       * Asked with the catalogue's font families, as the preview and the
+       * OUTPUT strip ask (`catalogFamilies`): a face the page does not have is
+       * no reason to draw the track (fine-tuning Round 5, item 13).
        */
-      const routing = captionRoute(exported)
+      const routing = captionRoute(exported, catalogFamilies(useCatalog.getState().catalog))
       const captionOverlay =
         exported.captions.enabled && routing.route === 'canvas'
           ? await captionBakeOrFallback(

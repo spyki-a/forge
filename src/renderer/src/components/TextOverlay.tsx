@@ -40,8 +40,9 @@ export function TextOverlay({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(clip.text?.content ?? '')
   /*
-   * What the user is currently dragging, held locally so the words track the
-   * mouse at screen rate. The store is deliberately behind — it redraws a PNG.
+   * What the user is currently dragging, held locally so the box tracks the
+   * mouse at screen rate. The words seen are the preview's own drawing of the
+   * spec (the box's copy is invisible at rest, Round 5 item 7).
    */
   const [live, setLive] = useState<Partial<TextSpec> | null>(null)
   const areaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -78,6 +79,12 @@ export function TextOverlay({
   const scale = frame.width / canvas.width
   const layout = layoutText(spec, canvas.width, canvas.height)
   const fontPx = layout.fontPx * scale
+  /*
+   * The width the canvas wraps the words at (textPaint.ts `safeWidth`: a margin
+   * each side), in CSS pixels. The box used one margin and the typing box half
+   * the frame, so either could break the lines where the card does not.
+   */
+  const wrapWidth = Math.max(1, canvas.width - 2 * layout.marginX) * scale
 
   const commit = (): void => {
     setEditing(false)
@@ -172,7 +179,7 @@ export function TextOverlay({
             : layout.anchor === 'end'
               ? 'translateX(-100%)'
               : undefined,
-        maxWidth: frame.width - layout.marginX * scale,
+        maxWidth: wrapWidth,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent:
@@ -204,7 +211,7 @@ export function TextOverlay({
           style={{
             ...shared,
             pointerEvents: 'auto',
-            width: `${Math.max(120, frame.width * 0.5)}px`,
+            width: `${Math.max(120, wrapWidth)}px`,
             // Opaque enough to hide the rendered words underneath, which are
             // still the old ones until the redraw lands.
             background: 'rgba(10,10,12,0.82)',
@@ -225,8 +232,15 @@ export function TextOverlay({
             position: 'relative',
             pointerEvents: 'auto',
             cursor: 'move',
-            // A dashed box on the words themselves, so it is obvious they are
-            // editable without hiding what they look like.
+            /*
+             * A dashed box on the words themselves, so it is obvious they are
+             * editable without hiding what they look like. Its own copy of the
+             * words only sizes the box and is not seen (Round 5 item 7): drawn,
+             * it was a flat copy in the base colour over the gradient, glow or
+             * animation the canvas paints underneath.
+             */
+            color: 'transparent',
+            textShadow: 'none',
             outline: '1px dashed rgba(37,99,235,0.75)',
             outlineOffset: `${Math.max(2, fontPx * 0.08)}px`,
             whiteSpace: 'pre-wrap',

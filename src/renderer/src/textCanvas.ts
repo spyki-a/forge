@@ -85,7 +85,8 @@ export function textPreviewCanvas(
     animation && clock
       ? clock.frame < animationFrames(animation, clock.fps, longestRun(spec, animation))
       : false
-  const signature = `${width}x${height}|${JSON.stringify(visible)}|${moving ? clock!.frame : 'settled'}`
+  // The catalogue's font epoch too: a picture cached in a fallback face is drawn again once a new catalogue has forgotten the failure (catalog.ts `load`).
+  const signature = `${width}x${height}|${JSON.stringify(visible)}|${moving ? clock!.frame : 'settled'}|f${useCatalog.getState().fontsEpoch}`
 
   const existing = previews.get(clipId)
   if (existing && existing.signature === signature) return existing.canvas

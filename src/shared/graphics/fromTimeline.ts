@@ -1,6 +1,6 @@
 import type { Project } from '../timeline'
 import { caughtError } from '../errorText'
-import { clipsOnTrack, framesToSeconds, projectDuration, secondsToFrames } from '../timeline'
+import { clipsOnTrack, projectDuration, secondsToFrames } from '../timeline'
 import { groupWords } from '../captions/ass'
 import { captionSpec } from '../captions/line'
 import { captionLookStyles, isCaptionLooks, lookOfLine } from '../captions/looks'
@@ -8,7 +8,7 @@ import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../caption
 import type { CaptionLayer, CaptionLayersSpec } from './spec'
 import { captionedPart, captionEnds, captionTrack } from '../captions/timeline'
 import { smartPlacement } from '../captions/smart'
-import type { CaptionRoute } from '../captions/placement'
+import { captionFrameAt, captionPlayedWindowMs, captionRetimed, type CaptionRoute } from '../captions/placement'
 import { shapedScript } from '../render/textAnimation'
 import { indicFontsFor } from '../render/textPaint'
 import { libassMissesFamily } from '../captions/libassFaces'
@@ -65,7 +65,8 @@ export interface CaptionRouting {
   /**
    * The style's face is one libass cannot find by its catalog name
    * (captions/libassFaces.ts, docs/CLIPS.md §16.131): libass would draw
-   * another face, so the canvas draws the track.
+   * another face, so the canvas draws the track. Only when the catalogue
+   * holds the face, if the caller knows it (`captionRoute`'s `families`).
    */
   face: boolean
 }
@@ -81,20 +82,26 @@ export interface CaptionRouting {
  * shaped script (`shapedScript`, D8's one script rule): the 2018 Windows
  * build's libass draws Devanagari and Telugu unshaped, measured (EFFECTS.md
  * §61), and the bake shapes through Chromium's HarfBuzz on both machines. The
- * whole track, never per word or per line: libass draws a face at about 0.57×
- * the painter's size (EFFECTS.md §60), so a split track would change size
- * mid-line. Not the transcript's `language`, which a mixed or mislabelled
- * transcript would get wrong.
+ * whole track, never per word or per line: the two routes wrap, place and
+ * (for a face main did not read) size a line differently, so a split track
+ * would change mid-line. Not the transcript's `language`, which a mixed or
+ * mislabelled transcript would get wrong.
  *
  * Looks in turn go to the canvas because only the painter draws every look in
  * the face and at the size the preview shows: libass finds a fonts-folder face
  * only by the name its file holds (measured 2026-11-29: the library's
- * Montserrat drew as Helvetica), and it sizes each family against the painter
- * by a different amount (Anton 0.577, Bebas Neue 0.768, Paytone One 0.614 of
- * the painter's size, measured the same day), so on libass look 3 came out a
- * third larger against look 1 than the preview showed it; a per-family table
- * for libass could not be measured on the 2018 Windows build, whose runners
- * have no font files. The track is drawn by the canvas whole, every look of
+ * Montserrat drew as Helvetica). libass also sizes each face by its own
+ * win line height where the painter uses the em (Anton 0.577, Bebas Neue
+ * 0.768, Paytone One 0.614 of the painter's size at the same number,
+ * measured the same day); since fine-tuning Round 5 (item 3) main's
+ * `prepareCaptions` multiplies each Style's Fontsize by the factor it reads
+ * from the face's own file (captions/fontMetrics.ts), measured to the
+ * painter's height within a row on the Mac for those three and Noto Sans
+ * Devanagari (tests/integration/libassSize.int.test.ts checks Noto on both
+ * CI runners). A face libass draws that main
+ * did not read (a fallback, a family it does not find) keeps the old size,
+ * and libass's balanced wrap, its baseline and the lit word's pop in its
+ * layout still differ from the painter's. The track is drawn by the canvas whole, every look of
  * it, never split. One look keeps the route it always had, but for a face
  * libass cannot find by its catalog name (`libassMissesFamily`, the
  * library's families listed in captions/libassFaces.ts, docs/CLIPS.md
@@ -104,7 +111,7 @@ export interface CaptionRouting {
  * for looks (one Style line a look) is what a failed or empty bake's fallback
  * burns (`captionBakeOrFallback`, main's `captionsForExport`).
  */
-export function captionRoute(project: Project): CaptionRouting {
+export function captionRoute(project: Project, families?: readonly string[] | null): CaptionRouting {
   const style = resolveStyle(
     project.captions.styleId,
     project.captions.overrides as StyleOverrides | undefined
@@ -112,7 +119,19 @@ export function captionRoute(project: Project): CaptionRouting {
   const words = captionWords(project)
   const shaped = shapedScript(words)
   const indic = indicFontsFor(words).length > 0
-  const face = libassMissesFamily(style.fontFamily)
+  /*
+   * The face reason holds only when the page really has the face to draw
+   * (fine-tuning Round 5, item 13). `families` is the catalogue's font
+   * families (the renderer's `catalogFamilies`): without the asset library
+   * the canvas would draw the page's own fallback face anyway, so the slower
+   * route bought nothing and its note promised a font it did not keep; such a
+   * track is burned in by libass in its fallback face, and LibraryFontLine
+   * says the look's font comes with the library. Null or left out is "not
+   * known" (a catalogue not read yet, a caller with none), which keeps the
+   * answer this function always gave.
+   */
+  const want = style.fontFamily.toLowerCase()
+  const face = libassMissesFamily(style.fontFamily) && (families == null || families.some((family) => family.toLowerCase() === want))
   return {
     route: captionNeedsCanvas(style) || isCaptionLooks(project.captions.looks) || shaped || face ? 'canvas' : 'libass',
     shaped,
@@ -230,20 +249,27 @@ export function buildCaptionLayers(
     // In an overlap the incoming clip owns the captions (captions/timeline.ts `captionEnds`): this clip's lines end there.
     const clip = captionedPart(whole, ends[i])
     if (clip !== whole && !(clip.duration > 0)) continue
+    // A hold (a freeze) plays no speech: no captions (Round 5, item 2), as in the preview and the burned-in route.
+    if (clip.hold) continue
     const transcript = project.transcripts[clip.assetId]
     if (!transcript) continue
 
-    const clipStartMs = framesToSeconds(clip.inPoint, fps) * 1000
-    const clipEndMs = clipStartMs + framesToSeconds(clip.duration, fps) * 1000
+    // The source the clip plays (captions/placement.ts): at normal speed [in-point, in-point + duration), as it always was.
+    // Through the WHOLE clip, held to its caption end (a ramp's curve is the whole clip's: placement.ts `captionPart`).
+    const { startMs: clipStartMs, endMs: clipEndMs } = captionPlayedWindowMs(whole, fps, ends[i])
+    const retimed = captionRetimed(clip)
     /*
      * Source ms -> timeline frames, through where the clip actually SITS.
      *
      * This used to accumulate durations into a running cursor, which equals
      * `clip.start` only while every clip is packed against its neighbour from
      * zero. One gap and every caption after it drifts.
+     *
+     * A clip at another speed or on a ramp (Round 5, item 2) maps through
+     * `captionFrameAt`: the frame the preview lights the word on.
      */
     const at = (ms: number): number =>
-      clip.start + secondsToFrames((ms - clipStartMs) / 1000, fps)
+      retimed ? (captionFrameAt(whole, ms, fps, ends[i]) ?? clip.start) : clip.start + secondsToFrames((ms - clipStartMs) / 1000, fps)
 
     for (const [lineNumber, group] of groupWords(transcript.segments, transcript.words, style.wordsPerLine).entries()) {
       const look = lookOfLine(looks, lineNumber)
@@ -316,10 +342,11 @@ export function captionWords(project: Project): string {
     // Only the words a route captions (captions/timeline.ts `captionEnds`): an anchored tail under the next clip adds none.
     const clip = captionedPart(whole, ends[i])
     if (clip !== whole && !(clip.duration > 0)) continue
+    // A hold shows no captions; a retimed clip the source it plays (captions/placement.ts, Round 5, item 2).
+    if (clip.hold) continue
     const transcript = project.transcripts[clip.assetId]
     if (!transcript) continue
-    const clipStartMs = framesToSeconds(clip.inPoint, fps) * 1000
-    const clipEndMs = clipStartMs + framesToSeconds(clip.duration, fps) * 1000
+    const { startMs: clipStartMs, endMs: clipEndMs } = captionPlayedWindowMs(whole, fps, ends[i])
     // One word a group: the grouping's membership, not its line length.
     for (const [word] of groupWords(transcript.segments, transcript.words, 1)) {
       if (word.endMs > clipStartMs && word.startMs < clipEndMs) words.push(word.text)

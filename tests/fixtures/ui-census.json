@@ -2146,15 +2146,6 @@
     "newHome": "trimmer dock + output strip (hosts)"
   },
   {
-    "label": "Expected a fonts folder under the assets directory.",
-    "match": "text",
-    "home": "output",
-    "needs": "caption-fontpicker",
-    "file": "src/renderer/src/components/FontPicker.tsx",
-    "line": 94,
-    "newHome": "trimmer dock + output strip (hosts)"
-  },
-  {
     "label": "Export",
     "match": "text",
     "home": "exportbar",
@@ -2584,13 +2575,22 @@
     "newHome": "trimmer dock"
   },
   {
-    "label": "No font library found.",
+    "label": "More fonts come with the asset library.",
     "match": "text",
     "home": "output",
     "needs": "caption-fontpicker",
-    "file": "src/renderer/src/components/FontPicker.tsx",
-    "line": 91,
+    "file": "src/shared/captions/libraryFonts.ts",
+    "line": 47,
     "newHome": "trimmer dock + output strip (hosts)"
+  },
+  {
+    "label": "More fonts come with the asset library.",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-fontpicker",
+    "file": "src/shared/captions/libraryFonts.ts",
+    "line": 47,
+    "newHome": "trimmer dock + output strip (hosts) (text host, Inspector.tsx:1244)"
   },
   {
     "label": "Nobody saw %s coming",
@@ -3521,6 +3521,15 @@
     "newHome": "output strip"
   },
   {
+    "label": "The export takes longer than with burned-in captions.",
+    "match": "text",
+    "home": "output",
+    "needs": "captions-drawn",
+    "file": "src/renderer/src/components/OutputStrip.tsx",
+    "line": 127,
+    "newHome": "output strip"
+  },
+  {
     "label": "Burned in, these captions would come out in another font.",
     "match": "text",
     "home": "output",
@@ -3723,7 +3732,7 @@
     "needs": "caption-fontpicker",
     "part": true,
     "file": "src/renderer/src/components/FontPicker.tsx",
-    "line": 75,
+    "line": 115,
     "newHome": "trimmer dock + output strip (hosts)"
   },
   {
@@ -3733,7 +3742,25 @@
     "needs": "text-fontpicker",
     "part": true,
     "file": "src/renderer/src/components/FontPicker.tsx",
-    "line": 75,
+    "line": 115,
+    "newHome": "trimmer dock + output strip (hosts) (text host, Inspector.tsx:1244)"
+  },
+  {
+    "label": "default",
+    "match": "text",
+    "home": "output",
+    "needs": "caption-fontpicker",
+    "file": "src/renderer/src/components/FontPicker.tsx",
+    "line": 176,
+    "newHome": "trimmer dock + output strip (hosts)"
+  },
+  {
+    "label": "default",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-fontpicker",
+    "file": "src/renderer/src/components/FontPicker.tsx",
+    "line": 176,
     "newHome": "trimmer dock + output strip (hosts) (text host, Inspector.tsx:1244)"
   },
   {
@@ -3798,12 +3825,12 @@
     "newHome": "trimmer dock"
   },
   {
-    "label": "one line, placed by you",
+    "label": "placed by you",
     "match": "text",
     "home": "dock",
     "needs": "text-clip",
     "file": "src/renderer/src/components/Inspector.tsx",
-    "line": 1164,
+    "line": 519,
     "newHome": "trimmer dock"
   },
   {

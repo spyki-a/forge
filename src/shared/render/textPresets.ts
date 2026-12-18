@@ -96,7 +96,7 @@ export const TEXT_PRESETS: TextPreset[] = [
   {
     id: 'sticker',
     name: 'Sticker',
-    description: 'Small, outlined, sits in a corner like a label.',
+    description: 'Small, outlined, sits at the top like a label.',
     spec: {
       size: 0.045,
       weight: 700,

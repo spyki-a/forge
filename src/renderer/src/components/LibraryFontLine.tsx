@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
-import type { FontMeta } from '@shared/assets/catalog'
 import { LOOK_FONT_NEEDS_LIBRARY, needsLibraryFont } from '@shared/captions/libraryFonts'
-import { fontFamilies, useCatalog } from '../catalog'
+import { catalogFamilies, useCatalog } from '../catalog'
 
 /**
  * The one line under a caption look's choice when its font comes with the
@@ -16,7 +15,7 @@ import { fontFamilies, useCatalog } from '../catalog'
  */
 export function LibraryFontLine({ families, className }: { families: readonly string[]; className: string }): ReactNode {
   const catalog = useCatalog((s) => s.catalog)
-  const available = catalog ? fontFamilies(catalog).map((entry) => (entry.meta as FontMeta).family) : null
+  const available = catalogFamilies(catalog)
   if (!needsLibraryFont(families, available)) return null
   return (
     <p data-library-font-line="" className={className}>

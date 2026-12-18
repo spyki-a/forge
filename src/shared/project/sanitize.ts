@@ -437,7 +437,7 @@ const clip = obj({
   steady: bool,
   mask,
   transitionIn: obj({ id: or(str, ''), durationFrames: or(num(0), 0), anchored: yes }),
-  title: obj({ template: or(str, ''), texts: or(list(str), []), version: or(n, 0) }),
+  title: obj({ template: or(str, ''), texts: or(list(str), []), version: or(n, 0), pin: yes }),
   text,
   solid: obj({ color: or(str, '#000000'), opacity: or(n, 1), version: or(n, 0) }),
   paper,

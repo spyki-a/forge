@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Download, Sparkles, X } from 'lucide-react'
 import type { TextSpec } from '@shared/timeline'
-import { CAPTION_STYLES, resolveStyle, type StyleOverrides } from '@shared/captions/style'
+import { CAPTION_STYLES, resolveStyle, styleById, type StyleOverrides } from '@shared/captions/style'
 import { REFERENCE_HEIGHT } from '@shared/captions/ass'
 import { CAPTION_SIZE_PERCENT, fontSizeOfPercent, sizePercentOf } from '@shared/bestclips/captionChoice'
 import { captionSpec } from '@shared/captions/line'
@@ -22,7 +22,7 @@ import { LOOK_AUTHOR_MAX, LOOK_LICENCE_MAX, LOOK_NAME_MAX, LOOK_SECTION_LABEL, l
 import { graphicMeasure } from '../graphicCanvas'
 import { useEditor } from '../store'
 import { HelperPointer } from './SettingsPanel'
-import { useCatalog } from '../catalog'
+import { catalogFamilies, useCatalog } from '../catalog'
 import { FontPicker } from './FontPicker'
 import { LibraryFontLine } from './LibraryFontLine'
 import { TextStylePicker } from './TextStylePicker'
@@ -117,6 +117,25 @@ export function SmartPlacementToggle(): ReactNode {
  * whose letters keep their own face and whose sentence says why it is drawn.
  */
 export const CAPTIONS_DRAWN_FACE = 'Burned in, these captions would come out in another font.'
+
+/**
+ * The caption note's second sentence: what drawing them costs (fine-tuning
+ * Round 5, item 12). Measured on light footage at about four times the
+ * ffmpeg time of burning them in (docs/EFFECTS.md §66), so "a little more"
+ * was not true; the number is not on screen, real footage was not measured.
+ */
+export const CAPTIONS_DRAWN_COST = 'The export takes longer than with burned-in captions.'
+
+/**
+ * The caption font picker's choice as the override it writes (fine-tuning
+ * Round 5, item 5): the preset's own face (the picker's "default" row) is no
+ * override at all, so it is taken away (`setCaptionOverride` removes a key
+ * given undefined) and the preset's font comes back with every other caption
+ * edit kept, where Reset edits would have thrown them all away.
+ */
+export function captionFontOverride(styleId: string, family: string): string | undefined {
+  return family === styleById(styleId).fontFamily ? undefined : family
+}
 
 /**
  * The caption block's "Looks" row (the clip maker's lane 3, piece 2; the
@@ -607,6 +626,7 @@ export function OutputStrip(): ReactNode {
   const clearCaptionOverrides = useEditor((s) => s.clearCaptionOverrides)
   const [pickingFont, setPickingFont] = useState(false)
   const loadedFonts = useCatalog((s) => s.loadedFonts)
+  const catalog = useCatalog((s) => s.catalog)
 
   const style = resolveStyle(
     project.captions.styleId,
@@ -615,10 +635,10 @@ export function OutputStrip(): ReactNode {
   const hasOverrides = Object.keys(project.captions.overrides ?? {}).length > 0
   /*
    * The route the export will take for these captions (`captionRoute`, the
-   * one the export and the preview ask), once per edit: a transcript's words
-   * are not joined on every render of the strip.
+   * one the export and the preview ask, with the same catalogue families), once
+   * per edit: a transcript's words are not joined on every render of the strip.
    */
-  const captionRouting = useMemo(() => captionRoute(project), [project])
+  const captionRouting = useMemo(() => captionRoute(project, catalogFamilies(catalog)), [project, catalog])
   const fontReady = loadedFonts.has(style.fontFamily)
 
   /*
@@ -871,8 +891,9 @@ export function OutputStrip(): ReactNode {
                   >
                     <FontPicker
                       value={style.fontFamily}
+                      defaultFamily={styleById(project.captions.styleId).fontFamily}
                       onChange={(family) => {
-                        setCaptionOverride('fontFamily', family)
+                        setCaptionOverride('fontFamily', captionFontOverride(project.captions.styleId, family))
                         setPickingFont(false)
                       }}
                       onClose={() => setPickingFont(false)}
@@ -996,11 +1017,13 @@ export function OutputStrip(): ReactNode {
                   looks in turn as well (captionRoute sends such a track to the
                   canvas whole), where the first two sentences hold as written.
                   And for a one-look track in a face libass cannot find by its
-                  name (captionRoute's `face`): its own sentence says why.
+                  name (captionRoute's `face`, only when the catalogue has the
+                  face): its own sentence says why.
+
+                  The second sentence says only that the export is slower
+                  (CAPTIONS_DRAWN_COST, fine-tuning Round 5, item 12).
                 */}
-                These captions are drawn rather than burned in. They are painted once
-                before the export and composited in the same pass, so it costs a little
-                more than burning them in — not a second render.
+                These captions are drawn rather than burned in. {CAPTIONS_DRAWN_COST}
                 {captionRouting.indic &&
                   ' Their letters join, which burned-in captions cannot do on Windows, so they are drawn on every computer.'}
                 {captionRouting.face && !captionRouting.indic && (

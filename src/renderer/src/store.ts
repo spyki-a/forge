@@ -117,6 +117,7 @@ import {
   detachAudio as detachAudioFrom,
   detachRefusalMessage,
   drawsItself,
+  cardSlot,
   ownAssetFor,
   reattachAudio as reattachAudioTo,
   placeTake as placeTakeOn,
@@ -354,6 +355,7 @@ import { fitBeats, type SongBeats } from '@shared/bestclips/beatFit'
 import { bedSignature, layMusic, MUSIC_OFF, musicClips, songAsset, songUsable, type BedSignature, type CardMusic } from '@shared/bestclips/music'
 import { captionsHaveSubjects } from '@shared/captions/smart'
 import { isCaptionLooks, type CaptionLooks } from '@shared/captions/looks'
+import { styleById } from '@shared/captions/style'
 import { eyesOf, needsLook, needsMeasure, withVision } from '@shared/director/eyes'
 import { gate, type Measure } from '@shared/director/gate'
 import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
@@ -1153,7 +1155,7 @@ async function drawCardNow(clipId: string, generation: number): Promise<void> {
   } else if (clip.title) {
     const spec = clip.title
     const drawn = { ...spec, version: nextPictureVersion(clipId, spec.version) }
-    const path = await window.forge.renderTitle({ template: drawn.template, texts: drawn.texts, clipId, width, height })
+    const path = await window.forge.renderTitle({ template: drawn.template, texts: drawn.texts, clipId, width, height, pin: drawn.pin === true })
     landDrawing(at('title', spec), (p) => {
       const q = repoint(path)(p)
       return { ...q, clips: q.clips.map((c) => (c.id === clipId ? { ...c, title: drawn } : c)) }
@@ -6321,7 +6323,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       const duration = Math.round(project.settings.fps * 3)
 
       get().update((p) => {
-        const slot = stackOverlay(p, trackId, startFrame, duration)
+        // Under the words already there, for them to sit on (Round 5 item 4); else on top, as before.
+        const slot = cardSlot(p, startFrame, duration) ?? stackOverlay(p, trackId, startFrame, duration)
         return {
           ...slot.project,
           assets: [...slot.project.assets, { ...asset, name: 'Colour' }],
@@ -6384,12 +6387,14 @@ export const useEditor = create<EditorState>((set, get) => ({
       const texts = slots.map((slot) => slot.placeholder)
       const clipId = `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
+      // A title placed now sits at the edge its template draws at (Round 5 item 8).
       const path = await window.forge.renderTitle({
         template,
         texts,
         clipId,
         width: project.settings.width,
-        height: project.settings.height
+        height: project.settings.height,
+        pin: true
       })
 
       const asset = await window.forge.placeAsset(path, project.settings.fps)
@@ -6413,7 +6418,7 @@ export const useEditor = create<EditorState>((set, get) => ({
               volume: 1,
               transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
               color: { brightness: 0, contrast: 1, saturation: 1 },
-              title: { template, texts, version: 1 }
+              title: { template, texts, version: 1, pin: true }
             }
           ]
         }
@@ -7722,6 +7727,20 @@ export const useEditor = create<EditorState>((set, get) => ({
       const next = { ...(p.captions.overrides ?? {}) }
       if (value === undefined) delete next[key]
       else next[key] = value
+      /*
+       * The animation's "None" on a preset that moves by itself (fine-tuning
+       * Round 5, item 9): Kinetic is `animated`, and with no animationId
+       * line.ts gives it the word pop, so removing the key changed nothing.
+       * There None writes `animated: false`, which still Kinetic keeps; on a
+       * preset that is still already (Pop, Clean, Bold centre) it writes
+       * nothing new, so Reset is not lit by it. A picked animation removes
+       * that key again, so the pick is what moves. Not carried to another
+       * preset (`setCaptionStyle`): picking Kinetic again brings its motion back.
+       */
+      if (key === 'animationId') {
+        if (value !== undefined) delete next.animated
+        else if (styleById(p.captions.styleId).animated) next.animated = false
+      }
       return { ...p, captions: { ...p.captions, overrides: next } }
     }),
 

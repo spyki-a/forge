@@ -2,7 +2,7 @@ import type { Clip, Project, TextSpec } from '@shared/timeline'
 import { framesToSeconds, secondsToFrames, sourceFrameFor } from '@shared/timeline'
 import { groupWords } from '@shared/captions/ass'
 import { activeWordAt, captionSpec } from '@shared/captions/line'
-import type { Third } from '@shared/captions/placement'
+import { captionFrameAt, captionPlayedWindowMs, captionRetimed, type Third } from '@shared/captions/placement'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '@shared/captions/style'
 import { captionLookStyles, lookOfLine } from '@shared/captions/looks'
 import { drawTextOnto, indicFontsFor } from '@shared/render/textPaint'
@@ -69,27 +69,43 @@ export interface PreviewCaption {
   lineNumber: number
 }
 
-/** The words on screen at a playhead frame, and which of them is being spoken. */
+/**
+ * The words on screen at a playhead frame, and which of them is being spoken.
+ *
+ * Only the words the clip plays (placement.ts `captionPlayedWindowMs`): a line
+ * a trim cuts shows the words left, lit among those, as both export routes
+ * draw it (fine-tuning Round 5, item 11). A hold (a freeze) plays no speech
+ * and shows no line (item 2). On a clip at another speed or on a ramp the
+ * line's animation counts timeline frames since the line appeared, as the
+ * drawn export's layer does; at normal speed, source frames, as it always did.
+ */
 export function captionAt(
   project: Project,
   clip: Clip,
   frame: number,
-  style: CaptionStyle
+  style: CaptionStyle,
+  end?: number
 ): PreviewCaption | null {
   const transcript = project.transcripts[clip.assetId]
-  if (!transcript) return null
+  if (!transcript || clip.hold) return null
 
   const fps = project.settings.fps
   const sourceMs = framesToSeconds(sourceFrameFor(clip, frame), fps) * 1000
   const groups = groupWords(transcript.segments, transcript.words, style.wordsPerLine)
+  // Held to where the clip's captions end (`end`, captions/timeline.ts `captionEndOf`), as both exports hold them.
+  const played = captionPlayedWindowMs(clip, fps, end)
+  const retimed = captionRetimed(clip)
 
   for (const [lineNumber, group] of groups.entries()) {
-    const activeIndex = activeWordAt(group, sourceMs)
+    const words = group.filter((w) => w.endMs > played.startMs && w.startMs < played.endMs)
+    const activeIndex = activeWordAt(words, sourceMs)
     if (activeIndex < 0) continue
     return {
-      words: group,
+      words,
       activeIndex,
-      sinceStart: secondsToFrames((sourceMs - group[0].startMs) / 1000, fps),
+      sinceStart: retimed
+        ? frame - (captionFrameAt(clip, words[0].startMs, fps, end) ?? clip.start)
+        : secondsToFrames((sourceMs - words[0].startMs) / 1000, fps),
       lineNumber
     }
   }

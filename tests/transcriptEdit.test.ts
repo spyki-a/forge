@@ -5,6 +5,7 @@ import { VOCABULARY_MAX_CHARS, segmentIntoSentences, vocabularyPrompt, withWordT
 import { buildTimelineCaptions } from '@shared/captions/timeline'
 import { CAPTION_STYLES } from '@shared/captions/style'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { shiftTranscript } from '@shared/ingest/captions'
 
 /*
  * Transcript editing and vocabulary (FIX.md B3).
@@ -46,6 +47,50 @@ describe('correcting a word', () => {
   it('collapses the spaces a paste brings', () => {
     expect(withWordText(transcript, 4, '  Arjun’s \n').words[4].text).toBe('Arjun’s')
     expect(withWordText(transcript, 2, 'Priya   Sharma').words[2].text).toBe('Priya Sharma')
+  })
+})
+
+describe('a correction on a link’s transcript keeps its segments (fine-tuning Round 5, item 10)', () => {
+  /*
+   * A link's transcript is segmented with a cap (30 words, 15 s) and its
+   * caption events' breaks (ingest/captions.ts), which the words alone cannot
+   * give back: rebuilding the segments on every corrected word turned its
+   * rows into long runs. 40 made-up words, unpunctuated and pause-free,
+   * collected through `shiftTranscript` (the clip maker's own step): two
+   * capped segments of 20.
+   */
+  const plain: Word[] = Array.from({ length: 40 }, (_, index) => ({ index, text: `word${index}`, startMs: index * 300, endMs: index * 300 + 300, confidence: 0.9 }))
+  const link = shiftTranscript({ assetId: 'link', language: 'en', model: 'm', durationMs: 12000, words: plain, segments: [] }, { startMs: 0, endMs: 12000 }, 0, 'v')
+  const shape = (t: Transcript) => t.segments.map(({ id, wordStart, wordEnd, startMs, endMs }) => ({ id, wordStart, wordEnd, startMs, endMs }))
+
+  it('the fixture is capped: two segments, which the words alone would make one', () => {
+    expect(shape(link).map((s) => [s.wordStart, s.wordEnd])).toEqual([[0, 19], [20, 39]])
+    expect(segmentIntoSentences(link.words)).toHaveLength(1)
+  })
+
+  it('a word fixed without touching a sentence end: the same segments, ids, ranges and times; that segment’s text refreshed', () => {
+    const fixed = withWordText(link, 25, 'mended')
+    expect(shape(fixed)).toEqual(shape(link))
+    expect(fixed.segments[1].text.split(' ')[5]).toBe('mended')
+    expect(fixed.segments[1].text).toBe(link.segments[1].text.replace('word25', 'mended'))
+    // The other segment is the very object it was.
+    expect(fixed.segments[0]).toBe(link.segments[0])
+    // A word corrected into two stays one stored word (the captions take its words apart, captions/ass.ts groupWords).
+    const two = withWordText(link, 3, 'going to')
+    expect(shape(two)).toEqual(shape(link))
+    expect(two.segments[0].text).toContain('word2 going to word4')
+  })
+
+  it('a word that gains a full stop, or loses one, or is emptied, re-segments as before', () => {
+    const ended = withWordText(link, 9, 'word9.')
+    expect(ended.segments.map((s) => [s.wordStart, s.wordEnd])).toEqual([[0, 9], [10, 39]])
+    const punctuated = withWordText(link, 9, 'word9.')
+    expect(withWordText(punctuated, 9, 'word9').segments.map((s) => [s.wordStart, s.wordEnd])).toEqual([[0, 39]])
+    const emptied = withWordText(link, 9, ' ')
+    expect(emptied.words).toHaveLength(39)
+    expect(emptied.segments).toEqual(segmentIntoSentences(emptied.words))
+    // A full stop changed for a question mark is still a sentence end: the segments stay.
+    expect(shape(withWordText(punctuated, 9, 'word9?'))).toEqual(shape(punctuated))
   })
 })
 

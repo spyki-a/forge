@@ -832,12 +832,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
 
   ipcMain.handle('titles:render', async (_e, payload: unknown) => {
-    const { template, texts, clipId, width, height } = (payload ?? {}) as {
+    const { template, texts, clipId, width, height, pin } = (payload ?? {}) as {
       template?: unknown
       texts?: unknown
       clipId?: unknown
       width?: unknown
       height?: unknown
+      pin?: unknown
     }
     if (typeof template !== 'string' || typeof clipId !== 'string') {
       throw new Error('Rendering a title needs a template and a clip')
@@ -847,7 +848,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       texts: Array.isArray(texts) ? texts.map(String) : [],
       clipId,
       width: typeof width === 'number' ? width : 1920,
-      height: typeof height === 'number' ? height : 1080
+      height: typeof height === 'number' ? height : 1080,
+      // A title placed since Round 5 sits at its edge (Clip.title.pin); only a real true says so.
+      pin: pin === true
     })
   })
 

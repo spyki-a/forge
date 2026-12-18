@@ -58,13 +58,13 @@ import { graphicTargetsAt } from '@shared/graphics/targets'
 import { momentTextures } from '@shared/render/momentTextures'
 import { clipRateAt, clipSpeed } from '@shared/render/speed'
 import { activeCaptionStyle, captionAt, captionFaces, captionLineStyle, drawCaptions } from '../captionPreview'
-import { captionSourceClip } from '@shared/captions/timeline'
+import { captionEndOf, captionSourceClip } from '@shared/captions/timeline'
 import { smartPlacement } from '@shared/captions/smart'
 import { lineThird } from '@shared/captions/placement'
 import { captionRoute } from '@shared/graphics/fromTimeline'
 import { textClipFaceKey } from '@shared/render/textPaint'
 import { LIVE_DRAWN_FIELDS } from '@shared/edit/recipes'
-import { useCatalog } from '../catalog'
+import { catalogFamilies, useCatalog } from '../catalog'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnCanvas } from '../dropHandlers'
 import { DROP_CHOICES, type DropIntent } from '@shared/render/dropIntent'
@@ -452,6 +452,18 @@ export function Preview(): ReactNode {
    * for the next edit.
    */
   const catalogReady = useCatalog((s) => s.catalog !== null)
+  /*
+   * And again when a new catalogue forgets the faces that failed (catalog.ts
+   * `load`, the asset library installed with no restart): the two font
+   * effects below ask for them once more and repaint when they land.
+   */
+  const fontsEpoch = useCatalog((s) => s.fontsEpoch)
+  /*
+   * The catalogue's font families (`catalogFamilies`), for the caption route:
+   * the export asks with the same list, so the preview places the line as the
+   * export's route draws it.
+   */
+  const catalog = useCatalog((s) => s.catalog)
   // Wipes live in the asset library, so the preview needs both the table of
   // transitions and the root their mask files are relative to.
   const transitions = useCatalog((s) => s.transitions)
@@ -474,7 +486,7 @@ export function Preview(): ReactNode {
     return () => {
       alive = false
     }
-  }, [captionFonts, ensureFont, repaint, catalogReady])
+  }, [captionFonts, ensureFont, repaint, catalogReady, fontsEpoch])
 
   /*
    * Smart placement's thirds (docs/CLIPS.md §5.4), worked out once per edit
@@ -494,7 +506,7 @@ export function Preview(): ReactNode {
    * words are not joined on every painted frame. The whole track's, never the
    * line at the playhead's, as the export's is.
    */
-  const captionRouting = useMemo(() => captionRoute(project), [project])
+  const captionRouting = useMemo(() => captionRoute(project, catalogFamilies(catalog)), [project, catalog])
 
   /*
    * The faces the live text needs, and a repaint when they land.
@@ -517,7 +529,7 @@ export function Preview(): ReactNode {
     return () => {
       alive = false
     }
-  }, [textFonts, ensureFont, repaint, catalogReady])
+  }, [textFonts, ensureFont, repaint, catalogReady, fontsEpoch])
 
   useLayoutEffect(() => {
     const element = boxRef.current
@@ -1895,12 +1907,14 @@ export function Preview(): ReactNode {
         const source = captionSourceClip(project, playhead)
         if (source) {
           const style = activeCaptionStyle(project)
-          const caption = captionAt(project, source, playhead, style)
+          // Where its captions end: under a transition the next clip takes them over there, on both exports too.
+          const end = captionEndOf(project, source)
+          const caption = captionAt(project, source, playhead, style, end)
           // Smart placement: the line's third as the export's route for these captions asks it (§5.4) — libass and the
           // bake first show a line that starts part-way through a frame on different frames (placement.ts).
           const route = captionRouting.route
           // The line's look (captions/looks.ts: one look unless the project has looks in turn), as the export draws the same line.
-          if (caption) drawCaptions(ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route))
+          if (caption) drawCaptions(ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route, end))
         }
       }
       ctx.restore()

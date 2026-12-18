@@ -319,18 +319,23 @@ describe('each route is handed the lookup', () => {
     const main = source('src/main/captions.ts')
     const calls = [...main.matchAll(/buildTimelineCaptions\(([^\n]*)\)\n/g)]
     expect(calls).toHaveLength(1)
-    expect(calls[0][1]).toBe('project, style, canvas, smartPlacement(project, style, canvas)')
+    // And each face's libass size factor and advance widths, read from the fonts folder it hands libass (Round 5, item 3 and the wrap).
+    expect(calls[0][1]).toBe('project, style, canvas, smartPlacement(project, style, canvas), fontScale, fontMeasure')
+    expect([...main.matchAll(/const \{ fontScale, fontMeasure \} = await libassFontFaces\(fontsDir, captionLookStyles\(project\.captions, style\)\)\n/g)]).toHaveLength(1)
   })
 
   it('the preview asks for the line on screen with its memoised lookup, and repaints when it changes', () => {
     const preview = source('src/renderer/src/components/Preview.tsx')
     const draws = [...preview.matchAll(/drawCaptions\(([^\n]*)\)\n/g)]
     expect(draws).toHaveLength(1)
-    expect(draws[0][1]).toBe('ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route)')
+    expect(draws[0][1]).toBe('ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route, end)')
+    // Held to where the clip's captions end, as both exports hold them (fine-tuning Round 5, item 11, under a transition).
+    expect([...preview.matchAll(/const end = captionEndOf\(project, source\)\n/g)]).toHaveLength(1)
     // As the export's route for these captions draws the line (a line starting part-way through a frame is first shown on different frames):
     // the memoised route of the whole track, the one the export takes (captionRoute, docs/CLIPS.md §16.66 (a)).
     expect([...preview.matchAll(/const route = captionRouting\.route\n/g)]).toHaveLength(1)
-    expect([...preview.matchAll(/const captionRouting = useMemo\(\(\) => captionRoute\(project\), \[project\]\)\n/g)]).toHaveLength(1)
+    // With the catalogue's font families, as the export and the OUTPUT strip ask (fine-tuning Round 5, item 13), and again when the catalogue changes.
+    expect([...preview.matchAll(/const captionRouting = useMemo\(\(\) => captionRoute\(project, catalogFamilies\(catalog\)\), \[project, catalog\]\)\n/g)]).toHaveLength(1)
     expect([...preview.matchAll(/smartPlacement\(project, activeCaptionStyle\(project\), ASPECTS\[aspect\]\)/g)]).toHaveLength(1)
     // In draw's dependencies: a memoised draw would otherwise keep the first edit's thirds, and its route.
     expect([...preview.matchAll(/\n {4}captionPlacement,\n/g)]).toHaveLength(1)
@@ -350,6 +355,19 @@ describe('one caption route, asked by every caller (captionRoute, docs/CLIPS.md 
     }
   })
 
+  it('the export, the OUTPUT strip and the preview each hand captionRoute the catalogue’s families through the one helper (Round 5, item 13)', () => {
+    // Every captionRoute( call in the three files, not the first: each must carry catalogFamilies(…) as its second argument.
+    const calls = ['ExportStrip.tsx', 'OutputStrip.tsx', 'Preview.tsx'].flatMap((file) =>
+      [...source(`src/renderer/src/components/${file}`).matchAll(/captionRoute\(([^\n]*)/g)].map((m) => `${file}: ${m[1]}`)
+    )
+    expect(calls).toHaveLength(3)
+    for (const call of calls) expect(call).toMatch(/: (?:project|exported), catalogFamilies\((?:catalog|useCatalog\.getState\(\)\.catalog)\)\)/)
+    // And the helper is the renderer catalogue's one list, the same LibraryFontLine reads.
+    const catalog = source('src/renderer/src/catalog.ts')
+    expect(count(catalog, /export function catalogFamilies\(/g)).toBe(1)
+    expect(count(source('src/renderer/src/components/LibraryFontLine.tsx'), /catalogFamilies\(catalog\)/g)).toBe(1)
+  })
+
   it('the export bakes through the one fallback step, whose words live beside the route', () => {
     const exportStrip = source('src/renderer/src/components/ExportStrip.tsx')
     // Soft, so a strip put back on its own .catch is caught by both: the step gone, and the notice's words back.
@@ -367,7 +385,7 @@ describe('one caption route, asked by every caller (captionRoute, docs/CLIPS.md 
     const exportStrip = source('src/renderer/src/components/ExportStrip.tsx')
     const block = new RegExp(
       [
-        'const routing = captionRoute\\(exported\\)',
+        'const routing = captionRoute\\(exported, catalogFamilies\\(useCatalog\\.getState\\(\\)\\.catalog\\)\\)',
         'const captionOverlay =',
         "exported\\.captions\\.enabled && routing\\.route === 'canvas'",
         '\\? await captionBakeOrFallback\\(',
@@ -395,7 +413,8 @@ describe('one caption route, asked by every caller (captionRoute, docs/CLIPS.md 
   it('the OUTPUT strip re-reads the route on every edit, and shows the note on it', () => {
     // A memo with no dependencies keeps the first edit's route: the note would never come or go.
     const output = source('src/renderer/src/components/OutputStrip.tsx')
-    expect.soft(count(output, /const captionRouting = useMemo\(\(\) => captionRoute\(project\), \[project\]\)\n/g), 'the memo, per edit').toBe(1)
+    // With the catalogue's font families (fine-tuning Round 5, item 13): a catalogue that lands or changes moves the note too.
+    expect.soft(count(output, /const captionRouting = useMemo\(\(\) => captionRoute\(project, catalogFamilies\(catalog\)\), \[project, catalog\]\)\n/g), 'the memo, per edit').toBe(1)
     expect.soft(count(output, /\{captionRouting\.route === 'canvas' && project\.captions\.enabled && \(/g), 'the note’s condition').toBe(1)
   })
 })

@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { buildSolidSvg, buildTextSvg } from '@shared/render/text'
 import type { TextSpec } from '@shared/timeline'
@@ -9,6 +9,7 @@ import { assetsRoot, bundledAssetsRoot, resolveAssetFile } from './assets/scan'
 import { isLocalAbsolutePath } from '@shared/localPath'
 import { isClipKey } from '@shared/project/sanitize'
 import { SOMETHING_WENT_WRONG } from '@shared/errorText'
+import { titleEdge, type TitleEdge } from '@shared/render/titleEdge'
 
 /**
  * Title templates.
@@ -119,12 +120,48 @@ export function titleFile(clipId: unknown, suffix: '.png' | '.seq'): string {
   return target
 }
 
+/** Each template's edge, by its file as it is on disk: a changed file is read again. */
+const edges = new Map<string, TitleEdge>()
+
+/**
+ * The edge a template's drawing belongs at (`titleEdge`), read from the
+ * template itself, unfilled, drawn small: once per file, its modified time
+ * and its size.
+ */
+export async function templateEdge(file: string, svg: string): Promise<TitleEdge> {
+  const { mtimeMs, size } = await stat(file)
+  const key = `${file}|${mtimeMs}|${size}`
+  const known = edges.get(key)
+  if (known) return known
+  const { data, info } = await sharp(Buffer.from(svg)).resize({ width: 480 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  let top = -1
+  let bottom = -1
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (data[(y * info.width + x) * info.channels + 3] > 8) {
+        if (top < 0) top = y
+        bottom = y + 1
+        break
+      }
+    }
+  }
+  const edge = titleEdge(top, bottom, info.height)
+  edges.set(key, edge)
+  return edge
+}
+
 /**
  * Render a title to PNG.
  *
  * Written to a stable path per clip and overwritten in place, so a clip's asset
  * path never changes as its copy is edited — the preview just needs to be told
  * the bytes changed.
+ *
+ * `pin` (a title placed since Round 5, `Clip.title.pin`): a 16:9 template in a
+ * taller frame goes to the edge its drawing belongs at (`templateEdge`)
+ * rather than a band across the middle. Without it, or with a centred one,
+ * the picture is exactly what it always was, and in a 16:9 frame the edge
+ * changes nothing.
  */
 export async function renderTitle(options: {
   template: string
@@ -132,11 +169,14 @@ export async function renderTitle(options: {
   clipId: string
   width: number
   height: number
+  pin?: boolean
 }): Promise<string> {
   const { template, texts, clipId, width, height } = options
   const target = titleFile(clipId, '.png')
-  const svg = await readFile(templateFile(template), 'utf8')
+  const file = templateFile(template)
+  const svg = await readFile(file, 'utf8')
   const filled = substitute(svg, texts)
+  const edge = options.pin === true ? await templateEdge(file, svg) : 'centre'
 
   await mkdir(cacheDir(), { recursive: true })
 
@@ -145,6 +185,7 @@ export async function renderTitle(options: {
       width,
       height,
       fit: 'contain',
+      ...(edge === 'centre' ? {} : { position: edge }),
       // Transparent: a title is an overlay, and a white card behind it would
       // hide the video it is supposed to sit on.
       background: { r: 0, g: 0, b: 0, alpha: 0 }

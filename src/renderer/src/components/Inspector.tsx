@@ -13,7 +13,7 @@ import { availableTags, transitionsWithTag } from '@shared/transitions/registry'
 import { TAG_LABELS, type MaskTag } from '@shared/transitions/classify'
 import { TEXT_PRESETS, matchingPreset } from '@shared/render/textPresets'
 import { SANDWICH_RULE } from '@shared/automation/sandwich'
-import { maxTransitionFrames, transitionBase } from '@shared/timeline'
+import { DEFAULT_TEXT, maxTransitionFrames, transitionBase } from '@shared/timeline'
 import { canAnchor } from '@shared/edit/recipes'
 import { LayoutPanel } from './LayoutPanel'
 import { MaskPanel } from './MaskPanel'
@@ -516,7 +516,7 @@ export function Inspector(): ReactNode {
                       the only thing that distinguishes them is said out loud. */}
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[11px] text-ink-400">Text card</span>
-                    <span className="text-[10px] text-ink-600">one line, placed by you</span>
+                    <span className="text-[10px] text-ink-600">placed by you</span>
                   </div>
                   <textarea
                     value={clip.text.content}
@@ -606,6 +606,7 @@ export function Inspector(): ReactNode {
                       >
                         <FontPicker
                           value={clip.text.font}
+                          defaultFamily={DEFAULT_TEXT.font}
                           onChange={(family) => {
                             void setText(clip.id, { font: family })
                             setPickingTextFont(false)

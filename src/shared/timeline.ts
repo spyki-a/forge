@@ -520,8 +520,13 @@ export interface Clip {
    * The clip's asset points at a PNG rendered from this; `version` increments on
    * every edit so the preview knows the bytes changed even though the path did
    * not.
+   *
+   * `pin`: drawn at the edge its template draws at in a taller frame (a header
+   * at the top, a footer at the bottom; main/titles.ts `templateEdge`) rather
+   * than centred. Written only when a title is placed (Round 5 item 8), so a
+   * title already in a saved project is drawn where it always was.
    */
-  title?: { template: string; texts: string[]; version: number }
+  title?: { template: string; texts: string[]; version: number; pin?: true }
   /**
    * Plain text, with no template behind it.
    *
@@ -1601,13 +1606,19 @@ export function nextTrackName(tracks: Track[], kind: Track['kind']): string {
  * everything. That is right for an overlay and exactly wrong for a backdrop,
  * which has to sit under the shot it is behind — a blurred copy drawn on top
  * hides the very thing it was meant to set off.
+ *
+ * `{ below: trackId }` puts it in the middle instead, directly under that track
+ * of the same kind (a colour card slid under the words already there, Round 5
+ * item 4; `cardSlot`). A track that is not there, or of the other kind, adds
+ * nothing.
  */
 export function addTrack(
   project: Project,
   kind: Track['kind'],
-  where: 'top' | 'bottom' = 'top'
+  where: 'top' | 'bottom' | { below: string } = 'top'
 ): Project {
   if (project.tracks.length >= MAX_TRACKS) return project
+  if (typeof where === 'object' && !project.tracks.some((t) => t.id === where.below && t.kind === kind)) return project
 
   const track: Track = {
     /*
@@ -1627,6 +1638,11 @@ export function addTrack(
     muted: false,
     hidden: false,
     locked: false
+  }
+
+  if (typeof where === 'object') {
+    const at = project.tracks.findIndex((t) => t.id === where.below)
+    return { ...project, tracks: [...project.tracks.slice(0, at), track, ...project.tracks.slice(at)] }
   }
 
   const video = project.tracks.filter((t) => t.kind === 'video')

@@ -37,6 +37,15 @@ import { resolveStyle, type StyleOverrides } from './style'
  */
 export const LOOK_FONT_NEEDS_LIBRARY = 'This look’s font comes with the asset library. Until you get it, captions may use another font.'
 
+/**
+ * The font picker's line when the catalogue holds no font but the app's own
+ * two (renderer FontPicker.tsx, fine-tuning Round 5, item 5): the picker then
+ * lists only Noto Sans Devanagari, Noto Sans Telugu and the default face, and
+ * nothing said why. Worded as the transitions' own line
+ * (transitions/builtIn.ts, "More transitions come with the asset library.").
+ */
+export const FONTS_WITH_LIBRARY = 'More fonts come with the asset library.'
+
 const key = (family: string): string => family.trim().toLowerCase()
 
 /** The families the asset library pack carries, by the name the catalogue gives each file (catalog.ts `fontFamilyFromFilename`). */

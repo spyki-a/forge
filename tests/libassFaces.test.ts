@@ -209,4 +209,33 @@ describe('the route of a one-look track (captionRoute)', () => {
   it('leaves a face it has never heard of (an installed pack’s) on libass, as before', () => {
     expect(captionRoute(project('pop', 'A Pack Family')).route).toBe('libass')
   })
+  /*
+   * Fine-tuning Round 5, item 13: the face reason only when the page has the
+   * face. Without the asset library the canvas draws the fallback face too,
+   * so Clean goes to libass; with it, the canvas. Null or no list is "not
+   * known", today's answer, which every one-argument caller keeps.
+   */
+  const NOTO = APP_FONT_FILES.map((file) => fontFamilyFromFilename(file))
+
+  it('sends Clean to libass when the catalogue is read and lacks Montserrat, to the canvas when it holds it, in any case', () => {
+    expect(captionRoute(project('clean'), NOTO)).toEqual({ route: 'libass', shaped: false, indic: false, face: false })
+    expect(captionRoute(project('clean'), [])).toEqual({ route: 'libass', shaped: false, indic: false, face: false })
+    expect(captionRoute(project('clean'), [...NOTO, 'Montserrat'])).toEqual({ route: 'canvas', shaped: false, indic: false, face: true })
+    expect(captionRoute(project('clean'), ['montserrat'])).toEqual({ route: 'canvas', shaped: false, indic: false, face: true })
+  })
+
+  it('answers as it always did when the families are not known (null or left out)', () => {
+    expect(captionRoute(project('clean'), null)).toEqual(captionRoute(project('clean')))
+    expect(captionRoute(project('clean'), undefined)).toEqual({ route: 'canvas', shaped: false, indic: false, face: true })
+    for (const id of ['pop', 'kinetic', 'bold-center']) expect(captionRoute(project(id), null), id).toEqual(captionRoute(project(id)))
+  })
+
+  it('leaves Pop on libass and a styled look on the canvas whatever the list holds', () => {
+    for (const list of [NOTO, [...NOTO, 'Anton', 'Montserrat'], null]) {
+      expect(captionRoute(project('pop'), list).route).toBe('libass')
+      expect(captionRoute(project('kinetic'), list)).toEqual({ route: 'canvas', shaped: false, indic: false, face: false })
+      const styled = { ...project('pop'), captions: { enabled: true, styleId: 'pop', overrides: { textStyleId: 'neon' } } }
+      expect(captionRoute(styled, list).route).toBe('canvas')
+    }
+  })
 })

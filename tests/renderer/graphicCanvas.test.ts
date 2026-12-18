@@ -387,6 +387,10 @@ describe('textSpecFont and the renderer’s measure', () => {
     useCatalog.setState({ failedFonts: new Map([['Zz', 'not in the catalog']]) })
     measure('Memo', look('clean'))
     expect(count()).toBe(3)
+    // Failures forgotten by a new catalogue and as many recorded again leave the counts as they were: the epoch moves the memo (Round 5, item 1).
+    useCatalog.setState((s) => ({ failedFonts: new Map([['Yy', 'not in the catalog']]), fontsEpoch: s.fontsEpoch + 1 }))
+    measure('Memo', look('clean'))
+    expect(count()).toBe(4)
     // Leave the memo on a state no later case starts from.
     useCatalog.setState({ loadedFonts: new Set(['Montserrat', 'Anton', 'Zz']) })
   })
@@ -552,6 +556,22 @@ describe('graphicPreviewCanvas', () => {
     expect(graphicPreviewCanvas('g5', spec(), clean(), SIZE.width, SIZE.height, clock(5), NO_TARGETS(), undefined, d)).toBe(a)
     expect(made.find((c) => (c as unknown) === (a as unknown))!.clears).toBe(1)
     expect(asked).toEqual([])
+  })
+
+  it('a frame cached in a fallback face is drawn again, and the face asked for, once a new catalogue moves the epoch (Round 5, item 1)', () => {
+    // No library: Montserrat failed, so the graphic is drawn in the fallback and cached.
+    useCatalog.setState({ loadedFonts: new Set(INDIC_FONTS), failedFonts: new Map([['Montserrat', 'not in the catalog']]) })
+    const d = drawer()
+    const a = graphicPreviewCanvas('g-epoch', spec(), clean(), SIZE.width, SIZE.height, clock(5), NO_TARGETS(), undefined, d)!
+    expect(graphicPreviewCanvas('g-epoch', spec(), clean(), SIZE.width, SIZE.height, clock(5), NO_TARGETS(), undefined, d)).toBe(a)
+    const canvas = made.find((c) => (c as unknown) === (a as unknown))!
+    expect(canvas.clears).toBe(1)
+    expect(asked).toEqual([])
+    // The library lands: the failure is forgotten and the epoch moves.
+    useCatalog.setState((s) => ({ failedFonts: new Map(), fontsEpoch: s.fontsEpoch + 1 }))
+    graphicPreviewCanvas('g-epoch', spec(), clean(), SIZE.width, SIZE.height, clock(5), NO_TARGETS(), undefined, d)
+    expect(canvas.clears).toBe(2)
+    expect(asked).toContain('Montserrat')
   })
 
   it('an image item is fetched over the media scheme and decoded once, drawn and cached once it has, and skipped for good when it will not decode', async () => {

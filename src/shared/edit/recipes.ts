@@ -74,6 +74,56 @@ export function drawsItself(clip: Pick<Clip, SelfDrawnField>): boolean {
 }
 
 /**
+ * Something drawn OVER the picture: words, a title, a graphic, clippings, the
+ * card ring, a moment, a Library sticker or prop. Not a colour card and not an
+ * adjustment layer, though both are the app's own stills too (`library`).
+ */
+function isOverlay(project: Project, clip: Clip): boolean {
+  if (clip.solid || clip.adjustment) return false
+  if (drawsItself(clip)) return true
+  return project.assets.find((a) => a.id === clip.assetId)?.library === true
+}
+
+/**
+ * Where a new colour card goes (Round 5 item 4): UNDER the overlays already
+ * at that moment, so the words it is for sit on it, and over the footage.
+ *
+ * The lowest overlay's track is the ceiling and the highest track under it
+ * with footage at that time the floor; the first free, unlocked, shown lane strictly
+ * between them takes the card, and when there is none a track is made
+ * directly under that overlay (`addTrack`'s `below`). Null when nothing
+ * overlays that moment, or at the track ceiling with no lane free: the caller
+ * then places the card as it always did (`stackOverlay`), on top. The time
+ * never moves.
+ */
+export function cardSlot(
+  project: Project,
+  desired: Frames,
+  duration: Frames
+): { project: Project; trackId: string; start: Frames } | null {
+  const start = Math.max(0, desired)
+  const lanes = project.tracks.filter((t) => t.kind === 'video')
+  const busy = (trackId: string): Clip[] => overlapsOn(project, trackId, start, duration)
+  const ceiling = lanes.findIndex((t) => busy(t.id).some((c) => isOverlay(project, c)))
+  if (ceiling < 0) return null
+  let floor = -1
+  for (let i = ceiling - 1; i >= 0; i--) {
+    if (busy(lanes[i].id).some((c) => !isOverlay(project, c))) {
+      floor = i
+      break
+    }
+  }
+  for (let i = floor + 1; i < ceiling; i++) {
+    const lane = lanes[i]
+    if (!lane.locked && !lane.hidden && !lane.director && busy(lane.id).length === 0) return { project, trackId: lane.id, start }
+  }
+  // At the track limit addTrack adds nothing, and the answer is null.
+  const grown = addTrack(project, 'video', { below: lanes[ceiling].id })
+  const added = grown.tracks.find((t) => !project.tracks.includes(t))
+  return added ? { project: grown, trackId: added.id, start } : null
+}
+
+/**
  * A fresh record of its own for a copy of `clip` that draws itself (a paste,
  * the right half of a split), or null for a clip over real media, which keeps
  * sharing its file because that is what a shared file means.

@@ -327,6 +327,8 @@ export default function App(): ReactNode {
    * faces are the Preview's caption font effect's (`captionFaces`).
    */
   const captionFont = useEditor((s) => activeCaptionStyle(s.project).fontFamily)
+  /** Moves when a new catalogue forgets the failed faces (catalog.ts `load`): the caption face is asked for again. */
+  const fontsEpoch = useCatalog((s) => s.fontsEpoch)
 
   useEffect(() => {
     void useCatalog.getState().loadTransitions()
@@ -341,9 +343,10 @@ export default function App(): ReactNode {
   }, [])
 
   // Once the catalog has landed: before it, there is nothing to find the face in.
+  // And again after a new catalogue (the asset library installed), which forgot the face's failure.
   useEffect(() => {
     if (catalogLoaded) void useCatalog.getState().ensureFont(captionFont)
-  }, [captionFont, catalogLoaded])
+  }, [captionFont, catalogLoaded, fontsEpoch])
 
   /*
    * Save, from wherever the request came from.

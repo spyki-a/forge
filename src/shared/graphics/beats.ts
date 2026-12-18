@@ -100,8 +100,11 @@ export const BEAT_GAP_S = DEFAULT_MIN_GAP_MS / 1000
  * that graphic (`NOT_SHOWN_NOTE`).
  *
  * Null when the clip is retimed, `speed` or `ramp` set, as the J-cut refuses
- * one (director/apply2.ts:248): the captions ignore speed, so a speed-aware
- * beat would drift from them (§6.8). The caller's note is `RETIMED_NOTE`.
+ * one (director/apply2.ts:248): the beat here is read at normal speed, and
+ * the captions on a retimed clip are mapped through its speed since
+ * fine-tuning Round 5 (captions/placement.ts `captionFrameAt`), which this
+ * does not do yet, so a beat would drift from them (§6.8). The caller's note
+ * is `RETIMED_NOTE`.
  *
  * Arriving beats are spread to 160 ms (`spreadBeats`) unless `options.spread`
  * is false, which `applyGraphics` passes for a quote: a quote's beats light

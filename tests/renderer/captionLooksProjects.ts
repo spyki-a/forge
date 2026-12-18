@@ -1,4 +1,4 @@
-import { buildTimelineCaptions, captionSourceClip } from '@shared/captions/timeline'
+import { buildTimelineCaptions, captionEndOf, captionSourceClip } from '@shared/captions/timeline'
 import { buildAss } from '@shared/captions/ass'
 import { lineThird, type Third } from '@shared/captions/placement'
 import { smartPlacement } from '@shared/captions/smart'
@@ -159,9 +159,11 @@ export function plainOutputs(c: LooksCase, extra: Partial<Project['captions']> =
     const source = captionSourceClip(project, frame)
     if (!source) continue
     const previewStyle = activeCaptionStyle(project)
-    const caption = captionAt(project, source, frame, previewStyle)
+    // As Preview.tsx asks: held to where the clip's captions end.
+    const end = captionEndOf(project, source)
+    const caption = captionAt(project, source, frame, previewStyle, end)
     if (!caption) continue
-    const third = lineThird(placement, source, FPS, caption.words, route)
+    const third = lineThird(placement, source, FPS, caption.words, route, end)
     preview.push({
       frame,
       ...(options.lineNumbers ? { lineNumber: caption.lineNumber } : {}),

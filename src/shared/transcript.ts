@@ -314,20 +314,43 @@ export function capSegments(
  * The text changes and the timing stays — a misheard name is still said at
  * the same moment. An empty word is taken out. Indices are NOT renumbered:
  * they are what emphasis and captions reference, and a gap in them costs
- * nothing. The segments are rebuilt from the words, because an edit can add
- * or remove the full stop a sentence ends on; with the same boundaries the
- * segment ids come out the same. Captions read the transcript live, so they
- * follow in the preview and the export with nothing else to do. A corrected
- * word's confidence is unknown rather than the model's.
+ * nothing. A word whose correction keeps its sentence end as it was (both
+ * end one, or neither does) keeps the segments as they are, only the text of
+ * the one holding it refreshed: a link's transcript was segmented with a cap
+ * and its caption events' breaks (ingest/captions.ts), which the words alone
+ * cannot give back, so rebuilding them turned its rows into long runs
+ * (fine-tuning Round 5, item 10). An edit that adds or removes the full stop
+ * a sentence ends on, or empties a word, rebuilds the segments from the words
+ * (uncapped: a link's transcript loses its cap there); with the same
+ * boundaries the segment ids come out the same. Captions read the transcript
+ * live, so they follow in the preview and the export with nothing else to
+ * do. A corrected word's confidence is unknown rather than the model's.
  */
 export function withWordText(transcript: Transcript, index: number, text: string): Transcript {
   const clean = text.replace(/\s+/g, ' ').trim()
   const at = transcript.words.findIndex((w) => w.index === index)
   if (at < 0 || transcript.words[at].text === clean) return transcript
-  const words = clean
-    ? transcript.words.map((w, i) => (i === at ? { ...w, text: clean, confidence: null } : w))
-    : transcript.words.filter((_, i) => i !== at)
-  return { ...transcript, words, segments: segmentIntoSentences(words) }
+  if (!clean) {
+    const words = transcript.words.filter((_, i) => i !== at)
+    return { ...transcript, words, segments: segmentIntoSentences(words) }
+  }
+  const words = transcript.words.map((w, i) => (i === at ? { ...w, text: clean, confidence: null } : w))
+  if (endsSentence(transcript.words[at].text) !== endsSentence(clean)) return { ...transcript, words, segments: segmentIntoSentences(words) }
+  // The same boundaries, times and ids: only the segment holding the word reads its new text.
+  const segments = transcript.segments.map((segment) =>
+    index >= segment.wordStart && index <= segment.wordEnd
+      ? {
+          ...segment,
+          text: words
+            .filter((w) => w.index >= segment.wordStart && w.index <= segment.wordEnd)
+            .map((w) => w.text)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        }
+      : segment
+  )
+  return { ...transcript, words, segments }
 }
 
 /** Whisper reads at most 224 tokens of prompt; this keeps well inside it. */

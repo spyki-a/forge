@@ -55,7 +55,7 @@ export const GRAPHIC_POOL_DEPTH: 1 | 2 | 4 = 4
 const MEASURE_MEMO = 4096
 const measured = new Map<string, { width: number; ascent: number; descent: number }>()
 /** The catalogue's state the memo was filled under: a face landing or failing changes what a family measures as, so the memo is dropped then. */
-let measuredUnder = -1
+let measuredUnder = ''
 let scratch: CanvasRenderingContext2D | null = null
 
 function scratchContext(): CanvasRenderingContext2D {
@@ -89,8 +89,9 @@ export function graphicMeasure(): TextMeasure {
     const height = Math.round(px * LINE_HEIGHT)
     const spec = textSpecOf(text, look, { x: 0, y: 0, width: 0, height })
     const { font, letterSpacing } = textSpecFont(spec, height)
-    const { loadedFonts, failedFonts } = useCatalog.getState()
-    const under = loadedFonts.size * 65536 + failedFonts.size
+    const { loadedFonts, failedFonts, fontsEpoch } = useCatalog.getState()
+    // The epoch as well as the counts: failures forgotten and as many recorded again leave the counts where they were.
+    const under = `${loadedFonts.size}|${failedFonts.size}|${fontsEpoch}`
     if (under !== measuredUnder) {
       measured.clear()
       measuredUnder = under
@@ -652,7 +653,8 @@ export function graphicPreviewCanvas(
   const moving = graphicMovingFrames(spec, style, clock.fps, clock.total)
   const settled = clock.frame >= moving
   const drawn = settled ? Math.max(0, moving - 1) : Math.max(0, clock.frame)
-  const signature = `${width}x${height}|${clock.total}|${clock.fps}|${JSON.stringify(visible)}|${JSON.stringify(style)}|${JSON.stringify(targets)}|${settled ? 'settled' : drawn}`
+  // The catalogue's font epoch too: a frame cached in a fallback face is drawn again once a new catalogue has forgotten the failure (catalog.ts `load`).
+  const signature = `${width}x${height}|${clock.total}|${clock.fps}|${JSON.stringify(visible)}|${JSON.stringify(style)}|${JSON.stringify(targets)}|${settled ? 'settled' : drawn}|f${useCatalog.getState().fontsEpoch}`
 
   const existing = previews.get(clipId)
   if (existing && existing.signature === signature) return existing.canvas

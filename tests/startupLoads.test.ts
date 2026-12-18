@@ -35,7 +35,9 @@ interface CatalogStore {
     catalog: unknown
     failedFonts: Map<string, string>
     loadedFonts: Set<string>
-    load(): Promise<void>
+    fontsEpoch: number
+    loading: boolean
+    load(force?: boolean): Promise<void>
     loadLooks(): Promise<void>
     ensureFont(family: string): Promise<boolean>
   }
@@ -110,7 +112,7 @@ describe('the app shell loads what the whole window draws from', () => {
     // Before the catalog there is nothing to find the face in, so the effect
     // has to run again when it arrives — or the font is never registered.
     expect(deps(enclosingEffect(ensure, app)!, app)).toEqual(
-      expect.arrayContaining(['captionFont', 'catalogLoaded'])
+      expect.arrayContaining(['captionFont', 'catalogLoaded', 'fontsEpoch'])
     )
 
     // `captionFont` is the preset with the project's overrides on top, the
@@ -142,6 +144,25 @@ describe('the app shell loads what the whole window draws from', () => {
     // And without overrides, the preset's own face.
     project.captions = { enabled: true, styleId: 'pop' }
     expect(activeCaptionStyle(project).fontFamily).toBe(resolveStyle('pop').fontFamily)
+  })
+})
+
+describe('the Preview asks for its faces again after a new catalogue (fine-tuning Round 5, item 1)', () => {
+  const path = 'src/renderer/src/components/Preview.tsx'
+  const preview = parse(path)
+
+  it('both font effects, the captions’ and the text cards’, list the catalogue’s font epoch', () => {
+    // Every effect that asks ensureFont, not the first: there are two, and each must run again when the epoch moves.
+    const asks = calls(preview, 'ensureFont')
+    const effects = [...new Set(asks.map((call) => enclosingEffect(call, preview)).filter((e): e is ts.CallExpression => e !== null))]
+    expect(effects).toHaveLength(2)
+    for (const effect of effects) {
+      expect(deps(effect, preview)).toEqual(expect.arrayContaining(['ensureFont', 'repaint', 'catalogReady', 'fontsEpoch']))
+    }
+    const keys = effects.map((effect) => deps(effect, preview)[0]).sort()
+    expect(keys).toEqual(['captionFonts', 'textFonts'])
+    // The epoch read from the catalogue store, once.
+    expect([...read(path).matchAll(/const fontsEpoch = useCatalog\(\(s\) => s\.fontsEpoch\)/g)]).toHaveLength(1)
   })
 })
 
@@ -303,6 +324,94 @@ describe('ensureFont before the catalog has landed', () => {
     expect(await useCatalog.getState().ensureFont('Anton')).toBe(true)
     expect(useCatalog.getState().loadedFonts.has('Anton')).toBe(true)
     expect(added).toEqual(['Anton'])
+  })
+
+  /*
+   * Fine-tuning Round 5, item 1: the asset library installed with no restart.
+   * The first catalogue lacks Anton, so the face is recorded missing; the pack
+   * install's rescan brings a catalogue that holds it. That catalogue forgets
+   * every failure and moves the epoch, and the face then loads.
+   */
+  it('a new catalogue that holds the face forgets its failure, moves the epoch, and the face then loads', async () => {
+    const without = { ...anton, catalog: { ...anton.catalog, entries: [] } }
+    let answer: typeof anton = without
+    vi.stubGlobal('window', {
+      forge: { assetCatalog: async () => answer, assetFontData: async () => new ArrayBuffer(8) }
+    })
+    const useCatalog = await freshCatalog()
+    await useCatalog.getState().load()
+    expect(await useCatalog.getState().ensureFont('Anton')).toBe(false)
+    expect(useCatalog.getState().failedFonts.get('Anton')).toBe('not in the catalog')
+    const before = useCatalog.getState().fontsEpoch
+
+    answer = anton
+    await useCatalog.getState().load()
+    expect(useCatalog.getState().failedFonts.has('Anton')).toBe(false)
+    expect(useCatalog.getState().fontsEpoch).toBeGreaterThan(before)
+    expect(await useCatalog.getState().ensureFont('Anton')).toBe(true)
+    expect(useCatalog.getState().loadedFonts.has('Anton')).toBe(true)
+    expect(added).toEqual(['Anton'])
+  })
+
+  it('forgets a load error too, and leaves the epoch alone when nothing had failed', async () => {
+    let fail = true
+    vi.stubGlobal('window', {
+      forge: {
+        assetCatalog: async () => anton,
+        assetFontData: async () => {
+          if (fail) throw new Error('read failed')
+          return new ArrayBuffer(8)
+        }
+      }
+    })
+    const useCatalog = await freshCatalog()
+    await useCatalog.getState().load()
+    const quiet = useCatalog.getState().fontsEpoch
+    await useCatalog.getState().load()
+    expect(useCatalog.getState().fontsEpoch).toBe(quiet)
+
+    expect(await useCatalog.getState().ensureFont('Anton')).toBe(false)
+    expect(useCatalog.getState().failedFonts.has('Anton')).toBe(true)
+    fail = false
+    await useCatalog.getState().load()
+    expect(useCatalog.getState().failedFonts.has('Anton')).toBe(false)
+    expect(useCatalog.getState().fontsEpoch).toBe(quiet + 1)
+    expect(await useCatalog.getState().ensureFont('Anton')).toBe(true)
+  })
+
+  it('a load asked for while one runs runs once more after it, so a catalogue arriving meanwhile is not dropped', async () => {
+    const answers: (() => void)[] = []
+    const forced: boolean[] = []
+    let catalogue: typeof anton = { ...anton, catalog: { ...anton.catalog, entries: [] } }
+    vi.stubGlobal('window', {
+      forge: {
+        assetCatalog: (force: boolean) => {
+          forced.push(force)
+          const now = catalogue
+          return new Promise((done) => answers.push(() => done(now)))
+        },
+        assetFontData: async () => new ArrayBuffer(8)
+      }
+    })
+    const useCatalog = await freshCatalog()
+    const startup = useCatalog.getState().load()
+    // The install's rescan (unforced) and a Rescan press (forced), both while the startup load runs.
+    catalogue = anton
+    const rescan = useCatalog.getState().load()
+    const press = useCatalog.getState().load(true)
+    await rescan
+    await press
+    expect(forced).toEqual([false])
+    answers[0]()
+    await Promise.resolve()
+    // Exactly one more, forced because one of the asks was.
+    await new Promise((done) => setTimeout(done, 0))
+    expect(forced).toEqual([false, true])
+    answers[1]()
+    await startup
+    expect(forced).toEqual([false, true])
+    expect(useCatalog.getState().loading).toBe(false)
+    expect((useCatalog.getState().catalog as typeof anton.catalog).entries).toHaveLength(1)
   })
 
   it('a catalog that really lacks the family still records it', async () => {

@@ -45,7 +45,7 @@
 import { groupWords } from '@shared/captions/ass'
 import { LOOK_ASS_NAMES, LOOK_EVERY, lookIndexOf } from '@shared/captions/looks'
 import { toAssColor } from '@shared/captions/ass'
-import { buildTimelineCaptions, captionSourceClip } from '@shared/captions/timeline'
+import { buildTimelineCaptions, captionEndOf, captionSourceClip } from '@shared/captions/timeline'
 import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
 import type { CaptionLayer } from '@shared/graphics/spec'
 import { DEFAULT_COLOR, DEFAULT_TRANSFORM, emptyProject, secondsToFrames, type Project } from '@shared/timeline'
@@ -111,7 +111,7 @@ export function readCaptionLooks(project: Project): CaptionLooksLine[] {
     // A frame inside the line, with its second word spoken.
     const frame = secondsToFrames((group[1].startMs + 50) / 1000, FPS)
     const source = captionSourceClip(project, frame)
-    const caption = source ? captionAt(project, source, frame, style) : null
+    const caption = source ? captionAt(project, source, frame, style, captionEndOf(project, source)) : null
     const lineStyle = caption ? captionLineStyle(project, style, caption) : null
     const spec = caption && lineStyle ? previewCaptionSpec(lineStyle, caption, null) : null
     const layer = layers.find((l) => frame >= l.startFrame && frame < l.endFrame)
