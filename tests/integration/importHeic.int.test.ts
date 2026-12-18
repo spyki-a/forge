@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import sharp from 'sharp'
 import { probeImports } from '../../src/main/imports'
 import { outputDir, writeNote } from './output'
-import { ciNotice } from './helperDiag'
+import { ciNotice, ciWarning } from './helperDiag'
 import { whenSipsCannotWrite } from './sipsCannotWrite'
 
 /*
@@ -28,8 +28,8 @@ import { whenSipsCannotWrite } from './sipsCannotWrite'
  * note saying so; CI's macos-15 runner and the owner's Terminal run it. On
  * CI's Mac (GITHUB_ACTIONS) the same is a FAILURE naming the sips step, never
  * a skip, so a green macos-15 run means the conversion really ran
- * (./sipsCannotWrite.ts). What it measured goes out as a CI notice BEFORE it
- * asserts.
+ * (./sipsCannotWrite.ts). What it measured goes out as a CI warning BEFORE it
+ * asserts: a reading, not a fault (a notice was dropped by GitHub's cap).
  */
 
 const exec = promisify(execFile)
@@ -101,7 +101,9 @@ describe('an iPhone-style HEIC on a Mac', () => {
       `took ${took} ms`
     ]
     await writeNote(dir, ['# importHeic', '', ...reading.map((r) => `- ${r}`)])
-    ciNotice('importHeic.int: the reading', reading.join(' | '))
+    // A warning, not a notice: GitHub keeps ten notices a step and the suite prints more, so a notice here was dropped
+    // (run 50412256429). A warning is a reading, as the non-Latin tests' are: the Mac job has no other.
+    ciWarning('importHeic: the reading', reading.join(' | '))
 
     // sharp itself cannot decode it: this is the case the sips branch is for.
     expect(heicMeta.compression).toBe('hevc')
