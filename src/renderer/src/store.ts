@@ -85,13 +85,13 @@ import {
   type MaskShape
 } from '@shared/render/mask'
 import { saneKey, type ChromaKey } from '@shared/render/chromaKey'
-import { clipSpeed, maxDurationAtSpeed, withClipSpeed } from '@shared/render/speed'
+import { clipSpeed, durationForSource, maxDurationAtSpeed, sourceFramesFor, withClipSpeed } from '@shared/render/speed'
 import type { VoiceId } from '@shared/render/voice'
-import { clampGain } from '@shared/render/audibility'
+import { clampGain, clipMuted } from '@shared/render/audibility'
 import type { EncoderId } from '@shared/render/encode'
 import type { ClipKind } from '@shared/edit/clipKind'
 import { applyRelink } from '@shared/project/relink'
-import { NEW_PROJECT_DEFAULT, projectFromChoice, type NewProjectChoice } from '@shared/project/newProject'
+import { NEW_PROJECT_DEFAULT, nameAfterSave, projectFromChoice, type NewProjectChoice } from '@shared/project/newProject'
 import { convertFrame, convertFrameRate } from '@shared/project/frameRate'
 import {
   BUILT_IN_PRESETS,
@@ -103,10 +103,13 @@ import {
   type ExportPreset
 } from '@shared/render/presets'
 import { defaultFadeFrames } from '@shared/render/audioFade'
+import { playFrom } from '@shared/render/clock'
 import { isPhoto } from '@shared/edit/photos'
 import {
+  clearHandTransition,
   closeGap,
   gapAt,
+  handTransition,
   moveMany,
   removeMany,
   rippleDelete,
@@ -114,6 +117,7 @@ import {
   detachAudio as detachAudioFrom,
   detachRefusalMessage,
   drawsItself,
+  ownAssetFor,
   reattachAudio as reattachAudioTo,
   placeTake as placeTakeOn,
   pasteClipboard as placeClipboard,
@@ -201,9 +205,7 @@ import {
 } from '@shared/automation/strips'
 import type { StripLayout } from '@shared/render/strips'
 import {
-  addTransition as addTransitionTo,
   anchorTransition as anchorTransitionOn,
-  removeTransition as removeTransitionFrom,
   addTrack as addTrackTo,
   clipBefore,
   buildTrack,
@@ -222,6 +224,7 @@ import {
   secondsToFrames,
   projectDuration,
   removeTrack as removeTrackFrom,
+  roomAround,
   splitClip,
   trimEnd,
   trimStart
@@ -1116,26 +1119,45 @@ async function drawCardNow(clipId: string, generation: number): Promise<void> {
    * number for the rest of the session. The file is overwritten in place,
    * so the version is what tells the preview to reload it.
    */
-  const repoint = (path: string) => (p: Project): Project => ({
-    ...p,
-    assets: p.assets.map((a) => (a.id === clip.assetId ? { ...a, path, width, height } : a))
-  })
+  /*
+   * A record another clip also uses (an old project's split card, both halves
+   * on one record) is not repointed: that moved the other half's picture too,
+   * while the export now draws each half its own (Round 4 item 3). The draw
+   * lands on a record of this clip's own, its id made once so the run's step
+   * gets the same one.
+   */
+  const ownId = s.project.clips.some((c) => c.id !== clipId && c.assetId === clip.assetId)
+    ? ownAssetFor(s.project, clip)?.id
+    : undefined
+  const repoint = (path: string) => (p: Project): Project => {
+    const shared = ownId !== undefined && p.clips.some((c) => c.id !== clipId && c.assetId === clip.assetId)
+    if (!shared) {
+      return { ...p, assets: p.assets.map((a) => (a.id === clip.assetId ? { ...a, path, width, height } : a)) }
+    }
+    const source = p.assets.find((a) => a.id === clip.assetId)
+    if (!source) return p
+    return {
+      ...p,
+      assets: [...p.assets, { ...source, id: ownId, path, width, height }],
+      clips: p.clips.map((c) => (c.id === clipId ? { ...c, assetId: ownId } : c))
+    }
+  }
   if (clip.solid) {
     const spec = clip.solid
     const drawn = { ...spec, version: nextPictureVersion(clipId, spec.version) }
     const path = await window.forge.renderSolid({ ...drawn, clipId, width, height })
-    landDrawing(at('solid', spec), (p) => ({
-      ...repoint(path)(p),
-      clips: p.clips.map((c) => (c.id === clipId ? { ...c, solid: drawn } : c))
-    }))
+    landDrawing(at('solid', spec), (p) => {
+      const q = repoint(path)(p)
+      return { ...q, clips: q.clips.map((c) => (c.id === clipId ? { ...c, solid: drawn } : c)) }
+    })
   } else if (clip.title) {
     const spec = clip.title
     const drawn = { ...spec, version: nextPictureVersion(clipId, spec.version) }
     const path = await window.forge.renderTitle({ template: drawn.template, texts: drawn.texts, clipId, width, height })
-    landDrawing(at('title', spec), (p) => ({
-      ...repoint(path)(p),
-      clips: p.clips.map((c) => (c.id === clipId ? { ...c, title: drawn } : c))
-    }))
+    landDrawing(at('title', spec), (p) => {
+      const q = repoint(path)(p)
+      return { ...q, clips: q.clips.map((c) => (c.id === clipId ? { ...c, title: drawn } : c)) }
+    })
   }
 }
 
@@ -2000,7 +2022,16 @@ interface EditorState {
   moveClip: (clipId: string, start: number, trackId?: string) => void
   trimClipStart: (clipId: string, start: number) => void
   trimClipEnd: (clipId: string, end: number) => void
+  /** S and the transport's scissors: `splitAt(playhead, selectedClipId)`. */
   splitAtPlayhead: () => void
+  /**
+   * Split at `frame` every clip under it, or only `onlyClipId` when given (the
+   * clip menu's "Split here": the clicked clip at the pointer's frame). One
+   * undo step; the playhead does not move. A right half that draws itself
+   * gets an asset record of its own in the same step, and a colour card's or
+   * a title's right half is drawn under its own id, history-less.
+   */
+  splitAt: (frame: number, onlyClipId: string | null) => void
   setCrop: (clipId: string, crop: CropRect) => void
   setAspect: (aspect: AspectKey) => void
   /**
@@ -2225,7 +2256,7 @@ interface EditorState {
   applyDropIntent: (clipId: string, intent: DropIntent) => void
 
   /** Trim in SOURCE frames — what the waveform trimmer manipulates. */
-  setSourceRange: (clipId: string, inPoint: number, outPoint: number) => void
+  setSourceRange: (clipId: string, inPoint: number, outPoint: number, handle?: 'in' | 'out') => void
   /** Size, position and opacity of a clip within the frame. */
   setTransform: (clipId: string, patch: Partial<Clip['transform']>) => void
   /** Brightness, contrast, saturation and the LUT on top of them. */
@@ -2275,6 +2306,15 @@ interface EditorState {
    * forever".
    */
   setClipVolume: (clipId: string, volume: number) => void
+  /**
+   * The Sound row's Mute button: one edit, one undo step, either way.
+   *
+   * Mute sets `Clip.muted`, which wins over the fader and a drawn volume line
+   * (audibility.ts playsOwnSound). Unmute clears it, and a clip that reads as
+   * muted only because its fader is at 0 with no line (a sticker as it lands)
+   * is turned up to 1, as the button always did.
+   */
+  toggleClipMute: (clipId: string) => void
   /**
    * Fade the clip's sound in or out over `frames`.
    *
@@ -2476,6 +2516,13 @@ interface EditorState {
 
   setPlayhead: (frame: number) => void
   setPlaying: (playing: boolean) => void
+  /**
+   * Space and the Transport's Play button (Round 4 item 14): pauses while
+   * playing; otherwise plays, from the in mark or 0 when the playhead rests at
+   * or past the end (`playFrom`). `setPlaying` stays the plain switch for the
+   * recorder, the Preview's stop and the harness.
+   */
+  togglePlay: () => void
   loop: boolean
   setLoop: (loop: boolean) => void
   /**
@@ -3930,7 +3977,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const held = closeGroup()
     const { past, project, future } = get()
     if (past.length > 0) {
-      const restored = past[past.length - 1]
+      const snapshot = past[past.length - 1]
+      // The name a save gave the project is not undone (Round 4 item 17); the very snapshot when the names agree.
+      const restored = snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name }
       historyEpoch++
       set({
         project: restored,
@@ -3948,7 +3997,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const held = closeGroup()
     const { future, project, past } = get()
     if (future.length > 0) {
-      const restored = future[0]
+      const snapshot = future[0]
+      // The name a save gave the project is not undone (Round 4 item 17); the very snapshot when the names agree.
+      const restored = snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name }
       historyEpoch++
       set({
         project: restored,
@@ -4218,7 +4269,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().update((p) => {
       const clip = p.clips.find((c) => c.id === clipId)
       if (!clip) return p
-      const trimmed = trimStart(clip, Math.round(start))
+      // A photo, or a clip that draws itself, has no footage before its first frame: its head reaches frame 0 (Round 4 item 1).
+      const still = p.assets.find((a) => a.id === clip.assetId)?.kind === 'image'
+      // Applied last: the head stops at the clip before it on its track (Round 4 item 4).
+      const wanted = Math.max(Math.round(start), clip.start - roomAround(p, [clipId]).before)
+      const trimmed = trimStart(clip, wanted, still)
       // A drag trims on every pointer move: an edge that did not move is no edit (no history entry, no version, no bake).
       if (trimmed.start === clip.start && trimmed.duration === clip.duration) return p
       return { ...p, clips: p.clips.map((c) => (c.id === clipId ? graphicTrimmed(trimmed, c, fps) : c)) }
@@ -4236,7 +4291,11 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (!clip) return p
       const asset = p.assets.find((a) => a.id === clip.assetId)
       if (!asset) return p
-      const trimmed = trimEnd(clip, Math.round(end), asset.durationFrames)
+      // A photo, or a clip that draws itself, holds as long as anyone likes; a video or a sound stops at its footage (Round 4 item 1).
+      const source = asset.kind === 'image' ? Number.MAX_SAFE_INTEGER : asset.durationFrames
+      // Applied last: the tail stops at the clip after it on its track (Round 4 item 4).
+      const wanted = Math.min(Math.round(end), clipEnd(clip) + roomAround(p, [clipId]).after)
+      const trimmed = trimEnd(clip, wanted, source)
       if (trimmed.duration === clip.duration) return p
       return { ...p, clips: p.clips.map((c) => (c.id === clipId ? graphicTrimmed(trimmed, c, fps) : c)) }
     })
@@ -4245,9 +4304,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   splitAtPlayhead: () => {
-    const { project, playhead, selectedClipId, notify } = get()
+    const { playhead, selectedClipId } = get()
+    get().splitAt(playhead, selectedClipId)
+  },
+
+  splitAt: (frame, onlyClipId) => {
+    const { project, notify } = get()
     const under = project.clips.filter(
-      (c) => playhead > c.start && playhead < clipEnd(c) && (!selectedClipId || c.id === selectedClipId)
+      (c) => frame > c.start && frame < clipEnd(c) && (!onlyClipId || c.id === onlyClipId)
     )
     /*
      * A graphic is trimmed, not split (docs/CLIPS.md §6.3): its frames start
@@ -4260,16 +4324,33 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (under.length === 0) notify('Put the playhead inside a clip to split it', 'info')
       return
     }
+    /** Right halves that are colour cards or titles: drawn under their own ids once the split is in. */
+    const toDraw: string[] = []
     get().update((p) => {
       let clips = p.clips
+      let assets = p.assets
+      toDraw.length = 0
       for (const target of candidates) {
-        const halves = splitClip(target, playhead)
+        const halves = splitClip(target, frame)
         if (!halves) continue
         const [left, right] = halves
-        clips = clips.flatMap((c) => (c.id === target.id ? [left, { ...right, id: `${right.id}-${Date.now().toString(36)}` }] : [c]))
+        /*
+         * A right half that draws itself gets a record of its own, in this
+         * same update (a split is one undo step). Sharing the left's, the
+         * picture drawn last for either half was both halves' picture, in the
+         * preview and in the export: recolour one half, and the other changed.
+         */
+        const own = ownAssetFor(p, target)
+        if (own) assets = [...assets, own]
+        const half: Clip = { ...right, id: `${right.id}-${Date.now().toString(36)}`, ...(own ? { assetId: own.id } : {}) }
+        if (half.solid || half.title) toDraw.push(half.id)
+        clips = clips.flatMap((c) => (c.id === target.id ? [left, half] : [c]))
       }
-      return { ...p, clips }
+      return { ...p, clips, assets }
     })
+    // Until it lands the right half shows the left's file, the same picture; landed history-less (`landDrawing`).
+    const generation = get().projectGeneration
+    for (const clipId of toDraw) void drawCardSaying(clipId, generation)
   },
 
   setCrop: (clipId, crop) => {
@@ -4313,8 +4394,16 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   setAspect: (aspect) => {
-    set({ aspect })
     const { width, height } = ASPECTS[aspect]
+    /*
+     * The lit shape pressed again is nothing: no undo step, not unsaved, and
+     * no hand reframe re-solved. Both the slice AND the project's own size
+     * must already match: a project whose size differs from the slice (a
+     * 1280x720 one, a slice left behind) is still changed by the press.
+     */
+    const now = get()
+    if (now.aspect === aspect && now.project.settings.width === width && now.project.settings.height === height) return
+    set({ aspect })
     const placeNotes: string[] = []
     get().update((p) => withPlacesAgain({
       ...p,
@@ -7320,7 +7409,18 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   setClipDuration: (clipId, frames) => {
-    get().update((p) => withClipDuration(p, clipId, frames))
+    get().update((p) => {
+      const clip = p.clips.find((c) => c.id === clipId)
+      if (!clip) return p
+      /*
+       * A hand edit stops at the clip after it on its track (Round 4 item 4).
+       * Here and not in withClipDuration, which setPaper's retime shares: a
+       * clippings run is never cut short of its pages.
+       */
+      const next = withClipDuration(p, clipId, Math.min(Math.round(frames), clip.duration + roomAround(p, [clipId]).after))
+      // A write that changes nothing is no edit: no undo step.
+      return next.clips.find((c) => c.id === clipId)?.duration === clip.duration ? p : next
+    })
   },
 
   setClipVolume: (clipId, volume) => {
@@ -7328,8 +7428,33 @@ export const useEditor = create<EditorState>((set, get) => ({
     const clamped = clampGain(volume)
     get().update((p) => ({
       ...p,
-      clips: p.clips.map((c) => (c.id === clipId ? { ...c, volume: clamped } : c))
+      clips: p.clips.map((c) => {
+        if (c.id !== clipId) return c
+        // Moving the fader up is unmuting, as it was when Mute wrote 0.
+        if (clamped > 0 && c.muted) {
+          const { muted: _unmuted, ...rest } = c
+          return { ...rest, volume: clamped }
+        }
+        return { ...c, volume: clamped }
+      })
     }))
+  },
+
+  toggleClipMute: (clipId) => {
+    get().update((p) => {
+      const clip = p.clips.find((c) => c.id === clipId)
+      if (!clip) return p
+      return {
+        ...p,
+        clips: p.clips.map((c) => {
+          if (c.id !== clipId) return c
+          if (!clipMuted(c)) return { ...c, muted: true }
+          const { muted: _unmuted, ...rest } = c
+          const flatZero = (c.volume ?? 1) === 0 && (c.keyframes?.volume?.length ?? 0) === 0
+          return flatZero ? { ...rest, volume: 1 } : rest
+        })
+      }
+    })
   },
 
   setFade: (clipId, edge, frames) => {
@@ -7431,21 +7556,38 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().setPath(clipId, normalisePath([...(clip.path ?? []), point], clip.duration))
   },
 
-  setSourceRange: (clipId, inPoint, outPoint) => {
+  setSourceRange: (clipId, inPoint, outPoint, handle) => {
     get().update((p) => {
       const clip = p.clips.find((c) => c.id === clipId)
       if (!clip) return p
       const asset = p.assets.find((a) => a.id === clip.assetId)
       if (!asset) return p
 
-      const start = Math.max(0, Math.min(Math.round(inPoint), asset.durationFrames - 1))
+      // A held frame shows one frame of footage however long it is held: no range to pick.
+      if (clip.hold) return p
+      let start = Math.max(0, Math.min(Math.round(inPoint), asset.durationFrames - 1))
       const end = Math.max(start + 1, Math.min(Math.round(outPoint), asset.durationFrames))
+      // The range is source frames; the clip's length is that range at its own speed or ramp (Round 4 item 7).
+      let duration = durationForSource({ ...clip, inPoint: start }, end - start, asset)
+      /*
+       * Applied last, in timeline frames: the clip stops at the clip after it
+       * on its track (Round 4 item 4). The out handle lowers the out point;
+       * the in handle (named by its caller, which holds the range's end
+       * from the press) raises the in point.
+       */
+      const most = clip.duration + roomAround(p, [clipId]).after
+      if (duration > most) {
+        const inHandle = handle === 'in'
+        duration = most
+        if (inHandle) start = Math.max(0, end - sourceFramesFor({ ...clip, duration }))
+      }
+      if (start === clip.inPoint && duration === clip.duration) return p
       return {
         ...p,
         // The clip keeps its timeline position; only which part of the source it
         // shows changes.
         clips: p.clips.map((c) =>
-          c.id === clipId ? { ...c, inPoint: start, duration: end - start } : c
+          c.id === clipId ? { ...c, inPoint: start, duration } : c
         )
       }
     })
@@ -7455,12 +7597,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     // Mask wipes come from the asset library and are not in the built-in table,
     // so a missing definition is not a reason to refuse.
     const definition = transitionById(transitionId)
+    // By hand: the clip before plays longer and nothing moves where it can
+    // (Round 4 item 11, `handTransition`); the automations anchor their own.
     get().update((p) =>
-      addTransitionTo(p, clipId, transitionId, durationFrames ?? definition?.defaultFrames ?? 14)
+      handTransition(p, clipId, transitionId, durationFrames ?? definition?.defaultFrames ?? 14)
     )
   },
 
-  clearTransition: (clipId) => get().update((p) => removeTransitionFrom(p, clipId)),
+  clearTransition: (clipId) => get().update((p) => clearHandTransition(p, clipId)),
 
   addTrack: (kind) => get().update((p) => addTrackTo(p, kind)),
 
@@ -7867,6 +8011,18 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ playhead: Math.max(0, Math.min(Math.round(frame), max)) })
   },
   setPlaying: (playing) => set({ playing }),
+  togglePlay: () => {
+    const { playing, playhead, project, rangeIn, rangeOut } = get()
+    if (playing) {
+      set({ playing: false })
+      return
+    }
+    // The end the Preview's clock stops at (Preview.tsx clockStep), never past the last frame.
+    const last = projectDuration(project)
+    const from = playFrom(playhead, Math.min(rangeOut ?? last, last), rangeIn ?? 0)
+    if (from !== playhead) get().setPlayhead(from)
+    set({ playing: true })
+  },
   setLoop: (loop) => set({ loop }),
   setScrubAudio: (scrubAudio) => set({ scrubAudio }),
   requestExport: () => set((s) => ({ exportRequests: s.exportRequests + 1 })),
@@ -8194,26 +8350,42 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   moveSelectionTo: (origins, shift) => {
-    get().update((p) =>
+    get().update((p) => {
+      /*
+       * The group stops at a clip in its way on any member's track (Round 4
+       * item 4): the room is measured with the members back where the drag
+       * began, so a step back from the stop still works and an overlap that
+       * was there at the start never blocks.
+       */
+      const home = { ...p, clips: p.clips.map((c) => (origins.has(c.id) ? { ...c, start: origins.get(c.id)! } : c)) }
+      const room = roomAround(home, [...origins.keys()])
+      const held = Math.min(Math.max(shift, -room.before), room.after)
+      // A step that moves nobody is no edit: no undo step.
+      if (!p.clips.some((c) => origins.has(c.id) && c.start !== Math.max(0, origins.get(c.id)! + held))) return p
       // A moved graphic's sounds that are not in the move shift by its own shift (§6.14), in the same update.
-      followGraphicMoves(
+      return followGraphicMoves(
         p,
         {
           ...p,
           clips: p.clips.map((c) => {
             const from = origins.get(c.id)
-            return from === undefined ? c : { ...c, start: Math.max(0, from + shift) }
+            return from === undefined ? c : { ...c, start: Math.max(0, from + held) }
           })
         },
         origins.keys()
       )
-    )
+    })
   },
 
   nudgeSelection: (deltaFrames) => {
     const { selectedClipIds } = get()
     if (selectedClipIds.length === 0) return
-    get().update((p) => followGraphicMoves(p, moveMany(p, selectedClipIds, Math.round(deltaFrames)), selectedClipIds))
+    get().update((p) => {
+      // The selection stops at a clip in its way (Round 4 item 4); fully blocked, moveMany returns p: no undo step.
+      const room = roomAround(p, selectedClipIds)
+      const delta = Math.min(Math.max(Math.round(deltaFrames), -room.before), room.after)
+      return followGraphicMoves(p, moveMany(p, selectedClipIds, delta), selectedClipIds)
+    })
   },
 
   deleteSelection: () => {
@@ -8297,7 +8469,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // A caption is drawn from its spec (the preview, the export): nothing to draw, and no second undo step.
       if (from.text) continue
       // The copy's own picture, under the copy's id, landed history-less: a paste is one undo step.
-      else if (from.solid) await drawCardSaying(clipId, get().projectGeneration)
+      else if (from.solid || from.title) await drawCardSaying(clipId, get().projectGeneration)
       else if (from.paper) await get().rebakePaper(clipId)
       else if (from.carousel) await get().rebakeCarousel(clipId)
       else if (from.graphic) await get().rebakeGraphic(clipId)
@@ -8782,7 +8954,16 @@ export const useEditor = create<EditorState>((set, get) => ({
     runLeftLandings()
   },
 
-  markSaved: (path) => set({ projectPath: path, dirty: false })
+  /*
+   * A project still at the default name takes the file's (Round 4 item 17),
+   * the same rule main's project:save wrote into the file (newProject.ts
+   * `nameAfterSave`). Not an edit: no undo step, and saved.
+   */
+  markSaved: (path) => {
+    const { project } = get()
+    const name = nameAfterSave(project.name, path)
+    set(name === project.name ? { projectPath: path, dirty: false } : { project: { ...project, name }, projectPath: path, dirty: false })
+  }
 }))
 
 /*

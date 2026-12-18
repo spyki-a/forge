@@ -13,6 +13,7 @@ import {
   type AutosaveRecord
 } from '@shared/project/recovery'
 import { dirNameOf, matchByName } from '@shared/project/relink'
+import { nameAfterSave } from '@shared/project/newProject'
 import { countFlatDepth } from '@shared/project/flatDepth'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
 import { PLAIN_EXPORT_NAME_IN_USE, SOMETHING_WENT_WRONG } from '@shared/errorText'
@@ -1933,7 +1934,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       target = result.filePath
     }
 
-    const file = serializeProject(project, {
+    // A project still at the default name takes the file's (Round 4 item 17); the renderer's markSaved shows the same.
+    const file = serializeProject({ ...project, name: nameAfterSave(typeof project.name === 'string' ? project.name : '', target) }, {
       appVersion: app.getVersion(),
       decisions,
       // Told where it is going, so each asset underneath records its own place

@@ -103,7 +103,7 @@ describe('a clip id that climbs out of the title cache (B4)', () => {
 
   it('names a long id’s file by its hash, inside the cache: a text clip cut twenty times still bakes', async () => {
     const t = await titles()
-    // The store's razor adds `-b-<time>` to the right half's id at each cut (store.ts splitAtPlayhead).
+    // The store's razor adds `-b-<time>` to the right half's id at each cut (store.ts splitAt).
     let id = 'text-mo3x2k-abcde'
     for (let i = 0; i < 20; i++) id = `${id}-b-${(1764000000000 + i).toString(36)}`
     expect(id.length).toBeGreaterThan(t.TITLE_NAME_MAX)

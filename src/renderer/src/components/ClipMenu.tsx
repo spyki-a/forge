@@ -24,6 +24,8 @@ export interface ClipMenuTarget {
   clipId: string
   x: number
   y: number
+  /** The frame under the pointer, kept inside the clip (shared/edit/snap.ts `splitFrameAt`): where "Split here" cuts. */
+  frame: number
 }
 
 // The room the menu keeps inside the window: itself and a submenu beside it, and its tallest face.
@@ -183,7 +185,15 @@ export function ClipMenu({
 
       <MenuDivider />
 
-      <Item label="Split here" keys="S" onClick={run(() => store.getState().splitAtPlayhead())} />
+      {/*
+        Here: the clicked clip, at the frame under the pointer, whatever else
+        is selected and wherever the playhead is (which does not move). S
+        still splits at the playhead. A clip under two frames has no frame
+        inside it to cut at.
+      */}
+      {clip.duration >= 2 && (
+        <Item label="Split here" keys="S" onClick={run(() => store.getState().splitAt(target.frame, target.clipId))} />
+      )}
       {/*
         Detach audio — the other half of what A5 left out of this menu until
         it existed. Offered only where it means something: a picture that has

@@ -24,7 +24,7 @@ const MARK = '0,metadata=mode=print:file=PWNED,rotate=0'
 /**
  * A clip cut `times` times, each time the right half cut again, through the
  * real `splitClip` and the store's own id rule for the right half
- * (store.ts splitAtPlayhead: `${right.id}-${Date.now().toString(36)}`).
+ * (store.ts splitAt: `${right.id}-${Date.now().toString(36)}`).
  */
 function razorChain(id: string, times: number): Clip {
   const base = richProject().clips.find((c) => c.text)!

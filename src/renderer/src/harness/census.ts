@@ -26,6 +26,7 @@ import { cardKey, musicBeatLine, musicStepLine, newCardRecord, STEP_TEXT, transi
 import type { TransitionOutcome } from '@shared/bestclips/transitions'
 import { MUSIC_OFF, type MusicOutcome, type MusicSong } from '@shared/bestclips/music'
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
+import { withClipRamp } from '@shared/render/speed'
 import type { Transcript } from '@shared/transcript'
 import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
 import { MODEL_NO_ROOM_NOTE } from '@shared/bestclips/run'
@@ -2264,9 +2265,44 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     useCatalog.setState({ transitions: [...useCatalog.getState().transitions, ...masks] })
     return { ids: { P } }
   },
+  /* a tag chip on, over a clip with no transition: the narrowed list shows its "Pick one" (Round 4 item 16) */
+  'transition-tag-on': async (env) => {
+    const { P } = await photoClip(env)
+    const masks = transitionsFromMasks([{ id: 'mask:census', name: 'census grid', file: 'masks/census.png', tags: ['grid'] }])
+    useCatalog.setState({ transitions: [...useCatalog.getState().transitions, ...masks] })
+    return {
+      ids: { P },
+      show: async () => {
+        await frames()
+        const chip = buttons().find((b) => /^\d+ masks$/.test(b.title))
+        if (!chip) throw new Error('census: no tag chip in Transition in')
+        await click(chip)
+      }
+    }
+  },
   'two-clips': async (env) => {
     const m = await media(env)
     const A = place(m.photos[0].id)
+    const B = place(m.photos[1].id)
+    const dissolve = useCatalog.getState().transitions.find((t) => t.family === 'dissolve')
+    if (!dissolve) throw new Error('census: the transition registry has no dissolve')
+    editor().setTransition(B, dissolve.id)
+    focus(B)
+    return { ids: { A, B } }
+  },
+  /* two photos both selected: the dock's line that its controls change only the first, and the bin's plural title (Round 4 item 12) */
+  'two-clips-selected': async (env) => {
+    const m = await media(env)
+    const A = place(m.photos[0].id)
+    const B = place(m.photos[1].id)
+    editor().selectMany([A, B])
+    editor().setPlayhead(clipById(A).start + 5)
+    return { ids: { A, B } }
+  },
+  /* the same dissolve after the video, which plays to its file's end: the track closes up (Round 4 item 11) */
+  'two-clips-video-first': async (env) => {
+    const m = await media(env)
+    const A = place(m.video.id)
     const B = place(m.photos[1].id)
     const dissolve = useCatalog.getState().transitions.find((t) => t.family === 'dissolve')
     if (!dissolve) throw new Error('census: the transition registry has no dissolve')
@@ -2385,6 +2421,13 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     const K = await made(editor().addScreenCard(V, 'pull-back'), 'addScreenCard')
     focus(K, 40)
     return { ids: { V, K } }
+  },
+  // A Director-style ramp (normal easing to 0.4x), which no control makes: the speed panel's line that it plays without its own sound.
+  'video-ramped': async (env) => {
+    const { V } = await videoClip(env)
+    editor().update((p) => withClipRamp(p, V, { from: 1, to: 0.4 }))
+    focus(V, 0)
+    return { ids: { V } }
   },
   'video-envelope': async (env) => {
     const { V } = await videoClip(env)

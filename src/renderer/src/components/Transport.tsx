@@ -29,7 +29,7 @@ export function Transport(): ReactNode {
   const playhead = useEditor((s) => s.playhead)
   const playing = useEditor((s) => s.playing)
   const zoom = useEditor((s) => s.zoom)
-  const setPlaying = useEditor((s) => s.setPlaying)
+  const togglePlay = useEditor((s) => s.togglePlay)
   const setPlayhead = useEditor((s) => s.setPlayhead)
   const setZoom = useEditor((s) => s.setZoom)
   const splitAtPlayhead = useEditor((s) => s.splitAtPlayhead)
@@ -37,8 +37,9 @@ export function Transport(): ReactNode {
   const setLoop = useEditor((s) => s.setLoop)
   const scrubAudio = useEditor((s) => s.scrubAudio)
   const setScrubAudio = useEditor((s) => s.setScrubAudio)
-  const selectedClipId = useEditor((s) => s.selectedClipId)
-  const removeClip = useEditor((s) => s.removeClip)
+  // Every selected clip still on the timeline: the bin removes them all, as Delete does (Round 4 item 12).
+  const selected = useEditor((s) => s.selectedClipIds.filter((id) => s.project.clips.some((c) => c.id === id)).length)
+  const deleteSelection = useEditor((s) => s.deleteSelection)
 
   const fps = project.settings.fps
   const total = projectDuration(project)
@@ -56,7 +57,7 @@ export function Transport(): ReactNode {
       <Button onClick={() => setPlayhead(0)} title="Go to start (Home)">
         <SkipBack size={14} />
       </Button>
-      <Button onClick={() => setPlaying(!playing)} title="Play / pause (Space)">
+      <Button onClick={togglePlay} title="Play / pause (Space)">
         {playing ? <Pause size={15} /> : <Play size={15} />}
       </Button>
       <Button onClick={() => setPlayhead(total)} title="Go to end (End)">
@@ -122,9 +123,15 @@ export function Transport(): ReactNode {
       </Button>
 
       <button
-        onClick={() => selectedClipId && removeClip(selectedClipId)}
-        disabled={!selectedClipId}
-        title={selectedClipId ? 'Remove the selected clip (Delete)' : 'Select a clip to remove it'}
+        onClick={() => deleteSelection()}
+        disabled={selected === 0}
+        title={
+          selected > 1
+            ? `Remove the ${selected} selected clips (Delete)`
+            : selected === 1
+              ? 'Remove the selected clip (Delete)'
+              : 'Select a clip to remove it'
+        }
         className="rounded p-1.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-red-800 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-400"
       >
         <Trash2 size={14} />

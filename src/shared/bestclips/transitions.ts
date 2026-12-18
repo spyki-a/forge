@@ -1,5 +1,4 @@
-import { anchorTransition, clipBefore, clipEnd, maxTransitionFrames, type Clip, type MediaAsset, type Project } from '../timeline'
-import { sourceFramesFor } from '../render/speed'
+import { anchorTransition, clipBefore, clipEnd, hasHeadroom, maxTransitionFrames, type Clip, type MediaAsset, type Project } from '../timeline'
 import { fileOfSourceKey } from '../tileSource'
 
 /**
@@ -76,14 +75,8 @@ export function transitionsApply(linkKey: string): boolean {
   return fileOfSourceKey(linkKey) !== null
 }
 
-/**
- * Whether the clip before has the footage past its out point that lengthening
- * it by `frames` needs: what it would then consume (`sourceFramesFor`, speed
- * and ramp included) fits in its file.
- */
-export function hasHeadroom(previous: Clip, asset: Pick<MediaAsset, 'durationFrames'>, frames: number): boolean {
-  return previous.inPoint + sourceFramesFor({ ...previous, duration: previous.duration + frames }) <= asset.durationFrames
-}
+/** Whether the clip before has the footage lengthening it needs: moved to the timeline (Round 4 item 11), read from there. */
+export { hasHeadroom }
 
 /**
  * The joins of this lane in the project, as the frames the song's beat is

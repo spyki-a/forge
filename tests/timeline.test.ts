@@ -17,6 +17,7 @@ import {
   trimEnd,
   findFreeSlot,
   overlapsOn,
+  roomAround,
   stackedSlot,
   formatTimecode,
   clipsAtFrame,
@@ -157,6 +158,57 @@ describe('trimStart', () => {
       expect(t.inPoint, `at ${speed}x`).toBeGreaterThanOrEqual(0)
       expect(t.start, `at ${speed}x`).toBeGreaterThanOrEqual(0)
     }
+  })
+})
+
+describe('trimStart on a still (Round 4 item 1)', () => {
+  it('pulls the head earlier than the in-point allows footage, down to frame 0, leaving the in-point alone', () => {
+    // inPoint 10 would stop footage at 90; a still goes on to 40, then stops at 0.
+    const t = trimStart(clip(), 40, true)
+    expect(t).toMatchObject({ start: 40, duration: 110, inPoint: 10 })
+    expect(trimStart(clip(), -50, true)).toMatchObject({ start: 0, duration: 150, inPoint: 10 })
+    // Pulled in, the in-point stays as well.
+    expect(trimStart(clip(), 120, true)).toMatchObject({ start: 120, duration: 30, inPoint: 10 })
+  })
+
+  it('without the flag, still stops at the in-point (footage)', () => {
+    expect(trimStart(clip(), 40)).toMatchObject({ start: 90, duration: 60, inPoint: 0 })
+  })
+})
+
+describe('roomAround (Round 4 item 4)', () => {
+  const row = (clips: Partial<Clip>[]): Project => ({
+    ...emptyProject(),
+    clips: clips.map((over, i) => clip({ id: `c${i}`, inPoint: 0, ...over }))
+  })
+
+  it('nothing in the way: back to frame 0 and no end', () => {
+    expect(roomAround(row([{ start: 40, duration: 10 }]), ['c0'])).toEqual({ before: 40, after: Infinity })
+  })
+
+  it('a neighbour after and a neighbour before', () => {
+    // A@0-100, B@100-200, C@250-300.
+    const p = row([{ start: 0, duration: 100 }, { start: 100, duration: 100 }, { start: 250, duration: 50 }])
+    expect(roomAround(p, ['c1'])).toEqual({ before: 0, after: 50 })
+    expect(roomAround(p, ['c2'])).toEqual({ before: 50, after: Infinity })
+  })
+
+  it('a clip on another track is not in the way', () => {
+    const p = row([{ start: 0, duration: 100 }, { start: 110, duration: 50, trackId: 'v2' }])
+    expect(roomAround(p, ['c0']).after).toBe(Infinity)
+  })
+
+  it('an overlap that already exists does not block: a transition’s partner, a stack', () => {
+    // B dissolves in over A's last 14 frames; X sits 30 before A.
+    const p = row([{ start: 0, duration: 20 }, { start: 50, duration: 100 }, { start: 136, duration: 100 }])
+    expect(roomAround(p, ['c2'])).toEqual({ before: 116, after: Infinity })
+    expect(roomAround(p, ['c1'])).toEqual({ before: 30, after: Infinity })
+  })
+
+  it('a group’s members are not in each other’s way; the least room over them all', () => {
+    const p = row([{ start: 10, duration: 50 }, { start: 60, duration: 40 }, { start: 130, duration: 50 }, { start: 5, duration: 10, trackId: 'v2' }])
+    expect(roomAround(p, ['c0', 'c1'])).toEqual({ before: 10, after: 30 })
+    expect(roomAround(p, ['c0', 'c1', 'c3'])).toEqual({ before: 5, after: 30 })
   })
 })
 

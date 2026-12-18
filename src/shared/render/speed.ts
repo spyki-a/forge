@@ -213,6 +213,29 @@ export function maxDurationAtSpeed(
 }
 
 /**
+ * How long on the timeline `sourceFrames` of footage plays, at this clip's own
+ * rate: `sourceFramesFor`'s inverse (Round 4 item 7). The Trimmer's waveform
+ * picks a source range; at 2× that range plays for half as long, at 0.5× for
+ * twice, and through a ramp for the range over the ramp's average rate, as
+ * `withClipRamp` sizes it. Never more footage than the file holds after
+ * `inPoint`, so `sourceFramesFor` of the result reads no further than the
+ * range's end. A held frame keeps its length (it shows one frame however long).
+ * At 1× it is the range itself.
+ */
+export function durationForSource(
+  clip: Pick<Clip, 'speed' | 'duration' | 'ramp' | 'hold' | 'inPoint'>,
+  sourceFrames: Frames,
+  asset: Pick<MediaAsset, 'kind' | 'durationFrames'> | undefined
+): Frames {
+  if (clip.hold) return clip.duration
+  const ramp = clipRamp(clip)
+  if (ramp) return Math.max(1, Math.floor(sourceFrames / rampRate(ramp.from, ramp.to) + 1e-9))
+  const speed = clipSpeed(clip)
+  // Down, not round: rounded, an odd range at 2x read one frame past its end.
+  return Math.max(1, Math.min(Math.floor(sourceFrames / speed + 1e-9), maxDurationAtSpeed(clip, asset, speed)))
+}
+
+/**
  * The clip's new length when the speed changes, keeping the same footage.
  *
  * Half the speed, twice as long. This is the whole reason a speed control feels

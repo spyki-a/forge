@@ -51,17 +51,23 @@ describe('overlays drawn on a timeline clip', () => {
 
   it('keeps the trim handles above the envelope', () => {
     /*
-     * The volume line runs the width of the clip, so it crosses both eight-pixel
-     * trim strips. Whichever is on top wins there, and it has to be the trim
+     * The volume line runs the width of the clip, so it crosses both trim
+     * strips. Whichever is on top wins there, and it has to be the trim
      * handle: adding a volume point is recoverable, and a clip whose edges
      * cannot be grabbed is not obviously broken — it just feels stuck.
      */
     const timeline = read('src/renderer/src/components/Timeline.tsx')
-    const handles = timeline.match(/cursor-[we]-resize/g) ?? []
-    expect(handles).toHaveLength(2)
-    for (const side of ['left-0', 'right-0']) {
-      const pattern = new RegExp(`absolute ${side} top-0 z-20 h-full w-2 cursor-[we]-resize`)
-      expect(timeline).toMatch(pattern)
+    // Membership, not the exact class strings: since Round 4 (item 6) a handle's width depends on the clip's.
+    const handles = [...timeline.matchAll(/className="([^"]*cursor-([we])-resize[^"]*)"/g)]
+    expect(handles.map((m) => m[2]).sort()).toEqual(['e', 'w'])
+    for (const [, classes, side] of handles) {
+      const words = classes.split(/\s+/)
+      expect(words, classes).toContain(side === 'w' ? 'left-0' : 'right-0')
+      expect(words, classes).toContain('absolute')
+      expect(words, classes).toContain('h-full')
+      // Above the envelope's z-10: a z-index class above 10 on each handle.
+      const z = words.map((w) => /^z-(\d+)$/.exec(w)).find(Boolean)
+      expect(Number(z?.[1] ?? 0), classes).toBeGreaterThan(10)
     }
     // …and the envelope is the z-10 it has to beat.
     expect(read('src/renderer/src/components/VolumeEnvelope.tsx')).toContain('z-10')

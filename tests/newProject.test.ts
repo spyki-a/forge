@@ -3,6 +3,7 @@ import {
   NEW_PROJECT_ASPECTS,
   NEW_PROJECT_RATES,
   NEW_PROJECT_DEFAULT,
+  nameAfterSave,
   projectFromChoice
 } from '@shared/project/newProject'
 import { ASPECTS } from '@shared/render/aspect'
@@ -81,5 +82,34 @@ describe('building the project from the answers', () => {
 
   it('trims a name rather than saving the spaces around it', () => {
     expect(projectFromChoice({ name: '  Wedding  ' }).name).toBe('Wedding')
+  })
+})
+
+describe('the name after a save (Round 4 item 17)', () => {
+  it('a default name takes the file’s, without its extension, from either separator', () => {
+    expect(nameAfterSave('Untitled', '/Users/x/Priya wedding.forge')).toBe('Priya wedding')
+    expect(nameAfterSave('Untitled', 'C:\\Users\\x\\Priya wedding.forge')).toBe('Priya wedding')
+    expect(nameAfterSave(NEW_PROJECT_DEFAULT.name, 'D:\\a\\Bride 5.30pm (take 2).forge')).toBe('Bride 5.30pm (take 2)')
+  })
+
+  it('an empty or blank name takes the file’s too', () => {
+    expect(nameAfterSave('', '/p/Reel.forge')).toBe('Reel')
+    expect(nameAfterSave('   ', '/p/Reel.forge')).toBe('Reel')
+  })
+
+  it('takes off only a final .forge, in any case', () => {
+    expect(nameAfterSave('Untitled', '/x/Reel.FORGE')).toBe('Reel')
+    expect(nameAfterSave('Untitled', '/x/beach.forge.backup')).toBe('beach.forge.backup')
+  })
+
+  it('keeps a chosen name, whatever the file is called', () => {
+    expect(nameAfterSave('Beach day', '/x/other.forge')).toBe('Beach day')
+    expect(nameAfterSave('Beach day', 'C:\\x\\other.forge')).toBe('Beach day')
+  })
+
+  it('keeps the name it had when the file’s would be empty', () => {
+    expect(nameAfterSave('Untitled', '/x/.forge')).toBe('Untitled')
+    expect(nameAfterSave('', '/x/ .forge')).toBe('')
+    expect(nameAfterSave('Untitled', '/x/Untitled.forge')).toBe('Untitled')
   })
 })

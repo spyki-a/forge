@@ -72,9 +72,10 @@ describe('undo and redo carry the aspect', () => {
 
   it('undoing an edit that did not change the shape keeps the shape', () => {
     state().setAspect('1:1')
-    state().update((p) => ({ ...p, name: 'Renamed' }))
+    // Any edit but a name: undo keeps the current name since Round 4 item 17 (a save's name is not undone).
+    state().update((p) => ({ ...p, clips: p.clips.filter((c) => c.id !== 'a') }))
     state().undo()
-    expect(state().project.name).not.toBe('Renamed')
+    expect(state().project.clips.map((c) => c.id)).toContain('a')
     expect(state().aspect).toBe('1:1')
     state().undo()
     expect(state().aspect).toBe('16:9')

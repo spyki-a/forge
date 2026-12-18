@@ -436,7 +436,7 @@ const clip = obj({
   smoothSlow: bool,
   steady: bool,
   mask,
-  transitionIn: obj({ id: or(str, ''), durationFrames: or(num(0), 0) }),
+  transitionIn: obj({ id: or(str, ''), durationFrames: or(num(0), 0), anchored: yes }),
   title: obj({ template: or(str, ''), texts: or(list(str), []), version: or(n, 0) }),
   text,
   solid: obj({ color: or(str, '#000000'), opacity: or(n, 1), version: or(n, 0) }),
@@ -455,6 +455,7 @@ const clip = obj({
   adjustment: bool,
   key: obj({ color: or(str, '#00b140'), similarity: or(n, 0.12), blend: or(n, 0.08), despill: or(n, 0.6) }),
   audioDetached: bool,
+  muted: yes,
   planes: oneOf(['background', 'front'] as const)
 })
 

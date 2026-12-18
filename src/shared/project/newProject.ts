@@ -14,6 +14,7 @@
 
 import { ASPECTS, type AspectKey } from '../render/aspect'
 import { emptyProject, type Project, type ProjectSettings } from '../timeline'
+import { baseNameOf } from './relink'
 
 /**
  * The aspects offered, in the order they are reached for HERE.
@@ -84,4 +85,23 @@ export function projectFromChoice(choice: Partial<NewProjectChoice>): Project {
     fps
   }
   return { ...base, settings }
+}
+
+/**
+ * The project's name once it is saved to `path` (Round 4 item 17).
+ *
+ * A project left at the default name (or none) takes the file's name, without
+ * its extension, so the header, the export's suggested names and the next
+ * autosave say what the person typed in the Save dialog rather than
+ * "Untitled". A name chosen in New Project is kept whatever the file is
+ * called. Main writes this name into the file and the renderer's `markSaved`
+ * shows the same one. Either separator, as the renderer has no node:path; only
+ * a final ".forge" is taken off, so "Bride 5.30pm (take 2).forge" keeps its
+ * dot. A file name that would leave nothing keeps the name it had.
+ */
+export function nameAfterSave(name: string, path: string): string {
+  const chosen = name.trim()
+  if (chosen !== '' && chosen !== NEW_PROJECT_DEFAULT.name) return name
+  const file = baseNameOf(path).replace(/\.forge$/i, '').trim()
+  return file === '' ? name : file
 }

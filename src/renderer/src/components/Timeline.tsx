@@ -12,6 +12,7 @@ import {
 import { gapAt } from '@shared/edit/recipes'
 import { clipKind, kindsPresent, styleFor } from '@shared/edit/clipKind'
 import { followScroll, laneIndexAt, zoomToFit } from '@shared/edit/follow'
+import { snapFrame, snapTargets, splitFrameAt, trimHandlePx } from '@shared/edit/snap'
 import { ClipMenu, type ClipMenuTarget } from './ClipMenu'
 import { Meter } from './Meter'
 import { startVoiceOver, stopVoiceOver } from '../recorder'
@@ -38,14 +39,6 @@ const RULER_HEIGHT = 28
 const HEADER_WIDTH = 172
 /** Snap threshold in screen pixels — converted to frames using the zoom. */
 const SNAP_PX = 7
-
-function useSnapTargets(): number[] {
-  const project = useEditor((s) => s.project)
-  const playhead = useEditor((s) => s.playhead)
-  const targets = [0, playhead]
-  for (const clip of project.clips) targets.push(clip.start, clipEnd(clip))
-  return targets
-}
 
 export function Timeline(): ReactNode {
   const project = useEditor((s) => s.project)
@@ -169,27 +162,17 @@ export function Timeline(): ReactNode {
     [notify, placeLibraryAsset, placeLibraryGraphic, placePoolAsset, placeTitle, setTransition, select]
   )
 
-  const snapTargets = useSnapTargets()
   const fps = project.settings.fps
   const duration = Math.max(projectDuration(project), Math.round(fps * 10))
   const laneWidth = duration * zoom + 400
 
+  /** `frame` snapped to 0, the playhead, or an edge of a clip not in `skip` (the ones being dragged): shared/edit/snap.ts. */
   const snap = useCallback(
-    (frame: number, ignore: number[]): number => {
-      const threshold = SNAP_PX / zoom
-      let best = frame
-      let bestDistance = threshold
-      for (const target of snapTargets) {
-        if (ignore.includes(target)) continue
-        const distance = Math.abs(target - frame)
-        if (distance < bestDistance) {
-          bestDistance = distance
-          best = target
-        }
-      }
-      return Math.round(best)
+    (frame: number, skip: ReadonlySet<string>): number => {
+      const { project, playhead } = useEditor.getState()
+      return snapFrame(frame, snapTargets(project, playhead, skip), SNAP_PX / zoom)
     },
-    [snapTargets, zoom]
+    [zoom]
   )
 
   const frameFromEvent = useCallback(
@@ -286,7 +269,8 @@ export function Timeline(): ReactNode {
       if (!state) return
       const deltaFrames = (event.clientX - state.startX) / zoom
       const origin = state.origin
-      const ownEdges = [origin.start, clipEnd(origin)]
+      // The clips being dragged are not targets: their own edges pulled a slow drag back to where it already was.
+      const dragged = new Set(state.group ?? [state.clipId])
 
       if (state.mode === 'move' && state.group && state.groupOrigins) {
         /*
@@ -301,7 +285,7 @@ export function Timeline(): ReactNode {
          */
         const origins = state.groupOrigins
         const earliest = Math.min(...origins.values())
-        const wanted = Math.round(snap(origins.get(state.clipId)! + deltaFrames, ownEdges)) -
+        const wanted = Math.round(snap(origins.get(state.clipId)! + deltaFrames, dragged)) -
           origins.get(state.clipId)!
         const shift = Math.max(wanted, -earliest)
         moveSelectionTo(origins, shift)
@@ -318,11 +302,11 @@ export function Timeline(): ReactNode {
         const over = laneAt(event.clientY)
         const originKind = lanesRef.current.find((t) => t.id === origin.trackId)?.kind
         const target = over && over.kind === originKind && !over.locked ? over.id : undefined
-        moveClip(state.clipId, snap(origin.start + deltaFrames, ownEdges), target)
+        moveClip(state.clipId, snap(origin.start + deltaFrames, dragged), target)
       } else if (state.mode === 'trim-start') {
-        trimClipStart(state.clipId, snap(origin.start + deltaFrames, ownEdges))
+        trimClipStart(state.clipId, snap(origin.start + deltaFrames, dragged))
       } else {
-        trimClipEnd(state.clipId, snap(clipEnd(origin) + deltaFrames, ownEdges))
+        trimClipEnd(state.clipId, snap(clipEnd(origin) + deltaFrames, dragged))
       }
     },
     [zoom, snap, moveClip, moveSelectionTo, trimClipStart, trimClipEnd, laneAt]
@@ -989,6 +973,9 @@ export function Timeline(): ReactNode {
                       the music meant clicking through them.
                     */
                     const kind = styleFor(clipKind(clip, asset, track, fps))
+                    const width = Math.max(6, clip.duration * zoom)
+                    // Never more than half the clip between the two, so a short clip still moves (snap.ts).
+                    const handle = trimHandlePx(width)
                     return (
                       <div
                         key={clip.id}
@@ -997,7 +984,7 @@ export function Timeline(): ReactNode {
                         } ${hiddenKinds.includes(kind.kind) ? 'opacity-15' : ''} ${
                           asset?.offline ? 'border-red-500/70' : ''
                         }`}
-                        style={{ left: clip.start * zoom, width: Math.max(6, clip.duration * zoom) }}
+                        style={{ left: clip.start * zoom, width }}
                         onContextMenu={(e) => {
                           e.preventDefault()
                           e.stopPropagation()
@@ -1007,7 +994,9 @@ export function Timeline(): ReactNode {
                           if (!useEditor.getState().selectedClipIds.includes(clip.id)) {
                             select(clip.id)
                           }
-                          setClipMenu({ clipId: clip.id, x: e.clientX, y: e.clientY })
+                          // The frame under the pointer, kept inside the clip: what "Split here" cuts at.
+                          const frame = splitFrameAt(clip, e.clientX - e.currentTarget.getBoundingClientRect().left, zoom)
+                          setClipMenu({ clipId: clip.id, x: e.clientX, y: e.clientY, frame })
                         }}
                         onPointerDown={startDrag('move', clip)}
                         onPointerMove={onClipMove}
@@ -1076,22 +1065,31 @@ export function Timeline(): ReactNode {
                         {/*
                           Trim handles. Wide enough to hit, narrow enough not to
                           eat the body — and above the volume line, so an edge
-                          the line happens to pass through still trims.
+                          the line happens to pass through still trims. On a
+                          short clip they narrow (a quarter of it each at most),
+                          and on one too short for that there are none: it
+                          moves, and zooming in brings them back.
                         */}
-                        <div
-                          className="absolute left-0 top-0 z-20 h-full w-2 cursor-w-resize bg-transparent hover:bg-accent-500/60"
-                          onPointerDown={startDrag('trim-start', clip)}
-                          onPointerMove={onClipMove}
-                          onPointerUp={endDrag}
-                          onPointerCancel={endDrag}
-                        />
-                        <div
-                          className="absolute right-0 top-0 z-20 h-full w-2 cursor-e-resize bg-transparent hover:bg-accent-500/60"
-                          onPointerDown={startDrag('trim-end', clip)}
-                          onPointerMove={onClipMove}
-                          onPointerUp={endDrag}
-                          onPointerCancel={endDrag}
-                        />
+                        {handle > 0 && (
+                          <>
+                            <div
+                              className="absolute left-0 top-0 z-20 h-full cursor-w-resize bg-transparent hover:bg-accent-500/60"
+                              style={{ width: handle }}
+                              onPointerDown={startDrag('trim-start', clip)}
+                              onPointerMove={onClipMove}
+                              onPointerUp={endDrag}
+                              onPointerCancel={endDrag}
+                            />
+                            <div
+                              className="absolute right-0 top-0 z-20 h-full cursor-e-resize bg-transparent hover:bg-accent-500/60"
+                              style={{ width: handle }}
+                              onPointerDown={startDrag('trim-end', clip)}
+                              onPointerMove={onClipMove}
+                              onPointerUp={endDrag}
+                              onPointerCancel={endDrag}
+                            />
+                          </>
+                        )}
 
                         {/*
                           Fade grips, above even the trim handles.

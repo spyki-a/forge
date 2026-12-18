@@ -63,6 +63,10 @@ describe('what it stands up', () => {
     }
     // A clip selected: the dock is on screen in every one of these.
     for (const homes of [['shelf'], ['url'], ['transcript'], ['library'], ['director']]) expect(has('video-clip', homes), homes[0]).toBe(true)
+    // Round 4's new lines in the dock: several clips selected (item 12), a ramped clip's speed panel (item 10).
+    for (const needs of ['two-clips-selected', 'video-ramped']) {
+      expect(OVERLAP_STATES.some((s) => s.needs === needs && s.dock === true && s.homes.includes('shelf')), needs).toBe(true)
+    }
     expect(has('link-best-clips', ['foldclips'])).toBe(true)
     expect(OVERLAP_STATES.some((s) => s.needs.startsWith('link-') && s.homes.includes('foldtranscript'))).toBe(true)
     expect(has('transcript-graphics-asr', ['transcript', 'foldtranscript'])).toBe(true)

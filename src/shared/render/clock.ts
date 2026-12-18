@@ -105,6 +105,20 @@ export function clockStep(
 }
 
 /**
+ * Where Play starts (Round 4 item 14).
+ *
+ * At or past the end (the out mark, or the project's last frame) the first
+ * tick of `clockStep` would stop at once, so a press there did nothing. It
+ * starts again from the in mark, or from 0, by `clockStep`'s own range rule;
+ * anywhere else, a playhead before the in mark included, it plays from where
+ * it is.
+ */
+export function playFrom(playhead: number, end: number, start = 0): number {
+  if (end > 0 && playhead >= end) return start > 0 && start < end ? start : 0
+  return playhead
+}
+
+/**
  * Does the clock need re-anchoring before this tick?
  *
  * True when something OTHER than the clock moved the playhead — a scrub, Home,

@@ -16,9 +16,16 @@
 
 import {
   addTrack,
+  addTransition,
+  anchorTransition,
+  clipBefore,
   clipEnd,
   findFreeSlot,
+  hasHeadroom,
+  maxTransitionFrames,
+  removeTransition,
   MAX_TRACKS,
+  overlapFrames,
   overlapsOn,
   stackedSlot,
   type Clip,
@@ -28,6 +35,7 @@ import {
   type Track
 } from '../timeline'
 import { anySolo, audioRole } from '../render/audibility'
+import { clipSpeed } from '../render/speed'
 
 /** A fresh id in the shape the rest of the app makes them. */
 function freshId(prefix: string): string {
@@ -63,6 +71,125 @@ export const LIVE_DRAWN_FIELDS: readonly Exclude<SelfDrawnField, 'solid' | 'titl
  */
 export function drawsItself(clip: Pick<Clip, SelfDrawnField>): boolean {
   return SELF_DRAWN_FIELDS.some((field) => Boolean(clip[field]))
+}
+
+/**
+ * A fresh record of its own for a copy of `clip` that draws itself (a paste,
+ * the right half of a split), or null for a clip over real media, which keeps
+ * sharing its file because that is what a shared file means.
+ *
+ * Two clips over one generated record was the bug: a draw lands by repointing
+ * the record, so whichever was drawn last set the picture of both. The copy
+ * keeps the source's path until its own draw lands, so an export in between
+ * still finds a picture.
+ */
+export function ownAssetFor(project: Pick<Project, 'assets'>, clip: Clip): MediaAsset | null {
+  if (!drawsItself(clip)) return null
+  const source = project.assets.find((a) => a.id === clip.assetId)
+  return source ? { ...source, id: freshId('asset') } : null
+}
+
+/* ---------------------------------------------------- transitions by hand */
+
+/**
+ * How many frames `clip` may play longer at its tail without showing anything
+ * it does not have (Round 4 item 11): any number for a still the app shows
+ * from one picture (a photo, a colour card, a title, words) or a held frame,
+ * none for a run of drawn frames (clippings, a Card ring, a moment, a graphic,
+ * moving words) or a speed ramp (a longer ramp is a re-timed one, not a tail),
+ * and for footage the frames left in its file at its speed.
+ */
+export function tailRoom(project: Pick<Project, 'assets'>, clip: Clip): Frames {
+  const asset = project.assets.find((a) => a.id === clip.assetId)
+  if (clip.ramp) return 0
+  if (asset?.kind === 'image') {
+    // A drawn clip the preview draws live runs frames, plain words aside.
+    const run = Boolean(asset.frames) || (LIVE_DRAWN_FIELDS.some((field) => Boolean(clip[field])) && !clip.text)
+    return run ? 0 : Infinity
+  }
+  // No record (a bare test fixture) or a held frame: nothing runs out.
+  if (!asset || clip.hold) return Infinity
+  if (!hasHeadroom(clip, asset, 0)) return 0
+  // The estimate from the speed, then put right against the rule itself.
+  let room = Math.max(0, Math.floor((asset.durationFrames - clip.inPoint) / clipSpeed(clip)) - clip.duration)
+  while (room > 0 && !hasHeadroom(clip, asset, room)) room--
+  while (hasHeadroom(clip, asset, room + 1)) room++
+  return room
+}
+
+/**
+ * Whether a transition of `frames` on `clip`, put on by hand where it has none,
+ * can take its overlap from the clip before's tail (`anchorTransition`), so
+ * nothing on any track moves: there is a clip before on the track, it ends
+ * exactly where this one starts (not a gap, not a stack), and it has the room
+ * (`tailRoom`) for the whole overlap.
+ */
+export function canAnchor(project: Project, clip: Clip, frames: Frames): boolean {
+  const previous = clipBefore(project, clip)
+  if (!previous || clipEnd(previous) !== clip.start) return false
+  const overlap = Math.max(1, Math.min(frames, maxTransitionFrames(previous, clip)))
+  return tailRoom(project, previous) >= overlap
+}
+
+/**
+ * A transition put on or changed by hand (Round 4 item 11).
+ *
+ * The clip before plays longer and nothing else moves when the transition is
+ * already one made that way (`anchored`), or when there is none yet and
+ * `canAnchor` holds; its length then stops where the clip before's footage
+ * does. Otherwise it closes the track up as `addTransition` always has. The
+ * choice is made once, by the mark, so a Length drag never switches between
+ * the two halfway.
+ */
+export function handTransition(
+  project: Project,
+  clipId: string,
+  transitionId: string,
+  durationFrames: Frames
+): Project {
+  const clip = project.clips.find((c) => c.id === clipId)
+  if (!clip) return project
+  const existing = clip.transitionIn
+  const anchored = existing ? existing.anchored === true : canAnchor(project, clip, durationFrames)
+  if (!anchored) return addTransition(project, clipId, transitionId, durationFrames)
+
+  const previous = clipBefore(project, clip)
+  const already = existing?.durationFrames ?? 0
+  const room = previous ? tailRoom(project, previous) : Infinity
+  const frames = Math.max(1, Math.min(durationFrames, already + room))
+  const next = anchorTransition(project, clipId, transitionId, frames)
+  if (next === project) return project
+  return {
+    ...next,
+    clips: next.clips.map((c) =>
+      c.id === clipId && c.transitionIn ? { ...c, transitionIn: { ...c.transitionIn, anchored: true } } : c
+    )
+  }
+}
+
+/**
+ * Cut, pressed by hand (Round 4 item 11). An anchored transition gives its
+ * overlap back to the clip before, which plays as long as it did before the
+ * transition, and nothing moves. An unmarked one (a rippled hand transition,
+ * an automation's, an older project's) is `removeTransition`, as it always was.
+ */
+export function clearHandTransition(project: Project, clipId: string): Project {
+  const clip = project.clips.find((c) => c.id === clipId)
+  if (!clip?.transitionIn) return project
+  if (clip.transitionIn.anchored !== true) return removeTransition(project, clipId)
+  const previous = clipBefore(project, clip)
+  const overlap = previous ? Math.min(clip.transitionIn.durationFrames, overlapFrames(previous, clip)) : 0
+  return {
+    ...project,
+    clips: project.clips.map((c) => {
+      if (c.id === clipId) {
+        const { transitionIn: _removed, ...rest } = c
+        return rest
+      }
+      if (previous && c.id === previous.id) return { ...c, duration: Math.max(1, c.duration - overlap) }
+      return c
+    })
+  }
 }
 
 /* --------------------------------------------------------------- moving */
@@ -121,9 +248,19 @@ export function removeMany(project: Project, ids: readonly string[]): Project {
  * - **Only the clip's own track moves.** Rippling every track would slide a
  *   music bed and a caption that had nothing to do with the cut.
  * - **A clip that overlaps something is a LAYER and is never moved.** A grid
- *   piece, a sticker over a face, the incoming half of a transition — these
- *   share their frames on purpose, and sliding one to close a gap would tear
- *   the arrangement apart. The same distinction `moveClip` already makes.
+ *   piece, a sticker over a face: these share their frames on purpose, and
+ *   sliding one to close a gap would tear the arrangement apart. The same
+ *   distinction `moveClip` already makes.
+ *
+ * The incoming half of a transition is NOT a layer (Round 4 item 2): it is the
+ * sequence, joined to the clip before it by its own transition's frames, and
+ * it moves with the clips around it. One shift per hole: the removed clip's
+ * length less its own lead (the frames it shared with the clip before, when it
+ * was joined to it), for every clip on the track that starts after it and is not a
+ * layer. A clip whose transition then overlaps nothing (what it was joined to
+ * is gone, and nothing ends where it starts) loses the transition, and it and
+ * the clips after it move back by the frames it overlapped, so nothing lands
+ * on anything.
  */
 export function rippleDelete(project: Project, ids: readonly string[]): Project {
   const going = new Set(ids)
@@ -140,24 +277,82 @@ export function rippleDelete(project: Project, ids: readonly string[]): Project 
   }
 
   for (const [trackId, removed] of byTrack) {
-    for (const clip of [...removed].sort((a, b) => b.start - a.start)) {
-      const span = clip.duration
-      clips = clips.map((c) => {
-        if (c.trackId !== trackId || c.start < clipEnd(clip)) return c
-        // A layer keeps its frames: it is stacked, not queued.
-        const layered = clips.some(
-          (other) =>
-            other.id !== c.id &&
-            other.trackId === c.trackId &&
-            c.start < clipEnd(other) &&
-            clipEnd(c) > other.start
+    const pending = [...removed].sort((a, b) => b.start - a.start)
+    while (pending.length > 0) {
+      const hole = pending.shift()!
+      // Measured against the clips as they are now, with the one going still in
+      // place: a sticker over it is a layer, the clip joined to it is not.
+      const around = [...clips, hole]
+      // Its lead is read where it was: nothing before it has moved, and the clip
+      // it was joined to may be going too. The frames the two really shared, not
+      // the transition's length: a tail trimmed in by hand shares fewer, and the
+      // clips after must meet that tail, not stop short of it.
+      const base = project.clips.find((other) => joined(other, hole))
+      const lead = base ? overlapFrames(base, hole) : 0
+      const closed = hole.duration - lead
+      const moving = new Set(
+        clips
+          .filter((c) => c.trackId === trackId && c.start > hole.start && !layered(c, around))
+          .map((c) => c.id)
+      )
+      // What each mover was joined to before the shift, and by how much.
+      const joinedBy = new Map<string, Frames>()
+      for (const c of clips) {
+        if (!moving.has(c.id)) continue
+        const base = around.find((other) => joined(other, c))
+        if (base) joinedBy.set(c.id, overlapFrames(base, c))
+      }
+      // Not held at 0 here: a clip joined to a first clip on its track goes
+      // below it for a moment, and the pass below brings it back to the hole.
+      clips = clips.map((c) => (moving.has(c.id) ? { ...c, start: c.start - closed } : c))
+
+      // A transition left with nothing to blend from: a cut, and the time back.
+      const movers = clips.filter((c) => moving.has(c.id)).sort((a, b) => a.start - b.start)
+      for (const mover of movers) {
+        const now = clips.find((c) => c.id === mover.id)!
+        const overlap = joinedBy.get(now.id)
+        if (overlap === undefined || !now.transitionIn) continue
+        // A clip still to be taken out counts: its own hole is closed next, and
+        // brings this one back onto whatever was before it.
+        const underneath = [...clips, ...pending].some(
+          (other) => other.id !== now.id && other.trackId === trackId && other.start <= now.start && clipEnd(other) > now.start
         )
-        return layered ? c : { ...c, start: Math.max(0, c.start - span) }
-      })
+        if (underneath) continue
+        clips = clips.map((c) => {
+          if (c.id === now.id) {
+            const { transitionIn: _gone, ...rest } = c
+            return { ...rest, start: c.start + overlap }
+          }
+          return moving.has(c.id) && c.start > now.start ? { ...c, start: c.start + overlap } : c
+        })
+      }
     }
   }
 
-  return { ...project, clips }
+  return { ...project, clips: clips.map((c) => (c.start < 0 ? { ...c, start: 0 } : c)) }
+}
+
+/**
+ * Two clips a transition joins: on one track, overlapping, the later one with
+ * a transition in whose frames cover the whole overlap.
+ */
+function joined(earlier: Clip, later: Clip): boolean {
+  if (earlier.id === later.id || earlier.trackId !== later.trackId || earlier.start >= later.start) return false
+  const overlap = overlapFrames(earlier, later)
+  return overlap > 0 && later.transitionIn !== undefined && overlap <= later.transitionIn.durationFrames
+}
+
+/** A clip stacked on another of its track on purpose: it overlaps one it is not joined to. */
+function layered(clip: Clip, among: readonly Clip[]): boolean {
+  return among.some(
+    (other) =>
+      other.id !== clip.id &&
+      other.trackId === clip.trackId &&
+      clip.start < clipEnd(other) &&
+      clipEnd(clip) > other.start &&
+      !joined(other, clip) &&
+      !joined(clip, other)
+  )
 }
 
 /**
@@ -296,8 +491,7 @@ export function pasteClipboard(
      * is what a shared file means.
      */
     const generated = drawsItself(source)
-    const sourceAsset = generated ? next.assets.find((a) => a.id === source.assetId) : undefined
-    const ownAsset = sourceAsset ? { ...sourceAsset, id: freshId('asset') } : null
+    const ownAsset = ownAssetFor(next, source)
 
     const copy: Clip = {
       ...source,
@@ -503,7 +697,9 @@ export function detachAudio(project: Project, clipId: string): DetachResult {
     ...(envelope && envelope.length > 0 ? { keyframes: { volume: envelope } } : {}),
     ...(clip.fadeIn !== undefined ? { fadeIn: clip.fadeIn } : {}),
     ...(clip.fadeOut !== undefined ? { fadeOut: clip.fadeOut } : {}),
-    ...(clip.voice ? { voice: clip.voice } : {})
+    ...(clip.voice ? { voice: clip.voice } : {}),
+    // A muted clip's sound stays muted when it is lifted off.
+    ...(clip.muted ? { muted: true } : {})
   }
 
   return {

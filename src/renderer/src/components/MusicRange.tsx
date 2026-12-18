@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import { framesToSeconds, secondsToFrames } from '@shared/timeline'
+import { sourceFramesFor } from '@shared/render/speed'
 import { useEditor } from '../store'
 import { releaseFocusedField } from '../shortcutKeys'
 
@@ -46,6 +47,9 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
   const [dragging, setDragging] = useState<Handle>(null)
   // Whether the handle drag's begin() opened the undo group: only then does its release commit it.
   const opened = useRef(false)
+  // The range's end while the in handle is dragged, held from the press: worked out again
+  // on each move, a speed's rounding slid it a frame a move (Round 4 item 7).
+  const heldEnd = useRef(0)
   // Taken away mid-drag (the clip removed, the panel closed): the group it opened is closed, not left open for ever.
   useEffect(
     () => () => {
@@ -97,8 +101,10 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
   }, [asset.path])
 
   const total = Math.max(1, asset.durationFrames)
+  // The footage the clip plays, at its speed or ramp: not its timeline length (Round 4 item 7).
+  const kept = sourceFramesFor(clip)
   const inPercent = (clip.inPoint / total) * 100
-  const outPercent = ((clip.inPoint + clip.duration) / total) * 100
+  const outPercent = ((clip.inPoint + kept) / total) * 100
 
   /* ---------------------------------------------------------------- draw */
 
@@ -155,10 +161,10 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
       if (!rect || rect.width === 0) return
       const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
       const frame = Math.round(ratio * total)
-      const out = clip.inPoint + clip.duration
+      const out = heldEnd.current
       // A one-frame music bed is not a useful thing to be able to drag to.
       const minimum = secondsToFrames(1, fps)
-      if (dragging === 'in') setSourceRange(clip.id, Math.min(frame, out - minimum), out)
+      if (dragging === 'in') setSourceRange(clip.id, Math.min(frame, out - minimum), out, 'in')
       else setSourceRange(clip.id, clip.inPoint, Math.max(frame, clip.inPoint + minimum))
     }
 
@@ -176,11 +182,11 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [dragging, clip, total, fps, setSourceRange, commit])
+  }, [dragging, clip, kept, total, fps, setSourceRange, commit])
 
-  const selectedSeconds = framesToSeconds(clip.duration, fps)
+  const selectedSeconds = framesToSeconds(kept, fps)
   const fullSeconds = framesToSeconds(total, fps)
-  const trimmed = clip.duration < total - 2
+  const trimmed = kept < total - 2
 
   return (
     <div className="space-y-1">
@@ -211,6 +217,7 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
                 e.preventDefault()
                 releaseFocusedField()
                 opened.current = begin() || opened.current
+                heldEnd.current = clip.inPoint + kept
                 setDragging(handle)
               }}
               title={handle === 'in' ? 'Drag where the reel starts' : 'Drag where the reel ends'}

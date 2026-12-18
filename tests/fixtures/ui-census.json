@@ -1589,12 +1589,30 @@
     "newHome": "trimmer dock"
   },
   {
-    "label": "A transition consumes time from both clips rather than adding any, so the timeline shortens.",
+    "label": "The clip before plays a little longer, so nothing else moves.",
     "match": "text",
     "home": "dock",
     "needs": "two-clips",
     "file": "src/renderer/src/components/Inspector.tsx",
-    "line": 1703,
+    "line": 1034,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "This clip and the clips after it on this track move earlier to overlap the clip before.",
+    "match": "text",
+    "home": "dock",
+    "needs": "two-clips-video-first",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 1035,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Pick one",
+    "match": "text",
+    "home": "dock",
+    "needs": "transition-tag-on",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 988,
     "newHome": "trimmer dock"
   },
   {
@@ -3383,13 +3401,22 @@
     "newHome": "trimmer dock"
   },
   {
+    "label": "This clip has a speed ramp, so it plays without its own sound.",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-ramped",
+    "file": "src/renderer/src/components/SpeedPanel.tsx",
+    "line": 121,
+    "newHome": "trimmer dock"
+  },
+  {
     "label": "The clip keeps the same footage and changes how long it sits on the timeline.",
     "match": "text",
     "home": "dock",
     "needs": "video-clip",
     "part": true,
     "file": "src/renderer/src/components/SpeedPanel.tsx",
-    "line": 113,
+    "line": 126,
     "newHome": "trimmer dock"
   },
   {
@@ -8063,8 +8090,30 @@
     "home": "transport",
     "needs": "photo-clip",
     "file": "src/renderer/src/components/Transport.tsx",
-    "line": 127,
+    "line": 132,
     "newHome": "unchanged"
+  },
+  {
+    "label": "selected clips (Delete)",
+    "match": "title",
+    "home": "transport",
+    "needs": "two-clips-selected",
+    "part": true,
+    "file": "src/renderer/src/components/Transport.tsx",
+    "line": 130,
+    "newHome": "unchanged",
+    "note": "The static tail of the bin's title with two or more clips selected, \"Remove the <count> selected clips (Delete)\" (POLISH.md Round 4 item 12)."
+  },
+  {
+    "label": "clips selected. Changes here apply to",
+    "match": "text",
+    "home": "dock",
+    "needs": "two-clips-selected",
+    "part": true,
+    "file": "src/renderer/src/components/TrimmerDock.tsx",
+    "line": 76,
+    "newHome": "trimmer dock (the first line of its scroller)",
+    "note": "The static middle of the dock's line with two or more clips selected, \"<count> clips selected. Changes here apply to <name> only.\" (POLISH.md Round 4 item 12). The name is the clip's and is not rowed."
   },
   {
     "label": "Scrub",

@@ -20,7 +20,7 @@ import type { GraphicSpec } from './graphics/template'
  * worth the asymmetry — the alternative is a second copy of "how much source
  * does a timeline frame eat", and the first copy of that already drifted.
  */
-import { clipRamp, clipRateAt, clipSpeed, maxDurationAtSpeed, sourceFrameAt } from './render/speed'
+import { clipRamp, clipRateAt, clipSpeed, maxDurationAtSpeed, sourceFrameAt, sourceFramesFor } from './render/speed'
 
 /**
  * Everything on the timeline is measured in whole frames at the project frame
@@ -503,7 +503,17 @@ export interface Clip {
    * `durationFrames` — that overlap IS the transition, and the compositor draws
    * this clip over the previous one for its duration.
    */
-  transitionIn?: { id: string; durationFrames: Frames }
+  transitionIn?: {
+    id: string
+    durationFrames: Frames
+    /**
+     * Made by hand with the overlap taken from the clip before's tail
+     * (`handTransition`): Cut shortens that clip back and moves nothing.
+     * Absent on a transition that closed the track up, and on every
+     * automation's and older project's, whose Cut behaves as it always did.
+     */
+    anchored?: boolean
+  }
   /**
    * A title card generated from an SVG template.
    *
@@ -661,6 +671,14 @@ export interface Clip {
    * speaking in the file.
    */
   audioDetached?: boolean
+  /**
+   * The Mute button's flag: the clip's own sound is not played, in the preview
+   * or the file, whatever the fader or a drawn volume line says. A FLAG rather
+   * than `volume: 0` for the reason `audioDetached` is one: a line drawn over a
+   * zero fader is heard (a sticker is brought back that way), so a mute that
+   * wrote 0 said "Muted" over a clip that still played. True or absent.
+   */
+  muted?: boolean
   /**
    * Which depth planes this clip draws.
    *
@@ -1246,6 +1264,37 @@ export function overlapsOn(
   )
 }
 
+/**
+ * How far the clips `ids` can grow or move on their own tracks before they
+ * meet a clip that is not one of them (Round 4 item 4): `before` frames
+ * earlier (down to the timeline's frame 0), `after` frames later (Infinity
+ * when nothing is in the way). The least over every member, so a group keeps
+ * its shape and stops as one.
+ *
+ * Only a neighbour wholly before or wholly after a member counts. A clip the
+ * member ALREADY overlaps (a transition's partner, a deliberate stack) blocks
+ * nothing, so an overlap that exists stays editable, and can grow across
+ * that partner up to the next clip wholly clear of it; a hand step makes no
+ * overlap with a clip it was clear of. Read for hand actions only: the
+ * automations place what they place.
+ */
+export function roomAround(project: Project, ids: readonly string[]): { before: Frames; after: Frames } {
+  const members = new Set(ids)
+  let before = Infinity
+  let after = Infinity
+  for (const m of project.clips) {
+    if (!members.has(m.id)) continue
+    let room = m.start
+    for (const n of project.clips) {
+      if (members.has(n.id) || n.trackId !== m.trackId) continue
+      if (n.start >= clipEnd(m)) after = Math.min(after, n.start - clipEnd(m))
+      else if (clipEnd(n) <= m.start) room = Math.min(room, m.start - clipEnd(n))
+    }
+    before = Math.min(before, room)
+  }
+  return { before: before === Infinity ? 0 : Math.max(0, before), after: Math.max(0, after) }
+}
+
 /** First frame >= `desired` where the clip fits on the track without overlapping. */
 export function findFreeSlot(
   project: Project,
@@ -1469,8 +1518,14 @@ export function freezeFrame(project: Project, clipId: string, frame: Frames, hol
 /**
  * Drag the left edge. The clip's content stays put on the timeline: moving the
  * head in also moves the source in-point, so the visible frames do not slide.
+ *
+ * `still` (the store passes it for an asset of kind 'image': a photo, and every
+ * clip that draws itself) has no footage before its first frame to run out of:
+ * its head can be pulled as early as the timeline's frame 0, and its in-point
+ * is left as it is (Round 4 item 1). A frame run of kind 'image' holds its last
+ * frame in the export (render/plan.ts `holdFilter`), so nothing runs out there either.
  */
-export function trimStart(clip: Clip, newStart: Frames): Clip {
+export function trimStart(clip: Clip, newStart: Frames, still = false): Clip {
   const rate = clipSpeed(clip)
   const maxStart = clipEnd(clip) - 1
   const delta = Math.min(newStart, maxStart) - clip.start
@@ -1484,7 +1539,7 @@ export function trimStart(clip: Clip, newStart: Frames): Clip {
    * rounding an integer-bounded value cannot cross the integer, so the new
    * in-point is never negative.
    */
-  const limited = Math.max(delta, -Math.floor(clip.inPoint / rate))
+  const limited = still ? Math.max(delta, -clip.start) : Math.max(delta, -Math.floor(clip.inPoint / rate))
   return {
     ...clip,
     // The animation stays on the picture it was drawn against, the same way
@@ -1500,7 +1555,7 @@ export function trimStart(clip: Clip, newStart: Frames): Clip {
       : {}),
     start: clip.start + limited,
     duration: clip.duration - limited,
-    inPoint: clip.inPoint + Math.round(limited * rate)
+    inPoint: still ? clip.inPoint : clip.inPoint + Math.round(limited * rate)
   }
 }
 
@@ -1768,6 +1823,16 @@ export function anchorTransition(
       return c
     })
   }
+}
+
+/**
+ * Whether the clip before has the footage past its out point that lengthening
+ * it by `frames` needs: what it would then consume (`sourceFramesFor`, speed
+ * and ramp included) fits in its file. (Moved here from Best clips' transitions
+ * so the hand transition reads the same rule.)
+ */
+export function hasHeadroom(previous: Clip, asset: Pick<MediaAsset, 'durationFrames'>, frames: number): boolean {
+  return previous.inPoint + sourceFramesFor({ ...previous, duration: previous.duration + frames }) <= asset.durationFrames
 }
 
 /** Remove a transition and restore the time it consumed. */

@@ -14,6 +14,7 @@ import { TAG_LABELS, type MaskTag } from '@shared/transitions/classify'
 import { TEXT_PRESETS, matchingPreset } from '@shared/render/textPresets'
 import { SANDWICH_RULE } from '@shared/automation/sandwich'
 import { maxTransitionFrames, transitionBase } from '@shared/timeline'
+import { canAnchor } from '@shared/edit/recipes'
 import { LayoutPanel } from './LayoutPanel'
 import { MaskPanel } from './MaskPanel'
 import { KeyPanel } from './KeyPanel'
@@ -31,7 +32,7 @@ import { SpeedPanel } from './SpeedPanel'
 import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
 import { Slider } from './Slider'
-import { faderPosition, formatDb, gainAtPosition } from '@shared/render/audibility'
+import { clipMuted, faderPosition, formatDb, gainAtPosition } from '@shared/render/audibility'
 import { followKeys } from '@shared/reframe/keys'
 import { followSummary } from '@shared/reframe/follow'
 import { stepStarts, writeInStep } from '../oneStep'
@@ -88,6 +89,7 @@ export function Inspector(): ReactNode {
   const setTransform = useEditor((s) => s.setTransform)
   const setColor = useEditor((s) => s.setColor)
   const setClipVolume = useEditor((s) => s.setClipVolume)
+  const toggleClipMute = useEditor((s) => s.toggleClipMute)
   const crossfadeWithPrevious = useEditor((s) => s.crossfadeWithPrevious)
   const chooseLut = useEditor((s) => s.chooseLut)
   const setTrayOpen = useEditor((s) => s.setTrayOpen)
@@ -136,6 +138,22 @@ export function Inspector(): ReactNode {
    */
   const base = clip ? transitionBase(project, clip) : null
   const previousClip = base?.kind === 'cut' ? base.clip : null
+  /*
+   * Transition in (Round 4 items 11 and 16). The list a tag chip narrows, and
+   * what the select shows: the applied transition when the list holds it,
+   * otherwise its disabled "Pick one". Whether a transition here lets the clip
+   * before play longer (nothing moves) or closes the track up: by its mark once
+   * there is one, and for none yet as a click would decide (`handTransition`),
+   * at the longest length a click puts on.
+   */
+  const filtered = tagFilter ? transitionsWithTag(allTransitions, tagFilter) : null
+  const shownTransition =
+    clip?.transitionIn && (!filtered || filtered.some((t) => t.id === clip.transitionIn?.id)) ? clip.transitionIn.id : ''
+  const anchorsHere = clip
+    ? clip.transitionIn
+      ? clip.transitionIn.anchored === true
+      : canAnchor(project, clip, Math.max(14, ...allTransitions.map((t) => t.defaultFrames)))
+    : false
   const asset = clip ? project.assets.find((a) => a.id === clip.assetId) ?? null : null
   const fps = project.settings.fps
   const followed = clip?.follow ? followKeys(project, clip, fps) : null
@@ -171,13 +189,14 @@ export function Inspector(): ReactNode {
             <Field label="Start" value={formatTimecode(clip.start, fps)} />
             <Field label="End" value={formatTimecode(clipEnd(clip), fps)} />
             {/* Editable, not just reported: how long a title holds is the most
-                common thing to change about one. */}
+                common thing to change about one. Its top is never below the
+                clip's own length, or the first touch cut a long still back to 15 s. */}
             <div className="flex items-center gap-2 py-1">
               <span className="w-14 shrink-0 text-[11px] text-ink-400">Duration</span>
               <input
                 type="range"
                 min={Math.max(1, Math.round(fps * 0.2))}
-                max={Math.round(fps * 15)}
+                max={Math.max(Math.round(fps * 15), clip.duration)}
                 step={1}
                 value={clip.duration}
                 {...stepStarts}
@@ -296,16 +315,17 @@ export function Inspector(): ReactNode {
                 <div className="space-y-1.5 border-t border-ink-850 pt-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10.5px] text-ink-400">Sound</span>
+                    {/* A flag that wins over the fader and a drawn line (Clip.muted): one undo step each way. */}
                     <button
-                      onClick={() => setClipVolume(clip.id, (clip.volume ?? 1) > 0 ? 0 : 1)}
-                      title={(clip.volume ?? 1) > 0 ? 'Mute this clip' : 'Unmute this clip'}
+                      onClick={() => toggleClipMute(clip.id)}
+                      title={!clipMuted(clip) ? 'Mute this clip' : 'Unmute this clip'}
                       className={`rounded px-1.5 py-0.5 text-[10px] transition-colors ${
-                        (clip.volume ?? 1) > 0
+                        !clipMuted(clip)
                           ? 'bg-ink-800 text-ink-400 hover:bg-ink-700 hover:text-ink-200'
                           : 'bg-accent-500 font-medium text-ink-950 hover:bg-accent-400'
                       }`}
                     >
-                      {(clip.volume ?? 1) > 0 ? 'Mute' : 'Muted'}
+                      {!clipMuted(clip) ? 'Mute' : 'Muted'}
                     </button>
                   </div>
                   {/*
@@ -912,7 +932,7 @@ export function Inspector(): ReactNode {
                 return (
                   <button
                     key={family}
-                    onClick={() => setTransition(clip.id, members[0].id)}
+                    onClick={() => setTransition(clip.id, members[0].id, clip.transitionIn?.durationFrames)}
                     title={`${members.length} in this family`}
                     className={`flex items-center justify-between rounded px-2 py-1.5 text-[11px] capitalize transition-colors ${
                       active ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
@@ -942,10 +962,9 @@ export function Inspector(): ReactNode {
                   return (
                     <button
                       key={tag}
-                      onClick={() => {
-                        setTagFilter(on ? null : tag)
-                        if (!on && members.length > 0) setTransition(clip.id, members[0].id)
-                      }}
+                      // It only narrows the list below (Round 4 item 16): applying a
+                      // wipe is the list's choice, never the chip's.
+                      onClick={() => setTagFilter(on ? null : tag)}
                       title={`${members.length} masks`}
                       className={`rounded px-1.5 py-0.5 text-[10px] transition-colors ${
                         on ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
@@ -958,30 +977,37 @@ export function Inspector(): ReactNode {
               </div>
             )}
 
+            {(clip.transitionIn || tagFilter) && (
+              <select
+                value={shownTransition}
+                onChange={(e) => setTransition(clip.id, e.target.value, clip.transitionIn?.durationFrames)}
+                className="w-full rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-200 outline-none"
+              >
+                {shownTransition === '' && (
+                  <option value="" disabled>
+                    Pick one
+                  </option>
+                )}
+                {tagFilter
+                  ? (filtered ?? []).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))
+                  : families.map(({ family, members }) => (
+                      <optgroup key={family} label={family}>
+                        {members.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+              </select>
+            )}
+
             {clip.transitionIn && (
               <>
-                <select
-                  value={clip.transitionIn.id}
-                  onChange={(e) => setTransition(clip.id, e.target.value, clip.transitionIn?.durationFrames)}
-                  className="w-full rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-200 outline-none"
-                >
-                  {tagFilter
-                    ? transitionsWithTag(allTransitions, tagFilter).map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.label}
-                        </option>
-                      ))
-                    : families.map(({ family, members }) => (
-                        <optgroup key={family} label={family}>
-                          {members.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                </select>
-
                 <div className="flex items-center gap-2">
                   <span className="w-14 shrink-0 text-[10.5px] text-ink-400">Length</span>
                   <input
@@ -1002,9 +1028,11 @@ export function Inspector(): ReactNode {
             )}
 
             <div className="text-[10.5px] leading-snug text-ink-600">
-              {base?.kind === 'cut'
-                ? 'A transition consumes time from both clips rather than adding any, so the timeline shortens.'
-                : 'Nothing moves: there is no clip before this one to overlap, so this costs no time.'}
+              {base?.kind !== 'cut'
+                ? 'Nothing moves: there is no clip before this one to overlap, so this costs no time.'
+                : anchorsHere
+                  ? 'The clip before plays a little longer, so nothing else moves.'
+                  : 'This clip and the clips after it on this track move earlier to overlap the clip before.'}
             </div>
           </div>
       </>

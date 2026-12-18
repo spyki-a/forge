@@ -26,7 +26,7 @@ import { atempoChain, clipRamp, clipSpeed, rampRate, rampVideoFilter, sourceFram
 import { audioFadeFilters, fadesWithNeighbours } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
-import { audioRole, clampGain, isAudible, type AudioRole } from './audibility'
+import { audioRole, clampGain, isAudible, playsOwnSound, type AudioRole } from './audibility'
 import { loudnessFilters } from './loudness'
 import { filterNumber } from './filterNumber'
 import { extOf } from '../media'
@@ -779,7 +779,16 @@ function opacityFilter(clip: Clip, staticOpacity: number, fps: number): string |
      * length. Measured: a 4:3 clip over red with an opacity keyframe had
      * black bars.
      */
-    return `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(${expression})/255'`
+    /*
+     * And the Opacity slider multiplied in, as the preview draws it
+     * (`blend * boxOf.opacity * layer.keyed.opacity`). The keys used to
+     * REPLACE it here, so a clip at 50% with keys showed at half in the editor
+     * and whole in the file. Every graphic carries exit-fade keys, so the
+     * slider would have done nothing on any of them. At 100% the text is what
+     * it always was.
+     */
+    const scaled = staticOpacity < 1 ? `${Math.max(0, staticOpacity).toFixed(3)}*(${expression})` : expression
+    return `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(${scaled})/255'`
   }
   // Planar, like every mixer here: packed rgba costs the colours two levels.
   return staticOpacity < 1 ? inRgb([`colorchannelmixer=aa=${staticOpacity.toFixed(3)}`]) : null
@@ -2192,7 +2201,14 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * touching `clip.volume`, so a flat-only guard discarded the clip before
      * the expression above was ever used. Drawn curve on screen, silence in
      * the file: the shape this project keeps meeting.
+     *
+     * Before it, Mute (Clip.muted, one part of audibility.ts playsOwnSound,
+     * which the preview's mixer asks): a muted clip is dropped whatever its
+     * line says, which is what the flag is for. Only that part here, so an
+     * audio-track clip is planned exactly as it was; a picture's own sound
+     * asks the whole rule below, before it gets here.
      */
+    if (clip.muted) return
     if (volume === 0 && !hasEnvelope) return
     /*
      * The clip's place on the timeline, in SAMPLES at the project's rate.
@@ -2310,7 +2326,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
 
   videoInputs.forEach(({ clip, index, hasAudio }, i) => {
     // A ramped clip's own sound is not played: atempo cannot follow a curve (Clip.ramp); a held frame has none.
-    if (!hasAudio || clip.audioDetached || clipRamp(clip) || clip.hold) return
+    if (!hasAudio || !playsOwnSound(clip)) return
     const track = project.tracks.find((t) => t.id === clip.trackId)
     if (!track || !isAudible(track, project.tracks)) return
     addAudio(index, clip, `[va${i}]`, busFor(audioRole(track)))

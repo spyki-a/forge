@@ -116,10 +116,10 @@ describe('delete and ripple delete', () => {
 
   it('never moves a LAYER, which shares its frames on purpose', () => {
     /*
-     * A grid piece, a sticker over a face, the incoming half of a transition:
-     * these overlap their neighbours by design, and sliding one back to close
-     * a gap tears the arrangement apart. The same distinction `moveClip`
-     * already makes for a drag.
+     * A grid piece, a sticker over a face: these overlap their neighbours by
+     * design, and sliding one back to close a gap tears the arrangement apart.
+     * The same distinction `moveClip` already makes for a drag. (The incoming
+     * half of a transition is not one: see the block after this one.)
      */
     const p = project([
       clip({ id: 'gone', start: 0, duration: 30 }),
@@ -135,6 +135,127 @@ describe('delete and ripple delete', () => {
     const before = row()
     expect(rippleDelete(before, ['nope'])).toBe(before)
     expect(removeMany(before, [])).toBe(before)
+  })
+})
+
+describe('ripple delete around a transition (Round 4 item 2)', () => {
+  /*
+   * The incoming half of a transition overlaps the clip before it by its own
+   * frames, and was taken for a stack: it stayed, the clip before it slid
+   * back, and the clip after it landed on top of it. Clips a transition joins
+   * are the sequence; they move together, one shift per hole.
+   */
+  const dissolve = (frames: number): Clip['transitionIn'] => ({ id: 'dissolve', durationFrames: frames })
+
+  /** X 0-100 | A 100-200 | B 186-286, dissolving in from A over 14 | C 286-386. */
+  const pair = (c: Partial<Clip> = {}): Project =>
+    project([
+      clip({ id: 'X', start: 0, duration: 100 }),
+      clip({ id: 'A', start: 100, duration: 100 }),
+      clip({ id: 'B', start: 186, duration: 100, transitionIn: dissolve(14) }),
+      clip({ id: 'C', start: 286, duration: 100, ...c })
+    ])
+
+  /** Every two clips of a track that share frames, by their ids. */
+  function overlaps(p: Project): string[] {
+    const out: string[] = []
+    for (const a of p.clips) {
+      for (const b of p.clips) {
+        if (a.id < b.id && a.trackId === b.trackId && a.start < b.start + b.duration && b.start < a.start + a.duration) {
+          out.push(`${a.id}/${b.id}`)
+        }
+      }
+    }
+    return out
+  }
+
+  it('moves a transition pair with the sequence when a clip before it goes', () => {
+    const next = rippleDelete(pair(), ['X'])
+    expect(at(next, 'A').start).toBe(0)
+    expect(at(next, 'B').start).toBe(86)
+    expect(at(next, 'C').start).toBe(186)
+    expect(at(next, 'B').transitionIn).toEqual(dissolve(14))
+    expect(overlaps(next)).toEqual(['A/B'])
+  })
+
+  it('takes out the incoming half and closes only what it held alone', () => {
+    // B's first 14 frames were A's too: the hole is 86, and C meets A's end.
+    const plain = rippleDelete(pair(), ['B'])
+    expect(at(plain, 'C').start).toBe(200)
+    expect(overlaps(plain)).toEqual([])
+    // A C that dissolved in from B now dissolves in from A, over its own frames.
+    const joined = rippleDelete(pair({ start: 276, transitionIn: dissolve(10) }), ['B'])
+    expect(at(joined, 'C').start).toBe(190)
+    expect(at(joined, 'C').transitionIn).toEqual(dissolve(10))
+    expect(overlaps(joined)).toEqual(['A/C'])
+  })
+
+  it('closes onto a tail trimmed in by hand: the hole is what the pair really shared, not the transition\u2019s length', () => {
+    // A ends at 196, four frames short: B at 186 shares 10 frames with it under a 14-frame dissolve.
+    const p = pair()
+    const trimmed = { ...p, clips: p.clips.map((c) => (c.id === 'A' ? { ...c, duration: 96 } : c)) }
+    const next = rippleDelete(trimmed, ['B'])
+    expect(at(next, 'C').start).toBe(196)
+    expect(overlaps(next)).toEqual([])
+  })
+
+  it('takes out the outgoing half after a plain cut: the transition now comes in from the clip before', () => {
+    const next = rippleDelete(pair(), ['A'])
+    expect(at(next, 'B').start).toBe(86)
+    expect(at(next, 'B').transitionIn).toEqual(dissolve(14))
+    expect(at(next, 'C').start).toBe(186)
+    expect(overlaps(next)).toEqual(['B/X'])
+  })
+
+  it('takes out both halves at once', () => {
+    const next = rippleDelete(pair(), ['A', 'B'])
+    expect(at(next, 'C').start).toBe(100)
+    expect(overlaps(next)).toEqual([])
+    // A C that dissolved in from B dissolves in from X.
+    const joined = rippleDelete(pair({ start: 276, transitionIn: dissolve(10) }), ['A', 'B'])
+    expect(at(joined, 'C').start).toBe(90)
+    expect(at(joined, 'C').transitionIn).toEqual(dissolve(10))
+    expect(overlaps(joined)).toEqual(['C/X'])
+  })
+
+  it('makes a cut of a transition left with nothing to blend from, and lands nothing on anything', () => {
+    // A gap before R: N dissolved in from R and has nothing to dissolve from once R goes.
+    const p = project([
+      clip({ id: 'X', start: 0, duration: 80 }),
+      clip({ id: 'R', start: 100, duration: 100 }),
+      clip({ id: 'N', start: 186, duration: 100, transitionIn: dissolve(14) }),
+      clip({ id: 'M', start: 286, duration: 100 })
+    ])
+    const next = rippleDelete(p, ['R'])
+    expect(at(next, 'N').start).toBe(100)
+    expect(at(next, 'N').transitionIn).toBeUndefined()
+    expect(at(next, 'M').start).toBe(200)
+    expect(overlaps(next)).toEqual([])
+    // The first clip of its track, the same: its follower takes its place, a cut.
+    const first = rippleDelete(
+      project([
+        clip({ id: 'R', start: 0, duration: 100 }),
+        clip({ id: 'N', start: 86, duration: 100, transitionIn: dissolve(14) }),
+        clip({ id: 'M', start: 186, duration: 50 })
+      ]),
+      ['R']
+    )
+    expect(at(first, 'N').start).toBe(0)
+    expect(at(first, 'N').transitionIn).toBeUndefined()
+    expect(at(first, 'M').start).toBe(100)
+    expect(overlaps(first)).toEqual([])
+  })
+
+  it('still leaves a true stack where it is, a transition over a stack included', () => {
+    // piece2 overlaps piece1 by more than its transition's frames: a stack, not a join.
+    const p = project([
+      clip({ id: 'gone', start: 0, duration: 30 }),
+      clip({ id: 'piece1', start: 60, duration: 40 }),
+      clip({ id: 'piece2', start: 70, duration: 40, transitionIn: dissolve(5) })
+    ])
+    const next = rippleDelete(p, ['gone'])
+    expect(at(next, 'piece1').start).toBe(60)
+    expect(at(next, 'piece2').start).toBe(70)
   })
 })
 

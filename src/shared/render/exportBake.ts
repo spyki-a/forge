@@ -155,7 +155,8 @@ export async function bakeForExport(
   if (!isExportId(exportId)) throw new Error('An export needs an id of its own')
   const { fps } = project.settings
   const { stills, runs } = exportBakeSizes(project.settings, exportCanvas)
-  const repointed = new Map<string, MediaAsset>()
+  /** Each drawn clip's export asset, by CLIP id: two clips over one record are two drawings (see the end). */
+  const baked = new Map<string, MediaAsset>()
   /** Moments that could not be drawn: left out of the export, so the shots beneath cut. */
   const dropped = new Set<string>()
   const drawn = (clip: Clip): boolean => drawsItself(clip) && project.assets.some((a) => a.id === clip.assetId)
@@ -175,16 +176,16 @@ export async function bakeForExport(
           .map((id) => project.assets.find((a) => a.id === id)?.path)
           .filter((path): path is string => typeof path === 'string' && path.length > 0)
         const run = await bakers.carousel(clip.carousel, key, photos, runs.width, runs.height, clip.duration, fps)
-        if (run) repointed.set(asset.id, sequenceAsset(asset, run, runs))
+        if (run) baked.set(clip.id, sequenceAsset(asset, run, runs))
       } else if (clip.paper) {
         const run = await bakers.paper(clip.paper, key, runs.width, runs.height, clip.duration)
-        if (run) repointed.set(asset.id, sequenceAsset(asset, run, runs))
+        if (run) baked.set(clip.id, sequenceAsset(asset, run, runs))
       } else if (clip.moment) {
         // At the STILLS' size: a moment is the whole frame, and its edges are the picture's.
         // A followed shot's pull at the EXPORT's shape, as the render compiles its crop (plan.ts `followCanvas`).
         const textures = momentTextures(followCanvas(project, exportCanvas), clip.moment, clip.start)
         const run = textures ? await bakers.moment(clip.moment, key, textures, stills.width, stills.height, clip.duration, fps) : null
-        if (run) repointed.set(asset.id, sequenceAsset(asset, run, stills))
+        if (run) baked.set(clip.id, sequenceAsset(asset, run, stills))
         else {
           /*
            * Not drawable — a shot it bridged is gone, or its picture would not
@@ -224,7 +225,7 @@ export async function bakeForExport(
           footage === null
             ? null
             : await bakers.graphic(spec, graphicStyleOf(project, spec), key, stills.width, stills.height, clip.duration, fps, targetsAt, identityPlaced(clip), footage)
-        if (run) repointed.set(asset.id, sequenceAsset(asset, run, run.box ? { width: run.box.width, height: run.box.height } : stills, run.box))
+        if (run) baked.set(clip.id, sequenceAsset(asset, run, run.box ? { width: run.box.width, height: run.box.height } : stills, run.box))
         else {
           // Never the edit's asset: empty until the store's bake lands (`-i ''` fails the whole export), or the frames of another spec.
           dropped.add(clip.id)
@@ -235,7 +236,7 @@ export async function bakeForExport(
         // An animated caption's frames are what the export reads; a still one
         // has none, and must not inherit the edit's.
         const run = await bakers.textSequence(clip.text, key, stills.width, stills.height, fps, clip.duration)
-        repointed.set(asset.id, {
+        baked.set(clip.id, {
           ...asset,
           path,
           ...stills,
@@ -243,10 +244,10 @@ export async function bakeForExport(
         })
       } else if (clip.solid) {
         const path = await bakers.solid(clip.solid, key, stills.width, stills.height)
-        repointed.set(asset.id, { ...asset, path, ...stills })
+        baked.set(clip.id, { ...asset, path, ...stills })
       } else if (clip.title) {
         const path = await bakers.title(clip.title, key, stills.width, stills.height)
-        repointed.set(asset.id, { ...asset, path, ...stills })
+        baked.set(clip.id, { ...asset, path, ...stills })
       }
     } catch (err) {
       // A moment's asset is empty until it is drawn: a bake that threw (no WebGL, a picture that would not
@@ -259,7 +260,39 @@ export async function bakeForExport(
     if (drawn(clip)) control.progress?.(++done, total)
   }
 
-  if (repointed.size === 0 && dropped.size === 0) return project
+  if (baked.size === 0 && dropped.size === 0) return project
+  /*
+   * Each drawn clip gets its OWN asset in the export's copy. A record only
+   * one clip uses is replaced where it is, under its own id, as it always
+   * was. A record several clips share (the two halves of a split card from
+   * before splits gave the right half its own, a caption cut in two) gets a
+   * clone per drawn clip under an id of its own, and that clip points at it:
+   * repointing the shared record gave every clip over it the drawing of
+   * whichever came LAST. The id is the record's with `-e<the clip's index>`,
+   * characters asset ids already use, made unique against every id there.
+   * Asset ids name no file and no ffmpeg label (render/plan.ts reads a
+   * clip's asset through `clip.assetId` only; a depth bake, keyed by asset
+   * id, is a photo's, never a drawn clip's).
+   */
+  const users = new Map<string, number>()
+  for (const clip of project.clips) users.set(clip.assetId, (users.get(clip.assetId) ?? 0) + 1)
+  const taken = new Set(project.assets.map((a) => a.id))
+  const repointed = new Map<string, MediaAsset>()
+  const clones: MediaAsset[] = []
+  const ownAsset = new Map<string, string>()
+  for (const [index, clip] of project.clips.entries()) {
+    const mine = baked.get(clip.id)
+    if (!mine) continue
+    if ((users.get(clip.assetId) ?? 0) <= 1) {
+      repointed.set(clip.assetId, mine)
+      continue
+    }
+    let id = `${clip.assetId}-e${index}`
+    while (taken.has(id)) id = `${id}e`
+    taken.add(id)
+    clones.push({ ...mine, id })
+    ownAsset.set(clip.id, id)
+  }
   /*
    * A dropped screen card's two keys are struck from the export's copy of its
    * recording in the same step (§6.16, "The export"), or the recording would
@@ -268,9 +301,18 @@ export async function bakeForExport(
   const struck = strikeScreenCardKeys(project, project.clips.filter((c) => dropped.has(c.id) && isScreenCard(c)))
   return {
     ...struck,
-    assets: project.assets.map((a) => repointed.get(a.id) ?? a),
-    clips: dropped.size > 0 ? struck.clips.filter((c) => !dropped.has(c.id)) : struck.clips
+    assets: [...project.assets.map((a) => repointed.get(a.id) ?? a), ...clones],
+    clips: withOwnAssets(dropped.size > 0 ? struck.clips.filter((c) => !dropped.has(c.id)) : struck.clips, ownAsset)
   }
+}
+
+/** The clips, each one in `ownAsset` pointed at its own clone; the very array when there is none. */
+function withOwnAssets(clips: Clip[], ownAsset: ReadonlyMap<string, string>): Clip[] {
+  if (ownAsset.size === 0) return clips
+  return clips.map((c) => {
+    const id = ownAsset.get(c.id)
+    return id === undefined ? c : { ...c, assetId: id }
+  })
 }
 
 function sequenceAsset(asset: MediaAsset, run: NonNullable<Sequence>, size: Size, box?: Rect): MediaAsset {

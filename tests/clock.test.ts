@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clockStep, frameAt, needsReanchor, type ClockAnchor } from '@shared/render/clock'
+import { clockStep, frameAt, needsReanchor, playFrom, type ClockAnchor } from '@shared/render/clock'
 
 /*
  * The timeline owns time.
@@ -134,5 +134,46 @@ describe('when to re-anchor', () => {
 
   it('re-anchors from a standing start', () => {
     expect(needsReanchor(null, 0)).toBe(true)
+  })
+})
+
+describe('where Play starts (Round 4 item 14)', () => {
+  const END = 300
+
+  it('at the end, starts again from the start', () => {
+    expect(playFrom(END, END)).toBe(0)
+    expect(playFrom(END + 5, END)).toBe(0)
+  })
+
+  it('at or past the out mark, from the in mark', () => {
+    expect(playFrom(120, 120, 60)).toBe(60)
+    expect(playFrom(150, 120, 60)).toBe(60)
+    // No in mark: from 0.
+    expect(playFrom(150, 120)).toBe(0)
+  })
+
+  it('a start at or past the end is not a range, as in clockStep', () => {
+    expect(playFrom(END, END, END)).toBe(0)
+    expect(playFrom(END, END, END + 9)).toBe(0)
+  })
+
+  it('anywhere else, from where the playhead is: before the in mark too', () => {
+    expect(playFrom(10, END)).toBe(10)
+    expect(playFrom(0, END)).toBe(0)
+    expect(playFrom(END - 1, END)).toBe(END - 1)
+    expect(playFrom(20, 120, 60)).toBe(20)
+    expect(playFrom(100, 120, 60)).toBe(100)
+  })
+
+  it('an empty project stays at 0', () => {
+    expect(playFrom(0, 0)).toBe(0)
+    expect(playFrom(0, 0, 30)).toBe(0)
+  })
+
+  it('agrees with the first tick of playback: what it gives does not stop at once', () => {
+    for (const [playhead, end, start] of [[END, END, 0], [120, 120, 60], [150, 120, 60], [10, END, 0]]) {
+      const from = playFrom(playhead, end, start)
+      expect(clockStep({ at: 0, frame: from }, 0, 30, end, false, start).kind, `${playhead}/${end}/${start}`).toBe('play')
+    }
   })
 })

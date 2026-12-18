@@ -28,7 +28,7 @@ import { forgetWipe, wipedSource } from '../wipe'
 import { PreviewMixer } from '../audioGraph'
 import { publishLevels } from '../levels'
 import { fadeGainAt, fadesWithNeighbours } from '@shared/render/audioFade'
-import { audioRole, clampGain, clipLevelAt, isAudible } from '@shared/render/audibility'
+import { audioRole, clampGain, clipLevelAt, isAudible, playsOwnSound } from '@shared/render/audibility'
 import { NO_SCRUB, SCRUB_BURST_MS, leftToScrubBurst, scrubStep, type ScrubState } from '@shared/render/scrub'
 import { motionSourceRect, moveAt } from '@shared/render/motion'
 import { cropAt, type CropOnFrame } from '@shared/render/crop'
@@ -819,7 +819,7 @@ export function Preview(): ReactNode {
         // element.volume cannot exceed 1; the graph is what gives +6 dB. And
         // with no graph there is no track gain, so solo is applied here or not
         // at all.
-        element.volume = isAudible(track, project.tracks)
+        element.volume = isAudible(track, project.tracks) && playsOwnSound(clip)
           ? Math.min(1, clampGain(clip.volume ?? 1))
           : 0
       }
@@ -864,8 +864,8 @@ export function Preview(): ReactNode {
   const clipGainAt = useCallback(
     (clip: Clip, frame: number): number => {
       const into = frame - clip.start
-      // A detached clip's sound lives on the audio clip lifted off it.
-      if (clip.audioDetached) return 0
+      // Detached, ramped, held or muted: the export's own rule (audibility.ts playsOwnSound).
+      if (!playsOwnSound(clip)) return 0
       // The envelope REPLACES the fader when one is drawn — the export's rule,
       // asked of the same function. See `clipLevelAt`.
       const level = clipLevelAt(clip, into, (keys, f, d) => valueAt(keys, f, d, 1))
@@ -978,7 +978,7 @@ export function Preview(): ReactNode {
         } else {
           const heard = project.tracks.find((t) => t.id === clip.trackId)
           video.volume =
-            clip.audioDetached || !heard || !isAudible(heard, project.tracks)
+            !playsOwnSound(clip) || !heard || !isAudible(heard, project.tracks)
               ? 0
               : Math.min(1, clampGain(clip.volume ?? 1))
         }

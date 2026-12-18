@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { caughtError } from '@shared/errorText'
 import { Loader2 } from 'lucide-react'
 import type { Clip, MediaAsset } from '@shared/timeline'
-import { formatTimecode } from '@shared/timeline'
+import { formatTimecode, sourceFrameFor } from '@shared/timeline'
+import { sourceFramesFor } from '@shared/render/speed'
 import { useEditor } from '../store'
 import { releaseFocusedField } from '../shortcutKeys'
 
@@ -46,6 +47,9 @@ export function Waveform(): ReactNode {
   // Whether the handle drag's begin() opened the undo group. It is committed on EVERY release, clip or
   // audition: committed only with a clip selected, an audition's drag left the group open for ever.
   const opened = useRef(false)
+  // The range's end while the in handle is dragged, held from the press: worked out again
+  // on each move, a speed's rounding slid it a frame a move (Round 4 item 7).
+  const heldEnd = useRef(0)
   // Taken away mid-drag: the group it opened is closed, not left open.
   useEffect(
     () => () => {
@@ -183,7 +187,8 @@ export function Waveform(): ReactNode {
 
     const toX = (frame: number): number => (frame / Math.max(1, total)) * box.width
     const inX = toX(clip.inPoint)
-    const outX = toX(clip.inPoint + clip.duration)
+    // The footage the clip plays, at its speed or ramp: not its timeline length (Round 4 item 7).
+    const outX = toX(clip.inPoint + sourceFramesFor(clip))
 
     // Dim what the clip excludes, so the kept region reads immediately.
     ctx.fillStyle = 'rgba(241,236,227,0.72)'
@@ -219,7 +224,7 @@ export function Waveform(): ReactNode {
 
     // Where the playhead sits inside the source, when it is over this clip.
     if (playhead >= clip.start && playhead < clip.start + clip.duration) {
-      const sourceFrame = clip.inPoint + (playhead - clip.start)
+      const sourceFrame = sourceFrameFor(clip, playhead)
       ctx.strokeStyle = 'rgba(36,33,29,0.65)'
       ctx.lineWidth = 1
       ctx.beginPath()
@@ -241,7 +246,7 @@ export function Waveform(): ReactNode {
 
       if (clip && asset) {
         const frame = Math.round(ratio * asset.durationFrames)
-        if (dragging === 'in') setSourceRange(clip.id, frame, clip.inPoint + clip.duration)
+        if (dragging === 'in') setSourceRange(clip.id, frame, heldEnd.current, 'in')
         else setSourceRange(clip.id, clip.inPoint, frame)
         return
       }
@@ -340,14 +345,14 @@ export function Waveform(): ReactNode {
 
   const total = Math.max(1, asset.durationFrames)
   const inPercent = (clip.inPoint / total) * 100
-  const outPercent = ((clip.inPoint + clip.duration) / total) * 100
+  const outPercent = ((clip.inPoint + sourceFramesFor(clip)) / total) * 100
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-2.5 py-1.5">
         <span className="truncate text-[11px] text-ink-200">{asset.name}</span>
         <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-600">
-          {formatTimecode(clip.inPoint, fps)} – {formatTimecode(clip.inPoint + clip.duration, fps)}
+          {formatTimecode(clip.inPoint, fps)} – {formatTimecode(clip.inPoint + sourceFramesFor(clip), fps)}
         </span>
       </div>
 
@@ -371,6 +376,7 @@ export function Waveform(): ReactNode {
             onPointerDown={(e) => {
               e.preventDefault()
               releaseFocusedField()
+              if (clip) heldEnd.current = clip.inPoint + sourceFramesFor(clip)
               setDragging(handle)
               opened.current = begin() || opened.current
             }}

@@ -43,6 +43,8 @@ export function TrimmerDock(): ReactNode {
     if (clip) return s.project.assets.find((a) => a.id === clip.assetId)?.name ?? ''
     return s.audition?.name ?? ''
   })
+  // Several clips selected: the controls below still change only the one named in the header (Round 4 item 12).
+  const count = useEditor((s) => s.selectedClipIds.filter((id) => s.project.clips.some((c) => c.id === id)).length)
   const select = useEditor((s) => s.select)
   const setAudition = useEditor((s) => s.setAudition)
 
@@ -69,6 +71,11 @@ export function TrimmerDock(): ReactNode {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {subject === 'clip' && count > 1 && (
+          <p className="break-words border-b border-ink-800 px-2.5 py-1 text-[10.5px] leading-snug text-ink-400">
+            {`${count} clips selected. Changes here apply to ${name} only.`}
+          </p>
+        )}
         {/* The waveform first, at the 112 px it had under the tabs: the thing being trimmed stays in sight above its settings. */}
         <div className="h-28 border-b border-ink-800 bg-ink-900">
           <Waveform />

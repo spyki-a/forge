@@ -129,6 +129,10 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock-transcript', needs: 'video-clip', dock: true, homes: ['transcript'] },
   { state: 'dock-library', needs: 'video-clip', dock: true, homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
+  // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).
+  { state: 'dock-ramped', needs: 'video-ramped', dock: true, homes: ['shelf'] },
+  // Several clips selected: the dock's line naming the one clip its controls change (POLISH.md Round 4 item 12).
+  { state: 'dock-several', needs: 'two-clips-selected', dock: true, homes: ['shelf'] },
   // Direct's result with the no-beats note on its own line (docs/BETA.md R1), and with the copy rules' three notes open (R3).
   { state: 'director-no-beats', needs: 'director-no-beats', homes: ['director'] },
   // The same with the song never read: the AI helper installed but failing, and not installed (the whole-group review).

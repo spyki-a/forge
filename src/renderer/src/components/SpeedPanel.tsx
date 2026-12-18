@@ -4,6 +4,7 @@ import {
   MAX_SPEED,
   MIN_SPEED,
   SPEED_PRESETS,
+  clipRamp,
   clipSpeed,
   formatSpeed
 } from '@shared/render/speed'
@@ -107,6 +108,18 @@ export function SpeedPanel({ clip, asset }: { clip: Clip; asset: MediaAsset | nu
         >
           Back to normal speed
         </button>
+      )}
+
+      {/*
+        A ramp's own sound is left out of the file (atempo cannot follow a
+        curve, docs/EFFECTS.md §18) and now of the preview too (audibility.ts
+        playsOwnSound). The rate above reads 1x for a ramp, so this is the
+        only place the clip is said to have one.
+      */}
+      {clipRamp(clip) && (
+        <p className="text-[9.5px] leading-snug text-ink-600">
+          This clip has a speed ramp, so it plays without its own sound.
+        </p>
       )}
 
       <p className="text-[9.5px] leading-snug text-ink-600">

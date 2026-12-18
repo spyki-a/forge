@@ -815,6 +815,23 @@ describe('Pages and the clip’s length are one step', () => {
     expect(state().project).toBe(before)
   })
 
+  it('raising Pages is never cut short by a clip after it on the track (Round 4 item 4 stops hand trims only)', () => {
+    const spec = { ...DEFAULT_PAPER, keyword: 'NEWS', clippings: 20 }
+    const fps = state().project.settings.fps
+    const length = paperDuration(spec, fps)
+    const paper: Clip = { ...clip('pn', 'paper-asset', 'v2', 0, length), paper: spec }
+    // A neighbour butted against the run's end, on the same track.
+    const next: Clip = clip('pn-next', 'paper-asset', 'v2', length, 60)
+    const p = state().project
+    useEditor.setState({ project: { ...p, assets: [...p.assets, drawnAsset('paper-asset')], clips: [...p.clips, paper, next] } })
+    state().setPaper('pn', { clippings: 40 })
+    const longer = paperDuration({ ...spec, clippings: 40 }, fps)
+    expect(longer).toBeGreaterThan(length)
+    // The whole run, into the neighbour: Pages is not a hand trim.
+    expect(clipNow('pn').duration).toBe(longer)
+    expect(clipNow('pn-next').start).toBe(length)
+  })
+
   it('a slider drag over Pages or a Card ring is one redraw once it rests, from the latest spec, not one per move', () => {
     vi.useFakeTimers()
     // Put back afterwards: a rest timer of another case may still fire, and must meet the real actions.

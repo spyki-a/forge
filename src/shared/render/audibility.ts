@@ -14,7 +14,8 @@
  * one place cannot disagree with itself.
  */
 
-import type { Track } from '../timeline'
+import type { Clip, Track } from '../timeline'
+import { clipRamp } from './speed'
 
 /* ---------------------------------------------------------------- level */
 
@@ -170,11 +171,42 @@ export function audioRole(track: Track): AudioRole {
  * be louder than the export by up to that much. Found by the B1 review.
  */
 export function clipLevelAt(
-  clip: { volume?: number; duration: number; keyframes?: { volume?: { frame: number; value: number }[] } },
+  clip: { volume?: number; muted?: boolean; duration: number; keyframes?: { volume?: { frame: number; value: number }[] } },
   into: number,
   evaluate: (keys: { frame: number; value: number }[], frame: number, duration: number) => number
 ): number {
+  // Mute wins over the fader and over a drawn line alike (Clip.muted).
+  if (clip.muted) return 0
   const envelope = clip.keyframes?.volume
   if (envelope && envelope.length > 0) return clampGain(evaluate(envelope, into, clip.duration))
   return clampGain(clip.volume ?? 1)
+}
+
+/* ------------------------------------------------- a clip's own sound */
+
+/**
+ * Whether a clip's OWN sound is in the mix at all, before its level is asked.
+ *
+ * One answer for the export (`plan.ts` addAudio) and the preview's mixer and
+ * its two element-volume fallbacks (`Preview.tsx`), because each of these was
+ * once answered on one side only:
+ *
+ * - **detached**: the sound lives on the audio clip lifted off it;
+ * - **ramped**: `atempo` cannot follow a curve (Clip.ramp, docs/EFFECTS.md
+ *   §18), so the export leaves it out, and the preview played it anyway;
+ * - **held**: a frozen frame has no sound;
+ * - **muted**: the Mute button's flag, which wins over the fader AND a drawn
+ *   volume line. It cannot be `volume === 0`, because a sticker lands at 0 on
+ *   purpose and is brought back by drawing a line (plan.ts's volume guard).
+ */
+export function playsOwnSound(clip: Pick<Clip, 'audioDetached' | 'ramp' | 'hold' | 'muted'>): boolean {
+  return !clip.audioDetached && !clipRamp(clip) && !clip.hold && !clip.muted
+}
+
+/**
+ * What the Mute button shows: the flag, or a flat 0 with no line drawn (a
+ * sticker as it lands, and every clip muted before the flag existed).
+ */
+export function clipMuted(clip: Pick<Clip, 'muted' | 'keyframes'> & { volume?: number }): boolean {
+  return clip.muted === true || ((clip.volume ?? 1) === 0 && (clip.keyframes?.volume?.length ?? 0) === 0)
 }

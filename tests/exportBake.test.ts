@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { bakeForExport, exportBakeSizes, exportKey, type Bakers } from '@shared/render/exportBake'
+import { buildRenderPlan } from '@shared/render/plan'
 import { ExportStopped } from '@shared/render/exportId'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { GraphicSpec } from '@shared/graphics/template'
@@ -358,5 +359,111 @@ describe('a graphic', () => {
     const canvas = (await bakeForExport(source, { width: 1080, height: 1920 }, whole.bakers)).assets.find((a) => a.id === 'g')!
     expect({ width: canvas.width, height: canvas.height }).toEqual({ width: 1080, height: 1920 })
     expect(canvas.frames).toEqual({ pattern: '/cache/g-export.seq/%05d.png', count: 31 })
+  })
+})
+
+/*
+ * Round 4, item 3: two clips over ONE generated record (the halves of a card
+ * split before splits gave the right half its own, a caption cut in two) are
+ * two drawings in the export. Repointing the shared record gave both clips the
+ * drawing of whichever came later in the clips.
+ */
+describe('two drawn clips that share one record', () => {
+  /** A 16:9 project whose clips `a` and `b` share asset `shared`, with a video between them. */
+  function sharing(a: Partial<Clip>, b: Partial<Clip>): Project {
+    return {
+      ...emptyProject(),
+      settings: { ...emptyProject().settings, width: 1920, height: 1080, fps: 30 },
+      assets: [asset('shared'), asset('video', { kind: 'video', path: '/media/shot.mp4', hasAudio: true, fps: 30 })],
+      clips: [
+        clip({ id: 'left', assetId: 'shared', start: 0, duration: 60, ...a }),
+        clip({ id: 'shot', assetId: 'video', start: 60, duration: 30 }),
+        clip({ id: 'right', assetId: 'shared', start: 90, duration: 30, ...b })
+      ]
+    }
+  }
+  const assetOf = (out: Project, clipId: string): MediaAsset => {
+    const id = out.clips.find((c) => c.id === clipId)!.assetId
+    const found = out.assets.filter((x) => x.id === id)
+    expect(found, clipId).toHaveLength(1)
+    return found[0]
+  }
+
+  it('gives each colour card its own asset, drawn under its own key', async () => {
+    const edit = sharing(
+      { solid: { color: '#ff0000', opacity: 1, version: 1 } },
+      { solid: { color: '#0000ff', opacity: 1, version: 2 } }
+    )
+    const { bakers } = fakeBakers()
+    const out = await bakeForExport(edit, { width: 1920, height: 1080 }, bakers, undefined, ID)
+    const left = assetOf(out, 'left')
+    const right = assetOf(out, 'right')
+    expect(left.id).not.toBe(right.id)
+    expect(left.path).toBe(`/cache/${keyOf(edit, 'left')}.png`)
+    expect(right.path).toBe(`/cache/${keyOf(edit, 'right')}.png`)
+    // Every asset id in the copy is unique, and of the characters asset ids already use.
+    const ids = out.assets.map((x) => x.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const id of ids) expect(id).toMatch(/^[a-z0-9-]+$/)
+    // The edit is not written to.
+    expect(edit.clips.map((c) => c.assetId)).toEqual(['shared', 'video', 'shared'])
+    expect(edit.assets.map((x) => x.id)).toEqual(['shared', 'video'])
+  })
+
+  it('a caption cut in two whose halves say different words: each half exports its own words', async () => {
+    const edit = sharing(
+      { text: { content: 'First', version: 1 } as NonNullable<Clip['text']> },
+      { text: { content: 'Second', version: 1 } as NonNullable<Clip['text']> }
+    )
+    const asked: { content: string; key: string }[] = []
+    const { bakers } = fakeBakers()
+    const out = await bakeForExport(edit, { width: 1920, height: 1080 }, {
+      ...bakers,
+      text: async (spec, key) => { asked.push({ content: spec.content, key }); return `/cache/${key}.png` }
+    }, undefined, ID)
+    expect(asked).toEqual([{ content: 'First', key: keyOf(edit, 'left') }, { content: 'Second', key: keyOf(edit, 'right') }])
+    expect(assetOf(out, 'left').path).toBe(`/cache/${keyOf(edit, 'left')}.png`)
+    expect(assetOf(out, 'right').path).toBe(`/cache/${keyOf(edit, 'right')}.png`)
+  })
+
+  it('clippings of two lengths: each half reads a run of its own length', async () => {
+    const paper = { holdFrames: 10 } as NonNullable<Clip['paper']>
+    const edit = sharing({ paper }, { paper })
+    const { bakers } = fakeBakers()
+    const out = await bakeForExport(edit, { width: 1920, height: 1080 }, bakers, undefined, ID)
+    expect(assetOf(out, 'left').frames).toEqual({ pattern: `/cache/${keyOf(edit, 'left')}.seq/%05d.png`, count: 60 })
+    expect(assetOf(out, 'right').frames).toEqual({ pattern: `/cache/${keyOf(edit, 'right')}.seq/%05d.png`, count: 30 })
+  })
+
+  it('the export’s copy still builds its graph, each half reading its own file', async () => {
+    const edit = sharing(
+      { solid: { color: '#ff0000', opacity: 1, version: 1 } },
+      { solid: { color: '#0000ff', opacity: 1, version: 2 } }
+    )
+    const { bakers } = fakeBakers()
+    const out = await bakeForExport(edit, { width: 1920, height: 1080 }, bakers, undefined, ID)
+    const args = buildRenderPlan({ project: out, outputPath: '/tmp/x.mp4' }).args
+    const inputs = args.filter((_, i) => args[i - 1] === '-i')
+    expect(inputs.filter((i) => i === `/cache/${keyOf(edit, 'left')}.png`)).toHaveLength(1)
+    expect(inputs.filter((i) => i === `/cache/${keyOf(edit, 'right')}.png`)).toHaveLength(1)
+  })
+
+  it('a card that will not redraw keeps the edit’s record; its sister still gets its own drawing', async () => {
+    const edit = sharing(
+      { solid: { color: '#ff0000', opacity: 1, version: 1 } },
+      { solid: { color: '#0000ff', opacity: 1, version: 2 } }
+    )
+    const { bakers } = fakeBakers([keyOf(edit, 'left')])
+    const out = await bakeForExport(edit, { width: 1920, height: 1080 }, bakers, undefined, ID)
+    expect(assetOf(out, 'left')).toEqual(edit.assets[0])
+    expect(assetOf(out, 'right').path).toBe(`/cache/${keyOf(edit, 'right')}.png`)
+  })
+
+  it('a project where no record is shared exports exactly as before: every record replaced where it is, no clip repointed', async () => {
+    const edit = landscape()
+    const { bakers } = fakeBakers()
+    const out = await bakeForExport(edit, { width: 1080, height: 1920 }, bakers, undefined, ID)
+    expect(out.assets.map((x) => x.id)).toEqual(edit.assets.map((x) => x.id))
+    expect(out.clips).toBe(edit.clips)
   })
 })

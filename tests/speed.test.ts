@@ -7,6 +7,7 @@ import {
   atempoChain,
   clipSpeed,
   durationAtSpeed,
+  durationForSource,
   formatSpeed,
   isNormalSpeed,
   maxDurationAtSpeed,
@@ -344,5 +345,32 @@ describe('speed ramps (docs/EFFECTS.md §18)', () => {
     expect(off.clips.find((c) => c.id === 'a')!.ramp).toBeUndefined()
     const photo = { ...p, clips: [clip({ id: 'a', assetId: 'img' })] }
     expect(withClipRamp(photo, 'a', { from: 1, to: 0.5 })).toBe(photo)
+  })
+})
+
+describe('durationForSource (Round 4 item 7)', () => {
+  it('a source range at the clip’s speed: half as long at 2x, twice at 0.5x, itself at 1x', () => {
+    expect(durationForSource(clip({ speed: 2 }), 120, video)).toBe(60)
+    expect(durationForSource(clip({ speed: 0.5 }), 60, video)).toBe(120)
+    expect(durationForSource(clip(), 120, video)).toBe(120)
+  })
+
+  it('never reads more footage than the file holds after the in-point', () => {
+    // 121 frames left at 2x: 60.5 rounds to 61, which would read 122.
+    const at = clip({ speed: 2, inPoint: 179 })
+    const d = durationForSource(at, 121, video)
+    expect(d).toBe(60)
+    expect(at.inPoint + sourceFramesFor({ ...at, duration: d })).toBeLessThanOrEqual(300)
+  })
+
+  it('a ramp: the range over its average rate, reading no more than the range', () => {
+    const ramped = clip({ ramp: { from: 1, to: 0.25 } })
+    const d = durationForSource(ramped, 120, video)
+    expect(sourceFramesFor({ ...ramped, duration: d })).toBeLessThanOrEqual(120)
+    expect(sourceFramesFor({ ...ramped, duration: d + 1 })).toBeGreaterThan(120)
+  })
+
+  it('a held frame keeps its length', () => {
+    expect(durationForSource(clip({ hold: true, duration: 45 }), 200, video)).toBe(45)
   })
 })

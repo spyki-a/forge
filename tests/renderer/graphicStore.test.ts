@@ -289,9 +289,9 @@ describe('trims and splits', () => {
     await rested()
     expect(bake.asks.map((a) => a.clipId)).toEqual([id])
     expect(bake.asks[0].frames).toBe(60)
-    // A tail trim can lengthen the clip up to the asset's ten seconds.
-    state().trimClipEnd(id, 30 + 300)
-    expect(clipOf(id)).toMatchObject({ duration: 300, graphic: expect.objectContaining({ seconds: 10 }) })
+    // A tail trim can lengthen the clip, and past the asset's ten seconds: a graphic draws itself (Round 4 item 1).
+    state().trimClipEnd(id, 30 + 400)
+    expect(clipOf(id)).toMatchObject({ duration: 400, graphic: expect.objectContaining({ seconds: 400 / FPS }) })
   })
 
   it('a drag’s many trims cost one bake, GRAPHIC_TRIM_REBAKE_MS after the last of them, at the last length; each move still rewrites the spec and the keys', async () => {
@@ -329,10 +329,10 @@ describe('trims and splits', () => {
     expect(history()).toBe(before)
     await rested()
     expect(bake.asks).toEqual([])
-    // Beyond the asset's room the end clamps to where it was, which is also no move: one edit and one bake for the pair.
-    state().trimClipEnd(id, 30 + 300)
+    // The same end twice is one move: one edit and one bake for the pair (past the asset's ten seconds since Round 4 item 1).
     state().trimClipEnd(id, 30 + 400)
-    expect(clipOf(id)).toMatchObject({ start: 30, duration: 300, graphic: expect.objectContaining({ version: 2 }) })
+    state().trimClipEnd(id, 30 + 400)
+    expect(clipOf(id)).toMatchObject({ start: 30, duration: 400, graphic: expect.objectContaining({ version: 2 }) })
     expect(history()).toBe(before + 1)
     await rested()
     expect(bake.asks).toHaveLength(1)

@@ -77,9 +77,10 @@ describe('the built-in transitions’ one source', () => {
 
 describe('a click on a built-in tile', () => {
   it('gives exactly the clip the Trimmer’s family button gives: same action, same default length, one undo step', () => {
-    // The Trimmer's family button (Inspector.tsx): setTransition with the family's first member and no length.
+    // The Trimmer's family button (Inspector.tsx): setTransition with the family's first member and the clip's
+    // own length, which a clip with no transition yet does not have (Round 4 item 11: a family switch keeps it).
     const inspector = source('src/renderer/src/components/Inspector.tsx')
-    expect([...inspector.matchAll(/onClick=\{\(\) => setTransition\(clip\.id, members\[0\]\.id\)\}/g)]).toHaveLength(1)
+    expect([...inspector.matchAll(/onClick=\{\(\) => setTransition\(clip\.id, members\[0\]\.id, clip\.transitionIn\?\.durationFrames\)\}/g)]).toHaveLength(1)
     const firsts = transitionsByFamily(TRANSITIONS).map((f) => f.members[0].id)
     expect(firsts.length).toBeGreaterThan(1)
     for (const t of TRANSITIONS) {
@@ -93,8 +94,10 @@ describe('a click on a built-in tile', () => {
       click(t.id)
       expect(state().project, t.id).toEqual(trimmer)
       expect(state().past, `${t.id}: one undo step`).toHaveLength(1)
-      // The transition's own default length, on the selected clip.
-      expect(state().project.clips.find((c) => c.id === 'b')?.transitionIn, t.id).toEqual({ id: t.id, durationFrames: t.defaultFrames })
+      // The transition's own default length, on the selected clip; put on by hand, so the clip before
+      // (no file behind it here, so nothing runs out) plays longer and nothing moves (Round 4 item 11).
+      expect(state().project.clips.find((c) => c.id === 'b')?.transitionIn, t.id).toEqual({ id: t.id, durationFrames: t.defaultFrames, anchored: true })
+      expect(state().project.clips.find((c) => c.id === 'b')?.start, t.id).toBe(90)
       expect(state().notices.at(-1)?.text, t.id).toBe(`${t.label} applied`)
       state().undo()
       expect(state().project, `${t.id}: undone`).toEqual(PROJECT)

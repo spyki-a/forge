@@ -492,6 +492,52 @@ describe('setAspect', () => {
     expect(clipNow().follow).toBe(follow)
     expect(clipNow().crop).toEqual(at916)
   })
+
+  /*
+   * Round 4, item 8: the lit shape pressed again re-solved every hand
+   * reframe, made an undo step and marked the project unsaved.
+   */
+  it('the lit shape pressed again is nothing: the same project, no undo step, not unsaved, the hand reframe kept', () => {
+    const hand = { x: 100, y: 0, width: 608, height: 1080 }
+    state().setCrop('c', hand)
+    editor.setState({ dirty: false })
+    const project = state().project
+    const steps = state().past.length
+    expect(state().aspect).toBe('9:16')
+    state().setAspect('9:16')
+    expect(state().project).toBe(project)
+    expect(state().past.length).toBe(steps)
+    expect(state().dirty).toBe(false)
+    expect(clipNow().crop).toEqual(hand)
+  })
+
+  it('a real change of shape still changes: one undo step, the settings and the crop', () => {
+    state().setCrop('c', { x: 100, y: 0, width: 608, height: 1080 })
+    const steps = state().past.length
+    state().setAspect('1:1')
+    expect(state().past.length).toBe(steps + 1)
+    expect(state().project.settings).toMatchObject({ width: 1080, height: 1080 })
+    expect(state().aspect).toBe('1:1')
+  })
+
+  it('a project whose size differs from the shape it is pressed for is still changed, whatever the slice says', () => {
+    // A 1280x720 project reads as 16:9; pressing 16:9 makes it 1920x1080.
+    state().loadProject(talk({ settings: { ...talk().settings, width: 1280, height: 720 } }), PROJECT_PATH, [])
+    expect(state().aspect).toBe('16:9')
+    const steps = state().past.length
+    state().setAspect('16:9')
+    expect(state().project.settings).toMatchObject({ width: 1920, height: 1080 })
+    expect(state().past.length).toBe(steps + 1)
+    // A slice left behind (9:16 over a 1920x1080 project): 9:16 pressed still changes it.
+    editor.setState({ aspect: '9:16' })
+    state().setAspect('9:16')
+    expect(state().project.settings).toMatchObject({ width: 1080, height: 1920 })
+    expect(state().past.length).toBe(steps + 2)
+    // And the other way: a 16:9 slice over a 1080x1920 project, 9:16 pressed: the slice follows the project.
+    editor.setState({ aspect: '16:9' })
+    state().setAspect('9:16')
+    expect(state().aspect).toBe('9:16')
+  })
 })
 
 describe('unfollow', () => {

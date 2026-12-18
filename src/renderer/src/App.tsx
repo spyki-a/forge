@@ -534,7 +534,7 @@ export default function App(): ReactNode {
     const keys: Record<string, (e: KeyboardEvent) => void> = {
       Space: (e) => {
         e.preventDefault()
-        state().setPlaying(!state().playing)
+        state().togglePlay()
       },
       KeyS: () => state().splitAtPlayhead(),
       ArrowLeft: () => state().setPlayhead(state().playhead - 1),
