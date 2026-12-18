@@ -1651,7 +1651,11 @@ the previous clip plays a few frames longer and the incoming one stays where the
 music put it. The renderer sees no difference — the incoming clip's first N
 frames overlap the outgoing one either way — so the transition simply begins on
 the beat rather than finishing near it. `addTransition` keeps its rippling for
-the timeline UI, where it belongs.
+the timeline UI, where it belongs. *(2026-12-18: from 0.1.0-beta.2, built and not
+released, a transition put on by hand anchors too when the clip before can
+play longer (`handTransition`, `src/shared/edit/recipes.ts`, marked
+`transitionIn.anchored`). It ripples through `addTransition` when it
+cannot, or when the clip already carries an unmarked transition.)*
 
 ### And a frame of slop underneath that
 
@@ -2345,7 +2349,13 @@ clips whose sliders are set (`integration/gradeAlpha.int.test.ts`).
 `geq … a='<expression>'` REPLACED the clip's alpha with the opacity, so a
 keyframed fade on a letterboxed clip had black bars for its whole length
 (measured: 5,0,0 where the red track should show). Now
-`a='alpha(X,Y)*(<expression>)/255'`. geq's `alpha()` is from 2013.
+`a='alpha(X,Y)*(<expression>)/255'`. geq's `alpha()` is from 2013. *(2026-12-18: from 0.1.0-beta.2,
+built and not released, an Opacity slider below 100% is multiplied in,
+`a='alpha(X,Y)*(<s>*(<expression>))/255'` (`opacityFilter`,
+`src/shared/render/plan.ts`), as the preview draws it; at 100% the text is
+as above. Rendered on the Mac's bundled ffmpeg in
+`tests/integration/opacityMute.int.test.ts`, and on Windows' 2018 build
+by CI's run for `f6a44ed` (run 50326476434, green on both runners).)*
 
 ### A Grade layer with a look could not export
 

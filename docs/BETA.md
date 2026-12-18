@@ -1801,7 +1801,40 @@
 > `docs/POLISH.md`'s record of Round 3. **Built for 0.1.0-beta.2; nothing
 > is released**: the public 0.1.0-beta.1 has none of this. Round 4 (the
 > timeline does what you drag) is next, on your word of 2026-12-17: "go
-> ahead with round 4 after this". Nothing of it is built yet.
+> ahead with round 4 after this". Nothing of it is built yet. *(2026-12-18:
+> Round 4 is now built, see the next block.)*
+>
+> **2026-12-18: Round 4 of the fine-tuning, the timeline does what you
+> drag, built for 0.1.0-beta.2.** Your words: "go ahead with round 4 after
+> this" (2026-12-17), and on 2026-12-18 "good morning  im back, continue
+> with round 4". What a person will notice:
+>
+> - A photo can be dragged out as long as you like.
+> - A dragged edge, the Duration slider or a nudge stops at the next clip
+>   on the track.
+> - A transition added by hand no longer shifts the track when the clip
+>   before can play longer: that clip plays a little longer instead.
+> - Mute wins over a volume line, in the preview and the export.
+> - Split here cuts where you right-click, and the playhead stays put.
+> - Play at the end starts again from the start (or the in mark).
+> - With several clips selected, the Trimmer says which one it changes,
+>   and the transport's bin removes them all.
+> - A project saved with no name takes the file's name.
+> - An exported clip with opacity keys fades as the preview shows it.
+>
+> Commit `f6a44ed`, pushed to main 2026-12-18. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (8,830 tests passed, 69
+> skipped); 71 planted bugs of the session's own, all caught; real clicks
+> and keys in the session's test page. CI for `f6a44ed`: green on Windows and
+> the Mac, at the first attempt. **Not checked**: nothing in real Electron, on Windows or
+> on the installed app; no sound heard by ear. **Waits on you**: the new
+> rows 11o, 15e to 15i, 16a to 16s, 17a to 17f, 19h, 19i, 24s to 24u, 29m
+> to 29o, 32a and 32b of `docs/CHECKLIST.md`. **Two choices are the
+> session's**, and you can still have either the other way: Mute wins over
+> a volume line, and a transition added by hand no longer shifts the track.
+> The detail is in `docs/POLISH.md`'s record of Round 4. **Built for
+> 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
+> this. Round 5 (captions and text) is next, and waits on your word.
 
 ## 0. What "beta" means
 

@@ -428,7 +428,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: 1. Press **+ Text**; "YOUR TEXT" lands on the top video track and the Trimmer opens. 2. Type the words; pick a layout (Title, Lower third, Impact, Quote, Sticker), a style ("Browse all 42"), an animation (Fade, Rise, Pop, Typewriter, Bounce, Wave, Zoom out, Slide, Drop, None), the font, place, size, outline. 3. Optional: **Put behind the subject** (needs a baked photo, see 4.7).
 
-**How it works**: the card is drawn by the app and baked to a picture in the background; the same card also comes from the tool strip's **Text** on the picture's edge. [store.ts:5273-5352; src/shared/render/text*.ts]
+**How it works**: the card is drawn by the app and baked to a picture in the background; the same card also comes from the tool strip's **Text** on the picture's edge. [store.ts:5699-5778; src/shared/render/text*.ts]
 
 **What it needs**: nothing; more fonts come with the asset library.
 
@@ -444,7 +444,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: press **+ Colour**; set its colour and opacity in the Trimmer's "Colour card".
 
-**How it works**: a picture of the colour is made at the canvas size and placed. Default: opaque black. [store.ts:5885-5953]
+**How it works**: a picture of the colour is made at the canvas size and placed. Default: opaque black. [store.ts:6303-6351]
 
 **What it needs**: nothing.
 
@@ -460,7 +460,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: press **+ Grade**; set Colour, a Look or a .cube LUT in the Trimmer; the tone curve is under **Curves**, on the rail at the right end of the timeline; stretch the clip over the part to grade.
 
-**How it works**: a see-through clip marked as an adjustment; the export grades what is below it. [store.ts:5834-5882]
+**How it works**: a see-through clip marked as an adjustment; the export grades what is below it. [store.ts:6252-6301]
 
 **What it needs**: nothing.
 
@@ -508,7 +508,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: 1. Drag media to the timeline. 2. Space plays, S splits, I and O mark in and out. 3. Click a clip: handles on the picture, its settings in the Trimmer. 4. Track headers: eye, mute, **S** (solo), record a voice-over.
 
-**How it works**: the preview and the export draw the same things (fades, volume lines, crossfades, music ducking under speech). Undo keeps the last 100 states (`HISTORY_LIMIT`, store.ts:2698). Missing files are marked offline and **Relink…** finds them. From 0.1.0-beta.2, a project from the other computer finds its Library sounds, props and transitions in this computer's own app folders, and when voice-overs or downloads are missing the offline bar says to copy the `voiceover` and `downloads` folders from there and press Relink; titles, colour cards, adjustment layers, and emoji, Library stickers and Library titles that this computer has not placed itself still come up offline, and Export refuses them. [Timeline.tsx, TrimmerDock.tsx, Inspector.tsx, CurveTray.tsx]
+**How it works**: the preview and the export draw the same things (fades, volume lines, crossfades, music ducking under speech). Undo keeps the last 100 states (`HISTORY_LIMIT`, store.ts:2745). Missing files are marked offline and **Relink…** finds them. From 0.1.0-beta.2, a project from the other computer finds its Library sounds, props and transitions in this computer's own app folders, and when voice-overs or downloads are missing the offline bar says to copy the `voiceover` and `downloads` folders from there and press Relink; titles, colour cards, adjustment layers, and emoji, Library stickers and Library titles that this computer has not placed itself still come up offline, and Export refuses them. [Timeline.tsx, TrimmerDock.tsx, Inspector.tsx, CurveTray.tsx]
 
 **What it needs**: nothing, except the microphone permission for a voice-over, and the AI helper for Follow the subject and depth moves.
 

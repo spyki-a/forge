@@ -1498,13 +1498,20 @@ column. The split between the Shelf and the dock can be dragged.
 
 Its header says **Trimmer** and the clip's name; the tooltip says whether that
 is the selected clip or a Library sound not yet on the timeline. The **X**
-closes it by letting go of both the selection and the audition.
+closes it by letting go of both the selection and the audition. From
+0.1.0-beta.2, with two or more clips selected, the first line of the
+dock's scroller reads "<count> clips selected. Changes here apply to
+<name> only.", the clip named in the header (`TrimmerDock.tsx`).
 
 Under the header, the **waveform** with its in and out handles
 (`Waveform.tsx`). For a clip it shows the whole source file, the clip's part of
 it between the handles and its source timecodes above; dragging a handle trims
 in SOURCE time — the clip keeps its place on the timeline and only the part of
-the file it shows changes. A picture says it has no audio track. For an
+the file it shows changes. From 0.1.0-beta.2 the handles read and write
+the footage the clip plays at its speed or ramp. So at 2x the clip on the
+timeline changes by half as much as a handle moves. The in handle holds
+the end where it was, and a handle stops at the next clip on the track.
+A picture says it has no audio track. For an
 auditioned sound, the handles choose what will be placed, and **Add at
 playhead** places it.
 
@@ -1512,8 +1519,10 @@ Below that, the clip editor (`Inspector.tsx`, which kept its file name). One
 scroller for both, so a short dock scrolls the editor up past the waveform.
 Top to bottom — a section appears only on the clips it applies to:
 
-**Clip** — the name, start, end, a **Duration** slider (0.2 to 15 s), the
-source in-point, and the reframe when there is one.
+**Clip** — the name, start, end, a **Duration** slider (0.2 to 15 s; from
+0.1.0-beta.2 its top is the clip's own length when that is longer, and it
+stops at the next clip on the track), the source in-point, and the reframe
+when there is one.
 
 **Size, Opacity, X, Y, Rotate** — the same values the preview handles change.
 
@@ -1655,7 +1664,9 @@ did not start on this computer", and the export says so too.
 
 **Sound** (anything with sound) — **Mute**, and a **Level** fader in dB up to
 +6. When a volume line is drawn on the clip, a note says the line sets the
-level and the fader does nothing until it is cleared. **Crossfade with the clip
+level and the fader does nothing until it is cleared. From 0.1.0-beta.2
+**Mute** wins over both, the fader and a volume line, in the preview and
+the export (`Clip.muted`); moving the fader above 0 clears it. **Crossfade with the clip
 before** is here too — see the timeline below for why it is a button.
 
 **Mask** — **Add** puts a shape on the picture. Then which shape (ellipse,
@@ -1759,6 +1770,16 @@ is built, and the panel says so when that is what it is doing. Then the count
 of transitions (and "library did not load" if it did not), **Cut** and the
 families, the tag chips that filter the masks by what they DO (grid, blinds,
 radial…) rather than by name, the transition itself, and its **Length**.
+From 0.1.0-beta.2 a tag chip only narrows the list and applies nothing;
+with a tag on, the list appears; its first choice is a disabled
+"Pick one" when what is applied is not in it. A transition chosen here (or
+dropped from the Library) takes its overlap from the clip before's tail
+when that clip can play longer. Then the line under the buttons says "The clip before
+plays a little longer, so nothing else moves."; otherwise "This clip and
+the clips after it on this track move earlier to overlap the clip
+before." On such a transition **Cut** gives the frames back and nothing
+moves. An automation's transition still closes the track up, and its Cut
+still shifts it.
 
 **Not yet:** the dock as a source monitor — selecting a pool item and trimming
 it before it reaches the timeline (sheet 21). The six voice presets are on the
@@ -2173,7 +2194,9 @@ clip here, or open Director and press Direct.
 Under the picture: the **transport** first (`Transport.tsx`) — start, play,
 end, **Loop**, **Scrub** (hearing the sound while you drag the playhead), split
 at the playhead, remove the selected clip, the master meter, the timecode, and
-zoom out / in. ⇧Z fits the whole project. When the timeline is too narrow for
+zoom out / in. From 0.1.0-beta.2 play (and Space) at the end starts again
+from the in mark, or from the start, and the bin removes the whole
+selection as Delete does ("Remove the <count> selected clips (Delete)"). ⇧Z fits the whole project. When the timeline is too narrow for
 one line (the left column dragged wide on a small window) the row wraps to a
 second line rather than cut the timecode and the zoom off (since
 2026-11-27; read on the harness page at 1100×680 with the column at 45 %).
@@ -2229,7 +2252,10 @@ nothing to the clips while a text box has the focus) and
 on the clip's **right-click menu**, which also holds **Speed**, **Voice** (six
 presets: Chipmunk, Bright, Deep, Monster, Phone call, Radio), **Look** (the
 seven grades), **Split here**, **Detach audio** (and **Restore its own sound**),
-**Select all**, **Delete** and **Ripple delete** (`ClipMenu.tsx`). Delete leaves
+**Select all**, **Delete** and **Ripple delete** (`ClipMenu.tsx`). From
+0.1.0-beta.2 **Split here** cuts the right-clicked clip at the frame under
+the pointer, whatever else is selected, and the playhead stays (S and the
+scissors still split at the playhead). Delete leaves
 the gap and shift-Delete closes it; alt-arrows nudge the selection a frame, ten
 with shift. From 0.1.0-beta.2 a held alt-arrow keeps nudging and the whole
 hold is one undo step; of the editor's own shortcuts, only the left and

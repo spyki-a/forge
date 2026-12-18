@@ -28,7 +28,7 @@ the code again before building (Round 1 did: all sixteen were real).
 | 1 | nothing is lost when opening, quitting or recovering | 3 | 16 | BUILT 2026-12-16 (`a819484`), see the record at the end of its section |
 | 2 | exports you can trust | 3 | 17 | BUILT 2026-12-17 (`76db1bc`; follow-up `8583167`, `5be5313`), see the record at the end of its section |
 | 3 | undo and the keyboard | 2.5 | 12 | BUILT 2026-12-17 (`eff991d`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 4 | the timeline does what you drag | 3.5 | 17 | not started |
+| 4 | the timeline does what you drag | 3.5 | 17 | BUILT 2026-12-18 (`f6a44ed`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 5 | captions and text match the export | 3.5 | 14 | not started |
 | 6 | getting media in | 3.5 | 13 | not started |
 | 7 | the automatic makers | 4 | 23 | not started |
@@ -920,6 +920,7 @@ installed app on either machine are still to do.
 ## Round 4: the timeline does what you drag
 
 About 3.5 days. What the owner will notice: A photo can be held as long as you like. Ripple delete and trims no longer pile clips on top of each other. Slow drags move smoothly, and short clips can be picked up. Copies of colour cards and titles keep their own look. The preview and the export agree on opacity keys and ramped sound.
+*(2026-12-18: built for 0.1.0-beta.2, not released. A transition put on by hand moves nothing when the clip before can play longer, and Mute wins over a volume line: both are the session's choices, see the record.)*
 
 ### 4.1 A photo cannot be dragged past 5 seconds, and the Duration slider stops at 15
 
@@ -1056,6 +1057,275 @@ About 3.5 days. What the owner will notice: A photo can be held as long as you l
 - Where: Header, export names, recovery bar
 - The fix: When an Untitled project is saved to a new file, take the file's name.
 - Where it was seen: App.tsx:127, 343-354; store.ts:8465; ExportStrip.tsx:146; ipc.ts:1798.
+
+### Round 4: the record (2026-12-18)
+
+Commit `f6a44ed`, pushed to main 2026-12-18 (52 files: 25 source files,
+one of them new, `src/shared/edit/snap.ts`; 27 test files, 11 of them
+new). Built for the next version, 0.1.0-beta.2: the public 0.1.0-beta.1
+has none of it, and nothing is released. No new IPC channel, no new
+request to the network, no new link, no new log line. Your words: "go
+ahead with round 4 after this" (2026-12-17, after trying Round 3). During
+the build you said "hey can you hold the work will continue in a bit?",
+and the session stopped it at once. Later you said "hey hi how are you lets
+continue now, sry was little late", and the same run was resumed from
+its saved parts. At night: "can you hold thaat for tom ill sleep sry". And
+on 2026-12-18 "good morning  im back, continue with round 4". You have not
+tried anything of this round yourself: nothing of it has been tried on the
+installed app or on Windows by a person.
+
+Item by item:
+
+- 4.1: a photo, and every clip that draws itself (its asset is a picture:
+  text, a colour card, a title, clippings, a Card ring, a moment, a
+  graphic), trims past its asset's length at the tail, and at the head down
+  to the timeline's frame 0, with its in-point left alone (`trimClipStart`
+  and `trimClipEnd` in `store.ts`, `trimStart(clip, newStart, still)` in
+  `src/shared/timeline.ts`). The Duration slider's top is the larger of
+  15 s and the clip's own length (`Inspector.tsx`). A video or a sound
+  still stops at its footage. An imported GIF is a still from import, and a
+  run of drawn frames holds its last frame, so nothing runs out.
+- 4.2: ripple delete (`rippleDelete`, `src/shared/edit/recipes.ts`) moves
+  a transition pair with the sequence, one shift per hole. A clip whose
+  transition is left with nothing to blend from becomes a cut, and only a
+  true stack stays put. The hole's lead is the frames the pair really
+  shared (the session's own edit, below), so the clips after meet a tail
+  trimmed in by hand.
+- 4.3: the right half of a split clip that draws itself gets an asset
+  record of its own in the same undo step (`ownAssetFor` in `recipes.ts`,
+  `splitAt` in `store.ts`), and a colour card's or a title's right half is
+  drawn under its own id. A pasted or duplicated title is drawn too. The
+  export's copy gives each drawn clip its own asset when several share one
+  record (`bakeForExport`, `src/shared/render/exportBake.ts`). In an OLD
+  project whose split card's halves still share a record, redrawing one
+  half now gives that half a record of its own (`drawCardNow`, `store.ts`),
+  so the preview agrees with the export.
+- 4.4: a hand edit stops at the neighbouring clip on its track
+  (`roomAround`, `src/shared/timeline.ts`): both trims, the Duration
+  slider, the waveform's handles, a nudge and a group move. An overlap that
+  already exists never blocks. A blocked edit writes no undo step. The
+  single-clip drag keeps its own rule: it finds a free slot. Not clamped:
+  Pages on clippings (`setPaper`'s retime), and the automations.
+- 4.5: during a drag the dragged clips, and a dragged graphic's own
+  sounds, are not snap targets (`snapTargets`, `src/shared/edit/snap.ts`).
+  The playhead, frame 0 and other clips' edges still are; the in and out
+  marks are not.
+- 4.6: a trim handle is 8 px, but never more than a quarter of the clip's
+  width, and there is none under 2 px (`trimHandlePx`, `snap.ts`). A very
+  short clip moves when pressed, and zooming in brings its handles back.
+- 4.7: the Trimmer's waveform and Beat sync's music range read and write
+  the footage the clip plays at its speed or ramp (`sourceFramesFor`, and
+  `durationForSource` in `src/shared/render/speed.ts`), not its timeline
+  length. The fixer's correction: the in handle holds the range's end from
+  the press, so the out point no longer slides at 2x. At 1x nothing
+  changes.
+- 4.8: the lit shape pressed again does nothing: no undo step, no unsaved
+  mark, no reframe solved again (`setAspect`'s guard, `store.ts`: the
+  shape AND the project's size already match). Hand reframes are still
+  lost on a real change of shape.
+- 4.9: the EXPORT multiplies the Opacity slider into keyed opacity
+  (`opacityFilter`, `src/shared/render/plan.ts`), as the preview draws it.
+  At 100% the filter text is what it was. Rendered with the Mac's bundled
+  ffmpeg in `tests/integration/opacityMute.int.test.ts`. So an existing
+  project's keyed clip below 100% now exports as its preview shows it, not
+  at full. A graphic is one such clip: its exit fade is opacity keys.
+- 4.10: a ramped clip is silent in the preview as it is in the file
+  (`playsOwnSound`, `src/shared/render/audibility.ts`, asked by both), and
+  the speed panel says so, on a ramped clip only (`SpeedPanel.tsx`).
+- 4.11: a transition put on by hand (`handTransition`,
+  `clearHandTransition`, `canAnchor` and `tailRoom` in `recipes.ts`): where
+  the clip before can play longer (a photo, a colour card, a title, plain
+  words, a held frame; footage with frames left in its file; never a ramp
+  or a run of drawn frames) it takes its overlap from that clip's tail, and
+  nothing on any track moves. Such a transition is marked
+  `transitionIn.anchored`; its Length stops where the footage does, and Cut
+  gives the frames back. Otherwise it closes the track up as before. An
+  unmarked transition (an automation's, an older project's, a rippled one)
+  behaves as it always did. Dropping a transition from the Library onto a
+  clip goes the same way.
+- 4.12: with several clips selected, one line at the top of the Trimmer
+  dock's scroller says how many and which one the Trimmer changes
+  (`TrimmerDock.tsx`), and the transport's bin removes the whole selection
+  as the Delete key does (`Transport.tsx`). With ONE clip selected the bin
+  now also does what Delete does, so a graphic's own sounds go with it.
+- 4.13: Mute is a flag that wins (`Clip.muted`, `toggleClipMute` in
+  `store.ts`, `clipMuted` and `clipLevelAt` in `audibility.ts`): over the
+  fader and a drawn volume line, in the preview and the export. Moving the
+  fader above 0 clears it. Unmuting a clip that is at 0 with no line sets
+  it to 1, as before. `detachAudio` carries the flag to the lifted sound.
+- 4.14: Space and the transport's Play button at the end start again from
+  the in mark, or from the start (`playFrom` in
+  `src/shared/render/clock.ts`, the store's `togglePlay`). Anywhere else
+  Play starts where the playhead is.
+- 4.15: "Split here" in the clip menu splits the clicked clip at the frame
+  under the pointer (`splitAt` in `store.ts`, `splitFrameAt` in
+  `snap.ts`), whatever else is selected; the playhead does not move. S and
+  the scissors are unchanged. It is not offered on a clip under two frames.
+- 4.16: a tag chip in Transition in only narrows the list; it applies
+  nothing and writes no undo step. With a tag on, the list appears; its
+  first choice is a disabled "Pick one" when what is applied is not in the
+  narrowed list (`Inspector.tsx`).
+- 4.17: a project left at the default name takes the file's name when
+  saved (`nameAfterSave`, `src/shared/project/newProject.ts`), in the file
+  (main's `project:save`) and on screen (`markSaved`, `store.ts`). Undo and
+  redo keep the current name. A name chosen in New Project is kept. (There
+  is no control that renames a project, so nothing else is lost by undo
+  keeping the name.)
+
+**The on-screen words**, exactly:
+
+- the speed panel, on a ramped clip only: "This clip has a speed ramp, so
+  it plays without its own sound."
+- Transition in, where the clip before can play longer: "The clip before
+  plays a little longer, so nothing else moves."
+- Transition in, otherwise: "This clip and the clips after it on this
+  track move earlier to overlap the clip before." (The session reworded
+  it, below.)
+- These two replace "A transition consumes time from both clips rather
+  than adding any, so the timeline shortens."
+- the Trimmer dock, two or more clips selected: "<count> clips selected.
+  Changes here apply to <name> only."
+- the transport bin's tip, two or more selected: "Remove the <count>
+  selected clips (Delete)"
+- the transition list's disabled first choice, when a tag is on and the
+  applied transition is not in the narrowed list: "Pick one"
+
+**The project file.** Two optional fields are new, both through the
+sanitizer's whitelist (`src/shared/project/sanitize.ts`): `Clip.muted` and
+`transitionIn.anchored`. A project without them loads and behaves as
+before. The public 0.1.0-beta.1, opening a project saved with them, drops
+them (its sanitizer does not know them): there a muted clip plays at its
+fader or its line, and an anchored transition's Cut shifts the track as
+an unmarked one does.
+
+**The session's decisions.** Two were put to you in plain words on
+2026-12-17, with "say if you want either the other way", and you did not
+answer on them, so they stand as the session's, built as described:
+**Mute wins** (over the fader and a volume line, 4.13), and **a transition
+added by hand no longer shifts the track** where the clip before can play
+longer (4.11).
+
+Other rules, as built:
+
+- The stop at a neighbour (4.4) never blocks an overlap that already
+  exists, and writes no undo step when blocked. The single-clip drag's own
+  free-slot rule, Pages and the automations are left as they were.
+- The bin does what Delete does, also with one clip (4.12).
+- Undo and redo keep the current name (4.17).
+- "Split here" is not offered on a clip under two frames (4.15).
+- The in and out marks stay out of the snap targets, as before (4.5).
+
+**How it was built and checked.** A read-only plan run first (workflow
+`wf_649f2d8a-9c5`, five Opus agents: four readers and a critic). All 17
+items were confirmed against the code (4.3 and 4.13 "partly"); the critic
+found ten holes in the first designs, which the session folded into the
+build's decisions. Then the build (workflow `wf_21dee5d4-ec6`, ten Opus
+agents): five builders one after another, three read-only reviewers, one
+reviewer who planted bugs, one fixer; stopped once on your word and
+resumed from the saved run. Each builder's full suite exited 0 (8,699;
+8,726; 8,754; 8,794; 8,824 tests in turn). The three reviewers raised 19
+points. Two of them were real faults, and the fixer fixed both, with a
+test each: the waveform's in handle sliding the out point at a speed other than 1x,
+and an old project's split card showing one picture in the preview and
+another in the export after a recolour. The reviewer's planted bugs: 91,
+each anchor counted (each matched once), 88 caught. Not caught: one real
+gap (Pages cut short by a neighbour would have passed; the fixer added the
+test), and two that change nothing that can be seen (the export's
+picture-sound site, covered by a second check; ripple delete's floor at
+frame 0, which looks unreachable). The fixer's suite: exit 0, 553 files,
+8,829 tests; typecheck 0.
+
+The session's own checks, 2026-12-18: it read the whole source diff and
+found nothing lost or corrupted. Typecheck exit 0; `npm run build` exit 0.
+71 planted bugs of its own, ALL caught (the same 34 test files pass with
+nothing planted: 671 tests); every file restored, checksums equal. The
+full suite, nothing else running: exit 0; 553 files passed, 6 skipped;
+8,830 tests passed, 69 skipped; 225.68 s. In the harness page: the census
+missing none, 1,355 strings checked, 13 skipped; the overlap check, 130
+states at 1100x680, 1440x900 and 1920x1080, nothing overlapping, covered,
+cut off or sideways; the reworded sentence fits its dock in a 1019-wide
+window. With a real pointer and keys there, these all passed: a hand
+transition, its Length and its Cut; a photo dragged past 5 s; the stop at a
+neighbour; Split here with two clips selected; the bin on two clips; a
+blocked nudge; Play at the end; a slow drag; Mute on a clip with a volume
+line. CI for `f6a44ed` (run 50326476434): green on `windows-latest` and on
+`macos-15`, at the first attempt. Both run the full suite, so Windows' 2018
+ffmpeg has now rendered the opacity multiply too
+(`tests/integration/opacityMute.int.test.ts`).
+
+**The session's own two edits**, on top of the build. (1) Ripple delete's
+lead is the frames the pair really shared, not the transition's length,
+so the clips after meet a tail trimmed in by hand (a test in
+`tests/editRecipes.test.ts`). (2) The closing-up sentence was reworded:
+the built one began "The clip before cannot play any longer", which was
+false on an automation's transition. It also put the six new census rows'
+line numbers right.
+
+**Known edges, left on purpose.**
+
+- A tag chosen on one clip stays chosen when the next clip is selected,
+  so the narrowed list and "Pick one" can show on a clip with no
+  transition.
+- On an automation's transition (Beat sync, the Director, Best clips) Cut
+  and Length still shift the track, as before: those transitions carry no
+  mark.
+- An overlap that already exists can be grown across its partner by hand
+  (a transition pair's first clip trimmed across the second), up to the
+  next clip clear of it.
+- A group drag stops at a clip in its way; it does not hop over it.
+- A Card ring butted against a neighbour: its Spin slider can leave the
+  clip shorter than one full turn, and nothing says so.
+- A short clip with no handles (under 8 px wide) can be moved but not
+  trimmed until you zoom in.
+- The fade grips on narrow sound clips are as they were.
+- Before any transition exists, the sentence is chosen at the longest
+  default length; when the clip before has footage for a short transition
+  only, it can say the track closes up where a short one would not.
+- The ramp sentence also shows on a ramped clip whose sound was detached;
+  that detached sound still plays, out of step with the ramped picture
+  (old).
+- `togglePlay` holds the end at the last frame; with an out mark past the
+  last frame, a press at the last frame restarts.
+- With a missing asset name the dock's line reads "apply to  only." (the
+  header's own fallback).
+- An edit made while the Save dialog is open is marked saved (old).
+- The Director's own "quiet before" reading does not see a hand-muted clip
+  as quiet.
+
+**Not checked by the session.** Nothing in real Electron, on the
+installed app, or on Windows by hand. Sound by ear or by meter (a muted
+clip, a ramped clip in the preview): the rule and its call sites are
+tested, the sound was not heard. A real held key against a neighbour; the
+waveform's handles at a speed with a real pointer; snapping to a
+neighbour's edge with a real pointer; short clips' handles at several
+zooms. The real Save dialog (main's `project:save` is held by a source pin
+only). An export of a split colour card's two halves read as pixels (the
+export's copy and its plan are tested). An anchored hand transition whose
+clip before is a colour card, a title or plain words, rendered. (Windows'
+2018 ffmpeg rendering the opacity multiply was open until CI's run for
+`f6a44ed`, which passed there: see the CI line above.)
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+11o, 15e to 15i, 16a to 16s, 17a to 17f, 19h and 19i, 24s to 24u, 29m to
+29o, and 32a and 32b.
+
+**Found, not built** (siblings for a later round):
+
+- Ripple delete leaves a graphic's own sounds behind, where plain Delete
+  takes them.
+- Ripple delete next to a same-track sticker over a pair's second half can
+  still leave an overlap (old).
+- A ramped clip's tail trim is sized at speed 1, so a fast ramp can be
+  trimmed past its footage (old).
+- The Duration slider on a graphic does not move its beats.
+- A lone rotation key, and a lone opacity key: the export ignores a single
+  key, the preview applies it.
+- Hand reframes are lost on a REAL change of shape (keeping them would be
+  a feature).
+- The clip menu's Speed, Voice and Look act on the right-clicked clip
+  only, with several selected.
+- The census fixture's line numbers for older rows have drifted (no test
+  reads them).
 
 ## Round 5: captions and text match the export
 
@@ -1681,5 +1951,5 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 - Long-session memory: many preview video players, notices and 100 undo snapshots with big transcripts, over an hour in the running app.
 - The real size of the app's folder after a week of use on each machine.
 - Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
-- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)*
+- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)* *(2026-12-18: Round 4 (4.5) leaves the dragged clips out of the snap targets, and a 3-pixel drag in the session's test page moved the clip and was not pulled back. How slow drags and snapping feel with a real pointer is still unchecked: `docs/CHECKLIST.md` rows 16h and 16i. Built for 0.1.0-beta.2, not released.)*
 - Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export.
