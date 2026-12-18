@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CUT_TRIES, downloadMedia, findCached, removePartials, type IngestTool } from '../../src/main/ingest/download'
+import { CUT_TRIES, TITLE_FILE_SUFFIX, TITLE_MAX_CHARS, downloadMedia, findCached, readTitle, removePartials, type IngestTool } from '../../src/main/ingest/download'
 import type { IngestRequest } from '@shared/ingest/args'
 
 /*
@@ -85,8 +86,110 @@ describe('a download through the fake yt-dlp', () => {
     for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThanOrEqual(seen[i - 1])
     expect(speeds.some((s) => s === '2 KB/s')).toBe(true)
 
-    // Nothing but the finished file is left.
-    expect((await readdir(dest)).sort()).toEqual(['dQw4w9WgXcQ.video-1080p.mp4'])
+    // Nothing but the finished file and its kept title (Round 6, item 11) is left: no part, no resume file, no fragment.
+    const left = await readdir(dest)
+    expect(left).toContain('dQw4w9WgXcQ.video-1080p.mp4')
+    expect(left).toContain(`dQw4w9WgXcQ.video-1080p${TITLE_FILE_SUFFIX}`)
+    for (const name of left) expect(name).not.toMatch(/\.part\b|\.ytdl$|\.f\d+\./)
+    expect(left).toHaveLength(2)
+  }, 60_000)
+
+  it('names a second download of the same link by its title: kept beside the file, read back on the cache hit (Round 6, item 11)', async () => {
+    const dest = join(dir, 'titled')
+    const first = await downloadMedia(request(), tool(), () => undefined, { destDir: dest }).promise
+    expect(first.cached).toBe(false)
+    expect(first.title).toBe('Fake | Title: "quoted"? *starred*')
+    // The same request again, with a command that cannot exist: a cache hit, nothing spawned.
+    const second = await downloadMedia(request(), { command: join(dir, 'does-not-exist') }, () => undefined, { destDir: dest }).promise
+    expect(second.cached).toBe(true)
+    expect(second.path).toBe(first.path)
+    expect(second.title).toBe(first.title)
+    // The title is inside a file, never in a name: every NAME in the folder is the stem's own characters.
+    for (const name of await readdir(dest)) expect(basename(name)).toMatch(/^[A-Za-z0-9._-]+$/)
+  }, 60_000)
+
+  it('has the title kept by the time it says it finished: the next download’s cache hit can read it (Round 6 item 11)', async () => {
+    const dest = join(dir, 'titled-before-done')
+    const outcome = await downloadMedia(request(), tool(), () => undefined, { destDir: dest }).promise
+    // Read at once, with no turn of the event loop between: a write still out could not have finished.
+    let kept: string | null
+    try {
+      kept = readFileSync(join(dest, `dQw4w9WgXcQ.video-1080p${TITLE_FILE_SUFFIX}`), 'utf8')
+    } catch {
+      kept = null
+    }
+    expect(kept).toBe(outcome.title)
+    expect(kept).toBe('Fake | Title: "quoted"? *starred*')
+  }, 60_000)
+
+  it('finishes even when the title cannot be kept: a failed write never fails or holds the download', async () => {
+    const dest = join(dir, 'title-unwritable')
+    // A FOLDER where the title file would go: a real EISDIR on every platform, no permissions needed.
+    await mkdir(join(dest, `dQw4w9WgXcQ.video-1080p${TITLE_FILE_SUFFIX}`), { recursive: true })
+    const handle = downloadMedia(request(), tool(), () => undefined, { destDir: dest })
+    const outcome = await Promise.race([
+      handle.promise,
+      new Promise<'held'>((done) => setTimeout(() => done('held'), 20_000))
+    ])
+    expect(outcome).not.toBe('held')
+    if (outcome === 'held') return
+    expect(outcome.cached).toBe(false)
+    expect(outcome.title).toBe('Fake | Title: "quoted"? *starred*')
+    expect(await readdir(dest)).toContain('dQw4w9WgXcQ.video-1080p.mp4')
+  }, 60_000)
+
+  it('keeps a title with a colon, slashes and 400 characters out of every file name, and reads it back within the cap', async () => {
+    const dest = join(dir, 'hostile')
+    // yt-dlp prints the title on one line (a line break would end its mark), so the run's title has none; one in the kept file is read as a space (the next test).
+    const hostile = `Bride 5:30pm / part\\1 <final>? "yes" | ${'x'.repeat(400)}`
+    const first = await downloadMedia(request(), tool({ FAKE_TITLE: hostile }), () => undefined, { destDir: dest }).promise
+    expect(first.title).toBe(hostile)
+    for (const name of await readdir(dest)) {
+      expect(basename(name)).toMatch(/^[A-Za-z0-9._-]+$/)
+      expect(name).not.toContain('Bride')
+    }
+    const again = await downloadMedia(request(), { command: join(dir, 'does-not-exist') }, () => undefined, { destDir: dest }).promise
+    expect(again.cached).toBe(true)
+    expect(again.title).not.toMatch(/[\n\r\u0000-\u001f]/)
+    expect([...(again.title ?? '')].length).toBe(TITLE_MAX_CHARS)
+    expect(again.title!.startsWith('Bride 5:30pm / part\\1 <final>? "yes" | x')).toBe(true)
+  }, 60_000)
+
+  it('reads no title when its file is missing, empty or only spaces and control characters: today’s name', async () => {
+    const dest = join(dir, 'untitled')
+    const { mkdir } = await import('node:fs/promises')
+    await mkdir(dest, { recursive: true })
+    expect(await readTitle(dest, 'abc.video-1080p')).toBeNull()
+    await writeFile(join(dest, `abc.video-1080p${TITLE_FILE_SUFFIX}`), '')
+    expect(await readTitle(dest, 'abc.video-1080p')).toBeNull()
+    await writeFile(join(dest, `abc.video-1080p${TITLE_FILE_SUFFIX}`), ' \n\t\u0007 ')
+    expect(await readTitle(dest, 'abc.video-1080p')).toBeNull()
+    await writeFile(join(dest, `abc.video-1080p${TITLE_FILE_SUFFIX}`), 'Line one\r\nline two\u2028three')
+    expect(await readTitle(dest, 'abc.video-1080p')).toBe('Line one  line two three')
+  })
+
+  it('never takes a kept title for media: only the title file there finds nothing', async () => {
+    const dest = join(dir, 'title-only')
+    const { mkdir } = await import('node:fs/promises')
+    await mkdir(dest, { recursive: true })
+    for (const stem of ['abc.video-1080p', 'abc.audio-m4a', 'abc.video-1080p.r60000-90000.fast']) {
+      await writeFile(join(dest, `${stem}${TITLE_FILE_SUFFIX}`), 'A title')
+      expect(await findCached(dest, stem), stem).toBeNull()
+    }
+  })
+
+  it('does not log the title', async () => {
+    const dest = join(dir, 'quiet')
+    const seen: string[] = []
+    const keep = { log: console.log, warn: console.warn, error: console.error, info: console.info }
+    for (const k of ['log', 'warn', 'error', 'info'] as const) console[k] = (...args: unknown[]) => void seen.push(args.map(String).join(' '))
+    try {
+      await downloadMedia(request(), tool({ FAKE_TITLE: 'A quiet secret title' }), () => undefined, { destDir: dest }).promise
+      await downloadMedia(request(), { command: join(dir, 'does-not-exist') }, () => undefined, { destDir: dest }).promise
+    } finally {
+      Object.assign(console, keep)
+    }
+    expect(seen.join('\n')).not.toContain('quiet secret')
   }, 60_000)
 
   it('reuses a finished file instead of spawning anything', async () => {
@@ -231,7 +334,10 @@ describe('a download through the fake yt-dlp', () => {
       'abc.video-1080p.r60000-90000.mp4',
       'abc.video-1080p.r60000-90000.fast.mp4',
       'abc.video-720p.mp4',
-      'abc.audio-m4a.m4a'
+      'abc.audio-m4a.m4a',
+      // The kept titles (Round 6, item 11): a cancelled re-download must never delete the first one's name.
+      `abc.video-1080p${TITLE_FILE_SUFFIX}`,
+      `abc.video-1080p.r60000-90000${TITLE_FILE_SUFFIX}`
     ]
     for (const name of [...mine, ...theirs]) await writeFile(join(dest, name), 'x')
 

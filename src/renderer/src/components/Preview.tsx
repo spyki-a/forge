@@ -19,6 +19,7 @@ import {
 } from '@shared/timeline'
 import { ASPECTS, useEditor } from '../store'
 import { assetUrl, mediaUrl } from '../media'
+import { CANNOT_PREVIEW, coversClip, unplayableKey, watchVideo, withoutCorsOnError } from '../previewPlayable'
 import {
   previewAt,
   type TransitionDef,
@@ -209,28 +210,6 @@ interface Layer {
    * arithmetic the renderer compiles into zoompan, from the same table.
    */
   planes?: { element: HTMLImageElement; depth: number; width: number; height: number }[]
-}
-
-/**
- * Load again without CORS if the CORS load fails.
- *
- * Asking for CORS is what lets the GPU grade read the picture, but if the
- * request is ever refused the element loads nothing at all — and a preview that
- * is entirely black while the audio plays is far worse than a preview that
- * cannot show a grade. So the picture always wins: on failure the element
- * re-loads plainly and the grade quietly stops previewing for that clip.
- */
-function withoutCorsOnError(element: HTMLImageElement | HTMLVideoElement, url: string): void {
-  element.addEventListener(
-    'error',
-    () => {
-      if (element.dataset.forgePlain === '1') return
-      element.dataset.forgePlain = '1'
-      element.removeAttribute('crossorigin')
-      element.src = url
-    },
-    { once: true }
-  )
 }
 
 interface SourceRect {
@@ -688,7 +667,13 @@ export function Preview(): ReactNode {
     } else {
       const video = document.createElement('video')
       video.crossOrigin = 'anonymous'
-      withoutCorsOnError(video, url)
+      // The plain retry, and a file this computer cannot show marked once it is spent and the probe has read the file
+      // (Round 6, item 1): the canvas then says so in the clip's frame, and the pool's thumbnail says "No preview".
+      watchVideo(video, url, asset, () => {
+        void useEditor.getState().markUnplayable(asset).then((marked) => {
+          if (marked) repaint()
+        })
+      })
       video.src = url
       video.preload = 'auto'
       video.playsInline = true
@@ -1189,6 +1174,8 @@ export function Preview(): ReactNode {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    // The files this computer cannot show (session only, Round 6 item 1): read here, so a mark needs no re-render, only the repaint it calls.
+    const unplayable = useEditor.getState().unplayable
 
     const dpr = window.devicePixelRatio || 1
     const target = ASPECTS[aspect]
@@ -1709,6 +1696,35 @@ export function Preview(): ReactNode {
           ctx.fillText('Media offline', cx, cy - 9)
           ctx.font = '12px ui-sans-serif, system-ui, sans-serif'
           ctx.fillStyle = 'rgba(252,165,165,0.8)'
+          ctx.fillText(layer.asset.name, cx, cy + 9)
+          ctx.restore()
+          continue
+        }
+
+        /*
+         * A video this computer cannot show says so too, in the ink's own
+         * colours rather than offline's red (the file is there): only while its
+         * element shows no picture, so a clip that does play is never covered
+         * (Round 6, item 1). Drawn on this canvas only: nothing that makes a
+         * still, a thumbnail or an export reads it.
+         */
+        if (layer.element instanceof HTMLVideoElement && coversClip(unplayable[unplayableKey(layer.asset)] === true, layer.element)) {
+          ctx.save()
+          ctx.globalAlpha = 1
+          ctx.fillStyle = 'rgba(236,230,220,0.94)'
+          ctx.fillRect(destination[0], destination[1], destination[2], destination[3])
+          ctx.strokeStyle = 'rgba(93,87,81,0.9)'
+          ctx.lineWidth = 2
+          ctx.strokeRect(destination[0] + 1, destination[1] + 1, destination[2] - 2, destination[3] - 2)
+          ctx.fillStyle = 'rgb(57,52,47)'
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          const cx = destination[0] + destination[2] / 2
+          const cy = destination[1] + destination[3] / 2
+          ctx.font = '600 13px ui-sans-serif, system-ui, sans-serif'
+          ctx.fillText(CANNOT_PREVIEW, cx, cy - 9)
+          ctx.font = '12px ui-sans-serif, system-ui, sans-serif'
+          ctx.fillStyle = 'rgba(84,78,72,0.9)'
           ctx.fillText(layer.asset.name, cx, cy + 9)
           ctx.restore()
           continue

@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { access, mkdir, rename, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -7,6 +8,8 @@ import type { MediaAsset } from '@shared/timeline'
 import { extOf, kindForExt } from '@shared/media'
 import { appFolderRebased, candidatePaths, fileOf, type Relinked } from '@shared/project/relink'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
+import { PLAIN_FILE_GONE } from '@shared/errorText'
+import { mapLimit } from '@shared/mapLimit'
 import { toAsset } from './assets'
 import { probeMany } from './ffmpeg/probe'
 
@@ -22,7 +25,8 @@ import { probeMany } from './ffmpeg/probe'
  *
  * sharp's libvips reads them (libheif 1.23 with an AVIF decoder on every
  * platform sharp ships prebuilt; HEIC needs an HEVC decoder sharp does not
- * ship, so such a file says so instead of importing). So a still of these
+ * ship, so on a Mac the system's sips decodes it first, and elsewhere such a
+ * file says so instead of importing: see HEIC_ON_MAC). So a still of these
  * kinds is converted to a PNG under userData/converted — keyed by the file's
  * size and mtime like every other cache here, so a replaced file is converted
  * again and an untouched one never twice — and the asset reads the PNG while
@@ -60,6 +64,92 @@ export const CONVERT_EXT: ReadonlySet<string> = new Set(['avif', 'heic', 'heif',
  * Windows the whole path must stay under 260.
  */
 export const STEM_MAX = 48
+
+/*
+ * POLISH.md Round 6 item 2: an iPhone's HEIC. sharp reads its header (so the
+ * EXIF turn is known) but has no HEVC decoder, so it cannot convert one. On a
+ * Mac the system's own sips can: measured 2026-12-18 outside the agent
+ * sandbox (tests/output/_session-keep/round6-verify/sips-probe.txt), `sips -s
+ * format png` writes the STORED pixels unturned and carries the orientation
+ * into the PNG, where sharp reads it; `rotate()` then gives exactly the
+ * upright picture (orientations 1, 6, 8 and 3). A 60×30 picture took about
+ * 106 ms, a 6016×6016 one 2.2 s with a 57 MB PNG in between. sips is started
+ * by its absolute path, with no shell, after probeImports has checked the
+ * path is this computer's (isLocalAbsolutePath). Windows has no such program:
+ * a HEIC there says so. None of these sentences names the file: the notice
+ * puts the name in front (shared/importFailed.ts), once.
+ */
+export const HEIC_ON_MAC = 'HEIC photos that will not convert on this Mac must be saved as JPEG first.'
+export const HEIC_ELSEWHERE = 'HEIC photos cannot be opened on Windows. Save them as JPEG first.'
+export const PICTURE_DAMAGED = 'This picture could not be converted. It may be damaged.'
+
+/** The system's own image tool on a Mac, by its absolute path. */
+export const SIPS = '/usr/bin/sips'
+/** The longest a sips conversion may take before it is given up: a 48-megapixel HEIC is seconds, not minutes. */
+export const SIPS_TIMEOUT_MS = 120_000
+/** How many stills an import converts at once: each is a libvips (or sips) decode of up to 48 megapixels. */
+export const STILL_LIMIT = 4
+
+/**
+ * What a still's conversion runs on: the platform, and how a program is
+ * started. A test hands in its own; the app uses `systemConverter`.
+ */
+export interface StillConverter {
+  platform: NodeJS.Platform
+  run: (file: string, args: string[], options: { windowsHide: true; timeout: number }) => Promise<void>
+}
+
+export const systemConverter: StillConverter = {
+  platform: process.platform,
+  run: (file, args, options) =>
+    new Promise((resolve, reject) => {
+      execFile(file, args, options, (err) => (err ? reject(err) : resolve()))
+    })
+}
+
+/**
+ * A HEIC through sips into `sipsPart`, then through sharp's turn into
+ * `partial`: the same turn and the same move into place as every other still.
+ * `sipsPart` goes whatever happens. Throws the plain sentence for this
+ * platform when it cannot.
+ */
+/*
+ * Every sips conversion in main waits its turn, STILL_LIMIT at once, whoever
+ * asked: an import's still step is limited already, but a project's open
+ * remakes each lost cache copy through locateAsset all at once, and two
+ * imports in flight each run their own four. A 36-megapixel HEIC is 2.2 s
+ * and a 57 MB PNG in between.
+ */
+let sipsRunning = 0
+const sipsWaiting: (() => void)[] = []
+
+async function sipsTurn<T>(work: () => Promise<T>): Promise<T> {
+  while (sipsRunning >= STILL_LIMIT) await new Promise<void>((next) => sipsWaiting.push(next))
+  sipsRunning++
+  try {
+    return await work()
+  } finally {
+    sipsRunning--
+    sipsWaiting.shift()?.()
+  }
+}
+
+async function heicThroughSips(path: string, sipsPart: string, partial: string, convert: StillConverter): Promise<void> {
+  if (convert.platform !== 'darwin') throw new Error(HEIC_ELSEWHERE)
+  return sipsTurn(() => heicThroughSipsNow(path, sipsPart, partial, convert))
+}
+
+async function heicThroughSipsNow(path: string, sipsPart: string, partial: string, convert: StillConverter): Promise<void> {
+  try {
+    await convert.run(SIPS, ['-s', 'format', 'png', path, '--out', sipsPart], { windowsHide: true, timeout: SIPS_TIMEOUT_MS })
+    await sharp(sipsPart).rotate().png().toFile(partial)
+  } catch {
+    // Nothing of sips's output or the path is kept: the person needs only what to do.
+    throw new Error(HEIC_ON_MAC)
+  } finally {
+    await rm(sipsPart, { force: true }).catch(() => undefined)
+  }
+}
 
 export function needsConversion(path: string): boolean {
   return CONVERT_EXT.has(extOf(path))
@@ -111,10 +201,10 @@ async function usable(copy: string): Promise<boolean> {
 }
 
 /** The file ffmpeg can read for a still, converting it when it cannot. Throws when the file cannot be read or will not convert. */
-export async function readableStill(path: string, dir = convertedDir()): Promise<Readable> {
+export async function readableStill(path: string, dir = convertedDir(), convert: StillConverter = systemConverter): Promise<Readable> {
   const name = basename(path)
   const info = await stat(path).catch(() => null)
-  if (!info) throw new Error(`${name} could not be read`)
+  if (!info) throw new Error(PLAIN_FILE_GONE)
   if (!(await needsReadableCopy(path))) return { path, name, size: info.size }
   await mkdir(dir, { recursive: true })
   // `size:mtime` would carry a colon, which Windows forbids in a file name.
@@ -129,23 +219,37 @@ export async function readableStill(path: string, dir = convertedDir()): Promise
      * that every later import would trust. Two imports of one file at once
      * each write their own and the last move wins with a whole picture.
      */
-    const partial = `${out}.${process.pid}-${Math.random().toString(36).slice(2, 8)}.part`
+    const unique = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+    const partial = `${out}.${unique}.part`
     try {
-      const turned = sharp(path).rotate()
-      await (jpeg ? turned.jpeg({ quality: 95, chromaSubsampling: '4:4:4' }) : turned.png()).toFile(partial)
+      try {
+        const turned = sharp(path).rotate()
+        await (jpeg ? turned.jpeg({ quality: 95, chromaSubsampling: '4:4:4' }) : turned.png()).toFile(partial)
+      } catch (err) {
+        await rm(partial, { force: true }).catch(() => undefined)
+        // sharp's own words for a HEIC are "bad seek" and "unable to write", which read as a broken file or a full disk.
+        if (!/^hei[cf]$/.test(extOf(path))) throw err
+        await heicThroughSips(path, `${out}.${unique}.sips.png`, partial, convert)
+      }
       await rename(partial, out)
     } catch (err) {
       await rm(partial, { force: true }).catch(() => undefined)
-      const why = err instanceof Error ? err.message : String(err)
-      // sharp's own words for a HEIC are "bad seek" and "unable to write", which read as a broken file or a full disk.
-      if (/^hei[cf]$/.test(extOf(path))) {
-        throw new Error(`${name} could not be converted — HEIC needs an HEVC decoder this build does not have; save it as JPEG or PNG first`)
-      }
-      throw new Error(`${name} could not be converted: ${why}`)
+      // The disk's own refusal (full, locked, read-only) is the disk's, not the picture's: its code alone goes on, for plainError's sentence.
+      const code = (err as NodeJS.ErrnoException | null)?.code
+      if (typeof code === 'string' && DISK_REFUSALS.has(code)) throw new Error(code)
+      // Only the app's own sentences reach the person; sharp's text carries folders and lines.
+      const why = err instanceof Error ? err.message : ''
+      throw new Error([HEIC_ON_MAC, HEIC_ELSEWHERE].includes(why) ? why : PICTURE_DAMAGED)
     }
   }
   return { path: out, name, size: info.size, source: path }
 }
+
+/** A write the disk refused while a copy was made: said by plainError as the disk's (full) or the folder's (locked), never as a damaged picture. */
+const DISK_REFUSALS = new Set(['ENOSPC', 'EACCES', 'EPERM', 'EBUSY', 'EROFS', 'EISDIR', 'ENOTDIR', 'EMFILE'])
+
+/** A file the probe answered nothing for (a stand-in's gap): said as a file that would not read. */
+const NOT_PROBED = 'ffprobe returned output that could not be parsed'
 
 /**
  * The assets for an import — what `media:probe` answers: every file probed
@@ -157,35 +261,50 @@ export async function probeImports(
   paths: string[],
   projectFps: number,
   dir = convertedDir(),
-  probe: typeof probeMany = probeMany
+  probe: typeof probeMany = probeMany,
+  convert: StillConverter = systemConverter
 ): Promise<{ assets: MediaAsset[]; failed: { path: string; error: string }[] }> {
-  const failed: { path: string; error: string }[] = []
-  const readable: Readable[] = []
-  for (const source of paths) {
+  /*
+   * Each file's still step, STILL_LIMIT at a time (Round 6 item 5): a drop of
+   * 300 portrait phone photos used to turn them one after another. What each
+   * slot holds stays at its file's place, so the assets and the failures come
+   * back in the order the files were given.
+   */
+  const steps = await mapLimit(paths, STILL_LIMIT, async (source): Promise<Readable | { error: string }> => {
     /*
      * A file on a network share or at an address is refused here, with its own
      * words (security review B5): the export, a waveform and the next open all
      * refuse one, so taking it in would lead into an edit that cannot export.
-     * Nothing is asked of the path: it is never probed or looked at.
+     * Nothing is asked of the path: it is never probed, looked at or handed to sips.
      */
-    if (!isLocalAbsolutePath(source)) {
-      failed.push({ path: source, error: NOT_A_LOCAL_FILE })
-      continue
-    }
+    if (!isLocalAbsolutePath(source)) return { error: NOT_A_LOCAL_FILE }
     try {
-      readable.push(await readableStill(source, dir))
+      return await readableStill(source, dir, convert)
     } catch (err) {
-      failed.push({ path: source, error: err instanceof Error ? err.message : String(err) })
+      return { error: err instanceof Error ? err.message : String(err) }
     }
-  }
-  const probed = await probe(readable.map((r) => r.path))
-  const byPath = new Map(readable.map((r) => [r.path, r]))
-  const assets = probed.ok.map((info) => {
-    const r = byPath.get(info.path)
-    const asset = toAsset({ ...info, name: r?.name ?? info.name, size: r?.size ?? info.size }, projectFps)
-    return r?.source ? { ...asset, source: r.source } : asset
   })
-  for (const f of probed.failed) failed.push({ path: byPath.get(f.path)?.source ?? f.path, error: f.error })
+  const slots = steps.map((step) => (step.status === 'fulfilled' ? step.value : { error: String(step.reason) }))
+  const readable = slots.filter((slot): slot is Readable => !('error' in slot))
+  const probed = await probe(readable.map((r) => r.path))
+  const okByPath = new Map(probed.ok.map((info) => [info.path, info]))
+  const failedByPath = new Map(probed.failed.map((f) => [f.path, f.error]))
+  const assets: MediaAsset[] = []
+  const failed: { path: string; error: string }[] = []
+  slots.forEach((slot, i) => {
+    if ('error' in slot) {
+      failed.push({ path: paths[i], error: slot.error })
+      return
+    }
+    const info = okByPath.get(slot.path)
+    if (info) {
+      const asset = toAsset({ ...info, name: slot.name, size: slot.size }, projectFps)
+      assets.push(slot.source ? { ...asset, source: slot.source } : asset)
+      return
+    }
+    // Reported against the file the user chose, not its copy.
+    failed.push({ path: slot.source ?? slot.path, error: failedByPath.get(slot.path) ?? NOT_PROBED })
+  })
   return { assets, failed }
 }
 

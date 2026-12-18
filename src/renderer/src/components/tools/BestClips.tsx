@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { KeyboardEvent } from 'react'
-import { ChevronDown, ChevronUp, Loader2, Minus, PanelLeftClose, PanelLeftOpen, Plus, Scissors, Sparkles } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2, Minus, PanelLeftClose, PanelLeftOpen, Plus, Scissors, Sparkles, X } from 'lucide-react'
 import { foldoutShowing } from '@shared/foldout'
 import { ASPECTS, type AspectKey } from '@shared/render/aspect'
 import { PICKS_LISTED, PICKS_MAX, PICKS_MIN } from '@shared/bestclips/schema'
@@ -54,6 +54,7 @@ import {
   BEST_CLIPS_NEEDS_WHISPER,
   BEST_CLIPS_RUNNING,
   BEST_CLIPS_RUNNING_ELSEWHERE,
+  STOP_WAITING,
   cardRange,
   cardWords,
   parsePicks,
@@ -1048,6 +1049,7 @@ export function BestClipsCards(): ReactNode {
   const clips = useEditor((s) => s.project.clips)
   const projectId = useEditor((s) => s.project.id ?? null)
   const size = useEditor((s) => s.bestClipsSize)
+  const stopBestClips = useEditor((s) => s.stopBestClips)
 
   const typed = urlSourceFor({ urlSource, ingest, tileFile, project })
   const file = typed?.file !== undefined
@@ -1077,9 +1079,22 @@ export function BestClipsCards(): ReactNode {
   return (
     <div data-best-clips-tab="" className="space-y-2">
       {running && (
-        <p data-best-running={here ? 'here' : 'elsewhere'} aria-live="polite" className="text-[10.5px] text-ink-500">
-          {here ? BEST_CLIPS_RUNNING : BEST_CLIPS_RUNNING_ELSEWHERE}
-        </p>
+        // Its Stop, here or for another video (Round 6, item 10): the cards land from the talk's own signals.
+        <div className="flex items-center gap-2">
+          <p data-best-running={here ? 'here' : 'elsewhere'} aria-live="polite" className="min-w-0 flex-1 text-[10.5px] text-ink-500">
+            {here ? BEST_CLIPS_RUNNING : BEST_CLIPS_RUNNING_ELSEWHERE}
+          </p>
+          <button
+            type="button"
+            data-best-stop=""
+            onClick={() => stopBestClips()}
+            title={STOP_WAITING}
+            aria-label={STOP_WAITING}
+            className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+          >
+            <X size={10} />
+          </button>
+        </div>
       )}
       {empty && (
         <p data-best-empty="" className="text-[11px] leading-snug text-ink-500">

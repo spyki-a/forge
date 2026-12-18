@@ -120,6 +120,10 @@ const TOOLS = SHELF_TOOLS.map((tool) => ({ id: tool.id, home: toolHomeOf(tool.id
 export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'shelf-home', needs: 'none', homes: ['shelf'] },
   ...TOOLS.map(({ id, home }) => ({ state: `tool-${id}`, needs: 'none', homes: [home] })),
+  // The Upload tile while files are imported: the "Importing 300 files…" line between the Upload button and the MEDIA heading (Round 6 item 5).
+  { state: 'pool-importing', needs: 'pool-importing', homes: ['upload'] },
+  // A pool thumbnail saying "No preview" for a video this computer's preview cannot show (Round 6 item 1).
+  { state: 'pool-no-preview', needs: 'pool-no-preview', homes: ['upload'] },
   // Beat sync's line under Add music when the song was imported only (shared/edit/addMusic.ts): the longer and the shorter.
   { state: 'beat-sync-music-held', needs: 'add-music-held', homes: ['beatsync'] },
   { state: 'beat-sync-music-no-track', needs: 'add-music-no-track', homes: ['beatsync'] },
@@ -127,6 +131,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock', needs: 'video-clip', dock: true, homes: ['shelf'] },
   { state: 'dock-url', needs: 'video-clip', dock: true, homes: ['url'] },
   { state: 'dock-transcript', needs: 'video-clip', dock: true, homes: ['transcript'] },
+  // The Transcript tile while its clip is transcribed: Transcribe, its per cent's place and its X on one row beside the picture (Round 6 item 9).
+  { state: 'dock-transcribing', needs: 'transcribing', dock: true, foldout: 'transcript', homes: ['transcript', 'foldtranscript'] },
   { state: 'dock-library', needs: 'video-clip', dock: true, homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).
@@ -189,6 +195,10 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // "Transcribe with Whisper" for a link (the clip maker's lane 2, piece 3): each of its lines under the row, and the button pressable on a link with no captions.
   { state: 'url-whisper-link-ready', needs: 'link-no-captions-helper', homes: ['url'] },
   { state: 'url-listen-reading', needs: 'link-listen-reading', homes: ['url'] },
+  // Get transcript's reading line with its X, and the longer line while yt-dlp is got first; Whisper's first stage the same (Round 6 item 8).
+  { state: 'url-reading', needs: 'link-reading', homes: ['url'] },
+  { state: 'url-reading-tool', needs: 'link-reading-tool', homes: ['url'] },
+  { state: 'url-listen-reading-tool', needs: 'link-listen-reading-tool', homes: ['url'] },
   { state: 'url-listen-sound', needs: 'link-listen-sound', homes: ['url'] },
   { state: 'url-listen-words', needs: 'link-listen-words', homes: ['url'] },
   { state: 'url-listen-failed', needs: 'link-listen-failed', homes: ['url'] },
@@ -199,6 +209,10 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'panel-clips', needs: 'link-best-clips', foldout: 'clips', homes: ['url', 'foldclips'] },
   // The longest model note under the cards (MODEL_NO_ROOM_NOTE, 105 characters against the no-model note's 52 in panel-clips): more lines under the cards.
   { state: 'panel-clips-no-room', needs: 'link-best-clips-no-room', foldout: 'clips', homes: ['url', 'foldclips'] },
+  // The running line with its Stop, here and for another video, and the stopped note under the cards (Round 6 item 10).
+  { state: 'panel-clips-running', needs: 'link-best-clips-running', foldout: 'clips', homes: ['url', 'foldclips'] },
+  { state: 'panel-clips-elsewhere', needs: 'link-best-clips-elsewhere', foldout: 'clips', homes: ['url', 'foldclips'] },
+  { state: 'panel-clips-stopped', needs: 'link-best-clips-stopped', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-words', needs: 'link-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   // A clip is selected in these two, so the Trimmer dock is on screen too: panel-both-words is the full URL tile beside the dock.
   { state: 'panel-clip-words', needs: 'transcript-graphics-asr', dock: true, foldout: 'transcript', words: 'clip', homes: ['transcript', 'foldtranscript'] },
@@ -224,6 +238,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'panel-card-steps-transitions-skips', needs: 'link-best-clips-clipped-transitions-skips', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-card-steps-transitions-more', needs: 'link-best-clips-clipped-transitions-more', foldout: 'clips', homes: ['url', 'foldclips'] },
   { state: 'panel-link-clipped', needs: 'link-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
+  // A Clip download that failed (Round 6, item 6): its line, the longest plain reason and Clip download, back, under the rows.
+  { state: 'panel-link-clip-failed', needs: 'link-clip-failed', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   // Your own video's words beside the picture (a run picked; after Clip it; with a clip of it selected and the switch), its cards and a card's steps.
   { state: 'panel-file-words', needs: 'file-run', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },
   { state: 'panel-file-clipped', needs: 'file-clipped', foldout: 'transcript', words: 'link', homes: ['url', 'foldtranscript'] },

@@ -28,8 +28,9 @@ import { MUSIC_OFF, type MusicOutcome, type MusicSong } from '@shared/bestclips/
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
 import { withClipRamp } from '@shared/render/speed'
 import type { Transcript } from '@shared/transcript'
-import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type ShelfToolId, type UrlSourceStatus } from '../store'
-import { MODEL_NO_ROOM_NOTE } from '@shared/bestclips/run'
+import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type LinkClipJob, type ShelfToolId, type UrlSourceStatus } from '../store'
+import { unplayableKey } from '../previewPlayable'
+import { MODEL_NO_ROOM_NOTE, MODEL_STOPPED_NOTE } from '@shared/bestclips/run'
 import { FROM_WORDS_LISTED_NOTE } from '@shared/director/fromWords'
 import { BEATS_NEED_HELPER_NOTE, BEATS_UNREAD_NOTE, NO_BEATS_NOTE } from '@shared/director/run'
 import { BRAND_SCRIPT_NOTE, REPEATED_HEADLINE_NOTE } from '@shared/director/validate2'
@@ -1683,6 +1684,21 @@ async function linkWords(): Promise<Transcript> {
 }
 
 /**
+ * Clip download pressed on rows 3 to 6 of the talk, then its job's end
+ * written through the store as `settleLinkClip` writes it (fine-tuning Round
+ * 6, item 6): the harness's downloads never land or fail (bridge.ts
+ * `harnessStartIngest`), so the record is set on the job Clip it started.
+ */
+async function linkClipEnded(end: Omit<LinkClipJob, 'id'>): Promise<void> {
+  editor().setUrlRun(runFromRows(await linkWords(), 2, 5))
+  await editor().clipItFromLink()
+  const source = editor().urlSource
+  if (!source?.clipped || source.clipJob?.state !== 'running') throw new Error('census: Clip download started no job')
+  const back = end.state === 'failed' || end.state === 'stopped'
+  useEditor.setState({ urlSource: { ...source, clipJob: { ...end, id: source.clipJob.id }, ...(back ? { clipped: false } : {}) } })
+}
+
+/**
  * "Transcribe with Whisper" held for `url` (the talk's by default) at `stage`
  * through the store, the talk's link in the box, the helper able to
  * transcribe and the speech model on disk: what the stub passes through too
@@ -1692,7 +1708,9 @@ async function linkListening(stage: 'meta' | 'sound' | 'words', progress: number
   const link = parseLink(url)!
   await youtube({ url: link.url })
   fileCanTranscribe()
-  useEditor.setState({ linkListen: { linkKey: linkCacheKey(link), url: link.url, stage, progress } })
+  // yt-dlp known to be there (the bridge says it is not): the reading stage's line is "Reading the link…"; the
+  // -tool recipes say otherwise (Round 6, item 8).
+  useEditor.setState({ linkListen: { linkKey: linkCacheKey(link), url: link.url, stage, progress }, linkTool: { ready: true } })
 }
 
 /**
@@ -1727,11 +1745,17 @@ export const HARNESS_RAW_FAILURE = "Error invoking remote method 'asr:transcribe
  */
 export const HARNESS_LONGEST_FAILURE = "Error invoking remote method 'ingest:captions': TypeError: fetch failed"
 
-/** The talk's link in the box with its fetch held at `status` — the states the stubs pass through too fast to look at. */
+/**
+ * The talk's link in the box with its fetch held at `status` — the states the
+ * stubs pass through too fast to look at. yt-dlp is known to be there (the
+ * bridge's status says it is not), so reading says "Reading the link…"; the
+ * -tool recipes set it otherwise (Round 6, item 8).
+ */
 async function linkAt(status: UrlSourceStatus, error: string | null = null): Promise<void> {
   const link = parseLink(HARNESS_LINKS.talk)!
   await youtube({ url: link.url })
   useEditor.setState({
+    linkTool: { ready: true },
     urlSource: {
       linkKey: linkCacheKey(link),
       url: link.url,
@@ -3177,6 +3201,29 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return {}
   },
   /*
+   * Files being imported (POLISH.md Round 6 item 5): the line under the
+   * Upload button, read off the store's session-only count, as a drop of a
+   * card's worth of files shows it while main probes them.
+   */
+  'pool-importing': async () => {
+    useEditor.setState({ importing: 300 })
+    return {}
+  },
+  /*
+   * A video this computer's preview cannot show (Round 6 item 1), marked
+   * through the store as the preview's own <video> marks it: its pool
+   * thumbnail says "No preview". The census video itself plays.
+   */
+  'pool-no-preview': async (env) => {
+    const m = await media(env)
+    const video = editor().project.assets.find((a) => a.id === m.video.id)
+    if (!video) throw new Error('census: the census video is not in the project')
+    // The mark waits for the probe to read the file; the bridge's probe reads any path.
+    await editor().markUnplayable(video)
+    if (editor().unplayable[unplayableKey(video)] !== true) throw new Error('census: the census video was not marked')
+    return {}
+  },
+  /*
    * Something dragged over the Upload tile. The drop zone is the pool's own
    * root (MediaPool.tsx), found by structure — the first element in the open
    * tool's panel — never by the Upload button's words, which are counted.
@@ -3403,6 +3450,33 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * askStructured asks with more room): the signals' three cards and the
    * ran-out-of-room note (MODEL_NO_ROOM_NOTE) under them.
    */
+  /*
+   * The same Analyse with the model asked and never answering, and the
+   * running line's Stop pressed through the store (Round 6, item 10): the
+   * signals' three cards and the stopped note under them.
+   */
+  'link-best-clips-stopped': async () => {
+    await linkWords()
+    const forge = window.forge as unknown as Record<string, unknown>
+    const kept = { directorStatus: forge.directorStatus, directorComplete: forge.directorComplete }
+    Object.assign(forge, {
+      directorStatus: async () => STUB_READY,
+      directorComplete: () => new Promise<never>(() => undefined)
+    })
+    try {
+      const run = editor().analyseBestClips()
+      await frames()
+      editor().stopBestClips()
+      await run
+    } finally {
+      Object.assign(forge, kept)
+    }
+    const result = editor().bestClips.last?.result
+    if (!result || result.modelNote !== MODEL_STOPPED_NOTE || result.cards.length !== 3) {
+      throw new Error(`census: the stopped Analyse gave ${result?.cards.length ?? 0} cards and the note ${JSON.stringify(result?.modelNote ?? null)}`)
+    }
+    return {}
+  },
   'link-best-clips-no-room': async () => {
     const transcript = await linkWords()
     const meta = editor().urlSource?.meta ?? null
@@ -3794,6 +3868,28 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     if (!editor().urlSource?.clipped) throw new Error('census: Clip it did not send the run')
     return {}
   },
+  /* Clip download landed (Round 6, item 6): "It is on the timeline." while its clip is (the census video placed stands in for it) */
+  'link-clip-landed': async (env) => {
+    const { video } = await media(env)
+    const clipId = place(video.id)
+    await linkClipEnded({ state: 'landed', clipId })
+    return {}
+  },
+  /* Clip download failed: the line, the reason in plain words (the longest the app writes), and Clip download back */
+  'link-clip-failed': async () => {
+    await linkClipEnded({ state: 'failed', error: plainError(HARNESS_LONGEST_FAILURE) })
+    return {}
+  },
+  /* Clip download stopped from EXPORT: the line and Clip download back */
+  'link-clip-stopped': async () => {
+    await linkClipEnded({ state: 'stopped' })
+    return {}
+  },
+  /* Clip download finished under another project: the line and Add another clip */
+  'link-clip-other-project': async () => {
+    await linkClipEnded({ state: 'other-project' })
+    return {}
+  },
   /* a link with no caption track: the notice pointing at Transcribe with Whisper, greyed with the pointer to Settings (the page's own helper fails), the chips setting From and To */
   'link-no-captions': async () => {
     await linkFetched(HARNESS_LINKS.noCaptions, 'none')
@@ -3821,6 +3917,21 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   'link-reading': async () => {
     await linkAt('meta')
+    return {}
+  },
+  /*
+   * The same, main having said yt-dlp is not on this computer (the store's
+   * `linkTool`, Round 6 item 8): the read fetches it first, and the line says
+   * so; Whisper's first stage the same.
+   */
+  'link-reading-tool': async () => {
+    await linkAt('meta')
+    useEditor.setState({ linkTool: { ready: false } })
+    return {}
+  },
+  'link-listen-reading-tool': async () => {
+    await linkListening('meta')
+    useEditor.setState({ linkTool: { ready: false } })
     return {}
   },
   /*

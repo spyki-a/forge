@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
@@ -158,6 +158,48 @@ export async function removePartials(destDir: string, stem: string): Promise<voi
   )
 }
 
+/*
+ * The video's title, kept beside its cached file (fine-tuning Round 6, item
+ * 11): a cache hit runs no yt-dlp, so without it a second download of one
+ * link (in another project, after the asset was removed, an Instrumental from
+ * the cached sound) landed named after the cache file. The file's NAME comes
+ * from the stem, which is only letters, digits, dots, hyphens and underscores,
+ * never from the title, which may hold any character a name may not
+ * ("Bride 5:30pm | part 1?"); the title is only inside it. `<stem>.title.txt`
+ * matches neither `findCached` (one extension segment) nor `removePartials`,
+ * so it is never taken for media and a cancelled re-download never deletes
+ * it. Never logged, never served (SECURITY.md §13 rule 4: no .txt is).
+ */
+export const TITLE_FILE_SUFFIX = '.title.txt'
+/** The most of a kept title read back, in characters. */
+export const TITLE_MAX_CHARS = 300
+
+export function titleFile(destDir: string, stem: string): string {
+  return join(destDir, `${stem}${TITLE_FILE_SUFFIX}`)
+}
+
+/** A kept title as one line: control characters and line breaks as spaces, trimmed, capped. Null when there is none to show. */
+export function cleanTitle(raw: string): string | null {
+  const line = raw.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').trim()
+  const capped = [...line].slice(0, TITLE_MAX_CHARS).join('').trim()
+  return capped === '' ? null : capped
+}
+
+/** The title kept beside a cached file: null when missing, empty or unreadable. */
+export async function readTitle(destDir: string, stem: string): Promise<string | null> {
+  try {
+    return cleanTitle(await readFile(titleFile(destDir, stem), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** Keep a run's title beside its file. A title that cannot be written never fails the download, and is not logged. */
+async function keepTitle(destDir: string, stem: string, title: string | null): Promise<void> {
+  if (title === null || title.trim() === '') return
+  await writeFile(titleFile(destDir, stem), title, 'utf8').catch(() => undefined)
+}
+
 export function downloadMedia(
   request: IngestRequest,
   tool: IngestTool,
@@ -196,7 +238,8 @@ export function downloadMedia(
       const plan = sectionPlan(request.range ?? null, request.exact ?? false)
       return {
         path: cached,
-        title: null,
+        // The title a run kept beside it, else none: an older cache lands under its file's name, as before.
+        title: await readTitle(destDir, stem),
         cached: true,
         approximateRange: plan.approximate,
         requestedRange: plan.requested
@@ -348,6 +391,7 @@ export function downloadMedia(
               discard(new Error('yt-dlp finished but its output file is missing or empty'))
               return
             }
+            await keepTitle(destDir, stem, title)
             onProgress(1, null)
             resolve({
               path: found,

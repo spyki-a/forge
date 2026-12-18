@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNod
 import { Captions, ChevronRight, FileWarning, Film, FolderPlus, Image as ImageIcon, Link2, Loader2, MoreHorizontal, Music, Upload, X } from 'lucide-react'
 import type { MediaAsset } from '@shared/timeline'
 import { formatDuration, formatBytes } from '@shared/time'
-import { framesToSeconds } from '@shared/timeline'
+import { framesToSeconds, hasSound } from '@shared/timeline'
 import { removeWaits, useEditor, type FolderMenuTarget, type PoolMenuTarget } from '../store'
 import { mediaUrl } from '../media'
+import { marksUnplayable, NO_PREVIEW, unplayableKey } from '../previewPlayable'
 import { DRAG_MIME, readDragPayload, setDragPayload } from '../dragPayload'
 import type { DragPayload } from '@shared/dragPayload'
 import { BigButton } from './ui/Tile'
@@ -47,8 +48,16 @@ export function poolPayload(asset: MediaAsset): DragPayload {
  *
  * Exported for Choose from media (tools/SourceLine.tsx), which shows the same
  * picture smaller beside each photo's name.
+ *
+ * A video this computer cannot show (Round 6 item 1, previewPlayable.ts) says
+ * "No preview" instead of a black square, from the same two signals the
+ * preview reads: its element refusing the file, or its metadata with no
+ * picture in it. Its `<video>` loads plainly (no CORS asked), so its one load
+ * IS the plain one (`data-forge-plain`). Offline says its own and wins.
  */
 export function Thumbnail({ asset }: { asset: MediaAsset }): ReactNode {
+  const marked = useEditor((s) => s.unplayable[unplayableKey(asset)] === true)
+  const markUnplayable = useEditor((s) => s.markUnplayable)
   /*
    * A file that is not there says so, rather than showing a broken thumbnail.
    *
@@ -61,6 +70,14 @@ export function Thumbnail({ asset }: { asset: MediaAsset }): ReactNode {
       <div className="flex size-full flex-col items-center justify-center gap-1 bg-red-500/10">
         <FileWarning size={18} className="text-red-800" />
         <span className="text-[9px] font-medium uppercase tracking-wide text-red-800">Offline</span>
+      </div>
+    )
+  }
+  if (marked && asset.kind === 'video') {
+    return (
+      <div data-no-preview="" className="flex size-full flex-col items-center justify-center gap-1 bg-ink-800">
+        <Film size={18} className="text-ink-500" />
+        <span className="text-[9px] font-medium uppercase tracking-wide text-ink-500">{NO_PREVIEW}</span>
       </div>
     )
   }
@@ -80,6 +97,13 @@ export function Thumbnail({ asset }: { asset: MediaAsset }): ReactNode {
         preload="metadata"
         muted
         playsInline
+        data-forge-plain="1"
+        onError={(e) => {
+          if (marksUnplayable('error', e.currentTarget, asset)) void markUnplayable(asset)
+        }}
+        onLoadedMetadata={(e) => {
+          if (marksUnplayable('loadedmetadata', e.currentTarget, asset)) void markUnplayable(asset)
+        }}
         className="size-full object-cover"
       />
     )
@@ -171,6 +195,11 @@ export function revealLabel(platform: string): string {
   if (name.includes('mac')) return 'Show in Finder'
   if (name.startsWith('win')) return 'Show in Explorer'
   return 'Show in folder'
+}
+
+/** The line under Upload while files are being imported: how many, as known before main probes them. */
+export function importingLine(n: number): string {
+  return n === 1 ? 'Importing 1 file…' : `Importing ${n} files…`
 }
 
 /** The question's words, for a file `n` clips play (n ≥ 1). */
@@ -291,7 +320,7 @@ export function PoolMenu({
   }
 
   const file = asset.source ?? asset.path
-  const withSound = asset.kind !== 'image' && asset.hasAudio
+  const withSound = hasSound(asset)
   const folders = folderList(project)
   return (
     <MenuShell x={target.x} y={target.y} room={POOL_MENU_ROOM} data={['pool-menu', asset.id]}>
@@ -491,6 +520,7 @@ export function MediaPool(): ReactNode {
   const transcribeAsset = useEditor((s) => s.transcribeAsset)
   const cancelTranscribe = useEditor((s) => s.cancelTranscribe)
   const transcribing = useEditor((s) => s.transcribing)
+  const importing = useEditor((s) => s.importing)
   const helperStatus = useEditor((s) => s.helperStatus)
   const speechModel = useEditor((s) => s.speechModel)
   const refreshSpeechModel = useEditor((s) => s.refreshSpeechModel)
@@ -722,7 +752,8 @@ export function MediaPool(): ReactNode {
             <X size={8} />
           </button>
         ) : (
-          asset.kind !== 'image' && (
+          // A file with sound, or one that has words already (a link's, landed with them): never a photo or a silent video's Transcribe.
+          (hasSound(asset) || hasTranscript) && (
             <button
               onClick={() => void transcribeAsset(asset.id)}
               disabled={why !== null}
@@ -777,6 +808,13 @@ export function MediaPool(): ReactNode {
         >
           Upload
         </BigButton>
+        {/* Outside the button, whose words stay "Upload": the files a pick or a drop is taking in now (Round 6 item 5). */}
+        {importing > 0 && (
+          <div data-pool-importing="" className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-300">
+            <Loader2 size={11} className="shrink-0 animate-spin" />
+            <span className="min-w-0">{importingLine(importing)}</span>
+          </div>
+        )}
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="text-[11px] font-medium uppercase tracking-wide text-ink-400">Media</div>
           {/* A folder is a name in the project, never one on disk: typed in place, under the last folder. */}

@@ -53,7 +53,7 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
   return { ...real, useEditor }
 })
 
-const { useEditor } = await import('../../src/renderer/src/store')
+const { useEditor, wordsShown } = await import('../../src/renderer/src/store')
 const { IngestPanel, KindsRow, LinkBox, DOWNLOAD, FULL_DOWNLOAD, FULL_DOWNLOAD_TITLE, QUALITY_LIST, FORMAT_LIST } = await import('../../src/renderer/src/components/IngestPanel')
 const { QUALITIES } = await import('@shared/ingest/format')
 const { FOLDOUT_CLIPS_EMPTY } = await import('../../src/renderer/src/components/tools/BestClips')
@@ -597,13 +597,22 @@ describe('the From and To fields', () => {
     expect(html).toMatch(new RegExp(`<input readOnly="" data-mirror="to" class="[^"]*" value="${formatMark(range.endMs)}"/>`))
   })
 
-  it('are not sent by a plain Get while the words stand in for them — it takes the whole video — and are when typed', async () => {
+  it('are not sent by a plain Get while the words stand in for them — it takes the whole video, with its whole transcript — and are when typed', async () => {
     state().setIngest({ useRange: true, startMs: 2000, endMs: 4000 })
     await getTranscript()
     pressRow(1)
+    const t = state().urlSource!.transcript!
     await state().startIngest()
     expect(started[0].request.range).toBeNull()
-    expect(started[0].clip).toBeNull()
+    // Round 6, item 7: the whole transcript rides along (it was null, and the video landed with no words).
+    const whole = started[0].clip!
+    expect(whole.transcriptFrom.run).toEqual({ from: 0, to: t.words.length - 1 })
+    expect(whole.transcriptFrom.range.startMs).toBe(0)
+    expect(whole.transcriptFrom.headOffsetMs).toBe(0)
+    expect(whole.transcriptFrom.keys).toEqual(state().urlSource!.tracks.map((track) => track.key))
+    // The box keeps the link: the rows stay.
+    expect(state().ingest.url).toBe(URL)
+    expect(wordsShown(state())).toBe(true)
 
     // A link with no words: the typed range is what Get asks for, at the form's (fast) cut.
     state().setIngest({ url: URL, useRange: true, startMs: 2000, endMs: 4000 })
@@ -646,7 +655,10 @@ describe('the From and To fields', () => {
     ;(get.props.onClick as () => void)()
     await vi.waitFor(() => expect(started).toHaveLength(2))
     expect(started[1].request.range).toBeNull()
-    expect(started[1].clip).toBeNull()
+    // The whole transcript with it (Round 6, item 7); the first press, with no words, sent none.
+    expect(started[0].clip).toBeNull()
+    expect(started[1].clip!.transcriptFrom.run.from).toBe(0)
+    expect(started[1].clip!.transcriptFrom.run.to).toBe(state().urlSource!.transcript!.words.length - 1)
   })
 
   it('are typed fields, as before, with no transcript', () => {

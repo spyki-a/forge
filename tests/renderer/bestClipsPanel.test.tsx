@@ -14,7 +14,8 @@ import {
   BEST_CLIPS_RUNNING_ELSEWHERE,
   cardRange,
   cardWords,
-  SCORED_BY_LABEL
+  SCORED_BY_LABEL,
+  STOP_WAITING
 } from '@shared/bestclips/session'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
@@ -1481,5 +1482,38 @@ describe('the source', () => {
     expect(reads('const a = result.problems')).toContain('problems')
     expect(reads("const a = result['askNotes']")).toContain('askNotes')
     expect(reads('const { fallback } = result')).toContain('fallback')
+  })
+})
+
+/*
+ * Analyse's Stop (fine-tuning Round 6, item 10): an X on the Clips tab's
+ * running line, for a run here and for one elsewhere, its title and label
+ * saying what it does; pressed, the store's stopBestClips. None without a run.
+ */
+describe('the running line’s Stop', () => {
+  const stops = (): Host[] => inTab('data-best-stop')
+
+  it('is beside the running line here and elsewhere, titled and labelled "Stop waiting for the model", and stops the wait', () => {
+    onLink(T)
+    let stopped = 0
+    useEditor.setState({ stopBestClips: () => void stopped++ })
+    for (const linkKey of [LINK_KEY, 'yt-another']) {
+      useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: { linkKey, targetMs: 60_000, picks: 3, transcript: T } } }))
+      const found = stops()
+      // MUTATION (the X drawn for a run here only): the elsewhere pass fails here.
+      expect(found, linkKey).toHaveLength(1)
+      expect(found[0].props.title).toBe(STOP_WAITING)
+      expect(found[0].props['aria-label']).toBe(STOP_WAITING)
+      ;(found[0].props.onClick as () => void)()
+    }
+    expect(stopped).toBe(2)
+    expect(STOP_WAITING).toBe('Stop waiting for the model')
+  })
+
+  it('is not drawn while nothing runs', () => {
+    onLink(T)
+    useEditor.setState((s) => ({ bestClips: { ...s.bestClips, running: null } }))
+    expect(stops()).toHaveLength(0)
+    expect(tabMarkup()).not.toContain(STOP_WAITING)
   })
 })

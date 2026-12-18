@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { PanelLeftClose, PanelLeftOpen, Pencil, Scissors } from 'lucide-react'
-import { clipCoversFrame, formatTimecode, sourceFrameFor, timelineFrameAt, type Clip } from '@shared/timeline'
+import { PanelLeftClose, PanelLeftOpen, Pencil, Scissors, X } from 'lucide-react'
+import { clipCoversFrame, formatTimecode, hasSound, sourceFrameFor, timelineFrameAt, type Clip, type MediaAsset } from '@shared/timeline'
 import type { Segment, Transcript, Word } from '@shared/transcript'
 import {
   clipEditWords,
@@ -21,6 +21,7 @@ import { wordsClipOf } from '@shared/wordsClip'
 import { useEditor, wordsShown } from '../store'
 import { rowStamp, TranscriptRows } from './tools/TranscriptRows'
 import { SpeechModelPress, transcribeWhy } from './MediaPool'
+import { STOP_WHISPER } from './tools/LinkTranscript'
 import { HelperPointer } from './SettingsPanel'
 import { TranscriptGraphics } from './TranscriptGraphics'
 import { lit } from './ui/lit'
@@ -66,6 +67,22 @@ export const SELECT_CLIP_TEXT = 'Select a clip to see its transcript'
 export const UNDER_GRAPHIC_NOTE = 'These are the words of the clip under the selected graphic.'
 /** The tile's line for a selected clip with no transcript: Transcribe is in the panel, under the words' place. */
 export const TILE_NO_TRANSCRIPT = 'This clip has no transcript yet. Transcribe it beside the picture.'
+/**
+ * The tile's line, and the panel's body, for a clip with no sound and no
+ * transcript (a photo, a card, a silent screen recording): there is nothing
+ * to transcribe, so Listen for and Transcribe are not drawn (fine-tuning
+ * Round 6, item 12; shared/timeline.ts `hasSound`).
+ */
+export const NO_SOUND_TEXT = 'This clip has no sound to transcribe'
+
+/**
+ * A clip with nothing to transcribe: its file is a picture or has no sound,
+ * and it has no transcript (a link's words landed on a silent file are still
+ * words). A clip whose file is not in the project keeps the ordinary line.
+ */
+export function nothingToTranscribe(asset: Pick<MediaAsset, 'kind' | 'hasAudio'> | undefined, hasTranscript: boolean): boolean {
+  return !hasTranscript && asset !== undefined && !hasSound(asset)
+}
 /** The tile's toggle: the URL tile's word for its own (tools/LinkTranscript.tsx TRANSCRIPT_TOGGLE). */
 export const CLIP_TRANSCRIPT_TOGGLE = 'Transcript'
 export const CLIP_TRANSCRIPT_TOGGLE_TITLE = 'Show or hide this clip’s words, beside the picture'
@@ -92,7 +109,14 @@ export function TranscriptTile(): ReactNode {
   const transcript = clip ? project.transcripts[clip.assetId] ?? null : null
   const showing = foldoutShowsWords(foldout, 'clip', { link, clip: clip !== null })
   const Panel = showing ? PanelLeftClose : PanelLeftOpen
-  const line = !clip ? SELECT_CLIP_TEXT : transcript ? `${transcript.language} · ${transcript.words.length} words` : TILE_NO_TRANSCRIPT
+  const silent = clip !== null && nothingToTranscribe(project.assets.find((a) => a.id === clip.assetId), transcript !== null)
+  const line = !clip
+    ? SELECT_CLIP_TEXT
+    : transcript
+      ? `${transcript.language} · ${transcript.words.length} words`
+      : silent
+        ? NO_SOUND_TEXT
+        : TILE_NO_TRANSCRIPT
 
   return (
     <div data-transcript-tile="" className="space-y-2 px-3 py-2.5">
@@ -179,7 +203,10 @@ export function TranscriptPanel(): ReactNode {
 
       <TranscriptGraphics clip={clip} hasTranscript={Boolean(transcript)} />
 
-      <Vocabulary assetId={clip.assetId} hasTranscript={Boolean(transcript)} />
+      {/* Listen for is only for Transcribe: not drawn for a clip with nothing to transcribe (Round 6, item 12). */}
+      {!nothingToTranscribe(project.assets.find((a) => a.id === clip.assetId), transcript !== null) && (
+        <Vocabulary assetId={clip.assetId} hasTranscript={Boolean(transcript)} />
+      )}
     </div>
   )
 }
@@ -192,7 +219,11 @@ export function TranscriptPanel(): ReactNode {
  */
 export function TranscriptBody({ clip, transcript, editing }: { clip: Clip; transcript: Transcript | null; editing: boolean }): ReactNode {
   const fps = useEditor((s) => s.project.settings.fps)
-  if (!transcript) return <Empty>No transcript yet — transcribe it below, or with the caption button in Upload</Empty>
+  const asset = useEditor((s) => s.project.assets.find((a) => a.id === clip.assetId))
+  if (!transcript) {
+    if (nothingToTranscribe(asset, false)) return <Empty>{NO_SOUND_TEXT}</Empty>
+    return <Empty>No transcript yet — transcribe it below, or with the caption button in Upload</Empty>
+  }
   const editWords = editing ? clipEditWords(clip, transcript, fps) : null
   if (editWords) return <EditClipWords clip={clip} transcript={transcript} words={editWords} />
   if (clip.hold) return <Note>{HOLD_NOTE}</Note>
@@ -405,7 +436,10 @@ export function Vocabulary({ assetId, hasTranscript }: { assetId: string; hasTra
   const vocabulary = useEditor((s) => s.project.vocabulary ?? '')
   const setVocabulary = useEditor((s) => s.setVocabulary)
   const transcribeAsset = useEditor((s) => s.transcribeAsset)
-  const busy = useEditor((s) => Boolean(s.transcribing[assetId]))
+  const cancelTranscribe = useEditor((s) => s.cancelTranscribe)
+  // This clip's file being transcribed: how far (when the AI helper says), never its own message.
+  const job = useEditor((s) => s.transcribing[assetId])
+  const busy = Boolean(job)
   const helperStatus = useEditor((s) => s.helperStatus)
   const speechModel = useEditor((s) => s.speechModel)
   const refreshSpeechModel = useEditor((s) => s.refreshSpeechModel)
@@ -418,6 +452,27 @@ export function Vocabulary({ assetId, hasTranscript }: { assetId: string; hasTra
   useEffect(() => {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
+
+  // The button itself, the same whether it runs or not: its words alone are its text (the tile's tests find it by them).
+  const button = (
+    <button
+      onClick={() => {
+        setVocabulary(draft)
+        void transcribeAsset(assetId)
+      }}
+      disabled={busy || why !== null}
+      title={
+        !busy && why !== null
+          ? why
+          : hasTranscript
+            ? 'Transcribe this clip again with these words — corrections made here are replaced'
+            : 'Transcribe this clip, listening for these words'
+      }
+      className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40"
+    >
+      {busy ? 'Transcribing…' : hasTranscript ? 'Transcribe again with these words' : 'Transcribe'}
+    </button>
+  )
 
   return (
     <div className="space-y-1 border-t border-ink-800 px-3 py-2">
@@ -434,23 +489,25 @@ export function Vocabulary({ assetId, hasTranscript }: { assetId: string; hasTra
         placeholder="Priya, Arjun, Taj Falaknuma, Syncpod"
         className="w-full resize-none rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-200 outline-none placeholder:text-ink-600 focus:ring-1 focus:ring-ink-600"
       />
-      <button
-        onClick={() => {
-          setVocabulary(draft)
-          void transcribeAsset(assetId)
-        }}
-        disabled={busy || why !== null}
-        title={
-          !busy && why !== null
-            ? why
-            : hasTranscript
-              ? 'Transcribe this clip again with these words — corrections made here are replaced'
-              : 'Transcribe this clip, listening for these words'
-        }
-        className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40"
-      >
-        {busy ? 'Transcribing…' : hasTranscript ? 'Transcribe again with these words' : 'Transcribe'}
-      </button>
+      {job ? (
+        // While it runs: the percent where the AI helper has said how far, and its Stop, BESIDE the button (Round 6, item 9).
+        <div data-transcribe-running="" className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">{button}</div>
+          {job.progress !== null && <span className="shrink-0 text-[10px] tabular-nums text-ink-500">{Math.round(job.progress * 100)}%</span>}
+          <button
+            type="button"
+            data-transcribe-stop=""
+            onClick={() => cancelTranscribe(assetId)}
+            title={STOP_WHISPER}
+            aria-label={STOP_WHISPER}
+            className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+          >
+            <X size={10} />
+          </button>
+        </div>
+      ) : (
+        button
+      )}
       {!busy && gate === 'no-helper' && (
         <p data-transcribe-why="" className="text-[10px] text-ink-600">
           Transcribe <HelperPointer />

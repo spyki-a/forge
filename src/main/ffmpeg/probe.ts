@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { MediaInfo } from '@shared/types'
 import { extOf, kindForExt, uprightSize, type ProbedPicture } from '@shared/media'
+import { mapLimit } from '@shared/mapLimit'
 import { FFPROBE_PATH } from './paths'
 
 interface FfprobeStream extends ProbedPicture {
@@ -109,10 +110,15 @@ export async function probeWithClock(path: string): Promise<{ info: MediaInfo; t
   return { info, timeBase: parseTimeBase(video?.time_base) }
 }
 
+/** How many ffprobes an import runs at once (POLISH.md Round 6 item 5): a drop of 300 files started 300 together. */
+export const PROBE_LIMIT = 8
+
+/** Every path probed, PROBE_LIMIT at a time, the answers in the paths' order. `probeOne` is what a test hands in. */
 export async function probeMany(
-  paths: string[]
+  paths: string[],
+  probeOne: (path: string) => Promise<MediaInfo> = probeFile
 ): Promise<{ ok: MediaInfo[]; failed: { path: string; error: string }[] }> {
-  const results = await Promise.allSettled(paths.map(probeFile))
+  const results = await mapLimit(paths, PROBE_LIMIT, (path) => probeOne(path))
   const ok: MediaInfo[] = []
   const failed: { path: string; error: string }[] = []
   results.forEach((result, i) => {

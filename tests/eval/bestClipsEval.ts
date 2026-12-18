@@ -216,7 +216,7 @@ export function bestClipsFigures(results: readonly BestClipsFixtureResult[]): Be
     if (m.prose) f.prose++
     if (m.truncated) f.truncated++
     if (m.wrongShape) f.wrongShape++
-    if (m.fallback === 'unusable' || m.fallback === 'no-room' || m.fallback === 'ask-failed' || m.fallback === 'timeout') f.unusable++
+    if (m.fallback === 'unusable' || m.fallback === 'no-room' || m.fallback === 'ask-failed' || m.fallback === 'timeout' || m.fallback === 'stopped') f.unusable++
     const signalIds = new Set(r.signals.cards.map((c) => c.windowId))
     for (const c of m.cards) {
       if (c.scoredBy === 'model') {

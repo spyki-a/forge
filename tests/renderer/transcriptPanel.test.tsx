@@ -38,7 +38,7 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 })
 
 const { useEditor } = await import('../../src/renderer/src/store')
-const { TranscriptPanel, TranscriptTile, TranscriptBody, ClipWords, EditClipWords, CUT_TITLE, CLIP_ROWS_HINT, NO_WORDS_TEXT, UNDER_GRAPHIC_NOTE, TILE_NO_TRANSCRIPT } = await import(
+const { TranscriptPanel, TranscriptTile, TranscriptBody, ClipWords, EditClipWords, Vocabulary, CUT_TITLE, CLIP_ROWS_HINT, NO_WORDS_TEXT, NO_SOUND_TEXT, UNDER_GRAPHIC_NOTE, TILE_NO_TRANSCRIPT } = await import(
   '../../src/renderer/src/components/TranscriptPanel'
 )
 const { rowStamp } = await import('../../src/renderer/src/components/tools/TranscriptRows')
@@ -567,5 +567,119 @@ describe('the tile’s own Transcribe', () => {
     expect(transcribeButton(again)).not.toContain('disabled=""')
     expect(transcribeButton(again)).toContain('title="Transcribe this clip again with these words — corrections made here are replaced"')
     expect(again).not.toContain('Get the speech model')
+  })
+})
+
+/* ------------------------------------------- Round 6: sound, and a running Transcribe */
+
+describe('a clip with nothing to transcribe (fine-tuning Round 6, item 12)', () => {
+  const TRANSCRIBE = /<button[^>]*>(?:Transcribe|Transcribe again with these words|Transcribing…)<\/button>/g
+  const tileText = (): string => {
+    const line = hosts(createElement(TranscriptTile)).find((h) => h.props['data-transcript-tile-line'] !== undefined)!
+    return textOf(line.props.children as ReactNode)
+  }
+  /** The talk's clip, its file made `patch`: a photo, a silent video, music. */
+  function loadAs(patch: Partial<MediaAsset>, transcript: Transcript | null = null): void {
+    load({}, transcript)
+    useEditor.setState((s) => ({ project: { ...s.project, assets: s.project.assets.map((a) => (a.id === 'talk' ? { ...a, ...patch } : a)) } }))
+  }
+
+  it('a photo clip: the tile and the panel say it has no sound to transcribe, with no Listen for and no Transcribe', () => {
+    loadAs({ kind: 'image', hasAudio: false, fps: null })
+    expect(tileText()).toBe(NO_SOUND_TEXT)
+    const html = panel()
+    expect(html).toContain(`>${NO_SOUND_TEXT}<`)
+    expect(html).not.toContain('No transcript yet')
+    expect([...html.matchAll(TRANSCRIBE)]).toHaveLength(0)
+    expect(html).not.toContain('forge-vocabulary')
+    expect(html).not.toContain('Listen for')
+  })
+
+  it('a silent video: the same line, no Listen for, no Transcribe', () => {
+    // MUTATION (nothingToTranscribe reads `asset.kind === 'image'` only, as the panel did): fails here.
+    loadAs({ hasAudio: false })
+    expect(tileText()).toBe(NO_SOUND_TEXT)
+    const html = panel()
+    expect(html).toContain(`>${NO_SOUND_TEXT}<`)
+    expect([...html.matchAll(TRANSCRIBE)]).toHaveLength(0)
+    expect(html).not.toContain('forge-vocabulary')
+  })
+
+  it('a video with sound, and music: unchanged, the no-transcript line and one Transcribe', () => {
+    for (const patch of [{}, { kind: 'audio' as const, hasVideo: false, width: null, height: null }]) {
+      loadAs(patch)
+      expect(tileText()).toBe(TILE_NO_TRANSCRIPT)
+      const html = panel()
+      expect(html).not.toContain(NO_SOUND_TEXT)
+      expect(html).toContain('No transcript yet')
+      expect([...html.matchAll(TRANSCRIBE)]).toHaveLength(1)
+      expect(html).toContain('forge-vocabulary')
+    }
+  })
+
+  it('a silent video that HAS words (a link’s, landed on it): its rows and its Listen for, never the no-sound line', () => {
+    loadAs({ hasAudio: false }, TALK)
+    expect(tileText()).toBe(`${TALK.language} · ${TALK.words.length} words`)
+    const html = panel()
+    expect(html).not.toContain(NO_SOUND_TEXT)
+    expect(html).toContain('data-transcript-rows')
+    expect(html).toContain('forge-vocabulary')
+  })
+})
+
+describe('the tile’s Transcribe while it runs (fine-tuning Round 6, item 9)', () => {
+  const STOP = 'Stop transcribing'
+  function running(progress: number | null, message?: string): void {
+    load({}, null)
+    useEditor.setState({ transcribing: { talk: { progress, ...(message ? { message } : {}) } } })
+  }
+  /** The Vocabulary's hosts, drawn inside a render so its own hooks have a component to belong to. */
+  function vocabularyHosts(): Host[] {
+    let found: Host[] = []
+    function Probe(): null {
+      found = hosts(Vocabulary({ assetId: 'talk', hasTranscript: false }))
+      return null
+    }
+    renderToStaticMarkup(createElement(Probe))
+    return found
+  }
+
+  it('keeps the button’s text alone, with the percent and the Stop beside it, and none of the helper’s own message', () => {
+    running(0.25, 'loading the small model from a made-up cache')
+    const html = panel()
+    const busy = [...html.matchAll(/<button[^>]*>(?:Transcribe|Transcribe again with these words|Transcribing…)<\/button>/g)].map((m) => m[0])
+    expect(busy).toHaveLength(1)
+    expect(busy[0]).toContain('>Transcribing…</button>')
+    // MUTATION (the percent drawn inside the button): the matcher above finds none.
+    expect(html).toContain('>25%</span>')
+    expect(html).toContain(`title="${STOP}"`)
+    expect(html).toContain(`aria-label="${STOP}"`)
+    expect(html).not.toContain('made-up cache')
+    // One Stop, in the running row.
+    expect([...html.matchAll(/data-transcribe-stop=""/g)]).toHaveLength(1)
+  })
+
+  it('shows no percent until the helper says how far', () => {
+    running(null)
+    const html = panel()
+    expect(html).toContain('>Transcribing…</button>')
+    // MUTATION (the percent drawn whatever progress is, as 0%): fails here.
+    expect(html).not.toMatch(/\d+%/)
+    expect(html).toContain(`title="${STOP}"`)
+  })
+
+  it('its Stop cancels this clip’s file, and only while it runs', () => {
+    running(0.4)
+    const cancelled: string[] = []
+    useEditor.setState({ cancelTranscribe: (id: string) => void cancelled.push(id) })
+    const stop = vocabularyHosts().find((h) => h.props['data-transcribe-stop'] !== undefined)
+    expect(stop?.props.title).toBe(STOP)
+    expect(stop?.props['aria-label']).toBe(STOP)
+    ;(stop!.props.onClick as () => void)()
+    // MUTATION (the X wired to cancelTranscribe(asset another id)): fails here.
+    expect(cancelled).toEqual(['talk'])
+    useEditor.setState({ transcribing: {} })
+    expect(vocabularyHosts().some((h) => h.props['data-transcribe-stop'] !== undefined)).toBe(false)
+    expect(panel()).not.toContain(STOP)
   })
 })

@@ -33,7 +33,8 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 })
 
 const { useEditor } = await import('../../src/renderer/src/store')
-const { MediaPool, SpeechModelPress, TRANSCRIBE_NEEDS_HELPER } = await import('../../src/renderer/src/components/MediaPool')
+const { MediaPool, SpeechModelPress, Thumbnail, TRANSCRIBE_NEEDS_HELPER } = await import('../../src/renderer/src/components/MediaPool')
+const { NO_PREVIEW, unplayableKey } = await import('../../src/renderer/src/previewPlayable')
 
 const state = () => useEditor.getState()
 
@@ -67,6 +68,8 @@ const SPEECH: SpeechModelStatus = { present: false, bytes: 486_539_264, label: '
 const statusOf = (model: SpeechModelName, present: boolean): SpeechModelStatus => ({ ...SPEECH, present, bytes: speechModelPin(model).bytes, model })
 
 const forge = {
+  // The mark waits for the probe to read the file (Round 6 item 1): a file that is there.
+  probe: vi.fn(async (paths: string[]): Promise<{ assets: MediaAsset[]; failed: { path: string; error: string }[] }> => ({ assets: paths.map((path) => ({ ...TALK, path })), failed: [] })),
   speechModel: vi.fn(async (_request: { download?: boolean }) => ({ ...SPEECH, present: true })),
   cancelSpeechModel: vi.fn(async () => undefined),
   onSpeechModelProgress: vi.fn((_cb: unknown) => () => undefined)
@@ -385,5 +388,167 @@ describe('the offline bar: what was made on the other computer', () => {
     const html = render()
     expect(html).toContain('1 file missing')
     expect(html).not.toContain('data-pool-made-elsewhere')
+  })
+})
+
+/*
+ * A big drop or Upload says it is working (POLISH.md Round 6 item 5): one
+ * line under the Upload button, OUTSIDE it, while the store's `importing`
+ * count is above nought. The button's own words stay "Upload"
+ * (tests/oneClickWiring.test.ts holds its shape).
+ */
+describe('the line under Upload while files are imported', () => {
+  const importingAt = (n: number): string => {
+    useEditor.setState({ ...useEditor.getInitialState(), project: emptyProject(), importing: n })
+    return render()
+  }
+  /** The Upload button, whole: its opening tag to its closing one. */
+  const uploadButton = (html: string): string => {
+    const found = [...html.matchAll(/<button[^>]*>(?:(?!<\/button>).)*<\/button>/g)].map((m) => m[0]).filter((b) => />Upload<\/span>/.test(b))
+    expect(found, 'one Upload button').toHaveLength(1)
+    return found[0]
+  }
+
+  it('says "Importing 1 file…" and "Importing 300 files…", outside the button, whose words stay "Upload"', () => {
+    for (const [n, words] of [[1, 'Importing 1 file…'], [300, 'Importing 300 files…']] as const) {
+      const html = importingAt(n)
+      expect([...html.matchAll(new RegExp(`>${words}<`, 'g'))], words).toHaveLength(1)
+      const button = uploadButton(html)
+      expect(button).not.toContain('Importing')
+      expect(button.replace(/<[^>]+>/g, '')).toBe('Upload')
+      // The line comes after the button, not inside it.
+      expect(html.indexOf(words)).toBeGreaterThan(html.indexOf(button) + button.length - 1)
+    }
+  })
+
+  it('says nothing when no import runs', () => {
+    const html = importingAt(0)
+    expect(html).not.toContain('Importing')
+    expect(html).not.toContain('data-pool-importing')
+    expect(uploadButton(html).replace(/<[^>]+>/g, '')).toBe('Upload')
+  })
+})
+
+/*
+ * The tile's caption button only where there is sound to transcribe
+ * (fine-tuning Round 6, item 12; shared/timeline.ts `hasSound`), or where the
+ * file has words already: a link's, landed on a file whatever its sound.
+ */
+describe('the tile’s caption button and sound', () => {
+  const SILENT: MediaAsset = { ...TALK, id: 'silent', path: '/media/screen.mov', name: 'screen.mov', hasAudio: false }
+  const PHOTO: MediaAsset = { ...TALK, id: 'photo', path: '/media/p.jpg', name: 'p.jpg', kind: 'image', fps: null, hasAudio: false }
+  const MUSIC: MediaAsset = { ...TALK, id: 'song', path: '/media/song.mp3', name: 'song.mp3', kind: 'audio', hasVideo: false, width: null, height: null }
+  const WORDS = { assetId: 'silent', language: 'en', model: 'test', durationMs: 1, words: [], segments: [] }
+  /** The caption buttons drawn for one file: the buttons whose title is about transcribing. */
+  const captionButtons = (asset: MediaAsset, transcribed = false): string[] => {
+    useEditor.setState({
+      ...useEditor.getInitialState(),
+      project: { ...emptyProject(), assets: [asset], transcripts: transcribed ? { [asset.id]: { ...WORDS, assetId: asset.id } } : {} },
+      helperStatus: ready([SIDECAR_METHODS.transcribe]),
+      speechModel: { ...SPEECH, present: true },
+      speechChoice: 'small'
+    })
+    return [...render().matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /title="(?:Transcribe|Transcribed)/.test(b))
+  }
+
+  it('is drawn for a video with sound and for music', () => {
+    expect(captionButtons(TALK)).toHaveLength(1)
+    expect(captionButtons(MUSIC)).toHaveLength(1)
+  })
+
+  it('is not drawn for a photo or a silent video', () => {
+    expect(captionButtons(PHOTO)).toHaveLength(0)
+    // MUTATION (the button back on `asset.kind !== 'image'` alone): fails here.
+    expect(captionButtons(SILENT)).toHaveLength(0)
+  })
+
+  it('is drawn for a silent video that has a transcript, as "Transcribed"', () => {
+    const found = captionButtons(SILENT, true)
+    // MUTATION (hasSound alone, the transcript not read): fails here.
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain('title="Transcribed — click to redo"')
+  })
+})
+
+/*
+ * A video this computer's preview cannot show (fine-tuning Round 6, item 1):
+ * the pool's thumbnail says "No preview" (the Offline badge's shape, not red)
+ * once the store has it marked; Offline still wins; a playing file has
+ * neither. The thumbnail's <video> reads the same two signals the preview
+ * does, and its one load is the plain one.
+ */
+describe('the thumbnail of a video the preview cannot show', () => {
+  const thumb = (asset: MediaAsset): string => renderToStaticMarkup(createElement(Thumbnail, { asset }))
+  beforeEach(() => {
+    useEditor.setState({ ...useEditor.getInitialState(), project: { ...emptyProject(), assets: [TALK] } })
+  })
+
+  it('a file that plays: its picture, no badge', () => {
+    const html = thumb(TALK)
+    expect(html).toContain('<video')
+    expect(html).toContain('data-forge-plain="1"')
+    expect(html).not.toContain(NO_PREVIEW)
+    expect(html).not.toContain('Offline')
+  })
+
+  it('a marked file: the Film icon and "No preview", no <video>', async () => {
+    await state().markUnplayable(TALK)
+    const html = thumb(TALK)
+    expect([...html.matchAll(new RegExp(`>${NO_PREVIEW}<`, 'g'))]).toHaveLength(1)
+    expect(html).not.toContain('<video')
+    expect(html).not.toContain('red')
+  })
+
+  it('Offline wins over a mark', () => {
+    useEditor.setState({ unplayable: { [unplayableKey(TALK)]: true } })
+    const html = thumb({ ...TALK, offline: true })
+    expect(html).toContain('Offline')
+    expect(html).not.toContain(NO_PREVIEW)
+  })
+
+  it('the mark carries the path: the same file relinked elsewhere is not marked', async () => {
+    await state().markUnplayable(TALK)
+    // MUTATION (unplayableKey by the asset's id alone): fails here.
+    expect(thumb({ ...TALK, path: '/media/moved/talk.mp4' })).not.toContain(NO_PREVIEW)
+  })
+
+  it('its own <video> marks the file on a refused load or a picture-less one, and never on an abort', async () => {
+    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+    const video = (): Record<string, unknown> => {
+      const found: Record<string, unknown>[] = []
+      const walk = (node: ReactNode): void => {
+        if (!isValidElement(node)) return
+        const props = node.props as Record<string, unknown> & { children?: ReactNode }
+        if (node.type === 'video') found.push(props)
+        ;([] as ReactNode[]).concat(props.children ?? []).forEach(walk)
+      }
+      walk(Thumbnail({ asset: TALK }))
+      expect(found).toHaveLength(1)
+      return found[0]
+    }
+    const event = (error: number | null, videoWidth: number) => ({ currentTarget: { dataset: { forgePlain: '1' }, error: error === null ? null : { code: error }, videoWidth } })
+    ;(video().onError as (e: unknown) => void)(event(1, 0))
+    await settle()
+    expect(state().unplayable).toEqual({})
+    ;(video().onLoadedMetadata as (e: unknown) => void)(event(null, 1920))
+    await settle()
+    expect(state().unplayable).toEqual({})
+    ;(video().onError as (e: unknown) => void)(event(4, 0))
+    await settle()
+    expect(state().unplayable).toEqual({ [unplayableKey(TALK)]: true })
+    useEditor.setState({ unplayable: {}, unplayableAsked: {} })
+    ;(video().onLoadedMetadata as (e: unknown) => void)(event(null, 0))
+    await settle()
+    expect(state().unplayable).toEqual({ [unplayableKey(TALK)]: true })
+  })
+
+  it('a file that went missing in the session (the probe answers a failure) is never "No preview"', async () => {
+    forge.probe.mockImplementationOnce(async (paths: string[]) => ({ assets: [], failed: paths.map((path) => ({ path, error: 'gone' })) }))
+    const props = (Thumbnail({ asset: TALK }) as { props: Record<string, unknown> }).props
+    ;(props.onError as (e: unknown) => void)({ currentTarget: { dataset: { forgePlain: '1' }, error: { code: 4 }, videoWidth: 0 } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(state().unplayable).toEqual({})
+    expect(thumb(TALK)).not.toContain(NO_PREVIEW)
+    expect(thumb(TALK)).toContain('<video')
   })
 })

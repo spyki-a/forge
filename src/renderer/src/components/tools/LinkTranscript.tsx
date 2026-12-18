@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { AudioLines, FileText, Loader2, PanelLeftClose, PanelLeftOpen, Plus, Scissors, X } from 'lucide-react'
 import { foldoutShowsWords } from '@shared/foldout'
-import { clipSelected, linkSourceFor, sourceIsFile, useEditor, urlSourceFor, wordsShown, type UrlSource } from '../../store'
+import { clipSelected, linkClipView, linkSourceFor, sourceIsFile, useEditor, urlSourceFor, wordsShown, type UrlSource } from '../../store'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { fileSourceKey } from '@shared/tileSource'
 import { formatMark } from '@shared/ingest/section'
@@ -120,6 +120,20 @@ export const whisperLinkAgainTitle = (model: string): string =>
   `Download this video’s sound again (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it with the ${model} speech model chosen in Settings — the words it made before are replaced`
 /** Under the row while it runs: reading the link's details (as Get transcript's line says it), the sound, then the words (the per cent follows where known). */
 export const READING_LINK = 'Reading the link…'
+/**
+ * The same line while main is known to have no yt-dlp yet (the store's
+ * `linkTool`, read and not ready; not known is not "not there"): the read
+ * fetches it first (fine-tuning Round 6, item 8). For Get transcript and for
+ * Whisper's first stage alike.
+ */
+export const GETTING_YTDLP = 'Getting yt-dlp (about 30 MB, only this once), then reading the link…'
+/** Get transcript's X beside its reading and fetching-captions lines: the answer is dropped, the words before the press come back. */
+export const STOP_TRANSCRIPT = 'Stop getting the transcript'
+
+/** The line while a link's details are read: with yt-dlp to fetch first when main has said it is not there. */
+export function readingLine(tool: { ready: boolean } | null): string {
+  return tool !== null && !tool.ready ? GETTING_YTDLP : READING_LINK
+}
 export const LISTEN_SOUND = 'Downloading the sound…'
 export const LISTEN_WORDS = 'Transcribing with Whisper…'
 /** The X beside those lines. */
@@ -136,6 +150,11 @@ export const NO_CAPTIONS_WHISPER = 'Transcribe with Whisper makes its words from
 export const CLIP_IT_FILE_TITLE = 'Put just the words you picked of your video on the timeline — nothing is downloaded'
 /** Clip it placed the run. */
 export const FILE_CLIPPED = 'It is on the timeline.'
+/** A link's Clip download, by how its job stands (fine-tuning Round 6, item 6; store `linkClipView`). Landed is FILE_CLIPPED. */
+export const CLIP_RUNNING = 'Clipping. It lands on the timeline when the download is done.'
+export const CLIP_FAILED = 'The clip did not download. Press Clip download to try again.'
+export const CLIP_STOPPED = 'The clip download was stopped. Press Clip download to start it again.'
+export const CLIP_ELSEWHERE = 'It finished under another project, so it was not placed here.'
 
 /** The languages offered when the video's details name none (§7.1, "the user's pick from a list"). */
 export const CAPTION_LANGUAGES: { code: string; label: string }[] = [
@@ -172,10 +191,26 @@ function Words({ source }: { source: UrlSource }): ReactNode {
   const clipItFromFile = useEditor((s) => s.clipItFromFile)
   const addAnotherClip = useEditor((s) => s.addAnotherClip)
   const busy = useEditor((s) => s.ingest.busy)
+  const clips = useEditor((s) => s.project.clips)
   const t = source.transcript
   if (!t) return null
   const run = source.run
   const range = run ? runRange(t, run) : null
+  // A link's Clip download follows its job: running, landed (while the clip is still placed), failed, stopped, elsewhere.
+  const clipView = source.file ? null : linkClipView(source, clips)
+  const clipLine =
+    clipView === 'running'
+      ? CLIP_RUNNING
+      : clipView === 'landed'
+        ? FILE_CLIPPED
+        : clipView === 'other-project'
+          ? CLIP_ELSEWHERE
+          : clipView === 'failed'
+            ? CLIP_FAILED
+            : clipView === 'stopped'
+              ? CLIP_STOPPED
+              : null
+  const clipStands = source.file ? source.clipped : clipView === 'running' || clipView === 'landed' || clipView === 'other-project'
 
   return (
     <>
@@ -226,10 +261,10 @@ function Words({ source }: { source: UrlSource }): ReactNode {
         </p>
       )}
 
-      {source.clipped ? (
+      {clipStands ? (
         <div className="mt-2 space-y-1.5">
-          <p className="text-[10.5px] leading-snug text-ink-500">
-            {source.file ? FILE_CLIPPED : 'Clipping — it lands on the timeline when the download is done.'}
+          <p data-link-clip={clipView ?? undefined} className="text-[10.5px] leading-snug text-ink-500">
+            {source.file ? FILE_CLIPPED : clipLine}
           </p>
           <button
             type="button"
@@ -255,16 +290,31 @@ function Words({ source }: { source: UrlSource }): ReactNode {
           {CLIP_IT_CARD}
         </button>
       ) : (
-        <button
-          type="button"
-          onClick={() => void clipItFromLink()}
-          disabled={!run || busy}
-          title={CLIP_DOWNLOAD_TITLE}
-          className="mt-2 flex items-center gap-1.5 rounded bg-accent-500 px-3 py-1.5 text-[11px] font-medium text-ink-950 transition-colors hover:bg-accent-400 disabled:opacity-40"
-        >
-          <Scissors size={12} />
-          Clip download
-        </button>
+        <>
+          {/* A Clip download that failed or was stopped says so above the button, which is back. */}
+          {clipLine !== null && (
+            <div className="mt-2 space-y-0.5">
+              <p data-link-clip={clipView ?? undefined} className="text-[10.5px] leading-snug text-ink-300">
+                {clipLine}
+              </p>
+              {clipView === 'failed' && source.clipJob?.error ? (
+                <p data-link-clip-reason="" className="text-[10.5px] leading-snug text-ink-500">
+                  {source.clipJob.error}
+                </p>
+              ) : null}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => void clipItFromLink()}
+            disabled={!run || busy}
+            title={CLIP_DOWNLOAD_TITLE}
+            className="mt-2 flex items-center gap-1.5 rounded bg-accent-500 px-3 py-1.5 text-[11px] font-medium text-ink-950 transition-colors hover:bg-accent-400 disabled:opacity-40"
+          >
+            <Scissors size={12} />
+            Clip download
+          </button>
+        </>
       )}
     </>
   )
@@ -334,8 +384,8 @@ export function LinkWords(): ReactNode {
  */
 async function fetchWords(language?: string): Promise<void> {
   const pressedFor = tileSourceKey()
-  await useEditor.getState().getTranscript(language)
-  openOnArrival(pressedFor)
+  // An answer dropped by Get transcript's Stop opens nothing when it comes late (Round 6, item 8).
+  if (await useEditor.getState().getTranscript(language)) openOnArrival(pressedFor)
 }
 
 /** The tile's source right now, by key: the file chosen, else the link in the box (null with neither). */
@@ -431,6 +481,8 @@ export function LinkTranscriptToggle(): ReactNode {
 export function LinkTranscriptStatus(): ReactNode {
   const ingest = useEditor((s) => s.ingest)
   const urlSource = useEditor((s) => s.urlSource)
+  const tool = useEditor((s) => s.linkTool)
+  const stopTranscript = useEditor((s) => s.stopTranscript)
   const file = useEditor((s) => sourceIsFile(s))
   // The person's own video has its own lines: Whisper's (`FileWordsStatus`).
   if (file) return <FileWordsStatus />
@@ -445,8 +497,22 @@ export function LinkTranscriptStatus(): ReactNode {
   return (
     <>
     <div data-link-status="">
-      {source.status === 'meta' && <p className="mt-1.5 text-[10.5px] text-ink-500">{READING_LINK}</p>}
-      {source.status === 'captions' && <p className="mt-1.5 text-[10.5px] text-ink-500">Fetching the captions…</p>}
+      {(source.status === 'meta' || source.status === 'captions') && (
+        // Its Stop (Round 6, item 8): the answer is dropped and what was there before the press comes back.
+        <div data-link-reading={source.status} className="mt-1.5 flex items-center gap-2 text-[10.5px] text-ink-500">
+          <p className="min-w-0 flex-1">{source.status === 'meta' ? readingLine(tool) : 'Fetching the captions…'}</p>
+          <button
+            type="button"
+            data-transcript-stop=""
+            onClick={() => stopTranscript()}
+            title={STOP_TRANSCRIPT}
+            aria-label={STOP_TRANSCRIPT}
+            className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+          >
+            <X size={10} />
+          </button>
+        </div>
+      )}
       {source.status === 'failed' && (
         <div className="mt-1.5 text-[10.5px] leading-snug">
           <p className="text-amber-800">Could not get the transcript.</p>
@@ -695,6 +761,7 @@ export function ListenElsewhere(): ReactNode {
  */
 export function LinkWhisperStatus(): ReactNode {
   const ingest = useEditor((s) => s.ingest)
+  const tool = useEditor((s) => s.linkTool)
   const listen = useEditor((s) => s.linkListen)
   const failed = useEditor((s) => s.linkListenFailed)
   const helperStatus = useEditor((s) => s.helperStatus)
@@ -722,7 +789,7 @@ export function LinkWhisperStatus(): ReactNode {
       {listen && listen.linkKey === linkKey ? (
         <div data-listen-running={listen.stage} className="mt-1.5 flex items-center gap-2 text-[10.5px] text-ink-500">
           <span className="min-w-0 flex-1">
-            {LISTEN_STAGE_TEXT[listen.stage]}
+            {listen.stage === 'meta' ? readingLine(tool) : LISTEN_STAGE_TEXT[listen.stage]}
             {listen.progress !== null && <span className="tabular-nums"> {Math.round(listen.progress * 100)}%</span>}
           </span>
           {stop}

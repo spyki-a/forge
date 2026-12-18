@@ -74,6 +74,8 @@ export const BEST_CLIPS_NEEDS_WHISPER = 'Best clips reads your video’s words: 
 export const BEST_CLIPS_RUNNING = 'Looking for the best stretches…'
 /** Said while an Analyse runs for another link, or for this link's earlier captions: its answer will not be shown here. */
 export const BEST_CLIPS_RUNNING_ELSEWHERE = 'Best clips is still looking at another video.'
+/** The X on the Clips tab's running line, here and elsewhere (fine-tuning Round 6, item 10): only the waiting stops. */
+export const STOP_WAITING = 'Stop waiting for the model'
 /** A second press while one runs. */
 export const BEST_CLIPS_BUSY = 'Best clips is already looking: one Analyse at a time.'
 /** Analyse failed outside `bestClips` (which never throws for a failed ask). Never an error's text. */

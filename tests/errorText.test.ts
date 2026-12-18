@@ -149,6 +149,16 @@ describe('plainError: the sentence the person needs', () => {
     expect(plainError('Incorrect API key provided: sk-proj-abcdef1234')).toBe(SOMETHING_WENT_WRONG)
   })
 
+  it('Ollama’s and the voice endpoint’s refusal whose body says "Too Many Requests" keeps the sentence it had, never a link’s (Round 6 follow-up)', () => {
+    // main/director.ts completeOllama and main/voice.ts put the server's own body after their status; before Round 6 these were kept as written.
+    for (const line of ['Ollama returned 429. Too Many Requests', 'The voice endpoint returned 429. Too Many Requests', 'Ollama returned 503. rate-limited by YouTube']) {
+      expect(plainError(line), line).toBe(line)
+      expect(plainError(`Error invoking remote method 'director:complete': Error: ${line}`), line).toBe(line)
+    }
+    // yt-dlp's own 429 is still the link's.
+    expect(plainError('Unable to download API page: HTTP Error 429: Too Many Requests')).not.toBe('Unable to download API page: HTTP Error 429: Too Many Requests')
+  })
+
   it('the Director settings’ own reasons come back as written (SettingsPanel and the Director draw them through plainError)', () => {
     for (const reason of [
       'Add the server address in the Director settings — LM Studio uses http://127.0.0.1:1234/v1',

@@ -4460,6 +4460,27 @@
     "note": "Reworded in step 11 from “Drop to import” (step 9’s known list: “Import” wording left on screen becomes “Upload”): the media pool is the Upload tile, and the user said “Upload and Import are same”."
   },
   {
+    "label": "Importing",
+    "match": "text",
+    "home": "upload",
+    "needs": "pool-importing",
+    "part": true,
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 202,
+    "newHome": "Shelf tile Upload",
+    "note": "POLISH.md Round 6 item 5: the line under the Upload button, outside it, while files are imported (the store's session-only `importing`, summed over an Upload and a drop in flight): \"Importing 300 files…\" here (importingLine; \"Importing 1 file…\" for one). One text node."
+  },
+  {
+    "label": "No preview",
+    "match": "text",
+    "home": "upload",
+    "needs": "pool-no-preview",
+    "file": "src/renderer/src/previewPlayable.ts",
+    "line": 27,
+    "newHome": "Shelf tile Upload (a pool tile's thumbnail; Choose from media shows the same thumbnail)",
+    "note": "POLISH.md Round 6 item 1: the thumbnail of a video this computer's preview cannot show (the store's session-only unplayable mark, set from the element's own error or its metadata with no picture). The recipe marks the census video through the store."
+  },
+  {
     "label": "Drop your photos and clips here",
     "match": "text",
     "home": "upload",
@@ -5779,6 +5800,36 @@
     "note": "The stubs answer at once, so the recipe holds the fetch at this state through the store."
   },
   {
+    "label": "Stop getting the transcript",
+    "match": "title",
+    "home": "url",
+    "needs": "link-reading",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 131,
+    "newHome": "Shelf tile URL",
+    "note": "POLISH.md Round 6 item 8: the X beside Get transcript's reading line (store stopTranscript): the late answer is dropped and what was there before the press comes back. Nothing in main is aborted."
+  },
+  {
+    "label": "Getting yt-dlp (about 30 MB, only this once), then reading the link…",
+    "match": "text",
+    "home": "url",
+    "needs": "link-reading-tool",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 129,
+    "newHome": "Shelf tile URL",
+    "note": "POLISH.md Round 6 item 8: the reading line while main has said yt-dlp is not on this computer (the store's linkTool, read and not ready; the bridge's own status says so)."
+  },
+  {
+    "label": "Stop getting the transcript",
+    "match": "title",
+    "home": "url",
+    "needs": "link-reading-tool",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 131,
+    "newHome": "Shelf tile URL",
+    "note": "POLISH.md Round 6 item 8: its X beside that line too."
+  },
+  {
     "label": "Fetching the captions…",
     "match": "text",
     "home": "url",
@@ -5787,6 +5838,16 @@
     "line": 346,
     "newHome": "Shelf tile URL",
     "note": "The stubs answer at once, so the recipe holds the fetch at this state through the store."
+  },
+  {
+    "label": "Stop getting the transcript",
+    "match": "title",
+    "home": "url",
+    "needs": "link-fetching",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 131,
+    "newHome": "Shelf tile URL",
+    "note": "POLISH.md Round 6 item 8: the X beside the fetching-captions line."
   },
   {
     "label": "Could not get the transcript.",
@@ -6035,6 +6096,16 @@
     "note": "An Analyse in flight; the recipe holds it there through the store (the no-model run answers at once)."
   },
   {
+    "label": "Stop waiting for the model",
+    "match": "title",
+    "home": "foldclips",
+    "needs": "link-best-clips-running",
+    "file": "src/shared/bestclips/session.ts",
+    "line": 78,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "POLISH.md Round 6 item 10: the X on the running line (store stopBestClips): the wait ends and the signals' cards land; the request in main runs to its own end and its answer is dropped."
+  },
+  {
     "label": "Picked from the talk's own signals",
     "match": "text",
     "home": "foldclips",
@@ -6075,6 +6146,16 @@
     "line": 92,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "The result’s modelNote when the model's answer was cut off at its token cap and again when asked with more room (MODEL_NO_ROOM_NOTE; the harness stub's 'cut-off'), under the signals' three cards. Count 1: the line is drawn once, and an empty project's Clips tab carries it nowhere (its line for nothing yet is left out of the base, FOLDOUT_NOTHING_YET)."
+  },
+  {
+    "label": "You stopped waiting for the model, so these are picked from the talk's own signals.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-stopped",
+    "file": "src/shared/bestclips/run.ts",
+    "line": 98,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "POLISH.md Round 6 item 10: the result's modelNote after the running line's Stop (MODEL_STOPPED_NOTE), under the signals' three cards. The recipe's stub never answers and the Stop is pressed through the store."
   },
   {
     "label": "How many",
@@ -7397,6 +7478,16 @@
     "note": "An Analyse of another link held in flight through the store: the Clips tab's running line (it had no row before piece 2)."
   },
   {
+    "label": "Stop waiting for the model",
+    "match": "title",
+    "home": "foldclips",
+    "needs": "link-best-clips-elsewhere",
+    "file": "src/shared/bestclips/session.ts",
+    "line": 78,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "POLISH.md Round 6 item 10: the same X for another link's run, which can be stopped from here."
+  },
+  {
     "label": "Best clips is still looking at another video.",
     "match": "text",
     "home": "url",
@@ -7505,13 +7596,14 @@
     "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)"
   },
   {
-    "label": "Clipping — it lands on the timeline when the download is done.",
+    "label": "Clipping. It lands on the timeline when the download is done.",
     "match": "text",
     "home": "foldtranscript",
     "needs": "link-clipped",
     "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
-    "line": 156,
-    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)"
+    "line": 140,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: the line while the Clip download's job runs (it had a dash before); it now follows the job to its end."
   },
   {
     "label": "Add another clip",
@@ -7531,6 +7623,66 @@
     "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
     "line": 57,
     "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)"
+  },
+  {
+    "label": "It is on the timeline.",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "link-clip-landed",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 138,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: a link's Clip download landed, while its clip is still on the timeline (an undo that takes it off gives Clip download back)."
+  },
+  {
+    "label": "The clip did not download. Press Clip download to try again.",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "link-clip-failed",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 141,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: a Clip download that failed; the reason in plain words under it, and Clip download back."
+  },
+  {
+    "label": "Clip download",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "link-clip-failed",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 301,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: back after a failure."
+  },
+  {
+    "label": "The clip download was stopped. Press Clip download to start it again.",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "link-clip-stopped",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 142,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: a Clip download stopped from EXPORT; Clip download back."
+  },
+  {
+    "label": "Clip download",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "link-clip-stopped",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 301,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: back after a stop."
+  },
+  {
+    "label": "It finished under another project, so it was not placed here.",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "link-clip-other-project",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 143,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the link's words (tools/LinkTranscript.tsx LinkWords)",
+    "note": "Round 6, item 6: the Clip download landed under another project; nothing placed here."
   },
   {
     "label": "Add a video track",
@@ -7839,6 +7991,36 @@
     "file": "src/renderer/src/components/TranscriptPanel.tsx",
     "line": 195,
     "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the selected clip's transcript (TranscriptPanel.tsx)"
+  },
+  {
+    "label": "This clip has no sound to transcribe",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/TranscriptPanel.tsx",
+    "line": 76,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the selected clip's transcript (TranscriptPanel.tsx)",
+    "note": "POLISH.md Round 6 item 12: the panel's body for a clip with no sound and no transcript, where \"No transcript yet\" stood; Listen for and Transcribe are not drawn under it."
+  },
+  {
+    "label": "Transcribing…",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "transcribing",
+    "file": "src/renderer/src/components/TranscriptPanel.tsx",
+    "line": 473,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the selected clip's transcript (TranscriptPanel.tsx)",
+    "note": "POLISH.md Round 6 item 9: the panel's Transcribe while that clip's file is transcribed (the button's text alone; its per cent and its X sit beside it). The recipe's progress is not known, so no per cent is drawn."
+  },
+  {
+    "label": "Stop transcribing",
+    "match": "title",
+    "home": "foldtranscript",
+    "needs": "transcribing",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 102,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the selected clip's transcript (TranscriptPanel.tsx)",
+    "note": "POLISH.md Round 6 item 9: the X beside the running Transcribe (STOP_WHISPER, the URL tile's own words): cancels that clip's file's transcription."
   },
   {
     "label": "Select a clip to see its transcript",
@@ -11938,6 +12120,16 @@
     "note": "Transcribe (Listen for's press) is in the panel's Transcript tab, which the tile opens."
   },
   {
+    "label": "This clip has no sound to transcribe",
+    "match": "text",
+    "home": "transcript",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/TranscriptPanel.tsx",
+    "line": 76,
+    "newHome": "Shelf tile Transcript: its one line for a selected clip with no sound and no transcript",
+    "note": "POLISH.md Round 6 item 12: a photo, a card or a silent video with no transcript has nothing to transcribe (shared/timeline.ts hasSound); the tile says so instead of pointing at a Transcribe that is not drawn."
+  },
+  {
     "label": "Whose words",
     "match": "aria-label",
     "home": "foldtranscript",
@@ -12434,6 +12626,16 @@
     "line": 117,
     "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
     "note": "A press for a link whose details Get transcript had not read: they are read first (the credit, chapters, heatmap), said as Get transcript says it. Held through the store."
+  },
+  {
+    "label": "Getting yt-dlp (about 30 MB, only this once), then reading the link…",
+    "match": "text",
+    "home": "url",
+    "needs": "link-listen-reading-tool",
+    "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
+    "line": 129,
+    "newHome": "Shelf tile URL (a link as the source: \"Transcribe with Whisper\", the clip maker's lane 2, piece 3)",
+    "note": "POLISH.md Round 6 item 8: Whisper's first stage while main has said yt-dlp is not on this computer. Held through the store."
   },
   {
     "label": "Downloading the sound…",

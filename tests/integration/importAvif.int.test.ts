@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { buildRenderPlan } from '@shared/render/plan'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import { STEM_MAX, locateAsset, probeImports, readableStill, relinkable } from '../../src/main/imports'
+import { HEIC_ELSEWHERE, HEIC_ON_MAC, PICTURE_DAMAGED, STEM_MAX, locateAsset, probeImports, readableStill, relinkable } from '../../src/main/imports'
 import { probeMany } from '../../src/main/ffmpeg/probe'
 import { FFMPEG, run, outputDir, pixelAt, writeNote } from './output'
 
@@ -108,12 +108,19 @@ describe('an AVIF still', () => {
     expect(assets.map((a) => a.name)).toEqual(['plain.png'])
     expect(failed).toHaveLength(1)
     expect(failed[0].path).toBe(bad)
-    expect(failed[0].error).toMatch(/broken\.avif could not be converted/)
+    // The app's own sentence, without the name (the notice puts it in front, once: Round 6 item 3) or sharp's text.
+    expect(failed[0].error).toBe(PICTURE_DAMAGED)
+    expect(failed[0].error).not.toContain('broken')
     // sharp's own words for a HEIC it cannot decode are "bad seek" and "unable to write"; the user needs the reason.
+    // On a Mac sips is asked too, and refuses 16 bytes of nothing: the Mac's sentence. Elsewhere, Windows'.
     const heic = join(dir, 'phone.heic')
     await writeFile(heic, Buffer.alloc(16))
-    const { failed: heicFailed } = await probeImports([heic], 30, join(dir, 'converted'))
-    expect(heicFailed[0].error).toMatch(/phone\.heic could not be converted — HEIC needs an HEVC decoder/)
+    const converted = join(dir, 'converted')
+    const { failed: heicFailed } = await probeImports([heic], 30, converted)
+    expect(heicFailed.map((f) => f.path)).toEqual([heic])
+    expect(heicFailed[0].error).toBe(process.platform === 'darwin' ? HEIC_ON_MAC : HEIC_ELSEWHERE)
+    expect(heicFailed[0].error).not.toContain('phone')
+    expect((await readdir(converted)).filter((f) => f.endsWith('.sips.png') || f.endsWith('.part'))).toEqual([])
   }, 60_000)
 
   it('a probe that fails on the copy is reported against the file the user chose', async () => {

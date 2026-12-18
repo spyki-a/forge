@@ -386,16 +386,16 @@ export function IngestPanel(): ReactNode {
     if ((file || linked) && canTranscribe && !speechKnown) void refreshSpeechModel()
   }, [file, linked, canTranscribe, speechKnown, refreshSpeechModel])
 
-  const [tool, setTool] = useState<{ ready: boolean; reason: string | null } | null>(null)
+  // yt-dlp as main last said it stands: the store's, asked again after a link press ends while it is not known
+  // to be there (Round 6, item 8), so the first-download line goes once the tool is.
+  const tool = useEditor((s) => s.linkTool)
+  const readLinkTool = useEditor((s) => s.readLinkTool)
 
   useEffect(() => {
-    // Asked once, and never fetches — the answer is only used to warn before
-    // the first download, which is where the ~30MB wait would surprise someone.
-    void window.forge
-      .ingestStatus()
-      .then((s) => setTool({ ready: s.ready, reason: s.reason }))
-      .catch(() => setTool(null))
-  }, [])
+    // Asked on opening while not known to be ready, and never fetches: the answer warns before the first
+    // download, which is where the ~30MB wait would surprise someone, and gives the reading line its words.
+    void readLinkTool()
+  }, [readLinkTool])
 
   // One diagnosis, shared with the store, so the inline hint and any message
   // can never disagree about the same text.

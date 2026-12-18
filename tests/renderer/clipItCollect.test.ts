@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useEditor } from '../../src/renderer/src/store'
+import { QUICK_SPLIT_NOTICE, linkClipFor, useEditor } from '../../src/renderer/src/store'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import { json3Kind, transcriptFromTracks } from '@shared/ingest/captions'
 import type { IngestRequest, LinkMeta } from '@shared/ingest/args'
@@ -94,6 +94,8 @@ let started: { request: IngestRequest; clip: LinkClip | null }[] = []
 let collected = new Set<string>()
 let trackReads: unknown[][] = []
 let reread: () => unknown = () => json3()
+/** What main's collect says of a stems split (null for a plain video). */
+let stems: { backend: string; quality: string } | null = null
 
 function asset(range: { startMs: number; endMs: number } | null): MediaAsset {
   const ms = range ? range.endMs - range.startMs : 60_000
@@ -117,6 +119,7 @@ beforeEach(() => {
   collected = new Set()
   trackReads = []
   reread = () => json3()
+  stems = null
   vi.stubGlobal('window', {
     forge: {
       ingestMeta: async () => meta,
@@ -144,7 +147,7 @@ beforeEach(() => {
           cached: false,
           approximateRange: false,
           requestedRange: job.request.range ?? null,
-          stems: null,
+          stems,
           link: job.clip
         }
       },
@@ -337,5 +340,129 @@ describe('collecting a Clip it', () => {
       .map((l) => l.split(',')[1])
     expect(starts.length).toBeGreaterThan(0)
     expect(starts).toContain(toAssTime(0))
+  })
+})
+
+/*
+ * A Full download while the link's words are shown (fine-tuning Round 6,
+ * item 7): it lands with the whole transcript, through the same builder Clip
+ * it uses (`linkClipFor`), and the box keeps the link so the rows stay.
+ */
+describe('a Full download with the words shown', () => {
+  async function wordsOnScreen(): Promise<void> {
+    state().setIngest({ url: URL })
+    await state().getTranscript()
+    expect(state().urlSource?.status).toBe('ready')
+  }
+
+  it('sends the whole transcript, built as Clip it builds its run’s, keeps the box, and records the words for collect', async () => {
+    await wordsOnScreen()
+    const source = state().urlSource!
+    const t = source.transcript!
+    const job = await state().startIngest()
+    expect(job).toBe('job-1')
+    expect(started[0].request.range).toBeNull()
+    const clip = started[0].clip!
+    expect(clip).not.toBeNull()
+    expect(clip.transcriptFrom.run).toEqual({ from: 0, to: t.words.length - 1 })
+    expect(clip.transcriptFrom.range.startMs).toBe(0)
+    expect(clip.transcriptFrom.range.endMs).toBeGreaterThanOrEqual(t.words[t.words.length - 1].endMs)
+    expect(clip.transcriptFrom.headOffsetMs).toBe(0)
+    expect(clip.transcriptFrom.linkKey).toBe(LINK_KEY)
+    expect(clip.transcriptFrom.keys).toEqual(KEYS)
+    // The same builder, field for field, with the whole run and range.
+    expect(clip).toEqual(linkClipFor(source, t, clip.transcriptFrom.run, clip.transcriptFrom.range, 0))
+    // The credit exactly as Clip it carries it for the same link.
+    state().setUrlRun({ from: 3, to: 3 })
+    await state().clipItFromLink()
+    expect(started[1].clip!.credit).toEqual(clip.credit)
+    expect(clip.credit).toMatchObject({ source: 'link', title: 'A made-up talk', author: 'Made-up channel', pageUrl: LINK.url })
+    // Recorded for collect; the box still holds the link; not a Clip download.
+    expect(state().pendingIngests[job!]).toMatchObject({ transcriptFrom: clip.transcriptFrom, credit: clip.credit })
+    expect(state().ingest.url).toBe(URL)
+  })
+
+  it('is not marked as clipped: Clip download stays for the run', async () => {
+    await wordsOnScreen()
+    await state().startIngest()
+    expect(state().urlSource?.clipped).toBe(false)
+  })
+
+  it('lands the asset with every word of the link, in order, at the same times', async () => {
+    await wordsOnScreen()
+    const t = state().urlSource!.transcript!
+    const job = (await state().startIngest())!
+    await state().collectIngest(job)
+    const landed = state().project.transcripts[ASSET_ID]
+    expect(landed).toBeTruthy()
+    expect(landed.words.map((w) => w.text)).toEqual(t.words.map((w) => w.text))
+    expect(landed.words.map((w) => [w.startMs, w.endMs])).toEqual(t.words.map((w) => [w.startMs, w.endMs]))
+    expect(state().project.assets.find((a) => a.id === ASSET_ID)?.credit?.author).toBe('Made-up channel')
+  })
+
+  it('after a reload, lands the whole transcript from main’s copy, read again by keys', async () => {
+    await wordsOnScreen()
+    const t = state().urlSource!.transcript!
+    const job = (await state().startIngest())!
+    useEditor.setState({ urlSource: null, pendingIngests: {} })
+    await state().collectIngest(job)
+    expect(trackReads.map(([, key]) => key).sort()).toEqual([...KEYS].sort())
+    expect(state().project.transcripts[ASSET_ID].words.map((w) => w.text)).toEqual(t.words.map((w) => w.text))
+  })
+
+  it('an Instrumental sends no words (the voice is taken out) and lands none; a Vocal and an Audio send them', async () => {
+    await wordsOnScreen()
+    state().setIngest({ kind: 'instrumental' })
+    const job = (await state().startIngest())!
+    expect(started[0].request.kind).toBe('instrumental')
+    expect(started[0].clip).toBeNull()
+    expect(state().pendingIngests[job].transcriptFrom).toBeUndefined()
+    await state().collectIngest(job)
+    expect(state().project.transcripts[ASSET_ID]).toBeUndefined()
+    for (const kind of ['vocal', 'audio'] as const) {
+      state().setIngest({ kind })
+      await state().startIngest()
+      expect(started.at(-1)!.request.kind).toBe(kind)
+      expect(started.at(-1)!.clip?.transcriptFrom.run.from).toBe(0)
+    }
+  })
+
+  it('a link with no words shown sends none and clears the box, as before', async () => {
+    state().setIngest({ url: URL })
+    await state().startIngest()
+    expect(started[0].clip).toBeNull()
+    expect(state().ingest.url).toBe('')
+    expect(state().pendingIngests['job-1'].transcriptFrom).toBeUndefined()
+  })
+
+  it('the speech model’s words: no keys, marked as the speech model’s', async () => {
+    await wordsOnScreen()
+    const source = state().urlSource!
+    useEditor.setState({ urlSource: { ...source, tracks: [], bySpeechModel: true } })
+    await state().startIngest()
+    const from = started[0].clip!.transcriptFrom
+    expect(from.keys).toEqual([])
+    expect(from.bySpeechModel).toBe(true)
+    expect(from.run).toEqual({ from: 0, to: source.transcript!.words.length - 1 })
+  })
+})
+
+describe('an Instrumental or Vocal split (Round 6, item 13)', () => {
+  it('says what will be heard, naming no tool, after a mid/side split; nothing after a plain video', async () => {
+    const texts = (): string[] => state().notices.map((n) => n.text)
+    state().setIngest({ url: URL, kind: 'vocal' })
+    stems = { backend: 'mid-side', quality: 'emphasised' }
+    await state().startIngest()
+    await state().collectIngest('job-1')
+    expect(texts()).toContain(QUICK_SPLIT_NOTICE)
+    expect(QUICK_SPLIT_NOTICE).toBe('Instrumental and Vocal use a quick split, so a little of the other part may still be heard.')
+    expect(texts().some((t) => /Demucs|mid\/side/i.test(t))).toBe(false)
+
+    useEditor.setState({ notices: [] })
+    stems = null
+    state().setIngest({ url: URL, kind: 'video' })
+    await state().startIngest()
+    await state().collectIngest('job-2')
+    expect(texts()).not.toContain(QUICK_SPLIT_NOTICE)
   })
 })

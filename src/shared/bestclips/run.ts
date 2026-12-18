@@ -35,7 +35,10 @@ import { validateBestClips, type ValidPick } from './validate'
  * does not parse or is not the shape asked for (`MODEL_UNUSABLE_NOTE`), an
  * answer that does not parse because it was cut off at its token cap, after
  * the ask's retry with more room (`MODEL_NO_ROOM_NOTE`, fallback 'no-room'), no
- * answer within `options.timeoutMs` (`MODEL_SLOW_NOTE`). A model answer with
+ * answer within `options.timeoutMs` (`MODEL_SLOW_NOTE`), the person stopped
+ * waiting (`options.signal` aborted, `MODEL_STOPPED_NOTE`, fallback 'stopped':
+ * the ask is not made when it was aborted before, and its late answer is never
+ * read when it was aborted during). A model answer with
  * fewer usable picks than asked is filled from the signals' candidates, best
  * first, that do not share more than half their time with a kept pick
  * (`filledNote`), each filled card `scoredBy: 'signals'` with `FILLED_NOTE`.
@@ -80,7 +83,7 @@ export interface BestClipsResult {
   /** The validator's notes, for the eval (they may quote the model; never shown on a card). */
   problems: Problem[]
   /** What was rejected or failed, for the eval: a code, never the error's text. */
-  fallback: 'no-model' | 'ask-failed' | 'unusable' | 'no-room' | 'timeout' | null
+  fallback: 'no-model' | 'ask-failed' | 'unusable' | 'no-room' | 'timeout' | 'stopped' | null
   /** The candidates the model was (or would have been) shown. */
   candidates: Candidates
 }
@@ -91,6 +94,8 @@ export const MODEL_UNUSABLE_NOTE = "The model's answer could not be used, so the
 /** The answer could not be parsed because it was cut off at its token cap, after askStructured's retry with more room. */
 export const MODEL_NO_ROOM_NOTE = "The model ran out of room before it finished its answer, so these are picked from the talk's own signals."
 export const MODEL_SLOW_NOTE = "The model took too long, so these are picked from the talk's own signals."
+/** The person pressed Stop on the running line (fine-tuning Round 6, item 10): only the waiting stops, the request runs on in main. */
+export const MODEL_STOPPED_NOTE = "You stopped waiting for the model, so these are picked from the talk's own signals."
 export const FILLED_NOTE = "Picked from the talk's own signals: the model's pick in its place could not be used."
 export const TITLE_FALLBACK_NOTE = "The title is the clip's first sentence: the model's title said something the clip does not."
 export const WHY_FALLBACK_NOTE = "The reason is the talk's own signal: the model's reason said something the clip does not."
@@ -106,6 +111,8 @@ export function filledNote(kept: number, wanted: number): string {
 
 /** Thrown inside the race when `timeoutMs` passes first. */
 class AskTimeout extends Error {}
+/** Thrown inside the race when `options.signal` aborts first. */
+class AskStopped extends Error {}
 
 function cardOf(c: ClipCandidate, title: string, why: string, scoredBy: BestClipCard['scoredBy'], note?: string): BestClipCard {
   const w = c.window
@@ -138,14 +145,15 @@ export function bestClipsRequest(candidates: Candidates['candidates'], lang: str
  * when there is none) and a length in ms (60_000 … 240_000). `ask` absent
  * means no model. `options.timeoutMs`, when given, is how long the ask may
  * take before the signals' picks are used. `options.picks` is the count asked
- * for (PICKS, three, when not given).
+ * for (PICKS, three, when not given). `options.signal`, when it aborts, ends
+ * the wait at once with the signals' picks (an aborted one asks nothing).
  */
 export async function bestClips(
   t: Transcript,
   meta: Pick<LinkMeta, 'heatmap' | 'language'> | null,
   targetMs: number,
   ask?: BestClipsAsk,
-  options: { timeoutMs?: number; picks?: number } = {}
+  options: { timeoutMs?: number; picks?: number; signal?: AbortSignal } = {}
 ): Promise<BestClipsResult> {
   const picks = options.picks ?? PICKS
   const c = candidatesFor(t, targetMs, meta?.heatmap ?? null, menuSize(picks), picks)
@@ -165,27 +173,41 @@ export async function bestClips(
 
   if (wanted === 0) return signalsOnly(ask ? null : 'no-model', null)
   if (!ask) return signalsOnly('no-model', NO_MODEL_NOTE)
+  // Stopped before the ask: nothing is asked.
+  if (options.signal?.aborted) return signalsOnly('stopped', MODEL_STOPPED_NOTE)
 
   const lang = (meta?.language ?? '') || t.language || ''
   const request = bestClipsRequest(c.candidates, lang, picks)
   let asked: Awaited<ReturnType<BestClipsAsk>>
   let timer: ReturnType<typeof setTimeout> | undefined
+  const signal = options.signal
+  let onAbort: (() => void) | undefined
   try {
     const pending = ask(request)
-    asked =
-      options.timeoutMs !== undefined && options.timeoutMs > 0
-        ? await Promise.race([
-            pending,
-            new Promise<never>((_, fail) => {
-              timer = setTimeout(() => fail(new AskTimeout()), options.timeoutMs)
-            })
-          ])
-        : await pending
+    const racers: Promise<Awaited<ReturnType<BestClipsAsk>>>[] = [pending]
+    if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
+      racers.push(
+        new Promise<never>((_, fail) => {
+          timer = setTimeout(() => fail(new AskTimeout()), options.timeoutMs)
+        })
+      )
+    }
+    if (signal) {
+      racers.push(
+        new Promise<never>((_, fail) => {
+          onAbort = () => fail(new AskStopped())
+          signal.addEventListener('abort', onAbort, { once: true })
+        })
+      )
+    }
+    asked = racers.length > 1 ? await Promise.race(racers) : await pending
   } catch (err) {
     // The error's text is never kept: it could name a server, a URL or a key.
+    if (err instanceof AskStopped) return signalsOnly('stopped', MODEL_STOPPED_NOTE)
     return err instanceof AskTimeout ? signalsOnly('timeout', MODEL_SLOW_NOTE) : signalsOnly('ask-failed', MODEL_FAILED_NOTE)
   } finally {
     if (timer !== undefined) clearTimeout(timer)
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort)
   }
   const askNotes = [...(asked.notes ?? [])]
   if ('error' in asked.answer) {

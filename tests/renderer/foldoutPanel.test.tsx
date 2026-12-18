@@ -47,6 +47,7 @@ const {
   FOLDOUT_TRANSCRIPT_TAB
 } = await import('../../src/renderer/src/components/Foldout')
 const { ErrorBoundary } = await import('../../src/renderer/src/components/ErrorBoundary')
+const { NO_SOUND_TEXT } = await import('../../src/renderer/src/components/TranscriptPanel')
 // The Clips tab's lines for nothing yet live with Best clips' other words since piece 2.
 const { FOLDOUT_CLIPS_NO_LINK } = await import('../../src/renderer/src/components/tools/BestClips')
 
@@ -164,13 +165,14 @@ describe('the fold-out panel, open', () => {
     expect(page).not.toContain('data-foldout-empty')
     expect(page).not.toContain('data-foldout-switch')
     // The link's asked, only a clip is selected: the clip's, ready — its transcript, whose clip has none yet.
+    // The clip is a photo: since Round 6 item 12 its body says it has no sound to transcribe (no "No transcript yet").
     linkWords(false)
     selected(true)
     useEditor.getState().openFoldout('transcript', 'link')
     page = renderToStaticMarkup(createElement(FoldoutTranscript))
     expect(page).toContain('data-foldout-words="clip"')
     expect(page).not.toContain('data-foldout-words="link"')
-    expect(page).toContain('No transcript yet')
+    expect(page).toContain(NO_SOUND_TEXT)
     expect(page).not.toContain(escapeHtml(FOLDOUT_CLIP_EMPTY))
     expect(page).not.toContain(escapeHtml(FOLDOUT_LINK_EMPTY))
     expect(page).not.toContain('data-foldout-empty')

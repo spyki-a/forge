@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEditor, type UrlSource } from '../../src/renderer/src/store'
 import { linkCacheKey, parseLink } from '@shared/ingest/url'
 import type { CompletionRequest, CompletionResult, LlmStatus } from '@shared/director/provider'
-import { MODEL_FAILED_NOTE, MODEL_SLOW_NOTE, NO_MODEL_NOTE } from '@shared/bestclips/run'
+import { MODEL_FAILED_NOTE, MODEL_SLOW_NOTE, MODEL_STOPPED_NOTE, NO_MODEL_NOTE } from '@shared/bestclips/run'
 import { BEST_CLIPS_BUSY, BEST_CLIPS_FAILED, BEST_CLIPS_TIMEOUT_MS } from '@shared/bestclips/session'
 import { emptyProject } from '@shared/timeline'
 import { PAUSE_BOUNDARY_MS, segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
@@ -404,5 +404,90 @@ describe('Analyse', () => {
     const last = state().bestClips.last
     state().newProject()
     expect(state().bestClips.last).toBe(last)
+  })
+})
+
+/*
+ * Analyse's Stop (fine-tuning Round 6, item 10): the X on the Clips tab's
+ * running line ends the WAITING, during the status check or the ask; the
+ * signals' cards land for the link asked of, through the same belongs check;
+ * running is freed so a second Analyse goes; the late answer changes nothing.
+ * The request in main is not aborted (there is no channel to): only dropped.
+ */
+describe('Analyse’s Stop', () => {
+  it('during the ask: the signals’ cards with the stopped note at once, running freed, and the late answer changes nothing', async () => {
+    vi.useFakeTimers()
+    status = READY
+    const late = held<CompletionResult>()
+    complete = () => late.promise
+    const first = state().analyseBestClips()
+    await asked(1)
+    state().stopBestClips()
+    // Well before the 180 s deadline: no timer moved at all.
+    await first
+    expect(state().bestClips.running).toBeNull()
+    const last = state().bestClips.last!
+    expect(last.result.modelNote).toBe(MODEL_STOPPED_NOTE)
+    expect(last.result.fallback).toBe('stopped')
+    expect(last.result.cards.length).toBe(3)
+    expect(last.result.cards.every((c) => c.scoredBy === 'signals')).toBe(true)
+    expect(last.linkKey).toBe(linkCacheKey(parseLink(URL_A)!))
+    // A second Analyse is allowed, and asks again.
+    complete = async (r) => answerFor(r)
+    await state().analyseBestClips()
+    expect(noticeTexts()).not.toContain(BEST_CLIPS_BUSY)
+    expect(asks).toHaveLength(2)
+    expect(state().bestClips.last!.result.modelNote).toBeNull()
+    // The first ask's answer, at last: nothing changes.
+    const now = state().bestClips.last
+    late.resolve(answerFor(asks[0], 1))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(state().bestClips.last).toBe(now)
+  })
+
+  it('during the status check: no ask is sent, and the stopped cards land', async () => {
+    status = READY
+    const look = held<LlmStatus[]>()
+    ;(window as unknown as { forge: { directorStatus: () => Promise<LlmStatus[]> } }).forge.directorStatus = () => look.promise
+    complete = async (r) => answerFor(r)
+    const first = state().analyseBestClips()
+    for (let i = 0; i < 10; i++) await new Promise<void>((r) => queueMicrotask(r))
+    expect(state().bestClips.running).not.toBeNull()
+    state().stopBestClips()
+    await first
+    expect(asks).toHaveLength(0)
+    expect(state().bestClips.running).toBeNull()
+    expect(state().bestClips.last!.result.modelNote).toBe(MODEL_STOPPED_NOTE)
+    // The status answering late sends nothing either.
+    look.resolve(READY)
+    for (let i = 0; i < 10; i++) await new Promise<void>((r) => queueMicrotask(r))
+    expect(asks).toHaveLength(0)
+  })
+
+  it('for a run on another link: running is freed, and its cards are not shown for the link now on screen', async () => {
+    status = READY
+    const late = held<CompletionResult>()
+    complete = () => late.promise
+    const first = state().analyseBestClips()
+    await asked(1)
+    // The person moved to another link while it ran (the line reads "still looking at another video").
+    onLink(URL_B)
+    state().stopBestClips()
+    await first
+    expect(state().bestClips.running).toBeNull()
+    // The same belongs check as any answer: a run for another link lands nothing here.
+    expect(state().bestClips.last).toBeNull()
+  })
+
+  it('does nothing with nothing running, and a run that ended is not stopped by a later press', async () => {
+    state().stopBestClips()
+    expect(state().bestClips.running).toBeNull()
+    status = READY
+    complete = async (r) => answerFor(r)
+    await state().analyseBestClips()
+    const done = state().bestClips.last
+    state().stopBestClips()
+    expect(state().bestClips.last).toBe(done)
+    expect(done!.result.modelNote).toBeNull()
   })
 })

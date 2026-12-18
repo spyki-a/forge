@@ -123,9 +123,25 @@ describe('a raw error never reaches the screen (R2 item 5)', () => {
         .filter((m) => m[1] !== 'console')
         .map((m) => ({ where: `${l.at}:${l.line}: ${l.text.trim()}`, plain: l.text.slice(0, m.index).endsWith('plainError(') }))
     )
-    // The anchor does find them: the import notices and the download's toast are among the plain ones.
-    expect(reads.filter((r) => r.plain).length).toBeGreaterThanOrEqual(5)
+    // The anchor does find them: the import notices are among the plain ones. (The download's toast read its
+    // job's error on its notify line until Round 6, item 6; it is now read once, below, for the toast and the
+    // Clip download's stored line alike.)
+    expect(reads.filter((r) => r.plain).length).toBeGreaterThanOrEqual(4)
     expect(reads.filter((r) => !r.plain).map((r) => r.where)).toEqual([])
+  })
+
+  it('a failed download’s reason is put in plain words once, and both the toast and the Clip download’s line take that', () => {
+    const store = readFileSync(resolve(root, 'src/renderer/src/store.ts'), 'utf8')
+    // Every read of a job's error in the store: exactly one, and inside plainError.
+    const reads = [...store.matchAll(/^.*\bjob\.error\b.*$/gm)].map((m) => m[0])
+    expect(reads.filter((l) => /plainError\(job\.error\)/.test(l))).toHaveLength(1)
+    for (const line of reads) expect(line.replace(/plainError\(job\.error\)/g, '').replace(/\bjob\.error\s*\?/g, '').replace(/&& job\.error\b/g, ''), line).not.toMatch(/\bjob\.error\b/)
+    const plainAt = [...store.matchAll(/const plain = job\.status === 'failed' && job\.error \? plainError\(job\.error\) : null/g)]
+    expect(plainAt).toHaveLength(1)
+    // The toast and the settle use it, as written: no second plainError, no raw error.
+    const after = store.slice(plainAt[0].index, plainAt[0].index + 900)
+    expect(after).toMatch(/get\(\)\.notify\(plain\)/)
+    expect(after).toMatch(/settleLinkClip\(job\.id, job\.status === 'cancelled' \? \{ kind: 'stopped' \} : \{ kind: 'failed', error: plain \}\)/)
   })
 
   it('a model server’s reason, which can hold a hosted server’s raw answer, is drawn through plainError', () => {
@@ -144,8 +160,15 @@ describe('a raw error never reaches the screen (R2 item 5)', () => {
     expect([...exportStrip.matchAll(/job\.error\b/g)].length).toBe(4)
     expect([...exportStrip.matchAll(/plainError\((?:headline\.)?job\.error\)/g)].length).toBe(2)
     const store = readFileSync(resolve(root, 'src/renderer/src/store.ts'), 'utf8')
-    // The three import notices name the file and give main's failure in plain words.
+    // The three import notices (Choose, Upload, a drop) give main's failure in plain words, one notice per import
+    // (POLISH.md Round 6 item 3): each reason through plainError on its own notify line, where the test above sees it.
     expect([...store.matchAll(/\$\{f\.error\}/g)].length).toBe(0)
-    expect([...store.matchAll(/\$\{plainError\(f\.error\)\}/g)].length).toBe(3)
+    expect([...store.matchAll(/reason: f\.error\b/g)].length).toBe(0)
+    expect([...store.matchAll(/\$\{plainError\(f\.error\)\}/g)].length).toBe(0)
+    const sites = [...store.matchAll(/^.*reason: plainError\(f\.error\).*$/gm)].map((m) => m[0])
+    expect(sites).toHaveLength(3)
+    for (const line of sites) expect(line, line).toMatch(/\bnotify\(importFailedText\(/)
+    // And no import notice per file any more.
+    expect([...store.matchAll(/failed\.forEach\(\(f\) => notify\(/g)].length).toBe(0)
   })
 })

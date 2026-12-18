@@ -33,7 +33,8 @@ import type {
   SolidSpec,
   TextSpec
 } from '@shared/timeline'
-import { DEFAULT_COLOR, DEFAULT_TEXT, clipCoversFrame } from '@shared/timeline'
+import { DEFAULT_COLOR, DEFAULT_TEXT, clipCoversFrame, hasSound } from '@shared/timeline'
+import { unplayableKey } from './previewPlayable'
 import { CLEAN_GRAPHIC_STYLE, graphicStyleOf } from '@shared/graphics/style'
 import type { GraphicDrop, GraphicSpec } from '@shared/graphics/template'
 import { graphicClipAsset, graphicExitKeys } from '@shared/graphics/frame'
@@ -69,6 +70,7 @@ import {
   withoutFolder
 } from '@shared/edit/folders'
 import { droppedNotices } from '@shared/dropped'
+import { importFailedText } from '@shared/importFailed'
 import { footageOf } from '@shared/graphics/sound'
 import { libraryGraphicAt } from '@shared/graphics/library'
 import { graphicTargetsAt } from '@shared/graphics/targets'
@@ -478,6 +480,39 @@ export interface IngestForm {
  */
 export type UrlSourceStatus = 'meta' | 'captions' | 'ready' | 'none' | 'language' | 'failed'
 
+/** A Clip download's job and how it ended (`UrlSource.clipJob`). */
+export interface LinkClipJob {
+  id: string
+  state: 'running' | 'landed' | 'failed' | 'stopped' | 'other-project'
+  /** The clip it placed, when it landed. */
+  clipId?: string
+  /** Why it failed, already in plain words; null when the job said nothing. */
+  error?: string | null
+}
+
+/**
+ * Which line the panel draws under a link's run for its Clip download
+ * (fine-tuning Round 6, item 6). 'none' draws the Clip download button: no
+ * Clip download yet, or the clip it landed is no longer on the timeline (an
+ * undo took it off), so it can be clipped again.
+ */
+export type LinkClipView = 'none' | 'running' | 'landed' | 'failed' | 'stopped' | 'other-project'
+
+export function linkClipView(source: Pick<UrlSource, 'clipped' | 'clipJob'>, clips: readonly { id: string }[]): LinkClipView {
+  const job = source.clipJob ?? null
+  if (job?.state === 'failed' || job?.state === 'stopped') return job.state
+  if (!source.clipped) return 'none'
+  if (job?.state === 'landed') return job.clipId !== undefined && clips.some((c) => c.id === job.clipId) ? 'landed' : 'none'
+  if (job?.state === 'other-project') return 'other-project'
+  return 'running'
+}
+
+/** A Clip download stands (running, landed and still placed, or finished elsewhere): Clip download is not offered again. */
+export function linkClipStands(source: Pick<UrlSource, 'clipped' | 'clipJob'>, clips: readonly { id: string }[]): boolean {
+  const view = linkClipView(source, clips)
+  return view === 'running' || view === 'landed' || view === 'other-project'
+}
+
 /**
  * A link's details and its transcript, before anything is downloaded.
  *
@@ -507,6 +542,15 @@ export interface UrlSource {
   anchorRow: number | null
   /** Clip it has sent this run; Add another clip clears it. */
   clipped: boolean
+  /**
+   * The latest Clip download of this link and how it ended (fine-tuning
+   * Round 6, item 6), so the panel's line follows it: set ONLY by
+   * `clipItFromLink` (a Full download with the words shown is not a Clip
+   * download), moved by `settleLinkClip` when its job ends, cleared by Add
+   * another clip. Session state like the rest of the record: never saved,
+   * never in undo. `error` is already plain.
+   */
+  clipJob?: LinkClipJob | null
   /**
    * Set only on the view `urlSourceFor` builds while the tile's source is the
    * person's own video (`TileFile`): the file's asset, its name and its kind.
@@ -605,6 +649,37 @@ export interface IngestOverride {
   range: Range
   exact: boolean
   clip: LinkClip
+}
+
+/**
+ * What a link download carries so its words land with it: the run's words by
+ * the tracks they came from (or the speech model's), the range downloaded and
+ * the link's credit (§3b.4). One builder for Clip it and for a Full download
+ * with the words shown (fine-tuning Round 6, item 7: the whole transcript,
+ * run 0 to the last word, range 0 to the end, no head), so the two cannot
+ * drift. Null when the words cannot be read again: no track and not the
+ * speech model's.
+ */
+export function linkClipFor(source: UrlSource, t: Transcript, run: WordRun, range: Range, headOffsetMs: number, now = new Date().toISOString()): LinkClip | null {
+  if (source.tracks.length === 0 && !source.bySpeechModel) return null
+  const transcriptFrom: TranscriptFrom = {
+    linkKey: source.linkKey,
+    keys: source.bySpeechModel ? [] : source.tracks.map((track) => track.key),
+    ...(source.bySpeechModel ? { bySpeechModel: true as const } : {}),
+    range,
+    run,
+    headOffsetMs,
+    words: runWords(t, run)
+  }
+  return { transcriptFrom, credit: linkCredit(source.meta, source.url, source.fetchedAt ?? now) }
+}
+
+/** A Full download's words: every word of the transcript, over the whole video (`linkClipFor`). Null with no words. */
+export function wholeLinkClip(source: UrlSource): LinkClip | null {
+  const t = source.transcript
+  if (!t || t.words.length === 0) return null
+  const end = Math.max(t.durationMs, t.words[t.words.length - 1].endMs, 1)
+  return linkClipFor(source, t, { from: 0, to: t.words.length - 1 }, { startMs: 0, endMs: end }, 0)
 }
 
 /** Step 0's question, open on one card (§7.5): what it asks about, and the words it was asked over. */
@@ -794,6 +869,15 @@ function burstKey(id: string): object {
 export function solveCrop(asset: MediaAsset, aspect: AspectKey): CropRect | undefined {
   return solveCropFor(asset, ASPECTS[aspect])
 }
+
+/**
+ * After an Instrumental or a Vocal download that landed as a mid/side split
+ * (the AI helper's download has no stem separator): says what the person will
+ * hear, naming no tool they cannot get (fine-tuning Round 6, item 13).
+ */
+export const QUICK_SPLIT_NOTICE = 'Instrumental and Vocal use a quick split, so a little of the other part may still be heard.'
+/** Transcribe pressed for a picture or a video with no sound (fine-tuning Round 6, item 12). */
+export const NO_SOUND_NOTICE = 'That file has no sound to transcribe'
 
 /** A graphic asked for on no track, a locked one or an audio one (the store's `addGraphicClip`, the Library's tiles). */
 export const LIBRARY_GRAPHIC_TRACK_NOTE = 'A graphic goes on a video track'
@@ -1644,7 +1728,28 @@ interface EditorState {
    * Get transcript: the link's details, then its captions in the video's
    * language — or in `language`, chosen when the details name none.
    */
-  getTranscript: (language?: string) => Promise<void>
+  /** Resolves true when this press's answer is the one kept (false after its Stop, a later press, or none sent). */
+  getTranscript: (language?: string) => Promise<boolean>
+  /**
+   * Get transcript's Stop (fine-tuning Round 6, item 8), beside its reading
+   * and fetching-captions lines: the late answer is dropped and the record
+   * that was there before the press is put back (the words the person had;
+   * none: the empty state). Nothing in main is aborted: a first fetch of
+   * yt-dlp goes on and lands for the next press.
+   */
+  stopTranscript: () => void
+  /**
+   * yt-dlp as main last said it stands: `{ ready }`, or null while not known
+   * (never asked, or the ask failed). Session only. Read by `readLinkTool`,
+   * which never fetches anything ('ingest:status' runs `--version` at most).
+   */
+  linkTool: { ready: boolean } | null
+  /**
+   * Asks main whether yt-dlp is there (the URL tile's mount; the end of Get
+   * transcript, Whisper for a link and a download): ONLY while it is not
+   * known to be ready, so `--version` is not started after every press.
+   */
+  readLinkTool: () => Promise<void>
   /**
    * Pick a run of words (click, shift-click, a handle, a chapter); null clears
    * it. `anchorRow` is the row a later row shift-click extends from — the row
@@ -1733,6 +1838,15 @@ interface EditorState {
    * longer the store's is dropped.
    */
   analyseBestClips: () => Promise<void>
+  /**
+   * The Clips tab's Stop on the running line (fine-tuning Round 6, item 10):
+   * ends the wait of the Analyse in flight, here or for another link, at
+   * once. Its cards land from the talk's own signals through the same
+   * belongs check, and the next Analyse is free. Only the waiting stops: the
+   * request in main runs to its own end and its answer is dropped, as with
+   * the timeout.
+   */
+  stopBestClips: () => void
   /**
    * The size each card's clip is made (§7.5 step 0, Best clips' "Size" chip):
    * 16:9, 9:16 or 1:1. An empty timeline's project is set to it; a project
@@ -1863,6 +1977,31 @@ interface EditorState {
   ) => void
 
   notices: Notice[]
+
+  /**
+   * Files being imported now, summed over the imports in flight (Upload's and a
+   * drop's): the pool's "Importing 300 files…" line (POLISH.md Round 6 item 5).
+   * Session-only: never saved, never in undo.
+   */
+  importing: number
+  /**
+   * The videos this computer's preview cannot show, by `unplayableKey` (the
+   * asset's id and path, so a relink drops the mark): the preview's card and
+   * the pool's "No preview" badge (previewPlayable.ts; Round 6 item 1).
+   * Session-only: it is this computer's decoder, never saved, never in undo.
+   */
+  unplayable: Record<string, true>
+  /**
+   * The keys `markUnplayable` has already asked the probe about, whatever it
+   * answered: one probe per file per session. Session-only, like the mark.
+   */
+  unplayableAsked: Record<string, true>
+  /**
+   * Marks one, from the preview's or the thumbnail's own `<video>`: never an
+   * offline file, and only once the probe has read the file (a file that went
+   * missing, or that cannot be read, is never marked). Resolves whether it marked.
+   */
+  markUnplayable: (asset: Pick<MediaAsset, 'id' | 'path' | 'offline'>) => Promise<boolean>
 
   /** Per-asset transcription progress; presence means "in flight". */
   transcribing: Record<string, { progress: number | null; message?: string }>
@@ -2779,8 +2918,20 @@ function leftWithTheProject(): { directBrief: DirectBrief; slotNotes: Record<str
  */
 const collecting = new Set<string>()
 const reported = new Set<string>()
+/** Ingest jobs that ended without a collect and have had yt-dlp's status asked after them: once each, not once per broadcast (Round 6, item 8). */
+const toolAskedAfter = new Set<string>()
+/** The probes `markUnplayable` asks, one at a time in the order asked (Round 6 item 1). */
+let unplayableTurn: Promise<unknown> = Promise.resolve()
 /** Each Get transcript's turn: an answer that arrives after a newer ask is dropped. */
 let urlFetchSeq = 0
+/**
+ * The record Get transcript replaced, by its turn: its Stop (Round 6, item 8)
+ * puts it back, so words the person had come back. Session only, as
+ * `urlSource` is.
+ */
+let transcriptBefore: { seq: number; record: UrlSource | null } | null = null
+/** The Analyse in flight's Stop (Round 6, item 10): aborting it ends the wait, never the request in main. */
+let analyseStop: AbortController | null = null
 /** Which "Transcribe with Whisper" press for a link is the one on screen: a stop during its details' read, or a later press, makes an earlier answer late. */
 let listenSeq = 0
 /** Each choice of speech model's turn: a status ask of the chosen model begun before a choice does not set the choice back. */
@@ -3028,8 +3179,8 @@ export const useEditor = create<EditorState>((set, get) => ({
      * the run's range is Clip it's ("Clip download") to take, not Get's.
      */
     // The LINK's words: a download is only ever of a link, whatever file was the source before.
-    const typedRange =
-      ingest.useRange && !wordsShown({ ...get(), tileFile: null }) ? { startMs: ingest.startMs, endMs: ingest.endMs } : null
+    const linkWords = wordsShown({ ...get(), tileFile: null })
+    const typedRange = ingest.useRange && !linkWords ? { startMs: ingest.startMs, endMs: ingest.endMs } : null
     const request: IngestRequest = {
       url: link.url,
       kind: override ? clipItKind(ingest.kind) : ingest.kind,
@@ -3039,20 +3190,33 @@ export const useEditor = create<EditorState>((set, get) => ({
       exact: override ? override.exact : ingest.exact
     }
 
+    /*
+     * A Full download while the link's words are shown (fine-tuning Round 6,
+     * item 7) lands with the whole transcript, as Clip it lands with its run's
+     * (`wholeLinkClip`, the same builder), and keeps the box filled so the rows
+     * stay. Not an Instrumental: the voice is taken out, so the words would
+     * not match what is heard. A link with no words shown sends none.
+     */
+    const fullWords = !override && linkWords && request.kind !== 'instrumental'
+    const whole = fullWords ? linkSourceFor(get()) : null
+    const clip = override ? override.clip : whole ? wholeLinkClip(whole) : null
+    const keepBox = Boolean(override) || linkWords
+
     set((s) => ({ ingest: { ...s.ingest, busy: true } }))
     try {
-      const job = await window.forge.startIngest(request, override?.clip ?? null)
+      const job = await window.forge.startIngest(request, clip)
       // Remember the job so `setJobs` knows this one is ours to collect. A
-      // plain Get clears the box so a second link can be pasted while this one
-      // runs; Clip it keeps it, because the rows stay for Add another clip.
+      // plain Get with no words shown clears the box so a second link can be
+      // pasted while this one runs; Clip it, and a Full download with the
+      // words shown, keep it, because the rows stay.
       set((s) => ({
         pendingIngests: {
           ...s.pendingIngests,
-          [job.id]: override
-            ? { projectPath: s.projectPath, projectId: s.project.id ?? null, transcriptFrom: override.clip.transcriptFrom, credit: override.clip.credit }
+          [job.id]: clip
+            ? { projectPath: s.projectPath, projectId: s.project.id ?? null, transcriptFrom: clip.transcriptFrom, credit: clip.credit }
             : { projectPath: s.projectPath, projectId: s.project.id ?? null }
         },
-        ingest: { ...s.ingest, url: override ? s.ingest.url : '', busy: false }
+        ingest: { ...s.ingest, url: keepBox ? s.ingest.url : '', busy: false }
       }))
       return job.id
     } catch (err) {
@@ -3099,6 +3263,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (refusal !== null || !source || !source.transcript) return
     const asked: BestClipsAsked = { linkKey: source.linkKey, targetMs: get().bestClips.targetMs, picks: get().bestClips.picks, transcript: source.transcript }
     set((s) => ({ bestClips: { ...s.bestClips, running: asked } }))
+    // Its Stop (`stopBestClips`): ends the status wait and the ask's, never main's request.
+    const stopper = new AbortController()
+    analyseStop = stopper
     try {
       /*
        * The same test main's complete makes (chooseProvider over the status
@@ -3118,6 +3285,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       let ready = true
       let outOfTime = false
       let statusTimer: ReturnType<typeof setTimeout> | undefined
+      let onStop: (() => void) | undefined
       try {
         const [status, config] = await Promise.race([
           Promise.all([window.forge.directorStatus(), window.forge.directorSettings()]),
@@ -3126,6 +3294,11 @@ export const useEditor = create<EditorState>((set, get) => ({
               outOfTime = true
               reject(new Error('status timed out'))
             }, BEST_CLIPS_TIMEOUT_MS)
+          }),
+          // Stopped while the status is asked: bestClips is then handed the aborted signal and asks nothing.
+          new Promise<never>((_, reject) => {
+            onStop = () => reject(new Error('stopped'))
+            stopper.signal.addEventListener('abort', onStop, { once: true })
           })
         ])
         ready = modelReady(status, config.provider)
@@ -3133,13 +3306,18 @@ export const useEditor = create<EditorState>((set, get) => ({
         ready = true
       } finally {
         clearTimeout(statusTimer)
+        if (onStop) stopper.signal.removeEventListener('abort', onStop)
       }
       const ask = outOfTime
         ? () => new Promise<never>(() => undefined)
         : ready
           ? bestClipsAskOver((request) => window.forge.directorComplete(request))
           : undefined
-      const result = await bestClips(asked.transcript, source.meta, asked.targetMs, ask, { timeoutMs: Math.max(1, deadline - Date.now()), picks: asked.picks })
+      const result = await bestClips(asked.transcript, source.meta, asked.targetMs, ask, {
+        timeoutMs: Math.max(1, deadline - Date.now()),
+        picks: asked.picks,
+        signal: stopper.signal
+      })
       // Kept only while it is still about the store's link (or the file asked of, with its words now), length, count and words.
       const now = sourceAsked(asked.linkKey)
       const { targetMs, picks } = get().bestClips
@@ -3150,8 +3328,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       // Never the error's text: it could name a server or carry a key.
       notify(BEST_CLIPS_FAILED)
     } finally {
+      if (analyseStop === stopper) analyseStop = null
       set((s) => (s.bestClips.running === asked ? { bestClips: { ...s.bestClips, running: null } } : {}))
     }
+  },
+
+  stopBestClips: () => {
+    analyseStop?.abort()
   },
 
   bestClipsSize: '9:16',
@@ -3329,16 +3512,39 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
+  linkTool: null,
+  readLinkTool: async () => {
+    if (get().linkTool?.ready) return
+    try {
+      const status = await window.forge.ingestStatus()
+      set({ linkTool: { ready: status.ready } })
+    } catch {
+      set({ linkTool: null })
+    }
+  },
+
+  stopTranscript: () => {
+    const source = get().urlSource
+    if (!source || (source.status !== 'meta' && source.status !== 'captions')) return
+    const kept = transcriptBefore !== null && transcriptBefore.seq === urlFetchSeq ? transcriptBefore.record : null
+    // A record that was itself still reading (another link's press, now orphaned by this turn) is not put back: the empty state is.
+    const before = kept && kept.status !== 'meta' && kept.status !== 'captions' ? kept : null
+    // A new turn: the answer on its way is late, and dropped by `current()`.
+    urlFetchSeq++
+    transcriptBefore = null
+    set({ urlSource: before })
+  },
+
   getTranscript: async (language) => {
     const { ingest, notify } = get()
     const link = parseLink(ingest.url)
     if (!link) {
       notify(LINK_PROBLEM_TEXT[linkProblem(ingest.url) ?? 'not-a-link'])
-      return
+      return false
     }
     const linkKey = linkCacheKey(link)
     // Whisper is making this link's words: they land in the same record, so not both at once.
-    if (get().linkListen?.linkKey === linkKey) return
+    if (get().linkListen?.linkKey === linkKey) return false
     const seq = ++urlFetchSeq
     /** Still the ask on screen: a later Get transcript, or another link's, wins. */
     const current = (): boolean => seq === urlFetchSeq && get().urlSource?.linkKey === linkKey
@@ -3348,6 +3554,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // The details are read once per link: a language chosen afterwards, or a
     // second try at the captions, reuses them.
     const prior = get().urlSource
+    transcriptBefore = { seq, record: prior }
     const known = prior && prior.linkKey === linkKey && prior.meta ? prior : null
     set({
       urlSource: {
@@ -3370,7 +3577,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       let meta = known?.meta ?? null
       if (!known) {
         meta = await window.forge.ingestMeta(link.url)
-        if (!current()) return
+        if (!current()) return false
         patch({ meta, fetchedAt: new Date().toISOString() })
       }
       // The video's language, or the one chosen. Main makes the track keys
@@ -3380,11 +3587,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         // A video with no caption track of any kind has none in any language:
         // said at once, not after a language is picked (CLIPS.md §3b.9).
         patch({ status: meta?.hasCaptions === false ? 'none' : 'language' })
-        return
+        return true
       }
       patch({ status: 'captions', language: asked })
       const fetched = await window.forge.ingestCaptions(link.url, asked as string)
-      if (!current()) return
+      if (!current()) return false
       const words = fetched.transcript && fetched.transcript.words.length > 0 ? fetched.transcript : null
       patch({
         transcript: words,
@@ -3392,10 +3599,15 @@ export const useEditor = create<EditorState>((set, get) => ({
         status: words ? 'ready' : 'none'
       })
     } catch (err) {
-      if (!current()) return
+      if (!current()) return false
       // Said in the panel, where the From and To fields stay as they were.
       patch({ status: 'failed', error: caughtError(err) })
+    } finally {
+      // The press may have fetched yt-dlp: asked again while it is not known to be there (Round 6, item 8).
+      void get().readLinkTool()
     }
+    // Whether this press's answer is the one on screen: not after its Stop, or a later press.
+    return current()
   },
 
   setUrlRun: (run, anchorRow) =>
@@ -3424,28 +3636,21 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   clipItFromLink: async () => {
     const source = urlSourceFor(get())
-    if (!source || source.status !== 'ready' || !source.transcript || !source.run || source.clipped) return
+    if (!source || source.status !== 'ready' || !source.transcript || !source.run || linkClipStands(source, get().project.clips)) return
     // A link's words come from its caption tracks, or from the speech model (no track to re-read).
     if ((source.tracks.length === 0 && !source.bySpeechModel) || get().ingest.busy) return
     const t = source.transcript
     const run = clampRun(t, source.run)
     const range = runRange(t, run)
-    const transcriptFrom: TranscriptFrom = {
-      linkKey: source.linkKey,
-      keys: source.bySpeechModel ? [] : source.tracks.map((track) => track.key),
-      ...(source.bySpeechModel ? { bySpeechModel: true as const } : {}),
-      range,
-      run,
-      headOffsetMs: CLIP_IT_EXACT ? 0 : offsetIntoDownload(range),
-      words: runWords(t, run)
-    }
-    const credit = linkCredit(source.meta, source.url, source.fetchedAt ?? new Date().toISOString())
+    const clip = linkClipFor(source, t, run, range, CLIP_IT_EXACT ? 0 : offsetIntoDownload(range))
+    if (!clip) return
     // One job per range: several `--download-sections` in one job all write
     // one `<stem>.%(ext)s` and only the last mark is read (CLIPS.md §7.1).
-    const id = await get().startIngest({ url: source.url, range, exact: CLIP_IT_EXACT, clip: { transcriptFrom, credit } })
+    const id = await get().startIngest({ url: source.url, range, exact: CLIP_IT_EXACT, clip })
     if (id) {
       set((s) =>
-        s.urlSource && s.urlSource.linkKey === source.linkKey ? { urlSource: { ...s.urlSource, clipped: true } } : {}
+        // Its line follows this job (`settleLinkClip`): only the latest Clip download of the link.
+        s.urlSource && s.urlSource.linkKey === source.linkKey ? { urlSource: { ...s.urlSource, clipped: true, clipJob: { id, state: 'running' } } } : {}
       )
     }
   },
@@ -3455,7 +3660,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       s.tileFile
         ? { tileFile: { ...s.tileFile, words: null, run: null, anchorRow: null, clipped: false } }
         : s.urlSource
-          ? { urlSource: { ...s.urlSource, run: null, anchorRow: null, clipped: false } }
+          ? { urlSource: { ...s.urlSource, run: null, anchorRow: null, clipped: false, clipJob: null } }
           : {}
     ),
 
@@ -3544,6 +3749,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       return 'failed'
     } finally {
       if (ours()) set({ linkListen: null })
+      // The press may have fetched yt-dlp: asked again while it is not known to be there (Round 6, item 8).
+      void get().readLinkTool()
     }
   },
 
@@ -3584,7 +3791,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!asset) {
       try {
         const { assets, failed } = await window.forge.probe([path], get().project.settings.fps)
-        failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${plainError(f.error)}`))
+        if (failed.length) notify(importFailedText(failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
         asset = assets[0]
       } catch (err) {
         notify(caughtError(err))
@@ -3737,6 +3944,39 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   notices: [],
+  importing: 0,
+  unplayable: {},
+  unplayableAsked: {},
+  markUnplayable: (asset) => {
+    if (asset.offline) return Promise.resolve(false)
+    const key = unplayableKey(asset)
+    if (get().unplayable[key] || get().unplayableAsked[key]) return Promise.resolve(false)
+    set((s) => ({ unplayableAsked: { ...s.unplayableAsked, [key]: true } }))
+    /*
+     * A file that went missing in the session errors like one the decoder
+     * refuses, so the mark waits for the probe to read the file: exactly that
+     * one file as an asset, no failure. One probe at a time, in the order asked
+     * (a pool of 300 missing files starts one ffprobe, not 300). A failure, an
+     * empty answer or a refusal marks nothing and shows nothing.
+     */
+    const turn = unplayableTurn.then(async (): Promise<boolean> => {
+      let answer: Awaited<ReturnType<typeof window.forge.probe>>
+      try {
+        answer = await window.forge.probe([asset.path], get().project.settings.fps)
+      } catch {
+        return false
+      }
+      if (answer.failed.length !== 0 || answer.assets.length !== 1 || answer.assets[0].path !== asset.path) return false
+      // A relink, a removal or the file going offline meanwhile drops the answer.
+      const now = get().project.assets.find((a) => a.id === asset.id)
+      if (!now || now.path !== asset.path || now.offline) return false
+      if (get().unplayable[key]) return false
+      set((s) => ({ unplayable: { ...s.unplayable, [key]: true } }))
+      return true
+    })
+    unplayableTurn = turn.catch(() => false)
+    return turn
+  },
 
   transcribing: {},
   baking: {},
@@ -4023,14 +4263,19 @@ export const useEditor = create<EditorState>((set, get) => ({
     const fresh = paths.filter((p) => !known.has(p))
     if (fresh.length === 0) return
 
+    // Session-only (POLISH.md Round 6 item 5): the pool's "Importing 300 files…" while main probes them.
+    set((s) => ({ importing: s.importing + fresh.length }))
     try {
       const { assets, failed } = await window.forge.probe(fresh, project.settings.fps)
       if (assets.length > 0) {
         get().update((p) => ({ ...p, assets: [...p.assets, ...assets] }))
       }
-      failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${plainError(f.error)}`))
+      // One notice for the whole import, each name once (Round 6 item 3).
+      if (failed.length) notify(importFailedText(failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
     } catch (err) {
       notify(caughtError(err))
+    } finally {
+      set((s) => ({ importing: s.importing - fresh.length }))
     }
   },
 
@@ -4212,10 +4457,18 @@ export const useEditor = create<EditorState>((set, get) => ({
       // A converted still is known by the file the user imported, not by its copy in the cache.
       const known = new Set(project.assets.map((a) => a.source ?? a.path))
       const fresh = [...new Set([...loose, ...filled.flatMap((f) => f.files)])].filter((p) => !known.has(p))
-      const probed = fresh.length > 0 ? await window.forge.probe(fresh, project.settings.fps) : { assets: [], failed: [] }
+      // The count is known only once the drop is listed (Round 6 item 5): from here until the probe ends.
+      set((s) => ({ importing: s.importing + fresh.length }))
+      let probed: Awaited<ReturnType<typeof window.forge.probe>>
+      try {
+        probed = fresh.length > 0 ? await window.forge.probe(fresh, project.settings.fps) : { assets: [], failed: [] }
+      } finally {
+        set((s) => ({ importing: s.importing - fresh.length }))
+      }
       // The new files, their folders and any known loose file a dropped folder holds: one undo step.
       get().update((p) => addDroppedMedia(p, probed.assets, filled))
-      probed.failed.forEach((f) => notify(`${f.path.split(/[\\/]/).pop()}: ${plainError(f.error)}`))
+      // One notice for the whole drop, each name once (Round 6 item 3).
+      if (probed.failed.length) notify(importFailedText(probed.failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
     } catch (err) {
       notify(caughtError(err))
     }
@@ -8562,12 +8815,21 @@ export const useEditor = create<EditorState>((set, get) => ({
         // carries yt-dlp's or ffmpeg's words, shown in plain words (R2 item 5;
         // main's queue logs them as they are). Said once, not once per broadcast
         // — `setJobs` runs several times a second during an export.
-        if (job.status === 'failed' && job.error && !reported.has(job.id)) {
+        // Put in plain words once, for the notice and for the Clip download's line, which stores it already plain.
+        const plain = job.status === 'failed' && job.error ? plainError(job.error) : null
+        if (plain !== null && !reported.has(job.id)) {
           reported.add(job.id)
-          get().notify(plainError(job.error))
+          get().notify(plain)
         }
         // A Best clips card waiting on this download says it did not finish (nothing for any other download).
         settleCardDownload(job.id, { kind: 'failed' })
+        // The link's Clip download line, when this is its job: stopped, or failed with the reason.
+        settleLinkClip(job.id, job.status === 'cancelled' ? { kind: 'stopped' } : { kind: 'failed', error: plain })
+        // A first download fetches yt-dlp before it fails or is stopped: asked again, once per job, while not known to be there.
+        if (!toolAskedAfter.has(job.id)) {
+          toolAskedAfter.add(job.id)
+          void get().readLinkTool()
+        }
         continue
       }
 
@@ -8647,6 +8909,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           'info'
         )
         settleCardDownload(jobId, { kind: 'other-project' })
+        settleLinkClip(jobId, { kind: 'other-project' })
         return
       }
 
@@ -8708,11 +8971,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (opened) get().commit()
       if (wordsLost !== null) notify(`That clip landed without its words: ${wordsLost}`, 'info')
       settleCardDownload(jobId, placedId !== null ? { kind: 'landed', clipId: placedId } : { kind: 'failed' })
+      settleLinkClip(jobId, placedId !== null ? { kind: 'landed', clipId: placedId } : { kind: 'failed', error: null })
 
       if (result.stems && result.stems.quality === 'emphasised') {
         // Not an error, and worth saying once: mid/side is an emphasis, and the
         // asset's name says so too. Silence here would let it pass as a stem.
-        notify('Demucs is not installed, so that is a mid/side split.', 'info')
+        notify(QUICK_SPLIT_NOTICE, 'info')
       }
     } catch (err) {
       /*
@@ -8735,11 +8999,14 @@ export const useEditor = create<EditorState>((set, get) => ({
           return { pendingIngests: rest }
         })
       }
+      // A download fetches yt-dlp first when it is not there: asked again while that is not known (Round 6, item 8).
+      void get().readLinkTool()
     }
   },
 
+  // Only while that file's job runs: a progress arriving after transcribeAsset's end must not bring a finished job back.
   setTranscribeProgress: (assetId, progress, message) =>
-    set((s) => ({ transcribing: { ...s.transcribing, [assetId]: { progress, message } } })),
+    set((s) => (s.transcribing[assetId] ? { transcribing: { ...s.transcribing, [assetId]: { progress, message } } } : {})),
 
 
   /**
@@ -8805,8 +9072,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { project, notify } = get()
     const asset = project.assets.find((a) => a.id === assetId)
     if (!asset) return 'refused'
-    if (asset.kind === 'image') {
-      notify('Images have no audio to transcribe', 'info')
+    // A picture, or a video with no sound: nothing to transcribe (Round 6, item 12; shared/timeline.ts hasSound).
+    if (!hasSound(asset)) {
+      notify(NO_SOUND_NOTICE, 'info')
       return 'refused'
     }
     if (get().transcribing[assetId]) return 'refused'
@@ -9720,6 +9988,53 @@ function settleCardDownload(
   }
   putCardRecord({ ...withStep(record, 'download', 'done', STEP_TEXT.landed), clipId: outcome.clipId })
   void runCardSteps({ key: record.key, jobId })
+}
+
+/**
+ * A download ended: when it is the link's latest Clip download
+ * (`UrlSource.clipJob`, set only by `clipItFromLink`), its line says how
+ * (fine-tuning Round 6, item 6). Only a 'running' record with the same job id
+ * moves, so the many `setJobs` broadcasts a second change nothing more, and a
+ * job whose record Add another clip cleared changes nothing. A failure or a
+ * stop gives the Clip download button back; a landing keeps the clip's id,
+ * so an undo that takes it off gives the button back too (`linkClipView`).
+ */
+function settleLinkClip(
+  jobId: string,
+  outcome: { kind: 'landed'; clipId: string } | { kind: 'other-project' } | { kind: 'failed'; error: string | null } | { kind: 'stopped' }
+): void {
+  /*
+   * The record Get transcript's Stop would put back moves too: a Clip download
+   * that ends while Get transcript is reading again would otherwise come back
+   * "running" for good (a landed job is never broadcast again).
+   */
+  if (transcriptBefore?.record) {
+    const moved = settledLinkRecord(transcriptBefore.record, jobId, outcome)
+    if (moved) transcriptBefore = { ...transcriptBefore, record: moved }
+  }
+  const job = editor().urlSource?.clipJob
+  if (!job || job.id !== jobId || job.state !== 'running') return
+  useEditor.setState((s) => {
+    const moved = s.urlSource ? settledLinkRecord(s.urlSource, jobId, outcome) : null
+    return moved ? { urlSource: moved } : {}
+  })
+}
+
+/** A link's record with its running Clip download (`jobId`) ended as `outcome`; null when it is not that job's, or not running. */
+function settledLinkRecord(
+  now: UrlSource,
+  jobId: string,
+  outcome: { kind: 'landed'; clipId: string } | { kind: 'other-project' } | { kind: 'failed'; error: string | null } | { kind: 'stopped' }
+): UrlSource | null {
+  if (now.clipJob?.id !== jobId || now.clipJob.state !== 'running') return null
+  const clipJob: LinkClipJob =
+    outcome.kind === 'landed'
+      ? { id: jobId, state: 'landed', clipId: outcome.clipId }
+      : outcome.kind === 'failed'
+        ? { id: jobId, state: 'failed', error: outcome.error }
+        : { id: jobId, state: outcome.kind }
+  const back = outcome.kind === 'failed' || outcome.kind === 'stopped'
+  return { ...now, clipJob, ...(back ? { clipped: false } : {}) }
 }
 
 /** Steps 3, 4 and 5 in turn (§7.5), then the music and the transitions (the clip maker's lane 4). Each ends its own line whatever happens, so the next one still runs. */

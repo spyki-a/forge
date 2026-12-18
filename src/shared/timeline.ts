@@ -214,6 +214,16 @@ export interface MediaAsset {
 }
 
 /**
+ * Whether a file has sound to transcribe: not a picture, and ffprobe found an
+ * audio stream in it (`hasAudio`, main/assets.ts). A silent screen recording
+ * has none, so Transcribe is not offered for it (fine-tuning Round 6, item
+ * 12). It says nothing of whether the stream is quiet: the probe cannot know.
+ */
+export function hasSound(asset: Pick<MediaAsset, 'kind' | 'hasAudio'>): boolean {
+  return asset.kind !== 'image' && asset.hasAudio
+}
+
+/**
  * An asset's credit (docs/CLIPS.md §8.3). M0 brings the one a link's clip
  * always needs, source `'link'`; step 5 widens `source` and adds the licence
  * its outside pictures carry.

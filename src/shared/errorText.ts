@@ -90,6 +90,23 @@ export const PLAIN_SERVER_REFUSED = 'The server refused the request. Check the e
 export const PLAIN_NOT_A_PROJECT = 'That file is not a project this app can open.'
 /** yt-dlp's refusals of a link (HTTP errors, a page it cannot download, a site it does not know). */
 export const PLAIN_LINK_UNREADABLE = 'That link could not be read. Check that it opens in a browser, then try again.'
+/*
+ * yt-dlp's refusals of a link by its own words (Round 6, item 4): a check the
+ * app cannot pass, a sign-in it cannot give, a rate limit, no format it can
+ * take, copy protection. Each names no flag, no tool and no site's own words.
+ */
+/** YouTube's "Sign in to confirm you're not a bot" and its captcha challenge. */
+export const PLAIN_LINK_BOT_CHECK = 'The site asked to check that a person is watching, which the app cannot do. Try again later, or try another link.'
+/** "Sign in to confirm your age", an age-restricted video. */
+export const PLAIN_LINK_AGE = 'This video is age-restricted and needs a sign-in, which the app cannot do. Try another link.'
+/** A private or members-only video, one for registered users, a login page. */
+export const PLAIN_LINK_SIGN_IN = 'This video needs a sign-in, which the app cannot do. Try another link.'
+/** HTTP 429, YouTube's session rate limit. */
+export const PLAIN_LINK_BUSY = 'The site is turning requests away for now. Wait a while, then try again.'
+/** "Requested format is not available": no stream the format selector takes (args/format.ts), not too high a quality. */
+export const PLAIN_LINK_NO_FORMAT = 'This video is not offered in a form the app can download. Try another link.'
+/** "This video is DRM protected". */
+export const PLAIN_LINK_DRM = 'This video is copy-protected, so the app cannot download it. Try another link.'
 /** ffmpeg's own failure with nothing more specific in its words: exports, bakes and cuts. */
 export const PLAIN_ENGINE_FAILED = 'The video engine could not finish this. Check that the files it uses are still in place, then try again.'
 export const PLAIN_TOO_SLOW = 'It took too long to answer. Try again.'
@@ -134,6 +151,12 @@ export const PLAIN_ERROR_SENTENCES = [
   PLAIN_SERVER_REFUSED,
   PLAIN_NOT_A_PROJECT,
   PLAIN_LINK_UNREADABLE,
+  PLAIN_LINK_BOT_CHECK,
+  PLAIN_LINK_AGE,
+  PLAIN_LINK_SIGN_IN,
+  PLAIN_LINK_BUSY,
+  PLAIN_LINK_NO_FORMAT,
+  PLAIN_LINK_DRM,
   PLAIN_ENGINE_FAILED,
   PLAIN_TOO_SLOW,
   PLAIN_MODEL_UNREADABLE,
@@ -229,6 +252,32 @@ const FILE_LOCKED = /\b(?:EACCES|EPERM|EBUSY|EROFS|EISDIR|ENOTDIR|EMFILE)\b|perm
 const FILE_UNREADABLE = /invalid data found when processing input|moov atom not found|could not find codec parameters|\bEnd of file\b|ffprobe returned output that could not be parsed/i
 /** yt-dlp's refusals of a link (humanError keeps its last ERROR line). */
 const LINK_UNREADABLE = /\bHTTP Error \d{3}\b|Unable to download (?:webpage|API page|video data)|Unsupported URL/i
+/**
+ * yt-dlp's own words for a link it refused (yt-dlp 2026.08.19's extractor
+ * sources: youtube/_video.py, common.py, instagram.py, YoutubeDL.py), read in
+ * this order, after the file rules so a file named "Too Many Requests.mov"
+ * that ffprobe could not read is still a file. No rule on "Private video"
+ * alone: that is a file's name as often as a refusal; yt-dlp's private line
+ * carries "Sign in if you've been granted access".
+ */
+const LINK_REFUSED: readonly (readonly [RegExp, string])[] = [
+  [/confirm you(?:'|’)re not a bot|captcha challenge before playback/i, PLAIN_LINK_BOT_CHECK],
+  [/Sign in to confirm your age|\bage-restricted\b/i, PLAIN_LINK_AGE],
+  [/Sign in if you(?:'|’)ve been granted access|only available for registered users|members-only content|redirected to the login page|Instagram sent an empty media response|Login details are needed/i, PLAIN_LINK_SIGN_IN],
+  [/HTTP Error 429|Too Many Requests|rate-limited by YouTube|content isn(?:'|’)t available, try again later/i, PLAIN_LINK_BUSY],
+  [/Requested format is not available/i, PLAIN_LINK_NO_FORMAT],
+  [/\bDRM protected\b/i, PLAIN_LINK_DRM],
+  /*
+   * LAST: the fixed hint raise_login_required puts after a site's own sign-in
+   * message (common.py _login_hint, each of its wordings: "any", "password",
+   * "cookies", "session_cookies"), so a Twitter, TikTok or Vimeo line says the
+   * sign-in sentence. The bot check and the age gate carry the same hint and
+   * keep their own sentences, because they are read first.
+   */
+  [/\bUse --cookies, --cookies-from-browser, --username and --password|\bUse --username and --password, --netrc-cmd, or --netrc\b|\bUse --cookies-from-browser or --cookies for the authentication|\bUse --cookies for the authentication\b/i, PLAIN_LINK_SIGN_IN]
+]
+/** The app's own words for a model or voice server's refusal, its body after them (main/director.ts, main/voice.ts): never a link yt-dlp refused. */
+const APP_SERVER_REFUSAL = /^(?:Ollama|The voice endpoint) returned \d{3}\b/
 /** ffmpeg failing with nothing more specific: its exit, its "Conversion failed!", its "[x @ 0x…]" lines. */
 const ENGINE_FAILED = /ffmpeg exited with code|Conversion failed!|@ 0x[0-9a-f]+\]/i
 /** A project file that does not read as one (shared/project.ts's ProjectFormatError sentences). */
@@ -319,6 +368,10 @@ export function plainError(err: unknown): string {
   if (FILE_LOCKED.test(named)) return PLAIN_FILE_LOCKED
   if (TIMED_OUT.test(named)) return PLAIN_TOO_SLOW
   if (FILE_UNREADABLE.test(named)) return PLAIN_FILE_UNREADABLE
+  // A link yt-dlp refused by its own words: before LINK_UNREADABLE (a 429 is not a link to check) and before the length rule (its lines run to 390 characters).
+  // Never for ffmpeg's own failure, whose file name may hold the same words ("Too Many Requests.mov"): yt-dlp's lines carry none of its marks.
+  // Nor for the app's own refusal from a model or voice server (main/director.ts's Ollama line, main/voice.ts), whose body may say "Too Many Requests": it keeps the sentence it had.
+  if (!ENGINE_FAILED.test(named) && !APP_SERVER_REFUSAL.test(named)) for (const [words, sentence] of LINK_REFUSED) if (words.test(named)) return sentence
   if (LINK_UNREADABLE.test(named)) return PLAIN_LINK_UNREADABLE
   if (ENGINE_FAILED.test(named)) return PLAIN_ENGINE_FAILED
 
