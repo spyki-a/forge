@@ -34663,7 +34663,10 @@ open" note and §3's entry of the same date.
      plus 2.6 s to write the bake's pictures; Chromium's own painting was
      not measured (`docs/EFFECTS.md` §66). The choices: keep the words, or
      reword them. What it costs: the sentence and its census row. No
-     recommendation.
+     recommendation. *(2026-12-18: the second sentence now reads "The
+     export takes longer than with burned-in captions.", the session's
+     choice in Round 5 (`5af282f`), built for 0.1.0-beta.2, not released;
+     you have not answered on it. See `docs/POLISH.md`'s record of Round 5.)*
 152. **The installed build's caption fonts.** Found, not built (piece 4's
      builder and both critics, confirmed by the session reading
      `src/main/fontsDir.ts`; not measured on an installed build): libass's

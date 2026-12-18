@@ -63,7 +63,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Film strip | thin | plain slide, ignores the music |
 | 3D props | thin | six flat pictures; not 3D; no switch |
 | Text | solid | one click, deep editor |
-| Colour cards | thin | black card covers the picture |
+| Colour cards | thin | black card covers the picture (from 0.1.0-beta.2, under any words already there) |
 | Grade | solid | real adjustment layer, render-tested |
 | Newspaper clipping | works, with limits | four looks, drawn pages |
 | Card ring | works, with limits | exported once by the owner; no automated export test |
@@ -440,7 +440,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 ### 4.16 Colour cards
 
-**What it is**: one button that puts a 3-second full-frame card of flat colour on the top track; colour and opacity are set in the Trimmer.
+**What it is**: one button that puts a 3-second full-frame card of flat colour on the top track (from 0.1.0-beta.2, under any words, title, graphic or Library sticker already at that moment, on a track of its own if needed); colour and opacity are set in the Trimmer.
 
 **How you use it**: press **+ Colour**; set its colour and opacity in the Trimmer's "Colour card".
 
@@ -448,7 +448,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing.
 
-**Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it. *(2026-12-17: from 0.1.0-beta.2, built and not released, its drag, its redraw and its one undo step have tests, `tests/renderer/cardRedraw.test.ts`.)*
+**Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it. *(2026-12-18: from 0.1.0-beta.2, built and not released, a card added over words lands under them, so the words stay readable on the black card; it is still opaque black, the session's choice (`docs/POLISH.md`, Round 5's record). Its placement has tests, `tests/colourCardSlot.test.ts` and `tests/renderer/colourCardUnder.test.ts`.)* *(2026-12-17: from 0.1.0-beta.2, built and not released, its drag, its redraw and its one undo step have tests, `tests/renderer/cardRedraw.test.ts`.)*
 
 **The website may say**: Add a card of solid colour to write on or to wash between shots.
 

@@ -1835,6 +1835,49 @@
 > The detail is in `docs/POLISH.md`'s record of Round 4. **Built for
 > 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
 > this. Round 5 (captions and text) is next, and waits on your word.
+> *(2026-12-18, later: Round 5 is now built, see the next block.)*
+>
+> **2026-12-18, later: Round 5 of the fine-tuning, captions and text match
+> the export, built for 0.1.0-beta.2.** Your words: "go ahead with round
+> 5". What a person will notice:
+>
+> - Burned-in captions in the library's fonts are as tall as in the preview
+>   (measured on the Mac only; without the library, Clean is still a little
+>   smaller).
+> - Captions keep time on a clip you sped up or slowed.
+> - A freeze frame shows no captions (no button makes one today).
+> - A line a trim cuts shows the same words in the preview and the export.
+> - The library's fonts show without a restart.
+> - + Colour after + Text goes under the words.
+> - A selected text card shows its styled words.
+> - A Library header or footer placed on 9:16 sits at its edge.
+> - Kinetic's None works, and the font picker has the default face and
+>   says where more fonts come from.
+>
+> At the true size, a long caption line burned in jumped between one and
+> two rows as its words lit; the build found it by measuring. It was
+> fixed before the commit: each line's rows are now decided once, by the
+> preview's own rule.
+>
+> Commit `5af282f`, pushed to main 2026-12-18. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (8,992 tests passed, 69
+> skipped); 50 planted bugs of the session's own, 49 caught and the other
+> unable to change anything. Real clicks in the session's test page. CI for `5af282f`: run 50367301389 was green on windows-latest and on macos-15 at the first attempt.
+> **Not checked**: nothing in real Electron, on Windows by hand or on the
+> installed app; no export watched by eye; a library install with no
+> restart. **Waits on you**: the new rows
+> 24v to 24y, 26b to 26i, 28b, 29p to 29v and 30c of `docs/CHECKLIST.md`,
+> and the new words in row 29. **Three choices are the session's**, and you
+> can still have any of them the other way. The colour card stays solid
+> black under the words; a freeze frame shows no captions; and the note
+> says "The export takes longer than with burned-in captions." Your wish of
+> the same day for more flagging (errors, wrong formats, warnings) and a
+> "whats new" section is noted for later, not part of this round. The
+> detail is in `docs/POLISH.md`'s record of Round 5. **Built for
+> 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
+> this. Releasing 0.1.0-beta.2 also waits on your word.
+> Round 6 (getting media in) is next. Your words of the same day: "go ahead
+> with round 6 after this". It is under way, and nothing of it is built yet.
 
 ## 0. What "beta" means
 
@@ -3876,7 +3919,9 @@ before anything goes onto your Cloudflare; on file names, it recommends
 keeping them and saying so on the card. For R7 and R9: the version and the name (`APP_NAME` is `'Forge'`)
 and a published release, above. *(2026-12-08: you answered §16.147
 (deployed), §16.148 (taken out) and §16.150 (one item, the link in the
-card); §16.149 closed with it; §16.151 open; R7 built, `APP_NAME` is
+card); §16.149 closed with it; §16.151 open *(2026-12-18: the sentence now reads "The export takes
+longer than with burned-in captions.", the session's choice in Round 5,
+not released; you have not answered on it)*; R7 built, `APP_NAME` is
 `'3dit'`; R9 built, no release yet. Later on 2026-12-08 the link left the
 card again, `bb480c7`, and "send it another way" points nowhere named
 yet.)* Left by the whole review, not built:

@@ -29,8 +29,8 @@ the code again before building (Round 1 did: all sixteen were real).
 | 2 | exports you can trust | 3 | 17 | BUILT 2026-12-17 (`76db1bc`; follow-up `8583167`, `5be5313`), see the record at the end of its section |
 | 3 | undo and the keyboard | 2.5 | 12 | BUILT 2026-12-17 (`eff991d`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 4 | the timeline does what you drag | 3.5 | 17 | BUILT 2026-12-18 (`f6a44ed`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 5 | captions and text match the export | 3.5 | 14 | not started |
-| 6 | getting media in | 3.5 | 13 | not started |
+| 5 | captions and text match the export | 3.5 | 14 | BUILT 2026-12-18 (`5af282f`, for 0.1.0-beta.2, not released), see the record at the end of its section |
+| 6 | getting media in | 3.5 | 13 | under way since 2026-12-18 on the owner's word, nothing built yet |
 | 7 | the automatic makers | 4 | 23 | not started |
 | 8 | the Library, the window and the app's folder | 3 | 21 | not started |
 | 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) | 3 | not started |
@@ -1330,6 +1330,7 @@ clip before is a colour card, a title or plain words, rendered. (Windows'
 ## Round 5: captions and text match the export
 
 About 3.5 days. What the owner will notice: The default Pop captions export at the size the preview shows. Fonts work right after the library install, without a restart. Captions stay in sync on sped-up clips. Library titles sit at the top or bottom of a tall frame. + Colour no longer blacks out the picture.
+*(2026-12-18: built for 0.1.0-beta.2, not released. + Colour after + Text puts the card under the words, but the card is still solid black, so it still hides the picture under it: the session's choice, see the record. Library titles move to their edge only when placed from now on.)*
 
 ### 5.1 Caption fonts stay in a fallback face after the asset library is installed, until a restart
 
@@ -1354,6 +1355,7 @@ About 3.5 days. What the owner will notice: The default Pop captions export at t
 - Where: OUTPUT > Captions, then EXPORT
 - The fix: Scale the burned-in size by each measured font's ratio (Anton 0.577, Bebas Neue 0.768, Paytone One 0.614), and add a render check comparing the two.
 - Where it was seen: ass.ts:133-144; line.ts:61; fromTimeline.ts:84-95, 106-120; style.ts:57-128; timeline.ts:1959 Pop default; EFFECTS.md:8413-8426 ('not fixed here'), 12046-12048. Windows' ratio was not measured.
+*(2026-12-18: built as a factor read from each face's own file, not a table of measured ratios. Windows' 2018 libass was then measured by CI with the Noto Sans Devanagari digits only; no library face was burned on Windows. See the record.)*
 
 ### 5.4 + Colour after + Text covers the text and blacks out the picture
 
@@ -1361,6 +1363,7 @@ About 3.5 days. What the owner will notice: The default Pop captions export at t
 - What a person meets: The tile says the card is for text to sit on, but it lands above the text as solid black, hiding text and footage. There is no Send to back.
 - Where: Colour cards tile
 - The fix: Place the card under any overlay already there, and start it partly see-through.
+*(2026-12-18: the card is placed under the overlay, and it still starts solid black: the session dropped the see-through start. See the record.)*
 - Where it was seen: panels.tsx:59-63, 114-121; timeline.ts:1282-1305; store.ts:821-843, 5926; sendToBack has no caller.
 
 ### 5.5 Without the library, the font picker shows only two Indian-script fonts and no way back
@@ -1425,6 +1428,7 @@ About 3.5 days. What the owner will notice: The default Pop captions export at t
 - What a person meets: The note promises a small cost, but exports with styled or Clean captions are noticeably slower.
 - Where: OUTPUT > Captions note
 - The fix: Say 'The export takes longer than with burned-in captions.' (This is the owner's open wording choice.)
+*(2026-12-18: built with these words. The choice is the session's, told to you that day; you have not answered on it. See the record.)*
 - Where it was seen: OutputStrip.tsx:997-999; EFFECTS.md:12033-12055; BETA.md:3598-3604.
 
 ### 5.13 Clean captions without the library show two clashing font notes
@@ -1442,6 +1446,291 @@ About 3.5 days. What the owner will notice: The default Pop captions export at t
 - Where: Text card > Sticker
 - The fix: Say 'at the top like a label' and drop 'one line'.
 - Where it was seen: textPresets.ts:96-111; Inspector.tsx:458-467, 484.
+
+### Round 5: the record (2026-12-18)
+
+Commit `5af282f`, pushed to main 2026-12-18 (65 files: 35 source files,
+two of them new, `src/shared/captions/fontMetrics.ts` and
+`src/shared/render/titleEdge.ts`; 30 under `tests/`, 20 of them new, two of
+those helpers rather than test files, `tests/madeUpFont.ts` and
+`tests/renderer/captionRoutes.ts`). Built for the next version,
+0.1.0-beta.2: the public 0.1.0-beta.1 has none of it, and nothing is
+released. No new IPC channel (the existing `titles:render` payload gained
+one boolean, read as `=== true`), no new request to the network, no new
+link, no new log line. Main reads font files from its own fonts folder
+only (the folder it already hands libass), whole, once per export, with
+no cache and no path from the page. Your words: "go ahead with round 5"
+(2026-12-18). You have not tried anything of this round yourself: nothing
+of it has been tried on the installed app or on Windows by a person.
+
+Item by item:
+
+- 5.1: a new catalogue (the library's install, or a rescan) forgets every
+  recorded font failure and moves `fontsEpoch` (`src/renderer/src/catalog.ts`).
+  App's caption-font effect and both of Preview's font effects list the
+  epoch, and a text card's and a graphic's cached preview carry it, so a
+  picture drawn in a fallback face is drawn again. A load asked while one
+  runs is run once more after it. `ensureFont` no longer leaves an answered
+  "not in the catalog" in its pending map (found by the new test). The
+  burned-in route already read the folder at every export.
+- 5.2: one mapping, the preview's (`captionPlayedWindowMs`,
+  `captionFrameAt` and `captionRetimed` in
+  `src/shared/captions/placement.ts`), used by the drawn export, the
+  burned-in export and Smart placement's lookups, ONLY for a retimed clip.
+  A clip at normal speed keeps its old expressions, so its caption files
+  are byte for byte what they were (apart from 5.11's cut edges). A held
+  clip (a freeze frame) shows no captions on all three routes; the preview
+  used to show a frozen line. A ramped clip keeps its captions, mapped
+  through the ramp; under a transition the mapping goes through the WHOLE
+  clip and stops at the overlap. `captionWindowMs` keeps its old meaning
+  for the Director and the graphics grounding.
+- 5.3: `libassSizeFactor` (`src/shared/captions/fontMetrics.ts`) reads
+  (OS/2 usWinAscent + usWinDescent) / unitsPerEm from the face's own file
+  (hhea when the win sum is 0; held to 0.25 to 4; 1 when unreadable).
+  Main's `prepareCaptions` (`src/main/captions.ts`, `libassFontFaces`)
+  reads it for each family libass finds in its fonts folder, taking the
+  file whose weight is nearest the style's, and `buildAss` multiplies ONLY
+  the Style's Fontsize. A family with no file there, one libass does not
+  find by name, and the fallback face keep factor 1, the old size.
+- The rows, a follow-up build inside the same commit: at the true size a
+  line near the wrap width changed between one and two rows as its words
+  lit, because libass lays the lit word out at its pop scale (measured:
+  Anton "WE ARE DANCING" at 1080x1920 burned 1, 2, 2 rows). The build
+  measured it and reported it; the session decided not to ship it, and a
+  follow-up build fixed it before the commit. Now `advanceReader`
+  (`fontMetrics.ts`, cmap formats 4 and 12, hmtx) measures each word from
+  the same file, `buildAss` decides each line's rows once with the
+  canvas's own rule (`wrapRows` in `src/shared/render/textLayout.ts`, which
+  the canvas now calls too) and writes them on every event of the line
+  (`\q2` with `\N`). After: 1, 1, 1. A line it cannot measure (no file, a
+  character the face lacks, a shaped script, a word holding a backslash)
+  is written as before.
+- 5.4: `cardSlot` (`src/shared/edit/recipes.ts`) puts a new colour card on
+  a free, unlocked, shown lane between the footage and the lowest overlay
+  at that moment (text, a title, a graphic, clippings, a Card ring, a
+  moment, a Library sticker or prop), and makes a track directly under that
+  overlay when none is free (`addTrack(..., { below })`,
+  `src/shared/timeline.ts`). With no overlay there, or at the track limit,
+  the card lands as it always did. One undo step. The card is still black
+  and solid (opacity 1).
+- 5.5: the font picker (`FontPicker.tsx`) lists the default face first,
+  tagged "default"; when the catalogue holds only the app's own two faces,
+  one line at the top says where more fonts come from. The two empty-state
+  strings no one could reach are gone, and a face that failed shows a
+  fallback specimen instead of pulsing. Picking the default row in the
+  captions block removes the font override and keeps the other caption
+  edits.
+- 5.6: `groupWords` (`src/shared/captions/ass.ts`) splits a word corrected
+  into two words into its tokens while captions are built, each an even
+  share of the word's time, on all three routes. The stored transcript is
+  unchanged, and the Transcript panel still shows one word.
+- 5.7: on a selected text card (`TextOverlay.tsx`) the box's own copy of
+  the words is invisible, so the styled words under it are what you see.
+  The box and the typing box wrap at the canvas's own width.
+- 5.8: a Library title PLACED from now on carries `title.pin`, and main's
+  `renderTitle` (`src/main/titles.ts`, `templateEdge`, with `titleEdge` in
+  `src/shared/render/titleEdge.ts`) draws it at the edge its template draws
+  at: top third, the top; bottom third, the bottom; anything else, centred.
+  A title already in a project has no pin and is drawn where it was. The
+  size does not change. Over the 50 local templates: top for Header_1, 2
+  and 3, Gold_Top, Gray_Box_1, Gray_Box_2, Ribbon_2, TV_Rating, Bubbles_1
+  and Smoke_1; bottom for Footer_1, 2 and 3, Gold_Bottom, Bar_3,
+  Gray_Box_3, Gray_Box_4, Bubbles_2 and Flames; the rest centred.
+- 5.9: the store's `setCaptionOverride` writes `animated: false` when None
+  is picked on a preset that moves by itself; a picked animation removes
+  it, and it is not carried to another preset. A still Kinetic is burned
+  in by libass, so its size depends on 5.3.
+- 5.10: `withWordText` (`src/shared/transcript.ts`) keeps the rows when a
+  correction adds or removes no sentence end, and refreshes only that
+  row's text.
+- 5.11: on a line a trim or an overlap cuts, the preview and the burned-in
+  export show only the words the clip plays, lit among those, as the drawn
+  export already did. No burned-in cue starts before its clip or runs past
+  it. The preview's window ends where the next clip takes the captions over
+  (`captionEndOf`, `src/shared/captions/timeline.ts`).
+- 5.12: the drawn-captions note's second sentence (`CAPTIONS_DRAWN_COST`,
+  `OutputStrip.tsx`). So the wording asked about in `docs/CLIPS.md`
+  §16.151 (your dated record, left as it was) has changed: the note no
+  longer says "a little more".
+- 5.13: `captionRoute(project, families)`
+  (`src/shared/graphics/fromTimeline.ts`) sends a track to the canvas for
+  the face reason only when the catalogue really has the face
+  (`catalogFamilies`, passed by ExportStrip, Preview and OutputStrip).
+  Without the library, Clean is burned in by libass in its fallback face
+  (factor 1; measured on the Mac: Helvetica Bold, about 0.86 of the
+  preview's height) and shows one note, the library line.
+- 5.14: the Sticker layout's hover and the text card's header (two
+  strings, below).
+
+**The on-screen words**, exactly:
+
+- New: "The export takes longer than with burned-in captions." It follows
+  "These captions are drawn rather than burned in.", which is kept.
+- New: "More fonts come with the asset library." and the tag "default", in
+  the font picker.
+- Changed: "Small, outlined, sits at the top like a label." (was "Small,
+  outlined, sits in a corner like a label."); "placed by you" (was "one
+  line, placed by you").
+- Removed: "No font library found." and "Expected a fonts folder under the
+  assets directory."; the old cost sentence ("They are painted once before
+  the export and composited in the same pass, so it costs a little more
+  than burning them in" with its tail).
+- Nothing else on screen changed.
+
+**The project file.** One optional field is new, through the sanitizer's
+whitelist (`src/shared/project/sanitize.ts`): `title.pin` (only ever
+`true`), written only when a title is placed. A project without it loads,
+shows and exports as before. The public 0.1.0-beta.1, opening a project
+saved with it, drops it: the title is drawn centred there. A caption
+override `animated: false` (5.9) is not a new field: the loader already
+kept it.
+
+**The session's decisions.** Three were told to you in plain words on
+2026-12-18, with "you can change any of them", and you have not answered
+on them, so they stand as the session's, built as described:
+**a colour card added after text lands under the words and stays solid
+black** (5.4; the session dropped its earlier idea of a see-through card);
+**a freeze frame shows no captions**, in the preview or the export (5.2);
+and **the drawn-captions note's words**, "The export takes longer than
+with burned-in captions." (5.12). Also the session's: the row jump was not
+shipped but fixed before the commit (above).
+
+Other rules, as built:
+
+- Only a retimed clip takes the new mapping; a clip at normal speed keeps
+  its old expressions (5.2).
+- Only a title placed from now on is pinned; an older title stays where
+  it was (5.8).
+- The default row in the captions' font picker removes the override
+  rather than writing the preset's face (5.5).
+- A line the rows cannot be measured for is written as before (5.3).
+
+**How it was built and checked.** A read-only plan first (four readers and
+a critic, Opus): all fourteen findings real (5.5 and 5.10 partly); the
+critic found 16 holes in the first designs, folded into the build. Then
+the build (nine Opus agents: four builders in turn, three reviewers, a
+mutation reviewer, a fixer). The reviewers raised 21 points. The real
+faults, fixed with tests: a ramped clip under a transition was mapped
+through its cut part on both exports; the preview ignored the overlap's
+end when filtering a line; a colour card could land on a hidden lane. The
+mutation reviewer planted 68 bugs and more; three gaps were closed. The
+row jump's follow-up build had five Opus agents (a builder, two
+reviewers, a mutation reviewer, a fixer). The caption baseline
+(`tests/fixtures/captionLooksBaseline.json`) was re-taken ONCE, after a
+full dump of its eight cases before any source edit and after: only lines
+a clip's cut edge cuts changed; every header, every other event and every
+drawn layer is identical.
+
+The session's own checks, 2026-12-18: typecheck exit 0; the full suite
+alone exit 0, 569 files passed, 6 skipped; 8,992 tests passed, 69 skipped;
+`npm run build` exit 0. 50 planted bugs of its own, 49 caught, and one
+that cannot change behaviour (the card taking a busy lane: no lane
+strictly between the footage and the lowest overlay holds a clip at that
+moment). In the harness page: the census 1,358 strings checked, none
+missing, 13 skipped; the overlap check clean in 130 states at 1100x680,
+1440x900 and 1920x1080. On the real page: + Text then + Colour put the
+card under the text in one step, and one undo removed it; a selected text
+card's box copy is invisible, with the outline on the drawn words; the
+captions' font picker shows the library line and the default row; None on
+Kinetic wrote `animated: false` in one step, and Pop after it left no
+override.
+
+CI for `5af282f`: run 50367301389 was green on windows-latest and on macos-15 at the first attempt.
+
+What that run measured: on the Windows runner, whose libass is the
+December 2018 build, the size test burned Noto Sans Devanagari's digit at
+Fontsize 142 (factor 1.9060) as rows 669-722, 54 rows against an em-sized
+53.5, the same rows as on the macOS runner; without the factor it was 28
+rows. The near-wrap line burned 1, 1, 1 rows and the two-row line 2, 2, 2
+on both runners, so that build honours `\q2` with `\N`. Clean without the
+library fell back to Arial Bold on Windows (about 0.91 of the preview's
+cap height) and Helvetica Bold on the Mac (about 0.86). The Anton case was
+skipped on both runners (no library there). Windows' job carried its
+three usual warning annotations, which are readings, not failures.
+
+**The measurements that matter** (on the development Mac's bundled
+libass unless said):
+
+- The factors: Anton 1.7334, Bebas Neue 1.300, Paytone One 1.630, Noto
+  Sans Devanagari 1.906. With them those four faces come out within 0.4 px
+  of the em-sized height. Anton, Bebas Neue and Paytone One are measured
+  on the development Mac only.
+- A bottom-placed line's lowest ink row moves up against the old burn by
+  15 to 39 px at 1080x1920. That brings Anton, Bebas Neue and Paytone One
+  to within 4 px of the canvas's baseline (they were 17 to 25 px off).
+  Noto Sans Devanagari lands about 30 px above it; that face is burned in
+  only when the drawn route fails (Hindi and Telugu captions are drawn by
+  the app).
+- The rows: Anton "WE ARE DANCING" at 1080x1920, 1, 2, 2 before, 1, 1, 1
+  after. `docs/EFFECTS.md` §67 has the rest.
+
+**Known edges, left on purpose.**
+
+- The burned-in rows are decided on widths WITHOUT kerning; the preview's
+  canvas kerns. So a line within about 2 percent of the wrap width can
+  burn one more row than the preview shows. The rows never change while
+  the words light.
+- A single word wider than about 800 px at 1080x1920 runs past the frame
+  when lit, on both routes (older than this round).
+- A two-row burned-in line moves up or down by 9 to 17 px as the lit word
+  changes row (older; libass lays out the pop).
+- A face libass finds outside its fonts folder (a font installed on the
+  computer, with no library) keeps the old smaller size.
+- libass balances nothing now where rows are decided, but a line it
+  cannot measure still wraps its own way.
+- At normal speed the drawn export can start a line one frame earlier than
+  the preview and the burned-in export when a word's time is not on a
+  frame (older, kept on purpose so 1x files stay as they were).
+- Splitting a corrected word can change how a sentence regroups into
+  lines, and so which look a later line takes when looks alternate (the
+  same on all three routes).
+- A text card with Size or Position set in the Inspector: the dashed box
+  sits where the unmoved words would be (older; the flat copy used to sit
+  there too).
+- A pinned header is still small on 9:16; an older title stays centred
+  until placed again; the edge is read from the template before its words
+  are filled in; an inserted track reads V1, V3, V2.
+- Removing a pack leaves its faces drawable in the preview while the
+  burned-in route falls back; a Library font card whose file is really
+  broken pulses after a second catalogue; clippings cache their first
+  draw before their faces load (all older or siblings, not built).
+- A correction that changes a sentence end on a link's transcript still
+  rebuilds the rows; removing a word can shift the Edit rows by one
+  (older).
+
+**Not checked by the session.** Nothing in real Electron, on the
+installed app, or on Windows by hand. A library install with no restart
+(the development app always has the library; the harness has none). A
+real export watched by eye: the timing, the size, the rows and the titles
+were read from renders by scripts and from pure tests. The real canvas's
+measured widths against the advance sums. On Windows, only what CI
+measured with the committed Noto digits (above); no library face was
+burned there.
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+24v to 24y, 26b to 26i, 28b, 29p to 29v and 30c, and the new words in row
+29. The check list has no row for a freeze frame: `freezeFrame` in
+`src/shared/timeline.ts` has no caller in the renderer, and no control
+that makes one by hand was found, so that rule is held by
+`tests/renderer/captionSpeed.test.ts` only. Nor for a text card already
+in a library font before the library is installed: without the library
+the picker cannot choose one, so 26b and 28b watch the captions only.
+
+**Found, not built** (siblings for a later round):
+
+- Kerning in the row measure (GPOS and kern), so rows near the wrap width
+  match the kerned preview.
+- The over-wide lit word that runs past the frame, on both routes.
+- The 9 to 17 px move of a two-row burned-in line as the lit word changes
+  row.
+- Removing a pack leaves its faces drawable in the preview.
+- A Library font card whose file is broken pulses after a second
+  catalogue.
+- Clippings cache their first draw before their faces load.
+- A pinned header is still small on 9:16.
+- An inserted track's name reads V1, V3, V2.
+- A text card with Size or Position set: its dashed box is offset from
+  the drawn words.
 
 ## Round 6: getting media in
 

@@ -8659,7 +8659,14 @@ Lane C, bare glyphs ("WE GO UP" in Anton, no outline, shadow or highlight):
 same Pop style a plain-style export, which libass burns, draws its
 captions at about half the height the preview shows. Unrelated to Smart
 placement and not fixed here: `ass.ts` would scale Fontsize by the font's
-own ratio, or the canvas match libass. A step of its own.
+own ratio, or the canvas match libass. A step of its own. *(2026-12-18:
+done in fine-tuning Round 5, `5af282f`, built for 0.1.0-beta.2, not
+released. Since then main scales the Style's Fontsize by a factor read
+from the face's own file, (OS/2 usWinAscent + usWinDescent) / unitsPerEm
+(`libassSizeFactor`, `src/shared/captions/fontMetrics.ts`): Anton 1.7334,
+Bebas Neue 1.300, Paytone One 1.630, Noto Sans Devanagari 1.906, each
+within 0.4 px of the em-sized height on the Mac's bundled libass. A
+family with no file in libass's fonts folder keeps factor 1. §67.)*
 
 ### The mutations
 
@@ -12282,13 +12289,19 @@ and about 13 px higher than the old export, matching the preview. Teko on
 a Pop track: Helvetica 48 rows on libass, Teko about 47 on the canvas. A
 family libass finds keeps its own gap between preview and export (Anton
 37 rows on libass against 65 at the painter's size, §60's 0.57×): not
-this change. The OUTPUT note's sentence for every drawn track, "These
+this change. *(2026-12-18: closed by the size factor of §67; after it,
+`libassFaces.int` reads Pop at 64 rows, 671-734.)* The OUTPUT note's sentence for every drawn track, "These
 captions are drawn rather than burned in. They are painted once before the
 export and composited in the same pass, so it costs a little more than
 burning them in — not a second render." (`OutputStrip.tsx`), now also
 shows for Clean, against the critic's 4× for that track: reword or keep is
 your choice (the piece-4 fixer declined to change on-screen words); not
 done (2026-12-03, later: the choice is `docs/CLIPS.md` §16.151).
+*(2026-12-18: from 0.1.0-beta.2 the second sentence reads "The export
+takes longer than with burned-in captions.", the session's choice,
+`docs/POLISH.md` Round 5, 5.12. And from 0.1.0-beta.2 Clean goes to the
+canvas for its face only when the catalogue has Montserrat, so without
+the library it is burned in, in a fallback face.)*
 
 **Not measured.** The 2018 Windows libass's rule: no CI runner holds the
 library; on the Surface, `tests/integration/libassFaces.int.test.ts` with
@@ -12311,3 +12324,144 @@ fixture of each family's name records would extend the table's check to
 CI and the Surface; the piece-4 fixer declined it (a data file whose
 upkeep needs its own design), and the whole review puts it after the
 beta.
+
+## 67. The burned-in size and the rows: a factor from the face's own file, and each line's rows decided once (2026-12-18)
+
+For fine-tuning Round 5 (`docs/POLISH.md`, items 5.3 and 5.8, and the row
+jump in its record), `5af282f`, built for 0.1.0-beta.2, not released.
+Measured by the round's builders, reviewers and fixers on the development
+Mac with the bundled ffmpeg (the 4.1.5 darwin-arm64 package, reporting
+4.4), each figure that agent's reading, except where CI is named. Nothing
+here was looked at by eye in an export from the app.
+
+**The win-metrics rule.** libass sizes a face so that its OS/2
+usWinAscent + usWinDescent equals the Style's Fontsize; the canvas draws
+the Fontsize as the em. So the factor is (win sum) / unitsPerEm (hhea when
+the win sum is 0; held to 0.25 to 4; 1 when the file cannot be read):
+`libassSizeFactor`, `src/shared/captions/fontMetrics.ts`. Main's
+`prepareCaptions` (`src/main/captions.ts`, `libassFontFaces`) reads it for
+each family libass finds in its fonts folder, from the file whose weight is
+nearest the style's, and `buildAss` multiplies only the Style's Fontsize;
+outline, shadow and margins are frame pixels on both routes and do not
+change.
+
+| face | win sum / unitsPerEm | factor | canvas em | libass at Fontsize 200 | libass at 200 x factor |
+|---|---|---|---|---|---|
+| Anton ('H') | 3550 / 2048 (hhea 3083) | 1.7334 | 171.9 rows | 99 rows | 172 (Fontsize 347) |
+| Bebas Neue ('H') | 1300 / 1000 (hhea 1200) | 1.300 | 140.0 | 108 | 140 (Fontsize 260) |
+| Paytone One ('H') | 1630 / 1000 (hhea 1396) | 1.630 | 137.6 | 84 | 138 (Fontsize 326) |
+| Noto Sans Devanagari ('1') | 1906 / 1000 (hhea 1304) | 1.906 | 142.8 | 74 | 143 (Fontsize 381) |
+
+800x800, outline 0, shadow 0, `-vf ass=<file>:fontsdir=<repo>/assets/fonts`,
+ink rows read on a grey frame. Within 0.4 px for all four, so the rule was
+shipped. Noto Sans Telugu reads 1478 / 1000 = 1.478. Over every library
+file the factor runs 1.011 to 2.574, and no file has a win sum of 0. Of the
+families with several files, Arial does not agree (Arial Black.ttf 1.4102,
+weight 900; Arial Bold.ttf 1.1172, weight 700); libass's `fontselect`
+draws "Arial" from Arial Bold.ttf at either weight, and the nearest-weight
+rule picks the same file. A family with no file at the top of the fonts
+folder, one libass does not find by name (§66), and the fallback face keep
+factor 1. Without the library, Clean is burned in by the fallback face:
+Helvetica Bold on the Mac, its 'H' 34 rows against a 39.4-row cap height
+at the painter's 55 px (0.863).
+
+**The bottom row moves.** At 1080x1920 with Pop (MarginV 391), a
+bottom-placed line's lowest ink row moves up against the old burn by 21 px
+(Anton), 15 (Bebas Neue), 22 (Paytone One) and 39 (Noto Sans Devanagari).
+libass sits the line box's win descent above MarginV, and that grows with
+the Fontsize. Against the canvas's own baseline (H - marginV - 0.36 x px)
+the bottom row goes from 25 px below to 3.6 below for Anton, 17 below to
+1.6 below for Bebas Neue, 18 below to 4 above for Paytone One, and 9 below
+to 30 above for Noto Sans Devanagari, whose win descent (0.558 em) is far
+larger than the canvas's 0.36. The margins were not retuned. That Noto
+face is burned in only when the drawn route fails.
+
+**The row jump, and why `\q2` is needed.** At the true size a line near
+the wrap width changed rows as its words lit, because libass lays the lit
+word out at its pop (`\fscx118\fscy118`): Anton "WE ARE DANCING" at
+1080x1920, Fontsize 259, outline 12, shadow 5, MarginL/R 65, unwrapped ink
+936 px against a 950 px wrap width, burned 1, 2, 2 rows per event; the
+Noto digits "11 22 333333" at 540x960 burned 1, 1, 2. The fix: `buildAss`
+decides each line's rows once with the canvas's own greedy rule (`wrapRows`,
+`src/shared/render/textLayout.ts`, which the canvas now calls too) on the
+unpopped words at the painter's size, and writes every event of the line
+as `{\q2}` with `\N` between the rows. After: 1, 1, 1 for both. With `\N`
+but without `\q2` libass re-wraps the popped row and the jump comes back
+(the Noto digits, 1, 1, 2), so `\q2` is required, not only `\N`. Before
+and after for the others: "LETS GO DANCING" and "THE FIRST DANCE" 2, 2, 2
+to 1, 1, 1; "WE GO DANCING" and "OUR FIRST KISS" 1, 1, 1 both times; a
+six-word Anton line 4, 4, 5, 5, 4, 4 to 4 on every event; Bebas "CELEBRATE
+THE MOMENT" and Paytone "WE ARE DANCING" 2, 2, 2 both times. A two-row
+Noto line, "1111 2222 333333" at 540x960, burns 2, 2, 2 rows, its first
+row's ink 349 px against the decided row's advance of 350.1 plus the
+outline.
+
+**The advance sums against libass's ink.** The words are measured by
+`advanceReader` (`fontMetrics.ts`): a plain sum of hmtx advances through
+the Unicode cmap (formats 4 and 12, in HarfBuzz's order of subtables) over
+unitsPerEm, from the same file as the factor. No kerning, no GPOS, no
+ligatures. A character with no glyph, a mark, a letter of a shaped script,
+or a word holding a backslash gives no measure, and that line is written as
+before. Computed against libass's ink at outline 0, one unlit row: Anton
+"WE ARE DANCING" 912.8 against 914; "LETS GO DANCING" 933.7 against 931;
+"THE FIRST DANCE" 908.3 against 912; "WE GO DANCING" 852.8 against 853;
+"OUR FIRST KISS" 817.4 against 816; Noto "11 22 333333" 452.3 against 438
+(the digits' side bearings). Part of the few pixels is rounding: the
+Style's Fontsize is rounded after the factor, so libass's em is a little
+larger than the size the rows are decided at (Anton at 1080x1920, 149.42
+against 149), about 0.15 to 0.3 percent of a row.
+
+**The kerning band.** The rows are decided on the unkerned sum. The bundled
+libass does not kern without "Kerning: yes" in the header, so the burn
+agrees with itself, but the preview's canvas kerns. A reviewer read the
+difference as up to about 2 percent of the wrap width for Bebas Neue (about
+13 to 19 px at 1080x1920; "PARTY TOWEL WATER" is 951.2 unkerned against
+about 932 kerned) and a few pixels for Anton. So a line in that band can
+burn one more row than the preview shows; the rows never change while the
+words light. Old libass's support for "Kerning: yes" is not checked. The
+real canvas's `measureText` was not compared with the advance sums.
+
+**An over-wide word.** The canvas shrinks the whole block to fit; the
+burned line does the same with `\fscx`/`\fscy` on every word, but libass
+does not shrink the outline with `\fscx` ("CONGRATULATIONSSS", 1139.5 px
+unpopped, at fit 83 burns 970 px wide unlit). Lit, a word wider than about
+800 px at 1080x1920 (950 / 1.18) runs past the frame on both routes (older
+than this round).
+
+**sharp's resize `position` for titles** (item 5.8, `src/main/titles.ts`).
+sharp 0.35.6 on the Mac, fit `contain`, transparent, synthetic 1920x1080
+bands: `position: 'top'` and `'bottom'` move the contain box to the frame's
+edge, and the template's own margin stays. A band at rows 18-78 lands at
+666-700 with no position, 10-44 with top and 1322-1356 with bottom at
+1080x1920; at 1080x1080, 246-280, 10-44 and 482-516. A band at 954-1014
+lands at 1848-1882 with bottom at 1080x1920. At 1920x1080 every position
+gives byte-identical pictures, and `centre` is byte-identical to no
+position at every size. The edge itself is read from the template's
+unfilled picture by thirds (`titleEdge`, `src/shared/render/titleEdge.ts`):
+over the 50 local templates, ten are top and nine are bottom
+(`tests/titlesPin.test.ts`; the list is in `docs/POLISH.md`'s record).
+Windows' sharp was not measured for this.
+
+**Windows' 2018 libass is measured only by CI.**
+`tests/integration/libassSize.int.test.ts` burns the committed Noto digits
+on both runners and prints its readings as notices ("libass size: the
+readings", "libass size: the wrap") before it asserts. In CI's run
+50367301389 for `5af282f`, the Windows runner burned Noto Sans
+Devanagari's digit at Fontsize 142 (factor 1.9060) as rows 669-722, 54 rows
+against an em-sized 53.5, the same rows as on the macOS runner; without
+the factor it was 28 rows. The near-wrap line burned 1, 1, 1 rows and the
+two-row line 2, 2, 2 on both runners, so that build honours `\q2` with
+`\N`. Clean without the library fell back to Arial Bold on Windows (about
+0.91 of the preview's cap height) and Helvetica Bold on the Mac (about
+0.86). The Anton case was skipped on both runners (no library there): no
+library face has been burned on Windows.
+
+**Tests**: `tests/libassFontSize.test.ts`, `tests/fontAdvance.test.ts`,
+`tests/captionWrapRows.test.ts` on made-up or local faces, and
+`tests/titlesPin.test.ts` on the local and made-up title templates; `tests/integration/libassSize.int.test.ts` burns them.
+
+**Not measured.** A library face on Windows; a CFF (`OTTO`) or collection
+library face's advances or size against a burn; a two-row burned line's
+9 to 17 px move as the lit word changes row, against the canvas; a still
+Kinetic or looks in turn near the wrap width; Bold centre's vertical
+centring against the canvas's.

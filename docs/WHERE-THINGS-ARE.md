@@ -1004,7 +1004,10 @@ Drag anything onto the timeline, or onto the picture (on the timeline a graphic
 tile goes only onto a video track, since 2026-11-15). Transitions are dropped
 on a clip's incoming edge; the eight Built in ones also apply on a click to
 the selected clip (Transitions, below). A title template lands as a clip whose words are
-edited in the dock (Title text). The font drawer is a specimen book: fonts are
+edited in the dock (Title text); from 0.1.0-beta.2, placed in a 9:16 or 1:1
+project it sits at the edge its template draws at (read from the template's picture: the headers and some others at the top,
+the footers and some others at the bottom, the rest centred), and a title placed before stays
+where it was. The font drawer is a specimen book: fonts are
 chosen in the font pickers, and a font tile cannot be dragged.
 
 A **sound effect** is a row, not a tile: clicking it plays it and opens it in
@@ -1176,7 +1179,10 @@ something to click and correct — every word the clip plays any part of, which
 is what its captions show (a word its edge cuts through included), or, on a
 hold, the whole transcript; it is not offered when the clip plays no word.
 Enter keeps it, Esc leaves it, an empty word is taken out — and the captions
-follow at once. A word the
+follow at once. From 0.1.0-beta.2 a word corrected into two words lights
+as two, each for its share of the time (the panel still shows one word),
+and on a link's transcript a fix that adds or removes no full stop keeps
+the rows as they were. A word the
 transcriber was unsure of is underlined. At the bottom, **Listen for** takes
 names and words (the couple, the venue, a brand) for the transcriber to expect,
 and **Transcribe again with these words** runs it again — which replaces any
@@ -1471,7 +1477,7 @@ and the dock opens on it, which is where it is edited.
 | tile | button | what it makes |
 |---|---|---|
 | Text | `+ Text` | A card of your own words over the picture. Its words, font and style are in the dock; title templates are in the Library, under Titles. |
-| Colour cards | `+ Colour` | A flat card of colour — something for text to sit on, or a wash between shots. |
+| Colour cards | `+ Colour` | A flat card of colour — something for text to sit on, or a wash between shots. From 0.1.0-beta.2 it lands under any words, title or graphic already at that moment. |
 | Grade | `+ Grade` | An adjustment layer. Grades every track **below** it, for as long as it runs. |
 | Newspaper clipping | `+ Newspaper clippings` | A word highlighted across a run of torn newspaper clippings, over your footage. |
 | Card ring | `+ Card ring` | Your photographs on a rotating ring, in 3D. Its panel starts with the source block: the first twelve photos. |
@@ -1717,7 +1723,9 @@ are hovering, in your own font, style and words, so you can try all nine
 without choosing any. A third independent axis: any animation works with any
 style on any face.
 
-Then the font (**Change** opens the full-window picker), top / centre / lower
+Then the font (**Change** opens the full-window picker; from 0.1.0-beta.2
+its first row is the face a new text card starts in (sans-serif), tagged "default", and with only the
+app's two faces "More fonts come with the asset library." is at its top), top / centre / lower
 third, left / centre / right, **Size**, **Tracking**, **Weight**, **Shadow**,
 the colour and **CAPS**, and **Outline** with its edge colour.
 
@@ -1809,7 +1817,12 @@ which are load-bearing.
 Kinetic, Clean, Bold centre), then **Looks** (**One look**, **Smart 2**,
 **Smart 3**), then the *same* **Style** and **Animation**
 libraries the text clips use: all 42 looks and all 9 animations, previewed on
-tiles showing a real caption with a word highlighted. Then the **Font**,
+tiles showing a real caption with a word highlighted (from 0.1.0-beta.2,
+**None** on Kinetic keeps its words still; another preset does not carry
+it). Then the **Font** (from 0.1.0-beta.2 its picker lists the look's own
+face first, tagged "default", which takes the font back and keeps the other
+caption edits; with only the app's two faces, "More fonts come with the
+asset library." at its top),
 **Size**, **Words** per line, **Place** (top / middle / bottom) with a
 **Margin** off the edge, **Smart placement**, and two colours — the words,
 and the word being spoken.
@@ -1841,8 +1854,9 @@ library. Until you get it, captions may use another font." It is read from
 the library's catalogue, so it goes as soon as the library is installed;
 a face only the system has never raises it (`LibraryFontLine.tsx`,
 `src/shared/captions/libraryFonts.ts`). On a Clean track with no library it
-stands beside the drawn-captions note's "Burned in, these captions would
-come out in another font.".
+is, from 0.1.0-beta.2, the only note (0.1.0-beta.1 shows it beside the
+drawn-captions note's "Burned in, these captions would come out in another
+font.").
 
 **Smart placement** (`SmartPlacementToggle` in `OutputStrip.tsx`) is a
 switch under Place and Margin that keeps the captions off the speaker's
@@ -1873,17 +1887,22 @@ same pass, and the strip says so while that is the case. A track whose
 words hold Hindi, Telugu or another script whose letters join is painted
 too, whatever its style, on both platforms (the Windows build's libass
 cannot join them; `docs/CLIPS.md` §16.66 (a), since 2026-10-29): its note
-ends "so it costs a little more than burning them in — not a second
-render." and, for Hindi or Telugu, adds that their letters join, which
+reads "These captions are drawn rather than burned in. The export takes
+longer than with burned-in captions." (from 0.1.0-beta.2; 0.1.0-beta.1
+still ends "so it costs a little more than burning them in — not a second
+render.") and, for Hindi or Telugu, adds that their letters join, which
 burned-in captions cannot do on Windows. A track with looks in turn
 (Smart 2 or Smart 3) is painted too, whatever its style, so that every look
 is drawn in the face and at the size the preview shows; the note shows for
 it. So is a one-look track in a face the burn-in cannot find by its name
 (since 2026-12-03: the Clean preset's Montserrat and 13 other library
 families, `src/shared/captions/libassFaces.ts`, `docs/EFFECTS.md` §66),
-which would otherwise come out in another font. The note's sentence
+which would otherwise come out in another font; from 0.1.0-beta.2 only
+when the library's catalogue really has that face, so without the library
+Clean is burned in, in a fallback face. The note's sentence
 "Burned in, these captions would come out in another font." shows for any
-track whose style's face is one of the 14, a track with looks included
+track whose style's face is one of the 14 (from 0.1.0-beta.2, when the
+library's catalogue has that face), a track with looks included
 (`captionRoute`'s `face` reads the style's face whatever the looks), and
 not for a Hindi or Telugu track, whose own sentence stands. On twenty seconds of
 1080×1920 that is about six seconds against the thirty-two the old two-pass
