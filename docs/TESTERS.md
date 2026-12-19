@@ -205,8 +205,8 @@ Pasting a link (a YouTube video, say) in the **URL** tile needs a small
 tool the first time; the app says **downloading yt-dlp (~30MB, first time
 only)**.
 
-Photos from an iPhone in HEIC form cannot be read yet: save them as JPEG or
-PNG first.
+From 0.1.0-beta.2, photos from an iPhone in HEIC form import on a Mac.
+On Windows they cannot be read: save them as JPEG first.
 
 ## Footage on a network share
 

@@ -2671,7 +2671,10 @@ sharp ships prebuilt. HEIC needs an HEVC decoder sharp does not ship; sharp's
 own words for one are "bad seek" and "unable to write to target", so the
 import says instead that HEIC needs a decoder this build lacks. (2026-12-03:
 the app ships sharp 0.35.6 since `cbf64db`; AVIF and HEIC were not read
-again on it; `docs/SECURITY.md` §12.) So
+again on it; `docs/SECURITY.md` §12.) *(2026-12-18: from 0.1.0-beta.2 a
+Mac converts a HEIC through sips instead, and Windows says "HEIC photos
+cannot be opened on Windows. Save them as JPEG first."; see the end of
+this section. sharp 0.35.6 still cannot decode one.)* So
 `src/main/imports.ts` converts a still of either kind to a PNG under
 `userData/converted/` on import — keyed by the file's size and mtime like the
 other caches, with the colon replaced because Windows forbids it in a name,
@@ -2716,6 +2719,30 @@ imports a GIF as a PNG and exports a `.gif` already in a project, named
 `Sale 50%d.gif` in a folder `100% wedding [final]`, as its first picture for
 the clip's whole length. The fallback (trim and tpad) was not needed and is
 not built. Unit: `tests/stillInput.test.ts`.
+
+**An iPhone HEIC through sips (2026-12-18, Round 6 item 6.2 of
+`docs/POLISH.md`; built for 0.1.0-beta.2, not released).** Measured by the
+session from the owner's Terminal on the development Mac (the agent sandbox
+cannot run a sips write: exit 13), with sharp 0.35.6 and vips 8.18.8
+(`tests/output/_session-keep/round6-verify/sips-probe.txt`). A 60×30 JPEG,
+red down its left edge and blue at the top right, tagged with orientation
+1, 6, 8 and 3 in turn, was made into a HEIC by sips. sharp reads each
+HEIC's header (`heif`, `hevc`) and cannot decode it ("unable to write to
+target"), still so on 0.35.6. `sips -s format png <heic> --out <png>`
+writes the STORED pixels (60×30 every time) and carries the orientation
+into the PNG (sharp reads orientation 1, 6, 8 and 3 from them), and
+sharp's `rotate()` then gives exactly the upright picture of the JPEG for
+all four (60×30, 30×60, 30×60, 60×30, the corners where the upright JPEG
+has them). 105 to 108 ms each. The system's own 6016×6016 HEIC took 2,238
+ms and left a 57,665,186-byte PNG in between. So on a Mac,
+`src/main/imports.ts` hands a HEIC sharp cannot read to `/usr/bin/sips`,
+then the same `sharp().rotate().png()` as every still, under the same cache
+key; elsewhere it says "HEIC photos cannot be opened on Windows. Save them
+as JPEG first.". `tests/integration/importHeic.int.test.ts` runs the real
+conversion and fails, never skips, on CI's Mac when sips cannot write; on
+CI's macos-15 the same test's copy came out 30×60, red on top, blue at
+the foot, in 133 ms. A real iPhone photo (portrait, landscape,
+HDR, a Live Photo's still) was not tried: the test's picture is synthetic.
 
 ## 32. A blur over the whole picture needs no shape — `geq` is ten times the blur
 

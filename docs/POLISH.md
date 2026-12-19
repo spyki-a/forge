@@ -30,8 +30,8 @@ the code again before building (Round 1 did: all sixteen were real).
 | 3 | undo and the keyboard | 2.5 | 12 | BUILT 2026-12-17 (`eff991d`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 4 | the timeline does what you drag | 3.5 | 17 | BUILT 2026-12-18 (`f6a44ed`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 5 | captions and text match the export | 3.5 | 14 | BUILT 2026-12-18 (`5af282f`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 6 | getting media in | 3.5 | 13 | under way since 2026-12-18 on the owner's word, nothing built yet |
-| 7 | the automatic makers | 4 | 23 | not started |
+| 6 | getting media in | 3.5 | 13 | BUILT 2026-12-18 (`8c483ec`, for 0.1.0-beta.2, not released), see the record at the end of its section |
+| 7 | the automatic makers | 4 | 23 | under way since 2026-12-18 on the owner's word, nothing built yet |
 | 8 | the Library, the window and the app's folder | 3 | 21 | not started |
 | 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) | 3 | not started |
 
@@ -1735,6 +1735,7 @@ the picker cannot choose one, so 26b and 28b watch the captions only.
 ## Round 6: getting media in
 
 About 3.5 days. What the owner will notice: iPhone photos import on the Mac. A failed batch makes one notice, not one per file, and notices clear themselves. Dropping a big folder shows progress. YouTube refusals say what happened. Long waits (transcribing, fetching the link tool, Best clips) show progress and a Stop.
+*(2026-12-18: built for 0.1.0-beta.2, not released. Notices still do not clear themselves: a failed import makes one notice, which stays until you close it. Get transcript's and Analyse's Stops stop the waiting, not the work behind it. A video the preview cannot show gets a card and a badge, with nothing said about the export and no pop-up. The first three are the session's choices, told to you that day; you have not answered on them. The link refusals' words and the yt-dlp line differ from the fixes' wording below: the record has the words as built.)*
 
 ### 6.1 A video the preview cannot play imports and then shows black with no message
 
@@ -1839,6 +1840,397 @@ About 3.5 days. What the owner will notice: iPhone photos import on the Mac. A f
 - Where: URL tile > Instrumental / Vocal
 - The fix: Say it is a quick centre/sides split, or drop the line.
 - Where it was seen: store.ts:8218-8221.
+
+### Round 6: the record (2026-12-18)
+
+Commit `8c483ec`, pushed to main 2026-12-18 (45 files: 19 source files,
+three of them new, `src/shared/importFailed.ts`, `src/shared/mapLimit.ts`
+and `src/renderer/src/previewPlayable.ts`; 26 under `tests/`, 13 of them
+new: twelve test files and one helper that is not a test file,
+`tests/integration/sipsCannotWrite.ts`). A second commit the same day,
+`a4140c0`, changes one test file only (below). Built for the next
+version, 0.1.0-beta.2: the public 0.1.0-beta.1 has none of it, and
+nothing is released. Your words: "go ahead with round 6 after this"
+(2026-12-18); while the build ran, "hey can you hold the work will
+continue in few? pleaseeeeeee", and the build was stopped at once (its
+three builders had finished, its reviewers had not; nothing was lost);
+later, "im back, continue with round 6", and the same run was resumed
+from where it stopped. You have not tried anything of this round
+yourself: nothing of it has been tried on the installed app or on Windows
+by a person.
+
+Item by item:
+
+- 6.1: a video the preview cannot play is marked from its own element's
+  two signals only: an error with MediaError code 3 or 4 after the one
+  plain retry (the first error, and codes 1 and 2, never mark), or
+  loadedmetadata with videoWidth 0 on a file whose probe saw a picture
+  (`src/renderer/src/previewPlayable.ts`, the store's `unplayable` map and
+  `markUnplayable`). The mark is set only after the existing probe
+  (`media:probe`) has read that one file, so a file that went missing is
+  never marked; one probe per file per session, one at a time. Marked,
+  the preview draws a card in the clip's frame, only while its element
+  shows no picture (`Preview.tsx`), and the pool's thumbnail, and Choose
+  from media's, shows the film icon and "No preview" (`MediaPool.tsx`);
+  Offline wins over it. The mark is keyed by the asset's id and path, so a
+  relink drops it. The card is drawn on the preview canvas only, which no
+  export, thumbnail or still reads (the style gallery's backdrop and the
+  chroma-key eyedropper read it, as they read "Media offline"). No codec
+  list, no notice, no conversion, nothing about export.
+- 6.2: a HEIC on a Mac (`readableStill`, `src/main/imports.ts`): when sharp
+  fails on a `.heic` or `.heif` (it reads the header but has no HEVC
+  decoder), main runs `/usr/bin/sips` to a `.sips.png` beside the cache
+  name, then the same `sharp().rotate().png()` into the existing `.part`
+  and the same rename, under the same cache key; the `.sips.png` is
+  removed in a `finally`. On Windows a HEIC says one plain sentence. Any
+  other still that will not convert says it may be damaged. A write the
+  disk refuses while the copy is made (ENOSPC, EACCES, EPERM, EBUSY,
+  EROFS, EISDIR, ENOTDIR, EMFILE) keeps the disk's own sentence (a full
+  disk or a locked folder), never "damaged". None of these sentences names
+  the file: the notice puts the name in front. `.heic` is still offered by
+  the picker on Windows; `.heif` is unchanged (converted when dropped
+  loose, never offered by the picker).
+- 6.3: one notice for an import (`importFailedText`,
+  `src/shared/importFailed.ts`), at the store's three sites: Upload's
+  `importAssets`, a drop's `importDropped` and the URL tile's Choose. Each
+  name once. Notices still do not close by themselves.
+- 6.4: yt-dlp's refusals say why (`LINK_REFUSED` in
+  `src/shared/errorText.ts`, read by `plainError` after the file rules and
+  before the general link rule and the length rule; never for a line that
+  carries ffmpeg's own marks, never for the app's own "Ollama returned NNN…"
+  or "The voice endpoint returned NNN…", `APP_SERVER_REFUSAL`). Six
+  sentences: a bot check or captcha; an age gate; a sign-in (private,
+  members-only, registered users, a login page, Instagram's empty answer,
+  "Login details are needed", and yt-dlp's fixed login hint after any
+  site's own message: X, TikTok, Vimeo, Instagram); a rate limit (HTTP 429,
+  Too Many Requests, YouTube's session limit); no format the app can take;
+  DRM. "Private video" alone is not matched (it is a file's name as
+  often). The sentences come from reading yt-dlp 2026.08.19's source, not
+  from a real refused link.
+- 6.5: a big drop (`src/shared/mapLimit.ts`): `probeMany`
+  (`src/main/ffmpeg/probe.ts`) runs 8 ffprobes at a time (`PROBE_LIMIT`),
+  and `src/main/imports.ts` converts 4 stills at a time (`STILL_LIMIT`);
+  every sips conversion in main waits its turn at 4, whoever asked (an
+  import, a project's open remaking lost cache copies, a relink, two
+  imports in flight). Assets and failures come back in the order the files
+  were given. The store's session-only `importing` count drives a line
+  under the Upload button, outside it, while an import runs
+  (`MediaPool.tsx`; a drop's line appears once its folders are listed).
+  The Upload button's own word is unchanged. There is still no probe
+  timeout.
+- 6.6: the Clip download line follows its job (`UrlSource.clipJob`, set
+  only by Clip download; `linkClipView`, `settleLinkClip` in the store;
+  `tools/LinkTranscript.tsx`): running; landed (while the clip is still on
+  the timeline: after an undo the button is back); failed (the plain
+  reason under the line, the button back, the notice still said once);
+  stopped (the button back); finished under another project. Add another
+  clip clears it. Only the link's latest Clip download is followed; a Full
+  download never is. Get transcript's Stop puts the record back as a Clip
+  download that ended meanwhile left it.
+- 6.7: Full download with the words shown (`startIngest`, and ONE builder
+  for Clip it and for this, `linkClipFor` / `wholeLinkClip`): the box
+  keeps the link, the rows stay, and the job carries the whole transcript
+  (run 0 to the last word, range 0 to the end, no head offset) and the
+  link's credit, so the video lands with its words on the Transcript tile.
+  Not for an Instrumental (the voice is taken out). A link with no words
+  shown still clears the box and sends none. Nothing changed in main.
+- 6.8: yt-dlp's fetch, in the renderer only (the session cut the plan
+  back: no change to main, the preload or the harness bridge). The store's
+  `linkTool` and `readLinkTool` ask main whether yt-dlp is there when the
+  URL tile opens and after Get transcript, Whisper for a link and a
+  download's end (a failed or stopped one too, once per job), only while
+  it is not known to be there, so the first-download note goes once it is
+  there, without reopening the tile. While a link's details are read and
+  main has said yt-dlp is not there, Get transcript's line and Whisper's
+  first stage say so; not known, they read "Reading the link…". An X
+  beside the reading and fetching-captions lines drops the late answer and
+  puts back what was there before the press (the words, or the empty
+  state; never a record that was itself still reading), and a stopped
+  press's late answer opens nothing. Nothing in main is aborted.
+- 6.9: Transcribe's percent and Stop (`TranscriptPanel.tsx`, Vocabulary):
+  the button keeps its words ("Transcribing…" while it runs); beside it
+  the percent once the AI helper says how far (nothing before), and an X
+  that cancels that file's transcription (the existing cancel). The
+  helper's own message is never shown. `setTranscribeProgress` writes only
+  while a job exists, so a progress message after the end no longer brings
+  a finished job back (in the pool too).
+- 6.10: Analyse's Stop (`src/shared/bestclips/run.ts`, `options.signal`,
+  fallback `'stopped'`; the store's `stopBestClips`;
+  `tools/BestClips.tsx`): an X on the Clips tab's running line, here and
+  for another video. The cards land at once from the talk's own signals
+  with a note; Analyse is free again. Stopped during the status check,
+  nothing is asked. The request in main is not aborted: it runs to its own
+  end and its answer is dropped, as with the timeout. The eval counts
+  `'stopped'` as an answer not used.
+- 6.11: the title on a second download (`src/main/ingest/download.ts`,
+  `titleFile`, `keepTitle`, `readTitle`, `cleanTitle`): after a run that
+  printed a title, it is written to `<stem>.title.txt` beside the cached
+  file (the NAME from the stem only, never the title); a cache hit reads
+  it back as one line (control characters and line breaks as spaces,
+  trimmed, at most 300 characters). A failed write never fails the
+  download and is not logged. A cache made by 0.1.0-beta.1 has no title
+  file and still lands under the file's name.
+- 6.12: no sound, no Transcribe (`hasSound`, `src/shared/timeline.ts`: not
+  a picture, and ffprobe found an audio stream). A photo, a card or a
+  silent recording with no transcript: the Transcript tile and the panel
+  say so, with no Listen for and no Transcribe; the pool's caption button
+  shows for a file with sound, or one that already has words. Transcribe
+  asked anyway gives an info notice and sends nothing.
+- 6.13: the split's notice (`QUICK_SPLIT_NOTICE` in the store) no longer
+  names Demucs. The asset names "(instrumental, mid/side)" and "(voice,
+  emphasised)" are unchanged.
+
+**The on-screen words**, exactly (… is the one ellipsis character):
+
+- The import's notice: one file "<name>: <reason>"; more, "<n> files
+  could not be imported: <a>, <b> and <c>." (two: "<a> and <b>"; more than
+  three: "<a>, <b>, <c> and <k> more"), then the shared reason, or "Import
+  one of them on its own to see why." when the reasons differ.
+- "HEIC photos that will not convert on this Mac must be saved as JPEG
+  first."; "HEIC photos cannot be opened on Windows. Save them as JPEG
+  first."; "This picture could not be converted. It may be damaged."
+- "Importing 1 file…" / "Importing <n> files…"
+- The link refusals: "The site asked to check that a person is watching,
+  which the app cannot do. Try again later, or try another link."; "This
+  video is age-restricted and needs a sign-in, which the app cannot do.
+  Try another link."; "This video needs a sign-in, which the app cannot
+  do. Try another link."; "The site is turning requests away for now. Wait
+  a while, then try again."; "This video is not offered in a form the app
+  can download. Try another link."; "This video is copy-protected, so the
+  app cannot download it. Try another link."
+- "Instrumental and Vocal use a quick split, so a little of the other part
+  may still be heard."
+- Clip download: "Clipping. It lands on the timeline when the download is
+  done." (was "Clipping — it lands…"); "It is on the timeline." (reused
+  for a landed Clip download); "The clip did not download. Press Clip
+  download to try again." (the plain reason under it); "The clip download
+  was stopped. Press Clip download to start it again."; "It finished under
+  another project, so it was not placed here."
+- "Getting yt-dlp (about 30 MB, only this once), then reading the link…"
+- The X buttons' titles (also their accessible names): "Stop getting the
+  transcript", "Stop transcribing", "Stop waiting for the model".
+- "You stopped waiting for the model, so these are picked from the talk's
+  own signals."
+- "This clip has no sound to transcribe" (the tile and the panel) and the
+  notice "That file has no sound to transcribe".
+- On the preview canvas: "Cannot preview this video" with the file's name
+  under it. On a thumbnail: "No preview".
+- Removed: "Demucs is not installed, so that is a mid/side split."; "Images
+  have no audio to transcribe"; "<name> could not be converted — HEIC
+  needs an HEVC decoder this build does not have; save it as JPEG or PNG
+  first"; "<name> could not be converted: <sharp's text>"; "<name> could
+  not be read".
+
+**The project file, the disk and main.** No new field in the project
+file. Everything the round keeps is session state, never saved and never
+in undo: the importing count, the "cannot preview" marks, yt-dlp's status
+and the Clip download record. One new file kind on disk: `<stem>.title.txt`
+beside a cached download in `userData/downloads` (6.11), never served,
+never logged. No new IPC channel, `ipcMain.handle`, preload method, host,
+request to the network, link or console line (a reviewer counted
+`src/main` against `f163aaf`: 92 `ipcMain.handle`, 4 `ipcMain.on`, 12
+`console.error`, 10 `console.warn`, 5 `console.log`, unchanged). `src/main`
+changed only in `imports.ts`, `ffmpeg/probe.ts` and `ingest/download.ts`.
+One new program main starts: `/usr/bin/sips`, the Mac's own image tool
+(6.2), the second system program besides `taskkill` (the first is cmd.exe
+for a fonts folder's short path). It is started by its absolute path with
+`execFile` (no shell), `windowsHide: true`, a 120 s timeout, the file's
+path as its own argument, only on a Mac, only after `isLocalAbsolutePath`,
+and at most four at once whoever asked. Nothing of its output, the path or
+sharp's text is logged or shown (`docs/SECURITY.md` §21).
+
+**The session's decisions.** Five were told to you in plain words on
+2026-12-18 ("tell me if you want any of them the other way"), and you have
+not answered on them, so they stand as the session's, built as described:
+**a video the preview cannot show gets a card on the clip and a badge on
+its thumbnail**, no pop-up notice, and nothing is said about whether it
+will export (6.1); **the new Stops on Get transcript and on Best clips'
+Analyse stop the waiting, not the work behind it** (a first fetch of
+yt-dlp still finishes in the background; the model's request runs to its
+own end) (6.8, 6.10); **a Full download with the link's words shown keeps
+the link and its words in the tile and lands with its transcript**, and
+so carries the link's credit, as Clip it does (6.7); **notices still stay
+until you close them** (a failed import now makes one notice, not one per
+file) (6.3); and **HEIC photos convert on a Mac through the Mac's own
+converter; on Windows the app says one plain sentence** (6.2). Also the
+session's: 6.8 was cut back to the renderer (no line for a refresh of
+yt-dlp, nothing aborted in main), and the "No preview" mark waits for the
+probe (below).
+
+**How it was built and checked.** A read-only plan first (five Opus
+agents: four readers and a critic): all 13 findings real; the critic found
+11 holes in the proposed fixes, and its corrections went into the build's
+decisions. Before the build the session measured `/usr/bin/sips` itself
+from your Terminal (the agent sandbox cannot run a sips write: exit 13):
+sips's HEIC to PNG keeps the stored pixels and carries the orientation, and
+sharp's `rotate()` gives the upright picture for orientations 1, 6, 8 and
+3; 105 to 108 ms for a 60x30 picture; the system's 6016x6016 HEIC took
+2,238 ms and left a 57,665,186-byte PNG in between; sharp cannot decode
+the sips-written HEIC (`docs/EFFECTS.md` §31). Then the build, one
+workflow of eight Opus agents (three builders in turn, three reviewers, a
+mutation reviewer running 78 named mutations, a fixer). It was stopped on
+your word after the builders and resumed later the same day from that
+point. The reviewers found 2 must-fix (both tests that did not catch their
+bug) and 8 should-fix; the fixer closed all but two, which it left to the
+session. A follow-up, one workflow of three Opus agents (a builder, an
+adversarial reviewer with mutations, a fixer), took the things left to the
+session: a missing file is never marked "No preview" (the probe check);
+the real HEIC test fails, never skips, on CI's Mac when sips cannot write;
+yt-dlp's fixed login hint gets the sign-in sentence, and the app's own
+Ollama and voice-endpoint refusals keep the sentence they had. Its
+reviewer's findings were all notes.
+
+The session's own checks, 2026-12-18: typecheck exit 0; the full suite
+alone exit 0, 581 files passed, 6 skipped; 9,157 tests passed, 70
+skipped; 63 of the session's 63 planted bugs caught, each by a real test
+failure, every file restored; the real HEIC test run from your Terminal:
+passed (a sideways 60x30 HEIC landed 30x60, red on top, blue at the foot,
+120 ms, no part file left), and mutation-checked there (no turn after
+sips: caught; no sips branch: caught); `npm run build` exit 0. In the
+harness page at 1440x900: the census 1,378 strings checked, none missing,
+13 skipped; the overlap check: 140 states, no overlap, nothing covered,
+cut off or sideways at 1100x680, 1440x900 and 1920x1080. On the real page,
+through the store's own actions and the real buttons: every new line and
+button. Measured on the harness page's Chromium: a pool video whose file
+is not there errors with MediaError code 4, the same code as a file the
+decoder refuses. That is why the mark waits for the probe.
+
+CI: run 50412256429 (the commit 8c483ec) and run 50414269410 (the tests-only commit a4140c0) were green on windows-latest and on macos-15, each at the first attempt.
+
+What those runs showed: `a4140c0` changes only
+`tests/integration/importHeic.int.test.ts`. That test printed what it
+measured as a notice, and GitHub keeps ten notices a step while the suite
+prints more, so on run 50412256429 it was dropped; the commit prints it as
+a warning instead (a reading, not a fault, as the non-Latin tests'
+readings are). No source change. On run 50414269410 the macos-15 job
+carries that warning, "importHeic: the reading": the HEIC heif 30x60 hevc,
+no failure, the copy 30x60, top rgb(255,0,0), foot rgb(0,0,255),
+`converted/` holding only the PNG, 133 ms. So the real sips conversion ran
+on GitHub's Mac and the picture came out upright. The windows-latest job's
+suite holds the test that a `.heic` there gets the Windows sentence
+(`tests/integration/importAvif.int.test.ts`, a made-up 16-byte `.heic`,
+not a real photo); its three warnings are the usual readings of earlier
+rounds (nonLatinPath, the queue's held-file rename, nonLatinExport), not
+faults. The installer and draft-release jobs were skipped on both runs, as
+on every push: nothing was built to install, and nothing is released. The
+job's log needs a sign-in, so a run's own test totals were not read; only
+the conclusions and the annotations were.
+
+**Known edges, left on purpose.**
+
+- 6.1: an audio `.mp4` or `.mov` with cover art (the probe sees a picture
+  stream, Chromium shows none) is marked and says "Cannot preview this
+  video"; before the round it was a black preview. A marked clip whose
+  element can in fact play may show the card briefly while it seeks. A
+  file that went missing in the session is not marked and still shows the
+  black preview and empty thumbnail it showed before (nothing sets
+  "offline" in the middle of a session; that was so before the round
+  too). The one-at-a-time probe queue has no timeout: if one ffprobe never
+  returns (a device that hangs mid-read), no later video is marked for the
+  rest of the session; nothing wrong is shown.
+- 6.2: a quit or a crash during sips leaves `<name>.sips.png` (up to about
+  57 MB for a 36-megapixel photo) in `userData/converted` for good; nothing
+  sweeps that folder (a stray `.part` was already possible the same way).
+  A full disk during sips itself, or while sips's PNG goes through sharp,
+  still says "HEIC photos that will not convert on this Mac must be saved
+  as JPEG first.". `.heif` is converted only when dropped loose, never
+  offered by the picker. `src/shared/logText.ts`'s comment still names
+  main's old sentences (old log lines still carry them).
+- 6.3: notices never close by themselves (the session's choice, above).
+- 6.4: main's own sentence naming a file whose NAME holds a trigger phrase
+  (for example "Error opening input file …/members-only content.mp4.")
+  still gets a link sentence; ffmpeg's own failures do not. A 429 the AI
+  helper passes on ("HTTP Error 429: Too Many Requests") now says "The site
+  is turning requests away for now…" where it said "That link could not be
+  read…" before; telling it from yt-dlp's own needs main. A login hint with
+  its first word cut off (one extractor does that) still says "Something
+  went wrong", as before. Under yt-dlp's `--ignore-no-formats-error`, Get
+  transcript may still say "no captions" for a refused video. A refused
+  link still costs one refetch check of yt-dlp per run. No 403 mapping.
+- 6.5: no probe timeout: one ffprobe that never returns still holds the
+  import, as before. Two imports of the same file at once still give
+  duplicate assets (as before). A drop's line appears only once its
+  folders are listed.
+- 6.6: a collect that places no clip says "The clip did not download…"
+  although the file landed in the pool; a collect that throws after main
+  read the file leaves "Clipping…" until Add another clip (both follow the
+  Best clips card's existing pattern). After another run is picked, an
+  earlier job's failed or stopped line can show under the new run's words.
+  The record is session state: lost on a reload.
+- 6.7: a Full download carries the link's credit only when the words were
+  shown at the press. If the speech model's words were replaced by Get
+  transcript before the video lands, the notice says "That clip landed
+  without its words: …" for a whole download.
+- 6.8: the first 30 MB fetch of yt-dlp cannot be stopped; the X only stops
+  the waiting, and the fetch lands for the next press. The details' read
+  ends by its own 60 s bound. No line for a refresh of yt-dlp (cut back).
+- 6.9: after a reload in the middle of a transcription, the helper's
+  progress no longer brings the row back, so Transcribe is offered again
+  for a file the helper is still working on.
+- 6.10: the model's request is not aborted in main, so a model server may
+  still be working and a second Analyse can queue behind it.
+- 6.12: a silent file that already has a transcript (a link's words on a
+  silent video) still shows the caption button titled "Transcribed — click
+  to redo" and "Transcribe again with these words", and both end in "That
+  file has no sound to transcribe". A stream that is there but silent
+  still counts as sound.
+- 6.13: the asset names still say "mid/side" and "emphasised".
+- Two mutations no test can catch, being equivalent (said so by the
+  follow-up's reviewer): `stopTranscript`'s sequence match, and
+  `settleLinkClip`'s outer job-id check.
+
+**Not checked by the session.** Nothing in real Electron, on the
+installed app, or on Windows by hand. A real iPhone photo (portrait,
+landscape, HDR, a Live Photo's still): the test's picture is synthetic. A
+real refused link (age-gated, private, members-only, a 429, a bot check)
+through the app's own yt-dlp, and whether a newer managed yt-dlp words its
+refusals the same way. Which real files Electron 44's Chromium refuses
+(ProRes, DNxHD, MPEG-2, wmv, avi, 10-bit 4:2:2, HEVC on the Surface), and
+the card's look in the real app at different canvas sizes. A drop of 300
+to 500 files on the Surface (the line, responsiveness, the time at 8 and 4
+at once). A project with many HEIC photos opened where the converted
+cache is missing (four sips at a time). Get transcript with yt-dlp truly
+absent; a slow local model with Analyse's Stop; a real faster-whisper
+run's percent and Stop. Keyboard reach of the new X buttons with Tab
+(measured only: after a click on one, focus is on the page body, so no
+dead button holds it).
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+11p to 11t, 16t, 26j, 26k, 30d to 30l and 31a, the corrected words in
+30a and the note in 34b. 11p is for the Mac only, 11q and 11r for Windows
+only.
+
+**Found, not built** (siblings for a later round):
+
+- A sweep of `userData/converted` for a `.sips.png` (or `.part`) a quit
+  left behind.
+- A timeout for ffprobe, at import and in the "No preview" probe queue.
+- An audio file with cover art marked "Cannot preview this video".
+- A file that goes missing in the middle of a session still shows a black
+  preview and an empty thumbnail.
+- A full disk during sips says the HEIC will not convert, not that the
+  disk is full.
+- `.heif` is never offered by the picker.
+- `src/shared/logText.ts`'s comment still names main's old import
+  sentences.
+- Notices that close by themselves.
+- A trigger phrase in a file's NAME still gets a link sentence from main's
+  own file sentence; a 429 from the AI helper reads as the site turning
+  requests away; a login hint with its first word cut off; no 403 mapping.
+- Two imports of the same file at once still give duplicate assets.
+- Clip download: a collect that places no clip says it did not download;
+  one that throws leaves "Clipping…"; an earlier job's line can show under
+  a newly picked run's words; the record is lost on a reload.
+- A Full download whose speech-model words were replaced by Get
+  transcript before it lands.
+- A Stop for the first fetch of yt-dlp itself, and a line for its
+  refresh.
+- After a reload mid-transcription, Transcribe is offered again for a file
+  the helper is still working on.
+- Aborting the model's request in main when Analyse is stopped.
+- A silent file that already has a transcript still offers Transcribe
+  again; a silent stream still counts as sound.
+- The split's asset names still say "mid/side" and "emphasised".
 
 ## Round 7: the automatic makers
 
@@ -2241,4 +2633,4 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 - The real size of the app's folder after a week of use on each machine.
 - Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
 - In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)* *(2026-12-18: Round 4 (4.5) leaves the dragged clips out of the snap targets, and a 3-pixel drag in the session's test page moved the clip and was not pulled back. How slow drags and snapping feel with a real pointer is still unchecked: `docs/CHECKLIST.md` rows 16h and 16i. Built for 0.1.0-beta.2, not released.)*
-- Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export.
+- Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export. *(2026-12-18: Round 6 (6.1) makes such a video say "Cannot preview this video" on the clip and "No preview" on its thumbnail; which real files are refused is still not measured: `docs/CHECKLIST.md` rows 11s and 11t. Built for 0.1.0-beta.2, not released.)*

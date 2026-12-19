@@ -2029,6 +2029,12 @@ runs in the Windows folder instead, and that answer must not get through.
 `windowsShortPath` never throws, logs nothing, and puts the folder in no
 error. A cancel during the question starts no ffmpeg (cmd.exe itself is
 not stopped: it ends by itself or at 5 seconds).
+*(2026-12-18: a second system program besides `taskkill`: `/usr/bin/sips`,
+on a Mac only, for an iPhone's HEIC photos (`src/main/imports.ts`). Started
+by its absolute path with `execFile`, no shell, `windowsHide: true`, a 120 s
+timeout, the file's path as its own argument, only after
+`isLocalAbsolutePath`, at most four at once whoever asked; its output is
+never logged or shown. See §21.)*
 
 **One new log line**, in `startRender`, with no path in it: `[forge] the
 fonts folder has no plain short name on this disk; burned-in captions may
@@ -2056,3 +2062,71 @@ cmd.exe is at most 5 seconds, and a cancel in that moment is answered when
 it ends. A look over 64 MiB still goes by its full path. A look's copies
 stay in `userData/tmp` until a launch finds them a week unused (the launch
 sweep).
+
+## 21. Round 6 of the fine-tuning (2026-12-18)
+
+For Round 6 of `docs/POLISH.md`, "getting media in" (`docs/BETA.md`, the
+block of 2026-12-18 that follows Round 5's): `8c483ec`, built for
+0.1.0-beta.2, not released. The public 0.1.0-beta.1 has none of it. What
+§13's rules speak to:
+
+**No new channel, no new preload method, no new host, no new request to
+the network, no new link and no new log line.** Counted by a reviewer
+against `f163aaf`, unchanged: 92 `ipcMain.handle(`, 4 `ipcMain.on(`, 12
+`console.error`, 10 `console.warn` and 5 `console.log` in `src/main`.
+`src/main` changed only in `imports.ts`, `ffmpeg/probe.ts` and
+`ingest/download.ts`.
+
+**The sips spawn** (`src/main/imports.ts`, `heicThroughSips`, main only).
+The second system program the app starts other than `taskkill` (the first
+is cmd.exe, §20). Only on a Mac (`process.platform === 'darwin'`), only
+for a `.heic` or `.heif` that sharp could not convert (sharp reads its
+header but has no HEVC decoder), and only for a path that has passed
+`isLocalAbsolutePath` (`probeImports` refuses any other before anything is
+asked of it). `/usr/bin/sips` is started by its absolute path (`SIPS`)
+with `execFile`, no shell, `windowsHide: true` and a 120 s timeout
+(`SIPS_TIMEOUT_MS`); its arguments are fixed but for the file's own path
+and the output name: `-s format png <file> --out <cache name>.<pid>-<rand>.sips.png`,
+in `userData/converted`. At most four run at once, whoever asked (an
+import, a project's open remaking lost cache copies, a relink: `sipsTurn`,
+`STILL_LIMIT`). Its PNG goes through the same `sharp().rotate().png()`
+into the existing `.part` and the same rename, and the `.sips.png` is
+removed in a `finally`. Nothing of sips's output, the path or sharp's text
+is logged or shown: a failure says only "HEIC photos that will not convert
+on this Mac must be saved as JPEG first.". On Windows nothing is started
+and the sentence is "HEIC photos cannot be opened on Windows. Save them as
+JPEG first.".
+
+**One new file kind on disk** (rules 3 and 11): `<stem>.title.txt` beside
+a cached download in `userData/downloads` (`titleFile`, `keepTitle`,
+`readTitle`, `src/main/ingest/download.ts`). Its NAME comes from the
+cache file's stem only, never from the title; the title is only inside
+it. Read back as one line (control characters and line breaks as spaces,
+trimmed, at most 300 characters). A failed write never fails the download
+and is not logged. It is never served and never logged.
+
+**The page now calls the existing `media:probe` once per unplayable
+file** (Round 6 item 1, `markUnplayable` in `src/renderer/src/store.ts`):
+before a video is marked "No preview", the page asks main's existing probe
+about that one file, once per file per session, one at a time. It is the
+same channel and the same checks as an import; nothing new is taken from
+the page.
+
+**The words on screen** (rule 10): the six link refusals are a table,
+`LINK_REFUSED`, in `src/shared/errorText.ts`, read by `plainError` after
+the file rules and before the general link rule, never for a line that
+carries ffmpeg's own marks nor for the app's own model-server refusals
+(`APP_SERVER_REFUSAL`). The import's sentences are main's
+(`HEIC_ON_MAC`, `HEIC_ELSEWHERE`, `PICTURE_DAMAGED`) and carry no file
+name.
+
+**Not checked**: anything in real Electron, on the installed app or on
+Windows by hand. The session ran the real sips conversion from the owner's
+Terminal on the development Mac, and CI ran it on macos-15 (`docs/POLISH.md`, Round 6's
+record).
+
+**Known and left**: a quit or a crash during sips leaves its
+`<name>.sips.png` (up to about 57 MB for a 36-megapixel photo) in
+`userData/converted` for good; nothing sweeps that folder. The comment in
+`src/shared/logText.ts` still names main's old import sentences, which
+old log lines still carry.

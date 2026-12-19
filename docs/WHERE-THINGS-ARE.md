@@ -370,7 +370,17 @@ frame from 0.5 s in, because the first frame of a clip is very often black.
 Each tile has its kind in the top-left corner and, for video and sound, its
 length in the top right. Files dropped from the desktop anywhere on the panel
 are imported ("Drop to upload"); a dropped folder becomes a folder of the
-panel (below). The panel, the picture and the timeline are the only three
+panel (below). From 0.1.0-beta.2, while an import runs (Upload's, a drop's
+once its folders are listed), a line under the Upload button, outside it,
+says **Importing 1 file…** or **Importing <n> files…**; the button's own
+word is unchanged. An import probes 8 files at a time and converts 4 stills
+at a time (`src/main/ffmpeg/probe.ts`, `src/main/imports.ts`). The files it
+could not take make ONE notice from 0.1.0-beta.2
+(`src/shared/importFailed.ts`): for one file "<name>: <reason>"; for more,
+"<n> files could not be imported: <a>, <b> and <c>." (more than three:
+"<a>, <b>, <c> and <k> more"), then the shared reason, or "Import one of
+them on its own to see why." when the reasons differ. Notices still stay
+until you close them. (0.1.0-beta.1 gives one notice per file.) The panel, the picture and the timeline are the only three
 places that take a dropped file: a file or a link let go anywhere else in
 the window does nothing, and the pointer shows it will not drop
 (`src/renderer/src/dropGuard.ts`; words dragged into a box you can type in
@@ -387,7 +397,9 @@ append it to the first track of the right kind. Drag one onto the **picture**
 and a chip offers what it should become — see the preview below.
 
 On a video or sound tile, a **captions** button in the bottom-right corner
-(shown on hover) transcribes it; it is green once a transcript exists. When it
+(shown on hover) transcribes it; it is green once a transcript exists. From
+0.1.0-beta.2 it shows only for a file with sound, or one that already has
+words: not on a silent recording. When it
 cannot, it is greyed and its tooltip says why: "needs the AI helper — install
 it in Settings", "needs the speech model" (the one chosen in Settings, below),
 or "the AI helper is starting".
@@ -415,7 +427,12 @@ the same computer when such a file was deleted from that folder. A project
 from the other computer finds its Library sounds, props and transitions in
 this computer's own app folders by itself; titles, colour cards, adjustment
 layers, and emoji, Library stickers and Library titles that this computer
-has not placed itself still show as missing. A missing file's tile says Offline. A file or a
+has not placed itself still show as missing. A missing file's tile says Offline. From
+0.1.0-beta.2, a video this computer's preview cannot show (its own player
+refuses it, and the probe has read the file, so a file that went missing
+is never marked) shows the film icon and **No preview** on its thumbnail,
+here and in Choose from media; Offline wins over it. It is not saved in
+the project, and nothing is said about the export. A file or a
 folder picked on a network share by its `\\` path is refused with the
 same sentence and nothing is relinked: relink to a copy on this computer or
 to the share's drive letter. A project kept on a share does not find the
@@ -427,8 +444,14 @@ missing, its path kept, and is never looked for (`docs/SECURITY.md` §6).
 bundled ffmpeg cannot read either), and the pool shows the file under its own
 name. The project remembers the file you chose, not the copy: move the project,
 relink to a folder, or open it on the other machine and the AVIF is found and
-converted again there. A HEIC from a phone will not convert on this build (no
-HEVC decoder) — save it as JPEG or PNG first, as the message says. From
+converted again there. A HEIC from a phone: sharp has no HEVC decoder, so
+in 0.1.0-beta.1 it will not convert. From 0.1.0-beta.2, on a Mac, the
+Mac's own image tool (`/usr/bin/sips`) converts it and the picture is
+turned upright like any other still; if that fails too, "HEIC photos that
+will not convert on this Mac must be saved as JPEG first.". On Windows:
+"HEIC photos cannot be opened on Windows. Save them as JPEG first.". Any
+other still that will not convert: "This picture could not be converted.
+It may be damaged.". The notice puts the file's name in front. From
 0.1.0-beta.2 a **GIF** is converted the same way, to a still of its first
 picture: it does not animate (in 0.1.0-beta.1 a GIF on the timeline failed
 every export).
@@ -582,7 +605,15 @@ card's Clip it, Clip it on your video's words). Top to bottom:
   2026-11-27): while the link's words are shown it reads **Full download**
   and is no longer the blue button — it downloads the whole video, not a
   pick (its tooltip: "Download the whole video and put it on the
-  timeline") — and Enter in the link box does not press it. If the box
+  timeline") — and Enter in the link box does not press it. From
+  0.1.0-beta.2 a Full download keeps the link in the box and the rows in
+  place, and the video lands with the whole transcript and the link's
+  credit, so the Transcript tile has its words (not for Instrumental,
+  whose voice is taken out); in 0.1.0-beta.1 it empties the box and
+  the video lands without words. A link with no words shown still clears
+  the box. A second download of a link that is already in the app's
+  download cache keeps the video's title from 0.1.0-beta.2 (kept beside the
+  cached file); in 0.1.0-beta.1 it lands under the cache file's name. If the box
   would be squeezed under 5.5rem, Choose and Download go under it together.
   A link pastes into the box with ⌘V / Ctrl+V, Edit → Paste, or a
   right-click's **Paste** (since 2026-11-25; the header's note above). What
@@ -627,7 +658,11 @@ card's Clip it, Clip it on your video's words). Top to bottom:
   copy not fetched this run; a download's row then says "getting the
   newest yt-dlp" (or "yt-dlp failed, getting the newest yt-dlp", "trying
   again with the newest yt-dlp"). Get transcript and Transcribe with Whisper
-  show no line: the fetch happens behind their spinner. A copy from
+  show no line for that refresh: it happens behind their spinner. From
+  0.1.0-beta.2, when yt-dlp is not on this computer at all, their line
+  reads **Getting yt-dlp (about 30 MB, only this once), then reading the
+  link…** (below), and the first-download note goes once yt-dlp is there,
+  without reopening the tile. A copy from
   `FORGE_YTDLP` is never replaced, and a failed refresh keeps the copy there
   was (`src/main/ingest/fresh.ts`; the full rules are `docs/INGEST.md`'s
   note of 2026-12-09 under "yt-dlp is fetched on first use").
@@ -636,7 +671,14 @@ card's Clip it, Clip it on your video's words). Top to bottom:
 link's Whisper press runs (`tools/LinkTranscript.tsx`; `docs/CLIPS.md`
 §3b). It reads the video's details and then its own captions — YouTube's
 track, no media, no model, no AI helper — saying **Reading the link…** and
-**Fetching the captions…** under its row meanwhile. Over words the speech
+**Fetching the captions…** under its row meanwhile. From 0.1.0-beta.2,
+when main has said yt-dlp is not there, the first line reads **Getting
+yt-dlp (about 30 MB, only this once), then reading the link…**, and an
+**X** ("Stop getting the transcript") sits beside the reading and
+fetching lines: it stops the waiting only (a first fetch of yt-dlp still
+finishes in the background, for the next press), drops the late answer
+and puts back what was there before the press, the words or the empty
+state. Over words the speech
 model made, its tooltip says those words are replaced. When the words
 arrive, the panel beside the picture opens on them by itself, on its
 Transcript tab (only if the tile still shows what was pressed for); the
@@ -675,7 +717,15 @@ tab, top to bottom:
   the video's credit (title, channel, page) in its pool tile's tooltip. One
   undo takes the whole clip back. After it, a line says it lands when the
   download is done, and **Add another clip** keeps the rows and clears the
-  pick for the next one; each clip is its own download.
+  pick for the next one; each clip is its own download. From 0.1.0-beta.2
+  the line follows the link's latest Clip download: **Clipping. It lands
+  on the timeline when the download is done.** while it runs; **It is on
+  the timeline.** once it lands (while the clip is still there); **The
+  clip did not download. Press Clip download to try again.** with the
+  reason under it; **The clip download was stopped. Press Clip download to
+  start it again.**; or **It finished under another project, so it was not
+  placed here.**. After a failure or a stop the button is back. Add another
+  clip clears it. (0.1.0-beta.1 keeps saying "Clipping" whatever happens.)
 - For your own video, **Clip it** (solid blue; its tooltip "Put just the
   words you picked of your video on the timeline — nothing is downloaded")
   puts that stretch of the file on the timeline, where a link's clip would
@@ -712,7 +762,9 @@ transcribing another link. Stop it, or wait for it to finish.").
   (only while it could be pressed again); with nothing yet, **Your video has
   no words yet. Transcribe with Whisper to pick a clip from them.**
 - For a link, first what Get transcript is doing (above), then Whisper's
-  line: **Reading the link…**, **Downloading the sound…** or **Transcribing
+  line: **Reading the link…** (from 0.1.0-beta.2, with yt-dlp not there,
+  **Getting yt-dlp (about 30 MB, only this once), then reading the
+  link…**), **Downloading the sound…** or **Transcribing
   with Whisper…**, each with its per cent where known and an **X** ("Stop
   downloading and transcribing"; a Stop is not a failure); **Whisper could
   not transcribe this video.** with the reason after a failed press (only
@@ -863,7 +915,12 @@ your video's) and downloads nothing; pressed, it folds whichever list of
 the row is open and opens the panel beside the picture on its Clips tab.
 
 **In the Clips tab**: **Looking for the best stretches…** while it looks
-(or **Best clips is still looking at another video.**), then as many cards
+(or **Best clips is still looking at another video.**), from 0.1.0-beta.2
+with an **X** ("Stop waiting for the model") on that line: the cards land
+at once from the talk's own signals with the note **You stopped waiting
+for the model, so these are picked from the talk's own signals.**, and
+Analyse is free again. It stops the waiting only: the model's request runs
+to its own end and its answer is dropped. Then as many cards
 as How many asked for (fewer when the video has fewer good stretches), in
 the video's order, one to a row in a narrow panel and two or more in a
 wide one (no card under 15rem). Each card: a tall 9:16 face with the
@@ -1113,7 +1170,9 @@ the clip before stays longer (undo is the way back).
 `docs/CLIPS.md` §10a) is one line and a toggle. The line is the selected
 clip's transcript, its language and word count ("<language> · <N> words"), or
 **This clip has no transcript yet. Transcribe it beside the picture.**, or
-**Select a clip to see its transcript**. The toggle, **Transcript** ("Show
+**Select a clip to see its transcript**; from 0.1.0-beta.2, for a photo, a
+card or a silent recording with no transcript, **This clip has no sound to
+transcribe**. The toggle, **Transcript** ("Show
 or hide this clip’s words, beside the picture"), is lit while the panel
 beside the picture shows the clip's words, and greyed with no clip selected
 unless the panel already shows the clip's empty face (then it closes it).
@@ -1186,7 +1245,14 @@ the rows as they were. A word the
 transcriber was unsure of is underlined. At the bottom, **Listen for** takes
 names and words (the couple, the venue, a brand) for the transcriber to expect,
 and **Transcribe again with these words** runs it again — which replaces any
-corrections. With no transcript yet, the same button says **Transcribe**. It
+corrections. With no transcript yet, the same button says **Transcribe**.
+From 0.1.0-beta.2, while it runs the button reads **Transcribing…**, with
+the percent beside it once the AI helper says how far, and an **X**
+("Stop transcribing") that cancels that file's transcription; for a clip
+with no sound and no transcript (a photo, a card, a silent recording) the
+panel says **This clip has no sound to transcribe**, with no Listen for
+and no Transcribe, and Transcribe asked of such a file anyway gives the
+notice "That file has no sound to transcribe". It
 is greyed as the Media pool's is, its tooltip saying why, and under it the
 way on: **needs the AI helper** (the button to Settings' row), the chosen
 speech model's sized press, as over the Media pool (**Get the speech model ·

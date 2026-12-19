@@ -47,7 +47,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 
 | part | mark | why, in about five words |
 |---|---|---|
-| Upload | works, with limits | imports well; no HEIC, no trim |
+| Upload | works, with limits | imports well; no HEIC (on a Mac, HEIC imports from 0.1.0-beta.2), no trim |
 | URL | works, with limits | real links ran; refresh built, untried for real |
 | Best clips (inside URL) | works, with limits | built end to end; picks unrated |
 | Narration | not built | last tile, says "soon" |
@@ -148,11 +148,11 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing for import and folders. Transcribe needs the AI helper and a speech model.
 
-**Where it stands**: works, with limits. Import, folders, remove and relink have unit tests; transcription runs real Whisper in tests where models are present, and you tried the speech models on the Surface in development ("everything landed as expected"). Never used in an installed app. iPhone HEIC photos are refused on this build (save as JPEG first). Selecting a pool item does nothing; there is no trim before the timeline, no sort, no search.
+**Where it stands**: works, with limits. Import, folders, remove and relink have unit tests; transcription runs real Whisper in tests where models are present, and you tried the speech models on the Surface in development ("everything landed as expected"). Never used in an installed app. iPhone HEIC photos are refused in 0.1.0-beta.1 (save as JPEG first); from 0.1.0-beta.2 a Mac converts them with its own image tool, and on Windows they are still refused, with one plain sentence. From 0.1.0-beta.2 the files an import could not take make one notice, not one per file. Selecting a pool item does nothing; there is no trim before the timeline, no sort, no search.
 
 **The website may say**: Bring in photos, video and music with a button or by dropping a whole folder; folders only organise the project and never move your files. Transcribe any clip on your own computer after installing the free AI helper and a speech model.
 
-**The website must not say**: "Imports every photo from your phone" (HEIC is refused). "Trim before you add to the timeline" (not built). "Transcription with nothing to install."
+**The website must not say**: "Imports every photo from your phone" (HEIC is refused on Windows, and on a Mac until 0.1.0-beta.2). "Trim before you add to the timeline" (not built). "Transcription with nothing to install."
 
 ### 4.2 URL (with Best clips inside)
 
@@ -796,7 +796,7 @@ Optional, not built (a code change after the check-list run means running it aga
 7. Props that pop, with wedding words and pictures (1.5 to 3.5 days).
 8. Word cuts for Telugu and Hindi lyrics (2 to 3 days).
 9. A measured, more accurate beat finder (3 to 5 days).
-10. HEIC photos (1 to 2 days with measuring); proxy media for smooth 4K (3 to 5 days).
+10. HEIC photos (1 to 2 days with measuring; *2026-12-18: on a Mac, built for 0.1.0-beta.2 in Round 6 of the fine-tuning, `docs/POLISH.md`, not released; Windows still refuses them*); proxy media for smooth 4K (3 to 5 days).
 11. One photo: a Length box and caption looks (2 days).
 12. Transcript: delete words inside a clip, remove fillers (4 to 5 days).
 13. Narration (8 to 12 days).
@@ -834,7 +834,7 @@ Optional, not built (a code change after the check-list run means running it aga
 | Export in 4K | yes | 720p, 1080p, 4K | src/shared/render/exportShape.ts:24-27 |
 | Smooth 4K editing | not established | no proxy media; preview speed never measured on either machine | 4.20 |
 | File formats out | yes | .mp4 or .mov; H.264, HEVC, ProRes; frame rates 24, 25, 30, 50 or 60 | src/shared/render/encode.ts:38; frameRate.ts:26 |
-| File formats in | yes, with this condition | common video, audio and image types; iPhone HEIC photos are refused | src/shared/media.ts; 4.1 |
+| File formats in | yes, with this condition | common video, audio and image types; iPhone HEIC photos are refused on Windows (and on a Mac in 0.1.0-beta.1; a Mac converts them from 0.1.0-beta.2) | src/shared/media.ts; 4.1 |
 | How fast it is | not established | no installed-app speed exists; the only figures are from your Mac through tests (a plan 8 to 13 s, a 10-minute talk reframed in 44 s); timing real runs on both machines would establish it | docs/EVAL.md; CLIPS.md §4.10 |
 | Free library of fonts, transitions, stickers, sounds | yes, with this condition | one free 52 MB download, plus sticker packs; not in the installer. From 0.1.0-beta.2 the sticker packs and the meme sounds read Coming soon until you release them (0.1.0-beta.1 still offers them) | src/shared/assets/pack.ts:64-210; HELD_PACK_IDS |
 | Thousands of searchable stickers | no | the 1,239 emoji cannot be found by word | src/shared/assets/scan.ts |

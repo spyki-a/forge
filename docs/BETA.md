@@ -1878,6 +1878,56 @@
 > this. Releasing 0.1.0-beta.2 also waits on your word.
 > Round 6 (getting media in) is next. Your words of the same day: "go ahead
 > with round 6 after this". It is under way, and nothing of it is built yet.
+> *(2026-12-18, later still: Round 6 is now built, see the next block.)*
+>
+> **2026-12-18, later still: Round 6 of the fine-tuning, getting media in,
+> built for 0.1.0-beta.2.** Your words: "go ahead with round 6 after
+> this". While it was being built you said "hey can you hold the work will
+> continue in few? pleaseeeeeee", and it was stopped at once, with nothing
+> lost; then "im back, continue with round 6", and it went on from where
+> it stopped. What a person will notice:
+>
+> - iPhone HEIC photos import on the Mac. On Windows they say one plain
+>   sentence: save them as JPEG first.
+> - A failed import is one notice, not one per file.
+> - A big drop says "Importing N files…" under the Upload button.
+> - A video the preview cannot show says so on the clip and on its
+>   thumbnail ("No preview").
+> - A refused link says why (a bot check, an age gate, a sign-in, too many
+>   requests).
+> - A second download of a link keeps its title. Full download keeps the
+>   link's words, and the video lands with them.
+> - The Clip download line follows its download: on the timeline, failed
+>   with its reason, or stopped.
+> - Get transcript, the Transcript panel's Transcribe and Best clips'
+>   Analyse each have a Stop.
+> - No Transcribe on a photo or a silent clip.
+> - The Instrumental and Vocal notice no longer names Demucs.
+>
+> Commit `8c483ec`, pushed to main 2026-12-18. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (9,157 tests passed, 70
+> skipped); 63 planted bugs of the session's own, all caught; the session
+> ran a real HEIC conversion from your Terminal, and the picture came out
+> upright; real clicks in the session's test page. CI: run 50412256429 (the commit 8c483ec) and run 50414269410 (the tests-only commit a4140c0) were green on windows-latest and on macos-15, each at the first attempt.
+> **Not checked**: nothing in real Electron, on Windows by hand or on the
+> installed app; no real iPhone photo; no real refused link. **Waits on
+> you**: the new rows 11p to 11t, 16t, 26j, 26k, 30d to 30l and 31a of
+> `docs/CHECKLIST.md`, the corrected words in 30a and the note in 34b.
+> **Five choices are the session's**, and you can still have any of them
+> the other way:
+>
+> - A video the preview cannot show gets a card and a badge, no pop-up,
+>   and nothing about the export.
+> - The new Stops stop the waiting, not the work behind it.
+> - Full download with the words shown keeps them and lands with them.
+> - Notices still stay until you close them.
+> - HEIC converts on a Mac with the Mac's own tool; Windows says one
+>   sentence.
+>
+> The detail is in `docs/POLISH.md`'s record of Round 6. **Built for
+> 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
+> this. Releasing 0.1.0-beta.2 also waits on your word.
+> Round 7 (the automatic makers) is next. Your words of the same day: "go ahead with round 7 after this please". It is under way, and nothing of it is built yet.
 
 ## 0. What "beta" means
 
@@ -4206,7 +4256,9 @@ Things testers will notice but can follow the first installer:
   Direct.
 - Notes show slot ids; Clear drops hand edits without asking; the brief is
   not saved with the project.
-- HEIC through `sips` on macOS.
+- HEIC through `sips` on macOS. *(2026-12-18: built in Round 6 of the
+  fine-tuning, `8c483ec`, for 0.1.0-beta.2, not released; Windows still
+  refuses HEIC, with one plain sentence.)*
 - Telugu and Hindi headline capacity, and a Telugu font (the library has
   none; Poppins and Teko cover Devanagari) — a blocker if the testers are
   Telugu studios. **Captions too, measured 2026-10-13 on M0's exit links**
