@@ -265,6 +265,29 @@ function undoesTo(before: Project): void {
 /* ---------------------------------------------------------------- tests */
 
 describe('the Transcript tile’s Graphics section (§6.6, "By hand")', () => {
+  it('counts the model’s windows on the running button, and puts its Stop beside it, on the running clip only (Round 7, item 12)', () => {
+    const stopped: string[] = []
+    useEditor.setState({ findingGraphics: 'shot', findingGraphicsPart: { at: 2, of: 5 }, stopFindGraphics: () => void stopped.push('stop') })
+    expect(buttons('Finding graphics… 2 of 5')).toHaveLength(1)
+    expect(TG.findingGraphicsLine({ at: 2, of: 5 })).toBe('Finding graphics… 2 of 5')
+    const xs = section().filter((h) => h.type === 'button' && h.props['data-graphics-stop'] !== undefined)
+    expect(xs).toHaveLength(1)
+    expect(xs[0].props.title).toBe('Stop waiting for the model')
+    expect(xs[0].props['aria-label']).toBe('Stop waiting for the model')
+    press(xs[0])
+    expect(stopped).toEqual(['stop'])
+    // One window: the plain words, as before.
+    useEditor.setState({ findingGraphicsPart: { at: 1, of: 1 } })
+    expect(buttons(TG.FINDING_GRAPHICS)).toHaveLength(1)
+    useEditor.setState({ findingGraphicsPart: null })
+    expect(buttons(TG.FINDING_GRAPHICS)).toHaveLength(1)
+    // Another clip's section has no X: its Find is not the one running.
+    expect(section('shot2').filter((h) => h.props['data-graphics-stop'] !== undefined)).toEqual([])
+    // Nothing running: no X anywhere.
+    useEditor.setState({ findingGraphics: null })
+    expect(section().filter((h) => h.props['data-graphics-stop'] !== undefined)).toEqual([])
+  })
+
   it('sits in the tile between the rows and Listen for, with the plan’s words', () => {
     expect([TG.GRAPHICS_HEADING, TG.FIND_GRAPHICS, TG.KEEP, TG.DROP, TG.CLEAR_GRAPHICS, TG.SPEAKER]).toEqual([
       'Graphics', 'Find graphics in this clip', 'Keep', 'Drop', 'Clear graphics', 'Speaker'

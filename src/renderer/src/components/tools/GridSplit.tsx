@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { Grid3x3, Loader2 } from 'lucide-react'
 import { generatedCount } from '@shared/automation/apply'
 import {
@@ -18,7 +18,7 @@ import {
   type CellShape,
   type RevealOrder
 } from '@shared/render/grid'
-import { useEditor } from '../../store'
+import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { useMusicClip } from './shared'
 import { SourceLine } from './SourceLine'
 
@@ -35,14 +35,19 @@ import { SourceLine } from './SourceLine'
  * chosen builds from the selected photo, or the first one, as before.
  */
 export function GridSplit(): ReactNode {
-  // The photo chosen in the list: this panel's own, for its own build.
-  const [chosen, setChosen] = useState<string | undefined>(undefined)
+  // The photo chosen in the list, for this tile's own build: kept in the store, so it outlives the panel (Round 7, item 20).
+  const chosen = useEditor((s) => s.chosenPhoto['grid-split'])
+  const setChosenPhoto = useEditor((s) => s.setChosenPhoto)
+  const setChosen = (assetId: string | undefined): void => setChosenPhoto('grid-split', assetId)
+  // Known to be not installed: the pieces cannot land on the beats (Round 7, item 20). Any other state keeps the line.
+  const helperAbsent = useEditor((s) => s.helperStatus?.state === 'absent')
   const project = useEditor((s) => s.project)
   const buildGrid = useEditor((s) => s.buildGrid)
   const clearGrid = useEditor((s) => s.clearGrid)
   const gridBuilding = useEditor((s) => s.gridBuilding)
   // The reel writes onto the same lane: its run holds this build back (below).
   const reelBuilding = useEditor((s) => s.reelBuilding)
+  const otherBuild = useEditor((s) => buildRunning(s, 'grid'))
   const gridPieces = useEditor((s) => s.gridPieces)
   const setGridPieces = useEditor((s) => s.setGridPieces)
   const gridShape = useEditor((s) => s.gridShape)
@@ -206,7 +211,7 @@ export function GridSplit(): ReactNode {
           // Also while the reel is analysing: both rules write onto a video
           // lane anchored at the music, and letting them race meant whichever
           // finished second was silently shoved past the other's output.
-          disabled={gridBuilding || reelBuilding || images === 0}
+          disabled={gridBuilding || reelBuilding || images === 0 || otherBuild !== null}
           className="flex flex-1 items-center justify-center gap-1.5 rounded bg-accent-500 px-2 py-1.5 text-[11px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
         >
           {gridBuilding ? (
@@ -225,11 +230,19 @@ export function GridSplit(): ReactNode {
           </button>
         )}
       </div>
+      {/* Another maker is building: its result would wipe this one's or slide past it (Round 7, item 2). */}
+      {otherBuild !== null && (
+        <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+          {buildWaitsLine(otherBuild)}
+        </p>
+      )}
 
       {/* Which photo it uses is the "Uses:" line at the top now (step 12). */}
       <div className="text-[10px] leading-snug text-ink-600">
         {musicClip
-          ? 'The pieces land on the track’s beats.'
+          ? helperAbsent
+            ? 'Landing on the song’s beats needs the AI helper, so the pieces will keep an even pace. Install it in Settings.'
+            : 'The pieces land on the track’s beats.'
           : 'No music on the timeline — the pieces will arrive on an even cadence instead.'}
       </div>
     </section>

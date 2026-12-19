@@ -13,7 +13,7 @@ import {
   STRIP_LAYOUT_LABEL,
   type StripLayout
 } from '@shared/render/strips'
-import { useEditor } from '../../store'
+import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { SourceLine } from './SourceLine'
 
 /**
@@ -29,6 +29,8 @@ export function StripFlashes(): ReactNode {
   // The reel and the grid write onto lanes this lays over: either run holds it back (below).
   const reelBuilding = useEditor((s) => s.reelBuilding)
   const gridBuilding = useEditor((s) => s.gridBuilding)
+  // Any other maker building, the Director's included: this build waits for it (Round 7, item 2).
+  const otherBuild = useEditor((s) => buildRunning(s, 'strips'))
   const stripLayout = useEditor((s) => s.stripLayout)
   const setStripLayout = useEditor((s) => s.setStripLayout)
   const stripCount = useEditor((s) => s.stripCount)
@@ -164,7 +166,7 @@ export function StripFlashes(): ReactNode {
       <div className="flex gap-1">
         <button
           onClick={() => void buildStrips()}
-          disabled={stripsBuilding || reelBuilding || gridBuilding}
+          disabled={stripsBuilding || reelBuilding || gridBuilding || otherBuild !== null}
           className="flex flex-1 items-center justify-center gap-1.5 rounded bg-accent-500 px-2 py-1.5 text-[11px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
         >
           {stripsBuilding ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
@@ -179,6 +181,12 @@ export function StripFlashes(): ReactNode {
           </button>
         )}
       </div>
+      {/* Another maker is building: its result would wipe this one's or slide past it (Round 7, item 2). */}
+      {otherBuild !== null && (
+        <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+          {buildWaitsLine(otherBuild)}
+        </p>
+      )}
 
       {/* Which shot it uses is the "Uses:" line at the top now (step 12). */}
       <div className="text-[10px] leading-snug text-ink-600">

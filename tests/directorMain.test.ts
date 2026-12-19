@@ -3,8 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { COMPLETION_TIMEOUT_MS, DEFAULT_DIRECTOR, type DirectorConfig } from '@shared/director/provider'
-import { setSettings } from '../src/main/store'
+import { COMPLETION_TIMEOUT_MS, DEFAULT_DIRECTOR, type DirectorConfig, type LlmStatus } from '@shared/director/provider'
+import { getSettings, setSettings } from '../src/main/store'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import {
   complete,
@@ -12,6 +12,7 @@ import {
   directorStatus,
   encodeImages,
   ollamaModels,
+  onlyModelPatch,
   openaiModels,
   setDirectorSettings
 } from '../src/main/director'
@@ -116,12 +117,12 @@ describe('directorStatus — Ollama', () => {
 
   it('asks for a model to be chosen and names the one worth choosing', async () => {
     configured({ ollama: { ...DEFAULT_DIRECTOR.ollama } })
-    serve({ tags: [{ name: 'nomic-embed-text:latest' }, { name: 'qwen3.5:4b' }], models: 'down' })
+    // Two chat models: the person chooses (with one, it is used: Round 7, item 4, below).
+    serve({ tags: [{ name: 'nomic-embed-text:latest' }, { name: 'llama3.1:8b' }, { name: 'qwen3.5:4b' }], models: 'down' })
     const [ollama] = await directorStatus()
     expect(ollama.ready).toBe(false)
-    expect(ollama.reason).toContain('Choose a model')
-    expect(ollama.reason).toContain('qwen3.5:4b')
-    expect(ollama.models).toEqual(['nomic-embed-text:latest', 'qwen3.5:4b'])
+    expect(ollama.reason).toBe('Choose a model in Settings > Model servers. qwen3.5:4b is on this machine.')
+    expect(ollama.models).toEqual(['nomic-embed-text:latest', 'llama3.1:8b', 'qwen3.5:4b'])
   })
 
   it('treats an untagged name as :latest, which is what Ollama does', async () => {
@@ -173,9 +174,9 @@ describe('directorStatus — OpenAI shape', () => {
 
   it('suggests a model when none is chosen, and says when the chosen one is not loaded', async () => {
     configured({ openai: { ...DEFAULT_DIRECTOR.openai } })
-    serve({ tags: 'down', models: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'qwen/qwen3.5-4b' }] })
+    serve({ tags: 'down', models: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'meta/llama-3.1-8b' }, { id: 'qwen/qwen3.5-4b' }] })
     let [, openai] = await directorStatus()
-    expect(openai.reason).toContain('qwen/qwen3.5-4b')
+    expect(openai.reason).toBe('Choose a model in Settings > Model servers. qwen/qwen3.5-4b is available.')
 
     configured({ openai: { ...DEFAULT_DIRECTOR.openai, model: 'google/gemma-4-e2b' } })
     serve({ tags: 'down', models: [{ id: 'qwen/qwen3.5-4b' }] })
@@ -210,6 +211,135 @@ describe('directorStatus — OpenAI shape', () => {
     serve({ models: [{ id: 'x' }] })
     await openaiModels()
     expect(seen[0].headers.authorization).toBe('Bearer sk-k')
+  })
+})
+
+/*
+ * Fine-tuning Round 7, item 4: a server with exactly ONE chat model loaded
+ * and none chosen is used: the status saves that model, once, with a patch
+ * that names the model alone (never the key), and answers ready; complete()
+ * reads the config after its status, so the saved model is the one sent.
+ * Two or more: the person still chooses. No request beyond the status's own.
+ */
+describe('one model loaded and none chosen', () => {
+  const directorSaved = (): NonNullable<ReturnType<typeof getSettings>['director']> => getSettings().director!
+
+  it('the patch names the one chat model alone, never a key, and only when none is saved and one is listed', () => {
+    const lm = (models?: string[]): LlmStatus => ({ id: 'openai', label: 'x', kind: 'local', ready: false, reason: 'r', ...(models ? { models } : {}) })
+    const ol = (models?: string[]): LlmStatus => ({ id: 'ollama', label: 'x', kind: 'local', ready: false, reason: 'r', ...(models ? { models } : {}) })
+    const one = onlyModelPatch(lm(['text-embedding-nomic-embed-text-v1.5', 'qwen/qwen3.5-4b']), '')
+    expect(one).toEqual({ openai: { model: 'qwen/qwen3.5-4b' } })
+    expect(Object.keys(one!)).toEqual(['openai'])
+    expect(Object.keys((one as { openai: object }).openai)).toEqual(['model'])
+    const two = onlyModelPatch(ol(['gemma4:e2b']), '  ')
+    expect(two).toEqual({ ollama: { model: 'gemma4:e2b' } })
+    expect(Object.keys((two as { ollama: object }).ollama)).toEqual(['model'])
+    expect(onlyModelPatch(lm(['a/b', 'c/d']), '')).toBeNull()
+    expect(onlyModelPatch(lm(['qwen/qwen3.5-4b']), 'google/gemma-4-e2b')).toBeNull()
+    expect(onlyModelPatch(lm(['nomic-embed-text']), '')).toBeNull()
+    expect(onlyModelPatch(lm(), '')).toBeNull()
+  })
+
+  it('no server: nothing is saved, the rows ask as before', async () => {
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai } })
+    serve({ tags: 'down', models: 'down' })
+    const [ollama, openai] = await directorStatus()
+    expect([ollama.ready, openai.ready]).toEqual([false, false])
+    expect(directorSaved().ollama.model).toBe('')
+    expect(directorSaved().openai.model).toBe('')
+  })
+
+  it('LM Studio with one model and none chosen: saved once, ready, and the one complete() sends', async () => {
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai } })
+    serve({
+      tags: 'down',
+      models: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'qwen/qwen3.5-4b' }],
+      chat: () => openaiAnswer('{"reasoning":"ok"}')
+    })
+    const [, openai] = await directorStatus()
+    expect(openai.ready).toBe(true)
+    expect(openai.reason).toBeNull()
+    expect(directorSaved().openai.model).toBe('qwen/qwen3.5-4b')
+    // The status asked each server once, and nothing more.
+    expect(seen.map((s) => s.url.replace(/^https?:\/\/[^/]+/, ''))).toEqual(['/api/tags', '/v1/models'])
+
+    // A fresh start with nothing chosen: complete() itself sends the model its own status saved.
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai } })
+    seen = []
+    const result = await complete(request)
+    const chat = seen.find((s) => s.url.endsWith('/chat/completions'))!
+    expect(chat.body!.model).toBe('qwen/qwen3.5-4b')
+    expect(result.model).toBe('qwen/qwen3.5-4b')
+  })
+
+  it('Ollama with one model and none chosen: saved and ready; two models: nothing saved, still asked', async () => {
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama } })
+    serve({ tags: [{ name: 'nomic-embed-text:latest' }, { name: 'gemma4:e2b' }], models: 'down' })
+    let [ollama] = await directorStatus()
+    expect(ollama.ready).toBe(true)
+    expect(directorSaved().ollama.model).toBe('gemma4:e2b')
+
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama } })
+    serve({ tags: [{ name: 'gemma4:e2b' }, { name: 'qwen3.5:4b' }], models: 'down' })
+    ;[ollama] = await directorStatus()
+    expect(ollama.ready).toBe(false)
+    expect(ollama.reason).toContain('Choose a model')
+    expect(directorSaved().ollama.model).toBe('')
+  })
+
+  it('the address changed while the list was out: nothing is saved, and the row answers as it would have', async () => {
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai } })
+    serve({ tags: [{ name: 'gemma4:e2b' }], models: [{ id: 'qwen/qwen3.5-4b' }] })
+    const served = globalThis.fetch
+    // Each server's list answers only after the person has saved a new address for that row.
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/tags')) setDirectorSettings({ ollama: { baseUrl: 'http://127.0.0.1:22222' } })
+      if (url.endsWith('/models')) setDirectorSettings({ openai: { baseUrl: 'http://127.0.0.1:5678/v1' } })
+      return served(url, init)
+    })
+    const [ollama, openai] = await directorStatus()
+    expect(directorSaved().ollama.model).toBe('')
+    expect(directorSaved().openai.model).toBe('')
+    expect([ollama.ready, openai.ready]).toEqual([false, false])
+    expect(ollama.reason).toContain('Choose a model')
+    expect(openai.reason).not.toBeNull()
+
+    // The same lists with the address left alone: each row's one model is saved, and the row is ready.
+    configured({ ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai } })
+    serve({ tags: [{ name: 'gemma4:e2b' }], models: [{ id: 'qwen/qwen3.5-4b' }] })
+    const [ollama2, openai2] = await directorStatus()
+    expect([ollama2.ready, openai2.ready]).toEqual([true, true])
+    expect(directorSaved().ollama.model).toBe('gemma4:e2b')
+    expect(directorSaved().openai.model).toBe('qwen/qwen3.5-4b')
+  })
+
+  it('a chosen model the server does not list is never replaced', async () => {
+    configured({ openai: { ...DEFAULT_DIRECTOR.openai, model: 'google/gemma-4-e2b' } })
+    serve({ tags: 'down', models: [{ id: 'qwen/qwen3.5-4b' }] })
+    const [, openai] = await directorStatus()
+    expect(openai.ready).toBe(false)
+    expect(openai.reason).toContain('not on the server')
+    expect(directorSaved().openai.model).toBe('google/gemma-4-e2b')
+  })
+
+  it('a hosted row with a key: its one model is saved, the key and its binding stay as they were', async () => {
+    const KEY = 'sk-proj-ONLYMODEL-0123456789abcdef'
+    configured({ provider: 'openai', ollama: { ...DEFAULT_DIRECTOR.ollama }, openai: { ...DEFAULT_DIRECTOR.openai } })
+    setDirectorSettings({ openai: { baseUrl: 'https://api.example.com/v1' } })
+    setDirectorSettings({ openai: { apiKey: KEY } })
+    const before = directorSaved().openai
+    serve({ tags: 'down', models: [{ id: 'hosted-model-1' }] })
+    const [, openai] = await directorStatus()
+    expect(openai.ready).toBe(true)
+    const after = directorSaved().openai
+    expect(after.model).toBe('hosted-model-1')
+    expect(after.apiKey).toBe(before.apiKey)
+    expect(after.keyOrigin).toBe(before.keyOrigin)
+    expect(after.keyOrigin).not.toBe('')
+    // The key went only to its own /models ask, once; never into what the row answers.
+    expect(seen.filter((s) => s.headers.authorization !== undefined).map((s) => s.url)).toEqual(['https://api.example.com/v1/models'])
+    expect(JSON.stringify(openai)).not.toContain('ONLYMODEL')
+    expect(JSON.stringify(directorSettings())).not.toContain('ONLYMODEL')
   })
 })
 
@@ -724,7 +854,7 @@ describe('the hosted key stays with its address', () => {
     serve({ tags: 'down', models: [{ id: 'm' }] })
     const [, openai] = await directorStatus()
     expect(openai.ready).toBe(false)
-    expect(openai.reason).toBe('Add the endpoint and your key in the Director settings')
+    expect(openai.reason).toBe('Add the address and your key in Settings > Model servers.')
     expect(openai.reason).not.toBe(KEY_FOR_ANOTHER_ADDRESS)
     expect(keyed()).toEqual([])
     // And the key, untouched, works again once its address is back.

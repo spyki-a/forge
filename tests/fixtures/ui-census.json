@@ -351,13 +351,14 @@
     "newHome": "Shelf tile Beat sync"
   },
   {
-    "label": "Analysing",
+    "label": "Building",
     "match": "text",
     "home": "beatsync",
     "needs": "reel-building",
     "file": "src/renderer/src/components/tools/BeatSync.tsx",
     "line": 167,
-    "newHome": "Shelf tile Beat sync (mirrored in One photo)"
+    "newHome": "Shelf tile Beat sync (mirrored in One photo)",
+    "note": "Round 7 item 16: one word while the reel builds (was the stage, or “Analysing”); the stage is in the progress row below, once."
   },
   {
     "label": "Beat-synced reel",
@@ -407,13 +408,46 @@
   },
   {
     "label": "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone (an urgent tone is always Energy).",
-    "match": "text",
+    "match": "title",
     "home": "director",
     "needs": "none",
     "file": "src/renderer/src/components/Director.tsx",
-    "line": 42,
+    "line": 45,
     "newHome": "Shelf tile Director",
-    "note": "Changed for docs/BETA.md R2 item 4 (Director.tsx RECIPE_AUTO_HINT): without a model the recipe follows the brief's words (a wedding, a product, fashion) before the tone; it was \"…without a model, by the tone.\" The whole-group review added that an urgent tone keeps Energy (recipeForTone skips the words for it)."
+    "note": "Changed for docs/BETA.md R2 item 4 (Director.tsx RECIPE_AUTO_HINT): without a model the recipe follows the brief's words (a wedding, a product, fashion) before the tone; it was \"…without a model, by the tone.\" The whole-group review added that an urgent tone keeps Energy (recipeForTone skips the words for it). Since fine-tuning Round 7 item 5 it is the title of the line under Recipe on Auto, which names the recipe (autoRecipeLine)."
+  },
+  {
+    "label": "from the brief's words and the tone.",
+    "match": "text",
+    "home": "director",
+    "needs": "none",
+    "part": true,
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 54,
+    "newHome": "Shelf tile Director",
+    "note": "Fine-tuning Round 7 item 5 (Director.tsx autoRecipeLine): under Recipe on Auto with no model ready, 'Auto: <recipe>, from the brief's words and the tone.', the recipe Direct's own standard cut would use (run.ts fallbackRecipe). The harness has no model, so this form."
+  },
+  {
+    "label": "Auto: the model chooses. Without a model,",
+    "match": "text",
+    "home": "director",
+    "needs": "none",
+    "part": true,
+    "harnessOnly": false,
+    "file": "src/renderer/src/components/Director.tsx",
+    "line": 53,
+    "newHome": "Shelf tile Director",
+    "note": "Fine-tuning Round 7 item 5: the same line with a model ready ('Auto: the model chooses. Without a model, <recipe>.'). The harness has no model server, so it never shows."
+  },
+  {
+    "label": "Stop directing",
+    "match": "title",
+    "home": "director",
+    "needs": "director-asking-more-room",
+    "file": "src/renderer/src/store.ts",
+    "line": 1550,
+    "newHome": "Shelf tile Director",
+    "note": "Fine-tuning Round 7 item 11 (store.ts STOP_DIRECTING): the X beside the running Direct button, data-direct-stop; only the waiting stops, nothing is half placed. Its aria-label is the same words."
   },
   {
     "label": "No beats to cut on were found in the song, so the cuts follow the recipe's own tempo.",
@@ -638,14 +672,14 @@
     "newHome": "Shelf tile Director"
   },
   {
-    "label": "Filmstrip",
+    "label": "Film strip",
     "match": "text",
     "home": "filmstrip",
     "needs": "none",
     "file": "src/renderer/src/components/tools/FilmStrip.tsx",
     "line": 30,
     "newHome": "Shelf tile Film strip",
-    "note": "Step 10: each tool opens on its own header now, under the Shelf’s “← Tools · <tile>” — the successor of the Automation panel’s “Automation” header (Automation.tsx:170 at 422801b), which went with the panel when it split into one per tool."
+    "note": "Round 7 item 3: the tile’s own name (the heading read “Filmstrip”)."
   },
   {
     "label": "Frequency",
@@ -928,14 +962,24 @@
     "newHome": "Shelf tile Director"
   },
   {
-    "label": "Transcribe a clip first — props fire on spoken words.",
+    "label": "Transcribe a clip on the timeline first: props fire on its spoken words.",
     "match": "text",
     "home": "props",
     "needs": "none",
-    "file": "src/renderer/src/components/tools/Props3d.tsx",
-    "line": 91,
+    "file": "src/shared/automation/apply.ts",
+    "line": 97,
     "newHome": "Shelf tile 3D props",
-    "note": "Since 2026-12-09 shown at once: the On/Off switch that revealed it went (docs/PRODUCT.md 4.14)."
+    "note": "Round 7 item 21 (apply.ts PROPS_NEED_WORDS): the clips the props plan reads (hasTranscribedClip), so a transcript of a file that is not on the timeline no longer counts. Was “Transcribe a clip first — props fire on spoken words.”. The store’s notice says the same sentence."
+  },
+  {
+    "label": "3D props come with the asset library. Get it in the Library tile.",
+    "match": "text",
+    "home": "props",
+    "needs": "none",
+    "file": "src/shared/automation/apply.ts",
+    "line": 94,
+    "newHome": "Shelf tile 3D props",
+    "note": "Round 7 item 21 (apply.ts PROPS_WITH_LIBRARY): the catalogue is loaded and lists no prop (the harness’s catalogue is empty), so Place props is greyed beforehand. Not shown while the catalogue is still loading. Replaces the press’s notice “No props found in the asset library”, which now says the same sentence."
   },
   {
     "label": "Transitions",
@@ -977,6 +1021,16 @@
     "note": "Step 12: the second half of that note, reworded alone; the photo it uses is the \"Uses:\" line now."
   },
   {
+    "label": "Landing on the song’s beats needs the AI helper, so the pieces will keep an even pace. Install it in Settings.",
+    "match": "text",
+    "home": "gridsplit",
+    "needs": "music-clip-no-helper",
+    "file": "src/renderer/src/components/tools/GridSplit.tsx",
+    "line": 227,
+    "newHome": "Shelf tile Grid split",
+    "note": "Round 7 item 20: the line under Build grid when there is a song and the AI helper is known to be not installed; every other state keeps “The pieces land on the track’s beats.”"
+  },
+  {
     "label": "the selected photo, or the first one",
     "match": "text",
     "home": "onephoto",
@@ -1016,13 +1070,14 @@
     "newHome": "Shelf tile 3D props"
   },
   {
-    "label": "Working",
+    "label": "Building",
     "match": "text",
     "home": "onephoto",
-    "needs": "reel-building",
+    "needs": "one-photo-building",
     "file": "src/renderer/src/components/tools/OnePhoto.tsx",
     "line": 119,
-    "newHome": "Shelf tile One photo (mirrors the shared reel state)"
+    "newHome": "Shelf tile One photo (mirrors the shared reel state)",
+    "note": "Round 7 item 16: one word while the reel builds (was the stage, or “Working”), as Beat sync’s; the Director’s own “Working” is not this one. Round 7 item 2: shown only while One photo’s own build runs (one-photo-building); while Beat sync builds this tile waits."
   },
   {
     "label": "Motion",
@@ -1058,21 +1113,21 @@
     "label": "Stop",
     "match": "text",
     "home": "onephoto",
-    "needs": "reel-building",
+    "needs": "one-photo-building",
     "file": "src/renderer/src/components/tools/OnePhoto.tsx",
     "line": 127,
     "newHome": "Shelf tile One photo (mirror of Beat sync)",
-    "note": "Step 10: a mirror of Beat sync’s Stop — One photo runs on the reel’s own state (reelBuilding, reelStage, reelCancelled), so cancelReel stops either."
+    "note": "Step 10: a mirror of Beat sync’s Stop — One photo runs on the reel’s own state (reelBuilding, reelStage, reelCancelled), so cancelReel stops either. Round 7 item 2: shown only while One photo’s own build runs (one-photo-building); while Beat sync builds this tile waits."
   },
   {
     "label": "analysing the music",
     "match": "text",
     "home": "onephoto",
-    "needs": "reel-building",
+    "needs": "one-photo-building",
     "file": "src/renderer/src/components/tools/OnePhoto.tsx",
     "line": 145,
     "newHome": "Shelf tile One photo (mirror of Beat sync)",
-    "note": "Step 10: the reel’s progress, mirrored — the shared reel state, as Stop."
+    "note": "Step 10: the reel’s progress, mirrored — the shared reel state, as Stop. Round 7 item 2: shown only while One photo’s own build runs (one-photo-building); while Beat sync builds this tile waits."
   },
   {
     "label": "Your pictures, in order",
@@ -4924,14 +4979,14 @@
     "newHome": "settings panel (§3.9)"
   },
   {
-    "label": "LM Studio",
+    "label": "LM Studio / Hosted",
     "match": "text",
     "home": "settings",
     "needs": "settings-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 203,
+    "line": 704,
     "newHome": "settings panel (§3.9)",
-    "note": "The third provider button's name while the OpenAI-shaped server is on this machine; Hosted otherwise."
+    "note": "The third provider button's name while the OpenAI-shaped server is on this machine; Hosted otherwise. Fine-tuning Round 7 item 22: it was 'LM Studio', which hid that a hosted API is chosen with the same button."
   },
   {
     "label": "Model",
@@ -7018,6 +7073,17 @@
     "line": 286,
     "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
     "note": "Step 5 ran and found nothing in the stretch: the line says what is there (graphicsResultText), never that graphics are listed when none are."
+  },
+  {
+    "label": "stopped: none were placed.",
+    "match": "text",
+    "home": "foldclips",
+    "needs": "link-best-clips-clipped",
+    "harnessOnly": false,
+    "file": "src/shared/bestclips/cardClip.ts",
+    "line": 328,
+    "newHome": "beside the picture: the fold-out panel (Foldout.tsx), its Clips tab (tools/BestClips.tsx BestClipsCards)",
+    "note": "Round 7 follow-up (STEP_TEXT.graphicsStopped): step 5 after the person pressed Stop on the Find graphics the card's chain started; skipped, not failed. The harness cannot press that Stop while a card's step 5 waits on a model answer (it has no model server), so tests/renderer/bestClipsClipIt.test.ts holds it."
   },
   {
     "label": "on, 2 looks in turn.",
@@ -9288,14 +9354,14 @@
     "newHome": "Shelf tile Depth / Parallax"
   },
   {
-    "label": "For the beat-synced reel: the same switch as Beat sync’s, so ticking it here ticks it there.",
+    "label": "Beat sync’s depth switch: ticking it here ticks it there. This tile builds nothing by itself.",
     "match": "text",
     "home": "depthparallax",
     "needs": "none",
     "file": "src/renderer/src/components/tools/DepthParallax.tsx",
     "line": 52,
     "newHome": "Shelf tile Depth / Parallax",
-    "note": "Says the box is a mirror of Beat sync’s Depth parallax (the same `reelParallax`)."
+    "note": "Round 7 item 18: says the box is Beat sync’s own switch (the same `reelParallax`) and that the tile builds nothing. One photo always bakes its photo, so nothing says the switch serves it. Was “For the beat-synced reel: the same switch as Beat sync’s, so ticking it here ticks it there.”"
   },
   {
     "label": "Where a photo’s depth comes from: Beat sync bakes each photo the first time it builds with Depth parallax on, and One photo always bakes its photo. About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept on this computer, not in the project file.",
@@ -9308,14 +9374,14 @@
     "note": "The pointer to where depth is baked: the reel (store.ts buildReel, with reelParallax) and One photo (buildOnePhotoReel, always). Baking a chosen photo from this panel is phase 2 (Decision 5). Beta, the nine, item 9 (b), 2026-12-09: \"A few seconds a photo\" made true: about 11 to 14 seconds with the subject cut-out (docs/PARALLAX.md §5, \"Subject matting and anchored shake\"), and the first bake downloads the depth model and the subject finder (sidecar capabilities/depth.py _session, _matte_session)."
   },
   {
-    "label": "For one clip: select a photo on the timeline, and in the Trimmer below choose Camera → Depth — offered once that photo has been baked into planes.",
+    "label": "For one clip: select a photo on the timeline, and in the Trimmer below choose Camera → Depth, offered once that photo has been baked into planes.",
     "match": "text",
     "home": "depthparallax",
     "needs": "none",
     "file": "src/renderer/src/components/tools/DepthParallax.tsx",
     "line": 76,
     "newHome": "Shelf tile Depth / Parallax",
-    "note": "The pointer to Camera → Depth (CameraPanel.tsx, in the Trimmer dock), which is offered only for a photo whose bake separated into planes (shared/edit/camera.ts depthFor)."
+    "note": "The pointer to Camera → Depth (CameraPanel.tsx, in the Trimmer dock), which is offered only for a photo whose bake separated into planes (shared/edit/camera.ts depthFor). Round 7 item 18: the dash became a comma."
   },
   {
     "label": "Baking depth",
@@ -9877,34 +9943,6 @@
     "line": 142,
     "newHome": "trimmer dock (under Steady, video clips)",
     "note": "\"Follow the subject · gets the face finder, 1.1 MB, first time\": the size the first press fetches, said before the press."
-  },
-  {
-    "label": "Follow:",
-    "match": "text",
-    "home": "dock",
-    "needs": "reframe-offer",
-    "file": "src/renderer/src/components/tools/ReframePanel.tsx",
-    "line": 207,
-    "newHome": "trimmer dock (under Steady, video clips)",
-    "note": "The phrase field, greyed: following something named is Florence-2's grounding (CLIPS §4.5), not built."
-  },
-  {
-    "label": "a face",
-    "match": "placeholder",
-    "home": "dock",
-    "needs": "reframe-offer",
-    "file": "src/renderer/src/components/tools/ReframePanel.tsx",
-    "line": 213,
-    "newHome": "trimmer dock (under Steady, video clips)"
-  },
-  {
-    "label": "following something named is not built yet",
-    "match": "text",
-    "home": "dock",
-    "needs": "reframe-offer",
-    "file": "src/renderer/src/components/tools/ReframePanel.tsx",
-    "line": 79,
-    "newHome": "trimmer dock (under Steady, video clips)"
   },
   {
     "label": "needs the AI helper",
@@ -10677,6 +10715,16 @@
     "note": "The \"needs the AI helper\" pointer's title under Follow the subject (HelperPointer, §16.41)."
   },
   {
+    "label": "Stop finding the subject",
+    "match": "title",
+    "home": "dock",
+    "needs": "reframe-finding",
+    "file": "src/renderer/src/components/tools/ReframePanel.tsx",
+    "line": 87,
+    "newHome": "trimmer dock (under Steady, video clips)",
+    "note": "Round 7 item 13 (STOP_FINDING_SUBJECT): the X beside the busy “Finding the subject…” button while the analysis is queued or running (data-reframe-stop). It cancels the same job as the EXPORT list’s X (cancelReframe, the existing cancelRender). None while only the face finder is fetched. Its aria-label is the same words."
+  },
+  {
     "label": "install it in Settings",
     "match": "title",
     "home": "canvasbar",
@@ -11118,6 +11166,27 @@
     "line": 52,
     "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the selected clip's transcript (TranscriptPanel.tsx)",
     "note": "The same button while the ask is out (findingGraphics is the clip), written as FINDING_GRAPHICS; Transcribe's \"Transcribing…\" pattern. Count reasoned from the code by lane T2b piece 4. Read on screen 2026-11-11 by the harness census at d33d5b4: missing [], 907 checked, 8 skipped."
+  },
+  {
+    "label": "Finding graphics…",
+    "match": "text",
+    "home": "foldtranscript",
+    "needs": "transcript-finding-parts",
+    "part": true,
+    "file": "src/renderer/src/components/TranscriptGraphics.tsx",
+    "line": 58,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab (Foldout.tsx), the selected clip's transcript (TranscriptPanel.tsx)",
+    "note": "Round 7 item 12 (findingGraphicsLine): with more than one of the model’s windows the running button counts them, “Finding graphics… 2 of 5” (the recipe asks the second of five). One window keeps the whole “Finding graphics…”."
+  },
+  {
+    "label": "Stop waiting for the model",
+    "match": "title",
+    "home": "foldtranscript",
+    "needs": "transcript-finding",
+    "file": "src/shared/bestclips/session.ts",
+    "line": 78,
+    "newHome": "beside the picture: the fold-out panel's Transcript tab, the Graphics section",
+    "note": "Round 7 item 12: the X beside the running Find graphics button (data-graphics-stop, STOP_WAITING, Round 6’s look). A Stop lands nothing and says “Stopped. No graphics were placed.”. Its aria-label is the same words."
   },
   {
     "label": "Transcribe this clip first — graphics are found in its words",
@@ -11815,6 +11884,72 @@
     "line": 793,
     "newHome": "Shelf tile Upload, the right-click menu on a tile",
     "note": "REMOVE_WAITS: Remove from project greyed while a reel, the grid or the Director is being built (removeWaits), since that build places clips of the files it read. The recipe sets the store's reelBuilding flag; no build runs. Count 1: the title is on the one Remove item (the question is not open)."
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "onephoto",
+    "needs": "reel-building",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1348,
+    "newHome": "Shelf tile One photo, under Build from one photo",
+    "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for Beat sync to finish”. Each tile’s busy badge stays on its own flag."
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "gridsplit",
+    "needs": "reel-building",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1348,
+    "newHome": "Shelf tile Grid split, under Build grid",
+    "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for Beat sync to finish”. Each tile’s busy badge stays on its own flag."
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "filmstrip",
+    "needs": "reel-building",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1348,
+    "newHome": "Shelf tile Film strip, under Build strip",
+    "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for Beat sync to finish”. Each tile’s busy badge stays on its own flag."
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "props",
+    "needs": "reel-building",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1348,
+    "newHome": "Shelf tile 3D props, under Place props",
+    "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for Beat sync to finish”. Each tile’s busy badge stays on its own flag."
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "director",
+    "needs": "reel-building",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1348,
+    "newHome": "Shelf tile Director, under Direct",
+    "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for Beat sync to finish”. Each tile’s busy badge stays on its own flag."
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "director-asking-more-room",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1348,
+    "newHome": "Shelf tile Beat sync, under Analyse & build",
+    "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for the Director to finish”. Each tile’s busy badge stays on its own flag."
   },
   {
     "label": "Move to",

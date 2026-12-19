@@ -93,7 +93,8 @@ export function validateSpine2(
     const at = `$.shots[${i}]`
     const index = order.get(shot.slot)
     if (index === undefined) {
-      problems.push({ path: `${at}.slot`, message: `"${shot.slot}" is not on the menu — shot dropped` })
+      // Never the model's own text, which may be anything (fine-tuning Round 7, item 15).
+      problems.push({ path: `${at}.slot`, message: 'A picture the model named is not in your list, so its shot was dropped.' })
       return
     }
     if (seen.has(shot.slot)) {
@@ -114,9 +115,13 @@ export function validateSpine2(
   const used = new Set(sorted.map((k) => k.shot.slot))
   if (!menu.heroCandidates.includes(hero) || !used.has(hero)) {
     const replacement = menu.heroCandidates.find((c) => used.has(c))
-    const why = !menu.heroCandidates.includes(hero) ? 'is not a hero candidate' : 'is not one of the shots'
+    const candidate = menu.heroCandidates.includes(hero)
+    const why = !candidate ? 'is not a hero candidate' : 'is not one of the shots'
+    // A hero that is not a candidate may be any text the model wrote: never quoted (fine-tuning Round 7, item 15).
+    // One that is a candidate is a picture's code, which the notes show by its name (store.ts noteFor).
+    const notCandidate = (heroId: string): string => `The model's hero is not a hero candidate, so ${heroId} is the hero.`
     if (replacement) {
-      problems.push({ path: '$.hero', message: `"${hero}" ${why} — ${replacement} is the hero` })
+      problems.push({ path: '$.hero', message: candidate ? `"${hero}" ${why} — ${replacement} is the hero` : notCandidate(replacement) })
       hero = replacement
     } else {
       // No candidate among the shots: the first candidate joins them, in its place.
@@ -126,9 +131,12 @@ export function validateSpine2(
         const joined: Shot2 = { slot: first, role: 'product', weight: 'hold', move: 'hold', speed: 'normal', headline: '', punch_word: '', why: 'the hero' }
         sorted.push({ shot: joined, index, at: '$.hero' })
         sorted.sort((a, b) => a.index - b.index)
-        problems.push({ path: '$.hero', message: `"${hero}" ${why} — ${first}, the best candidate, joins the shots as the hero` })
+        problems.push({
+          path: '$.hero',
+          message: candidate ? `"${hero}" ${why} — ${first}, the best candidate, joins the shots as the hero` : notCandidate(first)
+        })
       } else {
-        problems.push({ path: '$.hero', message: `"${hero}" ${why} — ${first} is the hero` })
+        problems.push({ path: '$.hero', message: candidate ? `"${hero}" ${why} — ${first} is the hero` : notCandidate(first) })
       }
       hero = first
     }

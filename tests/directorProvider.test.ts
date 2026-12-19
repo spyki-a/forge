@@ -13,6 +13,7 @@ import {
   openaiModelsUrl,
   parseModelJson,
   publicConfig,
+  onlyChatModel,
   suggestModel,
   type LlmStatus
 } from '@shared/director/provider'
@@ -235,6 +236,18 @@ describe('suggestModel', () => {
 
   it('falls back to the first chat model when nothing is recognised', () => {
     expect(suggestModel(['mistral:7b', 'phi4:latest'])).toBe('mistral:7b')
+  })
+})
+
+describe('onlyChatModel (fine-tuning Round 7, item 4)', () => {
+  it('names the one chat model only when there is exactly one, embedding models aside', () => {
+    expect(onlyChatModel(['nomic-embed-text:latest', 'qwen3.5:4b'])).toBe('qwen3.5:4b')
+    expect(onlyChatModel(['google/gemma-4-e2b'])).toBe('google/gemma-4-e2b')
+    // Two chat models: suggestModel would still name one; this does not.
+    expect(onlyChatModel(['qwen3.5:4b', 'gemma4:e2b'])).toBeNull()
+    expect(suggestModel(['qwen3.5:4b', 'gemma4:e2b'])).toBe('gemma4:e2b')
+    expect(onlyChatModel(['nomic-embed-text:latest', 'text-embedding-nomic-embed-text-v1.5'])).toBeNull()
+    expect(onlyChatModel([])).toBeNull()
   })
 })
 

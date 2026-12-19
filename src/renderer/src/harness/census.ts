@@ -2649,12 +2649,18 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     focus(V, 0)
     return { ids: { V } }
   },
-  /* Find graphics pressed and its ask still out: the button reads "Finding graphics…" */
+  /* Find graphics pressed and its ask still out: the button reads "Finding graphics…", its X beside it */
   'transcript-finding': async (env) => {
     const built = await RECIPES.transcript(env)
     const V = built.ids?.V
     if (!V) throw new Error('census: the transcript scenario made no clip')
     useEditor.setState({ findingGraphics: V })
+    return built
+  },
+  /* the same, asking the second of five windows: the button counts them (Round 7, item 12); `fresh` puts it back */
+  'transcript-finding-parts': async (env) => {
+    const built = await RECIPES['transcript-finding'](env)
+    useEditor.setState({ findingGraphicsPart: { at: 2, of: 5 } })
     return built
   },
   /*
@@ -4256,6 +4262,16 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return { ids: { S } }
   },
   /*
+   * The song on the timeline with the AI helper not installed (Round 7, item 20): Grid split's line under Build
+   * grid says landing on the beats needs it. The status as the bridge's stub makes it, set as main's broadcast
+   * sets it; `fresh` puts the store back.
+   */
+  'music-clip-no-helper': async (env) => {
+    const built = await RECIPES['music-clip'](env)
+    editor().setHelperStatus(harnessHelperStatus('absent'))
+    return built
+  },
+  /*
    * Add music's song imported only (shared/edit/addMusic.ts): an audio track
    * already held a clip, or there was no audio track. The picker is the
    * system's, which the harness cannot press, so the recipe makes the timeline
@@ -4287,9 +4303,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     useEditor.setState({ addMusicNote: { reason: 'no-track', assetId: 'census-added-song' } })
     return {}
   },
-  /* a reel under way: Beat sync's progress and Stop, and One photo's mirrors of them */
+  /*
+   * a reel under way: Beat sync's progress and Stop, and One photo's mirrors of them. Beat sync's, as the store
+   * names it (reelMaker), so the other makers' tiles each say "Wait for Beat sync to finish" (Round 7, item 2).
+   */
   'reel-building': async () => {
-    useEditor.setState({ reelBuilding: true, reelStage: null })
+    useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync', reelStage: null })
+    return {}
+  },
+  /*
+   * One photo's own build under way: its Building, Stop and progress row (each reel tile shows its own build's,
+   * and the other one waits: Round 7, item 2). `fresh` restores the store.
+   */
+  'one-photo-building': async () => {
+    useEditor.setState({ reelBuilding: true, reelMaker: 'One photo', reelStage: null })
     return {}
   },
   /*
@@ -4372,6 +4399,22 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       subjects: { ...(p.subjects ?? {}), [m.video.id]: track },
       clips: p.clips.map((c) => (c.id === V ? { ...c, follow: { version: 1 } } : c))
     }))
+    focus(V, 0)
+    return { ids: { V } }
+  },
+  /*
+   * Follow the subject's analysis under way for the selected talk (Round 7, item 13): the dock's busy button with
+   * its X beside it. The job as main broadcasts it, which puts the file in reframe.pending (syncReframeJobs);
+   * `fresh` puts the jobs and the store back.
+   */
+  'reframe-finding': async (env) => {
+    const { m, V } = await landscapeTalk(env)
+    editor().setReframeHelper('ready')
+    editor().setReframeModel({ present: true, bytes: 1_083_786, label: 'the face finder', host: 'storage.googleapis.com' })
+    editor().setJobs([
+      { ...job('census-reframe-live', 'reframe', 'running', 0.4), inputName: 'census video', params: { assetId: m.video.id }, speed: 'finding faces' }
+    ])
+    if (editor().reframe.pending[m.video.id] !== 'census-reframe-live') throw new Error('census: the running analysis is not pending for the talk')
     focus(V, 0)
     return { ids: { V } }
   },

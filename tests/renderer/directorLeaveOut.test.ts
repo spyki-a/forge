@@ -235,6 +235,17 @@ describe('the panel (R2 item 3)', () => {
     expect(inTheAdLine(0, 0)).not.toMatch(/slot/i)
     expect(text(html())).not.toMatch(/\bslots?\b/i)
   })
+
+  it('more pictures than an ad holds: "up to 12 of N in the ad"; twelve or fewer as before (Round 7, item 6)', async () => {
+    const { MAX_SEGMENTS } = await import('@shared/director/schema')
+    expect(MAX_SEGMENTS).toBe(12)
+    expect(inTheAdLine(30, 30)).toBe(`up to ${MAX_SEGMENTS} of 30 in the ad`)
+    expect(inTheAdLine(28, 30)).toBe(`up to ${MAX_SEGMENTS} of 28 in the ad`)
+    expect(inTheAdLine(13, 13)).toBe('up to 12 of 13 in the ad')
+    expect(inTheAdLine(12, 12)).toBe('12 in the ad')
+    expect(inTheAdLine(12, 30)).toBe('12 of 30 in the ad')
+    expect(inTheAdLine(2, 3)).toBe('2 of 3 in the ad')
+  })
 })
 
 describe('the Length box clamps when left, never on a key (R2 item 1)', () => {

@@ -9,7 +9,7 @@ import { GRAPHIC_RULE } from '@shared/director/apply'
 import { GRAPHICS_PASS } from '@shared/director/schemaGraphics'
 import { CLEAR_GRAPHICS_NOTE, CLIPS_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
-import { GRAPHICS_BUSY_NOTE, GRAPHICS_CLIP_GONE_NOTE, GRAPHICS_NO_SPEECH_NOTE, useEditor } from '../../src/renderer/src/store'
+import { GRAPHICS_BUSY_NOTE, GRAPHICS_CLIP_GONE_NOTE, GRAPHICS_NO_SPEECH_NOTE, GRAPHICS_STOPPED, useEditor } from '../../src/renderer/src/store'
 import { baselineFailedNote } from '@shared/director/run'
 import { useCatalog } from '../../src/renderer/src/catalog'
 import { wordsClipOf } from '@shared/wordsClip'
@@ -822,5 +822,96 @@ describe('Direct’s Clear in the store (§6.14, resoundAfterClear)', () => {
     // The Clip-it counter's tick, on its beat: 780 + ceil(0.5 × 30) = 795, under its own rule.
     expect(soundsOf('c4').map((c) => [c.start, c.generatedBy?.rule])).toEqual([[795, CLIPS_GRAPHIC_RULE]])
     undoesTo(before)
+  })
+})
+
+describe('Find graphics’ count and Stop (Round 7, item 12)', () => {
+  const THIRTY = ['We signed 40 clients this year.', ...Array.from({ length: 29 }, () => FILLER)]
+  /** Each ask held until the test answers it: `answer(i)` answers the i-th ask (0-based) with `reply`. */
+  function held(): { answerAt: (i: number, reply?: () => Promise<CompletionResult>) => void; waiting: () => number } {
+    const open: ((r: CompletionResult) => void)[] = []
+    answer = () => new Promise<CompletionResult>((resolve) => open.push(resolve))
+    return {
+      answerAt: (i, reply = answering(COUNTER)) => void reply().then((r) => open[i](r)),
+      waiting: () => open.length
+    }
+  }
+  const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+
+  it('counts the model’s windows while it asks: 1 of 2, then 2 of 2; and clears the count after', async () => {
+    start({ project: { transcripts: { talk: talk('talk', THIRTY), talk2: talk('talk2', SAID) } } })
+    const asked = held()
+    const run = state().findGraphics('shot')
+    await tick()
+    expect(state().findingGraphicsPart).toEqual({ at: 1, of: 2 })
+    asked.answerAt(0)
+    await tick()
+    await tick()
+    expect(state().findingGraphicsPart).toEqual({ at: 2, of: 2 })
+    asked.answerAt(1)
+    await run
+    expect(state().findingGraphicsPart).toBeNull()
+    expect(state().findingGraphics).toBeNull()
+  })
+
+  it('a clip of one window keeps the plain running words (its part is 1 of 1)', async () => {
+    const asked = held()
+    const run = state().findGraphics('shot')
+    await tick()
+    expect(state().findingGraphicsPart).toEqual({ at: 1, of: 1 })
+    asked.answerAt(0)
+    await run
+  })
+
+  it('a Stop lands NOTHING: no window, no retry asked after it, the clip’s earlier graphics kept, no record, no undo step; said once', async () => {
+    start({ project: { transcripts: { talk: talk('talk', THIRTY), talk2: talk('talk2', SAID) } } })
+    // An earlier Find on the clip: its graphics must outlive a stopped one.
+    answer = answering(COUNTER, KEYWORD)
+    await state().findGraphics('shot')
+    const before = project()
+    const past = state().past.length
+    const decisions = state().decisions.length
+    const earlier = graphicsOver('shot').map((c) => c.id)
+    expect(earlier.length).toBeGreaterThan(0)
+    asks = []
+    useEditor.setState({ notices: [] })
+
+    // Window 1 answers with text that is not JSON (askStructured would ask again); the Stop comes first.
+    const asked = held()
+    const run = state().findGraphics('shot')
+    await tick()
+    expect(asks).toHaveLength(1)
+    state().stopFindGraphics()
+    asked.answerAt(0, async () => ({ ...(await answering()()), text: 'I cannot answer in JSON.' }))
+    await run
+    await tick()
+    await tick()
+    // No second window and no "asking again" after the Stop.
+    expect(asks).toHaveLength(1)
+    expect(project()).toBe(before)
+    expect(state().past.length).toBe(past)
+    expect(state().decisions.length).toBe(decisions)
+    expect(graphicsOver('shot').map((c) => c.id)).toEqual(earlier)
+    expect(notices()).toEqual([GRAPHICS_STOPPED])
+    expect(GRAPHICS_STOPPED).toBe('Stopped. No graphics were placed.')
+    expect(state().findingGraphics).toBeNull()
+    expect(state().findingGraphicsPart).toBeNull()
+  })
+
+  it('a Stop logs nothing, and a Find after it runs whole', async () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const asked = held()
+    const run = state().findGraphics('shot')
+    await tick()
+    state().stopFindGraphics()
+    await run
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+    asked.answerAt(0)
+    answer = answering(COUNTER, KEYWORD)
+    useEditor.setState({ notices: [] })
+    await state().findGraphics('shot')
+    expect(templates(graphicsOver('shot'))).toEqual(['counter', 'keyword'])
+    expect(notices()).toEqual(['Graphics: 2 placed'])
   })
 })

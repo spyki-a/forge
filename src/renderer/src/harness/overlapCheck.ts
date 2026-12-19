@@ -127,14 +127,23 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Beat sync's line under Add music when the song was imported only (shared/edit/addMusic.ts): the longer and the shorter.
   { state: 'beat-sync-music-held', needs: 'add-music-held', homes: ['beatsync'] },
   { state: 'beat-sync-music-no-track', needs: 'add-music-no-track', homes: ['beatsync'] },
+  // Grid split's line under Build grid with a song and the AI helper not installed, the longest it says (Round 7 item 20).
+  { state: 'grid-split-no-helper', needs: 'music-clip-no-helper', homes: ['gridsplit'] },
+  // Another maker building: the "Wait for … to finish" line under each build button (Round 7 item 2), Beat sync's naming the Director.
+  { state: 'build-waits', needs: 'reel-building', homes: ['onephoto', 'gridsplit', 'filmstrip', 'props', 'director'] },
+  { state: 'beat-sync-waits', needs: 'director-asking-more-room', homes: ['beatsync'] },
   // A clip selected: the Trimmer dock under the Shelf, alone and under the tiles that share its column.
   { state: 'dock', needs: 'video-clip', dock: true, homes: ['shelf'] },
   { state: 'dock-url', needs: 'video-clip', dock: true, homes: ['url'] },
   { state: 'dock-transcript', needs: 'video-clip', dock: true, homes: ['transcript'] },
   // The Transcript tile while its clip is transcribed: Transcribe, its per cent's place and its X on one row beside the picture (Round 6 item 9).
   { state: 'dock-transcribing', needs: 'transcribing', dock: true, foldout: 'transcript', homes: ['transcript', 'foldtranscript'] },
+  // Find graphics asking the second of five windows: the counting button and its X on one row (Round 7 item 12).
+  { state: 'transcript-finding-parts', needs: 'transcript-finding-parts', dock: true, foldout: 'transcript', homes: ['transcript', 'foldtranscript'] },
   { state: 'dock-library', needs: 'video-clip', dock: true, homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
+  // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).
+  { state: 'dock-reframe-finding', needs: 'reframe-finding', dock: true, homes: ['shelf'] },
   // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).
   { state: 'dock-ramped', needs: 'video-ramped', dock: true, homes: ['shelf'] },
   // Several clips selected: the dock's line naming the one clip its controls change (POLISH.md Round 4 item 12).
@@ -145,6 +154,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'director-beats-unread', needs: 'director-beats-unread', homes: ['director'] },
   { state: 'director-beats-need-helper', needs: 'director-beats-need-helper', homes: ['director'] },
   { state: 'director-copy-notes', needs: 'director-copy-notes', homes: ['director'] },
+  // Direct running: its stage on the button and the Stop beside it (fine-tuning Round 7 item 11).
+  { state: 'director-running', needs: 'director-asking-more-room', homes: ['director'] },
   // The Director's pictures, each with its "Leave out" switch, and with one left out ("Put back", the header's "3 of 4") (R2 item 3).
   { state: 'director-pool', needs: 'photo-clip', homes: ['director'] },
   { state: 'director-left-out', needs: 'director-left-out', homes: ['director'] },
@@ -288,6 +299,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'update-and-recovery-bars', needs: 'update-and-recovery-offered', homes: [], bars: ['recovery', 'update'] },
   { state: 'settings-updates-newer', needs: 'settings-updates-newer', homes: [], card: '[data-settings-card]' },
   { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' },
+  // Model servers' three provider buttons, the third reading 'LM Studio / Hosted' (fine-tuning Round 7 item 22).
+  { state: 'settings-model-servers', needs: 'settings-open', homes: [], card: '[data-settings-card]' },
   // The first-run setup card (SetupScreen.tsx), read on its own as the Report card is: as it first opens with nothing
   // installed, the helper ready (three speech lines, the network sentence, the subject finder's press), a machine the
   // helper is not built for, the library downloading (its bar), the subject finder downloading (its words and X), and

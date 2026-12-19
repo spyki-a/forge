@@ -107,7 +107,22 @@ export function adSeconds(
  * keeps the thirty-second default.
  */
 export function expectedRecipe(draft: Pick<BriefDraft, 'product' | 'benefit' | 'audience' | 'cta' | 'tone'>, pinned: Recipe | null): Recipe {
-  return pinned ?? recipeForTone(draft.tone, { briefText: [draft.product, draft.benefit, draft.audience, draft.cta].join(' '), peopleInSet: false })
+  return fallbackRecipe(draft, false, pinned)
+}
+
+/**
+ * The recipe when no model chooses: the pinned one, else the brief's words,
+ * then the tone (`recipeForTone`). The ONE function behind Direct's own
+ * standard cut (`menu2For`) and the Director panel's "Auto: …" line, so the
+ * two cannot differ (fine-tuning Round 7, item 5). `peopleInSet` is what the
+ * eyes saw; before they have looked, false. Pure.
+ */
+export function fallbackRecipe(
+  brief: Pick<BriefDraft, 'product' | 'benefit' | 'audience' | 'cta' | 'tone'>,
+  peopleInSet: boolean,
+  pinned: Recipe | null
+): Recipe {
+  return pinned ?? recipeForTone(brief.tone, { briefText: [brief.product, brief.benefit, brief.audience, brief.cta].join(' '), peopleInSet })
 }
 
 /**
@@ -260,8 +275,7 @@ export function menu2For(
 ): Menu2 {
   const fps = project.settings.fps
   const peopleInSet = gated.slots.some((s) => s.look !== undefined && s.look.people !== 'none')
-  const fallback =
-    options.pinned ?? recipeForTone(brief.tone, { briefText: [brief.product, brief.benefit, brief.audience, brief.cta].join(' '), peopleInSet })
+  const fallback = fallbackRecipe(brief, peopleInSet, options.pinned ?? null)
   const grid = grids(fallback)
   const drops = [...grid.structural.entries()]
     .filter(([, s]) => s.reason === 'drop')
@@ -776,32 +790,90 @@ export async function runGraphicsPass(
   project: Project,
   clips: readonly Clip[],
   ask: GraphicsAsk,
-  options: { baseline?: GraphicsBaseline } = {}
+  options: GraphicsPassOptions = {}
 ): Promise<{ pair: ReturnType<typeof pairSettled>; model: { id: string; runtime: string } | null; notes: string[]; parts: GraphicsRunPart[] }> {
   const parts: GraphicsRunPart[] = []
   const notes: string[] = []
   let model: { id: string; runtime: string } | null = null
-  for (const clip of clips) {
+  // Every window first, so the count is known before the first ask (`onPart`).
+  const windows = clips.flatMap((clip) => {
     const transcript = project.transcripts[clip.assetId]
-    if (!transcript) continue
+    if (!transcript) return []
     const speaker = quoteSpeakerFor(project.assets.find((a) => a.id === clip.assetId))
-    for (const menu of graphicsMenuFor(project, clip, transcript)) {
-      const { system, user } = graphicsPrompt(menu, menu.language)
-      let answer: Parameters<typeof settleGraphics>[0]
-      try {
-        const asked = await ask({ system, user, schema: graphicsSchema(menu), maxTokens: maxTokensForGraphics(menu) }, menu)
-        notes.push(...(asked.notes ?? []))
-        if (asked.model) model = asked.model
-        answer = asked.answer
-      } catch (err) {
-        // The raw text stays in the data (the eval records it, tests/eval/graphicsEval.ts); the notes show it through plainError, the log has it whole.
-        caughtError(err, 'graphics ask')
-        answer = { error: unwrapError(err) }
-      }
-      parts.push({ menu, transcript, settled: settleGraphics(answer, menu, transcript, { speaker, baseline: options.baseline }) })
+    return graphicsMenuFor(project, clip, transcript).map((menu) => ({ menu, transcript, speaker }))
+  })
+  for (const [i, { menu, transcript, speaker }] of windows.entries()) {
+    // Stopped: nothing more is asked, and the pass ends without a result (fine-tuning Round 7, items 11 and 12).
+    if (options.signal?.aborted) throw new WaitStopped()
+    options.onPart?.(i + 1, windows.length)
+    const { system, user } = graphicsPrompt(menu, menu.language)
+    let answer: Parameters<typeof settleGraphics>[0]
+    try {
+      const asked = await ask({ system, user, schema: graphicsSchema(menu), maxTokens: maxTokensForGraphics(menu) }, menu)
+      notes.push(...(asked.notes ?? []))
+      if (asked.model) model = asked.model
+      answer = asked.answer
+    } catch (err) {
+      // A Stop is not a failure: nothing is logged for it, and the pass ends.
+      if (options.signal?.aborted) throw err instanceof WaitStopped ? err : new WaitStopped()
+      // The raw text stays in the data (the eval records it, tests/eval/graphicsEval.ts); the notes show it through plainError, the log has it whole.
+      caughtError(err, 'graphics ask')
+      answer = { error: unwrapError(err) }
     }
+    parts.push({ menu, transcript, settled: settleGraphics(answer, menu, transcript, { speaker, baseline: options.baseline }) })
   }
   return { pair: pairSettled(parts), model, notes, parts }
+}
+
+/**
+ * The graphics pass's options: `baseline` for a window whose answer is not
+ * used; `signal`, which when aborted ends the pass at once with `WaitStopped`
+ * (no further window is asked, nothing is logged); `onPart(n, of)`, called
+ * before each window is asked, 1-based.
+ */
+export interface GraphicsPassOptions {
+  baseline?: GraphicsBaseline
+  signal?: AbortSignal
+  onPart?: (part: number, of: number) => void
+}
+
+/**
+ * Thrown when a person stopped waiting for the model (fine-tuning Round 7,
+ * items 11 and 12): never shown and never logged; whoever started the wait
+ * says what was stopped.
+ */
+export class WaitStopped extends Error {
+  constructor() {
+    super('stopped waiting')
+    this.name = 'WaitStopped'
+  }
+}
+
+/**
+ * `wait`, or a `WaitStopped` rejection the moment `signal` aborts, whichever
+ * comes first. The wait itself is not cancelled (no channel tells main): its
+ * late answer is dropped. Already aborted: rejects at once.
+ */
+export function untilStopped<T>(wait: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return wait
+  if (signal.aborted) {
+    wait.catch(() => undefined)
+    return Promise.reject(new WaitStopped())
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(new WaitStopped())
+    signal.addEventListener('abort', onAbort, { once: true })
+    wait.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (err: unknown) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(err)
+      }
+    )
+  })
 }
 
 const defaultId = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`

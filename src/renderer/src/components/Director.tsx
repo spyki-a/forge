@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Loader2, Settings2, Sparkles } from 'lucide-react'
+import { ChevronDown, ChevronRight, Loader2, Settings2, Sparkles, X } from 'lucide-react'
 import { DIRECTOR_RULES } from '@shared/director/apply'
 import { RECIPES, type RecipeId } from '@shared/director/recipes'
-import { BEATS_NOTES, expectedRecipe } from '@shared/director/run'
+import { BEATS_NOTES, expectedRecipe, fallbackRecipe } from '@shared/director/run'
+import { eyesOf } from '@shared/director/eyes'
 import { buildSlots, isLeftOut, labelFor, poolOf } from '@shared/director/menu'
 import { chooseProvider, type LlmStatus } from '@shared/director/provider'
-import { TONES } from '@shared/director/schema'
+import { MAX_SEGMENTS, TONES } from '@shared/director/schema'
 import { framesToSeconds, type MediaAsset } from '@shared/timeline'
 import { plainError } from '@shared/errorText'
-import { useEditor } from '../store'
+import { STOP_DIRECTING, buildRunning, buildWaitsLine, useEditor } from '../store'
 import { SourceLine } from './tools/SourceLine'
 
 /**
@@ -40,6 +41,31 @@ const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-
  * an urgent tone, which keeps Energy whatever the words.
  */
 export const RECIPE_AUTO_HINT = "Chosen for the brief and the pictures; without a model, by the brief's words, then the tone (an urgent tone is always Energy)."
+
+/**
+ * The line under Recipe on Auto (fine-tuning Round 7, item 5): the recipe the
+ * standard cut would use, named, from the one function Direct uses
+ * (run.ts `fallbackRecipe`). With a model ready, the model chooses and the
+ * name is what lands without one. RECIPE_AUTO_HINT is the line's title.
+ */
+export function autoRecipeLine(recipeName: string, modelReady: boolean): string {
+  return modelReady
+    ? `Auto: the model chooses. Without a model, ${recipeName}.`
+    : `Auto: ${recipeName}, from the brief's words and the tone.`
+}
+
+/**
+ * Whether the Director tile asks the servers again when the window regains
+ * focus (fine-tuning Round 7, item 4): only while the server that would answer
+ * is not ready, and at most once every FOCUS_ASK_EVERY_MS, so a ready server,
+ * or a hosted one with a key, is not asked on every focus. Pure.
+ */
+export const FOCUS_ASK_EVERY_MS = 10_000
+export function shouldAskOnFocus(ready: boolean, now: number, lastAskedAt: number): boolean {
+  return !ready && now - lastAskedAt >= FOCUS_ASK_EVERY_MS
+}
+/** When the tile last asked on focus (performance.now()), for every mount: a reopened tile does not ask again at once. */
+let focusAskedAt = -Infinity
 
 /** The Length box's bounds, in seconds. */
 export const LENGTH_MIN = 6
@@ -98,6 +124,8 @@ export function lengthBoxHandlers(box: {
 
 /** The header's count: how many of the pictures are in the ad (R2 item 3). Never "slot" on screen. */
 export function inTheAdLine(cast: number, pool: number): string {
+  // More than an ad can hold (fine-tuning Round 7, item 6): the ad takes at most MAX_SEGMENTS of them.
+  if (cast > MAX_SEGMENTS) return `up to ${MAX_SEGMENTS} of ${cast} in the ad`
   return cast === pool ? `${cast} in the ad` : `${cast} of ${pool} in the ad`
 }
 
@@ -151,8 +179,11 @@ export function Director(): ReactNode {
   const setSlotNote = useEditor((s) => s.setSlotNote)
   const setAssetLeftOut = useEditor((s) => s.setAssetLeftOut)
   const directing = useEditor((s) => s.directing)
+  // Another maker building: its result would wipe the ad, or the ad would wipe it (Round 7, item 2).
+  const otherBuild = useEditor((s) => buildRunning(s, 'director'))
   const stage = useEditor((s) => s.directStage)
   const direct = useEditor((s) => s.direct)
+  const stopDirect = useEditor((s) => s.stopDirect)
   const clear = useEditor((s) => s.clearDirectorOutput)
   const last = useEditor((s) => s.lastDirection)
   const status = useEditor((s) => s.directorStatus)
@@ -193,6 +224,8 @@ export function Director(): ReactNode {
   // Everything the director made — shots, cards, the black and end card, the look.
   const made = project.clips.filter((c) => c.generatedBy !== undefined && DIRECTOR_RULES.includes(c.generatedBy.rule)).length
   const pinned = recipe === 'auto' ? null : RECIPES.find((r) => r.id === recipe) ?? null
+  // Whether the eyes saw people in the pictures, from the looks already remembered: what Direct's fallback reads (run.ts menu2For).
+  const peopleSeen = Object.values(eyesOf(project, slots).looks).some((l) => l.people !== 'none')
 
   const fps = project.settings.fps
   const musicClip = project.clips.find((clip) => {
@@ -222,7 +255,28 @@ export function Director(): ReactNode {
   })()
   const modelName =
     chosen?.id === 'ollama' ? config?.ollama.model : chosen?.id === 'openai' ? config?.openai.model : ''
-  const canDirect = !directing && brief.product.trim().length > 0 && slots.length > 0
+  const canDirect = !directing && otherBuild === null && brief.product.trim().length > 0 && slots.length > 0
+  // The who-answers line, once: its title is the same words, for a line too long to show whole.
+  const reasonLine = chosen?.reason ? plainError(chosen.reason) : 'no model available'
+  const whoLine = !status
+    ? 'looking for a model…'
+    : chosen?.ready
+      ? `● ${chosen.label}${modelName ? ` · ${modelName}` : ''}`
+      : `● ${reasonLine}`
+
+  // Back from LM Studio or Ollama with a model loaded: the line is asked again, while it is not ready (item 4).
+  const chosenReady = chosen?.ready === true
+  useEffect(() => {
+    if (chosenReady) return
+    const onFocus = (): void => {
+      const now = performance.now()
+      if (!shouldAskOnFocus(chosenReady, now, focusAskedAt)) return
+      focusAskedAt = now
+      void refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [chosenReady, refresh])
 
   /*
    * How many refinements are filled in, for the collapsed header.
@@ -278,9 +332,13 @@ export function Director(): ReactNode {
           ))}
         </select>
       </Field>
-      <p className="pl-[4.5rem] text-[10px] leading-snug text-ink-600">
-        {pinned ? pinned.intent : RECIPE_AUTO_HINT}
-      </p>
+      {pinned ? (
+        <p className="pl-[4.5rem] text-[10px] leading-snug text-ink-600">{pinned.intent}</p>
+      ) : (
+        <p data-recipe-auto="" className="pl-[4.5rem] text-[10px] leading-snug text-ink-600" title={RECIPE_AUTO_HINT}>
+          {autoRecipeLine(fallbackRecipe(brief, peopleSeen, null).name, chosen?.ready === true)}
+        </p>
+      )}
       {/*
         Everything except Product, folded away.
         
@@ -416,7 +474,7 @@ export function Director(): ReactNode {
 
       {/* Who answers. */}
       <div className="flex items-center justify-between gap-2 rounded bg-ink-950/60 px-2 py-1.5">
-        <span className="min-w-0 truncate text-[10.5px] text-ink-400">
+        <span data-who-answers="" className="min-w-0 truncate text-[10.5px] text-ink-400" title={whoLine}>
           {!status ? (
             'looking for a model…'
           ) : chosen?.ready ? (
@@ -426,7 +484,7 @@ export function Director(): ReactNode {
             </>
           ) : (
             <>
-              <span className="text-accent-400">●</span> {chosen?.reason ? plainError(chosen.reason) : 'no model available'}
+              <span className="text-accent-400">●</span> {reasonLine}
             </>
           )}
         </span>
@@ -449,12 +507,30 @@ export function Director(): ReactNode {
           {directing ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
           {directing ? stage ?? 'Working' : made > 0 ? 'Direct again' : 'Direct'}
         </button>
+        {directing && (
+          // Its Stop (fine-tuning Round 7, item 11), Round 6's look: only the waiting stops; nothing is half placed.
+          <button
+            type="button"
+            data-direct-stop=""
+            onClick={() => stopDirect()}
+            title={STOP_DIRECTING}
+            aria-label={STOP_DIRECTING}
+            className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+          >
+            <X size={10} />
+          </button>
+        )}
         {!directing && made > 0 && (
           <button onClick={clear} className={small}>
             Clear
           </button>
         )}
       </div>
+      {otherBuild !== null && (
+        <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+          {buildWaitsLine(otherBuild)}
+        </p>
+      )}
 
       {/* Only while the ad is in the project: an Undo of the run, New or Open takes the result with it. */}
       {last && made > 0 && (

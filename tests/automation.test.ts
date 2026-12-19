@@ -131,6 +131,12 @@ describe('overlayTrackFor', () => {
     expect(overlayTrackFor(locked)?.id).toBe('v1')
   })
 
+  it('skips hidden tracks: an overlay there would be in neither the preview nor the export', () => {
+    const base = emptyProject()
+    const hidden = { ...base, tracks: base.tracks.map((t) => (t.id === 'v2' ? { ...t, hidden: true } : t)) }
+    expect(overlayTrackFor(hidden)?.id).toBe('v1')
+  })
+
   it('returns null when there is nowhere to put them', () => {
     expect(overlayTrackFor({ ...emptyProject(), tracks: [] })).toBeNull()
   })

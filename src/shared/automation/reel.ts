@@ -230,6 +230,23 @@ export function planReel(
   return shots
 }
 
+/**
+ * The photos a reel will use, distinct and in first-use order (POLISH.md Round 7, item 8).
+ *
+ * Which photo a shot takes depends only on the cuts, never on depth (the
+ * parallax set changes a shot's move, not its picture), so this is known
+ * before any bake: the store bakes depth for these alone, not for every photo
+ * in Upload. Pass the options planReel will get, lyrics included, since the
+ * words change the cuts.
+ */
+export function reelPhotos(images: MediaAsset[], analysis: MusicAnalysis, options: ReelOptions): string[] {
+  const used: string[] = []
+  for (const shot of planReel(images, analysis, { ...options, parallaxAssets: undefined })) {
+    if (!used.includes(shot.assetId)) used.push(shot.assetId)
+  }
+  return used
+}
+
 export function reelClips(project: Project, shots: ReelShot[], trackId: string): Clip[] {
   let placed: Project = { ...project, clips: [...project.clips] }
 

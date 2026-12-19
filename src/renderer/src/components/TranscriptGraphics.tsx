@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { timelineFrameAt, type Clip, type GraphicProposal, type MediaAsset } from '@shared/timeline'
 import { CHECK_THE_NUMBER, CLEAR_GRAPHICS_NOTE, CLIPS_GRAPHIC_RULE, drawnStrings } from '@shared/graphics/apply'
 import { footageOf } from '@shared/graphics/sound'
 import { graphicName, type GraphicData } from '@shared/graphics/template'
+import { STOP_WAITING } from '@shared/bestclips/session'
 import { GRAPHICS_BUSY_NOTE, useEditor, wordsPickOf } from '../store'
 import { rowStamp } from './tools/TranscriptRows'
 
@@ -50,6 +52,11 @@ export const GRAPHICS_HEADING = 'Graphics'
 export const FIND_GRAPHICS = 'Find graphics in this clip'
 /** The button while the ask is out (not the plan's words; Transcribe's "Transcribing…" pattern). */
 export const FINDING_GRAPHICS = 'Finding graphics…'
+
+/** The running button, counting the model's windows when there is more than one (Round 7, item 12). */
+export function findingGraphicsLine(part: { at: number; of: number } | null): string {
+  return part === null || part.of <= 1 ? FINDING_GRAPHICS : `${FINDING_GRAPHICS} ${part.at} of ${part.of}`
+}
 /** Why Find is greyed on a clip with no transcript (not the plan's words). */
 export const FIND_NEEDS_TRANSCRIPT = 'Transcribe this clip first — graphics are found in its words'
 export const KEEP = 'Keep'
@@ -91,6 +98,8 @@ function channelOf(asset: MediaAsset | undefined): string | null {
 export function TranscriptGraphics({ clip, hasTranscript }: { clip: Clip; hasTranscript: boolean }): ReactNode {
   const project = useEditor((s) => s.project)
   const findingGraphics = useEditor((s) => s.findingGraphics)
+  const findingGraphicsPart = useEditor((s) => s.findingGraphicsPart)
+  const stopFindGraphics = useEditor((s) => s.stopFindGraphics)
   const lastGraphics = useEditor((s) => s.lastGraphics)
   const findGraphics = useEditor((s) => s.findGraphics)
   const keepGraphic = useEditor((s) => s.keepGraphic)
@@ -137,16 +146,31 @@ export function TranscriptGraphics({ clip, hasTranscript }: { clip: Clip; hasTra
     <div data-transcript-graphics="" className="shrink-0 space-y-1.5 border-t border-ink-800 px-3 py-2">
       <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-400">{GRAPHICS_HEADING}</span>
 
-      <button
-        type="button"
-        data-find-graphics=""
-        onClick={() => void findGraphics(clip.id)}
-        disabled={!hasTranscript || busy}
-        title={!hasTranscript ? FIND_NEEDS_TRANSCRIPT : busy && !running ? GRAPHICS_BUSY_NOTE : undefined}
-        className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40"
-      >
-        {running ? FINDING_GRAPHICS : FIND_GRAPHICS}
-      </button>
+      {/* While this clip's Find runs, its Stop BESIDE the button, Round 6's look (Round 7, item 12). */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          data-find-graphics=""
+          onClick={() => void findGraphics(clip.id)}
+          disabled={!hasTranscript || busy}
+          title={!hasTranscript ? FIND_NEEDS_TRANSCRIPT : busy && !running ? GRAPHICS_BUSY_NOTE : undefined}
+          className="min-w-0 flex-1 rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40"
+        >
+          {running ? findingGraphicsLine(findingGraphicsPart) : FIND_GRAPHICS}
+        </button>
+        {running && (
+          <button
+            type="button"
+            data-graphics-stop=""
+            onClick={() => stopFindGraphics()}
+            title={STOP_WAITING}
+            aria-label={STOP_WAITING}
+            className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+          >
+            <X size={10} />
+          </button>
+        )}
+      </div>
 
       <button
         type="button"

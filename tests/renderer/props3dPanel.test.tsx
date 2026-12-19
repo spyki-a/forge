@@ -29,7 +29,8 @@ describe('the 3D props tile', () => {
     expect(shown).toContain('Place props')
     // The frequency slider itself, and the line that says why Place props waits.
     expect(html()).toMatch(/<input type="range" min="1" max="20" step="1"/)
-    expect(shown).toContain('Transcribe a clip first — props fire on spoken words.')
+    // Round 7, item 21: the clips the plan reads, on the timeline (tests/renderer/buildWaitsTiles.test.tsx holds the rest).
+    expect(shown).toContain('Transcribe a clip on the timeline first: props fire on its spoken words.')
   })
 
   it('has no On/Off switch, and the store no field that switch held', () => {

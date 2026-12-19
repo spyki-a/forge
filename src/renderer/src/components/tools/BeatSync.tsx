@@ -4,7 +4,7 @@ import { generatedCount } from '@shared/automation/apply'
 import { REEL_RULE } from '@shared/automation/reel'
 import { isPhoto } from '@shared/edit/photos'
 import { addMusicLineFor } from '@shared/edit/addMusic'
-import { useEditor } from '../../store'
+import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { MusicRange } from '../MusicRange'
 import { useBakeStatus, useMusicClip } from './shared'
 import { SourceLine } from './SourceLine'
@@ -27,6 +27,9 @@ export function BeatSync(): ReactNode {
   const buildReel = useEditor((s) => s.buildReel)
   const clearReel = useEditor((s) => s.clearReel)
   const reelBuilding = useEditor((s) => s.reelBuilding)
+  // Which reel runs (Round 7, item 2): the button, Stop and progress row are this tile's only while its own build runs.
+  const reelMaker = useEditor((s) => s.reelMaker)
+  const building = reelBuilding && reelMaker !== 'One photo'
   const reelMotion = useEditor((s) => s.reelMotion)
   const setReelMotion = useEditor((s) => s.setReelMotion)
   const reelTransitions = useEditor((s) => s.reelTransitions)
@@ -36,11 +39,14 @@ export function BeatSync(): ReactNode {
   const reelLyrics = useEditor((s) => s.reelLyrics)
   const setReelLyrics = useEditor((s) => s.setReelLyrics)
   const reelStage = useEditor((s) => s.reelStage)
+  // The reel's own reading of the sung words (Round 7, item 10): the bar's progress when no bake reports one.
+  const reelProgress = useEditor((s) => s.reelProgress)
   const cancelReel = useEditor((s) => s.cancelReel)
   const addMusicToTimeline = useEditor((s) => s.addMusic)
   const addMusicNote = useEditor((s) => s.addMusicNote)
   // The grid writes onto the same lane: its run holds this build back (below).
   const gridBuilding = useEditor((s) => s.gridBuilding)
+  const otherBuild = useEditor((s) => buildRunning(s, 'beat-sync'))
 
   const [adding, setAdding] = useState(false)
   const reelShots = generatedCount(project, REEL_RULE)
@@ -50,6 +56,7 @@ export function BeatSync(): ReactNode {
   // The line under Add music, re-read against the timeline as it is now (a snapshot can go false).
   const addMusicText = addMusicLineFor(project, addMusicNote)
   const { bakeMessage, bakeProgress } = useBakeStatus()
+  const progress = bakeProgress ?? reelProgress
 
   const addMusic = async (): Promise<void> => {
     setAdding(true)
@@ -177,13 +184,14 @@ export function BeatSync(): ReactNode {
       <div className="flex gap-1">
         <button
           onClick={() => void buildReel()}
-          disabled={reelBuilding || gridBuilding || images === 0 || !musicClip}
+          disabled={reelBuilding || gridBuilding || images === 0 || !musicClip || otherBuild !== null}
           className="flex flex-1 items-center justify-center gap-1.5 rounded bg-accent-500 px-2 py-1.5 text-[11px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
         >
-          {reelBuilding ? <Loader2 size={12} className="animate-spin" /> : <Music size={12} />}
-          {reelBuilding ? reelStage ?? 'Analysing' : reelShots > 0 ? 'Rebuild' : 'Analyse & build'}
+          {building ? <Loader2 size={12} className="animate-spin" /> : <Music size={12} />}
+          {/* One word while it builds: the stage is in the progress row below, once (Round 7, item 16). */}
+          {building ? 'Building' : reelShots > 0 ? 'Rebuild' : 'Analyse & build'}
         </button>
-        {reelBuilding && (
+        {building && (
           <button
             onClick={cancelReel}
             className="rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-400 hover:bg-ink-700 hover:text-ink-200"
@@ -200,14 +208,21 @@ export function BeatSync(): ReactNode {
           </button>
         )}
       </div>
+      {/* Another maker is building: its result would wipe this one's or slide past it (Round 7, item 2). */}
+      {otherBuild !== null && (
+        <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+          {buildWaitsLine(otherBuild)}
+        </p>
+      )}
 
-      {reelBuilding && (
+      {building && (
         <div className="space-y-1 rounded bg-ink-950/60 px-2 py-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[10.5px] text-ink-300">
               {bakeMessage ?? reelStage ?? 'analysing the music'}
             </span>
-            {reelStage && (
+            {/* The stage beside the helper's own message; without one it is the line on the left. */}
+            {bakeMessage && reelStage && (
               <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-600">
                 {reelStage}
               </span>
@@ -215,8 +230,8 @@ export function BeatSync(): ReactNode {
           </div>
           <div className="h-1 overflow-hidden rounded-full bg-ink-800">
             <div
-              className={`h-full bg-accent-500 ${bakeProgress === null ? 'w-1/3 animate-pulse' : ''}`}
-              style={bakeProgress === null ? undefined : { width: `${Math.round(bakeProgress * 100)}%` }}
+              className={`h-full bg-accent-500 ${progress === null ? 'w-1/3 animate-pulse' : ''}`}
+              style={progress === null ? undefined : { width: `${Math.round(progress * 100)}%` }}
             />
           </div>
         </div>

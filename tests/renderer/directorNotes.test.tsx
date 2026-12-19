@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { BEATS_NEED_HELPER_NOTE, BEATS_UNREAD_NOTE, NO_BEATS_NOTE } from '@shared/director/run'
+import { BEATS_NEED_HELPER_NOTE, BEATS_UNREAD_NOTE, NO_BEATS_NOTE, fallbackRecipe } from '@shared/director/run'
+import { DEFAULT_DIRECTOR, publicConfig } from '@shared/director/provider'
 import { BRAND_SCRIPT_NOTE } from '@shared/director/validate2'
 import { buildSlots } from '@shared/director/menu'
 import { SPINE_RULE } from '@shared/director/apply'
@@ -91,12 +92,74 @@ describe('the Director’s result', () => {
     expect(lines(markup)).not.toContain(NO_BEATS_NOTE)
   })
 
-  it('says under Recipe, on Auto, that the brief’s words come before the tone', () => {
+  it('says under Recipe, on Auto, that the brief’s words come before the tone (the line’s title since Round 7, item 5)', () => {
     const markup = html()
-    expect(lines(markup)).toContain(RECIPE_AUTO_HINT)
+    // The hint is the Auto line's tooltip now; the line itself names the recipe.
+    const auto = /<p data-recipe-auto="" [^>]*title="([^"]*)"[^>]*>([^<]*)<\/p>/.exec(markup)
+    expect(auto).not.toBeNull()
+    expect(auto![1].replace(/&#x27;|&#39;/g, "'")).toBe(RECIPE_AUTO_HINT)
+    expect(lines(markup)).not.toContain(RECIPE_AUTO_HINT)
     expect(RECIPE_AUTO_HINT).toMatch(/brief's words, then the tone/)
     // recipeForTone keeps Energy for an urgent tone whatever the words: the hint says so (the whole-group review).
     expect(RECIPE_AUTO_HINT).toMatch(/urgent tone is always Energy/)
+  })
+})
+
+/*
+ * Fine-tuning Round 7, item 5: on Auto the panel names the recipe the
+ * standard cut would use, from the ONE function Direct's own fallback uses
+ * (run.ts fallbackRecipe, which menu2For calls), people seen included.
+ */
+describe('the Recipe line on Auto names the recipe', () => {
+  const before = useEditor.getState()
+  afterEach(() =>
+    useEditor.setState({ project: before.project, directBrief: before.directBrief, directorStatus: null, directorConfig: null, directRecipe: 'auto' })
+  )
+  const autoLine = (): string => {
+    const m = /<p data-recipe-auto="" [^>]*>([^<]*)<\/p>/.exec(html())
+    return (m?.[1] ?? '').replace(/&#x27;|&#39;/g, "'")
+  }
+  const look = (people: 'none' | 'two') => ({
+    key: 'k', model: 'm', at: '2026-12-18T00:00:00.000Z', people, shot: 'medium' as const, mood: 'warm' as const, product_visible: 'no' as const, hero: 'usable' as const, words: ''
+  })
+  const withPhoto = (people: 'none' | 'two'): ReturnType<typeof emptyProject> => {
+    const photo: MediaAsset = { id: 'ph', path: '/p/couple.jpg', name: 'couple.jpg', kind: 'image', durationFrames: 0, width: 800, height: 600, fps: null, hasVideo: true, hasAudio: false, size: 10 }
+    return { ...emptyProject(), assets: [photo], vision: { ph: { key: 'k', look: look(people) } } } as never
+  }
+
+  it('an empty energetic brief, no model: Energy, from the words and the tone', () => {
+    useEditor.setState({ project: emptyProject(), directBrief: { ...before.directBrief, product: '', tone: 'energetic' } })
+    expect(autoLine()).toBe("Auto: Energy, from the brief's words and the tone.")
+  })
+
+  it('a couple who weds: Wedding highlight', () => {
+    useEditor.setState({ project: emptyProject(), directBrief: { ...before.directBrief, product: 'Priya weds Arjun', tone: 'energetic' } })
+    expect(autoLine()).toBe("Auto: Wedding highlight, from the brief's words and the tone.")
+  })
+
+  it('a calm brief: Wedding highlight when the eyes saw people, Fashion when they saw none, as Direct’s own fallback', () => {
+    const brief = { ...before.directBrief, product: 'Priya and Arjun', tone: 'calm' as const }
+    useEditor.setState({ project: withPhoto('two'), directBrief: brief })
+    expect(autoLine()).toBe("Auto: Wedding highlight, from the brief's words and the tone.")
+    // The same function Direct's standard cut takes its recipe from (menu2For → fallbackRecipe).
+    expect(fallbackRecipe(brief, true, null).name).toBe('Wedding highlight')
+    useEditor.setState({ project: withPhoto('none'), directBrief: brief })
+    expect(autoLine()).toBe("Auto: Fashion / perfume, from the brief's words and the tone.")
+  })
+
+  it('with a model ready: the model chooses, and the line still says what lands without one', () => {
+    useEditor.setState({
+      project: emptyProject(),
+      directBrief: { ...before.directBrief, product: 'Glow serum', tone: 'energetic' },
+      directorStatus: [{ id: 'openai', label: 'Local server (LM Studio, llama.cpp)', kind: 'local', ready: true, reason: null }],
+      directorConfig: publicConfig({ ...DEFAULT_DIRECTOR, openai: { ...DEFAULT_DIRECTOR.openai, model: 'm' } })
+    })
+    expect(autoLine()).toBe('Auto: the model chooses. Without a model, Product reveal.')
+  })
+
+  it('a pinned recipe shows its own intent, not the Auto line', () => {
+    useEditor.setState({ project: emptyProject(), directRecipe: 'energy' })
+    expect(html()).not.toContain('data-recipe-auto')
   })
 })
 

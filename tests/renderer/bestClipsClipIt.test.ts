@@ -733,6 +733,46 @@ describe('steps 3 to 5 after a card’s clip lands (§7.5, §12.1)', () => {
     expect(stepOf(record(), 'graphics')?.state).toBe('done')
   })
 
+  it('a Stop of the Find graphics the chain started is no failure: the step reads stopped, skipped', async () => {
+    let release: (() => void) | null = null
+    let asked = 0
+    Object.assign(bridge, {
+      directorComplete: () => {
+        asked++
+        return new Promise((_resolve, reject) => {
+          release = () => reject(new Error('no model here'))
+        })
+      }
+    })
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('missing')
+    await state().clipItFromCard(shown[2])
+    await state().collectIngest(started[0].id)
+    const record = (): CardClipRecord => recordOf(shown[2])!
+    await until('the graphics run to ask', () => asked > 0 && state().findingGraphics !== null)
+    expect(stepOf(record(), 'graphics')?.state).toBe('running')
+    state().stopFindGraphics()
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    expect(stepOf(record(), 'graphics')).toMatchObject({ state: 'skipped', text: STEP_TEXT.graphicsStopped })
+    expect(STEP_TEXT.graphicsStopped).toBe('stopped: none were placed.')
+    expect(state().lastGraphics).toBeNull()
+    ;(release as (() => void) | null)?.()
+  })
+
+  it('a Find graphics that ends with nothing recorded and no Stop still reads could not be found, failed', async () => {
+    const shown = await cards()
+    open(empty16x9(), null)
+    state().setReframeHelper('missing')
+    // A run that returns without recording anything, never stopped (a clip gone, an error said on screen).
+    editor.setState({ findGraphics: async () => undefined })
+    await state().clipItFromCard(shown[2])
+    await state().collectIngest(started[0].id)
+    const record = (): CardClipRecord => recordOf(shown[2])!
+    await until('the graphics step to end', () => ['done', 'skipped', 'failed'].includes(stepOf(record(), 'graphics')!.state))
+    expect(stepOf(record(), 'graphics')).toMatchObject({ state: 'failed', text: STEP_TEXT.graphicsFailed })
+  })
+
   it('a face finder not on disk is named, never fetched: the crop stays centred', async () => {
     const mod = await import('../../src/renderer/src/harness/bridge')
     mod.harnessReframe.modelPresent = false

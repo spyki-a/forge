@@ -654,14 +654,13 @@ export function ModelServersSection(): ReactNode {
   ): ReactNode => {
     const options = models && models.length > 0 ? models : []
     if (options.length === 0) {
+      // The address box holds a typed model name too: saved on blur, Enter or unmount, once, only when changed
+      // (fine-tuning Round 7, item 14: no save and no status ask per letter).
       return (
-        <input
-          className={input}
+        <AddressBox
           value={current}
           placeholder="model name"
-          onChange={(e) =>
-            void setProvider({ [id]: { model: e.target.value } } as Parameters<typeof setProvider>[0])
-          }
+          onSave={(model) => void setProvider({ [id]: { model } } as Parameters<typeof setProvider>[0])}
         />
       )
     }
@@ -702,7 +701,7 @@ export function ModelServersSection(): ReactNode {
                   config.provider === p ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
                 }`}
               >
-                {p === 'auto' ? 'Auto' : p === 'ollama' ? 'Ollama' : openaiLocal ? 'LM Studio' : 'Hosted'}
+                {p === 'auto' ? 'Auto' : p === 'ollama' ? 'Ollama' : openaiLocal ? 'LM Studio / Hosted' : 'Hosted'}
               </button>
             ))}
           </div>

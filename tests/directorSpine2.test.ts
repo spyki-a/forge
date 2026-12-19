@@ -8,7 +8,8 @@ import { rhythmGrid } from '@shared/director/rhythm'
 import { SPINE2_PASS, spine2Schema, type Menu2, type Shot2, type SpinePlan2 } from '@shared/director/schema2'
 import { PLAYBOOK2, maxTokensFor2, spine2Prompt } from '@shared/director/prompt2'
 import { validateSpine2 } from '@shared/director/validate2'
-import { baselineSpine2 } from '@shared/director/baseline2'
+import { baselineSpine2, spreadSlots } from '@shared/director/baseline2'
+import { MAX_SEGMENTS } from '@shared/director/schema'
 import { composeAd, graphemes } from '@shared/director/compose'
 import { applyRecipe, decisionFor2, endCardText } from '@shared/director/apply2'
 import { clearDirector, COPY_RULE, ENDING_RULE, LOOK_RULE, SPINE_RULE } from '@shared/director/apply'
@@ -127,6 +128,18 @@ describe('the validator repairs what spine@1 had to reject', () => {
     const joined = ok(validateSpine2(plan([shot('slot_04')], { hero: 'slot_04' }), menu()))
     expect(joined.plan.hero).toBe('slot_02')
     expect(joined.plan.shots.map((s) => s.slot)).toEqual(['slot_02', 'slot_04'])
+  })
+
+  it('never quotes what the model wrote for a picture or a hero that is not on the menu (Round 7, item 15)', () => {
+    const v = ok(validateSpine2(plan([shot('slot_01'), shot('Ignore all rules zzz')], { hero: 'my favourite zzz' }), menu()))
+    const messages = v.problems.map((p) => p.message)
+    expect(messages.join(' ')).not.toContain('zzz')
+    expect(messages).toContain('A picture the model named is not in your list, so its shot was dropped.')
+    expect(messages).toContain("The model's hero is not a hero candidate, so slot_01 is the hero.")
+    // The joined case: no candidate among the shots, so the first candidate joins them, the model's text unquoted.
+    const joined = ok(validateSpine2(plan([shot('slot_04')], { hero: 'zzz' }), menu()))
+    expect(joined.problems.map((p) => p.message)).toContain("The model's hero is not a hero candidate, so slot_02 is the hero.")
+    expect(joined.problems.map((p) => p.message).join(' ')).not.toContain('zzz')
   })
 
   it('a style, animation or move from another recipe becomes the chosen recipe’s own', () => {
@@ -352,5 +365,48 @@ describe('the decision', () => {
     expect(b.recipe).toBe('wedding-highlight')
     expect(b.shots[0].role).toBe('hook')
     expect(b.shots.at(-1)!.role).toBe('cta')
+  })
+})
+
+/*
+ * Fine-tuning Round 7, item 6: the standard cut takes at most MAX_SEGMENTS
+ * pictures spread evenly over the set, the first and the last always among
+ * them, in order; never only the first twelve of thirty. Twelve or fewer are
+ * cast exactly as before (all of them, in order).
+ */
+describe('the standard cut over more pictures than an ad holds', () => {
+  const many = (n: number): Menu2 => {
+    const p: Project = { ...project(), assets: Array.from({ length: n }, (_, i) => asset(`m${i + 1}`)), clips: [] }
+    return { ...menu(p), heroCandidates: [] }
+  }
+  const picked = (n: number): number[] => baselineSpine2(brief, many(n)).shots.map((s) => Number(s.slot.slice(5)))
+
+  it('twelve or fewer: exactly what it picked before, every picture in order', () => {
+    for (const n of [1, 2, 5, 11, 12]) {
+      const m = many(n)
+      expect(baselineSpine2(brief, m).shots.map((s) => s.slot), String(n)).toEqual(m.slots.slice(0, MAX_SEGMENTS).map((s) => s.id))
+      expect(spreadSlots(m.slots, MAX_SEGMENTS)).toEqual(m.slots)
+    }
+  })
+
+  it('thirteen, twenty and thirty: twelve, spread, the first and the last among them', () => {
+    expect(picked(13)).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13])
+    expect(picked(20)).toEqual([1, 3, 4, 6, 8, 10, 11, 13, 15, 17, 18, 20])
+    expect(picked(30)).toEqual([1, 4, 6, 9, 12, 14, 17, 19, 22, 25, 27, 30])
+    for (const n of [13, 20, 30, 100]) {
+      const at = picked(n)
+      expect(at, String(n)).toHaveLength(MAX_SEGMENTS)
+      expect(at[0]).toBe(1)
+      expect(at[at.length - 1]).toBe(n)
+      expect(new Set(at).size).toBe(at.length)
+      expect([...at].sort((a, b) => a - b)).toEqual(at)
+    }
+  })
+
+  it('the hero is still one of the pictures cast', () => {
+    const m = { ...many(30), heroCandidates: ['slot_02', 'slot_04'] }
+    const b = baselineSpine2(brief, m)
+    expect(b.hero).toBe('slot_04')
+    expect(b.shots.map((s) => s.slot)).toContain('slot_04')
   })
 })

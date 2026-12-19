@@ -67,6 +67,16 @@ describe('(b) and (c) the depth wait lines', () => {
     expect(shown).toContain(`${SECONDS[0].toUpperCase()}${SECONDS.slice(1)} a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder.`)
   })
 
+  it('the Depth / Parallax tile says its switch is Beat sync’s and that it builds nothing; no dash before “offered” (Round 7, item 18)', () => {
+    const shown = text(DepthParallax)
+    expect(shown).toContain('Beat sync’s depth switch: ticking it here ticks it there. This tile builds nothing by itself.')
+    expect(shown).toContain('choose Camera → Depth, offered once that photo has been baked into planes.')
+    expect(shown).not.toContain('For the beat-synced reel')
+    expect(shown).not.toContain('Depth —')
+    // One photo always bakes its photo: nothing may say the switch serves it.
+    expect(shown).not.toMatch(/switch[^.]*One photo|One photo[^.]*switch/)
+  })
+
   it('Beat sync’s Depth parallax box says it', () => {
     const shown = text(BeatSync)
     expect(shown).not.toMatch(/few seconds/i)
@@ -123,8 +133,8 @@ describe('(d) Put behind the subject, with no depth yet', () => {
 
   it('names the two builds that bake, as the store makes them', () => {
     const store = read('src', 'renderer', 'src', 'store.ts')
-    // The reel bakes each photo when the box is ticked; One photo always bakes its own.
-    expect(store).toMatch(/if \(reelParallax\) \{\n\s+for \(const \[index, image\] of images\.entries\(\)\) \{/)
+    // The reel bakes each photo it will use when the box is ticked (Round 7 item 8: `toBake`, from reelPhotos); One photo always bakes its own.
+    expect(store).toMatch(/if \(reelParallax\) \{\n\s+for \(const \[index, image\] of toBake\.entries\(\)\) \{/)
     expect(store).toMatch(/const bake = get\(\)\.project\.parallax\?\.\[photo\.id\] \?\? \(await get\(\)\.bakeParallax\(photo\.id\)\)/)
   })
 })

@@ -6,7 +6,7 @@ import { TEXT_ANIMATIONS } from '@shared/render/textAnimation'
 import { LOOKS } from '@shared/render/looks'
 import { TRANSITIONS } from '@shared/transitions/registry'
 import { TONES } from '@shared/director/schema'
-import { expectedRecipe } from '@shared/director/run'
+import { expectedRecipe, fallbackRecipe, gridsFor, menu2For } from '@shared/director/run'
 
 /**
  * The directing recipes (docs/PLAN.md §5.1) against the registries they name.
@@ -174,5 +174,41 @@ describe('without a model, the brief’s words come before the tone', () => {
     expect(expectedRecipe({ ...draft, product: 'Aura serum' }, null).id).toBe('product-reveal')
     // A pinned recipe is still the one.
     expect(expectedRecipe({ ...draft, benefit: 'our wedding' }, ENERGY).id).toBe('energy')
+  })
+
+  it('"weds" is a wedding word, whatever the tone but urgent (Round 7, item 5)', () => {
+    expect(recipeForTone('energetic', { briefText: 'Priya weds Arjun', peopleInSet: false })).toBe(WEDDING_HIGHLIGHT)
+    expect(recipeForTone('calm', { briefText: 'Priya weds Arjun', peopleInSet: false })).toBe(WEDDING_HIGHLIGHT)
+    expect(recipeForTone('urgent', { briefText: 'Priya weds Arjun', peopleInSet: false })).toBe(ENERGY)
+    expect(looksLikeWedding('Priya Weds Arjun')).toBe(true)
+    // Whole words only.
+    expect(looksLikeWedding('Wednesday sale')).toBe(false)
+  })
+})
+
+/*
+ * Round 7, item 5: Direct's own standard cut (menu2For's fallback) and the
+ * panel's "Auto: <recipe>" line come from ONE function, fallbackRecipe.
+ */
+describe('one function for the recipe without a model', () => {
+  it('menu2For’s fallback is fallbackRecipe’s, people seen or not, for every tone', async () => {
+    const { buildSlots } = await import('@shared/director/menu')
+    const { emptyProject } = await import('@shared/timeline')
+    const p = emptyProject()
+    const photos = ['a', 'b'].map((id) => ({ id, path: `/m/${id}.jpg`, name: `${id}.jpg`, kind: 'image' as const, durationFrames: 150, width: 1080, height: 1350, fps: null, hasVideo: true, hasAudio: false, size: 1 }))
+    const withPhotos = { ...p, assets: photos }
+    const grids = gridsFor(withPhotos, null, null, 15)
+    const look = (people: 'none' | 'two') => ({ people, shot: 'medium' as const, mood: 'warm' as const, product_visible: 'no' as const, hero: 'usable' as const, words: '' })
+    for (const tone of TONES) {
+      for (const [product, benefit] of [['Priya and Arjun', 'our wedding'], ['Priya weds Arjun', ''], ['Glow', 'serum launch'], ['', ''], ['Noir 9', 'the autumn collection']]) {
+        for (const people of ['none', 'two'] as const) {
+          const slots = buildSlots(withPhotos).map((s) => ({ ...s, look: look(people) }))
+          // Every field the words are read from, not the product alone.
+          const brief = { product, benefit, audience: '', tone, cta: '', seconds: 15, language: 'English' }
+          const menu = menu2For(withPhotos, { slots, heroCandidates: [] }, grids, brief)
+          expect(menu.fallback, `${tone} ${product} ${people}`).toBe(fallbackRecipe(brief, people !== 'none', null))
+        }
+      }
+    }
   })
 })

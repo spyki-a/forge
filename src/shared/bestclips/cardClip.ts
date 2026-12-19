@@ -324,6 +324,8 @@ export const STEP_TEXT = {
   graphicsListed: ': listed under the clip’s words, beside the picture.',
   graphicsNoWords: 'skipped: the clip has no words to read.',
   graphicsFailed: 'could not be found.',
+  /** The person pressed Stop on the Find graphics this card's chain started: no failure (Round 7 follow-up). */
+  graphicsStopped: 'stopped: none were placed.',
   /** The music step (the clip maker's lane 4, music.ts): Music was Off at the press. */
   musicOff: 'skipped: Music is off.',
   /** The owner's song laid under the clip, the first time in this project. */

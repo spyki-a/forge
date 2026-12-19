@@ -161,7 +161,7 @@ export function recipeById(id: string): Recipe | null {
  * Words that say a brief is about a wedding, in the languages the niche
  * works in. Matched whole, case ignored.
  */
-const WEDDING_WORDS = /\b(wedding|weddings|bride|groom|marriage|married|engagement|reception|sangeet|haldi|mehendi|mehndi|shaadi|vivah|pelli|kalyanam|baraat)\b/i
+const WEDDING_WORDS = /\b(wedding|weddings|bride|groom|marriage|married|weds|engagement|reception|sangeet|haldi|mehendi|mehndi|shaadi|vivah|pelli|kalyanam|baraat)\b/i
 
 export function looksLikeWedding(text: string): boolean {
   return WEDDING_WORDS.test(text)

@@ -1362,6 +1362,9 @@ export function stackedSlot(
   for (let i = at; i < lanes.length; i++) {
     const track = lanes[i]
     if (track.locked) continue
+    // Climbing never lands on a hidden track, which the preview and the export leave out;
+    // the asked-for track itself is the caller's choice (Round 7 follow-up).
+    if (i > at && track.hidden) continue
     if (overlapsOn(project, track.id, start, duration).length === 0) {
       return { trackId: track.id, start }
     }

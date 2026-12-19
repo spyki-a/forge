@@ -159,21 +159,34 @@ describe('plainError: the sentence the person needs', () => {
     expect(plainError('Unable to download API page: HTTP Error 429: Too Many Requests')).not.toBe('Unable to download API page: HTTP Error 429: Too Many Requests')
   })
 
-  it('the Director settings’ own reasons come back as written (SettingsPanel and the Director draw them through plainError)', () => {
+  it('the model servers’ own reasons come back as written (SettingsPanel and the Director draw them through plainError)', () => {
     for (const reason of [
-      'Add the server address in the Director settings — LM Studio uses http://127.0.0.1:1234/v1',
-      'Add the endpoint and your key in the Director settings',
+      // Round 7, item 22: the screen is named as it is, Settings > Model servers, and an address is an address.
+      'Add the server address in Settings > Model servers. LM Studio uses http://127.0.0.1:1234/v1',
+      'Add the address and your key in Settings > Model servers.',
       'No server answering at 127.0.0.1:1235 — in LM Studio, start the server from the Developer tab',
       'The server has no model — load one in LM Studio',
       'The endpoint lists no models',
       'google/gemma-3-4b is not on the server — load it in LM Studio',
-      'Choose a model in the Director settings — qwen2.5:7b is on this machine',
+      'Choose a model in Settings > Model servers. qwen2.5:7b is on this machine.',
+      'Choose a model in Settings > Model servers. qwen/qwen3.5-4b is available.',
+      'Choose a model in Settings > Model servers.',
       'Ollama is not running. Start it, or install it from ollama.com',
       'Ollama has no models yet — pull one, for example `ollama pull gemma4:e2b`',
       'gemma4:e2b is not pulled — run `ollama pull gemma4:e2b`'
     ]) {
       expect(plainError(reason)).toBe(reason)
     }
+  })
+
+  it('no plain line and no model server reason names "the Director settings", a screen that is not there (Round 7, item 22)', () => {
+    const director = readFileSync(resolve(__dirname, '../src/main/director.ts'), 'utf8')
+    expect([...director.matchAll(/Director settings/g)]).toHaveLength(0)
+    for (const sentence of PLAIN_ERROR_SENTENCES) expect(sentence, sentence).not.toMatch(/Director settings/)
+    expect(PLAIN_KEY_REFUSED).toBe('The server did not accept the key. Check the key in Settings > Model servers, then try again.')
+    expect(PLAIN_SERVER_NOT_FOUND).toBe('The server has no such address or model. Check the address and the model in Settings > Model servers.')
+    expect(PLAIN_SERVER_REFUSED).toBe('The server refused the request. Check the address, the model and the key in Settings > Model servers.')
+    for (const line of [PLAIN_KEY_REFUSED, PLAIN_SERVER_NOT_FOUND, PLAIN_SERVER_REFUSED]) expect(plainError(line)).toBe(line)
   })
 
   it('ffprobe’s and ffmpeg’s words for a file they cannot read, yt-dlp’s for a link, and ffmpeg’s own failure', () => {

@@ -3,19 +3,21 @@ import { Film } from 'lucide-react'
 import { generatedCount } from '@shared/automation/apply'
 import { FILMSTRIP_RULE } from '@shared/automation/filmstrip'
 import { isPhoto } from '@shared/edit/photos'
-import { useEditor } from '../../store'
+import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { SourceLine } from './SourceLine'
 
 /**
  * The Film strip tile: the photos as full-height panels panning across frame
  * (docs/WINDOW.md §3.13, §6 Step 10). The Filmstrip section of the Automation
  * panel, moved as it was. Its build is synchronous, so it has no running flag
- * to wait on and no other build to hold back.
+ * of its own; it waits while another maker builds (Round 7, item 2), whose
+ * result, landing after its await, would wipe the strip.
  */
 export function FilmStrip(): ReactNode {
   const project = useEditor((s) => s.project)
   const buildFilmstrip = useEditor((s) => s.buildFilmstrip)
   const clearFilmstrip = useEditor((s) => s.clearFilmstrip)
+  const otherBuild = useEditor((s) => buildRunning(s, 'film-strip'))
   const filmstripPanels = useEditor((s) => s.filmstripPanels)
   const setFilmstripPanels = useEditor((s) => s.setFilmstripPanels)
   const filmstripSeconds = useEditor((s) => s.filmstripSeconds)
@@ -29,7 +31,7 @@ export function FilmStrip(): ReactNode {
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[11.5px] text-ink-200">
           <Film size={12} className="text-accent-400" />
-          Filmstrip
+          Film strip
         </span>
         <span className="text-[10px] text-ink-600">at the playhead</span>
       </div>
@@ -77,7 +79,7 @@ export function FilmStrip(): ReactNode {
       <div className="flex gap-1">
         <button
           onClick={buildFilmstrip}
-          disabled={images === 0}
+          disabled={images === 0 || otherBuild !== null}
           className="flex flex-1 items-center justify-center gap-1.5 rounded bg-accent-500 px-2 py-1.5 text-[11px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
         >
           <Film size={12} />
@@ -92,6 +94,12 @@ export function FilmStrip(): ReactNode {
           </button>
         )}
       </div>
+      {/* Another maker is building: its result would wipe this one's or slide past it (Round 7, item 2). */}
+      {otherBuild !== null && (
+        <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+          {buildWaitsLine(otherBuild)}
+        </p>
+      )}
       {strips > 0 && (
         <div className="text-[10.5px] text-emerald-800">{strips} panels placed.</div>
       )}

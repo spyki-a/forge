@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { emptyProject } from '@shared/timeline'
@@ -28,7 +30,8 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 })
 
 const { useEditor } = await import('../../src/renderer/src/store')
-const { Director } = await import('../../src/renderer/src/components/Director')
+const { Director, FOCUS_ASK_EVERY_MS, shouldAskOnFocus } = await import('../../src/renderer/src/components/Director')
+const { STOP_DIRECTING } = await import('../../src/renderer/src/store')
 
 const LM_REASON = 'No server answering at 127.0.0.1:1234 — in LM Studio, start the server from the Developer tab'
 const OLLAMA_REASON = 'Ollama is not running. Start it, or install it from ollama.com'
@@ -42,7 +45,7 @@ const openai = (ready: boolean): LlmStatus => ({
   id: 'openai', label: LM_LABEL, kind: 'local', ready, reason: ready ? null : LM_REASON
 })
 // main's openai row when its address is not on this computer (main/director.ts: label 'Hosted API', NO_ENDPOINT).
-const HOSTED_REASON = 'Add the endpoint and your key in the Director settings'
+const HOSTED_REASON = 'Add the address and your key in Settings > Model servers.'
 const hosted = (ready: boolean): LlmStatus => ({
   id: 'openai', label: 'Hosted API', kind: 'hosted', ready, reason: ready ? null : HOSTED_REASON
 })
@@ -54,7 +57,7 @@ const config = (provider: DirectorConfig['provider']): DirectorConfig => ({
 })
 
 const text = (markup: string): string =>
-  markup.replace(/<[^>]+>/g, '\n').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&')
+  markup.replace(/<[^>]+>/g, '\n').replace(/&#x27;|&#39;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 const render = (status: LlmStatus[], provider: DirectorConfig['provider']): string => {
   // main's directorStatus() order, [ollama, openai], as the bridge gives it.
   useEditor.setState({ directorStatus: status, directorConfig: publicConfig(config(provider)) } as never)
@@ -103,5 +106,67 @@ describe('the Director’s “who answers” line (BETA.md R10)', () => {
     const page = render([ollama(true), openai(false)], 'auto')
     expect(page).toContain(OLLAMA_LABEL)
     expect(page).not.toContain(LM_REASON)
+  })
+})
+
+/*
+ * Fine-tuning Round 7: the line's title is its own words (item 4), so a
+ * reason too long for the panel can be read whole; it is asked again on the
+ * window's focus only while not ready, and at most once every ten seconds;
+ * the running Direct has its Stop beside it (item 11).
+ */
+describe('the who-answers line and the Direct button (Round 7)', () => {
+  const unescape = (s: string): string => s.replace(/&#x27;|&#39;/g, "'").replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  const who = (markup: string): { title: string; shown: string } => {
+    const m = /<span data-who-answers="" [^>]*title="([^"]*)"[^>]*>([\s\S]*?)<\/span><button data-settings-gear/.exec(markup)
+    expect(m).not.toBeNull()
+    return { title: unescape(m![1]), shown: unescape(m![2].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim() }
+  }
+  const html = (status: LlmStatus[] | null, provider: DirectorConfig['provider'] = 'auto'): string => {
+    useEditor.setState({ directorStatus: status, directorConfig: publicConfig(config(provider)) } as never)
+    return renderToStaticMarkup(createElement(Director))
+  }
+
+  it('the title is the line’s own visible words, ready, not ready, hosted, and still looking', () => {
+    for (const [status, provider] of [
+      [[ollama(false), openai(false)], 'auto'],
+      [[ollama(true), openai(true)], 'auto'],
+      [[ollama(false), hosted(false)], 'auto'],
+      [[ollama(true), openai(false)], 'ollama'],
+      [null, 'auto']
+    ] as [LlmStatus[] | null, DirectorConfig['provider']][]) {
+      const { title, shown } = who(html(status, provider))
+      expect(title).toBe(shown)
+      expect(title.length).toBeGreaterThan(0)
+    }
+    expect(who(html([ollama(false), openai(false)])).title).toBe(`● ${LM_REASON}`)
+    expect(who(html([ollama(true), openai(true)])).title).toBe(`● ${LM_LABEL} · google/gemma-4-e2b`)
+  })
+
+  it('asks again on focus only while not ready, at most once every ten seconds', () => {
+    expect(FOCUS_ASK_EVERY_MS).toBe(10_000)
+    expect(shouldAskOnFocus(true, 1_000_000, -Infinity)).toBe(false)
+    expect(shouldAskOnFocus(false, 1_000_000, -Infinity)).toBe(true)
+    expect(shouldAskOnFocus(false, 1_000_000, 1_000_000 - 9_999)).toBe(false)
+    expect(shouldAskOnFocus(false, 1_000_000, 1_000_000 - 10_000)).toBe(true)
+    // The effect: one focus listener, added only while not ready, removed on unmount; through the pure rule above.
+    const source = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Director.tsx'), 'utf8')
+    expect([...source.matchAll(/window\.addEventListener\('focus', onFocus\)/g)]).toHaveLength(1)
+    expect([...source.matchAll(/return \(\) => window\.removeEventListener\('focus', onFocus\)/g)]).toHaveLength(1)
+    expect(source).toMatch(/useEffect\(\(\) => \{\s*if \(chosenReady\) return\s*const onFocus = \(\): void => \{\s*const now = performance\.now\(\)\s*if \(!shouldAskOnFocus\(chosenReady, now, focusAskedAt\)\) return\s*focusAskedAt = now\s*void refresh\(\)/)
+    // No new timer loop.
+    expect(source).not.toMatch(/setInterval\(/)
+  })
+
+  it('the Stop beside Direct shows only while it directs, titled and labelled', () => {
+    useEditor.setState({ project: { ...emptyProject(), assets: [{ id: 'p', path: '/p/p.jpg', name: 'p.jpg', kind: 'image', durationFrames: 150, width: 10, height: 10, fps: null, hasVideo: true, hasAudio: false, size: 1 }] }, directBrief: { ...useEditor.getState().directBrief, product: 'x' } } as never)
+    useEditor.setState({ directing: false } as never)
+    expect(html([ollama(false), openai(false)])).not.toContain('data-direct-stop')
+    useEditor.setState({ directing: true, directStage: 'asking the model' } as never)
+    const running = html([ollama(false), openai(false)])
+    expect(STOP_DIRECTING).toBe('Stop directing')
+    expect(running).toMatch(new RegExp(`<button type="button" data-direct-stop="" title="${STOP_DIRECTING}" aria-label="${STOP_DIRECTING}"`))
+    expect(running).toContain('asking the model')
+    useEditor.setState({ directing: false, directStage: null } as never)
   })
 })

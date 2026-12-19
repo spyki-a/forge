@@ -90,7 +90,7 @@ describe('the census’s reframe rows', () => {
       ['Reframe to 9:16', 'canvasbar'],
       ['Follow the subject', 'dock'],
       ['Unfollow', 'dock'],
-      ['Follow:', 'dock'],
+      ['Stop finding the subject', 'dock'],
       ['Stack two people', 'dock'],
       ['Finding the subject', 'export'],
       ['needs the AI helper', 'canvasbar'],
@@ -104,6 +104,11 @@ describe('the census’s reframe rows', () => {
   it('has no row for the salient finder’s controls (§16.35)', () => {
     expect(homesOf('Get the subject model')).toEqual([])
     expect(homesOf('Find subjects without faces')).toEqual([])
+  })
+
+  it('has no row for the greyed Follow: field, which is no longer drawn (Round 7, item 17)', () => {
+    expect(homesOf('Follow:')).toEqual([])
+    expect(homesOf('following something named is not built yet')).toEqual([])
   })
 })
 

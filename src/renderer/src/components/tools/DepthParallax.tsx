@@ -11,7 +11,9 @@ import { useBakeStatus } from './shared'
  * and a camera move in the Trimmer — so this says where those are rather than
  * pretending to be more. The switch is a MIRROR of Beat sync's Depth parallax
  * box: the same store field, `reelParallax`, so ticking either ticks both.
- * Baking one chosen photo from here (`bakeParallax`) is phase 2.
+ * It is Beat sync's alone: One photo always bakes its photo, whatever it says
+ * (Round 7, item 18, which says so on screen and adds no button). Baking one
+ * chosen photo from here (`bakeParallax`) is phase 2.
  *
  * The tile wears its busy badge while anything is baking (shelf/tools.ts), so
  * the panel says what is being baked.
@@ -49,8 +51,8 @@ export function DepthParallax(): ReactNode {
             Depth parallax
           </span>
           <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
-            For the beat-synced reel: the same switch as Beat sync’s, so ticking
-            it here ticks it there.
+            Beat sync’s depth switch: ticking it here ticks it there. This tile
+            builds nothing by itself.
           </span>
         </span>
       </label>
@@ -76,7 +78,7 @@ export function DepthParallax(): ReactNode {
       </div>
       <div className="text-[10px] leading-snug text-ink-600">
         For one clip: select a photo on the timeline, and in the Trimmer below
-        choose Camera → Depth — offered once that photo has been baked into planes.
+        choose Camera → Depth, offered once that photo has been baked into planes.
       </div>
     </section>
   )

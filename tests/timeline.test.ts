@@ -735,6 +735,19 @@ describe('stackedSlot', () => {
     expect(stackedSlot(locked, video[0].id, 30, 90)).toBeNull()
   })
 
+  it('climbs past a hidden track (the preview and the export leave it out), but keeps one that was asked for', () => {
+    const p = base()
+    const video = p.tracks.filter((t) => t.kind === 'video')
+    const hidden: Project = {
+      ...p,
+      tracks: p.tracks.map((t) => (t.id === video[1].id ? { ...t, hidden: true } : t)),
+      clips: [overlay('first', video[0].id, 0, 90)]
+    }
+    expect(stackedSlot(hidden, video[0].id, 30, 90)).toBeNull()
+    // Asked for by name, a hidden track is still the caller's choice.
+    expect(stackedSlot(hidden, video[1].id, 30, 90)).toEqual({ trackId: video[1].id, start: 30 })
+  })
+
   it('never moves the moment, whatever it returns', () => {
     const p = base()
     const video = p.tracks.filter((t) => t.kind === 'video')

@@ -1,5 +1,5 @@
 import type { Clip, Project, Track } from '../timeline'
-import { clipsOnTrack, framesToSeconds, secondsToFrames } from '../timeline'
+import { addTrack, clipsOnTrack, framesToSeconds, overlapsOn, secondsToFrames, trackLimitReached } from '../timeline'
 import { findTriggerHits, type PropTrigger, type TriggerOptions } from './keywords'
 
 /**
@@ -79,15 +79,71 @@ export function planPropClips(
 }
 
 /**
+ * Whether a clip on a video track has its asset transcribed: exactly the clips
+ * `planPropClips` reads, so 3D props have spoken words to fire on (Round 7,
+ * item 21). A transcript of a file that is not on the timeline, or that sits
+ * only on an audio track, gives props nothing.
+ */
+export function hasTranscribedClip(project: Project): boolean {
+  return project.tracks.some(
+    (track) => track.kind === 'video' && clipsOnTrack(project, track.id).some((clip) => Boolean(project.transcripts[clip.assetId]))
+  )
+}
+
+/** 3D props with no prop in the asset library: the tile's line and the store's notice (Round 7, item 21). */
+export const PROPS_WITH_LIBRARY = '3D props come with the asset library. Get it in the Library tile.'
+
+/** 3D props with no transcribed clip on the timeline: the tile's line and the store's notice (Round 7, item 21). */
+export const PROPS_NEED_WORDS = 'Transcribe a clip on the timeline first: props fire on its spoken words.'
+
+/**
  * The track automation writes onto.
  *
  * The topmost video track, so generated overlays land above the picture rather
  * than underneath it — and never the bottom track, which holds the footage.
+ * Never a hidden track either: render/plan.ts leaves it out of the preview and
+ * the export, so an overlay written there would never be seen (Round 7 follow-up).
  */
 export function overlayTrackFor(project: Project): Track | null {
-  const videoTracks = project.tracks.filter((t) => t.kind === 'video' && !t.locked)
+  const videoTracks = project.tracks.filter((t) => t.kind === 'video' && !t.locked && !t.hidden)
   if (videoTracks.length === 0) return null
   return videoTracks[videoTracks.length - 1]
+}
+
+/**
+ * The video track a maker lays a block of shots on over [start, end) (POLISH.md Round 7, item 1).
+ *
+ * Beat sync, One photo and Film strip used to place on the build track and let
+ * `findFreeSlot` walk each shot LATER past whatever the person had there, so one
+ * clip under the song shifted the whole reel off the beat. So the time never
+ * moves and the track climbs: from `from` (the build track) upward, the first
+ * lane that is not locked, not hidden (render/plan.ts leaves a hidden track out
+ * of the preview and the export), not the Director's own (`Track.director`) and
+ * holds nothing overlapping the span. None free: one video track is added at the top,
+ * as an overlay is (store.ts stackOverlay). At the track ceiling, null, for the
+ * caller to say so. Call it on the project with the maker's own earlier output
+ * cleared, so a rebuild lands on the same lane and adds nothing.
+ */
+export function freeVideoLane(
+  project: Project,
+  start: number,
+  end: number,
+  from: Track
+): { project: Project; track: Track } | null {
+  const lanes = project.tracks.filter((t) => t.kind === 'video')
+  const at = lanes.findIndex((t) => t.id === from.id)
+  if (at >= 0) {
+    for (const lane of lanes.slice(at)) {
+      if (lane.locked || lane.director || lane.hidden) continue
+      if (overlapsOn(project, lane.id, start, Math.max(0, end - start)).length === 0) return { project, track: lane }
+    }
+  }
+  if (trackLimitReached(project)) return null
+  const grown = addTrack(project, 'video')
+  const grownLanes = grown.tracks.filter((t) => t.kind === 'video')
+  const added = grownLanes[grownLanes.length - 1]
+  if (!added || project.tracks.some((t) => t.id === added.id)) return null
+  return { project: grown, track: added }
 }
 
 export function makeGeneratedClip(options: {

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Loader2, Sparkles, Wand2 } from 'lucide-react'
-import { PROP_RULE, generatedCount } from '@shared/automation/apply'
-import { useEditor } from '../../store'
+import { PROPS_NEED_WORDS, PROPS_WITH_LIBRARY, PROP_RULE, generatedCount, hasTranscribedClip } from '@shared/automation/apply'
+import { entriesOfKind } from '@shared/assets/catalog'
+import { useCatalog } from '../../catalog'
+import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 
 /**
  * The 3D props tile: props that pop up on the words they are named by
@@ -15,6 +17,14 @@ import { useEditor } from '../../store'
  * nothing on, only revealed Frequency and Place props, which now show at
  * once. Nothing saved it (a store field only, never in a project or the
  * settings), so the field went with it.
+ *
+ * Place props says beforehand what a press would refuse (Round 7, item 21):
+ * no prop in the asset library, or no transcribed clip on the timeline (the
+ * clips the plan reads, `hasTranscribedClip`). While the catalogue is still
+ * loading nothing is said about the library; the press's notice is the
+ * fallback. And it waits while a maker builds (item 2): props are placed
+ * from the project as it is after their own waits, but a build landing
+ * after them would still clear what they placed.
  */
 export function Props3d(): ReactNode {
   const project = useEditor((s) => s.project)
@@ -23,9 +33,13 @@ export function Props3d(): ReactNode {
   const applyPropRule = useEditor((s) => s.applyPropRule)
   const clearPropRule = useEditor((s) => s.clearPropRule)
 
+  const otherBuild = useEditor((s) => buildRunning(s, null))
+  // Loaded and holding no prop; null (still loading, or failed) says nothing.
+  const noProps = useCatalog((s) => s.catalog !== null && entriesOfKind(s.catalog, 'prop').length === 0)
+
   const [running, setRunning] = useState(false)
   const placed = generatedCount(project, PROP_RULE)
-  const transcribed = Object.keys(project.transcripts).length > 0
+  const transcribed = hasTranscribedClip(project)
 
   const run = async (): Promise<void> => {
     setRunning(true)
@@ -70,7 +84,7 @@ export function Props3d(): ReactNode {
         <div className="flex gap-1">
           <button
             onClick={() => void run()}
-            disabled={running || !transcribed}
+            disabled={running || !transcribed || noProps || otherBuild !== null}
             className="flex flex-1 items-center justify-center gap-1.5 rounded bg-accent-500 px-2 py-1.5 text-[11px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
           >
             {running ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
@@ -86,9 +100,21 @@ export function Props3d(): ReactNode {
           )}
         </div>
 
+        {otherBuild !== null && (
+          <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+            {buildWaitsLine(otherBuild)}
+          </p>
+        )}
+
+        {noProps && (
+          <div data-props-library="" className="text-[10.5px] leading-snug text-amber-800">
+            {PROPS_WITH_LIBRARY}
+          </div>
+        )}
+
         {!transcribed && (
           <div className="text-[10.5px] leading-snug text-amber-800">
-            Transcribe a clip first — props fire on spoken words.
+            {PROPS_NEED_WORDS}
           </div>
         )}
 

@@ -18,6 +18,7 @@ import {
   openaiRequestBody,
   publicConfig,
   redactKey,
+  onlyChatModel,
   suggestModel,
   type CompletionRequest,
   type CompletionResult,
@@ -231,7 +232,44 @@ export async function openaiModels(config: OpenAiConfig = directorConfig().opena
 export async function directorStatus(): Promise<LlmStatus[]> {
   const config = directorConfig()
   const [ollama, openai] = await Promise.all([ollamaStatus(config.ollama), openaiStatus(config.openai)])
-  return [ollama, openai]
+  return [adoptOnlyModel(ollama, config.ollama.baseUrl), adoptOnlyModel(openai, config.openai.baseUrl)]
+}
+
+/**
+ * The patch that saves a row's one chat model (fine-tuning Round 7, item 4):
+ * only when no model is saved for that row and the server, already asked,
+ * lists EXACTLY one chat model (`onlyChatModel`). Two or more: null, the
+ * person chooses. The patch names the model alone, never the key, so the
+ * key and its binding stay as they are (setDirectorSettings keeps keyOrigin
+ * for a patch without apiKey). Pure.
+ */
+export function onlyModelPatch(
+  status: LlmStatus,
+  savedModel: string
+): { ollama: { model: string } } | { openai: { model: string } } | null {
+  if (savedModel.trim() || !status.models) return null
+  const model = onlyChatModel(status.models)
+  if (!model) return null
+  return status.id === 'ollama' ? { ollama: { model } } : { openai: { model } }
+}
+
+/**
+ * A row with no model chosen and one chat model listed: that model is saved,
+ * once, and the row answers ready. No new request (the list was already asked)
+ * and nothing logged. The saved model is read again just before, so a choice
+ * the person saved meanwhile is never overwritten; and so is the saved
+ * address, so a model listed by the server that was asked is never saved
+ * under an address the person changed while the list was out (`askedAddress`
+ * is the address that list came from). Only the address is compared, never
+ * anything of the key.
+ */
+function adoptOnlyModel(status: LlmStatus, askedAddress: string): LlmStatus {
+  const now = directorConfig()[status.id]
+  if (now.baseUrl !== askedAddress) return status
+  const patch = onlyModelPatch(status, now.model)
+  if (!patch) return status
+  setDirectorSettings(patch)
+  return { ...status, ready: true, reason: null }
 }
 
 async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
@@ -251,8 +289,8 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
     } else if (!chosen) {
       const suggestion = suggestModel(models)
       reason = suggestion
-        ? `Choose a model in the Director settings — ${suggestion} is on this machine`
-        : 'Choose a model in the Director settings'
+        ? `Choose a model in Settings > Model servers. ${suggestion} is on this machine.`
+        : 'Choose a model in Settings > Model servers.'
     } else if (!hasModel(models, chosen)) {
       reason = `${chosen} is not pulled — run \`ollama pull ${chosen}\``
     } else {
@@ -271,7 +309,7 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
 }
 
 /** The row's line when the hosted address or key is missing (as it was before B7). */
-const NO_ENDPOINT = 'Add the endpoint and your key in the Director settings'
+const NO_ENDPOINT = 'Add the address and your key in Settings > Model servers.'
 
 /**
  * Why a hosted address cannot be asked: no key, a key saved for another
@@ -297,7 +335,7 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
       ready: false,
       // Deliberately not "invalid key": nothing has been tried yet.
       reason: local
-        ? 'Add the server address in the Director settings — LM Studio uses http://127.0.0.1:1234/v1'
+        ? 'Add the server address in Settings > Model servers. LM Studio uses http://127.0.0.1:1234/v1'
         : hostedKeyReason(config)
     }
   }
@@ -320,8 +358,8 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
     } else if (!chosen) {
       const suggestion = suggestModel(models)
       reason = suggestion
-        ? `Choose a model in the Director settings — ${suggestion} is available`
-        : 'Choose a model in the Director settings'
+        ? `Choose a model in Settings > Model servers. ${suggestion} is available.`
+        : 'Choose a model in Settings > Model servers.'
     } else if (!hasModel(models, chosen)) {
       reason = `${chosen} is not on the server${local ? ' — load it in LM Studio' : ''}`
     } else {
@@ -335,9 +373,11 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
 /* --------------------------------------------------------------- complete */
 
 export async function complete(request: CompletionRequest): Promise<CompletionResult> {
+  const status = await directorStatus()
+  // Read AFTER the status: a model that status just saved (adoptOnlyModel) is the one sent.
   const config = directorConfig()
   const choice: LlmProviderChoice = request.provider ?? config.provider
-  const picked = chooseProvider(choice, await directorStatus())
+  const picked = chooseProvider(choice, status)
   if ('error' in picked) throw new Error(picked.error)
   const images = request.images && request.images.length > 0 ? await encodeImages(request.images) : []
   return picked.id === 'ollama'

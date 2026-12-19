@@ -492,6 +492,17 @@ export function suggestModel(models: string[]): string | null {
 }
 
 /**
+ * The model to use with none chosen (fine-tuning Round 7, item 4): the one
+ * chat model when the server offers EXACTLY one, else null. Not
+ * `suggestModel`, which names one whenever any exists: with two or more, the
+ * person still chooses.
+ */
+export function onlyChatModel(models: string[]): string | null {
+  const chat = models.filter((m) => !NOT_A_CHAT_MODEL.test(m))
+  return chat.length === 1 ? chat[0] : null
+}
+
+/**
  * Is a chosen model among the ones a server offers?
  *
  * Ollama names every model with a tag and fills in `:latest` when none is

@@ -150,9 +150,14 @@ describe('a Server box', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('is what both Server boxes in the panel are', () => {
+  it('is what both Server boxes in the panel are, and the typed Model box (fine-tuning Round 7, item 14)', () => {
     const panel = readFileSync(resolve(__dirname, '../../src/renderer/src/components/SettingsPanel.tsx'), 'utf8')
-    expect([...panel.matchAll(/<AddressBox\b/g)]).toHaveLength(2)
+    expect([...panel.matchAll(/<AddressBox\b/g)]).toHaveLength(3)
     expect([...panel.matchAll(/baseUrl: e\.target\.value/g)]).toHaveLength(0)
+    // The third is the model picker's free-text branch: a typed model is saved once, when left, never per letter.
+    const picker = panel.slice(panel.indexOf('const modelPicker = ('), panel.indexOf('<select', panel.indexOf('const modelPicker = (')))
+    expect([...picker.matchAll(/<AddressBox\b/g)]).toHaveLength(1)
+    expect(picker).toContain('onSave={(model) => void setProvider({ [id]: { model } } as Parameters<typeof setProvider>[0])}')
+    expect([...panel.matchAll(/model: e\.target\.value/g)]).toHaveLength(1) // the <select>'s, one change one choice
   })
 })

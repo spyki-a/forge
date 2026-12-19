@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { Loader2, Sparkles, Type } from 'lucide-react'
 import { generatedCount } from '@shared/automation/apply'
 import { ONE_PHOTO_RULE } from '@shared/automation/onePhoto'
 import { isPhoto } from '@shared/edit/photos'
-import { useEditor } from '../../store'
+import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { useBakeStatus, useMusicClip } from './shared'
 import { SourceLine } from './SourceLine'
 
@@ -25,10 +25,15 @@ import { SourceLine } from './SourceLine'
  * Nothing chosen builds from the selected photo, or the first one, as before.
  */
 export function OnePhoto(): ReactNode {
-  // The photo chosen in the list: this panel's own, for its own build.
-  const [chosen, setChosen] = useState<string | undefined>(undefined)
+  // The photo chosen in the list, for this tile's own build: kept in the store, so it outlives the panel (Round 7, item 20).
+  const chosen = useEditor((s) => s.chosenPhoto['one-photo'])
+  const setChosenPhoto = useEditor((s) => s.setChosenPhoto)
+  const setChosen = (assetId: string | undefined): void => setChosenPhoto('one-photo', assetId)
   const project = useEditor((s) => s.project)
   const reelBuilding = useEditor((s) => s.reelBuilding)
+  // Which reel runs (Round 7, item 2): the button, Stop and progress row are this tile's only while its own build runs.
+  const reelMaker = useEditor((s) => s.reelMaker)
+  const building = reelBuilding && reelMaker === 'One photo'
   const reelStage = useEditor((s) => s.reelStage)
   const cancelReel = useEditor((s) => s.cancelReel)
   // Mirrors of Beat sync's two sliders: the same fields, the same setters.
@@ -42,6 +47,7 @@ export function OnePhoto(): ReactNode {
   const clearOnePhotoReel = useEditor((s) => s.clearOnePhotoReel)
   // The grid writes onto the same lane: its run holds this build back (below).
   const gridBuilding = useEditor((s) => s.gridBuilding)
+  const otherBuild = useEditor((s) => buildRunning(s, 'one-photo'))
 
   const images = project.assets.filter(isPhoto).length
   const onePhotoShots = generatedCount(project, ONE_PHOTO_RULE)
@@ -123,14 +129,15 @@ export function OnePhoto(): ReactNode {
       <div className="flex gap-1">
         <button
           onClick={() => void buildOnePhotoReel(chosen)}
-          disabled={reelBuilding || gridBuilding || images === 0 || !musicClip}
+          disabled={reelBuilding || gridBuilding || images === 0 || !musicClip || otherBuild !== null}
           className="flex flex-1 items-center justify-center gap-1.5 rounded bg-accent-500 px-2 py-1.5 text-[11px] font-medium text-ink-950 hover:bg-accent-400 disabled:opacity-40"
         >
-          {reelBuilding ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-          {reelBuilding ? reelStage ?? 'Working' : onePhotoShots > 0 ? 'Rebuild' : 'Build from one photo'}
+          {building ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+          {/* One word while it builds: the stage is in the progress row below, once (Round 7, item 16). */}
+          {building ? 'Building' : onePhotoShots > 0 ? 'Rebuild' : 'Build from one photo'}
         </button>
-        {/* The reel's Stop, mirrored: One photo runs on the reel's state, so this stops either. */}
-        {reelBuilding && (
+        {/* The reel's Stop: One photo runs on the reel's state, and its Stop shows only while One photo builds. */}
+        {building && (
           <button
             onClick={cancelReel}
             className="rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-400 hover:bg-ink-700 hover:text-ink-200"
@@ -147,15 +154,22 @@ export function OnePhoto(): ReactNode {
           </button>
         )}
       </div>
+      {/* Another maker is building: its result would wipe this one's or slide past it (Round 7, item 2). */}
+      {otherBuild !== null && (
+        <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
+          {buildWaitsLine(otherBuild)}
+        </p>
+      )}
 
-      {/* The reel's progress, mirrored, for the same reason. */}
-      {reelBuilding && (
+      {/* The reel's progress, while One photo builds. */}
+      {building && (
         <div className="space-y-1 rounded bg-ink-950/60 px-2 py-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[10.5px] text-ink-300">
               {bakeMessage ?? reelStage ?? 'analysing the music'}
             </span>
-            {reelStage && (
+            {/* The stage beside the helper's own message; without one it is the line on the left. */}
+            {bakeMessage && reelStage && (
               <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-600">
                 {reelStage}
               </span>

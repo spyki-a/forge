@@ -128,7 +128,7 @@ const PANELS: { tool: string; path: string; component: string; header?: string }
   { tool: 'one-photo', path: `${COMPONENTS}/tools/OnePhoto.tsx`, component: 'OnePhoto', header: 'One photo' },
   { tool: 'grid-split', path: `${COMPONENTS}/tools/GridSplit.tsx`, component: 'GridSplit', header: 'Grid split' },
   { tool: 'strip-flashes', path: `${COMPONENTS}/tools/StripFlashes.tsx`, component: 'StripFlashes', header: 'Strip flashes' },
-  { tool: 'film-strip', path: `${COMPONENTS}/tools/FilmStrip.tsx`, component: 'FilmStrip', header: 'Filmstrip' },
+  { tool: 'film-strip', path: `${COMPONENTS}/tools/FilmStrip.tsx`, component: 'FilmStrip', header: 'Film strip' },
   { tool: 'card-ring', path: `${COMPONENTS}/shelf/panels.tsx`, component: 'CardRingPanel' },
   { tool: 'director', path: `${COMPONENTS}/Director.tsx`, component: 'Director' }
 ]
@@ -232,15 +232,26 @@ describe('Choose from media is on One photo and Grid split only, and the build t
       const { path, component } = PANELS.find((p) => p.tool === tool)!
       const file = parse(path)
       const panel = fn(file, component)
-      // The state, the panel's own, at the top of the component…
+      /*
+       * The choice is the store's, per tool (Round 7, item 20), so it outlives the panel: no panel state holds it…
+       * (it was `const [chosen, setChosen] = useState(…)`, lost when another tile opened).
+       */
       const pairs = panel.body!.statements
         .filter(ts.isVariableStatement)
         .flatMap((s) => s.declarationList.declarations)
-        .filter((d) => ts.isArrayBindingPattern(d.name) && d.name.getText(file) === '[chosen, setChosen]')
-      expect(pairs, `${component}: const [chosen, setChosen]`).toHaveLength(1)
-      expect(pairs[0].initializer?.getText(file)).toBe('useState<string | undefined>(undefined)')
-      // …and no other `chosen` in the panel to shadow it (a `const chosen = undefined` would keep every text below).
-      expect(declarations(panel).filter((d) => d.name === 'chosen')).toEqual([])
+        .filter((d) => ts.isArrayBindingPattern(d.name) && d.name.getText(file).includes('chosen'))
+      expect(pairs, `${component}: no panel state for the choice`).toEqual([])
+      // …one `chosen`, read from the store under this tool's own key (One photo's is never Grid split's)…
+      const chosen = declarations(panel).filter((d) => d.name === 'chosen')
+      expect(chosen.map((d) => d.init?.getText(file))).toEqual([`useEditor((s) => s.chosenPhoto['${tool}'])`])
+      // …and set through the store's setter, under the same key.
+      const setter = declarations(panel).filter((d) => d.name === 'setChosen')
+      expect(setter.map((d) => d.init?.getText(file))).toEqual([
+        `(assetId: string | undefined): void => setChosenPhoto('${tool}', assetId)`
+      ])
+      expect(declarations(panel).filter((d) => d.name === 'setChosenPhoto').map((d) => d.init?.getText(file))).toEqual([
+        'useEditor((s) => s.setChosenPhoto)'
+      ])
       // …handed to the line…
       const [line] = mounts(file, 'SourceLine', file)
       expect(attrs(line, file).choose).toBe('{{ chosen, onChoose: setChosen }}')

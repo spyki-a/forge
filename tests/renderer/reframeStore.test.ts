@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { Job } from '@shared/types'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { deserializeProject, serializeProject } from '@shared/project'
@@ -795,5 +797,24 @@ describe('the migration', () => {
 
     file.project.subjects = { v: stubTrack() }
     expect(deserializeProject(file).project.subjects?.v?.key).toBe(KEY)
+  })
+})
+
+describe('cancelReframe (Round 7, item 13)', () => {
+  it('cancels the job pending for this FILE through the bridge call EXPORT’s X makes, once; nothing pending, nothing asked', () => {
+    const calls: string[] = []
+    ;(bridge as unknown as { cancelRender: (id: string) => Promise<void> }).cancelRender = async (id: string) => {
+      calls.push(id)
+    }
+    editor.setState({ reframe: { ...state().reframe, pending: { v: 'job-r' } } })
+    state().cancelReframe('v')
+    expect(calls).toEqual(['job-r'])
+    // Another file, or a clip's id: nothing is pending under it, so nothing is cancelled.
+    state().cancelReframe('c')
+    state().cancelReframe('other')
+    expect(calls).toEqual(['job-r'])
+    // And the panel's X and EXPORT's X are the same call (ExportStrip.tsx).
+    const strip = readFileSync(resolve(__dirname, '../../src/renderer/src/components/ExportStrip.tsx'), 'utf8')
+    expect(strip).toContain('window.forge.cancelRender(job.id)')
   })
 })

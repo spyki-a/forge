@@ -27,9 +27,25 @@ function rolesFor(recipe: Recipe, n: number): Role2[] {
   })
 }
 
+/**
+ * At most `k` of the slots, spread evenly over them in order (fine-tuning
+ * Round 7, item 6): all of them when there are `k` or fewer, so a set of
+ * twelve or fewer is cast exactly as before; else the slots at
+ * Math.round(i * (n - 1) / (k - 1)), which are distinct, keep the import
+ * order and always hold the first and the last. Never only the first twelve
+ * of thirty. Pure.
+ */
+export function spreadSlots<T>(slots: readonly T[], k: number): T[] {
+  const n = slots.length
+  if (n <= k) return [...slots]
+  if (k <= 0) return []
+  if (k === 1) return [slots[0]]
+  return Array.from({ length: k }, (_, i) => slots[Math.round((i * (n - 1)) / (k - 1))])
+}
+
 export function baselineSpine2(brief: Brief, menu: Menu2, pinned?: Recipe): SpinePlan2 {
   const recipe = pinned ?? menu.fallback
-  const slots = menu.slots.slice(0, MAX_SEGMENTS)
+  const slots = spreadSlots(menu.slots, MAX_SEGMENTS)
   const hero = menu.heroCandidates.find((c) => slots.some((s) => s.id === c)) ?? slots[0]?.id ?? ''
   const roles = rolesFor(recipe, slots.length)
   const moves = movesOf(recipe).filter((m) => m !== 'hold')

@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { caughtError } from '@shared/errorText'
-import { ScanFace } from 'lucide-react'
+import { ScanFace, X } from 'lucide-react'
 import { followKeys } from '@shared/reframe/keys'
 import type { ModelStatus, ReframeHelper } from '@shared/reframe/job'
 import { useEditor } from '../../store'
@@ -24,8 +24,14 @@ import { HelperPointer } from '../SettingsPanel'
  *   off frames the larger face in a shot whose two people are too far apart
  *   for one crop), and followKeys' notes — "shot 3: two people too far apart,
  *   stacked", a canvas of the file's own shape, a held frame.
- * - **Follow:** with its phrase field, greyed: following something named
- *   ("the cake") is Florence-2's grounding, step 1g, which is not built.
+ * - While the analysis is queued or running, an X beside the busy button
+ *   (Round 7, item 13): it cancels the same job EXPORT's X does. None while
+ *   only the face finder is fetched (main has no cancel for that download).
+ *
+ * The greyed **Follow:** phrase field and its "not built yet" line are no
+ * longer drawn (Round 7, item 17): following something named ("the cake") is
+ * Florence-2's grounding, step 1g, which is not built. The job still refuses
+ * a phrase in its own words (job.ts REFRAME_FAILURES['phrase-needs-ground']).
  *
  * NOT "Get the subject model" or "Find subjects without faces": the analysis
  * never calls the salient finder, on any machine (decided 2026-10-13, §16.35).
@@ -77,14 +83,8 @@ export function helperReason(helper: ReframeHelper): string | null {
   return helper === 'missing' ? 'needs the AI helper' : 'the AI helper is starting'
 }
 
-/**
- * Why the Follow: field is greyed, in the user's words: the same sentence the
- * job refuses a phrase with (job.ts REFRAME_FAILURES['phrase-needs-ground']).
- * Not "the subject model, step 1g": a step number means nothing on screen,
- * and "the subject model" was the salient finder's name (§4.8), which §16.35
- * dropped — the field would have named a model nobody can get.
- */
-export const PHRASE_REASON = 'following something named is not built yet'
+/** The X beside the busy Follow button, its title and its label (Round 7, item 13). */
+export const STOP_FINDING_SUBJECT = 'Stop finding the subject'
 
 export function FollowSection({ clipId }: ReframePanelProps): ReactNode {
   const project = useEditor((s) => s.project)
@@ -93,6 +93,7 @@ export function FollowSection({ clipId }: ReframePanelProps): ReactNode {
   const reframeClip = useEditor((s) => s.reframeClip)
   const unfollow = useEditor((s) => s.unfollow)
   const setFollowTwoUp = useEditor((s) => s.setFollowTwoUp)
+  const cancelReframe = useEditor((s) => s.cancelReframe)
   const notify = useEditor((s) => s.notify)
 
   const clip = project.clips.find((c) => c.id === clipId)
@@ -125,33 +126,48 @@ export function FollowSection({ clipId }: ReframePanelProps): ReactNode {
         re-encoded file, an older version) gets both: Follow analyses it again.
       */}
       {!following && (
-        <button
-          type="button"
-          onClick={follow}
-          disabled={why !== null || busy}
-          title={
-            why !== null
-              ? `Following the subject ${why}`
-              : firstTime && reframe.model
-                ? `Find the faces in this clip’s file and keep the crop on them, shot by shot. The first time, the face finder (${modelMegabytes(reframe.model)} MB) is downloaded from ${reframe.model.host}.`
-                : 'Find the faces in this clip’s file and keep the crop on them, shot by shot.'
-          }
-          className="flex w-full items-center gap-1.5 rounded bg-ink-800 px-1.5 py-1 text-left text-[10px] text-ink-200 transition-colors hover:bg-ink-700 hover:text-ink-100 disabled:opacity-50 disabled:hover:bg-ink-800"
-        >
-          <ScanFace size={12} className="shrink-0 text-ink-400" aria-hidden />
-          {jobId !== undefined ? (
-            <span>Finding the subject…{percent(job?.progress)}</span>
-          ) : fetching !== null ? (
-            <span>Getting the face finder…{percent(fetching.progress)}</span>
-          ) : (
-            <span className="min-w-0">
-              <span>Follow the subject</span>
-              {firstTime && reframe.model && (
-                <span className="text-ink-500">{` · gets the face finder, ${modelMegabytes(reframe.model)} MB, first time`}</span>
-              )}
-            </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={follow}
+            disabled={why !== null || busy}
+            title={
+              why !== null
+                ? `Following the subject ${why}`
+                : firstTime && reframe.model
+                  ? `Find the faces in this clip’s file and keep the crop on them, shot by shot. The first time, the face finder (${modelMegabytes(reframe.model)} MB) is downloaded from ${reframe.model.host}.`
+                  : 'Find the faces in this clip’s file and keep the crop on them, shot by shot.'
+            }
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded bg-ink-800 px-1.5 py-1 text-left text-[10px] text-ink-200 transition-colors hover:bg-ink-700 hover:text-ink-100 disabled:opacity-50 disabled:hover:bg-ink-800"
+          >
+            <ScanFace size={12} className="shrink-0 text-ink-400" aria-hidden />
+            {jobId !== undefined ? (
+              <span>Finding the subject…{percent(job?.progress)}</span>
+            ) : fetching !== null ? (
+              <span>Getting the face finder…{percent(fetching.progress)}</span>
+            ) : (
+              <span className="min-w-0">
+                <span>Follow the subject</span>
+                {firstTime && reframe.model && (
+                  <span className="text-ink-500">{` · gets the face finder, ${modelMegabytes(reframe.model)} MB, first time`}</span>
+                )}
+              </span>
+            )}
+          </button>
+          {/* The analysis queued or running: the same cancel as EXPORT's X, on the same job (Round 7, item 13). */}
+          {jobId !== undefined && (
+            <button
+              type="button"
+              data-reframe-stop=""
+              onClick={() => cancelReframe(asset.id)}
+              title={STOP_FINDING_SUBJECT}
+              aria-label={STOP_FINDING_SUBJECT}
+              className="shrink-0 rounded bg-ink-850 p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+            >
+              <X size={10} />
+            </button>
           )}
-        </button>
+        </div>
       )}
       {/*
         Why Follow is greyed, under it — and only with it. A clip that already
@@ -215,25 +231,6 @@ export function FollowSection({ clipId }: ReframePanelProps): ReactNode {
           ))}
         </ul>
       )}
-
-      {/*
-        Follow: a phrase, for a shot no face leads ("the cake"). That is
-        Florence-2's grounding (§4.5, step 1g), not built: the field is here,
-        greyed, so where it will be is not a surprise, and says why.
-      */}
-      <div className="flex items-center gap-2" title={`Follow something named instead of a face, such as “the cake” — ${PHRASE_REASON}`}>
-        <span className="shrink-0 text-[10px] text-ink-500">Follow:</span>
-        <input
-          type="text"
-          disabled
-          readOnly
-          value=""
-          placeholder="a face"
-          aria-label="What to follow"
-          className="min-w-0 flex-1 rounded border border-ink-800 bg-ink-900 px-1.5 py-0.5 text-[10px] text-ink-400 disabled:opacity-50"
-        />
-      </div>
-      <p className="text-[9.5px] leading-snug text-ink-600">{PHRASE_REASON}</p>
     </div>
   )
 }

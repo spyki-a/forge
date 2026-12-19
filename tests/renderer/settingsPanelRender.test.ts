@@ -115,7 +115,8 @@ describe('the panel, rendered', () => {
       }
     ]
     const html = render()
-    expect(html).toContain(PLAIN_KEY_REFUSED)
+    // The markup writes Settings > Model servers' '>' as &gt; (Round 7, item 22 named the screen).
+    expect(html).toContain(PLAIN_KEY_REFUSED.replace(/>/g, '&gt;'))
     expect(html).toContain('Ollama is not running. Start it, or install it from ollama.com')
     for (const raw of ['returned 401', 'Incorrect API key', 'sk-ab', '{&quot;error']) expect(html, raw).not.toContain(raw)
   })

@@ -157,8 +157,12 @@ import { solveCrop as solveCropFor } from '@shared/render/crop'
 import { dropPatch, type DropIntent } from '@shared/render/dropIntent'
 import { ASPECTS, aspectOf, type AspectKey } from '@shared/render/aspect'
 import {
+  PROPS_NEED_WORDS,
+  PROPS_WITH_LIBRARY,
   PROP_RULE,
   clearGenerated,
+  freeVideoLane,
+  hasTranscribedClip,
   makeGeneratedClip,
   overlayTrackFor,
   planPropClips
@@ -174,7 +178,8 @@ import {
   DEFAULT_MOTION_AMOUNT,
   DEFAULT_REEL_TRANSITION_RATE,
   planReel,
-  reelClips
+  reelClips,
+  reelPhotos
 } from '@shared/automation/reel'
 import { pickTransition, type MusicAnalysis } from '@shared/automation/cutPlan'
 import { accentsFrom } from '@shared/automation/lyrics'
@@ -283,7 +288,10 @@ import {
   menu2For,
   musicFor,
   runGraphicsPass,
-  settle2
+  settle2,
+  untilStopped,
+  WaitStopped,
+  type GraphicsPassOptions
 } from '@shared/director/run'
 import { baselineGraphics } from '@shared/director/baselineGraphics'
 import { FROM_WORDS_LISTED_NOTE, FROM_WORDS_NOT_ADDED_NOTE, fromWordsListedToast, graphicFromWords, pickForGraphic, type WordsPick } from '@shared/director/fromWords'
@@ -363,6 +371,8 @@ import { gate, type Measure } from '@shared/director/gate'
 import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
 import type { Slot } from '@shared/director/menu'
 import {
+  type CompletionRequest,
+  type CompletionResult,
   type LlmProviderChoice,
   type LlmStatus,
   type OllamaConfig,
@@ -1307,6 +1317,37 @@ export function removeWaits(s: Pick<EditorState, 'reelBuilding' | 'gridBuilding'
   return s.reelBuilding || s.gridBuilding || s.directing ? REMOVE_WAITS : null
 }
 
+/** The two tiles that build a reel on the reel's own state (reelBuilding), by their on-screen names. */
+export type ReelMaker = 'Beat sync' | 'One photo'
+
+/** The tiles whose builds hold each other back (Round 7, item 2): one id per TILE, so the two reel tiles differ. */
+export type BuildSelf = 'director' | 'beat-sync' | 'one-photo' | 'grid' | 'film-strip' | 'strips'
+
+/**
+ * The on-screen name of a build that is running and is not `self`'s own, or null (Round 7, item 2). Two makers
+ * at once each read the project before they awaited and wrote it after, so whichever landed second wiped the
+ * other's work or slid past it. Film strip is synchronous and never runs; `self` null (3D props) waits on any.
+ */
+export function buildRunning(
+  s: Pick<EditorState, 'directing' | 'reelBuilding' | 'reelMaker' | 'gridBuilding' | 'stripsBuilding'>,
+  self: BuildSelf | null
+): string | null {
+  if (s.directing && self !== 'director') return 'the Director'
+  if (s.reelBuilding) {
+    const maker = s.reelMaker ?? 'Beat sync'
+    const own = (maker === 'Beat sync' && self === 'beat-sync') || (maker === 'One photo' && self === 'one-photo')
+    if (!own) return maker
+  }
+  if (s.gridBuilding && self !== 'grid') return 'Grid split'
+  if (s.stripsBuilding && self !== 'strips') return 'Strip flashes'
+  return null
+}
+
+/** Said under a build button, and by the build itself when pressed, while another build runs (Round 7, item 2). */
+export function buildWaitsLine(name: string): string {
+  return `Wait for ${name} to finish`
+}
+
 /** Where a pool tile's right-click menu was opened, and on which file (MediaPool.tsx PoolMenu). */
 export interface PoolMenuTarget {
   assetId: string
@@ -1440,6 +1481,32 @@ export function tileBeatsLine(unread: boolean, status: SidecarStatus | null): st
 export const REEL_BEATS_NO_HELPER = "This tool cuts on the song's beats, and reading them needs the AI helper. Install it in Settings, then try again."
 export const REEL_BEATS_UNREAD = "The song's beats could not be read, and this tool cuts on them. Try another song, or see the AI helper in Settings."
 
+/**
+ * A reel maker's Stop that placed nothing (Beat sync, One photo; Round 7 item 7): said once, from the build's
+ * `finally`, only when it was stopped, nothing was placed and the project is still the one it started in. The
+ * Director's Stop says the same sentence.
+ */
+export const REEL_STOPPED = 'Stopped. Nothing was placed.'
+
+/** Beat sync and One photo at the track ceiling, with every video track busy under the song (Round 7, item 1). */
+export const REEL_NO_LANE =
+  'Every video track has clips under the song, and no more tracks can be added. Move some, then build again.'
+
+/** Film strip at the track ceiling, with every video track busy at the playhead (Round 7, item 3). */
+export const FILMSTRIP_NO_LANE =
+  'Every video track has clips at the playhead, and no more tracks can be added. Move some, then build again.'
+
+/** Cut to words could not read the song's words: the reel is built on the beats, and the plain reason follows. */
+export const LYRICS_FAILED = 'Could not read the words, so the reel is cut on the beats alone.'
+
+/** The reel's depth loop stopped at a bake's failure: one notice for the build, the plain reason after it (Round 7, item 9). */
+export const DEPTH_FAILED = 'Depth could not be baked, so the photos keep the ordinary move.'
+
+/** The reel's one notice for the photos that came back too flat to separate (Round 7, item 9). */
+export function depthFlatLine(flat: number, baked: number): string {
+  return `${flat} of ${baked} photos are too flat to separate, so they keep the ordinary move.`
+}
+
 /** The reel's line for an unread song: the install line only when the helper is not installed. */
 export function reelBeatsLine(status: SidecarStatus | null): string {
   return status?.state === 'absent' ? REEL_BEATS_NO_HELPER : REEL_BEATS_UNREAD
@@ -1474,20 +1541,104 @@ export function graphicsSkippedNote(why: string): string {
  * the last model that answered, null when none did. Never throws for a
  * failed ask or a failed baseline.
  */
-function askGraphicsPass(project: Project, clips: readonly Clip[], onRetry?: (why: RetryReason) => void): ReturnType<typeof runGraphicsPass> {
+function askGraphicsPass(
+  project: Project,
+  clips: readonly Clip[],
+  onRetry?: (why: RetryReason) => void,
+  options: Pick<GraphicsPassOptions, 'signal' | 'onPart'> = {}
+): ReturnType<typeof runGraphicsPass> {
   return runGraphicsPass(
     project,
     clips,
     async (request) => {
-      const asked = await askStructured((r) => window.forge.directorComplete(r), request, onRetry)
+      const asked = await askStructured(stoppableComplete(options.signal), request, onRetry)
       return {
         answer: answerOf(asked),
         model: { id: asked.result.model, runtime: asked.result.provider },
         notes: asked.notes
       }
     },
-    { baseline: baselineGraphics }
+    { baseline: baselineGraphics, ...options }
   )
+}
+
+/**
+ * The bridge's `directorComplete`, stopped by `signal` (fine-tuning Round 7,
+ * items 11 and 12): once it aborts, the wait ends at once with `WaitStopped`
+ * and every later ask is refused before it is sent, so `askStructured`'s
+ * "asking again" never goes out after a Stop. Main is not told (no channel):
+ * a request already sent runs to its own end there and its answer is dropped.
+ * Without a signal, the bridge's own call.
+ */
+export function stoppableComplete(signal?: AbortSignal): (request: CompletionRequest) => Promise<CompletionResult> {
+  return (request) => {
+    if (signal?.aborted) return Promise.reject(new WaitStopped())
+    return untilStopped(window.forge.directorComplete(request), signal)
+  }
+}
+
+/** Find graphics stopped: nothing lands, the clip's earlier graphics stay (Round 7, item 12). */
+export const GRAPHICS_STOPPED = 'Stopped. No graphics were placed.'
+
+/** Said when the Director's graphics pass was stopped: the ad stands (fine-tuning Round 7, item 11). */
+export const DIRECT_GRAPHICS_STOPPED = 'The graphics were skipped: you stopped waiting for the model.'
+
+/** The Direct button's Stop, its title and its label (fine-tuning Round 7, item 11). */
+export const STOP_DIRECTING = 'Stop directing'
+
+/**
+ * The Director's refusal when the person's own clips sit where the ad would go
+ * (fine-tuning Round 7, item 23): no lock is offered (no control sets one).
+ */
+export function adInTheWayLine(trackName: string, clips: number): string {
+  return clips === 1
+    ? `${trackName} has 1 clip where the ad would go. Move it out of that stretch or onto another video track, then direct again.`
+    : `${trackName} has ${clips} clips where the ad would go. Move them out of that stretch or onto another video track, then direct again.`
+}
+
+/**
+ * The beat period, in seconds, where an ad ending at `endFrame` stops on its
+ * grid: the gap from the last beat at or before the end to the next one, or
+ * the gap before it when the grid ends there. Null with fewer than two beats.
+ */
+export function beatSecondsAtEnd(grid: { fps: number; beats: readonly number[] }, endFrame: number): number | null {
+  const { beats } = grid
+  if (beats.length < 2) return null
+  let at = 0
+  for (let i = 0; i < beats.length; i++) if (beats[i] <= endFrame) at = i
+  const gap = at + 1 < beats.length ? beats[at + 1] - beats[at] : beats[at] - beats[at - 1]
+  return gap > 0 ? gap / grid.fps : null
+}
+
+/**
+ * Direct's result notice (fine-tuning Round 7, item 19): what was made, the
+ * notes, and, when the ad is shorter than the Length typed, how long it really
+ * is and, when the song is the reason, the song's length. Whole seconds.
+ *
+ * The ad ends on the last beat at or before the Length (rhythm.ts rhythmGrid),
+ * so up to one beat short is the Length kept, not missed: the clause is said
+ * only when the ad is short by more than `beatSeconds` (the grid's beat period
+ * at the ad's end), or by more than a second when there is no grid.
+ */
+export function directResultLine(o: {
+  head: string
+  shots: number
+  cards: number
+  notes: number
+  asked: number | null
+  real: number
+  songSeconds: number | null
+  beatSeconds?: number | null
+}): string {
+  const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+  const real = Math.round(o.real)
+  const shorter =
+    o.asked !== null && real < o.asked && o.asked - o.real > (o.beatSeconds ?? 1) + 1e-6
+      ? `, ${real} s long, not the ${o.asked} s asked for${
+          o.songSeconds !== null && o.songSeconds < o.asked ? `: the song is ${Math.round(o.songSeconds)} s long` : ''
+        }`
+      : ''
+  return `${o.head}: ${count(o.shots, 'shot')}, ${count(o.cards, 'card')}${o.notes > 0 ? `, ${count(o.notes, 'note')}` : ''}${shorter}`
 }
 
 /**
@@ -1547,6 +1698,21 @@ export const modelPlanUnusedNote = (plain: string): string =>
 export function gateNote(l: { slot: string; why: string }, slots: readonly Slot[]): string {
   const name = (id: string): string => slots.find((s) => s.id === id)?.label ?? 'a picture'
   return `${name(l.slot)} not used: ${l.why.replace(/\bslot_\d+\b/g, name)}`
+}
+
+/** Every slot code in a text as its picture's name, as the Director panel names it; 'a picture' when unknown. */
+export function namedSlots(text: string, slots: readonly Slot[]): string {
+  return text.replace(/\bslot_\d+\b/g, (id) => slots.find((s) => s.id === id)?.label ?? 'a picture')
+}
+
+/**
+ * A spine problem as the Director's notes show it (fine-tuning Round 7, item
+ * 15): its words alone, never the field path ('shots[3].move: '), and every
+ * picture by its name, never its code. At display time only: the validators'
+ * own messages keep the codes, and a note never reaches a console line or the log.
+ */
+export function noteFor(p: Problem, slots: readonly Slot[]): string {
+  return namedSlots(p.message, slots)
 }
 
 interface EditorState {
@@ -2203,6 +2369,11 @@ interface EditorState {
   addAuditionToTimeline: () => Promise<void>
   /** Beat-synced reel from stills. */
   reelBuilding: boolean
+  /**
+   * Which tile's reel is building, set beside reelBuilding and reset in each reel build's `finally`, so the
+   * other reel tile can name the one that runs (Round 7, item 2). Session state only: never saved, never in undo.
+   */
+  reelMaker: ReelMaker | null
   reelMotion: number
   setReelMotion: (amount: number) => void
   /** 0 = every cut hard, 1 = every cut treated. */
@@ -2221,6 +2392,12 @@ interface EditorState {
   setReelLyrics: (on: boolean) => void
   /** What a long build is doing right now, e.g. "depth 4/18". */
   reelStage: string | null
+  /**
+   * How far the reel's own reading of the sung words is (0 to 1), or null: the helper's progress for the build's
+   * lyrics key only, while the reel builds (Round 7, item 10). Beat sync's bar shows it when no bake reports one.
+   * Session only, never saved.
+   */
+  reelProgress: number | null
   reelCancelled: boolean
   cancelReel: () => void
   buildReel: () => Promise<void>
@@ -2253,10 +2430,17 @@ interface EditorState {
   directStage: string | null
   direct: () => Promise<void>
   /**
+   * Stop waiting for the running Direct (fine-tuning Round 7, item 11): before
+   * the ad is placed nothing is placed; during the graphics pass the ad stays
+   * and the graphics are skipped. Main is not told; its answer is dropped.
+   */
+  stopDirect: () => void
+  /**
    * Measure the stills and show each to the model, caching both on the
    * project (`vision`) without an undo step. Returns notes for the panel.
+   * `signal`, when it aborts, ends the wait at once with `WaitStopped`.
    */
-  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>) => Promise<string[]>
+  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal) => Promise<string[]>
   clearDirectorOutput: () => void
   /** What the last run did: who answered, its reasoning, the recipe and hero it chose, every note. */
   lastDirection: {
@@ -2297,6 +2481,13 @@ interface EditorState {
   setOnePhotoCaption: (caption: string) => void
   buildOnePhotoReel: (assetId?: string) => Promise<void>
   clearOnePhotoReel: () => void
+  /**
+   * The photo picked with Choose from media, per tool (One photo, Grid split): kept here rather than in the
+   * panel, so it survives the tile closing (Round 7, item 20). Forgotten when its file is taken out of the
+   * project and on New / Open; session only, never saved, never in undo.
+   */
+  chosenPhoto: { 'one-photo'?: string; 'grid-split'?: string }
+  setChosenPhoto: (tool: 'one-photo' | 'grid-split', assetId: string | undefined) => void
 
   /**
    * Automation rule settings, persisted with nothing — they drive generation.
@@ -2606,6 +2797,18 @@ interface EditorState {
    */
   findingGraphics: string | null
   /**
+   * Which of the running Find's windows is being asked, 1-based, and of how many
+   * (Round 7, item 12): the button counts them when there is more than one.
+   * Session state only, cleared with findingGraphics.
+   */
+  findingGraphicsPart: { at: number; of: number } | null
+  /**
+   * Stop waiting for the running Find (Round 7, item 12): no further window or
+   * retry is asked, the late answers are dropped and NOTHING lands (the clip's
+   * earlier graphics stay); one notice says so. Main is not told (no channel).
+   */
+  stopFindGraphics: () => void
+  /**
    * What the last Find did, for the Transcript tile: its clip, its notes (every
    * note that is not a dropped graphic: a rejection, a repair, a sound note),
    * its dropped graphics (each with its reason, what Add places, the reason
@@ -2622,9 +2825,16 @@ interface EditorState {
    * decision record. With no model, or a window's answer rejected, that
    * window's graphics are the baseline's (§6.10), and the lower third still
    * lands when the asset has a Speaker. A clip removed while the ask was out
-   * gets nothing.
+   * gets nothing. Resolves to 'stopped' only when THIS run ended on its own
+   * Stop, for a Clip it card's chain to tell a Stop from a failure.
    */
-  findGraphics: (clipId: string) => Promise<void>
+  findGraphics: (clipId: string) => Promise<'stopped' | undefined>
+  /**
+   * Cancel the running or queued "Follow the subject" analysis of this file
+   * (Round 7, item 13): the same job, through the same bridge call, as the
+   * EXPORT list's X. Nothing pending: nothing is asked.
+   */
+  cancelReframe: (assetId: string) => void
   /** Keep a proposal (§6.6): placed through the budget and §6.9 now; refused, the reason is shown and returned, and it stays listed. One undo. */
   keepGraphic: (proposalId: string) => string | null
   /**
@@ -2846,8 +3056,14 @@ interface EditorState {
   editTranscriptWord: (assetId: string, index: number, text: string) => void
   /** The names and words the transcriber is told to listen for. */
   setVocabulary: (vocabulary: string) => void
-  /** Cut a photo into depth planes for parallax. Returns null on failure. */
-  bakeParallax: (assetId: string) => Promise<ParallaxBake | null>
+  /**
+   * Cut a photo into depth planes for parallax. Returns null on failure.
+   *
+   * With `report` (the reel's depth loop, Round 7 item 9) it sends no notice of its own: a photo too flat to
+   * separate is the caller's to count, and a failure's plain sentence goes to `report.failed`. Without it (the
+   * Depth tile, One photo) it says each itself, as it always did.
+   */
+  bakeParallax: (assetId: string, report?: { failed: (plain: string) => void }) => Promise<ParallaxBake | null>
   cancelBake: (assetId: string) => void
   setBakeProgress: (assetId: string, progress: number | null, message?: string) => void
   cancelTranscribe: (assetId: string) => void
@@ -2903,8 +3119,15 @@ const DIRECT_BRIEF_DEFAULT: DirectBrief = {
  * that project's ad), and the copied clips (their files are that project's,
  * so pasted into another they would be missing).
  */
-function leftWithTheProject(): { directBrief: DirectBrief; slotNotes: Record<string, string>; lastDirection: null; clipboard: null } {
-  return { directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null }
+function leftWithTheProject(): {
+  directBrief: DirectBrief
+  slotNotes: Record<string, string>
+  lastDirection: null
+  clipboard: null
+  chosenPhoto: Record<string, never>
+} {
+  // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
+  return { directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
 }
 
 /**
@@ -2932,6 +3155,26 @@ let urlFetchSeq = 0
 let transcriptBefore: { seq: number; record: UrlSource | null } | null = null
 /** The Analyse in flight's Stop (Round 6, item 10): aborting it ends the wait, never the request in main. */
 let analyseStop: AbortController | null = null
+/**
+ * The depth bakes a reel build started itself (Beat sync's loop, One photo's subject): its Stop cancels these
+ * and no other, so a bake the Depth tile started for another photo runs on (Round 7, item 7).
+ */
+const reelBakes = new Set<string>()
+/**
+ * The key Beat sync's Cut to words reads the song's words under (`lyrics:<asset id>`), while it reads them:
+ * Stop cancels that transcription through the existing cancel, and its progress feeds `reelProgress`
+ * (Round 7, item 10). Null outside that wait.
+ */
+let reelLyricsKey: string | null = null
+/**
+ * The running Direct's own stop (fine-tuning Round 7, item 11): each Direct
+ * makes its own controller and points this at it; its finally clears it only
+ * while it is still its own, so a Direct started right after a Stop is never
+ * stopped, or left without a stop, by the first one's ending.
+ */
+let directStop: AbortController | null = null
+/** The running Find graphics' own Stop (Round 7, item 12); one Find runs at a time (GRAPHICS_BUSY_NOTE). */
+let graphicsStop: AbortController | null = null
 /** Which "Transcribe with Whisper" press for a link is the one on screen: a stop during its details' read, or a later press, makes an earlier answer late. */
 let listenSeq = 0
 /** Each choice of speech model's turn: a status ask of the chosen model begun before a choice does not set the choice back. */
@@ -4995,6 +5238,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   reelBuilding: false,
+  reelMaker: null,
   reelMotion: DEFAULT_MOTION_AMOUNT,
   setReelMotion: (reelMotion) => set({ reelMotion: Math.max(0, Math.min(0.4, reelMotion)) }),
   reelTransitions: DEFAULT_REEL_TRANSITION_RATE,
@@ -5005,12 +5249,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   reelParallax: false,
   setReelParallax: (reelParallax) => set({ reelParallax }),
   reelStage: null,
+  reelProgress: null,
   reelCancelled: false,
 
   cancelReel: () => {
     set({ reelCancelled: true })
-    // Stop whatever bake is in flight; the loop checks the flag between photos.
-    for (const assetId of Object.keys(get().baking)) get().cancelBake(assetId)
+    // Stop the bake this build started (the loop checks the flag after it), never one the Depth tile started.
+    for (const assetId of reelBakes) get().cancelBake(assetId)
+    // And the song's words, if that is what it waits for: the existing cancel, under the build's own key.
+    if (reelLyricsKey !== null) get().cancelTranscribe(reelLyricsKey)
   },
 
   clearReel: () => get().update((p) => clearGenerated(p, REEL_RULE)),
@@ -5045,10 +5292,10 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   refreshDirector: async () => {
     try {
-      const [directorStatus, directorConfig] = await Promise.all([
-        window.forge.directorStatus(),
-        window.forge.directorSettings()
-      ])
+      // The status first, the settings second (fine-tuning Round 7, item 4): a status may save a server's one
+      // model (main/director.ts adoptOnlyModel), and the line then names the model it saved.
+      const directorStatus = await window.forge.directorStatus()
+      const directorConfig = await window.forge.directorSettings()
       set({ directorStatus, directorConfig })
     } catch (err) {
       // The panel keeps saying it is looking; there is nothing to show yet.
@@ -5083,7 +5330,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ lastDirection: null })
   },
 
-  seeSlots: async (slots, brief) => {
+  seeSlots: async (slots, brief, signal) => {
     const notes: string[] = []
     const remember = (assetId: string, key: string, patch: Parameters<typeof withVision>[3]): void =>
       // A cache, not an edit: no undo step, but the project is changed and saves with it.
@@ -5095,12 +5342,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       .map((slot) => ({ slot, path: get().project.assets.find((a) => a.id === slot.assetId)?.path ?? '' }))
       .filter((x) => x.path)
     if (stills.length === 0) return notes
-    const keys = await window.forge.fileKeys(stills.map((x) => x.path))
+    // Each wait ends at once on a Stop (WaitStopped), and its late answer is dropped (fine-tuning Round 7, item 11).
+    const keys = await untilStopped(window.forge.fileKeys(stills.map((x) => x.path)), signal)
 
     const toMeasure = stills.filter((x) => needsMeasure(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null))
     if (toMeasure.length > 0) {
       set({ directStage: 'measuring the pictures' })
-      const out = await window.forge.measurePhotos(toMeasure.map((x) => x.path))
+      const out = await untilStopped(window.forge.measurePhotos(toMeasure.map((x) => x.path)), signal)
       if (out.unavailable) notes.push(`the pictures were not measured — ${plainError(out.unavailable)}`)
       for (const m of out.measures) {
         const x = toMeasure.find((t) => t.path === m.path)
@@ -5113,16 +5361,18 @@ export const useEditor = create<EditorState>((set, get) => ({
     const toLook = stills.filter((x) => needsLook(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null))
     const { system, user } = lookPrompt(brief)
     for (let i = 0; i < toLook.length; i++) {
+      if (signal?.aborted) throw new WaitStopped()
       const x = toLook[i]
       set({ directStage: `looking at picture ${i + 1} of ${toLook.length}` })
       try {
-        const asked = await askStructured((request) => window.forge.directorComplete(request), {
+        const asked = await askStructured(stoppableComplete(signal), {
           system,
           user,
           schema: lookSchema(),
           images: [x.path],
           maxTokens: LOOK_MAX_TOKENS
         })
+        if (signal?.aborted) throw new WaitStopped()
         const look = 'error' in asked.parsed ? null : readLook(asked.parsed.value)
         if (!look) {
           notes.push(`${x.slot.label}: the model's description could not be read`)
@@ -5130,6 +5380,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
         remember(x.slot.assetId, keys[x.path]!, { look: { ...look, key: keys[x.path]!, model: asked.result.model, at: new Date().toISOString() } })
       } catch (err) {
+        // A Stop is not a failure: no note and nothing logged; Direct says it stopped.
+        if (signal?.aborted) throw err instanceof WaitStopped ? err : new WaitStopped()
         /*
          * No model, or one that cannot see: stop, rather than failing once
          * per photo. The Director still runs — on the measurements and the
@@ -5143,6 +5395,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   direct: async () => {
+    // One build at a time (Round 7, item 2): another maker's result would be wiped or slid past.
+    const waits = buildRunning(get(), 'director')
+    if (waits !== null) {
+      get().notify(buildWaitsLine(waits), 'info')
+      return
+    }
+    // The line saying who answers is asked again at the press, unawaited (fine-tuning Round 7, item 4):
+    // main's complete() asks the status itself, so the run never waits for this.
+    void get().refreshDirector()
     const { notify, directBrief, slotNotes, directRecipe } = get()
     const product = directBrief.product.trim()
     if (!product) {
@@ -5184,26 +5445,33 @@ export const useEditor = create<EditorState>((set, get) => ({
     // clips must not be built over.
     const blocking = occupiedBy(cleared, videoTrack.id, offsetFrames, offsetFrames + secondsToFrames(seconds, fps))
     if (blocking.length > 0) {
-      notify(
-        `${videoTrack.name} has ${blocking.length} clip${blocking.length === 1 ? '' : 's'} where the ad would go — move ${
-          blocking.length === 1 ? 'it' : 'them'
-        }, or lock the track and add another`,
-        'info'
-      )
+      notify(adInTheWayLine(videoTrack.name, blocking.length), 'info')
       return
     }
 
     // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
     const generation = get().projectGeneration
     const left = (): boolean => get().projectGeneration !== generation
+    /*
+     * This run's own Stop (fine-tuning Round 7, item 11). Every wait below ends at once when it aborts
+     * (untilStopped, stoppableComplete), and the last check sits right before the ad is placed: stopped
+     * before that, NOTHING is placed (no undo step; the earlier ad and lastDirection untouched).
+     */
+    const stop = new AbortController()
+    directStop = stop
+    const { signal } = stop
+    let placed = false
     set({ directing: true, directStage: musicClip ? 'reading the music' : 'laying out the beats' })
     try {
       // Only the part of the song the clip actually keeps, as the reel does. No beats is not no ad (docs/BETA.md R1):
       // a failed ask, or an answer with no beats, cuts at the recipe's tempo and says so — never the error's text.
       // Which note is by the AI helper's state, as the reel's line: "install it" only when it is not installed.
-      const beats = await beatsFor(music, (path, range) => window.forge.analyseBeats(path, range), {
-        helperAbsent: get().helperStatus?.state === 'absent'
-      })
+      const beats = await untilStopped(
+        beatsFor(music, (path, range) => window.forge.analyseBeats(path, range), {
+          helperAbsent: get().helperStatus?.state === 'absent'
+        }),
+        signal
+      )
       if (left()) return
       const analysis = beats.analysis
       const brief = briefFor(directBrief, seconds)
@@ -5215,7 +5483,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * flagged so it is never the product shot. Cached on the project by
        * file, so this costs time once per photo, not once per run.
        */
-      const seen = await get().seeSlots(slots, brief)
+      const seen = await get().seeSlots(slots, brief, signal)
       if (left()) return
       notes.push(...seen)
       const { looks, measures } = eyesOf(get().project, slots)
@@ -5243,7 +5511,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         // Ollama bug askStructured (shared/director/ask.ts) explains — or
         // with more room if the answer was cut off.
         const asked = await askStructured(
-          (request) => window.forge.directorComplete(request),
+          stoppableComplete(signal),
           { system, user, schema: spine2Schema(menu), maxTokens: maxTokensFor2(menu) },
           (why) => set({ directStage: why === 'no-room' ? DIRECT_STAGE_MORE_ROOM : 'asking again, thinking on' })
         )
@@ -5253,9 +5521,12 @@ export const useEditor = create<EditorState>((set, get) => ({
         runtime = result.provider
         answer = answerOf(asked)
       } catch (err) {
+        // A Stop is not the model's failure: nothing logged, nothing placed (the outer catch).
+        if (signal.aborted) throw err
         answer = { error: caughtError(err) }
       }
       if (left()) return
+      if (signal.aborted) throw new WaitStopped()
 
       /* Validated and timed — or, when the plan cannot be used, the standard cut. Never nothing. */
       const current = get().project
@@ -5275,7 +5546,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         model = BASELINE_MODEL
         runtime = 'baseline'
       }
-      notes.push(...settled.problems.map(describeProblem))
+      notes.push(...settled.problems.map((p) => noteFor(p, slots)))
       set({ directStage: `laying out the ${composed.recipe.name}` })
 
       // The recipe's grade, when the look library has it installed. A library that
@@ -5283,12 +5554,16 @@ export const useEditor = create<EditorState>((set, get) => ({
       let look: { file: string; name: string } | null = null
       if (composed.recipe.look !== 'none') {
         try {
-          look = (await window.forge.builtInLooks()).find((l) => l.id === composed.recipe.look) ?? null
+          look = (await untilStopped(window.forge.builtInLooks(), signal)).find((l) => l.id === composed.recipe.look) ?? null
         } catch (err) {
+          if (signal.aborted) throw err
           console.warn('The looks could not be listed', err)
         }
         if (left()) return
       }
+
+      // The last check: past here the ad is placed, as one undo step.
+      if (signal.aborted) throw new WaitStopped()
 
       /* Apply, as ONE update: the whole plan is one undo. */
       set({ directStage: 'placing the shots' })
@@ -5305,10 +5580,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         // The library's sounds the Director may fire (soundRoles.ts); none installed, and the ad says so.
         sounds: pack
       })
-      notes.push(...applied.problems.map(describeProblem))
+      notes.push(...applied.problems.map((p) => noteFor(p, slots)))
       // Direct again cleared the last run's graphics with its spine: the sounds of the graphics left on a footage
       // clip go back under the cap, in the same update (resoundAfterClear, as Direct's Clear does).
       get().update((p) => resoundAfterClear(p, applied.project, pack).project)
+      placed = true
       const spineProject = get().project
       const spineStep = get().past
       const heroSlot = menu.slots.find((s) => s.id === composed.plan.hero)
@@ -5316,7 +5592,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         decisions: [...s.decisions, decisionFor2(composed, { id: model, runtime })],
         lastDirection: {
           model,
-          reasoning: composed.plan.reasoning,
+          // Every picture by its name, never its code (fine-tuning Round 7, item 15), the model's reasoning and the standard cut's.
+          reasoning: namedSlots(composed.plan.reasoning, slots),
           // A copy: the graphics pass below adds to `notes`, and lastDirection is replaced then, never written in place.
           problems: [...notes],
           baseline,
@@ -5400,7 +5677,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (shots.length > 0) {
         try {
           set({ directStage: 'finding graphics' })
-          const run = await askGraphicsPass(spineProject, shots)
+          const run = await askGraphicsPass(spineProject, shots, undefined, { signal })
           if (left()) return
           const current = get().project
           const covered = shots.map((c) => c.id)
@@ -5416,28 +5693,52 @@ export const useEditor = create<EditorState>((set, get) => ({
           notes.push(...run.notes, ...run.pair.settled.dropped.map(describeProblem), ...landed.problems.map(describeProblem))
           for (const id of landed.clipIds) void get().rebakeGraphic(id)
         } catch (err) {
-          notes.push(graphicsSkippedNote(caughtError(err)))
+          // Stopped: the ad stays as placed, the graphics are skipped, and nothing is logged (item 11).
+          notes.push(signal.aborted ? DIRECT_GRAPHICS_STOPPED : graphicsSkippedNote(caughtError(err)))
         }
         set((s) => (s.lastDirection ? { lastDirection: { ...s.lastDirection, problems: [...notes] } } : {}))
       }
 
-      const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
       notify(
-        `${baseline ? `Standard cut, ${composed.recipe.name}` : `${composed.recipe.name}, directed by ${model}`}: ${count(
-          applied.clipIds.length,
-          'shot'
-        )}, ${count(applied.cardClipIds.length, 'card')}${notes.length > 0 ? ` — ${count(notes.length, 'note')}` : ''}`,
+        directResultLine({
+          head: baseline ? `Standard cut, ${composed.recipe.name}` : `${composed.recipe.name}, directed by ${model}`,
+          shots: applied.clipIds.length,
+          cards: applied.cardClipIds.length,
+          notes: notes.length,
+          // The ad's real length against the Length typed (item 19): the layout's end includes the end card.
+          asked: directBrief.seconds,
+          real: (composed.layout.endFrame - offsetFrames) / fps,
+          songSeconds: music ? music.windowMs / 1000 : null,
+          // Up to one beat short is the Length kept: the ad ends on the last beat before it (rhythm.ts).
+          beatSeconds: beatSecondsAtEnd(grids(composed.recipe), composed.layout.endFrame)
+        }),
         'info'
       )
     } catch (err) {
-      notify(caughtError(err))
+      // A Stop is not a failure: the finally says it once.
+      if (!signal.aborted) notify(caughtError(err))
     } finally {
-      set({ directing: false, directStage: null })
+      // Only while it is still this run's own: a Direct pressed right after a Stop keeps its stop and its "directing".
+      if (directStop === stop) {
+        directStop = null
+        set({ directing: false, directStage: null })
+      }
+      if (signal.aborted && !placed && !left()) notify(REEL_STOPPED, 'info')
     }
+  },
+
+  stopDirect: () => {
+    directStop?.abort()
   },
 
   buildReel: async () => {
     const { project, notify, reelMotion, reelTransitions, reelParallax, reelLyrics } = get()
+    // One build at a time (Round 7, item 2).
+    const waits = buildRunning(get(), 'beat-sync')
+    if (waits !== null) {
+      notify(buildWaitsLine(waits), 'info')
+      return
+    }
 
     const musicClip = project.clips.find((clip) => {
       const track = project.tracks.find((t) => t.id === clip.trackId)
@@ -5465,7 +5766,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
     const generation = get().projectGeneration
     const left = (): boolean => get().projectGeneration !== generation
-    set({ reelBuilding: true, reelCancelled: false, reelStage: null })
+    set({ reelBuilding: true, reelMaker: 'Beat sync', reelCancelled: false, reelStage: null, reelProgress: null })
+    // Whether anything was written: a Stop that wrote nothing says so once, from `finally` (Round 7, item 7).
+    let placed = false
     try {
       const fps = project.settings.fps
 
@@ -5508,8 +5811,10 @@ export const useEditor = create<EditorState>((set, get) => ({
           if (get().reelCancelled || left()) return
 
           set({ reelStage: 'reading the words' })
+          // Under this key while it reads: Stop cancels it, and its progress feeds the bar (Round 7, item 10).
+          reelLyricsKey = `lyrics:${musicAsset.id}`
           const heard = await window.forge.transcribe({
-            assetId: `lyrics:${musicAsset.id}`,
+            assetId: reelLyricsKey,
             path: stems.voice
           })
           if (get().reelCancelled || left()) return
@@ -5530,13 +5835,21 @@ export const useEditor = create<EditorState>((set, get) => ({
           }))
           set({ reelStage: null })
         } catch (err) {
-          if (left()) return
-          console.warn('No lyrics for this track; building on beats alone', err)
-          notify('Could not read the words — building on beats alone', 'info')
+          // Stopped (the cancel lands here) or another project opened: nothing more is built, and `finally` speaks.
+          if (get().reelCancelled || left()) return
+          notify(`${LYRICS_FAILED} ${caughtError(err, 'lyrics')}`, 'info')
           lyrics = []
           set({ reelStage: null })
+        } finally {
+          reelLyricsKey = null
+          set({ reelProgress: null })
         }
       }
+
+      const reelOptions = { fps, motionAmount: reelMotion, transitionRate: reelTransitions, lyrics }
+      // The photos the plan will use (the words change the cuts, so after them): only these are baked (Round 7, item 8).
+      const usedIds = reelPhotos(images, analysis, reelOptions)
+      const toBake = usedIds.flatMap((id) => images.filter((image) => image.id === id))
 
       /*
        * Bake depth before planning, so the planner knows which photos can carry
@@ -5545,31 +5858,51 @@ export const useEditor = create<EditorState>((set, get) => ({
        * Sequential on purpose: each bake is a few seconds of CPU, and running
        * twenty at once would take the machine away from the user for no gain.
        */
+      /*
+       * One notice for the loop, not one per photo (Round 7, item 9): the bakes
+       * are asked to report rather than speak, the loop stops at the first real
+       * failure (no helper fails every photo the same way), and the reel is
+       * built with the ordinary move. A bake that gave nothing back without
+       * failing (the photo already baking from the Depth tile, or taken out) is
+       * not baked, which is not the same as flat.
+       */
       const parallaxAssets = new Set<string>()
+      // Written by the bake's report (a callback), so declared wide: not narrowed to null here.
+      let depthFailure = null as string | null
+      let flat = 0
+      let unbaked = 0
       if (reelParallax) {
-        for (const [index, image] of images.entries()) {
-          if (get().reelCancelled) break
+        for (const [index, image] of toBake.entries()) {
+          // Stopped: the old reel stays and nothing is written (`finally` says so).
+          if (get().reelCancelled) return
+          // The count is set BEFORE the bake, so it reads 1 of n while the first one bakes (Round 7, item 16).
+          set({ reelStage: `depth ${index + 1}/${toBake.length}` })
           const existing = get().project.parallax?.[image.id]
-          const bake = existing ?? (await get().bakeParallax(image.id))
-          if (left()) return
+          const own = !existing && !get().baking[image.id]
+          if (own) reelBakes.add(image.id)
+          const bake =
+            existing ??
+            (await get()
+              .bakeParallax(image.id, { failed: (plain) => (depthFailure = plain) })
+              .finally(() => reelBakes.delete(image.id)))
+          if (get().reelCancelled || left()) return
           if (bake?.separated) parallaxAssets.add(image.id)
-          set({ reelStage: `depth ${index + 1}/${images.length}` })
+          else if (bake) flat++
+          else unbaked++
+          if (depthFailure !== null) break
         }
         set({ reelStage: null })
+        if (depthFailure !== null) notify(`${DEPTH_FAILED} ${depthFailure}`, 'info')
+        else if (flat > 0) notify(depthFlatLine(flat, toBake.length), 'info')
       }
 
       // Start from a clean slate so re-running replaces rather than stacks. Read
       // it back from the store: the bakes above wrote to the project.
       const cleared = clearGenerated(get().project, REEL_RULE)
-      const shots = planReel(images, analysis, {
-        fps,
-        motionAmount: reelMotion,
-        transitionRate: reelTransitions,
-        parallaxAssets,
-        lyrics
-      })
+      const shots = planReel(images, analysis, { ...reelOptions, parallaxAssets })
       if (shots.length === 0) {
         get().update(() => cleared)
+        placed = true
         notify('No beats found in that track', 'info')
         return
       }
@@ -5597,12 +5930,23 @@ export const useEditor = create<EditorState>((set, get) => ({
         tail.durationFrames = musicEnd - tail.startFrame
       }
 
-      const clips = reelClips(cleared, placedShots, videoTrack.id)
+      /*
+       * The lane, chosen on the cleared project (Round 7, item 1): the first
+       * video track from the build track up with nothing under the song, or one
+       * added at the top. The shots then sit on their beats; on a busy lane
+       * findFreeSlot walked them all later, off the beat.
+       */
+      const lane = freeVideoLane(cleared, musicClip.start, musicEnd, videoTrack)
+      if (!lane) {
+        notify(REEL_NO_LANE, 'info')
+        return
+      }
+      const clips = reelClips(lane.project, placedShots, lane.track.id)
 
       // Transitions the plan called for, applied after placement so each clip
       // has the one before it to blend from.
       const catalogue = useCatalog.getState().transitions
-      let next: Project = { ...cleared, clips: [...cleared.clips, ...clips] }
+      let next: Project = { ...lane.project, clips: [...lane.project.clips, ...clips] }
       placedShots.forEach((shot, index) => {
         if (shot.transitionTier === null || index === 0) return
         const id = pickTransition(shot.transitionTier, index, catalogue)
@@ -5615,36 +5959,59 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
 
       get().update(() => next)
+      placed = true
       const withTransitions = placedShots.filter((s) => s.transitionTier !== null).length
       const withDepth = placedShots.filter((s) => s.motion?.kind === 'parallax').length
+      const used = new Set(placedShots.map((s) => s.assetId)).size
 
       const seconds = ((endMs - startMs) / 1000).toFixed(1)
       // Say whether depth actually happened. Without this the only way to know
-      // was to squint at the preview and guess.
+      // was to squint at the preview and guess. "No photo had enough depth"
+      // only when every photo used really came back flat (Round 7, item 9).
+      // Every bake ran and some photo separated, but no shot moves with depth (Motion at 0, or that photo only
+      // on a drop): nothing is said of depth, since ', without depth' is for a bake that failed or did not run.
       const depthNote = reelParallax
         ? withDepth > 0
           ? `, ${withDepth} with depth`
-          : ', no photo had enough depth to separate'
+          : depthFailure === null && unbaked === 0 && flat === toBake.length
+            ? ', no photo had enough depth to separate'
+            : depthFailure === null && unbaked === 0
+              ? ''
+              : ', without depth'
         : ''
+      // Where the reel went, only when it is not the build track (Round 7, item 1).
+      const onLane = lane.track.id === videoTrack.id ? '' : ` on ${lane.track.name}`
       notify(
-        `Built ${clips.length} shots over ${seconds}s — ${withTransitions} with transitions${depthNote}, ${analysis.bpm} BPM`,
+        `Built ${clips.length} shots${onLane} over ${seconds}s, ${used} of ${images.length} photos used, ${withTransitions} with transitions${depthNote}, ${analysis.bpm} BPM`,
         'info'
       )
     } catch (err) {
       notify(caughtError(err))
     } finally {
-      set({ reelBuilding: false, reelStage: null, reelCancelled: false })
+      // Stopped before anything was written, in the project it started in: said once (Round 7, item 7).
+      if (get().reelCancelled && !placed && !left()) notify(REEL_STOPPED, 'info')
+      // One reel build runs at a time: none of its bakes is in flight any more, even one that threw.
+      reelBakes.clear()
+      set({ reelBuilding: false, reelMaker: null, reelStage: null, reelProgress: null, reelCancelled: false })
     }
   },
 
   onePhotoCaption: '',
   setOnePhotoCaption: (onePhotoCaption) => set({ onePhotoCaption }),
+  chosenPhoto: {},
+  setChosenPhoto: (tool, assetId) => set((s) => ({ chosenPhoto: { ...s.chosenPhoto, [tool]: assetId } })),
 
   clearOnePhotoReel: () =>
     get().update((p) => clearGenerated(clearGenerated(p, ONE_PHOTO_RULE), ONE_PHOTO_CAPTION_RULE)),
 
   buildOnePhotoReel: async (assetId) => {
     const { project, notify, reelMotion, reelTransitions, onePhotoCaption } = get()
+    // One build at a time (Round 7, item 2).
+    const waits = buildRunning(get(), 'one-photo')
+    if (waits !== null) {
+      notify(buildWaitsLine(waits), 'info')
+      return
+    }
 
     const musicClip = project.clips.find((clip) => {
       const track = project.tracks.find((t) => t.id === clip.trackId)
@@ -5683,7 +6050,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
     const generation = get().projectGeneration
     const left = (): boolean => get().projectGeneration !== generation
-    set({ reelBuilding: true, reelCancelled: false, reelStage: null })
+    set({ reelBuilding: true, reelMaker: 'One photo', reelCancelled: false, reelStage: null, reelProgress: null })
     // The build's own undo group, and whether it finished: committed then, rolled back otherwise (in `finally`).
     let group: { dirty: boolean } | null = null
     let built = false
@@ -5707,7 +6074,10 @@ export const useEditor = create<EditorState>((set, get) => ({
        * waist. Depth planes are the second prize.
        */
       set({ reelStage: 'finding the subject' })
+      // A bake this build starts is the one its Stop cancels (Round 7, item 7): not one the Depth tile started.
+      if (!get().project.parallax?.[photo.id] && !get().baking[photo.id]) reelBakes.add(photo.id)
       const bake = get().project.parallax?.[photo.id] ?? (await get().bakeParallax(photo.id))
+      reelBakes.delete(photo.id)
       set({ reelStage: null })
       if (get().reelCancelled || left()) return
 
@@ -5775,9 +6145,19 @@ export const useEditor = create<EditorState>((set, get) => ({
         tail.durationFrames = musicEnd - tail.startFrame
       }
 
-      const clips = onePhotoClips(cleared, placed, videoTrack.id, photo.id)
+      /*
+       * The lane, chosen on the cleared project inside the group (Round 7,
+       * item 1): a track added here is part of the one undo step, and a Stop
+       * rolls it back with the rest.
+       */
+      const lane = freeVideoLane(cleared, musicClip.start, musicEnd, videoTrack)
+      if (!lane) {
+        notify(REEL_NO_LANE, 'info')
+        return
+      }
+      const clips = onePhotoClips(lane.project, placed, lane.track.id, photo.id)
       const catalogue = useCatalog.getState().transitions
-      let next: Project = { ...cleared, clips: [...cleared.clips, ...clips] }
+      let next: Project = { ...lane.project, clips: [...lane.project.clips, ...clips] }
       placed.forEach((shot, index) => {
         if (shot.transitionTier === null || index === 0) return
         const id = pickTransition(shot.transitionTier, index, catalogue)
@@ -5793,7 +6173,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       // underneath them rather than being one of them.
       let written = 0
       if (cards.length > 0) {
-        const overlay = overlayTrackFor(get().project) ?? videoTrack
+        // The topmost lane: at or above the reel's, and addTextClip climbs off a busy one (stackOverlay).
+        const overlay = overlayTrackFor(get().project) ?? lane.track
         for (const card of cards) {
           // Stopped while the cards are made: rolled back with the rest (`finally`).
           if (get().reelCancelled) return
@@ -5819,12 +6200,14 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
 
       built = true
-      const shotWord = `${clips.length} shots from one photo`
+      // Where the reel went, only when it is not the build track, as Beat sync says it (Round 7, item 1).
+      const onLane = lane.track.id === videoTrack.id ? '' : ` on ${lane.track.name}`
+      const shotWord = `${clips.length} shots from one photo${onLane}`
       const framings = new Set(placed.map((s) => s.framing)).size
       const depthNote = placed.some((s) => s.motion?.kind === 'parallax') ? ', depth on the wides' : ''
       const cardNote = written > 0 ? `, ${written} caption cards on the bar` : ''
       notify(
-        `${shotWord} — ${framings} framings${depthNote}${cardNote}, ${analysis.bpm} BPM`,
+        `${shotWord}, ${framings} framings${depthNote}${cardNote}, ${analysis.bpm} BPM`,
         'info'
       )
       if (!box) {
@@ -5841,7 +6224,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (built) commitGroup(group)
         else rollBackGroup(group)
       }
-      set({ reelBuilding: false, reelStage: null, reelCancelled: false })
+      // Stopped with nothing built, in the project it started in: said once (Round 7, item 7).
+      if (get().reelCancelled && !built && !left()) notify(REEL_STOPPED, 'info')
+      // One reel build runs at a time: none of its bakes is in flight any more, even one that threw.
+      reelBakes.clear()
+      set({ reelBuilding: false, reelMaker: null, reelStage: null, reelProgress: null, reelCancelled: false })
     }
   },
 
@@ -5852,8 +6239,9 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   applyPropRule: async () => {
     const { project, propsPerMinute, notify } = get()
-    if (Object.keys(project.transcripts).length === 0) {
-      notify('Transcribe something first — props fire on spoken words', 'info')
+    // A transcript of a file that is not on the timeline gives props nothing to fire on (Round 7, item 21).
+    if (!hasTranscribedClip(project)) {
+      notify(PROPS_NEED_WORDS, 'info')
       return
     }
 
@@ -5876,13 +6264,17 @@ export const useEditor = create<EditorState>((set, get) => ({
         tags: tagsForProp(entry.name)
       }))
       if (props.length === 0) {
-        notify('No props found in the asset library', 'info')
+        notify(PROPS_WITH_LIBRARY, 'info')
         return
       }
 
-      const fps = project.settings.fps
+      /*
+       * From the project as it is NOW, after the wait (Round 7, item 2): a build that landed while the
+       * catalogue was asked for is kept, not overwritten by the project read at the press.
+       */
+      const fps = get().project.settings.fps
       // Start from a clean slate so re-running replaces rather than stacks.
-      const cleared = clearGenerated(project, PROP_RULE)
+      const cleared = clearGenerated(get().project, PROP_RULE)
       const planned = planPropClips(
         cleared,
         props,
@@ -5896,11 +6288,13 @@ export const useEditor = create<EditorState>((set, get) => ({
         return
       }
 
-      // Import each distinct prop once, however many times it fires.
+      // Import each distinct prop once, however many times it fires. Kept aside, never pushed into a
+      // project's own array: that array may be the live one (Round 7, item 2).
       const assetByFile = new Map<string, string>()
+      const added: MediaAsset[] = []
       for (const plan of planned) {
         if (assetByFile.has(plan.file)) continue
-        const existing = cleared.assets.find((a) => a.name === plan.name)
+        const existing = cleared.assets.find((a) => a.name === plan.name) ?? added.find((a) => a.name === plan.name)
         if (existing) {
           assetByFile.set(plan.file, existing.id)
           continue
@@ -5908,7 +6302,15 @@ export const useEditor = create<EditorState>((set, get) => ({
         const asset = await window.forge.placeAsset(plan.file, fps)
         if (left()) return
         assetByFile.set(plan.file, asset.id)
-        cleared.assets.push({ ...asset, name: plan.name })
+        added.push({ ...asset, name: plan.name })
+      }
+
+      // Rebuilt from the project as it is after those waits, for the same reason: what landed meanwhile stays.
+      const now = clearGenerated(get().project, PROP_RULE)
+      const lane = overlayTrackFor(now)
+      if (!lane) {
+        notify('There is no video track to place props on', 'info')
+        return
       }
 
       /*
@@ -5923,9 +6325,12 @@ export const useEditor = create<EditorState>((set, get) => ({
        * The working project is threaded through the fold so each prop sees the
        * ones already placed, which is the whole reason this cannot be a `map`.
        */
-      let working: Project = { ...cleared, assets: [...cleared.assets] }
+      let working: Project = {
+        ...now,
+        assets: [...now.assets, ...added.filter((a) => !now.assets.some((b) => b.id === a.id))]
+      }
       planned.forEach((plan, index) => {
-        const slot = stackOverlay(working, track.id, plan.startFrame, plan.durationFrames)
+        const slot = stackOverlay(working, lane.id, plan.startFrame, plan.durationFrames)
         working = {
           ...slot.project,
           clips: [
@@ -7247,6 +7652,12 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   buildFilmstrip: () => {
     const { project, playhead, notify, filmstripPanels, filmstripSeconds } = get()
+    // Synchronous, but another maker's await may be open: its result would wipe this strip (Round 7, item 2).
+    const waits = buildRunning(get(), 'film-strip')
+    if (waits !== null) {
+      notify(buildWaitsLine(waits), 'info')
+      return
+    }
     const images = project.assets.filter(isPhoto)
     if (images.length === 0) {
       notify('Import some photos first', 'info')
@@ -7260,9 +7671,20 @@ export const useEditor = create<EditorState>((set, get) => ({
 
     const duration = secondsToFrames(filmstripSeconds, project.settings.fps)
     const cleared = clearGenerated(project, FILMSTRIP_RULE)
+    /*
+     * The whole strip is one block over [playhead, playhead + its length), on
+     * the first lane from the build track up with nothing there, or one added
+     * at the top (Round 7, item 3): every panel starts at the playhead, so on a
+     * busy lane they all sat on top of the person's footage.
+     */
+    const lane = freeVideoLane(cleared, playhead, playhead + duration, track)
+    if (!lane) {
+      notify(FILMSTRIP_NO_LANE, 'info')
+      return
+    }
     const panels = planFilmstrip(images, duration, { visible: filmstripPanels })
-    const clips = filmstripClips(panels, track.id, playhead, duration)
-    get().update(() => ({ ...cleared, clips: [...cleared.clips, ...clips] }))
+    const clips = filmstripClips(panels, lane.track.id, playhead, duration)
+    get().update(() => ({ ...lane.project, clips: [...lane.project.clips, ...clips] }))
     notify(`${clips.length} panels sliding across ${filmstripSeconds}s`, 'info')
   },
 
@@ -7309,6 +7731,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     // first one's output halfway through writing it. The disabled button is not
     // enough on its own — the action is reachable from elsewhere.
     if (get().gridBuilding) return
+    // Nor while another maker builds (Round 7, item 2).
+    const waits = buildRunning(get(), 'grid')
+    if (waits !== null) {
+      notify(buildWaitsLine(waits), 'info')
+      return
+    }
 
     // Whichever photo they meant: the one asked for, the one selected, or the
     // only one there is. Same rule as the one-photo reel.
@@ -7477,6 +7905,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       stripBursts
     } = get()
     if (get().stripsBuilding) return
+    // Nor while another maker builds (Round 7, item 2): its tile is hidden for 0.1, the rule is the same.
+    const waits = buildRunning(get(), 'strips')
+    if (waits !== null) {
+      notify(buildWaitsLine(waits), 'info')
+      return
+    }
 
     /*
      * The shot the strips interrupt.
@@ -8092,7 +8526,17 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   findingGraphics: null,
+  findingGraphicsPart: null,
   lastGraphics: null,
+
+  stopFindGraphics: () => {
+    graphicsStop?.abort()
+  },
+
+  cancelReframe: (assetId) => {
+    const id = get().reframe.pending[assetId]
+    if (id) void window.forge.cancelRender(id)
+  },
 
   findGraphics: async (clipId) => {
     const { notify } = get()
@@ -8109,9 +8553,23 @@ export const useEditor = create<EditorState>((set, get) => ({
       notify(GRAPHICS_NO_SPEECH_NOTE, 'info')
       return
     }
-    set({ findingGraphics: clipId })
+    // This run's own Stop (Round 7, item 12): every wait ends at once, and nothing lands.
+    const stop = new AbortController()
+    graphicsStop = stop
+    const { signal } = stop
+    set({ findingGraphics: clipId, findingGraphicsPart: null })
     try {
-      const run = await askGraphicsPass(asked, [clip])
+      const run = await askGraphicsPass(asked, [clip], undefined, {
+        signal,
+        onPart: (at, of) => {
+          if (!signal.aborted) set({ findingGraphicsPart: { at, of } })
+        }
+      })
+      // Stopped as the last answer came in: dropped all the same.
+      if (signal.aborted) {
+        notify(GRAPHICS_STOPPED, 'info')
+        return 'stopped'
+      }
       // Removed while the ask was out: nothing lands, nothing is recorded.
       if (!get().project.clips.some((c) => c.id === clipId)) {
         notify(GRAPHICS_CLIP_GONE_NOTE, 'info')
@@ -8143,9 +8601,15 @@ export const useEditor = create<EditorState>((set, get) => ({
       const waiting = (done.project.graphicProposals ?? []).filter((g) => g.clipId === clipId && g.rule === CLIPS_GRAPHIC_RULE).length
       notify(graphicsRunNote(done.clipIds.length, waiting, all.length), 'info')
     } catch (err) {
+      // A Stop is no failure: said once, nothing logged.
+      if (signal.aborted) {
+        notify(GRAPHICS_STOPPED, 'info')
+        return 'stopped'
+      }
       notify(caughtError(err))
     } finally {
-      set({ findingGraphics: null })
+      if (graphicsStop === stop) graphicsStop = null
+      set({ findingGraphics: null, findingGraphicsPart: null })
     }
   },
 
@@ -9005,8 +9469,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   // Only while that file's job runs: a progress arriving after transcribeAsset's end must not bring a finished job back.
-  setTranscribeProgress: (assetId, progress, message) =>
-    set((s) => (s.transcribing[assetId] ? { transcribing: { ...s.transcribing, [assetId]: { progress, message } } } : {})),
+  setTranscribeProgress: (assetId, progress, message) => {
+    // The reel's own reading of the song's words, while it builds: its bar's progress (Round 7, item 10).
+    if (assetId === reelLyricsKey && get().reelBuilding) {
+      set({ reelProgress: progress })
+      return
+    }
+    set((s) => (s.transcribing[assetId] ? { transcribing: { ...s.transcribing, [assetId]: { progress, message } } } : {}))
+  },
 
 
   /**
@@ -9017,11 +9487,12 @@ export const useEditor = create<EditorState>((set, get) => ({
    * too — that is a real answer, and storing it stops us re-baking a flat-lay
    * every time the reel is rebuilt.
    */
-  bakeParallax: async (assetId) => {
+  bakeParallax: async (assetId, report) => {
     const { project, notify } = get()
     const asset = project.assets.find((a) => a.id === assetId)
     if (!asset || asset.kind !== 'image') {
-      notify('Parallax works on photos', 'info')
+      // The reel's own bakes (with a report) say nothing here: it counts the photo as not baked (Round 7 follow-up).
+      if (!report) notify('Parallax works on photos', 'info')
       return null
     }
     if (get().baking[assetId]) return null
@@ -9041,12 +9512,17 @@ export const useEditor = create<EditorState>((set, get) => ({
         ...p,
         parallax: { ...(p.parallax ?? {}), [assetId]: bake }
       }))
-      if (!bake.separated) {
+      // The reel's loop counts the flat photos and says it once (Round 7, item 9).
+      if (!bake.separated && !report) {
         notify(bake.reason ?? `${asset.name} is too flat to separate`, 'info')
       }
       return bake
     } catch (err) {
-      if (!/cancel/i.test(unwrapError(err))) notify(caughtError(err, 'depth'))
+      if (!/cancel/i.test(unwrapError(err))) {
+        const plain = caughtError(err, 'depth')
+        if (report) report.failed(plain)
+        else notify(plain)
+      }
       return null
     } finally {
       set((s) => {
@@ -9658,6 +10134,13 @@ function takeAssetOut(assetId: string): void {
   if (state.transcribing[assetId]) state.cancelTranscribe(assetId)
   if (state.baking[assetId]) state.cancelBake(assetId)
   state.update((p) => removeAssets(p, [assetId]))
+  // A photo picked in One photo or Grid split is forgotten with its file (Round 7, item 20).
+  const chosen = state.chosenPhoto
+  if (Object.values(chosen).includes(assetId)) {
+    useEditor.setState({
+      chosenPhoto: Object.fromEntries(Object.entries(chosen).filter(([, id]) => id !== assetId))
+    })
+  }
   const left = new Set(editor().project.clips.map((c) => c.id))
   useEditor.setState((s) => {
     const selectedClipIds = s.selectedClipIds.filter((id) => left.has(id))
@@ -10408,10 +10891,12 @@ async function cardGraphicsStep(chain: CardChain): Promise<void> {
   if (!holdsSpeech(editor().project, clip)) return markCardStep(chain, 'graphics', 'skipped', STEP_TEXT.graphicsNoWords)
   markCardStep(chain, 'graphics', 'running', STEP_TEXT.graphicsRunning)
   const before = editor().lastGraphics
-  await editor().findGraphics(clip.id)
+  // 'stopped' only when this call's own run ended on the person's Stop: no failure (Round 7 follow-up).
+  const outcome = await editor().findGraphics(clip.id)
   const after = editor().lastGraphics
   if (after !== before && after?.clipId === clip.id) {
     const { placed, waiting } = cardGraphicsCount(editor().project, clip.id)
     markCardStep(chain, 'graphics', 'done', graphicsResultText(placed, waiting))
-  } else markCardStep(chain, 'graphics', 'failed', STEP_TEXT.graphicsFailed)
+  } else if (outcome === 'stopped') markCardStep(chain, 'graphics', 'skipped', STEP_TEXT.graphicsStopped)
+  else markCardStep(chain, 'graphics', 'failed', STEP_TEXT.graphicsFailed)
 }

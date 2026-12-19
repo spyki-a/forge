@@ -38,7 +38,7 @@ vi.mock('../../src/renderer/src/captionBake', () => ({ bakeCaptions: async () =>
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { CanvasBar } = await import('../../src/renderer/src/components/CanvasBar')
-const { FollowSection, ReframePanel, PHRASE_REASON } = await import('../../src/renderer/src/components/tools/ReframePanel')
+const { FollowSection, ReframePanel, STOP_FINDING_SUBJECT } = await import('../../src/renderer/src/components/tools/ReframePanel')
 const { ExportStrip, jobName } = await import('../../src/renderer/src/components/ExportStrip')
 
 const state = () => useEditor.getState()
@@ -158,7 +158,8 @@ const spies = {
   reframeClip: vi.fn(async (_clipId: string) => undefined),
   unfollow: vi.fn((_clipId: string) => undefined),
   setFollowTwoUp: vi.fn((_clipId: string, _on: boolean) => undefined),
-  setAspect: vi.fn((_aspect: string) => undefined)
+  setAspect: vi.fn((_aspect: string) => undefined),
+  cancelReframe: vi.fn((_assetId: string) => undefined)
 }
 
 /** The reframe actions (slice B's) as spies, and setAspect watched AFTER the scene was built with the real one. */
@@ -170,6 +171,7 @@ function watch(helper: 'ready' | 'missing' | 'unknown' = 'ready', model: ModelSt
     unfollow: spies.unfollow,
     setFollowTwoUp: spies.setFollowTwoUp,
     setAspect: spies.setAspect as unknown as ReturnType<typeof state>['setAspect'],
+    cancelReframe: spies.cancelReframe,
     reframe: { helper, model, fetching: null, pending: {} }
   })
 }
@@ -407,19 +409,61 @@ describe('Follow the subject, in the Trimmer dock', () => {
     expect(spies.unfollow.mock.calls).toEqual([['c-talk']])
   })
 
-  it('has the Follow: field greyed with its reason, in a person’s words', () => {
+  it('draws no Follow: field and no not-built line, idle, running or followed (Round 7, item 17)', () => {
+    const seen: string[] = []
     scene()
     watch()
-    const field = section().find((h) => h.type === 'input')
-    expect(field?.props.disabled).toBe(true)
-    expect(field?.props.placeholder).toBe('a face')
-    const shown = dockWords()
-    expect(shown).toContain('Follow:')
-    expect(shown).toContain(PHRASE_REASON)
-    // One sentence a person reads, the job's own: no step number, and no model nobody can get (§16.35 dropped the subject model).
-    expect(PHRASE_REASON).toBe('following something named is not built yet')
-    expect(REFRAME_FAILURES['phrase-needs-ground'].toLowerCase()).toContain(PHRASE_REASON)
-    expect(shown).not.toMatch(/\b1g\b|subject model/)
+    seen.push(dockWords())
+    expect(section().filter((h) => h.type === 'input')).toEqual([])
+    const job = { id: 'job-r', presetId: 'reframe', progress: 0.4, status: 'running' } as Job
+    useEditor.setState({ jobs: [job], reframe: { ...state().reframe, pending: { [TALK.id]: 'job-r' } } })
+    seen.push(dockWords())
+    expect(section().filter((h) => h.type === 'input')).toEqual([])
+    scene()
+    followed()
+    watch()
+    seen.push(dockWords())
+    expect(section().filter((h) => h.type === 'input')).toEqual([])
+    for (const shown of seen) {
+      expect(shown).not.toContain('Follow:')
+      expect(shown).not.toContain('not built yet')
+      expect(shown).not.toMatch(/\b1g\b|subject model/)
+    }
+    // The job still refuses a phrase in a person's words, its own (the code stays; only the field went).
+    expect(REFRAME_FAILURES['phrase-needs-ground'].toLowerCase()).toContain('following something named is not built yet')
+  })
+
+  it('puts an X beside the busy button while the analysis runs, cancelling THIS file’s job (Round 7, item 13)', () => {
+    scene()
+    watch()
+    const job = { id: 'job-r', presetId: 'reframe', progress: 0.4, status: 'running' } as Job
+    useEditor.setState({ jobs: [job], reframe: { ...state().reframe, pending: { [TALK.id]: 'job-r' } } })
+    const stops = section().filter((h) => h.type === 'button' && h.props['data-reframe-stop'] !== undefined)
+    expect(stops).toHaveLength(1)
+    expect(stops[0].props.title).toBe(STOP_FINDING_SUBJECT)
+    expect(stops[0].props['aria-label']).toBe(STOP_FINDING_SUBJECT)
+    expect(STOP_FINDING_SUBJECT).toBe('Stop finding the subject')
+    press(stops[0], 'the X')
+    // The FILE's id: reframe.pending is keyed by asset, and the clip's id would cancel nothing.
+    expect(spies.cancelReframe.mock.calls).toEqual([['talk']])
+    // Queued counts as running: the same X.
+    useEditor.setState({ jobs: [{ ...job, status: 'queued' } as Job] })
+    expect(section().filter((h) => h.props['data-reframe-stop'] !== undefined)).toHaveLength(1)
+  })
+
+  it('has no X with no analysis, while only the face finder is fetched, or on a followed clip', () => {
+    const stops = (): Host[] => section().filter((h) => h.props['data-reframe-stop'] !== undefined)
+    scene()
+    watch()
+    expect(stops()).toEqual([])
+    // Fetching the face finder: busy, but main has no cancel for that download.
+    useEditor.setState({ reframe: { ...state().reframe, fetching: { progress: 0.2 } as never } })
+    expect(dockWords()).toContain('Getting the face finder')
+    expect(stops()).toEqual([])
+    scene()
+    followed()
+    watch()
+    expect(stops()).toEqual([])
   })
 
   it('is not there for a photo', () => {
@@ -444,7 +488,10 @@ describe('Follow the subject, in the Trimmer dock', () => {
     }
     expect(seen).toHaveLength(8)
     for (const shown of seen) {
-      expect(shown).toContain('Follow:')
+      // The section is drawn (its button or Unfollow), and the greyed field is not (Round 7, item 17).
+      expect(shown).toMatch(/Follow the subject|Unfollow/)
+      expect(shown).not.toContain('Follow:')
+      expect(shown).not.toContain('not built yet')
       expect(shown).not.toContain('Get the subject model')
       expect(shown).not.toContain('Find subjects without faces')
     }
