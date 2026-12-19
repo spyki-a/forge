@@ -1267,7 +1267,11 @@ the footage clip's under it, above). **Find graphics in this
 clip** asks the model set up for Direct (Ollama, LM Studio or the hosted
 route) which moments of the clip's words a graphic would help, and lands
 what survives the checks over the clip; it reads **Finding graphics…**
-while it asks, and the Shelf's Transcript tile wears its busy badge. It is
+while it asks, and the Shelf's Transcript tile wears its busy badge. From
+0.1.0-beta.2, when the model is asked in more than one window, it counts
+them ("Finding graphics… 2 of 5"), and an X beside it ("Stop waiting for
+the model") ends the wait and places nothing: "Stopped. No graphics were
+placed."; the clip's earlier graphics stay. It is
 greyed with the tooltip "Transcribe this clip first — graphics are found
 in its words" when the clip has no transcript, and with "Graphics are
 still being found — wait for that run to finish" while another clip's run
@@ -1349,6 +1353,9 @@ description beneath; on Auto the line says how it is chosen: "Chosen for the
 brief and the pictures; without a model, by the brief's words, then the tone
 (an urgent tone is always Energy)." (`RECIPE_AUTO_HINT`; the words are a
 wedding, then a product, then fashion, `recipes/index.ts` `recipeForTone`).
+From 0.1.0-beta.2 the line names what Auto would pick, "Auto: <recipe>, from
+the brief's words and the tone." (with a model ready, "Auto: the model
+chooses. Without a model, <recipe>."), and that sentence is its tip.
 **More** folds away the refinements — Benefit, Audience, Tone, Call to action,
 Length, Language — and says how many are set. **Call to action**'s grey hint
 reads "Leave empty for none": left empty, the ad is not given one: the
@@ -1365,7 +1372,8 @@ puts back the length it had.
 
 Then the source block (**Upload a file**, "Uses: your pictures below, in
 order, less any left out") and **Your pictures, in order**, with "N in the ad"
-or "N of M in the ad" on its header: the pool in order, each with a field for
+or "N of M in the ad" on its header (from 0.1.0-beta.2, "up to 12 of N in the
+ad" when more than twelve are in): the pool in order, each with a field for
 what is in it and a **Leave out** button. A row left out is struck through,
 its field greyed, and its button reads **Put back**; the file stays in your
 project and in the list, and the next Direct is cut from the rest, as one undo
@@ -1388,6 +1396,13 @@ on a lane the Director adds UNDER V1 (the same thing the Blurred background
 drop makes, so it edits like your own), and goes when the ad is cleared;
 nothing else — a double-clicked photo, a reel — is ever built onto that lane.
 A blend into or out of such a shot is a cut, and the result box says so.
+From 0.1.0-beta.2, while it runs an X beside its stage ("Stop directing")
+ends every wait at once and places nothing ("Stopped. Nothing was placed.");
+the request already sent to the model runs to its own end in main. With
+your clips where the ad would go, it says so and what to do: "V1 has 2 clips
+where the ad would go. Move them out of that stretch or onto another video
+track, then direct again." While another maker builds, Direct is greyed with
+"Wait for … to finish" under it.
 
 The recipe's sounds — a riser and a sub into the hero, hits on the drops, a
 whoosh under a whip — land as ordinary audio clips on lanes named **Sound
@@ -1424,7 +1439,10 @@ is still built, cut at the recipe's own tempo, and a line of its own under the
 result says which case it was (`data-no-beats-note`; the three sentences are
 `run.ts` `BEATS_NOTES`): no beats found in the song, the beats could not be
 read (see the AI helper in Settings), or cutting on them needs the AI helper
-(install it in Settings). **Direct again** replaces it; **Clear** takes exactly its own
+(install it in Settings). From 0.1.0-beta.2 the result also says when the
+ad is shorter than the Length typed by more than a beat (", 15 s long, not
+the 30 s asked for", and ": the song is 15 s long" when the song is why).
+**Direct again** replaces it; **Clear** takes exactly its own
 work back, music included.
 
 ### Beat sync / Cut to words
@@ -1453,7 +1471,12 @@ switch as the Depth / Parallax tile's), **Cut to the
 words** (splits the song, reads the vocal, and cuts on the words that land
 hardest; instrumental tracks fall back to beats), **Transitions**, then
 **Analyse & build** (**Rebuild** once there is a reel), **Stop** while it runs
-and **Clear** after. When the song's beats cannot be read (no AI helper, or one
+and **Clear** after. From 0.1.0-beta.2 the button reads **Building** while it
+runs, and the reel goes on the first video track from the build track up that
+is free under the song, not locked, not hidden and not the Director's, with
+one added at the top when none is; the result names that track when it is not
+the build track ("Built 9 shots on V2 over 15.0s, 3 of 3 photos used, …"). While another
+maker builds, the button is greyed with "Wait for … to finish" under it. When the song's beats cannot be read (no AI helper, or one
 that stopped) nothing is built and the toast says so: install the AI helper in
 Settings when it is not installed, otherwise try another song or see the AI
 helper in Settings.
@@ -1466,8 +1489,12 @@ photograph into several shots by reframing it, wide to close, and splits your
 caption into cards sized to the tempo, each landing on a downbeat. It bakes the
 subject cut-out first, so a close-up lands on a face. **Motion** and
 **Transitions** here are Beat sync's own two sliders, mirrored — one setting,
-used by both — and so are its progress and **Stop**, because it runs on the
-reel's machinery. **Build from one photo**, then **Rebuild** and **Clear**.
+used by both. It runs on the reel's machinery, so on 0.1.0-beta.1 its progress
+and **Stop** are Beat sync's too; from 0.1.0-beta.2 each of the two tiles shows
+only its own build, and the other is greyed with "Wait for Beat sync to
+finish" (or One photo). **Build from one photo** (**Building** while it runs
+from 0.1.0-beta.2), then **Rebuild** and **Clear**. It lands on a free track
+as Beat sync does, and its result names the track the same way.
 Like Beat sync it cuts on nothing but the beats: when they cannot be read it
 builds nothing and says the same as Beat sync.
 
@@ -1480,7 +1507,10 @@ sheet 18). The source block with **Choose from media**,
 then **Pieces** (the rows × columns it makes are shown before you build),
 **Square / Circle / Waves**, **Order**, **Landing**, **Cadence**, **Gutter**,
 **Tilt**, and **Build grid**. Without music on the timeline the pieces arrive
-on an even cadence, and the panel says so. With a song whose beats were not
+on an even cadence, and the panel says so. From 0.1.0-beta.2, with a song and
+the AI helper not installed, it says before you build: "Landing on the song’s
+beats needs the AI helper, so the pieces will keep an even pace. Install it in
+Settings." With a song whose beats were not
 found or could not be read, the grid is still built from the music's start on
 that even cadence, and the toast says which and, when the AI helper is the way
 to the beats, where to get it.
@@ -1504,7 +1534,9 @@ even pace, and the toast says so, as Grid split's does.
 
 Your photos as full-height panels in one long row, panning across frame, at
 the playhead (`tools/FilmStrip.tsx`). **Panels** (how many across), **Length**,
-**Build strip**, **Clear**.
+**Build strip**, **Clear**. From 0.1.0-beta.2 the strip goes on the first video
+track free at the playhead for its length (as Beat sync's reel does), and its
+heading reads "Film strip" (on 0.1.0-beta.1, "Filmstrip").
 
 ### 3D props
 
@@ -1512,15 +1544,20 @@ Props that pop up when a matching word is spoken — fire on "flame", a rocket o
 "launch" (`tools/Props3d.tsx`). **Frequency** (per minute) and **Place
 props** show at once (no On / Off switch since 2026-12-09); Place props needs
 a transcript and says so: "Transcribe a clip first — props fire on spoken
-words." Once props
+words." (from 0.1.0-beta.2 "Transcribe a clip on the timeline first: props
+fire on its spoken words.", and only a clip on a video track counts). Once props
 are placed the button reads **Regenerate**, with **Clear** beside it, and **Why
 these fired** lists the reasons. The props themselves come from the Library's
-Props drawer; with none installed, Place props says so.
+Props drawer; with none installed, Place props says so (from 0.1.0-beta.2
+beforehand, greyed, with "3D props come with the asset library. Get it in the
+Library tile.").
 
 ### Depth / Parallax
 
 A pointer, not a tool of its own yet (`tools/DepthParallax.tsx`). It holds the
-reel's **Depth parallax** switch (ticking it here ticks it in Beat sync), shows
+reel's **Depth parallax** switch (ticking it here ticks it in Beat sync; from
+0.1.0-beta.2 it says "Beat sync’s depth switch: ticking it here ticks it there.
+This tile builds nothing by itself."), shows
 a depth bake while one runs, and says where depth comes from: Beat sync bakes
 each photo the first time it builds with the switch on, and One photo always
 bakes its photo. Then the wait: "About 11 to 14 seconds a photo; the first
@@ -1617,7 +1654,9 @@ helper) and every clip of that file can follow it. The button reads **Follow
 the subject · gets the face finder, 1.1 MB, first time** until the face
 finder is on disk — the press fetches it ("Getting the face finder…" with
 its percent), then starts the analysis, which is a row in EXPORT's list
-while it runs ("Finding the subject…" with its percent here). Greyed when the
+while it runs ("Finding the subject…" with its percent here; from
+0.1.0-beta.2 with an X beside it, "Stop finding the subject", that cancels the
+same job as EXPORT's X, though not while only the face finder downloads). Greyed when the
 AI helper cannot find faces, with **needs the AI helper** under it, a small
 underlined button that opens Settings with the AI helper's row in view (or
 "the AI helper is starting"); a clip that already follows keeps following
@@ -1629,8 +1668,9 @@ when two people are too far apart for one crop), and the notes ("shot 3:
 two people too far apart, stacked"; at a shape the file already has,
 "nothing to follow"). A clip that follows but whose track is missing, or no
 longer fits its file, says "No subject track for this file" and offers
-Follow again beside Unfollow. Last, **Follow:** with a phrase field,
-greyed: following something named ("the cake") is not built yet. There is
+Follow again beside Unfollow. On 0.1.0-beta.1, last, **Follow:** with a
+phrase field, greyed: following something named ("the cake") is not built
+yet; from 0.1.0-beta.2 that field and its line are gone. There is
 no button for a subject without a face: such a shot is centred, with a
 note. Above, in the clip's fields, **Reframe** reads "Follows the subject ·
 3 shots · 1 stacked" in place of a rectangle. To nudge a followed shot, use
@@ -2484,7 +2524,11 @@ same card.
 
 **Model servers** — the ones the Director plans with: **Auto**, **Ollama**, or
 an OpenAI-shaped server (the button reads **LM Studio** for one on this
-machine, **Hosted** otherwise). Each has its **Server** and **Model**; the
+machine, from 0.1.0-beta.2 **LM Studio / Hosted**, and **Hosted** otherwise).
+From 0.1.0-beta.2, with no model chosen for a row and exactly one chat model
+on its server, the app saves that one and the row is ready; with two or more
+you still choose. The typed **Model** box saves when you leave it, as the
+Server boxes do. Each has its **Server** and **Model**; the
 OpenAI-shaped one has a **Key** that is write-only — **Save** sends it, **Clear**
 forgets it, and the field only ever says it is saved. **Check again** asks the
 servers afresh, and a line under each says why it is not ready when it is not.
@@ -2518,8 +2562,10 @@ it is, word for word:
   goes only to the address it was saved for, so it was not sent." when the
   server answered by pointing elsewhere (also as the toast of a Direct or
   an Analyse that asked it);
-- "Add the endpoint and your key in the Director settings" when the box is
-  empty, or holds an address on another computer and no key is saved.
+- "Add the address and your key in Settings > Model servers." when the box
+  is empty, or holds an address on another computer and no key is saved
+  (on 0.1.0-beta.1, "Add the endpoint and your key in the Director
+  settings").
 A server on another computer of your home network over plain http cannot
 be used with a key (the second line) and is not set up without one.
 

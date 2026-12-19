@@ -2130,3 +2130,65 @@ record).
 `userData/converted` for good; nothing sweeps that folder. The comment in
 `src/shared/logText.ts` still names main's old import sentences, which
 old log lines still carry.
+
+## 22. Round 7 of the fine-tuning (2026-12-19)
+
+For Round 7 of `docs/POLISH.md`, "the automatic makers" (`docs/BETA.md`,
+the block of 2026-12-19): `4577b36`, built for 0.1.0-beta.2, not
+released. The public 0.1.0-beta.1 has none of it. What §13's rules speak
+to:
+
+**No new channel, no new preload method, no new host, no new link, no new
+log line and no new program.** No new `ipcMain.handle`, no new console
+line anywhere in `src`, no `shell.openExternal`, `execFile` or `spawn`
+added in `src/main` or `src/preload`, and the page uses no bridge method
+that did not exist. `src/main` changed only in
+`director.ts`. No new field in the project file or the settings file. The
+round removed one console line in the page (Beat sync's warning when a
+song's words could not be read).
+
+**One change in what main does by itself: a status may save the single
+listed model** (Round 7 item 4; `adoptOnlyModel`, `onlyModelPatch` in
+`src/main/director.ts`, `onlyChatModel` in
+`src/shared/director/provider.ts`). When `directorStatus` asks a row's
+server and that row has no model chosen, and the server lists exactly one
+chat model, main saves that model name once and the row answers ready.
+Nothing is saved when a model is already chosen (read again just before),
+when two or more chat models are listed, or when the row's saved address
+is no longer the one that was asked. Only the address is compared, never
+anything of the key. The patch names the model alone and never the key,
+so `setDirectorSettings` keeps the key and its binding (B7, §8) as they
+are. No new request is made for it (the list was already asked) and
+nothing is logged. `complete()` reads the saved choice after its status.
+
+**Requests to a model server**, counted by a reviewer against `67de5d0`:
+opening the Director tile, one status, as before; pressing Direct, one
+status more than before; the window regaining focus while the chosen row
+is ready, none; while it is NOT ready, at most one in 10 s. Each status
+asks both rows, so on such a focus refresh a saved hosted key is sent to
+its own saved host, under B7's rule, even when the chosen row is Ollama.
+Typing a model name in Settings is now one save and one status when the
+box is left (it was one of each per letter).
+
+**The page's new Stops tell main nothing** (items 11 to 13). Direct's and
+Find graphics' X end the page's own wait and refuse any later ask before
+it is sent (`stoppableComplete` in `src/renderer/src/store.ts`,
+`untilStopped` in `src/shared/director/run.ts`); a request already sent runs to its own end
+in main and its answer is dropped. Follow the subject's X uses the
+existing cancel of its job, the same as EXPORT's X.
+
+**The words on screen** (rule 10): main's status lines and
+`src/shared/errorText.ts`' sentences say "Settings > Model servers" for
+"the Director settings" and "address" for "endpoint"; the sentences of §8
+quote the old words and are left as the dated record they are. A note no
+longer quotes the model's own text for a picture it invented
+(`src/shared/director/validate2.ts`).
+
+**Not checked**: anything in real Electron, on the installed app or on
+Windows by hand, and anything against a real model server: the one-model
+save, the focus refresh and an address changed while a list is out are
+the tests' (`docs/POLISH.md`, Round 7's record).
+
+**Known and left**: the one-model pick trusts the name filter, so a
+server whose only model is not a chat model under an unusual name would
+have it saved, and Direct then fails with the server's own refusal.

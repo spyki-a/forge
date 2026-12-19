@@ -253,9 +253,9 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 3. **Recipe**: Auto, or Wedding highlight, Product reveal, Energy, Trailer, Fashion / perfume.
 4. Optional under **More**: Benefit, Audience, Tone, Call to action (its grey hint: "Leave empty for none"), Length (6 to 90 s), Language.
 5. Under "Your pictures, in order", **Leave out** any picture.
-6. Press **Direct**. There is no Stop. **Direct again** replaces the ad; **Clear** takes back its own work.
+6. Press **Direct**. On 0.1.0-beta.1 there is no Stop; from 0.1.0-beta.2 an X beside its stage, "Stop directing", ends the wait and places nothing. **Direct again** replaces the ad; **Clear** takes back its own work.
 
-**How it works**: the AI helper finds the song's beats and measures each photo (sharpness, exposure, near-duplicates). A language model, if one is running, picks the recipe and the hero photo, chooses the shots and writes short headlines; its answer is checked and repaired, and if it cannot be used the app builds a "standard cut" from the recipe alone. Never nothing. The app's own code then times every shot to the beat, grades, adds sound design from the library and draws short 3D moments (zoom punch, whip blur, light burn, depth push). At most 12 shots; pictures stay in import order. [src/shared/director/, src/renderer/src/store.ts]
+**How it works**: the AI helper finds the song's beats and measures each photo (sharpness, exposure, near-duplicates). A language model, if one is running, picks the recipe and the hero photo, chooses the shots and writes short headlines; its answer is checked and repaired, and if it cannot be used the app builds a "standard cut" from the recipe alone. Never nothing. The app's own code then times every shot to the beat, grades, adds sound design from the library and draws short 3D moments (zoom punch, whip blur, light burn, depth push). At most 12 shots; pictures stay in import order. From 0.1.0-beta.2, with more than twelve pictures and no model, the standard cut takes twelve spread over the whole set, the first and the last always in (before, the first twelve). [src/shared/director/, src/renderer/src/store.ts]
 
 **What it needs**: nothing for a standard cut. Beats and photo measurements need the AI helper. The planning and headlines need a language model (tested: LM Studio with google/gemma-4-e2b; Ollama untested this beta). Sound design needs the asset library.
 
@@ -263,11 +263,11 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **The website may say**: Type one line, add your photos and a song, press Direct: 3dit builds a whole ad on your timeline. With the free AI helper it is cut to the song's beats; without it, to the recipe's own tempo. Five recipes (Wedding highlight, Product reveal, Energy, Trailer, Fashion / perfume) or let the model choose. It works without any AI installed (you get an ad from the recipe alone, and it tells you so); with a model on your own computer it plans the ad and writes the headlines. Everything it builds is ordinary clips, and one Undo takes the whole ad back.
 
-**The website must not say**: "Ads like Apple and Nike" or any quality claim (never rated). "Ready in seconds" (never timed end to end). "Works with Ollama". "Picks your best photo" without saying it needs the AI helper. "Works out of the box with AI" (the person sets up LM Studio and picks the model by hand). "Arranges your story" (it never reorders pictures).
+**The website must not say**: "Ads like Apple and Nike" or any quality claim (never rated). "Ready in seconds" (never timed end to end). "Works with Ollama". "Picks your best photo" without saying it needs the AI helper. "Works out of the box with AI" (the person sets up LM Studio and picks the model by hand; from 0.1.0-beta.2 the app picks it only when exactly one is loaded and none is chosen). "Arranges your story" (it never reorders pictures).
 
 ### 4.7 Depth / Parallax
 
-**What it is**: a photo cut into 2 to 4 layers by distance, so a slow camera move makes near things travel further than far ones. The tile itself is a pointer: one switch (the same switch as Beat sync's "Depth parallax") and two lines of guidance. It cannot bake a photo on its own.
+**What it is**: a photo cut into 2 to 4 layers by distance, so a slow camera move makes near things travel further than far ones. The tile itself is a pointer: one switch (the same switch as Beat sync's "Depth parallax") and two lines of guidance. It cannot bake a photo on its own. From 0.1.0-beta.2 the switch says so: "Beat sync’s depth switch: ticking it here ticks it there. This tile builds nothing by itself."
 
 **How you use it**
 1. Open **Depth / Parallax** and tick "Depth parallax". Nothing happens yet.
@@ -290,7 +290,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 **What it is**: all your imported photos cut to the song on the timeline: a new photo on the beat, gentle camera moves, short transitions. "Cut to the words" is a checkbox inside it, not a separate tool.
 
 **How you use it**
-1. Open the tile. It uses every photo in Upload, in order; you cannot choose.
+1. Open the tile. It draws on every photo in Upload, in order; you cannot choose. It uses only as many as there are cuts, and from 0.1.0-beta.2 the result says how many.
 2. If no song is on an audio track, **Add music** appears. Since 2026-12-09 (a7f1614, 11d7b96, 9e3d294) it imports the song and puts it at the start of the first audio track, as an undo step of its own (one Undo takes it off the timeline and leaves it in Upload). When it cannot, the song is imported only and one line under the button says why, only while that is still true: "The song is in Upload, not on the timeline, as an audio track already holds a clip. Drag it onto an audio track: the sync uses the first clip there that has sound." or "The song is in Upload, not on the timeline: there is no audio track to put it on. Add an audio track in the timeline, then drag the song onto it." [src/shared/edit/addMusic.ts]
 3. Drag the two handles on the waveform to use a section of the song.
 4. Set **Motion**, **Depth parallax**, **Cut to the words**, **Transitions**.
@@ -357,7 +357,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 2. Set **Pieces**, the shape, **Order** (Left to right, Top to bottom, Out from the middle, Diagonal sweep, Scattered, All at once), **Landing**, **Cadence**, **Gutter**, **Tilt**.
 3. Press **Build grid**; then **Rebuild grid** or **Clear**.
 
-**How it works**: pieces are cut from the visible part of the photo and placed on the top video track, each on a beat (twice a beat by default), from the first downbeat of the song. [src/shared/automation/grid.ts]
+**How it works**: pieces are cut from the visible part of the photo and placed on the top video track (from 0.1.0-beta.2, the top one that is not hidden), each on a beat (twice a beat by default), from the first downbeat of the song. [src/shared/automation/grid.ts]
 
 **What it needs**: nothing. Landing on the beat needs the AI helper; without it the pieces come at an even pace and the message says so.
 
@@ -378,7 +378,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 2. Open **Strip flashes**. Choose **Columns** / **Bands** / **Diagonal**, **Slices**, **At once**, **Rate**, **Look** (Blown out, Bleached, Crushed), **Stutters**.
 3. Press **Add flashes**; then **Rebuild flashes** or **Clear**.
 
-**How it works**: the base is the clip under the playhead, else the longest, but only a photo or video **you** placed: clips made by a tool (Beat sync, One photo, Grid split, the Director), cards, graphics and adjustment layers are all excluded. Flashes go on four subdivisions a beat with gaps and bursts of three, on the topmost video track. Every flash clip starts at the very beginning of its file, so over video each slice shows the first frames of the file, not the moment playing under it. [src/renderer/src/store.ts:6815-6840; src/shared/automation/strips.ts:203; src/shared/render/strips.ts]
+**How it works**: the base is the clip under the playhead, else the longest, but only a photo or video **you** placed: clips made by a tool (Beat sync, One photo, Grid split, the Director), cards, graphics and adjustment layers are all excluded. Flashes go on four subdivisions a beat with gaps and bursts of three, on the topmost video track (from 0.1.0-beta.2, the topmost that is not hidden). Every flash clip starts at the very beginning of its file, so over video each slice shows the first frames of the file, not the moment playing under it. [src/renderer/src/store.ts:6815-6840; src/shared/automation/strips.ts:203; src/shared/render/strips.ts]
 
 **What it needs**: nothing to build; landing on the beat needs the AI helper (without it: an even pace, and the message says so).
 
@@ -394,11 +394,11 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: open **Film strip**; set **Panels** (2 to 8) and **Length** (1 to 12 s); press **Build strip**.
 
-**How it works**: one clip per photo on the bottom video track at the playhead, all sliding the same distance from off the right edge to off the left. [src/shared/automation/filmstrip.ts]
+**How it works**: one clip per photo at the playhead, from 0.1.0-beta.2 on the first video track that is free there for the strip's length, not hidden and not locked, with one added at the top when none is (on 0.1.0-beta.1, the bottom video track, over whatever is on it), all sliding the same distance from off the right edge to off the left. [src/shared/automation/filmstrip.ts]
 
 **What it needs**: nothing.
 
-**Where it stands**: thin. Unit-tested, and one render check that a panel fills its height. Forty photos in 4 s is a blur; the start and end show black; there are no sprockets or film look. The heading says "Filmstrip", the tile "Film strip".
+**Where it stands**: thin. Unit-tested, and one render check that a panel fills its height. Forty photos in 4 s is a blur; the start and end show black; there are no sprockets or film look. The heading says "Filmstrip" on 0.1.0-beta.1, "Film strip" from 0.1.0-beta.2, as the tile does.
 
 **The website may say**: Your photos slide across the frame as one row of tall panels; choose how many show at once and how long it runs.
 
@@ -409,14 +409,14 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 **What it is**: a **Frequency** slider and a **Place props** button. The button reads the transcript of clips on video tracks and places one of six still pictures (fire, rocket, brain, coin, target, holographic badge) where a matching word is spoken. Nothing is 3D or animated: they are pictures of 3D-rendered objects.
 
 **How you use it**
-1. Open **3D props**. **Frequency** and **Place props** show at once (the On/Off switch was removed on 2026-12-09, b1f1640). With no transcript, Place props is greyed and "Transcribe a clip first — props fire on spoken words." shows.
-2. Press **Place props**. You get "Placed N props", a message that no keyword matched, or "No props found in the asset library", and a "Why these fired" list.
+1. Open **3D props**. **Frequency** and **Place props** show at once (the On/Off switch was removed on 2026-12-09, b1f1640). With no transcript, Place props is greyed and "Transcribe a clip first — props fire on spoken words." shows. From 0.1.0-beta.2 that line reads "Transcribe a clip on the timeline first: props fire on its spoken words.", and with no prop in the asset library, Place props is greyed with "3D props come with the asset library. Get it in the Library tile."
+2. Press **Place props**. You get "Placed N props", a message that no keyword matched, or "No props found in the asset library" (from 0.1.0-beta.2, the library line of step 1), and a "Why these fired" list.
 
 **How it works**: words are matched without a model: fire on flame, burn, hot, lit; rocket on launch, grow, boost; coin on money, price, pay; target on goal, aim; brain on think, idea; badge on award, win, best. 4 a minute by default (**Frequency** sets 1 to 20), and the same prop at most once every 12 s. Each prop is a 1.5 s still clip, full size, with no pop or fade. [store.ts:5170, 5177-5270; Props3d.tsx; src/shared/automation/keywords.ts:44-47, apply.ts]
 
 **What it needs**: a transcript (AI helper and speech model, or a YouTube link's captions) and the asset library (which carries the six props).
 
-**Where it stands**: thin. Word matching and placement are unit-tested; no render check of a placed prop. The words are business talk, nothing for weddings. A voice-over transcribed on an audio track passes the check and then places nothing. English words only.
+**Where it stands**: thin. Word matching and placement are unit-tested; no render check of a placed prop. The words are business talk, nothing for weddings. A voice-over transcribed on an audio track passes the check and then places nothing (from 0.1.0-beta.2 only a clip on a video track counts). English words only.
 
 **The website may say**: Pictures can appear on spoken words: say "launch" and a rocket appears, say "money" and a coin appears; each is an ordinary clip, with the reason it appeared listed.
 
@@ -571,9 +571,9 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 ### 4.24 Settings and the first-run setup card
 
-**What it is**: the gear at the top right: Model servers (Auto, Ollama, LM Studio, Hosted), the AI helper with the speech model choice, Updates, two greyed "coming with Narration" rows, and "Show the setup list". On first start a card "Set up 3dit" lists the optional downloads with their sizes.
+**What it is**: the gear at the top right: Model servers (Auto, Ollama, LM Studio, Hosted; from 0.1.0-beta.2 the third button reads "LM Studio / Hosted" for an address on this computer), the AI helper with the speech model choice, Updates, two greyed "coming with Narration" rows, and "Show the setup list". On first start a card "Set up 3dit" lists the optional downloads with their sizes.
 
-**How you use it**: press **Install the AI helper · 166 MB** (201 MB on Windows); choose Small, Medium or Large and press "Get the speech model"; leave Model servers on Auto and choose a model; on the setup card press a row's button or **Later** (Help > Set Up… brings it back).
+**How you use it**: press **Install the AI helper · 166 MB** (201 MB on Windows); choose Small, Medium or Large and press "Get the speech model"; leave Model servers on Auto and choose a model (from 0.1.0-beta.2, with one model loaded and none chosen, the app picks it); on the setup card press a row's button or **Later** (Help > Set Up… brings it back).
 
 **How it works**: the AI helper installs into the app's own folder, not touching any other Python; each model is fetched only on its own press. A key for a hosted model is sent only to its saved address over https or to this computer. [SettingsPanel.tsx, SetupScreen.tsx, src/shared/setup.ts]
 
@@ -791,7 +791,7 @@ Optional, not built (a code change after the check-list run means running it aga
 2. Bake this photo, plus three named depth moves (about 1.5 days).
 3. Library: click to place, emoji by word, moving transition previews, transitions grouped by what they do (about 3 to 4 days).
 4. Beat sync: choose the photos and their order (1 to 2 days); show beat points on the music (1 to 2 days).
-5. Director: a Stop button (1 to 1.5 days); save the brief with the project and ask before Clear (1 day); the wedding swell sound in the library (0.5 day once its credits are settled).
+5. Director: a Stop button (1 to 1.5 days; *2026-12-19: built for 0.1.0-beta.2 in Round 7 of the fine-tuning, `docs/POLISH.md`, not released; it stops the waiting, not the model's work*); save the brief with the project and ask before Clear (1 day); the wedding swell sound in the library (0.5 day once its credits are settled).
 6. The panel regrouped into four labelled groups (3 to 5 days).
 7. Props that pop, with wedding words and pictures (1.5 to 3.5 days).
 8. Word cuts for Telugu and Hindi lyrics (2 to 3 days).

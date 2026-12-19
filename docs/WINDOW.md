@@ -1723,6 +1723,8 @@ Anchors are counted with `matchAll` before being trusted.
   dropped; 620 checked, 0 missing. Known, for later: the Director's status reasons in
   `main/director.ts` still say "in the Director settings"; the card at `top-10` covers the gear
   while the one-time recovery banner pushes the header down (Escape still closes it).
+  *(2026-12-19: the status reasons say "Settings > Model servers" from 0.1.0-beta.2, Round 7 of
+  `docs/POLISH.md`, `4577b36`, not released.)*
 
 ### Step 7 — OUTPUT and EXPORT strips in the left column · DONE 2026-10-03
 - **Files:** new `components/OutputStrip.tsx` (`Inspector.tsx:415-764` moved: frame rate, loudness,

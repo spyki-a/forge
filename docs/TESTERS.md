@@ -171,14 +171,15 @@ with the model google/gemma-4-e2b:
 4. In LM Studio's **Developer** tab, start the server. It listens on port
    1234.
 5. In 3dit, open **Settings > Model servers** and leave it on **Auto** (or
-   press **LM Studio**). Under **OpenAI-shaped server — LM Studio, llama.cpp,
+   press **LM Studio / Hosted**). Under **OpenAI-shaped server — LM Studio, llama.cpp,
    or a hosted API**, the **Server** box already reads
    http://127.0.0.1:1234/v1. At **Model**, pick google/gemma-4-e2b from
    **choose a model…**, then press **Check again**.
 6. The Director's model line, beside its gear, now names **Local server (LM
    Studio, llama.cpp)** and the model.
 
-The app never picks the model for you, so step 5's choice matters. If the
+With one model loaded and none chosen, the app picks it; otherwise step
+5 matters. If the
 Director's line says **No server answering at 127.0.0.1:1234 — in LM
 Studio, start the server from the Developer tab**, step 4 is not done.
 
@@ -277,8 +278,8 @@ Projects you saved yourself are never touched, on either system.
 
 Already on our list:
 
-- You pick the model by hand (step 5 above), and once the Director starts
-  there is no button to stop it.
+- On 0.1.0-beta.1 you pick the model by hand, and the Director cannot be
+  stopped. From 0.1.0-beta.2 a lone model is picked; there is a Stop.
 - The Director uses your pictures in the order you imported them.
 - The Director's brief is not saved with the project, and **Clear** drops
   your own changes to its ad without asking.

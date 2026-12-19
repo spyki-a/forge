@@ -31,7 +31,7 @@ the code again before building (Round 1 did: all sixteen were real).
 | 4 | the timeline does what you drag | 3.5 | 17 | BUILT 2026-12-18 (`f6a44ed`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 5 | captions and text match the export | 3.5 | 14 | BUILT 2026-12-18 (`5af282f`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 6 | getting media in | 3.5 | 13 | BUILT 2026-12-18 (`8c483ec`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 7 | the automatic makers | 4 | 23 | under way since 2026-12-18 on the owner's word, nothing built yet |
+| 7 | the automatic makers | 4 | 23 | BUILT 2026-12-19 (`4577b36`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 8 | the Library, the window and the app's folder | 3 | 21 | not started |
 | 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) | 3 | not started |
 
@@ -2235,6 +2235,7 @@ only.
 ## Round 7: the automatic makers
 
 About 4 days. What the owner will notice: Beat sync and One photo stay on the beat even when the track already holds something, and tools no longer run over each other. The Director picks up a loaded model by itself, gives a wedding brief the wedding recipe, and says honestly how many photos were used. Every long build has a Stop that really stops.
+*(2026-12-19: built for 0.1.0-beta.2, not released. The Director picks up a model by itself only when exactly one is loaded and none is chosen. The new Stops stop the waiting, not the work behind it: a request already sent to a model server runs to its own end. Cut to the words still reads the whole song, Find graphics' Stop keeps nothing it found, and the Depth / Parallax tile got clearer words, no buttons: see the record.)*
 
 ### 7.1 Beat sync and One photo slide their shots off the beat when the track holds anything
 
@@ -2420,6 +2421,358 @@ About 4 days. What the owner will notice: Beat sync and One photo stay on the be
 - Where: Director > Direct with clips on V1
 - The fix: Say 'add a video track and move them onto it'.
 - Where it was seen: store.ts:4598-4602; no setter of Track.locked.
+
+### Round 7: the record (2026-12-19)
+
+Commit `4577b36`, pushed to main 2026-12-19 (56 files, 4,428 lines added,
+412 removed: 25 source files changed, none new, and 31 under `tests/`,
+seven of them new test files: `tests/freeVideoLane.test.ts`,
+`tests/integration/reelLane.int.test.ts`,
+`tests/renderer/buildInterlock.test.ts`,
+`tests/renderer/buildWaitsTiles.test.tsx`,
+`tests/renderer/directStop.test.ts`, `tests/renderer/reelLane.test.ts` and
+`tests/renderer/reelTiles.test.tsx`; `tests/fixtures/ui-census.json` is
+among the changed). Its parent is `67de5d0`, Round 6's docs record. Built
+for the next version, 0.1.0-beta.2: the public 0.1.0-beta.1 has none of
+it, and nothing is released. Your words: "go ahead with round 7 after
+this please" (2026-12-18). The round was built on 2026-12-18 and committed
+on 2026-12-19. You have not tried anything of this round yourself: nothing
+of it has been tried on the installed app or on Windows by a person.
+
+Item by item:
+
+- 7.1: Beat sync and One photo lay their shots on the first free video
+  track from the build track upward (`freeVideoLane`,
+  `src/shared/automation/apply.ts`): not locked, not hidden, not a
+  Director lane, and with nothing over the song's span. With none free,
+  one track is added at the top; at the track ceiling the build says so
+  and writes nothing. So a clip of yours under the song no longer pushes
+  the reel off the beat. The result names the track when it is not the
+  build track. A rebuild clears the maker's own shots first, so it lands
+  on the same lane and adds nothing. One photo's caption cards and every
+  other overlay also never land on a hidden track (`overlayTrackFor` in
+  `apply.ts`, and the climb of `stackedSlot` in `src/shared/timeline.ts`);
+  a hidden track asked for by name is still used.
+- 7.2: one build at a time (`buildRunning` and `buildWaitsLine` in
+  `src/renderer/src/store.ts`). While the Director, Beat sync, One photo,
+  Grid split or Strip flashes builds, every other maker's button (Beat
+  sync, One photo, Grid split, Film strip, 3D props' Place props, Direct,
+  and the hidden Strip flashes) is greyed with one line under it
+  (`data-build-waits`). For the six makers (Direct, Beat sync, One photo,
+  Grid split, Film strip, Strip flashes) a press that reaches the store
+  says the same and writes nothing; 3D props' Place props is only greyed
+  with the line. Each reel tile shows only its own build: while Beat
+  sync builds, One photo's button keeps its idle words, greyed, with no
+  Stop and no progress row, only the wait line; and the other way round.
+- 7.3: Film strip uses the same free lane over the strip's length at the
+  playhead (`buildFilmstrip`), with its own ceiling line. The heading
+  reads "Film strip" (`tools/FilmStrip.tsx`).
+- 7.4: with no model chosen for a row and exactly one chat model listed
+  by that row's server, main saves that model once and the row answers
+  ready (`adoptOnlyModel` and `onlyModelPatch` in `src/main/director.ts`,
+  `onlyChatModel` in `src/shared/director/provider.ts`). Two or more: you
+  still choose. `complete()` reads the saved choice after the status. The
+  Director tile asks the status first and the settings after; it asks
+  again at Direct's press, and on window focus only while the chosen row
+  is not ready, at most once in 10 s (`Director.tsx`). The who-answers
+  line has a tip equal to its own text.
+- 7.5: the line under Recipe on Auto names the recipe, from the same
+  function Direct's standard cut uses (`fallbackRecipe`,
+  `src/shared/director/run.ts`); the old hint is its tip. "weds" is a
+  wedding word (`src/shared/director/recipes/index.ts`).
+- 7.6: with more than twelve pictures and no model, the standard cut takes
+  twelve spread evenly over the set, the first and the last always in
+  (`spreadSlots`, `src/shared/director/baseline2.ts`). A set of twelve or
+  fewer is unchanged, and a model still chooses among all of them. The
+  header says "up to 12 of N in the ad" above twelve.
+- 7.7: Stop during Beat sync's depth keeps the old reel and says one line.
+  It cancels only the bakes the reel itself started, never one the Depth
+  tile started (`buildReel`, `cancelReel`).
+- 7.8: depth is baked only for the photos the reel will use (`reelPhotos`,
+  `src/shared/automation/reel.ts`), and the result says how many of the
+  photos were used.
+- 7.9: one line about depth per build: why it could not be baked (the
+  first real failure stops the loop, and the reel still builds with the
+  ordinary move), or how many photos were too flat (`depthFlatLine`). The
+  result's depth words say "without depth" only for a bake that failed or
+  did not run, and nothing when every bake worked but no shot moves with
+  depth. The reel's own bakes say nothing themselves when a used photo is
+  gone (`bakeParallax` with its report); the Depth tile's bake still says
+  "Parallax works on photos".
+- 7.10: Stop during "reading the words" cancels the song's transcription
+  (the existing cancel); a failed read says so with the plain reason; the
+  words' progress moves Beat sync's bar. Not built: transcribing only the
+  song's section, a Stop for the stems split, a Stop while the beats are
+  read.
+- 7.11: Direct has a Stop: an X beside the stage (`stopDirect`,
+  `Director.tsx`). Every wait ends at once (`WaitStopped`, `untilStopped`
+  in `run.ts`; `stoppableComplete` in the store) and nothing is placed: no
+  undo step, the earlier result kept, one line (not said if another
+  project was opened meanwhile). Stopped during the graphics pass, the ad
+  stays and a note says the graphics were skipped. Main is not told (there
+  is no channel for it): a request already sent runs to its own end there
+  and its answer is dropped.
+- 7.12: Find graphics counts the model's windows while it asks, with an X
+  beside it (`findGraphics`, `stopFindGraphics`,
+  `TranscriptGraphics.tsx`). Stopped, no further window and no "asking
+  again" is sent, nothing lands, the clip's earlier graphics stay, and one
+  notice says so. Inside a clip card's chain, a Stop marks the graphics
+  step skipped (`STEP_TEXT.graphicsStopped`,
+  `src/shared/bestclips/cardClip.ts`; `cardGraphicsStep`); a real failure
+  still reads "could not be found.".
+- 7.13: Follow the subject has an X while its analysis is queued or runs
+  (`cancelReframe`, `tools/ReframePanel.tsx`): it cancels the same job as
+  EXPORT's X. There is no X while only the face finder downloads.
+- 7.14: the Model box in Settings > Model servers saves when it is left
+  or on Enter, not on every letter (`SettingsPanel.tsx`, the same
+  `AddressBox` as the Server boxes). Typing twelve letters is one save and
+  one status (it was twelve of each).
+- 7.15: a note never quotes the model's own text for a picture it
+  invented (`src/shared/director/validate2.ts`), and the Director's notes
+  show a picture by its file's name, not its code, without the field path
+  (`noteFor` in the store). Every other older message in `validate2.ts`
+  keeps its wording, em dashes included, on purpose.
+- 7.16: the build button reads "Building" (Beat sync, One photo); the
+  stage shows once; the depth count is set before each bake.
+- 7.17: the greyed "Follow:" row and its "not built yet" line are no
+  longer drawn (`tools/ReframePanel.tsx`).
+- 7.18: the Depth / Parallax tile has clearer words only, no new button
+  (`tools/DepthParallax.tsx`).
+- 7.19: Direct's result says when the ad is shorter than the Length typed,
+  and when the song is the reason (`directResultLine`,
+  `beatSecondsAtEnd`): only when it is short by more than one beat of its
+  grid where it ends, or by more than a second with no grid, so an ad that
+  ends on the last beat before the Length says nothing of length. The
+  notes count follows a comma, not a dash.
+- 7.20: Grid split names the AI helper only when the helper is not
+  installed and a song is on the timeline (`tools/GridSplit.tsx`). The
+  photo chosen in One photo and in Grid split is kept per tool for the
+  session (`setChosenPhoto`), survives the tile closing, and is forgotten
+  with its file and on New and Open.
+- 7.21: 3D props says what it needs (`PROPS_WITH_LIBRARY`,
+  `PROPS_NEED_WORDS` in `apply.ts`; `tools/Props3d.tsx`). Place props is
+  greyed beforehand; both lines can show; while the catalogue loads the
+  library line is not shown. A transcript counts only for a clip on a
+  video track (`hasTranscribedClip`). 3D props now place onto the project
+  as it is after their own waits.
+- 7.22: "the Director settings" reads "Settings > Model servers" and
+  "endpoint" reads "address" in main's status lines
+  (`src/main/director.ts`) and in `src/shared/errorText.ts`; the third
+  provider button reads "LM Studio / Hosted" for an address on this
+  computer, "Hosted" otherwise, as before.
+- 7.23: the Director's refusal no longer offers a lock (no control sets
+  one) and says what to do (`adInTheWayLine` in the store).
+
+**The on-screen words**, exactly (… is the one ellipsis character):
+
+- "Wait for the Director to finish", "Wait for Beat sync to finish",
+  "Wait for One photo to finish", "Wait for Grid split to finish", "Wait
+  for Strip flashes to finish".
+- "Stopped. Nothing was placed." (Beat sync, One photo, Direct).
+- "Every video track has clips under the song, and no more tracks can be
+  added. Move some, then build again." and "Every video track has clips
+  at the playhead, and no more tracks can be added. Move some, then build
+  again."
+- Beat sync's result, for example "Built 9 shots on V2 over 15.0s, 3 of 3
+  photos used, 5 with transitions, 120 BPM" (" on V2" only off the build
+  track; was "Built … — … with transitions…"); its depth words ", <k>
+  with depth", ", without depth", ", no photo had enough depth to
+  separate", or none. One photo's, for example "9 shots from one photo on
+  V4, 2 framings, 120 BPM" (its em dash went).
+- "Could not read the words, so the reel is cut on the beats alone." and
+  the plain reason (was "Could not read the words — building on beats
+  alone").
+- "Depth could not be baked, so the photos keep the ordinary move." and
+  the plain reason; "<flat> of <n> photos are too flat to separate, so
+  they keep the ordinary move."
+- The build buttons while they build: "Building" (were "Analysing" and
+  "Working"). Film strip's heading: "Film strip" (was "Filmstrip").
+- "Landing on the song’s beats needs the AI helper, so the pieces will
+  keep an even pace. Install it in Settings."
+- The Director: "Auto: <recipe>, from the brief's words and the tone."
+  with no model, "Auto: the model chooses. Without a model, <recipe>."
+  with one; "up to 12 of 30 in the ad"; the X's tip "Stop directing";
+  "The graphics were skipped: you stopped waiting for the model."; the
+  result's ", 15 s long, not the 30 s asked for" and ": the song is 15 s
+  long", and ", N notes" (was " — N notes"); "V1 has 2 clips where the ad
+  would go. Move them out of that stretch or onto another video track,
+  then direct again." (one clip: "V1 has 1 clip … Move it out …").
+- The notes: "A picture the model named is not in your list, so its shot
+  was dropped." and "The model's hero is not a hero candidate, so
+  <picture's name> is the hero."
+- Find graphics: "Finding graphics… 2 of 5" (one window: "Finding
+  graphics…"); the X's tip "Stop waiting for the model"; "Stopped. No
+  graphics were placed."; in a clip card, "stopped: none were placed.".
+- Follow the subject's X: "Stop finding the subject". Removed: "Follow:",
+  "a face", and the line "following something named is not built yet".
+- Depth / Parallax: "Beat sync’s depth switch: ticking it here ticks it
+  there. This tile builds nothing by itself." and "For one clip: select a
+  photo on the timeline, and in the Trimmer below choose Camera → Depth,
+  offered once that photo has been baked into planes."
+- 3D props: "3D props come with the asset library. Get it in the Library
+  tile." (replaces the notice "No props found in the asset library") and
+  "Transcribe a clip on the timeline first: props fire on its spoken
+  words." (replaces "Transcribe a clip first — props fire on spoken
+  words.").
+- Model servers: "Choose a model in Settings > Model servers. <model> is
+  on this machine." (Ollama) and "… <model> is available." (the other
+  row), or "Choose a model in Settings > Model servers."; "Add the
+  address and your key in Settings > Model servers."; "Add the server
+  address in Settings > Model servers. LM Studio uses
+  http://127.0.0.1:1234/v1"; "The server did not accept the key. Check
+  the key in Settings > Model servers, then try again."; "The server has
+  no such address or model. Check the address and the model in Settings >
+  Model servers."; "The server refused the request. Check the address,
+  the model and the key in Settings > Model servers."; the button "LM
+  Studio / Hosted".
+- Removed from the log: the warning "No lyrics for this track; building
+  on beats alone" (a console line, never on screen).
+
+**The project file, the settings and main.** No new field in the project
+file and none in the settings file. Everything the round keeps is session
+state, never saved and never in undo: which maker is building
+(`reelMaker`), the words' progress (`reelProgress`), the chosen photo of
+One photo and Grid split (`chosenPhoto`), and which window Find graphics
+is on (`findingGraphicsPart`); a test now holds these out of the project.
+No new IPC channel, `ipcMain.handle`, preload method, host, link, console
+line or program started; the page uses no bridge method that did not
+exist. `src/main` changed only in `director.ts`. ONE change in what main
+does by itself: `directorStatus` may now save a setting, the single
+listed chat model of a row with none chosen (7.4). The patch names the
+model only, never the key (`setDirectorSettings` keeps the key and its
+binding for a patch without one); nothing is saved when a model is
+already chosen, when two or more are listed, or when the row's address
+changed while the list was being asked. Only the address is compared,
+never anything of the key. Requests to a model server, counted by a
+reviewer against `67de5d0`: opening the Director tile, one status, as
+before; pressing Direct, one status more than before; the window
+regaining focus while the chosen row is ready, none; while it is not
+ready, at most one in 10 s. Each status asks both rows, so a saved hosted
+key goes to its own saved host on such a focus even when the chosen row
+is Ollama (`docs/SECURITY.md` §22).
+
+**The session's decisions.** Eight were told to you in plain words on
+2026-12-18 and 2026-12-19, and you have not answered on them, so they
+stand as the session's, built as described: **Beat sync, One photo and
+Film strip build on the next free video track above your clips, adding
+one if needed**, instead of refusing or sliding the shots later (7.1,
+7.3); **with exactly one model loaded and none chosen, the app uses that
+model and saves it**, and with two or more it still asks (7.4); **the
+new Stops on Direct and Find graphics stop the waiting and place
+nothing**, and the model server may go on working for a while (7.11,
+7.12); **the Depth / Parallax tile gets clearer words only, no new
+button** (7.18); **with more than twelve photos and no model, the
+Director spreads its twelve across the whole set** (7.6); **a reel is
+never built on a hidden track** (7.1); **the length words appear only
+when the ad is really shorter than asked** (7.19); and **stopping Find
+graphics inside a clip card reads "stopped", not "could not be found"**
+(7.12). The decisions behind every item, D1 to D26, are in the build's
+script, `tests/output/_session-keep/round7-build.js`.
+
+**How it was built and checked.** One build workflow of eight Opus
+agents (three builders in turn, four reviewers, one of them a mutation
+reviewer running 74 named mutations, and a fixer), then a follow-up of
+three Opus agents (a builder, a reviewer with 13 more mutations, a
+fixer). What the mutation reviewers found
+uncaught was either fixed with a new test or shown equivalent (a raced
+wait rejects at the Stop before any later check runs). The follow-up
+took what the build had left to the session: a hidden track is skipped
+(by the reels and by every overlay); One photo's result names its lane,
+without its em dash; the reel's own bakes say nothing for a photo that
+is gone; a Stop inside a clip card reads "stopped"; the length words wait
+for more than a beat; the one-model save checks the address; Strip
+flashes waits like its siblings; and ", without depth" is only for a
+bake that failed or did not run.
+
+The session's own checks, 2026-12-19: typecheck exit 0; the full suite
+alone exit 0, 588 files passed, 6 skipped; 9,322 tests passed, 70
+skipped, 264.56 s; 30 planted bugs of the session's own, 29 caught by a
+real test failure, every file restored, and the one not caught is
+equivalent (`addTrack` already refuses at the track ceiling); `npm run
+build` exit 0. In the harness page at 1440x900: the census 1,388 rows
+checked, none missing, 15 skipped, the size held; the overlap check: 147
+states, nothing overlapping, covered, cut off or sideways at 1100x680,
+1440x900 and 1920x1080. On the real page, through the store's own
+actions and the real buttons: the lanes (V2; a hidden V2 skipped for a
+new V3; no fourth track on a rebuild; One photo on V4; Film strip on V5),
+the Director's words with 30 photos, the wait lines, the tiles' words,
+the reframe X cancelling its job, and the Model box (no save while
+typing, one on leaving, no key in the patch).
+
+CI run 50437746358 for `4577b36` went green at the first attempt on both runners, windows-latest and macos-15.
+
+What that run showed: it started 2026-12-19T03:28:05Z and ended
+03:43:35Z. The windows-latest job (155626381421) and the macos-15 job
+(155626381680) both succeeded; the installer and draft-release jobs were
+skipped, as on every push (they run on a manual run or a tag): nothing
+was built to install, and nothing is released. The Windows job carries 17
+annotations, three of them warnings that are readings, not failures
+("nonLatinPath: the readings by full path", "queue:
+export-held-file-rename", "nonLatinExport: the readings"), the same three
+as in Rounds 5 and 6. The Mac job carries 16, one a warning that is Round
+6's reading ("importHeic: the reading": the copy 30x60, red on top, blue
+at the foot, 186 ms). No failure annotation on either. The new render
+check, `tests/integration/reelLane.int.test.ts`, is in the suite both
+runners ran. The jobs' logs need a sign-in, so the run's own test totals
+were not read; the totals above are the session's local run.
+
+**Known edges, left on purpose.**
+
+- 7.1: Beat sync's reel and One photo's reel are two makers, so building
+  both under one song stacks them, and the upper one covers the lower.
+- 7.4: the one-model pick trusts the name filter: a server whose only
+  model is, say, a speech or moderation model with an unusual name would
+  have it picked, and Direct then fails with the server's own refusal.
+  Only the address is compared before the save. A focus refresh while the
+  chosen row is not ready asks both rows, so a saved hosted key goes to
+  its own saved host, at most once in 10 s.
+- 7.5: the Auto line's "Without a model, <recipe>" can differ from what
+  Direct falls back to when a model is ready and the eyes see people only
+  during Direct.
+- 7.10: transcribing only the song's section, a Stop for the stems split
+  and a Stop while the beats are read are not built (the last is older
+  than this round: the tile waits for main's answer, then says its one
+  line).
+- 7.11, 7.12: main is not told of a Stop. A request already sent runs to
+  its own end there (up to 180 s a post, and a post can be sent twice), so
+  a local model server may stay busy and a Direct or Find pressed again
+  right away can wait behind it.
+- 7.12: a Stop keeps none of the graphics already found.
+- 7.13: no X while the face finder downloads (main has no cancel for that
+  download).
+- 7.15: `validate2.ts`'s other older messages keep their wording, em
+  dashes included.
+- 7.19: the length line's allowance is the gap between the grid's beats
+  where the ad ends, which can be wider than one beat where no beat was
+  detected.
+- Strip flashes' wait line is built but its tile is hidden for 0.1.
+
+**Not checked by the session.** Nothing in real Electron, on the
+installed app, or on Windows by hand. No real model server: the one-model
+save, the focus refresh and an address changed while a list is out are
+the tests'. No real Stop of Direct or of Find graphics against a slow
+model (in the harness a Direct ends within a frame, so its Stop could not
+be pressed in flight; it is the tests'). No real depth bake failing. No
+real transcription of a song stopped half way. Strip flashes' wait line
+on screen (the tile is hidden for 0.1).
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+14a, 15j, 27a, 29w to 29y, 31b, 31c and 32c to 32g, and the new words in
+12, 15, 15a, 29a, 29l and 31.
+
+**Found, not built** (siblings for a later round):
+
+- Transcribing only the song's section for Cut to the words.
+- A Stop for the stems split.
+- A Stop while the beats are read (older than this round).
+- A Stop while the face finder downloads.
+- Keeping the graphics already found when Find graphics is stopped.
+- A one-model pick that does not trust the name filter alone.
+- An Auto line that matches Direct's fallback when the eyes see people
+  only during Direct.
+- Comparing more than the address before the one-model save.
+- A length allowance of one beat where no beat was detected.
+- Two makers under one song that do not stack.
 
 ## Round 8: the Library, the window and the app's folder
 

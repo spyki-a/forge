@@ -422,6 +422,10 @@ whole record, the tests and what was not run).
   another address. Your key goes only to the address it was saved for, so it
   was not sent." (also a completion's error). A cleared box says "Add the
   endpoint and your key in the Director settings", as before.
+  *(2026-12-19: from 0.1.0-beta.2 it says "Add the address and your key in
+  Settings > Model servers.", and every model-server sentence that named
+  "the Director settings" names "Settings > Model servers" (Round 7 of
+  `docs/POLISH.md`, `4577b36`, not released).)*
 - **"Configured" now means** (`openaiConfigured`,
   `src/shared/director/provider.ts`): an address, and either the address is
   this computer (`isLoopback`) or `keyRule` sends the key there. An address
@@ -660,6 +664,20 @@ which picture it was built around.
 Changed 2026-12-01 (BETA.md R2 item 4): without a model the brief's words
 decide first (a wedding, a product, fashion), then the tone, except an urgent
 tone, which is always Energy; `recipeForTone` is still the function.
+
+Changed 2026-12-19 (Round 7 of `docs/POLISH.md`, `4577b36`, built for
+0.1.0-beta.2, not released): "weds" is a wedding word, and on Auto the
+panel's line under Recipe names what the standard cut would use, from
+`run.ts` `fallbackRecipe`, the function Direct uses. With more than twelve
+pictures and no model, the standard cut takes twelve spread evenly over the
+set, the first and the last always in (`baseline2.ts` `spreadSlots`); it
+took the first twelve before. With no model chosen for a row and exactly
+one chat model listed, main saves that model and the row is ready (before,
+the model was never picked for you); with two or more, the person still
+chooses. Direct has a Stop: every wait ends at once and nothing is placed,
+while a request already sent runs to its own end in main. The validator no
+longer quotes the model's own text for a picture it invented, and the
+notes name a picture by its file's name, not its code.
 
 **The drawn pictures** — cards, the black and the end card's colour card, and
 the look layer's own transparent square — are drawn after the one update,

@@ -1928,6 +1928,58 @@
 > 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
 > this. Releasing 0.1.0-beta.2 also waits on your word.
 > Round 7 (the automatic makers) is next. Your words of the same day: "go ahead with round 7 after this please". It is under way, and nothing of it is built yet.
+> *(2026-12-19: Round 7 is now built, see the next block.)*
+>
+> **2026-12-19: Round 7 of the fine-tuning, the automatic makers, built
+> for 0.1.0-beta.2.** Your words: "go ahead with round 7 after this
+> please". What a person will notice:
+>
+> - A reel no longer slides off the beat when your own clips are under
+>   the song: it goes on the next free track, never a hidden one, and
+>   says which.
+> - One maker at a time: the others say "Wait for … to finish".
+> - Direct, Find graphics and Follow the subject each have a Stop.
+> - With one model loaded and none chosen, the app uses it.
+> - With more than twelve pictures and no model, the Director spreads its
+>   twelve over the whole set.
+> - The line under Recipe says what Auto will pick.
+> - The result says when the ad is shorter than you asked.
+> - Depth is baked only for the photos used, and says one line when it
+>   cannot.
+> - Clearer words on the Depth tile, 3D props, Grid split and in
+>   Settings > Model servers.
+> - The Model box saves when you leave it.
+> - The "Follow:" row is gone.
+>
+> Commit `4577b36`, pushed to main 2026-12-19. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (9,322 tests passed,
+> 70 skipped). 30 planted bugs of the session's own: 29 caught, and the
+> other unable to change anything. Real clicks in the session's test
+> page. CI run 50437746358 for `4577b36` went green at the first attempt on both runners, windows-latest and macos-15.
+> **Not checked**: nothing in real Electron, on Windows by hand or on the
+> installed app; no real model server; no Stop pressed against a slow
+> model. **Waits on you**: the new rows 14a, 15j, 27a, 29w to 29y, 31b,
+> 31c and 32c to 32g of `docs/CHECKLIST.md`, and the new words in 12, 15,
+> 15a, 29a, 29l and 31. **Eight choices are the session's**, and you can
+> still have any of them the other way:
+>
+> - A reel goes on a free track above your clips, not refused.
+> - One model loaded and none chosen: the app uses it and saves it.
+> - The new Stops stop the waiting and place nothing.
+> - The Depth tile gets words only, no new button.
+> - More than twelve photos and no model: twelve spread over the set.
+> - Never a reel on a hidden track.
+> - The length words only when the ad is really shorter.
+> - Find graphics stopped in a clip card reads "stopped".
+>
+> The detail is in `docs/POLISH.md`'s record of Round 7. **Built for
+> 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
+> this. Releasing 0.1.0-beta.2 also waits on your word. On 2026-12-18 you
+> decided the reframe that follows whoever speaks is the next thing after
+> the fine-tuning and the beta update: "no
+> just save it for later after the fine tuning and beta release this is
+> the next thing". Nothing of it is started.
+> Round 8 (the Library, the window and the app's folder) is next. Your words of the same day: "go ahead with the round 8 please". It is under way, and nothing of it is built yet.
 
 ## 0. What "beta" means
 
@@ -4147,7 +4199,9 @@ whole reviews', where no later commit closed them):
   `--draft`; 2026-12-08: harmless now, the draft being only the archive); gh finding a draft by its tag on a re-run, unmeasured;
   notarisation.
 - The guide and the hints: "Choose a model in the Director settings" is
-  stale wording (the settings are Settings > Model servers); LM Studio with
+  stale wording (the settings are Settings > Model servers) *(2026-12-19:
+  from 0.1.0-beta.2 it reads "Choose a model in Settings > Model
+  servers.", Round 7 item 7.22, `4577b36`, not released)*; LM Studio with
   its server on and no model loaded still answers with words about the
   key; the guide's comment strip is a regex (a false failure, never a
   false pass); the H1 repeats the release's title (kept); Ollama never run.
@@ -4253,9 +4307,13 @@ Things testers will notice but can follow the first installer:
 - The Director offers the library pack when the catalogue is empty.
 - Pool reorder: the Director casts pictures in import order.
 - Auto-pick the model a server lists (the default is `''`); a Cancel for
-  Direct.
+  Direct. *(2026-12-19: the lone-model pick and a Stop for Direct are
+  built in Round 7 of the fine-tuning, `4577b36`, for 0.1.0-beta.2, not
+  released; the Stop ends the waiting, not the model's work.)*
 - Notes show slot ids; Clear drops hand edits without asking; the brief is
-  not saved with the project.
+  not saved with the project. *(2026-12-19: notes name a picture by its
+  file's name from 0.1.0-beta.2, Round 7, `4577b36`, not released; the
+  Clear and the brief stay open.)*
 - HEIC through `sips` on macOS. *(2026-12-18: built in Round 6 of the
   fine-tuning, `8c483ec`, for 0.1.0-beta.2, not released; Windows still
   refuses HEIC, with one plain sentence.)*
@@ -4445,7 +4503,8 @@ spaces) and the `[forge]` tags in log lines (a rename, the session's
 call); a sha256 for each `PACK_FONTS` record; licences beyond fonts
 (emoji, titles, transitions); the "DejaVu Sans" the titles name and no
 pack ships; a single-instance lock on Windows; the stale words "Choose a
-model in the Director settings"; the Mac report step's lowercase
+model in the Director settings" *(2026-12-19: fixed in Round 7, `4577b36`,
+for 0.1.0-beta.2, not released)*; the Mac report step's lowercase
 `resources`; a render's fonts folder chosen when its job starts rather
 than at `render:start`; notarisation (the fee stays deferred); a real
 Ollama run, recorded in `EVAL.md`. Not designed, not estimated.
