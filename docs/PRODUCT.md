@@ -206,11 +206,11 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 **What it is**: the box of things you place, in seven drawers: Fonts, Props, Stickers, Transitions, Titles, SFX, Graphics.
 
 **How you use it**
-1. Press **Library**. It opens on Stickers. On a fresh install a list headed "Asset packs" opens by itself and the drawer says "Nothing here."
-2. Press **Get · 52 MB** on "Asset library". The drawers fill. (From 0.1.0-beta.2 the ten sticker packs and Meme sound effects below it read **Coming soon**, greyed, until you release them; 0.1.0-beta.1 still offers Get on them.)
+1. Press **Library**. It opens on Stickers. On a fresh install a list headed "Asset packs" opens by itself and the drawer says "Nothing here." (from 0.1.0-beta.2 it says "Emoji come with the asset library.")
+2. Press **Get · 52 MB** on "Asset library". The drawers fill. (From 0.1.0-beta.2 the ten sticker packs and Meme sound effects below it are one row, "10 sticker packs and 1 sound pack", with one greyed **Coming soon**, until you release them; 0.1.0-beta.1 still offers Get on them.)
 3. Pick a drawer chip; type in "Search the library".
 4. Drag a tile onto the timeline or the picture. A transition must be dropped within half a second of a cut.
-5. Clicking a sound plays it and opens it in the Trimmer, where "Add at playhead" places it. Clicking a Graphics tile places it. Clicking a built-in transition applies it to the selected clip (4.9). Clicking any other tile does nothing.
+5. Clicking a sound plays it and opens it in the Trimmer, where "Add at playhead" places it. Clicking a Graphics tile places it. Clicking a built-in transition applies it to the selected clip (4.9). Clicking any other tile does nothing. (From 0.1.0-beta.2 a click on a library transition applies it like a built-in.)
 
 **How it works**: the drawers list what the downloaded packs hold. Search looks at names and tags in the open drawer only. Previews are still pictures. Font tiles are only samples. [src/renderer/src/components/Library.tsx, src/shared/assets/catalog.ts, pack.ts]
 
@@ -313,7 +313,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 **How you use it**
 1. Press **Transitions**. At the top, under **Built in**, the 8 built-in transitions as tiles, with or without the asset library (since 2026-12-09, 0076064). On a fresh install, under them, the pack list and "More transitions come with the asset library."
 2. Select a clip and click a built-in tile, or drag any tile onto a cut; the notice says "<name> applied". A click with nothing selected says "Select a clip first, then click a transition to apply it." One Undo takes it back.
-3. With the asset library: 412 grey mask tiles after the built-ins. These are drag only; a click does nothing.
+3. With the asset library: 412 grey mask tiles after the built-ins. These are drag only; a click does nothing. (From 0.1.0-beta.2 a click applies one to the selected clip, as a built-in does.)
 4. The full control is in the Trimmer: select a clip, open **Transition in**: **Cut**, a button per family, tag chips (Wipe left, Grid reveal, Blinds), a list and a **Length** slider.
 5. On the timeline a striped chip marks the transition; click to edit, double-click to remove.
 
@@ -321,7 +321,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: nothing for the 8; the asset library for the 412.
 
-**Where it stands**: works, with limits. Two tiles still show one list. The dissolve renders in a test; the wipe render test skips on CI because CI has no asset library. On a fresh install the drawer also shows a line "Looked in" with the asset folder's full path, known and left for after the beta. The tile's hint still reads "Wipes and blends to drag onto a clip", though a built-in can now be clicked too.
+**Where it stands**: works, with limits. Two tiles still show one list. The dissolve renders in a test; the wipe render test skips on CI because CI has no asset library. On a fresh install the drawer also shows a line "Looked in" with the asset folder's full path, known and left for after the beta. The tile's hint still reads "Wipes and blends to drag onto a clip", though a built-in can now be clicked too. (From 0.1.0-beta.2 the "Looked in" line is gone and the hint reads "Wipes and blends: click one for the selected clip, or drag it onto a clip".)
 
 **The website may say**: Eight built-in transitions work with nothing installed, and over 400 wipe patterns come with the free asset library. Drag a transition onto a cut and it snaps to the nearest one. Filter wipes by what they do: wipe left or right, iris, grid reveal, blinds.
 
@@ -657,7 +657,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **What you imagined** (sheet ⑨ and sheet ③ in docs/SHEETS.md): tabs for fonts, sounds, stickers, 3D props, memes, meme stickers, transitions; a search box; categories like Telugu, Hindi, trending; a grid. A transition library of preset tiles plus a "custom draw" curve. Later (WINDOW.md §7.6): the families become their own sections.
 
-**What it does today**: seven drawers, opening on Stickers. A fresh install shows "Nothing here." over twelve download rows (from 0.1.0-beta.2, eleven of them, the sticker packs and Meme sound effects, read Coming soon until you release them; 0.1.0-beta.1 still offers all twelve); only Graphics works at once, and it is the last chip. Search covers one drawer and cannot find emoji by word. Previews are still pictures. The Transitions drawer starts with the 8 built-in transitions (since 2026-12-09). Only sounds, Graphics and the built-in transitions react to a click; everything else must be dragged. Font tiles do nothing.
+**What it does today**: seven drawers, opening on Stickers. A fresh install shows "Nothing here." over twelve download rows (from 0.1.0-beta.2 two rows: Asset library and one folded Coming soon row for the ten sticker packs and Meme sound effects, until you release them, and the drawer says "Emoji come with the asset library."; 0.1.0-beta.1 still offers all twelve); only Graphics works at once, and it is the last chip. Search covers one drawer and cannot find emoji by word. Previews are still pictures. The Transitions drawer starts with the 8 built-in transitions (since 2026-12-09). Only sounds, Graphics and the built-in transitions react to a click (from 0.1.0-beta.2 the library's transitions too); everything else must be dragged. Font tiles do nothing.
 
 **The gap**: the first screen (Stickers) is empty; browsing 412 grey masks and 1,239 unnamed emoji is guesswork; no favourites, no recently used, no moving preview.
 
@@ -801,7 +801,7 @@ Optional, not built (a code change after the check-list run means running it aga
 12. Transcript: delete words inside a clip, remove fillers (4 to 5 days).
 13. Narration (8 to 12 days).
 14. Paid signing on both systems, then real auto-update (money, plus days of setup, then 2 to 3 days).
-15. Left by the nine for after the beta: the Transitions drawer's "Looked in" line, which shows the asset folder's full path on a fresh install; the depth bake measured on Windows.
+15. Left by the nine for after the beta: the Transitions drawer's "Looked in" line, which shows the asset folder's full path on a fresh install; the depth bake measured on Windows. *(2026-12-19: the "Looked in" line is gone, built for 0.1.0-beta.2 in Round 8 of the fine-tuning, `docs/POLISH.md`, not released; the depth bake on Windows is still not measured.)*
 
 ---
 

@@ -177,7 +177,8 @@ which in a packaged build is every first launch, because `assets/` is gitignored
 but for `assets/fonts`'s four tracked files (Noto Sans Devanagari and Noto Sans
 Telugu with their OFL texts, `6bc8b07`, `docs/CLIPS.md` §6.20) and an installer
 ships no other assets (`docs/PACKAGING.md`). "Nothing here." is the screen
-most people will meet first, and putting the packs behind a control they would
+most people will meet first (from 0.1.0-beta.2 the empty Stickers drawer says
+"Emoji come with the asset library." instead, Round 8 of the fine-tuning), and putting the packs behind a control they would
 have to go looking for makes that dead end look like the product. There is also
 a package button in the panel's header for everyone else.
 
@@ -391,7 +392,9 @@ a redirect for a pack and for the pack list (since 2026-12-16,
 `src/main/assets/packs.ts`), sends no credentials, reads no further than
 the manifest's `bytes`, and refuses an answer with no body; the sha256
 still decides what is unpacked. A redirect rule on the storage would make
-every Get fail with the no-answer sentence. GitHub needed the opposite: it
+every Get fail with the no-answer sentence. *(2026-12-19: from
+0.1.0-beta.2, Round 8, it fails with "<name> could not be downloaded.
+Check the internet connection, then try again.")* GitHub needed the opposite: it
 answers a release asset with a redirect.
 
 **`spyki-a/forge-assets`.** `assets-v1` is still public there and holds
@@ -451,7 +454,11 @@ decision can be made later without rework.
 On the owner's words of 2026-12-16 (`docs/BETA.md`, the top block of
 2026-12-11/16), from 0.1.0-beta.2 on the ten sticker packs and Meme sound
 effects stay in the pack list with a greyed button reading **Coming
-soon**, and main refuses to install them (`2e72e1b`). The asset library is
+soon**, and main refuses to install them (`2e72e1b`). *(2026-12-19: since Round 8
+of the fine-tuning, `3b8b1b6`, for 0.1.0-beta.2 and not released, the held
+packs that are not installed share ONE row, "10 sticker packs and 1 sound
+pack", with their names under it and one Coming soon; an installed held
+pack keeps a row of its own, and its Remove asks first.)* The asset library is
 never held. The held ids are `HELD_PACK_IDS` in
 `src/shared/assets/pack.ts`, derived from `BUILT_IN_MANIFEST`. A pack
 already installed keeps Remove, with the line "Installed. Once removed, it

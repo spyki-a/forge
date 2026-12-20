@@ -32,7 +32,7 @@ the code again before building (Round 1 did: all sixteen were real).
 | 5 | captions and text match the export | 3.5 | 14 | BUILT 2026-12-18 (`5af282f`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 6 | getting media in | 3.5 | 13 | BUILT 2026-12-18 (`8c483ec`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 7 | the automatic makers | 4 | 23 | BUILT 2026-12-19 (`4577b36`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 8 | the Library, the window and the app's folder | 3 | 21 | not started |
+| 8 | the Library, the window and the app's folder | 3 | 21 | BUILT 2026-12-19 (`3b8b1b6`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) | 3 | not started |
 
 An item marked "needs the running app" could not be settled from the code
@@ -2776,7 +2776,7 @@ on screen (the tile is hidden for 0.1).
 
 ## Round 8: the Library, the window and the app's folder
 
-About 3 days. What the owner will notice: Stickers and props drop at sticker size and are not copied each time. Sounds stop when another is clicked. An empty search says so plainly, with no folder paths. Remove asks first. The window fits a small Windows laptop. The developer clock and developer tools are gone from the public build. The app's hidden folder stops growing forever.
+About 3 days. What the owner will notice: Stickers and props drop at sticker size and are not copied each time. Sounds stop when another is clicked. An empty search says so plainly, with no folder paths. Remove asks first. The window fits a small Windows laptop. The developer clock and developer tools are gone from the public build. The app's hidden folder stops growing forever. *(2026-12-19: not what was built. Only the View menu's Toggle Developer Tools item and its shortcut are gone from the installed app; the tools are not locked, and the public 0.1.0-beta.1 still has both. A sticker or prop dropped on the picture now lands whole, at its own size (scale 1), not at a smaller sticker size: the app has no sticker size, and a smaller one waits on your answer. And the folder does not stop growing: the launch clean-up takes only three kinds of file the app rebuilds by itself, so downloads, split songs, card pictures, voice-overs and converted stills still pile up. See the record at the end of this section.)*
 
 ### 8.1 An emoji or prop dropped on the picture covers the whole frame, cropped
 
@@ -2947,6 +2947,426 @@ About 3 days. What the owner will notice: Stickers and props drop at sticker siz
 - The fix: Show them on keyboard focus too, and faintly on touch devices.
 - Where it was seen: MediaPool.tsx:736; ExportStrip.tsx:406; FadeHandles.tsx:135.
 
+### Round 8: the record (2026-12-19)
+
+Commit `3b8b1b6`, pushed to main 2026-12-19 (51 files, 3,561 lines added,
+233 removed: 26 source files, 24 changed and two new,
+`src/main/cacheSweep.ts` and `src/main/windowFit.ts`; and 25 under
+`tests/`, 15 changed, `tests/fixtures/ui-census.json` among them, and ten
+new test files: `tests/assetPackFailures.test.ts`,
+`tests/cacheSweep.test.ts`, `tests/placedName.test.ts`,
+`tests/windowFit.test.ts`, `tests/renderer/buildClockDevOnly.test.ts`,
+`tests/renderer/hoverOnly.test.ts`, `tests/renderer/libraryRound8.test.tsx`,
+`tests/renderer/packInstallRow.test.ts`,
+`tests/renderer/packRowRemoveAsks.test.tsx` and
+`tests/renderer/placeLibraryAssetStore.test.ts`). Its parent is `5a4eec1`,
+Round 7's docs record. Built for the next version, 0.1.0-beta.2: the
+public 0.1.0-beta.1 has none of it, and nothing is released. Your words:
+"go ahead with the round 8 please" (2026-12-19). The round was
+authorised, built and committed on 2026-12-19. You have not tried
+anything of this round yourself: nothing of it has been tried on the
+installed app or on Windows by a person.
+
+Nineteen items were built, 8.9 only partly; 8.2 changed only its words,
+and 8.10 was already done.
+Item by item:
+
+- 8.1: a Library sticker or 3D prop dropped on the picture lands the way a
+  drop on the timeline does: whole (contained), centred, scale 1, at the
+  playhead, on the top unlocked video track, with no fill and no
+  Fill the frame / Picture in picture / Blurred background chip
+  (`canvasDropRoute` answers a new route, `'overlay'`, and
+  `canvasDropChip('overlay')` is false, `src/shared/dragPayload.ts`;
+  `dropOnCanvas` in `src/renderer/src/dropHandlers.ts` changed only its
+  comment). On a tall frame an emoji is as wide as the frame. A pool
+  photo, a pool video, a title and any other Library file still fill and
+  get the chip. Not built: a smaller default size, and landing where it
+  was dropped. A Library sticker that is already in the Media pool and is
+  dragged from the pool onto the picture still goes the pool's way
+  (filled, with the chip).
+- 8.2: the drawer did NOT change: the Library still opens on Stickers.
+  The session asked whether to open on Graphics; you did not answer that,
+  and said you will hand-pick the stickers ("i know we have done it before
+  but now direct me to sticker pack folder ill hand pick them after the 8
+  round plan"), so your earlier choice stands. Only words changed: the
+  Library tile's hint (`src/renderer/src/components/shelf/tools.ts`) and
+  the package button's tooltip (`ASSET_PACKS_TITLE`, `Library.tsx`).
+- 8.3: in the pack list, every held pack that is not on disk folds into
+  ONE row (`HeldRow`, `src/renderer/src/components/PackList.tsx`). Its name
+  is counted from the packs (`heldPacksName`, `src/shared/assets/pack.ts`);
+  under it the names, joined by commas and cut to two lines (all of them in
+  its tooltip), and one greyed "Coming soon". An installed held pack keeps
+  its own row with Remove, and a released pack is no longer held. So
+  today's list is two rows: the Asset library and the folded row. The list
+  is not closed after an install.
+- 8.4: the first window is fitted to the primary screen's work area (the
+  screen less the taskbar) by a new pure function, `fitFirstWindow`
+  (`src/main/windowFit.ts`), called from `createWindow` in
+  `src/main/index.ts` with the design (1400 x 900, floor 1100 x 680) and
+  `screen.getPrimaryDisplay().workArea`. A work area that fits gets the
+  design back unchanged with no place set, so every screen that fitted
+  before opens exactly as before. Otherwise the size and the floor are cut
+  to the work area, the window is centred in it, and it is maximised
+  before it is shown when the work area is smaller than the floor either
+  way. Pinned by tests: 1536 x 816 (1920 x 1080 at 125%) gives 1400 x 816;
+  1368 x 864 gives 1368 x 864; 1280 x 672 (1920 x 1080 at 150%) gives
+  1280 x 672, with the floor cut to 672, maximised. No size or place is
+  remembered, and only the primary display is read.
+- 8.5: one pool item per Library file. Main's `assets:place`
+  (`src/main/ipc.ts`) names the placed file by its catalogue entry
+  (`placedName`, `src/main/assets/place.ts`): an emoji by its character
+  instead of its code (it was, for example, "1F525"), a prop by its word, a
+  sound by its title; a file with no entry keeps its file's name. The
+  store's `placeLibraryAsset` (`src/renderer/src/store.ts`) always asks
+  main, then reuses a pool item only when it is marked as a Library item,
+  of the same kind and at the SAME PATH; the name is never matched. So
+  three drops make one pool item, and a file of yours with the same name
+  is never placed instead. An older project's item named by a code is
+  found by its path and keeps its name.
+- 8.6: one sound at a time (`Library.tsx` holds one player). A click plays
+  a sound and its row shows "■" with the tooltip "Stop"; a click on
+  another sound replaces it; a click on the playing row stops it;
+  switching drawer, the audition ending (the dock's X) and leaving the
+  Library stop it. The row's highlight follows the file's path, not its
+  name. The Trimmer dock's own waveform play is a second player and did
+  not change.
+- 8.7: a search that empties a drawer says so with nothing under it, and
+  an empty drawer with no search says where its files come from, with
+  "Get <noun> →" under it while the pack list is closed (`Library.tsx`).
+  "Nothing here." and every "Looked in <folder>" line are gone. The
+  Transitions tile's hint says a click applies one (`shelf/tools.ts`).
+  Not traced for every folder shape: the catalogue's own error line and a
+  font tile's error tooltip.
+- 8.8: Remove asks first, in the row (`PackRow`, `PackList.tsx`). Only
+  "Remove it" removes. The first-run setup card draws the same row, so it
+  asks there too (proven by its source, not by a state of its own in the
+  overlap check).
+- 8.9: ONLY PARTLY ANSWERED. A new launch clean-up,
+  `src/main/cacheSweep.ts`, is started once at launch from
+  `src/main/ipc.ts` (`sweepIdleCaches(userData, IDLE_CACHE_MS)`, 30 days).
+  It removes only three things, each when not modified for 30 days:
+  (a) `steady/<24 hex>.trf`, a steadied clip's motion analysis: a missing
+  one is analysed again at the next export, and `src/main/render/steady.ts`
+  now touches a file's times when it reuses it, so 30 days means unused;
+  (b) `moments/<24 hex>/`, a moment's pulled frames: renamed first to a
+  `.pulling-` name, then removed; a folder that will not rename is left
+  whole, and a missing one is pulled again; (c) in `converted/`, only a
+  stray `.part` that a quit left mid-write
+  (`<copy>.jpg|png.<digits>-<1 to 6 letters or digits>.part`), never a
+  converted copy. An export waits for the steady sweep before it analyses,
+  a moment's pull waits for the moments sweep, nothing waits for the
+  converted one, and the window never waits. Not swept, on purpose:
+  titles, raster, stems (split songs), voice, voiceover, downloads, url,
+  the converted copies, the `.sips.png` leftover, helper-cache, models,
+  python, assets, tools, autosave and `~/.cache/forge`. So the folder
+  still grows from everything a project points at, and nothing shows you
+  how big it is. (`moments/` was already kept under 2 GB by its own rule;
+  thumbnails, waveforms and proxies are not written to disk by main.)
+- 8.10: ALREADY DONE before this round (since `5653bad`): while Steady is
+  on, `SteadyToggle.tsx` says under the switch that it is applied when you
+  export and zooms in. Nothing changed.
+- 8.11: while main finishes an install, the pack's button is greyed and
+  reads "Finishing…", with no Cancel that does nothing (`packButton`,
+  `src/shared/assets/pack.ts`). The page's install
+  (`src/renderer/src/packs.ts`) clears the row's busy state in the same
+  step that writes main's answer, before the catalogue's rescan, so the
+  row shows Remove at once. The download itself never reports "done"
+  (`src/main/assets/packs.ts` sends no fraction at its last piece), so
+  "Finishing…" cannot show before the checksum and the unpack.
+- 8.12: the header's build clock and its tooltip are drawn only in
+  development (`App.tsx`, `import.meta.env.DEV`). The production build's
+  files do not contain the tooltip's words (checked).
+- 8.13: View > Toggle Developer Tools is in the menu only when the app is
+  not packaged (`viewSubmenu(state, send, developer)` in
+  `src/main/menu.ts`, called with `!app.isPackaged`).
+- 8.14: every transition tile, a library wipe's too, applies on a click
+  to the selected clip through one handler (`applyBuiltInTransition`), or
+  says "Select a clip first, then click a transition to apply it."; both
+  tiles have the same tooltip, with no em dash. The Fonts drawer shows one
+  tile per family (the catalogue keeps every file), and the Fonts chip
+  counts families. A library wipe's tile is not reachable by keyboard.
+- 8.15: a failed pack download says which pack and what to do, in main's
+  own words (`src/shared/assets/pack.ts`, thrown by `download` in
+  `src/main/assets/packs.ts`): one sentence when the network failed,
+  another when the storage refused or sent no body.
+- 8.16: a minute with no bytes (before the answer or between two pieces)
+  ends the download, and each piece restarts that minute, so a slow
+  download that keeps moving is not stopped. The whole download's own
+  30-minute limit has its own sentence. Nothing retries by itself.
+  `src/shared/errorText.ts` reads a WHOLE message "terminated" or "other
+  side closed" as its existing no-answer sentence, for every caller.
+- 8.17: the pack list's refresh button reads "Check which packs are
+  available", as its tooltip and its accessible name.
+- 8.18: the Library asks for the catalogue by itself only while there is
+  none, none is being read and the last read did not fail
+  (`scansOnItsOwn`, `Library.tsx`). After a failure the error stays, and
+  Rescan asks again.
+- 8.19: the crash dialog (`src/main/crashWords.ts`) says the window
+  "stopped", and after it the window's page is loaded again
+  (`render-process-gone` in `src/main/index.ts`): the window leaves full
+  screen first, because the fresh page would not know it is in it. Not
+  for a clean exit, and not within 60 seconds of the last reload
+  (`afterCrash`): then the dialog says to quit and reopen, and nothing is
+  reloaded. The fresh page lists the exports main still runs, and its
+  recovery bar offers the autosave.
+- 8.20: Settings > Updates' button reads "Checking…" while a check runs
+  (`UPDATE_CHECKING`, `src/shared/update.ts`), "Check now" otherwise.
+- 8.21: the Media pool's Transcribe button (on a file with no transcript,
+  `MediaPool.tsx`) and the X on a saved export setting (`ExportStrip.tsx`)
+  show on keyboard focus and, faintly (60%), on a device with no hover:
+  classes only, `focus-visible:opacity-100 [@media(hover:none)]:opacity-60`.
+  The fade grips did not change. A test walks the page's source and
+  requires both classes on every such hover-only control.
+
+**The on-screen words**, exactly (… is the one ellipsis character):
+
+- A sticker dropped on the picture: no words; the chip is not shown.
+- Library tile's hint: "Stickers, props, transitions, titles, sounds,
+  fonts and graphics" (was "Stickers, props, transitions, titles, sounds
+  and fonts — and packs of more"). Package button's tooltip: "Asset packs:
+  get or remove the asset library" (was "Asset packs — download more
+  fonts, transitions and stickers"). Transitions tile's hint: "Wipes and
+  blends: click one for the selected clip, or drag it onto a clip" (was
+  "Wipes and blends to drag onto a clip").
+- A search that empties a drawer: `No matches for "<the words>" in
+  <Drawer>.`, the drawer as its chip reads (Fonts, Props, Stickers,
+  Transitions, Titles, SFX, Graphics). An empty drawer: "Emoji come with
+  the asset library." (Stickers), "3D props come with the asset library."
+  (Props), "Titles come with the asset library." (Titles), "Sounds come
+  with the asset library." (SFX), "More fonts come with the asset
+  library." (Fonts), "More transitions come with the asset library."
+  (Transitions, unchanged), and under it "Get <noun> →" ("Get sfx →" now
+  reads "Get sounds →"). Removed: "Nothing here." and "Looked in
+  <folder>".
+- A sound's row: "■" with the tooltip "Stop" while it plays; otherwise
+  "▶" and "Play and show in the trimmer".
+- A transition tile's tooltip: "<name>: click to apply it to the selected
+  clip, or drag onto a clip" (the built-ins' was "<name> — click to apply
+  it to the selected clip, or drag onto a clip", a library wipe's "<name>
+  — drag onto a clip to apply it").
+- A placed Library file's name in the pool: an emoji's character (was its
+  code), a prop's word ("fire", was "fire 3d"), a sound's title.
+- The pack list: the folded row "10 sticker packs and 1 sound pack", the
+  eleven names under it and one greyed "Coming soon"; Remove's question
+  "Remove this pack? Clips made from its files may go missing." (for an
+  installed held pack "Remove this pack? It cannot be downloaded again
+  until it is released."), with "Keep it" and "Remove it"; "Finishing…";
+  the refresh "Check which packs are available" (was "Check for newer
+  packs").
+- A failed download: "<name> could not be downloaded. Check the internet
+  connection, then try again." (the network); "<name> could not be
+  downloaded right now. Try again later." (a refusal or no body); "<name>
+  stopped downloading: nothing arrived for a minute. Check the internet
+  connection, then try again." (a stall); "<name> took too long to
+  download. Check the internet connection, then try again." (the
+  30-minute limit). They read "Nothing answered. If a model on this
+  computer was asked, …" and "Something went wrong. …" before.
+- The crash dialog's title: "The window stopped unexpectedly" (was "The
+  window closed unexpectedly"). Its body when the window opens again: "The
+  window will open again when you press OK. While a project has unsaved
+  changes, the app keeps a copy of it every minute, and the window offers
+  to bring that copy back. Changes from the last minute may be missing."
+  When it does not: "Quit and reopen the app. While a project has unsaved
+  changes, the app keeps a copy of it every minute, and when it next opens
+  it offers to bring that copy back. Changes from the last minute may be
+  missing."
+- Settings > Updates: "Checking…".
+- Gone from the installed app only: the header's clock (a time such as
+  "14:32:07") with its tooltip, and View > "Toggle Developer Tools" with
+  its shortcut. Both are still there in development.
+
+**The project file, the settings and main.** No new field in the project
+file and none in the settings file. No new IPC channel, preload method,
+host, link, log line (no console line added anywhere in `src`) or
+program. `src/main` changed in `assets/packs.ts`, `assets/place.ts`,
+`crashWords.ts`, `index.ts`, `ipc.ts`, `menu.ts` and `render/steady.ts`;
+`cacheSweep.ts` and `windowFit.ts` are new. Main imports `screen` from
+Electron for the first time (`index.ts`, read once for the primary
+display's work area) and `app` in `menu.ts` (for `app.isPackaged`). What
+main now does by itself that it did not:
+
+- the launch clean-up's three removals (8.9), the only new deletions in
+  main, and the touch of a reused motion file's times;
+- the first window read against the primary screen's work area (8.4);
+- the window's page loaded again after its process is gone (8.19), once,
+  not within a minute, never for a clean exit, out of full screen first;
+- a pack download ended after a minute with no bytes (8.16).
+
+**The session's decisions.** Ten choices are the session's. The first
+five were told to you in plain words on 2026-12-19, and you have not
+answered on them; the other five are told to you with this record:
+
+1. A sticker or prop dropped on the picture lands WHOLE at scale 1, not at
+   a smaller sticker size: the app has no sticker size anywhere, and a
+   smaller default is a look the session left to you. Landing at the drop
+   point is not built either.
+2. The Library keeps opening on Stickers; only its hints changed.
+3. The held packs that are not installed fold into one row that still
+   reads "Coming soon".
+4. The launch clean-up takes only three kinds of file that the app
+   rebuilds by itself, after 30 days unused. Everything a project can
+   point at is left alone, so the folder still grows.
+5. After a crash the window opens again by itself on OK, once, and not
+   again within a minute.
+6. Before that reload the window leaves full screen.
+7. The clean-up does not take the `.sips.png` leftover of a HEIC
+   conversion (a real converted copy of an oddly named photo can have the
+   same shape of name), and does not read a cache folder that is itself a
+   link.
+8. The pack list is not closed after an install: the fold is the whole
+   answer to 8.3.
+9. The fade grips on the timeline are unchanged (8.21).
+10. Nothing retries a failed download by itself, and a failed Library
+    scan is not asked again by itself.
+
+**The one question that waits on you**: do you want stickers to land
+smaller, and roughly how big? Not answered yet. The decisions behind every
+item, D1 to D24, are in the build's script,
+`tests/output/_session-keep/round8-build.js`.
+
+**How it was built and checked.** A plan workflow of five Opus agents
+(four readers and a critic, read-only), then a build workflow of eight
+Opus agents (three builders one after another, three reviewers, a
+reviewer who planted bugs, and a fixer; 0 errors). The fixer handled 21
+reviewer points: 4 fixed (three with a mutation-checked test; the
+full-screen exit before a reload with none, and the real-Electron probe
+checked it), 3 not real, 14 left as notes: two were then closed by the
+session's own edits (1 and 2 below), and the rest are in the known edges
+below or were about these docs. No follow-up
+workflow was needed.
+
+The session's own five edits on top of the build, all in `3b8b1b6`:
+
+1. `cacheSweep.ts`: a `steady/`, `moments/` or `converted/` folder that is
+   itself a link is not read (with a test).
+2. `src/main/assets/packs.ts`: the download never reports progress exactly
+   1 (with a test), so "Finishing…" cannot show early.
+3. `tests/windowFit.test.ts`: the 1536 x 816 case, found by a planted bug
+   the build's tests missed.
+4. `tests/fixtures/ui-census.json`: one row's count corrected (the library
+   transition tile's row counts 1), found by the census on the real page.
+5. `PackList.tsx`: the folded row's name wraps instead of being cut
+   ("10 sticker packs and…").
+
+The session's own checks, 2026-12-19: typecheck exit 0; the full suite
+alone on the final tree exit 0, 598 files passed, 6 skipped; 9,427 tests
+passed, 70 skipped. 66 planted bugs of the session's own: 65 caught at the
+first run, every file restored (checksums equal before and after); the one
+not caught was a real gap in the tests (the first window's height not
+checked when the width fits), the session added the 1536 x 816 case, and
+it is caught since: 66 of 66. `npm run build` exit 0, and in the built
+files: no header-clock tooltip words, the touch rule and the focus rule in
+the stylesheet, the menu's developer switch in main.
+
+A real-Electron probe (Electron 44.12.1, macOS, the built main, a temp
+data folder, run from your Terminal): the first window unchanged on this
+Mac (1400 x 900 inside a 1920 x 968 work area); the launch clean-up on
+real files removed exactly the old steady file, the old moments folder and
+the old stray `.part`, and kept every other file it was given (fresh ones,
+near names, a converted copy, the `.sips.png` leftover, and files under
+titles, raster, stems, voice, voiceover, downloads and url); a forced
+crash showed the reload words and the page came back with its recovery
+bar; a second crash within the minute showed the stay words and did not
+reload; after the minute, a crash in full screen left full screen and
+reloaded; the app then quit without asking.
+
+The harness page: the census missing [] of 1,402 rows (15 skipped) at
+1440x900; the overlap check clean on 154 states at 1440x900, 1100x680 and
+1920x1080, the seven new states among them. On the real page with real
+clicks and keys: the folded row with the app's real pack list, Remove
+asking, the no-matches line in all seven drawers, one sound at a time and
+every way it stops, one pool item for three drops, and a library
+transition applied by a click.
+
+CI run 50562592832 for `3b8b1b6` went green at the first attempt on both runners, windows-latest and macos-15.
+
+What that run showed, read through `api.github.com` without signing in:
+the windows-latest job (156016299736) and the macos-15 job (156016299595)
+both succeeded; the installer and draft-release jobs were skipped, as on
+every push: nothing was built to install, and nothing is released. The
+Windows job's three warning annotations are the usual readings, not
+failures ("nonLatinPath: the readings by full path", "queue:
+export-held-file-rename", "nonLatinExport: the readings"); the Mac job's
+one is the usual "importHeic: the reading". No other warning and no
+failure annotation on either job. The jobs' logs need a sign-in and were
+not read, so the run's own test totals are not known; the totals above
+are the session's local run. A green Windows job shows that the
+clean-up's tests (the junction cases, the linked-folder case), the window
+fit's, the pack download's and the Library's ran there. It does not show
+the window on a real small screen, a packaged app's menu, or a crash on
+Windows.
+
+**Known edges, left on purpose.**
+
+- 8.1: a Library sticker dragged from the Media pool onto the picture
+  still fills, with the chip.
+- 8.5: on Windows, a project whose Library path differs only in letter
+  case, or that came from another machine, gets one extra pool copy once
+  (the path match is case-sensitive); nothing is lost. No test races two
+  drops (the code reads as safe).
+- 8.6: the Library's player has no `error` listener, so a row could stay
+  on "■" after a media error (unlikely for local files).
+- 8.8: the row's question is hidden, not reset, when the row stops being
+  a Remove; no way was found to see it again without a press.
+- 8.3: `heldPacksName` could write "library pack(s)" if a library pack
+  were ever held (none is).
+- 8.9: a Windows program holding a file in a moments folder keeps that
+  folder until a later launch (the refusal is a unit test only). Two
+  development copies of the app share a data folder with no lock (does
+  not reach an installed app).
+- 8.14: a library wipe's tile is not reachable by keyboard.
+- 8.19: the update notice, the recent list's clean-up and the autosave
+  gate are not run again on a reload; a page that keeps crashing reloads
+  once a minute, each time after OK; a close question that was open when
+  the page died and is answered Save afterwards saves the NEW page's
+  project (nothing is lost: only Don't Save discards the autosave); a pack
+  install in flight keeps running in main, and the reloaded page does not
+  show its progress.
+
+**Not checked by the session.** The installed app, and Windows by hand:
+the window on a real laptop at 125% and 150% and on the Surface; the
+packaged app's View menu; the faint buttons on the Surface's touch screen
+and Tab focus. A real drag of a sticker or prop onto the picture in the
+running app (the route is the tests' and the render check's: the check in
+`tests/integration/reframeFill.int.test.ts` builds the clip's transform
+from the shared route and chip functions, not by calling `dropOnCanvas`).
+A real failed, refused or stalled download (no request was made; how the
+network layer behaves on an abort in Electron 44 is not measured), and a
+real install of the asset library ("Finishing…", then Remove). A crash
+while an export runs, while a close question is open, or while a pack
+installs; a crash on Windows. The real size and age of anybody's app
+folder (the app's real data folders were never read). Which weight of
+Kanit and Poppins shows as the family's one tile on each system. The
+catalogue's own error line with a folder in it.
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+9b to 9d, 27b, 28c to 28j, 34d, 35g and 35h, and the corrected words in
+15b, 23, 28 and 28a.
+
+**Found, not built** (for a later round):
+
+- A smaller default size for a dropped sticker (you were asked; not
+  answered), and landing it where it was dropped.
+- The Library opening on Graphics while the library is empty: your choice
+  stands.
+- Closing the pack list after an install.
+- A remembered window size and place; reading a screen other than the
+  primary one.
+- A real answer to the growing folder: downloads, split songs, card
+  pictures, voice-overs and converted copies are never removed, and
+  nothing shows the folder's size. A "storage" view with its own buttons
+  would be a new feature, so it is for after the fine-tuning. The
+  `.sips.png` leftover is also left.
+- The fade grips on a touch screen.
+- A keyboard path to a library wipe's tile.
+- A Library sticker dragged from the Media pool onto the picture landing
+  whole.
+- After a crash reload, the update notice sent again and a pack install's
+  progress shown again.
+- Resetting the pack row's question when the row stops being a Remove.
+- `heldPacksName`'s wording for a held library pack.
+- A lock for two development copies sharing a data folder.
+
 ## Round 9: heavier work: smooth playback and honest previews
 
 About 3.5 (plus several days if the Windows long-timeline real fix is taken on) days. What the owner will notice: Long edits play smoothly, especially on the Surface. Voice effects are heard in the preview. Clip downloads show real progress. Very long timelines export on Windows.
@@ -2980,10 +3400,10 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 - Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back.
 - Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface). *(2026-12-17: Round 2 (2.4) moved Steady's transform to its bare file name, run from the steady folder, and Windows CI proved it under a folder with Cyrillic and Greek letters. The same CI measured a look (`lut3d`) by its full path failing there; the caption file (`ass=`) and the fonts folder are not known yet. Built for 0.1.0-beta.2, not released.)* *(2026-12-17, later: all of it is now measured and fixed on Windows CI (`8583167`, `5be5313`): a look, burned-in captions and their font under such a folder, except on a disk that keeps no short names, where burned-in captions still use a fallback face and the log says so. What only a person can still check is the installed app under a real Windows account named in such letters. Built for 0.1.0-beta.2, not released.)*
 - How visible a Steady export's extra zoom is on real handheld wedding footage, and whether it crops titles.
-- Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size.
+- Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size. *(2026-12-19: Round 8 (8.21) shows the Media pool's Transcribe button and a saved export setting's X faintly on a device with no hover, and on keyboard focus; the fade grips are unchanged. On the Surface itself it is unchecked: `docs/CHECKLIST.md` rows 35g and 35h. Built for 0.1.0-beta.2, not released.)*
 - Microphone on Windows: whether a privacy setting that blocks the mic gives the 'mic unavailable' message or a silent take, on the installed app.
 - Long-session memory: many preview video players, notices and 100 undo snapshots with big transcripts, over an hour in the running app.
-- The real size of the app's folder after a week of use on each machine.
+- The real size of the app's folder after a week of use on each machine. *(2026-12-19: Round 8 (8.9) adds a launch clean-up of three kinds of file the app rebuilds by itself, after 30 days unused; everything a project points at still stays, so the folder still grows. Its real size was not measured: the app's real data folders were never read. Built for 0.1.0-beta.2, not released.)*
 - Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
-- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)* *(2026-12-18: Round 4 (4.5) leaves the dragged clips out of the snap targets, and a 3-pixel drag in the session's test page moved the clip and was not pulled back. How slow drags and snapping feel with a real pointer is still unchecked: `docs/CHECKLIST.md` rows 16h and 16i. Built for 0.1.0-beta.2, not released.)*
+- In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)* *(2026-12-18: Round 4 (4.5) leaves the dragged clips out of the snap targets, and a 3-pixel drag in the session's test page moved the clip and was not pulled back. How slow drags and snapping feel with a real pointer is still unchecked: `docs/CHECKLIST.md` rows 16h and 16i. Built for 0.1.0-beta.2, not released.)* *(2026-12-19: Round 8 folds the held packs into one row (8.3) and fits the first window to the primary screen's work area (8.4); both are unchecked on a real Windows screen: `docs/CHECKLIST.md` rows 28a and 9b. Built for 0.1.0-beta.2, not released.)*
 - Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export. *(2026-12-18: Round 6 (6.1) makes such a video say "Cannot preview this video" on the clip and "No preview" on its thumbnail; which real files are refused is still not measured: `docs/CHECKLIST.md` rows 11s and 11t. Built for 0.1.0-beta.2, not released.)*

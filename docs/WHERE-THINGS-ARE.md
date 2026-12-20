@@ -31,7 +31,7 @@ owner goes through on both machines.
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ header             project name • path              build stamp   ⚙ •     │
+│ header             project name • path              dev stamp     ⚙ •     │
 ├─────────────────────────┬─────────────────────────────────────────────────┤
 │ SHELF                   │ canvas bar: 16:9 · 9:16 · 1:1   Source|Split|Out│
 │  home: 19 tool tiles,   ├──┬───────────────┬──────────────────────────────┤
@@ -70,7 +70,8 @@ The project's name in the middle, a blue dot beside it while there are unsaved
 changes (from 0.1.0-beta.2 also after **Recover**, since a recovered project is
 not yet in its file), and the file's path after it. On the right, the **build stamp** — a
 time of day, whose tooltip says the running app is stale if that time is old —
-and the **gear**, which opens the Settings panel (below). The small dot on the
+(from 0.1.0-beta.2 in development only: an installed app shows no clock;
+0.1.0-beta.1 still shows it) and the **gear**, which opens the Settings panel (below). The small dot on the
 gear is the AI helper's, the same reading as its row in Settings: green only
 when it runs with every helper feature; grey while it starts, installs or is
 not installed, and for a pack that runs short of a feature or with a warning;
@@ -1060,7 +1061,8 @@ appears above the grid.
 Drag anything onto the timeline, or onto the picture (on the timeline a graphic
 tile goes only onto a video track, since 2026-11-15). Transitions are dropped
 on a clip's incoming edge; the eight Built in ones also apply on a click to
-the selected clip (Transitions, below). A title template lands as a clip whose words are
+the selected clip (from 0.1.0-beta.2 the library's own transitions too)
+(Transitions, below). A title template lands as a clip whose words are
 edited in the dock (Title text); from 0.1.0-beta.2, placed in a 9:16 or 1:1
 project it sits at the edge its template draws at (read from the template's picture: the headers and some others at the top,
 the footers and some others at the bottom, the rest centred), and a title placed before stays
@@ -1069,7 +1071,11 @@ chosen in the font pickers, and a font tile cannot be dragged.
 
 A **sound effect** is a row, not a tile: clicking it plays it and opens it in
 the **Trimmer dock**, where its handles choose the part you want and **Add at
-playhead** places it. Leaving the Library ends the audition.
+playhead** places it. Leaving the Library ends the audition. From
+0.1.0-beta.2 one sound plays at a time: while it plays its row shows "■"
+with the tooltip "Stop"; a click on another sound replaces it, and a click
+on the playing row, another drawer, the dock's X or leaving the Library
+stops it.
 
 The **package button** opens the **asset packs** — the downloads that put
 things in here in the first place. It opens on its own the first time the
@@ -1078,7 +1084,12 @@ ships no assets but the app's own two Noto faces (Hindi's and Telugu's, under
 Fonts; `docs/CLIPS.md` §6.20), which do not count as a library, so "Nothing
 here." or those two tiles is where most people start and the
 offer has to be in it. An empty drawer in a library that is not empty offers
-**Get stickers →** (or whichever drawer it is). See `docs/ASSETS.md`. Nothing
+**Get stickers →** (or whichever drawer it is). From 0.1.0-beta.2 an empty
+drawer says where its files come from instead of "Nothing here." ("Emoji
+come with the asset library." on Stickers, and the like; **Get sfx →** reads
+**Get sounds →**), a search that empties a drawer says `No matches for
+"<the words>" in <Drawer>.` with nothing under it, and no line shows a
+folder's path. See `docs/ASSETS.md`. Nothing
 in the editor needs a pack; they add choices. Each pack's **Get** (or
 **Update**) downloads it from the owner's storage,
 `https://downloads.3dit.meme/packs/…`, never GitHub, reads no more than
@@ -1088,11 +1099,17 @@ refresh button reads the owner's release file there,
 `https://downloads.3dit.meme/packs/released.json` (since 2026-12-16,
 `2e72e1b`; before, it looked for a newer list beside the library's file).
 **Coming soon**: from 0.1.0-beta.2, the ten sticker packs and **Meme sound
-effects** stay in this list with a greyed button reading **Coming soon**
-and their summary under it; pressing does nothing, and main refuses to
-install them. **Asset library** above them still offers **Get**. A held
-pack already installed keeps **Remove**, with the line "Installed. Once
-removed, it cannot be downloaded again until it is released.". They read
+effects** stay in this list as ONE row (since Round 8 of the fine-tuning,
+`PackList.tsx` `HeldRow`), "10 sticker packs and 1 sound pack", their names
+under it and one greyed button reading **Coming soon**; pressing does
+nothing, and main refuses to install them. **Asset library** above them still offers **Get**. A held
+pack already installed keeps a row of its own with **Remove**, with the line "Installed. Once
+removed, it cannot be downloaded again until it is released.". From
+0.1.0-beta.2 **Remove** asks first, in the row: "Remove this pack? Clips
+made from its files may go missing." (for such a held pack "Remove this
+pack? It cannot be downloaded again until it is released."), with **Keep
+it** and **Remove it**; only Remove it removes. The list's refresh button's
+tooltip reads "Check which packs are available". They read
 **Get** again once the release file names them, after a press of the
 list's refresh, opening the list with the package button, the empty
 drawer's **Get … →**, or an install finishing; the list that opens by itself on an empty library does not ask
@@ -1126,7 +1143,8 @@ graphics, Find again and Direct's Clear leave it, and its sounds follow
 **Graphic sounds**. The drawer needs no pack and no catalogue: its tiles
 show while the library loads, when it failed and when there is none (the
 catalogue's error, "Scanning…" and "No library loaded" are not shown
-there), a search that empties it says only "Nothing here." and it offers
+there), a search that empties it says only "Nothing here." (from 0.1.0-beta.2,
+`No matches for "<the words>" in Graphics.`) and it offers
 no "Get … →", and on an installer's empty library the asset packs
 come after the tiles. The callout is not offered: placed by hand it has no
 face to point at, and it would draw nothing over footage with no subject
@@ -1144,12 +1162,15 @@ the dock's **Transition in** reads, imported by
 installed and show with or without the asset library, and the search and
 the drawer's count include them (Transitions 8 on an empty library). A
 tile's tooltip is its name and "— click to apply it to the selected clip,
-or drag onto a clip". **Click** one with a clip selected: that clip's
+or drag onto a clip" (from 0.1.0-beta.2 "<name>: click to apply it to the
+selected clip, or drag onto a clip", a library wipe's too). **Click** one with a clip selected: that clip's
 transition in becomes it, at the transition's own default length, as one
 undo step, and "<name> applied"; with no clip selected, "Select a clip
 first, then click a transition to apply it.". **Drag** it onto a clip:
 the same drop path as the library's. Under them come the asset packs and
-the library's own transitions, which are applied by dragging only; with no
+the library's own transitions, which are applied by dragging only (from
+0.1.0-beta.2 a click applies one to the selected clip too, with the same
+notices); with no
 library transitions the drawer says "More transitions come with the asset
 library." where it said "Nothing here.", with its way to the library
 under it. A transition's family, its length and the tag filter are in the
@@ -2300,7 +2321,10 @@ which you meant.
 
 **Dropping onto the picture.** The canvas takes a drag from the pool or the
 library. It lands on the top video track at the playhead, filled to the frame,
-and a chip at the top offers the other two readings: a corner **Picture in
+and a chip at the top offers the other two readings (from 0.1.0-beta.2, a
+Library sticker or 3D prop instead lands whole, centred, at scale 1, with no
+fill and no chip, as a drop on the timeline does; a sticker dragged from the
+pool still fills): a corner **Picture in
 picture**, or a **Blurred background** — which is sent underneath everything,
 since a blurred copy drawn on top hides the shot it was meant to sit behind.
 **Fill the frame** goes back. Each choice writes ordinary transform and mask
@@ -2657,7 +2681,7 @@ your blends: that needs the AI helper.")
 when a new version is out** (on by default; with it on, a packaged app
 checks once a run, about 15 s after its window shows, and the update bar
 above the header says when a newer version is out); **Check now**, greyed
-while it checks, which asks the owner's update file,
+while it checks (from 0.1.0-beta.2 it reads "Checking…" then), which asks the owner's update file,
 `https://downloads.3dit.meme/latest.json`, once, and its line: "You have
 the newest version.", or "3dit <version> is out." with **Download**
 (`https://3dit.meme/download`, or a page under it that the file names, in

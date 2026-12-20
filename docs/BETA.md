@@ -1980,6 +1980,71 @@
 > just save it for later after the fine tuning and beta release this is
 > the next thing". Nothing of it is started.
 > Round 8 (the Library, the window and the app's folder) is next. Your words of the same day: "go ahead with the round 8 please". It is under way, and nothing of it is built yet.
+> *(2026-12-19, later: Round 8 is now built, see the next block.)*
+>
+> **2026-12-19, later: Round 8 of the fine-tuning, the Library, the window
+> and the app's folder, built for 0.1.0-beta.2.** Your words: "go ahead
+> with the round 8 please". What a person will notice:
+>
+> - A sticker or prop dropped on the picture lands whole and centred, no
+>   longer cropped to fill the frame.
+> - Dropping the same sticker again adds no new item to Upload, and an
+>   emoji there is named by its character, not a code.
+> - One sound at a time in the Library; a second click stops it.
+> - A search with no matches says so ("No matches for …"), with no folder
+>   path.
+> - The eleven "Coming soon" packs are one row.
+> - Remove asks first: "Keep it" or "Remove it".
+> - A failed pack download says which pack and what to do, and a stalled
+>   one ends after a minute.
+> - On a small Windows laptop the window is cut to fit above the taskbar
+>   (not yet seen on one: row 9b).
+> - After a crash the window opens again by itself and offers your
+>   unsaved work back.
+> - A quiet clean-up at launch removes three kinds of old file the app
+>   rebuilds by itself. Your downloads, split songs, cards and voice-overs
+>   are never touched, so the folder still grows from those.
+> - The header's clock and the View menu's Toggle Developer Tools are
+>   gone from the installed app (only the menu item: the tools are not
+>   locked).
+> - Settings > Updates' button reads "Checking…" while it checks.
+>
+> Commit `3b8b1b6`, pushed to main 2026-12-19. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (9,427 tests passed,
+> 70 skipped); 66 planted bugs of the session's own, all caught (one only
+> after a test the session added). A real-Electron probe from your Terminal: the clean-up on real files, and
+> a crash and the window opening again, in full screen too. Real clicks
+> in the session's test page. CI run 50562592832 for `3b8b1b6` went green at the first attempt on both runners, windows-latest and macos-15.
+> **Not checked**: nothing on the installed app or on Windows by hand; no
+> real sticker drag; no real failed download. **Waits on you**: the new
+> rows 9b to 9d, 27b, 28c to 28j, 34d, 35g and 35h of
+> `docs/CHECKLIST.md`, and the corrected words in 15b, 23, 28 and 28a.
+> **Ten choices are the session's**, and you can still have any of them
+> the other way:
+>
+> - A dropped sticker lands at its own size, not a smaller one.
+> - The Library still opens on Stickers.
+> - The held packs fold into one "Coming soon" row.
+> - The clean-up takes only files the app rebuilds, after 30 days unused.
+> - After a crash the window opens again by itself, once a minute at
+>   most.
+> - It leaves full screen first.
+> - The clean-up leaves a HEIC conversion's leftover, and a linked folder.
+> - The pack list stays open after an install.
+> - The timeline's fade grips are unchanged on touch.
+> - Nothing retries a failed download or a failed Library scan by itself.
+>
+> **One question waits on you**: do you want stickers to land smaller,
+> and roughly how big?
+>
+> The Library still opens on Stickers because you are hand-picking the
+> stickers, and the packs stay "Coming soon" until you say. The detail is
+> in `docs/POLISH.md`'s record of Round 8. **Built for 0.1.0-beta.2;
+> nothing is released**: the public 0.1.0-beta.1 has none of this.
+> Releasing 0.1.0-beta.2 also waits on your word. Your words of the same
+> day: "after this please hold the work for the round 9 ill do the
+> sticker pack ready by morning".
+> Round 9 is next. It is on hold on your word, and nothing of it is started.
 
 ## 0. What "beta" means
 
@@ -4517,7 +4582,8 @@ back as "Flash accents" inside Beat sync (`docs/PRODUCT.md` 6.3; hidden, not
 removed, `WHERE-THINGS-ARE.md`'s Shelf); Narration; the depth bake measured
 on Windows (the 11 to 14 seconds are the Mac's, `docs/PARALLAX.md` §5);
 "Looked in {root}" showing the asset folder's path on a fresh install's
-Transitions drawer; a census that checks more than row to source (today it
+Transitions drawer *(2026-12-19: gone, built in Round 8 of the
+fine-tuning, `3b8b1b6`, for 0.1.0-beta.2, not released)*; a census that checks more than row to source (today it
 checks only that); yt-dlp pinned to a version and hash (already in
 `docs/SECURITY.md` §11). Not designed, not estimated.
 

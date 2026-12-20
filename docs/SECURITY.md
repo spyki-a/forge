@@ -1625,7 +1625,12 @@ with one); now a redirect is refused, which the screen reads as no answer.
 The download's read stops once it passes the manifest's `bytes`, and what
 was read then fails the checksum sentence; an answer with no body to
 stream is refused with "<name> could not be fetched (<status>)", never
-read whole by `arrayBuffer()`. The sha256 still decides what is unpacked,
+read whole by `arrayBuffer()`. *(2026-12-19: from 0.1.0-beta.2, Round 8
+of the fine-tuning (§23), a refused status or a missing body reads
+"<name> could not be downloaded right now. Try again later.", and a
+refused redirect, like any other network failure, "<name> could not be
+downloaded. Check the internet connection, then try again."; the request
+rules are unchanged.)* The sha256 still decides what is unpacked,
 before anything is written; `safeMemberPath` and the staging swap are
 unchanged. **What the refresh may still accept**: a `manifest.json`
 published beside the library's archive is merged over the built-in list,
@@ -2127,7 +2132,9 @@ record).
 
 **Known and left**: a quit or a crash during sips leaves its
 `<name>.sips.png` (up to about 57 MB for a 36-megapixel photo) in
-`userData/converted` for good; nothing sweeps that folder. The comment in
+`userData/converted` for good; nothing sweeps that folder. *(2026-12-19:
+since Round 8 (§23) a launch clean-up removes a stray `.part` there after
+30 days, and still never the `.sips.png` leftover, nor a converted copy.)* The comment in
 `src/shared/logText.ts` still names main's old import sentences, which
 old log lines still carry.
 
@@ -2192,3 +2199,102 @@ the tests' (`docs/POLISH.md`, Round 7's record).
 **Known and left**: the one-model pick trusts the name filter, so a
 server whose only model is not a chat model under an unusual name would
 have it saved, and Direct then fails with the server's own refusal.
+
+## 23. Round 8 of the fine-tuning (2026-12-19)
+
+For Round 8 of `docs/POLISH.md`, "the Library, the window and the app's
+folder" (`docs/BETA.md`, the block of 2026-12-19 that follows Round 7's):
+`3b8b1b6`, built for 0.1.0-beta.2, not released. The public 0.1.0-beta.1
+has none of it. What §13's rules speak to:
+
+**No new channel, no new preload method, no new host, no new link, no new
+log line and no new program.** No added `ipcMain` handler, preload method,
+console line, host, link, `shell.openExternal`, `execFile` or `spawn`
+anywhere in `src`; no change to `src/preload`, the project file's shape
+or a settings file. `src/main` changed in `assets/packs.ts`,
+`assets/place.ts`, `crashWords.ts`, `index.ts`, `ipc.ts`, `menu.ts` and
+`render/steady.ts`; two files are new, `cacheSweep.ts` and `windowFit.ts`.
+Main imports `screen` from Electron for the first time (`index.ts`, read
+once for the primary display's work area: `windowFit.ts` is pure and
+imports nothing of Electron) and `app` in `menu.ts` (for
+`app.isPackaged`).
+
+**The launch clean-up, the only new deletions in main**
+(`src/main/cacheSweep.ts`, started once at launch from `src/main/ipc.ts`
+as `sweepIdleCaches(app.getPath('userData'), IDLE_CACHE_MS)`, 30 days).
+Three shapes, in three folders under `userData`, each only when not
+modified for 30 days:
+
+- `steady/<24 hex>.trf` (`STEADY_FILE`), removed with `rm`;
+- `moments/<24 hex>` (`MOMENTS_FOLDER`), a folder, renamed first to
+  `<name>.pulling-sweep-<uuid>` in the same folder and then removed; a
+  folder that will not rename is left whole;
+- in `converted/`, only `<copy>.jpg|png.<digits>-<1 to 6 letters or
+  digits>.part` (`CONVERTED_PARTIAL`), removed with `rm`; never a
+  converted copy and never the `.sips.png` leftover.
+
+The names are read from the folder itself (`readdir`), never from the page
+or a project. Each folder is checked with `lstat` first, and a folder that
+is itself a link is not read at all. Each entry is checked with `lstat`,
+never `stat`: a link is not followed, and an entry must be a plain file
+(or, in `moments/`, a plain folder) of the whole shape. Each name is
+checked to sit in its folder (`inside`, as `render/exportPrep.ts` does).
+Every operation is caught; the sweep never throws and logs nothing.
+Nothing else under `userData` is read by it: not titles, raster, stems,
+voice, voiceover, downloads, url, the converted copies, helper-cache,
+models, python, assets, tools or autosave, and not `~/.cache/forge`. An
+export waits for the steady sweep before it analyses, a moment's pull
+waits for the moments sweep, and nothing waits for the converted one.
+`render/steady.ts` now touches a reused motion file's times (`utimes`),
+so 30 days means 30 days unused. Measured: a real-Electron probe on the
+Mac removed exactly the old steady file, the old moments folder and the
+old stray `.part` it was given and kept every other
+(`docs/POLISH.md`, Round 8's record); the linked-folder and junction cases
+are tests, and they ran on Windows CI.
+
+**The window loaded again after its process is gone**
+(`render-process-gone` in `src/main/index.ts`, `afterCrash` in
+`src/main/crashWords.ts`). After the crash dialog the window's own page is
+reloaded (`webContents.reload()`), once: not for a clean exit, and not
+within 60 seconds of the last reload of that window. The window leaves
+full screen first. No new channel: the fresh page is the same editor page
+with the same preload and the same guards, and it asks main only through
+the bridge it already had (its exports list, its recovery bar's existing
+`recoveries`, its own menu state). It cannot reach anything the old page
+could not. The update notice, the recent list's clean-up and the autosave
+gate are not run again for it.
+
+**The pack download's two limits** (`download` in
+`src/main/assets/packs.ts`): the whole download's own 30 minutes
+(`DOWNLOAD_TIMEOUT_MS`, as before) and a stall, a minute with no bytes
+(`PACK_STALL_MS`), before the answer or between two pieces, restarted by
+each piece. Nothing retries by itself: a download is the person's press.
+The request is the same `PACK_REQUEST` as before (no credentials, no
+redirect followed), the read still stops past the manifest's size, and the
+sha256 still decides what is unpacked. A failure is thrown in main's own
+words (`packNotDownloaded`, `packNotNow`, `packStalled`, `packTooSlow` in
+`src/shared/assets/pack.ts`), which carry the pack's name and nothing of
+the network's; the cause is kept on the Error and is not logged.
+`src/shared/errorText.ts` reads a whole message "terminated" or "other
+side closed" as its existing no-answer sentence, for every caller.
+
+**Toggle Developer Tools** is in the View menu only when the app is not
+packaged (`viewSubmenu(state, send, developer)` in `src/main/menu.ts`,
+called with `!app.isPackaged`). This removes a menu item and its shortcut
+from an installed app; it is not a lock. The window's `webPreferences` do
+not set `devTools: false`, and whether the developer tools can still be
+opened another way in a packaged app was not checked. The header's build
+clock is likewise drawn only in development.
+
+**Not checked**: the installed app, and Windows by hand: a packaged
+app's menu, the window on a real small screen, a crash on Windows, a crash
+while an export runs or a pack installs, a real failed or stalled download
+(how the network layer behaves on an abort in Electron 44 is not
+measured), and the real size and age of anybody's app folder (the app's
+real data folders were never read).
+
+**Known and left**: the `.sips.png` leftover is still never removed; a
+Windows program holding a file in a moments folder keeps that folder until
+a later launch (the refusal is a unit test only); two development copies
+of the app share a data folder with no lock (does not reach an installed
+app).
