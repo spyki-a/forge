@@ -472,7 +472,10 @@ describe('the tile’s drag and the drop routes', () => {
     expect(canvasDropRoute(payload)).toBe('graphic')
     expect(canvasDropChip(canvasDropRoute(payload))).toBe(false)
     const of = (kind: DragPayload['kind'], extra: Partial<DragPayload> = {}): DragPayload => ({ kind, file: 'f', name: 'n', ...extra })
-    expect(canvasDropRoute(of('sticker'))).toBe('asset')
+    // A Library sticker or prop is placed as the timeline places it, no fill and no chip (Round 8 item 1).
+    expect(canvasDropRoute(of('sticker'))).toBe('overlay')
+    expect(canvasDropRoute(of('prop'))).toBe('overlay')
+    expect(canvasDropChip('overlay')).toBe(false)
     expect(canvasDropRoute(of('title'))).toBe('title')
     expect(canvasDropRoute(of('media', { assetId: 'a', mediaKind: 'image' }))).toBe('pool')
     expect(canvasDropRoute(of('sfx'))).toBe('refuse-sound')

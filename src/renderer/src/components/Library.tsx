@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Package, RefreshCw, Search } from 'lucide-react'
 import type React from 'react'
 import type { AssetKind, CatalogEntry, FontMeta, TitleMeta } from '@shared/assets/catalog'
-import { isClipSticker, libraryIsEmpty, searchEntries, stickerCategoryLabel } from '@shared/assets/catalog'
-import { assetPath } from '@shared/assetPath'
+import { fontFamilies, isClipSticker, libraryIsEmpty, searchEntries, stickerCategoryLabel } from '@shared/assets/catalog'
+import { assetPath, samePath } from '@shared/assetPath'
+import { FONTS_WITH_LIBRARY } from '@shared/captions/libraryFonts'
 import { LIBRARY_GRAPHICS, TILE_FRAME, libraryDragPayload, librarySampleFace, searchLibraryGraphics, tileFit, type LibraryGraphic } from '@shared/graphics/library'
 import { paintDrawList2d } from '@shared/graphics/paint'
 import { graphicStyleOf, type GraphicStyle } from '@shared/graphics/style'
@@ -49,6 +50,53 @@ export const GRAPHIC_TILE_TITLE = '— click to add at the playhead, or drag ont
 
 const DRAWERS: { id: LibraryDrawer; label: string }[] = [...KINDS, { id: 'graphic', label: GRAPHICS_DRAWER_LABEL }]
 
+/** The package button's tooltip (Round 8 item 2): the list it opens gets or removes the asset library. */
+export const ASSET_PACKS_TITLE = 'Asset packs: get or remove the asset library'
+
+/**
+ * What an empty drawer says while nothing of its kind is installed (Round 8
+ * item 7), in place of "Nothing here." and a folder's path: where its files
+ * come from. The Get button under it says the same noun (`GET_NOUN`).
+ */
+export const EMPTY_DRAWER_LINE: Record<AssetKind, string> = {
+  font: FONTS_WITH_LIBRARY,
+  prop: '3D props come with the asset library.',
+  sticker: 'Emoji come with the asset library.',
+  transition: MORE_WITH_LIBRARY,
+  title: 'Titles come with the asset library.',
+  sfx: 'Sounds come with the asset library.'
+}
+
+/** The noun of an empty drawer's "Get … →": the SFX drawer's files are sounds. */
+const GET_NOUN: Record<AssetKind, string> = {
+  font: 'fonts',
+  prop: 'props',
+  sticker: 'stickers',
+  transition: 'transitions',
+  title: 'titles',
+  sfx: 'sounds'
+}
+
+/** What a search that empties a drawer says (Round 8 item 7): the words searched and the drawer's own chip label. */
+export function noMatchesLine(query: string, drawer: string): string {
+  return `No matches for "${query}" in ${drawer}.`
+}
+
+/** An SFX row's tooltip, and the one it has while it plays (Round 8 item 6). */
+export const SFX_PLAY_TITLE = 'Play and show in the trimmer'
+export const SFX_STOP_TITLE = 'Stop'
+
+/**
+ * Whether the Library asks for the catalogue on its own (Round 8 item 18):
+ * only while there is none, none is being read, and the last read did not
+ * fail. After a failure the error stays on screen and Rescan asks again;
+ * asking again by itself looped for as long as the Library was open, a line
+ * in the log each time.
+ */
+export function scansOnItsOwn(s: { catalog: unknown; loading: boolean; error: string | null }): boolean {
+  return !s.catalog && !s.loading && !s.error
+}
+
 /** Rendered at once; more load as the grid is scrolled. */
 const PAGE = 120
 
@@ -88,12 +136,15 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const [category, setCategory] = useState<string | null>(null)
   const [showPacks, setShowPacks] = useState(false)
   const [autoOpenedPacks, setAutoOpenedPacks] = useState(false)
+  // The one sound playing, and the file it plays (Round 8 item 6). Not a false: the first useState(false) is showPacks.
+  const player = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState<string | null>(null)
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (!catalog && !loading) void load()
-  }, [catalog, loading, load])
+    if (scansOnItsOwn({ catalog, loading, error })) void load()
+  }, [catalog, loading, error, load])
 
   /*
    * Leaving the Library ends the audition.
@@ -103,7 +154,56 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
    * this, one click on an SFX would keep the dock open for the rest of the
    * session, under every tab. The dock's own X ends it too (TrimmerDock.tsx).
    */
-  useEffect(() => () => setAudition(null), [setAudition])
+  useEffect(
+    () => () => {
+      player.current?.pause()
+      player.current = null
+      setAudition(null)
+    },
+    [setAudition]
+  )
+
+  /*
+   * One sound at a time (fine-tuning Round 8 item 6).
+   *
+   * Every click on a sound used to start a new player that nothing kept, so
+   * two clicks played two sounds over each other and nothing could stop
+   * one. Now the Library holds one player: a click on another sound replaces
+   * the playing one, a click on the playing row stops it, and switching
+   * drawer, leaving the Library and the audition ending (the dock's X) stop
+   * it. The Trimmer dock's own play is its own control.
+   */
+  const stopSound = (): void => {
+    player.current?.pause()
+    player.current = null
+    setPlaying(null)
+  }
+  const playSound = (entry: CatalogEntry): void => {
+    if (playing === entry.file && player.current) {
+      stopSound()
+      return
+    }
+    stopSound()
+    // Auditioning loads it into the waveform below, where it can be heard
+    // and trimmed before it is placed.
+    setAudition({ path: assetPath(root, entry.file), name: entry.name })
+    const audio = new Audio(assetUrl(root, entry.file))
+    const done = (): void => {
+      if (player.current !== audio) return
+      player.current = null
+      setPlaying(null)
+    }
+    audio.addEventListener('ended', done)
+    player.current = audio
+    setPlaying(entry.file)
+    void audio.play().catch(done)
+  }
+  useEffect(() => {
+    if (audition) return
+    player.current?.pause()
+    player.current = null
+    setPlaying(null)
+  }, [audition])
 
   const empty = libraryIsEmpty(catalog)
 
@@ -136,20 +236,30 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   // The library's own transitions, before the built-ins are counted in: none means the drawer says more come with it.
   const libraryTransitions = useMemo(() => (catalog?.entries ?? []).filter((entry) => entry.kind === 'transition').length, [catalog])
 
+  /*
+   * One font tile per family (Round 8 item 14): the catalogue holds a file
+   * per weight, and the drawer drew Kanit and Poppins twice. The tile is the
+   * family's first entry, the one the pickers list and ensureFont loads
+   * (`fontFamilies`); the catalogue keeps every file.
+   */
+  const fontTiles = useMemo(() => new Set(fontFamilies(catalog).map((entry) => entry.id)), [catalog])
+
   const counts = useMemo(() => {
     const totals: Partial<Record<LibraryDrawer, number>> = { graphic: LIBRARY_GRAPHICS.length }
     for (const entry of catalog?.entries ?? []) {
+      if (entry.kind === 'font' && !fontTiles.has(entry.id)) continue
       totals[entry.kind] = (totals[entry.kind] ?? 0) + 1
     }
     // The built-in transitions are tiles of this drawer too, library or none (shared/transitions/builtIn.ts).
     totals.transition = (totals.transition ?? 0) + searchBuiltInTransitions('').length
     return totals
-  }, [catalog])
+  }, [catalog, fontTiles])
 
-  const kindMatches = useMemo(
-    () => (kind === 'graphic' ? [] : searchEntries(catalog, query, kind)),
-    [catalog, query, kind]
-  )
+  const kindMatches = useMemo(() => {
+    if (kind === 'graphic') return []
+    const found = searchEntries(catalog, query, kind)
+    return kind === 'font' ? found.filter((entry) => fontTiles.has(entry.id)) : found
+  }, [catalog, query, kind, fontTiles])
   // The built-in transitions, searched by name: they need no catalogue (transitions/builtIn.ts).
   const builtInMatches = useMemo(() => (kind === 'transition' ? searchBuiltInTransitions(query) : []), [kind, query])
   // The Graphics drawer's tiles, searched by name: they need no catalogue (graphics/library.ts).
@@ -209,6 +319,27 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
 
   const visible = matches.slice(0, limit)
 
+  // The words searched, as the no-matches line shows them (Round 8 item 7).
+  const searched = query.trim()
+  const drawerLabel = DRAWERS.find((d) => d.id === kind)?.label ?? ''
+  // On Transitions the built-ins are tiles too: a search that matched one of them did not empty the drawer.
+  const emptiedBySearch = searched !== '' && matches.length === 0 && builtInMatches.length === 0
+
+  /*
+   * One handler for every transition tile (Round 8 item 14), built-in or the
+   * library's own: a click applies it to the selected clip, or says to select
+   * one first, as the built-ins always did; a library wipe only took a drag.
+   */
+  const applyChosen = (chosen: Pick<TransitionDef, 'id' | 'label'>): void => {
+    const state = useEditor.getState()
+    applyBuiltInTransition(chosen, {
+      project: state.project,
+      selectedClipId: state.selectedClipId,
+      setTransition,
+      notify
+    })
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 border-b border-ink-800 px-2 py-1.5">
@@ -232,7 +363,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
             if (!showPacks) void loadPacks(true)
             setShowPacks(!showPacks)
           }}
-          title="Asset packs — download more fonts, transitions and stickers"
+          title={ASSET_PACKS_TITLE}
           className={`shrink-0 rounded p-0.5 hover:bg-ink-800 hover:text-ink-200 ${
             showPacks ? 'text-accent-400' : 'text-ink-600'
           }`}
@@ -252,7 +383,10 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
         {DRAWERS.map((entry) => (
           <button
             key={entry.id}
-            onClick={() => setKind(entry.id)}
+            onClick={() => {
+              if (entry.id !== kind) stopSound()
+              setKind(entry.id)
+            }}
             className={`rounded px-1.5 py-0.5 text-[10.5px] transition-colors ${
               kind === entry.id
                 ? 'bg-ink-700 text-ink-200'
@@ -305,19 +439,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
             <div className="mb-1 px-0.5 text-[10px] uppercase tracking-wide text-ink-600">{BUILT_IN_HEADING}</div>
             <div className="grid grid-cols-2 gap-1">
               {builtInMatches.map((transition) => (
-                <BuiltInTransitionTile
-                  key={transition.id}
-                  transition={transition}
-                  onApply={(chosen) => {
-                    const state = useEditor.getState()
-                    applyBuiltInTransition(chosen, {
-                      project: state.project,
-                      selectedClipId: state.selectedClipId,
-                      setTransition,
-                      notify
-                    })
-                  }}
-                />
+                <BuiltInTransitionTile key={transition.id} transition={transition} onApply={applyChosen} />
               ))}
             </div>
           </div>
@@ -347,7 +469,9 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
 
         {/* No pack holds a graphic, so its drawer offers none: a search that empties it says only that. */}
         {graphicsDrawer && graphicMatches.length === 0 && (
-          <div className="px-2 py-6 text-center text-[11px] leading-relaxed text-ink-600">Nothing here.</div>
+          <div className="break-words px-2 py-6 text-center text-[11px] leading-relaxed text-ink-600">
+            {noMatchesLine(searched, GRAPHICS_DRAWER_LABEL)}
+          </div>
         )}
 
         {graphicsDrawer && graphicMatches.length > 0 && (
@@ -371,34 +495,45 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
           </div>
         )}
 
-        {catalog && !graphicsDrawer && matches.length === 0 && (kind !== 'transition' || libraryTransitions === 0 || builtInMatches.length === 0) && (
+        {/*
+          A search that empties the drawer says so, with the words searched and
+          nothing under it (Round 8 item 7): it used to say "Nothing here." and
+          offer a download, or show a folder's path.
+        */}
+        {catalog && !graphicsDrawer && emptiedBySearch && (
+          <div className="break-words px-2 py-6 text-center text-[11px] leading-relaxed text-ink-600">
+            {noMatchesLine(searched, drawerLabel)}
+          </div>
+        )}
+
+        {catalog && !graphicsDrawer && !emptiedBySearch && matches.length === 0 && (kind === 'transition' ? libraryTransitions === 0 : searched === '') && (
           <div className="px-2 py-6 text-center text-[11px] leading-relaxed text-ink-600">
             {/*
-              On Transitions with the library holding none, the built-ins are
-              above, so "Nothing here." would not be true: more come with the
-              library, and the way to it follows.
+              Where the drawer's files come from. On Transitions with the
+              library holding none, the built-ins are above, so "nothing here"
+              would not be true: more come with the library.
             */}
-            {kind === 'transition' && libraryTransitions === 0 ? MORE_WITH_LIBRARY : 'Nothing here.'}
-            <br />
+            {EMPTY_DRAWER_LINE[kind]}
             {/*
               An empty DRAWER is not an empty library, and it needs its own way
               out. Somebody on Stickers with fonts installed gets this message
               and no grid — and the pack list only opens itself when the WHOLE
               library is empty, so for them the only way in was an icon nobody
-              would think to press.
+              would think to press. While the list is open, it is the way.
             */}
-            {showPacks ? (
-              <span className="text-ink-600">Looked in {root || 'the assets folder'}</span>
-            ) : (
-              <button
-                onClick={() => {
-                  setShowPacks(true)
-                  void loadPacks(true)
-                }}
-                className="mt-1.5 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-200"
-              >
-                Get {KINDS.find((k) => k.id === kind)?.label.toLowerCase() ?? 'assets'} →
-              </button>
+            {!showPacks && (
+              <>
+                <br />
+                <button
+                  onClick={() => {
+                    setShowPacks(true)
+                    void loadPacks(true)
+                  }}
+                  className="mt-1.5 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-200"
+                >
+                  Get {GET_NOUN[kind]} →
+                </button>
+              </>
             )}
           </div>
         )}
@@ -417,9 +552,10 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
               key={entry.id}
               entry={entry}
               root={root}
-              absolutePath={assetPath(root, entry.file)}
-              auditioning={audition?.name === entry.name}
-              onAudition={setAudition}
+              auditioning={audition !== null && samePath(audition.path, assetPath(root, entry.file))}
+              playing={playing === entry.file}
+              onPlay={() => playSound(entry)}
+              onApplyTransition={applyChosen}
               fontReady={loadedFonts.has((entry.meta as FontMeta).family)}
               fontError={failedFonts.get((entry.meta as FontMeta).family) ?? null}
               onNeedFont={ensureFont}
@@ -443,18 +579,23 @@ function Tile({
   fontReady,
   fontError,
   onNeedFont,
-  onAudition,
   auditioning,
-  absolutePath
+  playing,
+  onPlay,
+  onApplyTransition
 }: {
   entry: CatalogEntry
   root: string
   fontReady: boolean
   fontError: string | null
   onNeedFont: (family: string) => Promise<boolean>
-  onAudition: (audition: { path: string; name: string }) => void
   auditioning: boolean
-  absolutePath: string
+  /** This sound is the one the Library is playing. */
+  playing: boolean
+  /** A sound row pressed: the Library plays it, or stops it when it is the one playing. */
+  onPlay: () => void
+  /** A transition tile pressed: the Library applies it to the selected clip. */
+  onApplyTransition: (transition: Pick<TransitionDef, 'id' | 'label'>) => void
 }): ReactNode {
   const ref = useRef<HTMLDivElement | null>(null)
   const [seen, setSeen] = useState(false)
@@ -542,26 +683,20 @@ function Tile({
   }
 
   if (entry.kind === 'sfx') {
-    const url = assetUrl(root, entry.file)
     return (
       <button
         ref={ref as unknown as React.RefObject<HTMLButtonElement>}
         {...dragProps}
-        onClick={() => {
-          // Auditioning loads it into the waveform below, where it can be heard
-          // and trimmed before it is placed.
-          onAudition({ path: absolutePath, name: entry.name })
-          const audio = new Audio(url)
-          void audio.play().catch(() => undefined)
-        }}
-        title="Play and show in the trimmer"
+        data-library-sfx={entry.id}
+        onClick={onPlay}
+        title={playing ? SFX_STOP_TITLE : SFX_PLAY_TITLE}
         className={`flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left transition-colors ${
           auditioning
             ? 'border-accent-500 bg-accent-500/15'
             : 'border-ink-700 bg-ink-850 hover:border-ink-600 hover:bg-ink-800'
         }`}
       >
-        <span className="shrink-0 text-[10px] text-accent-400">▶</span>
+        <span className="shrink-0 text-[10px] text-accent-400">{playing ? '■' : '▶'}</span>
         <span className="min-w-0 flex-1 truncate text-[11.5px] text-ink-200">{entry.name}</span>
       </button>
     )
@@ -573,9 +708,12 @@ function Tile({
     <div
       ref={ref}
       {...dragProps}
+      {...(entry.kind === 'transition'
+        ? { 'data-library-transition': entry.id, onClick: () => onApplyTransition({ id: entry.id, label: entry.name }) }
+        : {})}
       title={
         entry.kind === 'transition'
-          ? `${entry.name} — drag onto a clip to apply it`
+          ? `${entry.name}${BUILT_IN_TILE_TITLE}`
           : `${entry.name} — drag onto the timeline${title ? ` · ${title.textSlots} text slot${title.textSlots === 1 ? '' : 's'}` : ''}`
       }
       className="group flex cursor-grab flex-col gap-1 overflow-hidden rounded-md border border-ink-700 bg-white p-1 shadow-sm transition-colors hover:border-accent-500 active:cursor-grabbing"
@@ -626,7 +764,7 @@ export function BuiltInTransitionTile({
       data-builtin-transition={transition.id}
       onDragStart={(e: React.DragEvent) => setDragPayload(e, builtInDragPayload(transition))}
       onClick={() => onApply(transition)}
-      title={`${transition.label} ${BUILT_IN_TILE_TITLE}`}
+      title={`${transition.label}${BUILT_IN_TILE_TITLE}`}
       className="cursor-grab rounded bg-ink-800 px-2 py-1.5 text-left text-[11px] leading-tight text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-200 active:cursor-grabbing"
     >
       {transition.label}

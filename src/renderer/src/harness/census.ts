@@ -51,6 +51,7 @@ import { stubComplete, STUB_READY } from './bestClipsStub'
 import { catalogFamilies, useCatalog } from '../catalog'
 import { usePacks } from '../packs'
 import { SHELF_TOOLS } from '../components/shelf/tools'
+import { EMPTY_DRAWER_LINE, noMatchesLine, SFX_PLAY_TITLE, SFX_STOP_TITLE } from '../components/Library'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { HELPER_JOB_INPUT, HELPER_PRESET, INSTALL_STAGES, downloadingText } from '@shared/sidecar/install'
 import { packBytes } from '@shared/sidecar/pack'
@@ -1103,6 +1104,33 @@ function updatesChecked(answer: UpdateCheck | 'fail'): Built {
   }
 }
 
+/**
+ * The Settings card with its Updates row while a check runs: the state set in
+ * the store (the bridge's stub answers at once, so a real press would never
+ * be seen running). The row scrolled into view; closing puts the row back to
+ * idle.
+ */
+function updatesChecking(): Built {
+  const panel = settingsPanel()
+  return {
+    show: async () => {
+      await panel.show?.()
+      useEditor.setState({ updateCheck: { kind: 'checking' } })
+      await frames()
+      const button = document.querySelector('[data-settings-card] [data-updates-row] [data-updates-check]')
+      if (!button) throw new Error('census: the Updates row has no Check now button')
+      if (!(button as HTMLButtonElement).disabled) throw new Error('census: Check now is not held while the check runs')
+      button.scrollIntoView({ block: 'nearest' })
+      await frames()
+    },
+    close: async () => {
+      await panel.close?.()
+      useEditor.setState({ updateCheck: { kind: 'idle' } })
+      await frames()
+    }
+  }
+}
+
 /** The log lines the report card's states show: the app's own kind of line, made up. */
 export const REPORT_HARNESS_LINES = Array.from(
   { length: 30 },
@@ -1477,6 +1505,36 @@ async function graphicsDrawer(): Promise<void> {
   }
 }
 
+/** One of the Library's drawer chips pressed, found inside the Library by its label (the text before its count). */
+async function libraryChip(label: string): Promise<void> {
+  const chip = homeRoots('library')
+    .flatMap((root) => [...root.querySelectorAll<HTMLButtonElement>('button')])
+    .find((b) => (b.firstChild?.nodeValue ?? '').trim() === label)
+  if (!chip) throw new Error(`census: the Library shows no ${label} chip`)
+  await click(chip)
+}
+
+/** THROWS unless the Library shows these words as one line's whole text. */
+function libraryShows(words: string): void {
+  const shown = homeRoots('library').some((root) => [...root.querySelectorAll('div')].some((d) => (d.textContent ?? '').trim() === words))
+  if (!shown) throw new Error(`census: the Library does not say ${JSON.stringify(words)}`)
+}
+
+/**
+ * An empty drawer of an empty library (Round 8 item 7): its chip pressed, and
+ * the line that says where its files come from read. The pack list is open by
+ * itself on an empty library, so no Get button.
+ */
+function libraryEmptyDrawer(label: string, line: string): Built {
+  catalogWith([])
+  return {
+    show: async () => {
+      await libraryChip(label)
+      libraryShows(line)
+    }
+  }
+}
+
 function stickers(n: number): CatalogEntry[] {
   return Array.from({ length: n }, (_, i) => ({
     id: `census-sticker-${i}`,
@@ -1536,6 +1594,28 @@ function pack(id: string, state: PackListing['state']): PackListing {
 
 function packsAre(patch: Partial<ReturnType<typeof usePacks.getState>>): void {
   usePacks.setState({ loaded: true, loading: false, error: null, inFlight: new Map(), failed: new Map(), ...patch })
+}
+
+/** One installed pack alone in the list, and its Remove pressed in the Library: the row's question, then Keep it to put it back. THROWS when the question does not come or does not go. */
+function packRemoveAsked(installed: PackListing): Built {
+  packsAre({ packs: [installed] })
+  const inLibrary = (words: string): HTMLButtonElement => {
+    const found = homeRoots('library')
+      .flatMap((root) => [...root.querySelectorAll<HTMLButtonElement>('button')])
+      .find((b) => (b.textContent ?? '').trim() === words)
+    if (!found) throw new Error(`census: the pack list shows no ${words} button`)
+    return found
+  }
+  return {
+    show: async () => {
+      await click(inLibrary('Remove'))
+      if (!document.querySelector(`[data-pack-ask="${installed.id}"]`)) throw new Error('census: Remove on a pack did not ask first')
+    },
+    close: async () => {
+      await click(inLibrary('Keep it'))
+      if (document.querySelector('[data-pack-ask]')) throw new Error('census: Keep it left the pack row asking')
+    }
+  }
 }
 
 /** The URL tile's form, as the store holds it; opening the `url` home shows it. */
@@ -2126,6 +2206,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'settings-updates-newest': async () => updatesChecked({ kind: 'newest' }),
   'settings-updates-newer': async () => updatesChecked({ kind: 'newer', version: HARNESS_UPDATE.version, page: HARNESS_UPDATE.page }),
   'settings-updates-failed': async () => updatesChecked('fail'),
+  /* ---- the same row while a check runs (Round 8, item 20): Check now reads Checking… and is held; set in the store, since the stub answers at once */
+  'settings-updates-checking': async () => updatesChecking(),
 
   /* ---- Help > Report a Problem…'s card (`reportCard`): empty, with the log shown and cut, after a failed Send, sent, copied */
   'report-open': async () => reportCard({ lines: [] }),
@@ -3271,6 +3353,77 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     catalogWith(sfx(3))
     return {}
   },
+  /* Round 8 item 7: each empty drawer says where its files come from (Stickers' line is the 'none' state's, Transitions' the built-ins') */
+  'library-empty-props': async () => libraryEmptyDrawer('Props', EMPTY_DRAWER_LINE.prop),
+  'library-empty-titles': async () => libraryEmptyDrawer('Titles', EMPTY_DRAWER_LINE.title),
+  'library-empty-sfx': async () => libraryEmptyDrawer('SFX', EMPTY_DRAWER_LINE.sfx),
+  'library-empty-fonts': async () => libraryEmptyDrawer('Fonts', EMPTY_DRAWER_LINE.font),
+  /*
+   * Round 8 item 7: a search that empties a drawer, typed long so the overlap
+   * check sees the line wrap: it says so with the words and the drawer, and
+   * nothing under it. THROWS when the line does not come, or a Get button or
+   * a folder line comes with it. Close empties the box.
+   */
+  'library-no-match': async () => {
+    catalogWith(sfx(3))
+    const query = 'a long search for something this library does not hold at all'
+    const box = (): HTMLInputElement => {
+      const found = homeRoots('library')
+        .map((root) => root.querySelector<HTMLInputElement>('input[placeholder="Search the library"]'))
+        .find((el) => el !== null)
+      if (!found) throw new Error('census: the Library shows no search box')
+      return found
+    }
+    return {
+      show: async () => {
+        typeIn(box(), query)
+        await frames()
+        libraryShows(noMatchesLine(query, 'Stickers'))
+        const below = homeRoots('library').flatMap((root) => [...root.querySelectorAll<HTMLButtonElement>('button')]).filter((b) => /^Get .+ →$/.test((b.textContent ?? '').trim()))
+        if (below.length > 0) throw new Error('census: a search that matched nothing offers a download')
+        if (homeRoots('library').some((root) => (root.textContent ?? '').includes('Looked in'))) throw new Error('census: the Library shows a folder line')
+      },
+      close: async () => {
+        typeIn(box(), '')
+        await frames()
+      }
+    }
+  },
+  /*
+   * Round 8 item 6: a sound playing in the Library, its row titled Stop with
+   * a square. The harness's sounds are no files, so play() is let resolve
+   * while the row is pressed and put back after; close presses the row again,
+   * which stops it. THROWS when the row does not say Stop, or does not stop.
+   */
+  'library-sfx-playing': async () => {
+    catalogWith(sfx(3))
+    const realPlay = HTMLMediaElement.prototype.play
+    const row = (title: string): HTMLElement | null =>
+      homeRoots('library')
+        .map((root) => root.querySelector<HTMLElement>(`[data-library-sfx][title="${title}"]`))
+        .find((el) => el !== null) ?? null
+    return {
+      show: async () => {
+        await libraryChip('SFX')
+        HTMLMediaElement.prototype.play = () => Promise.resolve()
+        try {
+          const first = row(SFX_PLAY_TITLE)
+          if (!first) throw new Error('census: the Library shows no sound to play')
+          await click(first)
+          if (!row(SFX_STOP_TITLE)) throw new Error('census: a sound pressed in the Library is not shown playing')
+        } catch (err) {
+          HTMLMediaElement.prototype.play = realPlay
+          throw err
+        }
+      },
+      close: async () => {
+        const playing = row(SFX_STOP_TITLE)
+        if (playing) await click(playing)
+        HTMLMediaElement.prototype.play = realPlay
+        if (row(SFX_STOP_TITLE)) throw new Error('census: pressing the playing sound did not stop it')
+      }
+    }
+  },
   /*
    * One transition in the library: the Transitions tile opens the Library on
    * its Transitions drawer, where it shows — the Library tile, on Stickers,
@@ -3355,6 +3508,16 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     packsAre({ packs: [pack('held', { kind: 'held' })] })
     return {}
   },
+  /* the install's last stretch (Round 8, item 11): main has said it is done and rescans; Finishing…, not pressable */
+  'packs-finishing': async () => {
+    const finishing = pack('finishing', { kind: 'available' })
+    packsAre({ packs: [finishing], inFlight: new Map([[finishing.id, { progress: 1, message: 'census: installed' }]]) })
+    return {}
+  },
+  /* Remove pressed on an installed pack: the row asks first (Round 8, item 8); close answers Keep it */
+  'packs-remove-asked': async () => packRemoveAsked(pack('installed', { kind: 'installed', version: 2 })),
+  /* the same on an installed held pack, with its own question */
+  'packs-remove-asked-held': async () => packRemoveAsked(pack('installed-held', { kind: 'installed', version: 2, held: true })),
   /*
    * A sound picked in the Library, in the Trimmer dock before it is placed —
    * the dock shows for it with nothing selected. Its rows are all in `dock`,

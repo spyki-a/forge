@@ -5,6 +5,7 @@ import { CATALOG_VERSION, type AssetCatalog, type CatalogEntry } from '@shared/a
 import { DRAG_MIME } from '@shared/dragPayload'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { CLEAN_GRAPHIC_STYLE } from '@shared/graphics/style'
+import { PACK_REFRESH_LABEL } from '@shared/assets/pack'
 
 /*
  * Try-out 1 (2026-11-15), piece 6: the Library's Graphics drawer
@@ -76,17 +77,21 @@ describe('the Graphics drawer', () => {
    * first; on every other drawer the offer still comes before the dead end.
    */
   it('puts its tiles above the pack list an empty library opens, and leaves the packs first on Stickers', () => {
-    // Only the pack list draws this (PackList.tsx); "Asset packs" is also the package button's title.
-    const PACKS = 'Check for newer packs'
+    // Only the pack list draws this button (PackList.tsx); "Asset packs" is also the package button's title.
+    // Its words are its title AND its aria-label, so the BUTTON is counted, never the string (Round 8, item 17).
+    const refresh = new RegExp(`<button[^>]*title="${PACK_REFRESH_LABEL}"[^>]*>`, 'g')
+    const packsAt = (html: string): number[] => [...html.matchAll(refresh)].map((m) => m.index)
     const onGraphics = render(catalogOf([]), 'graphic')
-    expect(onGraphics.split(PACKS).length - 1).toBe(1)
+    expect(packsAt(onGraphics)).toHaveLength(1)
     const firstTile = onGraphics.indexOf('data-library-graphic=')
     const lastTile = onGraphics.lastIndexOf('data-library-graphic=')
     expect(firstTile).toBeGreaterThan(-1)
-    expect(onGraphics.indexOf(PACKS)).toBeGreaterThan(lastTile)
+    expect(packsAt(onGraphics)[0]).toBeGreaterThan(lastTile)
     const onStickers = render(catalogOf([]), 'sticker')
-    expect(onStickers.split(PACKS).length - 1).toBe(1)
-    expect(onStickers.indexOf(PACKS)).toBeLessThan(onStickers.indexOf('Nothing here.'))
+    expect(packsAt(onStickers)).toHaveLength(1)
+    // The empty Stickers drawer's line (Round 8 item 7: it said "Nothing here."), after the packs.
+    expect(onStickers.indexOf('Emoji come with the asset library.')).toBeGreaterThan(-1)
+    expect(packsAt(onStickers)[0]).toBeLessThan(onStickers.indexOf('Emoji come with the asset library.'))
   })
 
   const cases: [string, AssetCatalog | null, { loading?: boolean; error?: string | null }][] = [
@@ -107,6 +112,7 @@ describe('the Graphics drawer', () => {
       expect(html).not.toContain('Scanning the asset library')
       expect(html).not.toContain('No library loaded')
       expect(html).not.toContain('Nothing here.')
+      expect(html).not.toContain('No matches for')
       expect(html).not.toContain('Get graphics')
       expect(html).not.toContain('census: the scan failed')
     })

@@ -141,6 +141,15 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Find graphics asking the second of five windows: the counting button and its X on one row (Round 7 item 12).
   { state: 'transcript-finding-parts', needs: 'transcript-finding-parts', dock: true, foldout: 'transcript', homes: ['transcript', 'foldtranscript'] },
   { state: 'dock-library', needs: 'video-clip', dock: true, homes: ['library'] },
+  // Round 8's pack rows in the Library: Remove's question with Remove it and Keep it (and the held pack's longer one),
+  // the held packs folded into one Coming soon row, and Finishing… while main rescans after an install.
+  { state: 'packs-remove-asked', needs: 'packs-remove-asked', homes: ['library'] },
+  { state: 'packs-remove-asked-held', needs: 'packs-remove-asked-held', homes: ['library'] },
+  { state: 'packs-held-folded', needs: 'packs-held', homes: ['library'] },
+  { state: 'packs-finishing', needs: 'packs-finishing', homes: ['library'] },
+  // Round 8 items 6 and 7: a long search that empties a drawer (its line wraps), and a sound playing (its row's square).
+  { state: 'library-no-match', needs: 'library-no-match', homes: ['library'] },
+  { state: 'library-sfx-playing', needs: 'library-sfx-playing', homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).
   { state: 'dock-reframe-finding', needs: 'reframe-finding', dock: true, homes: ['shelf'] },
@@ -299,6 +308,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'update-and-recovery-bars', needs: 'update-and-recovery-offered', homes: [], bars: ['recovery', 'update'] },
   { state: 'settings-updates-newer', needs: 'settings-updates-newer', homes: [], card: '[data-settings-card]' },
   { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' },
+  // Round 8, item 20: Check now reads Checking… while the check runs.
+  { state: 'settings-updates-checking', needs: 'settings-updates-checking', homes: [], card: '[data-settings-card]' },
   // Model servers' three provider buttons, the third reading 'LM Studio / Hosted' (fine-tuning Round 7 item 22).
   { state: 'settings-model-servers', needs: 'settings-open', homes: [], card: '[data-settings-card]' },
   // The first-run setup card (SetupScreen.tsx), read on its own as the Report card is: as it first opens with nothing

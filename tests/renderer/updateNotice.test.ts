@@ -10,6 +10,7 @@ import {
   DOWNLOAD_PAGE_PREFIX,
   safeDownloadPage,
   UPDATE_CHECK_NOW,
+  UPDATE_CHECKING,
   UPDATE_DOWNLOAD,
   UPDATE_LATER,
   UPDATE_NEWEST,
@@ -161,8 +162,20 @@ describe('the Settings row', () => {
     expect(html).toContain(`>${UPDATE_CHECK_NOW}</button>`)
   })
 
-  it('Check now is held while a check runs', () => {
+  it('Check now is held while a check runs, and says so (Round 8, item 20)', () => {
     fake.state.updateCheck = { kind: 'checking' }
-    expect(row()).toMatch(/<button data-updates-check=""[^>]*disabled=""/)
+    const html = row()
+    expect(html).toMatch(/<button data-updates-check=""[^>]*disabled=""/)
+    expect(UPDATE_CHECKING).toBe('Checking\u2026')
+    // The one button reads Checking… while the check runs, and nothing reads Check now.
+    expect(html).toMatch(new RegExp(`<button data-updates-check=""[^>]*>${UPDATE_CHECKING}</button>`))
+    expect(html).not.toContain(UPDATE_CHECK_NOW)
+    // Every other state reads Check now again.
+    for (const check of [{ kind: 'idle' }, { kind: 'newest' }, { kind: 'failed', message: UPDATE_NOT_CHECKED }] as const) {
+      fake.state.updateCheck = check
+      const after = row()
+      expect(after, check.kind).toContain(`>${UPDATE_CHECK_NOW}</button>`)
+      expect(after, check.kind).not.toContain(UPDATE_CHECKING)
+    }
   })
 })

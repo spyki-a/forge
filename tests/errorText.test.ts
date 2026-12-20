@@ -251,6 +251,14 @@ describe('plainError: the sentence the person needs', () => {
     for (const text of ['fetch failed', new TypeError('Failed to fetch'), 'net::ERR_CONNECTION_REFUSED', 'net::ERR_CONNECTION_RESET', 'read ECONNRESET', 'socket hang up']) {
       expect(plainError(text), String(text)).toBe(PLAIN_NO_ANSWER)
     }
+    // Undici's words for a body that broke off, as the WHOLE message only (Round 8, item 16): the bare word was shown before.
+    for (const text of ['terminated', 'other side closed', new TypeError('terminated'), "Error invoking remote method 'director:run': TypeError: terminated", "Error invoking remote method 'x': Error: other side closed"]) {
+      expect(plainError(text), String(text)).toBe(PLAIN_NO_ANSWER)
+    }
+    // Never a sentence or a file that merely holds the word.
+    for (const text of ['terminated.mov could not be read', 'The export was terminated by the user', 'other side closed.mov']) {
+      expect(plainError(text), text).not.toBe(PLAIN_NO_ANSWER)
+    }
     expect(plainError('connect ETIMEDOUT 1.2.3.4:443')).toBe(PLAIN_TOO_SLOW)
     expect(plainError('spawn /Applications/3dit.app/Contents/Resources/ffmpeg ENOENT')).toBe(PLAIN_APP_PART_MISSING)
     expect(plainError('spawn C:\\Program Files\\3dit\\resources\\ffprobe.exe ENOENT')).toBe(PLAIN_APP_PART_MISSING)

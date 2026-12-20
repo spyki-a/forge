@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BUILT_IN_MANIFEST, HELD_PACK_IDS, PACK_HELD, PACK_RELEASE_ADDRESS, type Pack } from '@shared/assets/pack'
+import { BUILT_IN_MANIFEST, HELD_PACK_IDS, PACK_HELD, PACK_RELEASE_ADDRESS, packNotDownloaded, packNotNow, type Pack } from '@shared/assets/pack'
 
 /*
  * The packs' requests, against a stand-in fetch (no network, a temp userData).
@@ -78,7 +78,8 @@ describe('a pack’s download', () => {
       if (init?.redirect === 'error') throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') })
       return new Response(new Uint8Array(10), { status: 200 })
     })
-    await expect(packs.installPack(PACK)).rejects.toThrow(/fetch failed/)
+    // Main's own sentence since Round 8 (item 15), the fetch's failure kept as its cause.
+    await expect(packs.installPack(PACK)).rejects.toThrow(packNotDownloaded('Asset library'))
     expect((await readdir(userData)).filter((n) => n !== 'logs')).toEqual([])
   })
 
@@ -117,13 +118,13 @@ describe('a pack’s download', () => {
     // Node's fetch gives a 200 a body; this is the shape it would take if not.
     const arrayBuffer = vi.fn(async () => new ArrayBuffer(10 * PACK.bytes))
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, headers: new Headers(), body: null, arrayBuffer }))
-    await expect(packs.installPack(PACK)).rejects.toThrow('Asset library could not be fetched (200)')
+    await expect(packs.installPack(PACK)).rejects.toThrow(packNotNow('Asset library'))
     expect(arrayBuffer).not.toHaveBeenCalled()
   })
 
-  it('a refusal by status names the status, as before', async () => {
+  it('a refusal by status says it could not be downloaded right now (Round 8, item 15: the status read as "Something went wrong")', async () => {
     standIn(() => new Response(null, { status: 404 }))
-    await expect(packs.installPack(PACK)).rejects.toThrow('Asset library could not be fetched (404)')
+    await expect(packs.installPack(PACK)).rejects.toThrow(packNotNow('Asset library'))
   })
 })
 

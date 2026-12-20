@@ -311,6 +311,63 @@ export const PACK_HELD = 'That pack is coming soon; it cannot be downloaded yet.
 export const PACK_HELD_INSTALLED = 'Installed. Once removed, it cannot be downloaded again until it is released.'
 
 /**
+ * The pack list's refresh: its tooltip and its name (fine-tuning Round 8,
+ * item 17). It reads only the owner's release file, so it can release a held
+ * pack and find nothing newer: it said "Check for newer packs" before.
+ */
+export const PACK_REFRESH_LABEL = 'Check which packs are available'
+
+/**
+ * The button while main finishes an install it has already said is done
+ * (Round 8, item 11): main rescans the library before it answers, and a
+ * Cancel there would do nothing.
+ */
+export const PACK_FINISHING_LABEL = 'Finishing…'
+
+/** Remove's question, asked in the row before anything is removed (Round 8, item 8). */
+export const PACK_REMOVE_ASK = 'Remove this pack? Clips made from its files may go missing.'
+/** The same question for an installed held pack, which cannot be downloaded again yet. */
+export const PACK_REMOVE_ASK_HELD = 'Remove this pack? It cannot be downloaded again until it is released.'
+
+/*
+ * Main's words for a pack download that failed (Round 8, items 15 and 16),
+ * thrown by its download with the cause kept, so the screen shows them as
+ * written rather than the model server's "Nothing answered" sentence.
+ */
+/** The network failed: offline, a name that did not resolve, a refused or broken connection. */
+export const packNotDownloaded = (name: string): string =>
+  `${name} could not be downloaded. Check the internet connection, then try again.`
+/** The storage refused (a status that is not 2xx) or answered with no body: the connection is fine. */
+export const packNotNow = (name: string): string => `${name} could not be downloaded right now. Try again later.`
+/** Nothing arrived for a minute, before the answer or between two pieces of it. */
+export const packStalled = (name: string): string =>
+  `${name} stopped downloading: nothing arrived for a minute. Check the internet connection, then try again.`
+/** The whole download's own limit, while bytes were still arriving. */
+export const packTooSlow = (name: string): string =>
+  `${name} took too long to download. Check the internet connection, then try again.`
+
+/**
+ * The one row the held packs that are not on disk fold into (Round 8, item
+ * 3): counted from the packs themselves, stickers first, a kind with none
+ * left out ('10 sticker packs and 1 sound pack', '1 sticker pack').
+ */
+export function heldPacksName(held: readonly Pack[]): string {
+  const nouns: [Pack['group'], string][] = [
+    ['stickers', 'sticker pack'],
+    ['sounds', 'sound pack'],
+    ['library', 'library pack']
+  ]
+  const parts = nouns
+    .map(([group, noun]) => {
+      const n = held.filter((pack) => pack.group === group).length
+      return n === 0 ? '' : `${n} ${noun}${n === 1 ? '' : 's'}`
+    })
+    .filter((part) => part !== '')
+  if (parts.length <= 1) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}
+
+/**
  * The owner's release switch: a file on their own storage, read only after a
  * press (the pack list's refresh, or opening the list with its button).
  * One fixed address, never derived from a pack's folder and never one the
@@ -410,6 +467,10 @@ export function packButton(
   inFlight: PackProgress | null,
   error: string | null
 ): PackButton {
+  // Main has said it is done and is rescanning the library: nothing left to cancel.
+  if (inFlight && inFlight.progress === 1) {
+    return { action: null, label: PACK_FINISHING_LABEL, progress: 1, detail: inFlight.message, busy: true }
+  }
   if (inFlight) {
     return {
       action: 'cancel',

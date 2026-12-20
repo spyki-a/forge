@@ -9,7 +9,11 @@ import {
   isValidPackId,
   PACK_HELD,
   PACK_RELEASE_ADDRESS,
+  packNotDownloaded,
+  packNotNow,
   packProgress,
+  packStalled,
+  packTooSlow,
   packState,
   releasedPacks,
   safeMemberPath,
@@ -39,7 +43,10 @@ import { CancelledError } from '../ffmpeg/run'
 export const RELEASE_TIMEOUT_MS = 10_000
 /** The release file is a short list of ids: an answer longer than this, in bytes, releases nothing. */
 export const RELEASE_MAX_BYTES = 64 * 1024
-const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
+/** The whole download's limit (30 minutes: 54.6 MB at about 0.24 Mbit/s). */
+export const DOWNLOAD_TIMEOUT_MS = 30 * 60_000
+/** A stall: this long with no bytes, before the answer or between two pieces of it, ends the download (Round 8, item 16). */
+export const PACK_STALL_MS = 60_000
 
 /*
  * Every request here: no credentials, and no redirect followed.
@@ -337,6 +344,14 @@ export async function removePack(id: string): Promise<void> {
  * Streamed rather than `arrayBuffer()`d so a 150MB pack reports a moving bar
  * instead of sitting at zero and then finishing — which for a download this
  * size reads as the app having hung.
+ *
+ * Two limits (fine-tuning Round 8, item 16): the whole download's own
+ * (`DOWNLOAD_TIMEOUT_MS`), and a stall: `PACK_STALL_MS` with no bytes, before
+ * the answer or between two pieces, restarted by each piece, so a slow
+ * download that keeps moving is never stopped by it. Nothing retries: the
+ * download is the person's press. Each failure is said in main's own words
+ * (`packNotDownloaded`, `packNotNow`, `packStalled`, `packTooSlow`), the
+ * cause kept on the Error and never logged.
  */
 async function download(
   pack: Pack,
@@ -345,11 +360,18 @@ async function download(
 ): Promise<Buffer> {
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), DOWNLOAD_TIMEOUT_MS)
-  const combined = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal
+  const quiet = new AbortController()
+  let stall = setTimeout(() => quiet.abort(), PACK_STALL_MS)
+  const restartStall = (): void => {
+    clearTimeout(stall)
+    stall = setTimeout(() => quiet.abort(), PACK_STALL_MS)
+  }
+  const combined = AbortSignal.any(signal ? [signal, timeout.signal, quiet.signal] : [timeout.signal, quiet.signal])
 
   try {
     const response = await fetch(pack.url, { signal: combined, ...PACK_REQUEST })
-    if (!response.ok) throw new Error(`${pack.name} could not be fetched (${response.status})`)
+    restartStall()
+    if (!response.ok) throw new PackRefused(packNotNow(pack.name))
 
     const declared = Number(response.headers.get('content-length'))
     const total = Number.isFinite(declared) && declared > 0 ? declared : pack.bytes
@@ -361,37 +383,55 @@ async function download(
      * would take an answer of any length into memory, past the cap below.
      */
     const reader = response.body?.getReader()
-    if (!reader) throw new Error(`${pack.name} could not be fetched (${response.status})`)
+    if (!reader) throw new PackRefused(packNotNow(pack.name))
 
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (signal?.aborted) {
-        await reader.cancel().catch(() => undefined)
-        throw new CancelledError()
+    // A limit that fires mid-read ends the read here too, whatever the body does with the abort.
+    const end = (): void => void reader.cancel().catch(() => undefined)
+    combined.addEventListener('abort', end, { once: true })
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (combined.aborted) {
+          await reader.cancel().catch(() => undefined)
+          throw new Error('the download was stopped')
+        }
+        if (done) break
+        restartStall()
+        chunks.push(value)
+        received += value.byteLength
+        /*
+         * Never more than the manifest's size, read. An answer longer than
+         * `pack.bytes` cannot be the published file, so the rest is not
+         * fetched into memory; what was read already fails the checksum below,
+         * with its own sentence, and nothing is unpacked.
+         */
+        if (received > pack.bytes) {
+          await reader.cancel().catch(() => undefined)
+          break
+        }
+        /*
+         * Never exactly 1 from here: 1 is installPack's own last word ("installed"), and the pack list reads it as
+         * "nothing left to cancel" (shared/assets/pack.ts `packButton`). The last piece, or an answer longer than its
+         * content-length, shows a bar with no fraction instead, as the checksum and the unpack after it do.
+         */
+        onProgress?.(received >= total ? null : packProgress(received, total), `fetching ${pack.name}`)
       }
-      chunks.push(value)
-      received += value.byteLength
-      /*
-       * Never more than the manifest's size, read. An answer longer than
-       * `pack.bytes` cannot be the published file, so the rest is not
-       * fetched into memory; what was read already fails the checksum below,
-       * with its own sentence, and nothing is unpacked.
-       */
-      if (received > pack.bytes) {
-        await reader.cancel().catch(() => undefined)
-        break
-      }
-      onProgress?.(packProgress(received, total), `fetching ${pack.name}`)
+    } finally {
+      combined.removeEventListener('abort', end)
     }
     return Buffer.concat(chunks)
   } catch (err) {
+    // In this order: the person's own cancel, the stall, the whole limit, a refusal, anything else.
     if (signal?.aborted) throw new CancelledError()
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error(`${pack.name} stopped responding`)
-    }
-    throw err
+    if (quiet.signal.aborted) throw new Error(packStalled(pack.name), { cause: err })
+    if (timeout.signal.aborted) throw new Error(packTooSlow(pack.name), { cause: err })
+    if (err instanceof PackRefused) throw new Error(err.message)
+    throw new Error(packNotDownloaded(pack.name), { cause: err })
   } finally {
     clearTimeout(timer)
+    clearTimeout(stall)
   }
 }
+
+/** The storage's refusal (a status, or no body), told apart from a network failure in `download`'s catch. */
+class PackRefused extends Error {}

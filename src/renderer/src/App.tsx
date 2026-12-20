@@ -131,12 +131,15 @@ function Header(): ReactNode {
         {dirty && <span className="ml-1 text-accent-500">•</span>}
         {projectPath && <span className="ml-2 text-ink-600">{projectPath}</span>}
       </span>
-      <span
-        className="no-drag absolute right-16 font-mono text-[9px] text-ink-600"
-        title={`Build ${BUILD_STAMP} — if this timestamp is old, the running app is stale`}
-      >
-        {BUILD_STAMP.slice(11, 19)}
-      </span>
+      {/* The build's time, for development only (Round 8, item 12): an installed app's header has no clock. */}
+      {import.meta.env.DEV && (
+        <span
+          className="no-drag absolute right-16 font-mono text-[9px] text-ink-600"
+          title={`Build ${BUILD_STAMP} — if this timestamp is old, the running app is stale`}
+        >
+          {BUILD_STAMP.slice(11, 19)}
+        </span>
+      )}
       {/*
         Settings: the model servers, the AI helper, and later the hosted keys
         (SettingsPanel.tsx). The dot is the AI helper's, as the "AI" dot that

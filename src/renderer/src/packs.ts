@@ -105,7 +105,18 @@ export const usePacks = create<PacksState>((set, get) => ({
 
     try {
       const listing = await window.forge.installAssetPack(id)
-      set((s) => ({ packs: s.packs.map((p) => (p.id === id ? listing : p)) }))
+      /*
+       * Installed: the row stops being busy in the same set that writes its
+       * listing, before the rescan below (Round 8, item 11). Tagging the
+       * library's transitions takes seconds, and a Cancel shown over them did
+       * nothing. The finally still clears a failure's and a cancel's row.
+       */
+      cancelled.delete(id)
+      set((s) => {
+        const inFlight = new Map(s.inFlight)
+        inFlight.delete(id)
+        return { packs: s.packs.map((p) => (p.id === id ? listing : p)), inFlight }
+      })
       // The list read again after the press, as a refresh: it asks the release file too.
       void get().load(true)
       await rescanCatalog()

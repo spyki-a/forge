@@ -174,6 +174,21 @@ describe('the page cancels the keys the menu also claims (Round 3, item 9)', () 
   })
 })
 
+describe('the View menu: Toggle Developer Tools in development only (Round 8, item 13)', () => {
+  const devTools = (items: Item[]): Item[] => items.filter((i) => (i as { role?: string }).role === 'toggleDevTools')
+
+  it('an installed app’s View menu has no developer tools; development keeps them, once', () => {
+    expect(devTools(viewSubmenu(EMPTY_MENU_STATE, spy().send) as Item[])).toHaveLength(0)
+    expect(devTools(viewSubmenu(EMPTY_MENU_STATE, spy().send, false) as Item[])).toHaveLength(0)
+    expect(devTools(viewSubmenu(EMPTY_MENU_STATE, spy().send, true) as Item[])).toHaveLength(1)
+    // Nothing else in the menu changes: full screen stays in both.
+    for (const developer of [false, true]) {
+      const items = viewSubmenu(EMPTY_MENU_STATE, spy().send, developer) as Item[]
+      expect(items.filter((i) => (i as { role?: string }).role === 'togglefullscreen')).toHaveLength(1)
+    }
+  })
+})
+
 describe('the View menu: Zoom to Fit is a capital Z, so a text box takes its key', () => {
   it('with the keyboard in a text box, Zoom to Fit has no key, and its click still fits', () => {
     const { send, sent } = spy()
@@ -202,10 +217,12 @@ describe('the View menu: Zoom to Fit is a capital Z, so a text box takes its key
     }
   })
 
-  it('buildMenu takes its View menu from viewSubmenu', () => {
+  it('buildMenu takes its View menu from viewSubmenu, with the developer items only when the app is not packaged', () => {
     const menu = readFileSync(resolve(__dirname, '../src/main/menu.ts'), 'utf8')
-    expect([...menu.matchAll(/viewSubmenu\(state, send\)/g)]).toHaveLength(1)
-    expect(menu).toContain("{ label: 'View', submenu: viewSubmenu(state, send) },")
+    // Round 8, item 13: the call gained its third argument, the app's own "not packaged".
+    expect([...menu.matchAll(/viewSubmenu\(state, send, !app\.isPackaged\)/g)]).toHaveLength(1)
+    expect([...menu.matchAll(/viewSubmenu\(/g)]).toHaveLength(2)
+    expect(menu).toContain("{ label: 'View', submenu: viewSubmenu(state, send, !app.isPackaged) },")
     expect([...menu.matchAll(/label: 'Zoom to Fit'/g)]).toHaveLength(2)
   })
 })

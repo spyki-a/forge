@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { buildRenderPlan } from '@shared/render/plan'
 import { solveCrop } from '@shared/render/crop'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { dropPatch } from '@shared/render/dropIntent'
+import { canvasDropChip, canvasDropRoute, type DragPayload } from '@shared/dragPayload'
 import { FFMPEG, run, outputDir, pixelAt, saveFrame, writeNote } from './output'
 
 /*
@@ -88,5 +90,40 @@ describe('a reframed photo fills the frame', () => {
     await writeNote(dir, lines)
     expect(isBlack(top)).toBe(true)
     expect(isRed(middle)).toBe(true)
+  }, 300_000)
+
+  /*
+   * Round 8 item 1, the render check: a Library sticker dropped on the
+   * picture is placed as the timeline places it (contained, scale 1), so a
+   * square picture on a tall frame shows whole across the middle with the
+   * background above it; a photo from the Media pool dropped there is still
+   * filled (cover), so the same picture reaches the top. Each drop's clip is
+   * what dropOnCanvas (renderer/dropHandlers.ts) makes of the route the
+   * shared code gives it: the store's placing writes scale 1 and no fit, and
+   * only a route that offers the chip then gets the fill (dropPatch).
+   */
+  it('a sticker dropped on the picture is shown whole, a pool photo dropped there still fills the frame', async () => {
+    const size = { width: 256, height: 256 }
+    const file = await photo('square.png', size.width, size.height)
+    const dropped = (payload: DragPayload): Project => {
+      const p = project(file, size)
+      const route = canvasDropRoute(payload)
+      const transform = canvasDropChip(route) ? dropPatch('fill', canvas).transform : p.clips[0].transform
+      return { ...p, clips: [{ ...p.clips[0], transform }] }
+    }
+    expect(project(file, size).clips[0].transform.fit).toBeUndefined()
+    const sticker = await render(dropped({ kind: 'sticker', file: 'stickers/square.png', name: 'square' }), 'sticker-on-picture')
+    const pool = await render(dropped({ kind: 'media', file, name: 'square', assetId: 'p', mediaKind: 'image' }), 'pool-photo-on-picture')
+    const stickerTop = await pixelAt(sticker, 0.5, 270, 40, canvas)
+    const stickerMiddle = await pixelAt(sticker, 0.5, 270, 480, canvas)
+    const poolTop = await pixelAt(pool, 0.5, 270, 40, canvas)
+    lines.push(
+      `- square sticker dropped on the picture: top rgb(${stickerTop.join(', ')}), middle rgb(${stickerMiddle.join(', ')}): whole, the background above it`,
+      `- the same square from the Media pool dropped on the picture: top rgb(${poolTop.join(', ')}): filled`
+    )
+    await writeNote(dir, lines)
+    expect(isBlack(stickerTop)).toBe(true)
+    expect(isRed(stickerMiddle)).toBe(true)
+    expect(isRed(poolTop)).toBe(true)
   }, 300_000)
 })

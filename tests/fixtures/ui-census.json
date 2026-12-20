@@ -4195,13 +4195,14 @@
     "newHome": "Shelf tile Library"
   },
   {
-    "label": "Asset packs — download more fonts, transitions and stickers",
+    "label": "Asset packs: get or remove the asset library",
     "match": "title",
     "home": "library",
     "needs": "none",
     "file": "src/renderer/src/components/Library.tsx",
-    "line": 172,
-    "newHome": "Shelf tile Library"
+    "line": 54,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 2: the package button's tooltip (ASSET_PACKS_TITLE); it said \"download more fonts, transitions and stickers\", and the list it opens gets or removes the asset library."
   },
   {
     "label": "Cancel",
@@ -4209,7 +4210,7 @@
     "home": "library",
     "needs": "packs-states",
     "file": "src/shared/assets/pack.ts",
-    "line": 344,
+    "line": 477,
     "newHome": "Shelf tile Library",
     "note": "A pack download in flight."
   },
@@ -4224,13 +4225,91 @@
     "note": "A held pack (the owner's request of 2026-12-16: the sticker packs and the meme sounds are not for the public yet)."
   },
   {
-    "label": "Check for newer packs",
+    "label": "Check which packs are available",
     "match": "title",
     "home": "library",
     "needs": "none",
+    "file": "src/shared/assets/pack.ts",
+    "line": 318,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8, item 17: the refresh's title and aria-label (one constant, PACK_REFRESH_LABEL); it said \"Check for newer packs\", but it reads only the release file."
+  },
+  {
+    "label": "Finishing…",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-finishing",
+    "file": "src/shared/assets/pack.ts",
+    "line": 325,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8, item 11: a pack's button while main rescans after an install it has said is done; not pressable."
+  },
+  {
+    "label": "Remove this pack? Clips made from its files may go missing.",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-remove-asked",
+    "file": "src/shared/assets/pack.ts",
+    "line": 328,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8, item 8: Remove on a pack asks first, in the row."
+  },
+  {
+    "label": "Remove it",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-remove-asked",
     "file": "src/renderer/src/components/PackList.tsx",
-    "line": 43,
+    "line": 168,
     "newHome": "Shelf tile Library"
+  },
+  {
+    "label": "Keep it",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-remove-asked",
+    "file": "src/renderer/src/components/PackList.tsx",
+    "line": 158,
+    "newHome": "Shelf tile Library"
+  },
+  {
+    "label": "Remove this pack? It cannot be downloaded again until it is released.",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-remove-asked-held",
+    "file": "src/shared/assets/pack.ts",
+    "line": 330,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8, item 8: the question on an installed held pack."
+  },
+  {
+    "label": "Remove it",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-remove-asked-held",
+    "file": "src/renderer/src/components/PackList.tsx",
+    "line": 168,
+    "newHome": "Shelf tile Library"
+  },
+  {
+    "label": "Keep it",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-remove-asked-held",
+    "file": "src/renderer/src/components/PackList.tsx",
+    "line": 158,
+    "newHome": "Shelf tile Library"
+  },
+  {
+    "label": "sticker pack",
+    "match": "text",
+    "home": "library",
+    "needs": "packs-held",
+    "part": true,
+    "file": "src/shared/assets/pack.ts",
+    "line": 356,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8, item 3: the held packs not on disk folded into one row, named by their count ('1 sticker pack' in the harness; '10 sticker packs and 1 sound pack' with the built-in list)."
   },
   {
     "label": "Could not check for packs —",
@@ -4280,15 +4359,6 @@
     "newHome": "Shelf tile Library"
   },
   {
-    "label": "Looked in",
-    "match": "text",
-    "home": "library",
-    "needs": "none",
-    "file": "src/renderer/src/components/Library.tsx",
-    "line": 269,
-    "newHome": "Shelf tile Library"
-  },
-  {
     "label": "None have been released yet.",
     "match": "text",
     "home": "library",
@@ -4308,13 +4378,75 @@
     "newHome": "Shelf tile Library"
   },
   {
-    "label": "Nothing here.",
+    "label": "Emoji come with the asset library.",
     "match": "text",
     "home": "library",
     "needs": "none",
     "file": "src/renderer/src/components/Library.tsx",
-    "line": 259,
-    "newHome": "Shelf tile Library"
+    "line": 64,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 7: the empty Stickers drawer (the harness's catalogue is empty, and the Library opens on Stickers) says where its files come from, in place of \"Nothing here.\" and the \"Looked in <folder>\" line, which is gone. The pack list is open by itself here, so no Get button."
+  },
+  {
+    "label": "3D props come with the asset library.",
+    "match": "text",
+    "home": "library",
+    "needs": "library-empty-props",
+    "file": "src/renderer/src/components/Library.tsx",
+    "line": 63,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 7: the empty Props drawer (the harness's catalogue is empty), in place of \"Nothing here.\"."
+  },
+  {
+    "label": "Titles come with the asset library.",
+    "match": "text",
+    "home": "library",
+    "needs": "library-empty-titles",
+    "file": "src/renderer/src/components/Library.tsx",
+    "line": 66,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 7: the empty Titles drawer, in place of \"Nothing here.\"."
+  },
+  {
+    "label": "Sounds come with the asset library.",
+    "match": "text",
+    "home": "library",
+    "needs": "library-empty-sfx",
+    "file": "src/renderer/src/components/Library.tsx",
+    "line": 67,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 7: the empty SFX drawer, in place of \"Nothing here.\". Its Get button reads \"Get sounds →\" where the pack list is closed."
+  },
+  {
+    "label": "More fonts come with the asset library.",
+    "match": "text",
+    "home": "library",
+    "needs": "library-empty-fonts",
+    "file": "src/shared/captions/libraryFonts.ts",
+    "line": 47,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 7: the empty Fonts drawer (the harness's catalogue lists no face), the font pickers' own FONTS_WITH_LIBRARY, in place of \"Nothing here.\"."
+  },
+  {
+    "label": "No matches for",
+    "match": "text",
+    "home": "library",
+    "needs": "library-no-match",
+    "part": true,
+    "file": "src/renderer/src/components/Library.tsx",
+    "line": 82,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 7: a search that empties the drawer, 'No matches for \"<words>\" in <drawer>.' (noMatchesLine), with nothing under it: no Get button, no folder. The recipe types a long search on Stickers in a library of three sounds."
+  },
+  {
+    "label": "Stop",
+    "match": "title",
+    "home": "library",
+    "needs": "library-sfx-playing",
+    "file": "src/renderer/src/components/Library.tsx",
+    "line": 87,
+    "newHome": "Shelf tile Library",
+    "note": "Round 8 item 6: the SFX row that is playing, its glyph a square; a second click stops it. The recipe lets the harness's play() resolve (its sounds are no files) and puts it back."
   },
   {
     "label": "Play and show in the trimmer",
@@ -4323,7 +4455,7 @@
     "needs": "library-sfx",
     "count": 3,
     "file": "src/renderer/src/components/Library.tsx",
-    "line": 432,
+    "line": 86,
     "newHome": "Shelf tile Library (its trimmer is the dock)",
     "note": "Count 3: one per sound: the census puts three in the catalog."
   },
@@ -8942,14 +9074,14 @@
     "note": "Step 9: the tile on the Shelf’s home grid that opens \"+ Card ring\" above the media grid."
   },
   {
-    "label": "Stickers, props, transitions, titles, sounds and fonts — and packs of more",
+    "label": "Stickers, props, transitions, titles, sounds, fonts and graphics",
     "match": "title",
     "home": "shelf",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 144,
+    "line": 142,
     "newHome": "Shelf home (the tile’s tooltip)",
-    "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
+    "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts). Round 8 item 2: it said \"... and fonts — and packs of more\"; the packs of more are held, and the Graphics drawer was not named."
   },
   {
     "label": "The words spoken in the selected clip — click to jump, cut the clip to a run of them, correct a misheard one",
@@ -8992,14 +9124,14 @@
     "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
   },
   {
-    "label": "Wipes and blends to drag onto a clip",
+    "label": "Wipes and blends: click one for the selected clip, or drag it onto a clip",
     "match": "title",
     "home": "shelf",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 196,
+    "line": 194,
     "newHome": "Shelf home (the tile’s tooltip)",
-    "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
+    "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts). Round 8 item 7: a click applies a transition to the selected clip (built-in and library alike since item 14)."
   },
   {
     "label": "A whole reel from a single photo and a caption",
@@ -9394,15 +9526,15 @@
     "note": "A bake under way with no message yet: the tile wears its busy badge then (shelf/tools.ts), and the panel says what it is doing."
   },
   {
-    "label": "— drag onto a clip to apply it",
+    "label": ": click to apply it to the selected clip, or drag onto a clip",
     "match": "title",
     "home": "transitions",
     "needs": "library-transitions",
     "part": true,
-    "file": "src/renderer/src/components/Library.tsx",
-    "line": 453,
+    "file": "src/shared/transitions/builtIn.ts",
+    "line": 23,
     "newHome": "Shelf tile Transitions (the Library, opened on its Transitions drawer)",
-    "note": "Step 9: one transition in the library; only the Transitions drawer shows its tile, so this is how the census knows the tile opens the Library there and not on Stickers."
+    "note": "Round 8 item 14: one transition in the library beside the eight built-ins, every tile titled \"<name>: click to apply it ...\" (BUILT_IN_TILE_TITLE, after the name). The library's tile used to say \"— drag onto a clip to apply it\" and took no click. The census counts what a state ADDS to an empty project, and the eight built-in tiles are there in an empty one (the row below), so this row is the one tile the library adds: nine on screen, one of them new. Only the Transitions drawer shows it, so this is still how the census knows the tile opens the Library there and not on Stickers."
   },
   {
     "label": "Built in",
@@ -9495,7 +9627,7 @@
     "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts)."
   },
   {
-    "label": "— click to apply it to the selected clip, or drag onto a clip",
+    "label": ": click to apply it to the selected clip, or drag onto a clip",
     "match": "title",
     "home": "transitions",
     "needs": "none",
@@ -9504,7 +9636,7 @@
     "file": "src/shared/transitions/builtIn.ts",
     "line": 23,
     "newHome": "Shelf tile Transitions — each built-in tile’s tooltip, after its name",
-    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts). One per built-in, after its name."
+    "note": "2026-12-09 (the owner; docs/PRODUCT.md 4.9, 6.1): the Transitions drawer begins with the built-in transitions, library or none — the Trimmer’s TRANSITIONS table, imported (shared/transitions/builtIn.ts). One per built-in, after its name. Round 8 item 14: the em dash before it became a colon straight after the name, the same words as the library tiles."
   },
   {
     "label": "More transitions come with the asset library.",
@@ -13438,6 +13570,16 @@
     "file": "src/shared/update.ts",
     "line": 59,
     "newHome": "Settings (the gear) > Updates"
+  },
+  {
+    "label": "Checking…",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-updates-checking",
+    "file": "src/shared/update.ts",
+    "line": 81,
+    "newHome": "Settings (the gear) > Updates",
+    "note": "Added in fine-tuning Round 8, item 20: Check now's own words while the check runs (it was held and greyed with no word of why). The AI helper's Check again says the same word; the rows differ by state."
   },
   {
     "label": "You have the newest version.",

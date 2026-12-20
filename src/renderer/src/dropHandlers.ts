@@ -103,6 +103,9 @@ export interface CanvasDropActions {
  * It lands on the top video track at the playhead — "here, over this" is what
  * the gesture means — filling the frame, because a clip has to look like
  * something the instant it arrives. The chip then offers the other two.
+ * A Library sticker or prop is the exception ('overlay', Round 8 item 1):
+ * it lands as a drop on the timeline lands it, contained, centred, at scale
+ * 1, with no fill and no chip, because filling the frame cropped it.
  *
  * Audio is refused rather than quietly placed: a sound has no appearance, so
  * there is nothing for the canvas to say about it and nothing for the chip to

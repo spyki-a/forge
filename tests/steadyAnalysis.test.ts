@@ -14,6 +14,7 @@ const fake = vi.hoisted(() => ({
   listed: 0,
   onDisk: new Set<string>(),
   analyses: [] as string[],
+  touched: [] as string[],
   failNext: false
 }))
 
@@ -28,6 +29,9 @@ vi.mock('node:child_process', () => ({
 vi.mock('node:fs/promises', async (original) => ({
   ...(await original<typeof import('node:fs/promises')>()),
   mkdir: vi.fn(async () => undefined),
+  utimes: vi.fn(async (path: string) => {
+    fake.touched.push(path)
+  }),
   stat: vi.fn(async (path: string) => {
     if (fake.onDisk.has(path)) return { size: 1000 }
     throw new Error('ENOENT')
@@ -70,6 +74,7 @@ beforeEach(() => {
   fake.listed = 0
   fake.onDisk = new Set()
   fake.analyses = []
+  fake.touched = []
   fake.failNext = false
 })
 
@@ -116,6 +121,18 @@ describe('the analysis before an export', () => {
     expect(plans.c0).toEqual({ kind: 'vidstab', transforms: kept })
     expect(plans.c1).toEqual({ kind: 'vidstab', transforms: fake.analyses[0] })
     expect(plans.c2).toBeUndefined()
+  })
+
+  it('touches the analysis it reuses, so the launch sweep counts thirty days from its last use (Round 8, item 9)', async () => {
+    fake.listing = [WITH]
+    const { analyseSteady, steadyFileName } = await import('../src/main/render/steady')
+    const { steadyKey } = await import('@shared/render/steady')
+    const p = project([{}, {}])
+    const kept = join('/cache', steadyFileName(steadyKey(p.clips[0], 60, p.assets[0], 30)))
+    fake.onDisk.add(kept)
+    await analyseSteady(p, '/cache', () => undefined).promise
+    // The one reused is touched; the one analysed now is new anyway, and is not.
+    expect(fake.touched).toEqual([kept])
   })
 
   it('a clip whose analysis fails is steadied with deshake, not a failed export', async () => {

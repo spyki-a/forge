@@ -24,6 +24,7 @@ import { SETUP_REOPEN } from '@shared/setup'
 import { APP_NAME } from '@shared/appName'
 import {
   UPDATE_CHECK_NOW,
+  UPDATE_CHECKING,
   UPDATE_DOWNLOAD,
   UPDATE_IS_OUT,
   UPDATE_NEWEST,
@@ -491,7 +492,7 @@ export function UpdatesSection(): ReactNode {
       </button>
       <div className="flex flex-wrap items-center gap-2">
         <button data-updates-check="" className={small} disabled={check.kind === 'checking'} onClick={() => void checkNow()}>
-          {UPDATE_CHECK_NOW}
+          {check.kind === 'checking' ? UPDATE_CHECKING : UPDATE_CHECK_NOW}
         </button>
         {check.kind === 'newest' && <span className="text-[10.5px] text-ink-500">{UPDATE_NEWEST}</span>}
         {check.kind === 'newer' && (

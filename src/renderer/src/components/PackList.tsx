@@ -1,6 +1,14 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Download, Loader2, RefreshCw, Trash2, X } from 'lucide-react'
-import { packButton, type PackListing } from '@shared/assets/pack'
+import {
+  heldPacksName,
+  packButton,
+  PACK_COMING_SOON_LABEL,
+  PACK_REFRESH_LABEL,
+  PACK_REMOVE_ASK,
+  PACK_REMOVE_ASK_HELD,
+  type PackListing
+} from '@shared/assets/pack'
 import { usePacks } from '../packs'
 
 /**
@@ -27,6 +35,13 @@ export function PackList(): ReactNode {
 
   // A held pack (Coming soon) is no more on offer than an unreleased one.
   const anyPublished = packs.some((pack) => pack.state.kind !== 'unpublished' && pack.state.kind !== 'held')
+  /*
+   * The held packs not on disk fold into one row (Round 8, item 3): eleven
+   * identical Coming soon rows pushed the library's tiles below the fold. By
+   * state, not by id: an installed held pack keeps its own row with Remove,
+   * and a released one is no longer held.
+   */
+  const held = packs.filter((pack) => pack.state.kind === 'held')
 
   return (
     <div className="flex flex-col gap-2 p-2">
@@ -36,7 +51,8 @@ export function PackList(): ReactNode {
         </span>
         <button
           onClick={() => void load(true)}
-          title="Check for newer packs"
+          title={PACK_REFRESH_LABEL}
+          aria-label={PACK_REFRESH_LABEL}
           className="rounded p-0.5 text-ink-600 hover:bg-ink-800 hover:text-ink-200"
         >
           <RefreshCw size={11} className={loading ? 'animate-spin' : undefined} />
@@ -55,14 +71,18 @@ export function PackList(): ReactNode {
         </p>
       )}
 
-      {packs.map((pack) => (
-        <PackRow
-          key={pack.id}
-          pack={pack}
-          inFlight={inFlight.get(pack.id) ?? null}
-          error={failed.get(pack.id) ?? null}
-        />
-      ))}
+      {packs
+        .filter((pack) => pack.state.kind !== 'held')
+        .map((pack) => (
+          <PackRow
+            key={pack.id}
+            pack={pack}
+            inFlight={inFlight.get(pack.id) ?? null}
+            error={failed.get(pack.id) ?? null}
+          />
+        ))}
+
+      {held.length > 0 && <HeldRow held={held} />}
 
       {loaded && packs.length > 0 && !anyPublished && (
         /*
@@ -113,12 +133,43 @@ export function PackRow({
   const cancel = usePacks((s) => s.cancel)
   const remove = usePacks((s) => s.remove)
 
+  // Remove asks first, in the row (Round 8, item 8): row-local, so nothing reaches a store or a project.
+  const [asking, setAsking] = useState(false)
+
   const button = packButton(pack, pack.state, inFlight, error)
 
   const press = (): void => {
     if (button.action === 'install') void install(pack.id)
     else if (button.action === 'cancel') void cancel(pack.id)
-    else if (button.action === 'remove') void remove(pack.id)
+    else if (button.action === 'remove') setAsking(true)
+  }
+
+  if (asking && button.action === 'remove') {
+    const question = pack.state.kind === 'installed' && pack.state.held ? PACK_REMOVE_ASK_HELD : PACK_REMOVE_ASK
+    return (
+      <div data-pack-ask={pack.id} className="rounded-md border border-ink-700 bg-ink-850 p-2">
+        <div className="truncate text-[11.5px] text-ink-200">{pack.name}</div>
+        <div className="mt-0.5 text-[10px] leading-snug text-ink-400">{question}</div>
+        <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
+          <button
+            onClick={() => setAsking(false)}
+            className="rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 transition-colors hover:bg-ink-700 hover:text-ink-200"
+          >
+            Keep it
+          </button>
+          <button
+            onClick={() => {
+              setAsking(false)
+              void remove(pack.id)
+            }}
+            className="flex items-center gap-1 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 transition-colors hover:bg-ink-700 hover:text-ink-200"
+          >
+            <Trash2 size={10} />
+            Remove it
+          </button>
+        </div>
+      </div>
+    )
   }
 
   const Icon =
@@ -191,6 +242,34 @@ export function PackRow({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * The held packs not on disk, as one row (Round 8, item 3): counted by kind,
+ * their names under it clamped to two lines, and one Coming soon button that
+ * cannot be pressed.
+ */
+function HeldRow({ held }: { held: readonly PackListing[] }): ReactNode {
+  const names = held.map((pack) => pack.name).join(', ')
+  return (
+    <div data-pack-held className="rounded-md border border-ink-700 bg-ink-850 p-2">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {/* Not truncated: beside the button the column is about 130 px, and "10 sticker packs and…" said nothing of the sounds. */}
+          <div className="text-[11.5px] leading-snug text-ink-200">{heldPacksName(held)}</div>
+          <div title={names} className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-ink-400">
+            {names}
+          </div>
+        </div>
+        <button
+          disabled
+          className="flex shrink-0 cursor-default items-center gap-1 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-600"
+        >
+          {PACK_COMING_SOON_LABEL}
+        </button>
+      </div>
     </div>
   )
 }

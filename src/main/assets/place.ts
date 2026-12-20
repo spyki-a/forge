@@ -59,3 +59,15 @@ export async function preparePlaceableFile(relativePath: string): Promise<string
 export function placeableName(relativePath: string): string {
   return basename(relativePath).replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')
 }
+
+/**
+ * A placed file's name in the Media pool: the catalogue entry's own name, as
+ * the Library shows it (an emoji's character, a prop's word, a sound's
+ * title), and the file's name only for a file with no entry (a voice-over, a
+ * still the editor rendered). Fine-tuning Round 8 item 5: an emoji used to
+ * land as its code ('1F525'), so the pool and the Library named one thing two
+ * ways.
+ */
+export function placedName(entry: { name: string } | undefined, file: string): string {
+  return entry?.name || placeableName(file)
+}

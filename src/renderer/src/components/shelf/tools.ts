@@ -139,7 +139,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     id: 'library',
     label: 'Library',
     icon: LibraryIcon,
-    hint: 'Stickers, props, transitions, titles, sounds and fonts — and packs of more',
+    hint: 'Stickers, props, transitions, titles, sounds, fonts and graphics',
     panel: LibraryPanel,
     takesMedia: false
   },
@@ -191,7 +191,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     id: 'transitions',
     label: 'Transitions',
     icon: Shuffle,
-    hint: 'Wipes and blends to drag onto a clip',
+    hint: 'Wipes and blends: click one for the selected clip, or drag it onto a clip',
     panel: TransitionsPanel,
     takesMedia: false
   },

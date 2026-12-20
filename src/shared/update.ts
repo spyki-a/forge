@@ -77,6 +77,8 @@ export const UPDATE_ROW_TITLE = 'Updates'
 export const UPDATE_VERSION = 'Version'
 export const UPDATE_SWITCH = 'Tell me when a new version is out'
 export const UPDATE_CHECK_NOW = 'Check now'
+/** Check now's own words while the check runs (Round 8, item 20): held and greyed, it said nothing of why. */
+export const UPDATE_CHECKING = 'Checking…'
 export const UPDATE_NEWEST = 'You have the newest version.'
 /** After the app's name and the version: "3dit 0.1.0-beta.2 is out." */
 export const UPDATE_IS_OUT = 'is out.'

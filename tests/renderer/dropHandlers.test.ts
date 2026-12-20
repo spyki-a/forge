@@ -19,6 +19,10 @@ import { dropOnCanvas, dropOnTrack, type CanvasDropActions, type TrackDropAction
 const root = join(__dirname, '..', '..')
 
 const sticker: DragPayload = { kind: 'sticker', file: 'stickers/heart.png', name: 'heart' }
+const prop: DragPayload = { kind: 'prop', file: 'props/fire_3d.png', name: 'fire' }
+const poolPhoto: DragPayload = { kind: 'media', file: '/pics/beach.jpg', name: 'beach', assetId: 'a-photo', mediaKind: 'image' }
+const poolVideo: DragPayload = { kind: 'media', file: '/clips/vows.mp4', name: 'vows', assetId: 'a-video', mediaKind: 'video' }
+const title: DragPayload = { kind: 'title', file: 'titles/bold.svg', name: 'Bold' }
 const sfx: DragPayload = { kind: 'sfx', file: 'sfx/pop.wav', name: 'pop' }
 const transition: DragPayload = { kind: 'transition', file: '', name: 'Wipe', transitionId: 'wipe' }
 const graphicOf = (id: 'counter' | 'steps'): DragPayload => libraryDragPayload(libraryGraphic(id)!)
@@ -41,8 +45,14 @@ function canvasActions(): { a: CanvasDropActions; calls: Calls } {
     project: () => s.project,
     playhead: 75,
     notify: (text) => void s.calls.log.push(`notify ${text}`),
-    placePoolAsset: (id, t, f) => void s.calls.log.push(`pool ${id} ${t} ${f}`),
-    placeTitle: async (tpl, _n, t, f) => void s.calls.log.push(`title ${tpl} ${t} ${f}`),
+    placePoolAsset: (id, t, f) => {
+      s.calls.log.push(`pool ${id} ${t} ${f}`)
+      s.project = { ...s.project, clips: [...s.project.clips, made(`new-${id}`, t, f)] }
+    },
+    placeTitle: async (tpl, _n, t, f) => {
+      s.calls.log.push(`title ${tpl} ${t} ${f}`)
+      s.project = { ...s.project, clips: [...s.project.clips, made('new-title', t, f)] }
+    },
     placeLibraryGraphic: (...args) => {
       s.calls.log.push(`graphic ${JSON.stringify(args)}`)
       return null
@@ -82,10 +92,32 @@ describe('a drop on the picture (dropOnCanvas)', () => {
     expect(calls.log).toEqual(['graphic ["counter"]'])
   })
 
-  it('still fills a picture and offers the chip, on the top video track at the playhead', async () => {
+  /*
+   * Round 8 item 1: a Library sticker or prop dropped on the picture lands as
+   * a drop on the timeline lands it (contained, centred, scale 1, on the top
+   * video track at the playhead), with NO fill and NO chip. Filling it cropped
+   * a square emoji to the middle of a tall frame. This test used to expect
+   * the fill and the chip for a sticker: it pinned that crop.
+   */
+  it('places a sticker and a prop on the top video track at the playhead, with no fill and no chip', async () => {
     const { a, calls } = canvasActions()
     await dropOnCanvas(sticker, a)
-    expect(calls.log).toEqual(['asset stickers/heart.png v2 75', 'intent new fill', 'chip new fill'])
+    expect(calls.log).toEqual(['asset stickers/heart.png v2 75'])
+    calls.log.length = 0
+    await dropOnCanvas(prop, a)
+    expect(calls.log).toEqual(['asset props/fire_3d.png v2 75'])
+  })
+
+  it('still fills a pool photo, a pool video and a title and offers the chip, on the top video track at the playhead', async () => {
+    for (const [payload, place, clip] of [
+      [poolPhoto, 'pool a-photo v2 75', 'new-a-photo'],
+      [poolVideo, 'pool a-video v2 75', 'new-a-video'],
+      [title, 'title titles/bold.svg v2 75', 'new-title']
+    ] as const) {
+      const { a, calls } = canvasActions()
+      await dropOnCanvas(payload, a)
+      expect(calls.log, payload.name).toEqual([place, `intent ${clip} fill`, `chip ${clip} fill`])
+    }
   })
 
   it('refuses a sound and a transition with their notices', async () => {

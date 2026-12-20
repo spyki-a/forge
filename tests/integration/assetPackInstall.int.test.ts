@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { packNotNow } from '@shared/assets/pack'
 
 /**
  * The whole install path, end to end, with no network and no electron.
@@ -128,6 +129,10 @@ describe('installing a pack the builder made', () => {
     // Something moved, and it ended at 1 rather than stopping short.
     expect(progress.length).toBeGreaterThan(1)
     expect(progress.at(-1)).toBe(1)
+    // And 1 is said once, last: the download's own last piece never says it, so the pack list's "Finishing…" (which
+    // reads exactly 1 as "nothing left to cancel") cannot show while the checksum and the unpack are still ahead.
+    expect(progress.filter((value) => value === 1)).toHaveLength(1)
+    expect(progress.some((value) => typeof value === 'number' && value > 0 && value < 1)).toBe(true)
   })
 
   it('shows up in the catalog, which is the only reason any of it matters', async () => {
@@ -186,9 +191,8 @@ describe('when the archive is not what was published', () => {
   })
 
   it('reports a missing file as a failure rather than writing an empty pack', async () => {
-    await expect(packs.installPack({ ...pack(), url: URL_MISSING })).rejects.toThrow(
-      /404/
-    )
+    // Said as main's own sentence since Round 8 (item 15), not the status: "(404)" read as "Something went wrong".
+    await expect(packs.installPack({ ...pack(), url: URL_MISSING })).rejects.toThrow(packNotNow(pack().name))
   })
 })
 

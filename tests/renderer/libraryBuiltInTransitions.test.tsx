@@ -7,6 +7,7 @@ import { CATALOG_VERSION, type AssetCatalog, type CatalogEntry } from '@shared/a
 import { DRAG_MIME } from '@shared/dragPayload'
 import { TRANSITIONS } from '@shared/transitions/registry'
 import { BUILT_IN_HEADING, BUILT_IN_TILE_TITLE, MORE_WITH_LIBRARY, builtInDragPayload } from '@shared/transitions/builtIn'
+import { PACK_REFRESH_LABEL } from '@shared/assets/pack'
 
 /*
  * The Transitions drawer starts with the built-in transitions (the owner,
@@ -87,19 +88,21 @@ describe('the Transitions drawer’s built-in tiles', () => {
       expect(builtIns(html)).toEqual(TRANSITIONS.map((t) => t.id))
       expect(html).toContain(`>${BUILT_IN_HEADING}</div>`)
       for (const t of TRANSITIONS) {
-        expect(html, t.id).toContain(`title="${escape(`${t.label} ${BUILT_IN_TILE_TITLE}`)}"`)
+        expect(html, t.id).toContain(`title="${escape(`${t.label}${BUILT_IN_TILE_TITLE}`)}"`)
         expect(html, t.id).toMatch(new RegExp(`data-builtin-transition="${t.id}"[^>]*>${t.label}</button>`))
       }
     })
   }
 
   it('puts them first: before the pack list an empty library opens, and before the library’s own transitions', () => {
-    const PACKS = 'Check for newer packs'
+    // The pack list's refresh BUTTON, counted (its words are its title and its aria-label, Round 8 item 17).
+    const refresh = [...render(catalogOf([])).matchAll(new RegExp(`<button[^>]*title="${PACK_REFRESH_LABEL}"[^>]*>`, 'g'))]
+    expect(refresh).toHaveLength(1)
     const empty = render(catalogOf([]))
     expect(empty.indexOf('data-builtin-transitions')).toBeGreaterThan(-1)
-    expect(empty.indexOf('data-builtin-transitions')).toBeLessThan(empty.indexOf(PACKS))
+    expect(empty.indexOf('data-builtin-transitions')).toBeLessThan(refresh[0].index)
     const full = render(catalogOf([mask]))
-    const libraryTile = full.indexOf('a mask wipe — drag onto a clip to apply it')
+    const libraryTile = full.indexOf(`a mask wipe${BUILT_IN_TILE_TITLE}`)
     expect(libraryTile).toBeGreaterThan(-1)
     expect(full.lastIndexOf('data-builtin-transition=')).toBeLessThan(libraryTile)
   })
@@ -108,8 +111,10 @@ describe('the Transitions drawer’s built-in tiles', () => {
     const html = render(catalogOf([]))
     expect(html).toContain(MORE_WITH_LIBRARY)
     expect(html).not.toContain('Nothing here.')
-    // The same way out as before: the pack list (open by itself on an empty library), or "Get transitions →".
-    expect(html).toContain('Looked in /assets')
+    // The same way out as before: the pack list (open by itself on an empty library), or "Get transitions →";
+    // and no folder's path under it any more (Round 8 item 7: it said "Looked in /assets").
+    expect([...html.matchAll(new RegExp(`<button[^>]*title="${PACK_REFRESH_LABEL}"[^>]*>`, 'g'))]).toHaveLength(1)
+    expect(html).not.toContain('Looked in')
     const withSticker = render(catalogOf([sticker]))
     expect(withSticker).toContain(MORE_WITH_LIBRARY)
     expect(withSticker).toContain('Get transitions')
@@ -125,19 +130,22 @@ describe('the Transitions drawer’s built-in tiles', () => {
     expect(render(catalogOf([mask]))).toContain(`Transitions<span class="ml-1 text-ink-600">${TRANSITIONS.length + 1}</span>`)
   })
 
-  it('draws none on any other drawer, and leaves “Nothing here.” on Stickers', () => {
+  it('draws none on any other drawer, and says where Stickers come from there (Round 8 item 7)', () => {
     for (const kind of [null, 'sticker', 'graphic', 'font', 'sfx']) {
       const html = render(catalogOf([]), kind)
       expect(builtIns(html), String(kind)).toEqual([])
       expect(html, String(kind)).not.toContain(MORE_WITH_LIBRARY)
     }
-    expect(render(catalogOf([]), 'sticker')).toContain('Nothing here.')
+    expect(render(catalogOf([]), 'sticker')).toContain('Emoji come with the asset library.')
+    expect(render(catalogOf([]), 'sticker')).not.toContain('Nothing here.')
   })
 
   it('applies a click through the store’s own setTransition and notify, read at the click', () => {
     // The Library's handler: once, with the store's actions (the click itself is builtInTransitions.test.ts).
     const library = readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 'components', 'Library.tsx'), 'utf8')
     expect([...library.matchAll(/applyBuiltInTransition\(chosen, \{\n\s*project: state\.project,\n\s*selectedClipId: state\.selectedClipId,\n\s*setTransition,\n\s*notify\n\s*\}\)/g)]).toHaveLength(1)
+    // And no other call: the library's own wipes are clicked through the same one handler (Round 8 item 14).
+    expect([...library.matchAll(/applyBuiltInTransition\(/g)]).toHaveLength(1)
     expect([...library.matchAll(/^ {2}const setTransition = useEditor\(\(s\) => s\.setTransition\)$/gm)]).toHaveLength(1)
     // The drawer's search reaches them: the box's own query, on the Transitions drawer only.
     expect([...library.matchAll(/searchBuiltInTransitions\(/g)]).toHaveLength(2)
@@ -160,7 +168,8 @@ describe('a built-in tile, pressed', () => {
     expect(isValidElement(tile)).toBe(true)
     expect(tile.type).toBe('button')
     expect(tile.props.draggable).toBe(true)
-    expect(tile.props.title).toBe(`Slide from below ${BUILT_IN_TILE_TITLE}`)
+    expect(tile.props.title).toBe(`Slide from below${BUILT_IN_TILE_TITLE}`)
+    expect(tile.props.title).toBe('Slide from below: click to apply it to the selected clip, or drag onto a clip')
   })
 
   it('carries a library transition’s payload on a drag', () => {

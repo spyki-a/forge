@@ -1,4 +1,4 @@
-import { Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { APP_NAME } from '@shared/appName'
 import { ensureLogFile } from './log'
 
@@ -194,20 +194,22 @@ export function editSubmenu(
  */
 export function viewSubmenu(
   state: MenuState,
-  send: (command: MenuCommand) => () => void
+  send: (command: MenuCommand) => () => void,
+  developer = false
 ): MenuItemConstructorOptions[] {
-  return [
+  const items: MenuItemConstructorOptions[] = [
     { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: send('zoomIn') },
     { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: send('zoomOut') },
     state.textFocus
       ? { label: 'Zoom to Fit', click: send('zoomFit') }
       : { label: 'Zoom to Fit', accelerator: 'Shift+Z', click: send('zoomFit') },
     { type: 'separator' },
-    { role: 'togglefullscreen' },
-    // Kept because this app's hardest bugs are in the renderer and the
-    // console is where they are read.
-    { role: 'toggleDevTools' }
+    { role: 'togglefullscreen' }
   ]
+  // In development only (Round 8, item 13): this app's hardest bugs are in the renderer and the console is where they are
+  // read, but an installed app's View menu is the person's, and the page's errors are in the log (Help > Show Logs).
+  if (developer) items.push({ role: 'toggleDevTools' })
+  return items
 }
 
 /** What a right-click told us about the spot (Electron's `context-menu` params, the part read here). */
@@ -330,7 +332,7 @@ export function buildMenu(
       ]
     },
     { label: 'Edit', submenu: editSubmenu(state, send) },
-    { label: 'View', submenu: viewSubmenu(state, send) },
+    { label: 'View', submenu: viewSubmenu(state, send, !app.isPackaged) },
     {
       label: 'Help',
       submenu: [

@@ -1,5 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
-import { BINARIES_BODY, BINARIES_TITLE, CRASH_BODY, CRASH_TITLE, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
+import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } from 'electron'
+import { afterCrash, BINARIES_BODY, BINARIES_TITLE, crashWords, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { access } from 'node:fs/promises'
@@ -28,6 +28,7 @@ import { createLeaving, secondLaunch, waitForSaveReply } from './leaving'
 import { BUSY_QUESTION, SAVE_QUESTION, leaveAnswer } from '@shared/leaveWords'
 import { addRecent, cleanRecent, missingRecent } from '@shared/recentProjects'
 import { registerMediaProtocol } from './mediaProtocol'
+import { fitFirstWindow } from './windowFit'
 import { assertBinaries } from './ffmpeg/paths'
 import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from './sidecar/service'
 import { helperInstallOptions } from './sidecar/installDeps'
@@ -251,11 +252,27 @@ function createWindow(): void {
   leaving.windowCreated()
   menuState = EMPTY_MENU_STATE
   allowAutosaves()
+  /*
+   * The window's design, cut to the primary screen's work area when it does
+   * not fit (Round 8, item 4: a Windows laptop at 125% or 150% scaling put the
+   * EXPORT strip under the taskbar). A screen that fits gets these unchanged,
+   * with no place set (windowFit.ts).
+   */
+  const fit = fitFirstWindow(
+    {
+      width: 1400,
+      height: 900,
+      minWidth: 1100,
+      minHeight: 680,
+    },
+    screen.getPrimaryDisplay().workArea
+  )
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    minWidth: 1100,
-    minHeight: 680,
+    width: fit.width,
+    height: fit.height,
+    minWidth: fit.minWidth,
+    minHeight: fit.minHeight,
+    ...(fit.x !== undefined && fit.y !== undefined ? { x: fit.x, y: fit.y } : {}),
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     // The cream page (ink-950 in styles.css), so the window never flashes dark before the first paint.
@@ -269,6 +286,8 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => {
+    // A work area smaller than the window's floor: the whole of it, before the window is shown.
+    if (fit.maximize) mainWindow?.maximize()
     mainWindow?.show()
     /*
      * The update notice's launch check (src/main/update.ts): a packaged app
@@ -327,16 +346,32 @@ function createWindow(): void {
    * repainting: no error, no log, nothing to report — which is indistinguishable
    * from the app working slowly, and impossible to debug from a description.
    */
+  /*
+   * After the process is gone the window is opened again on OK (Round 8,
+   * item 19): the fresh page lists the exports main still runs, reports its
+   * own menu state, and offers the autosave back in its recovery bar. Not for
+   * a clean exit (a window closing), and not again within a minute of the
+   * last reload, per window: a page that dies at once would loop.
+   */
+  let reloadedAt: number | null = null
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error(`[forge] renderer gone: ${details.reason} (exit ${details.exitCode})`)
     // The reason and the exit code are in the log line above; the dialog says what is true and what to do (R2 item 5).
+    const action = afterCrash(reloadedAt, Date.now(), details.reason)
+    const words = crashWords(action)
     // The line above is only queued, and the dialog blocks main until it is closed: write it now.
     flushLog()
-    dialog.showErrorBox(CRASH_TITLE, CRASH_BODY)
+    dialog.showErrorBox(words.title, words.body)
     // Nothing in a dead window can be saved or stopped: closing it must not ask "Save?" (which waits on the dead renderer and
-    // never closes). The autosave holds the work, and the next launch offers it, as the dialog says.
+    // never closes). The autosave holds the work, and the reloaded page (or the next launch) offers it, as the dialog says.
     menuState = EMPTY_MENU_STATE
     leaving.pageGone()
+    if (action === 'reload' && !window.isDestroyed()) {
+      // The fresh page hears of full screen only from the leave/enter events: leave it, so no one is left without its way out.
+      if (window.isFullScreen()) window.setFullScreen(false)
+      reloadedAt = Date.now()
+      window.webContents.reload()
+    }
   })
 
   mainWindow.on('unresponsive', () => {

@@ -767,7 +767,7 @@ export function MediaPool(): ReactNode {
               className={`absolute bottom-4 right-1 rounded p-1 transition-opacity disabled:opacity-30 ${
                 hasTranscript
                   ? 'bg-emerald-500/20 text-emerald-800 ring-1 ring-emerald-500/50'
-                  : 'bg-ink-950/75 text-ink-300 opacity-0 group-hover:opacity-100 hover:text-ink-100'
+                  : 'bg-ink-950/75 text-ink-300 opacity-0 group-hover:opacity-100 hover:text-ink-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60'
               }`}
             >
               <Captions size={11} />

@@ -68,10 +68,13 @@ export function trackDropRoute(payload: DragPayload, trackKind: 'video' | 'audio
  * What a drop on the picture does (Preview.tsx `onCanvasDrop`): a sound or a
  * transition refused, a Library graphic placed at the playhead on the top
  * video track (no fill chip: a graphic draws itself over the whole frame, so
- * filling or fitting it is not a choice), else a picture placed there and
- * filled, with the chip (`canvasDropChip`).
+ * filling or fitting it is not a choice), a Library sticker or prop placed
+ * there as a drop on the timeline places it ('overlay': contained, centred,
+ * scale 1, no fill and no chip, fine-tuning Round 8 item 1: filling it
+ * cropped a square emoji to the middle of a tall frame), else a picture
+ * placed there and filled, with the chip (`canvasDropChip`).
  */
-export type CanvasDropRoute = 'refuse-sound' | 'refuse-transition' | 'pool' | 'title' | 'graphic' | 'asset'
+export type CanvasDropRoute = 'refuse-sound' | 'refuse-transition' | 'pool' | 'title' | 'graphic' | 'overlay' | 'asset'
 
 export function canvasDropRoute(payload: DragPayload): CanvasDropRoute {
   if (payload.mediaKind === 'audio' || payload.kind === 'sfx') return 'refuse-sound'
@@ -79,10 +82,11 @@ export function canvasDropRoute(payload: DragPayload): CanvasDropRoute {
   if (payload.kind === 'media' && payload.assetId) return 'pool'
   if (payload.kind === 'title') return 'title'
   if (payload.kind === 'graphic') return 'graphic'
+  if (payload.kind === 'sticker' || payload.kind === 'prop') return 'overlay'
   return 'asset'
 }
 
-/** Whether a picture drop offers the fill / fit chip: only a clip that is a picture placed (a pool asset, a title, a library file). */
+/** Whether a picture drop offers the fill / fit chip: only a clip that is a picture placed (a pool asset, a title, a library file that is not a sticker or a prop). */
 export function canvasDropChip(route: CanvasDropRoute): boolean {
   return route === 'pool' || route === 'title' || route === 'asset'
 }

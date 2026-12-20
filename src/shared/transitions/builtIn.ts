@@ -19,8 +19,8 @@ import { TRANSITIONS, type TransitionDef } from './registry'
 /** The heading over the tiles, in the drawer's own small-caps style. */
 export const BUILT_IN_HEADING = 'Built in'
 
-/** A tile's tooltip, after its name. */
-export const BUILT_IN_TILE_TITLE = '— click to apply it to the selected clip, or drag onto a clip'
+/** A transition tile's tooltip, straight after its name: a built-in's and the library's own alike (Round 8 item 14). */
+export const BUILT_IN_TILE_TITLE = ': click to apply it to the selected clip, or drag onto a clip'
 
 /** What a click says with no clip selected. */
 export const SELECT_A_CLIP_FIRST = 'Select a clip first, then click a transition to apply it.'
@@ -57,9 +57,10 @@ export interface BuiltInClickActions {
 /**
  * A tile clicked: with a clip selected, its transition in becomes this one,
  * as the Trimmer's family button sets it; with none, one plain line says to
- * select a clip first.
+ * select a clip first. Only the id and the name are read, so a library
+ * wipe's tile is applied the same way (Round 8 item 14).
  */
-export function applyBuiltInTransition(transition: TransitionDef, a: BuiltInClickActions): void {
+export function applyBuiltInTransition(transition: Pick<TransitionDef, 'id' | 'label'>, a: BuiltInClickActions): void {
   const clip = a.selectedClipId === null ? null : a.project.clips.find((c) => c.id === a.selectedClipId) ?? null
   if (!clip) {
     a.notify(SELECT_A_CLIP_FIRST, 'info')

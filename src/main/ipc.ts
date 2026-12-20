@@ -99,10 +99,11 @@ import {
 import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot, bundledAssetsRoot } from './assets/scan'
 import { installPack, listPacks, refreshPacksInstalled, removePack } from './assets/packs'
 import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
-import { preparePlaceableFile, placeableName } from './assets/place'
+import { preparePlaceableFile, placeableName, placedName } from './assets/place'
 import { markLibraryAssets } from './assets/libraryMark'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
+import { IDLE_CACHE_MS, sweepIdleCaches } from './cacheSweep'
 import type { FootageRequest } from '@shared/render/moment'
 import { tagMasks } from './transitions/maskTags'
 import { downloadMedia, downloadsDir, type IngestHandle } from './ingest/download'
@@ -328,6 +329,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   void sweepTemporaries(join(app.getPath('userData'), 'tmp'), 7 * 24 * 60 * 60 * 1000)
   // Preparations a quit left behind, after the same week, and beta.1's shared caption files (render/exportPrep.ts).
   void sweepPreparations(app.getPath('userData'), 7 * 24 * 60 * 60 * 1000)
+  /*
+   * Caches untouched for 30 days (cacheSweep.ts): steady's motion files, the
+   * moments' pulled frames and the stray partial copies. One promise per
+   * folder, none awaited here: an export waits only for the steady one before
+   * it analyses, a moment's pull only for the moments one, and nothing waits
+   * for the partial copies'.
+   */
+  const idleCaches = sweepIdleCaches(app.getPath('userData'), IDLE_CACHE_MS)
 
   /*
    * Every export is one pass now.
@@ -720,6 +729,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       throw new Error("Pulling a moment's frames needs the frames wanted")
     }
     if (!req.size || typeof req.size.width !== 'number' || typeof req.size.height !== 'number') throw new Error("Pulling a moment's frames needs the file's size")
+    // Never under the launch sweep's feet: it may be removing an old folder of this cache.
+    await idleCaches.moments
     return extractMomentFrames(req as FootageRequest, join(app.getPath('userData'), 'moments'))
   })
 
@@ -887,12 +898,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * rather than trusted from the renderer, which would let any path be passed
      * off as a matte. Its title comes from the same entry: the filename is a
      * safe key like `13-tomorrow-for-sure`, and the words are in the catalog.
+     * So does every catalogue file's name since Round 8 (item 5, `placedName`):
+     * the pool names it as the Library does.
      */
     const entry = (await loadCatalog()).entries.find((e) => e.file === file)
     const sticker = entry?.kind === 'sticker' && isClipSticker(entry.meta) ? entry : null
 
     const asset = toAsset(
-      { ...ok[0], name: sticker ? sticker.name : placeableName(file) },
+      { ...ok[0], name: placedName(entry, file) },
       projectFps
     )
     if (sticker) asset.matte = resolveAssetFile((sticker.meta as ClipStickerMeta).matte)
@@ -1446,6 +1459,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * or read (render/exportPrep.ts).
      */
     await removeOtherPreparations(app.getPath('userData'), heldPreparations(request.exportId, queue.list(), preparations))
+
+    // Steady's motion files are read by the analysis below: never while the launch sweep may be removing an old one.
+    await idleCaches.steady
 
     const canvas = request.canvas ?? {
       width: request.project.settings.width,

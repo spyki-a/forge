@@ -86,6 +86,24 @@ describe("main's 'assets:place'", () => {
       expect(asset.library).toBe(true)
     }
   }, 30_000)
+
+  /*
+   * Round 8 item 5: a catalogue file is named in the Media pool as the
+   * Library names it (the entry's name: 'fire' for props/fire_3d.png, which
+   * the file name made 'fire 3d'); a file with no entry keeps its file name
+   * (a .png under stickers/ is no emoji, so it has none; a still the editor
+   * rendered never has one).
+   */
+  it('names a catalogue file by its entry and a file with no entry by its file name', async () => {
+    await png(join(electron.userData, 'assets', 'props', 'fire_3d.png'), 'red')
+    await png(join(electron.userData, 'assets', 'stickers', 'dot_one.png'), 'red')
+    await png(join(electron.userData, 'titles', 'solid-x.png'), 'blue')
+    const place = await handler('assets:place')
+    const prop = (await place({ file: 'props/fire_3d.png', fps: 30 })) as MediaAsset
+    const loose = (await place({ file: 'stickers/dot_one.png', fps: 30 })) as MediaAsset
+    const solid = (await place({ file: join(electron.userData, 'titles', 'solid-x.png'), fps: 30 })) as MediaAsset
+    expect([prop.name, loose.name, solid.name]).toEqual(['fire', 'dot one', 'solid x'])
+  }, 30_000)
 })
 
 describe("main's 'project:open'", () => {

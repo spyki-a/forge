@@ -517,7 +517,7 @@ export function ExportStrip(): ReactNode {
                   <button
                     onClick={() => void removePreset(item.id)}
                     title="Forget these settings"
-                    className="rounded p-1 text-ink-600 opacity-0 transition-opacity hover:text-red-800 group-hover/preset:opacity-100"
+                    className="rounded p-1 text-ink-600 opacity-0 transition-opacity hover:text-red-800 group-hover/preset:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
                   >
                     <X size={11} />
                   </button>

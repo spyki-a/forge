@@ -7117,20 +7117,30 @@ export const useEditor = create<EditorState>((set, get) => ({
     drawCardWhenRests(clipId)
   },
 
-  placeLibraryAsset: async (file, name, trackId, startFrame) => {
+  placeLibraryAsset: async (file, _name, trackId, startFrame) => {
     const { project, notify } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked) return
 
     try {
-      // Reuse an already-imported copy rather than re-rasterising and
-      // re-probing the same sticker every time it is dropped.
-      const existing = project.assets.find((a) => a.name === name)
-      let asset = existing
-      if (!asset) {
-        asset = await window.forge.placeAsset(file, project.settings.fps)
-        get().update((p) => ({ ...p, assets: [...p.assets, asset!] }))
-      }
+      /*
+       * One pool item per Library file (fine-tuning Round 8 item 5).
+       *
+       * Main is always asked (it rasterises an SVG once and reuses that), and
+       * what it answers is matched by PATH against the Library items already
+       * in the pool: same kind, marked library, same file. The name is not
+       * matched: an emoji's pool name never equalled the Library's, so every
+       * drop added another copy, and a person's own file that shared a name
+       * was placed instead. An older project's item named by a code is found
+       * by its path and keeps its name. The name argument stays in the
+       * signature for the drop handlers.
+       */
+      const placed = await window.forge.placeAsset(file, project.settings.fps)
+      const existing = get().project.assets.find(
+        (a) => a.library === true && a.kind === placed.kind && samePath(a.path, placed.path)
+      )
+      const asset = existing ?? placed
+      if (!existing) get().update((p) => ({ ...p, assets: [...p.assets, asset] }))
 
       const fps = get().project.settings.fps
       // A still has no natural length; three seconds reads as deliberate.

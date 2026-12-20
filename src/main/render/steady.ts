@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, stat, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Project } from '@shared/timeline'
 import { framesToSeconds } from '@shared/timeline'
@@ -81,6 +81,8 @@ export function analyseSteady(
       const file = steadyFileName(steadyKey(clip, frames, asset!, fps))
       const path = join(dir, file)
       const done = await stat(path).then((s) => s.size > 0).catch(() => false)
+      // A used analysis is a recent one: the launch sweep takes only those unused for 30 days (cacheSweep.ts).
+      if (done) await utimes(path, new Date(), new Date()).catch(() => undefined)
       if (!done) {
         running = runFfmpeg({
           args: [...videoInputArgs(clip, asset!, fps), '-vf', steadyDetectFilter(file), '-f', 'null', '-'],
