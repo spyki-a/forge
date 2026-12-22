@@ -319,6 +319,51 @@ describe('trims and splits', () => {
     expect(bake.asks.map((a) => a.frames)).toEqual([40])
   })
 
+  it('the Duration slider leaves what the edge drag leaves: the length, the fade on its last 0.3 s, the spec (Round 10, 10.4)', async () => {
+    const left = async (change: (id: string, frames: number) => void): Promise<unknown> => {
+      start()
+      const id = await added()
+      for (const frames of [60, 240]) {
+        change(id, frames)
+        // By the rule, not only like the other: 60 frames, then 240.
+        expect(clipOf(id).duration).toBe(frames)
+        expect(clipOf(id).keyframes).toEqual(graphicExitKeys(frames, FPS))
+      }
+      const { start: at, duration, inPoint, keyframes, graphic } = clipOf(id)
+      return { at, duration, inPoint, keyframes, graphic }
+    }
+    const dragged = await left((id, frames) => state().trimClipEnd(id, 30 + frames))
+    const slid = await left((id, frames) => state().setClipDuration(id, frames))
+    expect(slid).toEqual(dragged)
+    expect(slid).toMatchObject({ at: 30, inPoint: 0, graphic: spec({ seconds: 8, version: 3 }) })
+  })
+
+  it('the Duration slider costs one bake, once it rests, at the last length; the same length again is no edit', async () => {
+    const id = await added()
+    bake.asks = []
+    for (const frames of [80, 70, 64]) state().setClipDuration(id, frames)
+    await vi.advanceTimersByTimeAsync(GRAPHIC_TRIM_REBAKE_MS - 1)
+    expect(bake.asks).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(bake.asks.map((a) => [a.clipId, a.frames])).toEqual([[id, 64]])
+    bake.asks = []
+    const [clip, past] = [clipOf(id), history()]
+    state().setClipDuration(id, 64)
+    await rested()
+    expect(clipOf(id)).toBe(clip)
+    expect(history()).toBe(past)
+    expect(bake.asks).toEqual([])
+  })
+
+  it('the Duration slider on footage changes its length and nothing else, with no bake', async () => {
+    const keys = { opacity: [{ frame: 0, value: 1 }, { frame: 500, value: 0 }] }
+    start({ clips: [{ ...shot, inPoint: 40, duration: 500, keyframes: keys }] })
+    state().setClipDuration('shot', 300)
+    expect(clipOf('shot')).toEqual({ ...shot, inPoint: 40, duration: 300, keyframes: keys })
+    await rested()
+    expect(bake.asks).toEqual([])
+  })
+
   it('an edge that did not move is no edit: no history entry, no version, no bake', async () => {
     const id = await added()
     bake.asks = []
@@ -542,6 +587,41 @@ describe('phase 2: a graphic’s sounds follow it (§6.14)', () => {
     expect(project().assets.map((a) => a.id)).not.toContain('tick-file')
     expect(project().assets.map((a) => a.id)).toContain('mine')
     undoesTo(before, 0)
+  })
+
+  it('Ripple delete takes the graphic’s sounds with it and carries the later graphic’s, once each, whether or not its own sound was selected too (Round 10, 10.3)', () => {
+    for (const selected of [['g1'], ['g1', 's1']]) {
+      const before = fixture()
+      state().selectMany(selected)
+      state().rippleDeleteSelection()
+      expect(ids(), selected.join()).toEqual(['shot', 'g2', 's2', 'mine-clip'])
+      // g1's 90 frames: g2 from 300 to 210, and its sound from 318 to 228 however far its own lane closed up.
+      expect(at('g2')!.start, selected.join()).toBe(210)
+      expect(at('s2')!.start, selected.join()).toBe(228)
+      expect(at('mine-clip')!.start).toBe(78)
+      undoesTo(before, 0)
+    }
+    // The last graphic on a brought file takes the file too, as Delete does.
+    fixture([g('g1', 60), tick('s1', 'g1', 78), mine])
+    state().selectMany(['g1'])
+    state().rippleDeleteSelection()
+    expect(ids()).toEqual(['shot', 'mine-clip'])
+    expect(project().assets.map((a) => a.id)).not.toContain('tick-file')
+  })
+
+  it('closing a gap carries the sounds of the graphics after it, by Delete and by Ripple delete (Round 10, 10.3)', () => {
+    for (const close of [() => state().deleteSelection(), () => state().rippleDeleteSelection()]) {
+      const before = fixture()
+      // The gap between g1's end (150) and g2 (300): 150 frames.
+      state().selectGapAt('v2', 200)
+      expect(state().selectedGap).toEqual({ trackId: 'v2', start: 150, duration: 150 })
+      close()
+      expect(at('g2')!.start).toBe(150)
+      expect(at('s2')!.start).toBe(168)
+      expect(at('s1')!.start).toBe(78)
+      expect(at('mine-clip')!.start).toBe(78)
+      undoesTo(before, 0)
+    }
   })
 
   it('setGraphic with no library installed takes the graphic’s sound off its old beat; the other graphic’s stays', async () => {

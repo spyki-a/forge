@@ -3,6 +3,7 @@ import { join, extname, basename } from 'node:path'
 import { createHash } from 'node:crypto'
 import { app } from 'electron'
 import sharp from 'sharp'
+import { RASTER_FOLDER } from '@shared/assets/catalog'
 import { resolveAssetFile } from './scan'
 
 /**
@@ -18,7 +19,7 @@ import { resolveAssetFile } from './scan'
 const RASTER_HEIGHT = 1024
 
 function cacheDir(): string {
-  return join(app.getPath('userData'), 'raster')
+  return join(app.getPath('userData'), RASTER_FOLDER)
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -30,14 +31,23 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+/**
+ * The file a library picture is rasterised to, by its path in the library
+ * (forward slashes on both systems). The same name on every computer with the
+ * same pack, which is how an open finds which emoji a missing one was
+ * (openCards.ts).
+ */
+export function rasterName(relativePath: string): string {
+  return `${createHash('sha1').update(relativePath).digest('hex').slice(0, 16)}.png`
+}
+
 export async function preparePlaceableFile(relativePath: string): Promise<string> {
   const absolute = resolveAssetFile(relativePath)
   if (extname(absolute).toLowerCase() !== '.svg') return absolute
 
   // Keyed by path so a library file that changes on disk produces a new cache
   // entry rather than serving a stale raster forever.
-  const key = createHash('sha1').update(relativePath).digest('hex').slice(0, 16)
-  const target = join(cacheDir(), `${key}.png`)
+  const target = join(cacheDir(), rasterName(relativePath))
   if (await exists(target)) return target
 
   await mkdir(cacheDir(), { recursive: true })

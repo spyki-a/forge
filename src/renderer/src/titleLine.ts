@@ -1,5 +1,5 @@
 /*
- * A title line's box (Inspector.tsx `TitleLine`, docs/POLISH.md Round 3,
+ * A title line's box (components/TitleLine.tsx, docs/POLISH.md Round 3,
  * item 12): what it shows and when it writes, as a pure step so the rule can
  * be held by a test with no page.
  *
@@ -28,17 +28,25 @@ export type TitleLineEvent =
   | { kind: 'compositionend'; value: string }
   | { kind: 'store'; text: string }
 
-/** The box after `event`, and the words to write to the store (null: write nothing). */
-export function titleLineStep(box: TitleLineBox, event: TitleLineEvent): { box: TitleLineBox; write: string | null } {
+/**
+ * The box after `event`, and the words to write to the store (null: write
+ * nothing). `toStore` is the form the store keeps them in: what is written
+ * and echoed back is that, while the draft stays as it was typed.
+ */
+export function titleLineStep(
+  box: TitleLineBox,
+  event: TitleLineEvent,
+  toStore: (typed: string) => string = (typed) => typed
+): { box: TitleLineBox; write: string | null } {
   switch (event.kind) {
     case 'input': {
       if (event.composing || box.composing) return { box: { ...box, draft: event.value }, write: null }
-      return written(box, event.value)
+      return written(box, event.value, toStore(event.value))
     }
     case 'compositionstart':
       return { box: { ...box, composing: true }, write: null }
     case 'compositionend':
-      return written({ ...box, composing: false }, event.value)
+      return written({ ...box, composing: false }, event.value, toStore(event.value))
     case 'store': {
       // Its own echo, or anything at all while a composition is open: the draft stays.
       if (box.composing || event.text === box.lastWritten) return { box, write: null }
@@ -47,8 +55,8 @@ export function titleLineStep(box: TitleLineBox, event: TitleLineEvent): { box: 
   }
 }
 
-/** The draft is `value`, written unless it is what was written last. */
-function written(box: TitleLineBox, value: string): { box: TitleLineBox; write: string | null } {
-  if (value === box.lastWritten) return { box: { ...box, draft: value }, write: null }
-  return { box: { ...box, draft: value, lastWritten: value }, write: value }
+/** The draft is `typed`, and `words` are written unless they are what was written last. */
+function written(box: TitleLineBox, typed: string, words: string): { box: TitleLineBox; write: string | null } {
+  if (words === box.lastWritten) return { box: { ...box, draft: typed }, write: null }
+  return { box: { ...box, draft: typed, lastWritten: words }, write: words }
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { Clip } from '@shared/timeline'
 import {
   MAX_CLIPPINGS,
@@ -7,8 +7,9 @@ import {
   clippingCount,
   paperFrames
 } from '@shared/render/paper'
-import { useEditor } from '../store'
+import { inOneStep, useEditor } from '../store'
 import { Slider } from './Slider'
+import { TitleLine } from './TitleLine'
 import { stepStarts, writeInStep } from '../oneStep'
 
 /**
@@ -23,6 +24,16 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
   const setPaper = useEditor((s) => s.setPaper)
   const fps = useEditor((s) => s.project.settings.fps)
   const [open, setOpen] = useState(false)
+  /*
+   * One visit to one of the three text boxes is one undo step, however slowly
+   * it is typed: a fresh key when a box takes the focus, and every letter
+   * written under it. A box is a new element for another clip (its key), so
+   * the letters of two clips are never one visit.
+   */
+  const visit = useRef<object>({})
+  const startVisit = (): void => {
+    visit.current = {}
+  }
   const paper = clip.paper
   if (!paper) return null
 
@@ -47,11 +58,15 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
 
       <label className="block">
         <span className="mb-1 block text-[10px] text-ink-600">Highlighted word</span>
-        <input
-          value={paper.keyword}
-          onChange={(e) => setPaper(clip.id, { keyword: e.target.value.toUpperCase() })}
+        {/* Kept in capitals and shown so; its draft stays as typed, or the caret jumps to the end at each small letter. */}
+        <TitleLine
+          key={clip.id}
+          text={paper.keyword}
+          toStore={(typed) => typed.toUpperCase()}
+          onFocus={startVisit}
+          onWrite={(keyword) => inOneStep(visit.current, () => setPaper(clip.id, { keyword }))}
           placeholder="BREAKING"
-          className="w-full rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-100 outline-none focus:bg-ink-800"
+          className="uppercase w-full rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-100 outline-none focus:bg-ink-800"
         />
       </label>
 
@@ -206,8 +221,10 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
               Your own headline — %s is where the word goes
             </span>
             <input
+              key={clip.id}
               value={paper.headline ?? ''}
-              onChange={(e) => setPaper(clip.id, { headline: e.target.value })}
+              onFocus={startVisit}
+              onChange={(e) => inOneStep(visit.current, () => setPaper(clip.id, { headline: e.target.value }))}
               placeholder="Nobody saw %s coming"
               className="w-full rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-100 outline-none focus:bg-ink-800"
             />
@@ -215,8 +232,10 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
           <label className="block">
             <span className="mb-1 block text-[10px] text-ink-600">Masthead</span>
             <input
+              key={clip.id}
               value={paper.masthead ?? ''}
-              onChange={(e) => setPaper(clip.id, { masthead: e.target.value })}
+              onFocus={startVisit}
+              onChange={(e) => inOneStep(visit.current, () => setPaper(clip.id, { masthead: e.target.value }))}
               placeholder="THE DAILY CHRONICLE"
               className="w-full rounded bg-ink-850 px-2 py-1 text-[11px] text-ink-100 outline-none focus:bg-ink-800"
             />

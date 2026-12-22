@@ -14,7 +14,7 @@ import { lumaAlphaExpression, transitionById, type TransitionDef } from '../tran
 // Geometry shared with the preview, so what is on screen and what is exported
 // cannot drift apart.
 import { hasPath, pathExpression } from './path'
-import { hasKeys, keyframeExpression } from './keyframes'
+import { hasKeys, keyframeExpression, loneKey } from './keyframes'
 import { curvesFilter } from './colourCurve'
 import { whiteBalanceFilter } from './whiteBalance'
 import { chromakeyFilter, despillFilter, saneKey } from './chromaKey'
@@ -596,6 +596,8 @@ export function identityPlaced(clip: Pick<Clip, 'transform' | 'path' | 'keyframe
  * compiled against a converted time expression rather than written twice. A
  * clip that already has a `motion` keeps it: they drive the same filter, and the
  * preset is the one the user picked most recently in the UI.
+ *
+ * One key is the same filter at a fixed zoom; one key of 1 is no zoom.
  */
 function zoomKeyframeFilter(
   clip: Clip,
@@ -609,7 +611,8 @@ function zoomKeyframeFilter(
   moving: boolean
 ): string | null {
   const keys = clip.keyframes?.zoom
-  if (!hasKeys(clip.keyframes, 'zoom')) return null
+  const lone = loneKey(clip.keyframes, 'zoom')
+  if (!hasKeys(clip.keyframes, 'zoom') && (lone === null || lone === 1)) return null
 
   /*
    * zoompan's `d` is output frames PER INPUT FRAME.
@@ -684,7 +687,7 @@ function widestTurn(clip: Clip, staticDegrees: number): number {
   if (hasKeys(clip.keyframes, 'rotation') && keys) {
     return keys.reduce((widest, key) => Math.max(widest, Math.abs(key.value)), 0)
   }
-  return Math.abs(staticDegrees)
+  return Math.abs(loneKey(clip.keyframes, 'rotation') ?? staticDegrees)
 }
 
 /**
@@ -737,7 +740,9 @@ function rotationFilter(clip: Clip, staticDegrees: number, fps: number, grown: s
     })
     return `rotate='${expression}':${grown}fillcolor=none`
   }
-  return staticDegrees !== 0 ? `rotate=${filterNumber(staticDegrees, 0)}*PI/180:${grown}fillcolor=none` : null
+  // One key is an angle, in place of the slider's, as the preview draws it.
+  const degrees = loneKey(clip.keyframes, 'rotation') ?? staticDegrees
+  return degrees !== 0 ? `rotate=${filterNumber(degrees, 0)}*PI/180:${grown}fillcolor=none` : null
 }
 
 /**
@@ -790,8 +795,11 @@ function opacityFilter(clip: Clip, staticOpacity: number, fps: number): string |
     const scaled = staticOpacity < 1 ? `${Math.max(0, staticOpacity).toFixed(3)}*(${expression})` : expression
     return `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(${scaled})/255'`
   }
+  // One key is a value: multiplied into the slider's, as the keys are above, and still the cheap mixer.
+  const lone = loneKey(clip.keyframes, 'opacity')
+  const shown = staticOpacity * Math.max(0, Math.min(1, filterNumber(lone, 1)))
   // Planar, like every mixer here: packed rgba costs the colours two levels.
-  return staticOpacity < 1 ? inRgb([`colorchannelmixer=aa=${staticOpacity.toFixed(3)}`]) : null
+  return shown < 1 ? inRgb([`colorchannelmixer=aa=${shown.toFixed(3)}`]) : null
 }
 
 /**

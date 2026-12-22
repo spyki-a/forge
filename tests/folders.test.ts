@@ -200,6 +200,30 @@ describe('a dropped folder', () => {
     expect(loose.assets.map((a) => a.id)).toEqual(['q', 'r'])
   })
 
+  it('a file the project got while the drop was read is not added twice (Round 10, 10.15): the one there goes into the folder unless the user put it in one; new files keep their order', () => {
+    const p = shoot()
+    const next = addDroppedMedia(
+      p,
+      [probed('/disk/Day 1/x.jpg', 'x'), probed('/shoot/d.jpg', 'd again'), probed('/shoot/c.jpg', 'c again'), probed('/disk/Day 1/w.jpg', 'w')],
+      [{ name: 'Day 1', files: ['/shoot/d.jpg', '/disk/Day 1/x.jpg', '/shoot/c.jpg', '/disk/Day 1/w.jpg'] }]
+    )
+    expect(next.assets.map((a) => a.id)).toEqual(['a', 'b', 'c', 'd', 'x', 'w'])
+    expect(folderOf(next)).toMatchObject({ d: 'Day 1', c: 'Bride 5:30pm', x: 'Day 1', w: 'Day 1' })
+    // One file probed twice is one asset, and nothing new and nothing moved is the same project.
+    expect(addDroppedMedia(p, [probed('/disk/v.jpg', 'v'), probed('/disk/v.jpg', 'v again')], []).assets.map((a) => a.id)).toEqual(['a', 'b', 'c', 'd', 'v'])
+    expect(addDroppedMedia(p, [probed('/shoot/d.jpg', 'd again')], [])).toBe(p)
+  })
+
+  it('a converted still is known by the file the user has: two photos that share one converted copy are two files', () => {
+    const p = emptyProject('x')
+    const first = probed('/cache/IMG_1-10.png', 'one', { source: '/card/IMG_1.heic' })
+    const backup = probed('/cache/IMG_1-10.png', 'two', { source: '/backup/IMG_1.heic' })
+    const next = addDroppedMedia(p, [first, backup], [])
+    expect(next.assets.map((a) => a.id)).toEqual(['one', 'two'])
+    // The first of them again: known by its source.
+    expect(addDroppedMedia(next, [{ ...first, id: 'again' }], [])).toBe(next)
+  })
+
   it('a name longer than allowed is cut to 40 characters', () => {
     const long = 'A very long folder name from a camera card 2026'
     const next = addDroppedMedia(emptyProject('x'), [], [{ name: long, files: ['/a.jpg'] }])

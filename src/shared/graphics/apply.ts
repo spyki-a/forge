@@ -870,6 +870,27 @@ export function followGraphicMoves(before: Project, after: Project, moving: Iter
 }
 
 /**
+ * `followGraphicMoves` for an edit that closes frames up (Ripple delete, Close
+ * gap; Round 10, 10.3): every sound of a graphic that shifted moves by that
+ * graphic's own shift. A ripple can close up the sound's own lane as well (a
+ * sound selected with its graphic), by other frames, so such a sound is first
+ * put back where it stood `before`. `after` comes back as the same object
+ * when nothing follows.
+ */
+export function followRipple(before: Project, after: Project): Project {
+  const was = new Map(before.clips.map((c) => [c.id, c.start]))
+  const shifted = new Set(after.clips.filter((c) => c.graphic && was.has(c.id) && was.get(c.id) !== c.start).map((c) => c.id))
+  let changed = false
+  const clips = after.clips.map((c) => {
+    const start = c.forGraphic !== undefined && shifted.has(c.forGraphic) ? was.get(c.id) : undefined
+    if (start === undefined || start === c.start) return c
+    changed = true
+    return { ...c, start }
+  })
+  return followGraphicMoves(before, changed ? { ...after, clips } : after, [])
+}
+
+/**
  * `setGraphicSounds(false)` (§6.14, "Off per project"): every clip with a
  * `forGraphic` off, the files they stood on that the app brought and no
  * surviving clip uses, and `Project.graphics.sound` false (with the `clean`

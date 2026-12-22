@@ -488,6 +488,42 @@ describe('"Start a new 9:16 project for this clip" — the work is saved first, 
     expect(started).toHaveLength(1)
   })
 
+  it('work that lands while the Save dialog is up is in the file before the new project starts (Round 10, 10.2)', async () => {
+    const shown = await cards()
+    open(edit16x9(), null)
+    await state().clipItFromCard(shown[0])
+    saveAnswer = '/projects/work.forge'
+    saveMs = 30
+    const answered = state().answerBestClipsQuestion('new')
+    await until('the Save dialog', () => saves.length === 1)
+    state().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'e2' ? { ...c, start: 444 } : c)) }))
+    await answered
+    expect(saves).toHaveLength(2)
+    expect(saves.at(-1)!.clips.find((c) => c.id === 'e2')!.start).toBe(444)
+    expect(state().project.clips).toEqual([])
+    expect(started).toHaveLength(1)
+  })
+
+  it('work that lands in every write: no new project, and the question stays (Round 10, 10.2)', async () => {
+    const shown = await cards()
+    open(edit16x9(), null)
+    await state().clipItFromCard(shown[0])
+    Object.assign(bridge, {
+      saveProject: async (project: Project) => {
+        saves.push(project)
+        state().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'e2' ? { ...c, start: c.start + 7 } : c)) }))
+        return '/projects/work.forge'
+      }
+    })
+    await state().answerBestClipsQuestion('new')
+    expect(saves).toHaveLength(2)
+    expect(state().project.clips.find((c) => c.id === 'e2')!.start).toBe(314)
+    expect(state().dirty).toBe(true)
+    expect(state().bestClipsQuestion).not.toBeNull()
+    expect(started).toHaveLength(0)
+    expect(state().notices.map((n) => n.text)).toContain(NOT_SAVED_NOTE)
+  })
+
   it('with nothing unsaved, asks no Save of anyone', async () => {
     const shown = await cards()
     open(edit16x9(), '/projects/edit.forge')

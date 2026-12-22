@@ -529,6 +529,65 @@ describe('Stop during depth (item 7)', () => {
     expect(made(REEL_RULE)).toEqual([])
   })
 
+  /*
+   * Round 10, item 10.21: Stop was read only once the wait had ended by
+   * itself. These answers never come, so nothing here awaits the build before
+   * it is seen to be over.
+   */
+  describe.each([
+    ['Beat sync', (): Promise<unknown> => state().buildReel()],
+    ['One photo', (): Promise<unknown> => state().buildOnePhotoReel('a')]
+  ] as const)('%s, while the music is analysed for as long as it likes (item 10.21)', (_name, build) => {
+    it('Stop ends the build at once: nothing written, the one line said once', async () => {
+      const beats = gate<unknown>()
+      forge().analyseBeats = () => beats.wait()
+      const before = state().project
+      const run = build()
+      await until('the beats', beats.reached)
+      state().cancelReel()
+      for (let i = 0; i < 5; i++) await tick()
+      expect(state().reelBuilding).toBe(false)
+      expect(state().reelMaker).toBeNull()
+      await run
+      expect(state().project).toBe(before)
+      expect(state().past).toEqual([])
+      expect(noticeTexts()).toEqual([REEL_STOPPED])
+      // The reading failing afterwards, unheard, says nothing more.
+      beats.fail(new Error("Error invoking remote method 'beats': Error: too late"))
+      for (let i = 0; i < 5; i++) await tick()
+      expect(noticeTexts()).toEqual([REEL_STOPPED])
+    })
+
+    it('a new build straight after is its own: the first one’s late answer changes nothing, and its own Stop still works', async () => {
+      const first = gate<unknown>()
+      const second = gate<unknown>()
+      const third = gate<unknown>()
+      const waits = [first, second, third]
+      forge().analyseBeats = () => waits.shift()!.wait()
+      const stopped = build()
+      await until('the first beats', first.reached)
+      state().cancelReel()
+      await stopped
+      const next = build()
+      await until('the second beats', second.reached)
+      const before = state().project
+      first.open(fakeBeats(20_000))
+      for (let i = 0; i < 5; i++) await tick()
+      expect(state().project).toBe(before)
+      expect(state().reelBuilding).toBe(true)
+      second.open(fakeBeats(20_000))
+      await next
+      expect(state().project).not.toBe(before)
+      expect(noticeTexts().filter((t) => t === REEL_STOPPED)).toHaveLength(1)
+      const last = build()
+      await until('the third beats', third.reached)
+      state().cancelReel()
+      for (let i = 0; i < 5; i++) await tick()
+      expect(state().reelBuilding).toBe(false)
+      await last
+    })
+  })
+
   it('a build that finishes says nothing of a Stop', async () => {
     await state().buildReel()
     expect(noticeTexts()).not.toContain(REEL_STOPPED)
@@ -702,6 +761,26 @@ describe('Cut to the words (item 10)', () => {
     // The key is the build's only while it reads: a later Stop cancels no transcription.
     state().cancelReel()
     expect(transcribeCancels).toEqual(['lyrics:song'])
+  })
+
+  it('Stop while the song is split, for as long as that takes: over at once, no words asked for, the one line (item 10.21)', async () => {
+    const split = gate<unknown>()
+    forge().splitStems = () => split.wait()
+    const transcribe = vi.fn()
+    forge().transcribe = transcribe
+    const before = state().project
+    const run = state().buildReel()
+    await until('the split', split.reached)
+    expect(state().reelStage).toBe('splitting the song')
+    state().cancelReel()
+    for (let i = 0; i < 5; i++) await tick()
+    expect(state().reelBuilding).toBe(false)
+    await run
+    split.open({ voice: '/m/voice.wav' })
+    for (let i = 0; i < 5; i++) await tick()
+    expect(transcribe).not.toHaveBeenCalled()
+    expect(state().project).toBe(before)
+    expect(noticeTexts()).toEqual([REEL_STOPPED])
   })
 
   it('a reading that fails: the reel is cut on the beats, and the line carries the plain reason, never logged as a warning', async () => {

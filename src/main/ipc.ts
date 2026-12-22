@@ -101,6 +101,7 @@ import { installPack, listPacks, refreshPacksInstalled, removePack } from './ass
 import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
 import { preparePlaceableFile, placeableName, placedName } from './assets/place'
 import { markLibraryAssets } from './assets/libraryMark'
+import { drawOwnPictures } from './openCards'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
 import { IDLE_CACHE_MS, sweepIdleCaches } from './cacheSweep'
@@ -1900,6 +1901,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (typeof file !== 'string') throw new Error('Expected an autosave path')
     const raw = JSON.parse(await readFile(file, 'utf8')) as { autosave?: { projectPath?: string } }
     const parsed = deserializeProject(raw)
+    // What the app drew for it, made here as on open: an autosave can meet a picture a copy drew over (openCards.ts).
+    await primePacks().catch(() => undefined)
+    parsed.project = await drawOwnPictures(parsed.project)
     // An older autosave's Library items, marked as on open (docs/BETA.md R2 item 2).
     parsed.project = { ...parsed.project, assets: markLibraryAssets(parsed.project.assets, libraryRoots()) }
     return { ...parsed, path: raw.autosave?.projectPath ?? null }
@@ -2045,6 +2049,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
         file.project.assets.map((asset) => locateAsset(asset, projectDir, searchFolders, undefined, ownFolders))
       )
     }
+    /*
+     * What the app itself drew for this project (titles, colour cards,
+     * adjustment layers, emoji, the built-in looks), made on this computer
+     * from what the project says (openCards.ts; docs/POLISH.md Round 10). The
+     * packs first: an open at launch must read the installed Library.
+     */
+    await primePacks().catch(() => undefined)
+    file.project = await drawOwnPictures(file.project)
     // An older project's Library items, marked as 'assets:place' marks them now (docs/BETA.md R2 item 2).
     file.project = { ...file.project, assets: markLibraryAssets(file.project.assets, libraryRoots()) }
 

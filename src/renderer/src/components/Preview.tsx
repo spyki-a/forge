@@ -41,7 +41,15 @@ import { clipBox, parallaxBakeFor, planeShare } from '@shared/render/plan'
 import { pathAt } from '@shared/render/path'
 import { clockStep, needsReanchor, type ClockAnchor } from '@shared/render/clock'
 import { valueAt } from '@shared/render/keyframes'
-import { PLAYERS_AHEAD_MAX, PLAYERS_KEPT_AUDIO, PLAYERS_KEPT_VIDEO, heldPlayers, playersAhead } from '@shared/render/players'
+import {
+  PLAYERS_AHEAD_MAX,
+  PLAYERS_KEPT_AUDIO,
+  PLAYERS_KEPT_VIDEO,
+  heldPlayers,
+  playerStale,
+  playersAhead,
+  type MadeFrom
+} from '@shared/render/players'
 import { CropOverlay, FollowedOutputDrag } from './CropOverlay'
 import { TextOverlay } from './TextOverlay'
 import { TransformOverlay } from './TransformOverlay'
@@ -69,7 +77,7 @@ import { LIVE_DRAWN_FIELDS } from '@shared/edit/recipes'
 import { catalogFamilies, useCatalog } from '../catalog'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnCanvas } from '../dropHandlers'
-import { DROP_CHOICES, type DropIntent } from '@shared/render/dropIntent'
+import { DROP_CHOICES, dropPlace, type DropIntent, type DropPlace } from '@shared/render/dropIntent'
 
 export interface ViewTransform {
   scale: number
@@ -147,6 +155,9 @@ const AUDIO_RESYNC = 0.75
  * goes with the element.
  */
 const presented = new WeakMap<HTMLVideoElement, number>()
+
+/** What each pooled player was made from, so one whose file was found again is let go (`playerStale`). */
+const madeFrom = new WeakMap<HTMLMediaElement | HTMLImageElement, MadeFrom>()
 
 function watchPresentedFrames(video: HTMLVideoElement): void {
   if (typeof video.requestVideoFrameCallback !== 'function') return
@@ -600,6 +611,34 @@ export function Preview(): ReactNode {
   )
 
   /**
+   * Let go of one pooled element and of everything kept for its clip.
+   *
+   * The one place that does, for a clip that is gone, for a player released
+   * far from the playhead and for one whose file was found again alike.
+   */
+  const dropPooled = useCallback((clipId: string, element: MediaElement): void => {
+    if (element instanceof HTMLVideoElement) closePlayer(element)
+    else element.remove()
+    pool.current.delete(clipId)
+    // The graded copy is keyed by clip too, and is a full-size canvas.
+    forgetGrade(clipId)
+    forgetMatte(clipId)
+    // Three more full-size canvases: the mask keeps an output, an inner copy
+    // and a stencil, and none of them should outlive the clip.
+    forgetMask(clipId)
+    forgetTextPreview(clipId)
+    // A moment's scene holds two full-size textures on the one WebGL context; a re-directed ad makes new ids.
+    forgetMomentPreview(clipId)
+    // A graphic's canvas, its dim layers and the faces it was waiting on (graphicCanvas.ts).
+    forgetGraphicPreview(clipId)
+    // And the wipe's, which is keyed `<clip>#wipe` for the same reason a
+    // sticker's matte is: it belongs to the clip, not to the mask file.
+    forgetWipe(`${clipId}#wipe`)
+    // And the mixer's nodes: a clip that comes back has a new element, which has to join the mix again.
+    mixer.current.forget(clipId)
+  }, [])
+
+  /**
    * The greyscale half of a clip sticker, pooled beside the colour it belongs to.
    *
    * Keyed `<clip>#matte` so the ordinary pool machinery — cleanup, pausing what
@@ -612,7 +651,8 @@ export function Preview(): ReactNode {
       if (!asset.matte) return undefined
       const key = `${clip.id}#matte`
       const existing = pool.current.get(key)
-      if (existing instanceof HTMLVideoElement) return existing
+      if (existing instanceof HTMLVideoElement && !playerStale(madeFrom.get(existing), asset.matte, asset.offline)) return existing
+      if (existing) dropPooled(key, existing)
 
       const url = mediaUrl(asset.matte)
       const video = document.createElement('video')
@@ -631,9 +671,10 @@ export function Preview(): ReactNode {
       video.style.display = 'none'
       holderRef.current?.appendChild(video)
       pool.current.set(key, video)
+      madeFrom.set(video, { path: asset.matte, offline: asset.offline === true })
       return video
     },
-    [repaint]
+    [repaint, dropPooled]
   )
 
   const elementFor = useCallback((clip: Clip, asset: MediaAsset): MediaElement => {
@@ -644,7 +685,14 @@ export function Preview(): ReactNode {
     const version = clip.title?.version ?? clip.text?.version ?? clip.solid?.version
     const key = version === undefined ? clip.id : `${clip.id}:${version}`
     const existing = pool.current.get(key)
-    if (existing) return existing
+    /*
+     * The kinds drawn live never look at their file, which changes on every
+     * bake; a drop there would throw their canvas away. A title and a colour
+     * card are shown from their file, so theirs counts.
+     */
+    const live = LIVE_DRAWN_FIELDS.some((field) => Boolean(clip[field]))
+    if (existing && (live || !playerStale(madeFrom.get(existing), asset.path, asset.offline))) return existing
+    if (existing) dropPooled(key, existing)
 
     /*
      * A generated card whose file has not been written yet.
@@ -721,36 +769,9 @@ export function Preview(): ReactNode {
     element.style.display = 'none'
     holderRef.current?.appendChild(element)
     pool.current.set(key, element)
+    madeFrom.set(element, { path: asset.path, offline: asset.offline === true })
     return element
-  }, [repaint])
-
-  /**
-   * Let go of one pooled element and of everything kept for its clip.
-   *
-   * The one place that does, for a clip that is gone and for a player released
-   * far from the playhead alike.
-   */
-  const dropPooled = useCallback((clipId: string, element: MediaElement): void => {
-    if (element instanceof HTMLVideoElement) closePlayer(element)
-    else element.remove()
-    pool.current.delete(clipId)
-    // The graded copy is keyed by clip too, and is a full-size canvas.
-    forgetGrade(clipId)
-    forgetMatte(clipId)
-    // Three more full-size canvases: the mask keeps an output, an inner copy
-    // and a stencil, and none of them should outlive the clip.
-    forgetMask(clipId)
-    forgetTextPreview(clipId)
-    // A moment's scene holds two full-size textures on the one WebGL context; a re-directed ad makes new ids.
-    forgetMomentPreview(clipId)
-    // A graphic's canvas, its dim layers and the faces it was waiting on (graphicCanvas.ts).
-    forgetGraphicPreview(clipId)
-    // And the wipe's, which is keyed `<clip>#wipe` for the same reason a
-    // sticker's matte is: it belongs to the clip, not to the mask file.
-    forgetWipe(`${clipId}#wipe`)
-    // And the mixer's nodes: a clip that comes back has a new element, which has to join the mix again.
-    mixer.current.forget(clipId)
-  }, [])
+  }, [repaint, dropPooled])
 
   // Discard elements for clips that no longer exist, or the pool grows forever.
   useEffect(() => {
@@ -885,6 +906,13 @@ export function Preview(): ReactNode {
 
       wanted.add(clip.id)
       let element = elements.get(clip.id)
+      // Made while its file was missing, or on another path: a new one, which joins the mix below.
+      if (element && playerStale(madeFrom.get(element), asset.path, asset.offline)) {
+        closePlayer(element)
+        elements.delete(clip.id)
+        mixer.current.forget(clip.id)
+        element = undefined
+      }
       if (!element) {
         element = new Audio(mediaUrl(asset.path))
         element.preload = 'auto'
@@ -902,6 +930,7 @@ export function Preview(): ReactNode {
         element.style.display = 'none'
         holderRef.current?.appendChild(element)
         elements.set(clip.id, element)
+        madeFrom.set(element, { path: asset.path, offline: asset.offline === true })
       }
       /*
        * Through the graph if it will take it, and at its own volume if not.
@@ -1172,7 +1201,7 @@ export function Preview(): ReactNode {
 
   /** Something dropped on the picture: dropOnCanvas (../dropHandlers.ts) says what lands where, and when the chip is offered. */
   const onCanvasDrop = useCallback(
-    (payload: DragPayload | null): Promise<void> =>
+    (payload: DragPayload | null, at: DropPlace | null): Promise<void> =>
       dropOnCanvas(payload, {
         project: () => useEditor.getState().project,
         playhead,
@@ -1183,7 +1212,7 @@ export function Preview(): ReactNode {
         placeLibraryAsset,
         applyDropIntent,
         setDropChip
-      }),
+      }, at),
     [notify, placePoolAsset, placeTitle, placeLibraryAsset, placeLibraryGraphic, applyDropIntent, playhead]
   )
 
@@ -2289,7 +2318,11 @@ export function Preview(): ReactNode {
           }
           if (!isAssetDrag(e)) return
           e.preventDefault()
-          void onCanvasDrop(readDragPayload(e))
+          // Where on the finished picture, for a sticker. The split view's source half is another picture: no place there.
+          const rect = e.currentTarget.getBoundingClientRect()
+          const point = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+          const onSource = point.x < Math.round(box.width * splitRatio)
+          void onCanvasDrop(readDragPayload(e), outputRect && !onSource ? dropPlace(point, outputRect) : null)
         }}
       >
         {/* Tagged so the style gallery can show a look over the real frame

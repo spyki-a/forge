@@ -21,6 +21,7 @@ import {
   PLAIN_SERVER_BUSY,
   PLAIN_SERVER_REFUSED,
   PLAIN_NOT_A_PROJECT,
+  PLAIN_LINK_BUSY,
   PLAIN_LINK_UNREADABLE,
   PLAIN_ENGINE_FAILED,
   PLAIN_MODEL_CUT_OFF,
@@ -154,6 +155,10 @@ describe('plainError: the sentence the person needs', () => {
     for (const line of ['Ollama returned 429. Too Many Requests', 'The voice endpoint returned 429. Too Many Requests', 'Ollama returned 503. rate-limited by YouTube']) {
       expect(plainError(line), line).toBe(line)
       expect(plainError(`Error invoking remote method 'director:complete': Error: ${line}`), line).toBe(line)
+    }
+    // Nor is their 403 a site turning a download away (Round 10, 10.18).
+    for (const line of ['Ollama returned 403. HTTP Error 403: Forbidden', 'The voice endpoint returned 403. HTTP Error 403: Forbidden']) {
+      expect(plainError(line), line).not.toBe(PLAIN_LINK_BUSY)
     }
     // yt-dlp's own 429 is still the link's.
     expect(plainError('Unable to download API page: HTTP Error 429: Too Many Requests')).not.toBe('Unable to download API page: HTTP Error 429: Too Many Requests')

@@ -66,7 +66,7 @@ export async function separateStems(
     }
   }
 
-  options.onProgress?.(null, 'separating (mid/side)')
+  options.onProgress?.(null, 'separating')
   const stems = await deps.fallback(path)
   if (options.signal?.aborted) throw new CancelledError()
   return stems

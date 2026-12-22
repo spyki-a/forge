@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { clipEnd, type Clip } from '@shared/timeline'
+import { LIVE_DRAWN_FIELDS } from '@shared/edit/recipes'
 import {
   PLAYERS_AHEAD_MAX,
   PLAYERS_AHEAD_SECONDS,
   PLAYERS_KEPT_AUDIO,
   PLAYERS_KEPT_VIDEO,
   heldPlayers,
+  playerStale,
   playersAhead
 } from '@shared/render/players'
 
@@ -141,6 +143,47 @@ describe('what is opened early', () => {
   })
 })
 
+describe('a player made for a file that is not the clip’s file any more (Round 10, item 10.9)', () => {
+  const made = (path: string, offline = false): { path: string; offline: boolean } => ({ path, offline })
+
+  it('another path is stale, whether the file was missing or not', () => {
+    expect(playerStale(made('/old/a.mp4', true), '/new/a.mp4', undefined)).toBe(true)
+    expect(playerStale(made('/old/a.mp4'), '/new/a.mp4', undefined)).toBe(true)
+  })
+
+  it('the same path come back, with only "offline" cleared, is stale', () => {
+    expect(playerStale(made('/a.mp4', true), '/a.mp4', undefined)).toBe(true)
+    expect(playerStale(made('/a.mp4', true), '/a.mp4', false)).toBe(true)
+  })
+
+  it('nothing changed is not stale; nor is a file that went missing at its own path (the red card covers it), nor a player with no record', () => {
+    expect(playerStale(made('/a.mp4'), '/a.mp4', undefined)).toBe(false)
+    expect(playerStale(made('/a.mp4', true), '/a.mp4', true)).toBe(false)
+    expect(playerStale(made('/a.mp4'), '/a.mp4', true)).toBe(false)
+    expect(playerStale(undefined, '/a.mp4', undefined)).toBe(false)
+  })
+})
+
+describe('which clips ask about their file (elementFor’s guard)', () => {
+  /** elementFor's own condition, as the source case below holds it. */
+  const renewed = (c: Partial<Clip>, path: string): boolean =>
+    !LIVE_DRAWN_FIELDS.some((field) => Boolean(c[field])) && playerStale({ path: '/cards/a.png', offline: false }, path, undefined)
+
+  it('a title and a colour card at the same version with another picture get a new player; one with the same picture does not', () => {
+    for (const field of ['title', 'solid'] as const) {
+      const card = { id: 'card', [field]: { version: 3 } } as unknown as Partial<Clip>
+      expect(renewed(card, '/cards/b.png'), field).toBe(true)
+      expect(renewed(card, '/cards/a.png'), field).toBe(false)
+    }
+  })
+
+  it('a clip drawn live never does, whatever its bake is called now', () => {
+    for (const field of ['text', 'paper', 'carousel', 'moment', 'graphic'] as const) {
+      expect(renewed({ [field]: {} } as unknown as Partial<Clip>, '/cards/b.png'), field).toBe(false)
+    }
+  })
+})
+
 describe('the preview releases by that rule (Preview.tsx, by its source)', () => {
   const preview = readFileSync(resolve(__dirname, '..', 'src/renderer/src/components/Preview.tsx'), 'utf8')
   /** Where the one occurrence is. */
@@ -184,6 +227,37 @@ describe('the preview releases by that rule (Preview.tsx, by its source)', () =>
     // A clip sticker's cut-out is a second player, opened with its clip.
     expect(early).toContain('[elementFor(clip, asset), stickerMatteFor(clip, asset)]')
     expect([...preview.matchAll(/\bplayersAhead\(/g)]).toHaveLength(1)
+  })
+
+  /** One callback's own text. */
+  const callback = (name: string): string => preview.slice(at(`const ${name} = useCallback(`), preview.indexOf('\n  }, [', preview.indexOf(`const ${name} = useCallback(`)))
+
+  it('a clip whose file was found again gets a new player: elementFor asks before it hands the pooled one back (Round 10, item 10.9)', () => {
+    const make = callback('elementFor')
+    // Only the kinds drawn live are let off. A title and a colour card are shown from their file, so a changed path at the same version counts.
+    expect(make).toContain('const live = LIVE_DRAWN_FIELDS.some((field) => Boolean(clip[field]))')
+    expect(make).toMatch(
+      /if \(existing && \(live \|\| !playerStale\(madeFrom\.get\(existing\), asset\.path, asset\.offline\)\)\) return existing\s+if \(existing\) dropPooled\(key, existing\)/
+    )
+    expect(make).not.toMatch(/if \(existing\) return existing/)
+    expect(make).not.toContain('drawsItself')
+    expect(make).toMatch(/pool\.current\.set\(key, element\)\s+madeFrom\.set\(element, \{ path: asset\.path, offline: asset\.offline === true \}\)/)
+  })
+
+  it('and so does a clip sticker’s cut-out', () => {
+    const start = at('const stickerMatteFor = useCallback(')
+    const make = preview.slice(start, preview.indexOf('const elementFor = useCallback(', start))
+    expect(make).toMatch(
+      /if \(existing instanceof HTMLVideoElement && !playerStale\(madeFrom\.get\(existing\), asset\.matte, asset\.offline\)\) return existing\s+if \(existing\) dropPooled\(key, existing\)/
+    )
+    expect(make).toMatch(/pool\.current\.set\(key, video\)\s+madeFrom\.set\(video, \{ path: asset\.matte, offline: asset\.offline === true \}\)/)
+  })
+
+  it('those two are the only other places that let a pooled player go, and a sound has its own', () => {
+    expect([...preview.matchAll(/\bdropPooled\(key, existing\)/g)]).toHaveLength(2)
+    expect([...preview.matchAll(/\bdropPooled\(/g)]).toHaveLength(4)
+    expect([...preview.matchAll(/\bplayerStale\(/g)]).toHaveLength(3)
+    expect([...preview.matchAll(/\bmadeFrom\.set\(/g)]).toHaveLength(3)
   })
 
   it('both run before the paused sync, so a jump makes the player before it seeks it', () => {

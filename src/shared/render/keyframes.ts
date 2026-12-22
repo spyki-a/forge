@@ -374,6 +374,17 @@ export function hasKeys(tracks: KeyframeTracks | undefined, property: KeyedPrope
   return (tracks?.[property]?.length ?? 0) >= 2
 }
 
+/**
+ * The value of a property's only key, or null when it has none or several.
+ *
+ * One key is a value held for the whole clip, wherever the key stands: the
+ * preview shows it (`valueAt`), so the export has to write it, as a constant.
+ */
+export function loneKey(tracks: KeyframeTracks | undefined, property: KeyedProperty): number | null {
+  const keys = tracks?.[property]
+  return keys?.length === 1 ? keys[0].value : null
+}
+
 /** Any animated property at all — what decides whether a clip costs anything. */
 export function anyKeys(tracks: KeyframeTracks | undefined): boolean {
   return KEYED_PROPERTIES.some((p) => hasKeys(tracks, p))

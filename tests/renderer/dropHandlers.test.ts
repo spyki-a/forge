@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { emptyProject, type Clip, type Project } from '@shared/timeline'
+import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { DragPayload } from '@shared/dragPayload'
+import type { DropPlace } from '@shared/render/dropIntent'
 import { libraryDragPayload, libraryGraphic } from '@shared/graphics/library'
 import { dropOnCanvas, dropOnTrack, type CanvasDropActions, type TrackDropActions } from '../../src/renderer/src/dropHandlers'
 
@@ -39,14 +40,17 @@ const made = (id: string, trackId: string, start: number): Clip => ({
   transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }
 })
 
+/** A call's place on the picture, written only when it was given one. */
+const placed = (at?: DropPlace | null): string => (at ? ` at ${at.x},${at.y}` : '')
+
 function canvasActions(): { a: CanvasDropActions; calls: Calls } {
   const s = base()
   const a: CanvasDropActions = {
     project: () => s.project,
     playhead: 75,
     notify: (text) => void s.calls.log.push(`notify ${text}`),
-    placePoolAsset: (id, t, f) => {
-      s.calls.log.push(`pool ${id} ${t} ${f}`)
+    placePoolAsset: (id, t, f, at) => {
+      s.calls.log.push(`pool ${id} ${t} ${f}${placed(at)}`)
       s.project = { ...s.project, clips: [...s.project.clips, made(`new-${id}`, t, f)] }
     },
     placeTitle: async (tpl, _n, t, f) => {
@@ -57,8 +61,8 @@ function canvasActions(): { a: CanvasDropActions; calls: Calls } {
       s.calls.log.push(`graphic ${JSON.stringify(args)}`)
       return null
     },
-    placeLibraryAsset: async (file, _n, t, f) => {
-      s.calls.log.push(`asset ${file} ${t} ${f}`)
+    placeLibraryAsset: async (file, _n, t, f, at) => {
+      s.calls.log.push(`asset ${file} ${t} ${f}${placed(at)}`)
       s.project = { ...s.project, clips: [...s.project.clips, made('new', t, f)] }
     },
     applyDropIntent: (id, intent) => void s.calls.log.push(`intent ${id} ${intent}`),
@@ -94,7 +98,7 @@ describe('a drop on the picture (dropOnCanvas)', () => {
 
   /*
    * Round 8 item 1: a Library sticker or prop dropped on the picture lands as
-   * a drop on the timeline lands it (contained, centred, at the store's own
+   * a drop on the timeline lands it (contained, at the store's own
    * LIBRARY_DROP_SCALE, on the top video track at the playhead), with NO fill
    * and NO chip. Filling it cropped
    * a square emoji to the middle of a tall frame. This test used to expect
@@ -107,6 +111,39 @@ describe('a drop on the picture (dropOnCanvas)', () => {
     calls.log.length = 0
     await dropOnCanvas(prop, a)
     expect(calls.log).toEqual(['asset props/fire_3d.png v2 75'])
+  })
+
+  // Round 10, 10.10: the handler hands on where the pointer was; the store says what takes a place.
+  it('hands the pointer’s place on for a sticker, a prop and a pool file, and none when it has none', async () => {
+    const at = { x: 0.3, y: -0.2 }
+    for (const [payload, line] of [
+      [sticker, 'asset stickers/heart.png v2 75'],
+      [prop, 'asset props/fire_3d.png v2 75'],
+      [poolPhoto, 'pool a-photo v2 75']
+    ] as const) {
+      const { a, calls } = canvasActions()
+      await dropOnCanvas(payload, a, at)
+      expect(calls.log[0], payload.name).toBe(`${line} at 0.3,-0.2`)
+      calls.log.length = 0
+      await dropOnCanvas(payload, a, null)
+      expect(calls.log[0], payload.name).toBe(line)
+    }
+  })
+
+  // Round 10, 10.11: the Library's own sticker, dragged a second time from Upload.
+  it('places a Library sticker from the pool with no fill and no chip, and still fills a photo beside it', async () => {
+    const pooled = (id: string, library?: true): MediaAsset => ({
+      id, path: `/userData/raster/${id}.png`, name: id, kind: 'image', durationFrames: 90, width: 1024, height: 1024, fps: null, hasVideo: true, hasAudio: false, size: 1,
+      ...(library ? { library } : {})
+    })
+    const { a, calls } = canvasActions()
+    const project = a.project
+    a.project = () => ({ ...project(), assets: [pooled('a-photo'), pooled('a-sticker', true)] })
+    await dropOnCanvas({ ...poolPhoto, assetId: 'a-sticker' }, a)
+    expect(calls.log).toEqual(['pool a-sticker v2 75'])
+    calls.log.length = 0
+    await dropOnCanvas(poolPhoto, a)
+    expect(calls.log).toEqual(['pool a-photo v2 75', 'intent new-a-photo fill', 'chip new-a-photo fill'])
   })
 
   it('still fills a pool photo, a pool video and a title and offers the chip, on the top video track at the playhead', async () => {
@@ -157,8 +194,19 @@ describe('the two components call these handlers', () => {
 
   it('Preview’s onCanvasDrop is dropOnCanvas, and no other fill-on-drop is left in it', () => {
     const preview = source('Preview.tsx')
-    expect([...preview.matchAll(/const onCanvasDrop = useCallback\(\s*\(payload: DragPayload \| null\): Promise<void> =>\s*dropOnCanvas\(payload,/g)]).toHaveLength(1)
+    expect([...preview.matchAll(/const onCanvasDrop = useCallback\(\s*\(payload: DragPayload \| null, at: DropPlace \| null\): Promise<void> =>\s*dropOnCanvas\(payload, \{[^{}]*\}, at\),/g)]).toHaveLength(1)
     expect(preview).not.toMatch(/applyDropIntent\([^)]*'fill'\)/)
+  })
+
+  it('Preview gives the place on the finished picture, and none on the split view’s source half (Round 10, 10.10)', () => {
+    const preview = source('Preview.tsx')
+    // The one place the callback is called, with what it is given.
+    expect([...preview.matchAll(/onCanvasDrop\(/g)]).toHaveLength(1)
+    expect(preview).toMatch(
+      /const rect = e\.currentTarget\.getBoundingClientRect\(\)\s+const point = \{ x: e\.clientX - rect\.left, y: e\.clientY - rect\.top \}\s+const onSource = point\.x < Math\.round\(box\.width \* splitRatio\)\s+void onCanvasDrop\(readDragPayload\(e\), outputRect && !onSource \? dropPlace\(point, outputRect\) : null\)/
+    )
+    // The same line the picture itself is split at (outputFrame), so the two halves agree.
+    expect(preview).toMatch(/const splitX = Math\.round\(box\.width \* splitRatio\)\s+const gutter/)
   })
 
   it('Timeline’s handleDrop is dropOnTrack', () => {

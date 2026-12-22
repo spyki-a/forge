@@ -7,6 +7,7 @@ import {
 } from 'react'
 import type { Clip, TextSpec } from '@shared/timeline'
 import { centreFix, layoutText } from '@shared/render/textLayout'
+import { clipBox } from '@shared/render/plan'
 import { inOneStep, useEditor } from '../store'
 import { releaseFocusedField } from '../shortcutKeys'
 import { startDrag as beginGesture } from '../drag'
@@ -78,13 +79,37 @@ export function TextOverlay({
    */
   const scale = frame.width / canvas.width
   const layout = layoutText(spec, canvas.width, canvas.height)
-  const fontPx = layout.fontPx * scale
+  /*
+   * The card's Size, X, Y and Rotate, by the sums that place its words: the
+   * words are a picture the size of the canvas, fitted into the clip's box
+   * and turned about its middle. `shrink` is that fit, and `origin` where the
+   * picture's corner lands on the canvas; 1 and 0 on a card left alone.
+   */
+  const box = clipBox(clip, canvas)
+  const fitX = box.width / canvas.width
+  const fitY = box.height / canvas.height
+  const shrink = box.fit === 'cover' ? Math.max(fitX, fitY) : Math.min(fitX, fitY)
+  const originX = box.x + (box.width - canvas.width * shrink) / 2
+  const originY = box.y + (box.height - canvas.height * shrink) / 2
+  /** Canvas pixels of the words' own picture to CSS pixels: what sizes the box's insides. */
+  const unit = scale * shrink
+  const left = frame.x + (originX + (layout.x + centreFix(layout)) * shrink) * scale
+  const top = frame.y + (originY + layout.top * shrink) * scale
+  const anchored =
+    layout.anchor === 'middle' ? 'translateX(-50%)' : layout.anchor === 'end' ? 'translateX(-100%)' : undefined
+  /** A pointer's move along the card's own sides: turned back by its rotation. */
+  const alongCard = (dx: number, dy: number): { x: number; y: number } => {
+    if (!box.rotation) return { x: dx, y: dy }
+    const angle = (box.rotation * Math.PI) / 180
+    return { x: dx * Math.cos(angle) + dy * Math.sin(angle), y: dy * Math.cos(angle) - dx * Math.sin(angle) }
+  }
+  const fontPx = layout.fontPx * unit
   /*
    * The width the canvas wraps the words at (textPaint.ts `safeWidth`: a margin
    * each side), in CSS pixels. The box used one margin and the typing box half
    * the frame, so either could break the lines where the card does not.
    */
-  const wrapWidth = Math.max(1, canvas.width - 2 * layout.marginX) * scale
+  const wrapWidth = Math.max(1, canvas.width - 2 * layout.marginX) * unit
 
   const commit = (): void => {
     setEditing(false)
@@ -118,9 +143,10 @@ export function TextOverlay({
         moved = true
         // Clamped to roughly half the canvas either way, so text cannot be
         // dragged somewhere it can never be found again.
+        const by = alongCard(dx, dy)
         const next = {
-          offsetX: clamp(baseX + dx / frame.width, -0.5, 0.5),
-          offsetY: clamp(baseY + dy / frame.height, -0.5, 0.5)
+          offsetX: clamp(baseX + by.x / (frame.width * shrink), -0.5, 0.5),
+          offsetY: clamp(baseY + by.y / (frame.height * shrink), -0.5, 0.5)
         }
         setLive(next)
         inOneStep(drag, () => void setText(clip.id, next))
@@ -133,10 +159,11 @@ export function TextOverlay({
     })
   }
 
-  /** Corner handle: vertical drag is size, because type scales on one axis. */
+  /** Corner handle: a drag down the card is size, because type scales on one axis. */
   const startResize = (e: ReactPointerEvent): void => {
     e.preventDefault()
     e.stopPropagation()
+    const startX = e.clientX
     const startY = e.clientY
     const baseSize = spec.size
     // One undo step for the whole resize, as for the move.
@@ -144,7 +171,8 @@ export function TextOverlay({
 
     beginGesture(e, {
       onFrame: (ev: PointerEvent) => {
-        const next = { size: clamp(baseSize + (ev.clientY - startY) / frame.height, 0.02, 0.4) }
+        const by = alongCard(ev.clientX - startX, ev.clientY - startY)
+        const next = { size: clamp(baseSize + by.y / (frame.height * shrink), 0.02, 0.4) }
         setLive(next)
         inOneStep(drag, () => void setText(clip.id, next))
       },
@@ -156,8 +184,8 @@ export function TextOverlay({
     fontFamily: spec.font,
     fontSize: `${fontPx}px`,
     fontWeight: spec.weight,
-    letterSpacing: `${layout.tracking * scale}px`,
-    lineHeight: `${layout.lineHeight * scale}px`,
+    letterSpacing: `${layout.tracking * unit}px`,
+    lineHeight: `${layout.lineHeight * unit}px`,
     color: spec.color,
     textAlign: spec.align,
     textTransform: (spec.uppercase ? 'uppercase' : 'none') as 'uppercase' | 'none',
@@ -171,14 +199,15 @@ export function TextOverlay({
       style={{
         // Anchored exactly where the layout puts the type, then pulled back by
         // however much of the block sits left of that anchor.
-        left: frame.x + (layout.x + centreFix(layout)) * scale,
-        top: frame.y + layout.top * scale,
-        transform:
-          layout.anchor === 'middle'
-            ? 'translateX(-50%)'
-            : layout.anchor === 'end'
-              ? 'translateX(-100%)'
-              : undefined,
+        left,
+        top,
+        // Pulled back first, then turned about the middle of the clip's box, as the words are.
+        ...(box.rotation
+          ? {
+              transform: `rotate(${box.rotation}deg)${anchored ? ` ${anchored}` : ''}`,
+              transformOrigin: `${frame.x + (box.x + box.width / 2) * scale - left}px ${frame.y + (box.y + box.height / 2) * scale - top}px`
+            }
+          : { transform: anchored }),
         maxWidth: wrapWidth,
         display: 'flex',
         alignItems: 'flex-start',

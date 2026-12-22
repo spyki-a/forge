@@ -18,7 +18,7 @@ import { COPY_RULE, DIRECTOR_RULES, ENDING_RULE } from '../director/apply'
 import { nearestSample, shotSpans, sourceMsAt, sourceToFrame, subjectTrackOf } from '../reframe/frameMap'
 import { OVERLAP_LIMIT, samplesOver, shotOverlap, styleThird, type Third } from '../reframe/freeSpace'
 import type { UnitRect } from '../reframe/types'
-import { hasKeys, valueAt } from '../render/keyframes'
+import { valueAt } from '../render/keyframes'
 import { addTrack, stackedSlot, trackLimitReached, type Clip, type Project } from '../timeline'
 import type { GraphicSpec, GraphicTemplateId } from './template'
 
@@ -124,14 +124,14 @@ export function placeGraphic(
 /**
  * True when the footage clip moves its picture under a graphic over clip
  * frames [from, to): a `motion` (Ken Burns, a shake), or a zoom the export
- * applies (two keys or more, render/plan.ts `zoomKeyframeFilter`) whose value
+ * applies (one key or more, render/plan.ts `zoomKeyframeFilter`) whose value
  * is other than 1 on any frame of the span (`valueAt`, the export's curve).
  * A held zoom of 1 is no zoom.
  */
 function zoomsUnder(clip: Clip, from: number, to: number): boolean {
   if (clip.motion) return true
   const keys = clip.keyframes?.zoom
-  if (!keys || !hasKeys(clip.keyframes, 'zoom')) return false
+  if (!keys || keys.length === 0) return false
   for (let k = from; k < to; k++) if (valueAt(keys, k, clip.duration, 1) !== 1) return true
   return false
 }

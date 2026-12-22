@@ -13,6 +13,7 @@ import {
   madeElsewhereNote
 } from '@shared/project/relink'
 import { serializeProject } from '@shared/project'
+import { playerStale } from '@shared/render/players'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 const asset = (over: Partial<MediaAsset> = {}): MediaAsset => ({
@@ -196,6 +197,23 @@ describe('applying a relink', () => {
     const after = applyRelink(before, { a: '/found/shot.mp4' })
     expect(after.assets[1].path).toBe('/other.mp4')
     expect(applyRelink(before, {})).toBe(before)
+  })
+})
+
+describe('the preview’s player after a relink (Round 10, item 10.9)', () => {
+  const madeOn = (a: MediaAsset): { path: string; offline: boolean } => ({ path: a.path, offline: a.offline === true })
+
+  it('is stale for a file found elsewhere, for the same path come back and for a converted still, and for nothing else', () => {
+    const missing = ['moved', 'back', 'still', 'gone'].map((id) => asset({ id, path: `/work/${id}.mp4`, offline: true }))
+    const here = asset({ id: 'here', path: '/work/here.mp4' })
+    const before: Project = { ...emptyProject(), assets: [...missing, here] }
+    const after = applyRelink(before, {
+      moved: '/found/moved.mp4',
+      back: '/work/back.mp4',
+      still: { path: '/cache/still.png', source: '/found/still.avif' }
+    })
+    const stale = before.assets.filter((was, i) => playerStale(madeOn(was), after.assets[i].path, after.assets[i].offline)).map((a) => a.id)
+    expect(stale).toEqual(['moved', 'back', 'still'])
   })
 })
 

@@ -28,6 +28,39 @@ import { DEFAULT_PIP, pipTransform } from './layout'
  */
 export const LIBRARY_DROP_SCALE = 0.4
 
+/** A place on the frame in `Transform`'s units: 0, 0 is the middle, 1 half the frame away. */
+export interface DropPlace {
+  x: number
+  y: number
+}
+
+/**
+ * Where a Library sticker dropped on the picture lands: under the pointer
+ * (fine-tuning Round 10, 10.10).
+ *
+ * `point` and `frame` (the finished picture, Preview's `outputFrame`) are in
+ * the same pixels. Held so that the whole box, `LIBRARY_DROP_SCALE` of the
+ * frame, stays inside the picture and can be grabbed: a drop on the very
+ * corner, or on the black beside the picture, stops a little way in.
+ */
+export function dropPlace(
+  point: { x: number; y: number },
+  frame: { x: number; y: number; width: number; height: number }
+): DropPlace {
+  const reach = 1 - LIBRARY_DROP_SCALE
+  const along = (at: number, start: number, size: number): number => {
+    const place = Math.round(((2 * (at - start)) / size - 1) * 1000) / 1000
+    // The + 0 turns a -0 into 0, so a project file never holds one.
+    return Math.max(-reach, Math.min(reach, place)) + 0
+  }
+  return { x: along(point.x, frame.x, frame.width), y: along(point.y, frame.y, frame.height) }
+}
+
+/** The transform a Library sticker or prop lands with: small and whole, in the middle unless a place is given. */
+export function libraryTransform(at?: DropPlace | null): Transform {
+  return { x: at?.x ?? 0, y: at?.y ?? 0, scale: LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 }
+}
+
 export type DropIntent = 'fill' | 'pip' | 'background'
 
 export interface DropChoice {

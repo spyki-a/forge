@@ -199,6 +199,98 @@ describe('what leaves with the project', () => {
       expect(state().project.clips.length).toBe(clips)
     })
 
+    it(`${route} while it plays: the project now open does not start playing (Round 10, 10.5)`, () => {
+      useEditor.setState({ playing: true, playhead: 40 })
+      replace()
+      expect(state().playing).toBe(false)
+      expect(state().playhead).toBe(0)
+    })
+
+    it(`${route} while a Library sticker is being made: it does not land in the project now open (Round 10, 10.12)`, async () => {
+      const held = gate<MediaAsset>()
+      forge().placeAsset = () => held.wait()
+      const run = state().placeLibraryAsset('stickers/1F525.svg', 'fire', 'v2', 0)
+      await until('the placing', held.reached)
+      replace()
+      const opened = state().project
+      held.open({ ...photo('fire'), library: true, path: '/userData/raster/0123456789abcdef.png' })
+      await run
+      expect(state().project).toBe(opened)
+      expect(state().past).toEqual([])
+      expect(state().dirty).toBe(false)
+      expect(noticeTexts()).toEqual([])
+    })
+
+    it(`${route} while a Library sticker is being made, and the making then fails: no line about it in the project now open`, async () => {
+      const held = gate<MediaAsset>()
+      forge().placeAsset = () => held.wait()
+      const run = state().placeLibraryAsset('stickers/1F525.svg', 'fire', 'v2', 0)
+      await until('the placing', held.reached)
+      replace()
+      held.fail(new Error('the picture broke'))
+      await run
+      expect(noticeTexts()).toEqual([])
+    })
+
+    // A title is three waits (its lines read, its picture drawn, the picture placed): each is held in turn.
+    for (const wait of ['titleSlots', 'renderTitle', 'placeAsset'] as const) {
+      it(`${route} while a title waits on ${wait}: it does not land in the project now open, and no later step is asked for`, async () => {
+        const held = gate<unknown>()
+        const asked: string[] = []
+        const answers: Record<string, unknown> = {
+          titleSlots: [{ index: 0, placeholder: 'Your title' }],
+          renderTitle: '/userData/titles/clip-new.png',
+          placeAsset: { ...photo('title'), path: '/userData/titles/clip-new.png' }
+        }
+        for (const name of ['titleSlots', 'renderTitle', 'placeAsset'] as const) {
+          forge()[name] = async () => {
+            asked.push(name)
+            return name === wait ? held.wait() : answers[name]
+          }
+        }
+        const run = state().placeTitle('titles/lower-third.svg', 'Lower third', 'v2', 0)
+        await until(`the wait on ${wait}`, held.reached)
+        replace()
+        const opened = state().project
+        const before = [...asked]
+        held.open(answers[wait])
+        await run
+        expect(state().project).toBe(opened)
+        expect(state().past).toEqual([])
+        expect(state().dirty).toBe(false)
+        expect(noticeTexts()).toEqual([])
+        expect(asked).toEqual(before)
+      })
+
+      it(`${route} while a title waits on ${wait}, and that step then fails: no line about it in the project now open`, async () => {
+        const held = gate<unknown>()
+        const answers: Record<string, unknown> = {
+          titleSlots: [{ index: 0, placeholder: 'Your title' }],
+          renderTitle: '/userData/titles/clip-new.png',
+          placeAsset: { ...photo('title'), path: '/userData/titles/clip-new.png' }
+        }
+        for (const name of ['titleSlots', 'renderTitle', 'placeAsset'] as const) {
+          forge()[name] = async () => (name === wait ? held.wait() : answers[name])
+        }
+        const run = state().placeTitle('titles/lower-third.svg', 'Lower third', 'v2', 0)
+        await until(`the wait on ${wait}`, held.reached)
+        replace()
+        held.fail(new Error('the title broke'))
+        await run
+        expect(noticeTexts()).toEqual([])
+      })
+    }
+
+    it(`${route} is not needed for a title to land: with no project replaced it is placed as before`, async () => {
+      forge().titleSlots = async () => [{ index: 0, placeholder: 'Your title' }]
+      forge().renderTitle = async () => '/userData/titles/clip-new.png'
+      forge().placeAsset = async () => ({ ...photo('title'), path: '/userData/titles/clip-new.png' })
+      await state().placeTitle('titles/lower-third.svg', 'Lower third', 'v2', 0)
+      const title = state().project.clips.find((c) => c.title)
+      expect(title?.title).toEqual({ template: 'titles/lower-third.svg', texts: ['Your title'], version: 1, pin: true })
+      expect(noticeTexts()).toEqual([])
+    })
+
     it(`${route}: a drag begun in the project being closed does not reach the new one's history`, () => {
       state().begin()
       state().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'clip-a' ? { ...c, start: 30 } : c)) }))
@@ -208,6 +300,125 @@ describe('what leaves with the project', () => {
       expect(state().dirty).toBe(false)
     })
   }
+})
+
+/* ---------------------------------------------------------------- imports */
+
+describe('an import is dropped quietly when the project is replaced while it waits (Round 10, 10.16)', () => {
+  const NEW = '/p/new.jpg'
+  const landed = { assets: [photo('new')], failed: [] as { path: string; error: string }[] }
+  const refused = { assets: [], failed: [{ path: NEW, error: 'Invalid data found when processing input' }] }
+  const has = (): boolean => state().project.assets.some((a) => a.path === NEW)
+  /** The project now open, exactly as it was opened, with nothing said in it. */
+  function untouched(opened: Project): void {
+    expect(state().project).toBe(opened)
+    expect(state().past).toEqual([])
+    expect(state().dirty).toBe(false)
+    expect(noticeTexts()).toEqual([])
+    expect(state().importing).toBe(0)
+  }
+
+  it('each lands when nothing changed (so the cases below are not passing on an import that never lands)', async () => {
+    forge().probe = async () => landed
+    forge().listDropped = async () => ({ loose: [NEW], folders: [] })
+    forge().pickMedia = async () => [TALK.path]
+    const before = state().project
+    await state().importAssets([NEW])
+    expect(has()).toBe(true)
+    useEditor.setState({ project: before })
+    await state().importDropped([NEW])
+    expect(has()).toBe(true)
+    forge().probe = async () => ({ assets: [TALK], failed: [] })
+    await state().chooseSourceFile()
+    expect(state().tileFile?.assetId).toBe('talk')
+    // And a failure is said.
+    forge().probe = async () => refused
+    useEditor.setState({ project: before, notices: [] })
+    await state().importAssets([NEW])
+    expect(noticeTexts()).toHaveLength(1)
+  })
+
+  for (const [route, replace] of ROUTES) {
+    /** Start `run`, replace the project while main probes, then let the probe end. */
+    async function swapped(run: () => Promise<void>, answer: unknown): Promise<Project> {
+      const probe = gate<unknown>()
+      forge().probe = () => probe.wait()
+      const running = run()
+      await until('the probe', probe.reached)
+      replace()
+      const opened = state().project
+      if (answer instanceof Error) probe.fail(answer)
+      else probe.open(answer)
+      await running
+      return opened
+    }
+
+    it(`${route} while Upload reads the files: none lands, whatever the probe says`, async () => {
+      for (const answer of [landed, refused, new Error('the probe broke')]) untouched(await swapped(() => state().importAssets([NEW]), answer))
+    })
+
+    it(`${route} while a dropped folder is listed: nothing is probed and nothing is said of the folder`, async () => {
+      const list = gate<unknown>()
+      let probes = 0
+      forge().listDropped = () => list.wait()
+      forge().probe = async () => {
+        probes++
+        return landed
+      }
+      const run = state().importDropped(['/p'])
+      await until('the list', list.reached)
+      replace()
+      const opened = state().project
+      // An empty folder: its own line, about a drop into the closed project.
+      list.open({ loose: [NEW], folders: [{ name: 'Empty', files: [], capped: false }] })
+      await run
+      expect(probes).toBe(0)
+      untouched(opened)
+    })
+
+    it(`${route} while a dropped folder's files are read: no file and no folder lands`, async () => {
+      forge().listDropped = async () => ({ loose: [], folders: [{ name: 'Day 1', files: [NEW], capped: false }] })
+      for (const answer of [landed, refused, new Error('the probe broke')]) untouched(await swapped(() => state().importDropped(['/p']), answer))
+    })
+
+    it(`${route} while the URL tile's Choose reads its file: no asset, and the tile is not on it`, async () => {
+      forge().pickMedia = async () => [TALK.path]
+      for (const answer of [{ assets: [TALK], failed: [] }, { assets: [], failed: [{ path: TALK.path, error: 'x' }] }, new Error('the probe broke')]) {
+        untouched(await swapped(() => state().chooseSourceFile(), answer))
+        expect(state().tileFile).toBeNull()
+      }
+    })
+  }
+
+  /** A project that ALREADY holds the file being imported, with nothing on its timeline. */
+  const holding = (asset: MediaAsset): Project => ({ ...emptyProject(), name: 'Other', assets: [asset] })
+
+  it('loadProject while Add music reads the song: it is not placed in the project now open, which has that song', async () => {
+    useEditor.setState({ project: emptyProject() })
+    forge().pickMedia = async () => [SONG.path]
+    const probe = gate<unknown>()
+    forge().probe = () => probe.wait()
+    const run = state().addMusic()
+    await until('the probe', probe.reached)
+    state().loadProject(holding(SONG), '/projects/other.forge', [])
+    const opened = state().project
+    probe.open({ assets: [{ ...SONG, id: 'song-2' }], failed: [] })
+    await run
+    untouched(opened)
+    expect(state().addMusicNote).toBeNull()
+  })
+
+  it('loadProject while files dropped on the timeline are read: they are not placed in the project now open, which has one of them', async () => {
+    const probe = gate<unknown>()
+    forge().probe = () => probe.wait()
+    const run = state().dropExternal([NEW], 'v1', 0)
+    await until('the probe', probe.reached)
+    state().loadProject(holding(photo('new')), '/projects/other.forge', [])
+    const opened = state().project
+    probe.open(landed)
+    await run
+    untouched(opened)
+  })
 })
 
 describe('Beat sync stops quietly when the project is replaced while it waits', () => {

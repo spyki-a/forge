@@ -296,4 +296,21 @@ describe('zoom keys on a video clip export the footage moving, at its own speed'
       for (const d of differences) expect(d).toBeLessThan(3)
     }, 300_000)
   }
+
+  it('one zoom key is that zoom from the first frame to the last, and the footage still moves (Round 10, item 10.20)', async () => {
+    const source = SOURCES.find((s) => s.name === '60fps')!
+    const duration = Math.round(source.seconds * FPS)
+    const plain = await exportOf(source, null, 'plain-lone')
+    const zoomed = await exportOf(source, [{ frame: 40, value: ZOOM_TO }], 'lone')
+    expect(zoomed.frames.length).toBe(duration)
+    expect(zoomed.frames.length).toBe(plain.frames.length)
+    const plainIndex = plain.frames.map((f) => indexOf(f, 1, 2))
+    const zoomedIndex = zoomed.frames.map((f) => indexOf(f, ZOOM_TO, 2))
+    expect(new Set(plainIndex).size, 'the source moves').toBeGreaterThan(duration - 3)
+    const firstWrong = zoomedIndex.findIndex((v, k) => v !== plainIndex[k])
+    const fits = [0, 40, duration - 1].map((k) => scaledDifference(zoomed.frames[k], plain.frames[k], ZOOM_TO, 2))
+    notes.push(`60fps, one key of ${ZOOM_TO} at frame 40: frames ${zoomed.frames.length}; first frame showing another source frame: ${firstWrong < 0 ? 'none' : firstWrong}; frames 0/40/last against the unzoomed scaled: ${fits.map((d) => d.toFixed(2)).join(' / ')}`)
+    expect(firstWrong).toBe(-1)
+    for (const d of fits) expect(d).toBeLessThan(3)
+  }, 300_000)
 })

@@ -43,6 +43,14 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
   return { ...real, useEditor }
 })
 
+/** The pointer drag last started on the box or its handle, handed back so a case can move it by hand. */
+const gesture = { onFrame: undefined as undefined | ((event: { clientX: number; clientY: number }) => void) }
+vi.mock('../../src/renderer/src/drag', () => ({
+  startDrag: (_event: unknown, handle: { onFrame: typeof gesture.onFrame }) => {
+    gesture.onFrame = handle.onFrame
+  }
+}))
+
 const { useEditor } = await import('../../src/renderer/src/store')
 const { TextOverlay } = await import('../../src/renderer/src/components/TextOverlay')
 
@@ -155,5 +163,112 @@ describe('a selected text card', () => {
     expect(useEditor.getState().past.length).toBe(before + 1)
     // Editing closed.
     expect(hooks.values[0]).toBe(false)
+  })
+})
+
+/*
+ * Round 10, item 10.13: the Trimmer's Size, X, Y and Rotate move the drawn
+ * words, and the box stayed where it was. The numbers are written by hand (the
+ * canvas is 1080 by 1920, shown at half size from 10,20), never taken from the
+ * functions the box uses.
+ */
+describe('the box follows the card’s Size, X, Y and Rotate (Round 10, item 10.13)', () => {
+  /** Letters 192 px high, no spacing, one 227 px line in the middle: its top is at 846.56. A margin of 108 px. */
+  const plain: Clip = {
+    ...card,
+    text: { ...DEFAULT_TEXT, content: 'WORDS', size: 0.1, tracking: 0, margin: 0.1, position: 'center', align: 'center', shadow: 0, version: 1 }
+  }
+  const placed = (transform: Partial<Clip['transform']>, align: 'left' | 'center' | 'right' = 'center'): Clip => ({
+    ...plain,
+    text: { ...plain.text!, align },
+    transform: { ...DEFAULT_TRANSFORM, ...transform }
+  })
+  const styles = (clip: Clip): { outer: Record<string, unknown>; words: Record<string, unknown> } => {
+    const all = overlay(false, undefined, clip)
+    return { outer: all[0].props.style!, words: all.find((h) => h.props.title === 'Click to edit, drag to move')!.props.style! }
+  }
+
+  it.each([
+    ['left', 280],
+    ['center', 388],
+    ['right', 496]
+  ] as const)('Size 50, X 40, Y -20, %s aligned: the box, its letters and its wrap are at the words', (align, left) => {
+    // The words' picture is 540 by 960 at 486,288 on the canvas.
+    const { outer, words } = styles(placed({ scale: 0.5, x: 0.4, y: -0.2 }, align))
+    expect(outer.left).toBeCloseTo(left, 6)
+    expect(outer.top).toBeCloseTo(375.64, 6)
+    expect(outer.maxWidth).toBeCloseTo(216, 6)
+    expect(words.fontSize).toBe('48px')
+    expect(words.lineHeight).toBe('56.75px')
+  })
+
+  it('pulled out of shape, the words keep theirs in the middle of the card’s box, as they are drawn', () => {
+    const { outer, words } = styles(placed({ scale: 0.5, scaleY: 1 }))
+    expect(outer.left).toBeCloseTo(280, 6)
+    expect(outer.top).toBeCloseTo(471.64, 6)
+    expect(words.fontSize).toBe('48px')
+    // Wider than tall: the words' picture is 270 wide, in the middle of a 540 box at 270.
+    expect(styles(placed({ scale: 0.5, scaleY: 0.25 }, 'left')).outer.left).toBeCloseTo(226, 6)
+    // Filling its box instead of fitting in it: as large as the taller side asks.
+    expect(styles(placed({ scale: 0.5, scaleY: 1, fit: 'cover' })).words.fontSize).toBe('96px')
+  })
+
+  it('turned: about the middle of the card’s box, before the pull back to the alignment', () => {
+    const { outer } = styles(placed({ scale: 0.5, x: 0.4, y: -0.2, rotation: 90 }))
+    expect(outer.transform).toBe('rotate(90deg) translateX(-50%)')
+    const [x, y] = String(outer.transformOrigin).split(' ').map(parseFloat)
+    // The middle of the box is 756,768 on the canvas: 388,404 in the preview.
+    expect(Number(outer.left) + x).toBeCloseTo(388, 6)
+    expect(Number(outer.top) + y).toBeCloseTo(404, 6)
+    // Left aligned there is nothing to pull back.
+    expect(styles(placed({ rotation: 90 }, 'left')).outer.transform).toBe('rotate(90deg)')
+  })
+
+  it('an untouched card is exactly as it was, to the last digit', () => {
+    for (const align of ['left', 'center', 'right'] as const) {
+      const clip: Clip = { ...card, text: { ...card.text!, align, offsetX: 0.123, offsetY: -0.077 } }
+      const layout = layoutText(clip.text!, CANVAS.width, CANVAS.height)
+      const { outer, words } = styles(clip)
+      const nudge = align === 'center' ? layout.tracking / 2 : 0
+      expect(outer.left).toBe(10 + (layout.x + nudge) * 0.5)
+      expect(outer.top).toBe(20 + layout.top * 0.5)
+      expect(outer.maxWidth).toBe((1080 - 2 * layout.marginX) * 0.5)
+      expect(outer.transform).toBe({ left: undefined, center: 'translateX(-50%)', right: 'translateX(-100%)' }[align])
+      expect('transformOrigin' in outer).toBe(false)
+      expect(words.fontSize).toBe(`${layout.fontPx * 0.5}px`)
+      expect(words.lineHeight).toBe(`${layout.lineHeight * 0.5}px`)
+      expect(words.letterSpacing).toBe(`${layout.tracking * 0.5}px`)
+    }
+  })
+
+  /** Presses the box or its handle, moves the pointer by dx,dy, and gives the words' spec back. */
+  const dragged = (clip: Clip, title: string, dx: number, dy: number): NonNullable<Clip['text']> => {
+    useEditor.setState({ project: { ...useEditor.getState().project, clips: [clip] } })
+    const press = overlay(false, undefined, clip).find((h) => h.props.title === title)!.props.onPointerDown as (e: unknown) => void
+    press({ clientX: 100, clientY: 200, preventDefault: () => undefined, stopPropagation: () => undefined })
+    gesture.onFrame!({ clientX: 100 + dx, clientY: 200 + dy })
+    return useEditor.getState().project.clips[0].text!
+  }
+  const MOVE = 'Click to edit, drag to move'
+  const RESIZE = 'Drag to resize'
+
+  it('a drag moves the words as far as the pointer went, on a small card and on a turned one', () => {
+    const half = dragged(placed({ scale: 0.5 }), MOVE, 54, 48)
+    expect(half.offsetX).toBeCloseTo(0.2, 9)
+    expect(half.offsetY).toBeCloseTo(0.1, 9)
+    // Turned a quarter to the right, the card's own "up" is to the right on screen.
+    const turned = dragged(placed({ scale: 0.5, rotation: 90 }), MOVE, 48, 0)
+    expect(turned.offsetX).toBeCloseTo(0, 9)
+    expect(turned.offsetY).toBeCloseTo(-0.1, 9)
+    // Untouched: a tenth of the frame is a tenth of the frame, exactly.
+    const whole = dragged(plain, MOVE, 54, 96)
+    expect(whole.offsetX).toBe(0.1)
+    expect(whole.offsetY).toBe(0.1)
+  })
+
+  it('and the corner grows them by what it was pulled, along the card’s own height', () => {
+    expect(dragged(placed({ scale: 0.5 }), RESIZE, 0, 48).size).toBeCloseTo(0.2, 9)
+    expect(dragged(placed({ scale: 0.5, rotation: 90 }), RESIZE, -48, 0).size).toBeCloseTo(0.2, 9)
+    expect(dragged(plain, RESIZE, 0, 96).size).toBe(0.2)
   })
 })

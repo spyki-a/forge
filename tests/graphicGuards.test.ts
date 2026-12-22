@@ -233,10 +233,13 @@ describe('no list of self-drawn fields is spelled out again', () => {
     expect(declared).toEqual(['src/shared/edit/recipes.ts'])
   })
 
-  it('the preview’s readiness gate reads the live list, once, and no other', () => {
+  it('the preview’s readiness gate reads the live list and no other, and only the pool reads it besides', () => {
     const preview = SOURCES.get('src/renderer/src/components/Preview.tsx')!
     // The bare name also occurs in the import, so the use expression is what is counted.
-    expect([...preview.matchAll(/LIVE_DRAWN_FIELDS\.some\(/g)]).toHaveLength(1)
+    // Two uses, each named: the gate's, and the pool's, which keeps a live kind's element when its file changes (Round 10, item 10.9).
+    expect([...preview.matchAll(/LIVE_DRAWN_FIELDS\.some\(/g)]).toHaveLength(2)
+    expect([...preview.matchAll(/LIVE_DRAWN_FIELDS\.some\(\(field\) => Boolean\(layer\.clip\[field\]\)\)/g)]).toHaveLength(1)
+    expect([...preview.matchAll(/const live = LIVE_DRAWN_FIELDS\.some\(\(field\) => Boolean\(clip\[field\]\)\)/g)]).toHaveLength(1)
     expect([...preview.matchAll(/const drawsItself = \(layer: Layer\): boolean =>/g)]).toHaveLength(1)
     expect([...preview.matchAll(/drawsItself\(layer\) \? true : elementReady\(layer\.element\)/g)]).toHaveLength(1)
     /*
@@ -285,7 +288,7 @@ describe('lane C’s wiring: every per-kind arm has its graphic arm', () => {
   })
 
   it('the preview’s branch draws a graphic live through graphicPreviewCanvas with its clock and the onset targets, shows nothing rather than a stale file, and its sweep forgets it', () => {
-    expect([...preview.matchAll(/LIVE_DRAWN_FIELDS\.some\(/g)]).toHaveLength(1)
+    expect([...preview.matchAll(/LIVE_DRAWN_FIELDS\.some\(\(field\) => Boolean\(layer\.clip\[field\]\)\)/g)]).toHaveLength(1)
     const branches = [...preview.matchAll(/if \(layer\.clip\.graphic\) \{/g)]
     expect(branches).toHaveLength(1)
     const start = branches[0].index!

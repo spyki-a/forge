@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '@shared/timeline'
 import type { LeaveAnswer } from '@shared/leaveWords'
-import { discardedAutosave, makeProjectRoutes, type OpenedFile, type ProjectRouteDeps } from '../../src/renderer/src/projectRoutes'
+import { discardedAutosave, makeProjectRoutes, saveOpenProject, type OpenedFile, type ProjectRouteDeps, type SaveDeps } from '../../src/renderer/src/projectRoutes'
 
 /*
  * The question before the project in the window is replaced (the polish
@@ -235,5 +235,109 @@ describe('the recovery bar’s Discard', () => {
   it('deletes nothing for an offer with no project id', () => {
     expect(discardedAutosave(null, 'p-open')).toBeNull()
     expect(discardedAutosave('', undefined)).toBeNull()
+  })
+})
+
+/*
+ * Save, Save As, the save before leaving and Best clips' save (fine-tuning
+ * Round 10, 10.2): work that lands while the Save dialog is up or the file is
+ * being written goes into the file too, by one more write with no dialog, and
+ * whatever still is not in it stays marked unsaved with its autosave kept.
+ */
+describe('saveOpenProject', () => {
+  interface Desk {
+    deps: SaveDeps
+    log: string[]
+    /** What each write was handed: the project's name, the path and whether the dialog was asked for. */
+    writes: [string, string | null, boolean][]
+    state: { project: ReturnType<typeof emptyProject>; projectPath: string | null; dirty: boolean; generation: number }
+    /** What happens while a write (counted from 1) waits. */
+    during: (n: number) => void
+    answer: string | null
+  }
+  function desk(over: Partial<Pick<Desk, 'during' | 'answer'>> = {}): Desk {
+    const d: Desk = {
+      log: [],
+      writes: [],
+      state: { project: emptyProject('one'), projectPath: null, dirty: true, generation: 1 },
+      during: () => undefined,
+      answer: '/p/one.forge',
+      ...over,
+      deps: {
+        current: () => ({ ...d.state, decisions: [] }),
+        saveProject: async (project, path, _decisions, forceDialog) => {
+          d.writes.push([project.name, path, forceDialog])
+          d.during(d.writes.length)
+          return d.answer
+        },
+        // As the store's: clean only when the project written is still the one open.
+        markSaved: (path, saved) => {
+          d.log.push(`marked ${saved.name}`)
+          d.state = { ...d.state, projectPath: path, dirty: d.state.project !== saved }
+        },
+        rememberRecent: (path) => {
+          d.log.push(`recent ${path}`)
+        },
+        clearAutosave: async () => {
+          d.log.push('autosave cleared')
+        }
+      }
+    }
+    return d
+  }
+  const land = (d: Desk, name: string): void => {
+    d.state = { ...d.state, project: { ...d.state.project, name }, dirty: true }
+  }
+
+  it('an ordinary save is one write, one recent file and the autosave gone', async () => {
+    const d = desk()
+    expect(await saveOpenProject(d.deps)).toBe('saved')
+    expect(d.writes).toEqual([['one', null, false]])
+    expect(d.log).toEqual(['recent /p/one.forge', 'marked one', 'autosave cleared'])
+  })
+
+  it('Save As asks its dialog once; work that landed under it is written to the chosen file with no second dialog', async () => {
+    const d = desk({ during: (n) => n === 1 && land(d, 'one, transcribed') })
+    expect(await saveOpenProject(d.deps, true)).toBe('saved')
+    expect(d.writes).toEqual([['one', null, true], ['one, transcribed', '/p/one.forge', false]])
+    expect(d.state.dirty).toBe(false)
+    expect(d.log).toEqual(['recent /p/one.forge', 'marked one', 'marked one, transcribed', 'autosave cleared'])
+  })
+
+  it('work landing in both writes: never a third, the project keeps its changes and its autosave', async () => {
+    const d = desk({ during: (n) => land(d, `landing ${n}`) })
+    expect(await saveOpenProject(d.deps)).toBe('changed')
+    expect(d.writes).toHaveLength(2)
+    expect(d.state).toMatchObject({ dirty: true, projectPath: '/p/one.forge' })
+    expect(d.log).not.toContain('autosave cleared')
+  })
+
+  it('a cancelled dialog marks, remembers and clears nothing', async () => {
+    const d = desk({ answer: null, during: (n) => n === 1 && land(d, 'landed') })
+    expect(await saveOpenProject(d.deps)).toBe('cancelled')
+    expect(d.writes).toHaveLength(1)
+    expect(d.log).toEqual([])
+    expect(d.state).toMatchObject({ dirty: true, projectPath: null })
+  })
+
+  it('a project opened during the write is never named after the first one’s file, nor written over it; one with changes is not called saved', async () => {
+    for (const dirty of [false, true]) {
+      const d = desk({ during: () => (d.state = { project: emptyProject('two'), projectPath: '/p/two.forge', dirty, generation: 2 }) })
+      expect(await saveOpenProject(d.deps), String(dirty)).toBe(dirty ? 'changed' : 'saved')
+      expect(d.writes).toHaveLength(1)
+      expect(d.state.projectPath).toBe('/p/two.forge')
+      expect(d.log).toEqual(['recent /p/one.forge'])
+    }
+  })
+
+  it('a write that fails is the caller’s to say, and marks nothing', async () => {
+    const d = desk({
+      during: () => {
+        throw new Error('the disk is full')
+      }
+    })
+    await expect(saveOpenProject(d.deps)).rejects.toThrow('the disk is full')
+    expect(d.log).toEqual([])
+    expect(d.state.dirty).toBe(true)
   })
 })

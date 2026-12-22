@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path'
 import type { MediaAsset } from '@shared/timeline'
 import { serializeProject } from '@shared/project'
 import { makeGeneratedClip } from '@shared/automation/apply'
+import { ASPECTS } from '@shared/render/aspect'
+import { solveCrop } from '@shared/render/crop'
 import { LIBRARY_DROP_SCALE } from '@shared/render/dropIntent'
 import { clipBox } from '@shared/render/plan'
 import { clipCoversFrame } from '@shared/timeline'
@@ -194,6 +196,11 @@ describe('how big a Library file lands (LIBRARY_DROP_SCALE)', () => {
     await dropOnTrack(sticker, 'v2', 'video', 0, actions())
     expect(picture).toEqual(SMALL)
     expect(only().transform).toEqual(SMALL)
+    // The same one from Upload: a track gives no place either.
+    useEditor.setState(useEditor.getInitialState())
+    withAssets([libraryAsset()])
+    await dropOnTrack({ kind: 'media', file: RASTER, name: 'x', assetId: 'pool-item', mediaKind: 'image' }, 'v2', 'video', 0, actions())
+    expect(only().transform).toEqual(SMALL)
   })
 
   it('nothing else lands smaller: a pool photo and what the makers place stay at 1', () => {
@@ -212,5 +219,184 @@ describe('how big a Library file lands (LIBRARY_DROP_SCALE)', () => {
       .filter((file) => /\.tsx?$/.test(file))
       .flatMap((file) => [...readFileSync(join(root, file), 'utf8').matchAll(/\bplaceLibraryAsset\(/g)].map(() => file.replace(/\\/g, '/')))
     expect(sites).toEqual(['renderer/src/dropHandlers.ts', 'renderer/src/dropHandlers.ts'])
+  })
+})
+
+/*
+ * Fine-tuning Round 10, stickers and placing. Four faults of one place: a
+ * change of shape cropped every sticker to a strip (10.1), the first drop of a
+ * file took two Undos (10.12), a drop on a corner of the picture landed in the
+ * middle (10.10), and the same sticker filled the frame when it came from
+ * Upload (10.11).
+ */
+const SMALL = { x: 0, y: 0, scale: LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 }
+const only = () => {
+  expect(state().project.clips).toHaveLength(1)
+  return state().project.clips[0]
+}
+/** A person's own square photo: no `library`, whatever its folder is called. */
+function ownPhoto(over: Partial<MediaAsset> = {}): MediaAsset {
+  const own = { ...libraryAsset({ id: 'own', path: '/Users/me/stickers/photo.png', name: 'photo' }), ...over }
+  delete own.library
+  return own
+}
+const meme = (over: Partial<MediaAsset> = {}): MediaAsset =>
+  libraryAsset({ id: 'meme', name: 'meme', kind: 'video', durationFrames: 45, fps: 30, path: '/lib/stickers/meme.mp4', matte: '/lib/stickers/meme.matte.mp4', hasAudio: true, ...over })
+
+describe('a change of shape leaves a Library sticker whole (Round 10, 10.1)', () => {
+  it('16:9, 9:16, 1:1 and back: no crop, the landed place and size, one undo step a change', async () => {
+    state().setAspect('16:9')
+    await state().placeLibraryAsset('stickers/1F525.svg', '\u{1F525}', 'v2', 0)
+    const landed = state().project
+    for (const aspect of ['9:16', '1:1', '16:9'] as const) {
+      const steps = state().past.length
+      state().setAspect(aspect)
+      expect(only().crop, aspect).toBeUndefined()
+      expect(only().transform, aspect).toEqual(SMALL)
+      expect(state().past, aspect).toHaveLength(steps + 1)
+    }
+    for (let i = 0; i < 3; i++) state().undo()
+    expect(state().project).toBe(landed)
+  })
+
+  it('a person’s own photo is still re-solved for the new shape, even with no crop before', () => {
+    // On a square frame a square photo has no crop yet: a rule that asked only for "no crop" would leave it.
+    state().setAspect('1:1')
+    withAssets([ownPhoto()])
+    state().placePoolAsset('own', 'v2', 0)
+    expect(only().crop).toBeUndefined()
+    state().setAspect('9:16')
+    expect(only().crop).toEqual(solveCrop(ownPhoto(), ASPECTS['9:16']))
+    expect(only().crop).toBeDefined()
+  })
+
+  it('a sticker the person cropped by hand is re-solved, as footage is', async () => {
+    state().setAspect('16:9')
+    await state().placeLibraryAsset('stickers/1F525.svg', '\u{1F525}', 'v2', 0)
+    state().setCrop(only().id, { x: 10, y: 10, width: 400, height: 225 })
+    state().setAspect('9:16')
+    expect(only().crop).toEqual(solveCrop(libraryAsset(), ASPECTS['9:16']))
+  })
+
+  it('a title’s or a colour card’s picture placed again is still solved, and one that draws itself never keeps a crop', async () => {
+    const card = libraryAsset({ id: 'card', path: '/userData/titles/clip-1.png', width: 1080, height: 1080 })
+    state().setAspect('1:1')
+    withAssets([card])
+    state().placePoolAsset('card', 'v2', 0)
+    state().setAspect('9:16')
+    expect(only().crop).toEqual(solveCrop(card, ASPECTS['9:16']))
+    // The same clip, now drawing itself, with a stray crop: the crop goes.
+    useEditor.setState({
+      rebakeGenerated: async () => undefined,
+      project: { ...state().project, clips: [{ ...only(), solid: { version: 1, color: '#ff0000', opacity: 1 } }] }
+    })
+    state().setAspect('16:9')
+    expect(only().crop).toBeUndefined()
+  })
+})
+
+describe('the first drop of a Library file is one step (Round 10, 10.12)', () => {
+  it('a sticker and a sound: one undo takes the clip AND the file, redo brings both back', async () => {
+    for (const [file, track, answer] of [
+      ['stickers/1F525.svg', 'v2', libraryAsset({ id: 'placed-a' })],
+      ['sfx/pop.wav', 'a1', libraryAsset({ id: 'placed-b', kind: 'audio', path: '/lib/sfx/pop.wav', hasVideo: false, hasAudio: true, width: null, height: null })]
+    ] as const) {
+      useEditor.setState(useEditor.getInitialState())
+      placeAsset.mockImplementationOnce(async () => answer)
+      const before = state().project
+      await state().placeLibraryAsset(file, 'x', track, 0)
+      expect(state().past, file).toHaveLength(1)
+      state().undo()
+      expect(state().project, file).toBe(before)
+      state().redo()
+      expect(state().project.assets.map((a) => a.id), file).toEqual([answer.id])
+      expect(only().assetId, file).toBe(answer.id)
+    }
+  })
+
+  it('two first drops started together share one pool item: two clips, two steps', async () => {
+    await Promise.all([state().placeLibraryAsset('stickers/1F525.svg', 'x', 'v2', 0), state().placeLibraryAsset('stickers/1F525.svg', 'x', 'v2', 200)])
+    expect(state().project.assets).toHaveLength(1)
+    expect(state().project.clips.map((c) => c.assetId)).toEqual([state().project.assets[0].id, state().project.assets[0].id])
+    expect(state().past).toHaveLength(2)
+  })
+})
+
+describe('a sticker dropped on the picture lands under the pointer (Round 10, 10.10)', () => {
+  const sticker: DragPayload = { kind: 'sticker', file: 'stickers/1F525.svg', name: '\u{1F525}' }
+  const actions = () => ({ ...state(), project: () => state().project, setDropChip: vi.fn() })
+  const at = { x: 0.3, y: -0.2 }
+
+  it('at the place it is given, and in the middle when there is none', async () => {
+    await dropOnCanvas(sticker, actions(), at)
+    expect(only().transform).toEqual({ ...SMALL, ...at })
+    useEditor.setState(useEditor.getInitialState())
+    await dropOnCanvas(sticker, actions(), null)
+    expect(only().transform).toEqual(SMALL)
+  })
+
+  it('a sticker from Upload too; a sound takes no place', async () => {
+    withAssets([libraryAsset()])
+    await dropOnCanvas({ kind: 'media', file: RASTER, name: 'x', assetId: 'pool-item', mediaKind: 'image' }, actions(), at)
+    expect(only().transform).toEqual({ ...SMALL, ...at })
+    useEditor.setState(useEditor.getInitialState())
+    placeAsset.mockImplementationOnce(async () => libraryAsset({ id: 'pop', kind: 'audio', path: '/lib/sfx/pop.wav', hasVideo: false, hasAudio: true, width: null, height: null }))
+    await state().placeLibraryAsset('sfx/pop.wav', 'pop', 'a1', 0, at)
+    expect(only().transform).toEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 })
+  })
+
+  it('a person’s own photo takes no place from the pointer: it fills the frame, as before', async () => {
+    withAssets([ownPhoto()])
+    await dropOnCanvas({ kind: 'media', file: '/x', name: 'x', assetId: 'own', mediaKind: 'image' }, actions(), at)
+    expect(only().transform).toEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, fit: 'cover' })
+    // The fill writes a place of its own, so the store is asked by itself too.
+    useEditor.setState({ project: { ...state().project, clips: [] } })
+    state().placePoolAsset('own', 'v2', 0, at)
+    expect(only().transform).toEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 })
+  })
+})
+
+describe('a Library sticker from Upload lands as it does from the Library (Round 10, 10.11)', () => {
+  const PLACED: [string, (id: string) => void][] = [
+    ['dragged to a track', (id) => state().placePoolAsset(id, 'v2', 0)],
+    ['Add to timeline', (id) => state().addAssetToTimeline(id)]
+  ]
+  for (const [route, place] of PLACED) {
+    it(`${route}: small and whole, a clip sticker muted`, () => {
+      state().setAspect('16:9')
+      withAssets([libraryAsset(), meme(), meme({ id: 'plain-video', matte: undefined })])
+      for (const [id, volume] of [['pool-item', 1], ['meme', 0], ['plain-video', 1]] as const) {
+        useEditor.setState({ project: { ...state().project, clips: [] } })
+        place(id)
+        expect(only().transform, id).toEqual(SMALL)
+        expect(only().crop, id).toBeUndefined()
+        expect(only().volume, id).toBe(volume)
+      }
+    })
+
+    it(`${route}: a title card’s picture and a person’s own photo land as before`, () => {
+      state().setAspect('16:9')
+      const card = libraryAsset({ id: 'card', path: '/Users/stickers/3dit/titles/clip-1.png' })
+      withAssets([card, ownPhoto()])
+      for (const asset of [card, ownPhoto()]) {
+        useEditor.setState({ project: { ...state().project, clips: [] } })
+        place(asset.id)
+        expect(only().transform, asset.id).toEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 })
+        expect(only().crop, asset.id).toEqual(solveCrop(asset, ASPECTS['16:9']))
+        expect(only().volume, asset.id).toBe(1)
+      }
+    })
+  }
+
+  it('dropped on the picture: no fill and no chip, while a person’s photo still gets both', async () => {
+    withAssets([libraryAsset(), ownPhoto()])
+    const setDropChip = vi.fn()
+    const actions = { ...state(), project: () => state().project, setDropChip }
+    await dropOnCanvas({ kind: 'media', file: RASTER, name: 'x', assetId: 'pool-item', mediaKind: 'image' }, actions)
+    expect(only().transform).toEqual(SMALL)
+    expect(setDropChip).not.toHaveBeenCalled()
+    await dropOnCanvas({ kind: 'media', file: '/x', name: 'x', assetId: 'own', mediaKind: 'image' }, { ...actions, playhead: 500 })
+    expect(setDropChip).toHaveBeenCalledTimes(1)
+    expect(state().project.clips[1].transform.fit).toBe('cover')
   })
 })

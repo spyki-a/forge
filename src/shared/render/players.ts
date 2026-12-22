@@ -72,3 +72,23 @@ export function playersAhead(clips: readonly Clip[], frame: Frames, fps: number)
   const last = frame + aheadFrames(fps)
   return clips.filter((clip) => clip.start > frame && clip.start <= last).sort((a, b) => a.start - b.start)
 }
+
+/** The file a player was made on, and whether that file was missing at the time. */
+export interface MadeFrom {
+  path: string
+  offline: boolean
+}
+
+/**
+ * Whether a player no longer shows its clip's file, so a new one must be made.
+ *
+ * A project opened with its files missing makes its players on dead paths, and
+ * a player that failed to load never tries again. Relink (or a redraw) then
+ * changes the file's path, or only clears "offline" at the same one. One way
+ * on purpose: a file that goes missing at its own path keeps its player,
+ * because the "Media offline" card covers it.
+ */
+export function playerStale(made: MadeFrom | undefined, path: string, offline: boolean | undefined): boolean {
+  if (!made) return false
+  return made.path !== path || (made.offline && !offline)
+}

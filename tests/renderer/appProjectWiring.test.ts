@@ -38,6 +38,24 @@ describe('every way App replaces the project goes through the routes', () => {
     expect(deps).toMatch(/dirty: s\.dirty, recording: s\.recording !== null, projectId: s\.project\.id \?\? null/)
   })
 
+  it('every save goes through saveOpenProject, wired once in the store (Round 10, 10.2): nothing else writes the file or marks it saved', () => {
+    const store = readFileSync(resolve(root, 'src/renderer/src/store.ts'), 'utf8')
+    // The wiring, one place: the page's write, the mark with the project that was written, the autosave.
+    const from = store.indexOf('export function saveTheOpen(')
+    const wiring = store.slice(from, store.indexOf('\n}\n', from))
+    expect(from).toBeGreaterThan(-1)
+    expect(wiring).toContain('saveOpenProject(')
+    for (const [what, pattern] of [['the write', /window\.forge\.saveProject\(/g], ['the mark', /\bmarkSaved\(/g]] as const) {
+      expect(count(store, pattern), what).toBe(1)
+      expect(count(wiring, pattern), what).toBe(1)
+      expect(count(app, pattern), what).toBe(0)
+    }
+    // Its two callers: App's saveNow, which answers true only for a save with everything in it, and Best clips.
+    expect(count(app, /\bsaveTheOpen\(/g)).toBe(1)
+    expect(app).toContain("return (await saveTheOpen(forceDialog)) === 'saved'")
+    expect(count(store, /await saveTheOpen\(/g)).toBe(1)
+  })
+
   it('the routes’ notice (the depth layers left on the other computer, item 13) reaches the store as information', () => {
     const deps = routeDeps()
     expect(count(deps, /notify:/g)).toBe(1)

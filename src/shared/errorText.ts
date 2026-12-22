@@ -269,14 +269,23 @@ const LINK_REFUSED: readonly (readonly [RegExp, string])[] = [
   [/Requested format is not available/i, PLAIN_LINK_NO_FORMAT],
   [/\bDRM protected\b/i, PLAIN_LINK_DRM],
   /*
-   * LAST: the fixed hint raise_login_required puts after a site's own sign-in
+   * After every rule above: the fixed hint raise_login_required puts after a site's own sign-in
    * message (common.py _login_hint, each of its wordings: "any", "password",
    * "cookies", "session_cookies"), so a Twitter, TikTok or Vimeo line says the
    * sign-in sentence. The bot check and the age gate carry the same hint and
    * keep their own sentences, because they are read first.
    */
-  [/\bUse --cookies, --cookies-from-browser, --username and --password|\bUse --username and --password, --netrc-cmd, or --netrc\b|\bUse --cookies-from-browser or --cookies for the authentication|\bUse --cookies for the authentication\b/i, PLAIN_LINK_SIGN_IN]
+  [/\bUse --cookies, --cookies-from-browser, --username and --password|\bUse --username and --password, --netrc-cmd, or --netrc\b|\bUse --cookies-from-browser or --cookies for the authentication|\bUse --cookies for the authentication\b/i, PLAIN_LINK_SIGN_IN],
+  // LAST: a refused request with no other reason in the line (Round 10, 10.18). With its ": Forbidden", so "HTTP Error 403.mp4" is a file.
+  [/\bHTTP Error 403: Forbidden\b/i, PLAIN_LINK_BUSY]
 ]
+/**
+ * The same refusal of a PART of a video: yt-dlp hands the cut to ffmpeg, and
+ * humanError (shared/ingest/args.ts) puts ffmpeg's reason after its exit. The
+ * whole line from its start, with ffmpeg's own "(access denied)", so a file
+ * named "Server returned 403 Forbidden.mp4" cannot be it.
+ */
+const PART_REFUSED = /^ffmpeg exited with code -?\d+: Server returned 403 Forbidden \(access denied\)/
 /** The app's own words for a model or voice server's refusal, its body after them (main/director.ts, main/voice.ts): never a link yt-dlp refused. */
 const APP_SERVER_REFUSAL = /^(?:Ollama|The voice endpoint) returned \d{3}\b/
 /** ffmpeg failing with nothing more specific: its exit, its "Conversion failed!", its "[x @ 0x…]" lines. */
@@ -372,6 +381,7 @@ export function plainError(err: unknown): string {
   // A link yt-dlp refused by its own words: before LINK_UNREADABLE (a 429 is not a link to check) and before the length rule (its lines run to 390 characters).
   // Never for ffmpeg's own failure, whose file name may hold the same words ("Too Many Requests.mov"): yt-dlp's lines carry none of its marks.
   // Nor for the app's own refusal from a model or voice server (main/director.ts's Ollama line, main/voice.ts), whose body may say "Too Many Requests": it keeps the sentence it had.
+  if (PART_REFUSED.test(named)) return PLAIN_LINK_BUSY
   if (!ENGINE_FAILED.test(named) && !APP_SERVER_REFUSAL.test(named)) for (const [words, sentence] of LINK_REFUSED) if (words.test(named)) return sentence
   if (LINK_UNREADABLE.test(named)) return PLAIN_LINK_UNREADABLE
   if (ENGINE_FAILED.test(named)) return PLAIN_ENGINE_FAILED

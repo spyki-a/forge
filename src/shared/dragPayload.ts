@@ -69,8 +69,8 @@ export function trackDropRoute(payload: DragPayload, trackKind: 'video' | 'audio
  * transition refused, a Library graphic placed at the playhead on the top
  * video track (no fill chip: a graphic draws itself over the whole frame, so
  * filling or fitting it is not a choice), a Library sticker or prop placed
- * there as a drop on the timeline places it ('overlay': contained, centred,
- * `LIBRARY_DROP_SCALE`, no fill and no chip, fine-tuning Round 8 item 1:
+ * there as a drop on the timeline places it, but under the pointer ('overlay':
+ * contained, `LIBRARY_DROP_SCALE`, no fill and no chip, fine-tuning Round 8 item 1:
  * filling it cropped a square emoji to the middle of a tall frame), else a
  * picture placed there and filled, with the chip (`canvasDropChip`).
  */

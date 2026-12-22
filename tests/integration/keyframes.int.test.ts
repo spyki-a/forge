@@ -103,12 +103,13 @@ describe('keyframes', () => {
     expect(graph).not.toContain('geq=')
   })
 
-  it('ignores a single key, which is a value and not an animation', () => {
+  it('a single key is a constant: the cheap mixer at its value, never geq', () => {
     const plan = buildRenderPlan({
       project: keyedProject({ opacity: [{ frame: 0, value: 0.5 }] }),
       outputPath: '/tmp/x.mp4'
     })
     expect(plan.args.join(' ')).not.toContain('geq=')
+    expect(plan.args.join(' ')).toContain('colorchannelmixer=aa=0.500')
   })
 
   it('fades opacity over the clip', async () => {
@@ -176,6 +177,86 @@ describe('keyframes', () => {
     const end = await frameAt(out, 1.8)
     expect(mean(end)).toBeGreaterThan(mean(start))
     expect(difference(start, end)).toBeGreaterThan(8)
+  }, 120_000)
+})
+
+/*
+ * One key is a value, and the export has to have it (POLISH.md Round 10, item
+ * 10.20). One touch of a Keyframes row showed in the preview, which reads a
+ * lone key, and the export asked for two keys and rendered the clip as if the
+ * row had never been touched. Each case is held against the same clip with no
+ * key, against the same value written the way that always exported, and on one
+ * pixel of a white picture over the black canvas.
+ */
+describe('a single key is in the exported file', () => {
+  const rows: string[] = []
+  let loneDir = ''
+  /** 320 by 240, white on its left three eighths: x 0 to 59 of the 160 wide canvas. */
+  let part = ''
+
+  beforeAll(async () => {
+    loneDir = await outputDir('lone-keys')
+    part = join(loneDir, 'part.png')
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y',
+      '-f', 'lavfi', '-i', 'color=c=white:size=120x240:rate=1:duration=1', '-vf', 'pad=320:240:0:0:black', '-frames:v', '1', part])
+  }, 60_000)
+
+  afterAll(async () => {
+    if (loneDir) await writeNote(loneDir, ['One key against no key: grey levels read from the export through buildRenderPlan.', '', ...rows])
+  })
+
+  /** One frame of an export of `picture`, with these keys and this transform. */
+  async function shown(
+    keyframes: KeyframeTracks,
+    { transform = {}, at = 0.5, start = 0, picture = still }: { transform?: Partial<Clip['transform']>; at?: number; start?: number; picture?: string } = {}
+  ): Promise<Buffer> {
+    const out = join(loneDir, `out-${Math.random().toString(36).slice(2)}.mp4`)
+    const p = keyedProject(keyframes, start)
+    p.assets = p.assets.map((a) => ({ ...a, path: picture }))
+    p.clips = p.clips.map((c) => ({ ...c, transform: { ...c.transform, ...transform } }))
+    await run(FFMPEG, buildRenderPlan({ project: p, outputPath: out }).args, { maxBuffer: 32 * 1024 * 1024 })
+    return frameAt(out, at)
+  }
+
+  const cases = [
+    { name: 'Rotate', lone: { rotation: [{ frame: 0, value: 30 }] }, as: {}, turned: { rotation: 30 } },
+    { name: 'Opacity', lone: { opacity: [{ frame: 0, value: 0.5 }] }, as: {}, turned: { opacity: 0.5 } },
+    { name: 'Zoom', lone: { zoom: [{ frame: 0, value: 2 }] }, as: { zoom: [{ frame: 0, value: 2 }, { frame: 20, value: 2 }] }, turned: {} }
+  ] as const
+
+  it.each(cases)('$name: the picture is the one its value always gave, and not the one with no key', async ({ name, lone, as, turned }) => {
+    const none = await shown({})
+    const one = await shown(lone as unknown as KeyframeTracks)
+    const same = await shown(as as unknown as KeyframeTracks, { transform: turned })
+    rows.push(`${name}: against no key ${difference(one, none).toFixed(2)}, against the same value ${difference(one, same).toFixed(2)}`)
+    expect(difference(one, none)).toBeGreaterThan(8)
+    expect(difference(one, same)).toBeLessThan(1)
+  }, 120_000)
+
+  it('one pixel each: a turn, a fade and a zoom of a picture white down its left side', async () => {
+    const pixel = async (keyframes: KeyframeTracks, x: number, y: number): Promise<number> => (await shown(keyframes, { picture: part }))[y * W + x]
+    const read = {
+      // Turned a quarter, the white side is the top.
+      rotate: [await pixel({}, 95, 20), await pixel({ rotation: [{ frame: 0, value: 90 }] }, 95, 20)],
+      opacity: [await pixel({}, 20, 60), await pixel({ opacity: [{ frame: 0, value: 0.5 }] }, 20, 60)],
+      // At twice the size the white ends at x 40, not 60.
+      zoom: [await pixel({}, 50, 60), await pixel({ zoom: [{ frame: 0, value: 2 }] }, 50, 60)]
+    }
+    rows.push(`one pixel, no key then one key: ${JSON.stringify(read)}`)
+    expect(read.rotate[0]).toBeLessThan(25)
+    expect(read.rotate[1]).toBeGreaterThan(230)
+    expect(read.opacity[0]).toBeGreaterThan(230)
+    expect(read.opacity[1]).toBeGreaterThan(110)
+    expect(read.opacity[1]).toBeLessThan(145)
+    expect(read.zoom[0]).toBeGreaterThan(230)
+    expect(read.zoom[1]).toBeLessThan(25)
+  }, 180_000)
+
+  it('holds from the clip’s first frame though the key is later, and on a clip that starts late', async () => {
+    const key = { opacity: [{ frame: 20, value: 0.5 }] }
+    const none = mean(await shown({}, { at: 0.05 }))
+    expect(mean(await shown(key, { at: 0.05 })) / none).toBeLessThan(0.7)
+    expect(mean(await shown(key, { at: 1.1, start: FPS })) / none).toBeLessThan(0.7)
   }, 120_000)
 })
 

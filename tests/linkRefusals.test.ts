@@ -52,6 +52,10 @@ const REFUSALS: readonly (readonly [string, string, string])[] = [
   ['YouTube session rate limit', "ERROR: [youtube] dQw4w9WgXcQ: This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour. It is recommended to use `-t sleep` to add a delay between video requests to avoid exceeding the rate limit. For more information, refer to  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#this-content-isnt-available-try-again-later", PLAIN_LINK_BUSY],
   ['429 on the API page', 'ERROR: [youtube] dQw4w9WgXcQ: Unable to download API page: HTTP Error 429: Too Many Requests', PLAIN_LINK_BUSY],
   ['429 on the captions (meta.ts captionFetchFailure’s line, already without its prefix)', "Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests", PLAIN_LINK_BUSY],
+  // A site that turned the request away for now (Round 10, 10.18): the video's own bytes, and the page.
+  ['403 on the video', 'ERROR: unable to download video data: HTTP Error 403: Forbidden', PLAIN_LINK_BUSY],
+  ['403 on the page', 'ERROR: [generic] abc: Unable to download webpage: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)', PLAIN_LINK_BUSY],
+  ['403 with the sign-in hint', `ERROR: [somesite] x: Unable to download API page: HTTP Error 403: Forbidden. ${COOKIES}`, PLAIN_LINK_SIGN_IN],
   ['format', 'ERROR: [youtube] dQw4w9WgXcQ: Requested format is not available. Use --list-formats for a list of available formats', PLAIN_LINK_NO_FORMAT],
   ['DRM', 'ERROR: [generic] some-show: This video is DRM protected', PLAIN_LINK_DRM]
 ]
@@ -131,6 +135,17 @@ describe('plainError: a link yt-dlp refused says why in plain words', () => {
     expect(plainError('Unsupported URL: https://example.com/x')).toBe(PLAIN_LINK_UNREADABLE)
   })
 
+  it('a part of a video the site refused says the site’s sentence, not the engine’s (Round 10, 10.18)', () => {
+    // What humanError makes of the tail when yt-dlp's ffmpeg is turned away; Windows gives its exit as an unsigned number.
+    const raw = humanError(['https://example.com/v.mp4?x=1: Server returned 403 Forbidden (access denied)', 'ERROR: ffmpeg exited with code 1'], 1)
+    expect(raw).toBe('ffmpeg exited with code 1: Server returned 403 Forbidden (access denied)')
+    for (const line of [raw, raw.replace('code 1', 'code 4294967295'), raw.replace('code 1', 'code -1'), new Error(`Error invoking remote method 'ingest:start': YtDlpExitError: ${raw}`)]) {
+      expect(plainError(line), String(line)).toBe(PLAIN_LINK_BUSY)
+    }
+    // Another answer from the server is still the engine's.
+    expect(plainError('ffmpeg exited with code 1: Server returned 404 Not Found')).toBe(PLAIN_ENGINE_FAILED)
+  })
+
   it('the director’s 429 keeps its own sentence (main/director.ts), and the network’s and the clock’s words keep theirs', () => {
     expect(plainError('The server returned 429. Too Many Requests')).toBe(PLAIN_SERVER_BUSY)
     expect(plainError('The server returned 429. Rate limit reached')).toBe(PLAIN_SERVER_BUSY)
@@ -140,7 +155,7 @@ describe('plainError: a link yt-dlp refused says why in plain words', () => {
   })
 
   it('a FILE whose name holds the same words is still a file: ffprobe’s line for it says the file sentence', () => {
-    for (const name of ['Private video intro.mov', 'Too Many Requests.mov', 'DRM protected master.mxf', 'members-only content teaser.mp4', 'Requested format is not available.mp4']) {
+    for (const name of ['Private video intro.mov', 'Too Many Requests.mov', 'DRM protected master.mxf', 'members-only content teaser.mp4', 'Requested format is not available.mp4', '403 Forbidden.mp4', 'HTTP Error 403.mp4', 'Server returned 403 Forbidden.mp4']) {
       expect(plainError(`/Users/someone/Movies/${name}: Invalid data found when processing input`), name).toBe(PLAIN_FILE_UNREADABLE)
       expect(plainError(`C:\\Users\\someone\\Videos\\${name}: Invalid data found when processing input`), name).toBe(PLAIN_FILE_UNREADABLE)
     }
@@ -151,7 +166,10 @@ describe('plainError: a link yt-dlp refused says why in plain words', () => {
       'ffmpeg exited with code 1: [mov,mp4 @ 0x7f8] /Users/a/Wedding/Too Many Requests.mov: corrupt',
       'Conversion failed! /Users/a/DRM protected master.mxf',
       'ffmpeg exited with code 1 C:\\Users\\a\\age-restricted teaser.mp4',
-      'ffmpeg exited with code 234: output /Users/a/Exports/Sign in to confirm your age.mp4'
+      'ffmpeg exited with code 234: output /Users/a/Exports/Sign in to confirm your age.mp4',
+      'ffmpeg exited with code 1: [mov,mp4 @ 0x7f8] /Users/a/Server returned 403 Forbidden.mp4: corrupt',
+      'ffmpeg exited with code 1: Server returned 403 Forbidden.mp4: corrupt',
+      'ffmpeg exited with code 1: could not open x: Server returned 403 Forbidden (access denied)'
     ]) {
       expect(plainError(line), line).toBe(PLAIN_ENGINE_FAILED)
     }
@@ -159,6 +177,11 @@ describe('plainError: a link yt-dlp refused says why in plain words', () => {
 
   it('"Private video" alone is not a refusal (no rule on it): a sentence naming such a file is kept as written', () => {
     expect(plainError('Private video intro.mov is not in this project')).toBe('Private video intro.mov is not in this project')
+  })
+
+  it('a sentence naming a file with the 403 words is never the site’s refusal: that rule needs yt-dlp’s own whole phrase (10.18)', () => {
+    expect(plainError('403 Forbidden.mp4 is not in this project')).toBe('403 Forbidden.mp4 is not in this project')
+    expect(plainError('HTTP Error 403.mp4 is not in this project')).not.toBe(PLAIN_LINK_BUSY)
   })
 
   it('lines already plain stay as yt-dlp words them', () => {

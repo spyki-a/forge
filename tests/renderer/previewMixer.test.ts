@@ -478,6 +478,14 @@ describe('the preview takes its players down through one door (Preview.tsx, by i
     expect(sync).toMatch(/\n {6}\}\n\n {6}mixer\.current\.restVoices\(\)\n {4}\},\n/)
   })
 
+  it('a sound whose file was found again goes by the same door, and its new element joins the mix (Round 10, item 10.9)', () => {
+    const sounds = between('let element = elements.get(clip.id)', 'mixer.current.attach(clip.id, element, clip.trackId)')
+    expect(sounds).toMatch(
+      /if \(element && playerStale\(madeFrom\.get\(element\), asset\.path, asset\.offline\)\) \{\s+closePlayer\(element\)\s+elements\.delete\(clip\.id\)\s+mixer\.current\.forget\(clip\.id\)\s+element = undefined\s+\}\s+if \(!element\) \{/
+    )
+    expect(sounds).toMatch(/elements\.set\(clip\.id, element\)\s+madeFrom\.set\(element, \{ path: asset\.path, offline: asset\.offline === true \}\)/)
+  })
+
   it('a player goes in one order (pause, no src, load, out of the page), and never by an empty src', () => {
     const close = between('function closePlayer(', '\n}\n')
     expect(close).toMatch(/element\.pause\(\)\s+element\.removeAttribute\('src'\)\s+element\.load\(\)\s+element\.remove\(\)/)

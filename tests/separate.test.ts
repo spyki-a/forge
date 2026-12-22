@@ -89,10 +89,10 @@ describe('separateStems', () => {
     expect(onProgress).toHaveBeenCalledWith(0.5, 'separating')
   })
 
-  it('says which one it is running when it falls back', async () => {
+  it('says it is separating when it falls back, in plain words (Round 10, 10.19)', async () => {
     const onProgress = vi.fn()
     const d = deps({ sidecar: vi.fn(async () => { throw new Error('no demucs') }) })
     await separateStems('/song.m4a', 'separated', { onProgress }, d)
-    expect(onProgress).toHaveBeenCalledWith(null, 'separating (mid/side)')
+    expect(onProgress).toHaveBeenCalledWith(null, 'separating')
   })
 })

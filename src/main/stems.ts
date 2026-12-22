@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createHash } from 'node:crypto'
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { FFMPEG_PATH } from './ffmpeg/paths'
@@ -92,6 +92,14 @@ async function exists(path: string): Promise<boolean> {
 }
 
 /**
+ * The splits running now, by key. The files are written under the names they
+ * keep, so a second ask in the middle (Stop ends a build's wait at once, and
+ * the next build asks again) would find a half-written voice and take it for
+ * the song's: it gets the running split's own answer instead.
+ */
+const splitting = new Map<string, Promise<Stems>>()
+
+/**
  * Split a song, or hand back the split that is already on disk.
  *
  * Both halves are written in ONE ffmpeg invocation. Decoding a five-minute song
@@ -101,6 +109,15 @@ async function exists(path: string): Promise<boolean> {
 export async function splitStems(path: string): Promise<Stems> {
   const info = await stat(path)
   const key = keyFor(path, info.size, info.mtimeMs)
+  // No await between the look and the set: two asks in one moment are one split.
+  const running = splitting.get(key)
+  if (running) return running
+  const split = splitInto(path, key).finally(() => splitting.delete(key))
+  splitting.set(key, split)
+  return split
+}
+
+async function splitInto(path: string, key: string): Promise<Stems> {
   const dir = cacheDir()
   const voice = join(dir, `${key}.voice.wav`)
   const instrumental = join(dir, `${key}.instrumental.wav`)
@@ -141,7 +158,11 @@ export async function splitStems(path: string): Promise<Stems> {
     // otherwise open is not a flicker — it sits in front of the app and takes
     // focus for the length of the split.
     { maxBuffer: 16 * 1024 * 1024, windowsHide: true }
-  )
+  ).catch(async (err: unknown) => {
+    // A failed split leaves short files that would be trusted for good (`exists`).
+    await Promise.all([voice, instrumental].map((file) => rm(file, { force: true }).catch(() => undefined)))
+    throw err
+  })
 
   return { voice, instrumental, backend: 'mid-side', quality: 'emphasised' }
 }

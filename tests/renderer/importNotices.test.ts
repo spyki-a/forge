@@ -48,6 +48,19 @@ afterEach(() => {
 const texts = (): string[] => state().notices.map((n) => n.text)
 const shoot = (n: number): string[] => Array.from({ length: n }, (_, i) => `/Volumes/CARD/DCIM/clip ${i + 1}.mp4`)
 
+/** A probe held until `release`: the count is read while it waits. */
+function held(): { release: () => void; fail: () => void } {
+  let release = (): void => undefined
+  let fail = (): void => undefined
+  probe = (paths) =>
+    new Promise((resolve, reject) => {
+      release = () => resolve({ assets: paths.map(video), failed: [] })
+      fail = () => reject(new Error('Error invoking remote method \'media:probe\': boom'))
+    })
+  return { release: () => release(), fail: () => fail() }
+}
+const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+
 describe('one notice for the files an import could not take in (Round 6 item 3)', () => {
   it('Upload: twelve failures are one notice, each shown name once, the reason in plain words once', async () => {
     await state().importAssets(shoot(12))
@@ -92,19 +105,6 @@ describe('one notice for the files an import could not take in (Round 6 item 3)'
 })
 
 describe('the pool’s count of the files being imported (Round 6 item 5)', () => {
-  /** A probe held until `release`: the count is read while it waits. */
-  function held(): { release: () => void; fail: () => void } {
-    let release = (): void => undefined
-    let fail = (): void => undefined
-    probe = (paths) =>
-      new Promise((resolve, reject) => {
-        release = () => resolve({ assets: paths.map(video), failed: [] })
-        fail = () => reject(new Error('Error invoking remote method \'media:probe\': boom'))
-      })
-    return { release: () => release(), fail: () => fail() }
-  }
-  const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
-
   it('rises by an Upload’s new files while main probes them, and falls when it is done', async () => {
     expect(state().importing).toBe(0)
     const probing = held()
@@ -182,5 +182,91 @@ describe('the pool’s count of the files being imported (Round 6 item 5)', () =
     probing.release()
     await upload
     expect(state().past.every((p) => !JSON.stringify(p).includes('importing'))).toBe(true)
+  })
+
+  it('New while files are read: the project now open has no line about them, and only its own imports count (Round 10, 10.16)', async () => {
+    for (const first of [
+      () => state().importAssets(shoot(5)),
+      () => {
+        listed = { loose: shoot(5), folders: [] }
+        return state().importDropped(['/drop'])
+      }
+    ]) {
+      useEditor.setState({ ...useEditor.getInitialState(), project: emptyProject(), past: [], future: [], notices: [] })
+      const closed = held()
+      const old = first()
+      await tick()
+      expect(state().importing).toBe(5)
+      state().newProject()
+      expect(state().importing).toBe(0)
+      const open = held()
+      const own = state().importAssets(['/c/one.mp4', '/c/two.mp4'])
+      await tick()
+      expect(state().importing).toBe(2)
+      closed.release()
+      await old
+      expect(state().importing).toBe(2)
+      open.release()
+      await own
+      expect(state().importing).toBe(0)
+      expect(state().project.assets.map((a) => a.path)).toEqual(['/c/one.mp4', '/c/two.mp4'])
+    }
+  })
+})
+
+/*
+ * Fine-tuning Round 10, 10.15: the same files asked for again while the first
+ * import is still being read. Each file is in the project once, in one undo step.
+ */
+describe('the same files imported twice at once', () => {
+  const FILES = ['/d/Day 1/a.mp4', '/d/Day 1/b.mp4']
+  const paths = (): string[] => state().project.assets.map((a) => a.path)
+
+  it('a folder dropped twice: each file once, in the folder, one undo step', async () => {
+    listed = { loose: [], folders: [{ name: 'Day 1', files: FILES, capped: false }] }
+    const first = held()
+    const one = state().importDropped(['/d/Day 1'])
+    await tick()
+    const second = held()
+    const two = state().importDropped(['/d/Day 1'])
+    await tick()
+    first.release()
+    second.release()
+    await Promise.all([one, two])
+    expect(paths()).toEqual(FILES)
+    expect(state().project.assets.map((a) => a.folder)).toEqual(['Day 1', 'Day 1'])
+    expect(state().project.folders).toEqual(['Day 1'])
+    expect(state().past).toHaveLength(1)
+    expect(state().importing).toBe(0)
+  })
+
+  it('Upload pressed twice: one asset for each file, one undo step', async () => {
+    const first = held()
+    const one = state().importAssets(FILES)
+    await tick()
+    const second = held()
+    const two = state().importAssets(FILES)
+    await tick()
+    first.release()
+    second.release()
+    await Promise.all([one, two])
+    expect(paths()).toEqual(FILES)
+    expect(state().past).toHaveLength(1)
+  })
+
+  it('a folder dropped while Upload still reads one of its files: that file is there once, and in the folder', async () => {
+    listed = { loose: [], folders: [{ name: 'Day 1', files: FILES, capped: false }] }
+    const first = held()
+    const one = state().importAssets([FILES[1]])
+    await tick()
+    const second = held()
+    const two = state().importDropped(['/d/Day 1'])
+    await tick()
+    first.release()
+    await one
+    second.release()
+    await two
+    expect(paths()).toEqual([FILES[1], FILES[0]])
+    expect(state().project.assets.map((a) => a.folder)).toEqual(['Day 1', 'Day 1'])
   })
 })

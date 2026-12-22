@@ -14,6 +14,7 @@ import {
   CLIPS_GRAPHIC_RULE,
   clearGraphics,
   followGraphicMoves,
+  followRipple,
   graphicFollowers,
   removeWithFollowers,
   resoundGraphic,
@@ -679,6 +680,26 @@ describe("a graphic's sounds follow it (§6.14): the store's pure half", () => {
     expect(at(followGraphicMoves(before, both, ['g1', 's1']), 's1')!.start).toBe(118)
     // No graphic moved: the same project.
     expect(followGraphicMoves(before, before, [])).toBe(before)
+  })
+
+  it('followRipple: a sound moves by its graphic’s shift alone, whatever its own lane was closed up by (Round 10, 10.3)', () => {
+    const before = project(30, [counterAt('g1', 60), counterAt('g2', 300), tickFor('s1', 'g1', 78), tickFor('s2', 'g2', 318), mine], { assets: [tickFile, mineFile] })
+    // g2 closed up by 90; its sound's lane by 2 (a sound of two frames taken from it), or not at all.
+    for (const lane of [0, 2]) {
+      const after = { ...before, clips: before.clips.map((c) => (c.id === 'g2' ? { ...c, start: 210 } : c.id === 's2' ? { ...c, start: 318 - lane } : c)) }
+      const moved = followRipple(before, after)
+      expect(at(moved, 's2')!.start, String(lane)).toBe(228)
+      for (const id of ['s1', 'g1', 'g2', 'mine-clip']) expect(at(moved, id), id).toBe(at(after, id))
+    }
+    // Moved before frame 0: cut in, as a moved graphic's sound is.
+    const early = project(30, [counterAt('g1', 10), { ...tickFor('w1', 'g1', 5), duration: 15 }], { assets: [tickFile] })
+    const first = { ...early, clips: early.clips.map((c) => (c.id === 'g1' ? { ...c, start: 0 } : c)) }
+    expect(at(followRipple(early, first), 'w1')).toMatchObject({ start: 0, inPoint: 5, duration: 10 })
+    // Nothing to carry: the same project.
+    expect(followRipple(before, before)).toBe(before)
+    const plain = project(30, [counterAt('g1', 60), mine], { assets: [mineFile] })
+    const slid = { ...plain, clips: plain.clips.map((c) => (c.id === 'g1' ? { ...c, start: 0 } : c)) }
+    expect(followRipple(plain, slid)).toBe(slid)
   })
 
   it('a sound shifted before frame 0 starts on 0, part-way into its file, so its peak stays on its frame', () => {

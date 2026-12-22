@@ -9,6 +9,30 @@
 
 export type AssetKind = 'font' | 'sfx' | 'sticker' | 'prop' | 'title' | 'transition'
 
+/**
+ * Folder names accepted for each kind.
+ *
+ * Real asset libraries do not agree on naming — the same set has arrived as
+ * `sfx` and `sfxx`, and as `stickers/color` and plain `color`. Matching a list
+ * of aliases rather than one exact name means a library can be dropped in
+ * without being reorganised first, and §summary reports what was actually
+ * found so a miss is visible instead of silent.
+ *
+ * Here rather than in main's scan (main/assets/scan.ts reads it) because the
+ * renderer asks the same question of a placed file (librarySticker.ts).
+ */
+export const KIND_DIRS: Record<string, string[]> = {
+  font: ['fonts', 'font'],
+  sfx: ['sfx', 'sfxx', 'sounds', 'audio'],
+  sticker: ['stickers', 'color', 'emoji'],
+  prop: ['props_3d', 'props3d', 'props'],
+  title: ['titles', 'title'],
+  transition: ['transitions', 'transition']
+}
+
+/** The folder under userData that holds the emoji and stickers main draws to PNG when they are placed (main/assets/place.ts). */
+export const RASTER_FOLDER = 'raster'
+
 /** Whether a font ships with the app or is expected to already exist on the OS. */
 export type FontSource = 'bundled' | 'system'
 

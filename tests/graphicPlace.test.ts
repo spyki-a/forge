@@ -308,6 +308,16 @@ describe('subjectAtOnset (§6.9 step 4)', () => {
     expect(subjectAtOnset(inside, 'c', 60, 75, 'callout', PORTRAIT)).toEqual({ dropped: ZOOMS_UNDER_NOTE })
   })
 
+  it('one zoom key is a zoom for the whole clip, as the export has it now: at 1.2 the callout is dropped, at 1 nothing changes (Round 10, item 10.20)', () => {
+    const taken = subjectAtOnset(reframed(), 'c', 60, 75, 'callout', PORTRAIT)
+    expect(taken).toHaveProperty('subject.box', BIG)
+    // The key stands after the span: one key holds from the clip's first frame.
+    const lone = (value: number): Project => reframed({ keyframes: { zoom: [{ frame: 140, value }] } })
+    expect(subjectAtOnset(lone(1.2), 'c', 60, 75, 'callout', PORTRAIT)).toEqual({ dropped: ZOOMS_UNDER_NOTE })
+    expect(subjectAtOnset(lone(1.2), 'c', 60, 75, 'counter', PORTRAIT)).toEqual({ subject: null })
+    expect(subjectAtOnset(lone(1), 'c', 60, 75, 'callout', PORTRAIT)).toEqual(taken)
+  })
+
   it('the counter over a Ken Burns motion DRAWS no hole: its stored subject null is read as none, never the caption track’s', () => {
     // Captions on, so the caption track's clip under the onset is 'c': the fallback a spec with no subject reads.
     const kenBurns = setup({

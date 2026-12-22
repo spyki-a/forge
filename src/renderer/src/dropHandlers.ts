@@ -1,5 +1,6 @@
 import { nearestTransitionTarget, type Project } from '@shared/timeline'
-import type { DropIntent } from '@shared/render/dropIntent'
+import type { DropIntent, DropPlace } from '@shared/render/dropIntent'
+import { isLibrarySticker } from '@shared/assets/librarySticker'
 import { canvasDropChip, canvasDropRoute, trackDropRoute, type DragPayload } from '@shared/dragPayload'
 
 /*
@@ -89,10 +90,10 @@ export interface CanvasDropActions {
   project: () => Project
   playhead: number
   notify: Notify
-  placePoolAsset: (assetId: string, trackId: string, startFrame: number) => void
+  placePoolAsset: (assetId: string, trackId: string, startFrame: number, at?: DropPlace | null) => void
   placeTitle: (template: string, name: string, trackId: string, startFrame: number) => Promise<void>
   placeLibraryGraphic: (templateId: string, trackId?: string, frame?: number) => string | null
-  placeLibraryAsset: (file: string, name: string, trackId: string, startFrame: number) => Promise<void>
+  placeLibraryAsset: (file: string, name: string, trackId: string, startFrame: number, at?: DropPlace | null) => Promise<void>
   applyDropIntent: (clipId: string, intent: DropIntent) => void
   setDropChip: (chip: { clipId: string; intent: DropIntent }) => void
 }
@@ -104,15 +105,17 @@ export interface CanvasDropActions {
  * the gesture means — filling the frame, because a clip has to look like
  * something the instant it arrives. The chip then offers the other two.
  * A Library sticker or prop is the exception ('overlay', Round 8 item 1):
- * it lands as a drop on the timeline lands it, contained, centred, at
+ * it lands as a drop on the timeline lands it, contained, at
  * `LIBRARY_DROP_SCALE` so its resizing box shows, with no fill and no chip,
- * because filling the frame cropped it.
+ * because filling the frame cropped it; and under the pointer (`at`, Round 10,
+ * 10.10), in the middle when there is no place. One that comes from the Media
+ * pool lands the same way (10.11).
  *
  * Audio is refused rather than quietly placed: a sound has no appearance, so
  * there is nothing for the canvas to say about it and nothing for the chip to
  * offer. The timeline is where a sound goes.
  */
-export async function dropOnCanvas(payload: DragPayload | null, a: CanvasDropActions): Promise<void> {
+export async function dropOnCanvas(payload: DragPayload | null, a: CanvasDropActions, at: DropPlace | null = null): Promise<void> {
   if (!payload) return
   const route = canvasDropRoute(payload)
   if (route === 'refuse-sound') {
@@ -141,19 +144,20 @@ export async function dropOnCanvas(payload: DragPayload | null, a: CanvasDropAct
   if (!top) return
   const before = new Set(a.project().clips.map((c) => c.id))
 
+  const pooled = route === 'pool' ? a.project().assets.find((x) => x.id === payload.assetId) : undefined
   if (route === 'pool' && payload.assetId) {
-    a.placePoolAsset(payload.assetId, top.id, a.playhead)
+    a.placePoolAsset(payload.assetId, top.id, a.playhead, at)
   } else if (route === 'title') {
     await a.placeTitle(payload.file, payload.name, top.id, a.playhead)
   } else {
-    await a.placeLibraryAsset(payload.file, payload.name, top.id, a.playhead)
+    await a.placeLibraryAsset(payload.file, payload.name, top.id, a.playhead, at)
   }
 
   // Whichever clip is new is the one the chip belongs to. Asked after the
   // fact rather than threaded back, because each of those three places a
   // clip its own way and only one of them returns an id.
   const made = a.project().clips.find((c) => !before.has(c.id))
-  if (!made || !canvasDropChip(route)) return
+  if (!made || !canvasDropChip(route) || (pooled && isLibrarySticker(pooled))) return
   a.applyDropIntent(made.id, 'fill')
   a.setDropChip({ clipId: made.id, intent: 'fill' })
 }

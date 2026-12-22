@@ -122,12 +122,12 @@ export async function collectDownload(
   if (entry.collected) return { alreadyCollected: true }
 
   // The media pool must tell the song from its instrumental at a glance, and
-  // "emphasised" must not be allowed to read as a clean stem.
+  // a quick split must not be allowed to read as a clean stem.
   const suffix =
     entry.request.kind === 'instrumental'
-      ? outcome.stems?.quality === 'separated' ? ' (instrumental)' : ' (instrumental, mid/side)'
+      ? outcome.stems?.quality === 'separated' ? ' (instrumental)' : ' (instrumental, quick split)'
       : entry.request.kind === 'vocal'
-        ? outcome.stems?.quality === 'separated' ? ' (vocals)' : ' (voice, emphasised)'
+        ? outcome.stems?.quality === 'separated' ? ' (vocals)' : ' (vocals, quick split)'
         : ''
   // Either separator: shared code has no `node:path`, and main runs on Windows.
   const base = outcome.title ?? outcome.path.split(/[\\/]/).pop() ?? outcome.path

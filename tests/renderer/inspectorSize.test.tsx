@@ -73,8 +73,10 @@ function toSize(percent: number): void {
   ;(size[0].props.onChange as (v: number) => void)(percent)
 }
 
+const resetButtons = (): ReturnType<typeof elements> => elements().filter((e) => e.type === 'button' && e.props.children === 'Reset to full frame')
+
 function reset(): void {
-  const button = elements().filter((e) => e.type === 'button' && e.props.children === 'Reset to full frame')
+  const button = resetButtons()
   expect(button).toHaveLength(1)
   ;(button[0].props.onClick as () => void)()
 }
@@ -112,5 +114,21 @@ describe('the Trimmer’s Size on a clip with its own height', () => {
     // And the slider after it still moves both sides.
     toSize(50)
     expect(clipBox(useEditor.getState().project.clips[0], canvas)).toMatchObject({ width: 540, height: 960 })
+  })
+
+  // Round 10, 10.14: the button's showing rule read every value but this one.
+  it('Reset to full frame is there after the height alone was pulled, and gone once it is pressed', () => {
+    start({ ...PLAIN, scaleY: 0.5 })
+    reset()
+    expect(now().scaleY).toBe(1)
+    expect(clipBox(useEditor.getState().project.clips[0], { width: 1080, height: 1920 })).toMatchObject({ x: 0, y: 0, width: 1080, height: 1920 })
+    expect(resetButtons()).toHaveLength(0)
+  })
+
+  it('no Reset on an untouched clip, with or without a height written', () => {
+    start(PLAIN)
+    expect(resetButtons()).toHaveLength(0)
+    start({ ...PLAIN, scaleY: 1 })
+    expect(resetButtons()).toHaveLength(0)
   })
 })

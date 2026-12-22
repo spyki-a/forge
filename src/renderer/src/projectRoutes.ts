@@ -7,7 +7,8 @@ import { flatDepthNote } from '@shared/project/flatDepth'
  * before each: File > Open, Open Recent and Cmd/Ctrl+O (`openFromFile`), New
  * Project's Start (`startNew`), and the recovery bar's Recover (`recover`).
  * Best clips' "Start a new project" is its own flow and saves first without
- * asking (store.ts answerBestClipsQuestion).
+ * asking (store.ts answerBestClipsQuestion). And the save itself
+ * (`saveOpenProject`), one for all of them.
  *
  * A plain module with everything it touches handed in, so a test drives it
  * without a window: App.tsx only wires it (the bridge, the store, saveNow).
@@ -48,6 +49,50 @@ export interface ProjectRouteDeps {
   rememberRecent: (path: string) => void
   /** An information notice (the store's notify with 'info'). */
   notify: (text: string) => void
+}
+
+type SaveArgs = Parameters<Window['forge']['saveProject']>
+
+export interface SaveDeps {
+  /** The project in the window, as it is now; `generation` is raised each time another takes its place. */
+  current: () => { project: SaveArgs[0]; projectPath: string | null; decisions: SaveArgs[2]; dirty: boolean; generation: number }
+  /** The bridge's: null when the Save dialog is cancelled; a failed write rejects. */
+  saveProject: (project: SaveArgs[0], projectPath: string | null, decisions: SaveArgs[2], forceDialog: boolean) => Promise<string | null>
+  /** The store's: clean only when `saved` is still the very project in the window. */
+  markSaved: (path: string, saved: SaveArgs[0]) => void
+  rememberRecent: (path: string) => void
+  clearAutosave: (projectId: string) => Promise<void>
+}
+
+/**
+ * Every save of the project in the window (Round 10, 10.2). Work can land
+ * while the Save dialog is up or the file is written (a transcription ending,
+ * a picture drawn), and the file has only what it was handed: so when the
+ * project is no longer the one written, it is written once more, to the path
+ * just chosen and with no dialog. Never a third time.
+ *
+ * 'saved': the file holds all of it. 'cancelled': the dialog was. 'changed':
+ * the file is written, and the window still has changes it does not hold, so
+ * nothing may be closed or replaced; the autosave copy is kept. A project
+ * opened during the write is never named after this file. A failed write
+ * rejects, for the caller to say.
+ */
+export async function saveOpenProject(deps: SaveDeps, forceDialog = false): Promise<'saved' | 'cancelled' | 'changed'> {
+  const { generation } = deps.current()
+  for (let pass = 1; pass <= 2; pass++) {
+    const { project, projectPath, decisions } = deps.current()
+    const path = await deps.saveProject(project, projectPath, decisions, forceDialog && pass === 1)
+    if (!path) return 'cancelled'
+    if (pass === 1) deps.rememberRecent(path)
+    if (deps.current().generation !== generation) return deps.current().dirty ? 'changed' : 'saved'
+    deps.markSaved(path, project)
+    if (!deps.current().dirty) {
+      // The autosave has nothing left to offer once its work is in the file.
+      if (project.id) void deps.clearAutosave(project.id).catch(() => undefined)
+      return 'saved'
+    }
+  }
+  return 'changed'
 }
 
 /** How the project in the window was left: kept as it was ('stay'), or free to replace. */

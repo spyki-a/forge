@@ -236,7 +236,29 @@ describe('ingest:collect hands a job back once (collectDownload)', () => {
     entry.outcome = { ...entry.outcome!, stems: { backend: 'midside', quality: 'emphasised' } }
     const read = vi.fn(async (path: string, name: string, fps: number) => asset(path, name, fps))
     const got = await collectDownload(entries, { jobId: 'job-1', fps: 0 }, read)
-    expect(read.mock.calls).toEqual([[FILE, 'A made-up talk (instrumental, mid/side)', 30]])
+    expect(read.mock.calls).toEqual([[FILE, 'A made-up talk (instrumental, quick split)', 30]])
     expect(got).toMatchObject({ stems: { backend: 'midside', quality: 'emphasised' } })
+  })
+
+  it('the four names: a quick split says so in plain words, and never passes for a clean one (Round 10, 10.19)', async () => {
+    const names: string[] = []
+    for (const kind of ['instrumental', 'vocal'] as const) {
+      for (const quality of ['separated', 'emphasised'] as const) {
+        const entries = finished(null)
+        const entry = entries.get('job-1')!
+        entry.request = { ...entry.request, kind }
+        entry.outcome = { ...entry.outcome!, stems: { backend: 'x', quality } }
+        await collectDownload(entries, { jobId: 'job-1', fps: 30 }, async (path, name, fps) => {
+          names.push(name)
+          return asset(path, name, fps)
+        })
+      }
+    }
+    expect(names).toEqual([
+      'A made-up talk (instrumental)',
+      'A made-up talk (instrumental, quick split)',
+      'A made-up talk (vocals)',
+      'A made-up talk (vocals, quick split)'
+    ])
   })
 })

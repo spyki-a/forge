@@ -180,6 +180,29 @@ describe('Choose — the tile’s source is your own video (design 6)', () => {
     expect(state().tileFile?.assetId).toBe(assets[0].id)
   })
 
+  it('the file lands through Upload while Choose still reads it: one asset, and the source is that one (Round 10, 10.15)', async () => {
+    let release: () => void = () => undefined
+    const wait = new Promise<void>((r) => (release = r))
+    let asks = 0
+    Object.assign(bridge, {
+      probe: async (paths: string[]) => {
+        // Main gives every probe a fresh id.
+        const id = `asset-probe-${++asks}`
+        if (asks === 1) await wait
+        return { assets: paths.map((p) => ({ ...talkAsset(p), id })), failed: [] }
+      }
+    })
+    const choosing = state().chooseSourceFile()
+    await until('Choose to read the file', () => asks === 1)
+    await state().importAssets([TALK_PATH])
+    const depth = state().past.length
+    release()
+    await choosing
+    expect(state().project.assets.map((a) => a.id)).toEqual(['asset-probe-2'])
+    expect(state().past).toHaveLength(depth)
+    expect(state().tileFile?.assetId).toBe('asset-probe-2')
+  })
+
   it('a picture is refused with the words said, and nothing is imported; a refused file and a closed picker change nothing', async () => {
     pickAnswer = [PHOTO_PATH]
     await state().chooseSourceFile()

@@ -191,6 +191,9 @@ const SEVERAL = 'music and a second clip both off zero, so two clips are delayed
 /** The shape with zoom keys on footage. */
 const ZOOMED = 'zoom keys on a video clip, at speed 1'
 
+/** The shape with one key each: a value, not an animation, and in the graph all the same (Round 10, item 10.20). */
+const LONE_KEYS = 'one Zoom, one Rotate and one Opacity key on a video clip'
+
 /**
  * The clip maker's music (lane 4, piece 1, bestclips/music.ts `layMusic`):
  * one song repeated as three clips of one file crossing on a lane marked to
@@ -455,6 +458,13 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
       clips: [clip({ id: 'a', keyframes: { zoom: [{ frame: 0, value: 1 }, { frame: 59, value: 1.5 }] } })]
     })
   },
+  {
+    // The same filters the many-key and the slider paths write, at a fixed value. keyframes.int is the render.
+    name: LONE_KEYS,
+    project: project({
+      clips: [clip({ id: 'a', keyframes: { zoom: [{ frame: 0, value: 1.5 }], rotation: [{ frame: 0, value: 12 }], opacity: [{ frame: 0, value: 0.5 }] } })]
+    })
+  },
   /*
    * Step 1f's followed crop (docs/CLIPS.md §4.7). Read at the Windows build's
    * own commit, f22fcd4, not run there (reframe.int is the run, in Windows
@@ -716,6 +726,14 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
     const zoom = steps.findIndex((f) => f.startsWith('zoompan='))
     expect(steps.slice(0, zoom), 'an fps= before the zoompan').toContain('fps=30')
     expect(steps[zoom].split(':'), 'one output frame per input frame').toContain('d=1')
+  })
+
+  it('reaches a clip with one key each, so the scan above is not of a graph without them', () => {
+    const graph = graphOf(SHAPES.find((s) => s.name === LONE_KEYS)!.project)
+    for (const filter of ["zoompan=z='1.50000'", 'rotate=12*PI/180', 'colorchannelmixer=aa=0.500']) {
+      expect(graph.split(filter), filter).toHaveLength(2)
+    }
+    expect(graph).not.toContain('geq=')
   })
 
   it('reaches the followed crop and the stacked two-up, so the scan above is not of a graph without them', () => {

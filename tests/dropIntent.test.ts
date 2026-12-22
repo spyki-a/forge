@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { BACKGROUND_BLUR, DROP_CHOICES, dropPatch } from '@shared/render/dropIntent'
+import { BACKGROUND_BLUR, DROP_CHOICES, LIBRARY_DROP_SCALE, dropPatch, dropPlace, libraryTransform } from '@shared/render/dropIntent'
 import { isFullFrameMask } from '@shared/render/mask'
+import { clipBox } from '@shared/render/plan'
+import type { Clip } from '@shared/timeline'
 
 const CANVAS = { width: 1080, height: 1920 }
 
@@ -75,5 +77,62 @@ describe('what a drop becomes', () => {
     // BACK from the other two rather than a first action.
     expect(DROP_CHOICES[0].id).toBe('fill')
     expect(DROP_CHOICES.map((c) => c.id)).toEqual(['fill', 'pip', 'background'])
+  })
+})
+
+/*
+ * Round 10, 10.10: a Library sticker dropped on the picture lands under the
+ * pointer. The expected numbers are written by hand: the frame stands at
+ * 10, 20 in the preview's box and is 540 x 960 of its pixels.
+ */
+describe('where a sticker dropped on the picture lands (dropPlace)', () => {
+  const FRAME = { x: 10, y: 20, width: 540, height: 960 }
+
+  it('the middle of the frame is 0, 0, and any other point is where it is', () => {
+    expect(dropPlace({ x: 280, y: 500 }, FRAME)).toEqual({ x: 0, y: 0 })
+    // 324 of 540 across is a fifth of the half past the middle; 384 of 960 down is a fifth above it.
+    expect(dropPlace({ x: 334, y: 404 }, FRAME)).toEqual({ x: 0.2, y: -0.2 })
+    // A wide frame, its own size on each axis.
+    expect(dropPlace({ x: 480, y: 135 }, { x: 0, y: 0, width: 960, height: 540 })).toEqual({ x: 0, y: -0.5 })
+  })
+
+  it('the box’s own middle stands under the pointer, on the project’s canvas', () => {
+    const clip = { transform: libraryTransform(dropPlace({ x: 334, y: 404 }, FRAME)) } as Clip
+    const box = clipBox(clip, CANVAS)
+    // The same point on 1080 x 1920: 648 across, 768 down.
+    expect(Math.abs(box.x + box.width / 2 - 648)).toBeLessThanOrEqual(1)
+    expect(Math.abs(box.y + box.height / 2 - 768)).toBeLessThanOrEqual(1)
+  })
+
+  it('at every corner, and on the black beside the picture, it is held inside the frame', () => {
+    for (const [point, held] of [
+      [{ x: 10, y: 20 }, { x: -0.6, y: -0.6 }],
+      [{ x: 550, y: 20 }, { x: 0.6, y: -0.6 }],
+      [{ x: 10, y: 980 }, { x: -0.6, y: 0.6 }],
+      [{ x: 550, y: 980 }, { x: 0.6, y: 0.6 }],
+      [{ x: -300, y: 500 }, { x: -0.6, y: 0 }],
+      [{ x: 2000, y: 2000 }, { x: 0.6, y: 0.6 }]
+    ]) {
+      const place = dropPlace(point, FRAME)
+      expect(place).toEqual(held)
+      const box = clipBox({ transform: libraryTransform(place) } as Clip, CANVAS)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(CANVAS.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(CANVAS.height)
+    }
+  })
+
+  it('writes no -0 and no long fraction into the project', () => {
+    const near = dropPlace({ x: 279.95, y: 500 }, FRAME)
+    expect(Object.is(near.x, 0)).toBe(true)
+    expect(dropPlace({ x: 300, y: 500 }, FRAME).x).toBe(0.074)
+  })
+
+  it('libraryTransform is small and whole, in the middle unless a place is given', () => {
+    const middle = { x: 0, y: 0, scale: LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 }
+    expect(libraryTransform()).toEqual(middle)
+    expect(libraryTransform(null)).toEqual(middle)
+    expect(libraryTransform({ x: 0.3, y: -0.2 })).toEqual({ ...middle, x: 0.3, y: -0.2 })
   })
 })

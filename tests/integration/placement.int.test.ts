@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { join } from 'node:path'
 import { buildRenderPlan } from '@shared/render/plan'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -91,5 +91,52 @@ describe('every clip lands on its own frames', () => {
     for (let f = 20; f < 30; f++) expect(Math.round(read[f]), `frame ${f}`).toBe(40 + 2 * (f - 20))
     // Before it, only the black base.
     expect(Math.round(read[19])).toBeLessThanOrEqual(16)
+  }, 300_000)
+})
+
+/*
+ * Files dropped from Finder or Explorer onto the timeline (fine-tuning Round
+ * 10, 10.17): the real store places them and its project is what is exported.
+ * Main says a photo is 5 seconds long and the store places it at 3, which
+ * left 60 black frames after each one.
+ */
+describe('photos dropped on the timeline, exported', () => {
+  // The renderer's store by a name the checker does not follow, as reframeFill.int.test.ts loads it: it belongs to the other tsconfig.
+  const STORE_MODULE = '../../src/renderer/src/store'
+  interface Editor {
+    project: Project
+    aspect: string
+    dropExternal: (paths: string[], trackId: string | null, frame: number) => Promise<void>
+  }
+  let useEditor: { getState: () => Editor; getInitialState: () => Editor; setState: (s: Partial<Editor>) => void }
+  beforeAll(async () => {
+    useEditor = ((await import(/* @vite-ignore */ STORE_MODULE)) as { useEditor: typeof useEditor }).useEditor
+  }, 60_000)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('three photos: nine seconds with no black between them', async () => {
+    const files: string[] = []
+    for (const [name, colour] of [['one', 'white'], ['two', '0xC0C0C0'], ['three', 'white']]) {
+      const file = join(dir, `${name}.png`)
+      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${colour}:s=${size}x${size}`, '-frames:v', '1', file])
+      files.push(file)
+    }
+    const still = (path: string, k: number): MediaAsset => ({ id: `s${k}`, path, name: `s${k}`, kind: 'image', durationFrames: 5 * fps, width: size, height: size, fps: null, hasVideo: true, hasAudio: false, size: 1 })
+    vi.stubGlobal('window', { forge: { probe: async (paths: string[]) => ({ assets: paths.map(still), failed: [] }) } })
+    useEditor.setState(useEditor.getInitialState())
+    // The square canvas's shape beside it, or the photos are cropped for 16:9.
+    useEditor.setState({ project: { ...project([]), assets: [] }, aspect: '1:1' })
+    await useEditor.getState().dropExternal(files, 'v1', 0)
+
+    const out = join(dir, 'dropped.mp4')
+    await run(FFMPEG, buildRenderPlan({ project: useEditor.getState().project, outputPath: out }).args, { maxBuffer: 32 * 1024 * 1024 })
+    const read = await frames(out)
+    expect(read.length).toBe(270)
+    expect(read.filter((y) => y < 150)).toEqual([])
+    // Each photo on its own 90 frames.
+    const kinds = read.map((y) => (y > 220 ? 'white' : 'grey'))
+    expect([kinds[89], kinds[90], kinds[179], kinds[180]]).toEqual(['white', 'grey', 'grey', 'white'])
   }, 300_000)
 })

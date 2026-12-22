@@ -10,7 +10,7 @@ import { projectDuration } from '@shared/timeline'
 import { AUTOSAVE_INTERVAL_MS } from '@shared/project/recovery'
 import { reframeHelperFrom } from '@shared/reframe/job'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { inOneStep, useEditor } from './store'
+import { inOneStep, saveTheOpen, useEditor } from './store'
 import { focusArrival, heldNudge, runShortcut, selectGivesBackFocus, shortcutIgnored } from './shortcutKeys'
 import { useCatalog } from './catalog'
 import { activeCaptionStyle } from './captionPreview'
@@ -358,18 +358,12 @@ export default function App(): ReactNode {
    * guard cannot drift — and so the close guard gets a truthful answer about
    * whether the write happened. A cancelled Save dialog returns null, which is
    * "not saved", which is a reason to stay open rather than to close and hope.
+   * So is work that landed during the write and is not in the file.
    */
   const saveNow = useCallback(
     async (forceDialog = false): Promise<boolean> => {
-      const { project, projectPath, decisions, markSaved } = useEditor.getState()
       try {
-        const path = await window.forge.saveProject(project, projectPath, decisions, forceDialog)
-        if (!path) return false
-        markSaved(path)
-        window.forge.rememberRecent(path)
-        // The autosave has nothing left to offer once its work is in the file.
-        if (project.id) void window.forge.clearAutosave(project.id).catch(() => undefined)
-        return true
+        return (await saveTheOpen(forceDialog)) === 'saved'
       } catch (err) {
         notify(caughtError(err))
         return false

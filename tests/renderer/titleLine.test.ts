@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { titleLineStep, type TitleLineBox, type TitleLineEvent } from '../../src/renderer/src/titleLine'
 
 /*
- * A title line's box (Inspector.tsx `TitleLine`; docs/POLISH.md Round 3,
+ * A title line's box (components/TitleLine.tsx; docs/POLISH.md Round 3,
  * item 12): what it shows and when it writes. The suite has no page, so the
  * rule is held here as the pure step the box runs on each event and on each
  * render (the store's words for its line). The compositions are made-up
@@ -83,20 +83,40 @@ describe('a title line’s box', () => {
   })
 })
 
+describe('a box whose words are kept in capitals (Round 10, item 10.22)', () => {
+  const capitals = (typed: string): string => typed.toUpperCase()
+
+  it('writes capitals, keeps the draft as typed, and the store’s echo gives the very same box back', () => {
+    const start: TitleLineBox = { draft: 'BC', lastWritten: 'BC', composing: false }
+    const typed = titleLineStep(start, { kind: 'input', value: 'bxc', composing: false }, capitals)
+    expect(typed.write).toBe('BXC')
+    expect(typed.box.draft).toBe('bxc')
+    expect(titleLineStep(typed.box, { kind: 'store', text: 'BXC' }, capitals).box).toBe(typed.box)
+    // An undo's word is not the echo, and replaces it.
+    expect(titleLineStep(typed.box, { kind: 'store', text: 'BC' }, capitals).box.draft).toBe('BC')
+  })
+
+  it('a letter that only changes its case writes nothing', () => {
+    const start: TitleLineBox = { draft: 'BC', lastWritten: 'BC', composing: false }
+    const typed = titleLineStep(start, { kind: 'input', value: 'bC', composing: false }, capitals)
+    expect(typed.write).toBeNull()
+    expect(typed.box.draft).toBe('bC')
+  })
+})
+
 /*
- * The box's wiring to that step, read from Inspector.tsx (no page here): each
+ * The box's wiring to that step, read from TitleLine.tsx (no page here): each
  * event goes to the step it names, an input carries the browser's own
  * isComposing (an IME's keys are not written one by one), and the box shows
  * its draft, never the store's words directly.
  */
 describe('TitleLine hands each event to the step', () => {
-  const inspector = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Inspector.tsx'), 'utf8')
+  const read = (file: string): string => readFileSync(resolve(__dirname, '../../src/renderer/src/components', file), 'utf8')
   const count = (text: string, needle: string): number => text.split(needle).length - 1
 
   it('input with isComposing from the native event, compositionstart, compositionend, and the store’s words on each render', () => {
-    expect(count(inspector, 'function TitleLine(')).toBe(1)
-    expect(count(inspector, 'export function Inspector(')).toBe(1)
-    const line = inspector.slice(inspector.indexOf('function TitleLine('), inspector.indexOf('export function Inspector('))
+    const line = read('TitleLine.tsx')
+    expect(count(line, 'export function TitleLine(')).toBe(1)
     for (const wired of [
       "box.current = titleLineStep(box.current, { kind: 'store', text }).box",
       "apply({ kind: 'input', value: e.target.value, composing: (e.nativeEvent as { isComposing?: boolean }).isComposing === true })",
@@ -106,5 +126,9 @@ describe('TitleLine hands each event to the step', () => {
     ]) {
       expect(count(line, wired), wired).toBe(1)
     }
+    // Every line of a title still goes through it, and writes its own line.
+    const inspector = read('Inspector.tsx')
+    expect(count(inspector, '<TitleLine')).toBe(1)
+    expect(inspector).toMatch(/<TitleLine\s+key=\{`\$\{clip\.id\}:\$\{index\}`\}\s+text=\{text\}\s+placeholder=\{`Line \$\{index \+ 1\}`\}[^>]*\s+onWrite=\{\(typed\) => setTitleText\(clip\.id, index, typed\)\}/)
   })
 })

@@ -4,6 +4,7 @@ import { app } from 'electron'
 import {
   APP_FONT_FILES,
   CATALOG_VERSION,
+  KIND_DIRS,
   charFromCodepoints,
   codepointsFromStickerFile,
   fontFamilyFromFilename,
@@ -14,24 +15,6 @@ import {
 } from '@shared/assets/catalog'
 import { fontsDir } from '../fontsDir'
 import { FONT_EXT as FONT_KINDS } from '@shared/media'
-
-/**
- * Folder names accepted for each kind.
- *
- * Real asset libraries do not agree on naming — the same set has arrived as
- * `sfx` and `sfxx`, and as `stickers/color` and plain `color`. Matching a list
- * of aliases rather than one exact name means a library can be dropped in
- * without being reorganised first, and §summary reports what was actually
- * found so a miss is visible instead of silent.
- */
-const KIND_DIRS: Record<string, string[]> = {
-  font: ['fonts', 'font'],
-  sfx: ['sfx', 'sfxx', 'sounds', 'audio'],
-  sticker: ['stickers', 'color', 'emoji'],
-  prop: ['props_3d', 'props3d', 'props'],
-  title: ['titles', 'title'],
-  transition: ['transitions', 'transition']
-}
 
 /** The folder names that mean a KIND, so a pack's folder is not mistaken for one. */
 const KIND_DIR_NAMES = new Set(Object.values(KIND_DIRS).flat())

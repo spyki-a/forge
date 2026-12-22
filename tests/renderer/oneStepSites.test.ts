@@ -72,6 +72,18 @@ describe('the controls that write on every move', () => {
     expect([...source.matchAll(/setPaper\(clip\.id, patch\)/g)]).toHaveLength(1)
   })
 
+  it('the clippings panel’s three text boxes write under the visit’s key, made fresh when a box takes the focus', () => {
+    const source = read('PaperPanel.tsx')
+    // tests/renderer/paperPanelTyping.test.tsx holds what that does.
+    for (const field of ['keyword', 'headline', 'masthead']) {
+      const writes = [...source.matchAll(new RegExp(`setPaper\\(clip\\.id, \\{ ${field}\\b`, 'g'))]
+      expect(writes, field).toHaveLength(1)
+      expect(source.slice(0, writes[0].index).endsWith('inOneStep(visit.current, () => '), field).toBe(true)
+    }
+    expect([...source.matchAll(/onFocus=\{startVisit\}/g)]).toHaveLength(3)
+    expect([...source.matchAll(/visit\.current = \{\}/g)]).toHaveLength(1)
+  })
+
   it('the volume line’s drag ends on a pointercancel too', () => {
     const source = read('VolumeEnvelope.tsx')
     expect(source).toContain("window.addEventListener('pointercancel', up)")

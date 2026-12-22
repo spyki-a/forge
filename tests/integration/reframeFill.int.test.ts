@@ -1,9 +1,10 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildRenderPlan } from '@shared/render/plan'
 import { solveCrop } from '@shared/render/crop'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import { LIBRARY_DROP_SCALE, dropPatch } from '@shared/render/dropIntent'
+import { LIBRARY_DROP_SCALE, dropPatch, dropPlace, type DropPlace } from '@shared/render/dropIntent'
 import { canvasDropChip, canvasDropRoute, type DragPayload } from '@shared/dragPayload'
 import { FFMPEG, run, outputDir, pixelAt, saveFrame, writeNote } from './output'
 
@@ -130,5 +131,98 @@ describe('a reframed photo fills the frame', () => {
     expect(isRed(stickerMiddle)).toBe(true)
     expect(isBlack(stickerSide)).toBe(true)
     expect(isRed(poolTop)).toBe(true)
+  }, 300_000)
+})
+
+/*
+ * Fine-tuning Round 10, the render checks: the real store places a red square
+ * from the Library, and its project is what is exported, so the pixels say
+ * what the store really made. At 0.4 of a 540 x 960 frame the square is
+ * 216 x 216. Every expected pixel is worked out by hand.
+ */
+describe('a Library sticker placed by the store, exported', () => {
+  /*
+   * The renderer's store by a name the checker does not follow, as
+   * bestClipsCard.int.test.ts loads it: it belongs to the other tsconfig.
+   */
+  const STORE_MODULE = '../../src/renderer/src/store'
+  interface Editor {
+    project: Project
+    setAspect: (aspect: '16:9' | '9:16') => void
+    placeLibraryAsset: (file: string, name: string, trackId: string, startFrame: number, at?: DropPlace) => Promise<void>
+    placePoolAsset: (assetId: string, trackId: string, startFrame: number) => void
+    addAssetToTimeline: (assetId: string) => void
+  }
+  let useEditor: { getState: () => Editor; getInitialState: () => Editor; setState: (s: Partial<Editor>) => void }
+  beforeAll(async () => {
+    useEditor = ((await import(/* @vite-ignore */ STORE_MODULE)) as { useEditor: typeof useEditor }).useEditor
+  }, 60_000)
+  const state = (): Editor => useEditor.getState()
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** A new 16:9 project, the Library answering with a red square under a stickers folder. */
+  async function library(): Promise<MediaAsset> {
+    await mkdir(join(dir, 'stickers'), { recursive: true })
+    const path = await photo(join('stickers', 'square.png'), 256, 256)
+    const asset: MediaAsset = {
+      id: 'square', path, name: 'square', kind: 'image', durationFrames: 90, width: 256, height: 256, fps: null, hasVideo: true, hasAudio: false, size: 1, library: true
+    }
+    vi.stubGlobal('window', { forge: { placeAsset: async () => asset } })
+    useEditor.setState(useEditor.getInitialState())
+    state().setAspect('16:9')
+    return asset
+  }
+  const pixels = async (file: string, points: Record<string, [number, number]>): Promise<Record<string, string>> => {
+    const read: Record<string, string> = {}
+    for (const [name, [x, y]] of Object.entries(points)) {
+      const px = await pixelAt(file, 0.5, x, y, canvas)
+      read[name] = isRed(px) ? 'red' : isBlack(px) ? 'black' : `rgb(${px.join(', ')})`
+    }
+    return read
+  }
+
+  it('is still a whole square after the shape changes from 16:9 to 9:16 (10.1)', async () => {
+    await library()
+    await state().placeLibraryAsset('stickers/square.png', 'square', 'v2', 0)
+    state().setAspect('9:16')
+    const out = await render(state().project, 'sticker-after-shape')
+    // The square is 162..378 across and 372..588 down. Cut to a 9:16 strip it filled its whole 216 x 384 box, 288..672 down.
+    const read = await pixels(out, { left: [170, 480], right: [370, 480], above: [270, 340], below: [270, 620] })
+    lines.push(`- a Library sticker placed on 16:9, then 9:16: ${JSON.stringify(read)}`)
+    await writeNote(dir, lines)
+    expect(read).toEqual({ left: 'red', right: 'red', above: 'black', below: 'black' })
+  }, 300_000)
+
+  it('stands where the pointer was (10.10)', async () => {
+    await library()
+    state().setAspect('9:16')
+    // A frame drawn at 100, 50 and half the export's size: a drop at 180, 170 is 160 across and 240 down in the export.
+    await state().placeLibraryAsset('stickers/square.png', 'square', 'v2', 0, dropPlace({ x: 180, y: 170 }, { x: 100, y: 50, width: 270, height: 480 }))
+    const out = await render(state().project, 'sticker-under-pointer')
+    // Its square is 52..268 across and 132..348 down, the drop in its middle.
+    const read = await pixels(out, { pointer: [160, 240], topLeft: [70, 145], bottomRight: [255, 335], middle: [270, 480] })
+    lines.push(`- a Library sticker dropped at 160, 240: ${JSON.stringify(read)}`)
+    await writeNote(dir, lines)
+    expect(read).toEqual({ pointer: 'red', topLeft: 'red', bottomRight: 'red', middle: 'black' })
+  }, 300_000)
+
+  it('from Upload it is the same small square, on both of the pool’s routes (10.11)', async () => {
+    const asset = await library()
+    for (const [route, place] of [
+      ['drag', () => state().placePoolAsset('square', 'v2', 0)],
+      ['add', () => state().addAssetToTimeline('square')]
+    ] as const) {
+      useEditor.setState(useEditor.getInitialState())
+      state().setAspect('9:16')
+      useEditor.setState({ project: { ...state().project, assets: [asset] } })
+      place()
+      const out = await render(state().project, `sticker-from-upload-${route}`)
+      const read = await pixels(out, { middle: [270, 480], top: [270, 40], side: [40, 480] })
+      lines.push(`- the same sticker from Upload (${route}): ${JSON.stringify(read)}`)
+      expect(read, route).toEqual({ middle: 'red', top: 'black', side: 'black' })
+    }
+    await writeNote(dir, lines)
   }, 300_000)
 })

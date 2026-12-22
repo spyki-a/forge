@@ -35,6 +35,7 @@ import type {
 } from '@shared/timeline'
 import { DEFAULT_COLOR, DEFAULT_TEXT, clipCoversFrame, hasSound } from '@shared/timeline'
 import { unplayableKey } from './previewPlayable'
+import { saveOpenProject } from './projectRoutes'
 import { CLEAN_GRAPHIC_STYLE, graphicStyleOf } from '@shared/graphics/style'
 import type { GraphicDrop, GraphicSpec } from '@shared/graphics/template'
 import { graphicClipAsset, graphicExitKeys } from '@shared/graphics/frame'
@@ -44,6 +45,7 @@ import {
   applyGraphics,
   clearGraphics as clearGraphicsOf,
   followGraphicMoves,
+  followRipple,
   addDropped,
   graphicDropsOf,
   keepProposal,
@@ -154,7 +156,8 @@ import {
 } from '@shared/look'
 import { DEFAULT_TRIGGER_OPTIONS, tagsForProp } from '@shared/automation/keywords'
 import { solveCrop as solveCropFor } from '@shared/render/crop'
-import { LIBRARY_DROP_SCALE, dropPatch, type DropIntent } from '@shared/render/dropIntent'
+import { dropPatch, libraryTransform, type DropIntent, type DropPlace } from '@shared/render/dropIntent'
+import { isLibrarySticker } from '@shared/assets/librarySticker'
 import { ASPECTS, aspectOf, type AspectKey } from '@shared/render/aspect'
 import {
   PROPS_NEED_WORDS,
@@ -2558,21 +2561,23 @@ interface EditorState {
   /** Drop a title template onto a track, rendered from its own placeholders. */
   placeTitle: (template: string, name: string, trackId: string, startFrame: number) => Promise<void>
   setTitleText: (clipId: string, index: number, text: string) => void
-  /** Drop a library asset onto a track at a frame. */
+  /** Drop a library asset onto a track at a frame; `at` is its place on the picture, the middle without one. */
   placeLibraryAsset: (
     file: string,
     name: string,
     trackId: string,
-    startFrame: number
+    startFrame: number,
+    at?: DropPlace | null
   ) => Promise<void>
   /**
    * Put an asset that is ALREADY imported onto a track at a frame.
    *
    * Dragging out of the media pool, as opposed to `addAssetToTimeline`, which
    * appends to the first track of the right kind. Dragging is how you say
-   * WHICH track and WHEN, so neither is guessed here.
+   * WHICH track and WHEN, so neither is guessed here. `at` is a Library
+   * sticker's place on the picture; nothing else takes one.
    */
-  placePoolAsset: (assetId: string, trackId: string, startFrame: number) => void
+  placePoolAsset: (assetId: string, trackId: string, startFrame: number, at?: DropPlace | null) => void
   /**
    * Put a clip underneath everything else.
    *
@@ -2937,7 +2942,7 @@ interface EditorState {
    *
    * Imports them and puts them straight on the timeline, because that is what
    * the gesture means: dropping a clip on the preview is "put this in the
-   * edit", not "file this away". Returns the ids it placed.
+   * edit", not "file this away". A file the project already holds is placed too.
    */
   dropExternal: (paths: string[], trackId: string | null, frame: number) => Promise<void>
   /**
@@ -3082,7 +3087,12 @@ interface EditorState {
    * recovering the open project, keeps the id.
    */
   projectGeneration: number
-  markSaved: (path: string) => void
+  /**
+   * The project is in the file at `path`. `saved` is the project that was
+   * written: when the one open is no longer that one, work landed during the
+   * write, and it stays marked as changed (Round 10, 10.2).
+   */
+  markSaved: (path: string, saved?: Project) => void
 }
 
 /** The Settings row's presses (SettingsPanel.tsx `HelperSection`). */
@@ -3117,9 +3127,13 @@ const DIRECT_BRIEF_DEFAULT: DirectBrief = {
  * What New and Open leave with the project being closed: the Director's brief,
  * its notes on that project's pictures and its last result (they are about
  * that project's ad), and the copied clips (their files are that project's,
- * so pasted into another they would be missing).
+ * so pasted into another they would be missing). And the playing: the next
+ * project does not start by itself (Round 10, 10.5). And the count of files
+ * being imported: they land nowhere once it is closed (10.16).
  */
 function leftWithTheProject(): {
+  playing: false
+  importing: 0
   directBrief: DirectBrief
   slotNotes: Record<string, string>
   lastDirection: null
@@ -3127,7 +3141,7 @@ function leftWithTheProject(): {
   chosenPhoto: Record<string, never>
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
+  return { playing: false, importing: 0, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
 }
 
 /**
@@ -3173,6 +3187,8 @@ let reelLyricsKey: string | null = null
  * stopped, or left without a stop, by the first one's ending.
  */
 let directStop: AbortController | null = null
+/** The running reel build's own stop (Round 10, item 10.21), Beat sync's or One photo's: kept as `directStop` is. */
+let reelStop: AbortController | null = null
 /** The running Find graphics' own Stop (Round 7, item 12); one Find runs at a time (GRAPHICS_BUSY_NOTE). */
 let graphicsStop: AbortController | null = null
 /** Which "Transcribe with Whisper" press for a link is the one on screen: a stop during its details' read, or a later press, makes an earlier answer late. */
@@ -3703,21 +3719,16 @@ export const useEditor = create<EditorState>((set, get) => ({
          * dropped.
          */
         if (unsavedWork(get())) {
-          const { project, projectPath, decisions } = get()
-          let path: string | null = null
           try {
-            path = await window.forge.saveProject(project, projectPath, decisions, false)
+            // Anything but 'saved' leaves work here that no file holds.
+            if ((await saveTheOpen()) !== 'saved') {
+              notify(NOT_SAVED_NOTE, 'info')
+              return
+            }
           } catch {
             notify(SAVE_FAILED_NOTE)
             return
           }
-          if (!path) {
-            notify(NOT_SAVED_NOTE, 'info')
-            return
-          }
-          get().markSaved(path)
-          window.forge.rememberRecent(path)
-          if (project.id) void window.forge.clearAutosave(project.id).catch(() => undefined)
         }
         // The question may have been closed, or the cards changed, while the Save dialog was up.
         if (get().bestClipsQuestion !== question) return
@@ -4029,15 +4040,19 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const path = paths[0]
     if (!path) return
+    // Another project opened while the file is read: this choice was made in the one closed (Round 10, 10.16).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     // A file already in the project is used as it is (a converted still is known by the file the person chose).
     let asset = get().project.assets.find((a) => samePath(a.source ?? a.path, path))
     if (!asset) {
       try {
         const { assets, failed } = await window.forge.probe([path], get().project.settings.fps)
+        if (left()) return
         if (failed.length) notify(importFailedText(failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
         asset = assets[0]
       } catch (err) {
-        notify(caughtError(err))
+        if (!left()) notify(caughtError(err))
         return
       }
       if (!asset) return
@@ -4046,9 +4061,15 @@ export const useEditor = create<EditorState>((set, get) => ({
         notify(refused, 'info')
         return
       }
-      const fresh = asset
-      // As the Upload tile imports it: one undo step, an ordinary file of the project.
-      get().update((p) => ({ ...p, assets: [...p.assets, fresh] }))
+      // Another import may have brought the same file in during the read (Round 10, 10.15): that one is used.
+      const landed = get().project.assets.find((a) => samePath(a.source ?? a.path, path))
+      if (landed) {
+        asset = landed
+      } else {
+        const fresh = asset
+        // As the Upload tile imports it: one undo step, an ordinary file of the project.
+        get().update((p) => ({ ...p, assets: [...p.assets, fresh] }))
+      }
     } else if (tileSourceRefusal(asset) !== null) {
       notify(tileSourceRefusal(asset) as string, 'info')
       return
@@ -4501,6 +4522,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   importAssets: async (paths) => {
     if (paths.length === 0) return
     const { project, notify } = get()
+    // Another project opened while main reads the files: they were for the one closed, and are dropped (Round 10, 10.16).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     // A converted still is known by the file the user imported, not by its copy in the cache.
     const known = new Set(project.assets.map((a) => a.source ?? a.path))
     const fresh = paths.filter((p) => !known.has(p))
@@ -4510,15 +4534,16 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((s) => ({ importing: s.importing + fresh.length }))
     try {
       const { assets, failed } = await window.forge.probe(fresh, project.settings.fps)
-      if (assets.length > 0) {
-        get().update((p) => ({ ...p, assets: [...p.assets, ...assets] }))
-      }
+      if (left()) return
+      // Looked at again as they land: the same files may have come in through another import meanwhile (Round 10, 10.15).
+      if (assets.length > 0) get().update((p) => addDroppedMedia(p, assets, []))
       // One notice for the whole import, each name once (Round 6 item 3).
       if (failed.length) notify(importFailedText(failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
     } catch (err) {
-      notify(caughtError(err))
+      if (!left()) notify(caughtError(err))
     } finally {
-      set((s) => ({ importing: s.importing - fresh.length }))
+      // New and Open put the count back to 0 themselves (leftWithTheProject).
+      if (!left()) set((s) => ({ importing: s.importing - fresh.length }))
     }
   },
 
@@ -4537,6 +4562,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     const existing = clipsOnTrack(project, trackId)
     const start = existing.length > 0 ? Math.max(...existing.map(clipEnd)) : 0
 
+    // A Library sticker lands as the Library lands it: small, whole, a clip sticker muted (Round 10, 10.11).
+    const sticker = isLibrarySticker(asset)
     const clip: Clip = {
       id: `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       assetId,
@@ -4544,10 +4571,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       start,
       duration: asset.durationFrames,
       inPoint: 0,
-      volume: 1,
-      transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+      volume: sticker && asset.matte ? 0 : 1,
+      transform: sticker ? libraryTransform() : { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
       color: { brightness: 0, contrast: 1, saturation: 1 },
-      crop: asset.kind === 'audio' ? undefined : solveCrop(asset, aspect)
+      crop: asset.kind === 'audio' || sticker ? undefined : solveCrop(asset, aspect)
     }
 
     get().update((p) => ({ ...p, clips: [...p.clips, clip] }))
@@ -4562,7 +4589,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (paths.length === 0) return
     // A new choice: the earlier song's line is not about it (and stays gone if this import fails).
     set({ addMusicNote: null })
+    const generation = get().projectGeneration
     await get().importAssets(paths)
+    // Another project is open now, and may hold this very song: it is not placed there (Round 10, 10.16).
+    if (get().projectGeneration !== generation) return
     const song = songOf(get().project, paths)
     if (!song) return
     const where = songPlacement(get().project)
@@ -4691,8 +4721,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   importDropped: async (paths) => {
     if (paths.length === 0) return
     const { notify } = get()
+    // Another project opened while the drop is listed or read: it was for the one closed (Round 10, 10.16).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
     try {
       const { loose, folders } = await window.forge.listDropped(paths)
+      if (left()) return
       for (const folder of folders) for (const text of droppedNotices(folder)) notify(text, 'info')
       // A folder that could not be read is not made: nothing says it holds what the disk holds.
       const filled = folders.filter((f) => f.files.length > 0)
@@ -4706,14 +4740,15 @@ export const useEditor = create<EditorState>((set, get) => ({
       try {
         probed = fresh.length > 0 ? await window.forge.probe(fresh, project.settings.fps) : { assets: [], failed: [] }
       } finally {
-        set((s) => ({ importing: s.importing - fresh.length }))
+        if (!left()) set((s) => ({ importing: s.importing - fresh.length }))
       }
+      if (left()) return
       // The new files, their folders and any known loose file a dropped folder holds: one undo step.
       get().update((p) => addDroppedMedia(p, probed.assets, filled))
       // One notice for the whole drop, each name once (Round 6 item 3).
       if (probed.failed.length) notify(importFailedText(probed.failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
     } catch (err) {
-      notify(caughtError(err))
+      if (!left()) notify(caughtError(err))
     }
   },
 
@@ -4933,6 +4968,8 @@ export const useEditor = create<EditorState>((set, get) => ({
          * every reframe; with no usable track, it is `solveCrop` as for any clip.
          */
         if (c.follow) return { ...c, crop: storedFollowCrop({ ...p, settings: { ...p.settings, width, height } }, c, p.settings.fps) }
+        // A Library sticker or prop is placed whole: no crop means whole, not "not solved yet" (Round 10, 10.1). One cropped by hand is re-solved below.
+        if (c.crop === undefined && isLibrarySticker(asset)) return c
         return { ...c, crop: solveCrop(asset, aspect) }
       })
     }, placeNotes))
@@ -5254,6 +5291,8 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   cancelReel: () => {
     set({ reelCancelled: true })
+    // The reading of the beats and the split end here at once; main finishes that step unheard (no channel stops it).
+    reelStop?.abort()
     // Stop the bake this build started (the loop checks the flag after it), never one the Depth tile started.
     for (const assetId of reelBakes) get().cancelBake(assetId)
     // And the song's words, if that is what it waits for: the existing cancel, under the build's own key.
@@ -5767,6 +5806,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const generation = get().projectGeneration
     const left = (): boolean => get().projectGeneration !== generation
     set({ reelBuilding: true, reelMaker: 'Beat sync', reelCancelled: false, reelStage: null, reelProgress: null })
+    // This build's own stop: cancelReel ends its waits through it (untilStopped).
+    const stop = new AbortController()
+    reelStop = stop
     // Whether anything was written: a Stop that wrote nothing says so once, from `finally` (Round 7, item 7).
     let placed = false
     try {
@@ -5782,7 +5824,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        */
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-      const analysis = await readBeats(musicAsset.path, { startMs, endMs })
+      const analysis = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
       if (get().reelCancelled || left()) return
       if (!analysis) {
         notify(reelBeatsLine(get().helperStatus), 'info')
@@ -5807,7 +5849,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (reelLyrics) {
         try {
           set({ reelStage: 'splitting the song' })
-          const stems = await window.forge.splitStems(musicAsset.path)
+          const stems = await untilStopped(window.forge.splitStems(musicAsset.path), stop.signal)
           if (get().reelCancelled || left()) return
 
           set({ reelStage: 'reading the words' })
@@ -5986,8 +6028,10 @@ export const useEditor = create<EditorState>((set, get) => ({
         'info'
       )
     } catch (err) {
-      notify(caughtError(err))
+      // A Stop is not a failure: the finally says it once.
+      if (!(err instanceof WaitStopped)) notify(caughtError(err))
     } finally {
+      if (reelStop === stop) reelStop = null
       // Stopped before anything was written, in the project it started in: said once (Round 7, item 7).
       if (get().reelCancelled && !placed && !left()) notify(REEL_STOPPED, 'info')
       // One reel build runs at a time: none of its bakes is in flight any more, even one that threw.
@@ -6051,6 +6095,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const generation = get().projectGeneration
     const left = (): boolean => get().projectGeneration !== generation
     set({ reelBuilding: true, reelMaker: 'One photo', reelCancelled: false, reelStage: null, reelProgress: null })
+    // This build's own stop: cancelReel ends its waits through it (untilStopped).
+    const stop = new AbortController()
+    reelStop = stop
     // The build's own undo group, and whether it finished: committed then, rolled back otherwise (in `finally`).
     let group: { dirty: boolean } | null = null
     let built = false
@@ -6058,7 +6105,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const fps = project.settings.fps
       const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
       const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-      const analysis = await readBeats(musicAsset.path, { startMs, endMs })
+      const analysis = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
       // Stop is read here, not only after the subject is found: no depth bake starts after a Stop.
       if (get().reelCancelled || left()) return
       if (!analysis) {
@@ -6217,8 +6264,10 @@ export const useEditor = create<EditorState>((set, get) => ({
         notify('That photo has little room to punch in — the camera carries more of it', 'info')
       }
     } catch (err) {
-      notify(caughtError(err))
+      // A Stop is not a failure: the finally says it once.
+      if (!(err instanceof WaitStopped)) notify(caughtError(err))
     } finally {
+      if (reelStop === stop) reelStop = null
       // Its own group only: a project swap ended it already, and then neither touches the project now open.
       if (group) {
         if (built) commitGroup(group)
@@ -7039,9 +7088,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { project, notify } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked) return
+    // Another project opened while this one waits: the title was for the project that was open (as placeLibraryAsset, Round 10).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
 
     try {
       const slots = await window.forge.titleSlots(template)
+      if (left()) return
       const texts = slots.map((slot) => slot.placeholder)
       const clipId = `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
@@ -7054,8 +7107,10 @@ export const useEditor = create<EditorState>((set, get) => ({
         height: project.settings.height,
         pin: true
       })
+      if (left()) return
 
       const asset = await window.forge.placeAsset(path, project.settings.fps)
+      if (left()) return
       const fps = project.settings.fps
       const duration = Math.round(fps * 3)
 
@@ -7083,7 +7138,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       get().revealClip(clipId)
     } catch (err) {
-      notify(caughtError(err))
+      if (!left()) notify(caughtError(err))
     }
   },
 
@@ -7117,8 +7172,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     drawCardWhenRests(clipId)
   },
 
-  placeLibraryAsset: async (file, _name, trackId, startFrame) => {
-    const { project, notify } = get()
+  placeLibraryAsset: async (file, _name, trackId, startFrame, at) => {
+    const { project, notify, projectGeneration: generation } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked) return
 
@@ -7134,21 +7189,21 @@ export const useEditor = create<EditorState>((set, get) => ({
        * was placed instead. An older project's item named by a code is found
        * by its path and keeps its name. The name argument stays in the
        * signature for the drop handlers.
+       *
+       * The file and the clip go in with ONE update, so a first drop is one
+       * undo step (Round 10, 10.12); the match is made inside it, so two quick
+       * first drops still share one pool item.
        */
       const placed = await window.forge.placeAsset(file, project.settings.fps)
-      const existing = get().project.assets.find(
-        (a) => a.library === true && a.kind === placed.kind && samePath(a.path, placed.path)
-      )
-      const asset = existing ?? placed
-      if (!existing) get().update((p) => ({ ...p, assets: [...p.assets, asset] }))
-
-      const fps = get().project.settings.fps
-      // A still has no natural length; three seconds reads as deliberate.
-      const duration =
-        asset.kind === 'image' ? Math.round(fps * 3) : asset.durationFrames
+      // Another project opened while this one waited: the drop was for the project that was open.
+      if (get().projectGeneration !== generation) return
 
       const clipId = `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
       get().update((p) => {
+        const existing = p.assets.find((a) => a.library === true && a.kind === placed.kind && samePath(a.path, placed.path))
+        const asset = existing ?? placed
+        // A still has no natural length; three seconds reads as deliberate.
+        const duration = asset.kind === 'image' ? Math.round(p.settings.fps * 3) : asset.durationFrames
         /*
          * A sticker or a prop is dropped ONTO something.
          *
@@ -7158,11 +7213,12 @@ export const useEditor = create<EditorState>((set, get) => ({
         const slot = stackOverlay(p, trackId, startFrame, duration)
         return {
           ...slot.project,
+          assets: existing ? slot.project.assets : [...slot.project.assets, placed],
           clips: [
             ...slot.project.clips,
             {
               id: clipId,
-              assetId: asset!.id,
+              assetId: asset.id,
               trackId: slot.trackId,
               start: slot.start,
               duration,
@@ -7177,9 +7233,9 @@ export const useEditor = create<EditorState>((set, get) => ({
                * inspector turns it up, and unmuting is one drag where muting
                * six would be six.
                */
-              volume: asset!.matte ? 0 : 1,
+              volume: asset.matte ? 0 : 1,
               // Small enough that its resizing box shows; a sound has no size.
-              transform: { x: 0, y: 0, scale: asset.kind === 'audio' ? 1 : LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 },
+              transform: asset.kind === 'audio' ? { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 } : libraryTransform(at),
               color: { brightness: 0, contrast: 1, saturation: 1 }
             }
           ]
@@ -7189,11 +7245,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       // just dropped has to be the thing on screen.
       get().revealClip(clipId)
     } catch (err) {
-      notify(caughtError(err))
+      // A refusal is about the project the drop was made in, too.
+      if (get().projectGeneration === generation) notify(caughtError(err))
     }
   },
 
-  placePoolAsset: (assetId, trackId, startFrame) => {
+  placePoolAsset: (assetId, trackId, startFrame, at) => {
     const { project, notify, aspect } = get()
     const asset = project.assets.find((a) => a.id === assetId)
     const track = project.tracks.find((t) => t.id === trackId)
@@ -7209,6 +7266,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     // wherever it was dragged from.
     const duration = asset.kind === 'image' ? Math.round(fps * 3) : asset.durationFrames
     const clipId = `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+
+    // A Library sticker lands as the Library lands it: small, whole, a clip sticker muted (Round 10, 10.11).
+    const sticker = isLibrarySticker(asset)
 
     get().update((p) => {
       /*
@@ -7229,10 +7289,10 @@ export const useEditor = create<EditorState>((set, get) => ({
             start: slot.start,
             duration,
             inPoint: 0,
-            volume: 1,
-            transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+            volume: sticker && asset.matte ? 0 : 1,
+            transform: sticker ? libraryTransform(at) : { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
             color: { brightness: 0, contrast: 1, saturation: 1 },
-            crop: asset.kind === 'audio' ? undefined : solveCrop(asset, aspect)
+            crop: asset.kind === 'audio' || sticker ? undefined : solveCrop(asset, aspect)
           }
         ]
       }
@@ -8112,6 +8172,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   setClipDuration: (clipId, frames) => {
+    const { fps } = get().project.settings
+    const before = get().project
     get().update((p) => {
       const clip = p.clips.find((c) => c.id === clipId)
       if (!clip) return p
@@ -8121,9 +8183,15 @@ export const useEditor = create<EditorState>((set, get) => ({
        * clippings run is never cut short of its pages.
        */
       const next = withClipDuration(p, clipId, Math.min(Math.round(frames), clip.duration + roomAround(p, [clipId]).after))
+      const resized = next.clips.find((c) => c.id === clipId)
       // A write that changes nothing is no edit: no undo step.
-      return next.clips.find((c) => c.id === clipId)?.duration === clip.duration ? p : next
+      if (!resized || resized.duration === clip.duration) return p
+      if (!clip.graphic) return next
+      // A graphic's seconds and exit fade follow its length, as when its edge is dragged (trimClipEnd; Round 10, 10.4).
+      return { ...next, clips: next.clips.map((c) => (c.id === clipId ? graphicTrimmed(resized, clip, fps) : c)) }
     })
+    const after = get().project
+    if (after !== before && after.clips.find((c) => c.id === clipId)?.graphic) rebakeWhenTrimRests(clipId, () => get().rebakeGraphic(clipId))
   },
 
   setClipVolume: (clipId, volume) => {
@@ -8776,11 +8844,16 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   dropExternal: async (paths, trackId, frame) => {
     if (paths.length === 0) return
-    const before = new Set(get().project.assets.map((a) => a.id))
+    const generation = get().projectGeneration
     await get().importAssets(paths)
+    // The project now open may hold one of these files too: nothing is placed there (Round 10, 10.16).
+    if (get().projectGeneration !== generation) return
 
-    const fresh = get().project.assets.filter((a) => !before.has(a.id))
-    if (fresh.length === 0) return
+    // The files dropped, in the order dropped, new or already in the project; one that would not come in was said by the import.
+    const files = [...new Set(paths)]
+      .map((path) => get().project.assets.find((a) => samePath(a.source ?? a.path, path)))
+      .filter((a): a is MediaAsset => a !== undefined)
+    if (files.length === 0) return
 
     /*
      * Placed end to end from where they landed, on the lane they were dropped
@@ -8793,7 +8866,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!lane) return
 
     let at = Math.max(0, Math.round(frame))
-    for (const asset of fresh) {
+    for (const asset of files) {
       const kind = get().project.tracks.find((t) => t.id === lane)?.kind
       // A sound dropped on a video lane goes to an audio lane rather than
       // being refused: the drop said WHEN, and the kind decides where.
@@ -8801,8 +8874,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         asset.kind === 'audio' && kind !== 'audio'
           ? (get().project.tracks.find((t) => t.kind === 'audio' && !t.locked)?.id ?? lane)
           : lane
+      const held = new Set(get().project.clips.map((c) => c.id))
       get().placePoolAsset(asset.id, target, at)
-      at += asset.durationFrames
+      // The next one starts where the clip really ends (a photo lands shorter than its file says); a refused file takes no room.
+      const placed = get().project.clips.find((c) => !held.has(c.id))
+      if (placed) at = clipEnd(placed)
     }
   },
 
@@ -9140,7 +9216,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     // A selected gap is the thing to remove when there is one: clicking a hole
     // and pressing Delete means close the hole.
     if (selectedGap) {
-      get().update((p) => closeGap(p, selectedGap))
+      // The sounds of the graphics that move up go with them (Round 10, 10.3).
+      get().update((p) => followRipple(p, closeGap(p, selectedGap)))
       set({ selectedGap: null })
       return
     }
@@ -9152,12 +9229,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   rippleDeleteSelection: () => {
     const { selectedClipIds, selectedGap } = get()
     if (selectedGap) {
-      get().update((p) => closeGap(p, selectedGap))
+      // The sounds of the graphics that move up go with them (Round 10, 10.3).
+      get().update((p) => followRipple(p, closeGap(p, selectedGap)))
       set({ selectedGap: null })
       return
     }
     if (selectedClipIds.length === 0) return
-    get().update((p) => rippleDelete(p, selectedClipIds))
+    // A graphic's sounds go with it, as Delete takes them, and those of the graphics after it move with them (Round 10, 10.3).
+    get().update((p) => followRipple(p, removeWithFollowers(p, selectedClipIds, rippleDelete)))
     set({ selectedClipIds: [], selectedClipId: null })
   },
 
@@ -9733,12 +9812,30 @@ export const useEditor = create<EditorState>((set, get) => ({
    * the same rule main's project:save wrote into the file (newProject.ts
    * `nameAfterSave`). Not an edit: no undo step, and saved.
    */
-  markSaved: (path) => {
+  markSaved: (path, saved) => {
     const { project } = get()
+    const dirty = saved !== undefined && project !== saved
     const name = nameAfterSave(project.name, path)
-    set(name === project.name ? { projectPath: path, dirty: false } : { project: { ...project, name }, projectPath: path, dirty: false })
+    set(name === project.name ? { projectPath: path, dirty } : { project: { ...project, name }, projectPath: path, dirty })
   }
 }))
+
+/** The project in the window saved (projectRoutes.ts `saveOpenProject`): App's saveNow and Best clips' new project. */
+export function saveTheOpen(forceDialog = false): ReturnType<typeof saveOpenProject> {
+  return saveOpenProject(
+    {
+      current: () => {
+        const { project, projectPath, decisions, dirty, projectGeneration } = useEditor.getState()
+        return { project, projectPath, decisions, dirty, generation: projectGeneration }
+      },
+      saveProject: (project, projectPath, decisions, force) => window.forge.saveProject(project, projectPath, decisions, force),
+      markSaved: (path, saved) => useEditor.getState().markSaved(path, saved),
+      rememberRecent: (path) => window.forge.rememberRecent(path),
+      clearAutosave: (projectId) => window.forge.clearAutosave(projectId)
+    },
+    forceDialog
+  )
+}
 
 /*
  * The URL tile's own video leaves with its file (design 6): Remove from

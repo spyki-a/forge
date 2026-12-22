@@ -4,12 +4,13 @@ import {
   valueAt,
   keyframeExpression,
   hasKeys,
+  loneKey,
   anyKeys,
   PROPERTY_INFO,
   KEYED_PROPERTIES,
   type Keyframe
 } from '@shared/render/keyframes'
-import { buildRenderPlan } from '@shared/render/plan'
+import { buildRenderPlan, rotatedExtent } from '@shared/render/plan'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 const key = (frame: number, value: number, ease?: Keyframe['ease']): Keyframe => ({
@@ -239,6 +240,47 @@ describe('hasKeys', () => {
 
   it('spots any animated property', () => {
     expect(anyKeys({ rotation: [key(0, 0), key(10, 90)] })).toBe(true)
+  })
+})
+
+describe('loneKey (Round 10, item 10.20)', () => {
+  it('is the value of the one key, wherever it stands, and null for none and for two', () => {
+    expect(loneKey({ zoom: [key(40, 2)] }, 'zoom')).toBe(2)
+    expect(loneKey({ rotation: [key(0, 0)] }, 'rotation')).toBe(0)
+    expect(loneKey({ zoom: [key(0, 1), key(30, 2)] }, 'zoom')).toBeNull()
+    expect(loneKey({ zoom: [] }, 'zoom')).toBeNull()
+    expect(loneKey({ zoom: [key(0, 2)] }, 'opacity')).toBeNull()
+    expect(loneKey(undefined, 'opacity')).toBeNull()
+  })
+
+  /** The graph of one 1000 by 500 still that fills its canvas. */
+  const graph = (keyframes: Clip['keyframes'], rotation = 0): string => {
+    const asset: MediaAsset = {
+      id: 'p', path: '/m/p.png', name: 'p.png', kind: 'image', durationFrames: 150,
+      width: 1000, height: 500, fps: null, hasVideo: true, hasAudio: false, size: 0
+    }
+    const clip: Clip = {
+      id: 'c', assetId: 'p', trackId: 'v1', start: 0, duration: 60, inPoint: 0, volume: 1,
+      transform: { x: 0, y: 0, scale: 1, rotation, opacity: 1 },
+      color: { brightness: 0, contrast: 1, saturation: 1 },
+      keyframes
+    }
+    const project: Project = { ...emptyProject(), settings: { width: 1000, height: 500, fps: 30, sampleRate: 48000 }, assets: [asset], clips: [clip] }
+    const args = buildRenderPlan({ project, outputPath: '/o.mp4' }).args
+    return args[args.indexOf('-filter_complex') + 1]
+  }
+
+  it('a lone Rotate key is the angle, in place of the slider’s, in a frame grown for it', () => {
+    const { width, height } = rotatedExtent(45, 1000, 500)
+    expect(graph({ rotation: [key(20, 45)] })).toContain(`rotate=45*PI/180:ow=${width}:oh=${height}:`)
+    expect(graph({ rotation: [key(20, 45)] }, 15)).toBe(graph({ rotation: [key(0, 45)] }))
+    // At 0 it stands upright over a slider at 15, as the preview draws it.
+    expect(graph({ rotation: [key(0, 0)] }, 15)).toBe(graph({}))
+  })
+
+  it('a lone Zoom key is the zoom the two-key way writes; at 1 there is none', () => {
+    expect(graph({ zoom: [key(20, 1.5)] })).toContain("zoompan=z='1.50000':d=60:")
+    expect(graph({ zoom: [key(0, 1)] })).toBe(graph({}))
   })
 })
 

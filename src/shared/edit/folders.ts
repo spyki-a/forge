@@ -157,7 +157,9 @@ export function folderNameFrom(raw: unknown): string | null {
  *
  * - `fresh`: the assets the probe made, in its order. Each found in a
  *   dropped folder's list (by the file the user has, `source ?? path`) is put
- *   in that folder; the rest go in none, as today.
+ *   in that folder; the rest go in none, as today. One whose file the project
+ *   already holds is left out: another import of the same files may have landed
+ *   while these were read (Round 10, 10.15).
  * - `dropped`: each dropped folder, by the name main took from the
  *   directory itself. An existing folder of that name (any case) receives its
  *   files, rather than a second one being made; otherwise the folder is added
@@ -190,7 +192,15 @@ export function addDroppedMedia(project: Project, fresh: readonly MediaAsset[], 
     movedKnown = true
     return { ...a, folder }
   })
-  const added = fresh.map((a) => {
+  // By the user's own file, never by a converted copy's path: a photo and its backup can share one copy.
+  const held = new Set(project.assets.map(fileOf))
+  const landing = fresh.filter((a) => {
+    const file = fileOf(a)
+    if (held.has(file)) return false
+    held.add(file)
+    return true
+  })
+  const added = landing.map((a) => {
     const folder = into.get(fileOf(a))
     return folder === undefined ? withoutFolder(a) : { ...a, folder }
   })

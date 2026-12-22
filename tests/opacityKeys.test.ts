@@ -53,6 +53,38 @@ describe('opacity keys and the Opacity slider in the export', () => {
     expect(alphaOf(0.25)).toEqual([`0.250*(${keysAlone})`])
   })
 
+  /** The whole graph of one still at this opacity under these keys. */
+  function graphWith(opacity: number, opacityKeys: { frame: number; value: number }[]): string {
+    const asset: MediaAsset = {
+      id: 'p', path: '/m/p.png', name: 'p.png', kind: 'image', durationFrames: 150,
+      width: 64, height: 48, fps: null, hasVideo: true, hasAudio: false, size: 0
+    }
+    const clip: Clip = {
+      id: 'c', assetId: 'p', trackId: 'v1', start: 0, duration: 60, inPoint: 0, volume: 1,
+      transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity },
+      color: { brightness: 0, contrast: 1, saturation: 1 },
+      keyframes: { opacity: opacityKeys }
+    }
+    const project: Project = { ...emptyProject(), settings: { width: 64, height: 48, fps: FPS, sampleRate: 48000 }, assets: [asset], clips: [clip] }
+    const args = buildRenderPlan({ project, outputPath: '/o.mp4' }).args
+    return args[args.indexOf('-filter_complex') + 1]
+  }
+
+  it('one key is a value, and the slider multiplies it: the cheap mixer, never geq (Round 10, item 10.20)', () => {
+    expect(graphWith(1, [{ frame: 20, value: 0.5 }])).toContain('colorchannelmixer=aa=0.500')
+    expect(graphWith(0.5, [{ frame: 0, value: 0.5 }])).toContain('colorchannelmixer=aa=0.250')
+    expect(graphWith(0.5, [{ frame: 0, value: 0.5 }])).not.toContain('geq=')
+    expect(graphWith(1, [{ frame: 0, value: 0 }])).toContain('colorchannelmixer=aa=0.000')
+    // Held to 0..1 before the slider, as many keys are.
+    expect(graphWith(0.5, [{ frame: 0, value: 1.5 }])).toContain('colorchannelmixer=aa=0.500')
+  })
+
+  it('one key at full, as a one-frame graphic has, adds nothing', () => {
+    const none = graphWith(1, [])
+    expect(graphWith(1, [{ frame: 0, value: 1 }])).toBe(none)
+    expect(none).not.toContain('colorchannelmixer=aa=')
+  })
+
   it('no keys stays the cheap channel mixer', () => {
     const asset: MediaAsset = {
       id: 'p', path: '/m/p.png', name: 'p.png', kind: 'image', durationFrames: 150,

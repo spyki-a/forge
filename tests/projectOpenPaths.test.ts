@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { serializeProject } from '@shared/project'
 import { NOT_A_LOCAL_FILE } from '@shared/localPath'
+import type { Clip, MediaAsset, Project } from '@shared/timeline'
 import { richProject } from './fixtures/richProject'
 
 /*
@@ -25,6 +27,8 @@ const HOST = 'attacker.example'
 
 const electron = vi.hoisted(() => ({
   userData: '',
+  /** The app's own folder, when it is not the same as userData. */
+  appPath: null as string | null,
   handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>(),
   revealed: [] as string[],
   /** What the next open dialog answers: the person's pick. */
@@ -71,7 +75,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
-    getAppPath: () => electron.userData,
+    getAppPath: () => electron.appPath ?? electron.userData,
     getPath: (name: string) => (name === 'userData' ? electron.userData : join(electron.userData, name)),
     getVersion: () => '0.1.0',
     addRecentDocument: () => undefined
@@ -98,6 +102,7 @@ beforeEach(() => {
   electron.handlers.clear()
   electron.revealed.length = 0
   electron.picked = null
+  electron.appPath = null
   touched.length = 0
   dir = mkdtempSync(join(tmpdir(), 'forge-b5-'))
   electron.userData = dir
@@ -402,6 +407,254 @@ describe('a project from the other computer: what the app made there is found in
     expect(sticker(opened).offline).toBe(true)
     expect(sticker(opened).path).toBe(share)
     expect(reachedHost()).toEqual([])
+  })
+})
+
+/*
+ * Fine-tuning Round 10, items 6 to 8: what the app DREW for a project (a
+ * designed title, a colour card, an adjustment layer's clear square, an
+ * emoji's picture, a built-in look) is made here when the project opens, from
+ * what the project file says (src/main/openCards.ts), through the real
+ * project:open. A name made from the contents, so no project's picture is
+ * another's, and no file that was there is written over.
+ */
+describe('what the app drew is made here when a project opens (Round 10, items 6 to 8)', () => {
+  const FOREIGN = {
+    windows: 'C:\\Users\\Ravi Kumar\\AppData\\Roaming\\3dit',
+    mac: '/Users/Ravi Kumar/Library/Application Support/3dit'
+  }
+  const foreign = (shape: 'windows' | 'mac', ...rest: string[]): string =>
+    shape === 'windows' ? [FOREIGN.windows, ...rest].join('\\') : [FOREIGN.mac, ...rest].join('/')
+  const SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="60" fill="#00f"/>' +
+    '<text x="10" y="120" font-size="40" fill="#fff"><tspan>The Title</tspan></text></svg>'
+  const EMOJI = 'color/1F525.svg'
+  const RASTER = `${createHash('sha1').update(EMOJI).digest('hex').slice(0, 16)}.png`
+  const inApp = (...rest: string[]): string => join(dir, '3dit', ...rest)
+  const put = (at: string, text: string): string => {
+    mkdirSync(dirname(at), { recursive: true })
+    writeFileSync(at, text)
+    return at
+  }
+
+  beforeEach(() => {
+    electron.userData = join(dir, '3dit')
+    put(inApp('assets', 'titles', 't.svg'), SVG)
+  })
+
+  const asset = (id: string, path: string, more: Partial<MediaAsset> = {}): MediaAsset => ({
+    id, path, name: id, kind: 'image', durationFrames: 90, width: 320, height: 180, fps: null, hasVideo: true, hasAudio: false, size: 100, library: true, ...more
+  })
+  const clip = (id: string, assetId: string, start: number, more: Partial<Clip>): Clip => ({
+    id, assetId, trackId: 'v1', start, duration: 30, inPoint: 0, volume: 1,
+    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
+  })
+  const lookOf = (file: string): Pick<Clip, 'color'> => ({ color: { brightness: 0, contrast: 1, saturation: 1, lut: { file, name: 'L', intensity: 0.8 } } })
+  const title = (words: string, template = 'titles/t.svg'): Partial<Clip> => ({ title: { template, texts: [words], version: 1 } })
+  const make = (assets: MediaAsset[], clips: Clip[]): Project => {
+    const rich = richProject(dir)
+    return { ...rich, settings: { ...rich.settings, width: 320, height: 180 }, assets, clips, parallax: {}, transcripts: {}, graphicProposals: [] }
+  }
+  const write = (project: Project, name = 'p.forge'): string => {
+    const file = join(dir, name)
+    writeFileSync(file, JSON.stringify(serializeProject(project, { appVersion: '0.1.0' })))
+    return file
+  }
+  const openFile = async (file: string): Promise<Record<string, unknown> & { project: Project }> =>
+    (await (await handler('project:open'))(file)) as Record<string, unknown> & { project: Project }
+  const open = async (project: Project): Promise<Project> => (await openFile(write(project))).project
+  const byId = (p: Project, id: string): MediaAsset => p.assets.find((a) => a.id === id)!
+  /** A picture drawn now, straight from the words, to compare with. */
+  const fresh = async (words: string, clipId: string): Promise<string> => {
+    const { renderTitle } = await import('../src/main/titles')
+    return renderTitle({ template: 'titles/t.svg', texts: [words], clipId, width: 320, height: 180, pin: false })
+  }
+
+  for (const shape of ['windows', 'mac'] as const) {
+    it(`a title, a colour card and an adjustment layer split in two, drawn in a ${shape} app folder, are drawn here`, async () => {
+      const opened = await open(
+        make(
+          [
+            asset('sol', foreign(shape, 'titles', 'solid-1.png')),
+            asset('tit', foreign(shape, 'titles', 'title-1.png')),
+            asset('adj', foreign(shape, 'titles', 'adjust-1.png'), { width: 16, height: 16, name: 'Adjustment' })
+          ],
+          [
+            clip('solid-1', 'sol', 0, { solid: { color: '#ff0000', opacity: 1, version: 3 } }),
+            clip('title-1', 'tit', 30, title('Priya')),
+            clip('adjust-1', 'adj', 60, { adjustment: true }),
+            clip('adjust-1b', 'adj', 90, { adjustment: true })
+          ]
+        )
+      )
+      for (const id of ['sol', 'tit', 'adj']) {
+        const a = byId(opened, id)
+        expect(a.offline, id).toBeUndefined()
+        expect(existsSync(a.path), id).toBe(true)
+        expect(dirname(a.path), id).toBe(inApp('titles', 'kept'))
+        expect(basename(a.path), id).toMatch(/^[0-9a-f]{40}\.png$/)
+        expect([a.size, a.library, a.name, a.durationFrames], id).toEqual([100, true, id === 'adj' ? 'Adjustment' : id, 90])
+      }
+      expect(opened.assets).toHaveLength(3)
+      expect([byId(opened, 'adj').width, byId(opened, 'adj').height]).toEqual([16, 16])
+      expect(opened.clips.filter((c) => c.adjustment).map((c) => c.assetId)).toEqual(['adj', 'adj'])
+      expect(readFileSync(byId(opened, 'tit').path).equals(readFileSync(await fresh('Priya', 'want')))).toBe(true)
+    })
+
+    it(`an emoji whose picture was made in a ${shape} app folder is made here from this computer’s Library`, async () => {
+      put(inApp('assets', ...EMOJI.split('/')), SVG)
+      const opened = await open(make([asset('emo', foreign(shape, 'raster', RASTER))], [clip('e1', 'emo', 0, {})]))
+      expect(byId(opened, 'emo').offline).toBeUndefined()
+      expect(byId(opened, 'emo').path).toBe(inApp('raster', RASTER))
+      expect(existsSync(inApp('raster', RASTER))).toBe(true)
+      expect([byId(opened, 'emo').width, byId(opened, 'emo').size]).toEqual([320, 100])
+    })
+
+    it(`a built-in look named in a ${shape} app folder is this computer’s own, on a photo and on an adjustment layer; a person’s own look is left`, async () => {
+      const photo = put(join(dir, 'bride.png'), 'x')
+      const { LOOKS } = await import('@shared/render/looks')
+      const cube = `${LOOKS[0].id}.cube`
+      const own = foreign(shape, 'LUTs', 'mine.cube')
+      const opened = await open(
+        make(
+          [asset('pho', photo, { library: undefined }), asset('adj', foreign(shape, 'titles', 'adjust-1.png'), { width: 16, height: 16 })],
+          [
+            clip('photo-1', 'pho', 0, lookOf(foreign(shape, 'looks', 'v1', cube))),
+            clip('photo-2', 'pho', 30, lookOf(own)),
+            clip('adjust-1', 'adj', 0, { adjustment: true, ...lookOf(foreign(shape, 'looks', 'v1', cube)) })
+          ]
+        )
+      )
+      const lut = (id: string) => opened.clips.find((c) => c.id === id)!.color.lut!
+      for (const id of ['photo-1', 'adjust-1']) expect(lut(id), id).toEqual({ file: inApp('looks', 'v1', cube), name: 'L', intensity: 0.8 })
+      expect(existsSync(inApp('looks', 'v1', cube))).toBe(true)
+      expect(lut('photo-2').file).toBe(own)
+      expect(byId(opened, 'adj').offline).toBeUndefined()
+    })
+
+    it(`a look in a ${shape} app folder that this version does not make is left as written`, async () => {
+      const newer = foreign(shape, 'looks', 'v9', 'newer.cube')
+      const opened = await open(make([asset('pho', put(join(dir, 'bride.png'), 'x'), { library: undefined })], [clip('photo-1', 'pho', 0, lookOf(newer))]))
+      expect(opened.clips[0].color.lut!.file).toBe(newer)
+    })
+  }
+
+  it('a look whose file is there is left as written, though it stands in another app folder', async () => {
+    const { LOOKS } = await import('@shared/render/looks')
+    const there = put(join(dir, 'old', '3dit', 'looks', 'v1', `${LOOKS[0].id}.cube`), 'another look')
+    const opened = await open(make([asset('pho', put(join(dir, 'bride.png'), 'x'), { library: undefined })], [clip('photo-1', 'pho', 0, lookOf(there))]))
+    expect(opened.clips[0].color.lut!.file).toBe(there)
+  })
+
+  // Nothing has asked for the Library yet at launch: without the wait before the drawing, the open would read the app's own empty folder.
+  for (const channel of ['project:open', 'project:recover'] as const) {
+    it(`${channel} as the first thing asked draws from the INSTALLED Library`, async () => {
+      electron.appPath = join(dir, 'app')
+      mkdirSync(electron.appPath)
+      const project = make([asset('tit', foreign('mac', 'titles', 'title-1.png'), { offline: true })], [clip('title-1', 'tit', 0, title('Priya'))])
+      const file = join(dir, 'first.json')
+      writeFileSync(file, JSON.stringify({ ...serializeProject(project, { appVersion: '0.1.0' }), autosave: { projectPath: null } }))
+      const opened = ((await (await handler(channel))(file)) as { project: Project }).project
+      expect(byId(opened, 'tit').offline).toBeUndefined()
+      expect(existsSync(byId(opened, 'tit').path)).toBe(true)
+    })
+  }
+
+  it('a title whose template is not in this Library stays missing with its path as written; the others are drawn, and nothing half made is left', async () => {
+    const gone = foreign('mac', 'titles', 'title-2.png')
+    const opened = await open(
+      make(
+        [asset('sol', foreign('mac', 'titles', 'solid-1.png')), asset('tit', gone)],
+        [clip('solid-1', 'sol', 0, { solid: { color: '#ff0000', opacity: 1, version: 1 } }), clip('title-2', 'tit', 30, title('Priya', 'titles/none.svg'))]
+      )
+    )
+    expect(byId(opened, 'tit').offline).toBe(true)
+    expect(byId(opened, 'tit').path).toBe(gone)
+    expect(byId(opened, 'sol').offline).toBeUndefined()
+    expect(readdirSync(inApp('titles'))).toEqual(['kept'])
+    expect(readdirSync(inApp('titles', 'kept'))).toHaveLength(1)
+  })
+
+  it('an emoji this Library does not have stays missing with its path as written', async () => {
+    const path = foreign('mac', 'raster', RASTER)
+    const opened = await open(make([asset('emo', path)], [clip('e1', 'emo', 0, {})]))
+    expect([byId(opened, 'emo').offline, byId(opened, 'emo').path]).toEqual([true, path])
+  })
+
+  it('a card, an adjustment layer or an emoji whose record names a share stays missing as written, and nothing is asked of the host (B5)', async () => {
+    put(inApp('assets', ...EMOJI.split('/')), SVG)
+    const paths: Record<string, string> = {
+      sol: `\\\\${HOST}\\s\\3dit\\titles\\solid-1.png`,
+      tit: `//${HOST}/s/title-1.png`,
+      adj: `https://${HOST}/adjust-1.png`,
+      emo: `\\\\${HOST}\\3dit\\raster\\${RASTER}`
+    }
+    const opened = await open(
+      make(
+        Object.entries(paths).map(([id, path]) => asset(id, path)),
+        [
+          clip('solid-1', 'sol', 0, { solid: { color: '#ff0000', opacity: 1, version: 1 } }),
+          clip('title-1', 'tit', 30, title('Priya')),
+          clip('adjust-1', 'adj', 60, { adjustment: true }),
+          clip('e1', 'emo', 90, {})
+        ]
+      )
+    )
+    for (const [id, path] of Object.entries(paths)) expect([byId(opened, id).offline, byId(opened, id).path], id).toEqual([true, path])
+    expect(opened.assets).toHaveLength(4)
+    expect(reachedHost()).toEqual([])
+  })
+
+  it('a card whose record names a share only beside its picture (its source, its matte) is left as written too', async () => {
+    const at = { sol: foreign('mac', 'titles', 'solid-1.png'), mat: foreign('mac', 'titles', 'solid-2.png') }
+    const share = `//${HOST}/s/a.png`
+    const opened = await open(
+      make(
+        [asset('sol', at.sol, { source: share }), asset('mat', at.mat, { matte: share })],
+        [clip('solid-1', 'sol', 0, { solid: { color: '#ff0000', opacity: 1, version: 1 } }), clip('solid-2', 'mat', 30, { solid: { color: '#00ff00', opacity: 1, version: 1 } })]
+      )
+    )
+    expect([byId(opened, 'sol').path, byId(opened, 'sol').source, byId(opened, 'sol').offline]).toEqual([at.sol, share, true])
+    expect([byId(opened, 'mat').path, byId(opened, 'mat').matte, byId(opened, 'mat').offline]).toEqual([at.mat, share, true])
+    expect(reachedHost()).toEqual([])
+  })
+
+  it('a title shows its own project’s words though a copy drew over the shared picture, and that picture is left as it is', async () => {
+    const shared = await fresh('Anna', 'title-1')
+    const before = readFileSync(shared)
+    const priya = make([asset('tit', shared)], [clip('title-1', 'tit', 0, title('Priya'))])
+    const opened = await open(priya)
+    expect(readFileSync(byId(opened, 'tit').path).equals(readFileSync(await fresh('Priya', 'want')))).toBe(true)
+    expect(basename(shared)).toBe('title-1.png')
+    expect(readFileSync(shared).equals(before)).toBe(true)
+  })
+
+  it('a project and its copy, opened one after the other and back: a picture each, drawn once', async () => {
+    const shared = await fresh('Anna', 'title-1')
+    const copyOf = (words: string): Project => make([asset('tit', shared)], [clip('title-1', 'tit', 0, title(words))])
+    const [priya, anna] = [write(copyOf('Priya'), 'priya.forge'), write(copyOf('Anna'), 'anna.forge')]
+    const pathOf = async (file: string): Promise<string> => byId((await openFile(file)).project, 'tit').path
+    const first = await pathOf(priya)
+    const drawnAt = statSync(first).mtimeMs
+    const second = await pathOf(anna)
+    expect(second).not.toBe(first)
+    expect(await pathOf(priya)).toBe(first)
+    expect(statSync(first).mtimeMs).toBe(drawnAt)
+    expect(readdirSync(inApp('titles', 'kept'))).toHaveLength(2)
+  })
+
+  it('opening writes nothing to the project file and says nothing more to the page; a project saved after it opens as it stands', async () => {
+    const shared = await fresh('Anna', 'title-1')
+    const file = write(make([asset('tit', shared)], [clip('title-1', 'tit', 0, title('Priya'))]))
+    const [bytes, at] = [readFileSync(file), statSync(file).mtimeMs]
+    const opened = await openFile(file)
+    expect(readFileSync(file).equals(bytes)).toBe(true)
+    expect(statSync(file).mtimeMs).toBe(at)
+    for (const said of ['flatDepth', 'behindLost', 'dirty']) expect(said in opened, said).toBe(false)
+    // Only the picture's address differs from what was saved: the clip, its words and its version are as written.
+    expect(opened.project.clips[0]).toEqual({ ...clip('title-1', 'tit', 0, title('Priya')) })
+    const again = await open(opened.project)
+    expect(again.assets).toEqual(opened.project.assets)
   })
 })
 

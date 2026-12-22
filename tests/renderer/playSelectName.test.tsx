@@ -260,6 +260,33 @@ describe('item 17: the name after a save', () => {
     expect(state().projectPath).toBe('C:\\x\\other.forge')
   })
 
+  it('work that landed while the file was written is not saved: the project keeps its changes, with the file’s path and name (Round 10, 10.2)', () => {
+    const saved = state().project
+    state().select('c3')
+    state().nudgeSelection(1)
+    state().markSaved('/p/Priya wedding.forge', saved)
+    expect(state()).toMatchObject({ projectPath: '/p/Priya wedding.forge', dirty: true })
+    expect(state().project.name).toBe('Priya wedding')
+    expect(state().project.clips.find((c) => c.id === 'c3')!.start).toBe(201)
+    expect(state().past).toHaveLength(1)
+    // With a name of its own too, where the project object is left as it is.
+    start('Beach day')
+    const kept = state().project
+    state().select('c3')
+    state().nudgeSelection(1)
+    state().markSaved('/p/beach.forge', kept)
+    expect(state().dirty).toBe(true)
+  })
+
+  it('the very project that was written is saved, one that takes the file’s name included', () => {
+    for (const name of ['Untitled', 'Beach day']) {
+      start(name)
+      useEditor.setState({ dirty: true })
+      state().markSaved('/p/Priya wedding.forge', state().project)
+      expect(state().dirty, name).toBe(false)
+    }
+  })
+
   it('an undo after the first save keeps the new name; redo too', () => {
     state().select('c3')
     state().nudgeSelection(1)
