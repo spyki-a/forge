@@ -2298,3 +2298,32 @@ Windows program holding a file in a moments folder keeps that folder until
 a later launch (the refusal is a unit test only); two development copies
 of the app share a data folder with no lock (does not reach an installed
 app).
+
+## 24. Round 9 of the fine-tuning (2026-12-21)
+
+For Round 9 of `docs/POLISH.md`, "smooth playback and honest previews"
+(`docs/BETA.md`, the block of 2026-12-21): `eac881c`, built for
+0.1.0-beta.2, not released. The public 0.1.0-beta.1 has none of it. What
+§13's rules speak to:
+
+**No new channel, no new preload method, no new host, no new link, no new
+log line, no new program, no new setting and no new project field.** No new
+dependency, worker or worklet either. `src/preload` did not change.
+
+**One file of `src/main` changed, `src/main/ingest/download.ts`.** While
+part of a link is cut, it now also reads ffmpeg's progress blocks, on the
+yt-dlp output pipe it already read. They are parsed as numbers by the parser
+the exports already use (`src/shared/progress.ts`). They are never logged
+and never put in a message: what reaches the page is a fraction and the one
+word "cutting", on the progress pair that already existed.
+
+**The downloader's arguments** for a cut are now `ffmpeg:-loglevel error
+-progress pipe:1 -nostats`, one fixed string in shared code
+(`src/shared/ingest/args.ts`), with nothing from the page or the link in it.
+
+**The rest of the round is the page's own**: which video and sound players
+it keeps, the sound nodes of a clip's voice, and the size a Library sticker
+lands at (a constant).
+
+**Not checked**: anything on the installed app or on Windows by hand, and a
+real link (`docs/POLISH.md`, Round 9's record).

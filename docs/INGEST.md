@@ -173,11 +173,20 @@ some hours) failed at once with a bare "ffmpeg exited with code 1": a
 googlevideo `403 Forbidden` on a stream URL, which yt-dlp's `--retries` does
 not reach because the request is ffmpeg's (`EFFECTS.md` §51). A section now
 always carries `--downloader-args 'ffmpeg:-loglevel error'` (the file is
-byte-identical with and without it), so `humanError` can give ffmpeg's
+byte-identical with and without it; from 0.1.0-beta.2 the string is
+`'ffmpeg:-loglevel error -progress pipe:1 -nostats'`, so that a cut's bar
+moves, next paragraph), so `humanError` can give ffmpeg's
 reason with the URL cut out, and `downloadMedia` runs a sectioned download
 that failed that way again with fresh URLs, up to `CUT_TRIES` (3) runs in
 all; any other failure is not retried. In the ten-link exit run, 34 of 36
 cuts took one run and 2 took two.
+
+**A cut shows how far it is** (from 0.1.0-beta.2). yt-dlp itself says
+nothing while its ffmpeg cuts, so `downloadMedia` reads that ffmpeg's own
+progress on the same pipe, against the length really fetched (`fetchMs`,
+`section.ts`). The row shows "cutting", a moving bar and the time left, and
+the bar stops at 99% until the file has been checked. (0.1.0-beta.1 sits at
+0% for the whole cut.) `EFFECTS.md` §51 has what was measured.
 
 **Progress is one bar, not two.** Above 720p YouTube stores video and audio
 separately, so yt-dlp downloads twice and each reports its own 0–100%. Summing

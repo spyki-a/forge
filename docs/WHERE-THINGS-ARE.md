@@ -2150,7 +2150,8 @@ still runs. The X that appears on hover beside one of your own forgets it.
 
 **Exports** — the list, downloads from the URL tile included. Each row has its
 bar, its status, its speed (from 0.1.0-beta.2 an export's row shows its
-percentage instead; a download's still shows its speed) and, after its first
+percentage instead; a download's still shows its speed, and while part of a
+link is cut it reads "cutting" over a moving bar) and, after its first
 few seconds, the time left; a
 cancel while it runs and **Show in folder** when it is done. **Clear** takes the
 finished ones off. From 0.1.0-beta.2: an export being prepared is the first
@@ -2322,9 +2323,11 @@ which you meant.
 **Dropping onto the picture.** The canvas takes a drag from the pool or the
 library. It lands on the top video track at the playhead, filled to the frame,
 and a chip at the top offers the other two readings (from 0.1.0-beta.2, a
-Library sticker or 3D prop instead lands whole, centred, at scale 1, with no
-fill and no chip, as a drop on the timeline does; a sticker dragged from the
-pool still fills): a corner **Picture in
+Library sticker or 3D prop instead lands whole, centred and selected, at
+40% (`LIBRARY_DROP_SCALE`), with its resizing box showing, no fill and no
+chip, and a drop on the timeline does the same; the box has the frame's
+shape, so pull a corner to make a square sticker bigger; a sticker dragged
+from the pool still fills): a corner **Picture in
 picture**, or a **Blurred background** — which is sent underneath everything,
 since a blurred copy drawn on top hides the shot it was meant to sit behind.
 **Fill the frame** goes back. Each choice writes ordinary transform and mask
@@ -2399,7 +2402,9 @@ only when no text box has the focus; in a text box they edit its text, "The
 Edit menu and text boxes" under The header; from 0.1.0-beta.2 ⌘D too does
 nothing to the clips while a text box has the focus) and
 on the clip's **right-click menu**, which also holds **Speed**, **Voice** (six
-presets: Chipmunk, Bright, Deep, Monster, Phone call, Radio), **Look** (the
+presets: Chipmunk, Bright, Deep, Monster, Phone call, Radio; from
+0.1.0-beta.2 heard in the preview too, with one grey line in the list,
+"Pitch sounds cleaner in the export"), **Look** (the
 seven grades), **Split here**, **Detach audio** (and **Restore its own sound**),
 **Select all**, **Delete** and **Ripple delete** (`ClipMenu.tsx`). From
 0.1.0-beta.2 **Split here** cuts the right-clicked clip at the frame under

@@ -832,7 +832,7 @@ Optional, not built (a code change after the check-list run means running it aga
 | 3D depth on photos | yes, with this condition | inside Beat sync and One photo; needs the AI helper and about 140 MB of models; small moves; never seen on real wedding photos | 4.7 |
 | Words behind the person in a photo | yes, with this condition | only on a photo that a reel or One photo has already baked | src/shared/automation/sandwich.ts |
 | Export in 4K | yes | 720p, 1080p, 4K | src/shared/render/exportShape.ts:24-27 |
-| Smooth 4K editing | not established | no proxy media; preview speed never measured on either machine | 4.20 |
+| Smooth 4K editing | not established | no proxy media; preview speed never measured with 4K files or in an installed app | 4.20 |
 | File formats out | yes | .mp4 or .mov; H.264, HEVC, ProRes; frame rates 24, 25, 30, 50 or 60 | src/shared/render/encode.ts:38; frameRate.ts:26 |
 | File formats in | yes, with this condition | common video, audio and image types; iPhone HEIC photos are refused on Windows (and on a Mac in 0.1.0-beta.1; a Mac converts them from 0.1.0-beta.2) | src/shared/media.ts; 4.1 |
 | How fast it is | not established | no installed-app speed exists; the only figures are from your Mac through tests (a plan 8 to 13 s, a 10-minute talk reframed in 44 s); timing real runs on both machines would establish it | docs/EVAL.md; CLIPS.md §4.10 |

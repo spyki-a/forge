@@ -4693,7 +4693,7 @@ measurement; the error it records is not known here). Rendered in 2.2 s.
   `longGraph.int` measures in Windows CI on the next push.
 - **The refusal in words (2026-12-17, Round 2 item 2.5).** Still no length
   is checked beforehand, and one input per media file is still not built
-  (Round 9 of `docs/POLISH.md`). When the system refuses to start the line
+  (Round 9 of `docs/POLISH.md`; *2026-12-21: Round 9 did not take it on*). When the system refuses to start the line
   (Windows' ENAMETOOLONG, POSIX's E2BIG, on the error or its cause), the
   export reads "This edit has too many pieces for Windows to export in one
   go. Export it in parts, using Mark in and Mark out." (`exportFailure`,
@@ -4987,6 +4987,27 @@ not once. Every format came from the same player client (the stream URLs'
 `c=VISIONOS`), so it is not one client's URLs failing. A cut now gets
 `CUT_TRIES` = 3 runs. All of it through the sandbox's proxy: whether the
 proxy adds to the rate is not known.
+
+*(2026-12-21, fine-tuning Round 9, `eac881c`, for 0.1.0-beta.2, not
+released: a section's downloader args are now `ffmpeg:-loglevel error
+-progress pipe:1 -nostats`. yt-dlp's ffmpeg inherits its stdout, so ffmpeg's
+progress blocks arrive on the pipe the app already reads, and the row's bar
+moves (`docs/POLISH.md`, item 9.3). Seen on the Mac by the round's builder,
+with no network. The bundled ffmpeg alone with those flags, a 30 s stretch:
+an exact cut gave `out_time_us` 0, 4736871, 10611519, 16466732, 22476916 and
+29976961, a stream copy 0 and then 29992472, exit 0 and nothing on stderr
+both times. Through the repo's stand-in yt-dlp, a 26 s exact cut reported 0,
+0.2038, 0.4603, 0.7082, 0.99, then 1; a fast cut whose padding ran past the
+end of the file reported 0, 0.0000017, 0.7889, then 1. Through the real yt-dlp
+2026.08.19 on local files, 0, 0.99, 1 (0.981 for the 60 fps cut), with first
+frames and sound still exact. On Windows, CI run 50969703063's reading
+("cutProgress: the reading") says "1 between 0 and 1" for each of
+`exactCut.int`'s eight cuts, four from a file and four over http. The session
+then took the two progress flags out on the Mac for one run (restored
+after): the same test reported 0, 1 and failed on "a figure between", so that
+one figure is ffmpeg's own block. The limit: those cuts are 1 and 2 seconds
+long and give one figure each. A long cut's bar on Windows has not been seen
+by anybody.)*
 
 **Hindi and Telugu captions were burnt unshaped.** `plan.ts` burnt the
 .ass with `subtitles=filename=…`. In ffmpeg 4.1's `vf_subtitles.c` (read at
@@ -12492,3 +12513,93 @@ library face's advances or size against a burn; a two-row burned line's
 9 to 17 px move as the lit word changes row, against the canvas; a still
 Kinetic or looks in turn near the wrap width; Bold centre's vertical
 centring against the canvas's.
+
+## 68. The voices in the preview: two filters and a two-tap shifter (2026-12-21)
+
+For fine-tuning Round 9 (`docs/POLISH.md`, item 9.2), `eac881c`, built for
+0.1.0-beta.2, not released. Until this round a clip's voice was heard only
+in the export. The readings below are the session's own, from the browser's
+own nodes in the test page, unless a line says otherwise. Nobody has
+listened to any voice.
+
+**How the export makes them** (`voiceFilters`, `src/shared/render/voice.ts`,
+unchanged by this round). The pitch voices are `asetrate` at the project's
+rate times the pitch (Chipmunk 1.55, Bright 1.18, Deep 0.84, Monster 0.66),
+`atempo` at one over the pitch to put the length back, then `aresample` to
+the project's rate. Phone call is `highpass=f=400` and `lowpass=f=3400`;
+Radio is `highpass=f=200` and `lowpass=f=6000`. A new test pins the export's
+text for no voice and for all six.
+
+**How the preview makes them** (`connectVoice`,
+`src/renderer/src/voiceGraph.ts`, wired by `setClipVoice` in
+`src/renderer/src/audioGraph.ts` between a clip's source and its level).
+
+- **The two bands**: two `BiquadFilterNode`s, highpass then lowpass, with
+  the preset's own corners. ffmpeg's `highpass` and `lowpass` default to a q
+  of 0.707, but Web Audio reads Q for those two types in DECIBELS. So the
+  one constant is `BAND_Q_DB` = 20 x log10(0.707), about -3.01. Handing over
+  0.707 as it stands, or leaving the node's default of 1, lifts each corner
+  by about 4 dB, and is easy to miss.
+- **The four pitches** (`pitchShiftLoop`, `voice.ts`): two delay taps, half a
+  lap apart. A delay that shrinks steadily raises the pitch and one that
+  grows lowers it, with the length kept. Each tap travels 30 ms, then the
+  other takes over in a 10 ms crossfade at equal power (the two gains'
+  squares sum to 1), and a tap's delay jumps back only while that tap is
+  silent. One looping four-channel buffer drives both delays and both gains,
+  made at the sound card's own rate. The longest delay is 35.5 ms
+  (Chipmunk), 31.8 (Bright), 31.6 (Deep) and 33.4 (Monster). No worklet, no
+  dependency, nothing rendered through ffmpeg first.
+
+**The pitch, read.** An `OfflineAudioContext` (mono, 3 s), a sine in, the
+second second read. The pitch is the strongest frequency by a Hann-windowed
+DFT from 0.9 to 1.1 of the wanted value, in steps of 0.5 Hz. The level is
+the RMS against the same tone with no voice; the windows are the lowest and
+highest RMS over 25 ms. At 48000:
+
+| voice | tone (Hz) | read (Hz) | wanted (Hz) | off | level | 25 ms windows | highest sample |
+|---|---|---|---|---|---|---|---|
+| Chipmunk | 440 | 678.3 | 682.0 | -0.5% | +0.2 dB | 0 to +0.4 dB | 1.146 |
+| Bright | 440 | 517.8 | 519.2 | -0.3% | 0 dB | 0 to +0.4 dB | 1.143 |
+| Deep | 440 | 370.6 | 369.6 | +0.3% | 0 dB | -0.1 to +0.3 dB | 1.144 |
+| Monster | 440 | 292.9 | 290.4 | +0.9% | +0.1 dB | -0.1 to +0.4 dB | 1.146 |
+| Chipmunk | 1000 | 1550 | 1550 | 0% | +0.5 dB | 0 to +1.0 dB | 1.414 |
+| Bright | 1000 | 1180 | 1180 | 0% | +0.2 dB | 0 to +1.0 dB | 1.412 |
+| Deep | 1000 | 840 | 840 | 0% | +0.1 dB | 0 to +1.0 dB | 1.413 |
+| Monster | 1000 | 660 | 660 | 0% | +0.3 dB | 0 to +1.0 dB | 1.413 |
+
+At 44100 the eight pitches are the same to the last digit shown, the levels
+within 0.1 dB. The limit was 3%; the worst is 0.9%. A tone far below 300 Hz
+reads worse, because the blind joins break a steady low tone up: in the plan
+critic's simulation, not in the browser, 120 Hz read 193.3 for 186.0 and
+74.7 for 79.2.
+
+**The bands, read.** Level against no voice, in dB, at 48000:
+
+| Hz | 100 | 200 | 400 | 1000 | 3400 | 6000 | 10000 |
+|---|---|---|---|---|---|---|---|
+| Phone call (400 to 3400) | -24.1 | -12.3 | -3.0 | -0.1 | -3.0 | -10.9 | -21.2 |
+| Radio (200 to 6000) | -12.3 | -3.0 | -0.3 | 0.0 | -0.4 | -3.0 | -11.1 |
+
+The bundled Mac ffmpeg's own filters, read by the round's agents: Phone call
+-24.10 at 100, -3.01 at 400, -0.14 at 1000, -3.01 at 3400 and -21.25 at
+10000; Radio -12.31 at 100, -3.01 at 200, -0.01 at 1000, -3.01 at 6000 and
+about -11.06 at 10000. So the preview's two bands match the export's by the
+numbers.
+
+**What stays different from the export**, for the four pitch voices only.
+`atempo` lines each splice up with the waveform and this shifter does not,
+so held notes and music have a rougher, slightly shaky edge. The sound comes
+up to about 35 ms late. Where the two taps meet in phase (the steady 1000 Hz
+tone) the join rises to 1.41 times the input for the 10 ms of the
+crossfade, about +3 dB, so on a loud steady tone the preview can clip for
+that moment. With no audio graph (the fallback) a voice is not heard in the
+preview at all.
+
+**Not measured.** Anybody's ears, on any voice. Real speech or music. The
+voices on Windows, and the 2018 build's default width for the two filters. A
+voiced clip at another speed (it rests on the browser keeping the pitch at
+another playback rate). The processor cost of several voiced clips at once.
+
+**Tests**: `tests/previewVoice.test.ts` (the shifter's numbers, the corners,
+the export's text, the menu's words) and `tests/renderer/previewMixer.test.ts`
+(the wiring, on a stand-in sound context).

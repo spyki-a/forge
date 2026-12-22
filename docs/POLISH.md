@@ -17,7 +17,7 @@ the installed app for it, so every item below is a reading of the code that
 a second reader agreed with, and each round checks its own items against
 the code again before building (Round 1 did: all sixteen were real).
 
-132 merged items from about 152 findings in 9 rounds: 18 break or lose work, 17 stop a first-time person, 58 get in the way, 13 look unfinished, 26 minor. About 25 items need the running app to confirm. Rounds 1 to 8 take about 26 days. Round 9 takes about 3.5 days more, plus several days if the Windows long-timeline fix (one input per media file) is taken on. Roughly 29 to 31 working days in all. Most single fixes are under an hour. Six take a day or two; the rest of the larger ones are about half a day. One item, opening the Library on Graphics instead of Stickers, reverses the owner's own earlier choice and needs their word first.
+132 merged items from about 152 findings in 9 rounds: 18 break or lose work, 17 stop a first-time person, 58 get in the way, 13 look unfinished, 26 minor. About 25 items need the running app to confirm. Rounds 1 to 8 take about 26 days. Round 9 takes about 3.5 days more, plus several days if the Windows long-timeline fix (one input per media file) is taken on. Roughly 29 to 31 working days in all. Most single fixes are under an hour. Six take a day or two; the rest of the larger ones are about half a day. One item, opening the Library on Graphics instead of Stickers, reverses the owner's own earlier choice and needs their word first. *(2026-12-21: the Windows long-timeline fix was never one of Round 9's items, and it was not taken on. It stays on the list for after the beta update, on your word.)*
 
 (The ranker's own count above says 132; counted in this file, the nine rounds hold 136 items.)
 
@@ -33,7 +33,9 @@ the code again before building (Round 1 did: all sixteen were real).
 | 6 | getting media in | 3.5 | 13 | BUILT 2026-12-18 (`8c483ec`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 7 | the automatic makers | 4 | 23 | BUILT 2026-12-19 (`4577b36`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 8 | the Library, the window and the app's folder | 3 | 21 | BUILT 2026-12-19 (`3b8b1b6`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) | 3 | not started |
+| 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) *(2026-12-21: never one of the round's items, and not taken on)* | 3 | BUILT 2026-12-21 (`eac881c`, for 0.1.0-beta.2, not released), see the record at the end of its section |
+
+All nine rounds are built (2026-12-21); none is released.
 
 An item marked "needs the running app" could not be settled from the code
 alone. "Where it was seen" gives file and line at `ec46270`; lines move, so
@@ -482,6 +484,7 @@ an item's "The fix", goes further, or is partial:
   many pieces for Windows to export in one go. Export it in parts, using
   Mark in and Mark out.", and the log names the refusal instead of the
   command. The real fix, one input per media file, is still Round 9's.
+  *(2026-12-21: Round 9 did not take it on. It is still not built.)*
 - 2.6 and 2.14: `exportFileName` (`src/shared/render/exportShape.ts`) builds
   only the suggestion: the project's name held to the Windows filename rules
   (`/` and `\` become `-`, the illegal characters go, a reserved name gets
@@ -2776,7 +2779,7 @@ on screen (the tile is hidden for 0.1).
 
 ## Round 8: the Library, the window and the app's folder
 
-About 3 days. What the owner will notice: Stickers and props drop at sticker size and are not copied each time. Sounds stop when another is clicked. An empty search says so plainly, with no folder paths. Remove asks first. The window fits a small Windows laptop. The developer clock and developer tools are gone from the public build. The app's hidden folder stops growing forever. *(2026-12-19: not what was built. Only the View menu's Toggle Developer Tools item and its shortcut are gone from the installed app; the tools are not locked, and the public 0.1.0-beta.1 still has both. A sticker or prop dropped on the picture now lands whole, at its own size (scale 1), not at a smaller sticker size: the app has no sticker size, and a smaller one waits on your answer. And the folder does not stop growing: the launch clean-up takes only three kinds of file the app rebuilds by itself, so downloads, split songs, card pictures, voice-overs and converted stills still pile up. See the record at the end of this section.)*
+About 3 days. What the owner will notice: Stickers and props drop at sticker size and are not copied each time. Sounds stop when another is clicked. An empty search says so plainly, with no folder paths. Remove asks first. The window fits a small Windows laptop. The developer clock and developer tools are gone from the public build. The app's hidden folder stops growing forever. *(2026-12-19: not what was built. Only the View menu's Toggle Developer Tools item and its shortcut are gone from the installed app; the tools are not locked, and the public 0.1.0-beta.1 still has both. A sticker or prop dropped on the picture now lands whole, at its own size (scale 1), not at a smaller sticker size: the app has no sticker size, and a smaller one waits on your answer. And the folder does not stop growing: the launch clean-up takes only three kinds of file the app rebuilds by itself, so downloads, split songs, card pictures, voice-overs and converted stills still pile up. See the record at the end of this section.)* *(2026-12-21: you answered, "your question land smaller ( visible resizing box)", and Round 9 built it: a sticker or prop from the Library now lands at 40%, the session's size, on the picture and on the timeline, with its resizing box showing.)*
 
 ### 8.1 An emoji or prop dropped on the picture covers the whole frame, cropped
 
@@ -2983,7 +2986,10 @@ Item by item:
   get the chip. Not built: a smaller default size, and landing where it
   was dropped. A Library sticker that is already in the Media pool and is
   dragged from the pool onto the picture still goes the pool's way
-  (filled, with the chip).
+  (filled, with the chip). *(2026-12-21: scale 1 is superseded. You
+  answered "your question land smaller ( visible resizing box)", and
+  Round 9 (`eac881c`) lands it at 40%, the session's size, on the picture
+  and on the timeline.)*
 - 8.2: the drawer did NOT change: the Library still opens on Stickers.
   The session asked whether to open on Graphics; you did not answer that,
   and said you will hand-pick the stickers ("i know we have done it before
@@ -3199,7 +3205,9 @@ answered on them; the other five are told to you with this record:
 1. A sticker or prop dropped on the picture lands WHOLE at scale 1, not at
    a smaller sticker size: the app has no sticker size anywhere, and a
    smaller default is a look the session left to you. Landing at the drop
-   point is not built either.
+   point is not built either. *(2026-12-21: you answered "your question
+   land smaller ( visible resizing box)"; Round 9 built it at 40%, the
+   session's size, on the picture and on the timeline.)*
 2. The Library keeps opening on Stickers; only its hints changed.
 3. The held packs that are not installed fold into one row that still
    reads "Coming soon".
@@ -3220,7 +3228,9 @@ answered on them; the other five are told to you with this record:
     scan is not asked again by itself.
 
 **The one question that waits on you**: do you want stickers to land
-smaller, and roughly how big? Not answered yet. The decisions behind every
+smaller, and roughly how big? Not answered yet. *(2026-12-21: answered:
+"your question land smaller ( visible resizing box)". Round 9 built it at
+40%, the session's size, on the picture and on the timeline.)* The decisions behind every
 item, D1 to D24, are in the build's script,
 `tests/output/_session-keep/round8-build.js`.
 
@@ -3346,7 +3356,8 @@ catalogue's own error line with a folder in it.
 **Found, not built** (for a later round):
 
 - A smaller default size for a dropped sticker (you were asked; not
-  answered), and landing it where it was dropped.
+  answered), and landing it where it was dropped. *(2026-12-21: the smaller
+  size is built in Round 9, on your answer; the drop point is not.)*
 - The Library opening on Graphics while the library is empty: your choice
   stands.
 - Closing the pack list after an install.
@@ -3369,7 +3380,7 @@ catalogue's own error line with a folder in it.
 
 ## Round 9: heavier work: smooth playback and honest previews
 
-About 3.5 (plus several days if the Windows long-timeline real fix is taken on) days. What the owner will notice: Long edits play smoothly, especially on the Surface. Voice effects are heard in the preview. Clip downloads show real progress. Very long timelines export on Windows.
+About 3.5 (plus several days if the Windows long-timeline real fix is taken on) days. What the owner will notice: Long edits play smoothly, especially on the Surface. Voice effects are heard in the preview. Clip downloads show real progress. Very long timelines export on Windows. *(2026-12-21: not that last one. The Windows long-timeline fix was never one of the round's items and was not taken on: a very long edit on Windows still says to export it in parts. And "smoothly" was measured only in the session's test page, never on the Surface. See the record at the end of this section.)*
 
 ### 9.1 Playback redraws the whole timeline every frame, and each clip keeps its own video player
 
@@ -3395,6 +3406,342 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 - The fix: Feed the engine's progress into the bar, or at least show elapsed time; say 'cutting'.
 - Where it was seen: download.ts:258-268; store.ts:646.
 
+### Round 9: the record (2026-12-21)
+
+Commit `eac881c`, pushed to main 2026-12-21 (29 files, 2,104 lines added,
+151 removed: 15 source files, 13 changed and two new,
+`src/shared/render/players.ts` and `src/renderer/src/voiceGraph.ts`; and
+14 under `tests/`, nine changed and five new: `tests/players.test.ts`,
+`tests/previewVoice.test.ts`, `tests/renderer/inspectorSize.test.tsx`,
+`tests/renderer/previewMixer.test.ts` and
+`tests/renderer/timelinePlayhead.test.tsx`). Its parent is `277c33e`,
+Round 8's docs record. Built for the next version, 0.1.0-beta.2: the
+public 0.1.0-beta.1 has none of it, and nothing is released. This was the
+last round of this list: all nine are built, none is released. Your words
+(2026-12-21): "hey hi how are you? your question land smaller ( visible
+resizing box) the packs are not in yet im jsut being lazy ill do it now
+lets continue the round 9". They did two things: they authorised the round,
+which ended the hold of 2026-12-19, and they answered the one question
+Round 8 left with you. The round was authorised, built and committed on
+2026-12-21. You have not tried anything of it yourself: nothing of it has
+been tried on the installed app or on Windows by a person.
+
+All three items were built, 9.1 in two halves with three faults of the
+preview's sound found on the way, and your answer was built as a fourth.
+
+**Measured before building.** The audit had said of 9.1 "Real cost not
+measured", so the session measured it first, in its own test page (a
+development build, so slower than the installed app; the files are small,
+640 x 360). The edit: 300 clips on three tracks, 150 s at 30 frames a
+second. It played at about 19 to 20 animation frames a second, where an
+edit of 9 clips played at 60. Every clip box on the timeline was redrawn on
+every playhead frame. The speed was the same with 2 video players mounted
+and with 200, so in that page the redraw was the cost, not the players. The
+same script was run again after the build:
+
+| run | clip redraws a second | playhead moves a second | animation frames in 5 s | middle gap | over 33 ms | over 50 ms | worst gap | video players | sound players |
+|---|---|---|---|---|---|---|---|---|---|
+| before, from the start | 5,760 | 19 | 97 | 50 ms | 83 | 20 | 167 ms | 2 | 100 |
+| before, after stepping through the edit | 6,060 | 20 | 102 | 50 ms | 88 | 18 | 117 ms | 200 | 100 |
+| before, 9 clips | 270 | 29.8 | 301 | 16.7 ms | 0 | 0 | 17.7 ms | 6 | 3 |
+| after, from the start | 0 | 29.8 | 272 | 16.7 ms | 8 | 0 | 34.6 ms | 12 | 24 |
+| after, after stepping through the edit | 0 | 30 | 285 | 16.7 ms | 7 | 0 | 35.4 ms | 12 | 24 |
+
+So about 20 frames a second became about 54 to 57. These are the test
+page's numbers. They are not the installed app's, and they promise nothing
+about the Surface.
+
+Item by item:
+
+- 9.1, the timeline: `Timeline()`
+  (`src/renderer/src/components/Timeline.tsx`) no longer reads the playhead
+  or whether the edit is playing. A small `Playhead` component in the same
+  file holds what moves with it: the line, its head, the drag of the head,
+  and the scroll that turns the page. **Mark in** and **Mark out** read the
+  playhead at the click. No clip or row component was added, nothing is
+  memoised, and the timeline is not virtualised.
+- 9.1, the players: still one player for each clip, never one for each
+  file. A new pure file, `src/shared/render/players.ts`, says which clips
+  keep theirs: the 48 nearest video clips and the 24 nearest sound clips,
+  and also any clip that covers the frame, starts within 3 seconds, or
+  shapes a clip that is kept (a matte). With **Loop** on, each is counted
+  from the loop's start as well. `Preview.tsx` asks twice a second, lets
+  the other videos go (pause, take the source away, load, remove) and makes
+  one again when it is needed. A sound clip's player is made only while the
+  clip is kept; before, every sound clip of the edit had one at once.
+  Measured in the page:
+
+  | players (video / sound) | before | after |
+  |---|---|---|
+  | at the start of the edit | 2 / 100 | 2 / 24 |
+  | after stepping through all of it | 200 / 100 | never more than 48 / 24 |
+  | back near the start, until that clip's video is ready | 49 ms (its player was kept) | 82 ms (it was made again) |
+
+  An edit of 48 video clips and 24 sound clips or fewer keeps every player,
+  as before (held by tests).
+- 9.1, opening ahead: while playing, at most 4 of the videos that start
+  within 3 seconds are opened early, at their in-point. It is one small
+  effect of its own in `Preview.tsx`, marked as removable alone, built last
+  and kept because it was measured. Over 10 s of the 300-clip edit, played
+  for the first time:
+
+  | | animation frames | frames with a clip under the playhead and no picture ready | frames over 25 ms |
+  |---|---|---|---|
+  | with it (as built) | 569 | 1 | 32 |
+  | with it switched off | 548 | 32 | 54 |
+
+- 9.1, three faults in the preview's sound mixer
+  (`src/renderer/src/audioGraph.ts`), found by reading during the plan. All
+  three were in the preview only:
+  1. A video clip with sound that was deleted and brought back by Undo
+     played outside the mix at full volume. Its level, mute, solo, fades
+     and ducking did nothing, because the mixer took any player for a clip
+     it already knew. Now it knows the player itself, and a clip that is
+     deleted or let go is forgotten (`dropPooled`, `Preview.tsx`).
+  2. A clip dragged to another track kept its old track's mute, solo and
+     duck. Now its level feeds the new track.
+  3. A quiet or fading clip began with a very short loud start each time
+     its player was made. Now its first level is set at once.
+
+  Seen in the page with a real sound context: after delete and Undo, one
+  new source was made (before the fix there was none); after a move to the
+  other sound track, the clip's level was disconnected once and the clip is
+  on that track.
+- 9.2: a clip's voice is heard in the preview, before its level as in the
+  export (`setClipVoice` in `audioGraph.ts`, `connectVoice` in the new
+  `src/renderer/src/voiceGraph.ts`, the numbers in
+  `src/shared/render/voice.ts`).
+  - **Phone call** and **Radio** are two filters, a highpass and then a
+    lowpass, with the corners the export uses, read from the same preset.
+    One constant, `BAND_Q_DB`, sets their width: ffmpeg's default is a q of
+    0.707, and Web Audio reads that number in decibels. Read from the
+    browser's own nodes, both corners stand at -3.0 dB, as ffmpeg's do.
+  - **Chipmunk**, **Bright**, **Deep** and **Monster** are a two-tap delay
+    shifter made only of the browser's own nodes. A 440 Hz tone rendered
+    through each, in the page, at 48000 (44100 reads the same):
+
+    | voice | wanted | read | off |
+    |---|---|---|---|
+    | Chipmunk | 682.0 Hz | 678.3 Hz | -0.5% |
+    | Bright | 519.2 Hz | 517.8 Hz | -0.3% |
+    | Deep | 369.6 Hz | 370.6 Hz | +0.3% |
+    | Monster | 290.4 Hz | 292.9 Hz | +0.9% |
+
+    The limit was 3%. A 1000 Hz tone was exact.
+  - What stays different from the export for those four: a rougher, slightly
+    shaky edge on held notes and music; the sound up to about 35 ms late;
+    and on a loud steady tone, where the two taps meet in phase, a rise of
+    about 3 dB for 10 ms, so the preview can clip there for a moment. All
+    of this is read from numbers: nobody has listened to any voice.
+  - A clip with no voice gets no extra node (none was made in the page). A
+    voice not asked for in half a second is taken down, so a long talk cut
+    into many pieces does not keep one running for each.
+  - **The export's sound is unchanged.** It is made by ffmpeg exactly as
+    before: the export's voice filters and its plan were not touched, and a
+    new test pins the export's text for no voice and for all six.
+
+  The readings are in `docs/EFFECTS.md` §68.
+- 9.3: part of a link, and Clip it from a link, now show how far the cut
+  is. yt-dlp says nothing while its ffmpeg cuts, but that ffmpeg writes to
+  the same pipe, so for a cut only the downloader's arguments now ask it
+  for its progress (`-progress pipe:1 -nostats` beside `-loglevel error`,
+  `src/shared/ingest/args.ts`). `src/main/ingest/download.ts` reads it with
+  the parser every export already uses, against the length really fetched
+  (`fetchMs`, `src/shared/ingest/section.ts`: the marked length for an
+  exact cut, the padded one for a fast cut). The bar never falls across the
+  tries of one download, and it stops at 99% until the file has been
+  checked. What the builder read on the Mac, with no network:
+
+  | run | what the row was told |
+  |---|---|
+  | exact cut, a stand-in yt-dlp with the real ffmpeg | 0, 0.20, 0.46, 0.71, 0.99, then 1 |
+  | the same, the first try refused | 0, 0.125, 0.25, 0.25, 0.45, 0.70, 0.99, then 1 |
+  | the exact-cut test, the real yt-dlp on local files | 0, 0.99, 1 |
+
+- Your answer: stickers land smaller. A sticker or prop dropped from
+  the Library lands at 40% (`LIBRARY_DROP_SCALE`,
+  `src/shared/render/dropIntent.ts`), centred and selected, so its resizing
+  box shows at once. It is the same on the picture and on a track of the
+  timeline. At full size the box lay on the picture's own edge and could
+  not be seen. The store's `placeLibraryAsset` writes the size in the same
+  step that makes the clip, so it is one Undo; a Library sound has no size
+  and keeps 1. Read in the page: the box is 0.4 of the frame each way,
+  centred, with all nine handles inside the picture, at 16:9, 9:16 and 1:1;
+  the Trimmer's **Size** reads 40%; the tool in hand did not change. You
+  asked for smaller, with the box showing. **The 40% is the session's**,
+  because you gave no size: it makes a square sticker 432 px wide on a
+  1080-wide frame. Unchanged: a photo or video from the Media pool, a
+  title, a graphic, everything the makers place, every existing project,
+  and a Library sticker dragged again from the Media pool onto the picture
+  (it still fills, with the chip). Two small faults the smaller landing
+  would have made common were fixed in
+  `src/renderer/src/components/Inspector.tsx`: after a free corner pull the
+  **Size** slider changed the width alone (now the height goes by the same
+  ratio), and **Reset to full frame** left the height behind (now it gives
+  it back too).
+
+**Two of the audit's own fixes were rejected.** "Share video players per
+file": two clips of one file can be on screen at once, each at its own
+moment, speed and level, so each needs its own player. "Pitch through
+playback rate": it would change the clip's speed and its picture.
+
+**The on-screen words**, exactly:
+
+- The clip's right-click menu > **Voice**, one small grey line under None:
+  "Pitch sounds cleaner in the export".
+- Two hints there lost their dash: Chipmunk's is "Way up, the meme one" and
+  Radio's is "Broadcast, no deep bass, no air".
+- A cut's row in the EXPORT list: "cutting" at every step, with the row's
+  own time left after it, for example "cutting · 45 s left". Gone: "cutting
+  with ffmpeg" and "cutting and re-encoding".
+- Playback and the sticker: no words changed.
+
+**The project file, the settings and main.** No new IPC channel, preload
+method, host, link, log line, setting, project field, dependency, program,
+worker or worklet. The one file of `src/main` that changed is
+`src/main/ingest/download.ts`. ffmpeg's progress lines never reach an error
+message or the log.
+
+**The session's decisions.** Ten choices are the session's, not yours:
+
+1. 9.1 was split in two and measured before it was built, and sharing
+   players per file was rejected.
+2. The three mixer faults were fixed in this round: they are faults of an
+   honest preview, and letting players go would have made the first one
+   common.
+3. Far players are let go, with 48 video and 24 sound kept, so a short edit
+   behaves as before.
+4. Opening ahead was built last, and kept only because the measurement
+   showed it helps.
+5. The two band voices exact; the four pitch voices by the browser's own
+   nodes, with the menu's line; no worklet.
+6. The menu's line shortened: the built "Pitch voices sound cleaner in the
+   export" took two lines and made the Voice list scroll.
+7. The one word "cutting", with no percentage in the words.
+8. On Windows the exact-cut test gives a reading instead of failing,
+   because that case had never been measured.
+9. Stickers at 40%, on the timeline drop too, and the box left in the
+   frame's shape.
+10. The **Size** slider and **Reset to full frame** fixed; the rule for when
+    that button shows left as it was, and recorded below.
+
+The decisions behind them, D1 to D12, are in the build's script,
+`tests/output/_session-keep/round9-build.js`.
+
+**How it was built and checked.** A plan workflow of five Opus agents (four
+readers and a critic, read-only: 21 holes, all ruled on), then a build
+workflow of seven Opus agents (three builders one after another, three
+reviewers, and a reviewer who planted 50 bugs). The reviewers found nothing
+that had to be fixed (8 notes), so no fixer ran.
+
+The session's own edits on top of the build, all in `eac881c`:
+
+1. The menu's line shortened (decision 6), in `ClipMenu.tsx` and its test.
+2. Three tests tightened after the reviewers' notes, each checked with its
+   bug put back: the test that only a person's two drops place a Library
+   file small now also sees a bare call; a placed title is asserted to land
+   at full size; opening ahead is asserted to open a clip sticker's cut-out
+   with its clip.
+
+The session's own checks, 2026-12-21, on the final tree: typecheck exit 0;
+the full suite alone exit 0, 603 files passed, 6 skipped; 9,522 tests
+passed, 70 skipped (run twice: as built, and after the session's edits). 56
+planted bugs of the session's own, each anchor counted first: 56 caught,
+and every source file byte for byte the same afterwards. `npm run build`
+exit 0, and the built files hold the menu's line and the progress flags and
+neither old "cutting" sentence.
+
+The harness page: playback before and after, opening ahead with and
+without, a loop, the mixer and the voices with a real sound context, the
+Voice menu, the sticker's box at three shapes, and the cut's row (from a
+made-up job at 42%). The census missing [] of 1,402 rows; the overlap check
+clean on 154 states at 1440x900, 1100x680 and 1920x1080. No real-Electron
+probe this round: nothing at launch, in the window or in the app's own
+menus changed.
+
+CI run 50969703063 for eac881c is green on both machines, windows-latest and macos-15. No job failed and no failure annotation was written. The Windows job carries its three usual readings and one new one, the cut's progress: in all eight test cuts, from a file and over http, one progress figure arrived between 0 and 1. So ffmpeg's progress does come through yt-dlp.exe on Windows.
+
+What stands behind that last sentence: the reading's title is "cutProgress:
+the reading", and it says "1 between 0 and 1" for each of the eight cuts.
+The session then measured on the Mac what that one figure is. The same test
+with the real yt-dlp reports 0, 0.99, 1 as built, and only 0, 1 with the
+two progress flags taken out (a temporary edit, restored). So the figure is
+ffmpeg's own. **The limit**: those cuts are 1 and 2 seconds long, so each
+gives one figure. Nobody has seen a long cut's bar move steadily on
+Windows. (The commit's own message says the Windows case is not measured:
+it was written before this run.) The Mac job carries its one usual reading,
+the HEIC import. The installer and draft-release jobs were skipped, as on
+every push. The results were read through `api.github.com`; a job's log
+needs a sign-in and was not read, so the run's own test totals are not
+known, and the totals above are the session's local run.
+
+**Known edges, left on purpose.**
+
+- 9.1: 48, 24, 3 seconds and 4 are chosen, not measured. The page's files
+  are 640 x 360: nobody has measured a camera's 4K files, a slow disk or
+  the Surface. A jump back to a clip more than about 48 clips away opens
+  its file again (82 ms in the page).
+- 9.1: a loop's first return opens the clips at its start for the first
+  time (about a quarter of a second in the page), as before this round.
+  Later returns took 2 to 3 frames.
+- 9.1: when the window or a pane is resized while playing, the bottom
+  margin of the track names is put right at the next scroll, zoom or edit
+  (it was put right on every frame). At most one scrollbar's height.
+- 9.2: the four pitch voices' roughness, lateness and 3 dB joins, above.
+  When the browser gives the preview no sound graph (a fallback that has no
+  fades either), a voice is still not heard.
+- 9.2: the Voice list is 317 px high against a limit of 320 on this Mac. On
+  Windows, with another font, nobody has looked.
+- 9.3: a fast cut near the end of a video stops short of full and then
+  completes, because less arrives than was asked for. Before ffmpeg's first
+  figure the row reads "cutting" over an empty bar. If a cut fails for good
+  and a newer yt-dlp is fetched and tried, that new run starts its bar from
+  0, as whole downloads already did.
+- The sticker's box has the FRAME's shape, not the sticker's. On a tall
+  frame it stands above and below a square emoji, so the top and bottom
+  handles do not make it bigger: pull a corner.
+- **Reset to full frame** is not shown for a clip whose height alone was
+  pulled.
+- `tests/integration/m0Exit.int.test.ts` (a live-network suite, skipped by
+  default) keeps its own old copy of the downloader's arguments.
+
+**Not checked by the session.** Anything on the installed app, and anything
+by hand on Windows. A real long edit of your own, and whether memory and
+decoders are really freed. Anybody's ears on any voice, on real speech or
+music; lips against the sound; a voiced clip at another speed. A real link:
+the moving bar on a long cut, on either machine. A real drag of a sticker
+with a pointer, and a real pull of its corner. In the page, a transition
+between two cuts of one file and a clip sticker's cut-out were not looked
+at: only the tests hold them.
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+17g to 17l, 28k, 28l, 29z, 30m, 30n, 34e to 34g, 35i and 35j, and the
+corrected 28c.
+
+**Found, not built** (for a later round):
+
+- **The Windows long-timeline fix** (one input for each media file). It was
+  never one of this round's three items, and it was not taken on. A very
+  long edit on Windows still meets Round 2's plain sentence instead of
+  exporting. It stays on the list for after the beta update, on your word.
+- Sharing one player between clips of one file (rejected, above).
+- Virtualising or memoising the timeline, or a render counter in the app.
+- The preview's own work on every frame (it must follow the playhead), and
+  the small playhead readers in the tool strip and the One photo tile.
+- Opening a loop's start early.
+- A pitch shifter in an AudioWorklet (the next step if you dislike how the
+  pitch voices sound), or rendering a voiced clip with ffmpeg for the
+  preview.
+- A notice when the preview has no sound graph.
+- A box that hugs the sticker, landing at the drop point, and a Library
+  sticker dragged from the Media pool landing small (it cannot be told from
+  a title or a colour card without a new project field).
+- The rule for when **Reset to full frame** shows.
+- After Relink, a clip may keep the player made from its old file (by
+  reading only, not confirmed).
+- Two scratch pictures that a dropped clip never frees (a clip sticker's
+  cut-out and a depth plane's grade), there before this round.
+
 ## Only a person can check
 
 - Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back.
@@ -3402,7 +3749,7 @@ About 3.5 (plus several days if the Windows long-timeline real fix is taken on) 
 - How visible a Steady export's extra zoom is on real handheld wedding footage, and whether it crops titles.
 - Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size. *(2026-12-19: Round 8 (8.21) shows the Media pool's Transcribe button and a saved export setting's X faintly on a device with no hover, and on keyboard focus; the fade grips are unchanged. On the Surface itself it is unchecked: `docs/CHECKLIST.md` rows 35g and 35h. Built for 0.1.0-beta.2, not released.)*
 - Microphone on Windows: whether a privacy setting that blocks the mic gives the 'mic unavailable' message or a silent take, on the installed app.
-- Long-session memory: many preview video players, notices and 100 undo snapshots with big transcripts, over an hour in the running app.
+- Long-session memory: many preview video players, notices and 100 undo snapshots with big transcripts, over an hour in the running app. *(2026-12-21: Round 9 (9.1) lets go of the players far from the playhead; the memory itself was not measured. Built for 0.1.0-beta.2, not released.)*
 - The real size of the app's folder after a week of use on each machine. *(2026-12-19: Round 8 (8.9) adds a launch clean-up of three kinds of file the app rebuilds by itself, after 30 days unused; everything a project points at still stays, so the folder still grows. Its real size was not measured: the app's real data folders were never read. Built for 0.1.0-beta.2, not released.)*
 - Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
 - In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)* *(2026-12-18: Round 4 (4.5) leaves the dragged clips out of the snap targets, and a 3-pixel drag in the session's test page moved the clip and was not pulled back. How slow drags and snapping feel with a real pointer is still unchecked: `docs/CHECKLIST.md` rows 16h and 16i. Built for 0.1.0-beta.2, not released.)* *(2026-12-19: Round 8 folds the held packs into one row (8.3) and fits the first window to the primary screen's work area (8.4); both are unchecked on a real Windows screen: `docs/CHECKLIST.md` rows 28a and 9b. Built for 0.1.0-beta.2, not released.)*

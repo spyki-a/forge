@@ -1987,7 +1987,8 @@
 > with the round 8 please". What a person will notice:
 >
 > - A sticker or prop dropped on the picture lands whole and centred, no
->   longer cropped to fill the frame.
+>   longer cropped to fill the frame. *(2026-12-21: and smaller, at 40%
+>   with its box showing, since Round 9, on your answer.)*
 > - Dropping the same sticker again adds no new item to Upload, and an
 >   emoji there is named by its character, not a code.
 > - One sound at a time in the Library; a second click stops it.
@@ -2023,6 +2024,7 @@
 > the other way:
 >
 > - A dropped sticker lands at its own size, not a smaller one.
+>   *(2026-12-21: smaller now, see Round 9.)*
 > - The Library still opens on Stickers.
 > - The held packs fold into one "Coming soon" row.
 > - The clean-up takes only files the app rebuilds, after 30 days unused.
@@ -2035,7 +2037,8 @@
 > - Nothing retries a failed download or a failed Library scan by itself.
 >
 > **One question waits on you**: do you want stickers to land smaller,
-> and roughly how big?
+> and roughly how big? *(2026-12-21: you answered: "your question land
+> smaller ( visible resizing box)". Built in Round 9, `eac881c`.)*
 >
 > The Library still opens on Stickers because you are hand-picking the
 > stickers, and the packs stay "Coming soon" until you say. The detail is
@@ -2045,6 +2048,58 @@
 > day: "after this please hold the work for the round 9 ill do the
 > sticker pack ready by morning".
 > Round 9 is next. It is on hold on your word, and nothing of it is started.
+> *(2026-12-21: Round 9 is now built, `eac881c`, see the next block.)*
+>
+> **2026-12-21: Round 9 of the fine-tuning, smooth playback and honest
+> previews, built for 0.1.0-beta.2.** Your words: "hey hi how are you?
+> your question land smaller ( visible resizing box) the packs are not in
+> yet im jsut being lazy ill do it now lets continue the round 9". This was
+> the LAST round of the fine-tuning list: all nine are built, and none is
+> released. What a person will notice:
+>
+> - A long edit should play smoothly. In the session's test page a 300-clip edit
+>   went from about 20 frames a second to about 55. That is the test page's
+>   number, with small files, not the installed app's.
+> - The app keeps fewer video and sound players open on a long edit.
+> - A voice is heard in the preview: at once while it plays, or at the next
+>   Play. Phone call and Radio match the export by the numbers.
+> - Chipmunk, Bright, Deep and Monster have the right pitch, with a rougher
+>   edge than the export. The menu says "Pitch sounds cleaner in the
+>   export". The export itself has not changed.
+> - Part of a link, and Clip it from a link, show a moving bar and
+>   "cutting".
+> - A sticker dropped from the Library lands at 40%, with its resizing box
+>   showing. To make it bigger, pull a corner.
+> - Three sound faults in the preview are gone. A clip brought back by Undo
+>   no longer plays at full volume. A clip dragged to another track follows
+>   the new track's mute. A quiet clip no longer starts with a short loud
+>   moment.
+>
+> Commit `eac881c`, pushed to main 2026-12-21. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (9,522 tests passed, 70
+> skipped); 56 planted bugs of the session's own, all caught; playback, the
+> voices, the sticker's box and the cut's row in the session's test page.
+> CI run 50969703063 for eac881c is green on both machines, windows-latest and macos-15. No job failed and no failure annotation was written. The Windows job carries its three usual readings and one new one, the cut's progress: in all eight test cuts, from a file and over http, one progress figure arrived between 0 and 1. So ffmpeg's progress does come through yt-dlp.exe on Windows.
+> Those test cuts are 1 and 2 seconds long: nobody has seen a long cut's
+> bar on Windows.
+> **Not checked**: nothing on the installed app or on Windows by hand;
+> nobody has listened to the voices; no real link, no real sticker drag, no
+> 4K files. **Waits on you**: the new rows 17g to 17l, 28k, 28l, 29z, 30m,
+> 30n, 34e to 34g, 35i and 35j of `docs/CHECKLIST.md`, and the corrected
+> 28c. **These choices are the session's**, and you can still have any of
+> them the other way:
+>
+> - The sticker's size, 40%: you asked for smaller and gave no size.
+> - The four pitch voices' quicker method, with its rougher edge.
+> - The players kept open: the 48 nearest videos and the 24 nearest sounds.
+>
+> **Not built, for later**: above all the Windows long-timeline fix. A very
+> long edit on Windows still says to export it in parts. The sticker packs
+> stay "Coming soon" until your picks are in and you say. The detail is in
+> `docs/POLISH.md`'s record of Round 9. **Built for 0.1.0-beta.2; nothing is
+> released**: the public 0.1.0-beta.1 has none of this.
+>
+> The fine-tuning list is done. Releasing 0.1.0-beta.2 waits on your word.
 
 ## 0. What "beta" means
 
