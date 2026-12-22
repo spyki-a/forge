@@ -34,9 +34,9 @@ the code again before building (Round 1 did: all sixteen were real).
 | 7 | the automatic makers | 4 | 23 | BUILT 2026-12-19 (`4577b36`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 8 | the Library, the window and the app's folder | 3 | 21 | BUILT 2026-12-19 (`3b8b1b6`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) *(2026-12-21: never one of the round's items, and not taken on)* | 3 | BUILT 2026-12-21 (`eac881c`, for 0.1.0-beta.2, not released), see the record at the end of its section |
-| 10 | the leftovers: what the nine rounds found and left | 7 | 22 | PLANNED 2026-12-21, not started: it waits on your word. See its section |
+| 10 | the leftovers: what the nine rounds found and left | 7 | 22 | BUILT 2026-12-22 (`0d60f11`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 
-All nine rounds are built (2026-12-21); none is released. *(2026-12-21, later: you asked for a plan for a Round 10. The list had none, so it is made of what the nine rounds found and left. It is planned, not started.)*
+All ten rounds are built (2026-12-22); none is released. *(The first nine were built by 2026-12-21. Later that day you asked for a plan for a Round 10. The list had none, so it is made of what the nine rounds found and left. It was built on 2026-12-22, `0d60f11`, on your word.)*
 
 An item marked "needs the running app" could not be settled from the code
 alone. "Where it was seen" gives file and line at `ec46270`; lines move, so
@@ -217,7 +217,10 @@ partial:
   Library stickers and Library titles this computer has not placed itself
   (they are drawn into the app's `raster` folder), and Export refuses them; depth bakes; a
   project of the development app opened in the installed one; a Library item
-  from a pack not installed there.
+  from a pack not installed there. *(2026-12-22: closed by Round 10's 10.6
+  and 10.7, `0d60f11`, for titles, colour cards, adjustment layers and
+  emoji. The rest of this list stands, and so does a title whose template
+  is not in this computer's Library.)*
 - 1.7: Discard deletes that autosave copy, unless its project is the one
   open now. Don't Save on close deletes it in main, and an autosave already
   being written for that project is refused until a window is made again.
@@ -892,10 +895,12 @@ installed app on either machine are still to do.
 
 - The Clippings panel's text boxes still take an undo step per key, and its
   keyword box's caret is left as it was; Cmd/Ctrl+Z inside that box will likely
-  do nothing, because the box rewrites its own value.
+  do nothing, because the box rewrites its own value. *(2026-12-22: the
+  undo steps and the caret are built, Round 10's 10.22, `0d60f11`.)*
 - A pasted title points at its source's picture file until something draws
   it again (`placeCopies` has no title branch).
-- `placeLibraryAsset` still makes two undo steps.
+- `placeLibraryAsset` still makes two undo steps. *(2026-12-22: one now,
+  Round 10's 10.12, `0d60f11`.)*
 - I and O on a non-Latin keyboard layout.
 - An em dash in the title note in the Trimmer (`Inspector.tsx`; on-screen
   words, and the round changes none).
@@ -904,7 +909,8 @@ installed app on either machine are still to do.
   again, and the export draws all of them again.
 - A save or a close inside a colour card's or title's rest and draw leaves
   its picture on disk behind its spec until the next edit; the export is
-  right.
+  right. *(2026-12-22: closed at the next open, Round 10's 10.8,
+  `0d60f11`.)*
 - The rest timers of the redraws are not cleared when another project is
   opened; what they draw is that project's own spec.
 - Background results with no spec to check (a transcript, the Director's
@@ -1293,6 +1299,7 @@ line numbers right.
 - With a missing asset name the dock's line reads "apply to  only." (the
   header's own fallback).
 - An edit made while the Save dialog is open is marked saved (old).
+  *(2026-12-22: built, Round 10's 10.2, `0d60f11`.)*
 - The Director's own "quiet before" reading does not see a hand-muted clip
   as quiet.
 
@@ -1316,14 +1323,16 @@ clip before is a colour card, a title or plain words, rendered. (Windows'
 **Found, not built** (siblings for a later round):
 
 - Ripple delete leaves a graphic's own sounds behind, where plain Delete
-  takes them.
+  takes them. *(2026-12-22: built, Round 10's 10.3, `0d60f11`.)*
 - Ripple delete next to a same-track sticker over a pair's second half can
   still leave an overlap (old).
 - A ramped clip's tail trim is sized at speed 1, so a fast ramp can be
   trimmed past its footage (old).
-- The Duration slider on a graphic does not move its beats.
+- The Duration slider on a graphic does not move its beats. *(2026-12-22:
+  it takes the edge drag's path now, Round 10's 10.4, `0d60f11`.)*
 - A lone rotation key, and a lone opacity key: the export ignores a single
-  key, the preview applies it.
+  key, the preview applies it. *(2026-12-22: the export applies it too, and
+  a lone zoom key, Round 10's 10.20, `0d60f11`.)*
 - Hand reframes are lost on a REAL change of shape (keeping them would be
   a feature).
 - The clip menu's Speed, Voice and Look act on the right-clicked clip
@@ -1734,7 +1743,7 @@ the picker cannot choose one, so 26b and 28b watch the captions only.
 - A pinned header is still small on 9:16.
 - An inserted track's name reads V1, V3, V2.
 - A text card with Size or Position set: its dashed box is offset from
-  the drawn words.
+  the drawn words. *(2026-12-22: built, Round 10's 10.13, `0d60f11`.)*
 
 ## Round 6: getting media in
 
@@ -2221,7 +2230,9 @@ only.
 - A trigger phrase in a file's NAME still gets a link sentence from main's
   own file sentence; a 429 from the AI helper reads as the site turning
   requests away; a login hint with its first word cut off; no 403 mapping.
+  *(2026-12-22: the 403 is mapped, Round 10's 10.18, `0d60f11`.)*
 - Two imports of the same file at once still give duplicate assets.
+  *(2026-12-22: one of each now, Round 10's 10.15, `0d60f11`.)*
 - Clip download: a collect that places no clip says it did not download;
   one that throws leaves "Clipping…"; an earlier job's line can show under
   a newly picked run's words; the record is lost on a reload.
@@ -2235,6 +2246,7 @@ only.
 - A silent file that already has a transcript still offers Transcribe
   again; a silent stream still counts as sound.
 - The split's asset names still say "mid/side" and "emphasised".
+  *(2026-12-22: plain names now, Round 10's 10.19, `0d60f11`.)*
 
 ## Round 7: the automatic makers
 
@@ -2768,7 +2780,9 @@ on screen (the tile is hidden for 0.1).
 
 - Transcribing only the song's section for Cut to the words.
 - A Stop for the stems split.
-- A Stop while the beats are read (older than this round).
+- A Stop while the beats are read (older than this round). *(2026-12-22:
+  both end the build's wait at once, Round 10's 10.21, `0d60f11`; the work
+  in main still runs to its end.)*
 - A Stop while the face finder downloads.
 - Keeping the graphics already found when Find graphics is stopped.
 - A one-model pick that does not trust the name filter alone.
@@ -3310,7 +3324,8 @@ Windows.
 **Known edges, left on purpose.**
 
 - 8.1: a Library sticker dragged from the Media pool onto the picture
-  still fills, with the chip.
+  still fills, with the chip. *(2026-12-22: it lands small and whole now,
+  with no chip, Round 10's 10.11, `0d60f11`.)*
 - 8.5: on Windows, a project whose Library path differs only in letter
   case, or that came from another machine, gets one extra pool copy once
   (the path match is case-sensitive); nothing is lost. No test races two
@@ -3359,6 +3374,8 @@ catalogue's own error line with a folder in it.
 - A smaller default size for a dropped sticker (you were asked; not
   answered), and landing it where it was dropped. *(2026-12-21: the smaller
   size is built in Round 9, on your answer; the drop point is not.)*
+  *(2026-12-22: the drop point is built too, on the picture, Round 10's
+  10.10, `0d60f11`.)*
 - The Library opening on Graphics while the library is empty: your choice
   stands.
 - Closing the pack list after an install.
@@ -3372,7 +3389,7 @@ catalogue's own error line with a folder in it.
 - The fade grips on a touch screen.
 - A keyboard path to a library wipe's tile.
 - A Library sticker dragged from the Media pool onto the picture landing
-  whole.
+  whole. *(2026-12-22: built, Round 10's 10.11, `0d60f11`.)*
 - After a crash reload, the update notice sent again and a pack install's
   progress shown again.
 - Resetting the pack row's question when the row stops being a Remove.
@@ -3702,7 +3719,7 @@ known, and the totals above are the session's local run.
   frame it stands above and below a square emoji, so the top and bottom
   handles do not make it bigger: pull a corner.
 - **Reset to full frame** is not shown for a clip whose height alone was
-  pulled.
+  pulled. *(2026-12-22: it is, since Round 10's 10.14, `0d60f11`.)*
 - `tests/integration/m0Exit.int.test.ts` (a live-network suite, skipped by
   default) keeps its own old copy of the downloader's arguments.
 
@@ -3736,16 +3753,21 @@ corrected 28c.
 - A notice when the preview has no sound graph.
 - A box that hugs the sticker, landing at the drop point, and a Library
   sticker dragged from the Media pool landing small (it cannot be told from
-  a title or a colour card without a new project field).
-- The rule for when **Reset to full frame** shows.
+  a title or a colour card without a new project field). *(2026-12-22:
+  Round 10 built the last two, `0d60f11`: 10.10, under the pointer, and
+  10.11, small from Upload, with no new project field. The box that hugs
+  the sticker is not built.)*
+- The rule for when **Reset to full frame** shows. *(2026-12-22: built,
+  Round 10's 10.14, `0d60f11`.)*
 - After Relink, a clip may keep the player made from its old file (by
-  reading only, not confirmed).
+  reading only, not confirmed). *(2026-12-22: built, Round 10's 10.9,
+  `0d60f11`.)*
 - Two scratch pictures that a dropped clip never frees (a clip sticker's
   cut-out and a depth plane's grade), there before this round.
 
 ## Round 10: the leftovers: what the nine rounds found and left
 
-PLANNED 2026-12-21, NOT STARTED. It waits on your word. Your words: "thank you, can you plan for the round 10 please?" The list of 2026-12-16 had nine rounds, so the session decided what Round 10 is: every "Found, not built", known edge and held item of Rounds 1 to 9, checked against the code as it is now, plus a look at the seams where two rounds meet. Fixes only, no new feature.
+PLANNED 2026-12-21, NOT STARTED. It waits on your word. *(2026-12-22: BUILT on your word, all 22 items, `0d60f11`, for 0.1.0-beta.2, not released. See the record at the end of this section.)* Your words: "thank you, can you plan for the round 10 please?" The list of 2026-12-16 had nine rounds, so the session decided what Round 10 is: every "Found, not built", known edge and held item of Rounds 1 to 9, checked against the code as it is now, plus a look at the seams where two rounds meet. Fixes only, no new feature.
 
 About 7 days (56 hours of building). What you will notice: Emoji stay whole when you change the shape, land where you drop them, and are the same small size from the Library and from Upload. A project opened on the other computer, or copied with Save As, shows its titles, colour cards and emoji. After Relink the picture comes back at once. One touch of a keyframe is in the exported file. Stop answers at once in Beat sync and One photo.
 
@@ -3918,7 +3940,7 @@ About 7 days (56 hours of building). What you will notice: Emoji stay whole when
 ### 10.21 Stop does nothing while the music is analysed or split
 
 - How bad: gets in the way. Size of the fix: 2.5 hours. Round 7's leftover.
-- What a person meets: In Beat sync and One photo the Stop button is on screen during "analysing the music" and "splitting the song", but pressing it does nothing you can see until that step ends by itself.
+- What a person meets: In Beat sync and One photo the Stop button is on screen during "analysing the music" and "splitting the song", but pressing it does nothing you can see until that step ends by itself. *(2026-12-22: corrected. Only Beat sync splits the song, and only with Cut to the words. One photo reads the beats but never splits the song.)*
 - Where: Beat sync and One photo
 - The fix: Stop ends those two waits at once, as it already does in Direct. No new button.
 - Where it was seen: store.ts awaits `readBeats` and `splitStems` and reads the Stop only afterwards.
@@ -3948,9 +3970,382 @@ About 7 days (56 hours of building). What you will notice: Emoji stay whole when
 
 **Before or after the release.** The critic's view: release 0.1.0-beta.2 first and let what you find lead this round. The session's view: build this round first. Five of its items are faults in what Rounds 8 and 9 just built (10.1, 10.10, 10.11, 10.12, 10.14), so you would meet them in the try-out, and you asked for one check list after all the work. Either way it is your word.
 
+### Round 10: the record (2026-12-22)
+
+Commit `0d60f11`, pushed to main 2026-12-22 (70 files, 4,249 lines added,
+288 removed: 25 source files changed and three new,
+`src/main/openCards.ts`, `src/shared/assets/librarySticker.ts` and
+`src/renderer/src/components/TitleLine.tsx`; 36 test files changed and six
+new). Its parent is `d167625`, the docs commit that planned this round.
+Built for the next version, 0.1.0-beta.2: the public 0.1.0-beta.1 has none
+of it, and nothing is released. All ten rounds of this list are now built,
+none is released.
+
+Your words. 2026-12-21, night: "thank you, can you plan for the round 10
+please?" 2026-12-22: "go ahead with round 10 , after the round 10 is ther
+11 ? or update release?" The session answered: no Round 11 is planned;
+after Round 10 comes the update release 0.1.0-beta.2, on your word, then
+your one check list on the installed app. The same day, during the
+session's checks: "one thing i want it before the update is in the UI
+section please after this work let me know we will discuss". That one
+thing is not part of this round, and you have not said yet what it is. The
+round was authorised, built and committed on 2026-12-22. You have not tried
+anything of it yourself: nothing of it has been tried on the installed app,
+or on Windows by a person.
+
+All 22 items were built, and one more fault of the same kind, which is not
+one of the 22 (see beside 10.12).
+
+**Seen before building.** Every fault was found by reading. Ten were then
+seen by the session in its test page before the build: 10.1, 10.5, 10.11,
+10.12, 10.13, 10.14, 10.15, both halves of 10.17, and the caret of 10.22.
+Each builder also saw its own tests fail on the old code before fixing it.
+
+**Stickers and placing**
+
+- 10.1: a Library sticker or prop with no crop stays whole when the shape
+  changes: one line in `setAspect` (`src/renderer/src/store.ts`). One
+  cropped by hand with **Reframe** is still solved again, as footage is.
+- The one test for "a sticker or a prop from the Library" is new:
+  `isLibrarySticker` in `src/shared/assets/librarySticker.ts`. Not a
+  Library file: no. A sound: no. A clip sticker with a cut-out: yes.
+  Otherwise the nearest known folder decides, with either separator and any
+  letter case. The Library's folder names moved, unchanged, from
+  `src/main/assets/scan.ts` to `src/shared/assets/catalog.ts` (`KIND_DIRS`,
+  and `RASTER_FOLDER` beside it).
+- 10.10: a sticker dropped on the picture lands under the pointer
+  (`dropPlace` and `libraryTransform`, `src/shared/render/dropIntent.ts`).
+  Its middle is held to 0.6 of the half frame each way (1 minus the 40% it
+  lands at), so in a very corner it stops a little way in. A drop on a
+  track, or on the source half of the **Split** view, lands in the middle.
+  A sound takes no place.
+- 10.11: a Library sticker placed from Upload, dragged or by **Add to
+  timeline**, lands as it does from the Library: 40%, whole, with no fill
+  and no chip, and a clip sticker lands muted (`placePoolAsset` and
+  `addAssetToTimeline` in the store, `dropOnCanvas` in
+  `src/renderer/src/dropHandlers.ts`). A photo of your own still fills. No
+  project field was needed, though Round 9's record said one was.
+- 10.12: the first drop of a Library file is one Undo: the file and the
+  clip go in with one update (`placeLibraryAsset`). A sticker still being
+  made when another project opens does not land in that project, and its
+  failure says nothing there.
+- Beside 10.12, **not one of the 22**: `placeTitle` had the same late
+  landing. A reviewer found it and the session fixed it. A title whose
+  lines are being read, whose picture is being drawn, or whose picture is
+  being placed while another project opens is dropped, and its failure says
+  nothing in the new project.
+- 10.14: **Reset to full frame** also shows after the height alone was
+  pulled (`src/renderer/src/components/Inspector.tsx`: the rule reads
+  `scaleY` too).
+- 10.5: New, Open, Open Recent and Recover leave the preview stopped
+  (`leftWithTheProject` in the store).
+
+**Getting media in, saving, graphics**
+
+- 10.15: the same files imported twice at once are in the project once, in
+  one undo step. The check is made as they land, inside the update, by the
+  file you chose (`addDroppedMedia`, `src/shared/edit/folders.ts`).
+- 10.16: an import whose project was replaced while it ran is dropped, and
+  nothing is said, failures included. The count goes back to 0, so the new
+  project shows no "Importing" line. The URL tile's **Choose**, **Add
+  music** and a drop on the timeline follow the same rule.
+- 10.17: files dropped on the timeline stand end to end in the order
+  dropped (`dropExternal` in the store): the next one starts where the
+  clip before it really ends. A file the project already holds is placed
+  too. It is still one undo step for each clip, plus one for the import.
+- 10.2: work that lands while the Save window is open, or while the file is
+  being written, is written once more, to the same file, with no second
+  window (`saveOpenProject`, `src/renderer/src/projectRoutes.ts`, at most
+  two passes). It is wired once in the store as `saveTheOpen`, and Save,
+  Save As, the close question, the routes that leave a project and Best
+  clips all go through it. If work lands again during the second write, the
+  project stays marked unsaved and keeps its autosave, and nothing closes
+  or is replaced.
+- 10.3: Ripple delete takes a graphic's sounds with it, and Ripple delete
+  and closing a gap carry the sounds of the graphics that move, by the same
+  frames (`followRipple`, `src/shared/graphics/apply.ts`).
+- 10.4: the **Duration** slider on a graphic keeps its fade at the real end.
+  It takes the path the edge drag takes (`graphicTrimmed`), then one redraw
+  when the slider rests (`setClipDuration` in the store).
+- 10.18: a link refused with "HTTP Error 403: Forbidden", and a part of a
+  video refused the same way, get the sentence that already existed: "The
+  site is turning requests away for now. Wait a while, then try again."
+  (`src/shared/errorText.ts`).
+- 10.19: the quick split's plain names: see "The on-screen words".
+
+**The picture, the export, the makers, Clippings**
+
+- 10.9: after **Relink** the preview makes a new player for the found file
+  (`playerStale`, `src/shared/render/players.ts`, asked in `Preview.tsx` for
+  pictures, videos, a clip sticker's cut-out and sounds, not for the kinds
+  that are drawn live). A player off screen is replaced when the playhead
+  gets to it.
+- 10.13: the dashed box of a text card follows the card's Size, X, Y,
+  stretch, Rotate slider and alignment
+  (`src/renderer/src/components/TextOverlay.tsx` uses the sums that place
+  the words). A drag follows the pointer on a turned card. A card left
+  alone is placed as before.
+- 10.20: one forgotten Rotate, Opacity or Zoom key is exported as it looks
+  on screen (`loneKey`, `src/shared/render/keyframes.ts`, used by
+  `src/shared/render/plan.ts`). A lone Rotate key replaces the slider; a
+  lone Opacity key multiplies it. **An old project with such a key can
+  export differently from its earlier export**: as it looked on screen all
+  along. Only filters that the slider or many keys already use are in the
+  graph. The readings are in `docs/EFFECTS.md` §69.
+- 10.21: **Stop** ends a Beat sync or One photo build at once, also while
+  the beats are read or, in Beat sync with **Cut to the words**, while the
+  song is split (`cancelReel` and the builds' own stop, in the store). It
+  says the line it already said, once: "Stopped. Nothing was placed." One
+  split of a song runs at a time (`src/main/stems.ts`): a second ask gets
+  the running split's answer, and a failed split's files are removed.
+- 10.22: one visit to a Clippings box (**Highlighted word**, your own
+  headline, **Masthead**) is one undo step, however slowly it is typed
+  (`src/renderer/src/components/PaperPanel.tsx`). In the Highlighted word
+  the caret stays where it is: the box keeps a draft of its own, shown in
+  capitals and stored in capitals (`TitleLine`, now its own file).
+
+**A project on the other computer, or copied**
+
+One new step in main, `drawOwnPictures` in `src/main/openCards.ts`, runs
+when a project opens and when one is recovered. It draws what the app
+itself had drawn for that project, on this computer, from what the project
+file says. It never stops an open: a step that fails is skipped.
+
+- 10.6: a designed title, a colour card and an adjustment layer's clear
+  square stand on a picture named by its contents,
+  `titles/kept/<hash>.png` in the app's folder. So a project made on the
+  Mac opens on the Surface, and back, with none of them "Media offline",
+  and it exports. The seven built-in looks are named in this computer's own
+  `looks` folder. A title may take another typeface on a computer that
+  lacks the font, as the export already did.
+- 10.7: a missing emoji is made again from this computer's Library. It
+  works between two installed apps with the same pack. Props and clip
+  stickers were already found.
+- 10.8: a project copied with Save As keeps the clip ids, so the copy's
+  title was drawn over the first project's picture. Now every title and
+  colour card stands on the picture of its own words when its project
+  opens, also when its old picture is there (`REDRAW_PRESENT_CARDS`). At
+  most 300 different cards whose picture is there are drawn in one open
+  (`PRESENT_CARDS_AT_ONCE`), the rest at the next. Missing ones are always
+  drawn.
+- What holds it: the template is read only from inside the Library; a
+  record that names a share is left exactly as it came, unread; no card is
+  drawn past 100,000,000 pixels; the file names are a hash; a picture that
+  is there is never drawn over; the project file is not changed and the
+  project is not marked changed; nothing is logged. `docs/SECURITY.md` §25
+  has the whole of it.
+- A title, a colour card or an adjustment layer that is missing here and
+  carries a look file of your own (a `.cube`, not a built-in look) that is
+  not on this computer stays Media offline, so Export refuses in words.
+  Copy the `.cube` and open the project again.
+
+**The on-screen words.** Only these change in the whole round (10.19):
+
+- A quick split's file is named `<title> (instrumental, quick split)` or
+  `<title> (vocals, quick split)`. They were "(instrumental, mid/side)" and
+  "(voice, emphasised)". Saved projects keep the old names.
+- Its row says "separating". It was "separating (mid/side)".
+
+The link sentence of 10.18 is an old one, shown in one more case.
+
+**The project file, the settings and main.** No new IPC channel, preload
+method, host, request, program, log line, setting, project field,
+dependency or control.
+
+**The session's decisions.** These are the session's, not yours:
+
+1. Round 10 is the leftovers: the list had no tenth round.
+2. The design rulings D1 to D17, made on the critic's 24 holes. They are in
+   the build's script, `tests/output/_session-keep/round10-build.js`.
+3. Titles and colour cards are drawn again at the first open of an old
+   project, also when their old picture is there. It stays on: 60 cards are
+   cheap on this Mac, and the 819 ms read on GitHub's Windows machine is
+   acceptable. The Surface is not measured. `REDRAW_PRESENT_CARDS` switches
+   this part off alone.
+4. `placeTitle` was fixed though it was not one of the 22, because it is
+   the fault that 10.12 closed.
+5. **Left on purpose, because no other new words were allowed**: when work
+   lands during both writes of a save, the close question and Open or New
+   simply stay, with no line. Best clips then says "This project was not
+   saved, so no new project was started." though the file was written
+   twice. Nothing is lost: pressing again finishes it.
+
+**How it was built and checked.** A design workflow of six Opus agents (22
+designs, a reader of the tests and rules, and a critic who found 24 holes).
+Then a build workflow of ten Opus agents: four builders in turn, three
+reviewers, two reviewers who planted 100 bugs between them, and one fixer.
+The build was stopped overnight at your word ("hey ill sleep wil continue
+tomor please? can you hold the work") with three of the four builders done,
+and resumed on "im back, continue with round 10". The fourth builder ran
+again from its start on its own half-done files, told to trust none of them
+untested.
+
+The builders planted 49, 55, 14 and 53 bugs of their own. All were caught
+but one of the last 53, where a second guard does the same work as the
+first. The reviewers found 21 things: 7 to fix (6 were tests that missed a
+planted bug; one was a real fault: a title or colour card with your own
+missing `.cube` was drawn, and its export then died on the look) and 14
+notes. The fixer fixed the 7 and 3 of the notes, with 20 planted bugs, all
+caught.
+
+The session's own edit on top of the build: `placeTitle` (three checks and
+the quiet failure) and its 14 new test cases in
+`tests/renderer/projectSwap.test.ts`, each checked with its bug put back.
+
+The session's own checks, 2026-12-22, on the final tree: typecheck exit 0;
+`npm run build` exit 0; every added source line read for a new channel,
+request, program, link or log line (none); the full suite alone exit 0, 609
+files passed, 6 skipped; 9,733 tests passed, 70 skipped. 37 planted bugs of
+the session's own: 36 caught. The one not caught was the session's own
+partial form of the "one clip id" fault, harmless as written, and its true
+form is caught. The checksum of all the work was the same before and after.
+
+The test page, against the readings taken before the build. Seen fixed:
+10.1, 10.2, 10.5, 10.9, 10.11, 10.12, 10.13, 10.14, 10.15, 10.16, 10.17,
+10.21, 10.22, and 10.10 by its sums and the store, not by a real drag. Not
+tried in the page: 10.3, 10.4, 10.18, 10.19 and 10.20, which rest on the
+tests and the render checks; and 10.6 to 10.8 cannot be tried there, which
+is what the probe below is for. A few of those seen:
+
+| item | before | after |
+|---|---|---|
+| 10.1, the sticker at 9:16 | 600 of its 1600 pixels across | whole |
+| 10.12, one Undo after a first drop | the file still in Upload | no clip and no file |
+| 10.15, two imports of the same 4 files | 8 files | 4 files, one undo step |
+| 10.17, three photos dropped on the timeline | at 0, 150 and 300, with holes of 60 frames | at 0, 90 and 180, side by side |
+| 10.21, Stop while the beats never answer | not tried | over in 7 ms (One photo: 9 ms) |
+
+The census: 1,402 controls checked, none missing. The overlap check: 154
+window states with nothing overlapping, covered, cut off or sideways. Both
+at 1440 x 900, 1100 x 680 and 1920 x 1080.
+
+A real-Electron probe of the open, from your Terminal, on the built main
+process with a temporary data folder:
+
+| what | read |
+|---|---|
+| a project saved in a Windows app folder (title, colour card, adjustment layer, built-in look, emoji) | nothing offline; first open 184 ms, second 11 ms |
+| 60 cards at 1920 x 1080 | first open 475 ms, second 12 ms |
+| a title that a copy drew over | shows its own words; the shared picture is untouched |
+| the project files on disk | byte for byte unchanged |
+| the log | holds none of the titles' words |
+
+The builder's own readings, through the real `project:open` in a test on
+this Mac: 60 present cards, first open 780 and 814 ms, second 15 and 16 ms;
+200 cards, first 1886 and 1859 ms, second 52 and 51 ms; a project with no
+cards, 4.9 ms with the step and 5.0 without. All of these are this Mac's
+numbers. They are not the installed app's, and they promise nothing about
+the Surface.
+
+CI run 51096072231 for 0d60f11 is green on both machines. The Windows job passed at the first attempt. The Mac job did not start at the first attempt: GitHub had no free Mac machine ('The job was not acquired by Runner of type hosted even after multiple attempts'), so the session asked for that job again and it passed at the second attempt. On Windows a project with 60 different titles and colour cards at 1920x1080 opened in 819 ms the first time and 22 ms the second.
+
+What stands behind that. In the first attempt the Mac job (157778489139)
+was cancelled by GitHub before it started, so no test ran on the Mac in it;
+the run read "failure" for that reason only. The session asked for that job
+again from your Terminal, and nothing was pushed in between. The Windows
+job (157778489753) carries 14 notices and 5 warnings, and the warnings are
+readings, not failures: the four that a green Windows job has carried since
+Round 9 (the cut's progress again reads "1 between 0 and 1" for all eight
+cuts) and a new one, "openCards: the reading", which is the 819 ms and 22
+ms above. That is a GitHub machine and a simple template, not the Surface.
+The Mac job of the second attempt (157793700731) carries 15 notices and its
+one usual reading, the HEIC import. The render checks of a project from a
+Windows and from a Mac app folder, and of the lone keys, ran in both jobs
+and passed: on Windows, with its 2018 ffmpeg. The installer and
+draft-release jobs were skipped, as on every push. A job's log needs a
+sign-in and was not read, so the run's own test totals are not known; the
+totals above are the session's local run.
+
+**Known edges, left on purpose.**
+
+- 10.1: a sticker already cut by the old fault in a saved project stays cut.
+  Drop it again to heal it.
+- 10.11: **Add to timeline** still puts the sticker after the last clip,
+  where it can stand small and alone on black.
+- 10.2: the save that ends with work still unsaved says nothing (above).
+- 10.15: a project already saved with doubles keeps them. Two spellings of
+  one Windows path still count as two files.
+- 10.16: opening the SAME project again during its import drops the import
+  too.
+- 10.17: a file dropped on the timeline that the project already holds but
+  marks Media offline is placed while still offline: Undo or Relink heals
+  it. A second drop during a slow import places a second set of clips.
+- 10.3: a sound left behind by an earlier ripple delete in a saved project
+  stays until you delete it. If a graphic and its own sound are both
+  selected, a graphic on ANOTHER track that did not move can still have its
+  sound moved up, because Ripple delete closes the sound's track too. That
+  was so before.
+- 10.4: a graphic made longer with the slider before this keeps its wrong
+  fade until its length next changes.
+- 10.18: a 403 can also be a block that waiting will not lift. The sentence
+  is the same.
+- 10.9: after a Relink, a clip that comes up next and still holds its old
+  player is not opened ahead. Its picture may show a few frames late at the
+  cut.
+- 10.13: the box does not follow Rotate KEYS or motion paths, and that
+  includes one forgotten Rotate key, which since 10.20 is also exported.
+- 10.21: Stop does not stop the work in main: the reading of the beats and
+  the split finish unheard. A quit in the middle of a split can still leave
+  a short file that is trusted later.
+- 10.22: the title lines in the Trimmer and the caption text boxes still
+  make one undo step for each letter when typed slowly.
+- 10.6 to 10.8: not covered are a title whose template is not in this
+  computer's Library; a card's picture placed again from Upload whose title
+  clip was deleted; the emoji of an autosave recovered on another computer;
+  and a trip between the development app and an installed one.
+- 10.6: a power loss right after a kept picture is renamed could leave a
+  short file that later opens trust. This is by reading, not reproduced.
+- 10.6: missing cards have no limit in one open, so a project with a very
+  large number of them holds its first open, and nothing on screen says
+  cards are being drawn.
+- 10.8: `titles/kept` grows by about 112 KB for each different card opened
+  (the mean over 260 files). Nothing removes these files. They can always
+  be made again.
+- A photo with a missing `.cube` of your own still starts an export that
+  dies on the look, as before the round. So does a title or colour card
+  whose picture is there.
+
+**Not checked by the session.** Windows by hand, and the installed app on
+either machine: nothing of this round was seen there. A real project
+carried between the Mac and the Surface and back; Save As, a changed title,
+then the first project again, in one session and after a restart; how long
+the first open of a large old project takes on the Surface. A real drag of
+a sticker onto the picture, also in full screen and with the **Split** view
+open. A real Relink of a photo, a video, a clip sticker and a sound (nobody
+has heard the sound). The real Save window with a transcription ending
+behind it. A real folder of about 300 photos dropped twice; several photos
+dragged from Finder and from Explorer. A real refused link: a 403 cannot be
+made on demand. How "(instrumental, quick split)" is cut off in a narrow
+Upload tile. An input method in the Highlighted word box. A lone key on
+Windows by hand (CI rendered them there).
+
+**Only a person can check**: your steps are in `docs/CHECKLIST.md`, rows
+11u, 16u to 16x, 19j to 19l, 24z to 24zc, 26l, 28m to 28r, 29za, 30o and 34h
+to 34n, and the corrected 28c, 34 and 34a.
+
+**Found, not built** (for a later round):
+
+- A line that says so when a save ends with work still unsaved after two
+  writes (it needs new words).
+- The text card's box following Rotate keys and motion paths.
+- Opening ahead a clip whose old player is still held after a Relink.
+- Flushing a kept picture to disk before its rename.
+- A limit, or a line on screen, for a first open that draws very many
+  missing cards.
+- A title whose template is not in this Library; a card's picture whose
+  title clip was deleted.
+- Stop reaching main, so the beats reading and the split end too.
+- One undo step for a slowly typed title line or caption box.
+- Removing old pictures from `titles/kept` (a storage view is a saved wish
+  of yours, not started).
+- The three changes of behaviour that wait on your word: good-news messages
+  that close by themselves; Speed, Voice and Look on every selected clip; a
+  box that hugs the sticker.
+- The Windows long-edit fix: the app exporting in parts and joining them.
+
 ## Only a person can check
 
-- Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back.
+- Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back. *(2026-12-22: Round 10 (10.6, 10.7) has titles, colour cards, adjustment layers, built-in looks and emoji made on the computer that opens the project. No real project has been carried between the two: `docs/CHECKLIST.md` rows 34a and 34h to 34j. Built for 0.1.0-beta.2, not released.)*
 - Whether the 2018 Windows ffmpeg's Steady step and the libass fonts folder fail under a Windows user folder with non-Latin letters (a probe on the Surface). *(2026-12-17: Round 2 (2.4) moved Steady's transform to its bare file name, run from the steady folder, and Windows CI proved it under a folder with Cyrillic and Greek letters. The same CI measured a look (`lut3d`) by its full path failing there; the caption file (`ass=`) and the fonts folder are not known yet. Built for 0.1.0-beta.2, not released.)* *(2026-12-17, later: all of it is now measured and fixed on Windows CI (`8583167`, `5be5313`): a look, burned-in captions and their font under such a folder, except on a disk that keeps no short names, where burned-in captions still use a fallback face and the log says so. What only a person can still check is the installed app under a real Windows account named in such letters. Built for 0.1.0-beta.2, not released.)*
 - How visible a Steady export's extra zoom is on real handheld wedding footage, and whether it crops titles.
 - Touch use on the Surface: hover-only controls, reasons shown only as tooltips on greyed buttons, drag handles at finger size. *(2026-12-19: Round 8 (8.21) shows the Media pool's Transcribe button and a saved export setting's X faintly on a device with no hover, and on keyboard focus; the fade grips are unchanged. On the Surface itself it is unchecked: `docs/CHECKLIST.md` rows 35g and 35h. Built for 0.1.0-beta.2, not released.)*

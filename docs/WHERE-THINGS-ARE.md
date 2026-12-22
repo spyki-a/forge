@@ -426,9 +426,12 @@ Relink and pick the folder you copied them into." (for more, "{k} of them
 are voice-overs or downloads, …" and "To bring them …"). It also shows on
 the same computer when such a file was deleted from that folder. A project
 from the other computer finds its Library sounds, props and transitions in
-this computer's own app folders by itself; titles, colour cards, adjustment
-layers, and emoji, Library stickers and Library titles that this computer
-has not placed itself still show as missing. A missing file's tile says Offline. From
+this computer's own app folders by itself, and its titles, colour cards,
+adjustment layers, built-in looks and emoji are made again here as it opens
+(`src/main/openCards.ts`), when this computer has the asset library they
+came from. A look file of your own (`.cube`) still has to be copied: until
+it is, a title, colour card or adjustment layer that uses it shows as
+missing. A missing file's tile says Offline. From
 0.1.0-beta.2, a video this computer's preview cannot show (its own player
 refuses it, and the probe has read the file, so a file that went missing
 is never marked) shows the film icon and **No preview** on its thumbnail,
@@ -1492,7 +1495,8 @@ switch as the Depth / Parallax tile's), **Cut to the
 words** (splits the song, reads the vocal, and cuts on the words that land
 hardest; instrumental tracks fall back to beats), **Transitions**, then
 **Analyse & build** (**Rebuild** once there is a reel), **Stop** while it runs
-and **Clear** after. From 0.1.0-beta.2 the button reads **Building** while it
+(from 0.1.0-beta.2 at once, also while the beats are read or the song is
+split) and **Clear** after. From 0.1.0-beta.2 the button reads **Building** while it
 runs, and the reel goes on the first video track from the build track up that
 is free under the song, not locked, not hidden and not the Director's, with
 one added at the top when none is; the result names that track when it is not
@@ -1737,7 +1741,8 @@ both halves, and the panel says which half this is.
 
 **Clippings** (a newspaper clipping) — the highlighted word, Clipping or
 Cut-out letters, the page shape, Typewriter, the look, **Pages** and **Each
-page**, and **Customise** for the rest.
+page**, and **Customise** for the rest (your own headline and the masthead
+among it). From 0.1.0-beta.2 one visit to a text box here is one undo step.
 
 **Card ring** (a ring) — Cards, Radius, Card size, Visible arc, Spin, Tilt,
 Roll, and whether the cards face the camera.
@@ -1893,7 +1898,8 @@ anything else.
 **Keys and curves are in the tray beside the timeline** — one line, and an
 **Open keys** button that opens the Curve tray on this clip's keyframes.
 
-**Reset to full frame** — once the clip has been moved, scaled, turned or faded.
+**Reset to full frame** — once the clip has been moved, scaled, turned or faded
+(from 0.1.0-beta.2 also when its height alone was pulled).
 
 **Title text** (a title template) — one field per line of the template. The
 template keeps its own typography; editing the words re-renders it.
@@ -2323,11 +2329,12 @@ which you meant.
 **Dropping onto the picture.** The canvas takes a drag from the pool or the
 library. It lands on the top video track at the playhead, filled to the frame,
 and a chip at the top offers the other two readings (from 0.1.0-beta.2, a
-Library sticker or 3D prop instead lands whole, centred and selected, at
+Library sticker or 3D prop instead lands whole, under the pointer (held a
+little way in from the edges) and selected, at
 40% (`LIBRARY_DROP_SCALE`), with its resizing box showing, no fill and no
-chip, and a drop on the timeline does the same; the box has the frame's
-shape, so pull a corner to make a square sticker bigger; a sticker dragged
-from the pool still fills): a corner **Picture in
+chip, and the same sticker dragged from the pool does too; a drop on the
+timeline lands it the same size in the middle; the box has the frame's
+shape, so pull a corner to make a square sticker bigger): a corner **Picture in
 picture**, or a **Blurred background** — which is sent underneath everything,
 since a blurred copy drawn on top hides the shot it was meant to sit behind.
 **Fill the frame** goes back. Each choice writes ordinary transform and mask
@@ -2527,7 +2534,9 @@ shut and it closes.
 **Rotate**, **Opacity**, and **Volume** on a clip with sound. The diamond adds a
 key at the playhead and lights up when you are sitting on one; moving a slider
 between keys writes a new one there. Each key eases `linear`, `smooth` or
-`hold`. One key is a value, two or more animate. Under the rows, the **Motion
+`hold`. One key is a value, two or more animate (from 0.1.0-beta.2 the
+exported file has a single Zoom, Rotate or Opacity key's value too; before,
+only the preview did). Under the rows, the **Motion
 path** (`MotionPathPanel.tsx`): presets (In from left, Across →, Out to right,
 Drift up…), **Add point at playhead**, and **Clear**, which clears the path.
 Position only.

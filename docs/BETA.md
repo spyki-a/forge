@@ -1622,7 +1622,8 @@
 > **Not fixed**: on the other computer, titles, colour cards, adjustment
 > layers, and emoji, Library stickers and Library titles this computer has
 > not placed itself still come up offline (and
-> Export refuses them), depth bakes are not carried over, a project of the
+> Export refuses them) *(2026-12-22: Round 10 closes this for titles,
+> colour cards, adjustment layers and emoji, `0d60f11`, not released)*, depth bakes are not carried over, a project of the
 > development app is not found by the installed one, and a Library item from
 > a pack not installed there stays offline; how an export writes its file
 > is Round 2's. The known edges left on purpose are in `docs/POLISH.md`'s
@@ -2100,10 +2101,72 @@
 > released**: the public 0.1.0-beta.1 has none of this.
 >
 > The fine-tuning list is done. Releasing 0.1.0-beta.2 waits on your word.
+> *(2026-12-22: the list then got a Round 10, and it is built, `0d60f11`:
+> see the next block. The release still waits on your word.)*
 > *(2026-12-21, later: you asked for a plan for a Round 10: "thank you, can
 > you plan for the round 10 please?" It is planned and not started: 22 fixes
 > from what the nine rounds found and left, about 7 days, in
 > `docs/POLISH.md`'s Round 10. Building it waits on your word.)*
+> *(2026-12-22: you gave the word, and Round 10 is built, `0d60f11`.)*
+>
+> **2026-12-22: Round 10 of the fine-tuning, the leftovers, built for
+> 0.1.0-beta.2.** Your words: "thank you, can you plan for the round 10
+> please?", then "go ahead with round 10 , after the round 10 is ther 11 ?
+> or update release?", and during the checks "one thing i want it before
+> the update is in the UI section please after this work let me know we
+> will discuss". The round is what the nine rounds found and left: 22
+> fixes, all built, none released. What a person will notice:
+>
+> - The big one: a project made on one of your computers opens on the
+>   other with its titles, colour cards, adjustment layers, built-in looks
+>   and emoji, and a copy made with Save As shows its own title. This is
+>   tested on both systems, not yet carried between your two machines.
+> - An emoji stays whole when the shape changes.
+> - A sticker lands where you drop it on the picture, and from Upload at
+>   the same small size.
+> - The first drop of a sticker is one Undo, and so is a Clippings
+>   headline.
+> - A project opens stopped, not playing.
+> - Dropping the same files twice gives one of each.
+> - Photos dropped on the timeline stand side by side.
+> - Work that lands while you save is in the file.
+> - A graphic's sound goes with it, and moves with it.
+> - Relink brings the picture back at once.
+> - The text card's box stays on its words.
+> - Stop in Beat sync and One photo stops at once.
+>
+> Three on-screen words changed: a quick split's file ends
+> "(instrumental, quick split)" or "(vocals, quick split)", and its row says
+> "separating".
+>
+> Commit `0d60f11`, pushed to main 2026-12-22. **Checked** on the Mac:
+> typecheck and build exit 0; the full suite exit 0 (9,733 tests passed, 70
+> skipped); 37 planted bugs of the session's own, 36 caught and the other
+> harmless; 14 of the items seen fixed in the session's test page; and a
+> real-Electron probe that opened a project saved in a Windows app folder
+> with nothing offline.
+> CI run 51096072231 for 0d60f11 is green on both machines. The Windows job passed at the first attempt. The Mac job did not start at the first attempt: GitHub had no free Mac machine ('The job was not acquired by Runner of type hosted even after multiple attempts'), so the session asked for that job again and it passed at the second attempt. On Windows a project with 60 different titles and colour cards at 1920x1080 opened in 819 ms the first time and 22 ms the second.
+> **Not checked, and waits on you**: the installed app, Windows by hand, and
+> a real project carried between your two machines. The new rows of
+> `docs/CHECKLIST.md` are 11u, 16u to 16x, 19j to 19l, 24z to 24zc, 26l, 28m
+> to 28r, 29za, 30o and 34h to 34n, with corrected words in 28c, 34 and 34a.
+> **Two choices are the session's**, and you can still have either of them
+> the other way:
+>
+> - Titles and colour cards are drawn again at the first open of an old
+>   project (`REDRAW_PRESENT_CARDS` switches that off alone).
+> - A save that ends with work still unsaved says nothing; press Save again.
+>
+> **Not built, for later**: above all the Windows long-edit fix, and three
+> changes that need your yes (messages that close by themselves; Speed,
+> Voice and Look on every selected clip; a box that hugs the sticker). The
+> sticker packs stay "Coming soon" until your picks are in and you say. The
+> detail is in `docs/POLISH.md`'s record of Round 10. **Built for
+> 0.1.0-beta.2; nothing is released**: the public 0.1.0-beta.1 has none of
+> this.
+>
+> You have one thing in the UI you want before the update: we talk about it next.
+> No Round 11 is planned. Releasing 0.1.0-beta.2 waits on your word.
 
 ## 0. What "beta" means
 

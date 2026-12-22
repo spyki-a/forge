@@ -1526,7 +1526,9 @@ So the instrumental is a real cancellation — that is sheet ⑥'s "instrumental
 only", done, with no new dependency. The voice is an EMPHASIS and the result
 says so in a `quality` field, because speech recognition needs the words
 legible rather than the stem pristine, and calling it "the vocals" would be a
-lie the rest of the code would then believe.
+lie the rest of the code would then believe. *(2026-12-22: from 0.1.0-beta.2 the
+file in Upload is named "(vocals, quick split)", and the other half
+"(instrumental, quick split)"; the `quality` field is unchanged.)*
 
 Both halves come out of ONE ffmpeg invocation. Decoding a five-minute song twice
 to write two files from the same input is the kind of waste that only shows up
@@ -2356,6 +2358,8 @@ built and not released, an Opacity slider below 100% is multiplied in,
 as above. Rendered on the Mac's bundled ffmpeg in
 `tests/integration/opacityMute.int.test.ts`, and on Windows' 2018 build
 by CI's run for `f6a44ed` (run 50326476434, green on both runners).)*
+*(2026-12-22: from 0.1.0-beta.2, a single Opacity key is a fixed value in the
+export, through `colorchannelmixer` and never `geq`: §69.)*
 
 ### A Grade layer with a look could not export
 
@@ -12603,3 +12607,57 @@ another playback rate). The processor cost of several voiced clips at once.
 **Tests**: `tests/previewVoice.test.ts` (the shifter's numbers, the corners,
 the export's text, the menu's words) and `tests/renderer/previewMixer.test.ts`
 (the wiring, on a stand-in sound context).
+
+## 69. One key is a value in the export too (2026-12-22)
+
+For fine-tuning Round 10 (`docs/POLISH.md`, item 10.20), `0d60f11`, built
+for 0.1.0-beta.2, not released. A single Rotate, Opacity or Zoom key was
+applied by the preview and ignored by the export, because `hasKeys` needs
+two keys. The readings below are the round's builder's, on the development
+Mac's bundled ffmpeg.
+
+**What the export writes for one key** (`loneKey`,
+`src/shared/render/keyframes.ts`, read in four places of
+`src/shared/render/plan.ts`; `hasKeys` is unchanged). The key's value is
+held for the whole clip, wherever the key stands.
+
+| key | what it does | the filter |
+|---|---|---|
+| Rotate | REPLACES the slider's angle, and the frame grows for it | `rotate` with a fixed angle |
+| Opacity | MULTIPLIES the slider, the key held to 0 to 1 | `colorchannelmixer=aa=`, never `geq` |
+| Zoom | a fixed zoom; a key of 1 is no zoom | `zoompan` |
+
+Only filters that the slider or many keys already use are in the graph, so
+nothing new meets the 2018 Windows build.
+
+**Rendered through `buildRenderPlan`**
+(`tests/integration/keyframes.int.test.ts`,
+`tests/output/lone-keys/README.txt`), the mean grey-level difference:
+
+| | Rotate | Opacity | Zoom |
+|---|---|---|---|
+| before the fix, one key against no key | 0.00 | 0.00 | 0.00 |
+| after, one key against no key | 73.41 | 63.86 | 67.57 |
+| after, one key against the same value set the old way | 0.00 | 0.00 | 0.00 |
+
+One pixel of each, with no key and then with one key:
+
+| | Rotate | Opacity | Zoom |
+|---|---|---|---|
+| before the fix | 0, 0 | 253, 253 | 253, 253 |
+| after | 0, 253 | 253, 127 | 253, 0 |
+
+On footage, one zoom key of 1.5 at frame 40
+(`tests/integration/zoomVideo.int.test.ts`): 90 frames, none showing another
+source frame, and frames 0, 40 and last against the unzoomed picture scaled
+read 0.00, 0.29 and 0.34.
+
+**An old project with such a key can export differently from before**: as it
+looked on screen all along. A callout over a clip with one zoom key other
+than 1 is now dropped with the note it already had, as with two keys
+(`zoomsUnder`, `src/shared/graphics/place.ts`).
+
+**Windows**: these render checks ran on the 2018 ffmpeg in CI's run for
+`0d60f11` (run 51096072231) and passed. A clip with all three lone keys is
+also among the projects that `tests/oldestFfmpeg.test.ts` builds. Nobody has
+tried one by hand on Windows.

@@ -1090,6 +1090,15 @@ Added 2026-12-08 (§16):
     under `scripts/library-pack/licences/`; `scripts/build-pack.mjs`
     refuses anything else.
 
+Added 2026-12-22 (§25):
+
+17. **A picture drawn for a project when it opens**, with no press, goes
+    through the same doors: a template through `templateFile`, every path
+    of the record through `isLocalAbsolutePath` before any look, a name
+    made of a hash and never of the project's text, a limit on its size.
+    A file that is there is never drawn over, and a failure is not logged,
+    because a title's words would be in the line.
+
 ---
 
 ## 14. What was read for the whole, and CI
@@ -2327,3 +2336,61 @@ lands at (a constant).
 
 **Not checked**: anything on the installed app or on Windows by hand, and a
 real link (`docs/POLISH.md`, Round 9's record).
+
+## 25. Round 10 of the fine-tuning (2026-12-22)
+
+For Round 10 of `docs/POLISH.md`, "the leftovers" (`docs/BETA.md`, the block
+of 2026-12-22): `0d60f11`, built for 0.1.0-beta.2, not released. The public
+0.1.0-beta.1 has none of it. What §13's rules speak to:
+
+**A project's titles and colour cards are now drawn when it opens, with no
+click.** `drawOwnPictures` (`src/main/openCards.ts`) runs in `project:open`
+and in `project:recover`. It draws titles, colour cards and adjustment
+layers' clear squares from what the project file says, makes a missing
+emoji again from this computer's Library, and names a built-in look in this
+computer's own `looks` folder. A project can come from anyone, so this is
+what holds it:
+
+- **The template** is read only through `templateFile`
+  (`src/main/titles.ts`): an `.svg` inside the Library, never a share or an
+  address. A title's words go through the escaping that was already there.
+- **Every path a record names** (`path`, `source`, `matte`, `frames`) must
+  pass `isLocalAbsolutePath` before any of them is looked at. A record that
+  names a share is left exactly as it came, unread. A look file is held to
+  the same rule.
+- **No card is drawn past 100,000,000 pixels**: the project file sets the
+  canvas. At most 300 different cards whose picture is there are drawn in
+  one open.
+- **The file names are the app's**: a hash of the contents, in
+  `titles/kept`, a folder no clip id can name. A picture that is there is
+  never drawn over.
+- **An emoji** is looked up only by a name of sixteen hex digits and
+  `.png` in a `raster` folder, and what is drawn is the catalogue's own
+  entry, never a path of the project's.
+- The project file is not changed, and the project is not marked changed.
+- **Nothing is logged**: a title's words would be in the line. The step
+  never fails an open.
+
+**What the probe showed** (real Electron on this Mac, the built main process,
+a temporary data folder): a project from a Windows app folder opened with
+nothing offline; the project files were byte for byte the same after the
+opens; a picture that a copy had drawn over was not touched; the log held
+none of the titles' words.
+
+**No new channel, no new preload method, no new host, no new link, no new
+request, no new log line, no new program, no new setting and no new project
+field.** No new dependency either. `src/preload` did not change.
+
+**The rest of `src/main`**: one split of a song runs at a time, and a failed
+split's two files are removed (`src/main/stems.ts`); the split's row reads
+"separating" (`src/main/separate.ts`). The refused 403's sentence is an old
+one, in shared code.
+
+**Known edges.** A kept picture is not flushed to disk before its rename, so
+a power loss at that moment could leave a short file that later opens trust
+(by reading, not reproduced). Missing cards have no limit on their number in
+one open. The check on a record's `frames` path has no test of its own.
+
+**Not checked**: anything on the installed app or on Windows by hand, and a
+real project carried between two computers (`docs/POLISH.md`, Round 10's
+record).

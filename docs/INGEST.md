@@ -503,8 +503,8 @@ The sketch's four buttons are the request's four `kind`s: `video`, `audio`,
 `instrumental`, `vocal`. The last two are an audio download **followed by the
 stem split, inside the same job** — the queue says *done* when the file the
 user asked for exists, not when the download half of it does. The download is
-the first 80% of the bar, the split the last 20%; the speed column says which
-backend is running.
+the first 80% of the bar, the split the last 20%; from 0.1.0-beta.2 the row says
+"separating" while the quick split runs (0.1.0-beta.1: "separating (mid/side)").
 
 The song is fetched once: instrumental and vocal share the plain audio
 download's stem, and the split is cached separately by `stems.ts`. Asking for
@@ -519,8 +519,12 @@ success. Cancellation is checked on the signal first now, and never falls back.
 `tests/separate.test.ts` pins it with both dependencies faked.
 
 The asset's name says what it is — `Song (instrumental)` when Demucs answered,
-`Song (instrumental, mid/side)` when it did not — because "emphasised" must not
-be allowed to read as a clean stem in the media pool.
+from 0.1.0-beta.2 `Song (instrumental, quick split)` when it did not, because a
+quick split must not be allowed to read as a clean stem in the media pool. A
+vocal is `Song (vocals)` or `Song (vocals, quick split)`. *(2026-12-22:
+fine-tuning Round 10, `0d60f11`, not released. In 0.1.0-beta.1, and in projects
+already saved, the two read "(instrumental, mid/side)" and "(voice,
+emphasised)".)*
 
 
 ---
