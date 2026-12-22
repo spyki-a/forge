@@ -2100,6 +2100,10 @@
 > released**: the public 0.1.0-beta.1 has none of this.
 >
 > The fine-tuning list is done. Releasing 0.1.0-beta.2 waits on your word.
+> *(2026-12-21, later: you asked for a plan for a Round 10: "thank you, can
+> you plan for the round 10 please?" It is planned and not started: 22 fixes
+> from what the nine rounds found and left, about 7 days, in
+> `docs/POLISH.md`'s Round 10. Building it waits on your word.)*
 
 ## 0. What "beta" means
 

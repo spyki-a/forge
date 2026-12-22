@@ -34,8 +34,9 @@ the code again before building (Round 1 did: all sixteen were real).
 | 7 | the automatic makers | 4 | 23 | BUILT 2026-12-19 (`4577b36`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 8 | the Library, the window and the app's folder | 3 | 21 | BUILT 2026-12-19 (`3b8b1b6`, for 0.1.0-beta.2, not released), see the record at the end of its section |
 | 9 | heavier work: smooth playback and honest previews | 3.5 (plus several days if the Windows long-timeline real fix is taken on) *(2026-12-21: never one of the round's items, and not taken on)* | 3 | BUILT 2026-12-21 (`eac881c`, for 0.1.0-beta.2, not released), see the record at the end of its section |
+| 10 | the leftovers: what the nine rounds found and left | 7 | 22 | PLANNED 2026-12-21, not started: it waits on your word. See its section |
 
-All nine rounds are built (2026-12-21); none is released.
+All nine rounds are built (2026-12-21); none is released. *(2026-12-21, later: you asked for a plan for a Round 10. The list had none, so it is made of what the nine rounds found and left. It is planned, not started.)*
 
 An item marked "needs the running app" could not be settled from the code
 alone. "Where it was seen" gives file and line at `ec46270`; lines move, so
@@ -3741,6 +3742,211 @@ corrected 28c.
   reading only, not confirmed).
 - Two scratch pictures that a dropped clip never frees (a clip sticker's
   cut-out and a depth plane's grade), there before this round.
+
+## Round 10: the leftovers: what the nine rounds found and left
+
+PLANNED 2026-12-21, NOT STARTED. It waits on your word. Your words: "thank you, can you plan for the round 10 please?" The list of 2026-12-16 had nine rounds, so the session decided what Round 10 is: every "Found, not built", known edge and held item of Rounds 1 to 9, checked against the code as it is now, plus a look at the seams where two rounds meet. Fixes only, no new feature.
+
+About 7 days (56 hours of building). What you will notice: Emoji stay whole when you change the shape, land where you drop them, and are the same small size from the Library and from Upload. A project opened on the other computer, or copied with Save As, shows its titles, colour cards and emoji. After Relink the picture comes back at once. One touch of a keyframe is in the exported file. Stop answers at once in Beat sync and One photo.
+
+**How the plan was made.** A read-only run on 2026-12-21: six readers, each with one group of leftovers, and one critic (all on Opus). They made 148 candidates. The readers proposed 46 for this round, 29 for later and 73 to drop. The critic corrected 14 of them, found 7 that are really features and 9 things the readers missed, and cut the round to 22 candidates, which make the first 21 items here (two of them are one fix). The session checked the five strongest claims in the code itself (a change of shape, a lone keyframe, titles left out of the other-computer search, the playing flag, the filter graph already sent as a file), ruled on the cut, and added one item (10.22). EVERYTHING HERE WAS FOUND BY READING THE CODE. Nothing was tried in the running app, so each item's first step is to see the fault. The full result is kept in `tests/output/_session-keep/round10-plan-result.json` (not in the repository's history).
+
+**The lanes**, in building order: A the timeline and saving (10.1 to 10.5, 9.5 hours), B a project on the other computer or copied (10.6 to 10.8, 14 hours), C the picture (10.9 to 10.14, 15 hours), D getting media in (10.15 to 10.19, 8.5 hours), E the export and the makers (10.20 and 10.21, 6.5 hours), F Clippings (10.22, 3 hours).
+
+### 10.1 A change of shape crops every emoji and prop
+
+- How bad: breaks or loses work. Size of the fix: 2.5 hours. Seam of Rounds 4, 8 and 9.
+- What a person meets: You put emoji or props on a 16:9 edit, then press 9:16. Every square one is cut to a strip, in the preview and in the export. Going back to 16:9 cuts the top and bottom. Only Undo brings it back whole.
+- Where: the shape buttons, with a Library sticker on the timeline
+- The fix: In `setAspect`, leave a clip alone when its file is a Library item placed whole (no crop). No new field.
+- Where it was seen: store.ts `setAspect` ends with `crop: solveCrop(asset, aspect)` for every clip that is not sound, not self-drawn and not followed; `placeLibraryAsset` writes no crop. By reading.
+
+### 10.2 Work that lands while the Save window is open is counted as saved
+
+- How bad: breaks or loses work. Size of the fix: 2 hours.
+- What a person meets: A transcription or other background work finishes while you are choosing a file name. The app then says everything is saved. If you quit it does not ask, and that work is not in the file.
+- Where: Save and Save As; the same pattern in the Best clips save
+- The fix: Hand the saved project to `markSaved`. If the open project is no longer that one, keep it marked unsaved and keep the autosave.
+- Where it was seen: App.tsx (the save waits for the dialog, then `markSaved(path)`); store.ts `markSaved` sets dirty false whatever the project is now. By reading; the real dialog was not tried.
+
+### 10.3 A ripple-deleted graphic leaves its sounds behind
+
+- How bad: gets in the way. Size of the fix: 2.5 hours.
+- What a person meets: You ripple delete a graphic and its whoosh still plays over nothing, in the export too. Later graphics on that track move earlier but their sounds stay where they were. Closing a gap does the same.
+- Where: Ripple delete and Close gap on a track with graphics
+- The fix: Ripple delete goes through the same step plain Delete uses for a graphic's sounds, and both it and Close gap move the sounds of graphics that shift.
+- Where it was seen: store.ts `rippleDeleteSelection` calls `rippleDelete` directly where `deleteSelection` uses `removeWithFollowers`; `followGraphicMoves` is not called for a ripple's shift or for `closeGap`.
+
+### 10.4 The Duration slider on a graphic leaves its fade at the old end
+
+- How bad: gets in the way. Size of the fix: 2 hours.
+- What a person meets: You make a graphic longer with the Duration slider and it still fades out at its old end, leaving the added time empty. Made shorter, it stops dead with no fade. Dragging its edge on the timeline works properly.
+- Where: the Trimmer's Duration slider, on a graphic
+- The fix: `setClipDuration` takes the same path the edge drag takes (`graphicTrimmed`, then one redraw when the slider rests).
+- Where it was seen: store.ts `setClipDuration` writes only the length; `trimClipEnd` rewrites the graphic's seconds and fade keys.
+
+### 10.5 Opening a project while playing starts the new one playing
+
+- How bad: minor. Size of the fix: half an hour. Seam of Round 1.
+- What a person meets: Playback is running, you choose Open Recent, and the next project starts playing by itself, with sound, from its first frame.
+- Where: Open, Open Recent and New while the preview plays
+- The fix: Stop playback in the one place both routes already reset.
+- Where it was seen: store.ts `newProject`, `loadProject` and `leftWithTheProject` reset the playhead, marks and selection, and not `playing`.
+
+### 10.6 Titles, colour cards and adjustment layers are "Media offline" on the other computer
+
+- How bad: breaks or loses work. Size of the fix: 8 hours, medium risk. The unfinished half of Round 1's item 6.
+- What a person meets: You copy an edit from the Mac to the Surface. Every designed title, colour card and adjustment layer is a red "Media offline" box and Export refuses the whole edit. Relink cannot help, because there is no such file on the other computer to point at.
+- Where: opening a project made on another computer
+- The fix: When a project opens and such a card's picture is missing, main draws it again from the words and colours the project file already holds, and points the clip at the new picture. No new channel and no new field, and the project is not marked changed.
+- Known before building: a title may take a different face on the other computer when it does not have the same font. The export already draws titles this way.
+- Where it was seen: src/main/ipc.ts `appFolders` leaves `titles` out on purpose; ExportStrip.tsx refuses when any file is offline. docs/PRODUCT.md 4.20 states the limit.
+
+### 10.7 Emoji and Library stickers are "Media offline" on the other computer
+
+- How bad: breaks or loses work. Size of the fix: 3 hours. Built with 10.6.
+- What a person meets: The same trip between computers: every emoji on the edit is "Media offline" and Export refuses, until you happen to drop that same emoji from the Library on this computer and open the project again.
+- Where: opening a project made on another computer
+- The fix: In the same open step, find the Library picture the missing file was made from and make it again.
+- Known before building: it works between two installed apps that both have that Library pack, and not between the development app and an installed one.
+- Where it was seen: src/main/assets/place.ts names the picture after its Library path and makes it only when placed; ipc.ts looks in this computer's folder and never makes the file.
+
+### 10.8 A project copied with Save As shows the other project's title
+
+- How bad: gets in the way. Size of the fix: 3 hours. Built with 10.6. NEW, found while reading.
+- What a person meets: You finish "Priya wedding", Save As "Anna wedding" and change the title. When you open Priya's project again, the preview shows Anna's name. The export is still right, so what you see and what you get differ. The same step also closes Round 3's leftover: a title changed, saved and closed within a moment shows its old word next time.
+- Where: any title or colour card in two projects made from one
+- The fix: Draw every title and colour card again from its own project when it opens, and give the preview a fresh picture address.
+- Where it was seen: src/main/titles.ts names the picture by the clip's id only; Save As keeps the clip ids; `loadProject` draws nothing again. By reading, not seen in the running app.
+
+### 10.9 After Relink the clip on screen stays black
+
+- How bad: gets in the way. Size of the fix: 4.5 hours. Seam of Rounds 6 and 9.
+- What a person meets: You open a project whose files moved and press Relink. The app says the files are relinked and the red card goes away, but the clip that was on screen turns black, and nearby sounds stay silent, until the app is restarted. It looks as if Relink failed. The export is right.
+- Where: Relink in Upload, with the playhead on a relinked clip
+- The fix: Let go of a clip's player when its file's path changed or when the file stops being offline, for pictures and for sounds.
+- Where it was seen: Preview.tsx `elementFor` returns the player it already has for a clip without comparing its address. By reading.
+
+### 10.10 A sticker dropped on a corner of the picture lands in the middle
+
+- How bad: gets in the way. Size of the fix: 3 hours. Round 8's leftover, more visible since Round 9.
+- What a person meets: You drop an emoji on the top corner of the picture and it appears in the middle.
+- Where: a Library drop on the picture
+- The fix: Land it under the pointer, held inside the picture so its box and handles stay reachable. A drop on a track stays centred.
+- Where it was seen: Preview.tsx's drop passes no pointer position; store.ts `placeLibraryAsset` always writes x 0, y 0.
+
+### 10.11 The same emoji is small from the Library and fills the frame from Upload
+
+- How bad: gets in the way. Size of the fix: 3 hours. Round 8's and 9's leftover.
+- What a person meets: The same emoji lands small from the Library but fills and crops the whole picture when you drag it a second time from Upload, or press Add to timeline there.
+- Where: a Library sticker placed from the Media pool
+- The fix: Know a Library sticker by where its file lives, and place it at the Library's size on both of the pool's routes. No new project field (Round 9's record said one was needed; the readers showed it is not).
+- Where it was seen: store.ts `placePoolAsset` and `addAssetToTimeline` write scale 1 with a crop.
+
+### 10.12 The first drop of a sticker takes two Undos
+
+- How bad: minor. Size of the fix: 1 hour. Round 3's leftover.
+- What a person meets: The first time you drop a given sticker or sound, Undo takes the clip away but leaves the file in Upload. A second Undo seems to do nothing.
+- Where: a Library drop
+- The fix: Add the file and the clip in one step.
+- Where it was seen: store.ts `placeLibraryAsset` makes two updates.
+
+### 10.13 A text card's box stays behind when its words are moved
+
+- How bad: gets in the way. Size of the fix: 3 hours. Round 5's leftover.
+- What a person meets: You move or resize a text card with the Size, X, Y or Rotate sliders in the Trimmer. The words move, but the box you click, drag and type in stays where it was.
+- Where: a text card with Size or Position set
+- The fix: Place the box with the same sums that place the words.
+- Where it was seen: TextOverlay.tsx never reads the clip's transform; Preview.tsx draws the words through it.
+
+### 10.14 "Reset to full frame" is missing after the height alone was pulled
+
+- How bad: minor. Size of the fix: half an hour. Round 9's leftover.
+- What a person meets: You pull the top or bottom handle of a clip and want it back. The button that appears after every other change is not there.
+- Where: the Trimmer, after a pull on a top or bottom handle
+- The fix: One more test in the button's showing rule.
+- Where it was seen: Inspector.tsx tests scale, opacity, x, y and rotation, never `scaleY`.
+
+### 10.15 A folder dropped twice doubles every photo
+
+- How bad: gets in the way. Size of the fix: 2 hours. Round 6's leftover.
+- What a person meets: You drop a folder of 300 photos, see "Importing 300 files…", drop it again because nothing has appeared, and get every photo twice in Upload.
+- Where: Upload, two imports of the same files at once
+- The fix: Check for a file the project already holds at the moment the import lands, not only when it starts.
+- Where it was seen: store.ts `importAssets` and `importDropped` check before the wait and append everything after it.
+
+### 10.16 A slow import lands in the next project
+
+- How bad: gets in the way. Size of the fix: 1.5 hours. Seam of Rounds 1 and 6. Built with 10.15.
+- What a person meets: You start a big import, open another project, and the first project's files appear in the second one, which is now marked as changed.
+- Where: Upload, the URL tile's Choose
+- The fix: Drop the answer when the project changed meanwhile, as the makers already do.
+- Where it was seen: store.ts `importAssets`, `importDropped` and `chooseSourceFile` write to whatever project is open.
+
+### 10.17 Photos dropped on the timeline leave holes, and a file already in Upload does nothing
+
+- How bad: gets in the way. Size of the fix: 2.5 hours. Seam, with a fault the critic added.
+- What a person meets: You drag four photos from Finder or Explorer onto the timeline. They land with a two-second hole after each one, which plays and exports black. And a file that is already in Upload, dropped there again, does nothing and says nothing.
+- Where: a drop from Finder or Explorer onto the timeline or the picture
+- The fix: Step by the length of the clip that was really placed, and place the files the project already holds too.
+- Where it was seen: store.ts `dropExternal` steps by 5 seconds where a photo lands at 3, and places only files that are new after the import.
+
+### 10.18 A site that refuses a download for a moment gets the wrong sentence
+
+- How bad: gets in the way. Size of the fix: 1.5 hours. Round 6's leftover.
+- What a person meets: A whole download says to check that the link opens in a browser (it does). A part of a video says the video engine could not finish and to check its files, which is about files you do not have.
+- Where: the URL tile, a refused request (403)
+- The fix: Send both to the sentence that already exists: "The site is turning requests away for now. Wait a while, then try again."
+- Where it was seen: src/shared/errorText.ts maps only 429.
+
+### 10.19 A split song is named in engineer's words
+
+- How bad: looks unfinished. Size of the fix: 1 hour. Round 6's leftover.
+- What a person meets: An Instrumental or Vocal download lands in Upload as "Song (instrumental, mid/side)" or "Song (voice, emphasised)", and its row says "separating (mid/side)".
+- Where: the URL tile's Instrumental and Vocal
+- The fix: Plain names that match the notice Round 6 wrote, and a row that says "separating". Projects already saved keep their old names.
+- Where it was seen: src/shared/ingest/collect.ts and src/main/separate.ts.
+
+### 10.20 One touch of a keyframe row shows in the preview and not in the export
+
+- How bad: breaks or loses work. Size of the fix: 4 hours. Round 4's leftover, and Zoom has it too.
+- What a person meets: You move Rotate, Opacity or Zoom once in the Keyframes rows. The picture changes on screen, but the exported file does not have the change.
+- Where: the Keyframes rows, with a single key
+- The fix: The export treats a single key as a fixed value, as the preview does and as Volume already does on both sides.
+- Where it was seen: src/shared/render/keyframes.ts `hasKeys` needs two keys and plan.ts falls back to the plain value; Preview.tsx applies a lone key.
+
+### 10.21 Stop does nothing while the music is analysed or split
+
+- How bad: gets in the way. Size of the fix: 2.5 hours. Round 7's leftover.
+- What a person meets: In Beat sync and One photo the Stop button is on screen during "analysing the music" and "splitting the song", but pressing it does nothing you can see until that step ends by itself.
+- Where: Beat sync and One photo
+- The fix: Stop ends those two waits at once, as it already does in Direct. No new button.
+- Where it was seen: store.ts awaits `readBeats` and `splitStems` and reads the Stop only afterwards.
+
+### 10.22 Typing a Clippings headline costs one Undo for each letter
+
+- How bad: gets in the way. Size of the fix: 3 hours. Round 3's leftover. Added to the cut by the session.
+- What a person meets: Typing a 40-letter headline for a clipping costs 40 presses of Undo and pushes 40 of your last 100 steps out of the history. Fixing a letter in the middle of the highlighted word probably throws the cursor to the end.
+- Where: the Clippings panel's three text boxes
+- The fix: The same one-step typing Round 3 gave the title boxes.
+- Where it was seen: PaperPanel.tsx calls `setPaper` on every key with no step.
+
+### Round 10: left for later, and dropped
+
+**Later, in this order when you want more:**
+
+- Captions: the 9 to 17 px move of a two-row burned-in line and the over-wide lit word (12 to 14 hours together, starting with a probe on both ffmpegs).
+- The Clip download's three small faults (6 hours), a Clippings first draw before its faces load (2 hours), a file that vanishes or hangs in the middle of a session, a ramped clip's tail trim, an inserted track named V1, V3, V2.
+- Telling main when a model request is stopped: it needs a new channel.
+- **Very long edits on Windows.** The easy step is already built (the filter graph goes to ffmpeg as a file). What is left is a limit of about 350 to 370 cuts, fewer with detached sound; past it the app says to export in parts. "One input per media file" would rewrite every export's graph and is dropped. The better fix is for the app to export in parts and join them itself, only when it must: 4 to 5 days, a small project of its own. Its first step is a 3-hour measurement of 200 and 340 cuts on Windows CI, which would also show whether edits the app accepts today really finish there.
+
+**Waiting on you (each changes how the app behaves, so none is built without your yes):** good-news messages that close by themselves; Speed, Voice and Look applied to every selected clip; a box that hugs the sticker (after you have tried one on a tall frame).
+
+**Features, for when features open again:** iPhone photos on Windows, a remembered window size, opening a project from Finder or Explorer, animated GIFs, a Stop for Grid split.
+
+**Dropped:** 73 of the 148. Four were already fixed by a later round or were never a fault. The rest are things nobody would meet, things chosen on purpose, faults that only follow a crash of the window, and fixes that would cost or risk more than the fault.
+
+**Before or after the release.** The critic's view: release 0.1.0-beta.2 first and let what you find lead this round. The session's view: build this round first. Five of its items are faults in what Rounds 8 and 9 just built (10.1, 10.10, 10.11, 10.12, 10.14), so you would meet them in the try-out, and you asked for one check list after all the work. Either way it is your word.
 
 ## Only a person can check
 
