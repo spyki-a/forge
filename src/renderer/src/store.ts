@@ -154,7 +154,7 @@ import {
 } from '@shared/look'
 import { DEFAULT_TRIGGER_OPTIONS, tagsForProp } from '@shared/automation/keywords'
 import { solveCrop as solveCropFor } from '@shared/render/crop'
-import { dropPatch, type DropIntent } from '@shared/render/dropIntent'
+import { LIBRARY_DROP_SCALE, dropPatch, type DropIntent } from '@shared/render/dropIntent'
 import { ASPECTS, aspectOf, type AspectKey } from '@shared/render/aspect'
 import {
   PROPS_NEED_WORDS,
@@ -7178,7 +7178,8 @@ export const useEditor = create<EditorState>((set, get) => ({
                * six would be six.
                */
               volume: asset!.matte ? 0 : 1,
-              transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+              // Small enough that its resizing box shows; a sound has no size.
+              transform: { x: 0, y: 0, scale: asset.kind === 'audio' ? 1 : LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 },
               color: { brightness: 0, contrast: 1, saturation: 1 }
             }
           ]

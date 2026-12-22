@@ -39,6 +39,13 @@ export interface SectionPlan {
   approximate: boolean
   /** What was actually asked for, so the caller can trim to it on the timeline. */
   requested: Range | null
+  /**
+   * How much is really cut out, in ms: the marked length for an exact cut, the
+   * padded one for a fast cut, null when the whole video comes. What a cut's
+   * progress is measured against: the marked length would fill a fast cut's
+   * bar too soon. Near the end of a video less arrives than was asked for.
+   */
+  fetchMs: number | null
 }
 
 /**
@@ -69,14 +76,14 @@ function stamp(ms: number): string {
 }
 
 export function sectionPlan(range: Range | null, exact: boolean): SectionPlan {
-  if (!range) return { args: [], approximate: false, requested: null }
+  if (!range) return { args: [], approximate: false, requested: null, fetchMs: null }
 
   const start = Math.max(0, Math.min(range.startMs, range.endMs))
   const end = Math.max(range.startMs, range.endMs)
 
   // A zero-length or inverted range is a UI slip, not an instruction. Taking
   // the whole video is recoverable; downloading nothing looks like a failure.
-  if (end - start < 1) return { args: [], approximate: false, requested: null }
+  if (end - start < 1) return { args: [], approximate: false, requested: null, fetchMs: null }
 
   if (exact) {
     return {
@@ -86,14 +93,17 @@ export function sectionPlan(range: Range | null, exact: boolean): SectionPlan {
         '--force-keyframes-at-cuts'
       ],
       approximate: false,
-      requested: { startMs: start, endMs: end }
+      requested: { startMs: start, endMs: end },
+      fetchMs: end - start
     }
   }
 
   return {
     args: ['--download-sections', `*${stamp(start - PAD_MS)}-${stamp(end + PAD_MS)}`],
     approximate: true,
-    requested: { startMs: start, endMs: end }
+    requested: { startMs: start, endMs: end },
+    // Clamped at the top of the video, as `stamp` clamps the mark.
+    fetchMs: end + PAD_MS - Math.max(0, start - PAD_MS)
   }
 }
 

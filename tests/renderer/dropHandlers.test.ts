@@ -94,8 +94,9 @@ describe('a drop on the picture (dropOnCanvas)', () => {
 
   /*
    * Round 8 item 1: a Library sticker or prop dropped on the picture lands as
-   * a drop on the timeline lands it (contained, centred, scale 1, on the top
-   * video track at the playhead), with NO fill and NO chip. Filling it cropped
+   * a drop on the timeline lands it (contained, centred, at the store's own
+   * LIBRARY_DROP_SCALE, on the top video track at the playhead), with NO fill
+   * and NO chip. Filling it cropped
    * a square emoji to the middle of a tall frame. This test used to expect
    * the fill and the chip for a sticker: it pinned that crop.
    */

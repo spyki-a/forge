@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { clipEnd, type Clip } from '@shared/timeline'
+import {
+  PLAYERS_AHEAD_MAX,
+  PLAYERS_AHEAD_SECONDS,
+  PLAYERS_KEPT_AUDIO,
+  PLAYERS_KEPT_VIDEO,
+  heldPlayers,
+  playersAhead
+} from '@shared/render/players'
+
+/*
+ * Which clips keep a media player in the preview (fine-tuning Round 9, item 1).
+ *
+ * The rule is frame arithmetic, so it is held here whole. That a released
+ * element frees its memory, and how long a clip takes to come back, only a
+ * page can say.
+ */
+
+const FPS = 30
+/** The step Preview.tsx asks at: half a second. */
+const STEP = 15
+const near = (frame: number): number => Math.floor(frame / STEP) * STEP
+
+const clip = (id: string, start: number, duration = 45, more: Partial<Clip> = {}): Clip => ({
+  id, assetId: 'same-file', trackId: 'v1', start, duration, inPoint: 0, volume: 1,
+  transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+  color: { brightness: 0, contrast: 1, saturation: 1 },
+  ...more
+})
+/** `count` clips end to end, `lanes` deep, every one cut from the same file. */
+const edit = (count: number, lanes = 1, duration = 45): Clip[] =>
+  Array.from({ length: count }, (_, i) =>
+    clip(`c${i}`, Math.floor(i / lanes) * duration, duration, { trackId: `v${(i % lanes) + 1}` })
+  )
+const lastFrame = (clips: Clip[]): number => Math.max(...clips.map(clipEnd))
+const covers = (c: Clip, frame: number): boolean => frame >= c.start && frame < clipEnd(c)
+
+describe('a short edit is exactly as it was', () => {
+  it.each([
+    ['48 video clips', 48, PLAYERS_KEPT_VIDEO],
+    ['24 sound clips', 24, PLAYERS_KEPT_AUDIO]
+  ])('%s: every one is held at every frame, with and without a loop', (_name, count, kept) => {
+    const clips = edit(count)
+    for (let frame = 0; frame <= lastFrame(clips); frame++) {
+      expect(heldPlayers(clips, frame, FPS, null, kept).size).toBe(count)
+      expect(heldPlayers(clips, frame, FPS, 0, kept).size).toBe(count)
+    }
+  })
+})
+
+describe('a long edit', () => {
+  const clips = edit(300, 3)
+
+  it('holds what is on screen at every frame, though it is asked only every half second, forwards or back', () => {
+    for (let frame = 0; frame < lastFrame(clips); frame++) {
+      const held = heldPlayers(clips, near(frame), FPS, null, PLAYERS_KEPT_VIDEO)
+      for (const c of clips) if (covers(c, frame)) expect(held.has(c.id), `${c.id} at ${frame}`).toBe(true)
+    }
+  })
+
+  it('never holds more than the number kept while no more than that start inside the window', () => {
+    for (let frame = 0; frame < lastFrame(clips); frame += STEP) {
+      expect(heldPlayers(clips, frame, FPS, null, PLAYERS_KEPT_VIDEO).size).toBe(PLAYERS_KEPT_VIDEO)
+      expect(heldPlayers(clips, frame, FPS, null, PLAYERS_KEPT_AUDIO).size).toBe(PLAYERS_KEPT_AUDIO)
+    }
+  })
+
+  it('keeps the nearest, on both sides', () => {
+    const held = heldPlayers(clips, 2250, FPS, null, PLAYERS_KEPT_VIDEO)
+    const starts = clips.filter((c) => held.has(c.id)).map((c) => c.start)
+    expect(Math.min(...starts)).toBeLessThan(2250)
+    expect(Math.max(...starts)).toBeGreaterThan(2250)
+    expect(Math.max(...starts.map((s) => Math.abs(s - 2250)))).toBeLessThan(10 * 45)
+  })
+
+  it('more clips on screen or inside the window than the number kept are all held', () => {
+    const stacked = edit(60, 60)
+    expect(heldPlayers(stacked, 10, FPS, null, PLAYERS_KEPT_AUDIO).size).toBe(60)
+    // Sixty cuts in the next two seconds.
+    const fast = Array.from({ length: 60 }, (_, i) => clip(`f${i}`, 100 + i, 1))
+    expect(heldPlayers(fast, 95, FPS, null, PLAYERS_KEPT_AUDIO).size).toBe(60)
+  })
+})
+
+describe('each clip answers for itself', () => {
+  it('two cuts of one file under a transition, and one file on two tracks, are two players', () => {
+    const a = clip('a', 0, 60)
+    const b = clip('b', 45, 60, { transitionIn: { id: 'dissolve', durationFrames: 15 } })
+    const above = clip('above', 30, 60, { trackId: 'v2' })
+    const held = heldPlayers([a, b, above, ...edit(100).map((c) => ({ ...c, start: c.start + 9000 }))], 50, FPS, null, 0)
+    expect([...held].sort()).toEqual(['a', 'above', 'b'])
+  })
+
+  it('the clip a held clip is shaped by is held wherever it stands; one shaping a far clip is not', () => {
+    const shape = clip('shape', 90000)
+    const shape2 = clip('shape2', 120000)
+    const cut = clip('cut', 0, 45, { matte: { clipId: 'shape' } })
+    const far = clip('far', 60000, 45, { matte: { clipId: 'shape2' } })
+    const held = heldPlayers([cut, far, shape, shape2], 10, FPS, null, 0)
+    expect([...held].sort()).toEqual(['cut', 'shape'])
+    // The shape may be a clip of another list (a picture shaped by a video): its id is given all the same.
+    expect(heldPlayers([cut], 10, FPS, null, 0).has('shape')).toBe(true)
+  })
+
+  it('a loop’s start is held from its far end: what covers it, what starts just after it, and the nearest', () => {
+    const clips = edit(300)
+    const end = lastFrame(clips) - 1
+    const loopStart = 46 * 45 + 10
+    const without = heldPlayers(clips, end, FPS, null, PLAYERS_KEPT_AUDIO)
+    const withLoop = heldPlayers(clips, end, FPS, loopStart, PLAYERS_KEPT_AUDIO)
+    expect(without.has('c46')).toBe(false)
+    expect(['c46', 'c47', 'c48'].every((id) => withLoop.has(id))).toBe(true)
+    expect(withLoop.has('c299')).toBe(true)
+    // With none kept beyond what is needed, the window after the loop's start still counts.
+    const needed = heldPlayers(clips, end, FPS, loopStart, 0)
+    expect([...needed].sort()).toEqual(['c299', 'c46', 'c47', 'c48'])
+  })
+})
+
+describe('what is opened early', () => {
+  it('is what starts inside the window and not yet, nearest first', () => {
+    const window = PLAYERS_AHEAD_SECONDS * FPS
+    const clips = [clip('late', 100 + window + 1), clip('edge', 100 + window), clip('soon', 101), clip('now', 100), clip('past', 0)]
+    expect(playersAhead(clips, 100, FPS).map((c) => c.id)).toEqual(['soon', 'edge'])
+  })
+
+  it('is always among what is held, so nothing opened early is released the same moment', () => {
+    const clips = edit(300, 3)
+    for (let frame = 0; frame < lastFrame(clips); frame += STEP) {
+      const held = heldPlayers(clips, frame, FPS, null, 0)
+      for (const c of playersAhead(clips, frame, FPS)) expect(held.has(c.id)).toBe(true)
+    }
+  })
+
+  it('the window is far longer than the half-second step it is asked at, and few are opened in one go', () => {
+    expect(PLAYERS_AHEAD_SECONDS * FPS).toBeGreaterThanOrEqual(2 * STEP)
+    expect(PLAYERS_AHEAD_MAX).toBeLessThanOrEqual(4)
+  })
+})
+
+describe('the preview releases by that rule (Preview.tsx, by its source)', () => {
+  const preview = readFileSync(resolve(__dirname, '..', 'src/renderer/src/components/Preview.tsx'), 'utf8')
+  /** Where the one occurrence is. */
+  const at = (text: string): number => {
+    expect(preview.split(text), text).toHaveLength(2)
+    return preview.indexOf(text)
+  }
+
+  it('asks twice a second, with the video number for videos, none for pictures, and the sound number for sounds', () => {
+    at('const nearStep = Math.max(1, Math.round(fps / 2))')
+    at('const near = Math.floor(playhead / nearStep) * nearStep')
+    at('const loopStart = loop ? rangeIn ?? 0 : null')
+    at('heldPlayers(videos, near, fps, loopStart, PLAYERS_KEPT_VIDEO)')
+    at('heldPlayers(pictures, near, fps, loopStart, 0)')
+    at('heldPlayers(sounds, near, fps, loopStart, PLAYERS_KEPT_AUDIO)')
+    expect(preview).toContain('project.assets, near, fps, loopStart])')
+  })
+
+  it('only a video whose clip is not held is released, through dropPooled', () => {
+    const release = preview.slice(at('* Release the videos far from the playhead.'), at('}, [heldVideo, dropPooled])'))
+    expect(release).toMatch(
+      /if \(!\(element instanceof HTMLVideoElement\)\) continue[\s\S]*if \(heldVideo\.has\(clipId\.split\('#'\)\[0\]\)\) continue\s+dropPooled\(clipId, element\)/
+    )
+    // The sweep of deleted clips and this, and nowhere else.
+    expect([...preview.matchAll(/\bdropPooled\(clipId, element\)/g)]).toHaveLength(2)
+  })
+
+  it('a sound is mounted only while it is held, and the effect runs again when that changes', () => {
+    expect(preview).toMatch(/if \(!heldAudio\.has\(clip\.id\)\) continue\s+wanted\.add\(clip\.id\)/)
+    at('}, [project.clips, project.tracks, project.assets, heldAudio])')
+  })
+
+  it('opening early is one effect of its own: only while playing, a few at a time, only what the picture will show, at the in-point', () => {
+    const early = preview.slice(at('// Opens the next videos early while playing. May be removed alone'), at('}, [playing, near, fps, project, elementFor, stickerMatteFor])'))
+    expect([...early.matchAll(/useEffect\(/g)]).toHaveLength(1)
+    expect(early).toMatch(/useEffect\(\(\) => \{\s+if \(!playing\) return\n/)
+    // Filtered first, then cut to the few: a hidden track's clips must not use the places up.
+    expect(early).toMatch(/track\?\.kind !== 'video' \|\| track\.hidden \|\| clip\.matteOnly \|\| clip\.adjustment \|\| clip\.hold\) return \[\][\s\S]*asset\?\.kind === 'video' \?[\s\S]*next\.slice\(0, PLAYERS_AHEAD_MAX\)/)
+    // One already made is left where it is: it may be on screen in a loop, or mid-seek.
+    expect(early).toMatch(/if \(pool\.current\.has\(clip\.id\)\) continue[\s\S]*sourceFrameFor\(clip, clip\.start\)[\s\S]*made\.currentTime = inPoint/)
+    // A clip sticker's cut-out is a second player, opened with its clip.
+    expect(early).toContain('[elementFor(clip, asset), stickerMatteFor(clip, asset)]')
+    expect([...preview.matchAll(/\bplayersAhead\(/g)]).toHaveLength(1)
+  })
+
+  it('both run before the paused sync, so a jump makes the player before it seeks it', () => {
+    const sync = at('}, [playhead, playing, syncMedia])')
+    expect(at('}, [heldVideo, dropPooled])')).toBeLessThan(sync)
+    expect(at('}, [project.clips, project.tracks, project.assets, heldAudio])')).toBeLessThan(sync)
+  })
+})

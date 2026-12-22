@@ -58,6 +58,8 @@ describe('a Library title’s pin', () => {
     await state().placeTitle('titles/Header_1.svg', 'Header_1', 'v2', 0)
     const placed = state().project.clips.find((c) => c.title)!
     expect(placed.title).toEqual({ template: 'titles/Header_1.svg', texts: ['The Title'], version: 1, pin: true })
+    // A title lands whole: the smaller landing is a Library sticker's alone.
+    expect(placed.transform.scale).toBe(1)
     expect(asked).toHaveLength(1)
     expect(asked[0]).toMatchObject({ template: 'titles/Header_1.svg', pin: true })
   })

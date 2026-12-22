@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import type { MediaAsset } from '@shared/timeline'
 import { serializeProject } from '@shared/project'
+import { makeGeneratedClip } from '@shared/automation/apply'
+import { LIBRARY_DROP_SCALE } from '@shared/render/dropIntent'
+import { clipBox } from '@shared/render/plan'
+import { clipCoversFrame } from '@shared/timeline'
+import type { DragPayload } from '@shared/dragPayload'
+import { dropOnCanvas, dropOnTrack } from '../../src/renderer/src/dropHandlers'
 import { useEditor } from '../../src/renderer/src/store'
 
 /*
@@ -113,5 +121,96 @@ describe('placing a Library file (store placeLibraryAsset)', () => {
     expect(clips.map((c) => c.assetId)).toEqual(['older'])
     // The saved project differs by the one clip and nothing else: no new field, no renamed item.
     expect(saved()).toEqual(before)
+  })
+})
+
+/*
+ * Round 9, the owner's answer: a Library sticker lands SMALLER, its resizing
+ * box showing. The box is the clip's scale times the frame, so at scale 1 it
+ * lay on the picture's own edge, drawn and not to be seen.
+ */
+describe('how big a Library file lands (LIBRARY_DROP_SCALE)', () => {
+  const SMALL = { x: 0, y: 0, scale: LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 }
+  const only = () => {
+    expect(state().project.clips).toHaveLength(1)
+    return state().project.clips[0]
+  }
+
+  it('a sticker lands small and centred, with no fit and no height of its own, and its box is inside every shape of frame', async () => {
+    await state().placeLibraryAsset('stickers/1F525.svg', '\u{1F525}', 'v2', 40)
+    // Exact on purpose: a fit would crop it, a scaleY would unlink the Size slider's two sides.
+    expect(only().transform).toEqual(SMALL)
+    for (const [width, height] of [[1080, 1920], [1920, 1080], [1080, 1080]]) {
+      const box = clipBox(only(), { width, height })
+      // Clear of the edge on every side, by a tenth of it at least, and still a size a person can see.
+      expect(box.x, `${width}x${height}`).toBeGreaterThan(width * 0.1)
+      expect(box.y, `${width}x${height}`).toBeGreaterThan(height * 0.1)
+      expect(box.x + box.width, `${width}x${height}`).toBeLessThan(width * 0.9)
+      expect(box.y + box.height, `${width}x${height}`).toBeLessThan(height * 0.9)
+      expect(box.width, `${width}x${height}`).toBeGreaterThan(width * 0.2)
+    }
+  })
+
+  it('a clip sticker, a video with a cut-out, lands small and muted', async () => {
+    placeAsset.mockImplementationOnce(async () => libraryAsset({ id: 'meme', kind: 'video', path: '/lib/stickers/meme.mp4', matte: '/lib/stickers/meme.matte.mp4', hasAudio: true }))
+    await state().placeLibraryAsset('stickers/meme.mp4', 'meme', 'v2', 0)
+    expect(only().transform).toEqual(SMALL)
+    expect(only().volume).toBe(0)
+  })
+
+  it('is selected and under the playhead, so its box shows, and the tool in hand stays', async () => {
+    for (const [playhead, tool] of [[0, 'mask'], [150, 'crop']] as const) {
+      useEditor.setState({ ...useEditor.getInitialState(), playhead, previewTool: tool })
+      await state().placeLibraryAsset('stickers/1F525.svg', '\u{1F525}', 'v2', 100)
+      expect(state().selectedClipId).toBe(only().id)
+      expect(state().selectedClipIds).toEqual([only().id])
+      expect(clipCoversFrame(only(), state().playhead)).toBe(true)
+      expect(state().previewTool).toBe(tool)
+    }
+  })
+
+  it('takes no undo step of its own: a file already in the pool is one step, and one undo removes the clip', async () => {
+    withAssets([libraryAsset()])
+    useEditor.setState({ past: [], future: [] })
+    await state().placeLibraryAsset('stickers/1F525.svg', '\u{1F525}', 'v2', 0)
+    expect(only().transform.scale).toBe(LIBRARY_DROP_SCALE)
+    expect(state().past).toHaveLength(1)
+    state().undo()
+    expect(state().project.clips).toEqual([])
+  })
+
+  it('a Library sound has no size: it keeps 1', async () => {
+    placeAsset.mockImplementationOnce(async () => libraryAsset({ id: 'pop', kind: 'audio', path: '/lib/sfx/pop.wav', hasVideo: false, hasAudio: true, width: null, height: null }))
+    await state().placeLibraryAsset('sfx/pop.wav', 'pop', 'a1', 0)
+    expect(only().transform.scale).toBe(1)
+  })
+
+  it('lands alike on the picture and on the timeline', async () => {
+    const sticker: DragPayload = { kind: 'sticker', file: 'stickers/1F525.svg', name: '\u{1F525}' }
+    const actions = () => ({ ...state(), project: () => state().project, setDropChip: vi.fn() })
+    await dropOnCanvas(sticker, actions())
+    const picture = only().transform
+    useEditor.setState(useEditor.getInitialState())
+    await dropOnTrack(sticker, 'v2', 'video', 0, actions())
+    expect(picture).toEqual(SMALL)
+    expect(only().transform).toEqual(SMALL)
+  })
+
+  it('nothing else lands smaller: a pool photo and what the makers place stay at 1', () => {
+    const own: MediaAsset = { ...libraryAsset({ id: 'own', path: '/Users/me/photo.png' }) }
+    delete own.library
+    withAssets([own])
+    state().placePoolAsset('own', 'v2', 0)
+    expect(only().transform.scale).toBe(1)
+    const made = makeGeneratedClip({ id: 'm', assetId: 'own', trackId: 'v2', startFrame: 0, durationFrames: 30, rule: 'props', reason: '' })
+    expect(made.transform.scale).toBe(1)
+  })
+
+  it('is called by a person’s two drops and nothing else: a maker that starts to use it would land small too', () => {
+    const root = resolve(__dirname, '../../src')
+    const sites = (readdirSync(root, { recursive: true }) as string[])
+      .filter((file) => /\.tsx?$/.test(file))
+      .flatMap((file) => [...readFileSync(join(root, file), 'utf8').matchAll(/\bplaceLibraryAsset\(/g)].map(() => file.replace(/\\/g, '/')))
+    expect(sites).toEqual(['renderer/src/dropHandlers.ts', 'renderer/src/dropHandlers.ts'])
   })
 })

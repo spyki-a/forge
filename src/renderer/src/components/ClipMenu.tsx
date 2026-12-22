@@ -139,6 +139,10 @@ export function ClipMenu({
             onClick={run(() => store.getState().setVoice(target.clipId, null))}
           />
           <MenuDivider />
+          {/* Tight, so that it stays on one line: with two, the list is taller than a submenu may be and scrolls. */}
+          <div className="pb-0.5 pl-3 pr-1 text-[10px] leading-tight tracking-tight text-ink-500">
+            Pitch sounds cleaner in the export
+          </div>
           {VOICES.map((voice) => (
             <button
               key={voice.id}

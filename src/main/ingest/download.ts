@@ -15,6 +15,7 @@ import {
 import { parseLink } from '@shared/ingest/url'
 import { createIngestProgress, formatSpeed } from '@shared/ingest/progress'
 import { sectionPlan } from '@shared/ingest/section'
+import { EMPTY_PROGRESS, parseProgressChunk, progressFraction } from '@shared/progress'
 import type { IngestOutcome } from '@shared/ingest/collect'
 import { ALL_EXTENSIONS } from '@shared/media'
 import { YtDlpExitError } from './exitError'
@@ -214,6 +215,8 @@ export function downloadMedia(
 
   let cancelled = false
   let child: ChildProcess | null = null
+  // How far a cut has got, kept across its tries: a refused one that runs again never throws the bar back.
+  let reached = 0
 
   const promise = (async (): Promise<IngestOutcome> => {
     await mkdir(destDir, { recursive: true })
@@ -299,16 +302,25 @@ export function downloadMedia(
       })
 
       /*
-       * A sectioned download reports nothing until it is finished.
+       * A section's progress is its ffmpeg's.
        *
        * `--download-sections` routes through yt-dlp's FFmpegFD, which emits one
-       * `finished` line and no intermediate bytes — so the bar would sit at 0%
-       * for the whole cut with no indication anything was happening. The speed
-       * column is free text, so it carries the explanation instead.
+       * `finished` line and no intermediate bytes. ffmpeg's own blocks come
+       * down the same pipe (args.ts), read by the parser the exports use and
+       * measured against the length really fetched. The words are one word at
+       * every step: the row's bar and its time left carry the rest. Until the
+       * first block (yt-dlp still reading the page) it says "cutting" where it
+       * stood. Never full here: 1 is sent once the file has been checked.
        */
-      if (built.args.includes('--download-sections')) {
-        onProgress(0, request.exact ? 'cutting and re-encoding' : 'cutting with ffmpeg')
+      const { fetchMs } = built
+      let cut = EMPTY_PROGRESS
+      const cutTo = (fraction: number): void => {
+        const next = Math.min(0.99, fraction)
+        if (next <= reached) return
+        reached = next
+        onProgress(reached, 'cutting')
       }
+      if (fetchMs !== null) onProgress(reached, 'cutting')
 
       const progress = createIngestProgress()
       let filePath: string | null = null
@@ -324,6 +336,15 @@ export function downloadMedia(
           return
         }
         const state = progress.push(line)
+        if (fetchMs !== null) {
+          // yt-dlp's `finished` line has no figure for a section (it answers 0), so only a larger one counts.
+          if (state) cutTo(state.progress ?? 0)
+          else {
+            cut = parseProgressChunk(line, cut)
+            cutTo(progressFraction(cut.outTimeUs, fetchMs))
+          }
+          return
+        }
         // null means yt-dlp has no total yet. Job.progress cannot say "unknown",
         // so the bar stays where it was rather than lying with a zero.
         if (state && state.progress !== null) {

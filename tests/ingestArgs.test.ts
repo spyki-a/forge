@@ -165,6 +165,9 @@ describe('the yt-dlp command line', () => {
     expect(b.args).not.toContain('--force-keyframes-at-cuts')
     expect(b.approximateRange).toBe(true)
     expect(b.requestedRange).toEqual({ startMs: 60_000, endMs: 90_000 })
+    // The padding is fetched too, so a cut's progress is measured against it.
+    expect(b.fetchMs).toBe(50_000)
+    expect(build().fetchMs).toBeNull()
   })
 
   it('adds the exact section and the re-encode flag when asked', () => {
@@ -177,7 +180,13 @@ describe('the yt-dlp command line', () => {
   it('lets a section’s ffmpeg say why it failed — and only a section has one (EFFECTS.md §51)', () => {
     for (const exact of [false, true]) {
       const b = build({ range: { startMs: 60_000, endMs: 90_000 }, exact })
-      expect(b.after('--downloader-args'), `exact ${exact}`).toBe('ffmpeg:-loglevel error')
+      const given = b.after('--downloader-args')
+      // Held by what must be in it, not whole: an exact string here broke when the progress flags were rightly added.
+      expect(given, `exact ${exact}`).toMatch(/^ffmpeg:/)
+      expect(given, `exact ${exact}`).toContain('-loglevel error')
+      // ffmpeg's own progress, the flags every export already sends (main/ffmpeg/run.ts): what the row's bar moves by.
+      expect(given, `exact ${exact}`).toContain('-progress pipe:1 -nostats')
+      expect(b.args.filter((a) => a === '--downloader-args'), `exact ${exact}`).toHaveLength(1)
     }
     expect(build().args).not.toContain('--downloader-args')
   })

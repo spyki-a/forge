@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import type { Clip, Track } from '@shared/timeline'
 import { Eye, EyeOff, Plus, Trash2, Volume2, VolumeX } from 'lucide-react'
 import {
@@ -43,10 +43,8 @@ const SNAP_PX = 7
 export function Timeline(): ReactNode {
   const project = useEditor((s) => s.project)
   const zoom = useEditor((s) => s.zoom)
-  const playhead = useEditor((s) => s.playhead)
   const selectedClipId = useEditor((s) => s.selectedClipId)
   const setPlayhead = useEditor((s) => s.setPlayhead)
-  const playing = useEditor((s) => s.playing)
   const setZoom = useEditor((s) => s.setZoom)
   const select = useEditor((s) => s.select)
   const selectMore = useEditor((s) => s.selectMore)
@@ -314,8 +312,6 @@ export function Timeline(): ReactNode {
 
   /** Which lane the marquee began in, for reporting only. */
   const marqueeTrack = useRef<string | null>(null)
-  /** True while the playhead's own head is being dragged. */
-  const scrubbingHead = useRef(false)
 
   /**
    * Every clip the rubber band touches.
@@ -373,31 +369,6 @@ export function Timeline(): ReactNode {
   }, [])
   // After every render too: a removed track can shorten the stack and move the scroll without a scroll event reaching a fresh node.
   useEffect(syncHeaders)
-
-  /*
-   * Keep the playhead on screen.
-   *
-   * Runs on every playhead change, playing or not, and does nothing at all
-   * while the playhead is already in view — which is most of the time. That
-   * matters: assigning `scrollLeft` unconditionally would fight anyone dragging
-   * the scrollbar, so `followScroll` returns null rather than "where you
-   * already are".
-   *
-   * `revealClip` needs nothing extra from here: it moves the playhead onto the
-   * clip, and this reacts to that.
-   */
-  useEffect(() => {
-    const lane = laneRef.current
-    if (!lane) return
-    const next = followScroll({
-      playheadPx: playhead * zoom,
-      scrollLeft: lane.scrollLeft,
-      viewWidth: lane.clientWidth,
-      contentWidth: lane.scrollWidth,
-      playing
-    })
-    if (next !== null) lane.scrollLeft = next
-  }, [playhead, playing, zoom])
 
   /** ⇧Z — the whole project, in the width there is. */
   const fitToWindow = useCallback(() => {
@@ -501,14 +472,14 @@ export function Timeline(): ReactNode {
 
         <div className="ml-auto flex items-center gap-1">
           <button
-            onClick={() => setRangeIn(playhead)}
+            onClick={() => setRangeIn(useEditor.getState().playhead)}
             title="Mark in at the playhead (I)"
             className="rounded px-1.5 py-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-accent-400"
           >
             Mark in
           </button>
           <button
-            onClick={() => setRangeOut(playhead)}
+            onClick={() => setRangeOut(useEditor.getState().playhead)}
             title="Mark out at the playhead (O)"
             className="rounded px-1.5 py-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-accent-400"
           >
@@ -1127,59 +1098,122 @@ export function Timeline(): ReactNode {
               />
             )}
 
-            {/*
-              The playhead, with a head you can actually grab.
-              
-              It was a one-pixel line and a six-pixel arrow: nothing to aim at,
-              so the only way to move it was to hit the ruler exactly. Premiere
-              and CapCut both give it a head wide enough to be a target and tall
-              enough to read against the ruler, and drag it from anywhere down
-              the line. The line stays one pixel — a thick one hides the frame
-              it is pointing at, which is the one thing it must not do.
-            */}
-            <div
-              className="absolute top-0 z-30 w-px bg-accent-500"
-              style={{ left: playhead * zoom, height: 28 + project.tracks.length * TRACK_HEIGHT }}
-            >
-              <div
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  releaseFieldFocus(document.activeElement)
-                  ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-                  scrubbingHead.current = true
-                }}
-                onPointerMove={(e) => {
-                  if (scrubbingHead.current) setPlayhead(frameFromEvent(e.clientX))
-                }}
-                onPointerUp={() => {
-                  scrubbingHead.current = false
-                }}
-                onPointerCancel={() => {
-                  scrubbingHead.current = false
-                }}
-                title={`${formatTimecode(playhead, fps)} — drag to scrub`}
-                /*
-                  A house shape: flat top to read the timecode against, point at
-                  the bottom landing exactly on the line. Pulled left by half its
-                  width so the POINT is on the frame, not its left edge — an
-                  off-by-half-a-head is a playhead that lies about where it is.
-                */
-                /*
-                  Sticky, so the head stays on the ruler when the lanes are
-                  scrolled down: the line runs the whole stack, and a head left
-                  at its top would scroll out of reach with the first track.
-                */
-                className="sticky top-0 h-[15px] w-[13px] cursor-ew-resize bg-accent-500"
-                style={{
-                  marginLeft: -6,
-                  clipPath: 'polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%)'
-                }}
-              />
-            </div>
+            <Playhead
+              laneRef={laneRef}
+              zoom={zoom}
+              fps={fps}
+              height={RULER_HEIGHT + project.tracks.length * TRACK_HEIGHT}
+              frameFromEvent={frameFromEvent}
+            />
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The playhead: its line, its head and the scroll that keeps it on screen.
+ *
+ * On its own because it is all of the timeline that moves with the playhead.
+ * While `Timeline` itself read it, every lane and every clip was redrawn on
+ * every frame played: 300 clips ran at about 20 frames a second where 9 ran
+ * at 60 (measured in the test page, fine-tuning Round 9).
+ */
+function Playhead({
+  laneRef,
+  zoom,
+  fps,
+  height,
+  frameFromEvent
+}: {
+  laneRef: RefObject<HTMLDivElement | null>
+  zoom: number
+  fps: number
+  height: number
+  frameFromEvent: (clientX: number) => number
+}): ReactNode {
+  const playhead = useEditor((s) => s.playhead)
+  const playing = useEditor((s) => s.playing)
+  const setPlayhead = useEditor((s) => s.setPlayhead)
+  /** True while the playhead's own head is being dragged. */
+  const scrubbingHead = useRef(false)
+
+  /*
+   * Keep the playhead on screen.
+   *
+   * Runs on every playhead change, playing or not, and does nothing at all
+   * while the playhead is already in view — which is most of the time. That
+   * matters: assigning `scrollLeft` unconditionally would fight anyone dragging
+   * the scrollbar, so `followScroll` returns null rather than "where you
+   * already are".
+   *
+   * `revealClip` needs nothing extra from here: it moves the playhead onto the
+   * clip, and this reacts to that.
+   */
+  useEffect(() => {
+    const lane = laneRef.current
+    if (!lane) return
+    const next = followScroll({
+      playheadPx: playhead * zoom,
+      scrollLeft: lane.scrollLeft,
+      viewWidth: lane.clientWidth,
+      contentWidth: lane.scrollWidth,
+      playing
+    })
+    if (next !== null) lane.scrollLeft = next
+  }, [playhead, playing, zoom])
+
+  /*
+   * The playhead, with a head you can actually grab.
+   *
+   * It was a one-pixel line and a six-pixel arrow: nothing to aim at,
+   * so the only way to move it was to hit the ruler exactly. Premiere
+   * and CapCut both give it a head wide enough to be a target and tall
+   * enough to read against the ruler, and drag it from anywhere down
+   * the line. The line stays one pixel — a thick one hides the frame
+   * it is pointing at, which is the one thing it must not do.
+   */
+  return (
+    <div
+      className="absolute top-0 z-30 w-px bg-accent-500"
+      style={{ left: playhead * zoom, height }}
+    >
+      <div
+        onPointerDown={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          releaseFieldFocus(document.activeElement)
+          ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+          scrubbingHead.current = true
+        }}
+        onPointerMove={(e) => {
+          if (scrubbingHead.current) setPlayhead(frameFromEvent(e.clientX))
+        }}
+        onPointerUp={() => {
+          scrubbingHead.current = false
+        }}
+        onPointerCancel={() => {
+          scrubbingHead.current = false
+        }}
+        title={`${formatTimecode(playhead, fps)} — drag to scrub`}
+        /*
+          A house shape: flat top to read the timecode against, point at
+          the bottom landing exactly on the line. Pulled left by half its
+          width so the POINT is on the frame, not its left edge — an
+          off-by-half-a-head is a playhead that lies about where it is.
+        */
+        /*
+          Sticky, so the head stays on the ruler when the lanes are
+          scrolled down: the line runs the whole stack, and a head left
+          at its top would scroll out of reach with the first track.
+        */
+        className="sticky top-0 h-[15px] w-[13px] cursor-ew-resize bg-accent-500"
+        style={{
+          marginLeft: -6,
+          clipPath: 'polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%)'
+        }}
+      />
     </div>
   )
 }

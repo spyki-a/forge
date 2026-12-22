@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { buildRenderPlan } from '@shared/render/plan'
 import { solveCrop } from '@shared/render/crop'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import { dropPatch } from '@shared/render/dropIntent'
+import { LIBRARY_DROP_SCALE, dropPatch } from '@shared/render/dropIntent'
 import { canvasDropChip, canvasDropRoute, type DragPayload } from '@shared/dragPayload'
 import { FFMPEG, run, outputDir, pixelAt, saveFrame, writeNote } from './output'
 
@@ -94,13 +94,15 @@ describe('a reframed photo fills the frame', () => {
 
   /*
    * Round 8 item 1, the render check: a Library sticker dropped on the
-   * picture is placed as the timeline places it (contained, scale 1), so a
-   * square picture on a tall frame shows whole across the middle with the
-   * background above it; a photo from the Media pool dropped there is still
+   * picture is placed as the timeline places it: contained, centred, and since
+   * Round 9 at LIBRARY_DROP_SCALE, so a square picture on a tall frame stands
+   * whole in the middle with the background above it AND at its sides (at
+   * scale 1 it reached both sides); a photo from the Media pool dropped there is still
    * filled (cover), so the same picture reaches the top. Each drop's clip is
    * what dropOnCanvas (renderer/dropHandlers.ts) makes of the route the
-   * shared code gives it: the store's placing writes scale 1 and no fit, and
-   * only a route that offers the chip then gets the fill (dropPatch).
+   * shared code gives it: the store's placing writes that one constant and no
+   * fit (held on the real store by renderer/placeLibraryAssetStore.test.ts),
+   * and only a route that offers the chip then gets the fill (dropPatch).
    */
   it('a sticker dropped on the picture is shown whole, a pool photo dropped there still fills the frame', async () => {
     const size = { width: 256, height: 256 }
@@ -108,7 +110,7 @@ describe('a reframed photo fills the frame', () => {
     const dropped = (payload: DragPayload): Project => {
       const p = project(file, size)
       const route = canvasDropRoute(payload)
-      const transform = canvasDropChip(route) ? dropPatch('fill', canvas).transform : p.clips[0].transform
+      const transform = canvasDropChip(route) ? dropPatch('fill', canvas).transform : { ...p.clips[0].transform, scale: LIBRARY_DROP_SCALE }
       return { ...p, clips: [{ ...p.clips[0], transform }] }
     }
     expect(project(file, size).clips[0].transform.fit).toBeUndefined()
@@ -116,14 +118,17 @@ describe('a reframed photo fills the frame', () => {
     const pool = await render(dropped({ kind: 'media', file, name: 'square', assetId: 'p', mediaKind: 'image' }), 'pool-photo-on-picture')
     const stickerTop = await pixelAt(sticker, 0.5, 270, 40, canvas)
     const stickerMiddle = await pixelAt(sticker, 0.5, 270, 480, canvas)
+    // 40 of 540 across, level with the middle: the picture itself at scale 1, the background at 0.4.
+    const stickerSide = await pixelAt(sticker, 0.5, 40, 480, canvas)
     const poolTop = await pixelAt(pool, 0.5, 270, 40, canvas)
     lines.push(
-      `- square sticker dropped on the picture: top rgb(${stickerTop.join(', ')}), middle rgb(${stickerMiddle.join(', ')}): whole, the background above it`,
+      `- square sticker dropped on the picture: top rgb(${stickerTop.join(', ')}), middle rgb(${stickerMiddle.join(', ')}), side rgb(${stickerSide.join(', ')}): whole and small, the background all round it`,
       `- the same square from the Media pool dropped on the picture: top rgb(${poolTop.join(', ')}): filled`
     )
     await writeNote(dir, lines)
     expect(isBlack(stickerTop)).toBe(true)
     expect(isRed(stickerMiddle)).toBe(true)
+    expect(isBlack(stickerSide)).toBe(true)
     expect(isRed(poolTop)).toBe(true)
   }, 300_000)
 })

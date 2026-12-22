@@ -6,6 +6,7 @@ import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CUT_TRIES, TITLE_FILE_SUFFIX, TITLE_MAX_CHARS, downloadMedia, findCached, readTitle, removePartials, type IngestTool } from '../../src/main/ingest/download'
 import type { IngestRequest } from '@shared/ingest/args'
+import { FFMPEG, run } from './output'
 
 /*
  * The download path, end to end, against a fake yt-dlp.
@@ -289,6 +290,76 @@ describe('a download through the fake yt-dlp', () => {
     expect(await runsOf(runs)).toBe(CUT_TRIES)
     expect(await readdir(dest)).toEqual([])
   }, 60_000)
+
+  /*
+   * A cut's real progress (fine-tuning Round 9, 9.3). yt-dlp says nothing
+   * while it cuts, so the row used to stand at 0% to the end; its ffmpeg's
+   * own blocks now come down the same pipe. `ranged()` is a fast cut of
+   * 1 to 3 s, so 0 to 13 s is fetched: 3.25 s in is a quarter.
+   */
+  type Said = [number, string | null]
+  const block = (outTime: string): string => `frame=1\r\nout_time_us=${outTime}\r\nout_time_ms=${outTime}\r\nspeed=N/A\r\nprogress=continue\r\n`
+
+  it('moves a cut’s bar by its ffmpeg’s own progress: rising, never falling, full only when the file has landed', async () => {
+    const said: Said[] = []
+    // Before the first frame ffmpeg says N/A or a small negative; a value that goes back must not take the bar with it.
+    const text = ['N/A', '-15420', '3250000', '6500000', '6000000', '13000000'].map(block).join('')
+    const env = { FAKE_SECTION_PROGRESS: text, FAKE_STEPS: '0' }
+    const outcome = await downloadMedia(ranged(), tool(env), (p, s) => said.push([p, s]), { destDir: join(dir, 'cut-progress') }).promise
+    // Quarter, half, held short of full while the file is not checked, then done. The `finished` line drops nothing.
+    expect(said).toEqual([[0, 'cutting'], [0.25, 'cutting'], [0.5, 'cutting'], [0.99, 'cutting'], [1, null]])
+    // The marked lines around ffmpeg's are still read.
+    expect(outcome.title).toBe('Fake | Title: "quoted"? *starred*')
+    expect(basename(outcome.path)).toBe('dQw4w9WgXcQ.video-1080p.r1000-3000.fast.mp4')
+  }, 60_000)
+
+  it('never throws the bar back when a refused cut runs again', async () => {
+    const said: Said[] = []
+    const text = ['0', '3250000', '6500000'].map(block).join('')
+    const env = { FAKE_SECTION_PROGRESS: text, FAKE_STEPS: '0', FAKE_SECTION_403: join(dir, 'refused-moving.count') }
+    await downloadMedia(ranged(), tool(env), (p, s) => said.push([p, s]), { destDir: join(dir, 'refused-moving') }).promise
+    // The second try starts where the first had got to, and its own first half says nothing new.
+    expect(said).toEqual([[0, 'cutting'], [0.25, 'cutting'], [0.5, 'cutting'], [0.5, 'cutting'], [1, null]])
+  }, 60_000)
+
+  it('keeps ffmpeg’s progress out of what a refused cut says, when ffmpeg gave no reason of its own', async () => {
+    const said: Said[] = []
+    const env = {
+      FAKE_SECTION_PROGRESS: ['0', '6500000'].map(block).join(''),
+      FAKE_SECTION_SILENT: '1',
+      FAKE_SECTION_403: join(dir, 'refused-spoken.count'),
+      FAKE_SECTION_403_TIMES: String(CUT_TRIES)
+    }
+    const handle = downloadMedia(ranged(), tool(env), (p, s) => said.push([p, s]), { destDir: join(dir, 'refused-spoken') })
+    const error = await handle.promise.then(() => null, (err: unknown) => err)
+    // The reason is looked for in the lines before yt-dlp's ERROR (`humanError`): a progress line kept there would be shown as it.
+    expect((error as Error).message).toBe('ffmpeg exited with code 1')
+    expect(said.every(([p]) => p < 1)).toBe(true)
+  }, 60_000)
+
+  it('takes yt-dlp’s own figure for a section when it ever gives one, with the same word', async () => {
+    const said: Said[] = []
+    await downloadMedia(ranged(), tool({ FAKE_STEPS: '4' }), (p, s) => said.push([p, s]), { destDir: join(dir, 'cut-bytes') }).promise
+    expect(said).toEqual([[0, 'cutting'], [0.25, 'cutting'], [0.5, 'cutting'], [0.75, 'cutting'], [0.99, 'cutting'], [1, null]])
+  }, 60_000)
+
+  it('moves through a real cut, by the bundled ffmpeg’s own lines, exact and fast', async () => {
+    const video = join(dir, 'cut-source.mp4')
+    const audio = join(dir, 'cut-source.m4a')
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=30', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '60', '-pix_fmt', 'yuv420p', video])
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=440:d=30', '-c:a', 'aac', audio])
+    for (const exact of [true, false]) {
+      const said: Said[] = []
+      const ask = request({ range: { startMs: 2000, endMs: 28_000 }, exact })
+      await downloadMedia(ask, tool({ FAKE_SECTION_VIDEO: video, FAKE_SECTION_AUDIO: audio }), (p, s) => said.push([p, s]), { destDir: join(dir, `real-cut-${exact}`) }).promise
+      const told = said.map(([p, s]) => `${p.toFixed(3)} ${s}`).join(', ')
+      const moving = said.slice(0, -1)
+      expect(said.at(-1), told).toEqual([1, null])
+      expect(moving.some(([p]) => p > 0 && p < 1), told).toBe(true)
+      expect(moving.every(([p, s]) => p < 1 && s === 'cutting'), told).toBe(true)
+      for (let i = 1; i < said.length; i++) expect(said[i][0], told).toBeGreaterThanOrEqual(said[i - 1][0])
+    }
+  }, 120_000)
 
   it('does not run again a failure that is not the cut’s', async () => {
     const dest = join(dir, 'private-ranged')

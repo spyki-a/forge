@@ -47,7 +47,7 @@ export interface VoicePreset {
  * that are about the CHANNEL rather than the voice.
  */
 export const VOICES: VoicePreset[] = [
-  { id: 'chipmunk', name: 'Chipmunk', hint: 'Way up — the meme one', pitch: 1.55 },
+  { id: 'chipmunk', name: 'Chipmunk', hint: 'Way up, the meme one', pitch: 1.55 },
   { id: 'bright', name: 'Bright', hint: 'A little up, still a person', pitch: 1.18 },
   { id: 'deep', name: 'Deep', hint: 'A little down, warmer', pitch: 0.84 },
   { id: 'monster', name: 'Monster', hint: 'Way down', pitch: 0.66 },
@@ -61,7 +61,7 @@ export const VOICES: VoicePreset[] = [
   {
     id: 'radio',
     name: 'Radio',
-    hint: 'Broadcast — no deep bass, no air',
+    hint: 'Broadcast, no deep bass, no air',
     pitch: 1,
     band: { low: 200, high: 6000 }
   }
@@ -132,4 +132,83 @@ export function voiceFilters(
   }
 
   return out
+}
+
+/* ------------------------------------------------- the same voices, live */
+
+/**
+ * The band filters' Q for the preview, in DECIBELS.
+ *
+ * ffmpeg's `highpass` and `lowpass` default to a q of 0.707. Web Audio reads a
+ * BiquadFilterNode's Q for those two types in decibels, not as a ratio, so
+ * 0.707 handed over as it stands (or the node's own default of 1) lifts each
+ * corner by about 4 dB: wrong, and it sounds plausible.
+ */
+export const BAND_Q_DB = 20 * Math.log10(0.707)
+
+/** How far one tap's delay travels before the other takes over, in seconds. */
+const SHIFT_JUMP = 0.03
+/** How long the two taps take to swap, in seconds. */
+const SHIFT_FADE = 0.01
+
+export interface PitchShiftLoop {
+  /** One lap of the four controls: delay A (seconds), gain A, delay B, gain B. */
+  channels: [
+    Float32Array<ArrayBuffer>,
+    Float32Array<ArrayBuffer>,
+    Float32Array<ArrayBuffer>,
+    Float32Array<ArrayBuffer>
+  ]
+  /** Samples in the lap. */
+  length: number
+  /** The longest delay asked for, in seconds: how late the sound can come. */
+  maxDelay: number
+}
+
+/**
+ * The pitch shift the preview can do while it plays: two delay taps, swept.
+ *
+ * A delay that shrinks steadily reads the sound faster than it arrives, and
+ * one that grows reads it slower: that is the pitch, with the length kept. No
+ * delay can shrink for ever, so there are two, half a lap apart, and each
+ * jumps back while it is silent. The gains cross at equal POWER (their squares
+ * sum to 1). The export's `asetrate` and `atempo` line each splice up with the
+ * waveform and this does not, so held notes are rougher here, and the sound
+ * comes up to `maxDelay` late.
+ *
+ * `sampleRate` is the sound card's, not the project's: this is played, not
+ * rendered. `pitch` must not be 1, which needs no shift.
+ */
+export function pitchShiftLoop(pitch: number, sampleRate: number): PitchShiftLoop {
+  const slope = Math.abs(1 - pitch)
+  const half = Math.round((SHIFT_JUMP / slope) * sampleRate)
+  const fade = Math.round(SHIFT_FADE * sampleRate)
+  const length = 2 * half
+  /** Samples a tap is heard for; for the rest of the lap it is silent, at delay 0. */
+  const open = half + fade
+  const maxDelay = (open * slope) / sampleRate
+
+  const channels: PitchShiftLoop['channels'] = [
+    new Float32Array(length),
+    new Float32Array(length),
+    new Float32Array(length),
+    new Float32Array(length)
+  ]
+  const [delayA, gainA, delayB, gainB] = channels
+  for (let i = 0; i < open; i++) {
+    const along = i / open
+    const delay = maxDelay * (pitch > 1 ? 1 - along : along)
+    const gain =
+      i < fade
+        ? Math.sin(((Math.PI / 2) * (i + 0.5)) / fade)
+        : i >= half
+          ? Math.cos(((Math.PI / 2) * (i - half + 0.5)) / fade)
+          : 1
+    delayA[i] = delay
+    gainA[i] = gain
+    const other = (i + half) % length
+    delayB[other] = delay
+    gainB[other] = gain
+  }
+  return { channels, length, maxDelay }
 }

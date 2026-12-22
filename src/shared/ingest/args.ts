@@ -118,6 +118,8 @@ export interface BuiltArgs {
   /** True when the fast range path was taken and the ends want trimming. */
   approximateRange: boolean
   requestedRange: Range | null
+  /** How much a section really fetches, in ms (section.ts); null for a whole download. */
+  fetchMs: number | null
 }
 
 export function buildYtDlpArgs(request: IngestRequest, context: ArgContext): BuiltArgs {
@@ -229,15 +231,22 @@ export function buildYtDlpArgs(request: IngestRequest, context: ArgContext): Bui
    * googlevideo `403 Forbidden` on a stream URL (EFFECTS.md §51) — and
    * `humanError` carries the reason into the job's error. The file is
    * byte-identical either way (a fast and an exact cut, `cmp`).
+   *
+   * `-progress pipe:1 -nostats` is what `runFfmpeg` gives every export. yt-dlp
+   * itself says nothing while it cuts, but its ffmpeg inherits its stdout, so
+   * ffmpeg's `key=value` blocks arrive on the pipe download.ts reads.
    */
-  if (section.args.length > 0) args.push('--downloader-args', 'ffmpeg:-loglevel error')
+  if (section.args.length > 0) {
+    args.push('--downloader-args', 'ffmpeg:-loglevel error -progress pipe:1 -nostats')
+  }
 
   return {
     args,
     link,
     stem: context.stem,
     approximateRange: section.approximate,
-    requestedRange: section.requested
+    requestedRange: section.requested,
+    fetchMs: section.fetchMs
   }
 }
 

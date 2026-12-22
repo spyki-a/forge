@@ -41,6 +41,7 @@ import { clipBox, parallaxBakeFor, planeShare } from '@shared/render/plan'
 import { pathAt } from '@shared/render/path'
 import { clockStep, needsReanchor, type ClockAnchor } from '@shared/render/clock'
 import { valueAt } from '@shared/render/keyframes'
+import { PLAYERS_AHEAD_MAX, PLAYERS_KEPT_AUDIO, PLAYERS_KEPT_VIDEO, heldPlayers, playersAhead } from '@shared/render/players'
 import { CropOverlay, FollowedOutputDrag } from './CropOverlay'
 import { TextOverlay } from './TextOverlay'
 import { TransformOverlay } from './TransformOverlay'
@@ -154,6 +155,20 @@ function watchPresentedFrames(video: HTMLVideoElement): void {
     video.requestVideoFrameCallback(onFrame)
   }
   video.requestVideoFrameCallback(onFrame)
+}
+
+/**
+ * Take a player down so that its decoder and its open file go now.
+ *
+ * In this order. The source is taken away with `removeAttribute` and `load()`,
+ * never with an empty `src`: that raises an 'error', and `withoutCorsOnError`
+ * (previewPlayable.ts) answers an error by setting the source again.
+ */
+function closePlayer(element: HTMLMediaElement): void {
+  element.pause()
+  element.removeAttribute('src')
+  element.load()
+  element.remove()
 }
 
 type MediaElement = HTMLVideoElement | HTMLImageElement
@@ -709,6 +724,34 @@ export function Preview(): ReactNode {
     return element
   }, [repaint])
 
+  /**
+   * Let go of one pooled element and of everything kept for its clip.
+   *
+   * The one place that does, for a clip that is gone and for a player released
+   * far from the playhead alike.
+   */
+  const dropPooled = useCallback((clipId: string, element: MediaElement): void => {
+    if (element instanceof HTMLVideoElement) closePlayer(element)
+    else element.remove()
+    pool.current.delete(clipId)
+    // The graded copy is keyed by clip too, and is a full-size canvas.
+    forgetGrade(clipId)
+    forgetMatte(clipId)
+    // Three more full-size canvases: the mask keeps an output, an inner copy
+    // and a stencil, and none of them should outlive the clip.
+    forgetMask(clipId)
+    forgetTextPreview(clipId)
+    // A moment's scene holds two full-size textures on the one WebGL context; a re-directed ad makes new ids.
+    forgetMomentPreview(clipId)
+    // A graphic's canvas, its dim layers and the faces it was waiting on (graphicCanvas.ts).
+    forgetGraphicPreview(clipId)
+    // And the wipe's, which is keyed `<clip>#wipe` for the same reason a
+    // sticker's matte is: it belongs to the clip, not to the mask file.
+    forgetWipe(`${clipId}#wipe`)
+    // And the mixer's nodes: a clip that comes back has a new element, which has to join the mix again.
+    mixer.current.forget(clipId)
+  }, [])
+
   // Discard elements for clips that no longer exist, or the pool grows forever.
   useEffect(() => {
     const live = new Set(
@@ -721,23 +764,7 @@ export function Preview(): ReactNode {
       // A sticker's matte is pooled as `<clip>#matte`; it lives and dies with
       // the clip it belongs to rather than having an entry of its own.
       if (live.has(clipId.split('#')[0])) continue
-      if (element instanceof HTMLVideoElement) element.pause()
-      element.remove()
-      pool.current.delete(clipId)
-      // The graded copy is keyed by clip too, and is a full-size canvas.
-      forgetGrade(clipId)
-      forgetMatte(clipId)
-      // Three more full-size canvases: the mask keeps an output, an inner copy
-      // and a stencil, and none of them should outlive the clip.
-      forgetMask(clipId)
-      forgetTextPreview(clipId)
-      // A moment's scene holds two full-size textures on the one WebGL context; a re-directed ad makes new ids.
-      forgetMomentPreview(clipId)
-      // A graphic's canvas, its dim layers and the faces it was waiting on (graphicCanvas.ts).
-      forgetGraphicPreview(clipId)
-      // And the wipe's, which is keyed `<clip>#wipe` for the same reason a
-      // sticker's matte is: it belongs to the clip, not to the mask file.
-      forgetWipe(`${clipId}#wipe`)
+      dropPooled(clipId, element)
     }
     // A two-up's stacked frames, keyed `<clip>#stack…` (stackedCrop.ts).
     forgetStacks(new Set(project.clips.map((c) => c.id)))
@@ -752,7 +779,77 @@ export function Preview(): ReactNode {
       element.remove()
       planePool.current.delete(file)
     }
-  }, [project.clips, project.parallax])
+  }, [project.clips, project.parallax, dropPooled])
+
+  /*
+   * Which clips keep their player (shared/render/players.ts), asked twice a
+   * second rather than on every frame: `near` is the playhead held to a
+   * half-second step, and the window ahead is far longer than one step, so a
+   * clip under the playhead is always held.
+   *
+   * A video track's pictures have no player, and so take none of the places
+   * kept; but one of them can be shaped by a video far away on the timeline,
+   * so those needed now are asked too (with none kept beyond them).
+   */
+  const nearStep = Math.max(1, Math.round(fps / 2))
+  const near = Math.floor(playhead / nearStep) * nearStep
+  const loopStart = loop ? rangeIn ?? 0 : null
+  const [heldVideo, heldAudio] = useMemo(() => {
+    const tracks = new Map(project.tracks.map((t) => [t.id, t]))
+    const assets = new Map(project.assets.map((a) => [a.id, a]))
+    const videos: Clip[] = []
+    const pictures: Clip[] = []
+    const sounds: Clip[] = []
+    for (const clip of project.clips) {
+      const track = tracks.get(clip.trackId)
+      const asset = assets.get(clip.assetId)
+      if (!track || !asset) continue
+      if (track.kind === 'video') (asset.kind === 'image' ? pictures : videos).push(clip)
+      // A muted track's sounds are not mounted at all: see the audio tracks effect.
+      else if (!track.muted && asset.hasAudio) sounds.push(clip)
+    }
+    return [
+      new Set([
+        ...heldPlayers(videos, near, fps, loopStart, PLAYERS_KEPT_VIDEO),
+        ...heldPlayers(pictures, near, fps, loopStart, 0)
+      ]),
+      heldPlayers(sounds, near, fps, loopStart, PLAYERS_KEPT_AUDIO)
+    ]
+  }, [project.clips, project.tracks, project.assets, near, fps, loopStart])
+
+  /*
+   * Release the videos far from the playhead. Videos only: a picture is a
+   * cheap handle, and nothing here is drawn live. The render that asked for
+   * this has already made any player its own frame needs, and the paused sync
+   * below seeks it, so a jump to a released clip makes, seeks, then draws.
+   */
+  useEffect(() => {
+    for (const [clipId, element] of pool.current) {
+      if (!(element instanceof HTMLVideoElement)) continue
+      // `<clip>#matte` goes with its clip, as above.
+      if (heldVideo.has(clipId.split('#')[0])) continue
+      dropPooled(clipId, element)
+    }
+  }, [heldVideo, dropPooled])
+
+  // Opens the next videos early while playing. May be removed alone if it is measured to cost frames: each then opens at its cut.
+  useEffect(() => {
+    if (!playing) return
+    const next = playersAhead(project.clips, near, fps).flatMap((clip) => {
+      const track = project.tracks.find((t) => t.id === clip.trackId)
+      if (track?.kind !== 'video' || track.hidden || clip.matteOnly || clip.adjustment || clip.hold) return []
+      const asset = project.assets.find((a) => a.id === clip.assetId)
+      return asset?.kind === 'video' ? [{ clip, asset }] : []
+    })
+    for (const { clip, asset } of next.slice(0, PLAYERS_AHEAD_MAX)) {
+      if (pool.current.has(clip.id)) continue
+      // At its in-point already, so the cut has a picture to show.
+      const inPoint = framesToSeconds(sourceFrameFor(clip, clip.start), fps)
+      for (const made of [elementFor(clip, asset), stickerMatteFor(clip, asset)]) {
+        if (made instanceof HTMLVideoElement) made.currentTime = inPoint
+      }
+    }
+  }, [playing, near, fps, project, elementFor, stickerMatteFor])
 
   useEffect(() => {
     const elements = pool.current
@@ -783,6 +880,8 @@ export function Preview(): ReactNode {
       if (!track || track.kind !== 'audio' || track.muted) continue
       const asset = project.assets.find((a) => a.id === clip.assetId)
       if (!asset?.hasAudio) continue
+      // Far from the playhead: not mounted yet, or released by the loop below.
+      if (!heldAudio.has(clip.id)) continue
 
       wanted.add(clip.id)
       let element = elements.get(clip.id)
@@ -824,13 +923,11 @@ export function Preview(): ReactNode {
 
     for (const [id, element] of elements) {
       if (wanted.has(id)) continue
-      element.pause()
-      element.removeAttribute('src')
-      element.remove()
+      closePlayer(element)
       elements.delete(id)
       mixer.current.forget(id)
     }
-  }, [project.clips, project.tracks, project.assets])
+  }, [project.clips, project.tracks, project.assets, heldAudio])
 
   /*
    * Which bus each track feeds, and whether it is heard at all.
@@ -971,6 +1068,7 @@ export function Preview(): ReactNode {
          * that visible: they land muted and would have talked anyway.
          */
         if (asset.hasAudio && mixer.current.attach(clip.id, video, clip.trackId)) {
+          mixer.current.setClipVoice(clip.id, clip.voice)
           mixer.current.setClipGain(clip.id, clipGainAt(clip, frame))
         } else {
           const heard = project.tracks.find((t) => t.id === clip.trackId)
@@ -998,6 +1096,7 @@ export function Preview(): ReactNode {
           if (!element.paused) element.pause()
           continue
         }
+        mixer.current.setClipVoice(clip.id, clip.voice)
         if (mixer.current.has(clip.id)) mixer.current.setClipGain(clip.id, clipGainAt(clip, frame))
 
         const target = framesToSeconds(sourceFrameFor(clip, frame), fps)
@@ -1049,6 +1148,8 @@ export function Preview(): ReactNode {
           element.currentTime = target
         }
       }
+
+      mixer.current.restVoices()
     },
     [project, fps, clipGainAt, scrubAudio]
   )

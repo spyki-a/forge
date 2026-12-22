@@ -9,6 +9,7 @@ import { downloadMedia } from '../../src/main/ingest/download'
 import { ensureYtDlp, type YtDlpTool } from '../../src/main/ingest/binary'
 import type { IngestRequest } from '@shared/ingest/args'
 import { offsetIntoDownload, trimToRequestedRange, type Range } from '@shared/ingest/section'
+import { ciWarning } from './helperDiag'
 import { FFMPEG, outputDir, run, writeNote } from './output'
 
 /*
@@ -296,6 +297,30 @@ async function infoJson(leg: Leg, video: string, fps: number): Promise<string> {
   return path
 }
 
+/** One line per cut: how its progress reached the app. Windows' only answer to whether ffmpeg's lines come through yt-dlp.exe. */
+const cutReadings: string[] = []
+
+/**
+ * What the cut told the row (docs/POLISH.md Round 9, 9.3): never falling,
+ * ending at 1. On the Mac ffmpeg's own lines are known to come through the
+ * real yt-dlp, so at least one figure must lie between; nobody has measured
+ * that through yt-dlp.exe, so there the count is a reading (`ciWarning`, once
+ * for the file) and not an assertion. If none comes, the row reads "cutting"
+ * over an empty bar and nothing breaks.
+ */
+function readProgress(name: string, said: [number, string | null][]): void {
+  const between = said.filter(([p]) => p > 0 && p < 1)
+  const told = said.map(([p, s]) => `${p.toFixed(3)} ${s}`).join(', ')
+  cutReadings.push(`${name}: ${between.length} between 0 and 1`)
+  lines.push(`- ${name}, progress: ${told}`)
+  for (let i = 1; i < said.length; i++) expect.soft(said[i][0], `${name}: the bar never falls: ${told}`).toBeGreaterThanOrEqual(said[i - 1][0])
+  expect.soft(said.at(-1)?.[0], `${name}: ends full: ${told}`).toBe(1)
+  if (process.platform === 'darwin') {
+    expect.soft(between.length, `${name}: a figure between: ${told}`).toBeGreaterThan(0)
+    expect.soft(between.every(([, s]) => s === 'cutting'), `${name}: the word: ${told}`).toBe(true)
+  }
+}
+
 interface Cut {
   file: string
   frames: number[]
@@ -308,10 +333,12 @@ async function cut(leg: Leg, fps: number, range: Range, exact: boolean): Promise
   const video = `video${fps}.mp4`
   const request: IngestRequest = { url: `http://127.0.0.1:${port || 9}/exact-cut/${fps}`, kind: 'video', quality: '1080p', range, exact }
   const dest = join(dir, leg, `${fps}fps-${exact ? 'exact' : 'fast'}-${range.startMs}`)
-  const handle = downloadMedia(request, { command: tool.path, prefixArgs: ['--load-info-json', await infoJson(leg, video, fps)] }, () => undefined, {
+  const said: [number, string | null][] = []
+  const handle = downloadMedia(request, { command: tool.path, prefixArgs: ['--load-info-json', await infoJson(leg, video, fps)] }, (p, s) => said.push([p, s]), {
     destDir: dest
   })
   const outcome = await handle.promise
+  readProgress(`${leg}, ${fps} fps, ${exact ? 'exact' : 'fast'} ${range.startMs / 1000}`, said)
   return { file: outcome.path, frames: await indices(outcome.path), audio: await pcm(outcome.path) }
 }
 
@@ -437,6 +464,7 @@ afterAll(async () => {
   if (savedUserData === undefined) delete process.env.FORGE_TEST_USERDATA
   else process.env.FORGE_TEST_USERDATA = savedUserData
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()))
+  if (process.platform === 'win32') ciWarning('cutProgress: the reading', cutReadings.join(' | ') || 'no cut ran')
   if (dir) {
     const ranged = requests.filter((r) => r.range && r.range !== 'bytes=0-').length
     await writeNote(dir, [

@@ -466,6 +466,16 @@ describe('clipping a range before the download', () => {
     expect(sectionPlan({ startMs: 5_000, endMs: 5_000 }, true).args).toEqual([])
   })
 
+  it('says how much is really fetched: the marked length exactly, the padded one on the fast path', () => {
+    expect(sectionPlan({ startMs: 10_000, endMs: 25_500 }, true).fetchMs).toBe(15_500)
+    expect(sectionPlan({ startMs: 60_000, endMs: 90_000 }, false).fetchMs).toBe(50_000)
+    // Near the top only what fits is padded: 0 to 18 s.
+    expect(sectionPlan({ startMs: 2_000, endMs: 8_000 }, false).fetchMs).toBe(18_000)
+    // The whole video: nothing to measure a cut against.
+    expect(sectionPlan(null, false).fetchMs).toBeNull()
+    expect(sectionPlan({ startMs: 5_000, endMs: 5_000 }, true).fetchMs).toBeNull()
+  })
+
   it('is finer than any frame rate, so a handle never lands between frames', () => {
     const plan = sectionPlan({ startMs: 1_001, endMs: 2_002 }, true)
     expect(plan.args[1]).toBe('*1.001-2.002')

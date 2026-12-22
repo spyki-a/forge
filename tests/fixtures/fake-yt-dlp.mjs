@@ -63,6 +63,10 @@
  *                           FAKE_SECTION_403_TIMES (default 1) refusals, the
  *                           run counts one more and fails as a stream URL's
  *                           403 does (EFFECTS.md §51)
+ *   FAKE_SECTION_SILENT     with FAKE_SECTION_403, no reason from ffmpeg
+ *   FAKE_SECTION_PROGRESS   text a section's run writes to stdout before it is
+ *                           refused or lands, as its ffmpeg's `-progress
+ *                           pipe:1` would; only when the downloader args ask
  *
  * And a real cut, for `--download-sections` (docs/CLIPS.md §7.7):
  *
@@ -75,9 +79,12 @@
  *                   <video> -ss S -t D -i <audio> -map 0:0 -map 1:0 -f mp4
  *                   file:<stem>.mp4.part`, a re-encode with ffmpeg's defaults
  *                   under `--force-keyframes-at-cuts` and `-c copy` without
- *                   it. Two differences, neither in the file: `-loglevel
- *                   error` rather than yt-dlp's `quiet`, so a failed cut says
- *                   why; and S and D printed from whole milliseconds. Several
+ *                   it, with the `--downloader-args` for ffmpeg before the
+ *                   output and stdout inherited, so its `-progress` reaches
+ *                   the caller. Two differences, neither in the file:
+ *                   `-loglevel error` rather than yt-dlp's `quiet`, so a
+ *                   failed cut says why; and S and D printed from whole
+ *                   milliseconds. Several
  *                   sections all write the one `<stem>.%(ext)s`, the last
  *                   winning, as measured in simulate (§7.1). Without these two
  *                   knobs a download is the empty placeholder it always was.
@@ -270,6 +277,18 @@ const finalPath = join(destDir, finalName)
 /* ------------------------------------------- a section, cut for real */
 
 const sections = every('--download-sections')
+/** What `--downloader-args ffmpeg:…` hands the ffmpeg that cuts. None of the app's holds a space or a quote. */
+const ffmpegArgs = every('--downloader-args')
+  .filter((a) => a.startsWith('ffmpeg:'))
+  .flatMap((a) => a.slice('ffmpeg:'.length).split(' ').filter(Boolean))
+
+// ffmpeg's own progress text, made up, in small pieces so that lines are cut across chunks.
+if (sections.length > 0 && process.env.FAKE_SECTION_PROGRESS && ffmpegArgs.includes('-progress')) {
+  for (const piece of process.env.FAKE_SECTION_PROGRESS.match(/[^]{1,17}/g) ?? []) {
+    process.stdout.write(piece)
+    await sleep(2)
+  }
+}
 
 /*
  * A cut refused at once, as measured (EFFECTS.md §51): a googlevideo 403 on
@@ -281,7 +300,7 @@ if (sections.length > 0 && process.env.FAKE_SECTION_403) {
   const refused = existsSync(counter) ? Number(readFileSync(counter, 'utf8')) : 0
   if (refused < Number(process.env.FAKE_SECTION_403_TIMES ?? 1)) {
     writeFileSync(counter, String(refused + 1))
-    if (every('--downloader-args').includes('ffmpeg:-loglevel error')) {
+    if (ffmpegArgs.join(' ').includes('-loglevel error') && !process.env.FAKE_SECTION_SILENT) {
       process.stderr.write('https://rr1---sn-fake.googlevideo.com/videoplayback?expire=1&ip=192.0.2.1&sig=AB:CD: Server returned 403 Forbidden (access denied)\n\n\n')
     }
     process.stderr.write('ERROR: ffmpeg exited with code 1\n')
@@ -316,9 +335,11 @@ if (sections.length > 0 && process.env.FAKE_SECTION_VIDEO && process.env.FAKE_SE
         '-ss', ss, '-t', t, '-i', process.env.FAKE_SECTION_AUDIO,
         '-map', '0:0', '-map', '1:0',
         ...(exact ? [] : ['-c', 'copy']),
+        ...ffmpegArgs,
         '-f', 'mp4', `file:${part}`
       ],
-      { windowsHide: true, encoding: 'utf8' }
+      // stdout inherited, as yt-dlp's ffmpeg inherits it: `-progress pipe:1` reaches the app's own pipe.
+      { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'inherit', 'pipe'] }
     )
     if (cut.status !== 0) {
       process.stderr.write(`ERROR: ffmpeg exited with code ${cut.status}: ${(cut.stderr || String(cut.error ?? '')).trim()}\n`)
@@ -344,7 +365,8 @@ if (sections.length > 0 && process.env.FAKE_SECTION_VIDEO && process.env.FAKE_SE
 }
 
 const partPath = join(destDir, finalName.replace(/\.[^.]+$/, `.f1.${ext}.part`))
-writeFileSync(partPath, '')
+// Not empty, so FAKE_STEPS=0 (a section, which reports no bytes) still lands a file.
+writeFileSync(partPath, 'part')
 
 const total = 100_000
 

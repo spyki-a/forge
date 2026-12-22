@@ -235,7 +235,11 @@ export function Inspector(): ReactNode {
                 min={5}
                 max={200}
                 suffix="%"
-                onChange={(v) => setTransform(clip.id, { scale: v / 100 })}
+                onChange={(v) => {
+                  // A box pulled to its own height (a corner or an edge in the preview) keeps its shape: the height goes by the same ratio.
+                  const { scale, scaleY } = clip.transform ?? {}
+                  setTransform(clip.id, { scale: v / 100, ...(scale && scaleY !== undefined ? { scaleY: (scaleY * v) / 100 / scale } : {}) })
+                }}
               />
               <Slider
                 label="Opacity"
@@ -845,7 +849,7 @@ export function Inspector(): ReactNode {
                 clip.transform?.rotation !== 0) && (
                 <button
                   onClick={() =>
-                    setTransform(clip.id, { scale: 1, opacity: 1, x: 0, y: 0, rotation: 0 })
+                    setTransform(clip.id, { scale: 1, scaleY: 1, opacity: 1, x: 0, y: 0, rotation: 0 })
                   }
                   className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-400 hover:bg-ink-700 hover:text-ink-200"
                 >

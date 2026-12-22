@@ -17,6 +17,17 @@ import { DEFAULT_PIP, pipTransform } from './layout'
  * editable exactly like a clip placed any other way — none of these is a mode.
  */
 
+/**
+ * The size a Library sticker or prop lands at, on the picture and on the
+ * timeline alike (the store's `placeLibraryAsset`).
+ *
+ * A clip's resizing box is its scale times the FRAME (`clipBox`), so at scale
+ * 1 the box lies on the picture's own edge and cannot be seen. At 0.4 it
+ * stands clear on every side, in any shape of frame, and says that the
+ * sticker can be pulled bigger.
+ */
+export const LIBRARY_DROP_SCALE = 0.4
+
 export type DropIntent = 'fill' | 'pip' | 'background'
 
 export interface DropChoice {
