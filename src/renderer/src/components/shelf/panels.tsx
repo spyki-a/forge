@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import { Contrast, Newspaper, Orbit, Palette, Type, type LucideIcon } from 'lucide-react'
-import { FLAT_COLOURS, cardColourById } from '@shared/render/cardColours'
+import type { CardGradient } from '@shared/timeline'
+import { FLAT_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
 import { buildSolidSvg } from '@shared/render/text'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 import { PLAIN_TEXT_CARD, textCardSpec } from '@shared/render/textCards'
@@ -146,11 +147,15 @@ export function TextPanel(): ReactNode {
   )
 }
 
-/** A colour's picture: the SVG its card is drawn from (main's renderSolid), so a swatch and its clip are one drawing. */
-function ColourFace({ color }: { color: string }): ReactNode {
+/**
+ * A colour's picture: the SVG its card is drawn from (main's renderSolid), so
+ * a sample and its clip are one drawing. A mix is stretched with its box, so
+ * it is the same picture here as on a wide or a tall card.
+ */
+function ColourFace({ color, gradient }: { color: string; gradient?: CardGradient }): ReactNode {
   return (
     <img
-      src={`data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, 1, 90, 90))}`}
+      src={`data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, 1, 90, 90, gradient))}`}
       alt=""
       draggable={false}
       className="absolute inset-0 size-full"
@@ -161,8 +166,14 @@ function ColourFace({ color }: { color: string }): ReactNode {
 /** Black, which is what `+ Colour` has always made, is the first of them. */
 const COLOUR_CARDS: readonly CardGroup[] = [
   {
+    heading: 'Colours',
     shape: 'swatch',
     cards: FLAT_COLOURS.map(({ id, name, color }) => ({ id, name, face: <ColourFace color={color} /> }))
+  },
+  {
+    heading: 'Mixed shades',
+    shape: 'picture',
+    cards: MIXED_COLOURS.map(({ id, name, color, gradient }) => ({ id, name, face: <ColourFace color={color} gradient={gradient} /> }))
   }
 ]
 
@@ -175,7 +186,7 @@ export function ColourCardsPanel(): ReactNode {
       id="colour-cards"
       icon={Palette}
       button="+ Colour"
-      label="Colours"
+      label="Colours and mixed shades"
       groups={COLOUR_CARDS}
       add={addColour}
       foot="It lands at the playhead, under any words already there. Change its colour in the Trimmer below."

@@ -2844,14 +2844,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     show: async () => click(buttonByText((t) => t.endsWith('Change'), 'the text card font Change')),
     close: escape
   }),
-  'colour-clip': async () => {
-    const C = await made(editor().addSolidClip(topVideoTrack(), 0), 'addSolidClip')
-    // A colour card is NAMED "Colour", and the clip header shows the name: one more "Colour" that is not a control.
-    const assetId = clipById(C).assetId
-    editor().update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === assetId ? { ...a, name: 'census card' } : a)) }))
-    focus(C)
-    return { ids: { C } }
-  },
+  'colour-clip': async () => colourClip(),
+  /*
+   * A mixed card with a middle colour, so the dock shows every row it can have
+   * for one (From, Middle, To, Direction, Opacity, One colour): the block at
+   * its tallest. It is far down the dock, so it is scrolled into view: the
+   * overlap check asks what covers a control only where it can be seen.
+   */
+  'colour-clip-mixed': async () => ({
+    ...(await colourClip({ color: '#3b1d6e', gradient: { to: '#ffb35c', via: '#d6457a', angle: 90 } })),
+    show: async () => {
+      buttonByText((t) => t === 'One colour', 'the colour card One colour').parentElement!.scrollIntoView({ block: 'nearest' })
+      await frames()
+    }
+  }),
   'adjustment-clip': async () => {
     const A = await made(editor().addAdjustmentLayer(topVideoTrack(), 0), 'addAdjustmentLayer')
     focus(A)
@@ -4734,6 +4740,16 @@ async function folderScene(env: Env): Promise<Media> {
   editor().moveAssetsToFolder([m.photos[0].id, m.photos[1].id], 'Ceremony')
   editor().moveAssetsToFolder([m.video.id], 'Reception')
   return m
+}
+
+/** A colour card, selected: flat black, or in `look`'s colours. */
+async function colourClip(look?: Parameters<ReturnType<typeof editor>['addSolidClip']>[2]): Promise<Built> {
+  const C = await made(editor().addSolidClip(topVideoTrack(), 0, look), 'addSolidClip')
+  // A colour card is NAMED "Colour", and the clip header shows the name: one more "Colour" that is not a control.
+  const assetId = clipById(C).assetId
+  editor().update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === assetId ? { ...a, name: 'census card' } : a)) }))
+  focus(C)
+  return { ids: { C } }
 }
 
 async function textClip(env: Env, filled: boolean): Promise<Built> {

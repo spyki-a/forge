@@ -241,7 +241,7 @@ describe('a project from the other computer, opened here and exported', () => {
         throw new Error('nothing of this kind is in the project')
       }
       const bakers: Bakers = {
-        solid: (spec, clipId, width, height) => renderSolid({ color: spec.color, opacity: spec.opacity, clipId, width, height }),
+        solid: (spec, clipId, width, height) => renderSolid({ color: spec.color, opacity: spec.opacity, gradient: spec.gradient, clipId, width, height }),
         title: (spec, clipId, width, height) => renderTitle({ template: spec.template, texts: spec.texts, clipId, width, height, pin: spec.pin === true }),
         text: none, textSequence: none, paper: none, carousel: none, moment: none, graphic: none
       }

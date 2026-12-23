@@ -102,7 +102,7 @@ const CARDS = [
   },
   {
     panel: 'ColourCardsPanel',
-    props: { id: '"colour-cards"', icon: '{Palette}', button: '"+ Colour"', label: '"Colours"', groups: '{COLOUR_CARDS}', add: '{addColour}' },
+    props: { id: '"colour-cards"', icon: '{Palette}', button: '"+ Colour"', label: '"Colours and mixed shades"', groups: '{COLOUR_CARDS}', add: '{addColour}' },
     add: '(card, trackId, startFrame) => useEditor.getState().addSolidClip(trackId, startFrame, cardColourById(card))'
   }
 ] as const
@@ -195,12 +195,13 @@ describe('the one-click tiles each add their own thing', () => {
     expect(cards.elements[1].getText(panels)).toMatch(/^\.\.\.TEXT_STYLES\.map\(\(\{ id, name, description \}\) => \(\{ id, name, hint: description, /)
   })
 
-  it('opens the Colour tile on every flat colour, each under its own id, name and picture', () => {
+  it('opens the Colour tile on every flat colour, then every mixed shade, each under its own id, name and picture', () => {
     const lists = declarations(panels).filter((d) => d.name === 'COLOUR_CARDS')
     expect(lists).toHaveLength(1)
-    // The whole list, unfiltered and in its own order: Black first is cardColours.test.ts's, what each card adds colourCardsPanel.test.tsx's.
+    // Both lists whole, unfiltered and in their own order: Black first is cardColours.test.ts's, what each card adds colourCardsPanel.test.tsx's.
     expect(lists[0].init?.getText(panels).replace(/\s+/g, ' ')).toBe(
-      "[ { shape: 'swatch', cards: FLAT_COLOURS.map(({ id, name, color }) => ({ id, name, face: <ColourFace color={color} /> })) } ]"
+      "[ { heading: 'Colours', shape: 'swatch', cards: FLAT_COLOURS.map(({ id, name, color }) => ({ id, name, face: <ColourFace color={color} /> })) }, " +
+        "{ heading: 'Mixed shades', shape: 'picture', cards: MIXED_COLOURS.map(({ id, name, color, gradient }) => ({ id, name, face: <ColourFace color={color} gradient={gradient} /> })) } ]"
     )
   })
 

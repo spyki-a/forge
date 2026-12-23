@@ -3,7 +3,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
-import { FLAT_COLOURS } from '@shared/render/cardColours'
+import { FLAT_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 
 /**
@@ -284,7 +284,7 @@ describe('the UI census fixture', () => {
   })
 
   it('finds the card tiles’ first and last card, so a grid cut short is missed on screen', () => {
-    // Not a row a card: 72 names nobody presses by name, and the colours may still change. Each
+    // Not a row a card: 85 names nobody presses by name, and the colours may still change. Each
     // tile's own test holds every one (textCardAdd.test.ts, colourCardsPanel.test.tsx).
     const named = (home: string, match: string): string[] =>
       rows.filter((row) => row.home === home && row.needs === 'none' && row.match === match && !row.part).map((row) => row.label)
@@ -292,6 +292,17 @@ describe('the UI census fixture', () => {
     // A swatch wears no name: the chosen one's is under the button, and each says its own to a screen reader.
     expect(named('colourcards', 'text')).toContain(FLAT_COLOURS[0].name)
     expect(named('colourcards', 'aria-label')).toContain(FLAT_COLOURS.at(-1)!.name)
+    // A mixed shade wears its own.
+    expect(named('colourcards', 'text')).toContain(MIXED_COLOURS.at(-1)!.name)
+  })
+
+  it('has a row for each thing the Trimmer shows on a mixed colour card only', () => {
+    // Rows on the state whose card has three colours: on a flat one none of these is drawn, on one of two there is no Middle.
+    const labels = rows.filter((row) => row.home === 'dock' && row.needs === 'colour-clip-mixed').map((row) => row.label)
+    for (const label of ['From', 'Middle', 'To', 'Direction', 'Left to right', 'Corner to corner, down to the right', 'Top to bottom', 'Corner to corner, down to the left', 'One colour']) {
+      expect(labels).toContain(label)
+    }
+    expect(rows.some((row) => row.home === 'dock' && row.needs === 'colour-clip' && row.label === 'Mix a second colour')).toBe(true)
   })
 })
 

@@ -2051,6 +2051,106 @@
     "note": "Count 2: the colour card's Colour field and the grade section's Colour header."
   },
   {
+    "label": "Mix a second colour",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 737,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): a flat card’s button."
+  },
+  {
+    "label": "From",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 726,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): the first colour’s well, which reads Colour on a flat card."
+  },
+  {
+    "label": "Middle",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 739,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): only on a card of three colours, so the state’s card has a middle one."
+  },
+  {
+    "label": "To",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 753,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): the last colour’s well."
+  },
+  {
+    "label": "Direction",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 767,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): the row of the four arrows below."
+  },
+  {
+    "label": "Left to right",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 49,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): one of the four direction arrows; it is the button’s aria-label too."
+  },
+  {
+    "label": "Corner to corner, down to the right",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 50,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): one of the four direction arrows; it is the button’s aria-label too."
+  },
+  {
+    "label": "Top to bottom",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 51,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): one of the four direction arrows; it is the button’s aria-label too."
+  },
+  {
+    "label": "Corner to corner, down to the left",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 52,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): one of the four direction arrows; it is the button’s aria-label too."
+  },
+  {
+    "label": "One colour",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 737,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "UI round 1, build 2 (2026-12-23): takes the mix away."
+  },
+  {
     "label": "Colour",
     "match": "text",
     "home": "dock",
@@ -4580,7 +4680,7 @@
     "home": "cardring",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 224,
+    "line": 235,
     "newHome": "Shelf tile Card ring",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
   },
@@ -4590,7 +4690,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 177,
+    "line": 188,
     "newHome": "Shelf tile Colour cards",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
   },
@@ -4610,7 +4710,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/shared/render/cardColours.ts",
-    "line": 24,
+    "line": 31,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1 (2026-12-23): the chosen swatch’s name under the button, Black on opening: the only colour name written out. The swatch itself says it as its aria-label."
   },
@@ -4620,19 +4720,49 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/shared/render/cardColours.ts",
-    "line": 57,
+    "line": 64,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1 (2026-12-23): the last of the 30 swatches, whose names are aria-labels and tooltips. The rest of the names are not rows: they are a list, held card by card in tests/renderer/colourCardsPanel.test.tsx."
   },
   {
-    "label": "Colours",
+    "label": "Colours and mixed shades",
     "match": "aria-label",
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 178,
+    "line": 189,
     "newHome": "Shelf tile Colour cards",
-    "note": "UI round 1 (2026-12-23): the swatches’ radio group, for a screen reader."
+    "note": "UI round 1, build 2 (2026-12-23): the cards’ one radio group, for a screen reader; it was \"Colours\" while there were only the flat ones."
+  },
+  {
+    "label": "Colours",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 169,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1, build 2 (2026-12-23): the heading over the 30 swatches, drawn since there are two groups."
+  },
+  {
+    "label": "Mixed shades",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 174,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1, build 2 (2026-12-23): the heading over the mixed shades."
+  },
+  {
+    "label": "Dark stage",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/shared/render/cardColours.ts",
+    "line": 84,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1, build 2 (2026-12-23): the last of the mixed shades, each of which wears its name. The rest of the names are not rows: they are a list, held card by card in tests/renderer/colourCardsPanel.test.tsx."
   },
   {
     "label": "It lands at the playhead, under any words already there. Change its colour in the Trimmer below.",
@@ -4640,7 +4770,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 181,
+    "line": 192,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1 (2026-12-23): the line under the swatches."
   },
@@ -4650,7 +4780,7 @@
     "home": "grade",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 191,
+    "line": 202,
     "newHome": "Shelf tile Grade",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
   },
@@ -4660,7 +4790,7 @@
     "home": "newspaper",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 202,
+    "line": 213,
     "newHome": "Shelf tile Newspaper clipping",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
   },
@@ -4670,7 +4800,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 140,
+    "line": 141,
     "newHome": "Shelf tile Text",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
   },
@@ -4690,7 +4820,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 121,
+    "line": 122,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the first card, chosen on opening: what + Text always made."
   },
@@ -4701,7 +4831,7 @@
     "needs": "none",
     "part": true,
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 121,
+    "line": 122,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the Plain card’s tooltip, after its name."
   },
@@ -4743,7 +4873,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 141,
+    "line": 142,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the cards’ radio group, for a screen reader."
   },
@@ -4753,7 +4883,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 144,
+    "line": 145,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the line under the cards."
   },
@@ -5896,7 +6026,7 @@
     "needs": "none",
     "part": true,
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 36,
+    "line": 37,
     "newHome": "Shelf tile Narration (coming-soon text reworded)",
     "note": "Step 9: the Narration tile’s panel says it whenever it is open, so it needs no state of its own; reworded after this half — \"The only part of the app that needs paid services\" went, the keys live in Settings."
   },
@@ -6016,7 +6146,7 @@
     "home": "narration",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 42,
+    "line": 43,
     "newHome": "Shelf tile Narration (coming-soon)",
     "note": "Step 9: in the Narration tile’s panel, as it was beside the Narration mode."
   },
@@ -9317,7 +9447,7 @@
     "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
   },
   {
-    "label": "A flat card of colour, to write on or wash between shots",
+    "label": "A card of colour, flat or mixed, to write on or wash between shots",
     "match": "title",
     "home": "shelf",
     "needs": "none",

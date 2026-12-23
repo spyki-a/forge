@@ -278,6 +278,52 @@ describe('a caption face or colour that would rewrite the caption file (B3)', ()
   })
 })
 
+describe('a colour card’s colours (UI round 1)', () => {
+  /** The rich project's own colour card, read with this for its `solid`. */
+  const read = (solid: unknown): { solid: Record<string, unknown>; file: ProjectFile } => {
+    const file = fileOf(richProject())
+    const card = file.project.clips.find((c) => c.solid)!
+    ;(card as unknown as { solid: unknown }).solid = solid
+    const opened = deserializeProject(file)
+    return { solid: opened.project.clips.find((c) => c.id === card.id)!.solid as unknown as Record<string, unknown>, file: opened }
+  }
+  const FLAT = { color: '#202020', opacity: 0.6, version: 2 }
+
+  it('a good gradient comes back as it was, read and saved and read again, with what a newer build put in it', () => {
+    for (const gradient of [
+      { to: '#0000ff', angle: 45 },
+      { to: '#0000FF', via: '#00ff00', angle: 0 },
+      { to: '#0000ff', angle: 90, later: { kind: 'round' } }
+    ]) {
+      const once = read({ ...FLAT, gradient })
+      expect(once.solid).toEqual({ ...FLAT, gradient })
+      const again = deserializeProject(JSON.parse(JSON.stringify(serializeProject(once.file.project))))
+      expect(again.project.clips.find((c) => c.solid)!.solid).toEqual({ ...FLAT, gradient })
+    }
+  })
+
+  it('a bad gradient goes, and the card stays, flat', () => {
+    const markup = '"/><image href="http://x"/>'
+    for (const gradient of ['x', 7, null, [], {}, { angle: 45 }, { to: 7, angle: 45 }, { to: 'url(http://x)', angle: 45 }, { to: markup, angle: 45 }, { to: '#00f', angle: 45 }]) {
+      const { solid } = read({ ...FLAT, gradient })
+      expect(solid, JSON.stringify(gradient)).toEqual(FLAT)
+      expect(Object.keys(solid), JSON.stringify(gradient)).not.toContain('gradient')
+    }
+    // A middle colour that is not one goes alone; an angle that is none, or more than a turn, becomes one.
+    expect(read({ ...FLAT, gradient: { to: '#0000ff', via: markup, angle: '45' } }).solid).toEqual({ ...FLAT, gradient: { to: '#0000ff', angle: 90 } })
+    expect(read({ ...FLAT, gradient: { to: '#0000ff', angle: -45 } }).solid).toEqual({ ...FLAT, gradient: { to: '#0000ff', angle: 315 } })
+  })
+
+  it('a card’s own colour is a colour, or black', () => {
+    for (const color of ['#fff', '#2663E9', '#ff000080']) expect(read({ ...FLAT, color }).solid.color).toBe(color)
+    for (const color of ['red', '', 7, 'url(#x)', '"/><image href="http://x"/>']) expect(read({ ...FLAT, color }).solid.color, String(color)).toBe('#000000')
+  })
+
+  it('a flat card gains nothing', () => {
+    expect(Object.keys(read(FLAT).solid).sort()).toEqual(['color', 'opacity', 'version'])
+  })
+})
+
 describe('a table key that would set its prototype', () => {
   it('is never taken: a transcript under `__proto__` is dropped, the others kept', () => {
     const file = fileOf(richProject())

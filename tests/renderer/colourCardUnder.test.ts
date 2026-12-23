@@ -144,6 +144,39 @@ describe('+ Colour with a colour', () => {
     expect(state().project.assets).toEqual(before.assets)
   })
 
+  it('lands a mixed shade already mixed: one picture asked for, one undo step, and only a mix’s own fields kept', async () => {
+    footage()
+    const words = (await state().addTextClip('v1', 0))!
+    const before = state().project
+    const steps = state().past.length
+    const asked = watched()
+    // A card of the tile's list has a name beside its colours, and an angle may be written past a turn.
+    const dusk = { id: 'dusk', name: 'Dusk', color: '#3b1d6e', gradient: { to: '#ffb35c', via: '#d6457a', angle: 450, name: 'Dusk' } }
+
+    const card = (await state().addSolidClip(topVideo(), 0, dusk))!
+    const placed = state().project.clips.find((c) => c.id === card)!
+    const gradient = { to: '#ffb35c', via: '#d6457a', angle: 90 }
+    expect(placed.solid).toStrictEqual({ color: '#3b1d6e', opacity: 1, version: 1, gradient })
+    const wordsTrack = state().project.clips.find((c) => c.id === words)!.trackId
+    expect(videoIds().indexOf(placed.trackId)).toBeLessThan(videoIds().indexOf(wordsTrack))
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toMatchObject({ color: '#3b1d6e', opacity: 1, clipId: card, gradient })
+    expect(state().past.length).toBe(steps + 1)
+
+    state().undo()
+    expect(state().project.clips).toEqual(before.clips)
+    expect(state().project.assets).toEqual(before.assets)
+  })
+
+  it('a bad mix leaves the card flat with no gradient key, and a bad first colour is no look at all', async () => {
+    const asked = watched()
+    const flat = (await state().addSolidClip('v2', 0, { color: '#0f1f47', gradient: { to: 'red', angle: 45 } }))!
+    expect(state().project.clips.find((c) => c.id === flat)!.solid).toStrictEqual({ color: '#0f1f47', opacity: 1, version: 1 })
+    const black = (await state().addSolidClip('v2', 0, { color: 'navy', gradient: { to: '#ffb35c', angle: 45 } }))!
+    expect(state().project.clips.find((c) => c.id === black)!.solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+    expect(asked.map((o) => 'gradient' in o)).toEqual([false, false])
+  })
+
   it('keeps of a colour only its colour: the saved card has the three fields it always had', async () => {
     const navy = { id: 'navy', name: 'Navy', color: '#0f1f47' }
     const card = (await state().addSolidClip('v2', 0, navy))!

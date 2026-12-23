@@ -548,7 +548,7 @@ export interface Clip {
    */
   text?: TextSpec
   /**
-   * A flat card of colour.
+   * A card of colour, flat or mixed.
    *
    * Text needs something to sit on when there is no footage under it, and a
    * matte or a colour wash between shots is an ordinary editing move. Cheaper
@@ -805,11 +805,24 @@ export interface TextSpec {
   version: number
 }
 
+/** What a colour card runs to from its own `color`; checked in one place, render/cardColour.ts. */
+export interface CardGradient {
+  /** The last colour, '#rrggbb'. */
+  to: string
+  /** A colour half way, '#rrggbb'. */
+  via?: string
+  /** 0 left to right, 90 top to bottom, 45 top left to bottom right; on a square, stretched with the card. */
+  angle: number
+}
+
 export interface SolidSpec {
+  /** The card's colour, and a gradient's first. */
   color: string
   /** 0..1; a translucent card is a wash over what is underneath. */
   opacity: number
   version: number
+  /** Absent on a flat card, never null: a build that does not know it draws the flat colour. */
+  gradient?: CardGradient
 }
 
 export const DEFAULT_TEXT: Omit<TextSpec, 'version'> = {

@@ -1,4 +1,5 @@
-import type { TextSpec } from '../timeline'
+import type { CardGradient, TextSpec } from '../timeline'
+import { cardColour, cardGradient, gradientEnds } from './cardColour'
 import { centreFix, layoutText } from './textLayout'
 
 /**
@@ -60,16 +61,35 @@ export function buildTextSvg(spec: TextSpec, width: number, height: number): str
   )
 }
 
+/**
+ * A colour card: one colour, or that colour running to `gradient.to`.
+ *
+ * The colours are checked HERE (cardColour.ts), whoever calls. The gradient
+ * has no units written, so it is on the card's own box and stretched with it:
+ * its first and last colours are in the same corners at every shape.
+ */
 export function buildSolidSvg(
   color: string,
   opacity: number,
   width: number,
-  height: number
+  height: number,
+  gradient?: CardGradient
 ): string {
   const alpha = Math.max(0, Math.min(1, opacity))
+  const first = cardColour(color)
+  const mix = cardGradient(gradient)
+  let defs = ''
+  if (mix) {
+    const { x1, y1, x2, y2 } = gradientEnds(mix.angle)
+    const stops: [number, string][] = [[0, first], ...(mix.via ? [[0.5, mix.via] as [number, string]] : []), [1, mix.to]]
+    defs =
+      `<defs><linearGradient id="g" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
+      stops.map(([offset, stop]) => `<stop offset="${offset}" stop-color="${stop}"/>`).join('') +
+      '</linearGradient></defs>'
+  }
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-    `<rect width="100%" height="100%" fill="${escapeXml(color)}"` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${defs}` +
+    `<rect width="100%" height="100%" fill="${mix ? 'url(#g)' : first}"` +
     ` fill-opacity="${alpha.toFixed(3)}"/></svg>`
   )
 }

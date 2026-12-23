@@ -22,6 +22,7 @@ import type { Quality } from '@shared/ingest/format'
 import { wasCollected } from '@shared/ingest/collect'
 import type {
   AssetCredit,
+  CardGradient,
   Clip,
   ColorAdjust,
   CropRect,
@@ -268,6 +269,7 @@ import {
 import { wordsClipOf } from '@shared/wordsClip'
 import { DEFAULT_PAPER, type PaperSpec } from '@shared/render/paper'
 import { textForStyle } from '@shared/render/textCards'
+import { cardGradient, sameLook } from '@shared/render/cardColour'
 import {
   DEFAULT_PIP,
   pipTransform,
@@ -2513,11 +2515,12 @@ interface EditorState {
   addTextClip: (trackId: string, startFrame: number, styleId?: string) => Promise<string | null>
   setText: (clipId: string, patch: Partial<Omit<TextSpec, 'version'>>) => Promise<void>
   /**
-   * A flat card of colour, for text to sit on or as a wash between shots:
-   * black, or in `look`'s colour from the start (a card of the Colour cards
-   * tile), one undo step. A colour that is not #rrggbb counts as none.
+   * A card of colour, for text to sit on or as a wash between shots: flat
+   * black, or in `look`'s colours from the start (a card of the Colour cards
+   * tile), one undo step. A look whose colour is not #rrggbb counts as none,
+   * and a gradient that is not one leaves the card flat.
    */
-  addSolidClip: (trackId: string, startFrame: number, look?: { color: string }) => Promise<string | null>
+  addSolidClip: (trackId: string, startFrame: number, look?: { color: string; gradient?: CardGradient }) => Promise<string | null>
   /** A run of newspaper clippings with a word highlighted across them. */
   addPaperClip: (trackId: string, startFrame: number, keyword?: string) => Promise<string | null>
   /** Change a paper run. Re-bakes in the background; the preview is live. */
@@ -2568,6 +2571,7 @@ interface EditorState {
   rebakeCarousel: (clipId: string) => Promise<void>
   /** A grade over everything on the tracks below, for as long as it runs. */
   addAdjustmentLayer: (trackId: string, startFrame: number) => Promise<string | null>
+  /** Change a colour card. `gradient: undefined` takes the mix away: the card is flat again, in its first colour. */
   setSolid: (clipId: string, patch: Partial<Omit<SolidSpec, 'version'>>) => void
   /** Drop a title template onto a track, rendered from its own placeholders. */
   placeTitle: (template: string, name: string, trackId: string, startFrame: number) => Promise<void>
@@ -5656,9 +5660,10 @@ export const useEditor = create<EditorState>((set, get) => ({
        * The drawn pictures, in the background and history-less: the headline
        * cards, the black and the end card's colour card, and the look layer's
        * own picture — the transparent square every adjustment layer carries,
-       * as addAdjustmentLayer draws it. The preview draws type and colour
-       * live, and the export redraws every generated card (exportBake.ts), so
-       * a missed write cannot produce a wrong frame — and an undo step per
+       * as addAdjustmentLayer draws it. The preview draws type live but shows
+       * a colour card from this picture; the export redraws every generated
+       * card (exportBake.ts), so a missed write cannot put a wrong frame in
+       * the file — and an undo step per
        * landing PNG would mean pressing Undo once per card before the plan
        * itself went.
        */
@@ -7033,7 +7038,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const left = (): boolean => get().projectGeneration !== generation
 
     const clipId = `solid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-    const spec: SolidSpec = { color: look && isCaptionColour(look.color) ? look.color : '#000000', opacity: 1, version: 1 }
+    const wanted = look && isCaptionColour(look.color) ? look : null
+    const gradient = cardGradient(wanted?.gradient)
+    const spec: SolidSpec = { color: wanted?.color ?? '#000000', opacity: 1, version: 1, ...(gradient ? { gradient } : {}) }
     try {
       const path = await window.forge.renderSolid({
         ...spec,
@@ -7087,16 +7094,26 @@ export const useEditor = create<EditorState>((set, get) => ({
    * Now the value is in the store at once (joining the control's run,
    * `inOneStep`), the version is left alone (it names the bytes on disk), and
    * the picture is drawn once the control rests, from the latest spec
-   * (`drawCardWhenRests`). A patch that changes nothing writes nothing.
+   * (`drawCardWhenRests`). A patch that changes nothing writes nothing; a
+   * gradient is compared by its contents, for the same mix is a new object
+   * each time. `gradient: undefined` removes the key, so a card turned back
+   * to one colour is saved as a card that never had two.
    */
   setSolid: (clipId, patch) => {
     const clip = get().project.clips.find((c) => c.id === clipId)
     if (!clip?.solid) return
     const was = clip.solid
-    if ((Object.keys(patch) as (keyof typeof patch)[]).every((k) => Object.is(was[k], patch[k]))) return
+    const same = (k: keyof typeof patch): boolean =>
+      k === 'gradient' ? sameLook(was, { color: was.color, gradient: patch.gradient }) : Object.is(was[k], patch[k])
+    if ((Object.keys(patch) as (keyof typeof patch)[]).every(same)) return
     get().update((p) => ({
       ...p,
-      clips: p.clips.map((c) => (c.id === clipId && c.solid ? { ...c, solid: { ...c.solid, ...patch } } : c))
+      clips: p.clips.map((c) => {
+        if (c.id !== clipId || !c.solid) return c
+        const solid = { ...c.solid, ...patch }
+        if (!cardGradient(solid.gradient)) delete solid.gradient
+        return { ...c, solid }
+      })
     }))
     drawCardWhenRests(clipId)
   },

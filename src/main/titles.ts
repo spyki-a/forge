@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { buildSolidSvg, buildTextSvg } from '@shared/render/text'
-import type { TextSpec } from '@shared/timeline'
+import type { CardGradient, TextSpec } from '@shared/timeline'
 import { dirname, extname, join, relative, resolve, isAbsolute } from 'node:path'
 import { app } from 'electron'
 import sharp from 'sharp'
@@ -262,19 +262,28 @@ export async function writeTitleImage(clipId: string, bytes: Buffer): Promise<st
   return target
 }
 
-/** A flat card of colour, as a PNG so it is an ordinary clip like any other. */
+/**
+ * A card of colour, flat or mixed, as a PNG so it is an ordinary clip like any
+ * other.
+ *
+ * At density 72, an SVG's own, so the file is EXACTLY the size asked for: the
+ * edit records that size, and the preview cuts its source in recorded pixels.
+ * At 96 it was a third too large, and the preview of a mixed card never
+ * reached its last colour (tests/cardPicture.test.ts).
+ */
 export async function renderSolid(options: {
   color: string
   opacity: number
+  gradient?: CardGradient
   clipId: string
   width: number
   height: number
 }): Promise<string> {
-  const { color, opacity, clipId, width, height } = options
-  const svg = buildSolidSvg(color, opacity, width, height)
+  const { color, opacity, gradient, clipId, width, height } = options
+  const svg = buildSolidSvg(color, opacity, width, height, gradient)
 
   const target = titleFile(clipId, '.png')
   await mkdir(cacheDir(), { recursive: true })
-  await writeFile(target, await sharp(Buffer.from(svg), { density: 96 }).png().toBuffer())
+  await writeFile(target, await sharp(Buffer.from(svg), { density: 72 }).png().toBuffer())
   return target
 }

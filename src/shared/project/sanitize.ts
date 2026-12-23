@@ -41,6 +41,7 @@ import { isLocalAbsolutePath } from '../localPath'
 import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
 import { isCaptionColour, isFontFamily } from '../look'
+import { cardGradient, isCardColour } from '../render/cardColour'
 
 /* ------------------------------------------------------------------ the rules */
 
@@ -318,6 +319,17 @@ const motion: Check = (value) => {
   return INVALID
 }
 
+/** A colour card's colours go into a drawing as they stand, so each is a colour or is not kept (render/cardColour.ts, the one door). */
+const cardColourCheck: Check = (value) => (isCardColour(value) ? value : INVALID)
+/** One that is no gradient goes, and the card is flat; a bad middle colour goes alone. What a newer build put beside them is kept, as `obj` does. */
+const gradientCheck: Check = (value) => {
+  const clean = cardGradient(value)
+  if (!clean) return INVALID
+  const out: Record<string, unknown> = { ...(value as Record<string, unknown>), ...clean }
+  if (clean.via === undefined) delete out.via
+  return out
+}
+
 const text = obj({
   content: or(str, ''),
   font: or(str, 'sans-serif'),
@@ -439,7 +451,7 @@ const clip = obj({
   transitionIn: obj({ id: or(str, ''), durationFrames: or(num(0), 0), anchored: yes }),
   title: obj({ template: or(str, ''), texts: or(list(str), []), version: or(n, 0), pin: yes }),
   text,
-  solid: obj({ color: or(str, '#000000'), opacity: or(n, 1), version: or(n, 0) }),
+  solid: obj({ color: or(cardColourCheck, '#000000'), opacity: or(n, 1), version: or(n, 0), gradient: gradientCheck }),
   paper,
   carousel,
   moment,

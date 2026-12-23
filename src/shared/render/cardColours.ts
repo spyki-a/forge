@@ -1,7 +1,9 @@
+import type { CardGradient } from '../timeline'
+
 /**
  * The Colour cards tile's colours (UI round 1, 2026-12-23). Data only: a card
- * added from one stores the colour itself, never its id or name, so a colour
- * changed here changes no project already made.
+ * added from one stores the colours themselves, never its id or name, so a
+ * colour changed here changes no project already made.
  */
 
 export interface CardColour {
@@ -11,6 +13,11 @@ export interface CardColour {
   name: string
   /** '#rrggbb'. */
   color: string
+}
+
+/** A colour that runs into another: `color` is the first of them. */
+export interface MixedColour extends CardColour {
+  gradient: CardGradient
 }
 
 /**
@@ -57,6 +64,27 @@ export const FLAT_COLOURS: readonly CardColour[] = [
   { id: 'plum', name: 'Plum', color: '#3a1550' }
 ]
 
-const BY_ID = new Map(FLAT_COLOURS.map((colour) => [colour.id, colour]))
+/**
+ * The mixed shades, light ones first. The angle is render/cardColour.ts's: 0
+ * is left to right, 90 top to bottom, 45 from the top left corner to the
+ * bottom right.
+ */
+export const MIXED_COLOURS: readonly MixedColour[] = [
+  { id: 'candlelight', name: 'Candlelight', color: '#fbf6ea', gradient: { to: '#e6cfae', angle: 90 } },
+  { id: 'soft-rose', name: 'Soft rose', color: '#fde6ea', gradient: { to: '#eeaebf', angle: 90 } },
+  { id: 'morning-sky', name: 'Morning sky', color: '#ffd3ae', gradient: { via: '#f6c9d8', to: '#b3c8f7', angle: 90 } },
+  { id: 'cotton-candy', name: 'Cotton candy', color: '#ffb8dc', gradient: { to: '#a9d2ff', angle: 45 } },
+  { id: 'amber', name: 'Amber', color: '#ffd46b', gradient: { to: '#ee6a34', angle: 90 } },
+  { id: 'dusk', name: 'Dusk', color: '#3b1d6e', gradient: { via: '#d6457a', to: '#ffb35c', angle: 90 } },
+  { id: 'nightclub', name: 'Nightclub', color: '#ff2e93', gradient: { to: '#6a2cff', angle: 45 } },
+  { id: 'electric', name: 'Electric', color: '#00d4ff', gradient: { to: '#3a2bff', angle: 45 } },
+  { id: 'lime-pop', name: 'Lime pop', color: '#d7f53a', gradient: { to: '#0fb587', angle: 45 } },
+  { id: 'deep-sea', name: 'Deep sea', color: '#1aa6a6', gradient: { to: '#0e2f5e', angle: 90 } },
+  { id: 'night-blue', name: 'Night blue', color: '#0b1026', gradient: { to: '#2a478f', angle: 90 } },
+  { id: 'dark-stage', name: 'Dark stage', color: '#08080a', gradient: { via: '#3f434e', to: '#08080a', angle: 0 } }
+]
 
-export const cardColourById = (id: string): CardColour | undefined => BY_ID.get(id)
+const BY_ID = new Map<string, CardColour | MixedColour>([...FLAT_COLOURS, ...MIXED_COLOURS].map((colour) => [colour.id, colour]))
+
+/** A card's colours by its id, flat or mixed. */
+export const cardColourById = (id: string): CardColour | MixedColour | undefined => BY_ID.get(id)

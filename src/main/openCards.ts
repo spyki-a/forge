@@ -5,6 +5,7 @@ import { app } from 'electron'
 import type { Clip, MediaAsset, Project } from '@shared/timeline'
 import { LIVE_DRAWN_FIELDS, drawsItself, ownAssetFor } from '@shared/edit/recipes'
 import { isLocalAbsolutePath } from '@shared/localPath'
+import { lookKey } from '@shared/render/cardColour'
 import { appFolderRebased } from '@shared/project/relink'
 import { RASTER_FOLDER } from '@shared/assets/catalog'
 import { preparePlaceableFile, rasterName } from './assets/place'
@@ -43,8 +44,8 @@ export const REDRAW_PRESENT_CARDS = true
 /** How many different pictures one open draws for cards whose file is there; the rest keep today's until the next open. Missing ones are always drawn. */
 export const PRESENT_CARDS_AT_ONCE = 300
 
-/** In every kept name: raise it when titles.ts draws the same words another way. */
-const DRAWING_VERSION = 1
+/** In every kept name: raise it when titles.ts draws the same words or colours another way. 2: a colour card is exactly the canvas's size (renderSolid). */
+const DRAWING_VERSION = 2
 
 /** Drawn side by side; each is one picture in memory. */
 const AT_ONCE = 4
@@ -104,8 +105,10 @@ const isCard = (c: Clip): boolean => drawsItself(c) && !LIVE_DRAWN_FIELDS.some((
 /** A title's or a colour card's picture, as titles.ts draws it for the editor (store.ts drawCardNow): the same words at the same size. */
 async function cardPicture(clip: Clip, width: number, height: number): Promise<Kept> {
   if (clip.solid) {
-    const { color, opacity } = clip.solid
-    return kept(['solid', color, opacity, width, height], (clipId) => renderSolid({ color, opacity, clipId, width, height }))
+    const { color, opacity, gradient } = clip.solid
+    return kept(['solid', color, opacity, width, height, ...lookKey(clip.solid)], (clipId) =>
+      renderSolid({ color, opacity, gradient, clipId, width, height })
+    )
   }
   const { template, texts, pin } = clip.title!
   // The template's own text is in the name, so an updated Library draws its titles again.
@@ -202,7 +205,7 @@ async function withCardsHere(project: Project): Promise<Project> {
     const a = byId.get(c.assetId)
     if (!isCard(c) || !a || !namesOnlyLocal(a) || lookless.has(c)) continue
     if (!REDRAW_PRESENT_CARDS && !missing.has(a.id)) continue
-    const spec = JSON.stringify(c.solid ? [c.solid.color, c.solid.opacity] : [c.title!.template, c.title!.texts, c.title!.pin === true])
+    const spec = JSON.stringify(c.solid ? [c.solid.color, c.solid.opacity, ...lookKey(c.solid)] : [c.title!.template, c.title!.texts, c.title!.pin === true])
     const same = groups.get(spec)
     if (same) same.push(c)
     else groups.set(spec, [c])

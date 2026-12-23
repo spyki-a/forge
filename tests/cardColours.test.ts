@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { FLAT_COLOURS, cardColourById } from '@shared/render/cardColours'
+import { cardGradient } from '@shared/render/cardColour'
+import { FLAT_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
+import { LOOKS } from '@shared/render/looks'
+import { TEXT_STYLES } from '@shared/render/textStyle'
 
 /*
- * The Colour tile's flat colours (UI round 1). A colour may still change on the
+ * The Colour tile's colours (UI round 1). A colour may still change on the
  * owner's word, so this holds the set's shape and the few that something leans
  * on, never the whole list.
  */
@@ -39,5 +42,48 @@ describe('the flat colours', () => {
     for (const colour of FLAT_COLOURS) expect(cardColourById(colour.id)).toBe(colour)
     expect(cardColourById('no-such-colour')).toBeUndefined()
     expect(cardColourById('')).toBeUndefined()
+  })
+})
+
+describe('the mixed shades', () => {
+  it('are each two or three strict #rrggbb colours, with an id that is the name in plain words', () => {
+    expect(MIXED_COLOURS.length).toBeGreaterThan(0)
+    for (const { id, name, color, gradient } of MIXED_COLOURS) {
+      for (const stop of [color, gradient.to, ...('via' in gradient ? [gradient.via] : [])]) expect(stop, name).toMatch(/^#[0-9a-f]{6}$/)
+      expect(name).toMatch(/^[A-Z][a-z]+( [a-z]+)*$/)
+      expect(id, name).toBe(name.toLowerCase().replace(/ /g, '-'))
+    }
+  })
+
+  it('pass the one checking door unchanged, and run one of the four ways the Trimmer has a button for', () => {
+    for (const { name, gradient } of MIXED_COLOURS) {
+      expect(cardGradient(gradient), name).toEqual(gradient)
+      expect([0, 45, 90, 135], name).toContain(gradient.angle)
+    }
+  })
+
+  it('are each a mix to look at: no colour is the one it runs into', () => {
+    for (const { name, color, gradient } of MIXED_COLOURS) {
+      const stops = [color, ...(gradient.via ? [gradient.via] : []), gradient.to]
+      stops.slice(1).forEach((stop, i) => expect(stop, name).not.toBe(stops[i]))
+    }
+  })
+
+  it('share no id or name with a flat colour or with each other, and no name with a text style or a look', () => {
+    const all = [...FLAT_COLOURS, ...MIXED_COLOURS]
+    for (const of of ['id', 'name'] as const) expect(new Set(all.map((c) => c[of])).size, of).toBe(all.length)
+    // Those are names on screen too, for other things: one name for two of them would mislead.
+    const taken = [...TEXT_STYLES, ...LOOKS].map((other) => other.name.toLowerCase())
+    for (const { name } of MIXED_COLOURS) expect(taken, name).not.toContain(name.toLowerCase())
+  })
+
+  it('are no two the same picture', () => {
+    const drawn = MIXED_COLOURS.map((c) => JSON.stringify([c.color, c.gradient.via, c.gradient.to, c.gradient.angle]))
+    expect(new Set(drawn).size).toBe(MIXED_COLOURS.length)
+  })
+
+  it('are each found by their own id, with their mix, beside the flat ones', () => {
+    for (const shade of MIXED_COLOURS) expect(cardColourById(shade.id)).toBe(shade)
+    for (const colour of FLAT_COLOURS) expect(cardColourById(colour.id)).not.toHaveProperty('gradient')
   })
 })

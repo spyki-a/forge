@@ -154,6 +154,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.
   { state: 'dock-text', needs: 'video-clip', dock: true, homes: ['text'] },
   { state: 'dock-colour-cards', needs: 'video-clip', dock: true, homes: ['colourcards'] },
+  // A mixed colour card selected (UI round 1, build 2): its block at its tallest, six rows with the four arrows on one, scrolled into view under the tile it came from.
+  { state: 'dock-colour-mixed', needs: 'colour-clip-mixed', dock: true, homes: ['colourcards'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).
   { state: 'dock-reframe-finding', needs: 'reframe-finding', dock: true, homes: ['shelf'] },
   // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).

@@ -1,8 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { DEFAULT_TEXT, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import sharp from 'sharp'
+import { DEFAULT_TEXT, emptyProject, type CardGradient, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 /*
  * What the app drew for a project, made here when it opens
@@ -97,6 +99,7 @@ const clip = (id: string, assetId: string, more: Partial<Clip> = {}): Clip => ({
   transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
 })
 const solid = (color: string, opacity = 1): Partial<Clip> => ({ solid: { color, opacity, version: 1 } })
+const mixed = (color: string, gradient: CardGradient): Partial<Clip> => ({ solid: { color, opacity: 1, version: 1, gradient } })
 const title = (words: string, template = 'titles/t.svg', more: { pin?: true } = {}): Partial<Clip> => ({ title: { template, texts: [words], version: 1, ...more } })
 const project = (assets: MediaAsset[], clips: Clip[], size = { width: 160, height: 90 }): Project => {
   const base = emptyProject()
@@ -135,6 +138,21 @@ describe('two cards over one record (an old project’s split card)', () => {
     expect(out.assets).toHaveLength(1)
     expect(out.clips.map((c) => c.assetId)).toEqual(['card', 'card'])
     expect(at.drawn).toEqual(['solid #ff0000'])
+  })
+
+  it('of one first colour and different second ones: a record and a picture each', async () => {
+    const [first, second] = [mixed('#ff0000', { to: '#0000ff', angle: 45 }), mixed('#ff0000', { to: '#00ff00', angle: 45 })]
+    const out = await drawOwnPictures(
+      project(
+        ['s1', 's2', 's3', 's4'].map((id) => asset(id, `${GONE}/titles/${id}.png`, { offline: true })),
+        [clip('c1', 's1', first), clip('c2', 's2', second), clip('c3', 's3', solid('#ff0000')), clip('c4', 's4', first)]
+      )
+    )
+    const paths = out.assets.map((a) => a.path)
+    expect(new Set(paths).size).toBe(3)
+    expect(paths[3]).toBe(paths[0])
+    expect(at.drawn).toHaveLength(3)
+    for (const path of paths) expect(existsSync(path)).toBe(true)
   })
 
   it('one of which could not be drawn: the drawn one gets its own, and the record stays as it was', async () => {
@@ -326,6 +344,35 @@ describe('the name is made from everything that is drawn', () => {
     ]
     expect(new Set(paths).size).toBe(4)
     expect(await pathOf(solid('#ff0000'))).toBe(paths[0])
+  })
+
+  it('a mixed card: its last colour, its middle one and its direction too', async () => {
+    const paths = [
+      await pathOf(solid('#ff0000')),
+      await pathOf(mixed('#ff0000', { to: '#0000ff', angle: 45 })),
+      await pathOf(mixed('#ff0000', { to: '#0000fe', angle: 45 })),
+      await pathOf(mixed('#ff0000', { to: '#0000ff', via: '#00ff00', angle: 45 })),
+      await pathOf(mixed('#ff0000', { to: '#0000ff', angle: 90 }))
+    ]
+    expect(new Set(paths).size).toBe(5)
+    expect(await pathOf(mixed('#ff0000', { to: '#0000ff', angle: 45 }))).toBe(paths[1])
+    expect(kept()).toHaveLength(5)
+  })
+
+  it('a colour card kept before its picture was the canvas’s own size (drawing 1) is drawn again', async () => {
+    const old = createHash('sha1').update(JSON.stringify([1, 'solid', '#ff0000', 1, 160, 90])).digest('hex')
+    mkdirSync(inApp('titles', 'kept'), { recursive: true })
+    writeFileSync(inApp('titles', 'kept', `${old}.png`), 'drawn a third too large')
+    const { width, height } = await sharp(await pathOf(solid('#ff0000'))).metadata()
+    expect([width, height]).toEqual([160, 90])
+    expect(at.drawn).toEqual(['solid #ff0000'])
+  })
+
+  it('and is drawn with them: the kept picture ends on its last colour', async () => {
+    const { data, info } = await sharp(await pathOf(mixed('#ff0000', { to: '#0000ff', angle: 45 }))).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    expect([info.width, info.height]).toEqual([160, 90])
+    expect([...data.subarray(0, 3)].map((v) => Math.round(v / 10))).toEqual([25, 0, 0])
+    expect([...data.subarray(-4, -1)].map((v) => Math.round(v / 10))).toEqual([0, 0, 25])
   })
 
   it('a title: its words, its edge, the canvas and the template’s own drawing', async () => {

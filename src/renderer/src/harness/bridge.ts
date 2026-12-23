@@ -1,6 +1,7 @@
-import type { MediaAsset } from '@shared/timeline'
+import type { CardGradient, MediaAsset } from '@shared/timeline'
 import { HELD_PACK_IDS, PACK_HELD, type PackListing } from '@shared/assets/pack'
 import { LOOKS, cubeFor } from '@shared/render/looks'
+import { buildSolidSvg } from '@shared/render/text'
 import { LOOK_EXPORT_FAILED, LOOK_EXTENSION, lookFileBase, lookSizeRefusal, parseLook, readLookText, serializeLook, type LookRead } from '@shared/look'
 import type { Job } from '@shared/types'
 import { buildYtDlpArgs, captionKeys, outputStem, type IngestRequest, type LinkMeta } from '@shared/ingest/args'
@@ -1693,14 +1694,25 @@ export function installHarnessBridge(): void {
     },
 
     renderText: unsupported('Text rasterising'),
-    renderSolid: async (options: { width: number; height: number; color: string; opacity: number }) => {
+    /*
+     * Main's own drawing (titles.ts renderSolid), painted by the browser and
+     * not by sharp: a rectangle of this file's own showed a mixed card flat.
+     * The exact size is this canvas's; that main's file is that size too is
+     * tests/cardPicture.test.ts's.
+     */
+    renderSolid: async (options: { width: number; height: number; color: string; opacity: number; gradient?: CardGradient }) => {
+      const { color, opacity, width, height, gradient } = options
+      const image = new Image()
+      const loaded = new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve()
+        image.onerror = () => reject(new Error('The colour card could not be drawn'))
+      })
+      image.src = `data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, opacity, width, height, gradient))}`
+      await loaded
       const canvas = document.createElement('canvas')
-      canvas.width = options.width
-      canvas.height = options.height
-      const ctx = canvas.getContext('2d')!
-      ctx.globalAlpha = options.opacity
-      ctx.fillStyle = options.color
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      canvas.width = width
+      canvas.height = height
+      canvas.getContext('2d')!.drawImage(image, 0, 0, width, height)
       const url = canvas.toDataURL('image/png')
       made.set(url, { width: options.width, height: options.height })
       return url

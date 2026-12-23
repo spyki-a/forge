@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
+import { emptyProject, type CardGradient, type Clip, type MediaAsset } from '@shared/timeline'
 import { GRAPHIC_TRIM_REBAKE_MS, inOneStep, useEditor } from '../../src/renderer/src/store'
 import { caughtError } from '@shared/errorText'
 
@@ -70,6 +70,8 @@ const base = (id: string, assetId: string, start: number): Clip => ({
 
 const state = useEditor.getState
 const clipNow = (id: string): Clip => state().project.clips.find((c) => c.id === id)!
+/** How a render's `what` says a gradient. */
+const mixed = (g: CardGradient | undefined): string => ` to ${g?.to} by ${g?.via} at ${g?.angle}`
 /** Lets the store's waits and the rest timer run. */
 const rest = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(GRAPHIC_TRIM_REBAKE_MS + 10)
@@ -93,7 +95,9 @@ beforeEach(() => {
   doneSet.clear()
   vi.stubGlobal('window', {
     forge: {
-      renderSolid: (o: { clipId: string; color: string; opacity: number; width: number }) => render(o.clipId, `${o.color}@${o.opacity}`, o.width),
+      // A gradient is named only where there is one: a flat card that was sent one would read otherwise below.
+      renderSolid: (o: { clipId: string; color: string; opacity: number; width: number; gradient?: CardGradient }) =>
+        render(o.clipId, `${o.color}@${o.opacity}${'gradient' in o ? mixed(o.gradient) : ''}`, o.width),
       renderTitle: (o: { clipId: string; texts: string[]; width: number }) => render(o.clipId, o.texts.join('|'), o.width),
       placeAsset: async (file: string) => ({ ...drawnAsset(`asset-${file.split('/').pop()!.replace('.png', '')}`), path: file })
     }
@@ -218,6 +222,135 @@ describe('the colour card (setSolid)', () => {
     expect(state().project.assets.find((a) => a.id === copy.assetId)?.path).toBe(`/drawn/${copy.id}.png`)
     state().undo()
     expect(state().project.clips.some((c) => c.id === copy.id)).toBe(false)
+  })
+})
+
+describe('a mixed colour card (UI round 1, build 2)', () => {
+  const DUSK: CardGradient = { via: '#d6457a', to: '#ffb35c', angle: 90 }
+  const last = async (): Promise<void> => {
+    finish(renders.at(-1)!)
+    await settle()
+  }
+  /** The card as it is saved, dusk already: its picture landed, the history and the renders empty. */
+  function dusk(): void {
+    useEditor.setState((s) => ({
+      project: { ...s.project, clips: s.project.clips.map((c) => (c.id === 's' ? { ...c, solid: { ...c.solid!, gradient: DUSK } } : c)) }
+    }))
+  }
+  const DUSK_DRAWN = `#000000@1${mixed(DUSK)}`
+
+  it('a second colour is in the store at once, drawn once at rest with it, and still there when the picture lands', async () => {
+    const drag = {}
+    for (const to of ['#111111', '#222222', '#333333']) {
+      inOneStep(drag, () => state().setSolid('s', { gradient: { to, angle: 45 } }))
+      expect(clipNow('s').solid?.gradient).toEqual({ to, angle: 45 })
+      await settle()
+    }
+    expect(state().past).toHaveLength(1)
+    expect(renders).toHaveLength(0)
+    await rest()
+    expect(renders.map((r) => r.what)).toEqual([`#000000@1${mixed({ to: '#333333', angle: 45 })}`])
+    await last()
+    const { version, ...look } = clipNow('s').solid!
+    expect(look).toEqual({ color: '#000000', opacity: 1, gradient: { to: '#333333', angle: 45 } })
+    expect(version).toBeGreaterThan(1)
+    expect(state().past).toHaveLength(1)
+  })
+
+  it('the same mix again, as another object, writes nothing: no step and no drawing', async () => {
+    dusk()
+    const before = state().project
+    state().setSolid('s', { gradient: { to: '#ffb35c', angle: 90, via: '#d6457a' } })
+    state().setSolid('s', { color: '#000000', gradient: { ...DUSK } })
+    await rest()
+    expect(state().project).toBe(before)
+    expect(state().past).toHaveLength(0)
+    expect(renders).toHaveLength(0)
+    // And each part of it is a change, alone.
+    for (const gradient of [{ ...DUSK, to: '#ffb35d' }, { ...DUSK, via: '#d6457b' }, { ...DUSK, angle: 0 }, { to: DUSK.to, angle: DUSK.angle }]) {
+      const steps = state().past.length
+      state().setSolid('s', { gradient })
+      expect(clipNow('s').solid?.gradient, JSON.stringify(gradient)).toEqual(gradient)
+      expect(state().past, JSON.stringify(gradient)).toHaveLength(steps + 1)
+    }
+  })
+
+  it('another first colour or opacity keeps the mix, and is drawn with it', async () => {
+    dusk()
+    state().setSolid('s', { color: '#3b1d6e' })
+    state().setSolid('s', { opacity: 0.5 })
+    await rest()
+    expect(renders.map((r) => r.what)).toEqual([`#3b1d6e@0.5${mixed(DUSK)}`])
+    expect(clipNow('s').solid?.gradient).toEqual(DUSK)
+  })
+
+  it('turned back to one colour, or given what is no gradient, it is saved as a card that never had two', async () => {
+    dusk()
+    state().setSolid('s', { gradient: undefined })
+    expect(clipNow('s').solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+    expect(state().past).toHaveLength(1)
+    await rest()
+    expect(renders.map((r) => r.what)).toEqual(['#000000@1'])
+    // Flat already: nothing to do.
+    state().setSolid('s', { gradient: undefined })
+    expect(state().past).toHaveLength(1)
+    dusk()
+    state().setSolid('s', { gradient: { to: 'url(#x)', angle: 0 } })
+    expect(clipNow('s').solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+  })
+
+  it('an undo draws the flat card again, and the redo the mix', async () => {
+    state().setSolid('s', { gradient: DUSK })
+    await rest()
+    await last()
+    state().undo()
+    expect(clipNow('s').solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+    await settle()
+    expect(renders.at(-1)!.what).toBe('#000000@1')
+    await last()
+    state().redo()
+    expect(clipNow('s').solid?.gradient).toEqual(DUSK)
+    await settle()
+    expect(renders.at(-1)!.what).toBe(DUSK_DRAWN)
+    await last()
+    expect(files.get('s')).toBe(DUSK_DRAWN)
+    expect(clipNow('s').solid?.gradient).toEqual(DUSK)
+  })
+
+  it('a pasted one and the right half of a split one are mixed, and drawn mixed under their own ids', async () => {
+    dusk()
+    state().select('s')
+    const pasted = state().duplicateSelection()
+    await settle()
+    const copy = state().project.clips.find((c) => c.solid && c.id !== 's')!
+    expect(renders.map((r) => [r.clipId, r.what])).toEqual([[copy.id, DUSK_DRAWN]])
+    await last()
+    await pasted
+    expect(clipNow(copy.id).solid?.gradient).toEqual(DUSK)
+
+    renders.length = 0
+    state().splitAt(30, 's')
+    await settle()
+    const right = state().project.clips.find((c) => c.solid && c.id !== 's' && c.id !== copy.id)!
+    expect(renders.map((r) => [r.clipId, r.what])).toEqual([[right.id, DUSK_DRAWN]])
+    await last()
+    expect(clipNow(right.id).solid?.gradient).toEqual(DUSK)
+    expect(clipNow('s').solid?.gradient).toEqual(DUSK)
+  })
+
+  it('a change of shape draws it again, mixed, at the new size', async () => {
+    dusk()
+    // The card's picture is 1920x1080, so the project starts there and turns tall.
+    useEditor.setState((s) => ({ project: { ...s.project, settings: { ...s.project.settings, width: 1920, height: 1080 } } }))
+    state().setAspect('9:16')
+    const { width, height } = state().project.settings
+    expect([width, height]).toEqual([1080, 1920])
+    for (let i = 0; i < 5 && !renders.some((r) => r.clipId === 's'); i++) await settle()
+    expect(renders.filter((r) => r.clipId === 's').map((r) => [r.what, r.width])).toEqual([[DUSK_DRAWN, width]])
+    finish(renders.find((r) => r.clipId === 's')!)
+    await settle()
+    expect(clipNow('s').solid?.gradient).toEqual(DUSK)
+    expect(state().project.assets.find((a) => a.id === 'solid-asset')).toMatchObject({ width, height })
   })
 })
 

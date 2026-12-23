@@ -253,7 +253,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     id: 'colour-cards',
     label: 'Colour cards',
     icon: Palette,
-    hint: 'A flat card of colour, to write on or wash between shots',
+    hint: 'A card of colour, flat or mixed, to write on or wash between shots',
     panel: ColourCardsPanel,
     takesMedia: false
   },

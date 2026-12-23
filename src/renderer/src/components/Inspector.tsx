@@ -1,4 +1,5 @@
 import { useMemo as useMemoLocal, useState as useLocalState, type ReactNode } from 'react'
+import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowRight } from 'lucide-react'
 import {
   NEUTRAL_COLOR_PATCH,
   clipEnd,
@@ -13,6 +14,7 @@ import { availableTags, transitionsWithTag } from '@shared/transitions/registry'
 import { TAG_LABELS, type MaskTag } from '@shared/transitions/classify'
 import { TEXT_PRESETS, matchingPreset } from '@shared/render/textPresets'
 import { SANDWICH_RULE } from '@shared/automation/sandwich'
+import { secondColour } from '@shared/render/cardColour'
 import { DEFAULT_TEXT, maxTransitionFrames, transitionBase } from '@shared/timeline'
 import { canAnchor } from '@shared/edit/recipes'
 import { LayoutPanel } from './LayoutPanel'
@@ -37,6 +39,18 @@ import { followKeys } from '@shared/reframe/keys'
 import { followSummary } from '@shared/reframe/follow'
 import { stepStarts, writeInStep } from '../oneStep'
 import { TitleLine } from './TitleLine'
+
+/**
+ * The ways a mixed colour card runs. No degrees on screen: the angle is one on
+ * a square (render/cardColour.ts), so on a wide or tall card 45 is still corner
+ * to corner and not 45 degrees. A file may hold another angle: none is pressed.
+ */
+const CARD_DIRECTIONS = [
+  { angle: 0, name: 'Left to right', Icon: ArrowRight },
+  { angle: 45, name: 'Corner to corner, down to the right', Icon: ArrowDownRight },
+  { angle: 90, name: 'Top to bottom', Icon: ArrowDown },
+  { angle: 135, name: 'Corner to corner, down to the left', Icon: ArrowDownLeft }
+] as const
 
 function Field({ label, value }: { label: string; value: string }): ReactNode {
   return (
@@ -130,6 +144,7 @@ export function Inspector(): ReactNode {
    * nothing, and the dock is the waveform alone.
    */
   if (!clip) return null
+  const mix = clip.solid?.gradient
 
   return (
     <div>
@@ -706,10 +721,27 @@ export function Inspector(): ReactNode {
 
               {clip.solid && (
                 <div className="space-y-1.5 border-t border-ink-850 pt-2">
+                  {/*
+                    FIRST in the block, so nothing above it comes or goes with
+                    the mix and it stays under the pointer: the second click of
+                    a double-click lands on it again and is ignored. Last in the
+                    block, that click fell on whatever had moved up under it,
+                    'Put behind the subject' among them.
+                  */}
+                  <button
+                    onClick={(e) => {
+                      if (e.detail < 2) setSolid(clip.id, { gradient: mix ? undefined : { to: secondColour(clip.solid!.color), angle: 90 } })
+                    }}
+                    className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 hover:bg-ink-700 hover:text-ink-100"
+                  >
+                    {mix ? 'One colour' : 'Mix a second colour'}
+                  </button>
+                  {/* One well for a flat card's colour and a mix's first: they are one field. */}
                   <div className="flex items-center gap-2">
-                    <span className="w-14 shrink-0 text-[10.5px] text-ink-400">Colour</span>
+                    <span className="w-14 shrink-0 text-[10.5px] text-ink-400">{mix ? 'From' : 'Colour'}</span>
                     <input
                       type="color"
+                      aria-label={mix ? 'From' : 'Colour'}
                       value={clip.solid.color}
                       {...stepStarts}
                       onChange={(e) => writeInStep(e, () => setSolid(clip.id, { color: e.target.value }))}
@@ -717,6 +749,55 @@ export function Inspector(): ReactNode {
                     />
                     <span className="font-mono text-[10px] text-ink-600">{clip.solid.color}</span>
                   </div>
+                  {mix?.via && (
+                    <div className="flex items-center gap-2">
+                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">Middle</span>
+                      <input
+                        type="color"
+                        aria-label="Middle"
+                        value={mix.via}
+                        {...stepStarts}
+                        onChange={(e) => writeInStep(e, () => setSolid(clip.id, { gradient: { ...mix, via: e.target.value } }))}
+                        className="h-6 w-10 cursor-pointer rounded border border-ink-700 bg-ink-800"
+                      />
+                      <span className="font-mono text-[10px] text-ink-600">{mix.via}</span>
+                    </div>
+                  )}
+                  {mix && (
+                    <div className="flex items-center gap-2">
+                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">To</span>
+                      <input
+                        type="color"
+                        aria-label="To"
+                        value={mix.to}
+                        {...stepStarts}
+                        onChange={(e) => writeInStep(e, () => setSolid(clip.id, { gradient: { ...mix, to: e.target.value } }))}
+                        className="h-6 w-10 cursor-pointer rounded border border-ink-700 bg-ink-800"
+                      />
+                      <span className="font-mono text-[10px] text-ink-600">{mix.to}</span>
+                    </div>
+                  )}
+                  {mix && (
+                    <div className="flex items-center gap-2">
+                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">Direction</span>
+                      <div className="flex flex-1 gap-1">
+                        {CARD_DIRECTIONS.map(({ angle, name, Icon }) => (
+                          <button
+                            key={angle}
+                            onClick={() => setSolid(clip.id, { gradient: { ...mix, angle } })}
+                            title={name}
+                            aria-label={name}
+                            aria-pressed={mix.angle === angle}
+                            className={`flex flex-1 items-center justify-center rounded px-1.5 py-1 ${
+                              mix.angle === angle ? 'bg-ink-700 text-ink-200' : 'bg-ink-800 text-ink-500 hover:bg-ink-700'
+                            }`}
+                          >
+                            <Icon size={12} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <Slider
                     label="Opacity"
                     value={Math.round(clip.solid.opacity * 100)}

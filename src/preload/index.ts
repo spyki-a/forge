@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Job } from '@shared/types'
-import type { MediaAsset, ParallaxBake, Project, TextSpec } from '@shared/timeline'
+import type { CardGradient, MediaAsset, ParallaxBake, Project, TextSpec } from '@shared/timeline'
 import type { DecisionRecord } from '@shared/project'
 import type { LeaveAnswer } from '@shared/leaveWords'
 import type { DroppedMedia } from '@shared/dropped'
@@ -331,6 +331,8 @@ const api = {
   renderSolid: (options: {
     color: string
     opacity: number
+    /** What the colour runs to; absent for a flat card. */
+    gradient?: CardGradient
     clipId: string
     width: number
     height: number

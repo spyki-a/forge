@@ -37,7 +37,8 @@ describe('the controls that write on every move', () => {
   it('the census finds the sites the round covered (so a pass is not an empty list)', () => {
     const count = (file: string): number => all.filter((c) => c.file === file).length
     expect(count('Slider.tsx')).toBe(1)
-    expect(count('Inspector.tsx')).toBe(5)
+    // The colour card's Middle and To are the last two; its Colour and From are one well.
+    expect(count('Inspector.tsx')).toBe(7)
     expect(count('Keyframes.tsx')).toBe(1)
     expect(count('OutputStrip.tsx')).toBe(3)
     expect(count('PaperPanel.tsx')).toBe(1)

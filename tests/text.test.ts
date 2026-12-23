@@ -137,6 +137,47 @@ describe('buildSolidSvg', () => {
     expect(buildSolidSvg('#000', 5, W, H)).toContain('fill-opacity="1.000"')
     expect(buildSolidSvg('#000', -2, W, H)).toContain('fill-opacity="0.000"')
   })
+
+  it('writes a flat card as it always was, with no gradient and with one that is not one', () => {
+    const flat =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180">' +
+      '<rect width="100%" height="100%" fill="#2663e9" fill-opacity="0.400"/></svg>'
+    expect(buildSolidSvg('#2663e9', 0.4, 320, 180)).toBe(flat)
+    expect(buildSolidSvg('#2663e9', 0.4, 320, 180, undefined)).toBe(flat)
+    for (const to of ['#fff', 'url(http://x)', '"/><image href="http://x"/>']) {
+      expect(buildSolidSvg('#2663e9', 0.4, 320, 180, { to, angle: 45 }), to).toBe(flat)
+    }
+  })
+
+  it('writes a mixed card’s stops in order on the unit square, and fills the card from them once', () => {
+    const three = buildSolidSvg('#ff0000', 0.4, 320, 180, { to: '#0000ff', via: '#00ff00', angle: 45 })
+    expect([...three.matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)"\/>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['0', '#ff0000'], ['0.5', '#00ff00'], ['1', '#0000ff']
+    ])
+    expect(three).toContain('x1="0" y1="0" x2="1" y2="1"')
+    // No units written: the default is the card's own box, whatever its shape.
+    expect(three).not.toContain('gradientUnits')
+    expect(three.match(/fill="[^"]*"/g)).toEqual(['fill="url(#g)"'])
+    expect(three).toContain('fill-opacity="0.400"')
+    const two = buildSolidSvg('#ff0000', 5, 320, 180, { to: '#0000ff', angle: 90 })
+    expect([...two.matchAll(/stop-color="([^"]+)"/g)].map((m) => m[1])).toEqual(['#ff0000', '#0000ff'])
+    expect(two).toContain('fill-opacity="1.000"')
+  })
+
+  it('lets no markup in through any of its colours, whoever calls it', () => {
+    const bad = '"/><image href="http://x"/>'
+    for (const svg of [
+      buildSolidSvg(bad, 1, 320, 180),
+      buildSolidSvg(bad, 1, 320, 180, { to: '#0000ff', angle: 0 }),
+      buildSolidSvg('#ff0000', 1, 320, 180, { to: bad, angle: 0 }),
+      buildSolidSvg('#ff0000', 1, 320, 180, { to: '#0000ff', via: bad, angle: 0 }),
+      buildSolidSvg('#ff0000', 1, 320, 180, { to: '#0000ff', angle: bad as unknown as number })
+    ]) {
+      expect(svg).not.toContain('image')
+      expect(svg).not.toContain('http://x')
+    }
+    expect(buildSolidSvg(bad, 1, 320, 180)).toContain('fill="#000000"')
+  })
 })
 
 describe('escapeXml', () => {
