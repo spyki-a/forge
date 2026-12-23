@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { PROPS_NEED_WORDS, PROPS_WITH_LIBRARY } from '@shared/automation/apply'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { FLAT_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { LOOKS } from '@shared/render/looks'
@@ -312,6 +313,16 @@ describe('the UI census fixture', () => {
     expect(missing.map((row) => [row.home, row.needs])).toEqual([['grade', 'looks-missing']])
   })
 
+  it('has the words of Place props on the Library’s home, each in the state that draws it', () => {
+    const on = (needs: string): string[] => rows.filter((row) => row.home === 'library' && row.needs === needs).map((row) => row.label)
+    expect(on('library-props')).toEqual(expect.arrayContaining(['Place props on spoken words', 'Frequency', 'Place props', PROPS_NEED_WORDS]))
+    expect(on('library-props-placed')).toEqual(expect.arrayContaining(['Regenerate', 'Clear', 'Why these fired', 'placed. They are ordinary clips: move, trim or delete any of them.']))
+    expect(on('library-props-waits')).toContain('Wait for')
+    expect(rows.filter((row) => row.label === 'Props, and placing them on the words you say').map((row) => [row.home, row.needs, row.match])).toEqual([['library', 'none', 'title']])
+    // The store's notice, which no panel draws now: a row for it could only read absent.
+    expect(rows.filter((row) => row.label === PROPS_WITH_LIBRARY)).toEqual([])
+  })
+
   it('has a row for each thing the Trimmer shows on a mixed colour card only', () => {
     // Rows on the state whose card has three colours: on a flat one none of these is drawn, on one of two there is no Middle.
     const labels = rows.filter((row) => row.home === 'dock' && row.needs === 'colour-clip-mixed').map((row) => row.label)
@@ -343,5 +354,12 @@ describe('the census in the harness can build every row', () => {
       (needs) => !new RegExp(`^\\s*(?:'${escape(needs)}'|${escape(needs)}): async`, 'm').test(recipes)
     )
     expect(unbuilt).toEqual([])
+  })
+
+  it('presses Props for the Props drawer’s states', () => {
+    const from = census.indexOf('function libraryProps(')
+    expect(from).toBeGreaterThan(-1)
+    const chips = [...census.slice(from, census.indexOf('\n}\n', from)).matchAll(/libraryChip\('(\w+)'\)/g)].map((m) => m[1])
+    expect(chips).toEqual(['Props'])
   })
 })

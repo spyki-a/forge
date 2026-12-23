@@ -7,6 +7,13 @@ import { useBakeStatus } from './shared'
  * The Depth / Parallax tile: a pointer panel (docs/WINDOW.md §3.14, §6 Steps
  * 10–11, Decision 5).
  *
+ * NOT SHOWN since 2026-12-23 (UI round 1): it builds nothing, and Beat sync has
+ * the switch. Kept because docs/PRODUCT.md 6.5 plans it back as a real tool
+ * ("Bake this photo"). What only it said went first: how long a bake takes, what
+ * the first one downloads and Camera → Depth into One photo's note
+ * (OnePhoto.tsx), and where the bake is kept into that note and Beat sync's
+ * Depth parallax line (BeatSync.tsx).
+ *
  * Depth is not a tool of its own yet — it is a switch on the beat-synced reel
  * and a camera move in the Trimmer — so this says where those are rather than
  * pretending to be more. The switch is a MIRROR of Beat sync's Depth parallax

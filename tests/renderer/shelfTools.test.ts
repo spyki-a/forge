@@ -41,12 +41,15 @@ describe('the Shelf registry, loaded', () => {
   })
 
   it('shows every tool but the hidden ones, in the registry’s order, and opens none that is hidden', () => {
-    // Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md 6.3).
-    expect(HIDDEN_TOOLS).toContain('strip-flashes')
-    expect(SHELF_TOOLS.map((tool) => tool.id)).not.toContain('strip-flashes')
+    // Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md 6.3); Depth / Parallax and 3D props
+    // since 2026-12-23, their content moved to One photo and Beat sync, and to the Library's Props drawer.
+    for (const id of ['strip-flashes', 'depth-parallax', 'props-3d'] as const) {
+      expect(HIDDEN_TOOLS, id).toContain(id)
+      expect(SHELF_TOOLS.map((tool) => tool.id), id).not.toContain(id)
+      // Opening it finds nothing, so the Shelf shows its home grid (Shelf.tsx).
+      expect(shelfToolById(id), id).toBeNull()
+    }
     expect(SHELF_TOOLS.map((tool) => tool.id)).toEqual(SHELF_REGISTRY.filter((tool) => !HIDDEN_TOOLS.includes(tool.id)).map((tool) => tool.id))
-    // Opening it finds nothing, so the Shelf shows its home grid (Shelf.tsx).
-    expect(shelfToolById('strip-flashes')).toBeNull()
     // Every other tool is still reachable.
     for (const tool of SHELF_REGISTRY) if (!HIDDEN_TOOLS.includes(tool.id)) expect(shelfToolById(tool.id), tool.id).toBe(tool)
   })
@@ -77,7 +80,7 @@ describe('the Shelf registry, loaded', () => {
       'film-strip': FilmStrip,
       'props-3d': Props3d
     } as const
-    // From the registry, so the hidden Strip flashes keeps its own panel too.
+    // From the registry, so a hidden tool keeps its own panel too.
     const registered = (id: string): (typeof SHELF_REGISTRY)[number] | undefined => SHELF_REGISTRY.find((tool) => tool.id === id)
     for (const [id, panel] of Object.entries(own) as [keyof typeof own, (typeof own)[keyof typeof own]][]) {
       expect(registered(id)?.panel, id).toBe(panel)
@@ -100,7 +103,7 @@ describe('the Shelf registry, loaded', () => {
   it('reads busy from the store’s own flags, for the tools that run', () => {
     const base = useEditor.getState()
     const busy = (id: Parameters<typeof shelfToolById>[0], patch: Partial<typeof base>): boolean => {
-      // From the registry: the hidden Strip flashes keeps its selector.
+      // From the registry: a hidden tool keeps its selector.
       const tool = SHELF_REGISTRY.find((t) => t.id === id)
       expect(tool?.busy, `${id} has a busy selector`).toBeDefined()
       return tool!.busy!({ ...base, ...patch })

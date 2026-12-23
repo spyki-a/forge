@@ -6,7 +6,7 @@ import { isPhoto } from '@shared/edit/photos'
 import { addMusicLineFor } from '@shared/edit/addMusic'
 import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { MusicRange } from '../MusicRange'
-import { useBakeStatus, useMusicClip } from './shared'
+import { onePress, useBakeStatus, useMusicClip } from './shared'
 import { SourceLine } from './SourceLine'
 
 /**
@@ -20,7 +20,9 @@ import { SourceLine } from './SourceLine'
  *
  * Motion and Transitions are read by One photo too, which mirrors both
  * (OnePhoto.tsx) — the same store fields, so either panel sets them for both.
- * Depth parallax is mirrored in the Depth / Parallax tile (DepthParallax.tsx).
+ * Depth parallax is set here alone: the Depth / Parallax panel that mirrored it
+ * (DepthParallax.tsx) is not shown since 2026-12-23, and its facts are here and
+ * in One photo.
  */
 export function BeatSync(): ReactNode {
   const project = useEditor((s) => s.project)
@@ -136,9 +138,9 @@ export function BeatSync(): ReactNode {
           <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
             Cuts each photo into depth planes so near things move faster than far
             ones. Takes about 11 to 14 seconds per photo the first time, then it is
-            cached; the first photo on this computer also downloads the depth model
-            and, unless you have it already, the subject finder. Photos too flat to
-            separate keep the ordinary move.
+            kept on this computer, not in the project file; the first photo on this
+            computer also downloads the depth model and, unless you have it already,
+            the subject finder. Photos too flat to separate keep the ordinary move.
           </span>
         </span>
       </label>
@@ -181,7 +183,15 @@ export function BeatSync(): ReactNode {
         </span>
       </div>
 
-      <div className="flex gap-1">
+      {/* A double-click is one press (UI round 1, decisions U21 and U22), as in One photo: Stop comes in under the end of Build, Build under Clear, and with a shot selected Clear closes the dock and slides the panel. */}
+      <div
+        className="flex gap-1"
+        onClickCapture={(e) => {
+          // A key press has detail 0.
+          if (e.detail > 1) e.stopPropagation()
+          if (e.detail === 1) onePress()
+        }}
+      >
         <button
           onClick={() => void buildReel()}
           disabled={reelBuilding || gridBuilding || images === 0 || !musicClip || otherBuild !== null}

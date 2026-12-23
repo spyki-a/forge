@@ -130,7 +130,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Grid split's line under Build grid with a song and the AI helper not installed, the longest it says (Round 7 item 20).
   { state: 'grid-split-no-helper', needs: 'music-clip-no-helper', homes: ['gridsplit'] },
   // Another maker building: the "Wait for … to finish" line under each build button (Round 7 item 2), Beat sync's naming the Director.
-  { state: 'build-waits', needs: 'reel-building', homes: ['onephoto', 'gridsplit', 'filmstrip', 'props', 'director'] },
+  { state: 'build-waits', needs: 'reel-building', homes: ['onephoto', 'gridsplit', 'filmstrip', 'director'] },
   { state: 'beat-sync-waits', needs: 'director-asking-more-room', homes: ['beatsync'] },
   // A clip selected: the Trimmer dock under the Shelf, alone and under the tiles that share its column.
   { state: 'dock', needs: 'video-clip', dock: true, homes: ['shelf'] },
@@ -150,6 +150,13 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Round 8 items 6 and 7: a long search that empties a drawer (its line wraps), and a sound playing (its row's square).
   { state: 'library-no-match', needs: 'library-no-match', homes: ['library'] },
   { state: 'library-sfx-playing', needs: 'library-sfx-playing', homes: ['library'] },
+  // The Props drawer with Place props on spoken words in it (UI round 1, build 4): over the pictures, with a dozen placed,
+  // the same over the Trimmer dock, while another maker builds (its line), and under the pack list of an empty library.
+  { state: 'library-props', needs: 'library-props', homes: ['library'] },
+  { state: 'library-props-placed', needs: 'library-props-placed', homes: ['library'] },
+  { state: 'dock-library-props', needs: 'library-props-dock', dock: true, homes: ['library'] },
+  { state: 'library-props-waits', needs: 'library-props-waits', homes: ['library'] },
+  { state: 'library-empty-props', needs: 'library-empty-props', homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.
   { state: 'dock-text', needs: 'video-clip', dock: true, homes: ['text'] },

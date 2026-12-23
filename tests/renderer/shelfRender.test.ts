@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
  * The Shelf, rendered (docs/WINDOW.md §3.2, §6 Steps 9 and 11). The source
  * half is tests/shelf.test.ts.
  *
- * Home: the eighteen shown tiles, in the registry's order, each with its label and
+ * Home: the sixteen shown tiles, in the registry's order, each with its label and
  * its tooltip, plain buttons that say nothing about being pressed; "soon"
  * under Narration; a busy badge on exactly the tiles whose tool has a run
  * under way. Pressing a tile opens its own tool. An open tool (step 11): the
@@ -277,24 +277,58 @@ describe('an open tool', () => {
   })
 
   /*
-   * Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md
-   * 6.3). Named here by its id, never through the shown list, so a list that
-   * stopped leaving it out fails.
+   * The hidden tools: Strip flashes (the owner, 2026-12-09; docs/PRODUCT.md
+   * 6.3), Depth / Parallax and 3D props (2026-12-23). Written out here by id,
+   * label and tooltip, never through HIDDEN_TOOLS or the shown list, so a tool
+   * that comes back into the list by accident fails.
    */
-  it('draws no Strip flashes tile, on the home grid or in any open tool’s strip', () => {
-    expect(tiles(render()).map((t) => t.id)).not.toContain('strip-flashes')
-    expect(render()).not.toContain('Strip flashes')
+  const HIDDEN = [
+    { id: 'strip-flashes', label: 'Strip flashes', hint: 'Slices of a shot that flash on the beat', panel: 'Add flashes' },
+    { id: 'depth-parallax', label: 'Depth / Parallax', hint: 'Photos cut into depth planes that move apart as the camera drifts', panel: 'This tile builds nothing by itself.' },
+    { id: 'props-3d', label: '3D props', hint: '3D props that pop up on the words they are named by', panel: 'Place props' }
+  ]
+
+  it('draws no hidden tool’s tile, name or tooltip, on the home grid or in any open tool’s strip', () => {
+    const home = render()
+    for (const tool of HIDDEN) {
+      expect(tiles(home).map((t) => t.id), tool.id).not.toContain(tool.id)
+      expect(home, tool.id).not.toContain(tool.label)
+      expect(home, tool.id).not.toContain(tool.hint)
+    }
     for (const open of SHELF_TOOLS) {
-      expect(tiles(openFace(open.id).strip).map((t) => t.id), open.id).not.toContain('strip-flashes')
+      const { strip } = openFace(open.id)
+      for (const tool of HIDDEN) {
+        expect(tiles(strip).map((t) => t.id), `${open.id} open: ${tool.id}`).not.toContain(tool.id)
+        expect(strip, `${open.id} open: ${tool.id}`).not.toContain(tool.label)
+        expect(strip, `${open.id} open: ${tool.id}`).not.toContain(tool.hint)
+      }
     }
   })
 
-  it('falls back to the home grid, with no error, when the hidden Strip flashes is the open tool', () => {
-    fake.state.shelfTool = 'strip-flashes'
-    const html = render()
-    expect(html).toContain('data-shelf-tool="home"')
-    expect(html).not.toContain('data-shelf-panel')
-    expect(html).not.toContain('Add flashes')
+  it('falls back to the home grid, with no error, when a hidden tool is the open one', () => {
+    for (const tool of HIDDEN) {
+      fake.state.shelfTool = tool.id
+      const html = render()
+      expect(html, tool.id).toContain('data-shelf-tool="home"')
+      expect(html, tool.id).not.toContain('data-shelf-panel')
+      expect(html, tool.id).not.toContain(tool.panel)
+    }
+  })
+
+  /*
+   * A depth bake runs only inside the two reel builds (fiveLinesTrue.test.ts
+   * holds that), and the Depth / Parallax tile, which wore a badge for any
+   * bake, is hidden: these two badges are all that shows one from elsewhere.
+   */
+  it('shows a depth bake inside a reel build on Beat sync and One photo, on the grid and on the strip', () => {
+    fake.state.reelBuilding = true
+    fake.state.baking = { a: { progress: 0.4 } }
+    const badged = (html: string): string[] =>
+      tiles(html)
+        .filter((t) => t.markup.includes(`title="${BUSY_TITLE}"`))
+        .map((t) => t.id)
+    expect(badged(render())).toEqual(['beat-sync', 'one-photo'])
+    expect(badged(openFace('upload').strip)).toEqual(['beat-sync', 'one-photo'])
   })
 })
 

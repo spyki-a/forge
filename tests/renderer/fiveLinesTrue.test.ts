@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -8,9 +9,11 @@ import { SETUP_BUILT_IN } from '@shared/setup'
 import { BAKE_DEPTH_FIRST, PHOTO_ONLY, TOO_FLAT, sandwich } from '@shared/automation/sandwich'
 import { CADENCE_LABEL, planGridSplit } from '@shared/automation/grid'
 import { DEFAULT_GRID } from '@shared/render/grid'
+import { depthFor } from '@shared/edit/camera'
 import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
 import { DepthParallax } from '../../src/renderer/src/components/tools/DepthParallax'
 import { BeatSync } from '../../src/renderer/src/components/tools/BeatSync'
+import { OnePhoto } from '../../src/renderer/src/components/tools/OnePhoto'
 import { GridSplit } from '../../src/renderer/src/components/tools/GridSplit'
 import { useEditor } from '../../src/renderer/src/store'
 
@@ -80,7 +83,99 @@ describe('(b) and (c) the depth wait lines', () => {
   it('Beat sync’s Depth parallax box says it', () => {
     const shown = text(BeatSync)
     expect(shown).not.toMatch(/few seconds/i)
-    expect(shown).toContain(`Takes ${SECONDS} per photo the first time, then it is cached; the first photo on this computer also downloads the depth model and, unless you have it already, the subject finder.`)
+    expect(shown).toContain(`Takes ${SECONDS} per photo the first time, then it is kept on this computer, not in the project file; the first photo on this computer also downloads the depth model and, unless you have it already, the subject finder.`)
+    expect(shown).not.toContain('cached')
+  })
+
+  /*
+   * What only the Depth / Parallax tile said about One photo, moved to One photo
+   * before that tile leaves the Shelf (UI round 1, decisions U13 and U24): how
+   * long the first build takes, what it downloads, where the layers are kept
+   * and what they are good for afterwards. Over the button, so it is read
+   * before the press that starts the downloads.
+   */
+  const ONE_PHOTO_NOTE =
+    'It cuts the photo into depth layers first, so a close-up lands on a face and not a waist. ' +
+    `${SECONDS[0].toUpperCase()}${SECONDS.slice(1)} the first time. The first photo on this computer also downloads the depth model and, unless you have it already, the subject finder. ` +
+    'The layers are kept on this computer, not in the project file. ' +
+    'After that, Camera in the Trimmer offers Depth for that photo when it has layers to move apart.'
+
+  it('One photo says it, whole and once, before its build button', () => {
+    const shown = text(OnePhoto)
+    expect(shown.split(ONE_PHOTO_NOTE)).toHaveLength(2)
+    expect(shown.split('Build from one photo')).toHaveLength(2)
+    expect(shown.indexOf(ONE_PHOTO_NOTE)).toBeLessThan(shown.indexOf('Build from one photo'))
+    // The old foot note is gone, not kept beside it.
+    expect(shown).not.toContain('bakes the subject cutout')
+  })
+
+  it('Camera offers Depth only for a photo with layers to move apart, as the note’s last clause says', () => {
+    const layer = (index: number): { file: string; index: number; depth: number; coverage: number } => ({ file: `/b${index}.png`, index, depth: index / 2, coverage: 0.3 })
+    const bake = { width: 1920, height: 1080, separated: true, spread: 0.5, layers: [layer(0), layer(1), layer(2)] }
+    expect(depthFor({ parallax: { img: bake } }, 'img').planes).toBe(true)
+    // A photo baked flat keeps its bake (its layers too) and gets no Depth.
+    expect(depthFor({ parallax: { img: { ...bake, separated: false } } }, 'img').planes).toBe(false)
+    expect(depthFor({ parallax: { img: { ...bake, layers: [layer(0)] } } }, 'img').planes).toBe(false)
+    expect(depthFor({}, 'img').planes).toBe(false)
+    const camera = read('src', 'renderer', 'src', 'components', 'CameraPanel.tsx')
+    expect(camera).toContain('const depth = depthFor(project, clip.assetId)')
+    expect(camera).toMatch(/\.\.\.\(depth\.planes\n\s+\? \[\{ id: 'parallax' as const, label: 'Depth'/)
+  })
+
+  /*
+   * A bake shows on the Shelf only through the reel builds' own badges once the
+   * Depth / Parallax tile, which wore one for any bake, is hidden: so every
+   * bake runs inside a build that sets reelBuilding, and nowhere else.
+   */
+  it('every depth bake runs inside one of the two reel builds, which wear the badge', () => {
+    const src = join(root, 'src', 'renderer', 'src')
+    /** Every place the name is written in code, however it is reached: `x.bakeParallax`, taken out of get(), or as a string. */
+    const sites = (readdirSync(src, { recursive: true }) as string[])
+      .map((name) => name.replaceAll('\\', '/'))
+      .filter((name) => /\.tsx?$/.test(name) && !name.startsWith('harness/'))
+      .flatMap((name) => {
+        const code = readFileSync(join(src, name), 'utf8')
+        if (!code.includes('bakeParallax')) return []
+        const found: { name: string; code: string; at: number; what: string }[] = []
+        const file = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, name.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+        const visit = (node: ts.Node): void => {
+          if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === 'bakeParallax') {
+            const { parent } = node
+            const what = ts.isPropertySignature(parent)
+              ? 'type'
+              : ts.isPropertyAssignment(parent) && parent.name === node
+                ? 'action'
+                : ts.isPropertyAccessExpression(parent) && parent.expression.getText(file) === 'window.forge'
+                  ? 'bridge'
+                  : 'use'
+            found.push({ name, code, at: node.getStart(file), what })
+          }
+          ts.forEachChild(node, visit)
+        }
+        visit(file)
+        return found
+      })
+    // The store's action, its type, and the bridge's own method, which that action alone calls.
+    const own = sites.filter((s) => s.what !== 'use')
+    expect(own.map((s) => [s.name, s.what])).toEqual([['store.ts', 'type'], ['store.ts', 'action'], ['store.ts', 'bridge']])
+    expect(/\n  \w+: (?:async )?\([^)]*\) =>/.test(own[1].code.slice(own[1].at, own[2].at)), 'the bridge is called inside the action').toBe(false)
+    const calls = sites.filter((s) => s.what === 'use')
+    const builds = calls.map(({ code, at }) => {
+      // The store action it sits in: the last one that starts above it, to the first that starts below.
+      const actions = [...code.matchAll(/^  (\w+): (?:async )?\([^)]*\) =>/gm)]
+      const own = actions.filter((m) => m.index < at).at(-1)
+      const next = actions.find((m) => m.index > at)
+      if (!own || !next) throw new Error('no action around the call')
+      const before = code.slice(own.index, at)
+      const after = code.slice(at, next.index)
+      expect(before.split('set({ reelBuilding: true,'), own[1]).toHaveLength(2)
+      expect(before, own[1]).not.toContain('reelBuilding: false')
+      // Cleared once, in the finally that follows the awaited bake.
+      expect(after.split('set({ reelBuilding: false,'), own[1]).toHaveLength(2)
+      expect(after.slice(0, after.indexOf('set({ reelBuilding: false,')), own[1]).toContain('} finally {')
+      return own[1]
+    })
+    expect([...new Set(builds)].sort()).toEqual(['buildOnePhotoReel', 'buildReel'])
   })
 })
 

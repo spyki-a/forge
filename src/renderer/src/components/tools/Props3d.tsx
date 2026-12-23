@@ -1,14 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Loader2, Sparkles, Wand2 } from 'lucide-react'
-import { PROPS_NEED_WORDS, PROPS_WITH_LIBRARY, PROP_RULE, generatedCount, hasTranscribedClip } from '@shared/automation/apply'
+import { PROPS_NEED_WORDS, PROP_RULE, generatedCount, hasTranscribedClip } from '@shared/automation/apply'
 import { entriesOfKind } from '@shared/assets/catalog'
 import { useCatalog } from '../../catalog'
 import { buildRunning, buildWaitsLine, useEditor } from '../../store'
+import { onePress } from './shared'
 
 /**
- * The 3D props tile: props that pop up on the words they are named by
- * (docs/WINDOW.md §3.13, §6 Step 10). The props section of the Automation
- * panel and its "Why these fired" list, moved as they were.
+ * Place props on spoken words: props that pop up on the words they are named
+ * by (docs/WINDOW.md §3.13, §6 Step 10). The props section of the Automation
+ * panel and its "Why these fired" list; since UI round 1 (2026-12-23) a block
+ * in the Library's Props drawer, over the pictures it places (Library.tsx).
  *
  * Its button places props rather than building one thing, and waits on its
  * own run only (a local flag), as it did in the Automation panel.
@@ -20,11 +22,23 @@ import { buildRunning, buildWaitsLine, useEditor } from '../../store'
  *
  * Place props says beforehand what a press would refuse (Round 7, item 21):
  * no prop in the asset library, or no transcribed clip on the timeline (the
- * clips the plan reads, `hasTranscribedClip`). While the catalogue is still
- * loading nothing is said about the library; the press's notice is the
- * fallback. And it waits while a maker builds (item 2): props are placed
+ * clips the plan reads, `hasTranscribedClip`). The missing library only greys
+ * it: the drawer says so over this block, with the button that gets one. While
+ * the catalogue is still loading it is not greyed for that; the press's notice
+ * is the fallback. And it waits while a maker builds (item 2): props are placed
  * from the project as it is after their own waits, but a build landing
  * after them would still clear what they placed.
+ *
+ * NOTHING HERE MOVES UNDER THE POINTER (UI round 1, decisions U21 and U22). The
+ * second click of a double-click on Clear used to fall on Place props, which
+ * took its place, and the props came straight back. So the row of buttons takes
+ * no click that is not the first of its burst (a key press has detail 0, and
+ * works); Clear keeps its place while there is nothing to clear; and the block
+ * keeps the height it was pressed at until the pointer leaves it, or a drawer
+ * scrolled near its end would slide down, and bring what is above the row (the
+ * slider, a pack's Get) under the second click. When the press also closes the
+ * Trimmer dock (a placed prop was selected) the drawer itself grows and slides
+ * all the same, so the rest of the burst is dropped wherever it lands (onePress).
  */
 export function Props3d(): ReactNode {
   const project = useEditor((s) => s.project)
@@ -34,10 +48,13 @@ export function Props3d(): ReactNode {
   const clearPropRule = useEditor((s) => s.clearPropRule)
 
   const otherBuild = useEditor((s) => buildRunning(s, null))
-  // Loaded and holding no prop; null (still loading, or failed) says nothing.
+  // Loaded and holding no prop; null (still loading, or failed) greys nothing.
   const noProps = useCatalog((s) => s.catalog !== null && entriesOfKind(s.catalog, 'prop').length === 0)
 
   const [running, setRunning] = useState(false)
+  const block = useRef<HTMLDivElement | null>(null)
+  /** The height kept since the last press, in px. */
+  const [kept, setKept] = useState(0)
   const placed = generatedCount(project, PROP_RULE)
   const transcribed = hasTranscribedClip(project)
 
@@ -51,18 +68,18 @@ export function Props3d(): ReactNode {
   }
 
   return (
-    <>
+    <div ref={block} data-props-block="" style={{ minHeight: kept }} onPointerLeave={() => setKept(0)}>
       <section className="space-y-2 border-b border-ink-800 p-3">
         <div className="flex items-center">
           <span className="flex items-center gap-1.5 text-[11.5px] text-ink-200">
             <Sparkles size={12} className="text-accent-400" />
-            3D props on keywords
+            Place props on spoken words
           </span>
         </div>
 
         <p className="text-[10.5px] leading-snug text-ink-600">
-          Props appear when a matching word is spoken — fire on “flame”, rocket on
-          “launch”. No model involved: the transcript already has word timing.
+          A prop appears when its word is spoken in a transcribed clip: fire on “flame”, a
+          rocket on “launch”.
         </p>
 
         <div className="flex items-center gap-2">
@@ -81,7 +98,14 @@ export function Props3d(): ReactNode {
           </span>
         </div>
 
-        <div className="flex gap-1">
+        <div
+          className="flex gap-1"
+          onClickCapture={(e) => {
+            if (e.detail > 1) e.stopPropagation()
+            else setKept((e.detail === 1 && block.current?.offsetHeight) || 0)
+            if (e.detail === 1) onePress()
+          }}
+        >
           <button
             onClick={() => void run()}
             disabled={running || !transcribed || noProps || otherBuild !== null}
@@ -90,26 +114,20 @@ export function Props3d(): ReactNode {
             {running ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
             {placed > 0 ? 'Regenerate' : 'Place props'}
           </button>
-          {placed > 0 && (
-            <button
-              onClick={clearPropRule}
-              className="rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-400 hover:bg-ink-700 hover:text-ink-200"
-            >
-              Clear
-            </button>
-          )}
+          <button
+            onClick={clearPropRule}
+            className={`rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 ${
+              placed > 0 ? '' : 'invisible'
+            }`}
+          >
+            Clear
+          </button>
         </div>
 
         {otherBuild !== null && (
           <p data-build-waits="" className="text-[10.5px] leading-snug text-ink-600">
             {buildWaitsLine(otherBuild)}
           </p>
-        )}
-
-        {noProps && (
-          <div data-props-library="" className="text-[10.5px] leading-snug text-amber-800">
-            {PROPS_WITH_LIBRARY}
-          </div>
         )}
 
         {!transcribed && (
@@ -120,15 +138,15 @@ export function Props3d(): ReactNode {
 
         {placed > 0 && (
           <div className="text-[10.5px] text-emerald-800">
-            {placed} placed. They are ordinary clips — move, trim or delete any of them.
+            {placed} placed. They are ordinary clips: move, trim or delete any of them.
           </div>
         )}
       </section>
 
       {placed > 0 && (
-        <section className="p-3">
+        <section className="border-b border-ink-800 p-3">
           <div className="mb-1.5 text-[10.5px] uppercase tracking-wide text-ink-600">Why these fired</div>
-          <div className="space-y-1">
+          <div data-props-reasons="" className="max-h-24 space-y-1 overflow-y-auto">
             {project.clips
               .filter((c) => c.generatedBy?.rule === PROP_RULE)
               .slice(0, 12)
@@ -140,6 +158,6 @@ export function Props3d(): ReactNode {
           </div>
         </section>
       )}
-    </>
+    </div>
   )
 }

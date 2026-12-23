@@ -487,7 +487,7 @@ describe('the words of the Library and Transitions tiles (Round 8 items 2 and 7)
     const packages = elements(m.tree()).filter((el) => el.type === 'button' && String(el.props.title ?? '').startsWith('Asset packs'))
     expect(packages.map((el) => el.props.title)).toEqual(['Asset packs: get or remove the asset library'])
     const hint = (id: string): string | undefined => SHELF_TOOLS.find((t) => t.id === id)?.hint
-    expect(hint('library')).toBe('Stickers, props, transitions, titles, sounds, fonts and graphics')
+    expect(hint('library')).toBe('Stickers, props, transitions, titles, sounds, fonts and graphics. Props can also be placed on spoken words')
     expect(hint('transitions')).toBe('Wipes and blends: click one for the selected clip, or drag it onto a clip')
     for (const words of [packages[0].props.title, hint('library'), hint('transitions')]) expect(String(words)).not.toContain('—')
   })

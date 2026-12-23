@@ -49,16 +49,17 @@ import {
  * The Shelf's tools: one tile each on the home grid, and the panel the tile
  * opens (docs/WINDOW.md §2, §3.2–3.14, §6 Step 9).
  *
- * In the sketch's order (the user's "order yes", sheet 20), but for two
- * departures on the owner's word of 2026-12-09: Narration, not built yet,
- * moved from third to last, and Strip flashes is hidden for 0.1 (HIDDEN_TOOLS,
- * below). So the shown order is:
- *   Upload · URL · Library · Transcript · Director · Depth / Parallax ·
+ * In the sketch's order (the user's "order yes", sheet 20), but for these
+ * departures: on the owner's word of 2026-12-09 Narration, not built yet,
+ * moved from third to last, and Strip flashes is hidden for 0.1; and since
+ * 2026-12-23 Depth / Parallax and 3D props are hidden too (HIDDEN_TOOLS,
+ * below). So the shown order, sixteen tiles, is:
+ *   Upload · URL · Library · Transcript · Director ·
  *   Beat sync / Cut to words · Transitions · One photo · Grid split ·
- *   Film strip · 3D props · Text · Colour cards · Looks ·
- *   Newspaper clipping · Card ring · Narration
+ *   Film strip · Text · Colour cards · Looks · Newspaper clipping ·
+ *   Card ring · Narration
  * (Looks was Grade until 2026-12-23; its id still is.)
- * and the registry keeps Strip flashes in its old place, after Grid split.
+ * and the registry keeps the three hidden ones in their old places.
  * The grid reflows to three a row in the 240 px column, but the reading order
  * stays this one (tests/shelfRegistry.test.ts pins it). The labels are the
  * sketch's words.
@@ -140,7 +141,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     id: 'library',
     label: 'Library',
     icon: LibraryIcon,
-    hint: 'Stickers, props, transitions, titles, sounds, fonts and graphics',
+    hint: 'Stickers, props, transitions, titles, sounds, fonts and graphics. Props can also be placed on spoken words',
     panel: LibraryPanel,
     takesMedia: false
   },
@@ -306,8 +307,19 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
  * Only its tile goes: its panel (tools/StripFlashes.tsx), the store's
  * buildStrips and shared/automation/strips.ts all stay, and a project that
  * already holds clips it made opens, plays and exports as before.
+ *
+ * Two more since 2026-12-23 (UI round 1), each after what it held had moved:
+ *
+ * - 3D props: its panel (tools/Props3d.tsx) is a block in the Library's Props
+ *   drawer, over the pictures it places. The tile will probably not come back;
+ *   its entry stays because hiding is one id and undone in one line.
+ * - Depth / Parallax: it built nothing. Its switch is Beat sync's own, and what
+ *   only it said is in One photo's note and in Beat sync's line. It is planned
+ *   to come back as a real tool, "Bake this photo" (docs/PRODUCT.md 6.5), so
+ *   its panel (tools/DepthParallax.tsx) stays too. Its badge is not missed: a
+ *   bake runs only inside a reel build, which Beat sync and One photo wear.
  */
-export const HIDDEN_TOOLS: readonly ShelfToolId[] = ['strip-flashes']
+export const HIDDEN_TOOLS: readonly ShelfToolId[] = ['strip-flashes', 'depth-parallax', 'props-3d']
 
 /**
  * The tools a person can reach, in the grid's order: the registry less

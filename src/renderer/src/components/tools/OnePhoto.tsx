@@ -4,7 +4,7 @@ import { generatedCount } from '@shared/automation/apply'
 import { ONE_PHOTO_RULE } from '@shared/automation/onePhoto'
 import { isPhoto } from '@shared/edit/photos'
 import { buildRunning, buildWaitsLine, useEditor } from '../../store'
-import { useBakeStatus, useMusicClip } from './shared'
+import { onePress, useBakeStatus, useMusicClip } from './shared'
 import { SourceLine } from './SourceLine'
 
 /**
@@ -23,6 +23,12 @@ import { SourceLine } from './SourceLine'
  * Which photo: Choose from media (SourceLine.tsx, step 12) sets `chosen`, and
  * the build passes it to buildOnePhotoReel(assetId?), which already took one.
  * Nothing chosen builds from the selected photo, or the first one, as before.
+ *
+ * One photo always bakes its photo's depth (Beat sync asks first, with its
+ * Depth parallax box), so what that takes is said over the button, before the
+ * press that starts the downloads: the facts were the Depth / Parallax tile's
+ * until UI round 1 (2026-12-23). Depth in the Trimmer is only for a photo that
+ * came apart into layers (shared/edit/camera.ts depthFor).
  */
 export function OnePhoto(): ReactNode {
   // The photo chosen in the list, for this tile's own build: kept in the store, so it outlives the panel (Round 7, item 20).
@@ -126,7 +132,24 @@ export function OnePhoto(): ReactNode {
         Motion and Transitions are Beat sync’s too — one setting, used by both.
       </div>
 
-      <div className="flex gap-1">
+      {/* Always shown: "the first time" stays true for a photo already baked. */}
+      <p data-one-photo-note="" className="text-[10.5px] leading-snug text-ink-600">
+        It cuts the photo into depth layers first, so a close-up lands on a face and not a waist.
+        About 11 to 14 seconds the first time. The first photo on this computer also downloads the
+        depth model and, unless you have it already, the subject finder. The layers are kept on this
+        computer, not in the project file. After that, Camera in the Trimmer offers Depth for that
+        photo when it has layers to move apart.
+      </p>
+
+      {/* A double-click is one press (UI round 1, decision U21): Stop comes in under the end of Build, Build under Clear, and with a shot selected Clear closes the dock and slides the panel. */}
+      <div
+        className="flex gap-1"
+        onClickCapture={(e) => {
+          // A key press has detail 0.
+          if (e.detail > 1) e.stopPropagation()
+          if (e.detail === 1) onePress()
+        }}
+      >
         <button
           onClick={() => void buildOnePhotoReel(chosen)}
           disabled={reelBuilding || gridBuilding || images === 0 || !musicClip || otherBuild !== null}
@@ -183,12 +206,6 @@ export function OnePhoto(): ReactNode {
           </div>
         </div>
       )}
-
-      {/* Which photo it uses is the "Uses:" line at the top now (step 12). */}
-      <div className="text-[10px] leading-snug text-ink-600">
-        It bakes the subject cutout first — that is what lets a close-up land
-        on a face rather than a waist.
-      </div>
     </section>
   )
 }

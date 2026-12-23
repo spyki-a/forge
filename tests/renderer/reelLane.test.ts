@@ -392,7 +392,7 @@ describe('One photo lands on a free lane too (item 1)', () => {
     expect(noticeTexts()).not.toContain(REEL_STOPPED)
   })
 
-  it('Stop during One photo’s subject bake cancels its own bake, never one the Depth tile started (item 7)', async () => {
+  it('Stop during One photo’s subject bake cancels its own bake, never one already running (item 7)', async () => {
     const stopDuringBake = async (): Promise<void> => {
       const bake = gate<null>()
       useEditor.setState({ bakeParallax: () => bake.wait() })
@@ -406,7 +406,7 @@ describe('One photo lands on a free lane too (item 1)', () => {
     await stopDuringBake()
     expect(cancelled).toEqual(['a'])
     expect(noticeTexts()).toEqual([REEL_STOPPED])
-    // The Depth tile is already baking this photo: the reel's Stop leaves that bake alone.
+    // This photo is already baking, from elsewhere: the reel's Stop leaves that bake alone.
     cancelled = []
     useEditor.setState({ notices: [], baking: { a: { progress: null } } })
     await stopDuringBake()
@@ -482,7 +482,7 @@ describe('Stop during depth (item 7)', () => {
     expect(earlier.length).toBeGreaterThan(0)
     const past = state().past.length
     useEditor.setState({ notices: [], reelParallax: true, bakeParallax: real.bakeParallax })
-    // A bake the Depth tile started for another photo: Stop is not this one's.
+    // A bake of another photo that the build did not start: its Stop is not for it.
     useEditor.setState({ baking: { elsewhere: { progress: null } } })
     const bake = gate<unknown>()
     const asked: string[] = []
@@ -677,7 +677,7 @@ describe('one depth notice for the reel (item 9)', () => {
     expect(noticeTexts().find((t) => t.startsWith('Built '))).not.toMatch(/depth/)
   })
 
-  it('a photo already baking from the Depth tile counts as not baked, not as flat', async () => {
+  it('a photo already baking counts as not baked, not as flat', async () => {
     useEditor.setState({ baking: { a: { progress: null } } })
     forge().bakeParallax = async () => FLAT
     await state().buildReel()
@@ -687,7 +687,7 @@ describe('one depth notice for the reel (item 9)', () => {
     expect(built).not.toContain('no photo had enough depth')
   })
 
-  it('the Depth tile’s own bake (no report) still says each itself, as before', async () => {
+  it('a bake asked for with no report (One photo’s) still says each itself, as before', async () => {
     forge().bakeParallax = async () => FLAT
     await state().bakeParallax('a')
     expect(noticeTexts()).toEqual(['this photo is too flat to separate'])

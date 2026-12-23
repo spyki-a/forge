@@ -1536,6 +1536,35 @@ function libraryEmptyDrawer(label: string, line: string): Built {
   }
 }
 
+/**
+ * The Props drawer of a library with six props (UI round 1, build 4): its chip
+ * pressed, and the block that places them on spoken words over the pictures.
+ * THROWS unless the block is there once, with the pictures after it.
+ */
+function libraryProps(): Built {
+  catalogWith(props(6))
+  return {
+    show: async () => {
+      await libraryChip('Props')
+      const blocks = homeRoots('library').flatMap((root) => [...root.querySelectorAll('[data-place-props]')])
+      if (blocks.length !== 1) throw new Error(`census: the Library's Props drawer shows ${blocks.length} Place props blocks, not one`)
+      const pictures = blocks[0].nextElementSibling?.children.length ?? 0
+      if (pictures !== 6) throw new Error(`census: ${pictures} pictures under the Place props block, not six`)
+    }
+  }
+}
+
+function props(n: number): CatalogEntry[] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `census-prop-${i}`,
+    kind: 'prop' as const,
+    name: `census prop ${i}`,
+    file: `props/census-${i}.png`,
+    tags: [],
+    meta: {} as CatalogEntry['meta']
+  }))
+}
+
 function stickers(n: number): CatalogEntry[] {
   return Array.from({ length: n }, (_, i) => ({
     id: `census-sticker-${i}`,
@@ -3371,6 +3400,42 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   /* Round 8 item 7: each empty drawer says where its files come from (Stickers' line is the 'none' state's, Transitions' the built-ins') */
   'library-empty-props': async () => libraryEmptyDrawer('Props', EMPTY_DRAWER_LINE.prop),
+  /*
+   * The Props drawer with props in it: Place props on spoken words over the
+   * pictures (UI round 1, build 4). At rest on an empty project, so with the
+   * line for no transcribed clip; with a dozen props placed, the most its list
+   * of reasons holds, and nothing selected; the same with a clip selected, so
+   * the Trimmer dock under it (the overlap check's own state: no row); and
+   * while Beat sync builds.
+   */
+  'library-props': async () => libraryProps(),
+  'library-props-placed': async (env) => {
+    const { P } = await photoClip(env)
+    const base = clipById(P)
+    editor().update((p) => ({
+      ...p,
+      clips: [
+        ...p.clips,
+        ...Array.from({ length: 12 }, (_, i) => ({
+          ...base,
+          id: `census-prop-clip-${i}`,
+          start: base.start + base.duration * (i + 1),
+          generatedBy: { rule: PROP_RULE, reason: `"census" matched prop ${i}` }
+        }))
+      ]
+    }))
+    editor().select(null)
+    return { ids: { P }, ...libraryProps() }
+  },
+  'library-props-dock': async (env) => {
+    const built = await RECIPES['library-props-placed'](env)
+    editor().select(built.ids!.P)
+    return built
+  },
+  'library-props-waits': async (env) => {
+    await RECIPES['reel-building'](env)
+    return libraryProps()
+  },
   'library-empty-titles': async () => libraryEmptyDrawer('Titles', EMPTY_DRAWER_LINE.title),
   'library-empty-sfx': async () => libraryEmptyDrawer('SFX', EMPTY_DRAWER_LINE.sfx),
   'library-empty-fonts': async () => libraryEmptyDrawer('Fonts', EMPTY_DRAWER_LINE.font),
@@ -4496,16 +4561,6 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    */
   'one-photo-building': async () => {
     useEditor.setState({ reelBuilding: true, reelMaker: 'One photo', reelStage: null })
-    return {}
-  },
-  /*
-   * A depth bake under way, with no message yet: the Depth / Parallax tile's
-   * panel says so (tools/DepthParallax.tsx). Only the store's flag — the
-   * harness bridge cannot bake (bridge.ts bakeParallax), and nothing here
-   * needs it to.
-   */
-  'depth-baking': async () => {
-    useEditor.setState({ baking: { 'census-photo': { progress: null } } })
     return {}
   },
   /* landscape photos on a portrait canvas: the canvas bar's chip offers 16:9 */

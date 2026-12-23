@@ -11,12 +11,14 @@ import { describe, expect, it } from 'vitest'
  * sketch, and it is the grid's reading order whatever the column's width —
  * with two departures on the owner's word of 2026-12-09: Narration, not
  * built yet, moved from third to last, and Strip flashes is hidden for 0.1
- * (it stays in the registry, after Grid split, and is not shown). So the
- * registry reads:
- *   Upload · URL · Library · Transcript · Director · Depth / Parallax ·
- *   Beat sync / Cut to words · Transitions · One photo · Grid split ·
- *   (Strip flashes, hidden) · Film strip · 3D props · Text · Colour cards ·
- *   Looks · Newspaper clipping · Card ring · Narration
+ * (it stays in the registry, after Grid split, and is not shown). Two more
+ * are hidden the same way since 2026-12-23: Depth / Parallax and 3D props. So
+ * the registry reads:
+ *   Upload · URL · Library · Transcript · Director ·
+ *   (Depth / Parallax, hidden) · Beat sync / Cut to words · Transitions ·
+ *   One photo · Grid split · (Strip flashes, hidden) · Film strip ·
+ *   (3D props, hidden) · Text · Colour cards · Looks · Newspaper clipping ·
+ *   Card ring · Narration
  * (Looks was Grade until 2026-12-23; its id is still 'grade'.)
  *
  * Each id is checked for membership on its own — so a dropped tool is named —
@@ -130,8 +132,8 @@ describe('the Shelf registry', () => {
     }
   })
 
-  it('hides Strip flashes for 0.1, through one list of the tools that are shown, saying why and since when', () => {
-    // The hidden list: an array of ids, each one the registry has. Membership: Strip flashes is in it.
+  it('hides Strip flashes for 0.1, and Depth / Parallax and 3D props since 2026-12-23, through one list of the tools that are shown, saying why and since when', () => {
+    // The hidden list: an array of ids, each one the registry has. Membership: the three are in it.
     const hidden: string[] = []
     let shown: ts.VariableDeclaration | null = null
     let hiddenStatement: ts.VariableStatement | null = null
@@ -146,16 +148,21 @@ describe('the Shelf registry', () => {
         if (d.name.text === 'SHELF_TOOLS') shown = d
       }
     }
-    expect(hidden).toContain('strip-flashes')
+    for (const id of ['strip-flashes', 'depth-parallax', 'props-3d']) expect(hidden, id).toContain(id)
     for (const id of hidden) expect(ids, id).toContain(id)
     // The shown list is the registry less the hidden ones, and nothing else.
     expect(shown?.initializer?.getText(file)).toBe('SHELF_REGISTRY.filter((tool) => !HIDDEN_TOOLS.includes(tool.id))')
     // Why and since when, in the comment above the hidden list.
-    const comment = text.slice(hiddenStatement!.getFullStart(), hiddenStatement!.getStart(file))
+    const comment = text.slice(hiddenStatement!.getFullStart(), hiddenStatement!.getStart(file)).replace(/\n \* */g, ' ')
     expect(comment).toContain('2026-12-09')
     expect(comment).toContain('docs/PRODUCT.md 6.3')
-    // Its code stays: the registry still has the entry, with its panel.
-    expect(tools.find((tool) => tool.str('id') === 'strip-flashes')?.props.get('panel')?.getText(file)).toBe('StripFlashes')
+    // The two of 2026-12-23, and where each one's words and controls are now.
+    expect(comment).toContain('2026-12-23')
+    for (const place of ["Library's Props drawer", 'One photo', 'Beat sync']) expect(comment, place).toContain(place)
+    // Their code stays: the registry still has each entry, with its panel.
+    for (const [id, panel] of [['strip-flashes', 'StripFlashes'], ['depth-parallax', 'DepthParallax'], ['props-3d', 'Props3d']]) {
+      expect(tools.find((tool) => tool.str('id') === id)?.props.get('panel')?.getText(file), id).toBe(panel)
+    }
   })
 
   it('marks Narration, and only Narration, as coming soon', () => {
@@ -168,7 +175,7 @@ describe('the Shelf registry', () => {
     expect(hint).toBe('Coming soon: give a topic; the edit is written and assembled for you')
   })
 
-  it('shows, with the hidden tool left out, exactly the owner’s order of 2026-12-09', () => {
+  it('shows, with the hidden tools left out, exactly the sixteen, in the owner’s order (2026-12-09; two fewer since 2026-12-23)', () => {
     const hidden = /export const HIDDEN_TOOLS: readonly ShelfToolId\[\] = \[([^\]]*)\]/.exec(text)
     expect(hidden).not.toBeNull()
     const out = [...hidden![1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
@@ -178,13 +185,11 @@ describe('the Shelf registry', () => {
       'Library',
       'Transcript',
       'Director',
-      'Depth / Parallax',
       'Beat sync / Cut to words',
       'Transitions',
       'One photo',
       'Grid split',
       'Film strip',
-      '3D props',
       'Text',
       'Colour cards',
       'Looks',

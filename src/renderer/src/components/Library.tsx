@@ -23,6 +23,7 @@ import { assetUrl } from '../media'
 import { setDragPayload } from '../dragPayload'
 import { graphicMeasure } from '../graphicCanvas'
 import { PackList } from './PackList'
+import { Props3d } from './tools/Props3d'
 import { usePacks } from '../packs'
 
 const KINDS: { id: AssetKind; label: string }[] = [
@@ -52,6 +53,9 @@ const DRAWERS: { id: LibraryDrawer; label: string }[] = [...KINDS, { id: 'graphi
 
 /** The package button's tooltip (Round 8 item 2): the list it opens gets or removes the asset library. */
 export const ASSET_PACKS_TITLE = 'Asset packs: get or remove the asset library'
+
+/** The Props chip's tooltip, the only chip with one: its drawer also places props by itself (tools/Props3d.tsx). */
+export const PROPS_CHIP_TITLE = 'Props, and placing them on the words you say'
 
 /**
  * What an empty drawer says while nothing of its kind is installed (Round 8
@@ -387,6 +391,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
               if (entry.id !== kind) stopSound()
               setKind(entry.id)
             }}
+            title={entry.id === 'prop' ? PROPS_CHIP_TITLE : undefined}
             className={`rounded px-1.5 py-0.5 text-[10.5px] transition-colors ${
               kind === entry.id
                 ? 'bg-ink-700 text-ink-200'
@@ -535,6 +540,20 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
                 </button>
               </>
             )}
+          </div>
+        )}
+
+        {/*
+          The Props drawer also places props on spoken words (UI round 1; it was
+          a tile of its own). Under the line and the button that get a library,
+          and drawn with none too: an old project's props are cleared from here.
+          Not while words are searched, which is for finding a picture. The
+          block brings its own padding and rules, so it takes the scroller's
+          sides back, as the pack list does.
+        */}
+        {kind === 'prop' && searched === '' && (
+          <div data-place-props="" className="-mx-2 mb-2">
+            <Props3d />
           </div>
         )}
 

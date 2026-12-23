@@ -1334,7 +1334,7 @@ export type BuildSelf = 'director' | 'beat-sync' | 'one-photo' | 'grid' | 'film-
 /**
  * The on-screen name of a build that is running and is not `self`'s own, or null (Round 7, item 2). Two makers
  * at once each read the project before they awaited and wrote it after, so whichever landed second wiped the
- * other's work or slid past it. Film strip is synchronous and never runs; `self` null (3D props) waits on any.
+ * other's work or slid past it. Film strip is synchronous and never runs; `self` null (Place props) waits on any.
  */
 export function buildRunning(
   s: Pick<EditorState, 'directing' | 'reelBuilding' | 'reelMaker' | 'gridBuilding' | 'stripsBuilding'>,
@@ -3089,8 +3089,8 @@ interface EditorState {
    * Cut a photo into depth planes for parallax. Returns null on failure.
    *
    * With `report` (the reel's depth loop, Round 7 item 9) it sends no notice of its own: a photo too flat to
-   * separate is the caller's to count, and a failure's plain sentence goes to `report.failed`. Without it (the
-   * Depth tile, One photo) it says each itself, as it always did.
+   * separate is the caller's to count, and a failure's plain sentence goes to `report.failed`. Without it
+   * (One photo) it says each itself, as it always did.
    */
   bakeParallax: (assetId: string, report?: { failed: (plain: string) => void }) => Promise<ParallaxBake | null>
   cancelBake: (assetId: string) => void
@@ -3195,7 +3195,7 @@ let transcriptBefore: { seq: number; record: UrlSource | null } | null = null
 let analyseStop: AbortController | null = null
 /**
  * The depth bakes a reel build started itself (Beat sync's loop, One photo's subject): its Stop cancels these
- * and no other, so a bake the Depth tile started for another photo runs on (Round 7, item 7).
+ * and no other, so a bake it did not start runs on (Round 7, item 7).
  */
 const reelBakes = new Set<string>()
 /**
@@ -5317,7 +5317,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ reelCancelled: true })
     // The reading of the beats and the split end here at once; main finishes that step unheard (no channel stops it).
     reelStop?.abort()
-    // Stop the bake this build started (the loop checks the flag after it), never one the Depth tile started.
+    // Stop the bake this build started (the loop checks the flag after it), never one that was already running.
     for (const assetId of reelBakes) get().cancelBake(assetId)
     // And the song's words, if that is what it waits for: the existing cancel, under the build's own key.
     if (reelLyricsKey !== null) get().cancelTranscribe(reelLyricsKey)
@@ -5930,7 +5930,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * are asked to report rather than speak, the loop stops at the first real
        * failure (no helper fails every photo the same way), and the reel is
        * built with the ordinary move. A bake that gave nothing back without
-       * failing (the photo already baking from the Depth tile, or taken out) is
+       * failing (the photo already baking, or taken out) is
        * not baked, which is not the same as flat.
        */
       const parallaxAssets = new Set<string>()
@@ -6146,7 +6146,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * waist. Depth planes are the second prize.
        */
       set({ reelStage: 'finding the subject' })
-      // A bake this build starts is the one its Stop cancels (Round 7, item 7): not one the Depth tile started.
+      // A bake this build starts is the one its Stop cancels (Round 7, item 7): not one already running.
       if (!get().project.parallax?.[photo.id] && !get().baking[photo.id]) reelBakes.add(photo.id)
       const bake = get().project.parallax?.[photo.id] ?? (await get().bakeParallax(photo.id))
       reelBakes.delete(photo.id)

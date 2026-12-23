@@ -31,6 +31,8 @@ describe('the census’s Shelf homes', () => {
   it('has no home and no row for a hidden tool: the census counts only what a person can reach', () => {
     // Strip flashes is hidden for 0.1 (the owner, 2026-12-09; docs/PRODUCT.md 6.3): its panel is never on screen.
     expect(HIDDEN_TOOLS).toContain('strip-flashes')
+    // Depth / Parallax and 3D props since 2026-12-23: Place props' rows are the Library's (tests/uiCensus.test.ts).
+    expect(HIDDEN_TOOLS).toEqual(expect.arrayContaining(['depth-parallax', 'props-3d']))
     const rows = JSON.parse(readFileSync(resolve(__dirname, '../fixtures/ui-census.json'), 'utf8')) as { label: string; home: string }[]
     for (const id of HIDDEN_TOOLS) {
       expect(Object.values(TOOL_HOMES), id).not.toContain(id)

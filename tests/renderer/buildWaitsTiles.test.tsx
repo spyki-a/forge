@@ -10,8 +10,9 @@ import type { AssetCatalog } from '@shared/assets/catalog'
  * greyed, with one line under them naming the build that runs, and neither
  * while only the tile's own build runs. And 3D props' button and its lines
  * (item 21): greyed beforehand for no prop in the asset library and for no
- * transcribed clip on the timeline, the library line never while the
- * catalogue is still loading.
+ * transcribed clip on the timeline. What it needs of the library it no longer
+ * says itself: the Library's Props drawer, where it stands since UI round 1,
+ * says it over the block (libraryPlaceProps.test.tsx).
  *
  * Rendered to static markup over the REAL stores' state (the editor and the
  * catalogue mocked to plain selectors, as tests/renderer/reelTiles.test.tsx
@@ -42,6 +43,7 @@ const { OnePhoto } = await import('../../src/renderer/src/components/tools/OnePh
 const { GridSplit } = await import('../../src/renderer/src/components/tools/GridSplit')
 const { FilmStrip } = await import('../../src/renderer/src/components/tools/FilmStrip')
 const { StripFlashes } = await import('../../src/renderer/src/components/tools/StripFlashes')
+const { PROPS_WITH_LIBRARY, PROP_RULE } = await import('@shared/automation/apply')
 const { Props3d } = await import('../../src/renderer/src/components/tools/Props3d')
 const { Director } = await import('../../src/renderer/src/components/Director')
 
@@ -128,6 +130,18 @@ describe('a build button while another maker builds (Round 7, item 2)', () => {
     }
   }
 
+  it('Props3d: Clear stays pressable while another maker builds', () => {
+    const base = useEditor.getInitialState()
+    fresh({
+      reelBuilding: true,
+      reelMaker: 'One photo',
+      project: { ...emptyProject(), assets: [TALK], clips: [{ ...clip('p', 'talk', 'v2', 0, 30), generatedBy: { rule: PROP_RULE, reason: 'a word' } }] },
+      directBrief: base.directBrief
+    })
+    expect(waitLines(html(Props3d))).toEqual(['Wait for One photo to finish'])
+    expect(button(html(Props3d), 'Clear').disabled).toBe(false)
+  })
+
   it('the two reel tiles name each other', () => {
     fresh({ reelBuilding: true, reelMaker: 'Beat sync' })
     expect(waitLines(html(OnePhoto))).toEqual(['Wait for Beat sync to finish'])
@@ -140,15 +154,14 @@ describe('a build button while another maker builds (Round 7, item 2)', () => {
 
 /* ------------------------------------------------------------ 3D props */
 
-const LIBRARY_LINE = '3D props come with the asset library. Get it in the Library tile.'
 const WORDS_LINE = 'Transcribe a clip on the timeline first: props fire on its spoken words.'
 
 describe('Place props says beforehand what a press would refuse (Round 7, item 21)', () => {
   const table: [string, AssetCatalog | null, boolean, boolean, string[]][] = [
     // what, the catalogue, a transcribed clip on the timeline, greyed, the lines shown
-    ['no library', catalogOf(['font']), true, true, [LIBRARY_LINE]],
+    ['no library', catalogOf(['font']), true, true, []],
     ['a library but no transcribed clip', catalogOf(['prop']), false, true, [WORDS_LINE]],
-    ['both missing', catalogOf([]), false, true, [LIBRARY_LINE, WORDS_LINE]],
+    ['both missing', catalogOf([]), false, true, [WORDS_LINE]],
     ['all there', catalogOf(['prop']), true, false, []],
     ['the catalogue still loading', null, true, false, []],
     ['the catalogue still loading, no transcribed clip', null, false, true, [WORDS_LINE]]
@@ -160,8 +173,10 @@ describe('Place props says beforehand what a press would refuse (Round 7, item 2
       const markup = html(Props3d)
       expect(button(markup, 'Place props').disabled).toBe(greyed)
       const shown = plain(markup)
-      for (const line of [LIBRARY_LINE, WORDS_LINE]) expect(shown.includes(line), line).toBe(lines.includes(line))
-      if (lines.length === 2) expect(shown.indexOf(LIBRARY_LINE)).toBeLessThan(shown.indexOf(WORDS_LINE))
+      expect(shown.includes(WORDS_LINE)).toBe(lines.includes(WORDS_LINE))
+      // Greyed for the library or not, the block never says so: not the store's notice, nor any of its words.
+      expect(shown).not.toContain(PROPS_WITH_LIBRARY)
+      expect(shown).not.toMatch(/asset library|Library tile/)
     })
   }
 

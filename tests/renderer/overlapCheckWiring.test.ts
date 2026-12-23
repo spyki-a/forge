@@ -39,6 +39,14 @@ describe('where the overlap check runs', () => {
 })
 
 describe('what it stands up', () => {
+  it('leaves no census recipe that nothing uses: not a row, not a state here, not another recipe', () => {
+    const census = read('src', 'renderer', 'src', 'harness', 'census.ts')
+    const rows = JSON.parse(read('tests', 'fixtures', 'ui-census.json')) as { needs: string }[]
+    const used = new Set([...rows.map((row) => row.needs), ...OVERLAP_STATES.map((s) => s.needs)])
+    expect(CENSUS_STATES.length).toBeGreaterThan(300)
+    expect(CENSUS_STATES.filter((n) => !used.has(n) && !census.includes(`RECIPES['${n}'](`) && !census.includes(`RECIPES.${n}(`))).toEqual([])
+  })
+
   it('uses only the census’s recipes and homes, and no overlay', () => {
     const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup']
     for (const s of OVERLAP_STATES) {
@@ -58,6 +66,8 @@ describe('what it stands up', () => {
     for (const tool of SHELF_TOOLS) expect(has('none', [toolHomeOf(tool.id)]), tool.id).toBe(true)
     // And no state for a hidden tool, whose panel is never on screen (Strip flashes, hidden for 0.1: docs/PRODUCT.md 6.3).
     expect(HIDDEN_TOOLS).toContain('strip-flashes')
+    // Nor for Depth / Parallax and 3D props, hidden since 2026-12-23.
+    expect(HIDDEN_TOOLS).toEqual(expect.arrayContaining(['depth-parallax', 'props-3d']))
     for (const id of HIDDEN_TOOLS) {
       expect(OVERLAP_STATES.filter((s) => s.state === `tool-${id}` || s.homes.includes(toolHomeOf(id))).map((s) => s.state), id).toEqual([])
     }
@@ -67,6 +77,11 @@ describe('what it stands up', () => {
     expect(has('colour-clip-mixed', ['colourcards'])).toBe(true)
     // Build 3: the Looks tile with no look's file, the only state that draws its line.
     expect(has('looks-missing', ['grade'])).toBe(true)
+    // Build 4: the Library's Props drawer with Place props in it, at rest, with a dozen placed, waiting for a build, and with no library.
+    for (const needs of ['library-props', 'library-props-placed', 'library-props-waits', 'library-empty-props']) expect(has(needs, ['library']), needs).toBe(true)
+    // And with the dock under it; the makers that wait on their own tiles keep their state.
+    expect(has('library-props-dock', ['library'])).toBe(true)
+    expect(has('reel-building', ['onephoto', 'gridsplit', 'filmstrip', 'director'])).toBe(true)
     // Round 4's new lines in the dock: several clips selected (item 12), a ramped clip's speed panel (item 10).
     for (const needs of ['two-clips-selected', 'video-ramped']) {
       expect(OVERLAP_STATES.some((s) => s.needs === needs && s.dock === true && s.homes.includes('shelf')), needs).toBe(true)
@@ -163,7 +178,7 @@ describe('what it stands up', () => {
   it('reads a dock state only with the dock on screen, and a panel state only on its face', () => {
     // A selected clip puts the dock on screen, so a state whose recipe selects one says so (and is skipped, not
     // counted clean, if the dock fails to appear). The panel's clip states and the graphic's are among them.
-    for (const name of ['dock', 'dock-url', 'dock-transcript', 'dock-library', 'dock-director', 'dock-text', 'dock-colour-cards', 'dock-newspaper', 'dock-grade', 'dock-card-ring', 'dock-colour-mixed', 'panel-clip-words', 'panel-both-words', 'panel-clip-editing', 'panel-clip-drops', 'dock-graphic', 'wide-left-dock']) {
+    for (const name of ['dock', 'dock-url', 'dock-transcript', 'dock-library', 'dock-library-props', 'dock-director', 'dock-text', 'dock-colour-cards', 'dock-newspaper', 'dock-grade', 'dock-card-ring', 'dock-colour-mixed', 'panel-clip-words', 'panel-both-words', 'panel-clip-editing', 'panel-clip-drops', 'dock-graphic', 'wide-left-dock']) {
       expect(OVERLAP_STATES.find((s) => s.state === name)?.dock, name).toBe(true)
     }
     for (const s of OVERLAP_STATES.filter((s) => s.homes.includes('foldclips'))) expect(s.foldout, s.state).toBe('clips')
