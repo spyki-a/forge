@@ -1,6 +1,6 @@
-import { clippingCount, paperFrames, type PaperSpec } from '@shared/render/paper'
+import { PAPER_CARD, clippingCount, paperFrames, type PaperSpec } from '@shared/render/paper'
 import { canvasMeasure, drawPaperOnto } from '@shared/render/paperPaint'
-import { useCatalog } from './catalog'
+import { faceSettled, useCatalog } from './catalog'
 import { beginBake, endBake, isSuperseded } from '@shared/bakeGuard'
 
 /**
@@ -32,9 +32,45 @@ const FACES = [
  * first pages in a fallback and the later ones correctly — a run that drifts
  * into focus, which reads as a bug in the effect rather than a loading order.
  */
-async function ensureFaces(): Promise<void> {
+export async function ensureFaces(): Promise<void> {
   const catalog = useCatalog.getState()
   await Promise.all(FACES.map((f) => catalog.ensureFont(f).catch(() => undefined)))
+}
+
+/**
+ * What a picture drawn in these faces hangs on: it moves once, when the last of
+ * them has loaded or failed, and again when a new catalogue forgets the
+ * failures. Not the count of loaded fonts: that moves four times here, and for
+ * every other face the app loads.
+ */
+export function paperFacesKey(state: ReturnType<typeof useCatalog.getState> = useCatalog.getState()): string {
+  return `${state.fontsEpoch}|${FACES.every((face) => faceSettled(face, state)) ? 'settled' : 'waiting'}`
+}
+
+const cards = new Map<string, { key: string; canvas: HTMLCanvasElement }>()
+
+/**
+ * PAPER_CARD in one look, by the painter that draws the clip. Kept, and drawn
+ * again only when `paperFacesKey` moves. The caller asks for the faces
+ * (`ensureFaces`); until they come this is in the fallback, as a clip is.
+ *
+ * paperPaint.ts keeps one tile of paper fibre, so drawing these puts the
+ * preview's out: its next page makes that one 96 px tile again, once.
+ */
+export function paperCard(lookId: string): HTMLCanvasElement | null {
+  const key = paperFacesKey()
+  const kept = cards.get(lookId)
+  if (kept?.key === key) return kept.canvas
+
+  const { width, height, frame, spec } = PAPER_CARD
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  drawPaperOnto(ctx, { ...spec, lookId }, width, height, { frame }, canvasMeasure(ctx))
+  cards.set(lookId, { key, canvas })
+  return canvas
 }
 
 const previews = new Map<string, { signature: string; canvas: HTMLCanvasElement }>()

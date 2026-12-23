@@ -291,9 +291,13 @@ describe('what leaves with the project', () => {
       expect(noticeTexts()).toEqual([])
     })
 
-    // A colour card is two waits (its picture drawn, the picture placed): each is held in turn, then let go and failed.
+    // A colour card and a looks layer are two waits each (the picture drawn, the picture placed): each is held in turn, then let go and failed.
+    const LAYERS: [string, () => Promise<string | null>][] = [
+      ['a colour card', () => state().addSolidClip('v2', 0, { color: '#0f1f47' })],
+      ['a looks layer', () => state().addAdjustmentLayer('v2', 0, { file: '/looks/noir.cube', name: 'Noir' })]
+    ]
     for (const wait of ['renderSolid', 'placeAsset'] as const) {
-      const colourHeld = (): { held: ReturnType<typeof gate<unknown>>; asked: string[]; answers: Record<string, unknown> } => {
+      const layerHeld = (): { held: ReturnType<typeof gate<unknown>>; asked: string[]; answers: Record<string, unknown> } => {
         const held = gate<unknown>()
         const asked: string[] = []
         const answers: Record<string, unknown> = {
@@ -309,9 +313,9 @@ describe('what leaves with the project', () => {
         return { held, asked, answers }
       }
 
-      it(`${route} while a colour card waits on ${wait}: it does not land in the project now open, and no later step is asked for`, async () => {
-        const { held, asked, answers } = colourHeld()
-        const run = state().addSolidClip('v2', 0, { color: '#0f1f47' })
+      for (const [layer, add] of LAYERS) it(`${route} while ${layer} waits on ${wait}: it does not land in the project now open, and no later step is asked for`, async () => {
+        const { held, asked, answers } = layerHeld()
+        const run = add()
         await until(`the wait on ${wait}`, held.reached)
         replace()
         const opened = state().project
@@ -326,9 +330,9 @@ describe('what leaves with the project', () => {
         expect(asked).toEqual(before)
       })
 
-      it(`${route} while a colour card waits on ${wait}, and that step then fails: no line about it in the project now open`, async () => {
-        const { held } = colourHeld()
-        const run = state().addSolidClip('v2', 0)
+      for (const [layer, add] of LAYERS) it(`${route} while ${layer} waits on ${wait}, and that step then fails: no line about it in the project now open`, async () => {
+        const { held } = layerHeld()
+        const run = add()
         await until(`the wait on ${wait}`, held.reached)
         replace()
         held.fail(new Error('the card broke'))

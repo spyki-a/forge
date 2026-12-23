@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   DEFAULT_PAPER,
+  PAPER_CARD,
+  PAPER_CARD_CROP,
   PAPER_LOOKS,
   layoutClipping,
   layoutRansom,
@@ -797,6 +799,55 @@ describe('a clip that is DRAWN at the canvas size', () => {
         /\bwidth,\s*\n\s*height,\s*\n\s*frames: \{ pattern:/.test(block),
         `the rebake at index ${at} writes frames without repointing width/height`
       ).toBe(true)
+    }
+  })
+})
+
+describe('the page on a paper’s card (UI round 1)', () => {
+  const { width, height, frame } = PAPER_CARD
+  const page = (lookId: string, w = width, h = height) => {
+    const card = { ...PAPER_CARD.spec, lookId }
+    return layoutClipping(card, paperFrameAt(card, frame).index, w, h, measure)
+  }
+
+  it('is today’s clip, on a seed and a frame of its own: the first page, its marker swept and still on it', () => {
+    expect(PAPER_CARD.spec).toEqual({ ...DEFAULT_PAPER, keyword: 'BREAKING', seed: PAPER_CARD.spec.seed })
+    expect(paperFrameAt(PAPER_CARD.spec, frame)).toMatchObject({ index: 0, sweep: 1 })
+  })
+
+  it('is each look in its own headline face, its word marked in its own colour, with a story under it', () => {
+    for (const look of PAPER_LOOKS) {
+      const clip = page(look.id)
+      expect(clip.highlight, look.id).not.toBeNull()
+      expect(clip.look.highlight, look.id).toBe(look.highlight)
+      expect(clip.look.headline, look.id).toBe(look.headline)
+      for (const column of clip.columns) expect(column.lines.length, look.id).toBeGreaterThanOrEqual(3)
+    }
+    expect(new Set(PAPER_LOOKS.map((l) => page(l.id).look.highlight)).size).toBe(PAPER_LOOKS.length)
+  })
+
+  it('is laid out large because a page laid out at a card’s size has no story at all', () => {
+    expect(page('newsprint', 106, 70).columns.flatMap((c) => c.lines)).toEqual([])
+  })
+
+  it('shows, in its crop, the torn corner, the start of the masthead and the whole marked word', () => {
+    const { x, y, w, h } = PAPER_CARD_CROP
+    for (const look of PAPER_LOOKS) {
+      const { box, rotation, highlight, masthead } = page(look.id)
+      const [mx, my] = [box.x + box.w / 2, box.y + box.h / 2]
+      const inCrop = (px: number, py: number): boolean => {
+        const [dx, dy] = [px - mx, py - my]
+        const [cx, cy] = [mx + dx * Math.cos(rotation) - dy * Math.sin(rotation), my + dx * Math.sin(rotation) + dy * Math.cos(rotation)]
+        return cx > x && cx < x + w && cy > y && cy < y + h
+      }
+      const mark = highlight!
+      const words = measure(masthead.text, masthead.fontPx, look.masthead, true)
+      for (const [name, px, py] of [
+        ['the corner', box.x, box.y],
+        ['the word’s start', mark.x, mark.y],
+        ['the word’s end', mark.x + mark.w, mark.y + mark.h],
+        ['the masthead', mx - words / 2, masthead.y - masthead.fontPx]
+      ] as const) expect(inCrop(px, py), `${look.id}: ${name}`).toBe(true)
     }
   })
 })

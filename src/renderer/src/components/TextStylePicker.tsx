@@ -342,7 +342,7 @@ function Tile({
   return (
     <button
       onClick={onPick}
-      title={`${style.name} — ${style.description}`}
+      title={`${style.name}: ${style.description}`}
       // shrink-0: in a scrolling flex column a fixed height is only a hint, and
       // the tiles were squashed to a few pixels tall.
       //

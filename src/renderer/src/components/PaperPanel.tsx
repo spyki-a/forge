@@ -5,7 +5,8 @@ import {
   PAPER_LOOKS,
   PAPER_SHAPES,
   clippingCount,
-  paperFrames
+  paperFrames,
+  paperLookById
 } from '@shared/render/paper'
 import { inOneStep, useEditor } from '../store'
 import { Slider } from './Slider'
@@ -245,7 +246,7 @@ export function PaperPanel({ clip }: { clip: Clip }): ReactNode {
             <span className="text-[10px] text-ink-600">Marker</span>
             <input
               type="color"
-              value={paper.highlight ?? '#ffe14d'}
+              value={paper.highlight ?? paperLookById(paper.lookId).highlight}
               {...stepStarts}
               onChange={(e) => writeInStep(e, () => setPaper(clip.id, { highlight: e.target.value }))}
               className="h-6 w-10 rounded border border-ink-700 bg-transparent"

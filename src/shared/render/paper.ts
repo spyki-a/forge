@@ -236,6 +236,26 @@ export const DEFAULT_PAPER: Omit<PaperSpec, 'keyword'> = {
   clippings: 20
 }
 
+/**
+ * The page a paper's card shows (the Newspaper clipping tile): the clip that
+ * card adds, on a seed of its own. Seed 12 opens on each look's first headline
+ * face, THE DAILY CHRONICLE and the word at the start of the headline; by frame
+ * 4 the marker is over the whole of it.
+ *
+ * Laid out at this size and drawn down onto the card, never at the card's: the
+ * layout has smallest sizes in pixels, and at 106 by 70 the page has a headline
+ * and no story. Nor by a canvas transform: a shadow's blur ignores one.
+ */
+export const PAPER_CARD = {
+  width: 640,
+  height: 424,
+  frame: 4,
+  spec: { ...DEFAULT_PAPER, keyword: 'BREAKING', seed: 12 } satisfies PaperSpec
+}
+
+/** The part of it a card shows, in a card's 4 by 3: the torn corner, the masthead's start and the marked word. */
+export const PAPER_CARD_CROP = { x: 8, y: 38, w: 400, h: 300 }
+
 /** As many pages as a run may hold. Past this it is a strobe, not a ripple. */
 export const MAX_CLIPPINGS = 40
 

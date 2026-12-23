@@ -37,6 +37,12 @@ interface CatalogState {
    * first use. Empty until `loadLooks()` lands, and empty if it failed.
    */
   looks: BuiltInLook[]
+  /**
+   * Whether main has answered for the looks, with some, with none or with a
+   * failure. Before that an empty list is no news, and the Looks tile does not
+   * say that the looks could not be made.
+   */
+  looksAnswered: boolean
 
   load: (force?: boolean) => Promise<void>
   ensureFont: (family: string) => Promise<boolean>
@@ -133,14 +139,15 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   transitions: TRANSITIONS,
   transitionsError: null,
   looks: [],
+  looksAnswered: false,
 
   loadLooks: () => {
     looksRequest ??= (async () => {
       try {
-        set({ looks: await window.forge.builtInLooks() })
+        set({ looks: await window.forge.builtInLooks(), looksAnswered: true })
       } catch (err) {
         // The grid is empty rather than gone, and the reason is in the console.
-        set({ looks: [] })
+        set({ looks: [], looksAnswered: true })
         console.warn('Built-in looks failed to load', err)
       }
     })()

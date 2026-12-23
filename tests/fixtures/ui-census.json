@@ -4680,9 +4680,39 @@
     "home": "cardring",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 235,
+    "line": 362,
     "newHome": "Shelf tile Card ring",
-    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
+    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
+  },
+  {
+    "label": "Card ring",
+    "match": "text",
+    "home": "cardring",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 344,
+    "newHome": "Shelf tile Card ring",
+    "note": "UI round 1, build 3 (2026-12-23): the tile’s one card, which wears its name. The open strip’s tile has the same words as its tooltip: that is the shelf home’s row, a title, and the strip is outside this home."
+  },
+  {
+    "label": "Ring designs",
+    "match": "aria-label",
+    "home": "cardring",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 363,
+    "newHome": "Shelf tile Card ring",
+    "note": "UI round 1, build 3 (2026-12-23): the cards’ radio group, for a screen reader."
+  },
+  {
+    "label": "Your photographs on a rotating ring, in 3D. It uses the first twelve photos in Upload.",
+    "match": "text",
+    "home": "cardring",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 367,
+    "newHome": "Shelf tile Card ring",
+    "note": "UI round 1, build 3 (2026-12-23): the line under the card, reworded. With one card there is no line over it on choosing."
   },
   {
     "label": "+ Colour",
@@ -4690,7 +4720,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 188,
+    "line": 155,
     "newHome": "Shelf tile Colour cards",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
   },
@@ -4730,7 +4760,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 189,
+    "line": 156,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1, build 2 (2026-12-23): the cards’ one radio group, for a screen reader; it was \"Colours\" while there were only the flat ones."
   },
@@ -4740,7 +4770,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 169,
+    "line": 136,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1, build 2 (2026-12-23): the heading over the 30 swatches, drawn since there are two groups."
   },
@@ -4750,7 +4780,7 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 174,
+    "line": 141,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1, build 2 (2026-12-23): the heading over the mixed shades."
   },
@@ -4770,19 +4800,172 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 192,
+    "line": 159,
     "newHome": "Shelf tile Colour cards",
     "note": "UI round 1 (2026-12-23): the line under the swatches."
   },
   {
-    "label": "+ Grade",
+    "label": "+ Look",
     "match": "text",
     "home": "grade",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 202,
-    "newHome": "Shelf tile Grade",
-    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
+    "line": 239,
+    "newHome": "Shelf tile Looks",
+    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
+  },
+  {
+    "label": "Click a card to choose it, then press the button. Double-click adds it at once.",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/CardPanel.tsx",
+    "line": 8,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the line over the cards (CARDS_HINT), drawn where a tile has more than one card."
+  },
+  {
+    "label": "No look",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 219,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the first card, chosen on opening: the empty layer the button always made."
+  },
+  {
+    "label": "An empty layer, for your own colour or .cube file",
+    "match": "title",
+    "home": "grade",
+    "needs": "none",
+    "part": true,
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 219,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the No look card’s tooltip, after its name."
+  },
+  {
+    "label": "Warm Film",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 85,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "Golden Hour",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 96,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "Teal & Orange",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 105,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "Cool Cine",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 114,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "Faded",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 123,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "Bleach Bypass",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 133,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "Noir",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/shared/render/looks.ts",
+    "line": 142,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): a look’s card, drawn where main has a file for the look: the bridge has one for each."
+  },
+  {
+    "label": "The trailer look: cold shadows, warm skin.",
+    "match": "title",
+    "home": "grade",
+    "needs": "none",
+    "part": true,
+    "file": "src/shared/render/looks.ts",
+    "line": 106,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the Teal & Orange card’s tooltip, after its name; reworded in this build. In the Trimmer it is the look’s whole tooltip."
+  },
+  {
+    "label": "Harsh and silvery. Strong: try it at half intensity.",
+    "match": "title",
+    "home": "grade",
+    "needs": "none",
+    "part": true,
+    "file": "src/shared/render/looks.ts",
+    "line": 134,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the Bleach Bypass card’s tooltip, after its name; reworded in this build. In the Trimmer it is the look’s whole tooltip."
+  },
+  {
+    "label": "Colour looks",
+    "match": "aria-label",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 240,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the cards’ radio group, for a screen reader."
+  },
+  {
+    "label": "It covers everything on the tracks below it, for as long as the layer runs. For one clip only, select the clip and use Looks under Colour in the Trimmer.",
+    "match": "text",
+    "home": "grade",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 244,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): the line under the cards, in place of the one on an adjustment layer."
+  },
+  {
+    "label": "The looks could not be made on this computer. Close the app, open it again and try once more.",
+    "match": "text",
+    "home": "grade",
+    "needs": "looks-missing",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 243,
+    "newHome": "Shelf tile Looks",
+    "note": "UI round 1, build 3 (2026-12-23): main could write no look’s file, so No look is the only card: said in the place of the line on choosing."
   },
   {
     "label": "+ Newspaper clippings",
@@ -4790,9 +4973,79 @@
     "home": "newspaper",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 213,
+    "line": 294,
     "newHome": "Shelf tile Newspaper clipping",
-    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
+    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
+  },
+  {
+    "label": "Click a card to choose it, then press the button. Double-click adds it at once.",
+    "match": "text",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/CardPanel.tsx",
+    "line": 8,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): the line over the cards (CARDS_HINT), drawn where a tile has more than one card."
+  },
+  {
+    "label": "Newsprint",
+    "match": "text",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/shared/render/paper.ts",
+    "line": 77,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): the first card, chosen on opening: the paper + Newspaper clippings always made. The names are the Trimmer’s."
+  },
+  {
+    "label": "Tabloid",
+    "match": "text",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/shared/render/paper.ts",
+    "line": 90,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): a card."
+  },
+  {
+    "label": "Aged",
+    "match": "text",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/shared/render/paper.ts",
+    "line": 103,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): a card."
+  },
+  {
+    "label": "Press release",
+    "match": "text",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/shared/render/paper.ts",
+    "line": 116,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): the last card."
+  },
+  {
+    "label": "Papers",
+    "match": "aria-label",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 295,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): the cards’ radio group, for a screen reader."
+  },
+  {
+    "label": "A word highlighted across a run of torn newspaper clippings, over your footage. Put in your own word in the Trimmer below.",
+    "match": "text",
+    "home": "newspaper",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 298,
+    "newHome": "Shelf tile Newspaper clipping",
+    "note": "UI round 1, build 3 (2026-12-23): the line under the cards, its second sentence new."
   },
   {
     "label": "+ Text",
@@ -4800,7 +5053,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 141,
+    "line": 108,
     "newHome": "Shelf tile Text",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
   },
@@ -4820,7 +5073,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 122,
+    "line": 89,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the first card, chosen on opening: what + Text always made."
   },
@@ -4831,7 +5084,7 @@
     "needs": "none",
     "part": true,
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 122,
+    "line": 89,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the Plain card’s tooltip, after its name."
   },
@@ -4873,7 +5126,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 142,
+    "line": 109,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the cards’ radio group, for a screen reader."
   },
@@ -4883,7 +5136,7 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 145,
+    "line": 112,
     "newHome": "Shelf tile Text",
     "note": "UI round 1 (2026-12-23): the line under the cards."
   },
@@ -6026,7 +6279,7 @@
     "needs": "none",
     "part": true,
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 37,
+    "line": 44,
     "newHome": "Shelf tile Narration (coming-soon text reworded)",
     "note": "Step 9: the Narration tile’s panel says it whenever it is open, so it needs no state of its own; reworded after this half — \"The only part of the app that needs paid services\" went, the keys live in Settings."
   },
@@ -6146,7 +6399,7 @@
     "home": "narration",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 43,
+    "line": 50,
     "newHome": "Shelf tile Narration (coming-soon)",
     "note": "Step 9: in the Narration tile’s panel, as it was beside the Narration mode."
   },
@@ -9307,14 +9560,14 @@
     "note": "Step 9: the tile on the Shelf’s home grid that opens \"+ Colour\" above the media grid."
   },
   {
-    "label": "Grade",
+    "label": "Looks",
     "match": "text",
     "home": "shelf",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 266,
-    "newHome": "Shelf tile Grade",
-    "note": "Step 9: the tile on the Shelf’s home grid that opens \"+ Grade\" above the media grid."
+    "line": 265,
+    "newHome": "Shelf tile Looks",
+    "note": "Step 9: the tile on the Shelf’s home grid that opens \"+ Look\"."
   },
   {
     "label": "Newspaper clipping",
@@ -9457,12 +9710,12 @@
     "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
   },
   {
-    "label": "A grade over everything on the tracks below it",
+    "label": "A colour look over everything on the tracks below it",
     "match": "title",
     "home": "shelf",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 268,
+    "line": 267,
     "newHome": "Shelf home (the tile’s tooltip)",
     "note": "Step 9: one tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
   },
@@ -9690,14 +9943,14 @@
     "note": "Step 11: the strip’s face of the Colour cards tile — icon only, its name its tooltip; the home grid’s face is the “Colour cards” text row (needs none)."
   },
   {
-    "label": "Grade",
+    "label": "Looks",
     "match": "title",
     "home": "shelf",
     "needs": "shelf-tool-open",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 266,
-    "newHome": "Shelf strip (a tool open): the Grade tile",
-    "note": "Step 11: the strip’s face of the Grade tile — icon only, its name its tooltip; the home grid’s face is the “Grade” text row (needs none)."
+    "line": 265,
+    "newHome": "Shelf strip (a tool open): the Looks tile",
+    "note": "Step 11: the strip’s face of the Looks tile — icon only, its name its tooltip; the home grid’s face is the “Looks” text row (needs none)."
   },
   {
     "label": "Newspaper clipping",

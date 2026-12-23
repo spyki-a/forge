@@ -154,6 +154,12 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.
   { state: 'dock-text', needs: 'video-clip', dock: true, homes: ['text'] },
   { state: 'dock-colour-cards', needs: 'video-clip', dock: true, homes: ['colourcards'] },
+  { state: 'dock-newspaper', needs: 'video-clip', dock: true, homes: ['newspaper'] },
+  { state: 'dock-grade', needs: 'video-clip', dock: true, homes: ['grade'] },
+  // Card ring keeps its source line over its button, so its panel is one block the Shelf's own box scrolls.
+  { state: 'dock-card-ring', needs: 'video-clip', dock: true, homes: ['cardring'] },
+  // The Looks tile where main could write no look's file: one card, and the line that says why.
+  { state: 'looks-missing', needs: 'looks-missing', homes: ['grade'] },
   // A mixed colour card selected (UI round 1, build 2): its block at its tallest, six rows with the four arrows on one, scrolled into view under the tile it came from.
   { state: 'dock-colour-mixed', needs: 'colour-clip-mixed', dock: true, homes: ['colourcards'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).

@@ -24,6 +24,7 @@ import { CameraPanel } from './CameraPanel'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
 import { ScreenCardButton } from './tools/ScreenCardButton'
+import { LOOK_STRENGTH } from '@shared/render/looks'
 import { canSteady } from '@shared/render/steady'
 import { canMoveCamera } from '@shared/edit/camera'
 import { isKeyable } from '@shared/render/chromaKey'
@@ -467,7 +468,7 @@ export function Inspector(): ReactNode {
                           key={look.id}
                           onClick={() =>
                             setColor(clip.id, {
-                              lut: { file: look.file, name: look.name, intensity: 0.8 }
+                              lut: { file: look.file, name: look.name, intensity: LOOK_STRENGTH }
                             })
                           }
                           title={look.description}

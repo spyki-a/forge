@@ -2,6 +2,7 @@ import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
 import { PLAIN_EXPORT_FAILED, plainError } from '@shared/errorText'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
+import { LOOK_STRENGTH } from '@shared/render/looks'
 import { defaultMask } from '@shared/render/mask'
 import { DRAG_MIME } from '@shared/dragPayload'
 import { transitionsFromMasks } from '@shared/transitions/registry'
@@ -2482,7 +2483,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     const { V } = await videoClip(env)
     const [look] = await window.forge.builtInLooks()
     if (!look) throw new Error('census: the bridge offers no built-in looks')
-    editor().setColor(V, { brightness: 0.2, lut: { file: look.file, name: look.name, intensity: 0.8 } })
+    editor().setColor(V, { brightness: 0.2, lut: { file: look.file, name: look.name, intensity: LOOK_STRENGTH } })
     return { ids: { V } }
   },
   /*
@@ -2858,6 +2859,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       await frames()
     }
   }),
+  /*
+   * The Looks tile when main could write no look's file: the bridge always
+   * lists all seven, so the list is emptied here. No look is then the only
+   * card, with the line that says why. The next fresh() puts the list back.
+   */
+  'looks-missing': async () => {
+    useCatalog.setState({ looks: [], looksAnswered: true })
+    return {}
+  },
   'adjustment-clip': async () => {
     const A = await made(editor().addAdjustmentLayer(topVideoTrack(), 0), 'addAdjustmentLayer')
     focus(A)

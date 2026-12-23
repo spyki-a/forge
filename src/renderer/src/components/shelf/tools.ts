@@ -55,8 +55,9 @@ import {
  * below). So the shown order is:
  *   Upload · URL · Library · Transcript · Director · Depth / Parallax ·
  *   Beat sync / Cut to words · Transitions · One photo · Grid split ·
- *   Film strip · 3D props · Text · Colour cards · Grade ·
+ *   Film strip · 3D props · Text · Colour cards · Looks ·
  *   Newspaper clipping · Card ring · Narration
+ * (Looks was Grade until 2026-12-23; its id still is.)
  * and the registry keeps Strip flashes in its old place, after Grid split.
  * The grid reflows to three a row in the 240 px column, but the reading order
  * stays this one (tests/shelfRegistry.test.ts pins it). The labels are the
@@ -261,9 +262,9 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
   /* the sketch's row 5 */
   {
     id: 'grade',
-    label: 'Grade',
+    label: 'Looks',
     icon: Contrast,
-    hint: 'A grade over everything on the tracks below it',
+    hint: 'A colour look over everything on the tracks below it',
     panel: GradePanel,
     takesMedia: false
   },

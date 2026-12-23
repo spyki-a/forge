@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactNode } from 'react'
 import { emptyProject, type Clip } from '@shared/timeline'
-import { DEFAULT_PAPER } from '@shared/render/paper'
+import { DEFAULT_PAPER, PAPER_LOOKS } from '@shared/render/paper'
 
 /*
  * Typing in the Clippings panel's three boxes (POLISH.md Round 10, item
@@ -232,5 +232,31 @@ describe('the Highlighted word box', () => {
     ;(box('keyword').onCompositionEnd as (e: unknown) => void)({ currentTarget: { value: 'NEWSka' } })
     expect(paper().keyword).toBe('NEWSKA')
     expect(steps()).toBe(1)
+  })
+})
+
+describe('the Marker swatch', () => {
+  const swatch = (): Props => {
+    const found = onScreen().filter((h) => h.type === 'input' && h.props.type === 'color')
+    expect(found).toHaveLength(1)
+    return found[0].props
+  }
+
+  it('shows the paper’s own marker while the clip has none of its own, not Newsprint’s yellow for all', () => {
+    for (const { id, highlight } of PAPER_LOOKS) {
+      useEditor.getState().setPaper('one', { lookId: id })
+      expect(swatch().value, id).toBe(highlight)
+    }
+    useEditor.getState().setPaper('one', { lookId: 'tabloid' })
+    expect(swatch().value).toBe('#ff5b3a')
+  })
+
+  it('shows the clip’s own colour over it, and the paper’s again after Reset', () => {
+    useEditor.getState().setPaper('one', { lookId: 'tabloid', highlight: '#123456' })
+    expect(swatch().value).toBe('#123456')
+    const reset = onScreen().filter((h) => h.type === 'button' && h.props.children === 'Reset')
+    expect(reset).toHaveLength(1)
+    ;(reset[0].props.onClick as () => void)()
+    expect(swatch().value).toBe('#ff5b3a')
   })
 })

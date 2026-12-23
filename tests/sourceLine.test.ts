@@ -120,7 +120,7 @@ const posix = (path: string): string => relative(root, path).split(sep).join('/'
 /**
  * Each media tool's panel: the file, the component that draws it, the tool id
  * its line is for, and the header it opens on (the tool's own, step 10). Card
- * ring has no header (a one-click panel); Director's line goes over its
+ * ring has no header (a card panel); Director's line goes over its
  * picture list, which is the Director's source picker.
  */
 const PANELS: { tool: string; path: string; component: string; header?: string }[] = [
@@ -191,13 +191,29 @@ describe('every media tool starts with its source line', () => {
 
   it('CardRingPanel: the line over the Add button, as the panel’s first part', () => {
     const file = parse(`${COMPONENTS}/shelf/panels.tsx`)
-    const tree = drawn(fn(file, 'CardRingPanel'))
-    expect(ts.isJsxFragment(tree)).toBe(true)
-    const kids = elementChildren(tree)
-    expect(kids.map((k) => tag(k, file))).toEqual(['div', 'OneClick'])
-    // The wrapper holds the line alone: it is padding, not another control.
-    expect(ts.isJsxElement(kids[0]) && elementChildren(kids[0]).map((k) => tag(k, file))).toEqual(['SourceLine'])
-    expect(attrs(kids[1], file).add).toBe('"addCarouselClip"')
+    // The panel is one card panel and nothing beside it…
+    const body = fn(file, 'CardRingPanel').body!
+    expect(body.statements).toHaveLength(1)
+    const returned = body.statements[0]
+    expect(ts.isReturnStatement(returned)).toBe(true)
+    let panel = (returned as ts.ReturnStatement).expression!
+    while (ts.isParenthesizedExpression(panel)) panel = panel.expression
+    expect(ts.isJsxSelfClosingElement(panel) && tag(panel, file)).toBe('CardPanel')
+    // …whose `top`, given once, is the line alone: no wrapper, no other control…
+    const tops = opening(panel as ts.JsxSelfClosingElement).attributes.properties.filter(
+      (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText(file) === 'top'
+    )
+    expect(tops).toHaveLength(1)
+    const held = tops[0].initializer
+    const line = held && ts.isJsxExpression(held) ? held.expression : undefined
+    expect(line && ts.isJsxSelfClosingElement(line) && tag(line, file)).toBe('SourceLine')
+    expect(attrs(line as ts.JsxSelfClosingElement, file)).toEqual({ tool: '"card-ring"' })
+
+    // …and CardPanel draws `top` as the first thing in its block, over the button (`head`) and the cards (`body`).
+    const shelf = parse(`${COMPONENTS}/shelf/CardPanel.tsx`)
+    const withTop = mounts(shelf, 'div', shelf).filter((d) => ts.isJsxElement(d) && d.children.some((c) => c.getText(shelf) === '{top}'))
+    expect(withTop).toHaveLength(1)
+    expect((withTop[0] as ts.JsxElement).children.map((c) => c.getText(shelf).trim()).filter(Boolean)).toEqual(['{top}', '{head}', '{body}'])
   })
 
   it('Director: the line straight over “Your pictures, in order”, its source picker', () => {

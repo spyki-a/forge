@@ -207,7 +207,7 @@ describe('OUTPUT’s Graphics section (§6.5)', () => {
     const { pickers } = section()
     const html = renderToStaticMarkup(createElement(TextStylePicker, pickers[0].props as Parameters<typeof TextStylePicker>[0]))
     const allowed = new Set(GRAPHIC_TEXT_STYLES.map((t) => t.name))
-    const titles = [...html.matchAll(/title="([^"]*?) — /g)].map((m) => m[1].replace(/&amp;/g, '&'))
+    const titles = [...html.matchAll(/title="([^"]*?): /g)].map((m) => m[1].replace(/&amp;/g, '&'))
     expect(titles.length).toBeGreaterThan(0)
     for (const name of titles) expect(allowed, name).toContain(name)
     const count = (markup: string): number => Number(/Browse all\s*(?:<!-- -->)?(\d+)/.exec(markup)?.[1])

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DEFAULT_TEXT, type TextSpec } from '@shared/timeline'
 import { TEXT_STYLES } from '@shared/render/textStyle'
-import { mountTree } from './cardRunner'
+import { cardOf, mountTree } from './cardRunner'
 
 /*
  * The Trimmer's style tiles draw as they did before their canvas work was
@@ -10,6 +10,8 @@ import { mountTree } from './cardRunner'
  * at once, the person's own words, at the tile's own size and the screen's
  * density. tests/renderer/graphicsSection.test.tsx reads their markup, which
  * runs no effect and so draws nothing.
+ *
+ * And a tile's tooltip is the one its style has on the Shelf's Text tile.
  */
 
 const painted = vi.hoisted(() => ({ calls: [] as { spec: unknown; width: number; height: number }[] }))
@@ -28,6 +30,7 @@ vi.mock('../../src/renderer/src/catalog', async (original) => {
 
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { TextStylePicker } = await import('../../src/renderer/src/components/TextStylePicker')
+const { TextPanel } = await import('../../src/renderer/src/components/shelf/panels')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -100,4 +103,18 @@ it('each tile draws again when the words change or a font has loaded, and not ot
   ).toEqual(six('Good night'))
   expect(drawnBy(() => m.render())).toEqual([])
   m.unmount()
+})
+
+it('each style has one tooltip, in the Trimmer and on its card in the Text tile', () => {
+  const cards = mountTree(createElement(TextPanel))
+  const spec: TextSpec = { ...DEFAULT_TEXT, version: 1 }
+  for (const { id, name, description } of TEXT_STYLES) {
+    // The picker over this one style, so its row is this style's tile.
+    const picker = mountTree(createElement(TextStylePicker, { spec, ids: [id], onPick: () => undefined }))
+    const titles = picker.all().filter((el) => el.type === 'button' && 'title' in el.props).map((el) => el.props.title)
+    expect(titles, id).toEqual([cardOf(cards, id).props.title])
+    expect(titles, id).toEqual([`${name}: ${description}`])
+    picker.unmount()
+  }
+  cards.unmount()
 })

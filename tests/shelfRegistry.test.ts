@@ -16,7 +16,8 @@ import { describe, expect, it } from 'vitest'
  *   Upload · URL · Library · Transcript · Director · Depth / Parallax ·
  *   Beat sync / Cut to words · Transitions · One photo · Grid split ·
  *   (Strip flashes, hidden) · Film strip · 3D props · Text · Colour cards ·
- *   Grade · Newspaper clipping · Card ring · Narration
+ *   Looks · Newspaper clipping · Card ring · Narration
+ * (Looks was Grade until 2026-12-23; its id is still 'grade'.)
  *
  * Each id is checked for membership on its own — so a dropped tool is named —
  * and the order as one ordered shape, so a swap fails even though every id is
@@ -48,7 +49,7 @@ const SKETCH: [id: string, label: string][] = [
   ['props-3d', '3D props'],
   ['text', 'Text'],
   ['colour-cards', 'Colour cards'],
-  ['grade', 'Grade'],
+  ['grade', 'Looks'],
   ['newspaper', 'Newspaper clipping'],
   ['card-ring', 'Card ring'],
   ['narration', 'Narration']
@@ -186,7 +187,7 @@ describe('the Shelf registry', () => {
       '3D props',
       'Text',
       'Colour cards',
-      'Grade',
+      'Looks',
       'Newspaper clipping',
       'Card ring',
       'Narration'

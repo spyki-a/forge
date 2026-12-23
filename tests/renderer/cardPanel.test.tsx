@@ -84,7 +84,7 @@ describe('the button adds the chosen card', () => {
     const drawnBefore = addButton(m)
     useEditor.setState({ playhead: 77 })
     setTracks(track('v1', 'video'), track('v2', 'video', true))
-    ;(drawnBefore.props.onClick as () => void)()
+    ;(drawnBefore.props.onClick as (e: unknown) => void)({ detail: 1 })
     expect(added).toEqual([['one', 'v1', 77]])
   })
 
@@ -127,6 +127,22 @@ describe('one add at a time', () => {
     await settle()
     fire(m, addButton(m), 'onClick')
     expect(added.map(([id]) => id)).toEqual(['one', 'three'])
+  })
+
+  it('a double-click on the button is one add, though the first is over before the second click; a later press and the keyboard add again', async () => {
+    const m = mountTree(panel())
+    fire(m, addButton(m), 'onClick', { detail: 1 })
+    await settle()
+    fire(m, addButton(m), 'onClick', { detail: 2 })
+    await settle()
+    fire(m, addButton(m), 'onClick', { detail: 3 })
+    await settle()
+    expect(added.map(([id]) => id)).toEqual(['one'])
+    fire(m, addButton(m), 'onClick', { detail: 1 })
+    await settle()
+    fire(m, addButton(m), 'onClick', { detail: 0 })
+    await settle()
+    expect(added.map(([id]) => id)).toEqual(['one', 'one', 'one'])
   })
 
   it('takes presses again after an add that failed', async () => {

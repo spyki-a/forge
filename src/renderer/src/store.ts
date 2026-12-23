@@ -267,7 +267,8 @@ import {
   type FoldoutWords
 } from '@shared/foldout'
 import { wordsClipOf } from '@shared/wordsClip'
-import { DEFAULT_PAPER, type PaperSpec } from '@shared/render/paper'
+import { LOOK_STRENGTH } from '@shared/render/looks'
+import { DEFAULT_PAPER, paperLookById, type PaperSpec } from '@shared/render/paper'
 import { textForStyle } from '@shared/render/textCards'
 import { cardGradient, sameLook } from '@shared/render/cardColour'
 import {
@@ -2521,8 +2522,12 @@ interface EditorState {
    * and a gradient that is not one leaves the card flat.
    */
   addSolidClip: (trackId: string, startFrame: number, look?: { color: string; gradient?: CardGradient }) => Promise<string | null>
-  /** A run of newspaper clippings with a word highlighted across them. */
-  addPaperClip: (trackId: string, startFrame: number, keyword?: string) => Promise<string | null>
+  /**
+   * A run of newspaper clippings with a word highlighted across them, in the
+   * default paper or in `lookId`'s from the start (a card of the Newspaper
+   * clipping tile), one undo step. A look it does not know counts as none.
+   */
+  addPaperClip: (trackId: string, startFrame: number, keyword?: string, lookId?: string) => Promise<string | null>
   /** Change a paper run. Re-bakes in the background; the preview is live. */
   setPaper: (clipId: string, patch: Partial<PaperSpec>) => void
   /** Write the run's frames to disk. Nothing waits on it; the preview is live. */
@@ -2569,8 +2574,12 @@ interface EditorState {
   addCarouselClip: (trackId: string, startFrame: number) => Promise<string | null>
   setCarousel: (clipId: string, patch: Partial<CarouselClipSpec>) => void
   rebakeCarousel: (clipId: string) => Promise<void>
-  /** A grade over everything on the tracks below, for as long as it runs. */
-  addAdjustmentLayer: (trackId: string, startFrame: number) => Promise<string | null>
+  /**
+   * A grade over everything on the tracks below, for as long as it runs: with
+   * nothing set on it, or with `look` on it from the start (a card of the
+   * Looks tile), one undo step, as the Trimmer's own list writes one.
+   */
+  addAdjustmentLayer: (trackId: string, startFrame: number, look?: { file: string; name: string }) => Promise<string | null>
   /** Change a colour card. `gradient: undefined` takes the mix away: the card is flat again, in its first colour. */
   setSolid: (clipId: string, patch: Partial<Omit<SolidSpec, 'version'>>) => void
   /** Drop a title template onto a track, rendered from its own placeholders. */
@@ -6503,7 +6512,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     return clipId
   },
 
-  addPaperClip: async (trackId, startFrame, keyword) => {
+  addPaperClip: async (trackId, startFrame, keyword, lookId) => {
     const { project, notify } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked || track.kind !== 'video') {
@@ -6514,6 +6523,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const clipId = `paper-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
     const spec: PaperSpec = {
       ...DEFAULT_PAPER,
+      lookId: paperLookById(lookId ?? DEFAULT_PAPER.lookId).id,
       keyword: (keyword ?? 'BREAKING').toUpperCase(),
       // A fresh seed per clip, so two runs in one edit are two different
       // stacks of paper rather than the same twenty pages twice.
@@ -6975,13 +6985,16 @@ export const useEditor = create<EditorState>((set, get) => ({
    * about. Nothing of the card is ever drawn; `adjustment` makes the renderer
    * grade the stream underneath instead of compositing it.
    */
-  addAdjustmentLayer: async (trackId, startFrame) => {
+  addAdjustmentLayer: async (trackId, startFrame, look) => {
     const { project, notify } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked || track.kind !== 'video') {
       notify('Pick a video track for an adjustment layer', 'info')
       return null
     }
+    // Another project opened while this one waits: the layer was for the project that was open (as addSolidClip).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
 
     const clipId = `adjust-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
     try {
@@ -6992,7 +7005,9 @@ export const useEditor = create<EditorState>((set, get) => ({
         width: 16,
         height: 16
       })
+      if (left()) return null
       const asset = await window.forge.placeAsset(path, project.settings.fps)
+      if (left()) return null
       const duration = Math.round(project.settings.fps * 3)
 
       get().update((p) => {
@@ -7011,7 +7026,7 @@ export const useEditor = create<EditorState>((set, get) => ({
               inPoint: 0,
               volume: 1,
               transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
-              color: { ...DEFAULT_COLOR },
+              color: { ...DEFAULT_COLOR, ...(look ? { lut: { file: look.file, name: look.name, intensity: LOOK_STRENGTH } } : {}) },
               adjustment: true
             }
           ]
@@ -7021,7 +7036,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       notify('Grading everything on the tracks below it', 'info')
       return clipId
     } catch (err) {
-      notify(caughtError(err))
+      if (!left()) notify(caughtError(err))
       return null
     }
   },
@@ -7743,7 +7758,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * A look at full strength is the most common way a grade goes wrong, and
        * every tool that ships an intensity control defaults below the top of it.
        */
-      get().setColor(clipId, { lut: { file, name, intensity: 0.8 } })
+      get().setColor(clipId, { lut: { file, name, intensity: LOOK_STRENGTH } })
       notify(`${name} applied`, 'info')
     } catch (err) {
       notify(caughtError(err))

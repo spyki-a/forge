@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { LOOK_STRENGTH } from '@shared/render/looks'
 import { SPEED_PRESETS, clipSpeed, formatSpeed } from '@shared/render/speed'
 import { VOICES } from '@shared/render/voice'
 import { useEditor } from '../store'
@@ -177,9 +178,9 @@ export function ClipMenu({
               ticked={clip.color.lut?.name === look.name}
               onClick={run(() =>
                 store.getState().setColor(target.clipId, {
-                  // 0.8, matching the Inspector: a look at full strength is the
+                  // Matching the Inspector: a look at full strength is the
                   // commonest way a grade goes wrong.
-                  lut: { file: look.file, name: look.name, intensity: 0.8 }
+                  lut: { file: look.file, name: look.name, intensity: LOOK_STRENGTH }
                 })
               )}
             />

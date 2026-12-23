@@ -32,6 +32,7 @@ const renderer = (name: string): Promise<unknown> => import(/* @vite-ignore */ `
 interface CatalogStore {
   getState(): {
     looks: unknown[]
+    looksAnswered: boolean
     catalog: unknown
     failedFonts: Map<string, string>
     loadedFonts: Set<string>
@@ -244,6 +245,20 @@ describe('loadLooks', () => {
     expect(useCatalog.getState().looks).toEqual(LOOKS)
   })
 
+  it('knows when it has been answered: not before the bridge comes back, and then whether with looks or with none', async () => {
+    let answer: (looks: typeof LOOKS) => void = () => undefined
+    vi.stubGlobal('window', { forge: { builtInLooks: () => new Promise<typeof LOOKS>((resolve) => (answer = resolve)) } })
+    const useCatalog = await freshCatalog()
+    expect(useCatalog.getState().looksAnswered).toBe(false)
+    const asked = useCatalog.getState().loadLooks()
+    // Asked, not answered: the list is empty and that says nothing yet.
+    expect(useCatalog.getState().looksAnswered).toBe(false)
+    answer([])
+    await asked
+    expect(useCatalog.getState().looks).toEqual([])
+    expect(useCatalog.getState().looksAnswered).toBe(true)
+  })
+
   it('a failure leaves an empty list and says so in the console', async () => {
     vi.stubGlobal('window', {
       forge: {
@@ -256,6 +271,8 @@ describe('loadLooks', () => {
     const useCatalog = await freshCatalog()
     await expect(useCatalog.getState().loadLooks()).resolves.toBeUndefined()
     expect(useCatalog.getState().looks).toEqual([])
+    // A failure is an answer too: the Looks tile may now say that there are none.
+    expect(useCatalog.getState().looksAnswered).toBe(true)
     expect(warn).toHaveBeenCalledWith('Built-in looks failed to load', expect.any(Error))
   })
 })

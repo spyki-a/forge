@@ -1,17 +1,23 @@
-import { type ReactNode } from 'react'
-import { Contrast, Newspaper, Orbit, Palette, Type, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { Contrast, Newspaper, Orbit, Palette, Type } from 'lucide-react'
 import type { CardGradient } from '@shared/timeline'
+import { DEFAULT_CAROUSEL } from '@shared/render/carousel'
+import { ringOutlines } from '@shared/render/carouselSketch'
 import { FLAT_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
+import { lookCard, lookSample, type LookSample } from '@shared/render/lookSample'
+import { LOOKS, lookById } from '@shared/render/looks'
+import { PAPER_CARD_CROP, PAPER_LOOKS } from '@shared/render/paper'
 import { buildSolidSvg } from '@shared/render/text'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 import { PLAIN_TEXT_CARD, textCardSpec } from '@shared/render/textCards'
+import { useCatalog, type BuiltInLook } from '../../catalog'
+import { ensureFaces, paperCard, paperFacesKey } from '../../paperCanvas'
 import { useEditor } from '../../store'
 import { drawTextOnto } from '../../textCanvas'
 import { Library } from '../Library'
 import { SourceLine } from '../tools/SourceLine'
 import { CardCanvas } from '../ui/CardCanvas'
 import type { CardGroup } from '../ui/CardGrid'
-import { BigButton } from '../ui/Tile'
 import { CardPanel, type CardPanelProps } from './CardPanel'
 
 /**
@@ -22,9 +28,10 @@ import { CardPanel, type CardPanelProps } from './CardPanel'
  * and the source row held is lost when they go: the Narration tile its
  * coming-soon words, the Library and Transitions tiles the Library on the
  * right drawer, and each one-click tool the Add button that sat above the
- * media grid with one line on what it makes. Step 11 fills these out. The
- * automation tools' panels are components of their own (components/tools/,
- * step 10), and the Director tile opens Director itself.
+ * media grid. Since UI round 1 (2026-12-23) those five open on cards to choose
+ * from under that button (CardPanel.tsx). The automation tools' panels are
+ * components of their own (components/tools/, step 10), and the Director tile
+ * opens Director itself.
  */
 
 /**
@@ -62,47 +69,7 @@ export function TransitionsPanel(): ReactNode {
   return <Library initialKind="transition" />
 }
 
-/* ------------------------------------------------------- one-click tools */
-
-/** The highest unlocked video track: text and cards belong on top of the picture. */
-function useTopVideoTrack(): string {
-  return useEditor((s) => {
-    const video = s.project.tracks.filter((t) => t.kind === 'video' && !t.locked)
-    return video[video.length - 1]?.id ?? ''
-  })
-}
-
-type Adder = 'addTextClip' | 'addSolidClip' | 'addAdjustmentLayer' | 'addPaperClip' | 'addCarouselClip'
-
-/**
- * One Add button and what it makes. The labels are the ones the buttons wore
- * above the media grid, so they read the same where they went; the clip lands
- * at the playhead on the top video track, and its editor is in the Trimmer
- * dock, which opens on it.
- */
-function OneClick({
-  icon,
-  add,
-  label,
-  what
-}: {
-  icon: LucideIcon
-  add: Adder
-  label: string
-  what: string
-}): ReactNode {
-  const adder = useEditor((s) => s[add])
-  const playhead = useEditor((s) => s.playhead)
-  const track = useTopVideoTrack()
-  return (
-    <div className="space-y-2.5 p-3">
-      <BigButton icon={icon} onClick={() => void adder(track, playhead)} className="w-full">
-        {label}
-      </BigButton>
-      <p className="text-[10.5px] leading-snug text-ink-500">{what}</p>
-    </div>
-  )
-}
+/* ------------------------------------------------- the tiles with cards */
 
 /**
  * A text card's picture: the words its clip will have, by the painter that
@@ -194,47 +161,212 @@ export function ColourCardsPanel(): ReactNode {
   )
 }
 
-export function GradePanel(): ReactNode {
+/** The first card of the Looks tile: a layer with nothing on it. No look has this id. */
+const NO_LOOK = 'none'
+
+/** A card's picture, off screen: twice a card's 100 px, for a sharp screen, in its 4:3. */
+const LOOK_CARD = { width: 200, height: 150 }
+let sample: LookSample | null = null
+const lookPictures = new Map<string, HTMLCanvasElement>()
+
+/** Card `id`'s picture, made once a session: nothing in it can change. Null where there is no canvas to draw on. */
+function lookPicture(id: string): HTMLCanvasElement | null {
+  const made = lookPictures.get(id)
+  if (made) return made
+  const { width, height } = LOOK_CARD
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  sample ??= lookSample(width, height)
+  const pixels = ctx.createImageData(width, height)
+  pixels.data.set(lookCard(lookById(id) ?? null, sample))
+  ctx.putImageData(pixels, 0, 0)
+  lookPictures.set(id, canvas)
+  return canvas
+}
+
+/** A look's picture: one drawn scene in that look, at the strength its layer lands at (shared/render/lookSample.ts). */
+function LookFace({ look }: { look: string }): ReactNode {
   return (
-    <OneClick
-      icon={Contrast}
-      add="addAdjustmentLayer"
-      label="+ Grade"
-      what="An adjustment layer: it grades everything on the tracks below it, for as long as it runs."
+    <CardCanvas
+      drawKey={look}
+      draw={(ctx, width, height) => {
+        // Through a canvas of its own: putImageData knows nothing of this one's size or its density.
+        const picture = lookPicture(look)
+        if (!picture) return
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(picture, 0, 0, width, height)
+      }}
     />
   )
 }
+
+/** Main's file for a look, or undefined where it could not write one. */
+const lookFile = (looks: readonly BuiltInLook[], id: string): BuiltInLook | undefined => looks.find((look) => look.id === id && look.file)
+
+/**
+ * No look, which is what this tile's button has always made, then every look
+ * main has a file for, in the names and the words of the Trimmer's list. One
+ * with no file has no card: it could add nothing.
+ */
+const lookCards = (looks: readonly BuiltInLook[]): readonly CardGroup[] => [
+  {
+    shape: 'picture',
+    cards: [
+      { id: NO_LOOK, name: 'No look', hint: 'An empty layer, for your own colour or .cube file', face: <LookFace look={NO_LOOK} /> },
+      ...LOOKS.filter(({ id }) => lookFile(looks, id)).map(({ id, name, description }) => ({ id, name, hint: description, face: <LookFace look={id} /> }))
+    ]
+  }
+]
+
+const addLook: CardPanelProps['add'] = (card, trackId, startFrame) => {
+  const look = lookFile(useCatalog.getState().looks, card)
+  const { addAdjustmentLayer } = useEditor.getState()
+  return look ? addAdjustmentLayer(trackId, startFrame, { file: look.file, name: look.name }) : addAdjustmentLayer(trackId, startFrame)
+}
+
+/** The Looks tile. It was Grade, and its id still is. */
+export function GradePanel(): ReactNode {
+  const looks = useCatalog((s) => s.looks)
+  // Before main has answered there are no looks yet, which is not the same as none that could be made.
+  const answered = useCatalog((s) => s.looksAnswered)
+  const groups = useMemo(() => lookCards(looks), [looks])
+  return (
+    <CardPanel
+      id="grade"
+      icon={Contrast}
+      button="+ Look"
+      label="Colour looks"
+      groups={groups}
+      add={addLook}
+      note={!answered || groups[0].cards.length > 1 ? undefined : 'The looks could not be made on this computer. Close the app, open it again and try once more.'}
+      foot="It covers everything on the tracks below it, for as long as the layer runs. For one clip only, select the clip and use Looks under Colour in the Trimmer."
+    />
+  )
+}
+
+/**
+ * A paper's picture: the corner of a page in that look, drawn large off screen
+ * by the painter that draws the clip and put here smaller. On the dark stage,
+ * or the cream papers' torn edge would not show on the cream panel.
+ *
+ * It asks for the clippings' faces itself, again once there is a catalogue to
+ * ask or a new one, and is drawn again once when they are all in.
+ */
+function PaperFace({ look }: { look: string }): ReactNode {
+  const facesKey = useCatalog(paperFacesKey)
+  const catalogue = useCatalog((s) => s.catalog !== null)
+  const fontsEpoch = useCatalog((s) => s.fontsEpoch)
+  useEffect(() => void ensureFaces(), [catalogue, fontsEpoch])
+  return (
+    <CardCanvas
+      className="bg-stage"
+      drawKey={`${look}|${facesKey}`}
+      draw={(ctx, width, height) => {
+        const page = paperCard(look)
+        if (!page) return
+        const { x, y, w, h } = PAPER_CARD_CROP
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(page, x, y, w, h, 0, 0, width, height)
+      }}
+    />
+  )
+}
+
+/** Newsprint, which is what `+ Newspaper clippings` has always made, is the first of them. The names are the Trimmer's. */
+const NEWSPAPER_CARDS: readonly CardGroup[] = [
+  {
+    shape: 'picture',
+    cards: PAPER_LOOKS.map(({ id, label }) => ({ id, name: label, face: <PaperFace look={id} /> }))
+  }
+]
+
+const addPaper: CardPanelProps['add'] = (card, trackId, startFrame) =>
+  useEditor.getState().addPaperClip(trackId, startFrame, undefined, card)
 
 export function NewspaperPanel(): ReactNode {
   return (
-    <OneClick
+    <CardPanel
+      id="newspaper"
       icon={Newspaper}
-      add="addPaperClip"
-      label="+ Newspaper clippings"
-      what="A word highlighted across a run of torn newspaper clippings, over your footage."
+      button="+ Newspaper clippings"
+      label="Papers"
+      groups={NEWSPAPER_CARDS}
+      add={addPaper}
+      foot="A word highlighted across a run of torn newspaper clippings, over your footage. Put in your own word in the Trimmer below."
     />
   )
 }
 
+/** Plain cards in place of photographs, by the card's place on the ring. */
+const RING_COLOURS = ['#b8725a', '#7f9a78', '#c2a566', '#6f8fae', '#9b7a9e', '#a9a39a']
+
+/**
+ * How much larger than life the sketch is. The camera stands back far enough
+ * for a turning ring, so in a 4:3 frame the ring is 58% of the width; at 1.6
+ * it is 92%, and still whole.
+ */
+const RING_ZOOM = 1.6
+
+/**
+ * The ring's picture: the ring `+ Card ring` makes, where its cards stand at
+ * the start of the clip, in plain colours. A sketch, not the ring's own
+ * renderer (that is one WebGL context, sized for the preview), and never the
+ * person's photographs. Faded to the back as the ring fades them.
+ */
+function RingFace(): ReactNode {
+  return (
+    <CardCanvas
+      className="bg-stage"
+      drawKey="ring"
+      draw={(ctx, width, height) => {
+        const zoomed = (at: number, size: number): number => size / 2 + (at - size / 2) * RING_ZOOM
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = 1
+        for (const { points, index, facing } of ringOutlines(DEFAULT_CAROUSEL, 0, width, height)) {
+          ctx.globalAlpha = 0.25 + facing * 0.75
+          ctx.fillStyle = RING_COLOURS[index % RING_COLOURS.length]
+          ctx.beginPath()
+          for (const [x, y] of points) ctx.lineTo(zoomed(x, width), zoomed(y, height))
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+        }
+      }}
+    />
+  )
+}
+
+/** One design so far. */
+const RING_CARDS: readonly CardGroup[] = [
+  { shape: 'picture', cards: [{ id: 'ring', name: 'Card ring', face: <RingFace /> }] }
+]
+
+/** With one design there is nothing for the card to say. */
+const addRing: CardPanelProps['add'] = (_card, trackId, startFrame) => useEditor.getState().addCarouselClip(trackId, startFrame)
+
 /*
- * The one one-click tool that takes media: the ring is made of the pool's
- * photos, so it opens on where they come from and how many it will take
- * (tools/SourceLine.tsx, step 12) — over the Add button, as every media
- * tool's panel starts. It has no header of its own to sit under; the strip's
- * pressed tile names it.
+ * The one card tile that takes media: the ring is made of the pool's photos,
+ * so it opens on where they come from and how many it will take
+ * (tools/SourceLine.tsx, step 12), over the Add button, as every media tool's
+ * panel starts. It has no header of its own to sit under; the strip's pressed
+ * tile names it.
  */
 export function CardRingPanel(): ReactNode {
   return (
-    <>
-      <div className="px-3 pt-3">
-        <SourceLine tool="card-ring" />
-      </div>
-      <OneClick
-        icon={Orbit}
-        add="addCarouselClip"
-        label="+ Card ring"
-        what="Your photographs on a rotating ring, in 3D — the first twelve photos in Upload."
-      />
-    </>
+    <CardPanel
+      id="card-ring"
+      icon={Orbit}
+      button="+ Card ring"
+      label="Ring designs"
+      groups={RING_CARDS}
+      add={addRing}
+      top={<SourceLine tool="card-ring" />}
+      foot="Your photographs on a rotating ring, in 3D. It uses the first twelve photos in Upload."
+    />
   )
 }

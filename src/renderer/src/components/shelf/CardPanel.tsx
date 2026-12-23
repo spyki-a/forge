@@ -24,6 +24,8 @@ export interface CardPanelProps {
   add: (cardId: string, trackId: string, startFrame: number) => Promise<unknown>
   /** The line under the cards. */
   foot?: string
+  /** A line over the cards, in the hint's place, for when some that belong here are missing. */
+  note?: string
   /** What comes before the button: Card ring's source line. */
   top?: ReactNode
 }
@@ -44,7 +46,7 @@ export interface CardPanelProps {
  * The track and the playhead are read at the press. Nothing here is subscribed
  * to the playhead, so playing does not redraw the cards.
  */
-export function CardPanel({ id, icon, button, label, groups, add, foot, top }: CardPanelProps): ReactNode {
+export function CardPanel({ id, icon, button, label, groups, add, foot, note, top }: CardPanelProps): ReactNode {
   const [picked, setPicked] = useState<string | null>(null)
   const cards = groups.flatMap((group) => group.cards)
   // A card that has left the list (the looks load a moment later) gives way to the first.
@@ -78,7 +80,16 @@ export function CardPanel({ id, icon, button, label, groups, add, foot, top }: C
   if (!chosen) return null
   const head = (
     <>
-      <BigButton icon={icon} onClick={() => onAdd(chosen.id)} className="w-full">
+      <BigButton
+        icon={icon}
+        // The second click of a double-click adds nothing: the first add is over by then (`running` is open
+        // again), and one look over the same look is a stronger one than its card. A key press has detail 0.
+        onClick={(e) => {
+          if (e.detail > 1) return
+          onAdd(chosen.id)
+        }}
+        className="w-full"
+      >
         {button}
       </BigButton>
       {nameLine && (
@@ -91,6 +102,7 @@ export function CardPanel({ id, icon, button, label, groups, add, foot, top }: C
   const body = (
     <>
       {cards.length > 1 && <p className="text-[10.5px] leading-snug text-ink-500">{CARDS_HINT}</p>}
+      {note && <p className="text-[10.5px] leading-snug text-ink-300">{note}</p>}
       <CardGrid id={id} label={label} groups={groups} chosen={chosen.id} onChoose={setPicked} onAdd={onAdd} />
       {foot && <p className="text-[10.5px] leading-snug text-ink-500">{foot}</p>}
     </>
@@ -107,7 +119,7 @@ export function CardPanel({ id, icon, button, label, groups, add, foot, top }: C
   }
   return (
     <div data-card-panel={id} className="flex h-full flex-col">
-      {/* p-3 but underneath, where the scroller brings 4 px of its own: the button stands where OneClick's does, 12 px over the words. */}
+      {/* p-3 but underneath, where the scroller brings 4 px of its own: the button stands 12 px over the words. */}
       <div className="shrink-0 space-y-1.5 px-3 pb-2 pt-3">{head}</div>
       {/* Those 4 px are the reach of the chosen card's ring, which this box would cut off a first row. */}
       <div data-card-scroll className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 pb-3 pt-1">

@@ -4,6 +4,8 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { FLAT_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
+import { LOOKS } from '@shared/render/looks'
+import { PAPER_LOOKS } from '@shared/render/paper'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 
 /**
@@ -294,6 +296,20 @@ describe('the UI census fixture', () => {
     expect(named('colourcards', 'aria-label')).toContain(FLAT_COLOURS.at(-1)!.name)
     // A mixed shade wears its own.
     expect(named('colourcards', 'text')).toContain(MIXED_COLOURS.at(-1)!.name)
+    // The short lists have a row a card.
+    expect(named('newspaper', 'text')).toEqual(expect.arrayContaining(PAPER_LOOKS.map((look) => look.label)))
+    expect(named('grade', 'text')).toEqual(expect.arrayContaining(['No look', ...LOOKS.map((look) => look.name)]))
+    expect(named('cardring', 'text')).toContain('Card ring')
+  })
+
+  it('has each card tile’s name for a screen reader, and the line for a computer with no looks on that state only', () => {
+    const labels = (home: string, match: string): string[] => rows.filter((row) => row.home === home && row.match === match).map((row) => row.label)
+    for (const [home, name] of [['text', 'Text styles'], ['colourcards', 'Colours and mixed shades'], ['newspaper', 'Papers'], ['cardring', 'Ring designs'], ['grade', 'Colour looks']]) {
+      expect(labels(home, 'aria-label'), home).toContain(name)
+    }
+    // With the looks there the line is not drawn, so a row on another state could only read absent.
+    const missing = rows.filter((row) => row.label.startsWith('The looks could not be made'))
+    expect(missing.map((row) => [row.home, row.needs])).toEqual([['grade', 'looks-missing']])
   })
 
   it('has a row for each thing the Trimmer shows on a mixed colour card only', () => {

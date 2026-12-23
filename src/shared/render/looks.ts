@@ -70,6 +70,15 @@ function splitTone(rgb: Rgb, shadow: Rgb, highlight: Rgb, strength: number): Rgb
   }) as Rgb
 }
 
+/**
+ * How much of a look a clip gets when one is put on it, whichever way: the
+ * Looks tile, the Trimmer's list, the right-click menu, a .cube of the
+ * person's own. Not all of it: a look at full strength is the most common way
+ * a grade goes wrong. Intensity in the Trimmer changes it afterwards.
+ * tests/looks.test.ts holds every one of them to this name.
+ */
+export const LOOK_STRENGTH = 0.8
+
 export const LOOKS: Look[] = [
   {
     id: 'warm-film',
@@ -94,7 +103,7 @@ export const LOOKS: Look[] = [
   {
     id: 'teal-orange',
     name: 'Teal & Orange',
-    description: 'The trailer look — cold shadows, warm skin.',
+    description: 'The trailer look: cold shadows, warm skin.',
     apply: (rgb) => {
       const toned = splitTone(rgb, [-0.03, 0.01, 0.06], [0.07, 0.02, -0.05], 1)
       return saturate(toned.map((v) => sCurve(v, 0.26)) as Rgb, 1.08)
@@ -122,7 +131,7 @@ export const LOOKS: Look[] = [
   {
     id: 'bleach-bypass',
     name: 'Bleach Bypass',
-    description: 'Harsh and silvery. Strong — try it at half intensity.',
+    description: 'Harsh and silvery. Strong: try it at half intensity.',
     apply: (rgb) => {
       const grey = saturate(rgb, 0.35)
       return grey.map((v) => sCurve(sCurve(v, 0.5), 0.35)) as Rgb

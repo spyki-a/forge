@@ -20,11 +20,12 @@ import { describe, expect, it } from 'vitest'
  * click is the `onClick` OF the button, the action is the one the panel names,
  * and every name is the store's.
  *
- * Since UI round 1 (2026-12-23) a tile that has cards to choose from mounts
- * CardPanel (shelf/CardPanel.tsx) in place of OneClick: `CARDS` lists those,
- * pinned as firmly, and the rest still mount OneClick. What CardPanel does with
- * what it is given is run in tests/renderer/cardPanel.test.tsx, and the tiles'
- * own cards in tests/renderer/textCardAdd.test.ts and colourCardsPanel.test.tsx.
+ * Since UI round 1 (2026-12-23) all five have cards to choose from and mount
+ * CardPanel (shelf/CardPanel.tsx), which has the one Add button; OneClick, the
+ * button alone, is gone. What CardPanel does with what it is given is run in
+ * tests/renderer/cardPanel.test.tsx, and the tiles' own cards in
+ * tests/renderer/textCardAdd.test.ts, colourCardsPanel.test.tsx,
+ * newspaperPanel.test.tsx, cardRingPanel.test.tsx and looksPanel.test.tsx.
  */
 
 const root = resolve(__dirname, '..')
@@ -84,7 +85,7 @@ const childrenText = (node: Tagged, file: ts.SourceFile): string =>
 const ONE_CLICK = [
   { tool: 'text', panel: 'TextPanel', label: '+ Text', action: 'addTextClip' },
   { tool: 'colour-cards', panel: 'ColourCardsPanel', label: '+ Colour', action: 'addSolidClip' },
-  { tool: 'grade', panel: 'GradePanel', label: '+ Grade', action: 'addAdjustmentLayer' },
+  { tool: 'grade', panel: 'GradePanel', label: '+ Look', action: 'addAdjustmentLayer' },
   { tool: 'newspaper', panel: 'NewspaperPanel', label: '+ Newspaper clippings', action: 'addPaperClip' },
   { tool: 'card-ring', panel: 'CardRingPanel', label: '+ Card ring', action: 'addCarouselClip' }
 ] as const
@@ -93,6 +94,7 @@ const ONE_CLICK = [
  * The tiles that have cards: what each hands CardPanel, and how its cards reach
  * its action. `add` is the whole of the module-level function, so a card that
  * passes another's id, or none, or another action, is a difference here.
+ * `before` is what stands before the panel's one return, where there is anything.
  */
 const CARDS = [
   {
@@ -104,10 +106,32 @@ const CARDS = [
     panel: 'ColourCardsPanel',
     props: { id: '"colour-cards"', icon: '{Palette}', button: '"+ Colour"', label: '"Colours and mixed shades"', groups: '{COLOUR_CARDS}', add: '{addColour}' },
     add: '(card, trackId, startFrame) => useEditor.getState().addSolidClip(trackId, startFrame, cardColourById(card))'
+  },
+  {
+    // Its cards are the looks main has a file for, so they are made in the panel; and the file is main's own, never the card's.
+    panel: 'GradePanel',
+    before: ['const looks = useCatalog((s) => s.looks)', 'const answered = useCatalog((s) => s.looksAnswered)', 'const groups = useMemo(() => lookCards(looks), [looks])'],
+    props: {
+      id: '"grade"', icon: '{Contrast}', button: '"+ Look"', label: '"Colour looks"', groups: '{groups}', add: '{addLook}',
+      note: "{!answered || groups[0].cards.length > 1 ? undefined : 'The looks could not be made on this computer. Close the app, open it again and try once more.'}"
+    },
+    add:
+      '(card, trackId, startFrame) => { const look = lookFile(useCatalog.getState().looks, card) const { addAdjustmentLayer } = useEditor.getState() ' +
+      'return look ? addAdjustmentLayer(trackId, startFrame, { file: look.file, name: look.name }) : addAdjustmentLayer(trackId, startFrame) }'
+  },
+  {
+    // The word is left alone (third); the chosen paper is the fourth argument.
+    panel: 'NewspaperPanel',
+    props: { id: '"newspaper"', icon: '{Newspaper}', button: '"+ Newspaper clippings"', label: '"Papers"', groups: '{NEWSPAPER_CARDS}', add: '{addPaper}' },
+    add: '(card, trackId, startFrame) => useEditor.getState().addPaperClip(trackId, startFrame, undefined, card)'
+  },
+  {
+    // One design, so its card says nothing; and the only tile with something over its button.
+    panel: 'CardRingPanel',
+    props: { id: '"card-ring"', icon: '{Orbit}', button: '"+ Card ring"', label: '"Ring designs"', groups: '{RING_CARDS}', add: '{addRing}', top: '{<SourceLine tool="card-ring" />}' },
+    add: '(_card, trackId, startFrame) => useEditor.getState().addCarouselClip(trackId, startFrame)'
   }
 ] as const
-const ON_CARDS: readonly string[] = CARDS.map((c) => c.panel)
-const ON_ONE_CLICK = ONE_CLICK.filter((o) => !ON_CARDS.includes(o.panel))
 
 describe('the one-click tiles each add their own thing', () => {
   const panels = parse(PANELS)
@@ -134,33 +158,17 @@ describe('the one-click tiles each add their own thing', () => {
     }
   })
 
-  it('gives each panel ITS OWN action and label — pinned pair by pair', () => {
-    // Every OneClick in the file, by the function that mounts it: the tiles
-    // with no cards, and no other that a swap could hide behind.
-    const mounted = mounts(panels, 'OneClick').map((m) => ({
-      panel: functionOf(m)?.name?.text,
-      add: attr(m, 'add', panels),
-      label: attr(m, 'label', panels)
-    }))
-    expect(mounted.map((m) => m.panel).sort()).toEqual(ON_ONE_CLICK.map((o) => o.panel).sort())
-    for (const { panel, action, label } of ON_ONE_CLICK) {
-      const mine = mounted.filter((m) => m.panel === panel)
-      expect(mine, panel).toHaveLength(1)
-      expect(mine[0].add, `${panel}: the action`).toBe(`"${action}"`)
-      expect(mine[0].label, `${panel}: the label`).toBe(`"${label}"`)
-    }
-    // As many different actions as panels: none adds another's thing.
-    expect(new Set(mounted.map((m) => m.add)).size).toBe(ON_ONE_CLICK.length)
-  })
-
-  it('gives each tile with cards ITS OWN cards, label and action, through the one CardPanel', () => {
+  it('gives each tile ITS OWN cards, label and action, through the one CardPanel', () => {
     const cardPanels = mounts(panels, 'CardPanel')
-    expect(cardPanels.map((m) => functionOf(m)?.name?.text).sort()).toEqual([...ON_CARDS].sort())
-    for (const { panel, props, add } of CARDS) {
+    expect(cardPanels.map((m) => functionOf(m)?.name?.text).sort()).toEqual(ONE_CLICK.map((o) => o.panel).sort())
+    expect(CARDS.map((c) => c.panel).sort()).toEqual(ONE_CLICK.map((o) => o.panel).sort())
+    // And no button of the file's own beside it.
+    expect(mounts(panels, 'BigButton')).toEqual([])
+    for (const { panel, props, add, ...rest } of CARDS) {
       const row = ONE_CLICK.find((o) => o.panel === panel)!
       const mine = cardPanels.filter((m) => functionOf(m)?.name?.text === panel)
       expect(mine, panel).toHaveLength(1)
-      // Exactly these, and the words under the cards: no spread or `top` that could stand in for one.
+      // Exactly these, and the words under the cards: no spread that could stand in for one, and a `top` only where the row has it.
       const given = opening(mine[0]).attributes.properties.map((p) => p.name?.getText(panels) ?? p.getText(panels))
       expect(given.sort(), panel).toEqual([...Object.keys(props), 'foot'].sort())
       for (const [name, value] of Object.entries(props)) expect(attr(mine[0], name, panels), `${panel}: ${name}`).toBe(value)
@@ -169,16 +177,32 @@ describe('the one-click tiles each add their own thing', () => {
       expect(props.button, panel).toBe(`"${row.label}"`)
       // The panel is that and nothing else.
       const body = functionOf(mine[0])!.body!
-      expect(body.statements, panel).toHaveLength(1)
-      const returned = body.statements[0]
+      const returned = body.statements[body.statements.length - 1]
+      expect(body.statements.slice(0, -1).map((s) => s.getText(panels)), panel).toEqual('before' in rest ? rest.before : [])
       expect(ts.isReturnStatement(returned) && ts.isParenthesizedExpression(returned.expression!) && returned.expression.expression === mine[0], panel).toBe(true)
 
       // The function its cards are added with, and the store action in it.
       const adders = declarations(panels).filter((d) => `{${d.name}}` === props.add)
       expect(adders, `${panel}: add`).toHaveLength(1)
       expect(adders[0].init?.getText(panels).replace(/\s+/g, ' '), `${panel}: add`).toBe(add)
-      expect(add, panel).toContain(`useEditor.getState().${row.action}(trackId, startFrame`)
+      expect(add, panel).toContain('useEditor.getState()')
+      expect(add, panel).toContain(`${row.action}(trackId, startFrame`)
+      // No other tile's.
+      for (const other of ONE_CLICK) if (other !== row) expect(add, panel).not.toContain(other.action)
     }
+  })
+
+  it('has no button-only panel left beside CardPanel: OneClick is gone from panels.tsx', () => {
+    // As code, not as a word in a comment: a tile given one back would have no cards to choose from.
+    const names = new Set<string>()
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node)) names.add(node.text)
+      ts.forEachChild(node, visit)
+    }
+    visit(panels)
+    expect(names).toContain('CardPanel')
+    for (const gone of ['OneClick', 'useTopVideoTrack', 'BigButton']) expect(names, gone).not.toContain(gone)
+    expect(source(PANELS)).not.toContain('OneClick')
   })
 
   it('opens the Text tile on Plain, then on every text style there is', () => {
@@ -205,35 +229,35 @@ describe('the one-click tiles each add their own thing', () => {
     )
   })
 
-  it('runs the action the panel names, from the Add button, at the playhead on the top video track', () => {
-    const fns = panels.statements.filter((s): s is ts.FunctionDeclaration => ts.isFunctionDeclaration(s) && s.name?.text === 'OneClick')
-    expect(fns).toHaveLength(1)
-    const oneClick = fns[0]
-    // The action is read from the store BY the prop — `s[add]` — not a fixed one.
-    const adders = declarations(oneClick).filter((d) => d.init && /\buseEditor\(/.test(d.init.getText(panels)))
-    expect(adders.map((d) => `${d.name} = ${d.init!.getText(panels)}`).sort()).toEqual([
-      'adder = useEditor((s) => s[add])',
-      'playhead = useEditor((s) => s.playhead)'
-    ])
-    expect(declarations(oneClick).find((d) => d.name === 'track')?.init?.getText(panels)).toBe('useTopVideoTrack()')
-    // `add` and `label` are the props, by name, unrenamed.
-    const [props] = oneClick.parameters
-    expect(props.name.getText(panels).replace(/\s+/g, ' ')).toBe('{ icon, add, label, what }')
-    // The one button: its click runs the adder there, and it wears the label.
-    const button = mounts(panels, 'BigButton').filter((b) => functionOf(b) === oneClick)
-    expect(button).toHaveLength(1)
-    expect(attr(button[0], 'onClick', panels)).toBe('{() => void adder(track, playhead)}')
-    expect(childrenText(button[0], panels)).toBe('{label}')
-    expect(mounts(panels, 'BigButton')).toHaveLength(1)
+  it('opens the Newspaper tile on every paper there is, each under the dock’s name and its own picture', () => {
+    const lists = declarations(panels).filter((d) => d.name === 'NEWSPAPER_CARDS')
+    expect(lists).toHaveLength(1)
+    // The whole list, unfiltered and in its order: what the cards then are is run in newspaperPanel.test.tsx.
+    expect(lists[0].init?.getText(panels).replace(/\s+/g, ' ')).toBe(
+      "[ { shape: 'picture', cards: PAPER_LOOKS.map(({ id, label }) => ({ id, name: label, face: <PaperFace look={id} /> })) } ]"
+    )
+  })
+
+  it('opens the Card ring tile on its one design, with its own picture', () => {
+    const lists = declarations(panels).filter((d) => d.name === 'RING_CARDS')
+    expect(lists).toHaveLength(1)
+    expect(lists[0].init?.getText(panels).replace(/\s+/g, ' ')).toBe(
+      "[ { shape: 'picture', cards: [{ id: 'ring', name: 'Card ring', face: <RingFace /> }] } ]"
+    )
+  })
+
+  it('opens the Looks tile on No look, then on every look main has a file for, each under its own name and picture', () => {
+    const lists = declarations(panels).filter((d) => d.name === 'lookCards')
+    expect(lists).toHaveLength(1)
+    // What the cards then are, with a file missing too, is run in looksPanel.test.tsx.
+    expect(lists[0].init?.getText(panels).replace(/\s+/g, ' ')).toBe(
+      "(looks: readonly BuiltInLook[]): readonly CardGroup[] => [ { shape: 'picture', cards: [ " +
+        "{ id: NO_LOOK, name: 'No look', hint: 'An empty layer, for your own colour or .cube file', face: <LookFace look={NO_LOOK} /> }, " +
+        '...LOOKS.filter(({ id }) => lookFile(looks, id)).map(({ id, name, description }) => ({ id, name, hint: description, face: <LookFace look={id} /> })) ] } ]'
+    )
   })
 
   it('names only the store’s own actions, each one it really has', () => {
-    // The union OneClick accepts is exactly the five, and each is a store action
-    // with an implementation — a name the store does not have would read undefined.
-    const text = source(PANELS)
-    const union = /^type Adder = ((?:'[A-Za-z]+'(?: \| )?)+)$/m.exec(text)
-    expect(union, 'type Adder').not.toBeNull()
-    expect([...union![1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(ONE_CLICK.map((o) => o.action).sort())
     const store = source(STORE)
     for (const { action } of ONE_CLICK) {
       expect([...store.matchAll(new RegExp(`^ {2}${action}: \\(trackId: string, startFrame: number`, 'gm'))], `${action}: declared`).toHaveLength(1)

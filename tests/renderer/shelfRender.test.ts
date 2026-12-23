@@ -247,8 +247,8 @@ describe('an open tool', () => {
 
   it('shows the panel of the tool that is open, under the strip', () => {
     const { strip, panel } = openFace('grade')
-    expect(panel).toContain('<span>+ Grade</span>')
-    expect(strip).not.toContain('+ Grade')
+    expect(panel).toContain('<span>+ Look</span>')
+    expect(strip).not.toContain('+ Look')
   })
 
   it('keeps the busy badges on the strip, so a run shows while another tool is open', () => {

@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { LOOKS, cubeFor, lookById, luma, sCurve, CUBE_SIZE, type Rgb } from '@shared/render/looks'
-import { parseCube, sampleNearest } from '@shared/render/cube'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative, resolve, sep } from 'node:path'
+import ts from 'typescript'
+import { LOOKS, LOOK_STRENGTH, cubeFor, lookById, luma, sCurve, CUBE_SIZE, type Rgb } from '@shared/render/looks'
+import { lookCard, lookSample } from '@shared/render/lookSample'
+import { parseCube, sampleNearest, type CubeLut } from '@shared/render/cube'
 
 /*
  * The built-in looks.
@@ -155,5 +159,123 @@ describe('cubeFor', () => {
     for (const look of LOOKS) {
       expect(() => parseCube(cubeFor(look, 9))).not.toThrow()
     }
+  })
+})
+
+/* ---------------------------------------------------- the Looks tile's cards */
+
+/** The cube at a colour, all eight neighbours weighed: `sampleNearest` is too coarse to hold a card to. */
+function cubeAt(lut: CubeLut, rgb: Rgb): Rgb {
+  const last = lut.size - 1
+  const low = rgb.map((v) => Math.min(last - 1, Math.floor(v * last)))
+  const out: Rgb = [0, 0, 0]
+  for (let corner = 0; corner < 8; corner++) {
+    const up = [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1]
+    const weight = up.reduce((w, u, i) => w * (u ? rgb[i] * last - low[i] : 1 - (rgb[i] * last - low[i])), 1)
+    const at = (low[0] + up[0] + (low[1] + up[1]) * lut.size + (low[2] + up[2]) * lut.size ** 2) * 3
+    for (let i = 0; i < 3; i++) out[i] += weight * lut.data[at + i]
+  }
+  return out
+}
+
+describe('a look’s card (lookSample.ts)', () => {
+  const SIZE = { width: 60, height: 45 }
+  const sample = lookSample(SIZE.width, SIZE.height)
+  const pixels = SIZE.width * SIZE.height
+  const at = (i: number): Rgb => [sample[i * 3], sample[i * 3 + 1], sample[i * 3 + 2]]
+
+  it('is the sample through the look’s own .cube, at the strength its layer lands at', () => {
+    for (const look of LOOKS) {
+      const lut = parseCube(cubeFor(look))
+      const card = lookCard(look, sample)
+      expect(card).toHaveLength(pixels * 4)
+      let worst = 0
+      for (let i = 0; i < pixels; i++) {
+        const from = at(i)
+        const to = cubeAt(lut, from)
+        for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(card[i * 4 + k] - 255 * (from[k] * (1 - LOOK_STRENGTH) + to[k] * LOOK_STRENGTH)))
+        expect(card[i * 4 + 3]).toBe(255)
+      }
+      expect(worst, look.id).toBeLessThanOrEqual(4)
+    }
+  })
+
+  it('with no look is the sample untouched', () => {
+    const card = lookCard(null, sample)
+    for (let i = 0; i < pixels; i++) for (let k = 0; k < 3; k++) expect(Math.abs(card[i * 4 + k] - sample[i * 3 + k] * 255)).toBeLessThanOrEqual(0.51)
+  })
+
+  it('tells every two apart, the untouched one too', () => {
+    const cards = [null, ...LOOKS].map((look) => ({ id: look?.id ?? 'none', card: lookCard(look, sample) }))
+    cards.forEach((a, n) => {
+      for (const b of cards.slice(n + 1)) {
+        const off = a.card.reduce((sum, v, i) => sum + Math.abs(v - b.card[i]), 0) / (pixels * 3)
+        expect(off, `${a.id} and ${b.id}`).toBeGreaterThanOrEqual(2)
+      }
+    })
+  })
+
+  it('shows what a look is judged by: greys from black to white, skin, a saturated red', () => {
+    const colours = Array.from({ length: pixels }, (_, i) => at(i))
+    const near = (want: Rgb) => colours.filter((c) => c.every((v, i) => Math.abs(v - want[i]) < 0.03)).length / pixels
+    for (let step = 0; step < 8; step++) expect(near([step / 7, step / 7, step / 7]), `grey ${step}`).toBeGreaterThan(0.004)
+    // The lit cheek, and the top.
+    expect(near([0.86, 0.68, 0.55])).toBeGreaterThan(0.004)
+    expect(near([0.702, 0.196, 0.18])).toBeGreaterThan(0.02)
+    for (const v of sample) expect(v >= 0 && v <= 1).toBe(true)
+  })
+})
+
+describe('the strength a look is put on at', () => {
+  const root = resolve(__dirname, '..')
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name)
+      return entry.isDirectory() ? walk(path) : /\.tsx?$/.test(entry.name) ? [path] : []
+    })
+
+  /** Every `intensity` written into a look (an object put on `lut`, or one with a `file`), as `file: what it is given`. */
+  function written(): string[] {
+    const out: string[] = []
+    for (const path of walk(join(root, 'src'))) {
+      const text = readFileSync(path, 'utf8')
+      if (!text.includes('intensity')) continue
+      const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+      const visit = (node: ts.Node): void => {
+        if (ts.isObjectLiteralExpression(node)) {
+          const named = (name: string) => node.properties.find((p) => p.name?.getText(file) === name)
+          const intensity = named('intensity')
+          const onLut = ts.isPropertyAssignment(node.parent) && node.parent.name.getText(file) === 'lut'
+          if (intensity && (onLut || named('file'))) {
+            const value = ts.isPropertyAssignment(intensity) ? intensity.initializer.getText(file) : intensity.getText(file)
+            out.push(`${relative(root, path).split(sep).join('/')}: ${value}`)
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(file)
+    }
+    return out.sort()
+  }
+
+  it('is LOOK_STRENGTH, by that name, at every way in', () => {
+    expect(LOOK_STRENGTH).toBe(0.8)
+    const page = 'src/renderer/src'
+    const sites = written()
+    expect(sites.filter((s) => s.endsWith(': LOOK_STRENGTH'))).toEqual([
+      `${page}/components/ClipMenu.tsx: LOOK_STRENGTH`,
+      `${page}/components/Inspector.tsx: LOOK_STRENGTH`,
+      `${page}/harness/census.ts: LOOK_STRENGTH`,
+      // The Looks tile's layer, and a .cube of the person's own.
+      `${page}/store.ts: LOOK_STRENGTH`,
+      `${page}/store.ts: LOOK_STRENGTH`
+    ])
+    // The two that are not a look being put on by hand: the Intensity slider, and the Director's own by the ad's mood.
+    // The reader of a saved project keeps what the file says.
+    expect(sites.filter((s) => !s.endsWith(': LOOK_STRENGTH'))).toEqual([
+      `${page}/components/Inspector.tsx: v / 100`,
+      'src/shared/director/apply2.ts: 0.6 + 0.3 * intensity',
+      'src/shared/project/sanitize.ts: or(n, 0)'
+    ])
   })
 })
