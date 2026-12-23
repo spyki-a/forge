@@ -3,6 +3,8 @@ import { join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
+import { FLAT_COLOURS } from '@shared/render/cardColours'
+import { TEXT_STYLES } from '@shared/render/textStyle'
 
 /**
  * The UI census, checked against the source.
@@ -279,6 +281,17 @@ describe('the UI census fixture', () => {
     for (const row of titled) expect(row.count, where(row)).toBe(LIBRARY_GRAPHICS.length)
     const named = rows.filter((row) => row.needs === 'library-graphics' && row.match === 'text').map((row) => row.label)
     for (const tile of LIBRARY_GRAPHICS) expect(named, tile.id).toContain(tile.name)
+  })
+
+  it('finds the card tiles’ first and last card, so a grid cut short is missed on screen', () => {
+    // Not a row a card: 72 names nobody presses by name, and the colours may still change. Each
+    // tile's own test holds every one (textCardAdd.test.ts, colourCardsPanel.test.tsx).
+    const named = (home: string, match: string): string[] =>
+      rows.filter((row) => row.home === home && row.needs === 'none' && row.match === match && !row.part).map((row) => row.label)
+    expect(named('text', 'text')).toEqual(expect.arrayContaining(['Plain', TEXT_STYLES.at(-1)!.name]))
+    // A swatch wears no name: the chosen one's is under the button, and each says its own to a screen reader.
+    expect(named('colourcards', 'text')).toContain(FLAT_COLOURS[0].name)
+    expect(named('colourcards', 'aria-label')).toContain(FLAT_COLOURS.at(-1)!.name)
   })
 })
 

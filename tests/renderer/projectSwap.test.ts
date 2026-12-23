@@ -291,6 +291,52 @@ describe('what leaves with the project', () => {
       expect(noticeTexts()).toEqual([])
     })
 
+    // A colour card is two waits (its picture drawn, the picture placed): each is held in turn, then let go and failed.
+    for (const wait of ['renderSolid', 'placeAsset'] as const) {
+      const colourHeld = (): { held: ReturnType<typeof gate<unknown>>; asked: string[]; answers: Record<string, unknown> } => {
+        const held = gate<unknown>()
+        const asked: string[] = []
+        const answers: Record<string, unknown> = {
+          renderSolid: '/userData/titles/solid-new.png',
+          placeAsset: { ...photo('colour'), path: '/userData/titles/solid-new.png' }
+        }
+        for (const name of ['renderSolid', 'placeAsset'] as const) {
+          forge()[name] = async () => {
+            asked.push(name)
+            return name === wait ? held.wait() : answers[name]
+          }
+        }
+        return { held, asked, answers }
+      }
+
+      it(`${route} while a colour card waits on ${wait}: it does not land in the project now open, and no later step is asked for`, async () => {
+        const { held, asked, answers } = colourHeld()
+        const run = state().addSolidClip('v2', 0, { color: '#0f1f47' })
+        await until(`the wait on ${wait}`, held.reached)
+        replace()
+        const opened = state().project
+        const before = [...asked]
+        held.open(answers[wait])
+        expect(await run).toBeNull()
+        expect(state().project).toBe(opened)
+        expect(state().past).toEqual([])
+        expect(state().dirty).toBe(false)
+        expect(state().selectedClipId).toBeNull()
+        expect(noticeTexts()).toEqual([])
+        expect(asked).toEqual(before)
+      })
+
+      it(`${route} while a colour card waits on ${wait}, and that step then fails: no line about it in the project now open`, async () => {
+        const { held } = colourHeld()
+        const run = state().addSolidClip('v2', 0)
+        await until(`the wait on ${wait}`, held.reached)
+        replace()
+        held.fail(new Error('the card broke'))
+        expect(await run).toBeNull()
+        expect(noticeTexts()).toEqual([])
+      })
+    }
+
     it(`${route}: a drag begun in the project being closed does not reach the new one's history`, () => {
       state().begin()
       state().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'clip-a' ? { ...c, start: 30 } : c)) }))
@@ -300,6 +346,31 @@ describe('what leaves with the project', () => {
       expect(state().dirty).toBe(false)
     })
   }
+})
+
+describe('a colour card in the project it was asked for', () => {
+  it('lands, however much was edited while its picture was drawn', async () => {
+    const held = gate<string>()
+    forge().renderSolid = () => held.wait()
+    forge().placeAsset = async () => ({ ...photo('colour'), path: '/userData/titles/solid-new.png' })
+    const run = state().addSolidClip('v2', 0, { color: '#0f1f47' })
+    await until('the picture', held.reached)
+    state().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'clip-a' ? { ...c, start: 30 } : c)) }))
+    held.open('/userData/titles/solid-new.png')
+    const id = await run
+    expect(id).not.toBeNull()
+    expect(state().project.clips.find((c) => c.id === id)?.solid).toEqual({ color: '#0f1f47', opacity: 1, version: 1 })
+    expect(state().project.clips.find((c) => c.id === 'clip-a')?.start).toBe(30)
+    expect(noticeTexts()).toEqual([])
+  })
+
+  it('says so when its picture fails there (so the cases above are not passing on a failure never shown)', async () => {
+    forge().renderSolid = async () => {
+      throw new Error('the card broke')
+    }
+    expect(await state().addSolidClip('v2', 0)).toBeNull()
+    expect(noticeTexts()).toHaveLength(1)
+  })
 })
 
 /* ---------------------------------------------------------------- imports */

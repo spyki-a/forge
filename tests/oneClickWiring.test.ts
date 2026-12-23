@@ -19,6 +19,12 @@ import { describe, expect, it } from 'vitest'
  * Read with the TypeScript parser, in the style of tests/shelf.test.ts: the
  * click is the `onClick` OF the button, the action is the one the panel names,
  * and every name is the store's.
+ *
+ * Since UI round 1 (2026-12-23) a tile that has cards to choose from mounts
+ * CardPanel (shelf/CardPanel.tsx) in place of OneClick: `CARDS` lists those,
+ * pinned as firmly, and the rest still mount OneClick. What CardPanel does with
+ * what it is given is run in tests/renderer/cardPanel.test.tsx, and the tiles'
+ * own cards in tests/renderer/textCardAdd.test.ts and colourCardsPanel.test.tsx.
  */
 
 const root = resolve(__dirname, '..')
@@ -83,6 +89,26 @@ const ONE_CLICK = [
   { tool: 'card-ring', panel: 'CardRingPanel', label: '+ Card ring', action: 'addCarouselClip' }
 ] as const
 
+/**
+ * The tiles that have cards: what each hands CardPanel, and how its cards reach
+ * its action. `add` is the whole of the module-level function, so a card that
+ * passes another's id, or none, or another action, is a difference here.
+ */
+const CARDS = [
+  {
+    panel: 'TextPanel',
+    props: { id: '"text"', icon: '{Type}', button: '"+ Text"', label: '"Text styles"', groups: '{TEXT_CARDS}', add: '{addText}' },
+    add: '(card, trackId, startFrame) => useEditor.getState().addTextClip(trackId, startFrame, card === PLAIN_TEXT_CARD ? undefined : card)'
+  },
+  {
+    panel: 'ColourCardsPanel',
+    props: { id: '"colour-cards"', icon: '{Palette}', button: '"+ Colour"', label: '"Colours"', groups: '{COLOUR_CARDS}', add: '{addColour}' },
+    add: '(card, trackId, startFrame) => useEditor.getState().addSolidClip(trackId, startFrame, cardColourById(card))'
+  }
+] as const
+const ON_CARDS: readonly string[] = CARDS.map((c) => c.panel)
+const ON_ONE_CLICK = ONE_CLICK.filter((o) => !ON_CARDS.includes(o.panel))
+
 describe('the one-click tiles each add their own thing', () => {
   const panels = parse(PANELS)
 
@@ -109,22 +135,73 @@ describe('the one-click tiles each add their own thing', () => {
   })
 
   it('gives each panel ITS OWN action and label — pinned pair by pair', () => {
-    // Every OneClick in the file, by the function that mounts it: the five, and
-    // no sixth that a swap could hide behind.
+    // Every OneClick in the file, by the function that mounts it: the tiles
+    // with no cards, and no other that a swap could hide behind.
     const mounted = mounts(panels, 'OneClick').map((m) => ({
       panel: functionOf(m)?.name?.text,
       add: attr(m, 'add', panels),
       label: attr(m, 'label', panels)
     }))
-    expect(mounted.map((m) => m.panel).sort()).toEqual(ONE_CLICK.map((o) => o.panel).sort())
-    for (const { panel, action, label } of ONE_CLICK) {
+    expect(mounted.map((m) => m.panel).sort()).toEqual(ON_ONE_CLICK.map((o) => o.panel).sort())
+    for (const { panel, action, label } of ON_ONE_CLICK) {
       const mine = mounted.filter((m) => m.panel === panel)
       expect(mine, panel).toHaveLength(1)
       expect(mine[0].add, `${panel}: the action`).toBe(`"${action}"`)
       expect(mine[0].label, `${panel}: the label`).toBe(`"${label}"`)
     }
-    // Five panels, five different actions: none adds another's thing.
-    expect(new Set(mounted.map((m) => m.add)).size).toBe(ONE_CLICK.length)
+    // As many different actions as panels: none adds another's thing.
+    expect(new Set(mounted.map((m) => m.add)).size).toBe(ON_ONE_CLICK.length)
+  })
+
+  it('gives each tile with cards ITS OWN cards, label and action, through the one CardPanel', () => {
+    const cardPanels = mounts(panels, 'CardPanel')
+    expect(cardPanels.map((m) => functionOf(m)?.name?.text).sort()).toEqual([...ON_CARDS].sort())
+    for (const { panel, props, add } of CARDS) {
+      const row = ONE_CLICK.find((o) => o.panel === panel)!
+      const mine = cardPanels.filter((m) => functionOf(m)?.name?.text === panel)
+      expect(mine, panel).toHaveLength(1)
+      // Exactly these, and the words under the cards: no spread or `top` that could stand in for one.
+      const given = opening(mine[0]).attributes.properties.map((p) => p.name?.getText(panels) ?? p.getText(panels))
+      expect(given.sort(), panel).toEqual([...Object.keys(props), 'foot'].sort())
+      for (const [name, value] of Object.entries(props)) expect(attr(mine[0], name, panels), `${panel}: ${name}`).toBe(value)
+      // The tile's id is the registry's, and the button's words are the row's.
+      expect(props.id, panel).toBe(`"${row.tool}"`)
+      expect(props.button, panel).toBe(`"${row.label}"`)
+      // The panel is that and nothing else.
+      const body = functionOf(mine[0])!.body!
+      expect(body.statements, panel).toHaveLength(1)
+      const returned = body.statements[0]
+      expect(ts.isReturnStatement(returned) && ts.isParenthesizedExpression(returned.expression!) && returned.expression.expression === mine[0], panel).toBe(true)
+
+      // The function its cards are added with, and the store action in it.
+      const adders = declarations(panels).filter((d) => `{${d.name}}` === props.add)
+      expect(adders, `${panel}: add`).toHaveLength(1)
+      expect(adders[0].init?.getText(panels).replace(/\s+/g, ' '), `${panel}: add`).toBe(add)
+      expect(add, panel).toContain(`useEditor.getState().${row.action}(trackId, startFrame`)
+    }
+  })
+
+  it('opens the Text tile on Plain, then on every text style there is', () => {
+    const lists = declarations(panels).filter((d) => d.name === 'TEXT_CARDS')
+    expect(lists).toHaveLength(1)
+    const groups = lists[0].init as ts.ArrayLiteralExpression
+    expect(ts.isArrayLiteralExpression(groups) && groups.elements.length).toBe(1)
+    const cards = (groups.elements[0] as ts.ObjectLiteralExpression).properties.find(
+      (p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && p.name.getText(panels) === 'cards'
+    )!.initializer as ts.ArrayLiteralExpression
+    expect(cards.elements).toHaveLength(2)
+    expect(cards.elements[0].getText(panels)).toMatch(/^\{ id: PLAIN_TEXT_CARD, /)
+    // The whole list, unfiltered: what the cards then are is run in textCardAdd.test.ts.
+    expect(cards.elements[1].getText(panels)).toMatch(/^\.\.\.TEXT_STYLES\.map\(\(\{ id, name, description \}\) => \(\{ id, name, hint: description, /)
+  })
+
+  it('opens the Colour tile on every flat colour, each under its own id, name and picture', () => {
+    const lists = declarations(panels).filter((d) => d.name === 'COLOUR_CARDS')
+    expect(lists).toHaveLength(1)
+    // The whole list, unfiltered and in its own order: Black first is cardColours.test.ts's, what each card adds colourCardsPanel.test.tsx's.
+    expect(lists[0].init?.getText(panels).replace(/\s+/g, ' ')).toBe(
+      "[ { shape: 'swatch', cards: FLAT_COLOURS.map(({ id, name, color }) => ({ id, name, face: <ColourFace color={color} /> })) } ]"
+    )
   })
 
   it('runs the action the panel names, from the Add button, at the playhead on the top video track', () => {

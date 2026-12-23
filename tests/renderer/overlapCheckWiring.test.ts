@@ -51,7 +51,7 @@ describe('what it stands up', () => {
     expect(new Set(OVERLAP_STATES.map((s) => s.state)).size).toBe(OVERLAP_STATES.length)
   })
 
-  it('covers the Shelf home, every tool, the dock alone and under four tiles, the panel’s three faces and both strips', () => {
+  it('covers the Shelf home, every tool, the dock alone and under six tiles, the panel’s three faces and both strips', () => {
     const has = (needs: string | null, homes: string[]): boolean =>
       OVERLAP_STATES.some((s) => (needs === null || s.needs === needs) && homes.every((h) => s.homes.includes(h)))
     expect(has(null, ['shelf'])).toBe(true)
@@ -62,7 +62,7 @@ describe('what it stands up', () => {
       expect(OVERLAP_STATES.filter((s) => s.state === `tool-${id}` || s.homes.includes(toolHomeOf(id))).map((s) => s.state), id).toEqual([])
     }
     // A clip selected: the dock is on screen in every one of these.
-    for (const homes of [['shelf'], ['url'], ['transcript'], ['library'], ['director']]) expect(has('video-clip', homes), homes[0]).toBe(true)
+    for (const homes of [['shelf'], ['url'], ['transcript'], ['library'], ['director'], ['text'], ['colourcards']]) expect(has('video-clip', homes), homes[0]).toBe(true)
     // Round 4's new lines in the dock: several clips selected (item 12), a ramped clip's speed panel (item 10).
     for (const needs of ['two-clips-selected', 'video-ramped']) {
       expect(OVERLAP_STATES.some((s) => s.needs === needs && s.dock === true && s.homes.includes('shelf')), needs).toBe(true)
@@ -114,6 +114,7 @@ describe('what it stands up', () => {
     const wide = OVERLAP_STATES.filter((s) => s.left === 'widest')
     expect(wide.some((s) => s.homes.includes('url')), 'wide with the URL tile').toBe(true)
     expect(wide.some((s) => s.dock === true), 'wide with the dock').toBe(true)
+    expect(wide.some((s) => s.homes.includes('text')), 'wide with the Text tile’s cards').toBe(true)
     expect(has('none', ['output'])).toBe(true)
     expect(has('none', ['export'])).toBe(true)
     // Help > Report a Problem…'s card, read on its own (OverlapState.card): empty, with the log shown, after a failure.
@@ -158,7 +159,7 @@ describe('what it stands up', () => {
   it('reads a dock state only with the dock on screen, and a panel state only on its face', () => {
     // A selected clip puts the dock on screen, so a state whose recipe selects one says so (and is skipped, not
     // counted clean, if the dock fails to appear). The panel's clip states and the graphic's are among them.
-    for (const name of ['dock', 'dock-url', 'dock-transcript', 'dock-library', 'dock-director', 'panel-clip-words', 'panel-both-words', 'panel-clip-editing', 'panel-clip-drops', 'dock-graphic', 'wide-left-dock']) {
+    for (const name of ['dock', 'dock-url', 'dock-transcript', 'dock-library', 'dock-director', 'dock-text', 'dock-colour-cards', 'panel-clip-words', 'panel-both-words', 'panel-clip-editing', 'panel-clip-drops', 'dock-graphic', 'wide-left-dock']) {
       expect(OVERLAP_STATES.find((s) => s.state === name)?.dock, name).toBe(true)
     }
     for (const s of OVERLAP_STATES.filter((s) => s.homes.includes('foldclips'))) expect(s.foldout, s.state).toBe('clips')

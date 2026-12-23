@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react'
 import type { TextSpec } from '@shared/timeline'
 import { TEXT_STYLES, type TextStyle } from '@shared/render/textStyle'
 import { drawTextOnto } from '../textCanvas'
+import { paintSample } from './ui/CardCanvas'
 import { useCatalog } from '../catalog'
 import { ASPECTS, useEditor } from '../store'
 
@@ -316,24 +317,6 @@ function Tile({
     const canvas = ref.current
     if (!canvas) return
     /*
-     * Sized from the element, never from a constant.
-     *
-     * The first version drew into a fixed 132px canvas inside a button the grid
-     * had made 85px wide, so every tile showed the left two-thirds of a word.
-     * The element knows how wide it actually is; nothing else does.
-     */
-    const w = canvas.clientWidth
-    const h = canvas.clientHeight
-    if (w < 8 || h < 8) return
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    canvas.width = Math.round(w * dpr)
-    canvas.height = Math.round(h * dpr)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-
-    /*
      * Drawn by the real function, at tile size.
      *
      * `layoutText` works in fractions of the canvas, so a small canvas gives a
@@ -353,11 +336,7 @@ function Tile({
       offsetX: 0,
       offsetY: 0
     }
-    try {
-      drawTextOnto(ctx, preview, w, h)
-    } catch {
-      // A style that cannot draw must not take the whole panel down with it.
-    }
+    paintSample(canvas, (ctx, w, h) => drawTextOnto(ctx, preview, w, h))
   }, [style, spec, loadedFonts, height])
 
   return (

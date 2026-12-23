@@ -146,6 +146,7 @@ import {
   applyLook,
   fileNameOf,
   graphicsStyleChanged,
+  isCaptionColour,
   lookExportedNote,
   lookFontNotes,
   lookFromProject,
@@ -266,6 +267,7 @@ import {
 } from '@shared/foldout'
 import { wordsClipOf } from '@shared/wordsClip'
 import { DEFAULT_PAPER, type PaperSpec } from '@shared/render/paper'
+import { textForStyle } from '@shared/render/textCards'
 import {
   DEFAULT_PIP,
   pipTransform,
@@ -2502,11 +2504,20 @@ interface EditorState {
   applyPropRule: () => Promise<void>
   clearPropRule: () => void
 
-  /** Write plain text — no template needed. Returns the new clip's id. */
-  addTextClip: (trackId: string, startFrame: number) => Promise<string | null>
+  /**
+   * Write plain text — no template needed. Returns the new clip's id. With a
+   * text style's id (a card of the Text tile), the clip is in that style from
+   * the start, one undo step, its words laid out so the style shows
+   * (shared/render/textCards.ts).
+   */
+  addTextClip: (trackId: string, startFrame: number, styleId?: string) => Promise<string | null>
   setText: (clipId: string, patch: Partial<Omit<TextSpec, 'version'>>) => Promise<void>
-  /** A flat card of colour, for text to sit on or as a wash between shots. */
-  addSolidClip: (trackId: string, startFrame: number) => Promise<string | null>
+  /**
+   * A flat card of colour, for text to sit on or as a wash between shots:
+   * black, or in `look`'s colour from the start (a card of the Colour cards
+   * tile), one undo step. A colour that is not #rrggbb counts as none.
+   */
+  addSolidClip: (trackId: string, startFrame: number, look?: { color: string }) => Promise<string | null>
   /** A run of newspaper clippings with a word highlighted across them. */
   addPaperClip: (trackId: string, startFrame: number, keyword?: string) => Promise<string | null>
   /** Change a paper run. Re-bakes in the background; the preview is live. */
@@ -6405,7 +6416,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  addTextClip: async (trackId, startFrame) => {
+  addTextClip: async (trackId, startFrame, styleId) => {
     const { project, notify } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked || track.kind !== 'video') {
@@ -6414,8 +6425,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
 
     const clipId = `text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-    const spec: TextSpec = { ...DEFAULT_TEXT, version: 1 }
     const { width, height, fps } = project.settings
+    const spec: TextSpec = { ...DEFAULT_TEXT, version: 1, ...textForStyle(styleId, width, height) }
     const duration = Math.round(fps * 3)
     const assetId = `text-asset-${clipId}`
 
@@ -6447,7 +6458,8 @@ export const useEditor = create<EditorState>((set, get) => ({
             // Filled in when the background bake lands. The preview draws the
             // type live and never reads this.
             path: '',
-            name: spec.content,
+            // On one line: a two-line style's words have a line break in them.
+            name: spec.content.replace(/\s*\n\s*/g, ' '),
             kind: 'image',
             durationFrames: Math.max(duration, Math.round(fps * 10)),
             width,
@@ -7009,16 +7021,19 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  addSolidClip: async (trackId, startFrame) => {
+  addSolidClip: async (trackId, startFrame, look) => {
     const { project, notify } = get()
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track || track.locked || track.kind !== 'video') {
       notify('Pick a video track for a colour card', 'info')
       return null
     }
+    // Another project opened while this one waits: the card was for the project that was open (as placeTitle).
+    const generation = get().projectGeneration
+    const left = (): boolean => get().projectGeneration !== generation
 
     const clipId = `solid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-    const spec: SolidSpec = { color: '#000000', opacity: 1, version: 1 }
+    const spec: SolidSpec = { color: look && isCaptionColour(look.color) ? look.color : '#000000', opacity: 1, version: 1 }
     try {
       const path = await window.forge.renderSolid({
         ...spec,
@@ -7026,7 +7041,9 @@ export const useEditor = create<EditorState>((set, get) => ({
         width: project.settings.width,
         height: project.settings.height
       })
+      if (left()) return null
       const asset = await window.forge.placeAsset(path, project.settings.fps)
+      if (left()) return null
       const duration = Math.round(project.settings.fps * 3)
 
       get().update((p) => {
@@ -7055,7 +7072,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       get().revealClip(clipId)
       return clipId
     } catch (err) {
-      notify(caughtError(err))
+      if (!left()) notify(caughtError(err))
       return null
     }
   },

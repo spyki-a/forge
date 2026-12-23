@@ -1888,7 +1888,7 @@
     "home": "output",
     "needs": "none",
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 73,
+    "line": 74,
     "newHome": "output strip (caption host, Inspector.tsx:604)",
     "count": 2,
     "note": "Count 2 since the Graphics section (docs/CLIPS.md §6.5): the caption style picker's and the graphic style picker's. Reasoned from the code. Read on screen 2026-11-11 by the harness census at d33d5b4: missing [], 907 checked, 8 skipped."
@@ -1899,7 +1899,7 @@
     "home": "dock",
     "needs": "text-clip",
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 73,
+    "line": 74,
     "newHome": "trimmer dock (text host, Inspector.tsx:1210)"
   },
   {
@@ -2197,7 +2197,7 @@
     "needs": "style-gallery",
     "part": true,
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 194,
+    "line": 211,
     "newHome": "trimmer dock + output strip (hosts)"
   },
   {
@@ -2663,7 +2663,7 @@
     "needs": "none",
     "count": 2,
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 80,
+    "line": 81,
     "newHome": "output strip (graphic host, OutputStrip.tsx:251)",
     "note": "Count 2: the Graphics section's Style None and the captions' Animation None (TextAnimationPicker.tsx:133, which had no row before). The Graphics picker's None (docs/CLIPS.md §6.5) shows whenever the picker's spec names a style, and graphicPickerSpec always names the preset's text style, so it is always on screen in an open OUTPUT; it clears the textStyleId override. The captions' Style picker names no style there, so it shows none. Read on screen by the harness census 2026-11-11: with count 1 it reported 'None ×2 … the row accounts for 1'."
   },
@@ -2674,7 +2674,7 @@
     "needs": "text-clip",
     "count": 2,
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 80,
+    "line": 81,
     "newHome": "trimmer dock (text host, Inspector.tsx:1210)",
     "note": "Count 2: the text card's Style None and Animation None."
   },
@@ -3369,7 +3369,7 @@
     "home": "output",
     "needs": "none",
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 67,
+    "line": 68,
     "newHome": "output strip (caption host, Inspector.tsx:604)",
     "count": 2,
     "note": "Count 2 since the Graphics section (docs/CLIPS.md §6.5): the caption style picker's and the graphic style picker's. Reasoned from the code. Read on screen 2026-11-11 by the harness census at d33d5b4: missing [], 907 checked, 8 skipped."
@@ -3380,7 +3380,7 @@
     "home": "dock",
     "needs": "text-clip",
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 67,
+    "line": 68,
     "newHome": "trimmer dock (text host, Inspector.tsx:1210)"
   },
   {
@@ -3915,7 +3915,7 @@
     "needs": "style-gallery",
     "part": true,
     "file": "src/renderer/src/components/TextStylePicker.tsx",
-    "line": 153,
+    "line": 170,
     "newHome": "trimmer dock + output strip (hosts)"
   },
   {
@@ -4580,7 +4580,7 @@
     "home": "cardring",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 149,
+    "line": 224,
     "newHome": "Shelf tile Card ring",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
   },
@@ -4590,9 +4590,59 @@
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 116,
+    "line": 177,
     "newHome": "Shelf tile Colour cards",
-    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
+    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
+  },
+  {
+    "label": "Click a card to choose it, then press the button. Double-click adds it at once.",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/CardPanel.tsx",
+    "line": 8,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1 (2026-12-23): the line over the cards (CARDS_HINT), drawn where a tile has more than one card."
+  },
+  {
+    "label": "Black",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/shared/render/cardColours.ts",
+    "line": 24,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1 (2026-12-23): the chosen swatch’s name under the button, Black on opening: the only colour name written out. The swatch itself says it as its aria-label."
+  },
+  {
+    "label": "Plum",
+    "match": "aria-label",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/shared/render/cardColours.ts",
+    "line": 57,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1 (2026-12-23): the last of the 30 swatches, whose names are aria-labels and tooltips. The rest of the names are not rows: they are a list, held card by card in tests/renderer/colourCardsPanel.test.tsx."
+  },
+  {
+    "label": "Colours",
+    "match": "aria-label",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 178,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1 (2026-12-23): the swatches’ radio group, for a screen reader."
+  },
+  {
+    "label": "It lands at the playhead, under any words already there. Change its colour in the Trimmer below.",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 181,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1 (2026-12-23): the line under the swatches."
   },
   {
     "label": "+ Grade",
@@ -4600,7 +4650,7 @@
     "home": "grade",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 127,
+    "line": 191,
     "newHome": "Shelf tile Grade",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
   },
@@ -4610,7 +4660,7 @@
     "home": "newspaper",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 138,
+    "line": 202,
     "newHome": "Shelf tile Newspaper clipping",
     "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
   },
@@ -4620,9 +4670,92 @@
     "home": "text",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 105,
+    "line": 140,
     "newHome": "Shelf tile Text",
-    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out)."
+    "note": "Step 9: moved from above the media grid into its own tile’s panel, with one line on what it makes (step 11 fills it out). UI round 1 (2026-12-23): the button of the tile’s card panel, which adds the chosen card."
+  },
+  {
+    "label": "Click a card to choose it, then press the button. Double-click adds it at once.",
+    "match": "text",
+    "home": "text",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/CardPanel.tsx",
+    "line": 8,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the line over the cards (CARDS_HINT), drawn where a tile has more than one card."
+  },
+  {
+    "label": "Plain",
+    "match": "text",
+    "home": "text",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 121,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the first card, chosen on opening: what + Text always made."
+  },
+  {
+    "label": "White capitals with a soft shadow",
+    "match": "title",
+    "home": "text",
+    "needs": "none",
+    "part": true,
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 121,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the Plain card’s tooltip, after its name."
+  },
+  {
+    "label": "Sunrise word",
+    "match": "text",
+    "home": "text",
+    "needs": "none",
+    "file": "src/shared/render/textStyle.ts",
+    "line": 643,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the last of the 43 cards. The rest of the names are not rows: they are a list, held card by card in tests/renderer/textCardAdd.test.ts."
+  },
+  {
+    "label": "Small bright caps with a tight glow. A label, not a title.",
+    "match": "title",
+    "home": "text",
+    "needs": "none",
+    "part": true,
+    "file": "src/shared/render/textStyle.ts",
+    "line": 405,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the Highlight card’s tooltip, after its name; reworded in this round."
+  },
+  {
+    "label": "One word on a coloured block, the podcast-clip caption.",
+    "match": "title",
+    "home": "text",
+    "needs": "none",
+    "part": true,
+    "file": "src/shared/render/textStyle.ts",
+    "line": 490,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the Highlight word card’s tooltip, after its name; reworded in this round."
+  },
+  {
+    "label": "Text styles",
+    "match": "aria-label",
+    "home": "text",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 141,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the cards’ radio group, for a screen reader."
+  },
+  {
+    "label": "It lands at the playhead, over the picture. Change its words, font, style and movement in the Trimmer below. Title templates are in the Library, under Titles.",
+    "match": "text",
+    "home": "text",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 144,
+    "newHome": "Shelf tile Text",
+    "note": "UI round 1 (2026-12-23): the line under the cards."
   },
   {
     "label": "Drag onto the timeline, or double-click",
@@ -5763,7 +5896,7 @@
     "needs": "none",
     "part": true,
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 27,
+    "line": 36,
     "newHome": "Shelf tile Narration (coming-soon text reworded)",
     "note": "Step 9: the Narration tile’s panel says it whenever it is open, so it needs no state of its own; reworded after this half — \"The only part of the app that needs paid services\" went, the keys live in Settings."
   },
@@ -5883,7 +6016,7 @@
     "home": "narration",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 33,
+    "line": 42,
     "newHome": "Shelf tile Narration (coming-soon)",
     "note": "Step 9: in the Narration tile’s panel, as it was beside the Narration mode."
   },

@@ -1,9 +1,17 @@
 import { type ReactNode } from 'react'
 import { Contrast, Newspaper, Orbit, Palette, Type, type LucideIcon } from 'lucide-react'
+import { FLAT_COLOURS, cardColourById } from '@shared/render/cardColours'
+import { buildSolidSvg } from '@shared/render/text'
+import { TEXT_STYLES } from '@shared/render/textStyle'
+import { PLAIN_TEXT_CARD, textCardSpec } from '@shared/render/textCards'
 import { useEditor } from '../../store'
+import { drawTextOnto } from '../../textCanvas'
 import { Library } from '../Library'
 import { SourceLine } from '../tools/SourceLine'
+import { CardCanvas } from '../ui/CardCanvas'
+import type { CardGroup } from '../ui/CardGrid'
 import { BigButton } from '../ui/Tile'
+import { CardPanel, type CardPanelProps } from './CardPanel'
 
 /**
  * The Shelf's smaller panels — the ones that are not a whole component of
@@ -95,6 +103,30 @@ function OneClick({
   )
 }
 
+/**
+ * A text card's picture: the words its clip will have, by the painter that
+ * draws the clip. On the stage's dark ground, as in the style picker: white
+ * words do not read on the cream. The default words ask for no font file, so
+ * the style is all that can change it.
+ */
+function TextFace({ card }: { card: string }): ReactNode {
+  return <CardCanvas className="bg-stage" drawKey={card} draw={(ctx, w, h) => drawTextOnto(ctx, textCardSpec(card, w, h), w, h)} />
+}
+
+/** Plain, which is what `+ Text` has always made, then every text style, in the order and the words of the Trimmer's own picker. */
+const TEXT_CARDS: readonly CardGroup[] = [
+  {
+    shape: 'wide',
+    cards: [
+      { id: PLAIN_TEXT_CARD, name: 'Plain', hint: 'White capitals with a soft shadow', face: <TextFace card={PLAIN_TEXT_CARD} /> },
+      ...TEXT_STYLES.map(({ id, name, description }) => ({ id, name, hint: description, face: <TextFace card={id} /> }))
+    ]
+  }
+]
+
+const addText: CardPanelProps['add'] = (card, trackId, startFrame) =>
+  useEditor.getState().addTextClip(trackId, startFrame, card === PLAIN_TEXT_CARD ? undefined : card)
+
 /*
  * Creating text was impossible before `+ Text`: titles needed an SVG template
  * with placeholders in it, so there was nothing to write a word with — and
@@ -102,22 +134,51 @@ function OneClick({
  */
 export function TextPanel(): ReactNode {
   return (
-    <OneClick
+    <CardPanel
+      id="text"
       icon={Type}
-      add="addTextClip"
-      label="+ Text"
-      what="A card of your own words at the playhead, over the picture. Its words, font and style are in the Trimmer below; title templates are in the Library, under Titles."
+      button="+ Text"
+      label="Text styles"
+      groups={TEXT_CARDS}
+      add={addText}
+      foot="It lands at the playhead, over the picture. Change its words, font, style and movement in the Trimmer below. Title templates are in the Library, under Titles."
     />
   )
 }
 
+/** A colour's picture: the SVG its card is drawn from (main's renderSolid), so a swatch and its clip are one drawing. */
+function ColourFace({ color }: { color: string }): ReactNode {
+  return (
+    <img
+      src={`data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, 1, 90, 90))}`}
+      alt=""
+      draggable={false}
+      className="absolute inset-0 size-full"
+    />
+  )
+}
+
+/** Black, which is what `+ Colour` has always made, is the first of them. */
+const COLOUR_CARDS: readonly CardGroup[] = [
+  {
+    shape: 'swatch',
+    cards: FLAT_COLOURS.map(({ id, name, color }) => ({ id, name, face: <ColourFace color={color} /> }))
+  }
+]
+
+const addColour: CardPanelProps['add'] = (card, trackId, startFrame) =>
+  useEditor.getState().addSolidClip(trackId, startFrame, cardColourById(card))
+
 export function ColourCardsPanel(): ReactNode {
   return (
-    <OneClick
+    <CardPanel
+      id="colour-cards"
       icon={Palette}
-      add="addSolidClip"
-      label="+ Colour"
-      what="A flat card of colour — for text to sit on, or as a wash between shots."
+      button="+ Colour"
+      label="Colours"
+      groups={COLOUR_CARDS}
+      add={addColour}
+      foot="It lands at the playhead, under any words already there. Change its colour in the Trimmer below."
     />
   )
 }

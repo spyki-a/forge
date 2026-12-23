@@ -33,6 +33,10 @@ describe('the library', () => {
     }
   })
 
+  it('has no long dash in a name or a description: they are tooltips on the Text tile’s cards', () => {
+    expect(TEXT_STYLES.filter((s) => /[—–]/.test(`${s.name} ${s.description}`)).map((s) => s.id)).toEqual([])
+  })
+
   it('never hard-requires a font that may not be installed', () => {
     // A style naming a family it cannot guarantee would be broken on a machine
     // without it. Styles vary weight, slant and size; the face stays the user's.

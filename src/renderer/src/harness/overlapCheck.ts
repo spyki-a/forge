@@ -53,7 +53,7 @@
  * three clean), reads the page once, takes them out, and says whether each
  * fault was found and nothing clean was (`judgePlant`).
  *
- * Two states (`left: 'widest'`) drag the left column to its 45 % limit
+ * Three states (`left: 'widest'`) drag the left column to its 45 % limit
  * through the Panel's handle (leftColumn.ts) before reading and put it back
  * after: the right column at its narrowest, where the transport row and the
  * canvas bar have the least room. Otherwise only the window's size varies.
@@ -151,6 +151,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'library-no-match', needs: 'library-no-match', homes: ['library'] },
   { state: 'library-sfx-playing', needs: 'library-sfx-playing', homes: ['library'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
+  // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.
+  { state: 'dock-text', needs: 'video-clip', dock: true, homes: ['text'] },
+  { state: 'dock-colour-cards', needs: 'video-clip', dock: true, homes: ['colourcards'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).
   { state: 'dock-reframe-finding', needs: 'reframe-finding', dock: true, homes: ['shelf'] },
   // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).
@@ -282,6 +285,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // The left column dragged to its 45 % limit: the right column at its narrowest (the transport row, the canvas bar).
   { state: 'wide-left-url', needs: 'link-transcript', left: 'widest', homes: ['url'] },
   { state: 'wide-left-dock', needs: 'video-clip', dock: true, left: 'widest', homes: ['transcript'] },
+  // The Text tile's cards at that width: their columns fill it, so it holds the most to a row.
+  { state: 'wide-left-text', needs: 'none', left: 'widest', homes: ['text'] },
   // The strips at the foot of the left column.
   { state: 'output-open', needs: 'none', homes: ['output'] },
   // The caption block's Looks row (the clip maker's lane 3, piece 2): One look is output-open's; Smart 2 with its line,

@@ -17,7 +17,7 @@ beforeEach(() => {
       placeAsset: async (file: string) => ({
         id: `asset-${file.split('/').pop()!.replace('.png', '')}`,
         path: file,
-        name: 'Colour',
+        name: file.split('/').pop()!,
         kind: 'image' as const,
         durationFrames: 90,
         width: 1920,
@@ -102,5 +102,71 @@ describe('+ Colour after + Text', () => {
     expect(placed.start).toBe(45)
     expect(state().project.tracks.length).toBe(4)
     expect(placed.solid).toEqual({ color: '#000000', opacity: 1, version: 1 })
+  })
+})
+
+describe('+ Colour with a colour', () => {
+  /** Every ask for a picture, in order. */
+  function watched(): Record<string, unknown>[] {
+    const asked: Record<string, unknown>[] = []
+    const forge = (window as unknown as { forge: { renderSolid: (o: { clipId: string }) => Promise<string> } }).forge
+    const draw = forge.renderSolid
+    forge.renderSolid = (o) => {
+      asked.push({ ...o })
+      return draw(o)
+    }
+    return asked
+  }
+
+  it('lands under the words in that colour, its picture asked for once and already in it, in one undo step', async () => {
+    footage()
+    // A shape of its own, so width and height cannot be taken for each other.
+    useEditor.setState({ project: { ...state().project, settings: { ...state().project.settings, width: 1080, height: 1920 } } })
+    const words = (await state().addTextClip('v1', 0))!
+    const before = state().project
+    const steps = state().past.length
+    const asked = watched()
+
+    const card = (await state().addSolidClip(topVideo(), 0, { color: '#0f1f47' }))!
+    const placed = state().project.clips.find((c) => c.id === card)!
+    const wordsTrack = state().project.clips.find((c) => c.id === words)!.trackId
+    expect(videoIds().indexOf(placed.trackId)).toBeLessThan(videoIds().indexOf(wordsTrack))
+    expect(videoIds().indexOf(placed.trackId)).toBeGreaterThan(videoIds().indexOf('v1'))
+    expect(placed.solid).toEqual({ color: '#0f1f47', opacity: 1, version: 1 })
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toMatchObject({ color: '#0f1f47', opacity: 1, clipId: card, width: 1080, height: 1920 })
+    expect(state().project.assets.find((a) => a.id === placed.assetId)!.name).toBe('Colour')
+    expect(state().past.length).toBe(steps + 1)
+
+    state().undo()
+    expect(state().project.clips).toEqual(before.clips)
+    expect(state().project.tracks).toEqual(before.tracks)
+    expect(state().project.assets).toEqual(before.assets)
+  })
+
+  it('keeps of a colour only its colour: the saved card has the three fields it always had', async () => {
+    const navy = { id: 'navy', name: 'Navy', color: '#0f1f47' }
+    const card = (await state().addSolidClip('v2', 0, navy))!
+    expect(state().project.clips.find((c) => c.id === card)!.solid).toStrictEqual({ color: '#0f1f47', opacity: 1, version: 1 })
+  })
+
+  it('adds nothing on a locked track, asks for no picture, and says why', async () => {
+    useEditor.setState({ project: { ...state().project, tracks: state().project.tracks.map((t) => (t.id === 'v2' ? { ...t, locked: true } : t)) } })
+    const before = state().project
+    const asked = watched()
+    expect(await state().addSolidClip('v2', 0, { color: '#0f1f47' })).toBeNull()
+    expect(asked).toEqual([])
+    expect(state().project).toBe(before)
+    expect(state().notices.map((n) => n.text)).toContain('Pick a video track for a colour card')
+  })
+
+  it('takes what is not #rrggbb for no colour at all: today’s black card', async () => {
+    for (const color of ['navy', '#fff', '#0f1f4780', '#0f1f4g', '', ' #0f1f47', 'url(#x)']) {
+      useEditor.setState(useEditor.getInitialState())
+      const asked = watched()
+      const card = (await state().addSolidClip('v2', 0, { color }))!
+      expect(state().project.clips.find((c) => c.id === card)!.solid, color).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+      expect(asked[0].color, color).toBe('#000000')
+    }
   })
 })

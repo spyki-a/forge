@@ -402,7 +402,7 @@ export const TEXT_STYLES: TextStyle[] = [
   {
     id: 'glow-bar',
     name: 'Highlight',
-    description: 'Small bright caps with a tight glow — a label, not a title.',
+    description: 'Small bright caps with a tight glow. A label, not a title.',
     base: {
       fill: white('#ffe600'),
       weight: 800,
@@ -487,7 +487,7 @@ export const TEXT_STYLES: TextStyle[] = [
   {
     id: 'highlight-word',
     name: 'Highlight word',
-    description: 'One word on a coloured block — the podcast-clip caption.',
+    description: 'One word on a coloured block, the podcast-clip caption.',
     base: { fill: white(), weight: 800, shadow: softShadow(0.5) },
     accent: {
       fill: white('#16161a'),
