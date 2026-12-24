@@ -59,6 +59,93 @@ The engineering is not the matching — it is avoiding false positives:
 the object?") and suggesting tags for new props. Both are optional refinements on a
 deterministic base — the `baseline + diff` shape from `DIRECTOR.md` §3.
 
+### 2a. How it works now (2026-12-24)
+
+The list above is the design. This is what is built since UI Round 1, Build 5
+(`16eaaf8`), for 0.1.0-beta.2, not released. Two lines above are not what was
+built: "brainstorm" does not trigger *brain* (only whole words do), and the
+"global cap" is now one even gap. The button, **Place props**, is in the
+Library's Props drawer, under "Place props on spoken words" (its own tile is
+hidden since Build 4, `1a5407a`). The app ships 78 props of its own
+(`docs/ASSETS.md`), so nothing has to be downloaded.
+
+**The words.** `PROP_TAGS` (`src/shared/automation/keywords.ts`) has 79 names
+and 694 words. The 79th name, the library's holographic badge, has no word on
+purpose and is only placed by hand. A spoken word matches a trigger word whole,
+or in a form made from it: `-s`, `-es`, `-ing`, with a silent e dropped or a
+last consonant doubled before `-ing`. There is no `-ed`: "fired" mostly means
+dismissed. No word, in any of these forms, belongs to two props;
+`tests/keywords.test.ts` holds that over every pair. A prop with no entry of
+its own (`tagsForProp`) gets the words of the longest known name that stands
+whole in its name ("gold coin" gets the coin's), else its own name when that
+is one word, else none.
+
+**Which tracks are read.** Video tracks that are shown. A hidden track is in
+neither the preview nor the export, and an audio track is not read. Of each
+clip, only the words in the part it plays, each mapped to its frame on the
+timeline (`propMatches`, `src/shared/automation/apply.ts`). With no such
+transcribed clip the button is greyed and the block says "Transcribe a clip on
+a video track that is showing: props fire on its spoken words."
+(`PROPS_NEED_WORDS`).
+
+**"N a minute" is one even gap.** Two props start at least 60 / N seconds
+apart, across all clips and tracks, and never closer than a prop's own length,
+so no minute holds more than N and two are never on screen together. The
+slider runs from 1 to 20; at the 4 it starts on, the gap is 15 seconds. It
+used to be a limit spent on the first words of the whole file, so props
+crowded the start and a clip cut from late in a long talk got none. The same
+prop also waits 12 seconds (`cooldownMs`). Both are measured on the timeline.
+A word that comes too soon is passed over and holds nothing back. The cost,
+accepted: of two different props two seconds apart, only the first shows.
+
+**Where it lands and how big.** At 0.4 of the frame, in the upper right
+(`SPOKEN_PROP_TRANSFORM`, `src/shared/render/dropIntent.ts`: x 0.5, y -0.5,
+scale 0.4), wholly inside the picture at 9:16, 1:1 and 16:9. Before, it stood
+full width in the middle, over whoever was speaking. Only props placed on
+words land there; the props already in a project stay where they are until
+Regenerate.
+
+**How long, and never past the end.** A prop stays 1.5 seconds. It starts
+inside the clip its word is in, and it never makes the video longer: it is cut
+where the video ends, and left out when less than half a second of it would
+show (`propLength`). A short video often ends on "follow" or "subscribe", and
+the export used to grow by a second of black with a bell on it. When words
+matched but none had room, the press says "A keyword was spoken, but too close
+to the end of the video: a prop needs half a second to show."
+(`PROPS_NO_ROOM`, told apart by `hasPropWord`). "No keywords matched" is said
+only when none did.
+
+**On the timeline.** A prop goes on the topmost video track that is shown and
+not locked, or climbs to another when something is there. With all 12 tracks
+in use it may slide later than its word; its length is asked again there, and
+with no room it is left out.
+
+**The picture is found by file, never by name.** The props are called heart,
+bell and camera. A press used to reuse any item of the Media pool with the
+prop's name, so a person's own photo called "heart" was placed as the prop. It
+now reuses an item only when that is the Library's own item of the same kind
+at the same path.
+
+**Undo.** A press that places props is one step; a second press replaces the
+first one's props. A press that places nothing and clears nothing is no step,
+and does not mark the project as changed.
+
+**Known limits.**
+
+- English words only. A word is compared by its letters a to z, digits and
+  apostrophe, so a Hindi or Telugu word in its own script matches nothing.
+- Some forms mean something else and still bring a prop: "wines" (trophy),
+  "planes" (calendar), "stares" (star), "tapes" (cursor), "tuning"
+  (headphones), "fasting" (rocket).
+- A clip's speed is ignored: on a clip that is not at normal speed a prop does
+  not land on its word.
+
+**Checked.** `tests/automation.test.ts`, `tests/keywords.test.ts`,
+`tests/renderer/placePropsStore.test.ts`, and the built app in real Electron on
+the Mac: a six-second talk with "subscribe" at 5.2 s got the app's own bell
+from frame 156 to the video's end at 180, and the export was 6.0 seconds long
+and showed it. **Not tried**: the installed app, and Windows by hand.
+
 ---
 
 ## 3. Stock b-roll — propose, don't apply

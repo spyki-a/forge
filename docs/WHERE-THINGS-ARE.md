@@ -34,7 +34,7 @@ owner goes through on both machines.
 │ header             project name • path              dev stamp     ⚙ •     │
 ├─────────────────────────┬─────────────────────────────────────────────────┤
 │ SHELF                   │ canvas bar: 16:9 · 9:16 · 1:1   Source|Split|Out│
-│  home: 19 tool tiles,   ├──┬───────────────┬──────────────────────────────┤
+│  home: 16 tool tiles,   ├──┬───────────────┬──────────────────────────────┤
 │  or an icon strip over  │t │ FOLD-OUT      ┆  shrinks beside the panel    │
 │  the open tool's panel  │o │ Clips |       ┆                              │
 ├─────────────────────────┤o │ Transcript    ┆           Preview            │
@@ -250,30 +250,45 @@ landed well"); not read on the Surface.
 
 ### The Shelf, home
 
-With no tool open the Shelf is a grid of eighteen tiles, in the order the user
-drew them (sheet 20) but for two changes on the owner's word of 2026-12-09:
-Narration, not built yet, is last, and Strip flashes is hidden for 0.1.
+With no tool open the Shelf is a grid of sixteen tiles, in the order the user
+drew them (sheet 20) but for two changes on the owner's word of 2026-12-09
+(Narration, not built yet, is last, and Strip flashes is hidden for 0.1) and
+one of 2026-12-23 (UI Round 1, for 0.1.0-beta.2): the 3D props and Depth /
+Parallax tiles are hidden too, and Grade is called **Looks**. 0.1.0-beta.1
+still shows eighteen, with those two and Grade.
 `shelf/tools.ts` is the list (`tests/shelfRegistry.test.ts` holds the order
 whole): `SHELF_REGISTRY` holds every tool, and
 `SHELF_TOOLS`, the registry less `HIDDEN_TOOLS`, is the one list the grid, the
 folded strip and the harness read. The order:
 
-Upload · URL · Library · Transcript · Director · Depth / Parallax · Beat sync /
-Cut to words · Transitions · One photo · Grid split · Film strip · 3D props ·
-Text · Colour cards · Grade · Newspaper clipping · Card ring · Narration
+Upload · URL · Library · Transcript · Director · Beat sync / Cut to words ·
+Transitions · One photo · Grid split · Film strip · Text · Colour cards ·
+Looks · Newspaper clipping · Card ring · Narration
 
 On screen it is three to a row in the 240 px column (Upload, URL, Library,
-then Transcript, Director, Depth / Parallax…) and four from about 290 px; it is
+then Transcript, Director, Beat sync…) and four from about 290 px; it is
 the same order either way, read row by row. Each tile's tooltip says what the
 tool is for. Narration's tile says **soon**, and its tooltip reads "Coming
 soon: give a topic; the edit is written and assembled for you". A tile whose
 tool has a run under way wears a small spinning badge — a transcription
 (Upload, Transcript), Find graphics (Transcript), a download (URL), the
-Director directing, a depth bake (Depth / Parallax), a reel (Beat sync and One
-photo, which share one), a grid — so a reel started in Beat sync can still be
-seen from anywhere else.
+Director directing, a reel (Beat sync and One photo, which share one; a depth
+bake runs only inside a reel, so it shows there too), a grid. So a reel
+started in Beat sync can still be seen from anywhere else.
 
-**Strip flashes is hidden, not removed.** `HIDDEN_TOOLS` (`['strip-flashes']`)
+**Where the two tiles went** (2026-12-23). What they held was moved first:
+
+| tile | where it is now |
+|---|---|
+| 3D props | Library > **Props**: the block **Place props on spoken words**, over the pictures it places |
+| Depth / Parallax | It built nothing. Its switch is Beat sync's own **Depth parallax**; how to get depth on one photo is **One photo**, whose note above its build button says how long it takes and what it downloads. After that, **Camera → Depth** in the dock |
+
+Both are hidden, not removed: `HIDDEN_TOOLS` is
+`['strip-flashes', 'depth-parallax', 'props-3d']`, and their entries and panels
+stay in the code. Depth / Parallax is planned to come back as a real tool,
+"Bake this photo" (`docs/PRODUCT.md` 6.5; not built); 3D props probably will not.
+
+**Strip flashes is hidden, not removed.** `HIDDEN_TOOLS`
 keeps its tile off the grid and the strip; its entry stays in the registry,
 after Grid split, with its panel (`tools/StripFlashes.tsx`), the store's
 `buildStrips` and `shared/automation/strips.ts`, so a project that already
@@ -295,14 +310,15 @@ refuses only a hidden tool.
 ### The Shelf, with a tool open
 
 Pressing a tile opens its tool, and the grid folds into a **strip** at the top
-of the Shelf: a house tile ("All the tools") and then all eighteen tools again
-as small icons, nineteen tiles in two rows of ten. The open tool's icon is
+of the Shelf: a house tile ("All the tools") and then all sixteen tools again
+as small icons, seventeen tiles in two rows, ten to a row. The open tool's icon is
 **pressed** — a pale blue fill and a blue icon. Click another icon to switch
 tools; click the house, or the pressed icon again, to go back to the grid. The
 icons carry no words; the tooltip names each one, except Narration's, which
 carries its home tile's "Coming soon: …" tooltip, so the strip warns before
-the click as the grid does. The Director and the automation tools open on a
-header of their own; the other panels open straight onto their controls, and
+the click as the grid does. The five tiles with cards (Text, Colour cards,
+Looks, Newspaper clipping, Card ring) are described together below. The
+Director and the automation tools open on a header of their own; the other panels open straight onto their controls, and
 the pressed icon is what says which tool is open.
 
 The panel takes everything below the strip, and scrolls. Each panel runs inside
@@ -429,7 +445,9 @@ from the other computer finds its Library sounds, props and transitions in
 this computer's own app folders by itself, and its titles, colour cards,
 adjustment layers, built-in looks and emoji are made again here as it opens
 (`src/main/openCards.ts`), when this computer has the asset library they
-came from. A look file of your own (`.cube`) still has to be copied: until
+came from. (Since 2026-12-24, for 0.1.0-beta.2: one of the app's own props
+needs no library. When it is not where the project says, it is found by its own
+name in this copy's own `app_props` folder, never by name in a folder of yours.) A look file of your own (`.cube`) still has to be copied: until
 it is, a title, colour card or adjustment layer that uses it shows as
 missing. A missing file's tile says Offline. From
 0.1.0-beta.2, a video this computer's preview cannot show (its own player
@@ -1061,6 +1079,9 @@ The shipped assets (`Library.tsx`). Search across the top, with the count, the
 once more than one sticker category is installed, a row of category chips
 appears above the grid.
 
+*(2026-12-24: the Props drawer has pictures of the app's own and places props
+on spoken words; see "The Props drawer" below.)*
+
 Drag anything onto the timeline, or onto the picture (on the timeline a graphic
 tile goes only onto a video track, since 2026-11-15). Transitions are dropped
 on a clip's incoming edge; the eight Built in ones also apply on a click to
@@ -1084,13 +1105,13 @@ The **package button** opens the **asset packs** — the downloads that put
 things in here in the first place. It opens on its own the first time the
 library is empty, which in an installed build is the first launch: an installer
 ships no assets but the app's own two Noto faces (Hindi's and Telugu's, under
-Fonts; `docs/CLIPS.md` §6.20), which do not count as a library, so "Nothing
-here." or those two tiles is where most people start and the
-offer has to be in it. An empty drawer in a library that is not empty offers
+Fonts; `docs/CLIPS.md` §6.20) and, from 0.1.0-beta.2, its own 78 props, none
+of which count as a library, so an empty Stickers drawer is where most people
+start and the offer has to be in it. An empty drawer in a library that is not empty offers
 **Get stickers →** (or whichever drawer it is). From 0.1.0-beta.2 an empty
 drawer says where its files come from instead of "Nothing here." ("Emoji
 come with the asset library." on Stickers, and the like; **Get sfx →** reads
-**Get sounds →**), a search that empties a drawer says `No matches for
+**Get sounds →**; Props offers nothing to get, below), a search that empties a drawer says `No matches for
 "<the words>" in <Drawer>.` with nothing under it, and no line shows a
 folder's path. See `docs/ASSETS.md`. Nothing
 in the editor needs a pack; they add choices. Each pack's **Get** (or
@@ -1118,6 +1139,52 @@ list's refresh, opening the list with the package button, the empty
 drawer's **Get … →**, or an install finishing; the list that opens by itself on an empty library does not ask
 (`docs/ASSETS.md`, "Holding and releasing packs (2026-12-16)").
 0.1.0-beta.1 still offers Get on all twelve.
+
+**Where the pack list stands.** Above the tiles in Fonts, Stickers,
+Transitions (there under the Built in ones), Titles and SFX. On **Props** and
+**Graphics** it is **under the pictures**, because those are the app's own and
+are there with no library (Graphics since 2026-11-15, Props since
+2026-12-24). On those two drawers the package button brings a list that is
+open but out of sight into view first, and only a press while it is in view
+shuts it; opening it brings it into view too. The button takes the first click
+of a double-click only, and so does every button on a pack's row, so
+double-clicking **Get** no longer cancels the download.
+
+**The Props drawer** (2026-12-23/24, UI Round 1, for 0.1.0-beta.2). The chip's
+tooltip is "Props, and placing them on the words you say". From the top:
+
+1. **Place props on spoken words** (`tools/Props3d.tsx`; it was the 3D props
+   tile). **Frequency** (1 to 20 a minute, 4 at first), then **Place props**,
+   which reads **Regenerate** once props are placed, with **Clear** beside it.
+   Placed, it says "3 placed. They are ordinary clips: move, trim or delete
+   any of them." and **Why these fired** lists up to twelve reasons
+   (`"flame" matched …`). With no transcribed clip on a shown video track the
+   button is greyed, with "Transcribe a clip on a video track that is showing:
+   props fire on its spoken words."; while another maker builds, "Wait for …
+   to finish". The block is not drawn while something is typed in the search.
+   It is drawn with no props too, so an old project's can be cleared.
+2. **The pictures**, dragged onto the timeline or the picture as any sticker
+   is. The app's own 78 (`assets/app_props`, nothing to download) are under
+   seven headings: **Hype** 9, **Reactions** 12, **Money** 10, **Ideas** 8,
+   **Tech** 23, **Creator** 10, **Celebrations** 6. Any other prop, the asset
+   library's or your own, is under **More**, last; a library picture with the
+   same name as one of the app's is not shown twice. While something is typed
+   the matches are one grid with no headings, and a group's name is a search
+   word too.
+3. **The pack list**, when it is open.
+
+There is no "Get props". An empty Props drawer can only be a copy of the app
+that has lost its own pictures, and says so: "The props that come with 3dit
+are missing from this copy. Install 3dit again to bring them back."
+
+A prop placed on a word lands at 40% in the upper right, not over the speaker,
+for a second and a half or up to the end of the video. "N a minute" is an even
+gap, and two placed props are never on screen together. When nothing is
+placed a notice says why: no keyword matched, or "A
+keyword was spoken, but too close to the end of the video: a prop needs half a
+second to show.". The words are `PROP_TAGS` in `src/shared/automation/keywords.ts`,
+the pictures and their groups `APP_PROP_FILES` and `APP_PROP_GROUPS` in
+`src/shared/assets/catalog.ts`.
 
 **Graphics** (since 2026-11-15, try-out 1's piece 6; `docs/CLIPS.md` §6.6's
 try-out note, `graphics/library.ts`) is the last chip, after SFX, with its
@@ -1490,8 +1557,10 @@ audio track to put it on. Add an audio track in the timeline, then drag the
 song onto it." **Motion**, **Depth parallax** (cuts each photo into depth
 planes the first time — "Takes about 11 to 14 seconds per photo the first
 time, then it is cached; the first photo on this computer also downloads the
-depth model and, unless you have it already, the subject finder."; the same
-switch as the Depth / Parallax tile's), **Cut to the
+depth model and, unless you have it already, the subject finder."; from
+0.1.0-beta.2 "then it is kept on this computer, not in the project file" in
+place of "then it is cached", and the switch is here only, since the Depth /
+Parallax tile is hidden), **Cut to the
 words** (splits the song, reads the vocal, and cuts on the words that land
 hardest; instrumental tracks fall back to beats), **Transitions**, then
 **Analyse & build** (**Rebuild** once there is a reel), **Stop** while it runs
@@ -1512,7 +1581,13 @@ One picture, one song, one caption (`tools/OnePhoto.tsx`). The source block
 with **Choose from media**, then the caption — one line per card. It turns the
 photograph into several shots by reframing it, wide to close, and splits your
 caption into cards sized to the tempo, each landing on a downbeat. It bakes the
-subject cut-out first, so a close-up lands on a face. **Motion** and
+subject cut-out first, so a close-up lands on a face. Since 2026-12-23 (for
+0.1.0-beta.2) a note over the build button says so, and is **the place to look
+for depth on one photo** now that the Depth / Parallax tile is hidden: "About
+11 to 14 seconds the first time", the depth model and the subject finder
+downloaded with the first photo on this computer, the layers kept on this
+computer and not in the project file, and afterwards "Camera in the Trimmer
+offers Depth for that photo when it has layers to move apart." **Motion** and
 **Transitions** here are Beat sync's own two sliders, mirrored — one setting,
 used by both. It runs on the reel's machinery, so on 0.1.0-beta.1 its progress
 and **Stop** are Beat sync's too; from 0.1.0-beta.2 each of the two tiles shows
@@ -1565,19 +1640,26 @@ heading reads "Film strip" (on 0.1.0-beta.1, "Filmstrip").
 
 ### 3D props
 
+**No tile since 2026-12-23** (`HIDDEN_TOOLS`, above; for 0.1.0-beta.2). The
+controls are the block at the top of Library > **Props**, and the section
+"The Props drawer" under Library above describes them as they are now. What
+follows is the tile as 0.1.0-beta.1 has it.
+
 Props that pop up when a matching word is spoken — fire on "flame", a rocket on
 "launch" (`tools/Props3d.tsx`). **Frequency** (per minute) and **Place
 props** show at once (no On / Off switch since 2026-12-09); Place props needs
 a transcript and says so: "Transcribe a clip first — props fire on spoken
-words." (from 0.1.0-beta.2 "Transcribe a clip on the timeline first: props
-fire on its spoken words.", and only a clip on a video track counts). Once props
+words.". Once props
 are placed the button reads **Regenerate**, with **Clear** beside it, and **Why
 these fired** lists the reasons. The props themselves come from the Library's
-Props drawer; with none installed, Place props says so (from 0.1.0-beta.2
-beforehand, greyed, with "3D props come with the asset library. Get it in the
-Library tile.").
+Props drawer; with none installed, Place props says so.
 
 ### Depth / Parallax
+
+**No tile since 2026-12-23** (`HIDDEN_TOOLS`, above; for 0.1.0-beta.2), so
+nobody reaches this panel. For depth on one photo use **One photo**; for a
+reel, Beat sync's **Depth parallax**. The panel stays in the code as described
+here.
 
 A pointer, not a tool of its own yet (`tools/DepthParallax.tsx`). It holds the
 reel's **Depth parallax** switch (ticking it here ticks it in Beat sync; from
@@ -1596,19 +1678,55 @@ select a baked photo and choose **Camera → Depth** in the dock.
 
 **Not yet:** baking one chosen photo from here.
 
-### Text, Colour cards, Grade, Newspaper clipping, Card ring
+### Text, Colour cards, Looks, Newspaper clipping, Card ring
 
-The one-click tools (`shelf/panels.tsx`). Each panel is one big button and a
-line about what it makes; the clip lands at the playhead on the top video track
-and the dock opens on it, which is where it is edited.
+The tiles with cards (`shelf/panels.tsx`, on the shared `shelf/CardPanel.tsx`
+and `ui/CardGrid.tsx`). Until 2026-12-23 each was one big button; since UI
+Round 1 (for 0.1.0-beta.2) the same button stands over a grid of **cards to
+choose from**.
 
-| tile | button | what it makes |
-|---|---|---|
-| Text | `+ Text` | A card of your own words over the picture. Its words, font and style are in the dock; title templates are in the Library, under Titles. |
-| Colour cards | `+ Colour` | A flat card of colour — something for text to sit on, or a wash between shots. From 0.1.0-beta.2 it lands under any words, title or graphic already at that moment. |
-| Grade | `+ Grade` | An adjustment layer. Grades every track **below** it, for as long as it runs. |
-| Newspaper clipping | `+ Newspaper clippings` | A word highlighted across a run of torn newspaper clippings, over your footage. |
-| Card ring | `+ Card ring` | Your photographs on a rotating ring, in 3D. Its panel starts with the source block: the first twelve photos. |
+**A card** is a small picture, drawn by the app, of what it adds. The five
+tiles work the same way:
+
+- **A click chooses the card** (a blue ring) and does nothing else: no clip is
+  added, and a selected clip is not changed.
+- **The button adds the chosen card.** A **double-click** on a card, or
+  **Enter** on it, adds that card at once. With more than one card, the line
+  over them says so: "Click a card to choose it, then press the button.
+  Double-click adds it at once."
+- **The first card is chosen when the tile opens**, and it is what the button
+  has always made. So opening the tile and pressing the button does what it
+  did before.
+- The choice is forgotten when you leave the tile. It is not in the project
+  and is not an undo step. Cards cannot be dragged onto the timeline.
+- Space still plays. The arrow keys move between cards only when the keyboard
+  brought you to them; after a click they stay the playhead's.
+
+What stays the same under the cards: the clip lands at the playhead on the top
+unlocked video track, as one ordinary clip and one undo step, and the dock
+opens on it, which is where it is edited. To restyle a clip already placed, use
+the dock: the cards only add.
+
+| tile | button | the cards | what it makes |
+|---|---|---|---|
+| Text | `+ Text` | **Plain**, then the 42 text styles of the dock's Style library | A card of your own words over the picture. Its words, font, style and movement are in the dock; title templates are in the Library, under Titles. |
+| Colour cards | `+ Colour` | **Colours**: 30 flat ones, black first. **Mixed shades**: 12 that run from one colour to another | A card of colour, for text to sit on or as a wash between shots. From 0.1.0-beta.2 it lands under any words, title or graphic already at that moment. |
+| Looks (was Grade) | `+ Look` | **No look**, then the seven looks: Warm Film, Golden Hour, Teal & Orange, Cool Cine, Faded, Bleach Bypass, Noir | An adjustment layer. It covers every track **below** it, for as long as it runs. A look lands at 80%; "No look" is the empty layer, for your own colour or `.cube`. |
+| Newspaper clipping | `+ Newspaper clippings` | **Newsprint, Tabloid, Aged, Press release** | A word highlighted across a run of torn newspaper clippings, over your footage, on that paper. |
+| Card ring | `+ Card ring` | one, a sketch of the ring | Your photographs on a rotating ring, in 3D. Its panel starts with the source block: the first twelve photos. |
+
+**Colour cards**: a flat colour is a small square with no name under it. Its
+name is the tooltip, and the chosen one's is written under the button. The
+mixed shades are larger, with their names: Candlelight, Soft rose, Morning sky,
+Cotton candy, Amber, Dusk, Nightclub, Electric, Lime pop, Deep sea, Night blue,
+Dark stage (`src/shared/render/cardColours.ts`). A placed card's colours are
+changed in the dock's **Colour card** section, below.
+
+**Looks**: for one clip only, select the clip and use **Looks** under Colour in
+the dock. The tile's id in the code is still `grade`. If the looks could not be
+made on this computer the tile shows "No look" alone and says so: "The looks
+could not be made on this computer. Close the app, open it again and try once
+more."
 
 The clippings and the ring draw themselves: both bake to numbered PNG sequences
 with alpha and land as ordinary clips, so nothing in the export knows about
@@ -1864,7 +1982,14 @@ the colour and **CAPS**, and **Outline** with its edge colour.
 Long text wraps inside the title-safe margin rather than running off the edge;
 subtitles wrap to the same margin in both the preview and the export.
 
-**Colour card** — its colour and opacity.
+**Colour card**: its colour and opacity. Since 2026-12-23 (for 0.1.0-beta.2)
+the section starts with **Mix a second colour**, which makes a flat card run
+from its colour to another. A mixed card, made so or added from the tile's
+Mixed shades, has **From**, **Middle** (only on a shade of three colours),
+**To**, **Direction** (four arrows: left to right, top to bottom, and the two
+corner to corner) and **Opacity**, and the button reads **One colour**, which
+makes it flat again. The second colour is not remembered after that; undo
+brings it back.
 
 **Fill with the picture below** — the trailer look. The clip stops being drawn
 and the picture on the track underneath shows only inside its shape. Retype the
@@ -2747,12 +2872,13 @@ row's count, when asked for with `{ trace: true }`). `missing` must be `[]`;
 each entry in it says why — absent, not rendered, or **ambiguous**, meaning
 something else on screen wears the same label, so the control could go
 unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the fronted tab
-(`harness/census.ts` says why). A control added anywhere in the window gets a
+(`harness/census.ts` says why). (2026-12-24, after UI Round 1: 1,449 rows
+checked, 15 skipped, none missing, in 147 s.) A control added anywhere in the window gets a
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
 or cut off, or make a column scroll sideways, read state by state (126
-states since 2026-12-08; a card over the whole window, the setup card, the
+states since 2026-12-08, 166 since 2026-12-24; a card over the whole window, the setup card, the
 Report card or the Settings card, is read on its own, and the bars above the header are
 read with the Mac's window-button corner kept clear), on a fresh page (after `__forgeTileFileCheck()`
 its leftover toasts read as covered); start it with `void`, read

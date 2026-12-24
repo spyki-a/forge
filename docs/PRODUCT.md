@@ -6,11 +6,13 @@ On 2026-12-09 the owner answered "Shall I build the nine?" with "ill go with you
 
 Who this is for: first you, the owner. Then the assistant that builds https://3dit.meme from it. Every section stands on its own. Every line under "The website may say" is true today. *(2026-12-16: one exception, 4.4's, which is written for the day 0.1.0-beta.2 is released: the sticker packs and the meme sounds read Coming soon from that version, and the site changes that day, not before.)* Where a reader's report and the code disagreed, the code decided.
 
+*(2026-12-24: UI Round 1 is in this file: cards to choose from in the Text, Colour cards, Looks, Newspaper clipping and Card ring tiles, mixed colour cards, two tiles off the panel, and 78 props that come inside the app. Built 2026-12-23 and 2026-12-24 (commits 072cf64, 34a8318, bcbf566, 1a5407a, 16eaaf8, 8cf334b, 0d38951) for 0.1.0-beta.2, not released: the public 0.1.0-beta.1 has none of it. A sentence that starts "From 0.1.0-beta.2" is about that version. In the "website" lines, whatever is marked "from the day 0.1.0-beta.2 is released" waits for that day, as 4.4's does. None of it has been tried in an installed app, nor by hand on Windows.)*
+
 Words used here:
 - **the panel**: the column of tiles on the left of the window (in code, "the Shelf").
 - **the AI helper**: the optional Python download that does beats, transcription, depth and face finding.
 - **a language model**: a chat model the person runs on their own computer (LM Studio or Ollama), used only by the Director, Find graphics (in the transcript) and Best clips.
-- **the asset library**: the free 52 MB download of fonts, transitions, emoji, titles, sounds and props.
+- **the asset library**: the free 52 MB download of fonts, transitions, emoji, titles, sounds and props. From 0.1.0-beta.2 the app also carries 78 props of its own, which are not part of this download (4.4).
 - **CI**: the automatic test machines, one Mac and one Windows, that run all the tests on every push.
 - **unit-tested**: tests of the logic, with no video made. **render-checked** (or render-tested): a test that really makes a video file with ffmpeg and measures it. **mutation-checked**: the test was shown to fail when the bug was put back.
 - **proxy media**: smaller copies of big videos, used only for playback. **in-point**: where a clip starts inside its file. **LUFS**: the unit for loudness. **AV1**: a video format the older Windows ffmpeg cannot read. **notarised**: checked and stamped by Apple, which costs a paid account.
@@ -18,11 +20,11 @@ Words used here:
 **Your questions, in one line each** (the detail is in the section named):
 - **The panel**: Strip flashes hidden, Narration moved to the end, the 8 built-in transitions in the Transitions drawer: done 2026-12-09; as an update, regroup into four labelled groups (section 5).
 - **Library**: the Transitions drawer is never empty (done 2026-12-09); as updates, click to place, emoji found by word, moving previews, then sections (6.1).
-- **3D props**: the On/Off switch is gone (done 2026-12-09); it is still six flat pictures on business words; props that pop on wedding words come as an update (6.2).
+- **3D props**: the On/Off switch is gone (done 2026-12-09); it is still six flat pictures on business words; props that pop on wedding words come as an update (6.2). *(2026-12-24: from 0.1.0-beta.2 the tile is gone, the button is in the Library's Props drawer, and it places 78 pictures that come with the app, wedding words among them; still flat, still with no pop: 4.14.)*
 - **Transitions**: one list, the 8 built-ins first (done 2026-12-09); the separate tile goes in the regroup (6.2).
 - **Strip flashes**: hidden for 0.1 (done 2026-12-09); rebuild it as "Flash accents" inside Beat sync as the first update (6.3).
 - **Beat sync and Cut to words**: Add music puts the song on the timeline (done 2026-12-09); word cuts work on English lyrics only (6.4).
-- **Depth / Parallax**: the wait lines corrected (done 2026-12-09); a "Bake this photo" button is the first depth update (6.5).
+- **Depth / Parallax**: the wait lines corrected (done 2026-12-09); a "Bake this photo" button is the first depth update (6.5). *(2026-12-23: from 0.1.0-beta.2 the tile is hidden until that button is built: 4.7.)*
 - **Before the launch in all**: the nine code items are built (2026-12-09). The installers were built again from them and put on your storage the same day. The website and its download page went live on 2026-12-09 (`https://3dit.meme`). Left: your one run of the check list on the installed app, about 2 days (section 7).
 
 ---
@@ -51,21 +53,21 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | URL | works, with limits | real links ran; refresh built, untried for real |
 | Best clips (inside URL) | works, with limits | built end to end; picks unrated |
 | Narration | not built | last tile, says "soon" |
-| Library | works, with limits | mostly empty until download; clumsy browsing |
+| Library | works, with limits | mostly empty until download; clumsy browsing (from 0.1.0-beta.2, 78 props of the app's own need no download) |
 | Transcript | works, with limits | jump, trim, correct; needs helper |
 | Director | works, with limits | always builds; quality never rated |
-| Depth / Parallax | thin | a switch, cannot bake alone |
+| Depth / Parallax | thin | a switch, cannot bake alone (tile hidden from 0.1.0-beta.2) |
 | Beat sync / Cut to words | works, with limits | photos only; needs the helper |
 | Transitions | works, with limits | 8 built in; same as Library's drawer |
 | One photo | works, with limits | needs helper; length = song clip |
 | Grid split | works, with limits | render-checked; a few seconds only |
 | Strip flashes | hidden for 0.1 | wrong moment on video footage |
 | Film strip | thin | plain slide, ignores the music |
-| 3D props | thin | six flat pictures; not 3D; no switch |
-| Text | solid | one click, deep editor |
-| Colour cards | thin | black card covers the picture (from 0.1.0-beta.2, under any words already there) |
-| Grade | solid | real adjustment layer, render-tested |
-| Newspaper clipping | works, with limits | four looks, drawn pages |
+| 3D props | thin | six flat pictures; not 3D; no switch (from 0.1.0-beta.2 no tile: in the Library's Props drawer, with 78 pictures) |
+| Text | solid | one click, deep editor (from 0.1.0-beta.2, opens on 43 cards) |
+| Colour cards | thin | black card covers the picture (from 0.1.0-beta.2, under any words already there, with 30 colours and 12 mixed shades to choose from) |
+| Grade (Looks from 0.1.0-beta.2) | solid | real adjustment layer, render-tested |
+| Newspaper clipping | works, with limits | four looks, drawn pages (from 0.1.0-beta.2, chosen on cards) |
 | Card ring | works, with limits | exported once by the owner; no automated export test |
 | Timeline, preview, canvas | works, with limits | full editor; no proxies, markers |
 | Trimmer dock | works, with limits | rich; no trim before timeline |
@@ -94,12 +96,12 @@ What has been run for real is little: **you installed 3dit on the Mac and on Win
 
 **Contact**: inside the app, Help > Report a Problem. Outside the app: not decided yet; you choose an address before the site goes up.
 
-**The app**: version 0.1.0-beta.1, named 3dit [package.json; electron-builder.yml]. Files: `3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`. Their sizes were not measured in anything read for this file: read them from the built files before writing the download button. The installer carries the editor and two Noto fonts; everything below is optional.
+**The app**: version 0.1.0-beta.1, named 3dit [package.json; electron-builder.yml]. Files: `3dit-0.1.0-beta.1-mac-arm64.dmg` and `3dit-0.1.0-beta.1-windows-x64.exe`. Their sizes were not measured in anything read for this file: read them from the built files before writing the download button. The installer carries the editor and two Noto fonts; everything below is optional. From 0.1.0-beta.2 it also carries the 78 props of 4.4, about 5 MB.
 
 **What a person meets on first open**:
 1. The system's warning (below), and Open Anyway / Run anyway.
 2. The "Set up 3dit" card: every row optional, each with its size; **Later** closes it.
-3. Import, editing, text, Grade, Grid split, the 8 built-in transitions and export work at once, with nothing installed. Titles do not: the 50 title templates come with the asset library.
+3. Import, editing, text, Grade, Grid split, the 8 built-in transitions and export work at once, with nothing installed. Titles do not: the 50 title templates come with the asset library. From 0.1.0-beta.2 the props in the Library work at once too.
 4. Beat sync and One photo build nothing until the AI helper is installed, and say so.
 5. Captions need the AI helper and a speech model first.
 
@@ -112,7 +114,7 @@ What has been run for real is little: **you installed 3dit on the Mac and on Win
 | Subject finder | 109 MB ("Get the subject finder · 109 MB") | the cut-out of the person for depth, One photo and text behind a person | huggingface.co |
 | Depth model | about 27 MB, fetched at the first depth bake, no row of its own | depth layers | huggingface.co |
 | Face finder | 1.1 MB, on first use | Follow the subject, Reframe to 9:16 | storage.googleapis.com |
-| Asset library | 52 MB | 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props (src/shared/assets/pack.ts:70; props by scripts/stage-library.mjs:36) | the owner's download host |
+| Asset library | 52 MB | 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props (src/shared/assets/pack.ts:70; props by scripts/stage-library.mjs, `COPIED`). From 0.1.0-beta.2 five of its six props give way to the app's own pictures of the same name (brain, coin, fire, rocket, target); only its holographic badge still shows, under **More** | the owner's download host |
 | Ten sticker packs | each its own size, about 215 MB together as the app shows sizes, 636 stickers | meme stickers by category | the owner's download host. Held from 0.1.0-beta.2: they read **Coming soon** until you release them (2026-12-16, `2e72e1b`); 0.1.0-beta.1 still offers them |
 | Meme sound effects | 6 MB (as the button shows it) | meme sounds | the owner's download host. Held from 0.1.0-beta.2 like the sticker packs: **Coming soon** until you release it; 0.1.0-beta.1 still offers it |
 | yt-dlp (the link downloader) | about 30 MB, on the first link download, and again inside a link press when the copy is over 14 days old or yt-dlp itself fails (4.2) | every URL tile download | github.com/yt-dlp, checked against its published checksum (src/main/ingest/binary.ts, fresh.ts) |
@@ -132,6 +134,10 @@ None of this has been seen on a real installed build yet.
 ## 4. Section by section
 
 The panel's tiles are listed in the order they had before 2026-12-09 (src/renderer/src/components/shelf/tools.ts). Since then Narration (4.3) is last and Strip flashes (4.12) is hidden for 0.1, so a person sees **eighteen tiles**: Upload, URL, Library, Transcript, Director, Depth / Parallax, Beat sync / Cut to words, Transitions, One photo, Grid split, Film strip, 3D props, Text, Colour cards, Grade, Newspaper clipping, Card ring, Narration. The registry still holds nineteen; one more square in the folded strip is the house icon that goes back to all tiles.
+
+*(2026-12-23: from 0.1.0-beta.2, built and not released, a person sees **sixteen tiles**: Upload, URL, Library, Transcript, Director, Beat sync / Cut to words, Transitions, One photo, Grid split, Film strip, Text, Colour cards, Looks, Newspaper clipping, Card ring, Narration. Depth / Parallax (4.7) and 3D props (4.14) are hidden, as Strip flashes is, and Grade is now called Looks (4.17). The registry still holds nineteen; the hidden three are `HIDDEN_TOOLS` in tools.ts.)*
+
+*(2026-12-23: the five tiles with cards, Text, Colour cards, Looks, Newspaper clipping and Card ring, all work one way from 0.1.0-beta.2. A click on a card only chooses it. The one button at the top adds the chosen card at the playhead, over the picture (a colour card goes under any words already there). A double-click on a card, or Enter on it, adds it at once. The first card is chosen when the tile opens and is what the button always made. Looking through the cards leaves nothing on the timeline and no undo step; an added card is one undo step, and a double-click on the button adds one clip, not two. The choice is not saved: leaving the tile goes back to the first card. [src/renderer/src/components/shelf/CardPanel.tsx, panels.tsx, src/renderer/src/components/ui/CardGrid.tsx])*
 
 ### 4.1 Upload
 
@@ -211,16 +217,18 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 3. Pick a drawer chip; type in "Search the library".
 4. Drag a tile onto the timeline or the picture. A transition must be dropped within half a second of a cut.
 5. Clicking a sound plays it and opens it in the Trimmer, where "Add at playhead" places it. Clicking a Graphics tile places it. Clicking a built-in transition applies it to the selected clip (4.9). Clicking any other tile does nothing. (From 0.1.0-beta.2 a click on a library transition applies it like a built-in.)
+6. From 0.1.0-beta.2, **Props** holds 78 pictures that come with the app, with nothing downloaded, under seven headings: Hype (9), Reactions (12), Money (10), Ideas (8), Tech (23), Creator (10), Celebrations (6). Any other prop comes last, under **More**. Typing in the search takes the headings away; a group's name finds its pictures ("tech" finds the 23). A prop dragged in lands small, at 0.4 of the picture. Over the pictures is **Place props on spoken words** (4.14).
+7. From 0.1.0-beta.2, in Props and Graphics the list of asset packs is under the pictures. The package button at the top brings that list into view first; pressed again with the list in view, it closes it. A double-click on it, or on a pack's **Get**, counts as one press, so Get no longer cancels its own download.
 
-**How it works**: the drawers list what the downloaded packs hold. Search looks at names and tags in the open drawer only. Previews are still pictures. Font tiles are only samples. [src/renderer/src/components/Library.tsx, src/shared/assets/catalog.ts, pack.ts]
+**How it works**: the drawers list what the downloaded packs hold. Search looks at names and tags in the open drawer only. Previews are still pictures. Font tiles are only samples. From 0.1.0-beta.2 the app's own props are always listed, with or without a pack; if they are missing from a copy the drawer says "The props that come with 3dit are missing from this copy. Install 3dit again to bring them back." [src/renderer/src/components/Library.tsx, src/shared/assets/catalog.ts, pack.ts]
 
-**What it needs**: nothing for the 10 Graphics (counter, bars, steps, quote, ring, keyword, lower third, timeline, before and after, versus) and the two Noto fonts. Everything else needs one free download. No AI.
+**What it needs**: nothing for the 10 Graphics (counter, bars, steps, quote, ring, keyword, lower third, timeline, before and after, versus) and the two Noto fonts, and from 0.1.0-beta.2 the 78 props. Everything else needs one free download. No AI.
 
-**Where it stands**: works, with limits. Pack install, the catalogue scan and the drop routes have tests; pack v2 was fetched from its published address by the session and its checksum matched (docs/ASSETS.md). No pack install from an installed app has been reported. The first screen (Stickers) is empty; the Transitions drawer is not, since 2026-12-09 (4.9); the 1,239 emoji cannot be found by a word (they are named by their code); transitions show as grey mask pictures with names like "twirl 13".
+**Where it stands**: works, with limits. Pack install, the catalogue scan and the drop routes have tests; pack v2 was fetched from its published address by the session and its checksum matched (docs/ASSETS.md). No pack install from an installed app has been reported. The first screen (Stickers) is empty; the Transitions drawer is not, since 2026-12-09 (4.9); the 1,239 emoji cannot be found by a word (they are named by their code); transitions show as grey mask pictures with names like "twirl 13". *(2026-12-24: the 78 props were made for the app in Blender from plain shapes. No company's logo is among them, on purpose. They are flat pictures of 3D-rendered objects, not 3D, and they do not move. One is render-checked in an export, small and to the upper right, from an ordinary folder and from one with non-Latin letters (tests/integration/appPropRender.int.test.ts). The built app was started in real Electron with an empty library: all 78 were listed from the app's own folder, and those in view loaded. Not tried: an installed app, Windows by hand, and dragging a prop onto the timeline in real Electron.)*
 
-**The website may say**: A free library of 47 fonts, 412 transitions, 1,239 emoji, 50 title templates, 23 sound effects and 6 props, in one 52 MB download inside the app. Ten animated graphics work with nothing downloaded. Sticker packs and meme sound effects: coming soon. *(2026-12-16: this list is written for the day 0.1.0-beta.2 is released, in which the ten sticker packs and the meme sounds read Coming soon until you release them. Until that day the public version is 0.1.0-beta.1, which still offers them, so the site keeps its sentence "Ten sticker packs (636 cut-out meme stickers, including Telugu and Hindi packs) download one by one, so you fetch only what you use." and changes on that day, not before.)*
+**The website may say**: A free library of 47 fonts, 412 transitions, 1,239 emoji, 50 title templates, 23 sound effects and 6 props, in one 52 MB download inside the app. Ten animated graphics work with nothing downloaded. Sticker packs and meme sound effects: coming soon. *(2026-12-16: this list is written for the day 0.1.0-beta.2 is released, in which the ten sticker packs and the meme sounds read Coming soon until you release them. Until that day the public version is 0.1.0-beta.1, which still offers them, so the site keeps its sentence "Ten sticker packs (636 cut-out meme stickers, including Telugu and Hindi packs) download one by one, so you fetch only what you use." and changes on that day, not before.)* *(2026-12-24: from that same day it may add: "78 props come inside the app, with nothing to download: hype, reactions, money, ideas, tech, creator and celebrations." Not before.)*
 
-**The website must not say**: from the day 0.1.0-beta.2 is released, that the sticker packs or the meme sounds can be downloaded (they read Coming soon until you release them). "Search thousands of stickers" (emoji cannot be found by word). "Preview transitions before applying" (still pictures only). "Hundreds of fonts" (47). "Everything included" (it is a download). "3D props library" (6 still pictures). "Music library" (there is none).
+**The website must not say**: from the day 0.1.0-beta.2 is released, that the sticker packs or the meme sounds can be downloaded (they read Coming soon until you release them). "Search thousands of stickers" (emoji cannot be found by word). "Preview transitions before applying" (still pictures only). "Hundreds of fonts" (47). "Everything included" (it is a download). "3D props library" (6 still pictures; from 0.1.0-beta.2, 78, still flat and still not moving). "Music library" (there is none).
 
 ### 4.5 Transcript
 
@@ -267,7 +275,9 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 ### 4.7 Depth / Parallax
 
-**What it is**: a photo cut into 2 to 4 layers by distance, so a slow camera move makes near things travel further than far ones. The tile itself is a pointer: one switch (the same switch as Beat sync's "Depth parallax") and two lines of guidance. It cannot bake a photo on its own. From 0.1.0-beta.2 the switch says so: "Beat sync’s depth switch: ticking it here ticks it there. This tile builds nothing by itself."
+**Hidden from 0.1.0-beta.2** since 2026-12-23 (1a5407a), built and not released: no tile on the home grid or in the folded strip. The tile built nothing, so nothing a person could make is lost. Its switch is Beat sync's own **Depth parallax** checkbox (4.8), which says what it takes. What only the tile said is now a note over One photo's button (4.10). **Camera > Depth** and **Put behind the subject** are in the Trimmer as before. Its code stays, for the "Bake this photo" button planned in 6.5. What follows is the tile as 0.1.0-beta.1 has it; the depth itself works the same in both.
+
+**What it is**: a photo cut into 2 to 4 layers by distance, so a slow camera move makes near things travel further than far ones. The tile itself is a pointer: one switch (the same switch as Beat sync's "Depth parallax") and two lines of guidance. It cannot bake a photo on its own.
 
 **How you use it**
 1. Open **Depth / Parallax** and tick "Depth parallax". Nothing happens yet.
@@ -279,7 +289,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: the AI helper, plus the depth model (about 27 MB) and the subject finder (109 MB), fetched the first time.
 
-**Where it stands**: thin. The render pipeline is tested on synthetic layers (near layers move further, flat fallback, text behind subject). No test runs the depth model on a real photo, and nobody has looked at a bake of a real wedding photo (hair, veils, groups). Every bake also runs the subject cut-out: about 11 to 14 s a photo on your Mac in September (docs/PARALLAX.md §5); Windows unmeasured. Since 2026-12-09 (a5282d3) the tile says so: "About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept on this computer, not in the project file." (from 0.1.0-beta.2; 0.1.0-beta.1 still ends "The bake is kept with the project."), and Beat sync's Depth parallax checkbox says "Takes about 11 to 14 seconds per photo the first time" with the same downloads.
+**Where it stands**: thin. The render pipeline is tested on synthetic layers (near layers move further, flat fallback, text behind subject). No test runs the depth model on a real photo, and nobody has looked at a bake of a real wedding photo (hair, veils, groups). Every bake also runs the subject cut-out: about 11 to 14 s a photo on your Mac in September (docs/PARALLAX.md §5); Windows unmeasured. Since 2026-12-09 (a5282d3) the tile says so: "About 11 to 14 seconds a photo; the first bake on this computer also downloads the depth model and, unless you have it already, the subject finder. The bake is kept with the project.", and Beat sync's Depth parallax checkbox says "Takes about 11 to 14 seconds per photo the first time" with the same downloads.
 
 **The website may say**: 3dit can cut a photo into depth layers on your own computer, so a slow camera move makes near things travel further than far ones. Turn it on and a beat-synced reel gives each photo that separates a depth move. It needs the free AI helper and a one-time download of about 140 MB.
 
@@ -336,7 +346,8 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 2. Open **One photo**; pick the photo with **Choose from media** or **Upload a file**.
 3. Type the caption, one line per card.
 4. Set **Motion** and **Transitions** (shared with Beat sync).
-5. Press **Build from one photo**; **Stop** while it runs; **Clear** after.
+5. Press **Build from one photo**; **Stop** while it runs; **Clear** after. From 0.1.0-beta.2 a double-click on any of the three counts as one press; so it does in Beat sync.
+6. From 0.1.0-beta.2 a note over the button says what the build takes: "It cuts the photo into depth layers first, so a close-up lands on a face and not a waist. About 11 to 14 seconds the first time. The first photo on this computer also downloads the depth model and, unless you have it already, the subject finder. The layers are kept on this computer, not in the project file. After that, Camera in the Trimmer offers Depth for that photo when it has layers to move apart." The 11 to 14 seconds is the Mac's figure; Windows has never been timed.
 
 **How it works**: the AI helper reads the beats and bakes the subject and depth to find the person; the shots step from wide to close around them, with depth moves on the wide shots. The reel runs exactly as long as the song clip on the timeline. [src/shared/automation/onePhoto.ts, framing.ts; store.ts:5019-5147]
 
@@ -406,11 +417,20 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 ### 4.14 3D props
 
+**From 0.1.0-beta.2 this is not a tile** (since 2026-12-23, 1a5407a and 16eaaf8, built and not released). The same controls are in the **Library**, in the **Props** drawer, over the pictures, under the heading "Place props on spoken words", and the pictures come with the app. What it is there:
+- **How you use it**: 1. Transcribe a clip on a video track. 2. Open **Library**, press **Props**. 3. Set **Frequency** (1 to 20 a minute, 4 to begin with) and press **Place props**. You get "Placed N props" and the "Why these fired" list. The button then reads **Regenerate**, and **Clear** beside it takes them all away. With no words to read, Place props is greyed with "Transcribe a clip on a video track that is showing: props fire on its spoken words." The block is not shown while something is typed in the search.
+- **How it works**: 78 pictures answer to 694 words in all. "launch" brings the rocket, "money" the money bag, "wedding" the rings, "birthday" the cake, "subscribe" the bell, and the product names (ChatGPT, Claude, Gemini and others) a robot, because no company's logo ships. No word belongs to two pictures. Each prop is a still for up to 1.5 s, small (0.4) in the upper right, not over the speaker as before. 4 a minute means at least 15 s between any two, evenly along the timeline, and the same prop waits at least 12 s. Only clips on video tracks that are showing are read.
+- **A prop never makes the video longer**: it is cut at the video's end, and left out when less than half a second of it would show. If that is why nothing was placed, it says "A keyword was spoken, but too close to the end of the video: a prop needs half a second to show."
+- **What it needs**: a transcript, as before. The asset library is no longer needed.
+- **Where it stands**: works, with limits. Placement is unit-tested and one prop is render-checked in an export. In real Electron, on a made six-second project, "subscribe" placed the bell and the exported file was exactly six seconds long. It was not tried on a real talk, in an installed app or by hand on Windows. English words only. No pop or fade. A form of a word can bring the wrong picture ("wines" brings the trophy, through "win"). [src/renderer/src/components/tools/Props3d.tsx; src/shared/automation/apply.ts, keywords.ts; src/shared/render/dropIntent.ts]
+
+What follows is the tile as 0.1.0-beta.1 has it.
+
 **What it is**: a **Frequency** slider and a **Place props** button. The button reads the transcript of clips on video tracks and places one of six still pictures (fire, rocket, brain, coin, target, holographic badge) where a matching word is spoken. Nothing is 3D or animated: they are pictures of 3D-rendered objects.
 
 **How you use it**
-1. Open **3D props**. **Frequency** and **Place props** show at once (the On/Off switch was removed on 2026-12-09, b1f1640). With no transcript, Place props is greyed and "Transcribe a clip first — props fire on spoken words." shows. From 0.1.0-beta.2 that line reads "Transcribe a clip on the timeline first: props fire on its spoken words.", and with no prop in the asset library, Place props is greyed with "3D props come with the asset library. Get it in the Library tile."
-2. Press **Place props**. You get "Placed N props", a message that no keyword matched, or "No props found in the asset library" (from 0.1.0-beta.2, the library line of step 1), and a "Why these fired" list.
+1. Open **3D props**. **Frequency** and **Place props** show at once (the On/Off switch was removed on 2026-12-09, b1f1640). With no transcript, Place props is greyed and "Transcribe a clip first — props fire on spoken words." shows.
+2. Press **Place props**. You get "Placed N props", a message that no keyword matched, or "No props found in the asset library", and a "Why these fired" list.
 
 **How it works**: words are matched without a model: fire on flame, burn, hot, lit; rocket on launch, grow, boost; coin on money, price, pay; target on goal, aim; brain on think, idea; badge on award, win, best. 4 a minute by default (**Frequency** sets 1 to 20), and the same prop at most once every 12 s. Each prop is a 1.5 s still clip, full size, with no pop or fade. [store.ts:5170, 5177-5270; Props3d.tsx; src/shared/automation/keywords.ts:44-47, apply.ts]
 
@@ -418,9 +438,9 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **Where it stands**: thin. Word matching and placement are unit-tested; no render check of a placed prop. The words are business talk, nothing for weddings. A voice-over transcribed on an audio track passes the check and then places nothing (from 0.1.0-beta.2 only a clip on a video track counts). English words only.
 
-**The website may say**: Pictures can appear on spoken words: say "launch" and a rocket appears, say "money" and a coin appears; each is an ordinary clip, with the reason it appeared listed.
+**The website may say**: Pictures can appear on spoken words: say "launch" and a rocket appears, say "money" and a coin appears; each is an ordinary clip, with the reason it appeared listed. *(2026-12-24: from the day 0.1.0-beta.2 is released, "money" brings a money bag, not a coin, so the site's sentence changes that day. It may then say: "Pictures can appear on spoken words, from 78 that come with the app: say 'launch' and a rocket appears, say 'money' and a money bag appears.")*
 
-**The website must not say**: "3D props" or "3D animations". "Props pop up". "A library of props" (six). "Works in Telugu or Hindi".
+**The website must not say**: "3D props" or "3D animations". "Props pop up". "A library of props" (six; from the day 0.1.0-beta.2 is released "78 props" is true). "Works in Telugu or Hindi".
 
 ### 4.15 Text
 
@@ -428,13 +448,15 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: 1. Press **+ Text**; "YOUR TEXT" lands on the top video track and the Trimmer opens. 2. Type the words; pick a layout (Title, Lower third, Impact, Quote, Sticker), a style ("Browse all 42"), an animation (Fade, Rise, Pop, Typewriter, Bounce, Wave, Zoom out, Slide, Drop, None), the font, place, size, outline. 3. Optional: **Put behind the subject** (needs a baked photo, see 4.7).
 
+*(2026-12-23: from 0.1.0-beta.2, built and not released (072cf64), the tile opens on 43 cards: Plain, which is what **+ Text** always made, then the 42 text styles. Each card shows the words in that style. Choose one and press **+ Text**, or double-click it, and the words land in that style from the start, as one undo step. In a tall project (4:5 or 9:16) the five styles that colour one word land smaller, so that both words fit one row; in 16:9 and 1:1 they land at the usual size. The size is worked out for the project's shape at that moment, so changing 16:9 to 9:16 afterwards can break the row. Words, font, style and movement are changed in the Trimmer as before.)*
+
 **How it works**: the card is drawn by the app and baked to a picture in the background; the same card also comes from the tool strip's **Text** on the picture's edge. [store.ts:5699-5778; src/shared/render/text*.ts]
 
 **What it needs**: nothing; more fonts come with the asset library.
 
 **Where it stands**: solid. Unit tests and a real-ffmpeg animation render test. Never used in an installed app.
 
-**The website may say**: Add your own words over the picture in one click, then choose from 42 text styles and nine ways for the words to arrive.
+**The website may say**: Add your own words over the picture in one click, then choose from 42 text styles and nine ways for the words to arrive. *(From the day 0.1.0-beta.2 is released: "See each of the 42 styles on a card before you add it.")*
 
 **The website must not say**: "Hundreds of text templates". "Text that follows the subject" (no tracking).
 
@@ -444,37 +466,43 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **How you use it**: press **+ Colour**; set its colour and opacity in the Trimmer's "Colour card".
 
-**How it works**: a picture of the colour is made at the canvas size and placed. Default: opaque black. [store.ts:6303-6351]
+*(2026-12-23: from 0.1.0-beta.2, built and not released (072cf64, 34a8318), the tile opens on two groups of cards. **Colours**: 30 flat colours, Black first, so an untouched **+ Colour** still makes the black card. **Mixed shades**: 12 cards that run from one colour into another: Candlelight, Soft rose, Morning sky, Cotton candy, Amber, Dusk, Nightclub, Electric, Lime pop, Deep sea, Night blue and Dark stage. The chosen card's name stands under the button. In the Trimmer a flat card has Colour, Opacity and **Mix a second colour**; a mixed one has From, To (and Middle, when it has three colours), Direction (four arrows), Opacity and **One colour**, which makes it flat again.)*
+
+**How it works**: a picture of the colour is made at the canvas size and placed. Default: opaque black. A mix is stretched with the card, so corner to corner stays corner to corner on a wide or a tall picture. [store.ts:6303-6351]
 
 **What it needs**: nothing.
 
-**Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it. *(2026-12-18: from 0.1.0-beta.2, built and not released, a card added over words lands under them, so the words stay readable on the black card; it is still opaque black, the session's choice (`docs/POLISH.md`, Round 5's record). Its placement has tests, `tests/colourCardSlot.test.ts` and `tests/renderer/colourCardUnder.test.ts`.)* *(2026-12-17: from 0.1.0-beta.2, built and not released, its drag, its redraw and its one undo step have tests, `tests/renderer/cardRedraw.test.ts`.)*
+**Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it. *(2026-12-18: from 0.1.0-beta.2, built and not released, a card added over words lands under them, so the words stay readable on the black card; it is still opaque black, the session's choice (`docs/POLISH.md`, Round 5's record). Its placement has tests, `tests/colourCardSlot.test.ts` and `tests/renderer/colourCardUnder.test.ts`.)* *(2026-12-17: from 0.1.0-beta.2, built and not released, its drag, its redraw and its one undo step have tests, `tests/renderer/cardRedraw.test.ts`.)* *(2026-12-23: from 0.1.0-beta.2 the first press need not be black: choose a colour first. Mixed cards are render-checked in real exports at 16:9 and 9:16 (tests/integration/gradientCard.int.test.ts), and were drawn, changed and previewed in real Electron on the Mac. A project with a mixed card opened in 0.1.0-beta.1 keeps the mix but exports its first colour, by reading that version's code. Not looked at: whether the darkest and the gentlest shades show stripes on a phone.)*
 
-**The website may say**: Add a card of solid colour to write on or to wash between shots.
+**The website may say**: Add a card of solid colour to write on or to wash between shots. *(From the day 0.1.0-beta.2 is released: "30 colours and 12 mixed shades, or mix your own two.")*
 
-**The website must not say**: "Backgrounds and gradients".
+**The website must not say**: "Backgrounds and gradients" (from the day 0.1.0-beta.2 is released, "cards that run from one colour to another" is true; moving or picture backgrounds are not built).
 
-### 4.17 Grade
+### 4.17 Grade (called Looks from 0.1.0-beta.2)
 
 **What it is**: an adjustment layer: a clip that is never drawn itself but grades every track below it for as long as it runs.
 
 **How you use it**: press **+ Grade**; set Colour, a Look or a .cube LUT in the Trimmer; the tone curve is under **Curves**, on the rail at the right end of the timeline; stretch the clip over the part to grade.
 
+*(2026-12-23: from 0.1.0-beta.2, built and not released (bcbf566), the tile is called **Looks** and its button **+ Look**. It opens on eight cards: No look, which is the empty layer the button always made, then Warm Film, Golden Hour, Teal & Orange, Cool Cine, Faded, Bleach Bypass and Noir, each the same small drawn scene in that look. Choose one and press **+ Look**, or double-click it: a 3-second layer lands with that look on it at 80%, and the Trimmer opens on it with **Intensity**. If the looks could not be made on that computer, only No look shows, with a line that says so.)*
+
 **How it works**: a see-through clip marked as an adjustment; the export grades what is below it. [store.ts:6252-6301]
 
 **What it needs**: nothing.
 
-**Where it stands**: solid. Render tests: it grades the track below, only for its own frames, and is never drawn (tests/integration/adjustment.int.test.ts). It lands 3 s long, so a whole-edit grade means stretching it.
+**Where it stands**: solid. Render tests: it grades the track below, only for its own frames, and is never drawn (tests/integration/adjustment.int.test.ts). It lands 3 s long, so a whole-edit grade means stretching it. *(2026-12-23: three of the seven looks are checked in a real export against their own cards, tests/integration/lookCard.int.test.ts.)*
 
 **The website may say**: Grade everything beneath with one adjustment layer: colour, looks and your own .cube LUTs, for exactly as long as it runs.
 
-**The website must not say**: "One-click colour presets" from this tile.
+**The website must not say**: "One-click colour presets" from this tile (from the day 0.1.0-beta.2 is released, "seven colour looks to choose from" is true of it).
 
 ### 4.18 Newspaper clipping
 
 **What it is**: about three seconds of torn newspaper clippings over your footage, each page cutting to the next, with one word highlighted on every page. A hook device. The pages are drawn by the app, not scanned.
 
 **How you use it**: press **+ Newspaper clippings**; a run reading "BREAKING" lands; in the Trimmer type your word and choose the look, pages, pace, tear and headline.
+
+*(2026-12-23: from 0.1.0-beta.2, built and not released (bcbf566), the tile opens on four cards, Newsprint, Tabloid, Aged and Press release, each the corner of a real page in that paper. The run lands in the paper you chose; Newsprint is first and is what the button always made. In the Trimmer the **Marker** swatch now shows the paper's own marker colour; before, it showed Newsprint's yellow for every paper.)*
 
 **How it works**: the pages are laid out and inked by the app, previewed live and baked to a picture sequence for export. [src/shared/render/paper.ts, paperPaint.ts; src/renderer/src/paperCanvas.ts]
 
@@ -491,6 +519,8 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 **What it is**: your photos on a ring of cards turning in real 3D, over the picture, for one full turn (about 5.6 s by default).
 
 **How you use it**: press **+ Card ring**; in the Trimmer set Cards, Radius, Card size, Visible arc, Spin, Tilt, Roll.
+
+*(2026-12-23: from 0.1.0-beta.2, built and not released (bcbf566), the tile shows one card under its button, a sketch of the ring in plain colours, not your photos. There is one design so far, so there is nothing to choose, and the ring it makes is the same as before.)*
 
 **How it works**: the app draws the ring with a 3D graphics library inside the window and bakes it to a picture sequence. It always takes the first twelve photos in Upload. [src/shared/render/carousel.ts, src/renderer/src/carouselCanvas.ts]
 
@@ -605,7 +635,7 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 ## 5. The panel as a set
 
-**The tiles, by kind** (the owner and the brief said twenty; the registry has nineteen, the twentieth square is the house icon; since 2026-12-09 a person sees eighteen, Strip flashes being hidden for 0.1):
+**The tiles, by kind** (the owner and the brief said twenty; the registry has nineteen, the twentieth square is the house icon; since 2026-12-09 a person sees eighteen, Strip flashes being hidden for 0.1) *(from 0.1.0-beta.2 sixteen: Depth / Parallax and 3D props are hidden too, and Grade is called Looks; the table is the set as 0.1.0-beta.1 has it)*:
 
 | kind | tiles |
 |---|---|
@@ -620,12 +650,12 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 Today the order is your sketch's (sheet 20), not grouped, with Narration moved to the end: each row mixes kinds.
 
-**With nothing installed**, these tiles work at once: Upload, Transcript (reading and cutting a transcript you have), Director (a standard cut), Grid split (an even pace), Film strip, Text, Colour cards, Grade, Newspaper clipping, Card ring, Library's ten Graphics, and the 8 built-in transitions in the Transitions drawer. The 50 title templates are not among them: they come with the asset library.
+**With nothing installed**, these tiles work at once: Upload, Transcript (reading and cutting a transcript you have), Director (a standard cut), Grid split (an even pace), Film strip, Text, Colour cards, Grade, Newspaper clipping, Card ring, Library's ten Graphics, and the 8 built-in transitions in the Transitions drawer. The 50 title templates are not among them: they come with the asset library. From 0.1.0-beta.2 the Library's 78 props and **Place props** (with a transcript) join them.
 
 **The duplication you noticed, exactly**:
 - **Library's transitions and the Transitions tile**: the Transitions tile **is** the Library component opened on its Transitions drawer (panels.tsx). Same list, same search, same pack list; you can even switch it to Stickers. Since 2026-12-09 the 8 transitions that work with nothing installed head that list in both, under **Built in**, as well as in the Trimmer's **Transition in**.
-- **Library's props and the 3D props tile**: the Library's Props drawer shows the six prop pictures (they arrive with the asset library); the 3D props tile places the same six pictures on spoken words. Its On/Off switch, which turned nothing on, was removed on 2026-12-09.
-- Also: **Depth / Parallax** has no action of its own; it mirrors Beat sync's checkbox. **Text** has a second door in the tool strip. Three tiles open the same panel beside the picture (Transcript tile, URL's two toggles).
+- **Library's props and the 3D props tile**: the Library's Props drawer shows the six prop pictures (they arrive with the asset library); the 3D props tile places the same six pictures on spoken words. Its On/Off switch, which turned nothing on, was removed on 2026-12-09. *(2026-12-23: from 0.1.0-beta.2 this one is gone: the button is in the Props drawer and the tile is hidden.)*
+- Also: **Depth / Parallax** has no action of its own; it mirrors Beat sync's checkbox. *(2026-12-23: hidden from 0.1.0-beta.2.)* **Text** has a second door in the tool strip. Three tiles open the same panel beside the picture (Transcript tile, URL's two toggles).
 
 **Smallest change before the launch**: all four rows DONE on 2026-12-09 (every row is also an item in section 7):
 
@@ -647,7 +677,7 @@ Everything else keeps its place. Reordering by kind is your call (the order is y
 | PHOTO EFFECTS | Depth / Parallax (once it can bake a chosen photo), Film strip, Card ring |
 | ADD | Library, with sections Graphics, Stickers, Titles and text, Cards (Text, Colour cards, Grade, Newspaper clipping as one-click tiles), Transitions, Sounds, Props (with "Place on spoken words"), Fonts |
 
-Removed as tiles: Transitions (it is a Library section), 3D props (a button in Props), the four inserts (Cards section), One photo, Grid split and Strip flashes (modes of Music edit). This follows your own direction in docs/WINDOW.md §7.6. Cost: a group field and headings (about 0.5 day), moving the inserts into Library sections (about 1 day), props into Props (about 0.5 day), Music edit modes (about 1 day), tests and docs (about 1 to 1.5 days).
+Removed as tiles: Transitions (it is a Library section), 3D props (a button in Props), the four inserts (Cards section), One photo, Grid split and Strip flashes (modes of Music edit). This follows your own direction in docs/WINDOW.md §7.6. Cost: a group field and headings (about 0.5 day), moving the inserts into Library sections (about 1 day), props into Props (about 0.5 day), Music edit modes (about 1 day), tests and docs (about 1 to 1.5 days). *(2026-12-24: one part of it is built for 0.1.0-beta.2: 3D props is a button in Props, and its tile is gone. The panel is not regrouped.)*
 
 ---
 
@@ -657,7 +687,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **What you imagined** (sheet ⑨ and sheet ③ in docs/SHEETS.md): tabs for fonts, sounds, stickers, 3D props, memes, meme stickers, transitions; a search box; categories like Telugu, Hindi, trending; a grid. A transition library of preset tiles plus a "custom draw" curve. Later (WINDOW.md §7.6): the families become their own sections.
 
-**What it does today**: seven drawers, opening on Stickers. A fresh install shows "Nothing here." over twelve download rows (from 0.1.0-beta.2 two rows: Asset library and one folded Coming soon row for the ten sticker packs and Meme sound effects, until you release them, and the drawer says "Emoji come with the asset library."; 0.1.0-beta.1 still offers all twelve); only Graphics works at once, and it is the last chip. Search covers one drawer and cannot find emoji by word. Previews are still pictures. The Transitions drawer starts with the 8 built-in transitions (since 2026-12-09). Only sounds, Graphics and the built-in transitions react to a click (from 0.1.0-beta.2 the library's transitions too); everything else must be dragged. Font tiles do nothing.
+**What it does today**: seven drawers, opening on Stickers. A fresh install shows "Nothing here." over twelve download rows (from 0.1.0-beta.2 two rows: Asset library and one folded Coming soon row for the ten sticker packs and Meme sound effects, until you release them, and the drawer says "Emoji come with the asset library."; 0.1.0-beta.1 still offers all twelve); only Graphics works at once, and it is the last chip. Search covers one drawer and cannot find emoji by word. Previews are still pictures. The Transitions drawer starts with the 8 built-in transitions (since 2026-12-09). Only sounds, Graphics and the built-in transitions react to a click (from 0.1.0-beta.2 the library's transitions too); everything else must be dragged. Font tiles do nothing. *(2026-12-24: from 0.1.0-beta.2 the Props drawer is full with nothing downloaded: 78 pictures under seven headings. A prop still has to be dragged. The Library still opens on Stickers, which is still empty until the download.)*
 
 **The gap**: the first screen (Stickers) is empty; browsing 412 grey masks and 1,239 unnamed emoji is guesswork; no favourites, no recently used, no moving preview.
 
@@ -667,13 +697,13 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 - Options: (a) small fixes to the current drawer; (b) the sections layout of section 5; (c) both, in order.
 - Recommended: (c). Required before the launch: the 8 built-in transitions at the top of the Transitions drawer (section 7, item 4: DONE 2026-12-09). Before the launch only if time allows: open on Graphics while the library is empty and put the Graphics chip first (1 to 2 h). Then as updates: a click places a tile at the playhead (0.5 day); find emoji by word, using the standard Unicode names as tags (0.5 to 1 day); a moving preview on hover for transitions (1 to 1.5 days); group transitions by what they measurably do (Wipe left, Iris, Blinds) and show about 24 picked ones first (1 day); favourites and a recently used row (1 day); Fonts that apply on click (0.5 to 1 day); wedding props with words (ring, heart, champagne, cake, camera, confetti: asset work, 1 to 3 days); then the sections layout (3 to 5 days).
 - What a person would see: the Library opens on working graphics; typing "heart" finds hearts; hovering a wipe plays it; a click drops the item where the playhead is.
-- **What can be promised today**: a free 52 MB library of 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props, plus ten sticker packs; ten graphics with nothing downloaded. *(2026-12-16: from 0.1.0-beta.2 the ten sticker packs and the meme sounds are held, reading Coming soon until you release them, so from the day it is released the promise is the library and the graphics, with the sticker packs coming soon; 0.1.0-beta.1 still offers them.)*
+- **What can be promised today**: a free 52 MB library of 47 fonts, 412 transitions, 1,239 emoji, 50 titles, 23 sounds and 6 props, plus ten sticker packs; ten graphics with nothing downloaded. *(2026-12-16: from 0.1.0-beta.2 the ten sticker packs and the meme sounds are held, reading Coming soon until you release them, so from the day it is released the promise is the library and the graphics, with the sticker packs coming soon; 0.1.0-beta.1 still offers them.)* *(2026-12-24: and from that day, 78 props with nothing downloaded.)*
 
 ### 6.2 3D props and Transitions
 
 **What you imagined**: sheet ④ item 5 "3D Props" among the automatic tools; sheet ⑨ "3D props" as a Library kind; sheet ③ a transition library with presets and a custom curve.
 
-**What it does today**: 3D props is a slider and a button (the switch was removed on 2026-12-09); the button places up to six flat still pictures on business words, cut in and out with no motion. Transitions is the Library opened on another drawer, which since 2026-12-09 starts with the 8 built-in transitions.
+**What it does today**: 3D props is a slider and a button (the switch was removed on 2026-12-09); the button places up to six flat still pictures on business words, cut in and out with no motion. Transitions is the Library opened on another drawer, which since 2026-12-09 starts with the 8 built-in transitions. *(2026-12-24: from 0.1.0-beta.2 the props button is in the Library's Props drawer and places any of 78 pictures, wedding and tech words among them, small in the upper right; still flat, still cut in and out with no motion: 4.14.)*
 
 **The gap**: "3D" and "pop up" are not true; the vocabulary has nothing for weddings; two tiles for one transition list.
 
@@ -681,10 +711,10 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **The plan**
 - 3D props, before the launch: remove the switch so Frequency and Place props show at once (section 7, item 6: DONE 2026-12-09). Optional: rename to "Props on words" with an honest hint; the name is from your sketch, so your call (0.5 h).
-- 3D props, as updates: a real pop (scale in and out over a few frames, placed in a corner; 0.5 day); wedding props and words (1 to 3 days); let a person choose the picture for a word (1 day); then move the button into the Library's Props section and drop the tile (with the section 5 regroup).
+- 3D props, as updates: a real pop (scale in and out over a few frames, placed in a corner; 0.5 day); wedding props and words (1 to 3 days); let a person choose the picture for a word (1 day); then move the button into the Library's Props section and drop the tile (with the section 5 regroup). *(2026-12-24: two of these are built for 0.1.0-beta.2, not released: the wedding pictures and words, and the button in Props with the tile gone. The upper right corner is built too; the pop is not, nor choosing the picture for a word.)*
 - Transitions, before the launch: the 8 built-ins at the top of the drawer (DONE 2026-12-09). As an update: remove the tile when the panel is regrouped (section 5). Do not build a separate transitions tool. Wiring your custom curve to transition easing is in your sketch and not sized in the code.
 - What a person sees: a Transitions drawer that is never empty (now); props that pop on wedding words (an update).
-- **What can be promised today**: 8 transitions with nothing installed and 412 more with the asset library; pictures that appear on spoken English words. Not 3D, not animated.
+- **What can be promised today**: 8 transitions with nothing installed and 412 more with the asset library; pictures that appear on spoken English words. Not 3D, not animated. *(From the day 0.1.0-beta.2 is released: 78 such pictures, with nothing to download.)*
 
 ### 6.3 Strip flashes
 
@@ -736,7 +766,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **What you imagined**: sheet ④ item 3 "Depth Parallax"; sheet ③ "3D moment parallax"; docs/PARALLAX.md calls it the "3D zoom" effect CapCut ships and "the single highest-value thing we do not yet have".
 
-**What it does today**: see 4.7. The machinery works (layers, subject cut-out, small moves, text behind the person); the tile is only a switch, so a photo you placed yourself can never be baked, and Camera > Depth and **Put behind the subject** stay out of reach for it.
+**What it does today**: see 4.7. The machinery works (layers, subject cut-out, small moves, text behind the person); the tile is only a switch, so a photo you placed yourself can never be baked, and Camera > Depth and **Put behind the subject** stay out of reach for it. *(2026-12-23: from 0.1.0-beta.2 the tile is hidden, because it built nothing: 4.7. It comes back when it can bake a photo. A photo you placed yourself can be baked by choosing it in One photo, which also builds a reel from it.)*
 
 **The gap**: no way to say "do this photo"; never looked at on a real wedding photo; the fill behind the person is a smear, so moves must stay small.
 
@@ -744,7 +774,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 
 **The plan**
 - Before the launch (both in section 7): correct both wait lines (the Depth tile's and Beat sync's checkbox), and point the "Put behind the subject" refusal at Beat sync or One photo (item 9: DONE 2026-12-09; the lines say "about 11 to 14 seconds", the Mac's measurement, not "about ten", and the refusal has three forms, 4.7); bake three real photos (portrait with hair or veil, a couple, a group) in the installed app on each machine and look (inside item 10, your time, about 1 h). Until that look, the site says nothing about depth on wedding photos.
-- First update: a **Bake this photo** button in the tile for the selected photo, greyed with "needs the AI helper" when absent (3 to 4 h; it could go before the launch only if items 1 to 9 finish early). Then: three named moves (push in, drift left, orbit) on a selected photo in one press (1 day); automatic baking in the background after import (1 to 2 days); a better fill behind the person to allow bigger moves (2 to 4 days); a real 3D camera through the layers (3 to 5 days).
+- First update (still planned, not built; it also brings the tile back): a **Bake this photo** button in the tile for the selected photo, greyed with "needs the AI helper" when absent (3 to 4 h; it could go before the launch only if items 1 to 9 finish early). Then: three named moves (push in, drift left, orbit) on a selected photo in one press (1 day); automatic baking in the background after import (1 to 2 days); a better fill behind the person to allow bigger moves (2 to 4 days); a real 3D camera through the layers (3 to 5 days).
 - What a person would see: select a photo, press one button, pick "push in", and the photo moves like a place.
 - **What can be promised today**: depth moves on photos inside a beat-synced reel and One photo, on your own computer, after the AI helper and about 140 MB of models. Not "any photo", not "like CapCut's 3D zoom", not quick.
 
@@ -763,7 +793,7 @@ Removed as tiles: Transitions (it is a Library section), 3D props (a button in P
 3. **Beat sync: Add music puts the song on the first audio track**: DONE (a7f1614, 11d7b96, 9e3d294). One undo step of its own; when it cannot, one line says why, only while true (4.8).
 4. **Transitions drawer starts with the 8 built-in transitions**: DONE (0076064). Click with a clip selected, or drag; a tile gives the transition's own default length (4.9).
 5. **Hide Strip flashes for 0.1**: DONE (c8425bb, bf34748). Hidden, not removed; out of CHECKLIST.md step 15 and TESTERS.md; old projects keep their clips (4.12).
-6. **3D props: remove the On/Off switch**: DONE (b1f1640). Frequency and Place props show at once (4.14).
+6. **3D props: remove the On/Off switch**: DONE (b1f1640). Frequency and Place props show at once (4.14). *(2026-12-23: from 0.1.0-beta.2 they are in the Library's Props drawer.)*
 7. **Narration to the last place, hover text "Coming soon: …"**: DONE (3a2bea1, bf34748). Last tile, marked "soon", the tip in the grid and in the folded strip (4.3).
 8. **Captions: one line when a preset's font needs the asset library**: DONE (6287217, 11d7b96). "…Until you get it, captions may use another font.", in OUTPUT and Best clips, gone once the library is in (4.21).
 9. **Wording fixes**: DONE (a5282d3, 11d7b96). The setup card's line without "titles" (4.24); both depth lines "about 11 to 14 seconds", the first bake fetching the models (4.7); "Put behind the subject" with three refusals (4.7); Grid split's line (4.11).
@@ -793,7 +823,7 @@ Optional, not built (a code change after the check-list run means running it aga
 4. Beat sync: choose the photos and their order (1 to 2 days); show beat points on the music (1 to 2 days).
 5. Director: a Stop button (1 to 1.5 days; *2026-12-19: built for 0.1.0-beta.2 in Round 7 of the fine-tuning, `docs/POLISH.md`, not released; it stops the waiting, not the model's work*); save the brief with the project and ask before Clear (1 day); the wedding swell sound in the library (0.5 day once its credits are settled).
 6. The panel regrouped into four labelled groups (3 to 5 days).
-7. Props that pop, with wedding words and pictures (1.5 to 3.5 days).
+7. Props that pop, with wedding words and pictures (1.5 to 3.5 days). *(2026-12-24: the words and pictures are built for 0.1.0-beta.2 in UI Round 1, not released, 78 in all; the pop is not.)*
 8. Word cuts for Telugu and Hindi lyrics (2 to 3 days).
 9. A measured, more accurate beat finder (3 to 5 days).
 10. HEIC photos (1 to 2 days with measuring; *2026-12-18: on a Mac, built for 0.1.0-beta.2 in Round 6 of the fine-tuning, `docs/POLISH.md`, not released; Windows still refuses them*); proxy media for smooth 4K (3 to 5 days).
@@ -837,6 +867,7 @@ Optional, not built (a code change after the check-list run means running it aga
 | File formats in | yes, with this condition | common video, audio and image types; iPhone HEIC photos are refused on Windows (and on a Mac in 0.1.0-beta.1; a Mac converts them from 0.1.0-beta.2) | src/shared/media.ts; 4.1 |
 | How fast it is | not established | no installed-app speed exists; the only figures are from your Mac through tests (a plan 8 to 13 s, a 10-minute talk reframed in 44 s); timing real runs on both machines would establish it | docs/EVAL.md; CLIPS.md §4.10 |
 | Free library of fonts, transitions, stickers, sounds | yes, with this condition | one free 52 MB download, plus sticker packs; not in the installer. From 0.1.0-beta.2 the sticker packs and the meme sounds read Coming soon until you release them (0.1.0-beta.1 still offers them) | src/shared/assets/pack.ts:64-210; HELD_PACK_IDS |
+| Props with nothing to download, placed on the words you say | not yet: from the day 0.1.0-beta.2 is released | 78 pictures in the app; English words only; needs a transcript; still pictures, not 3D, no movement | 4.4, 4.14; src/shared/assets/catalog.ts (`APP_PROP_FILES`) |
 | Thousands of searchable stickers | no | the 1,239 emoji cannot be found by word | src/shared/assets/scan.ts |
 | Narration / AI voiceover | no | not built | 4.3 |
 | AI vocal separation | no | Instrumental and Vocal use a centre/sides split | src/main/stems.ts |

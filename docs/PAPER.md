@@ -163,6 +163,20 @@ the length.
 
 ## How to use it
 
+*(2026-12-23, UI Round 1, Build 3, `bcbf566`, for 0.1.0-beta.2, not released:
+the tile opens on four cards to choose from, one for each paper: Newsprint,
+Tabloid, Aged and Press release. A card is the corner of a real page in that
+paper with BREAKING marked in its colour, drawn by the painter that draws the
+clip. A click chooses a card, `+ Newspaper clippings` adds the chosen one, and
+a double-click or Enter on a card adds it at once, in one Undo step. Newsprint
+is chosen when the tile opens, so the button alone makes the clip it always
+made. The rest is as before: the paper, the word and everything else are
+changed in the dock. The card's page is `PAPER_CARD` in
+`src/shared/render/paper.ts`, laid out at 640 by 424 and drawn down, because at
+the card's own size the layout has no room for a story; it is drawn once more
+when the clippings' fonts have loaded. The Marker swatch in Customise now shows
+the paper's own colour; it showed Newsprint's yellow for every paper.)*
+
 **The Shelf's Newspaper clipping tile → `+ Newspaper clippings`.** It lands at
 the playhead on a track above whatever is there, because the alpha is the
 point, and the Trimmer dock opens on it. Its **Clippings** section has the

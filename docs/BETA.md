@@ -2167,6 +2167,106 @@
 >
 > You have one thing in the UI you want before the update: we talk about it next.
 > No Round 11 is planned. Releasing 0.1.0-beta.2 waits on your word.
+> *(2026-12-23: we talked about it, and it became UI Round 1, the next
+> block.)*
+>
+> **2026-12-23/24: UI Round 1 (built for 0.1.0-beta.2, not released).** Your
+> list of 2026-12-23 was about the tiles on the left: cards to see and choose
+> from, where there was only one button. In your words, for the Text tile:
+> "im imagining like font cards with effects so they can see the preview and
+> then seelct"; and for the colours, "some crazy color cards". You also
+> called the 3D props section useless, because it was one switch. Then "yes
+> please we will do in rounds as you mention", and on the way you asked for
+> 3D props, "all the trending ones", and later for more of them under Tech.
+> It was built in five parts:
+>
+> - **Build 1, the Text and Colour cards tiles** (`072cf64`). Text opens on
+>   43 cards: Plain, then the 42 text styles, each drawn with the words that
+>   will land. Colour cards opens on 30 flat colours. A click chooses a card,
+>   the button adds it at the playhead, and a double-click adds it at once.
+>   The first card is always what the button made before.
+> - **Build 2, mixed shades** (`34a8318`). A colour card can run from one
+>   colour to another, in the preview and in the export, with 12 ready-made
+>   shades in the tile. In the Trimmer you can mix a second colour, change
+>   the direction, or go back to one colour.
+> - **Build 3, Newspaper clipping, Card ring and Looks** (`bcbf566`). Four
+>   papers to choose from, one sketch of the ring (more designs can be added
+>   later), and the Grade tile is now called **Looks**, with "No look" and
+>   the seven looks as pictures.
+> - **Build 4, two tiles leave** (`1a5407a`). 3D props and Depth / Parallax
+>   are off the grid, so sixteen tiles remain. Place props is now in the
+>   Library, under Props; what the depth tile said is in One photo and Beat
+>   sync. The two are hidden, not deleted.
+> - **Build 5, 78 props of the app's own** (`16eaaf8`). They come with the
+>   app, about 5 MB, so nothing has to be downloaded. They are in seven
+>   groups: Hype 9, Reactions 12, Money 10, Ideas 8, Tech 23, Creator 10 and
+>   Celebrations 6. A prop placed by a spoken word now lands small in the
+>   upper right, not over the speaker; props are spread evenly over the
+>   video; and one never makes the video longer.
+>
+> Two small commits go with them: `8cf334b` (the CI file's wording) and
+> `0d38951` (the overlap check in the test page). Builds 1 and 2 were pushed
+> on 2026-12-23, and CI is green on both machines for each: run 51381047697
+> (the Mac at the second attempt) and run 51410426885 (the Mac at the third).
+> GitHub had no free Mac machine for the earlier attempts. The rest was
+> pushed together on 2026-12-24 after one full check, as you asked: "can you
+> do one run after all the rounds if thats easy?" CI for that push
+> (`0d38951`, run 51478176680) is green on Windows and on the Mac at the
+> first attempt. One timing on Windows read high in it (opening a project
+> with 60 cards: 3,559 ms, against 610 and 642 ms in the two earlier runs),
+> so the Windows job was run once more: green again, and 890 ms. Nothing on
+> that path had changed and the Mac reads 473 ms, so it was the machine's
+> load that time.
+>
+> **Checked** on the Mac, on the final state: typecheck clean; the full suite
+> (10,174 tests passed, 70 skipped, 637 files); in the test page, 1,449
+> controls checked with none missing (15 skipped), and 166 window states with
+> nothing overlapping, covered, cut off or sideways, both at 1440x900,
+> 1100x680 and 1920x1080. The built app was then started in real Electron
+> with an empty library: the 78 props are there, a spoken "subscribe" put the
+> bell in the upper right, and the exported video shows it and is exactly as
+> long as the talk.
+>
+> **Two things were found by looking, not by the tests**, and both are fixed:
+>
+> - **Double-clicks that pressed the wrong thing.** Where a button changed
+>   what was drawn above it or in its place, the second click fell on
+>   something else: "One colour" also pressed "Put behind the subject", and
+>   the same kind of fault was in the props' Clear, in One photo, in Beat
+>   sync and on a pack's Get. A double-click there is now one press.
+> - **A blank window.** Just before Build 5 was committed, the app's page
+>   showed nothing at all, while every test was green. A few files had come to
+>   need each other in a circle. It never left this Mac, and a new test
+>   guards it (`docs/SECURITY.md` §26 (d)). The lesson: open the app before
+>   every commit; green tests do not show a page that cannot start.
+>
+> **Good to know**: a mixed colour card opened in the public 0.1.0-beta.1
+> keeps its mix in the file but exports as its first colour alone (read in
+> that version's code, not tried).
+>
+> **Not tried**: the installed app; Windows by hand; dragging a prop from the
+> Library onto the timeline in the real app (the real-app check used Place
+> props); a real project with props carried between the installed app and
+> this checkout, or between your two machines; whether the soft and dark
+> mixed shades show stripes on a phone; how the cards scroll on the Surface.
+>
+> **What waits on you:**
+>
+> - Your look at the 78 props: say which to redo or drop. Dropping one is
+>   easy only before the release, because after it a project may be using it.
+> - Whether you want real company logos (you named Claude, Google and Meta).
+>   The session's advice is no: they are other companies' marks and need
+>   their permission. The product names are trigger words instead, so a
+>   spoken "Claude" or "ChatGPT" brings the robot.
+> - Your picture for Settings and the Notepad for the whole app. That is UI
+>   Round 2, and it is not built.
+> - The sticker pick. The packs stay "Coming soon" until then.
+> - Your word for releasing 0.1.0-beta.2.
+>
+> The window as it is now is in `docs/WINDOW.md` and
+> `docs/WHERE-THINGS-ARE.md`; the paths and files side is
+> `docs/SECURITY.md` §26. **Nothing is released**: the public 0.1.0-beta.1
+> has none of this.
 
 ## 0. What "beta" means
 
@@ -3111,6 +3211,8 @@ Nothing of it has been read on an installed build.
   installer packed on a machine holding the library no longer carries it;
   `tests/packaging.test.ts` judges it with electron-builder's own matcher
   (every `git ls-files assets` file ships, nothing else on the disk does).
+  *(2026-12-24: from 0.1.0-beta.2 also the app's own 78 props,
+  `assets/app_props/*.png`, `16eaaf8`; `docs/PACKAGING.md`.)*
 - **The 43 faces left out** (`tests/packFonts.test.ts` `NOT_SHIPPABLE`
   names all 43, so a CI runner without the library catches one added to
   the list): the system or proprietary faces of ten families (Arial Black,
@@ -4442,8 +4544,9 @@ without a build number, and neither was read on a built exe: the list's
 step 37 asks for both fields as they stand), whether the app starts on a
 clean Windows without the VC++ runtime, whether the x64 app starts on
 Windows on Arm under emulation, a CI installer's `resources/assets`
-holding only the four tracked files, and, once a second beta exists, the
-update bar. The list is
+holding only the four tracked files *(2026-12-24: from 0.1.0-beta.2 also
+the app's own 78 props, `assets/app_props/*.png`, `16eaaf8`;
+`docs/PACKAGING.md`)*, and, once a second beta exists, the update bar. The list is
 `docs/CHECKLIST.md`, written after this record.
 
 *(2026-12-09: what R12 is after the move off GitHub, the session's

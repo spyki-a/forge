@@ -283,6 +283,11 @@ Text, colour cards and titles are now drawn **live** in the preview from their
 spec, through the same shared `layoutText`. The PNGs are written once, on the way
 to an export, where they are the only place they have ever been needed.
 
+*(2026-12-24: true of text only. A colour card and a title are shown in the
+preview from the PNG main draws, not live: `LIVE_DRAWN_FIELDS` in
+`src/shared/edit/recipes.ts` has neither. So the size of that PNG matters to
+the preview too, §70.)*
+
 The preview draw loop also called `draw()` on **every** animation frame
 regardless of whether anything had changed — sixty full composites a second, for
 ever, while the app sat on a still frame. It now repaints only when the picture
@@ -10277,6 +10282,8 @@ CI runner `assets/` holds these four files and nothing else, so a CI-built
 installer now ships `assets/fonts` where it shipped no `assets` folder,
 and CI's library warning tests `assets/sfxx` instead of a non-empty
 `assets/` (`.github/workflows/ci.yml:386-393`).
+*(2026-12-24: `CATALOG_VERSION` is 4, and `assets/` also holds the app's own
+78 props in git, `16eaaf8`; `docs/ASSETS.md`.)*
 
 ### libass and the fontsdir on the Mac, 2026-10-29
 
@@ -12661,3 +12668,91 @@ than 1 is now dropped with the note it already had, as with two keys
 `0d60f11` (run 51096072231) and passed. A clip with all three lone keys is
 also among the projects that `tests/oldestFfmpeg.test.ts` builds. Nobody has
 tried one by hand on Windows.
+
+## 70. Mixed colour cards, the size of a card's picture, and the props the app ships (2026-12-23/24)
+
+For UI Round 1, built for 0.1.0-beta.2, not released: mixed shades in Build 2
+(`34a8318`), looks as cards in Build 3 (`bcbf566`), the props in Build 5
+(`16eaaf8`). The readings are the round's builders', on the development Mac's
+bundled ffmpeg and the repository's sharp, unless a line says otherwise.
+
+**A mixed card is one SVG gradient, drawn to a PNG before ffmpeg.**
+`SolidSpec.gradient` is `{ to, via?, angle }`; the card's own `color` is the
+first colour, and a flat card has no such field. `buildSolidSvg`
+(`src/shared/render/text.ts`) writes a `linearGradient` with a stop at 0, one
+at 0.5 when there is a middle colour, and one at 1. `renderSolid`
+(`src/main/titles.ts`) has sharp draw it. ffmpeg is given an ordinary still, so
+a mix adds no filter and nothing for the 2018 Windows build to lack.
+
+**The angle is one on a square.** 0 runs left to right, 90 top to bottom, 45
+from the top left corner to the bottom right. The gradient lives on the unit
+square and is stretched with the card, so the same colours sit in the same
+corners at every shape, and on a wide or tall card 45 is not 45 degrees. The
+text styles' line (`gradientVector`) stops short of the corners on a diagonal;
+`gradientEnds` (`src/shared/render/cardColour.ts`) widens it by |cos| + |sin|
+so that it meets them.
+
+**Exported** through the editor's own bakers
+(`tests/integration/gradientCard.int.test.ts`,
+`tests/output/gradient-card/README.txt`), red to blue at 45:
+
+| canvas | top left | centre | bottom right | top right | bottom left |
+|---|---|---|---|---|---|
+| 320x180 | 247,0,4 | 124,0,127 | 4,0,249 | 124,0,127 | 126,0,125 |
+| 180x320 | 250,0,5 | 124,0,127 | 3,0,249 | 126,0,126 | 124,0,127 |
+
+Red, green and blue at 90, half clear over a white card, 320x180: top
+249,129,125, middle 125,251,126, bottom 123,129,252, and both ends of the
+middle row equal its middle. The export's baker names a card's fields one by
+one, so a gradient left out there would be right on screen and flat in the
+file; this test uses the real baker for that reason. It is in the suite that
+CI ran for `34a8318` (run 51410426885), green on Windows and the Mac.
+
+**An SVG with a size in pixels is drawn at density 72, not 96.** `renderSolid`
+asked sharp for 96, and every colour card's file was a third too large:
+
+| asked for | at 96 | lowest edge alpha at 96 | at 72 |
+|---|---|---|---|
+| 1920x1080 | 2560x1440 | 255 | exact, 255 |
+| 720x1280 | 960x1707 | 213 | exact, 255 |
+| 1280x720 | 1707x960 | 213 | exact, 255 |
+
+On a flat card nobody could see it. On a mixed one the preview, which cuts its
+source in the size the project recorded, showed the top left three quarters
+and never the last colour, while the export was right. `renderSolid` now draws
+at 72, and `DRAWING_VERSION` (`src/main/openCards.ts`) is 2, so a card kept at
+the old size is drawn again at the next open. The guard is
+`tests/cardPicture.test.ts`; the export test cannot see a wrong size.
+
+**A look's card against its export**
+(`tests/integration/lookCard.int.test.ts`, `tests/output/look-card/README.txt`):
+the most any patch's mean colour is out, of 255. With no look layer the export
+is out by 2.08. With one: Noir 5.00, Golden Hour 5.08, Teal & Orange 4.35,
+where the nearest other look's card is out by 40.04, 21.25 and 12.00. So a card
+in the Looks tile shows what its layer exports, to about 5 levels.
+
+**A 256-colour PNG with transparency goes through the plan as it is.** The
+app's own props are such files (768 square, 8-bit palette, `docs/ASSETS.md`).
+One of them, `fire.png`, placed as Place props places it (0.4 of the frame,
+upper right) over flat blue 32,64,192 at 1080x1920, through the real plan's
+existing scale, pad and overlay (`tests/integration/appPropRender.int.test.ts`,
+`tests/output/app-props/README.txt`):
+
+| where | wanted | read |
+|---|---|---|
+| a solid spot of the fire | 255,255,91 | 253,254,90 |
+| a clear part of the picture | the blue | 30,62,190 |
+| above the picture, inside its box | the blue | 30,62,190 |
+| the far corner | the blue | 30,62,190 |
+
+The same numbers from a folder named in Cyrillic and Greek letters. The
+session also saw a prop with clean edges in a real export from the built app.
+All of these numbers are the Mac's. On the 2018 Windows build the same
+tests ran in CI's Windows job and passed, twice (run 51478176680, both
+attempts, 2026-12-24): `appPropRender.int`, `appProps.int`, `lookCard.int`
+and `gradientCard.int`, none of which is skipped there. CI says pass or
+fail, not the numbers, so the Windows readings themselves are not recorded
+here.
+
+**Not measured.** Stripes in the slow dark mixes (Night blue, Dark stage) on a
+phone. A mixed card or a prop by hand on Windows, or in the installed app.

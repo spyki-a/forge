@@ -156,16 +156,17 @@ with the settings and the models.
 ### The asset library is NOT in a CI-built installer
 
 `assets/` is gitignored — `docs/ASSETS.md` §"Open decision" explains why, and
-the decision is still open — but for four tracked files under `assets/fonts/`
-since 2026-10-29 (`6bc8b07`, `docs/CLIPS.md` §6.20): Noto Sans Devanagari and
+the decision is still open. What git does track there is the app's own 78
+props in `assets/app_props` (since 2026-12-24, below) and four files under
+`assets/fonts/`, since 2026-10-29 (`6bc8b07`, `docs/CLIPS.md` §6.20): Noto Sans Devanagari and
 Noto Sans Telugu, Regular, each with its OFL text beside it, the faces the
 canvas painter names for Hindi and Telugu. A CI checkout therefore has no
-asset library, only those four files, and **electron-builder treats a missing
+asset library, only those tracked files, and **electron-builder treats a missing
 `extraResources` source as nothing to copy rather than as an error.** The
 installer builds, installs, starts and works, with a Library holding only the
-two Noto faces (the Shelf's Library tile, which opens the pack list by itself
-when nothing but those two is there, `9a0f232`) and nothing anywhere saying
-why.
+two Noto faces and the app's own props (the Shelf's Library tile, which opens
+the pack list by itself when nothing but those is there, `9a0f232`) and nothing
+anywhere saying why.
 
 Verified by unpacking the real artifact (before `6bc8b07`): `ffmpeg.exe`,
 `ffprobe.exe`, sharp's native binding, the sidecar and its `requirements*.txt`
@@ -183,15 +184,32 @@ checkout holding the whole library (the development Mac's) no longer packs
 it. `tests/packaging.test.ts` judges it with electron-builder's own
 `getFileMatchers`: every `git ls-files assets` file ships, and nothing else
 on the packing machine does. A fifth tracked file without a line here
-fails the test. This is the belt for `docs/BETA.md` R6's old rule, "never
+fails the test. *(2026-12-24: the four files and the app's own props, next
+note.)* This is the belt for `docs/BETA.md` R6's old rule, "never
 pack an installer on this Mac"; the rule itself still holds for ffmpeg's
 sake (each platform builds itself).
 
-This is now reported in the packaging job — a warning before the pack, and a
+2026-12-24 (`16eaaf8`, UI Round 1, Build 5; for 0.1.0-beta.2, not released):
+**an installer also carries the app's own 78 props.** The same filter has one
+more line, `app_props/*.png`: the PNG files straight in that folder, no other
+kind of file and no folder inside it. They are 5,052,926 bytes together, about
+5 MB before the installer compresses them. `docs/ASSETS.md`, "The app's own
+props (2026-12-24)", has what they are. `tests/packaging.test.ts` holds three
+lists to be one: the names in code (`APP_PROP_FILES`), the files git tracks in
+`assets/app_props`, and the files on disk there. It also asks electron-builder's
+own matcher that each of them ships and that a `.blend`, a subfolder or a
+library prop beside them does not. The filter itself would let a stray PNG in
+that folder through; the test is what catches it. An installer built since has
+not been unpacked or installed.
+
+The missing library is reported in the packaging job: a warning before the pack, and a
 listing of what landed after it. The warning tests the library itself,
 `assets/sfxx`, not a non-empty `assets/`, and says the installer will carry
-only the two Noto faces and no other fonts, SFX, transitions, titles or props
-(`.github/workflows/ci.yml:386-393`, since `6bc8b07`). It does not fail the
+only the two Noto faces and the app's own props, and no other fonts, SFX,
+transitions or titles (`.github/workflows/ci.yml`, the step "Say whether the
+asset library is in this build", since `6bc8b07`; the props since `8cf334b`,
+2026-12-24, which also corrected the step's other message, for a checkout that
+does hold the library). It does not fail the
 build, because an installer without the asset pack is still worth having:
 everything except the Library works, and `scanAssets` was written to degrade
 to an empty catalog rather than to fail.
@@ -588,10 +606,12 @@ answers:
 2. **No error dialog.** `assertBinaries()` runs at startup; if ffmpeg did not
    make it into the package, this is where it says so.
 3. **The Library tile (on the Shelf) holds only the two Noto faces under
-   Fonts and opens the pack list by itself, and that is expected** for a
+   Fonts and, from 0.1.0-beta.2, the app's own 78 props under Props, and opens
+   the pack list by itself, and that is expected** for a
    CI-built installer — the asset library is gitignored and not in the
-   package; only `assets/fonts`'s four tracked files are (since `6bc8b07`,
-   2026-10-29). What this step actually proves is that a near-empty catalog
+   package; only `assets/fonts`'s four tracked files (since `6bc8b07`,
+   2026-10-29) and `assets/app_props` (since `16eaaf8`, 2026-12-24) are.
+   What this step actually proves is that a near-empty catalog
    degrades rather than crashes. A full library needs the first-run asset
    download, which is unbuilt.
 4. **Import a photo and export three seconds.** The whole media pipeline, in

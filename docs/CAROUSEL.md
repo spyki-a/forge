@@ -74,6 +74,19 @@ chunk most projects never load.
 | `src/renderer/src/components/CarouselPanel.tsx` | the controls |
 | `clip.carousel` | the spec, beside `clip.text` and `clip.paper` |
 
+*(2026-12-23, UI Round 1, Build 3, `bcbf566`, for 0.1.0-beta.2, not released:
+the Shelf's Card ring tile now has a card under its button, as the other card
+tiles do. There is one design so far, so one card, already chosen: a sketch of
+the ring as it stands at the start of the clip, eight plain coloured cards and
+none of the person's photographs. `+ Card ring`, a double-click or Enter on the
+card makes the same ring as before, from the first twelve photos in Upload; the
+line that says where the photos come from is still on top, and the controls are
+still in the dock. The sketch is `src/shared/render/carouselSketch.ts`: the
+ring's geometry projected in plain numbers, so opening the tile starts no WebGL
+context. `tests/carouselSketch.test.ts` holds its corners to three.js's own
+sums. Its 45 degree field of view is written there and again in
+`carouselCanvas.ts`: change the two together.)*
+
 Same split as paper, for the same reason: a GPU cannot tell you that a fan is
 hanging off to one side or that the front card faces away. Those are
 arithmetic. It also keeps the geometry inside `tsconfig.node.json`, which does

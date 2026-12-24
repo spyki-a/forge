@@ -213,7 +213,7 @@ speed-corrected window of the source (`ClipWaveform.tsx:85-87`).
 | fonts | 80+ bundled + system | free + Pro | Adobe Fonts | system | system | limited |
 | music | ✗ | ✓ | Stock | ✗ | small | AI-generated / Shutterstock (invideo, 16 M) |
 | stock footage | ✗ (Pexels API planned) | ✓ | Stock 50 M+ | ✗ | ✗ | ✓ |
-| 3D props | asset kind exists, **no pack ships**; the Library's empty Props drawer offers "Get props →", which opens a pack list with no props pack in it | effects packs | — | Fusion 3D | — | — |
+| 3D props | asset kind exists, **no pack ships**; the Library's empty Props drawer offers "Get props →", which opens a pack list with no props pack in it *(2026-12-24: no longer true from 0.1.0-beta.2, built and not released: the app ships 78 picture props of its own in seven groups, listed in the Library's Props drawer with nothing downloaded, and Place props puts them on spoken words (`src/shared/assets/catalog.ts:358`, `:382`, `Library.tsx`, `tools/Props3d.tsx`). They are flat stills of 3D-rendered objects: there are still no 3D objects to turn or light)* | effects packs | — | Fusion 3D | — | — |
 
 ---
 

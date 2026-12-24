@@ -1099,6 +1099,18 @@ Added 2026-12-22 (§25):
     A file that is there is never drawn over, and a failure is not logged,
     because a title's words would be in the line.
 
+Added 2026-12-24 (§26):
+
+18. **`src/shared/localPath.ts` imports nothing.** Both sides of the IPC and
+    `assetPath.ts` read it, so one import there can close a ring of files
+    that import each other, and a file in a ring can be read before it is
+    ready. It did: the window came up blank, with typecheck clean and every
+    test green (§26 (d)). The share's sentence, `NOT_A_LOCAL_FILE`, is
+    written there, and `errorText.ts` takes it from there. A new sentence
+    or helper that file needs goes INTO it.
+    `tests/importRings.test.ts` holds that it has no import, and that no new
+    ring appears anywhere under `src`.
+
 ---
 
 ## 14. What was read for the whole, and CI
@@ -1468,7 +1480,9 @@ families, the personal-use and demo faces, and the nineteen unclassified,
 `63a1055f70a44bcfaf0b59f93f863a9f0350d33dcabe5619e36d7438ef0251d0`) is
 built on the development Mac and **not uploaded**. *(Done later on 2026-12-08, on your "yes go ahead": v2 was uploaded as release `assets-v2` on `spyki-a/forge-assets`; the session fetched it with no credentials, 54,609,954 bytes and the same sha256; `BUILT_IN_MANIFEST`'s library record now names v2 and both sizes in `docs/TESTERS.md` read 52 MB. `assets-v1` is still up: whether it comes down is your choice.)* An installer now
 carries only the four tracked files under `assets/` (the
-`extraResources` filter, `tests/packaging.test.ts`).
+`extraResources` filter, `tests/packaging.test.ts`). *(2026-12-24: and the
+app's own 78 props, `assets/app_props/*.png`, since `16eaaf8`; the same
+filter and test, §26.)*
 
 **(e) Signing and the release.**
 - **The Mac app is signed ad hoc** (`identity: '-'`), with the hardened
@@ -2394,3 +2408,117 @@ one open. The check on a record's `frames` path has no test of its own.
 **Not checked**: anything on the installed app or on Windows by hand, and a
 real project carried between two computers (`docs/POLISH.md`, Round 10's
 record).
+
+## 26. UI Round 1 (2026-12-23/24)
+
+For the owner's UI list before the update (`docs/BETA.md`, the block of
+2026-12-23/24): `072cf64`, `34a8318`, `bcbf566`, `1a5407a` and `16eaaf8`,
+with `8cf334b` and `0d38951`, which change the CI file's wording and the test
+page only. Built for 0.1.0-beta.2, not released. The public 0.1.0-beta.1 has
+none of it. What §13's rules speak to:
+
+**No new channel, no new preload method, no new host, no new request, no new
+link, no new program, no new log line and no new dependency.** Read with
+`git diff 072cf64^ 0d38951 -- src/preload src/main | grep -nE
+"ipcMain|ipcRenderer|fetch\(|console\."`: two lines come back, and both are
+unchanged lines around a change (the `titles:solid` handler's first line, and
+the preload's import). `src/main/ipc.ts` has 91 lines with `ipcMain.handle(`
+before and after. `package.json` and its lock file did not change.
+
+**(a) One new project field, and it is checked.** A colour card may hold a
+second colour: `solid.gradient`, `{ to, via?, angle }` (`34a8318`). It is
+absent on a flat card, and `SCHEMA_VERSION` is still 1. The existing
+`titles:solid` call carries the same field. These colours are written into
+an SVG, so they pass one door, `src/shared/render/cardColour.ts`, asked in
+three places: the project reader (`src/shared/project/sanitize.ts`), main's
+handler, and `buildSolidSvg` itself.
+
+- The gradient's colours are strictly `#rrggbb`. The angle is a finite
+  number wrapped into 0 to 360, and anything else is 90. What is drawn is a
+  new object made of the known keys. A value that is no gradient is dropped
+  and the card is flat.
+- The card's own colour is `#rgb`, `#rrggbb` or `#rrggbbaa`, and anything
+  else is black. A hand-made project that wrote a colour as a word (`red`)
+  now opens black.
+- In real Electron, markup sent in place of a colour drew a flat card and
+  nothing else, both through the bridge and from a project file.
+
+**(b) The app's own props are files inside the app.** 78 pictures in
+`assets/app_props`, named in `APP_PROP_FILES`
+(`src/shared/assets/catalog.ts`). Nothing is downloaded for them.
+
+- The scan lists them by absolute path from the app's own folder
+  (`appPropsDir`, `src/main/assets/scan.ts`), each name from that list.
+- `assetPath` (`src/shared/assetPath.ts`) now gives a local absolute path
+  back as it is, instead of joining it to the library's folder. It asks
+  `isLocalAbsolutePath`, so a share or an address does not count as one.
+- The window reads them through the same media rule as any other local file
+  (§7): `src/shared/mediaServe.ts` and `SERVED_EXT` did not change.
+- The installer's filter takes only the PNG files directly in that folder,
+  and `tests/packaging.test.ts` holds the names in code, the files git
+  tracks and the files on disk to be one list.
+
+**(c) Which file a missing name may become, when a project opens.** The
+app's props have ordinary names: heart, bell, camera. A missing file is
+looked for by name in the folders the project's other files are in. With one
+prop in the project, the app's folder was one of those: a person's missing
+`heart.png` was answered with the app's heart, nothing said so, and the next
+Save wrote the prop's path over theirs. This was found in review, before the
+build was committed. The rule now has two halves:
+
+- **A person's own missing file is never looked for by name in the app's
+  folders.** `searchFoldersOf` (`src/main/assets/libraryMark.ts`) gives it
+  only the folders of files that are not the app's. A file is the app's when
+  it carries the Library's mark or a matte, or sits under one of this
+  computer's app folders (`libraryRoots`, `src/main/ipc.ts`). A missing
+  Library file is still looked for in all of the folders, as before.
+- **One of the app's props is found again by its own name in THIS copy's
+  props folder, and never by name anywhere else.** `candidatePaths`
+  (`src/shared/project/relink.ts`) tries its own path, then beside the
+  project if the project says so, then the same place in this computer's app
+  folders, then this copy's `app_props`. So a project can go between an
+  installed app and a development checkout. A prop on this copy's list
+  whose picture is gone from its folder reads as missing.
+- **The name that is joined is the app's own string.** `appPropFile` answers
+  with the entry of `APP_PROP_FILES`, never with text from the project file,
+  and only for a file directly inside a folder called `app_props`. A path
+  with `..` or another folder after `app_props` is not one.
+- **Every candidate still goes through `isLocalAbsolutePath`** before main
+  looks at it (`locateAsset`, `src/main/imports.ts`). A prop whose saved path
+  is on a share opens on this copy's picture, and the share is never asked.
+
+`tests/projectOpenPaths.test.ts` runs all of this through the real
+`project:open`: Windows and Mac paths, marked and not marked, with a library
+pack installed, a name the app does not ship, and a share.
+
+**Known costs, left on purpose.** A person's own missing file that was in a
+folder of theirs called exactly `app_props`, under one of the 78 names, is
+answered with the app's picture. An unmarked Library file from before the
+beta, whose old folder is not one of today's, is no longer looked for in the
+app's folders: Relink finds it. Relink's own folder search, in a folder the
+person picks, still matches an app prop by name. A prop from a later
+version, whose name this copy's list does not have, is looked for by name as
+any Library file is, in the person's folders too. Recovering an autosave
+looks for no file, as before.
+
+**(d) The blank window.** Build 5 made `assetPath.ts` import
+`isLocalAbsolutePath`. `localPath.ts` imported one sentence from
+`errorText.ts`, and that closed a ring: `errorText`, `helperPython`,
+`assetPath`, `localPath`, `errorText` again (a fifth file, `logText`, was
+already tied to `errorText`). The page enters the ring at `errorText.ts`, so
+the sentence was read before it was set, and nothing was drawn. The session
+saw it by opening the test page before the commit. Fixed before it was
+committed. §13's rule 18 is what it left.
+
+**What the probe saw** (real Electron 44.12.1 on this Mac, the built main
+process and page, a temporary data folder, an empty library, every request
+refused and its host written down): the only host the app tried to reach was
+`downloads.3dit.meme`, for the pack list, when the package button was
+pressed. All 78 props came from the app's own folder, and the pictures in
+view loaded through the media rule. The log had four lines, none with a
+spoken word.
+
+**Not checked**: anything on the installed app, where the props are in its
+`resources` folder (the probe ran from the checkout), anything on Windows by
+hand, and a real project with props carried between an installed app and a
+checkout, or between two computers.

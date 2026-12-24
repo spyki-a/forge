@@ -97,6 +97,10 @@ of it.
 **Still missing: the font tiles are inert.** Every other kind is draggable and
 fonts have no handler.
 
+*(2026-12-24, UI Round 1, `16eaaf8`: the **3D props** of this sheet's list are
+in the app itself now, 78 pictures of its own in the Props drawer, under seven
+headings, with nothing to download. Built for `0.1.0-beta.2`, not released.)*
+
 ---
 
 ## 4 — Sheet ⑦ · Narration video
@@ -233,6 +237,11 @@ pans the row as one.
 Slots 8 and 9 are filled: split screen (sheet 16) and the **grid split** (sheet
 18), one photograph diced into pieces that arrive on the beat.
 **Silence-removal auto-cut** is the strongest remaining candidate for a tenth.
+
+*(2026-12-23, UI Round 1, `1a5407a`: items 3 and 5 are no longer tiles of their
+own. **Depth Parallax** is the checkbox in Beat sync, and One photo always does
+it; **3D Props** is the "Place props on spoken words" block in the Library's
+Props drawer, and still writes ordinary visible clips.)*
 
 ---
 
@@ -510,6 +519,9 @@ fires props is built and tested — and **no prop pack ships**. Sheet ④'s "3D
 Props" is therefore a hole in the ASSETS, not in the code, which is a very
 different size of job from how it reads. The sticker pipeline
 (`scripts/build-stickers.mjs`) is the shape the answer would take.
+*(2026-12-24: closed, UI Round 1, `16eaaf8`. The app ships 78 props of its own,
+`assets/app_props`, with 694 trigger words, so props are placed on spoken words
+with no pack installed. They are inside the app, not a pack.)*
 
 ---
 ---
@@ -620,6 +632,16 @@ out of the Director (order 2). Narration is a "soon" tile (sheet 28); Depth /
 Parallax is a pointer panel to the reel's switch and Camera → Depth; baking one
 chosen photo from it is order 2. The wide Trimmer across the bottom is the
 Trimmer dock (sheet 21). The tiles are in the sketch's order, not grouped.
+
+*(2026-12-23/24, UI Round 1, `docs/WINDOW.md` §8; built for `0.1.0-beta.2`, not
+released. The home is **sixteen** tiles. **3D props** and **Depth / Parallax**
+are hidden since 2026-12-23, as Strip flashes is since 2026-12-09, when
+Narration also moved to last: placing props is in the Library's Props drawer,
+and depth is in Beat sync's checkbox and One photo's note. **Grade** is called
+**Looks**. **Text**, **Color Cards**, **Looks**, **Newspaper Clipping** and
+**Card ring** each keep their button and now open on cards to choose from: a
+click chooses, the button adds, a double-click adds at once. Not built: dragging
+a card to the timeline, more ring designs, baking one chosen photo.)*
 
 ---
 

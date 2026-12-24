@@ -11,6 +11,11 @@ Catalogued from the existing `viral-director-studio` asset library. **1,803 entr
 | **SFX** | 8 | WAV, 120 ms – 1.1 s | Beat-synced audio — Phase 4 |
 | **Props** | 6 | 3D-rendered PNG | Overlays — Phase 4/6 |
 
+*(2026-12-24: the table counts the library, which is downloaded. Since UI
+Round 1 the app also ships 78 props of its own, which need no download: "The
+app's own props (2026-12-24)" at the end of this file. Built for
+0.1.0-beta.2, not released.)*
+
 Not yet catalogued (no read access this session, but present in the same tree):
 `kokoro/` 316 MB, `models/` 256 MB, `onnx/` 64 MB, plus `audio/`, `presets/`, `profiles/`,
 `textures/`, `videos/`, `social_ctas/`, `sample_photos/`.
@@ -22,14 +27,19 @@ Not yet catalogued (no read access this session, but present in the same tree):
 `scanAssets` in [`src/main/assets/scan.ts`](../src/main/assets/scan.ts) walks the assets root
 at runtime and caches the result to `userData/asset-catalog.json`, invalidated when the root
 or the catalog format changes. The walk takes about a second for ~1,800 files, which is too
-long to repeat on every launch and fine to do once.
+long to repeat on every launch and fine to do once. *(Since 2026-12-24 it also
+scans again when the app's own props moved, are fewer than the app ships, or are no longer on disk: "The kept
+catalogue" below.)*
 
 > An earlier version of this file described a build-time `scripts/scan-assets.mjs` producing
 > a committed manifest. That script does not exist and the app does not work that way.
 
 Entries store paths **relative to the assets root**, so "what assets exist" stays independent
 of "where they are installed" — which is what lets a pack install under `userData` and a
-development checkout use `assets/` with the same entries. Query helpers (`searchCatalog`,
+development checkout use `assets/` with the same entries. *(Two kinds of file are the
+exception and are listed by absolute path, because they are the app's and not under the
+library's root: its two Noto faces when the root does not hold them, since 2026-10-29, and
+its own props always, since 2026-12-24.)* Query helpers (`searchCatalog`,
 `entriesOfKind`, `findEntry`) live in
 [`src/shared/assets/catalog.ts`](../src/shared/assets/catalog.ts) and are pure, so the asset
 browser is testable without touching disk.
@@ -170,12 +180,14 @@ missing on a machine nobody can see.
 ### Where it is in the UI
 
 In the **Library** panel, and it opens **by itself when the library is empty** —
-empty meaning nothing but the app's own two Noto faces (`libraryIsEmpty`,
-`src/shared/assets/catalog.ts:312`, since `9a0f232`, 2026-10-29: every
-catalogue lists them, so counting them no library would ever be empty) —
+empty meaning nothing but the app's own two Noto faces and, since 2026-12-24,
+its own props (`libraryIsEmpty`, `src/shared/assets/catalog.ts`, since
+`9a0f232`, 2026-10-29: every catalogue lists them, so counting them no library
+would ever be empty),
 which in a packaged build is every first launch, because `assets/` is gitignored
 but for `assets/fonts`'s four tracked files (Noto Sans Devanagari and Noto Sans
-Telugu with their OFL texts, `6bc8b07`, `docs/CLIPS.md` §6.20) and an installer
+Telugu with their OFL texts, `6bc8b07`, `docs/CLIPS.md` §6.20) and the 78
+pictures of `assets/app_props` (`16eaaf8`), and an installer
 ships no other assets (`docs/PACKAGING.md`). "Nothing here." is the screen
 most people will meet first (from 0.1.0-beta.2 the empty Stickers drawer says
 "Emoji come with the asset library." instead, Round 8 of the fine-tuning), and putting the packs behind a control they would
@@ -512,3 +524,123 @@ last answer (`src/main/assets/packs.ts`). No real release has been tried:
 no file was ever put at the address, and whether Cloudflare's edge keeps
 an old answer for a while after the file is put or deleted was not
 measured.
+
+## The app's own props (2026-12-24)
+
+UI Round 1, Build 5 (`16eaaf8`), built for 0.1.0-beta.2, not released. Until
+then the only props were the library's six, so the Props drawer was empty
+until the library was downloaded. The app now ships 78 of its own, and the
+drawer and Place props (`docs/AUTOMATION.md` §2) work with nothing downloaded.
+
+**What ships.** `assets/app_props`: 78 PNG files, each 768 by 768, 256 colours
+with transparency, 5,052,926 bytes together. `/assets/*` stays ignored by git;
+three lines of `.gitignore` let this folder's PNG files through and nothing
+else in it (`!/assets/app_props/`, `/assets/app_props/*`,
+`!/assets/app_props/*.png`). `docs/PACKAGING.md` has how they reach the
+installer.
+
+**How they were made.** By the session, in Blender, every one from plain
+shapes. No third-party model, texture or picture is in them. The digits and
+letters on some are drawn with Poppins Black, one of the library's fonts under
+the Open Font License. No company's logo is among them, on purpose: a logo is
+its company's mark. The product names are trigger words instead, so "chatgpt",
+"claude" or "gemini" brings the robot.
+
+**The list only grows.** `APP_PROP_FILES` in `src/shared/assets/catalog.ts`
+holds the 78 names. A project holds a prop by its absolute path, so a name
+that has shipped is never removed or renamed: it would be offline in every
+project that used it. `tests/appProps.test.ts` holds every shipped name.
+`APP_PROP_GROUPS` beside it puts each name in exactly one of the drawer's
+seven groups: Hype 9, Reactions 12, Money 10, Ideas 8, Tech 23, Creator 10,
+Celebrations 6. A prop that is not the app's own comes last, under **More**
+(`groupedProps`). While something is typed in the search there is one grid and
+no heading.
+
+To add one: the PNG in `assets/app_props`, its name in `APP_PROP_FILES`, a
+group in `APP_PROP_GROUPS`, its words in `PROP_TAGS`
+(`src/shared/automation/keywords.ts`), and a `git add`. The tests fail on any
+of these left out.
+
+**How the scan lists them** (`src/main/assets/scan.ts`):
+
+- First among the props, before the library's, whatever root is scanned.
+- By absolute path, from `appPropsDir()`: `resources/assets/app_props` in an
+  installed app, the checkout's `assets/app_props` in development.
+  `app_props` is not one of `KIND_DIRS`, so no ordinary walk lists it a second
+  time. A picture that is not on disk is not listed.
+- A library picture that shows the same name is hidden: the pack's
+  `fire_3d.png` reads "fire", as the app's `fire.png` does. It is compared
+  with what was found on disk, so a copy of the app that lacks one still shows
+  the pack's. Of the library's six that hides brain, coin, fire, rocket and
+  target, and leaves the holographic badge, under More.
+- The group's name, in small letters, is a search tag: typing "tech" finds the
+  Tech props.
+
+**The kept catalogue.** `CATALOG_VERSION` is 4. `loadCatalog` uses the
+catalogue kept in userData only when all of these hold (`stillTrue`,
+`propsStillThere`); otherwise it scans again:
+
+- it is of this format and of the same root;
+- the app's props are still in the folder it lists them from (`appFilesFrom`),
+  so an app that moved is scanned again;
+- it lists at least as many of the app's props as `APP_PROP_FILES` has, so a
+  new picture needs no new format number;
+- each of the app's props it lists is still a file.
+
+This is asked once a start. Files that go while the app runs need the
+Library's Rescan.
+
+**Telling the app's file from a person's.** By the folder: `isAppProp` is true
+for a prop straight inside a folder named `app_props`, with either separator.
+`appPropFile` gives the name from the app's own list for such a path, and
+nothing for any other. The string it returns is the list's, never one from a
+project file.
+
+**Paths in the page.** `assetPath` (`src/shared/assetPath.ts`) joins a root and
+a catalogue path. A path that is already local and absolute now comes back
+unchanged (`isLocalAbsolutePath`), or the app's props would be looked for
+under the library's root. `src/shared/localPath.ts` must import nothing. When
+it still took one sentence from `errorText.ts`, this new use closed a ring of
+five files that import each other, and the window came up blank with every
+test green. `tests/importRings.test.ts` holds it.
+
+**A library that is empty.** `libraryIsEmpty` counts neither the two faces nor
+these props, so a fresh install still reads as empty and the pack list still
+opens by itself. In the Props drawer that list stands under the pictures. A
+Props drawer with no picture at all can now only be a damaged copy of the app,
+and says so: "The props that come with 3dit are missing from this copy.
+Install 3dit again to bring them back." (`PROPS_MISSING`).
+
+**A project on another computer.** On open, one of the app's props is looked
+for in this order (`candidatePaths`, `src/shared/project/relink.ts`):
+
+1. its own saved path;
+2. beside the project, when it was saved with a relative path;
+3. the same place in this computer's app folders (`appFolderRebased`);
+4. `appPropsDir()` of this copy, by the name from the app's own list.
+
+It is never looked for by name in the folders of the person's media: a prop is
+called `heart.png` or `camera.png`, and theirs would be drawn as the prop. The
+fourth step is what lets a project move between an installed app and a
+development checkout. The other way round, a person's own missing file is no
+longer looked for by name in the app's folders (`searchFoldersOf`,
+`src/main/assets/libraryMark.ts`): their missing `heart.png` was answered with
+the app's heart, and the next Save wrote that over their path.
+
+**Known and left.**
+
+- The Relink button's folder search (`matchByName`) still matches a prop by
+  name, in a folder the person chose.
+- A person's own missing file that was in a folder they had named `app_props`,
+  under one of the 78 names, is answered with the app's picture.
+- A prop from a later version of the app, whose name this copy's list does not
+  have, is looked for by name like any Library file, in the folders of the
+  person's media too.
+- A recovered autosave does not look for moved files, of any kind.
+
+**Checked.** `tests/appProps.test.ts`, `tests/integration/appProps.int.test.ts`,
+`tests/projectOpenPaths.test.ts`, `tests/relink.test.ts`, and the built app in
+real Electron on the Mac with an empty library: 78 props listed, all from the
+app's own folder, and the pictures in view loaded. **Not tried**: the installed
+app, Windows by hand, and carrying a project between an installed app and a
+checkout by hand.

@@ -1,6 +1,8 @@
 # The new window
 
 > Written 2026-10-02 from the second notebook (docs/SHEETS.md sheets 19–29) and a read of every control in the current UI by five Opus readers and a planner (573 controls, each opened at its file:line against `bd58eb5`). **Status: built.** The user answered §7 on 2026-10-02; all fourteen steps, 0–13, landed 2026-10-02 to 10-03 (`91971df` … the step 13 commit), each marked DONE in §6 with an As built note of what was measured; the last census found every one of 758 controls where the map says it is. This file is now the record of the move: §2–§5 are the plan as written, file:lines against `bd58eb5`, so "today" in them means then — where every control IS now is `docs/WHERE-THINGS-ARE.md`.
+>
+> *(2026-12-24: UI Round 1, cards to choose from in five tiles and two tiles off the grid, is recorded in §8, with the faults it found on the way. Read §8 before adding a button that turns into another button, or an import to a file both sides of the app read.)*
 
 
 Draft, 2026-10-02. Read-only planning pass. Sources: the eleven photos in
@@ -305,6 +307,16 @@ close this." and Later all in view, the body scrolling) and
 date. The grid is 18 tiles, no longer the sketch's order in two places:
 Narration last, Strip flashes hidden for 0.1 by `HIDDEN_TOOLS`, so its busy
 badge (`stripsBuilding`) is drawn nowhere.)
+
+(2026-12-23, UI Round 1, `1a5407a`; §8. The grid is sixteen tiles: **3D
+props** and **Depth / Parallax** joined Strip flashes in `HIDDEN_TOOLS`
+(`shelf/tools.ts`), hidden and not deleted: the registry keeps its nineteen
+entries and both component files stay. The shown order is Upload, URL,
+Library, Transcript, Director, Beat sync / Cut to words, Transitions, One
+photo, Grid split, Film strip, Text, Colour cards, Looks, Newspaper
+clipping, Card ring, Narration. The folded strip is seventeen tiles, Home
+and the sixteen, still two rows. A depth bake runs only inside a reel build,
+so Beat sync's and One photo's busy badges show it.)
 
 ### 3.3 Upload tile ("Upload and Import are same")
 
@@ -623,6 +635,14 @@ the store's `placeLibraryGraphic` and looked at by the session on the
 harness page, on the Mac, 2026-11-25, on a 16:9 project (not rated); not
 read in the development app or on the Surface.)
 
+(2026-12-23/24, UI Round 1, `1a5407a`, `16eaaf8`; §8. The **Props** drawer
+now also places props: the hidden 3D props tile's panel
+(`tools/Props3d.tsx`) is a block at its top, over the pictures, gone while
+something is typed in the search. Under it are the app's own 78 props in
+seven headings, there with nothing downloaded, then any other prop under
+**More**. In the Props drawer, as in Graphics, the pack list stands UNDER
+the pictures; in every other drawer it stays above them.)
+
 ### 3.7 Transcript tile
 
 | control | today | new home | how | note |
@@ -817,6 +837,11 @@ clip or there is none, imports it only with a line under the button. The
 Depth parallax line now gives "about 11 to 14 seconds per photo" and the
 first bake's downloads.)
 
+(2026-12-23, UI Round 1, `1a5407a`; §8. The **Depth parallax** checkbox has
+one home on screen, here: the tile that mirrored it is hidden. Its line now
+also says the layers are "kept on this computer, not in the project file".
+Build, Stop and Clear take a double-click as one press.)
+
 ### 3.11 One photo tile
 
 | control | today | new home | how | note |
@@ -827,6 +852,12 @@ first bake's downloads.)
 | "Uses the selected photo, or the first one" | `Automation.tsx:418` | Shelf tile One photo | restyle | becomes the "Uses:" line; `buildOnePhotoReel(assetId?)` (`store.ts:528`) already takes an id |
 | Motion + Transitions (shared with Beat sync) | `Automation.tsx:220, 278` | Shelf tile One photo (mirror) | move | One photo reads both and has no control of its own; without a mirror it loses two options |
 | Progress + Stop (shared reel state) | `Automation.tsx:303, 321` | Shelf tile One photo (mirror) | move | shares `reelBuilding`/`reelStage`/`reelCancelled` (`store.ts:2207, 2328`) |
+
+(2026-12-23, UI Round 1, `1a5407a`; §8. A note over the build button holds
+what only the Depth / Parallax tile said: the time ("About 11 to 14 seconds
+the first time"), what the first photo downloads, where the layers are kept,
+and that Camera in the Trimmer then offers Depth "for that photo when it has
+layers to move apart". The button row takes a double-click as one press.)
 
 ### 3.12 Grid split tile
 
@@ -872,6 +903,16 @@ Strip flashes rows have no home on screen in 0.1: the tile is hidden, its
 panel kept. **Props On/Off** is gone: Frequency and Place props show at
 once.)
 
+(2026-12-23/24, UI Round 1, `1a5407a`, `16eaaf8`; §8. The 3D props tile is
+hidden. **Frequency**, **Place props** (**Regenerate** once some are
+placed), **Clear** and **Why these fired** are one block in Library > Props,
+headed "Place props on spoken words"; the component is still
+`tools/Props3d.tsx`, mounted once, in `Library.tsx`. The gate noted in the
+table is closed: the button waits for a transcribed clip on a video track
+that is showing, the clips the rule reads (`hasTranscribedClip`), and says
+so: "Transcribe a clip on a video track that is showing: props fire on its
+spoken words.")
+
 ### 3.14 One-click tools: Text, Colour cards, Grade, Newspaper clipping, Card ring, Transitions, Depth/Parallax
 
 | control | today | new home | how | note |
@@ -889,6 +930,16 @@ once.)
 Transitions tile's drawer begins with a **Built in** row, the eight
 built-in transitions; the Depth/Parallax pointer's line gives the wait,
 "About 11 to 14 seconds a photo".)
+
+(2026-12-23, UI Round 1, `072cf64`, `34a8318`, `bcbf566`, `1a5407a`; §8.
+The five Add buttons keep their tiles, and under each there are now cards to
+choose from: 43 text cards, 30 flat colours and 12 mixed shades, eight
+looks, four papers, one ring. The table's **Grade** tile is called **Looks**
+on screen and its button **+ Look**; its id is still `grade`. The
+**Depth/Parallax tile** is hidden: its checkbox is Beat sync's own (§3.10),
+its facts are in One photo's note (§3.11), and Depth is under Camera in the
+Trimmer, as before. `tools/DepthParallax.tsx` stays for the day it returns
+as a real tool, "Bake this photo".)
 
 ### 3.15 Canvas
 
@@ -1108,6 +1159,14 @@ missing [], read by the session on the harness page, on the Mac,
 2026-11-25. The fields and the Depth choices on the three were not driven
 by hand on screen, and nothing of them was read in the development app or
 on the Surface.)
+
+(2026-12-23, UI Round 1, `34a8318`; §8. The table's **Colour card colour +
+opacity** row is a block now. A flat card shows, in this order, **Mix a
+second colour**, **Colour**, **Opacity**; a mixed one **One colour**,
+**From**, **Middle** (only when it has three colours), **To**, **Direction**
+(four arrow buttons), **Opacity**. The button is first on purpose, §8.6. In
+**Paper**, the Marker swatch shows the chosen paper's own marker; it showed
+Newsprint's yellow for every paper, `bcbf566`.)
 
 ### 3.19 Curve tray (timeline sidebar, closed by default)
 
@@ -1370,6 +1429,9 @@ its card records again; another project's id finds none.)
    (`store.ts:2222`); the Camera panel's Depth appears only once planes exist
    (`CameraPanel.tsx:64-66`). Recommendation: phase 1 pointer panel; phase 2 a
    "Bake depth for this photo" button on `bakeParallax` (`store.ts:4683-4714`).
+   *(2026-12-23: the pointer panel was built and is now hidden, UI Round 1, §8: it built
+   nothing itself. Its checkbox is Beat sync's, its facts are in One photo's note. The bake
+   button is still not built; it is what would bring the tile back.)*
 6. **Orientation mismatch banner** (`Automation.tsx:342-356`) applies to every photo tool,
    not only the reel. Recommendation: a chip on the canvas bar.
 7. **Download progress.** The Exports list shows downloads too, and IngestPanel points to
@@ -2122,7 +2184,8 @@ Curve tray are not read: their overlays and handles overlap on purpose. A
 state whose precondition is not met (the Trimmer dock on screen, the
 panel's face, whose words the Transcript tab shows, the left column at
 45 %) is skipped with its reason, never read clean. `BY_DESIGN` is empty;
-`OVERHANG_BY_DESIGN` holds the waveform box (§3.18's note).
+`OVERHANG_BY_DESIGN` holds the waveform box (§3.18's note). *(2026-12-24:
+and a tile's busy badge, §8.6.)*
 
 **How to run it**, on the harness page with the tab in front: first `await
 window.__forgeOverlapCheck({ plant: true })` (seven made-up layouts at the
@@ -2538,3 +2601,265 @@ live in the dock only (one home); the Python helper is "AI helper" on screen; th
 stays in the Curve tray's Colour tab; the orientation chip goes on the canvas bar; download
 progress shows under EXPORT for now; title templates stay in Library with a link from Text;
 asset packs stay inside Library; transport and tool strip unchanged.
+
+---
+
+## 8. UI Round 1 (2026-12-23/24): the record
+
+Built after the fourteen steps, for `0.1.0-beta.2`, and **not released**:
+releasing it needs the owner's word. Five builds, `072cf64`, `34a8318`,
+`bcbf566`, `1a5407a`, `16eaaf8`, then two small commits, `8cf334b` (the CI
+file's wording) and `0d38951` (the overlap check). Builds 1 and 2 were
+pushed one by one. The rest were pushed together after one full check, as
+the owner asked ("can you do one run after all the rounds if thats easy?").
+CI for that push (run 51478176680) is green on Windows and on the Mac at the
+first attempt, and the Windows job is green a second time too (8.7 says why
+it was run again).
+
+**The owner's list** (2026-12-23), before the update:
+
+- Newspaper clipping: a preview of each paper, to select one; the add button
+  works as before.
+- Card ring: the same preview, one design now, more later.
+- 3D props: the tile is not needed "because just for the toggle".
+- Grade: they asked where it should go. What was proposed and built: it
+  stays, is called Looks, and shows the looks.
+- Colour cards: "20 or 30 in all shades", and the mixed shades commonly used
+  as backgrounds.
+- Text: cards with the effects, to see before choosing.
+- On the way, props of the app's own: "all the trending ones", then more,
+  with a Tech group. They asked for company logos too; none is in the app,
+  because those are other companies' marks. The product names are trigger
+  words instead ("Claude" or "ChatGPT" spoken brings the robot).
+
+**UI Round 2 is not designed.** Settings, and a Notepad for the whole app
+beside the settings toggle, wait for the owner's picture. Nothing of them is
+built.
+
+### 8.1 Build 1: the card grid, Text, the flat colours (`072cf64`)
+
+**One model for all five tiles.** A click on a card chooses it and does
+nothing else. The tile's one button adds the chosen card at the playhead. A
+double-click on a card, or Enter on it, adds it at once. The first card is
+what the button always made and is chosen when the tile opens, so the old
+press makes the old clip. A click never changes a clip already on the
+timeline: the Trimmer does that. The choice is the panel's own state: not
+saved, not undone, and back to the first card when the tile is left. Cards
+cannot be dragged to the timeline.
+
+| file | what it is |
+|---|---|
+| `components/ui/CardGrid.tsx` | the grid, no store in it: one radio group, one Tab stop; three card shapes, `wide`, `picture`, `swatch` |
+| `components/ui/CardCanvas.tsx` | a card's drawn picture, made once seen and again when its box or its key changes |
+| `components/shelf/CardPanel.tsx` | the button, the hint, the grid, the foot line; reads the track and the playhead at the press; ignores a press while an add is running |
+| `components/shelf/panels.tsx` | the five tiles' cards and what each adds |
+
+**The keys.** The arrows, Home and End choose only when the keyboard brought
+the focus; after a mouse click they stay the playhead's. Space is never
+taken.
+
+**Text**: Plain, then the 42 text styles, each drawn by the painter that
+draws the clip, with the words that will land
+(`shared/render/textCards.ts`). **Colour cards**: 30 flat colours, six to a
+row, Black first (`shared/render/cardColours.ts`). One add is one Undo step.
+Measured: 9,829 tests; census 1,415 rows, 15 skipped, 0 missing; 157 overlap
+states, clean at three sizes. CI run 51381047697, green on both machines.
+
+### 8.2 Build 2: mixed shades (`34a8318`)
+
+A colour card can run from its own colour to a second, through a middle one
+if wanted. Twelve ready mixes stand under the heading **Mixed shades**. The
+project file gains one optional field, `SolidSpec.gradient { to, via?, angle }`,
+absent on a flat card; `SCHEMA_VERSION` is still 1. One checking door,
+`shared/render/cardColour.ts`, is asked by the project reader, by main and
+by the drawing. The picture is now exactly the size the edit records: it was
+a third too large, and the preview of a mix never reached its last colour.
+The Trimmer's block is in §3.18's note.
+Measured in real Electron 44.12.1: the colours of the four directions, wide
+and tall; a hostile colour or gradient opens as a plain card; the preview
+and main's picture agree. 9,898 tests; census 1,428 rows; 158 overlap
+states, clean. CI run 51410426885, green on both, the Mac at attempt 3
+because GitHub had no Mac runner twice.
+
+### 8.3 Build 3: Newspaper clipping, Card ring, Looks (`bcbf566`)
+
+- **Newspaper clipping**: the four papers, each the corner of a real page by
+  the clip's own painter.
+- **Card ring**: one card, a sketch by plain arithmetic
+  (`shared/render/carouselSketch.ts`): no second WebGL context, and none of
+  the person's photos. The source line stays on top.
+- **Looks**, which was Grade: **No look** first, the empty layer the button
+  always made, then the seven looks, each a small drawn scene in that look
+  at the strength it lands at. That strength has one name, `LOOK_STRENGTH`
+  (0.8, `shared/render/looks.ts`), read by the tile, the Trimmer and the
+  right-click menu. A look with no file has no card. When none has one the
+  tile says so, but only once main has answered (`looksAnswered`): before
+  that an empty list is no news.
+
+The old one-button panel, `OneClick`, is deleted. 9,973 tests.
+
+### 8.4 Build 4: the two tiles leave (`1a5407a`)
+
+What each held moved first, then the tiles were hidden. Where everything
+went is in the notes of §3.2, §3.6, §3.10, §3.11, §3.13 and §3.14 and in
+Decision 5. The props block is drawn with an empty library too, so an old
+project's props can still be cleared. 10,014 tests.
+
+### 8.5 Build 5: 78 props of the app's own (`16eaaf8`)
+
+- **They ship inside the app**: `assets/app_props`, 78 PNGs of 768 px with
+  transparency, about 5 MB. The list is `APP_PROP_FILES`
+  (`shared/assets/catalog.ts`). It only grows: a project holds a prop by its
+  path, so a shipped name is never removed or renamed.
+- **The Props drawer** shows them under Hype 9, Reactions 12, Money 10,
+  Ideas 8, Tech 23, Creator 10, Celebrations 6. A heading is not a control:
+  nothing folds. With something typed there is one grid and no heading, and
+  a group's name is a search word. An empty Props drawer now means a damaged
+  copy of the app: it says so and offers nothing to get.
+- **The words**: 79 names, 694 trigger words (`shared/automation/keywords.ts`).
+  No word, in any form the matcher makes of it, belongs to two props.
+- **How often, where, how long**: "N a minute" is one even gap on the
+  timeline. A prop lands at 0.4 in the upper right, not over the speaker. It
+  is cut at the end of the video, or left out when less than half a second
+  of it would show, so placing props never makes the video longer.
+- **By file, never by name**: a person's own photo called "heart" is no
+  longer placed as the prop, and their missing `heart.png` is no longer
+  looked for among the app's props when a project opens.
+- **The package button** on a drawer with the list under its pictures (Props,
+  Graphics) brings an open list that is out of sight into view before it
+  ever closes it. "In view" is an `IntersectionObserver` with 24 px held off
+  the foot. That was 40 at first, but the list with its heading alone is
+  about 37 to 41 px tall.
+
+The catalogue's format is 4 (`CATALOG_VERSION`). In the whole round: no new
+IPC channel, preload method, host, request, dependency or log line.
+
+### 8.6 What was found by looking, and how each was closed
+
+**(a) A double-click is two clicks, and the second lands on whatever is there
+by then.** A press that adds, removes or renames a control moves the ones
+near it. Every one of these was in the app or on its way in:
+
+| where | the second click fell on | build |
+|---|---|---|
+| Trimmer, **One colour**, last in its block | **Put behind the subject**, which slid up under the pointer | 2 |
+| the **+** button of a card tile | the same button: a second look over the first, stronger than its card | 3 |
+| Library > Props, **Clear** | **Place props**, which took its place: the props came straight back | 4 |
+| One photo and Beat sync, the right end of the build button | **Stop**, which comes in there: the build ended at once | 4 |
+| One photo and Beat sync, **Clear** | the build button, which came back under it | 4 |
+| any of those Clears, with a placed clip selected | anything: the Trimmer dock closes, the panel grows and slides; a slider, or a pack's **Get**, which starts a download | 4 |
+| Library, the package button | the same button: it shut the list the first click had brought | 5 |
+| a pack's **Get** | **Cancel**, which takes its place: the download was undone | 5 |
+
+One layout rule and two guards close them.
+
+**The rule: nothing moves under the pointer.** A press may not change what
+is drawn above the pressed control. So the mix button is first in its block;
+**Clear** in the props row keeps its place, unseen, when there is nothing to
+clear; and the props block keeps the height it was pressed at until the
+pointer leaves it.
+
+**Guard 1: the control ignores a click whose `detail` is 2 or more.** The
+browser counts the clicks of a burst in `event.detail`: 1, 2, 3. A key press
+has 0, so the keyboard always works. It is written in two forms:
+
+- on one button, in its own `onClick`: the card tiles' button
+  (`CardPanel.tsx`), the mix button (`Inspector.tsx`), the package button
+  (`Library.tsx`), and every button of a pack's row (`once()` in
+  `PackList.tsx`);
+- on a row of buttons, as `onClickCapture` with `stopPropagation()`, so no
+  button inside hears it: `Props3d.tsx`, `OnePhoto.tsx`, `BeatSync.tsx`.
+
+**Guard 2: `onePress()` in `components/tools/shared.ts`**, for a press that
+can slide the whole panel, where the second click falls outside the row and
+guard 1 cannot see it. The three rows above call it on a click whose
+`detail` is 1. It puts capture listeners for `mousedown` and `click` on the
+window. Each later press of that burst (`detail` over 1) is cancelled and
+stopped before anything on the page hears it, wherever it lands. The next
+first press, or a key press, takes the listeners off and goes through as
+normal. `mousedown` is there because a slider moves on that and not on the
+click. It is on the window and not in an effect, because the panel may be
+gone by the second click.
+
+In that last case the panel still slides; only the rest of the double-click
+is made harmless. A slower second press, a new burst, acts on what is there.
+
+**For a new button**: if its press puts another control where it stands, or
+moves what is above it, keep it still or give it guard 1; if it can close
+the dock, add guard 2. The tests to copy are
+`tests/renderer/beatSyncButtons.test.tsx`, `onePhotoButtons.test.tsx`,
+`packRowBurst.test.tsx` and `libraryPlaceProps.test.tsx`.
+
+**(b) The blank window (Build 5).** Before the commit the session opened the
+harness page and it was empty. The console said "Cannot access
+'PLAIN_FILE_NOT_LOCAL' before initialization". Typecheck was clean, 10,165
+tests were green, and two reviews and two fix runs had not seen it.
+
+- **The cause: five files that import each other in a ring.** Build 5 made
+  `assetPath.ts` import `isLocalAbsolutePath` from `localPath.ts`.
+  `localPath.ts` took one sentence from `errorText.ts`; `errorText.ts`
+  imports `sidecar/helperPython.ts`, and that imports `assetPath.ts`.
+  `logText.ts` was already in a ring with `errorText.ts`, which makes five.
+  The page reads `errorText.ts` first. While that file was still half read,
+  `localPath.ts` used its sentence as it loaded, and the sentence was not
+  set yet.
+- **Why no test saw it.** Under vitest the same read gives `undefined` and
+  no error, and only when `errorText.ts` is the first file read. A test that
+  starts from another file of the ring enters it at a harmless place.
+- **The fix.** `src/shared/localPath.ts` imports nothing. It owns the
+  sentence (`NOT_A_LOCAL_FILE`), and `errorText.ts` takes it from there
+  (`PLAIN_FILE_NOT_LOCAL`). The words did not change.
+- **The guard, `tests/importRings.test.ts`.** No new ring of files that
+  import each other at load, anywhere under `src`; `localPath.ts` has no
+  import; and the fault as it showed: each file of the ring read first, then
+  the sentence. Two old rings are allowed by name (`errorText` with
+  `logText`; `reframe/keys`, `reframe/path` and `render/crop`): they use
+  their imports only inside functions. If the test names a new ring, move
+  what is shared into a file that imports nothing, or write `import type`
+  when only types cross.
+- **The lesson: look at the running app before every commit**, not only
+  before the push. A green suite does not show a page that cannot start.
+
+**(c) The overlap check and the busy badge (`0d38951`).** The first full run
+at 1440x900 said "2 sideways, in library-props-waits": the busy badge on
+Beat sync and One photo in the folded strip, 11 px of content in a 9 px box.
+The badge is a box the size of its spinner, and the spinner turns in place;
+a 9 px square at an angle reads up to 12.7 px wide. The same badge read 9,
+then 11, 130 ms later. So it was the measurement and not the layout: the
+drawn arc is a circle and never leaves the dot. `[data-busy-badge]` is now
+in `OVERHANG_BY_DESIGN` (`harness/overlapCheck.ts`) with that reason. It
+excuses that element's sideways reading and nothing else. Nothing in the app
+changed.
+
+### 8.7 The final numbers (2026-12-24)
+
+- Sixteen tool tiles on the grid.
+- The census: 1,449 rows checked, 15 skipped, 0 missing, at 1440x900,
+  1100x680 and 1920x1080, each on a fresh page.
+- The overlap check: 166 states, 0 skipped, nothing found, at the same three
+  sizes.
+- The suite: 10,174 tests pass, 70 skipped, 637 files; typecheck clean.
+- Planted bugs, the session's own, all caught by the end: 39 in Build 4 (and
+  four more for Beat sync's row), 94 in Build 5. Build 5's first run missed
+  two, real gaps, and two tests were added for them.
+- The built app in real Electron 44.12.1, on an empty library, with no
+  network: the window starts with no page error; the scan finds 78 props in
+  the app's own folder; the pictures load; the package button brings the
+  list, then shuts it; "subscribe", spoken at 5.2 s of a six-second talk,
+  brings the bell to the upper right, cut at the video's end; the export is
+  6.0 s long and shows it; the five card tiles open with 43, 42, 8, 4 and 1
+  cards.
+
+- CI for the last push (`0d38951`, run 51478176680): Windows and `macos-15`
+  green at the first attempt, with the usual annotations and no new one (19
+  on Windows, 16 on the Mac). One reading on Windows was high: the first open
+  of a project with 60 cards took 3,559 ms (610 and 642 ms in Builds 1 and
+  2's runs; 473 ms on the Mac, same code). The drawing code on that path did
+  not change in Builds 3 to 5, so the Windows job was run once more: green,
+  and 890 ms. It was the runner's load. A reading that far out is worth one
+  more run before it is believed either way.
+
+**Not tried:** the installed app; Windows by hand; a project carried between
+an installed app and a checkout by hand; dragging a prop from the drawer to
+the timeline in real Electron; touch. The owner has not tried any of the
+round yet.
