@@ -12756,3 +12756,127 @@ here.
 
 **Not measured.** Stripes in the slow dark mixes (Night blue, Dark stage) on a
 phone. A mixed card or a prop by hand on Windows, or in the installed app.
+
+## 71. A palette PNG loses its clear part in front of zoompan and tpad (2026-12-24)
+
+Found by the owner, in an export from the development app: the app's own prop
+"lock" with Shake on it (0.41, 17 Hz, decay 0.46) came out with an opaque
+grey-blue square behind it, rgb(76,105,113), the size of the picture's box.
+The preview showed none. Fixed for 0.1.0-beta.2 (`4e8de35`), not released.
+
+**What a palette PNG is.** A PNG can be saved with a palette: up to 256
+colours, some of them clear (the `tRNS` chunk). ffmpeg decodes it as `pal8`.
+All 78 of the app's own props are saved that way, which keeps them at about
+5 MB, and so are many logos: the tools that shrink a PNG (TinyPNG, pngquant,
+PNG-8 in "Save for Web") write them.
+
+**What ffmpeg does with it.** A filter that does not take `pal8` makes ffmpeg
+convert in front of it by itself, and ffmpeg chooses the format. For a
+palette picture it does not count the alpha. The bundled Mac build's own
+words, with `-v verbose`, in front of zoompan:
+
+    picking gbrp out of 17 ref:pal8 alpha:0      lock.png
+    picking gbrap out of 17 ref:rgba alpha:1     the same picture saved as RGBA
+
+`gbrp` has no alpha plane, so every clear pixel comes out as the colour
+stored under it, which nobody chose: in lock.png it is 4c6971. In front of
+tpad the choice is `rgb24`, with the same result. An RGBA picture keeps its
+alpha in both places, which is why a sticker never showed this.
+
+**Where the app meets it.** Measured through the real planner, the palette
+picture against its RGBA twin, over a blue that reads 28,61,189, every setting
+a still can carry, one at a time (`tests/integration/palettePng.int.test.ts`
+holds each row):
+
+| on the clip | clear corner, palette | clear corner, RGBA twin |
+|---|---|---|
+| nothing | 28,61,189 | 28,61,189 |
+| Shake (the owner's) | 75,104,112 | 28,61,189 |
+| each of the twelve camera moves | 75,104,112 | 28,61,189 |
+| a depth move with no bake (it falls back to the camera move) | 75,104,112 | 28,61,189 |
+| zoom keyframes, one key or more | 75,104,112 | 28,61,189 |
+| a hold (tpad) | 75,104,112 | 28,61,189 |
+| crop, rotation, opacity, brightness, contrast, saturation, temperature, tint, curves, a look, a mask, a chroma key, position keyframes, a transition in, a Look layer above | 28,61,189 | 28,61,189 |
+
+So two filters lose it, zoompan and tpad, and both stand BEFORE the chain's
+`format=yuva420p`. Everything after that line was always right. (On a bare
+command line `eq`, `rotate`, `hue` and `gblur` lose it too; in the app they
+run on a picture that is already yuva420p.) At 2160x3840 in ProRes 422 HQ,
+the owner's export, the corner read 77,105,113. The app itself cannot put a
+hold on a still today (`freezeFrame` takes video only); a project file can.
+
+**The fix, in two parts.**
+
+- `keepClearParts` (`src/shared/render/plan.ts`) puts `format=rgba` at the
+  head of a still's chain, ahead of the hold, the crop, the move's own
+  pre-scale and zoompan, when the chain holds a move or a hold. An explicit
+  conversion from pal8 to rgba keeps the palette's alpha. Baked depth planes
+  are left alone: each plane's chain starts with its own `format=yuva420p`.
+- Which stills: `src/main/render/stillFacts.ts` reads each still's header
+  before the plan is built (the PNG signature, the colour type at byte 25,
+  and for a palette a walk over the chunks as far as the first IDAT, looking
+  for tRNS), and `renderJob.ts` puts the answers on the request as
+  `clearPalette`, by asset id. Yes: convert, whatever the file is called.
+  No: the command is, character for character, what it was before the fix.
+  No answer (the file could not be read, or a plan built without the
+  reading): a name ending in .png decides.
+
+**Why the file is read, and not only its name.** Two numbers and one fact.
+`format=rgba` at the head of EVERY PNG's chain cost 12 % on a 4000x3000
+opaque PNG with no move. In front of the moving filters only, going by the
+name, an opaque 4000x3000 colour PNG with Shake still took 30 % longer
+(8,446 ms to 10,966 ms for 300 frames at 1080x1920, null output), and a
+1920x1080 grey one 7 to 8 times as long (1,016 ms to 8,453 ms): the alpha
+plane goes through zoompan and the scale after it. And ffmpeg reads a file by
+its content: a palette PNG saved as logo.jpg, .webp or .tif is decoded as the
+PNG it is, and a rule that goes by the name left it with its square. With the
+header read, both opaque pictures take what they took (8,452 ms and 1,017
+ms), and the wrongly named ones are right (.jpg, .jpeg, .webp, .tif, .bmp,
+no extension: clear corner 28,61,189 with Shake, a camera move, zoom
+keyframes and a hold).
+
+**What a palette picture with a move costs now.** lock.png with Shake: 4,358
+ms against 3,334 ms with the fix taken out, about 3.4 ms a frame. That is the
+price of its alpha plane, which an RGBA sticker has always paid.
+
+**The reading.** 26 bytes, then 9 a chunk; never the file. 300 stills: about
+12 ms, and about 150 ms from a cold disk. A palette whose chunks cannot be
+followed (cut short, a length past the end, more than 64 chunks before the
+data) is taken as one with clear entries, the safe side: converting an opaque
+picture costs time and nothing else. The security side is
+`docs/SECURITY.md` §26 (e).
+
+**Kinds that were tried and are right** (the second review's, on the Mac):
+1, 2, 4 and 8-bit palettes with a clear entry; half-clear entries (they mix
+with the colour behind as the RGBA twin does); an interlaced palette PNG; a
+palette with no tRNS (not converted, stays opaque); grey and RGB PNGs with a
+tRNS key colour, 16-bit RGBA, grey with alpha (none converted, all right:
+ffmpeg decodes these to formats whose alpha it does count). A lossless WebP
+and a GIF still keep their clear part without help.
+
+**In the real app.** The built main process in real Electron on the Mac, a
+project with four locks at scale 0.4 over a blue video, exported as H.264 at
+1080x1920 and as ProRes 422 HQ at 2160x3840
+(`tests/output/_session-keep/palette-png/probe/`, the session's, not in the
+repository). Before the fix, with Shake and with a camera move, 0 of 4 corners
+of the lock's box were the blue behind (they read 75,104,112, and 77,105,113
+in ProRes), and 4 of 4 with nothing on the clip. After it, 4 of 4 for each,
+and for the same picture saved as named-wrong.jpg with Shake.
+
+**Not from this fix, found on the way, and left** (each was the same before
+it; the list with what to do is in `docs/POLISH.md`, "Found after Round 10"):
+a 1-bit grey PNG with a tRNS key colour comes out opaque, move or no move
+(this ffmpeg does not read that key); an animated PNG of three frames fails
+the export ("Option loop not found."); a PNG cut off after 60 bytes makes the
+export run on until it is cancelled; the frame pull for moments and screen
+cards (`src/shared/render/momentFrames.ts`) loses a palette picture's clear
+part too, behind tpad and scale, but only video reaches it today.
+
+**All of these numbers are the Mac's.** On Windows' 2018 build the same
+tests ran in CI's Windows job and passed at the first attempt (run
+51519127626 for `4e8de35`, 2026-12-24): all 73 rows of `palettePng.int`,
+none of which is skipped there, the wrongly named files (.jpg, .webp, .tif)
+among them. That was the 2018 build's first run of them. CI says pass or
+fail, not the numbers, so the Windows readings themselves are not recorded
+here. Nobody has tried a prop with Shake by hand on Windows, or in the
+installed app.

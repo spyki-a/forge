@@ -2831,6 +2831,23 @@ in `OVERHANG_BY_DESIGN` (`harness/overlapCheck.ts`) with that reason. It
 excuses that element's sideways reading and nothing else. Nothing in the app
 changed.
 
+**(d) The owner's export: a prop with Shake had a square behind it
+(`4e8de35`).** Found by the owner trying the round in the development app, not
+by a test and not by the session's look: the probe of Build 5 exported a prop
+with nothing on it, and that was always right. With Shake, a camera move or
+zoom keyframes the export showed the colour hidden under a palette picture's
+clear part; the preview, which draws the file itself, showed nothing wrong.
+The cause, the fix and the numbers are `docs/EFFECTS.md` §71.
+
+- **The rule for a new picture the app ships:** try it in an export with a
+  move on it, not only placed. And a picture that looks right in the preview
+  says nothing about the export: the preview draws the file, ffmpeg converts
+  it.
+- **The guard:** `tests/integration/palettePng.int.test.ts` exports a palette
+  picture and its RGBA twin through every setting a still can carry, and
+  `tests/stillFacts.test.ts` holds that every picture in `assets/app_props`
+  is read as a palette with clear parts.
+
 ### 8.7 The final numbers (2026-12-24)
 
 - Sixteen tool tiles on the grid.
@@ -2858,6 +2875,12 @@ changed.
   not change in Builds 3 to 5, so the Windows job was run once more: green,
   and 890 ms. It was the runner's load. A reading that far out is worth one
   more run before it is believed either way.
+- After the palette PNG fix of 8.6 (d) (`4e8de35`, 2026-12-24): the full
+  suite is 10,299 tests passed, 70 skipped, 646 files; CI run 51519127626 is
+  green on Windows and `macos-15` at the first attempt, with the usual
+  annotations (19 and 16). The window itself did not change, so the census
+  and the overlap check were not run again; the harness page was opened and
+  starts.
 
 **Not tried:** the installed app; Windows by hand; a project carried between
 an installed app and a checkout by hand; dragging a prop from the drawer to

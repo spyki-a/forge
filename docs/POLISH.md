@@ -4345,6 +4345,45 @@ to 34n, and the corrected 28c, 34 and 34a.
 
 *(2026-12-24: what came next was not a Round 11 but the owner's own UI list, built as UI Round 1 (`072cf64` to `0d38951`, for 0.1.0-beta.2, not released) and recorded in `docs/BETA.md`, the block of 2026-12-23/24, and in `docs/WINDOW.md`. It also replaced some words of Rounds 7 and 8 before they shipped: the 3D props and Depth / Parallax tiles are off the grid (7.18, 7.21), `PROPS_WITH_LIBRARY` and "3D props come with the asset library." are gone because the app ships its own props, and `PROPS_NEED_WORDS` reads "Transcribe a clip on a video track that is showing: props fire on its spoken words.")*
 
+## Found after Round 10 (2026-12-24), not fixed
+
+Found while measuring the palette PNG fault (`docs/EFFECTS.md` §71, fixed).
+Each of these is older than UI Round 1 and was the same before that fix.
+None is built.
+
+1. **A clip smaller than the frame, filled into another clip's shape, fails
+   the whole export.** ffmpeg refuses with sizes that do not match (432x768
+   against 1080x1920): the shape is built at canvas size and multiplied with
+   the clip's alpha at its box's size (`src/shared/render/plan.ts`, the matte
+   shape and the multiply after it). Seen once, at scale 0.4; at scale 1 it
+   works. No test holds it.
+2. **Shake and the camera moves on a small see-through picture cut it.** The
+   move holds the picture zoomed inside its own box (by 41 % at the owner's
+   Shake), so a prop or a sticker grows and is cut flat at the box's edges.
+   The preview and the export agree. The session's advice to the owner: let
+   Shake move the whole picture, uncut. Waits on their word.
+3. **A picture with a clear background turns opaque when its depth planes
+   are baked**, RGBA and palette alike, in the preview and the export: the
+   back plane's alpha is set to 255 (`sidecar/forge_sidecar/capabilities/depth.py`).
+   Only a person's own pictures are baked (One photo; Beat sync with Depth
+   parallax ticked), never the app's props. The smallest mend: do not bake a
+   picture that has clear parts.
+4. **A see-through picture used as the SHAPE of a matte is read by its
+   brightness alone**, so the colour hidden under its clear part lets some
+   of the fill through. The preview was not compared.
+5. **A PNG cut off after 60 bytes makes the export run on** until it is
+   cancelled; **an animated PNG of three frames fails the export** ("Option
+   loop not found."); **a 1-bit grey PNG with a tRNS key colour comes out
+   opaque**. All three by the bundled ffmpeg, with or without a move.
+6. **The frame pull for moments and screen cards**
+   (`src/shared/render/momentFrames.ts`) would lose a palette picture's
+   clear part (tpad, then scale). Only video reaches it today; mending it
+   needs a new `PULL_VERSION`.
+7. **What the Director measures of a see-through picture** (light, sharpness,
+   the look-alike check) counts the colour hidden under its clear part, and
+   the picture sent to the model has black there. Numbers only; no picture a
+   person sees.
+
 ## Only a person can check
 
 - Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back. *(2026-12-22: Round 10 (10.6, 10.7) has titles, colour cards, adjustment layers, built-in looks and emoji made on the computer that opens the project. No real project has been carried between the two: `docs/CHECKLIST.md` rows 34a and 34h to 34j. Built for 0.1.0-beta.2, not released.)*

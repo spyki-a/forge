@@ -2510,6 +2510,34 @@ the sentence was read before it was set, and nothing was drawn. The session
 saw it by opening the test page before the commit. Fixed before it was
 committed. §13's rule 18 is what it left.
 
+**(e) Main reads a still's first bytes before an export (2026-12-24,
+`4e8de35`).** To know whether a picture is a PNG with a palette that has clear
+entries (`docs/EFFECTS.md` §71), `src/main/render/stillFacts.ts` opens each
+still a clip of the project uses, read-only, and reads 26 bytes, then 9 for
+each chunk as far as the picture's data. What holds:
+
+- **The door.** Every path goes through `isLocalAbsolutePath` before the one
+  `open()`; a path that does not pass is never opened and gets no answer
+  (a UNC path, a relative one, an https address). ffmpeg was already given these same
+  paths by the export; nothing new is reachable.
+- **Only a file.** A folder, a pipe or a device is refused after the open
+  (the open does not wait on a pipe). At most 8 files are open at once, and
+  each handle is closed on every path.
+- **Nothing is bounded by the file.** The buffers are 26 and 9 bytes whatever
+  a chunk's length says, and the walk stops after 64 chunks.
+- **Nothing is said.** A file that cannot be read gives no answer, no notice
+  and no line in the log: a line would carry a person's file name.
+- **Main's alone.** The answer goes on the export's request as
+  `clearPalette`, made in `renderJob.ts` for every plan; a value a caller's
+  options carry under that name never reaches the plan. All it can do is add
+  `format=rgba` to a still's chain or leave it out.
+- No new channel, preload method, project field, host or request, and
+  nothing kept on disk.
+
+`tests/stillFacts.test.ts` holds each of these, and each was checked by
+putting its fault back. Not checked: anything on Windows by hand (CI runs the
+tests there) or on the installed app.
+
 **What the probe saw** (real Electron 44.12.1 on this Mac, the built main
 process and page, a temporary data folder, an empty library, every request
 refused and its host written down): the only host the app tried to reach was

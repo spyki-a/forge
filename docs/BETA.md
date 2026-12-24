@@ -2263,6 +2263,38 @@
 > - The sticker pick. The packs stay "Coming soon" until then.
 > - Your word for releasing 0.1.0-beta.2.
 >
+> **2026-12-24, later: you tried it, and found one.** You sent an export
+> from the development app: the lock prop, with Shake on it, had a grey-blue
+> square behind it, and the preview did not. The cause was the session's own
+> choice in Build 5: the 78 props are saved with a palette to stay small, and
+> ffmpeg drops a palette picture's clear background in front of the filter
+> that Shake, the camera moves and zoom keyframes use. A person's own logo
+> saved that way lost it too. Fixed (`4e8de35`): before an export the app now
+> reads the first bytes of each still, and converts only a palette picture
+> with clear parts, whatever the file is called. Every other picture exports
+> exactly as before, at the speed it did. Checked in the real app on your
+> settings, before and after, as H.264 and as ProRes at 2160x3840: the
+> corners of the lock's box read the grey-blue before, and the colour behind
+> after. CI (run 51519127626) is green on Windows and on the Mac at the first
+> attempt; on Windows that was the old ffmpeg's first run of these export
+> tests. The measurements are in `docs/EFFECTS.md` §71. To see it,
+> stop the development app and start it again, then export again.
+>
+> Two things in that export were your own settings and not faults: the dark
+> colour card was moved a little down and left, which leaves a black strip
+> at the top, and the top ring had a Dissolve 309 frames long, so it faded
+> in for ten seconds.
+>
+> One thing is how Shake works today, and waits on your word: Shake holds
+> the picture zoomed in (by 41 % at your setting) inside its own box, so a
+> small prop grows and is cut flat at the box's edges. The preview shows the
+> same. The session's advice: let Shake move the whole prop, uncut.
+>
+> Older faults met while measuring this, none of them from this round, are
+> listed in `docs/POLISH.md` under "Found after Round 10". The one that
+> matters most: a clip smaller than the frame, filled into another clip's
+> shape, fails the whole export.
+>
 > The window as it is now is in `docs/WINDOW.md` and
 > `docs/WHERE-THINGS-ARE.md`; the paths and files side is
 > `docs/SECURITY.md` §26. **Nothing is released**: the public 0.1.0-beta.1
