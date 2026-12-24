@@ -432,16 +432,18 @@ jobs:
       # files, the two Noto faces and their licences, so a non-empty `assets/`
       # no longer means a library. The check looks for the library itself,
       # `assets/sfxx`, where the Director's sounds live. Since docs/BETA.md R6
-      # electron-builder.yml's assets filter ships only those four tracked
-      # files whatever the checkout holds, so a library here is NOT packed:
-      # the library reaches a person as the asset pack.
+      # electron-builder.yml's assets filter ships only the tracked files
+      # whatever the checkout holds, so a library here is NOT packed: the
+      # library reaches a person as the asset pack. The tracked files are
+      # those four and, since UI round 1 (2026-12-24), the app's own 78 props
+      # in `assets/app_props` (tests/packaging.test.ts holds that list).
       - name: Say whether the asset library is in this build
         shell: bash
         run: |
           if [ -d assets/sfxx ] && [ -n "$(ls -A assets/sfxx 2>/dev/null)" ]; then
-            echo "Asset library in this checkout ($(du -sh assets | cut -f1)), not packed: the installer carries only the four tracked files in assets/fonts (electron-builder.yml's filter)."
+            echo "Asset library in this checkout ($(du -sh assets | cut -f1)), not packed: the installer carries only the tracked files, the four in assets/fonts and the app's own props in assets/app_props (electron-builder.yml's filter)."
           else
-            echo "::warning::No asset library (assets/sfxx) in this checkout — the installer will carry only the two Noto faces in assets/fonts (Noto Sans Devanagari and Noto Sans Telugu), and no other fonts, SFX, transitions, titles or props. The library is gitignored; see docs/ASSETS.md 'Open decision'."
+            echo "::warning::No asset library (assets/sfxx) in this checkout — the installer will carry only the two Noto faces in assets/fonts (Noto Sans Devanagari and Noto Sans Telugu) and the app's own props in assets/app_props, and no other fonts, SFX, transitions or titles. The library is gitignored; see docs/ASSETS.md 'Open decision'."
           fi
 
       - run: npm run ${{ matrix.script }}
