@@ -145,6 +145,19 @@ export interface RenderRequest {
    * checked first (`localInput`); a path missing from the map goes as it is.
    */
   filterNames?: Readonly<Record<string, string>>
+  /**
+   * Whether a still is a PNG with a palette that has clear entries, by asset
+   * id. Read from the file's header by the main process only
+   * (main/render/stillFacts.ts), whatever the file is called. A still missing
+   * from this is judged by its name (`keepClearParts`).
+   */
+  clearPalette?: Readonly<Record<string, boolean>>
+}
+
+/** What main read of this still, or undefined when it has no answer. */
+function clearPaletteFact(request: Pick<RenderRequest, 'clearPalette'>, assetId: string): boolean | undefined {
+  const facts = request.clearPalette
+  return facts && Object.prototype.hasOwnProperty.call(facts, assetId) ? facts[assetId] : undefined
 }
 
 /** The name a filter opens `path` by: its entry in the request's map, or the path itself. */
@@ -380,6 +393,43 @@ export function planeShare(motion: Clip['motion'], amount: number, depth: number
  */
 export function videoInputArgs(clip: Clip, asset: Pick<MediaAsset, 'path'>, fps: number): string[] {
   return ['-ss', seconds(clip.inPoint, fps), '-t', seconds(sourceFramesFor(clip), fps), '-i', localInput(asset.path)]
+}
+
+/**
+ * What a PNG needs in front of a filter that would lose its clear parts:
+ * `format=rgba`, or null when nothing in this clip's chain would.
+ *
+ * A PNG can be saved with a palette (pal8): 256 colours, one of them clear.
+ * All 78 of the app's own props are, and so are many logos. zoompan (Shake,
+ * the camera moves, zoom keyframes) and tpad (a held frame) do not take pal8,
+ * so ffmpeg converts in front of them by itself, and it picks a format with
+ * no alpha: gbrp for zoompan, rgb24 for tpad. The clear part then comes out
+ * as the colour hidden under it. Measured 2026-12-24 on lock.png over a blue
+ * that reads 28,61,189: its clear corner exported as 75,104,112 with each of
+ * them, an opaque square the preview does not show, and as 28,61,189 with
+ * this in front (tests/integration/palettePng.int.test.ts).
+ *
+ * Only in front of those filters: every other step keeps the clear part, and
+ * at the head of every PNG's chain this cost 12 % on a 4000x3000 opaque one
+ * that does not move.
+ *
+ * And only for a picture that has such a palette. That is `clear`, which main
+ * reads from the file's header (main/render/stillFacts.ts), because the name
+ * does not say. ffmpeg goes by the content, so a palette PNG saved as logo.jpg
+ * needs this too; and an opaque PNG that moves would pay for nothing. Timed
+ * the same day on the Mac's ffmpeg, output 1080x1920: a 4000x3000 colour one
+ * took about 30 % longer (7 to 9 ms a frame), a 1920x1080 grey one 7 to 8
+ * times as long (18 to 25 ms a frame: 10 s with Shake went from 1.0 s to
+ * 8.4 s), and a JPEG's Shake went from 2.6 s to 11.5 s.
+ *
+ * With no answer (a file main could not read, a plan built without main) it
+ * goes by the name: a .png is converted, which is right for its clear part
+ * and may only cost that time.
+ */
+function keepClearParts(asset: MediaAsset, converting: (string | null)[], clear: boolean | undefined): string | null {
+  if (asset.kind !== 'image' || asset.frames || converting.every((filter) => filter === null)) return null
+  // `extOf` reads the file's name, not its path, and ignores case.
+  return (clear ?? extOf(asset.path) === 'png') ? 'format=rgba' : null
 }
 
 /**
@@ -1527,6 +1577,19 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const key = clip.key && !clip.adjustment ? saneKey(clip.key) : null
     // A followed clip ramps on the seek's clock, where its keys put the cuts (`followedRetime`).
     const retime = asset.kind === 'image' || clip.hold ? null : followedRetime(clip, fps, follow)
+    const hold = asset.frames
+      ? holdFilter(clip, fps)
+      : clip.hold
+        ? `trim=end_frame=1,setpts=PTS-STARTPTS,${holdFilter(clip, fps)}`
+        : null
+    const move = bake
+      ? null
+      : motionFilter(clip, asset, clip.duration, fps, undefined, streamSize ?? undefined, {
+          width,
+          height
+        }) ??
+        // Footage, and a moment's drawn frames: each brings its own frames (EFFECTS.md §46).
+        zoomKeyframeFilter(clip, streamSize, fps, { width, height }, asset.kind === 'video' || asset.frames !== undefined)
     const prepare = [
       /*
        * Steadied first, on the frames exactly as decoded — before speed, crop
@@ -1535,6 +1598,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * own frames, not a crop of them.
        */
       clip.steady && canSteady(clip, asset) ? steadyFilter(request.steady?.[clip.id] ?? { kind: 'deshake' }) : null,
+      // Ahead of the hold and the move, the two that lose it. Baked planes carry their own format.
+      bake ? null : keepClearParts(asset, [hold, move], clearPaletteFact(request, asset.id)),
       // Before anything else: a drawn animation is only as long as its movement,
       // and every step below assumes a stream of exactly `duration` frames.
       /*
@@ -1542,7 +1607,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * `-t` of one frame can still yield two, so the trim is what makes it one —
        * then the same tpad hold a drawn caption uses (Clip.hold, a freeze).
        */
-      asset.frames ? holdFilter(clip, fps) : clip.hold ? `trim=end_frame=1,setpts=PTS-STARTPTS,${holdFilter(clip, fps)}` : null,
+      hold,
       /*
        * Speed first, and self-contained.
        *
@@ -1596,14 +1661,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * is still the whole photograph do not merely waste pixels — they squash
        * the slice into the file's aspect.
        */
-      bake
-        ? null
-        : motionFilter(clip, asset, clip.duration, fps, undefined, streamSize ?? undefined, {
-            width,
-            height
-          }) ??
-          // Footage, and a moment's drawn frames: each brings its own frames (EFFECTS.md §46).
-          zoomKeyframeFilter(clip, streamSize, fps, { width, height }, asset.kind === 'video' || asset.frames !== undefined),
+      move,
       fitFilter(box.width, box.height, fitFor(box, streamSize)),
       `fps=${fps}`,
       'setsar=1',

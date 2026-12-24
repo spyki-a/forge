@@ -14,6 +14,7 @@ import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { analyseSteady } from './steady'
 import { copyLooks, filterFilesOf, filterNamesOf, looksToCopy } from './filterNames'
 import { needsShortPath, windowsShortPath } from './shortPath'
+import { clearPalettes, stillsOf } from './stillFacts'
 import { renameWithRetry } from '../net/fetchFile'
 import type { ExecutionHandle } from '../queue'
 import type { SteadyPlan } from '@shared/render/steady'
@@ -255,19 +256,27 @@ export function startRender(
   const filterFiles = filterFilesOf(options.project, options.subtitlesPath)
   // The looks that need a copy before they can be named from the folder the render runs in.
   const toCopy = (steady: RenderRequest['steady']): string[] => looksToCopy(filterFiles, renderCwd(steady, options.steadyDir) ?? temp, shape)
-  const run = (request: RenderRequest, progress: typeof onProgress, copies: Readonly<Record<string, string>> = {}, fontsDir: string | undefined = request.fontsDir): RunHandle => {
+  const run = (
+    request: RenderRequest,
+    progress: typeof onProgress,
+    copies: Readonly<Record<string, string>> = {},
+    fontsDir: string | undefined = request.fontsDir,
+    clearPalette?: RenderRequest['clearPalette']
+  ): RunHandle => {
     /*
      * Where the render runs, and the names its filters open files by: the
      * steady folder when Steady needs it, else the temporaries folder when a
      * file needs a name relative to one, else nowhere in particular, as
      * always. The map is made here, never taken from the request: whatever a
-     * caller's options carry under that name is replaced.
+     * caller's options carry under that name is replaced. The same goes for
+     * `clearPalette`: only what main read of the stills reaches the plan
+     * (stillFacts.ts).
      */
     const steadyFolder = renderCwd(request.steady, options.steadyDir)
     const names = filterNamesOf(filterFiles, steadyFolder ?? temp, shape, copies)
     const named = Object.keys(names).length > 0
     const cwd = workingFolder(steadyFolder, named, temp)
-    request = { ...request, fontsDir, filterNames: named ? names : undefined }
+    request = { ...request, fontsDir, filterNames: named ? names : undefined, clearPalette }
     const plan = buildRenderPlan({ ...request, outputPath: target })
     // The plan keeps `-filter_complex <graph>`; the spawn takes the file instead.
     const script = writeGraph(plan.args, temp)
@@ -320,8 +329,10 @@ export function startRender(
   const steadying = options.steadyDir !== undefined && options.project.clips.some((c) => c.steady)
   // libass's fonts folder, asked for its short path first on Windows when its own path has letters the 2018 build cannot open (shortPath.ts).
   const shortening = options.subtitlesPath !== undefined && needsShortPath(options.fontsDir)
-  // Everything at once, as always, unless a look must be copied or the fonts folder's short path asked for first.
-  if (!steadying && toCopy(undefined).length === 0 && !shortening) {
+  // The pictures whose headers are read before the plan is made (stillFacts.ts).
+  const stills = stillsOf(options.project)
+  // Everything at once, as always, unless a look must be copied, the fonts folder's short path asked for or a picture's header read first.
+  if (!steadying && toCopy(undefined).length === 0 && !shortening && stills.length === 0) {
     const render = run(options as RenderRequest, onProgress)
     return {
       promise: render.promise.then(finish),
@@ -337,10 +348,12 @@ export function startRender(
    * the job runs in two parts: the analysis (the first quarter of the bar) and
    * the render (the rest). A look that must be copied first (filterNames.ts
    * `copyLooks`) is copied between them, or before the render alone; then
-   * the fonts folder's short path is asked for (shortPath.ts). One cancel
-   * stops whichever is running; one that lands during the copy or the
-   * question starts no ffmpeg, so the chosen file is untouched and no
-   * temporary is made.
+   * the fonts folder's short path is asked for (shortPath.ts), and last the
+   * stills' headers are read (stillFacts.ts). One cancel stops whichever is
+   * running; one that lands during the copy, the question or the reading
+   * starts no ffmpeg, so the chosen file is untouched and no temporary is
+   * made. The reading is not waited for either: a picture on a drive that has
+   * stopped answering would hold the job, and the queue behind it.
    */
   const ANALYSIS_SHARE = steadying ? 0.25 : 0
   let current: { cancel: () => void } | null = null
@@ -363,7 +376,12 @@ export function startRender(
       // No path in the line: the folder is the person's own (their account's name is in it). "May": letters the system's code page has still open by the full path.
       else console.warn('[forge] the fonts folder has no plain short name on this disk; burned-in captions may use a fallback face')
     }
-    const render = run({ ...options, steady } as RenderRequest, (p, speed) => onProgress(ANALYSIS_SHARE + p * (1 - ANALYSIS_SHARE), speed), copies, fontsDir)
+    const clearPalette = await new Promise<Record<string, boolean>>((resolve, reject) => {
+      current = { cancel: () => reject(new CancelledError()) }
+      clearPalettes(stills, undefined, () => cancelled).then(resolve, reject)
+    })
+    if (cancelled) throw new CancelledError()
+    const render = run({ ...options, steady } as RenderRequest, (p, speed) => onProgress(ANALYSIS_SHARE + p * (1 - ANALYSIS_SHARE), speed), copies, fontsDir, clearPalette)
     current = render
     await render.promise
     return finish()

@@ -245,6 +245,9 @@ const GRAPHIC_PATTERN = '/tmp/g-export.seq/%05d.png'
  */
 const GRAPHIC_BOX = { x: 126, y: 108, width: 324, height: 94 }
 
+/** The shape with a PNG still that is held and shaken, so the plan converts it itself (plan.ts `keepClearParts`). */
+const CLEAR_PNG = 'a PNG still, held and shaken, converted ahead of both'
+
 /** The shapes with a followed crop (docs/CLIPS.md §4.7): one crop, and the stacked two-up. */
 const FOLLOWED = 'a followed clip at speed 1: fps=, then a crop keyed by a flat sum'
 const TWO_UP = 'a followed clip with a stacked two-up: split, two keyed crops, vstack, tpad'
@@ -465,6 +468,14 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
       clips: [clip({ id: 'a', keyframes: { zoom: [{ frame: 0, value: 1.5 }], rotation: [{ frame: 0, value: 12 }], opacity: [{ frame: 0, value: 0.5 }] } })]
     })
   },
+  {
+    // The drawn frames above are PNGs too, but the plan leaves those alone. palettePng.int is the render, in Windows CI.
+    name: CLEAR_PNG,
+    project: project({
+      assets: [{ ...asset('v'), path: '/tmp/logo.png', name: 'logo.png', kind: 'image', fps: null, hasAudio: false }],
+      clips: [clip({ id: 'a', hold: true, motion: { kind: 'shake', amount: 0.41, hz: 17, decay: 0.46 } })]
+    })
+  },
   /*
    * Step 1f's followed crop (docs/CLIPS.md §4.7). Read at the Windows build's
    * own commit, f22fcd4, not run there (reframe.int is the run, in Windows
@@ -617,6 +628,11 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
     expect(graph).toMatch(/amix=inputs=2:duration=longest:dropout_transition=0,volume=2/)
     expect(graph).toContain('apad,atrim=end=')
     expect(graph).toContain('sidechaincompress')
+  })
+
+  it('reaches the PNG still’s conversion, ahead of its hold and its move, so the scan above is not of a graph without it', () => {
+    const graph = graphOf(SHAPES.find((s) => s.name === CLEAR_PNG)!.project)
+    expect(graph).toMatch(/\[0:v\]format=rgba,[^;]*tpad=[^;]*zoompan=/)
   })
 
   it('reaches the clip maker’s song: three clips of it delayed, faded and ducked, so the scan above is not of a graph without them', () => {
