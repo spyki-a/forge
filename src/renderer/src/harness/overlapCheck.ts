@@ -369,6 +369,10 @@ export const OVERHANG_BY_DESIGN: readonly { selector: string; why: string }[] = 
   {
     selector: '[data-wave-box]',
     why: 'The Trimmer\'s end handle is centred on the last point of the waveform, so half of it (6 px) hangs past the waveform box, into the 6 px gutter the box keeps on each side (Waveform.tsx mx-1.5). Before the gutter the same 6 px ran past the dock, which is still read.'
+  },
+  {
+    selector: '[data-busy-badge]',
+    why: 'A tile\'s busy badge is a box the size of its spinner (9 px in the folded strip), and the spinner turns in place: a square glyph at an angle reads up to 12.7 px wide, so the badge read 11 px of content in 9 at whatever angle the reading fell on (found 2026-12-24 in library-props-waits, the same badge clean in build-waits at another angle). The drawn arc is a circle and never leaves the dot, and the corners turn over the tile\'s own face.'
   }
 ]
 
