@@ -158,15 +158,19 @@ import {
 } from '@shared/look'
 import { DEFAULT_TRIGGER_OPTIONS, tagsForProp } from '@shared/automation/keywords'
 import { solveCrop as solveCropFor } from '@shared/render/crop'
-import { dropPatch, libraryTransform, type DropIntent, type DropPlace } from '@shared/render/dropIntent'
+import { SPOKEN_PROP_TRANSFORM, dropPatch, libraryTransform, type DropIntent, type DropPlace } from '@shared/render/dropIntent'
 import { isLibrarySticker } from '@shared/assets/librarySticker'
 import { ASPECTS, aspectOf, type AspectKey } from '@shared/render/aspect'
 import {
+  PROPS_MISSING,
   PROPS_NEED_WORDS,
-  PROPS_WITH_LIBRARY,
+  PROPS_NO_ROOM,
+  generatedCount,
+  propLength,
   PROP_RULE,
   clearGenerated,
   freeVideoLane,
+  hasPropWord,
   hasTranscribedClip,
   makeGeneratedClip,
   overlayTrackFor,
@@ -6338,7 +6342,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         tags: tagsForProp(entry.name)
       }))
       if (props.length === 0) {
-        notify(PROPS_WITH_LIBRARY, 'info')
+        notify(PROPS_MISSING, 'info')
         return
       }
 
@@ -6357,26 +6361,21 @@ export const useEditor = create<EditorState>((set, get) => ({
       )
 
       if (planned.length === 0) {
-        get().update(() => cleared)
-        notify('No keywords matched — nothing to place', 'info')
+        // Nothing placed and nothing to clear is no change: no Undo step, and the project not marked as changed.
+        if (generatedCount(get().project, PROP_RULE) > 0) get().update(() => cleared)
+        // A word that matched with no room left to show its prop is not "no keyword".
+        notify(hasPropWord(cleared, props) ? PROPS_NO_ROOM : 'No keywords matched — nothing to place', 'info')
         return
       }
 
-      // Import each distinct prop once, however many times it fires. Kept aside, never pushed into a
-      // project's own array: that array may be the live one (Round 7, item 2).
-      const assetByFile = new Map<string, string>()
-      const added: MediaAsset[] = []
-      for (const plan of planned) {
-        if (assetByFile.has(plan.file)) continue
-        const existing = cleared.assets.find((a) => a.name === plan.name) ?? added.find((a) => a.name === plan.name)
-        if (existing) {
-          assetByFile.set(plan.file, existing.id)
-          continue
-        }
-        const asset = await window.forge.placeAsset(plan.file, fps)
+      // Main is asked once for each distinct file, however many times it fires. Kept aside, never pushed into
+      // a project's own array: that array may be the live one (Round 7, item 2).
+      const answers = new Map<string, MediaAsset>()
+      for (const { file } of planned) {
+        if (answers.has(file)) continue
+        const asset = await window.forge.placeAsset(file, fps)
         if (left()) return
-        assetByFile.set(plan.file, asset.id)
-        added.push({ ...asset, name: plan.name })
+        answers.set(file, asset)
       }
 
       // Rebuilt from the project as it is after those waits, for the same reason: what landed meanwhile stays.
@@ -6388,23 +6387,39 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
 
       /*
-       * Props stack when two fire at once, rather than landing on top of
-       * each other.
-       *
-       * This consulted nothing at all — every prop went onto the single overlay
-       * track at the frame its keyword hit, so two keywords close together put
-       * two clips in the same place on the same track. The later one simply
-       * covered the earlier one, and only one of the pair was ever visible.
-       *
-       * The working project is threaded through the fold so each prop sees the
-       * ones already placed, which is the whole reason this cannot be a `map`.
+       * One pool item per file, matched as placeLibraryAsset matches (UI round 1,
+       * decision U31): the Library's item of the same kind at the same path, and
+       * never by name. The props are called heart, bell and camera, and a
+       * person's own photo with that name was placed as the prop; an old
+       * project's "fire" kept the pack's old picture on Regenerate.
        */
-      let working: Project = {
-        ...now,
-        assets: [...now.assets, ...added.filter((a) => !now.assets.some((b) => b.id === a.id))]
+      const assetByFile = new Map<string, string>()
+      const added: MediaAsset[] = []
+      for (const [file, asset] of answers) {
+        const known = [...now.assets, ...added].find((a) => a.library === true && a.kind === asset.kind && samePath(a.path, asset.path))
+        assetByFile.set(file, (known ?? asset).id)
+        if (!known) added.push(asset)
       }
+
+      /*
+       * A prop climbs a track rather than landing on what the person already
+       * has on the overlay track. Two props never meet: the plan keeps them
+       * further apart than one lasts (`planPropClips`).
+       *
+       * The working project is threaded through the fold, because climbing can
+       * add a track that the next prop has to see.
+       *
+       * At the track ceiling there is none to add and a prop slides later, so
+       * its length is asked again where it lands: it still ends with the video,
+       * and with no room there it is left out (decision U36). The end is the
+       * video's as it is now, which the wait above may have moved.
+       */
+      const end = projectDuration(now)
+      let working: Project = now
       planned.forEach((plan, index) => {
         const slot = stackOverlay(working, lane.id, plan.startFrame, plan.durationFrames)
+        const length = propLength(slot.start, plan.durationFrames, end, fps)
+        if (length === 0) return
         working = {
           ...slot.project,
           clips: [
@@ -6414,16 +6429,24 @@ export const useEditor = create<EditorState>((set, get) => ({
               assetId: assetByFile.get(plan.file)!,
               trackId: slot.trackId,
               startFrame: slot.start,
-              durationFrames: plan.durationFrames,
+              durationFrames: length,
               rule: PROP_RULE,
-              reason: plan.reason
+              reason: plan.reason,
+              transform: SPOKEN_PROP_TRANSFORM
             })
           ]
         }
       })
 
       const clips = working.clips.filter((c) => c.generatedBy?.rule === PROP_RULE)
-      get().update(() => working)
+      if (clips.length === 0) {
+        if (generatedCount(get().project, PROP_RULE) > 0) get().update(() => now)
+        notify(GRAPHIC_NO_TRACK_NOTE, 'info')
+        return
+      }
+      // Only the pictures that were placed join the pool.
+      const used = new Set(clips.map((c) => c.assetId))
+      get().update(() => ({ ...working, assets: [...now.assets, ...added.filter((a) => used.has(a.id))] }))
       notify(`Placed ${clips.length} prop${clips.length === 1 ? '' : 's'}`, 'info')
     } catch (err) {
       if (!left()) notify(caughtError(err))

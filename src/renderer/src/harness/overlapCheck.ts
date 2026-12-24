@@ -150,9 +150,11 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Round 8 items 6 and 7: a long search that empties a drawer (its line wraps), and a sound playing (its row's square).
   { state: 'library-no-match', needs: 'library-no-match', homes: ['library'] },
   { state: 'library-sfx-playing', needs: 'library-sfx-playing', homes: ['library'] },
-  // The Props drawer with Place props on spoken words in it (UI round 1, build 4): over the pictures, with a dozen placed,
-  // the same over the Trimmer dock, while another maker builds (its line), and under the pack list of an empty library.
+  // The Props drawer with Place props on spoken words in it (UI round 1, builds 4 and 5): over the pictures in their groups, on a
+  // new install (the pack list under them), with a dozen placed, the same over the Trimmer dock, while another maker builds (its
+  // line), and in a copy of the app that lost its props (the line that says so over it, the pack list under it).
   { state: 'library-props', needs: 'library-props', homes: ['library'] },
+  { state: 'library-props-fresh', needs: 'library-props-fresh', homes: ['library'] },
   { state: 'library-props-placed', needs: 'library-props-placed', homes: ['library'] },
   { state: 'dock-library-props', needs: 'library-props-dock', dock: true, homes: ['library'] },
   { state: 'library-props-waits', needs: 'library-props-waits', homes: ['library'] },

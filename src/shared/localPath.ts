@@ -1,12 +1,18 @@
-import { PLAIN_FILE_NOT_LOCAL } from './errorText'
-
 /**
  * What a refusal of such a path says, wherever it reaches the screen: that
  * the file is on a share or online, and the way out (copy it here, or map
  * the share to a drive letter). Never "no longer where it was": the file may
  * be right there on the share, and the person would look for the wrong thing.
+ *
+ * The words are kept HERE and errorText.ts takes them from here (its
+ * PLAIN_FILE_NOT_LOCAL), so that this file imports nothing. It used to take
+ * them from errorText.ts, and when assetPath.ts began to read this file that
+ * closed a ring of five (errorText, helperPython, assetPath, this file,
+ * errorText again): the page enters at errorText.ts, this constant was read
+ * before it was set, and the window came up blank (UI round 1, Build 5;
+ * tests/importRings.test.ts).
  */
-export const NOT_A_LOCAL_FILE = PLAIN_FILE_NOT_LOCAL
+export const NOT_A_LOCAL_FILE = 'This file is on a network share or online, not on this computer. Copy it to this computer, or map the share to a drive letter, then try again.'
 
 /**
  * Is this a file on THIS computer, named from the top of a disk?

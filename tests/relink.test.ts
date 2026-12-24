@@ -356,6 +356,36 @@ describe('a file the app made on the other computer, looked for in this computer
     ])
   })
 
+  it('one of the app’s own props, in the app’s folder: Mac to Windows, Windows to Mac, and after the Mac app was renamed', () => {
+    const mac = '/Applications/3dit.app/Contents/Resources/assets/app_props/fire.png'
+    const win = 'C:\\Users\\Ravi Kumar\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_props\\fire.png'
+    expect(appFolderRebased(mac, winRoots)).toEqual([win])
+    expect(appFolderRebased(win, macRoots)).toEqual([mac])
+    const renamed = '/Users/Ravi Kumar/Applications/3dit beta.app/Contents/Resources/assets'
+    expect(appFolderRebased(mac, [`${MAC_HOME}/assets`, renamed])).toEqual([`${renamed}/app_props/fire.png`])
+    // And it is one of the places a project's file is looked for.
+    expect(candidatePaths({ path: mac }, null, [], winRoots)).toContain(win)
+  })
+
+  it('one of the app’s own props: its path, beside the project, the app folder, then this copy’s own; never by name in a known folder', () => {
+    const win = 'C:\\Users\\Ravi Kumar\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_props\\fire.png'
+    const prop = { path: win, relativeTo: 'art/fire.png' }
+    const checkout = '/Users/Ravi Kumar/forge/assets'
+    expect(candidatePaths(prop, '/work/ad', ['/drive/photos'], [...macRoots, checkout], `${checkout}/app_props`)).toEqual([
+      win, '/work/ad/art/fire.png', '/Applications/3dit.app/Contents/Resources/assets/app_props/fire.png', `${checkout}/app_props/fire.png`
+    ])
+    // With no folder of its own given it is still not looked for by name.
+    expect(candidatePaths({ path: win }, null, ['/drive/photos'])).toEqual([win])
+    // A Mac project on Windows.
+    expect(candidatePaths({ path: `${checkout}/app_props/fire.png` }, null, ['D:\\wed'], winRoots, 'C:\\3dit\\assets\\app_props')).toEqual([
+      `${checkout}/app_props/fire.png`, 'C:\\3dit\\assets\\app_props\\fire.png'
+    ])
+    // Any other name there is looked for as before.
+    expect(candidatePaths({ path: '/old/app_props/zebra.png' }, null, ['/drive/photos'], [], `${checkout}/app_props`)).toEqual([
+      '/old/app_props/zebra.png', '/drive/photos/zebra.png'
+    ])
+  })
+
   it('a Windows project on a Mac: a download and a voice-over, forward slashes out, the space kept', () => {
     expect(appFolderRebased(`${WIN_HOME}\\downloads\\abc123-720.mp4`, macRoots)).toEqual([`${MAC_HOME}/downloads/abc123-720.mp4`])
     expect(appFolderRebased(`${WIN_HOME}\\voiceover\\Voice-over take 1 mj0k3x2.wav`, macRoots)).toEqual([`${MAC_HOME}/voiceover/Voice-over take 1 mj0k3x2.wav`])

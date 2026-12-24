@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { PROPS_NEED_WORDS, PROPS_WITH_LIBRARY } from '@shared/automation/apply'
+import { PROPS_MISSING, PROPS_NEED_WORDS } from '@shared/automation/apply'
+import { APP_PROP_GROUPS, OTHER_PROPS_LABEL } from '@shared/assets/catalog'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { FLAT_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { LOOKS } from '@shared/render/looks'
@@ -319,8 +320,13 @@ describe('the UI census fixture', () => {
     expect(on('library-props-placed')).toEqual(expect.arrayContaining(['Regenerate', 'Clear', 'Why these fired', 'placed. They are ordinary clips: move, trim or delete any of them.']))
     expect(on('library-props-waits')).toContain('Wait for')
     expect(rows.filter((row) => row.label === 'Props, and placing them on the words you say').map((row) => [row.home, row.needs, row.match])).toEqual([['library', 'none', 'title']])
-    // The store's notice, which no panel draws now: a row for it could only read absent.
-    expect(rows.filter((row) => row.label === PROPS_WITH_LIBRARY)).toEqual([])
+    // The headings over the pictures, on the state that lists every prop the app ships and one more.
+    expect(on('library-props')).toEqual(expect.arrayContaining([...APP_PROP_GROUPS.map((group) => group.label), OTHER_PROPS_LABEL]))
+    // The sentence of a copy with no prop, by the words between the app's name.
+    const missing = rows.filter((row) => row.home === 'library' && row.needs === 'library-empty-props')
+    expect(missing.map((row) => row.part === true && PROPS_MISSING.includes(` ${row.label} `))).toEqual([true])
+    // Gone with build 5: the props are the app's own, not the library's.
+    expect(rows.filter((row) => /props come with/i.test(row.label))).toEqual([])
   })
 
   it('has a row for each thing the Trimmer shows on a mixed colour card only', () => {

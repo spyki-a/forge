@@ -11,7 +11,7 @@ import { resolveStyle, type StyleOverrides } from './style'
  * The presets' families (Pop's and Kinetic's Anton, Clean's Montserrat, Bold
  * centre's Bebas Neue) and the families looks 2 and 3 walk through (Anton,
  * Paytone One, Bebas Neue: looks.ts LOOK_FAMILIES) are files of the asset
- * library pack (assets/packFonts.ts), not of the installer, which carries only
+ * library pack (assets/packFonts.ts), not of the installer, whose only fonts are
  * the two Noto faces (docs/PACKAGING.md, "The asset library is NOT in a
  * CI-built installer"). Without the pack the preview and the canvas bake find
  * no file for the family (the catalogue has none) and libass is handed the

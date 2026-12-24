@@ -1,3 +1,5 @@
+import { isLocalAbsolutePath } from './localPath'
+
 /**
  * Joining and comparing asset paths from the renderer, which has no `path`.
  *
@@ -22,9 +24,17 @@
  * waveform cache because that is keyed on the path too.
  */
 
-/** Join a native absolute root with a forward-slash relative path. */
+/**
+ * Join a native absolute root with a forward-slash relative path.
+ *
+ * A file that is already a local absolute path comes back as it is: the scan
+ * lists the app's own files that way (its two faces, its props), because they
+ * are in the app's folder and not under the library's root.
+ */
 export function assetPath(root: string, relative: string): string {
-  if (!root) return relative
+  // `: boolean` keeps the check from being read as a type guard, whose other half would be no string at all.
+  const already: boolean = isLocalAbsolutePath(relative)
+  if (!root || already) return relative
   /*
    * Decided from the SHAPE of the root, not from whether it happens to contain
    * a backslash — a POSIX filename is allowed to contain one, and guessing off

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Download, Loader2, RefreshCw, Trash2, X } from 'lucide-react'
 import {
   heldPacksName,
@@ -119,6 +119,18 @@ export function useLoadedPacks(): void {
   useEffect(() => watch(), [watch])
 }
 
+/**
+ * A press of a pack's row takes the first click of a burst alone. Each button
+ * of the row becomes another where it stands (Get is Cancel at once, Remove is
+ * its question), so the second half of a double-click undid the first. A key
+ * press has detail 0.
+ */
+const once =
+  (run: () => void) =>
+  (e: MouseEvent): void => {
+    if (e.detail <= 1) run()
+  }
+
 /** One pack: its name, its summary or failure, its one press, and its bar while busy. The setup card draws the library's. */
 export function PackRow({
   pack,
@@ -152,16 +164,16 @@ export function PackRow({
         <div className="mt-0.5 text-[10px] leading-snug text-ink-400">{question}</div>
         <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
           <button
-            onClick={() => setAsking(false)}
+            onClick={once(() => setAsking(false))}
             className="rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 transition-colors hover:bg-ink-700 hover:text-ink-200"
           >
             Keep it
           </button>
           <button
-            onClick={() => {
+            onClick={once(() => {
               setAsking(false)
               void remove(pack.id)
-            }}
+            })}
             className="flex items-center gap-1 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 transition-colors hover:bg-ink-700 hover:text-ink-200"
           >
             <Trash2 size={10} />
@@ -205,7 +217,7 @@ export function PackRow({
         </div>
 
         <button
-          onClick={press}
+          onClick={once(press)}
           disabled={button.action === null}
           className={`flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[10.5px] transition-colors ${
             button.action === null

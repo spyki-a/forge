@@ -21,6 +21,7 @@
 
 import type { MediaAsset, Project } from '../timeline'
 import { isLocalAbsolutePath } from '../localPath'
+import { appPropFile } from '../assets/catalog'
 
 /** Split a path on either separator, so one function reads both platforms. */
 export function baseNameOf(path: string): string {
@@ -163,20 +164,33 @@ export function madeElsewhereNote(count: number): string | null {
  * Then relative to the project, then the same file in this computer's app
  * folders (`appFolders`, appFolderRebased), and only then by name in the
  * folders the project has found media in.
+ *
+ * One of the app's own props (`appPropFile`) is looked for in this copy's own
+ * folder of them (`appPropsDir`) in place of that last step, never by name in
+ * a folder of the person's: props are called heart.png and camera.png, and
+ * theirs was drawn as the prop (UI round 1, decision U40). The app folders
+ * alone do not find it when a project goes between an installed app and a
+ * development checkout, whose folder has another name.
  */
 export function candidatePaths(
   asset: Pick<MediaAsset, 'path' | 'relativeTo' | 'source'>,
   projectDir: string | null,
   searchFolders: string[] = [],
-  appFolders: readonly string[] = []
+  appFolders: readonly string[] = [],
+  appPropsDir?: string
 ): string[] {
   // A converted still is looked for as the file the user imported, not as its copy in the app's cache.
   const file = fileOf(asset)
   const out = [file]
   if (asset.relativeTo && projectDir) out.push(joinPath(projectDir, asset.relativeTo))
   out.push(...appFolderRebased(file, appFolders))
-  const name = baseNameOf(file)
-  for (const folder of searchFolders) out.push(joinPath(folder, name))
+  const prop = appPropFile(file)
+  if (prop) {
+    if (appPropsDir) out.push(joinPath(appPropsDir, prop))
+  } else {
+    const name = baseNameOf(file)
+    for (const folder of searchFolders) out.push(joinPath(folder, name))
+  }
   // Deduplicated, because a stat per candidate is the expensive part and the
   // same path arrives twice whenever a project sits beside its footage.
   return [...new Set(out)]

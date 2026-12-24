@@ -4273,7 +4273,7 @@
     "home": "library",
     "needs": "packs-remove-asked",
     "file": "src/renderer/src/components/PackList.tsx",
-    "line": 168,
+    "line": 180,
     "newHome": "Shelf tile Library"
   },
   {
@@ -4282,7 +4282,7 @@
     "home": "library",
     "needs": "packs-remove-asked",
     "file": "src/renderer/src/components/PackList.tsx",
-    "line": 158,
+    "line": 170,
     "newHome": "Shelf tile Library"
   },
   {
@@ -4301,7 +4301,7 @@
     "home": "library",
     "needs": "packs-remove-asked-held",
     "file": "src/renderer/src/components/PackList.tsx",
-    "line": 168,
+    "line": 180,
     "newHome": "Shelf tile Library"
   },
   {
@@ -4310,7 +4310,7 @@
     "home": "library",
     "needs": "packs-remove-asked-held",
     "file": "src/renderer/src/components/PackList.tsx",
-    "line": 158,
+    "line": 170,
     "newHome": "Shelf tile Library"
   },
   {
@@ -4401,14 +4401,89 @@
     "note": "Round 8 item 7: the empty Stickers drawer (the harness's catalogue is empty, and the Library opens on Stickers) says where its files come from, in place of \"Nothing here.\" and the \"Looked in <folder>\" line, which is gone. The pack list is open by itself here, so no Get button."
   },
   {
-    "label": "3D props come with the asset library.",
+    "label": "are missing from this copy. Install",
     "match": "text",
     "home": "library",
     "needs": "library-empty-props",
-    "file": "src/renderer/src/components/Library.tsx",
-    "line": 67,
-    "newHome": "Shelf tile Library",
-    "note": "Round 8 item 7: the empty Props drawer (the harness's catalogue is empty), in place of \"Nothing here.\"."
+    "part": true,
+    "file": "src/shared/automation/apply.ts",
+    "line": 153,
+    "newHome": "Shelf tile Library, Props drawer",
+    "note": "UI round 1, build 5 (PROPS_MISSING): the Props drawer with no prop at all, which is a copy of the app that lost its own. The app's name round these words is APP_NAME. No Get button: the pack list is under it."
+  },
+  {
+    "label": "Hype",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 384,
+    "newHome": "Shelf tile Library, Props drawer",
+    "note": "UI round 1, build 5 (APP_PROP_GROUPS): a heading over its pictures, not a control. The recipe lists every prop the app ships, so all seven are drawn."
+  },
+  {
+    "label": "Reactions",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 391,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Money",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 398,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Ideas",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 405,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Tech",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 412,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Creator",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 421,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Celebrations",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 428,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "More",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 454,
+    "newHome": "Shelf tile Library, Props drawer",
+    "note": "OTHER_PROPS_LABEL: over the props that are not the app's own (the recipe's holographic badge)."
   },
   {
     "label": "Props, and placing them on the words you say",
@@ -4458,14 +4533,14 @@
     "newHome": "Shelf tile Library, Props drawer"
   },
   {
-    "label": "Transcribe a clip on the timeline first: props fire on its spoken words.",
+    "label": "Transcribe a clip on a video track that is showing: props fire on its spoken words.",
     "match": "text",
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/automation/apply.ts",
-    "line": 97,
+    "line": 160,
     "newHome": "Shelf tile Library, Props drawer",
-    "note": "An empty project: nothing on the timeline is transcribed (apply.ts PROPS_NEED_WORDS)."
+    "note": "An empty project: no clip on a shown video track is transcribed (apply.ts PROPS_NEED_WORDS)."
   },
   {
     "label": "Regenerate",
@@ -5245,7 +5320,7 @@
     "home": "upload",
     "needs": "offline-voiceover",
     "file": "src/shared/project/relink.ts",
-    "line": 154,
+    "line": 155,
     "newHome": "Shelf tile Upload"
   },
   {

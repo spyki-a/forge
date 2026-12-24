@@ -33,6 +33,14 @@ export const KIND_DIRS: Record<string, string[]> = {
 /** The folder under userData that holds the emoji and stickers main draws to PNG when they are placed (main/assets/place.ts). */
 export const RASTER_FOLDER = 'raster'
 
+/**
+ * The folder under the app's own `assets/` that holds the props it ships
+ * (APP_PROP_FILES). Deliberately NOT one of KIND_DIRS: the ordinary walk then
+ * never lists it, whatever the root is, and the scan has one way to list
+ * these files (main/assets/scan.ts).
+ */
+export const APP_PROPS_FOLDER = 'app_props'
+
 /** Whether a font ships with the app or is expected to already exist on the OS. */
 export type FontSource = 'bundled' | 'system'
 
@@ -158,7 +166,10 @@ export interface CatalogEntry {
   id: string
   kind: AssetKind
   name: string
-  /** Path relative to the catalog root. */
+  /**
+   * Path relative to the catalog root, or an absolute one for a file of the
+   * app's own that is not under it: its props, and its two faces.
+   */
   file: string
   tags: string[]
   meta: FontMeta | SfxMeta | StickerMeta | TitleMeta | TransitionMeta | Record<string, never>
@@ -169,6 +180,12 @@ export interface AssetCatalog {
   generatedAt: string
   /** Absolute path the scan ran against, recorded for provenance only. */
   scannedFrom: string
+  /**
+   * The folder the app's own props were listed from, or undefined when it
+   * could not be named. They are listed by absolute path, so a kept catalogue
+   * is thrown away once the app is somewhere else (`loadCatalog`).
+   */
+  appFilesFrom?: string
   entries: CatalogEntry[]
 }
 
@@ -179,12 +196,15 @@ export interface AssetCatalog {
  *    absolute paths. A version-2 cache for the same pack root would keep a
  *    catalogue without them, and every Hindi or Telugu face would be "not in
  *    the catalog" until something forced a rescan.
+ * 4: the app's own props (APP_PROP_FILES) are listed from its folder, as
+ *    absolute paths, and hide a pack's picture of the same name. A version-3
+ *    cache for the same root has none of them.
  *
  * `loadCatalog` throws away a cache whose version does not match, which is the
  * point of bumping it — a catalog written before clips existed has emoji
  * entries with no `form`, and nothing downstream should have to guess.
  */
-export const CATALOG_VERSION = 3
+export const CATALOG_VERSION = 4
 
 /**
  * Fonts that ship with macOS and/or Windows. These are referenced by family name
@@ -326,15 +346,154 @@ export function isAppFont(entry: CatalogEntry): boolean {
 }
 
 /**
+ * The props the app ships in its own `assets/app_props`, made for it and
+ * committed, so the Props drawer and Place props work with nothing
+ * downloaded.
+ *
+ * THE LIST ONLY GROWS. A name that has shipped is never removed or renamed: a
+ * project holds the picture by its absolute path, and one that is gone is
+ * offline in every project that used it. tests/packaging.test.ts holds this
+ * list, the files git tracks and the files on disk to be the same names.
+ */
+export const APP_PROP_FILES = [
+  'ai_chip.png', 'arrow.png', 'at_sign.png', 'badge.png', 'balloons.png', 'battery.png', 'bell.png',
+  'bitcoin.png', 'bomb.png', 'bouquet.png', 'brain.png', 'browser.png', 'bug.png', 'cake.png',
+  'calendar.png', 'camera.png', 'cash_stack.png', 'champagne.png', 'chart_down.png', 'chart_up.png',
+  'chat_bubble.png', 'check.png', 'clock.png', 'cloud.png', 'code.png', 'coin.png', 'cross.png',
+  'crown.png', 'cursor.png', 'database.png', 'dollar_sign.png', 'email.png', 'exclamation.png',
+  'eyes.png', 'fire.png', 'game_controller.png', 'gear.png', 'gem.png', 'gift.png', 'globe.png',
+  'hashtag.png', 'headphones.png', 'heart.png', 'hundred.png', 'key.png', 'laptop.png',
+  'lightbulb.png', 'lightning.png', 'link.png', 'lock.png', 'magnet.png', 'magnifying_glass.png',
+  'medal.png', 'megaphone.png', 'microphone.png', 'money_bag.png', 'neural_net.png',
+  'party_popper.png', 'phone.png', 'piggy_bank.png', 'play.png', 'question.png', 'rings.png',
+  'robot.png', 'rocket.png', 'shopping_cart.png', 'siren.png', 'skull.png', 'sparkles.png',
+  'star.png', 'target.png', 'thumbs_down.png', 'thumbs_up.png', 'toggle.png', 'trophy.png',
+  'vr_headset.png', 'warning.png', 'wifi.png'
+] as const
+
+/** The name of one of the app's own props. */
+export type AppPropFile = (typeof APP_PROP_FILES)[number]
+
+/**
+ * The groups the Props drawer shows them in, in its order, each with its
+ * pictures in theirs. Every name of APP_PROP_FILES is in exactly one
+ * (tests/appProps.test.ts), so a picture added there needs a group here.
+ */
+export const APP_PROP_GROUPS: readonly { label: string; files: readonly AppPropFile[] }[] = [
+  {
+    label: 'Hype',
+    files: [
+      'fire.png', 'rocket.png', 'hundred.png', 'lightning.png', 'bomb.png', 'trophy.png',
+      'crown.png', 'star.png', 'medal.png'
+    ]
+  },
+  {
+    label: 'Reactions',
+    files: [
+      'heart.png', 'thumbs_up.png', 'thumbs_down.png', 'check.png', 'cross.png', 'warning.png',
+      'question.png', 'exclamation.png', 'eyes.png', 'skull.png', 'arrow.png', 'siren.png'
+    ]
+  },
+  {
+    label: 'Money',
+    files: [
+      'cash_stack.png', 'money_bag.png', 'coin.png', 'bitcoin.png', 'dollar_sign.png',
+      'chart_up.png', 'chart_down.png', 'piggy_bank.png', 'gem.png', 'shopping_cart.png'
+    ]
+  },
+  {
+    label: 'Ideas',
+    files: [
+      'lightbulb.png', 'brain.png', 'target.png', 'magnet.png', 'key.png', 'lock.png',
+      'magnifying_glass.png', 'gear.png'
+    ]
+  },
+  {
+    label: 'Tech',
+    files: [
+      'robot.png', 'ai_chip.png', 'sparkles.png', 'neural_net.png', 'chat_bubble.png', 'laptop.png',
+      'code.png', 'browser.png', 'cloud.png', 'wifi.png', 'battery.png', 'cursor.png', 'globe.png',
+      'link.png', 'email.png', 'hashtag.png', 'at_sign.png', 'toggle.png', 'game_controller.png',
+      'headphones.png', 'vr_headset.png', 'database.png', 'bug.png'
+    ]
+  },
+  {
+    label: 'Creator',
+    files: [
+      'phone.png', 'camera.png', 'microphone.png', 'megaphone.png', 'bell.png', 'play.png',
+      'clock.png', 'calendar.png', 'gift.png', 'badge.png'
+    ]
+  },
+  {
+    label: 'Celebrations',
+    files: [
+      'rings.png', 'cake.png', 'champagne.png', 'bouquet.png', 'balloons.png', 'party_popper.png'
+    ]
+  }
+]
+
+/** The name of a file that sits straight inside APP_PROPS_FOLDER, or undefined. Split on both separators, as isAppFont does. */
+function nameInAppProps(file: string): string | undefined {
+  const parts = file.split(/[\\/]/)
+  return parts.length > 1 && parts[parts.length - 2] === APP_PROPS_FOLDER ? parts[parts.length - 1] : undefined
+}
+
+/** Whether an entry is one of the props the app ships rather than the library's or the person's: a prop straight inside APP_PROPS_FOLDER. */
+export function isAppProp(entry: CatalogEntry): boolean {
+  return entry.kind === 'prop' && nameInAppProps(entry.file) !== undefined
+}
+
+/** The label of the group one of the app's own props is shown in, asked by its file; undefined for any other file. */
+export function appPropGroup(file: string): string | undefined {
+  const name = nameInAppProps(file)
+  if (name === undefined) return undefined
+  return APP_PROP_GROUPS.find((group) => (group.files as readonly string[]).includes(name))?.label
+}
+
+/** The heading over the props that are not the app's own: the library pack's, or a person's. */
+export const OTHER_PROPS_LABEL = 'More'
+
+/**
+ * The Props drawer's pictures under their headings: the app's own in
+ * APP_PROP_GROUPS's order, a group with none listed left out, and every other
+ * prop last. With none of the app's own there is one part and no heading.
+ */
+export function groupedProps(props: readonly CatalogEntry[]): { label?: string; entries: CatalogEntry[] }[] {
+  const own = new Map<string, CatalogEntry>()
+  const others: CatalogEntry[] = []
+  for (const entry of props) {
+    const name = appPropGroup(entry.file) === undefined ? undefined : nameInAppProps(entry.file)
+    if (name === undefined || own.has(name)) others.push(entry)
+    else own.set(name, entry)
+  }
+  if (own.size === 0) return [{ entries: others }]
+  return [
+    ...APP_PROP_GROUPS.map(({ label, files }) => ({ label, entries: files.flatMap((file) => own.get(file) ?? []) })),
+    { label: OTHER_PROPS_LABEL, entries: others }
+  ].filter((group) => group.entries.length > 0)
+}
+
+/**
+ * Which of the app's own props a path names, on this computer or another: the
+ * entry of APP_PROP_FILES for a file straight inside a folder called
+ * APP_PROPS_FOLDER, undefined for any other. The answer is the list's own
+ * string, so a path made from it holds nothing a project file said.
+ */
+export function appPropFile(path: string): AppPropFile | undefined {
+  const name = nameInAppProps(path)
+  return APP_PROP_FILES.find((file) => file === name)
+}
+
+/**
  * Whether the library holds nothing the person installed — the Library's
  * "empty library IS the offer" (components/Library.tsx).
  *
- * Not `entries.length === 0`: since D10 every catalogue lists the app's two
- * Noto faces, pack or none, so a fresh install from CI would never read as
- * empty and the pack list would never open itself.
+ * Not `entries.length === 0`: every catalogue lists the app's two Noto faces
+ * (since D10) and its own props, pack or none, so a fresh install from CI
+ * would never read as empty and the pack list would never open itself.
  */
 export function libraryIsEmpty(catalog: AssetCatalog | null): boolean {
-  return !(catalog?.entries ?? []).some((entry) => !isAppFont(entry))
+  return !(catalog?.entries ?? []).some((entry) => !isAppFont(entry) && !isAppProp(entry))
 }
 
 /**

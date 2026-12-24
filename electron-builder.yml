@@ -14,8 +14,9 @@
 #                  `process.resourcesPath/<name>` once packaged. Python cannot
 #                  import from inside an asar any more than ffmpeg can execute
 #                  from one, so the sidecar has to sit beside the app rather
-#                  than inside it. `assets` carries only the four tracked
-#                  files (its filter below), never a local library.
+#                  than inside it. `assets` carries only the tracked files,
+#                  the two Noto faces, their licences and the app's own props
+#                  (its filter below), never a local library.
 #
 #   the excludes   `sidecar/.venv` is 598MB of platform-specific interpreter
 #                  (`du -sh`, 2026-10-14), and every other `sidecar/.venv*`
@@ -91,16 +92,19 @@ asarUnpack:
   - node_modules/@img/**
 
 extraResources:
-  # The app's own faces: ONLY the four files git tracks under assets/ (the two
-  # Noto faces and their licences, APP_FONT_FILES), whatever else the
-  # checkout holds (docs/BETA.md R6). A development Mac's assets/ is the whole
-  # library, system and personal-use fonts included, and before this filter
-  # an installer packed there carried all of it. The library reaches a
-  # person as the asset pack, staged by scripts/stage-library.mjs. libass
-  # reads these when no library pack is installed (src/main/libassFonts.ts);
-  # the scan lists them always (`fontsDir()`). tests/packaging.test.ts holds
-  # it with electron-builder's own matcher: every tracked file ships, nothing
-  # else does.
+  # The app's own files: ONLY what git tracks under assets/ (the two Noto
+  # faces and their licences, APP_FONT_FILES, and the props it ships,
+  # APP_PROP_FILES), whatever else the checkout holds (docs/BETA.md R6). A
+  # development Mac's assets/ is the whole library, system and personal-use
+  # fonts included, and before this filter an installer packed there carried
+  # all of it. The library reaches a person as the asset pack, staged by
+  # scripts/stage-library.mjs. libass reads the faces when no library pack is
+  # installed (src/main/libassFonts.ts); the scan lists them always
+  # (`fontsDir()`). The props' line takes the PNG files straight in that
+  # folder, no other kind and no folder inside it; a stray PNG there is caught
+  # by the test below, not by the filter.
+  # tests/packaging.test.ts holds it with electron-builder's own matcher:
+  # every tracked file ships, nothing else does.
   - from: assets
     to: assets
     filter:
@@ -108,6 +112,7 @@ extraResources:
       - fonts/NotoSansTelugu-Regular.ttf
       - fonts/OFL-NotoSansDevanagari.txt
       - fonts/OFL-NotoSansTelugu.txt
+      - app_props/*.png
 
   # The Python sidecar's own code, without its virtualenv. A packaged app runs
   # it on the interpreter pack it installs itself into userData (docs/CLIPS.md

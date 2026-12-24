@@ -411,6 +411,135 @@ describe('a project from the other computer: what the app made there is found in
 })
 
 /*
+ * The app's own props are called heart.png, camera.png and phone.png (UI round
+ * 1, Build 5), and a missing file is looked for by name in the folders the
+ * project's other files are in. One prop in a project made the app's folder
+ * one of those: a person's missing heart.png was drawn as the prop, unsaid,
+ * and the next Save wrote the prop's path over the photo's.
+ */
+describe('a person’s missing file is never answered with one of the app’s own', () => {
+  async function openWith(assets: Partial<MediaAsset>[]): Promise<MediaAsset[]> {
+    electron.userData = join(dir, '3dit')
+    electron.appPath = join(dir, 'app')
+    const project = richProject(dir)
+    const base = project.assets.find((a) => a.id === 'asset-photo')!
+    project.assets = assets.map((over) => ({ ...base, relativeTo: undefined, source: undefined, size: 9_999_999, ...over }))
+    project.clips = []
+    project.parallax = {}
+    const file = join(dir, 'p.forge')
+    writeFileSync(file, JSON.stringify(serializeProject(project, { appVersion: '0.1.0' })))
+    return ((await (await handler('project:open'))(file)) as { project: Project }).project.assets
+  }
+  const put = (...rest: string[]): string => {
+    const at = join(dir, ...rest)
+    mkdirSync(dirname(at), { recursive: true })
+    writeFileSync(at, 'x')
+    return at
+  }
+
+  // Marked, as Place props and a drop leave it, and unmarked, as one is that was dragged in from the app's own folder.
+  it.each<[string, true | undefined]>([['marked as the Library’s', true], ['not marked', undefined]])('beside one of the app’s props, %s, it stays missing with its own path', async (_name, library) => {
+    const fire = put('app', 'assets', 'app_props', 'fire.png')
+    put('app', 'assets', 'app_props', 'heart.png')
+    const gone = join(dir, 'unplugged', 'heart.png')
+    const [mine, prop] = await openWith([{ id: 'mine', path: gone }, { id: 'prop', path: fire, library }])
+    expect([mine.path, mine.offline, mine.library]).toEqual([gone, true, undefined])
+    expect([prop.path, prop.offline, prop.library]).toEqual([fire, undefined, true])
+  })
+
+  it('it is still found by name beside the person’s other files, and an app file still in every folder', async () => {
+    const other = put('moved', 'bride.png')
+    const heart = put('moved', 'heart.png')
+    const fire = put('app', 'assets', 'app_props', 'fire.png')
+    const rocket = put('app', 'assets', 'app_props', 'rocket.png')
+    const found = await openWith([
+      { id: 'mine', path: join(dir, 'unplugged', 'heart.png') },
+      { id: 'other', path: other },
+      { id: 'prop', path: fire, library: true },
+      { id: 'lost', path: join(dir, 'old-library', 'rocket.png'), library: true }
+    ])
+    expect(found.map((a) => [a.id, a.path, a.offline])).toEqual([
+      ['mine', heart, undefined], ['other', other, undefined], ['prop', fire, undefined], ['lost', rocket, undefined]
+    ])
+  })
+
+  it('with the library installed, so that the asset folder is another one, a prop not marked is still the app’s', async () => {
+    const fire = put('app', 'assets', 'app_props', 'fire.png')
+    put('app', 'assets', 'app_props', 'heart.png')
+    put('3dit', 'assets', 'library', 'props_3d', 'fire_3d.png')
+    const { assetsRoot, bundledAssetsRoot, setPacksInstalled } = await import('../src/main/assets/scan')
+    setPacksInstalled(true)
+    const gone = join(dir, 'unplugged', 'heart.png')
+    const [mine, prop] = await openWith([{ id: 'mine', path: gone }, { id: 'prop', path: fire }])
+    expect([assetsRoot(), bundledAssetsRoot()]).toEqual([join(dir, '3dit', 'assets'), join(dir, 'app', 'assets')])
+    expect([mine.path, mine.offline, mine.library]).toEqual([gone, true, undefined])
+    expect([prop.path, prop.offline, prop.library]).toEqual([fire, undefined, true])
+  })
+
+  /*
+   * And the other way round (decision U40): one of the app's props is found
+   * again by its name in this copy's own folder, and nowhere else. Here that
+   * folder is app/assets, as a checkout's is not resources/assets, so the
+   * rebasing of an installed app's path finds nothing.
+   */
+  describe('one of the app’s props, from a copy of the app somewhere else', () => {
+    const WIN = 'C:\\Users\\R\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_props\\'
+    const MAC = '/Applications/3dit.app/Contents/Resources/assets/app_props/'
+    const both = [['Windows', WIN], ['a Mac', MAC]] as const
+
+    it.each(both.flatMap(([from, folder]) => [[from, 'marked', folder, true], [from, 'not marked', folder, undefined]] as [string, string, string, true | undefined][]))(
+      'from %s, %s: it opens on this copy’s picture, not on the person’s of that name',
+      async (_from, _mark, folder, library) => {
+        const here = put('app', 'assets', 'app_props', 'heart.png')
+        const other = put('wed', 'bride.png')
+        const heart = put('wed', 'heart.png')
+        const opened = await openWith([{ id: 'prop', path: `${folder}heart.png`, library }, { id: 'other', path: other }, { id: 'mine', path: heart }])
+        expect(opened.map((a) => [a.id, a.path, a.offline, a.library])).toEqual([
+          ['prop', here, undefined, true], ['other', other, undefined, undefined], ['mine', heart, undefined, undefined]
+        ])
+      }
+    )
+
+    it.each(both)('from %s, a picture this copy lacks: missing with its own path, and never the person’s', async (_from, folder) => {
+      put('app', 'assets', 'app_props', 'fire.png')
+      const other = put('wed', 'bride.png')
+      put('wed', 'heart.png')
+      const [prop] = await openWith([{ id: 'prop', path: `${folder}heart.png`, library: true }, { id: 'other', path: other }])
+      expect([prop.path, prop.offline]).toEqual([`${folder}heart.png`, true])
+    })
+
+    it.each(both)('from %s, a name the app does not ship is looked for as any Library item is, and never in the app’s folder', async (_from, folder) => {
+      // It is there, but it is not one of the app's.
+      put('app', 'assets', 'app_props', 'zebra.png')
+      put('app', 'assets', 'app_props', 'heart.png')
+      const other = put('wed', 'bride.png')
+      const zebra = put('wed', 'zebra.png')
+      const [prop, , shouted] = await openWith([
+        { id: 'prop', path: `${folder}zebra.png`, library: true }, { id: 'other', path: other }, { id: 'shouted', path: `${folder}HEART.PNG`, library: true }
+      ])
+      expect([prop.path, prop.offline]).toEqual([zebra, undefined])
+      // The list's names are in small letters, and it is the list that is asked.
+      expect([shouted.path, shouted.offline]).toEqual([`${folder}HEART.PNG`, true])
+    })
+
+    it.each(both)('from %s, a path that only passes through the folder is not one', async (_from, folder) => {
+      put('app', 'assets', 'app_props', 'heart.png')
+      const sep = folder.at(-1)!
+      const paths = [['..', '..', 'secret', 'heart.png'], ['sub', 'heart.png']].map((rest) => folder + rest.join(sep))
+      const opened = await openWith(paths.map((path, i) => ({ id: `p${i}`, path, library: true })))
+      expect(opened.map((a) => [a.path, a.offline])).toEqual(paths.map((path) => [path, true]))
+    })
+
+    it('from a share it is this copy’s own picture, and the host is never asked', async () => {
+      const here = put('app', 'assets', 'app_props', 'heart.png')
+      const [prop] = await openWith([{ id: 'prop', path: `\\\\${HOST}\\3dit\\assets\\app_props\\heart.png`, library: true }])
+      expect([prop.path, prop.offline]).toEqual([here, undefined])
+      expect(reachedHost()).toEqual([])
+    })
+  })
+})
+
+/*
  * Fine-tuning Round 10, items 6 to 8: what the app DREW for a project (a
  * designed title, a colour card, an adjustment layer's clear square, an
  * emoji's picture, a built-in look) is made here when the project opens, from

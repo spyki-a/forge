@@ -3,10 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { MediaAsset } from '@shared/timeline'
 import { serializeProject } from '@shared/project'
-import { makeGeneratedClip } from '@shared/automation/apply'
+import { PROP_RULE, makeGeneratedClip } from '@shared/automation/apply'
 import { ASPECTS } from '@shared/render/aspect'
 import { solveCrop } from '@shared/render/crop'
-import { LIBRARY_DROP_SCALE } from '@shared/render/dropIntent'
+import { LIBRARY_DROP_SCALE, SPOKEN_PROP_TRANSFORM } from '@shared/render/dropIntent'
 import { clipBox } from '@shared/render/plan'
 import { clipCoversFrame } from '@shared/timeline'
 import type { DragPayload } from '@shared/dragPayload'
@@ -209,8 +209,30 @@ describe('how big a Library file lands (LIBRARY_DROP_SCALE)', () => {
     withAssets([own])
     state().placePoolAsset('own', 'v2', 0)
     expect(only().transform.scale).toBe(1)
-    const made = makeGeneratedClip({ id: 'm', assetId: 'own', trackId: 'v2', startFrame: 0, durationFrames: 30, rule: 'props', reason: '' })
-    expect(made.transform.scale).toBe(1)
+    const made = makeGeneratedClip({ id: 'm', assetId: 'own', trackId: 'v2', startFrame: 0, durationFrames: 30, rule: 'reel.beat', reason: '' })
+    expect(made.transform).toEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 })
+  })
+
+  it('but for the props rule (UI round 1, U30): small and aside, and the whole picture is inside every shape of frame', () => {
+    const made = makeGeneratedClip({ id: 'm', assetId: 'fire', trackId: 'v2', startFrame: 0, durationFrames: 45, rule: PROP_RULE, reason: '', transform: SPOKEN_PROP_TRANSFORM })
+    expect(made.transform).toEqual({ x: 0.5, y: -0.5, scale: LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 })
+    for (const [width, height] of [[1080, 1920], [1080, 1080], [1920, 1080]]) {
+      const box = clipBox(made, { width, height })
+      expect(box.fit).toBe('contain')
+      // The square picture as `contain` draws it: as large as the box's shorter side, in the box's middle.
+      const side = Math.min(box.width, box.height)
+      const left = box.x + (box.width - side) / 2
+      const top = box.y + (box.height - side) / 2
+      const at = `${width}x${height}`
+      expect(left, at).toBeGreaterThanOrEqual(0)
+      expect(top, at).toBeGreaterThanOrEqual(0)
+      expect(left + side, at).toBeLessThanOrEqual(width)
+      expect(top + side, at).toBeLessThanOrEqual(height)
+      // Aside: right of the middle and wholly above it, off a speaker's face.
+      expect(left, at).toBeGreaterThan(width / 2)
+      expect(top + side, at).toBeLessThan(height / 2)
+      expect(side, at).toBe(432)
+    }
   })
 
   it('is called by a person’s two drops and nothing else: a maker that starts to use it would land small too', () => {

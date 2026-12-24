@@ -62,6 +62,30 @@ describe('assetPath agrees with the path.join on the other side of the IPC', () 
   })
 })
 
+describe('assetPath leaves a file that already says where it is', () => {
+  /*
+   * The scan lists the app's own files (its two faces, its props) by their
+   * absolute path, since they are in the app's folder and not under the
+   * library's root. Joined to that root they named nothing: a blank tile.
+   */
+  const MAC_PROP = '/Applications/3dit.app/Contents/Resources/assets/app_props/fire.png'
+  const WIN_PROP = 'C:\\Users\\me\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_props\\fire.png'
+  const ROOTS = ['/Users/me/Library/Application Support/3dit/assets', 'C:\\Users\\me\\AppData\\Roaming\\3dit\\assets', '']
+
+  it('gives back a Mac path and a Windows drive path as they came, under either root', () => {
+    for (const root of ROOTS) {
+      expect(assetPath(root, MAC_PROP), root).toBe(MAC_PROP)
+      expect(assetPath(root, WIN_PROP), root).toBe(WIN_PROP)
+      expect(assetPath(root, 'D:/lib/app_props/fire.png'), root).toBe('D:/lib/app_props/fire.png')
+    }
+  })
+
+  it('still joins what is not a file on this computer: a share is not taken as it stands', () => {
+    expect(assetPath('/lib', '//host/share/a.png')).toBe('/lib///host/share/a.png')
+    expect(assetPath('C:\\lib', '\\\\host\\share\\a.png')).toBe('C:\\lib\\\\\\host\\share\\a.png')
+  })
+})
+
 describe('samePath', () => {
   it('sees through the separator, which is the whole point', () => {
     expect(samePath('C:\\a\\b\\c.wav', 'C:\\a\\b/c.wav')).toBe(true)

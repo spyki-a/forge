@@ -1,6 +1,7 @@
-import type { Clip, Project, Track } from '../timeline'
-import { addTrack, clipsOnTrack, framesToSeconds, overlapsOn, secondsToFrames, trackLimitReached } from '../timeline'
-import { findTriggerHits, type PropTrigger, type TriggerOptions } from './keywords'
+import type { Clip, Project, Track, Transform } from '../timeline'
+import { APP_NAME } from '../appName'
+import { addTrack, clipsOnTrack, framesToSeconds, overlapsOn, projectDuration, secondsToFrames, trackLimitReached } from '../timeline'
+import { matchTriggers, type PropTrigger, type TriggerHit, type TriggerOptions } from './keywords'
 
 /**
  * Turn rule output into ordinary timeline clips.
@@ -13,7 +14,7 @@ import { findTriggerHits, type PropTrigger, type TriggerOptions } from './keywor
 export const PROP_RULE = 'props.keyword'
 
 export interface PlannedProp {
-  /** Asset path relative to the assets root. */
+  /** The trigger's own `file`, exactly as the catalogue gave it (relative, or absolute for one of the app's own props). */
   file: string
   name: string
   /** Timeline position, in frames. */
@@ -21,6 +22,13 @@ export interface PlannedProp {
   durationFrames: number
   reason: string
 }
+
+/**
+ * A video track that is shown. A hidden one is in neither the preview nor the
+ * export, picture or sound (render/plan.ts), and with one gap shared by every
+ * track its words would take the place of a word the viewer does hear.
+ */
+const isReadForProps = (track: Track): boolean => track.kind === 'video' && !track.hidden
 
 /** Remove a rule's previous output, so re-running replaces rather than stacks. */
 export function clearGenerated(project: Project, rule: string): Project {
@@ -32,11 +40,81 @@ export function generatedCount(project: Project, rule: string): number {
 }
 
 /**
+ * How long a prop placed at `startFrame` stays: its whole length, or what is
+ * left of a video that ends at `end`, so that it never makes the video longer
+ * (UI round 1, decision U36). 0 when less than half a second of it would be
+ * seen (or less than all of it, when it is shorter than that): it is not
+ * placed. The store asks again when a full timeline moves one later.
+ */
+export function propLength(startFrame: number, durationFrames: number, end: number, fps: number): number {
+  const length = Math.min(durationFrames, end - startFrame)
+  return length < Math.min(durationFrames, Math.ceil(fps / 2)) ? 0 : length
+}
+
+/**
+ * Every word a prop may be placed on, at its frame of the timeline, in time
+ * order: the words of each shown video clip that one of the props answers to
+ * and that the clip really plays.
+ */
+function propMatches(project: Project, triggers: PropTrigger[]): { hit: TriggerHit; startFrame: number }[] {
+  const fps = project.settings.fps
+  const matches: { hit: TriggerHit; startFrame: number }[] = []
+  // Once for each file, however many clips it is cut into.
+  const hitsOf = new Map<string, TriggerHit[]>()
+
+  for (const track of project.tracks) {
+    if (!isReadForProps(track)) continue
+    for (const clip of clipsOnTrack(project, track.id)) {
+      const transcript = project.transcripts[clip.assetId]
+      if (!transcript) continue
+      const hits = hitsOf.get(clip.assetId) ?? matchTriggers(transcript, triggers)
+      hitsOf.set(clip.assetId, hits)
+
+      const clipStartMs = framesToSeconds(clip.inPoint, fps) * 1000
+      const clipEndMs = clipStartMs + framesToSeconds(clip.duration, fps) * 1000
+
+      for (const hit of hits) {
+        if (hit.startMs < clipStartMs || hit.startMs >= clipEndMs) continue
+        // Rounded, a word in the clip's last half frame would be on the frame after it.
+        const into = Math.min(secondsToFrames((hit.startMs - clipStartMs) / 1000, fps), clip.duration - 1)
+        matches.push({ hit, startFrame: clip.start + into })
+      }
+    }
+  }
+
+  // The sort is stable: two on one frame stay in the order of the tracks, then of the words.
+  matches.sort((a, b) => a.startFrame - b.startFrame)
+  return matches
+}
+
+/**
+ * Whether any word on the timeline answers to one of the props, placed or not.
+ * With a plan that came back empty, this tells "no keyword was spoken" from
+ * "one was, with no room left to show its prop" (PROPS_NO_ROOM).
+ */
+export function hasPropWord(project: Project, triggers: PropTrigger[]): boolean {
+  return propMatches(project, triggers).length > 0
+}
+
+/**
  * Where a prop should appear, in timeline frames.
  *
  * Hits are found in SOURCE time against an asset's transcript, so each one has
  * to be mapped through the clip that shows that source — a hit at 10s of source
  * is not at 10s of timeline unless the clip is untrimmed and starts at zero.
+ *
+ * "N a minute" is one even gap between props (UI round 1, decision U29), so no
+ * minute of the timeline holds more than N, and never less than a prop's own
+ * length, so two are never on screen together. It is measured on the TIMELINE,
+ * once every clip's words are on it: spent on the words of the whole file
+ * instead, the limit was used up at the start, and a clip cut from late in a
+ * long file got nothing. The same prop also waits `cooldownMs`. A word that
+ * comes too soon is passed over and holds nothing back.
+ *
+ * A prop starts inside the clip its word is in, and ends no later than the
+ * video does (`propLength`); one with no room left is passed over too. So
+ * `project` is the project without the rule's own earlier clips, whose end
+ * would count as the video's.
  */
 export function planPropClips(
   project: Project,
@@ -45,56 +123,67 @@ export function planPropClips(
   durationFrames: number
 ): PlannedProp[] {
   const fps = project.settings.fps
+  if (!(options.perMinute > 0)) return []
+
+  const matches = propMatches(project, triggers)
+  const gapFrames = Math.max(durationFrames, Math.ceil((60 * fps) / options.perMinute))
+  const cooldownFrames = Math.ceil((options.cooldownMs / 1000) * fps)
+  const end = projectDuration(project)
   const planned: PlannedProp[] = []
+  let last = -Infinity
+  const lastOf = new Map<string, number>()
 
-  const videoTracks = project.tracks.filter((t) => t.kind === 'video')
-  if (videoTracks.length === 0) return planned
-
-  for (const track of videoTracks) {
-    for (const clip of clipsOnTrack(project, track.id)) {
-      const transcript = project.transcripts[clip.assetId]
-      if (!transcript) continue
-
-      const clipStartMs = framesToSeconds(clip.inPoint, fps) * 1000
-      const clipEndMs = clipStartMs + framesToSeconds(clip.duration, fps) * 1000
-
-      for (const hit of findTriggerHits(transcript, triggers, options)) {
-        if (hit.startMs < clipStartMs || hit.startMs >= clipEndMs) continue
-
-        const intoClipMs = hit.startMs - clipStartMs
-        const startFrame = clip.start + secondsToFrames(intoClipMs / 1000, fps)
-
-        planned.push({
-          file: hit.file,
-          name: hit.name,
-          startFrame,
-          durationFrames,
-          reason: `"${hit.matchedWord}" matched ${hit.tag}`
-        })
-      }
-    }
+  for (const { hit, startFrame } of matches) {
+    const length = propLength(startFrame, durationFrames, end, fps)
+    if (length === 0) continue
+    if (startFrame - last < gapFrames) continue
+    if (startFrame - (lastOf.get(hit.assetId) ?? -Infinity) < cooldownFrames) continue
+    last = startFrame
+    lastOf.set(hit.assetId, startFrame)
+    planned.push({
+      file: hit.file,
+      name: hit.name,
+      startFrame,
+      durationFrames: length,
+      reason: `"${hit.matchedWord}" matched ${hit.tag}`
+    })
   }
 
-  return planned.sort((a, b) => a.startFrame - b.startFrame)
+  return planned
 }
 
 /**
- * Whether a clip on a video track has its asset transcribed: exactly the clips
+ * Whether a clip on a shown video track has its asset transcribed: exactly the clips
  * `planPropClips` reads, so 3D props have spoken words to fire on (Round 7,
  * item 21). A transcript of a file that is not on the timeline, or that sits
  * only on an audio track, gives props nothing.
  */
 export function hasTranscribedClip(project: Project): boolean {
   return project.tracks.some(
-    (track) => track.kind === 'video' && clipsOnTrack(project, track.id).some((clip) => Boolean(project.transcripts[clip.assetId]))
+    (track) => isReadForProps(track) && clipsOnTrack(project, track.id).some((clip) => Boolean(project.transcripts[clip.assetId]))
   )
 }
 
-/** 3D props with no prop in the asset library: the tile's line and the store's notice (Round 7, item 21). */
-export const PROPS_WITH_LIBRARY = '3D props come with the asset library. Get it in the Library tile.'
+/**
+ * No prop in the catalogue at all: the Props drawer's line and the store's
+ * notice. The app ships its own (APP_PROP_FILES), so this is a copy of the app
+ * that lost them, and installing it again is what brings them back.
+ */
+export const PROPS_MISSING = `The props that come with ${APP_NAME} are missing from this copy. Install ${APP_NAME} again to bring them back.`
 
-/** 3D props with no transcribed clip on the timeline: the tile's line and the store's notice (Round 7, item 21). */
-export const PROPS_NEED_WORDS = 'Transcribe a clip on the timeline first: props fire on its spoken words.'
+/**
+ * A keyword was spoken, and every one of them too close to the end of the
+ * video for a prop to show (planPropClips passes over a prop with less than
+ * half a second left). 'No keywords matched' was untrue there.
+ */
+export const PROPS_NO_ROOM = 'A keyword was spoken, but too close to the end of the video: a prop needs half a second to show.'
+
+/**
+ * Place props with no clip it could read (`hasTranscribedClip`): the block's
+ * line and the store's notice (Round 7, item 21). True with nothing
+ * transcribed, and with the transcribed clip only on an audio or a hidden track.
+ */
+export const PROPS_NEED_WORDS = 'Transcribe a clip on a video track that is showing: props fire on its spoken words.'
 
 /**
  * The track automation writes onto.
@@ -154,6 +243,8 @@ export function makeGeneratedClip(options: {
   durationFrames: number
   rule: string
   reason: string
+  /** Where it lands and how big; the whole frame, in the middle, unless given. */
+  transform?: Readonly<Transform>
 }): Clip {
   return {
     id: options.id,
@@ -163,7 +254,7 @@ export function makeGeneratedClip(options: {
     duration: options.durationFrames,
     inPoint: 0,
     volume: 1,
-    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+    transform: options.transform ? { ...options.transform } : { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
     color: { brightness: 0, contrast: 1, saturation: 1 },
     generatedBy: { rule: options.rule, reason: options.reason }
   }

@@ -310,14 +310,14 @@ describe('one sound at a time (Round 8 item 6)', () => {
 describe('an empty drawer, an empty search, and no folder (Round 8 item 7)', () => {
   const drawers: [string, string][] = [
     ['font', FONTS_WITH_LIBRARY],
-    ['prop', '3D props come with the asset library.'],
+    ['prop', 'The props that come with 3dit are missing from this copy. Install 3dit again to bring them back.'],
     ['sticker', 'Emoji come with the asset library.'],
     ['transition', MORE_WITH_LIBRARY],
     ['title', 'Titles come with the asset library.'],
     ['sfx', 'Sounds come with the asset library.']
   ]
 
-  it('each empty drawer says where its files come from, with its Get button (sounds for SFX)', () => {
+  it('each empty drawer says where its files come from, with its Get button (sounds for SFX); Props, whose files are the app’s own, has none', () => {
     // A library holding one sound in another drawer: not empty, so the pack list stays closed and Get shows.
     for (const [kind, line] of drawers) {
       useCatalog.setState({ catalog: catalogOf(kind === 'sfx' ? [mask] : [sound(1)]) })
@@ -325,8 +325,8 @@ describe('an empty drawer, an empty search, and no folder (Round 8 item 7)', () 
       const shown = texts(m.tree())
       expect(EMPTY_DRAWER_LINE[kind as keyof typeof EMPTY_DRAWER_LINE], kind).toBe(line)
       expect(shown, kind).toContain(line)
-      const noun = { font: 'fonts', prop: 'props', sticker: 'stickers', transition: 'transitions', title: 'titles', sfx: 'sounds' }[kind]
-      expect(shown.filter((t) => /^Get .+ →$/.test(t)), kind).toEqual([`Get ${noun} →`])
+      const noun = { font: 'fonts', sticker: 'stickers', transition: 'transitions', title: 'titles', sfx: 'sounds' }[kind]
+      expect(shown.filter((t) => /^Get\b.*→$/.test(t)), kind).toEqual(noun ? [`Get ${noun} →`] : [])
     }
   })
 

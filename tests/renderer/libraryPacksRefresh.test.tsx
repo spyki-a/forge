@@ -107,7 +107,7 @@ describe('the Library’s presses that open the pack list read the release file'
     const toggle = buttons(empty).filter((b) => String(b.props.title ?? '').startsWith('Asset packs'))
     expect(toggle).toHaveLength(1)
     expect(stand.loadPacks).not.toHaveBeenCalled()
-    ;(toggle[0].props.onClick as () => void)()
+    ;(toggle[0].props.onClick as (e: { detail: number }) => void)({ detail: 1 })
     expect(stand.loadPacks.mock.calls).toEqual([[true]])
     expect(stand.setters).toContainEqual([true])
   })
@@ -117,7 +117,7 @@ describe('the Library’s presses that open the pack list read the release file'
     expect(toggle).toHaveLength(1)
     // The stand-in really did draw the list as open: the button wears the accent.
     expect(String(toggle[0].props.className)).toContain('text-accent-400')
-    ;(toggle[0].props.onClick as () => void)()
+    ;(toggle[0].props.onClick as (e: { detail: number }) => void)({ detail: 1 })
     expect(stand.setters).toContainEqual([false])
     expect(stand.loadPacks).not.toHaveBeenCalled()
   })

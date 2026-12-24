@@ -6,8 +6,8 @@ import { LOOK_STRENGTH } from '@shared/render/looks'
 import { defaultMask } from '@shared/render/mask'
 import { DRAG_MIME } from '@shared/dragPayload'
 import { transitionsFromMasks } from '@shared/transitions/registry'
-import type { CatalogEntry } from '@shared/assets/catalog'
-import { BUILT_IN_MANIFEST, type PackListing } from '@shared/assets/pack'
+import { APP_PROPS_FOLDER, APP_PROP_FILES, groupedProps, type CatalogEntry } from '@shared/assets/catalog'
+import { BUILT_IN_MANIFEST, PACK_REFRESH_LABEL, type PackListing } from '@shared/assets/pack'
 import { SUBJECT_MODEL_LABEL, SUBJECT_MODEL_NOT_DOWNLOADED } from '@shared/subjectModel'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import type { Job } from '@shared/types'
@@ -1537,33 +1537,65 @@ function libraryEmptyDrawer(label: string, line: string): Built {
 }
 
 /**
- * The Props drawer of a library with six props (UI round 1, build 4): its chip
- * pressed, and the block that places them on spoken words over the pictures.
- * THROWS unless the block is there once, with the pictures after it.
+ * The Props drawer (UI round 1, builds 4 and 5): its chip pressed, the block
+ * that places props on spoken words, and the app's own pictures under it in
+ * their groups, with one that is not the app's last, under More. `fresh` is a
+ * new install: no library, so none of those, and the pack list under the
+ * pictures, brought into view as its button brings it: below the fold no
+ * check reads its buttons. THROWS unless what is drawn is that, in that order.
  */
-function libraryProps(): Built {
-  catalogWith(props(6))
+function libraryProps(fresh = false): Built {
+  const listed = [...appProps(), ...(fresh ? [] : [libraryProp()])]
+  catalogWith(listed)
   return {
     show: async () => {
       await libraryChip('Props')
-      const blocks = homeRoots('library').flatMap((root) => [...root.querySelectorAll('[data-place-props]')])
-      if (blocks.length !== 1) throw new Error(`census: the Library's Props drawer shows ${blocks.length} Place props blocks, not one`)
-      const pictures = blocks[0].nextElementSibling?.children.length ?? 0
-      if (pictures !== 6) throw new Error(`census: ${pictures} pictures under the Place props block, not six`)
+      const drawn = homeRoots('library').flatMap((root) => [...root.querySelectorAll('[data-place-props], [data-props-group], [draggable="true"]')])
+      const blocks = drawn.filter((el) => el.hasAttribute('data-place-props'))
+      if (blocks.length !== 1 || drawn[0] !== blocks[0]) throw new Error(`census: the Library's Props drawer shows ${blocks.length} Place props blocks over its pictures, not one`)
+      const headings = drawn.filter((el) => el.hasAttribute('data-props-group')).map((el) => el.textContent ?? '')
+      const wanted = groupedProps(listed).map((group) => group.label ?? '')
+      if (headings.join() !== wanted.join()) throw new Error(`census: the Props drawer's headings are ${JSON.stringify(headings)}, not ${JSON.stringify(wanted)}`)
+      const pictures = drawn.filter((el) => el.hasAttribute('draggable'))
+      if (pictures.length !== listed.length) throw new Error(`census: ${pictures.length} pictures under the Place props block, not ${listed.length}`)
+      if (!fresh) return
+      const packs = homeRoots('library').flatMap((root) => [...root.querySelectorAll(`button[aria-label="${PACK_REFRESH_LABEL}"]`)])
+      if (packs.length !== 1) throw new Error(`census: the Props drawer of a new install shows ${packs.length} pack lists, not one`)
+      if (!(pictures[pictures.length - 1].compareDocumentPosition(packs[0]) & Node.DOCUMENT_POSITION_FOLLOWING)) throw new Error('census: the pack list is not under the props')
+      const list = packs[0].closest('[data-packs-under]')
+      const scroller = list?.parentElement
+      if (!list || !scroller) throw new Error('census: the pack list has no box of its own under the props')
+      list.scrollIntoView({ block: 'nearest' })
+      await frames()
+      const box = list.getBoundingClientRect()
+      const around = scroller.getBoundingClientRect()
+      // Half a pixel for the rounding of a scroll.
+      if (box.height === 0 || box.top < around.top - 0.5 || box.bottom > around.bottom + 0.5) throw new Error(`census: the pack list is not in view: ${Math.round(box.top)} to ${Math.round(box.bottom)}, the drawer ${Math.round(around.top)} to ${Math.round(around.bottom)}`)
     }
   }
 }
 
-function props(n: number): CatalogEntry[] {
-  return Array.from({ length: n }, (_, i) => ({
-    id: `census-prop-${i}`,
+/** The app's own props as the scan lists them, by an absolute path. No file is asked for: catalogWith's root is ''. */
+function appProps(): CatalogEntry[] {
+  return APP_PROP_FILES.map((file) => ({
+    id: `census-prop-${file}`,
     kind: 'prop' as const,
-    name: `census prop ${i}`,
-    file: `props/census-${i}.png`,
+    name: file.replace('.png', '').replace(/_/g, ' '),
+    file: `/census/${APP_PROPS_FOLDER}/${file}`,
     tags: [],
     meta: {} as CatalogEntry['meta']
   }))
 }
+
+/** A prop that is not the app's: the library pack's one with a name of its own. */
+const libraryProp = (): CatalogEntry => ({
+  id: 'census-prop-library',
+  kind: 'prop',
+  name: 'holographic badge',
+  file: 'props_3d/holographic_badge_3d.png',
+  tags: [],
+  meta: {} as CatalogEntry['meta']
+})
 
 function stickers(n: number): CatalogEntry[] {
   return Array.from({ length: n }, (_, i) => ({
@@ -3398,17 +3430,19 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     catalogWith(sfx(3))
     return {}
   },
-  /* Round 8 item 7: each empty drawer says where its files come from (Stickers' line is the 'none' state's, Transitions' the built-ins') */
+  /* Round 8 item 7: each empty drawer says where its files come from (Stickers' line is the 'none' state's, Transitions' the built-ins'); an empty Props drawer is a damaged copy, and says that */
   'library-empty-props': async () => libraryEmptyDrawer('Props', EMPTY_DRAWER_LINE.prop),
   /*
    * The Props drawer with props in it: Place props on spoken words over the
-   * pictures (UI round 1, build 4). At rest on an empty project, so with the
+   * pictures in their groups (UI round 1, builds 4 and 5). At rest on an empty project, so with the
    * line for no transcribed clip; with a dozen props placed, the most its list
    * of reasons holds, and nothing selected; the same with a clip selected, so
    * the Trimmer dock under it (the overlap check's own state: no row); and
-   * while Beat sync builds.
+   * while Beat sync builds. And a new install's (no row, the overlap check's
+   * own state): the app's own pictures, and the pack list under them.
    */
   'library-props': async () => libraryProps(),
+  'library-props-fresh': async () => libraryProps(true),
   'library-props-placed': async (env) => {
     const { P } = await photoClip(env)
     const base = clipById(P)

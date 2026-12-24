@@ -43,7 +43,7 @@ const { OnePhoto } = await import('../../src/renderer/src/components/tools/OnePh
 const { GridSplit } = await import('../../src/renderer/src/components/tools/GridSplit')
 const { FilmStrip } = await import('../../src/renderer/src/components/tools/FilmStrip')
 const { StripFlashes } = await import('../../src/renderer/src/components/tools/StripFlashes')
-const { PROPS_WITH_LIBRARY, PROP_RULE } = await import('@shared/automation/apply')
+const { PROPS_MISSING, PROP_RULE } = await import('@shared/automation/apply')
 const { Props3d } = await import('../../src/renderer/src/components/tools/Props3d')
 const { Director } = await import('../../src/renderer/src/components/Director')
 
@@ -154,13 +154,13 @@ describe('a build button while another maker builds (Round 7, item 2)', () => {
 
 /* ------------------------------------------------------------ 3D props */
 
-const WORDS_LINE = 'Transcribe a clip on the timeline first: props fire on its spoken words.'
+const WORDS_LINE = 'Transcribe a clip on a video track that is showing: props fire on its spoken words.'
 
 describe('Place props says beforehand what a press would refuse (Round 7, item 21)', () => {
   const table: [string, AssetCatalog | null, boolean, boolean, string[]][] = [
     // what, the catalogue, a transcribed clip on the timeline, greyed, the lines shown
-    ['no library', catalogOf(['font']), true, true, []],
-    ['a library but no transcribed clip', catalogOf(['prop']), false, true, [WORDS_LINE]],
+    ['no prop', catalogOf(['font']), true, true, []],
+    ['a prop but no transcribed clip', catalogOf(['prop']), false, true, [WORDS_LINE]],
     ['both missing', catalogOf([]), false, true, [WORDS_LINE]],
     ['all there', catalogOf(['prop']), true, false, []],
     ['the catalogue still loading', null, true, false, []],
@@ -174,9 +174,9 @@ describe('Place props says beforehand what a press would refuse (Round 7, item 2
       expect(button(markup, 'Place props').disabled).toBe(greyed)
       const shown = plain(markup)
       expect(shown.includes(WORDS_LINE)).toBe(lines.includes(WORDS_LINE))
-      // Greyed for the library or not, the block never says so: not the store's notice, nor any of its words.
-      expect(shown).not.toContain(PROPS_WITH_LIBRARY)
-      expect(shown).not.toMatch(/asset library|Library tile/)
+      // Greyed for want of a prop or not, the block never says so: not the store's notice, nor any of its words.
+      expect(shown).not.toContain(PROPS_MISSING)
+      expect(shown).not.toMatch(/asset library|Library tile|missing from this copy/)
     })
   }
 

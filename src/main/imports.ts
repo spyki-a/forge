@@ -314,14 +314,16 @@ export async function probeImports(
  * the project knows), and for a converted still the copy remade when the
  * cache has lost it. Marked offline when it is nowhere; a self-drawn asset has
  * no file to find. `appFolders` are this computer's app folders, where a file
- * the app made on another computer is looked for (relink.ts appFolderRebased).
+ * the app made on another computer is looked for (relink.ts appFolderRebased),
+ * and `appPropsDir` is where this copy keeps the props it ships.
  */
 export async function locateAsset(
   asset: MediaAsset,
   projectDir: string,
   searchFolders: string[],
   dir = convertedDir(),
-  appFolders: readonly string[] = []
+  appFolders: readonly string[] = [],
+  appPropsDir?: string
 ): Promise<MediaAsset> {
   /*
    * Whether the loader marked it missing or not, it is looked for afresh
@@ -358,7 +360,7 @@ export async function locateAsset(
     for (const other of appFolderRebased(matte, appFolders)) if (await exists(other)) return other
     return undefined
   }
-  for (const candidate of candidatePaths(asset, projectDir, searchFolders, appFolders).filter(isLocalAbsolutePath)) {
+  for (const candidate of candidatePaths(asset, projectDir, searchFolders, appFolders, appPropsDir).filter(isLocalAbsolutePath)) {
     if (!(await exists(candidate))) continue
     if (asset.source === undefined) {
       if (candidate === asset.path) return found

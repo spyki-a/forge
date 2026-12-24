@@ -9,7 +9,7 @@ import { getFileMatchers } from 'app-builder-lib/out/fileMatcher'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-expect-error -- no bundled type declarations
 import { load } from 'js-yaml'
-import { APP_FONT_FILES } from '@shared/assets/catalog'
+import { APP_FONT_FILES, APP_PROP_FILES, APP_PROPS_FOLDER } from '@shared/assets/catalog'
 
 /*
  * The packaging config has to agree with the code, and nothing else checks it.
@@ -83,21 +83,13 @@ describe('the packaged app can find its resources', () => {
   const resourceFor = (name: string): { from: string; to: string; filter?: string[] } | undefined =>
     (config.extraResources ?? []).find((r) => r.to === name)
 
-  it('puts the asset library where scanAssets looks for it', () => {
-    // assetsRoot() -> join(process.resourcesPath, 'assets')
-    expect(resourceFor('assets')?.from).toBe('assets')
-  })
-
-  it('ships under assets/ every file git tracks there and nothing else, by electron-builder’s own matcher (docs/BETA.md R6)', () => {
-    /*
-     * A development Mac's assets/ is the whole library, its system,
-     * personal-use and commercial fonts included; an installer packed there
-     * carried all of it. The filter lets through only the tracked files (the
-     * app's two Noto faces and their licences), so "never pack an installer
-     * on this Mac" is no longer the only thing between those files and a
-     * download. Judged as the build judges it, file by file.
-     */
-    const assets = resolve(ROOT, 'assets')
+  const assets = resolve(ROOT, 'assets')
+  const stat = (dir: boolean): Stats => ({ isDirectory: () => dir, isFile: () => !dir, isSymbolicLink: () => false }) as Stats
+  /** What git tracks under assets/, forward slashes on both systems. */
+  const trackedAssets = (): string[] =>
+    execFileSync('git', ['ls-files', '-z', 'assets'], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).split('\0').filter(Boolean)
+  /** Whether the build packs a path under assets/, asked of electron-builder's own matcher over the real config. */
+  const assetsShips = (): ((rel: string, dir?: boolean) => boolean) => {
     const matchers = getFileMatchers(config as never, 'extraResources', resolve(ROOT, 'resources-under-test'), {
       macroExpander: (pattern: string) => pattern,
       customBuildOptions: {} as never,
@@ -108,14 +100,31 @@ describe('the packaged app can find its resources', () => {
     expect(matcher, 'one extraResources entry lands at assets/').toHaveLength(1)
     expect(matcher[0].from).toBe(assets)
     const ships = matcher[0].createFilter()
-    const stat = (dir: boolean): Stats => ({ isDirectory: () => dir, isFile: () => !dir, isSymbolicLink: () => false }) as Stats
+    return (rel, dir = false) => ships(join(assets, ...rel.split('/')), stat(dir))
+  }
+
+  it('puts the asset library where scanAssets looks for it', () => {
+    // assetsRoot() -> join(process.resourcesPath, 'assets')
+    expect(resourceFor('assets')?.from).toBe('assets')
+  })
+
+  it('ships under assets/ every file git tracks there and nothing else, by electron-builder’s own matcher (docs/BETA.md R6)', () => {
+    /*
+     * A development Mac's assets/ is the whole library, its system,
+     * personal-use and commercial fonts included; an installer packed there
+     * carried all of it. The filter lets through only the tracked files (the
+     * app's two Noto faces, their licences and the app's props), so "never pack an installer
+     * on this Mac" is no longer the only thing between those files and a
+     * download. Judged as the build judges it, file by file.
+     */
+    const ships = assetsShips()
 
     // Every tracked file ships, and the folder that holds them is walked.
-    const tracked = execFileSync('git', ['ls-files', '-z', 'assets'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
+    const tracked = trackedAssets()
     expect(tracked.length, 'git tracks the app’s own faces under assets/').toBeGreaterThanOrEqual(APP_FONT_FILES.length)
     for (const name of APP_FONT_FILES) expect(tracked, name).toContain(`assets/fonts/${name}`)
-    for (const rel of tracked) expect(ships(join(ROOT, ...rel.split('/')), stat(false)), rel).toBe(true)
-    expect(ships(join(assets, 'fonts'), stat(true)), 'fonts/').toBe(true)
+    for (const rel of tracked) expect(ships(rel.slice('assets/'.length)), rel).toBe(true)
+    expect(ships('fonts', true), 'fonts/').toBe(true)
 
     // Nothing untracked: the library's kinds, its fonts by every kind of licence, and whatever this disk holds.
     const untracked = [
@@ -135,9 +144,33 @@ describe('the packaged app can find its resources', () => {
     walk(assets)
     const trackedHere = new Set(tracked.map((rel) => rel.slice('assets/'.length)))
     for (const rel of new Set([...untracked, ...onDisk.filter((rel) => !trackedHere.has(rel))])) {
-      expect(ships(join(assets, ...rel.split('/')), stat(false)), rel).toBe(false)
+      expect(ships(rel), rel).toBe(false)
     }
-    for (const dir of ['sfxx', 'color', 'transitions', 'titles', 'props_3d']) expect(ships(join(assets, dir), stat(true)), `${dir}/`).toBe(false)
+    for (const dir of ['sfxx', 'color', 'transitions', 'titles', 'props_3d']) expect(ships(dir, true), `${dir}/`).toBe(false)
+  })
+
+  it('ships the app’s own props: the names in code, the files git tracks and the files on disk are one list, and nothing else in the folder ships', () => {
+    /*
+     * The scan lists exactly APP_PROP_FILES, so a picture tracked and not
+     * named there is packed and never shown, and one named and not tracked is
+     * missing from every copy CI builds while it shows on the machine that
+     * drew it. A stray picture dropped into the folder would pass the filter:
+     * the third list is what catches it, on the machine that packs.
+     */
+    const names = [...APP_PROP_FILES].sort()
+    expect(new Set(names).size, 'no name twice').toBe(names.length)
+    expect(names.length).toBeGreaterThanOrEqual(78)
+    const prefix = `assets/${APP_PROPS_FOLDER}/`
+    const tracked = trackedAssets().filter((rel) => rel.startsWith(prefix)).map((rel) => rel.slice(prefix.length))
+    expect(tracked.sort(), 'git tracks what the code names').toEqual(names)
+    // The Finder's file and a coding session's folder are nobody's picture, and the filter refuses both (below).
+    const onDisk = readdirSync(join(assets, APP_PROPS_FOLDER)).filter((name) => name !== '.DS_Store' && name !== '.claude')
+    expect(onDisk.sort(), 'the folder holds what the code names').toEqual(names)
+
+    const ships = assetsShips()
+    expect(ships(APP_PROPS_FOLDER, true), 'the folder is walked').toBe(true)
+    for (const name of names) expect(ships(`${APP_PROPS_FOLDER}/${name}`), name).toBe(true)
+    for (const rel of ['app_props/x.blend', 'app_props/sub/x.png', 'app_props/.DS_Store', 'app_props/.claude/x', 'props_3d/fire_3d.png']) expect(ships(rel), rel).toBe(false)
   })
 
   it('puts the sidecar beside the app, not inside the asar', () => {

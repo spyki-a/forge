@@ -61,6 +61,14 @@ export function libraryTransform(at?: DropPlace | null): Transform {
   return { x: at?.x ?? 0, y: at?.y ?? 0, scale: LIBRARY_DROP_SCALE, rotation: 0, opacity: 1 }
 }
 
+/**
+ * Where a prop lands that the app places on a spoken word (the props rule,
+ * automation/apply.ts): as small as one dropped by hand, and in the upper right
+ * instead of the middle, where it covered whoever was speaking. The box is
+ * wholly inside the picture at 9:16, 1:1 and 16:9.
+ */
+export const SPOKEN_PROP_TRANSFORM: Readonly<Transform> = libraryTransform({ x: 0.5, y: -0.5 })
+
 export type DropIntent = 'fill' | 'pip' | 'background'
 
 export interface DropChoice {

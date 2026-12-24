@@ -12,7 +12,7 @@ import {
   worthRecovering,
   type AutosaveRecord
 } from '@shared/project/recovery'
-import { dirNameOf, matchByName } from '@shared/project/relink'
+import { matchByName } from '@shared/project/relink'
 import { nameAfterSave } from '@shared/project/newProject'
 import { countFlatDepth } from '@shared/project/flatDepth'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '@shared/localPath'
@@ -97,11 +97,11 @@ import {
   ollamaModels,
   setDirectorSettings
 } from './director'
-import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot, bundledAssetsRoot } from './assets/scan'
+import { loadCatalog, resolveAssetFile, assetsRootExists, assetsRoot, bundledAssetsRoot, appPropsDir } from './assets/scan'
 import { installPack, listPacks, refreshPacksInstalled, removePack } from './assets/packs'
 import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
 import { preparePlaceableFile, placeableName, placedName } from './assets/place'
-import { markLibraryAssets } from './assets/libraryMark'
+import { markLibraryAssets, searchFoldersOf } from './assets/libraryMark'
 import { drawOwnPictures } from './openCards'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
@@ -2028,14 +2028,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * black.
      */
     const projectDir = dirname(target)
-    const searchFolders = [
-      ...new Set(
-        file.project.assets
-          // A converted still is known by the file it was made from, not by its copy in the cache.
-          .map((a) => dirNameOf(a.source ?? a.path))
-          .filter((d) => d.length > 0)
-      )
-    ]
+    const searchFolders = searchFoldersOf(file.project.assets, libraryRoots())
 
     /*
      * A self-drawn asset (size 0) has no file to find: text cards, colour
@@ -2045,10 +2038,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      * still whose copy the cache lost), or marked offline — imports.ts.
      */
     const ownFolders = appFolders()
+    const propsDir = appPropsDir()
     file.project = {
       ...file.project,
       assets: await Promise.all(
-        file.project.assets.map((asset) => locateAsset(asset, projectDir, searchFolders, undefined, ownFolders))
+        file.project.assets.map((asset) => locateAsset(asset, projectDir, searchFolders(asset), undefined, ownFolders, propsDir))
       )
     }
     /*

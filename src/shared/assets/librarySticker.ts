@@ -1,9 +1,10 @@
 import type { MediaAsset } from '../timeline'
-import { KIND_DIRS, RASTER_FOLDER } from './catalog'
+import { APP_PROPS_FOLDER, KIND_DIRS, RASTER_FOLDER } from './catalog'
 
 /** Every folder name that says what a Library file is, and whether that is a sticker or a prop. */
 const STICKER_BY_FOLDER = new Map<string, boolean>([
   [RASTER_FOLDER, true],
+  [APP_PROPS_FOLDER, true],
   ...Object.entries(KIND_DIRS).flatMap(([kind, names]) =>
     names.map((name): [string, boolean] => [name, kind === 'sticker' || kind === 'prop'])
   )

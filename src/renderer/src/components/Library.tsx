@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Package, RefreshCw, Search } from 'lucide-react'
 import type React from 'react'
 import type { AssetKind, CatalogEntry, FontMeta, TitleMeta } from '@shared/assets/catalog'
-import { fontFamilies, isClipSticker, libraryIsEmpty, searchEntries, stickerCategoryLabel } from '@shared/assets/catalog'
+import { fontFamilies, groupedProps, isClipSticker, libraryIsEmpty, searchEntries, stickerCategoryLabel } from '@shared/assets/catalog'
 import { assetPath, samePath } from '@shared/assetPath'
+import { PROPS_MISSING } from '@shared/automation/apply'
 import { FONTS_WITH_LIBRARY } from '@shared/captions/libraryFonts'
 import { LIBRARY_GRAPHICS, TILE_FRAME, libraryDragPayload, librarySampleFace, searchLibraryGraphics, tileFit, type LibraryGraphic } from '@shared/graphics/library'
 import { paintDrawList2d } from '@shared/graphics/paint'
@@ -60,11 +61,13 @@ export const PROPS_CHIP_TITLE = 'Props, and placing them on the words you say'
 /**
  * What an empty drawer says while nothing of its kind is installed (Round 8
  * item 7), in place of "Nothing here." and a folder's path: where its files
- * come from. The Get button under it says the same noun (`GET_NOUN`).
+ * come from. The Get button under it says the same noun (`GET_NOUN`). The
+ * props are the app's own, so an empty Props drawer is a copy of the app that
+ * lost them: it says so, and has nothing to get.
  */
 export const EMPTY_DRAWER_LINE: Record<AssetKind, string> = {
   font: FONTS_WITH_LIBRARY,
-  prop: '3D props come with the asset library.',
+  prop: PROPS_MISSING,
   sticker: 'Emoji come with the asset library.',
   transition: MORE_WITH_LIBRARY,
   title: 'Titles come with the asset library.',
@@ -72,9 +75,8 @@ export const EMPTY_DRAWER_LINE: Record<AssetKind, string> = {
 }
 
 /** The noun of an empty drawer's "Get … →": the SFX drawer's files are sounds. */
-const GET_NOUN: Record<AssetKind, string> = {
+const GET_NOUN: Record<Exclude<AssetKind, 'prop'>, string> = {
   font: 'fonts',
-  prop: 'props',
   sticker: 'stickers',
   transition: 'transitions',
   title: 'titles',
@@ -123,6 +125,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const error = useCatalog((s) => s.error)
   const load = useCatalog((s) => s.load)
   const loadPacks = usePacks((s) => s.load)
+  const packsLoaded = usePacks((s) => s.loaded)
   const ensureFont = useCatalog((s) => s.ensureFont)
   const loadedFonts = useCatalog((s) => s.loadedFonts)
   const failedFonts = useCatalog((s) => s.failedFonts)
@@ -145,6 +148,11 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const [playing, setPlaying] = useState<string | null>(null)
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  // The pack list under the pictures, and whether a press opened it and it is still to be brought into view.
+  const packsRef = useRef<HTMLDivElement | null>(null)
+  const bringPacks = useRef(false)
+  // Whether that list is on screen now, as its observer below last said.
+  const packsSeen = useRef(false)
 
   useEffect(() => {
     if (scansOnItsOwn({ catalog, loading, error })) void load()
@@ -215,12 +223,13 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
    * An empty library IS the offer.
    *
    * A packaged build ships with no library: from CI its assets are only the
-   * app's own two Noto faces (docs/CLIPS.md §6.20, D10), which every catalogue
-   * lists, pack or none. So "empty" is empty of everything BUT those
-   * (`libraryIsEmpty`) — counting them, no catalogue is ever empty and the
-   * packs never open themselves. The first thing most people will ever see
-   * here is "Nothing here." Putting the packs behind a button they would have
-   * to find first makes that dead end look like the product.
+   * app's own two Noto faces (docs/CLIPS.md §6.20, D10) and its own props,
+   * which every catalogue lists, pack or none. So "empty" is empty of
+   * everything BUT those (`libraryIsEmpty`): counting them, no catalogue is
+   * ever empty and the packs never open themselves. The first thing most
+   * people see here is the Stickers drawer with nothing in it. Putting the
+   * packs behind a button they would have to find first makes that dead end
+   * look like the product.
    *
    * Opened once, then left alone — deriving it from `empty` instead meant the
    * list vanished the instant an install finished, taking the Remove button and
@@ -323,6 +332,51 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
 
   const visible = matches.slice(0, limit)
 
+  // The Props and Graphics drawers have pictures of the app's own, library or none, so the packs come under them.
+  const packsUnder = graphicsDrawer || kind === 'prop'
+
+  /*
+   * Opened with its button, a list under the pictures is brought into view:
+   * under 78 props it is far below the fold, and the press seemed to do
+   * nothing. The button is outside the scroller, so nothing moves under the
+   * pointer. Again once its rows are read, since until then it is a heading.
+   * A list that opens itself scrolls nothing. The second scroll is only for
+   * a person who waited: the rows can take ten seconds, so the pointer coming
+   * into the pictures, or a drawer's chip pressed, drops it.
+   */
+  useEffect(() => {
+    if (!bringPacks.current) return
+    packsRef.current?.scrollIntoView({ block: 'nearest' })
+    if (packsLoaded || !showPacks) bringPacks.current = false
+  }, [showPacks, packsLoaded])
+
+  /*
+   * Whether the list under the pictures is in view, so that its button shows
+   * it before it ever hides it: it opens itself on an empty library, far
+   * below the fold, and the first press shut it unseen. A sliver at the foot
+   * does not count: 24 px of it must show, which is its heading. Not 40: the
+   * list is about 37 to 41 px tall while its rows are still being read
+   * (measured on the harness page), and at the foot of the drawer that left
+   * it "not in view" in full view, so its button would not shut it. Not in
+   * view until the observer says so.
+   */
+  useEffect(() => {
+    const list = packsRef.current
+    const scroller = scrollerRef.current
+    if (!showPacks || !packsUnder || !list || !scroller) return
+    const observer = new IntersectionObserver(
+      (records) => {
+        packsSeen.current = records[records.length - 1]?.isIntersecting ?? false
+      },
+      { root: scroller, rootMargin: '0px 0px -24px 0px' }
+    )
+    observer.observe(list)
+    return () => {
+      observer.disconnect()
+      packsSeen.current = false
+    }
+  }, [showPacks, packsUnder, kind])
+
   // The words searched, as the no-matches line shows them (Round 8 item 7).
   const searched = query.trim()
   const drawerLabel = DRAWERS.find((d) => d.id === kind)?.label ?? ''
@@ -358,13 +412,23 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
           {graphicsDrawer ? graphicMatches.length : matches.length + builtInMatches.length}
         </span>
         <button
-          onClick={() => {
+          onClick={(e) => {
+            // The first click of a burst alone: the second half of a double-click would shut what the first brought.
+            if (e.detail > 1) return
             /*
              * Opening the list with its button is a press, so it reads the
              * owner's release file (a refresh); the list that opens itself on
-             * an empty library, above, asks nothing.
+             * an empty library, above, asks nothing. So does the press that
+             * brings an open list into view: to the person it is the opening.
              */
+            if (showPacks && packsUnder && !packsSeen.current) {
+              void loadPacks(true)
+              packsRef.current?.scrollIntoView({ block: 'nearest' })
+              bringPacks.current = !packsLoaded
+              return
+            }
             if (!showPacks) void loadPacks(true)
+            bringPacks.current = !showPacks && packsUnder
             setShowPacks(!showPacks)
           }}
           title={ASSET_PACKS_TITLE}
@@ -389,6 +453,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
             key={entry.id}
             onClick={() => {
               if (entry.id !== kind) stopSound()
+              bringPacks.current = false
               setKind(entry.id)
             }}
             title={entry.id === 'prop' ? PROPS_CHIP_TITLE : undefined}
@@ -433,7 +498,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
         </div>
       )}
 
-      <div ref={scrollerRef} className="flex-1 overflow-y-auto p-2">
+      <div ref={scrollerRef} onPointerEnter={() => { bringPacks.current = false }} className="flex-1 overflow-y-auto p-2">
         {/*
           The built-in transitions first, library or none: they need nothing
           installed. A click applies one to the selected clip, a drag onto a
@@ -466,7 +531,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
           saw was the empty message. Reported from the Surface as "there was no
           download option, it was empty".
         */}
-        {showPacks && !graphicsDrawer && (
+        {showPacks && !packsUnder && (
           <div className={`-mx-2 ${empty ? '' : 'mb-2 border-b border-ink-800 pb-1'}`}>
             <PackList />
           </div>
@@ -484,19 +549,6 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
             {graphicMatches.map((entry) => (
               <GraphicTile key={entry.id} entry={entry} style={look} onPlace={(id) => placeLibraryGraphic(id)} />
             ))}
-          </div>
-        )}
-
-        {/*
-          On the Graphics drawer the packs come AFTER the tiles. No pack holds a
-          graphic, so here the offer is not the way out of a dead end: above the
-          tiles it pushed them below the fold of an installer's empty library,
-          where the pack list opens itself (read on the harness page,
-          2026-11-15). It stays reachable, under what the drawer is for.
-        */}
-        {showPacks && graphicsDrawer && (
-          <div className="-mx-2 mt-2 border-t border-ink-800 pt-1">
-            <PackList />
           </div>
         )}
 
@@ -526,7 +578,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
               library is empty, so for them the only way in was an icon nobody
               would think to press. While the list is open, it is the way.
             */}
-            {!showPacks && (
+            {!showPacks && kind !== 'prop' && (
               <>
                 <br />
                 <button
@@ -545,8 +597,8 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
 
         {/*
           The Props drawer also places props on spoken words (UI round 1; it was
-          a tile of its own). Under the line and the button that get a library,
-          and drawn with none too: an old project's props are cleared from here.
+          a tile of its own). Over the pictures, and drawn with none too: an old
+          project's props are cleared from here.
           Not while words are searched, which is for finding a picture. The
           block brings its own padding and rules, so it takes the scroller's
           sides back, as the pack list does.
@@ -566,25 +618,55 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
                 : 'grid grid-cols-4 gap-1.5'
           }
         >
-          {visible.map((entry) => (
-            <Tile
-              key={entry.id}
-              entry={entry}
-              root={root}
-              auditioning={audition !== null && samePath(audition.path, assetPath(root, entry.file))}
-              playing={playing === entry.file}
-              onPlay={() => playSound(entry)}
-              onApplyTransition={applyChosen}
-              fontReady={loadedFonts.has((entry.meta as FontMeta).family)}
-              fontError={failedFonts.get((entry.meta as FontMeta).family) ?? null}
-              onNeedFont={ensureFont}
-            />
-          ))}
+          {/*
+            The app's props under their headings while nothing is searched, in
+            the one grid: a heading is a row across it, so a picture stays the
+            same tile when a search takes the headings away.
+          */}
+          {(kind === 'prop' && searched === '' ? groupedProps(visible) : [{ label: undefined, entries: visible }]).flatMap(({ label, entries }) => [
+            label !== undefined && (
+              <div
+                key={`group:${label}`}
+                data-props-group=""
+                className="col-span-full mt-1.5 px-0.5 text-[10px] uppercase tracking-wide text-ink-600 first:mt-0"
+              >
+                {label}
+              </div>
+            ),
+            ...entries.map((entry) => (
+              <Tile
+                key={entry.id}
+                entry={entry}
+                root={root}
+                auditioning={audition !== null && samePath(audition.path, assetPath(root, entry.file))}
+                playing={playing === entry.file}
+                onPlay={() => playSound(entry)}
+                onApplyTransition={applyChosen}
+                fontReady={loadedFonts.has((entry.meta as FontMeta).family)}
+                fontError={failedFonts.get((entry.meta as FontMeta).family) ?? null}
+                onNeedFont={ensureFont}
+              />
+            ))
+          ])}
         </div>
 
         {limit < matches.length && (
           <div ref={sentinelRef} className="py-4 text-center text-[10px] text-ink-600">
             Loading more…
+          </div>
+        )}
+
+        {/*
+          On the Graphics and Props drawers the packs come AFTER the tiles. The
+          pictures there are the app's own, so the offer is not the way out of a
+          dead end: above them it pushed them below the fold of an installer's
+          empty library, where the pack list opens itself (read on the harness
+          page, 2026-11-15). It stays reachable, under what the drawer is for,
+          and opening or filling moves nothing that is above it.
+        */}
+        {showPacks && packsUnder && (
+          <div ref={packsRef} data-packs-under="" className="-mx-2 mt-2 border-t border-ink-800 pt-1">
+            <PackList />
           </div>
         )}
       </div>

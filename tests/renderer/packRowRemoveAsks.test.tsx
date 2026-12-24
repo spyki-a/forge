@@ -73,7 +73,7 @@ function drawn(listing: PackListing, asking: boolean): { buttons: Host[]; text: 
   return { buttons: hosts.filter((h) => h.type === 'button'), text: hosts.map((h) => textOf(h.props.children)).join('|') }
 }
 const named = (buttons: Host[], words: string): Host[] => buttons.filter((b) => textOf(b.props.children) === words)
-const press = (button: Host): void => (button.props.onClick as () => void)()
+const press = (button: Host): void => (button.props.onClick as (e: { detail: number }) => void)({ detail: 1 })
 
 beforeEach(() => {
   stand.setters = []

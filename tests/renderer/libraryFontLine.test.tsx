@@ -64,7 +64,7 @@ function catalogue(families: string[] | null): void {
   useCatalog.setState({ catalog })
 }
 
-/** The two Noto faces the installer carries: the catalogue of a fresh install. */
+/** The two Noto faces the installer carries: the fonts of a fresh install's catalogue. */
 const FRESH = ['Noto Sans Devanagari', 'Noto Sans Telugu']
 /** Fresh, then the asset library installed. */
 const WITH_LIBRARY = [...FRESH, ...LIBRARY_PACK_FAMILIES]

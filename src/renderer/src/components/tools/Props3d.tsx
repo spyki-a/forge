@@ -21,13 +21,13 @@ import { onePress } from './shared'
  * settings), so the field went with it.
  *
  * Place props says beforehand what a press would refuse (Round 7, item 21):
- * no prop in the asset library, or no transcribed clip on the timeline (the
- * clips the plan reads, `hasTranscribedClip`). The missing library only greys
- * it: the drawer says so over this block, with the button that gets one. While
- * the catalogue is still loading it is not greyed for that; the press's notice
- * is the fallback. And it waits while a maker builds (item 2): props are placed
- * from the project as it is after their own waits, but a build landing
- * after them would still clear what they placed.
+ * no prop at all, or no transcribed clip on the timeline (the clips the plan
+ * reads, `hasTranscribedClip`). The app ships its own props, so no prop is a
+ * damaged copy of it, and only greys the button: the drawer says so over this
+ * block (PROPS_MISSING). While the catalogue is still loading it is not greyed
+ * for that; the press's notice is the fallback. And it waits while a maker
+ * builds (item 2): props are placed from the project as it is after their own
+ * waits, but a build landing after them would still clear what they placed.
  *
  * NOTHING HERE MOVES UNDER THE POINTER (UI round 1, decisions U21 and U22). The
  * second click of a double-click on Clear used to fall on Place props, which
@@ -36,9 +36,9 @@ import { onePress } from './shared'
  * works); Clear keeps its place while there is nothing to clear; and the block
  * keeps the height it was pressed at until the pointer leaves it, or a drawer
  * scrolled near its end would slide down, and bring what is above the row (the
- * slider, a pack's Get) under the second click. When the press also closes the
- * Trimmer dock (a placed prop was selected) the drawer itself grows and slides
- * all the same, so the rest of the burst is dropped wherever it lands (onePress).
+ * slider) under the second click. When the press also closes the Trimmer dock
+ * (a placed prop was selected) the drawer itself grows and slides all the same,
+ * so the rest of the burst is dropped wherever it lands (onePress).
  */
 export function Props3d(): ReactNode {
   const project = useEditor((s) => s.project)

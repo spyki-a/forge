@@ -3,12 +3,16 @@ import { join, relative, extname, basename, dirname, isAbsolute } from 'node:pat
 import { app } from 'electron'
 import {
   APP_FONT_FILES,
+  APP_PROPS_FOLDER,
+  APP_PROP_FILES,
   CATALOG_VERSION,
   KIND_DIRS,
+  appPropGroup,
   charFromCodepoints,
   codepointsFromStickerFile,
   fontFamilyFromFilename,
   fontSourceFor,
+  isAppProp,
   isRestrictedFontFile,
   type AssetCatalog,
   type CatalogEntry
@@ -133,9 +137,10 @@ async function titleMeta(file: string): Promise<{ width: number; height: number;
  * update silently deletes everything the user downloaded.
  *
  * Then whatever shipped with the build, which from CI is only the two Noto
- * faces and their licences: the library under `assets/` is gitignored, and
- * `assets/fonts` carries just those four tracked files (docs/PACKAGING.md,
- * docs/CLIPS.md §6.20). This branch is what a development checkout uses.
+ * faces with their licences in `assets/fonts` and the app's own props in
+ * `assets/app_props`: the rest of the library under `assets/` is gitignored
+ * (docs/PACKAGING.md, docs/CLIPS.md §6.20). This branch is what a development
+ * checkout uses.
  *
  * Resolved synchronously from a flag, because it is read on nearly every
  * catalog call and an await on each would be silly. `refreshPacksInstalled()`
@@ -159,6 +164,19 @@ export function bundledAssetsRoot(): string {
   return app.isPackaged
     ? join(process.resourcesPath, 'assets')
     : join(app.getAppPath(), 'assets')
+}
+
+/**
+ * The folder of the props the app ships, or undefined when it cannot be named
+ * (the tests' electron stand-in has no `app.getAppPath`): the scan then lists
+ * none of them rather than failing.
+ */
+export function appPropsDir(): string | undefined {
+  try {
+    return join(bundledAssetsRoot(), APP_PROPS_FOLDER)
+  } catch {
+    return undefined
+  }
 }
 
 export async function scanAssets(root = assetsRoot()): Promise<AssetCatalog> {
@@ -339,18 +357,51 @@ export async function scanAssets(root = assetsRoot()): Promise<AssetCatalog> {
     })
   }
 
-  for (const file of await walkKind(root, 'prop')) {
-    if (!IMAGE_EXT.has(extname(file).toLowerCase())) continue
-    const filename = basename(file)
+  const propEntry = (path: string): CatalogEntry => {
+    const filename = basename(path)
     const name = filename.replace(/\.[^.]+$/, '').replace(/_3d$/i, '').replace(/[_-]+/g, ' ')
-    entries.push({
+    // The drawer's heading over it, so that "tech" in the search finds the Tech props.
+    const group = appPropGroup(path)
+    return {
       id: `prop:${slugify(filename)}`,
       kind: 'prop',
       name,
-      file: rel(file),
-      tags: [...name.split(' '), '3d'],
+      file: path,
+      tags: [...name.split(' '), '3d', ...(group ? [group.toLowerCase()] : [])],
       meta: {}
-    })
+    }
+  }
+
+  /*
+   * The app's own props first, wherever the catalogue is scanning: by absolute
+   * path, as its two faces are above, since the root is a pack's once one is
+   * installed. This is the only way they are listed: their folder is not one
+   * of KIND_DIRS, so no walk finds it.
+   *
+   * Then the library's, but for one that shows the same name as a picture just
+   * listed: the pack's `fire_3d.png` beside the app's `fire.png` would be two
+   * tiles called fire. Compared with what was FOUND, not with the list of
+   * names, so a copy of the app that lacks one still shows the pack's.
+   */
+  const appProps = appPropsDir()
+  const appPropNames = new Set<string>()
+  for (const name of appProps ? APP_PROP_FILES : []) {
+    const file = join(appProps!, name)
+    try {
+      if (!(await stat(file)).isFile()) continue
+    } catch {
+      continue
+    }
+    const entry = propEntry(file)
+    appPropNames.add(entry.name.toLowerCase())
+    entries.push(entry)
+  }
+
+  for (const file of await walkKind(root, 'prop')) {
+    if (!IMAGE_EXT.has(extname(file).toLowerCase())) continue
+    const entry = propEntry(rel(file))
+    if (appPropNames.has(entry.name.toLowerCase())) continue
+    entries.push(entry)
   }
 
   for (const file of await walkKind(root, 'title')) {
@@ -388,6 +439,7 @@ export async function scanAssets(root = assetsRoot()): Promise<AssetCatalog> {
     version: CATALOG_VERSION,
     generatedAt: new Date().toISOString(),
     scannedFrom: root,
+    appFilesFrom: appProps,
     entries
   }
 }
@@ -408,9 +460,40 @@ function cachePath(): string {
 }
 
 /**
+ * Whether the catalogue kept in userData can be used as it is: the same
+ * format, the same root, the app's own props still in the folder their
+ * absolute paths name, and all of them listed. The last because a copy of the
+ * app that lacked some, installed again in the same place, would otherwise go
+ * on without them.
+ */
+function stillTrue(kept: AssetCatalog, root: string): boolean {
+  const appProps = appPropsDir()
+  return (
+    kept.version === CATALOG_VERSION &&
+    kept.scannedFrom === root &&
+    kept.appFilesFrom === appProps &&
+    (appProps === undefined || kept.entries.filter(isAppProp).length >= APP_PROP_FILES.length)
+  )
+}
+
+/**
+ * Whether every one of the app's own props that a kept catalogue lists is
+ * still a file: a cleaner or an antivirus can take them while the app stays
+ * where it is, and each was then a tile with no picture at every start (UI
+ * round 1, decision U45). What it LISTS is asked, not APP_PROP_FILES.
+ */
+async function propsStillThere(kept: AssetCatalog): Promise<boolean> {
+  const there = await Promise.all(
+    kept.entries.filter(isAppProp).map((entry) => stat(resolveAssetFile(entry.file)).then((s) => s.isFile(), () => false))
+  )
+  return there.every(Boolean)
+}
+
+/**
  * Scanning ~1,800 files takes about a second, which is too long to repeat on
- * every launch. The result is cached to userData and invalidated when the
- * assets root or the catalog format changes.
+ * every launch. The result is cached to userData and thrown away when it is no
+ * longer true (`stillTrue`, `propsStillThere`: looked at once a start, so files
+ * that go while the app runs need a Rescan).
  */
 export async function loadCatalog(force = false): Promise<AssetCatalog> {
   if (cached && !force) return cached
@@ -419,7 +502,7 @@ export async function loadCatalog(force = false): Promise<AssetCatalog> {
   if (!force) {
     try {
       const raw = JSON.parse(await readFile(cachePath(), 'utf8')) as AssetCatalog
-      if (raw.version === CATALOG_VERSION && raw.scannedFrom === root) {
+      if (stillTrue(raw, root) && (await propsStillThere(raw))) {
         cached = raw
         return cached
       }

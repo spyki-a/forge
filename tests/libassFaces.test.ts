@@ -15,7 +15,7 @@ import { fontFaceNames, libassFindsByName, libraryFamilies, type FaceNames } fro
  * §16.131): the table in src/shared/captions/libassFaces.ts, recomputed here
  * from the font files themselves, and the route it gives a one-look track.
  *
- * The library is not in git (only the two Noto faces are: .gitignore), so
+ * The library is not in git (of its fonts only the two Noto faces are: .gitignore), so
  * the table is judged against the files on THIS machine: on the owner's Mac
  * all 83 families, on a CI runner the two Noto faces. The rule the reader
  * applies (tests/fontNames.ts `libassFindsByName`) is pinned below on

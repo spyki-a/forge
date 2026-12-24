@@ -1,16 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
-import { PROPS_NEED_WORDS, PROPS_WITH_LIBRARY, PROP_RULE, hasTranscribedClip } from '@shared/automation/apply'
+import { PROPS_MISSING, PROPS_NEED_WORDS, PROP_RULE, hasTranscribedClip } from '@shared/automation/apply'
 import { REEL_RULE } from '@shared/automation/reel'
 import type { Transcript } from '@shared/transcript'
 import { buildRunning, buildWaitsLine, useEditor, type BuildSelf } from '../../src/renderer/src/store'
+import { Props3d } from '../../src/renderer/src/components/tools/Props3d'
+
+// A tile rendered to static markup reads what setState put there, not the store's first state (as buildWaitsTiles.test.tsx does it).
+vi.mock('../../src/renderer/src/store', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/renderer/src/store')>()
+  const { getState, setState, getInitialState, subscribe } = real.useEditor
+  const useEditor = Object.assign((select: (s: ReturnType<typeof getState>) => unknown) => select(getState()), { getState, setState, getInitialState, subscribe })
+  return { ...real, useEditor }
+})
 
 /*
  * Two makers at once (POLISH.md Round 7, item 2), through the real store with
  * a fake bridge: `buildRunning`'s table, the guard at the top of each build
  * action, and 3D props placed from the project as it is AFTER their waits, so
  * a build that landed meanwhile is kept. And item 21's two notices: props
- * need a transcribed clip ON THE TIMELINE, and a prop in the asset library.
+ * need a transcribed clip ON THE TIMELINE, and a prop in the catalogue.
  */
 
 const photo = (id: string): MediaAsset => ({
@@ -296,6 +307,30 @@ describe('3D props say what they need (Round 7, item 21)', () => {
     expect(hasTranscribedClip({ ...base, clips: [] })).toBe(false)
     expect(hasTranscribedClip({ ...base, clips: [clip('c', 'talk', 'a1', 0, 30)] })).toBe(false)
     expect(hasTranscribedClip({ ...base, transcripts: {}, clips: [clip('c', 'talk', 'v1', 0, 30)] })).toBe(false)
+    // Nor on a hidden one: planPropClips reads no word there.
+    const hidden = base.tracks.map((t) => (t.id === 'v1' ? { ...t, hidden: true } : t))
+    expect(hasTranscribedClip({ ...base, tracks: hidden, clips: [clip('c', 'talk', 'v1', 0, 30)] })).toBe(false)
+  })
+
+  it('the only transcribed clip on a hidden video track: the block says a track that is showing, and the button is greyed', () => {
+    const tile = (hidden: boolean): { says: boolean; greyed: boolean } => {
+      const base = emptyProject()
+      useEditor.setState({
+        project: {
+          ...base, assets: [TALK], transcripts: { talk: TRANSCRIPT }, clips: [clip('c', 'talk', 'v1', 0, 60)],
+          tracks: base.tracks.map((t) => (t.id === 'v1' ? { ...t, hidden } : t))
+        }
+      })
+      const markup = renderToStaticMarkup(createElement(Props3d))
+      const buttons = [...markup.matchAll(/<button([^>]*)>(?:(?!<\/button>).)*Place props<\/button>/g)]
+      expect(buttons).toHaveLength(1)
+      return {
+        says: markup.includes('>Transcribe a clip on a video track that is showing: props fire on its spoken words.<'),
+        greyed: /\sdisabled=""/.test(buttons[0][1])
+      }
+    }
+    expect(tile(true)).toEqual({ says: true, greyed: true })
+    expect(tile(false)).toEqual({ says: false, greyed: false })
   })
 
   it('a transcript of a file not on the timeline: the words sentence, and the library is never asked', async () => {
@@ -305,18 +340,18 @@ describe('3D props say what they need (Round 7, item 21)', () => {
     const before = state().project
     await state().applyPropRule()
     expect(notices()).toEqual([PROPS_NEED_WORDS])
-    expect(PROPS_NEED_WORDS).toBe('Transcribe a clip on the timeline first: props fire on its spoken words.')
+    expect(PROPS_NEED_WORDS).toBe('Transcribe a clip on a video track that is showing: props fire on its spoken words.')
     expect(asked).toEqual([])
     expect(state().project).toBe(before)
   })
 
-  it('no prop in the asset library: the library sentence, and nothing changes', async () => {
+  it('no prop at all, neither the app’s nor the library’s: the missing-props sentence, and nothing changes', async () => {
     vi.stubGlobal('window', { forge: { assetCatalog: async () => EMPTY_LIBRARY } })
     talkScene()
     const before = state().project
     await state().applyPropRule()
-    expect(notices()).toEqual([PROPS_WITH_LIBRARY])
-    expect(PROPS_WITH_LIBRARY).toBe('3D props come with the asset library. Get it in the Library tile.')
+    expect(notices()).toEqual([PROPS_MISSING])
+    expect(PROPS_MISSING).toBe('The props that come with 3dit are missing from this copy. Install 3dit again to bring them back.')
     expect(state().project).toBe(before)
   })
 })

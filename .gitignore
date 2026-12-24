@@ -45,6 +45,15 @@ sidecar/.venv-faces/
 !/assets/fonts/OFL-NotoSansDevanagari.txt
 !/assets/fonts/NotoSansTelugu-Regular.ttf
 !/assets/fonts/OFL-NotoSansTelugu.txt
+#
+# And the app's own props (UI Round 1, Build 5): the pictures in
+# assets/app_props, made for this app, so ours to commit. They ship inside
+# every installer, and the Props drawer and Place props work with nothing
+# downloaded. The PNG files and nothing else of that folder; the library beside
+# them, its own props_3d included, stays ignored.
+!/assets/app_props/
+/assets/app_props/*
+!/assets/app_props/*.png
 /asset-catalog.json
 
 *.tsbuildinfo

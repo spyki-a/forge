@@ -1,11 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { APP_PROP_FILES } from '@shared/assets/catalog'
 import {
-  findTriggerHits,
+  PROP_TAGS,
   inflectionsOf,
+  matchTriggers,
   normaliseToken,
   wordMatchesTag,
   tagsForProp,
-  DEFAULT_TRIGGER_OPTIONS,
   type PropTrigger
 } from '@shared/automation/keywords'
 import { segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
@@ -24,7 +27,20 @@ function transcript(spec: [string, number][], durationMs = 60_000): Transcript {
 const fire: PropTrigger = { assetId: 'fire', file: 'props_3d/fire_3d.png', name: 'fire', tags: tagsForProp('fire') }
 const brain: PropTrigger = { assetId: 'brain', file: 'props_3d/brain_3d.png', name: 'brain', tags: tagsForProp('brain') }
 
-const options = { ...DEFAULT_TRIGGER_OPTIONS, fps: 30 }
+/** A prop's display name, as the scan makes it from the file (src/main/assets/scan.ts). */
+const displayName = (file: string): string => file.replace(/\.png$/, '').replaceAll('_', ' ')
+/** The app's own props, as Place props hands them over. */
+const APP_TRIGGERS: PropTrigger[] = APP_PROP_FILES.map((file) => {
+  const name = displayName(file)
+  return { assetId: name, file, name, tags: tagsForProp(name) }
+})
+/** The props a spoken word brings, of all the app's own. */
+const brings = (...spoken: string[]): string[] =>
+  matchTriggers(transcript(spoken.map((text, i) => [text, i * 400])), APP_TRIGGERS).map((hit) => hit.name)
+
+/** Names in other scripts, from their code points: a Telugu word and a Hindi one. */
+const TELUGU = String.fromCodePoint(0x0c28, 0x0c3f, 0x0c2a, 0x0c4d, 0x0c2a, 0x0c41)
+const HINDI = String.fromCodePoint(0x0906, 0x0917)
 
 describe('token matching', () => {
   it('normalises case and punctuation without stemming', () => {
@@ -58,87 +74,88 @@ describe('token matching', () => {
   })
 })
 
-describe('findTriggerHits', () => {
-  it('fires on a matching word with its exact timing', () => {
-    const hits = findTriggerHits(
-      transcript([['this', 0], ['is', 500], ['fire', 1000]]),
-      [fire],
-      options
-    )
+describe('matchTriggers', () => {
+  it('matches a word with its exact timing', () => {
+    const hits = matchTriggers(transcript([['this', 0], ['is', 500], ['fire', 1000]]), [fire])
     expect(hits).toHaveLength(1)
     expect(hits[0]).toMatchObject({ assetId: 'fire', wordIndex: 2, startMs: 1000 })
   })
 
-  it('fires on a synonym, not just the prop name', () => {
-    const hits = findTriggerHits(transcript([['pure', 0], ['genius', 400]]), [brain], options)
+  it('matches a synonym, not just the prop name', () => {
+    const hits = matchTriggers(transcript([['pure', 0], ['genius', 400]]), [brain])
     expect(hits[0]?.assetId).toBe('brain')
     expect(hits[0]?.tag).toBe('genius')
   })
 
-  it('records why it fired, so the user can see the reason', () => {
-    const hits = findTriggerHits(transcript([['flames', 0]]), [fire], options)
+  it('records why it matched, so the user can see the reason', () => {
+    const hits = matchTriggers(transcript([['flames', 0]]), [fire])
     expect(hits[0].matchedWord).toBe('flames')
     expect(hits[0].tag).toBe('flame')
   })
 
-  it('does not fire on a word that merely contains a tag', () => {
-    const hits = findTriggerHits(
-      transcript([['he', 0], ['got', 300], ['fired', 600], ['brainstorming', 900]]),
-      [fire, brain],
-      options
-    )
-    expect(hits).toEqual([])
+  it('does not match a word that merely contains a tag', () => {
+    expect(matchTriggers(transcript([['he', 0], ['got', 300], ['fired', 600], ['brainstorming', 900]]), [fire, brain])).toEqual([])
   })
 
-  it('enforces a cooldown so the same prop cannot machine-gun', () => {
-    const hits = findTriggerHits(
-      // Three fire words within a few seconds.
-      transcript([['fire', 0], ['fire', 2000], ['fire', 4000]]),
-      [fire],
-      options
-    )
-    expect(hits).toHaveLength(1)
+  it('gives every match, however close and however many: the spacing is the planner’s', () => {
+    // Ten in five seconds of a five-second file: the old limit on the whole file kept one.
+    const spec: [string, number][] = Array.from({ length: 10 }, (_, i) => [i % 2 === 0 ? 'fire' : 'brain', i * 500])
+    const hits = matchTriggers(transcript(spec, 5000), [fire, brain])
+    expect(hits.map((h) => h.startMs)).toEqual(spec.map(([, at]) => at))
   })
 
-  it('allows the same prop again after the cooldown', () => {
-    const hits = findTriggerHits(
-      transcript([['fire', 0], ['fire', 20_000]]),
-      [fire],
-      options
-    )
-    expect(hits).toHaveLength(2)
-  })
-
-  it('lets different props fire close together', () => {
-    const hits = findTriggerHits(
-      transcript([['fire', 0], ['brain', 500]]),
-      [fire, brain],
-      options
-    )
-    expect(hits.map((h) => h.assetId)).toEqual(['fire', 'brain'])
-  })
-
-  it('caps the overall rate, scaled to the media length', () => {
-    // Ten distinct fireable words spread over one minute, cap of 2 per minute.
-    const spec: [string, number][] = Array.from({ length: 10 }, (_, i) => [
-      i % 2 === 0 ? 'fire' : 'brain',
-      i * 6000
-    ])
-    const hits = findTriggerHits(transcript(spec), [fire, brain], {
-      ...options,
-      perMinute: 2,
-      cooldownMs: 0
-    })
-    expect(hits.length).toBeLessThanOrEqual(2)
+  it('looks a word up by the rule wordMatchesTag states, for the first prop that has it', () => {
+    const second: PropTrigger = { ...fire, assetId: 'second' }
+    const spoken = ['fire', 'Flames!', 'flaming', 'hotting', 'fired', 'burnt', 'litt', '', 'thinking', 'mindes', 'reminder']
+    for (const text of spoken) {
+      const first = [fire, second, brain].find((t) => t.tags.some((tag) => wordMatchesTag(text, tag)))
+      expect(matchTriggers(transcript([[text, 0]]), [fire, second, brain]).map((h) => h.assetId), text).toEqual(first ? [first.assetId] : [])
+    }
   })
 
   it('returns nothing for a transcript with no matches', () => {
-    expect(findTriggerHits(transcript([['hello', 0], ['there', 400]]), [fire], options)).toEqual([])
+    expect(matchTriggers(transcript([['hello', 0], ['there', 400]]), [fire])).toEqual([])
   })
 
   it('returns nothing when there are no triggers or no words', () => {
-    expect(findTriggerHits(transcript([['fire', 0]]), [], options)).toEqual([])
-    expect(findTriggerHits(transcript([]), [fire], options)).toEqual([])
+    expect(matchTriggers(transcript([['fire', 0]]), [])).toEqual([])
+    expect(matchTriggers(transcript([]), [fire])).toEqual([])
+  })
+})
+
+describe('the words of the app’s own props (UI round 1, decision U28)', () => {
+  it('every prop the app ships has words of its own under its own name', () => {
+    const without = APP_PROP_FILES.map(displayName).filter((name) => !Object.hasOwn(PROP_TAGS, name) || PROP_TAGS[name].length === 0)
+    expect(without).toEqual([])
+  })
+
+  it('every word is one a transcript can be asked for', () => {
+    const odd = Object.entries(PROP_TAGS).flatMap(([name, tags]) => tags.filter((tag) => tag === '' || normaliseToken(tag) !== tag).map((tag) => `${name}: ${tag}`))
+    expect(odd).toEqual([])
+  })
+
+  it('no word belongs to two props, in any form that is made of it', () => {
+    const forms = Object.entries(PROP_TAGS).map(([name, tags]) => ({ name, forms: new Set(tags.flatMap(inflectionsOf)) }))
+    const shared: string[] = []
+    forms.forEach((a, i) => {
+      for (const b of forms.slice(i + 1)) for (const form of a.forms) if (b.forms.has(form)) shared.push(`${a.name} and ${b.name}: ${form}`)
+    })
+    expect(shared).toEqual([])
+  })
+
+  it('the AI products a person names bring the robot: their logos are not ours to ship', () => {
+    for (const spoken of ['ChatGPT', 'OpenAI', 'Claude', 'Anthropic', 'Gemini', 'Copilot']) expect(brings(spoken), spoken).toEqual(['robot'])
+  })
+
+  it('a hundred is said in figures too, and a bigger number is not one', () => {
+    for (const spoken of ['100', '100%', '$100', 'hundred']) expect(brings(spoken), spoken).toEqual(['hundred'])
+    for (const spoken of ['100k', '1,000', '1000']) expect(brings(spoken), spoken).toEqual([])
+  })
+
+  it('the block’s own sentence is true: fire on “flame”, a rocket on “launch”', () => {
+    const source = readFileSync(join(process.cwd(), 'src/renderer/src/components/tools/Props3d.tsx'), 'utf8').replace(/\s+/g, ' ')
+    expect(source).toContain('fire on “flame”, a rocket on “launch”.')
+    expect(brings('flame', 'launch')).toEqual(['fire', 'rocket'])
   })
 })
 
@@ -147,13 +164,48 @@ describe('tagsForProp', () => {
     expect(tagsForProp('fire')).toContain('flame')
     expect(tagsForProp('rocket')).toContain('launch')
     expect(tagsForProp('coin')).toContain('revenue')
+    expect(tagsForProp(' Cash Stack ')).toContain('salary')
   })
 
-  it('matches a partial name, since catalog names carry extra words', () => {
-    expect(tagsForProp('holographic badge')).toContain('award')
+  it('a longer name gets the words of a prop named in it whole, the longest such name', () => {
+    expect(tagsForProp('gold coin')).toBe(PROP_TAGS.coin)
+    expect(tagsForProp('coin (2)')).toBe(PROP_TAGS.coin)
+    // "lightbulb" and "star" both stand in it; the longer one is the picture.
+    expect(tagsForProp('star lightbulb')).toBe(PROP_TAGS.lightbulb)
   })
 
-  it('falls back to the name itself for an unknown prop', () => {
+  it('a prop named inside a word is not that prop', () => {
+    expect(tagsForProp('monkey')).toEqual(['monkey'])
+    expect(tagsForProp('starfish')).toEqual(['starfish'])
+    expect(tagsForProp('red monkey')).toEqual([])
+    // Nor is one with a letter of another script against it.
+    expect(tagsForProp(`key${TELUGU}`)).toEqual([])
+    expect(tagsForProp(`${TELUGU}key`)).toEqual([])
+  })
+
+  it('the pack’s holographic badge has no words, and never the badge’s', () => {
+    expect(tagsForProp('holographic badge')).toEqual([])
+    expect(tagsForProp('old holographic badge')).toEqual([])
+    expect(tagsForProp('gold badge')).toBe(PROP_TAGS.badge)
+  })
+
+  it('falls back to the name itself for an unknown prop of one word', () => {
     expect(tagsForProp('unicorn')).toEqual(['unicorn'])
+    // The name of something every object has is a name like any other.
+    expect(tagsForProp('constructor')).toEqual(['constructor'])
+  })
+
+  it('has no words for a name no single word can match, or one a transcript cannot be asked for', () => {
+    for (const name of ['flying unicorn', TELUGU, HINDI, `${HINDI} 2`, `caf${String.fromCodePoint(0xe9)}`, '', '  ']) {
+      expect(tagsForProp(name), name).toEqual([])
+    }
+  })
+
+  it('a prop with no words is brought by no word, not even one that normalises to nothing', () => {
+    expect(normaliseToken(HINDI)).toBe('')
+    const spoken = transcript([['flying', 0], ['unicorn', 400], [HINDI, 800], [TELUGU, 1200], ['...', 1600], ['holographic', 2000], ['badge', 2400]])
+    for (const name of ['flying unicorn', TELUGU, HINDI, 'holographic badge']) {
+      expect(matchTriggers(spoken, [{ assetId: name, file: 'x.png', name, tags: tagsForProp(name) }]), name).toEqual([])
+    }
   })
 })

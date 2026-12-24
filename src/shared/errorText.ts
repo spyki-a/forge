@@ -40,6 +40,8 @@ import { HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE } from './sidecar/help
 import { REPORT_EMAIL_REFUSED, REPORT_NEEDS_WORDS, REPORT_NOT_SENT } from './report'
 import { UPDATE_NOT_CHECKED } from './update'
 import { STDERR_TAIL } from './logText'
+// The sentence for a file on a share: its words are localPath.ts's, which imports nothing (tests/importRings.test.ts).
+import { NOT_A_LOCAL_FILE } from './localPath'
 
 /* ----------------------------------------------------------- the sentences */
 
@@ -63,9 +65,10 @@ export const PLAIN_FILE_GONE = 'A file this needs is no longer where it was. If 
  * (security review B5, shared/localPath.ts). Refused where a file comes in
  * (import, relink, a look) and where one is read (the export, a waveform), so
  * nothing looks as if it works and then fails; a mapped drive letter is a
- * file of this computer and works.
+ * file of this computer and works. The words themselves are in
+ * shared/localPath.ts, beside the rule.
  */
-export const PLAIN_FILE_NOT_LOCAL = 'This file is on a network share or online, not on this computer. Copy it to this computer, or map the share to a drive letter, then try again.'
+export const PLAIN_FILE_NOT_LOCAL = NOT_A_LOCAL_FILE
 export const PLAIN_FILE_LOCKED = 'A file this needs could not be opened. It may be open in another app, or the app may not be allowed to use that folder.'
 /** ffprobe's and ffmpeg's words for an input they cannot read: a damaged file, or one in a format they do not open. */
 export const PLAIN_FILE_UNREADABLE = 'That file could not be read as a video, picture or sound. It may be damaged, or in a format the app does not open.'

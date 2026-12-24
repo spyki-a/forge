@@ -34,6 +34,17 @@ describe('isLibrarySticker', () => {
     ]) expect(asks(path), path).toBe(true)
   })
 
+  it('one of the app’s own props is, in the app’s folder on both systems and in a checkout', () => {
+    for (const path of [
+      '/Applications/3dit.app/Contents/Resources/assets/app_props/fire.png',
+      'C:\\Users\\me\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_props\\fire.png',
+      '/repo/assets/app_props/fire.png'
+    ]) {
+      expect(asks(path), path).toBe(true)
+      expect(asks(path, { library: undefined }), `${path}, the person's own`).toBe(false)
+    }
+  })
+
   it('a video sticker is, with a cut-out or without one', () => {
     expect(asks('/anywhere/clip.mp4', { kind: 'video', matte: '/anywhere/clip.matte.mp4' })).toBe(true)
     expect(asks(`${MAC}/assets/memes/stickers/clip.mp4`, { kind: 'video' })).toBe(true)

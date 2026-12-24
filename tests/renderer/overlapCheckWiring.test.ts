@@ -59,6 +59,29 @@ describe('what it stands up', () => {
     expect(new Set(OVERLAP_STATES.map((s) => s.state)).size).toBe(OVERLAP_STATES.length)
   })
 
+  it('reads the pack list of a new install on the page: brought into view after its order is read, or the recipe throws', () => {
+    // Under 78 props the list is far below the fold, and a control the scroller cuts away is not compared with anything.
+    const census = read('src', 'renderer', 'src', 'harness', 'census.ts')
+    const from = census.indexOf('function libraryProps(')
+    expect(from).toBeGreaterThan(-1)
+    const recipe = census.slice(from, census.indexOf('\n}\n', from))
+    const steps = [
+      'if (!fresh) return',
+      'the pack list is not under the props',
+      "list.scrollIntoView({ block: 'nearest' })",
+      'await frames()',
+      'list.getBoundingClientRect()',
+      // The comparison that decides the throw, not only its message.
+      'box.top < around.top',
+      'box.bottom > around.bottom',
+      'the pack list is not in view'
+    ].map((step) => {
+      expect(recipe.split(step), step).toHaveLength(2)
+      return recipe.indexOf(step)
+    })
+    expect(steps).toEqual([...steps].sort((a, b) => a - b))
+  })
+
   it('covers the Shelf home, every tool, the dock alone and under nine tiles, the panel’s three faces and both strips', () => {
     const has = (needs: string | null, homes: string[]): boolean =>
       OVERLAP_STATES.some((s) => (needs === null || s.needs === needs) && homes.every((h) => s.homes.includes(h)))
@@ -77,8 +100,9 @@ describe('what it stands up', () => {
     expect(has('colour-clip-mixed', ['colourcards'])).toBe(true)
     // Build 3: the Looks tile with no look's file, the only state that draws its line.
     expect(has('looks-missing', ['grade'])).toBe(true)
-    // Build 4: the Library's Props drawer with Place props in it, at rest, with a dozen placed, waiting for a build, and with no library.
-    for (const needs of ['library-props', 'library-props-placed', 'library-props-waits', 'library-empty-props']) expect(has(needs, ['library']), needs).toBe(true)
+    // Build 4: the Library's Props drawer with Place props in it, at rest, with a dozen placed, waiting for a build, and with no prop.
+    // Build 5: and on a new install, the app's own props over the pack list.
+    for (const needs of ['library-props', 'library-props-fresh', 'library-props-placed', 'library-props-waits', 'library-empty-props']) expect(has(needs, ['library']), needs).toBe(true)
     // And with the dock under it; the makers that wait on their own tiles keep their state.
     expect(has('library-props-dock', ['library'])).toBe(true)
     expect(has('reel-building', ['onephoto', 'gridsplit', 'filmstrip', 'director'])).toBe(true)
