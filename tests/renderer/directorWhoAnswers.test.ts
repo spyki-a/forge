@@ -45,7 +45,7 @@ const openai = (ready: boolean): LlmStatus => ({
   id: 'openai', label: LM_LABEL, kind: 'local', ready, reason: ready ? null : LM_REASON
 })
 // main's openai row when its address is not on this computer (main/director.ts: label 'Hosted API', NO_ENDPOINT).
-const HOSTED_REASON = 'Add the address and your key in Settings > Model servers.'
+const HOSTED_REASON = 'Add the address and your key in Settings > AI models.'
 const hosted = (ready: boolean): LlmStatus => ({
   id: 'openai', label: 'Hosted API', kind: 'hosted', ready, reason: ready ? null : HOSTED_REASON
 })

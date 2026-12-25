@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { isLoopback, type LlmProviderChoice } from '@shared/director/provider'
 import { formatBytes } from '@shared/assets/pack'
@@ -20,7 +20,6 @@ import {
   type PackFacts
 } from '@shared/sidecar/row'
 import { useEditor } from '../store'
-import { SETUP_REOPEN } from '@shared/setup'
 import { APP_NAME } from '@shared/appName'
 import {
   UPDATE_CHECK_NOW,
@@ -33,22 +32,25 @@ import {
   UPDATE_VERSION
 } from '@shared/update'
 import { openDownloadPage } from './UpdateBar'
+import { onePress } from './tools/shared'
 
 /**
- * Settings: every outside service the app talks to, in one place under the
- * header's gear (docs/WINDOW.md §3.9 — the user's sheet 28, 2026-10-02: "all
- * the API integrations in the settings panel at the top right").
+ * Settings' sections: every outside service the app talks to, each drawn on
+ * its page of the settings window (SettingsWindow.tsx, which imports from here;
+ * this file must never import it, or the window's files form a ring), and some
+ * of them on the first-run setup card too (SetupScreen.tsx).
  *
- *   Model servers       the Director's provider block, moved here whole from
- *                       Director.tsx, which keeps only the line saying who
- *                       would answer (so Direct is never pressed blind) and a
- *                       gear that opens this.
- *   AI helper (Python)  the Python helper's row (docs/CLIPS.md §3a.4): its
- *                       state, the presses with their sizes (Install, Repair,
- *                       Update, Remove, Check again) and the speech model.
- *                       The ONLY Install in the app (§16.41): every other
- *                       "needs the AI helper" is a `HelperPointer` to here.
- *   Hosted voice, Pexels  shown and disabled until Narration needs them.
+ *   ModelServersSection   Settings > AI models: the Director's provider block,
+ *                         moved here whole from Director.tsx, which keeps only
+ *                         the line saying who would answer (so Direct is never
+ *                         pressed blind) and a gear that opens that page.
+ *   SpeechModelSection    Settings > Voice models: the choice of three.
+ *   HelperStatusSection   Settings > AI helper (docs/CLIPS.md §3a.4): its
+ *                         state and the presses with their sizes (Install,
+ *                         Repair, Update, Remove, Check again). The ONLY
+ *                         Install in the app (§16.41): every other "needs the
+ *                         AI helper" is a `HelperPointer` to that page.
+ *   UpdatesSection        Settings > Security, updates, logs.
  *
  * THE KEY IS WRITE-ONLY. It lives in the settings file in the main process,
  * and what crosses the bridge is `publicConfig` (shared/director/provider.ts),
@@ -64,8 +66,8 @@ import { openDownloadPage } from './UpdateBar'
 
 const input =
   'min-w-0 flex-1 rounded border border-ink-800 bg-ink-950 px-1.5 py-1 text-[11px] text-ink-200 placeholder:text-ink-600 focus:border-accent-500 focus:outline-none'
-const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 disabled:opacity-40'
-const heading = 'text-[11.5px] font-medium text-ink-200'
+export const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 disabled:opacity-40'
+export const heading = 'text-[11.5px] font-medium text-ink-200'
 
 /**
  * A model server's address: typed freely, SAVED only when the box is left,
@@ -74,9 +76,9 @@ const heading = 'text-[11.5px] font-medium text-ink-200'
  * It saved on every keystroke, and every save asked the half-typed address
  * ('h', 'ht', 'api.example.co') for its models, with the hosted key. Now the
  * typing stays in this box until the person is done, so nothing is asked of
- * an address they are still writing. A press outside the panel closes it
- * before the box would blur, so the unmount saves too, once, if the address
- * changed. A new value from the store shows unless the person is typing.
+ * an address they are still writing. Back, the X and Escape take the page
+ * away before the box would blur, so the unmount saves too, once, if the
+ * address changed. A new value from the store shows unless the person is typing.
  */
 export function AddressBox({
   value,
@@ -168,20 +170,21 @@ export const NEEDS_THE_HELPER = 'needs the AI helper'
 export const POINTER_TITLE = 'install it in Settings'
 
 /**
- * "needs the AI helper", as a small button that opens Settings with the AI
- * helper row in view (docs/CLIPS.md §3a.4 "Everywhere else is a pointer, not
- * a second Install", §16.41), as the Director's gear opens the same card.
- * `data-settings-gear`, so a press on it while the card is open does not
- * count as a press away from it.
+ * "needs the AI helper", as a small button that opens Settings > AI helper
+ * (docs/CLIPS.md §3a.4 "Everywhere else is a pointer, not a second Install",
+ * §16.41). The first click of a burst alone: the window opens under the
+ * pointer, and on that page the second could press Install, a large download.
  */
 export function HelperPointer({ className = '' }: { className?: string }): ReactNode {
   const openSettingsAt = useEditor((s) => s.openSettingsAt)
   return (
     <button
       type="button"
-      data-settings-gear=""
       data-helper-pointer=""
-      onClick={() => openSettingsAt('helper')}
+      onClick={(e) => {
+        if (e.detail === 1) onePress()
+        openSettingsAt('helper')
+      }}
       title={POINTER_TITLE}
       className={`underline decoration-dotted underline-offset-2 hover:text-ink-200 ${className}`}
     >
@@ -225,28 +228,15 @@ function linked(sentence: string): ReactNode {
 /**
  * The AI helper's row (docs/CLIPS.md §3a.4): the dot, the state, what is on
  * this machine or why not, the presses with their sizes in the Key row's
- * small style, Remove's confirm, the last refusal, and the speech model.
+ * small style, the sentences under them, Remove's confirm, the last refusal,
+ * then the foot line. `titled` off where the page's own title says it.
  *
- * Two parts, so the first-run setup card (SetupScreen.tsx) can draw each on
- * its own line and Settings draws them as it always has, in one section:
- * `HelperStatusSection` (the helper itself, its foot line last) with
- * `SpeechModelSection` (the three speech models) inside it, before the foot.
- *
- * No hook but the store's, so a test can call them as functions and press
- * what they return. Every press goes through the store, which calls the
+ * No hook but the store's, so a test can call it as a function and press
+ * what it returns. Every press goes through the store, which calls the
  * bridge; the EXPORT strip carries a helper job's bar and X, so there is no
  * second bar here.
  */
-export function HelperSection(): ReactNode {
-  return (
-    <HelperStatusSection>
-      <SpeechModelSection />
-    </HelperStatusSection>
-  )
-}
-
-/** The AI helper itself: heading, row, presses, the sentences under them, Remove's confirm, the refusal, then `children`, then the foot line. */
-export function HelperStatusSection({ children }: { children?: ReactNode }): ReactNode {
+export function HelperStatusSection({ titled = true }: { titled?: boolean }): ReactNode {
   const row = useHelperRow()
   const ui = useEditor((s) => s.helperUi)
   const press = useEditor((s) => s.pressHelper)
@@ -257,7 +247,7 @@ export function HelperStatusSection({ children }: { children?: ReactNode }): Rea
 
   return (
     <section data-helper-row="" className="space-y-1">
-      <h3 className={heading}>AI helper (Python)</h3>
+      {titled && <h3 className={heading}>AI helper (Python)</h3>}
       <div className="flex items-start gap-1.5 text-[11px] text-ink-300">
         <span className={`mt-[5px] size-1.5 shrink-0 rounded-full ${dotClass(row.dot)}`} />
         <span className="min-w-0 leading-snug">
@@ -318,7 +308,6 @@ export function HelperStatusSection({ children }: { children?: ReactNode }): Rea
         </div>
       )}
       {ui.error && <p className="text-[10.5px] leading-snug text-red-800">{ui.error}</p>}
-      {children}
       <p className="text-[10.5px] leading-snug text-ink-600">
         On this machine: transcription, beat finding, depth, stem splitting, the local voice and
         the Director&apos;s look at your photos. The editor works without it.
@@ -329,8 +318,8 @@ export function HelperStatusSection({ children }: { children?: ReactNode }): Rea
 
 /**
  * The speech models' lines and the choice, asked once the helper can
- * transcribe and one of them is not known. Never downloads. Called by every
- * card that draws `SpeechModelSection` (Settings, the setup card): a hook,
+ * transcribe and one of them is not known. Never downloads. Called by both
+ * places that draw `SpeechModelSection` (Settings > Voice models, the setup card): a hook,
  * not an effect inside the section, so the section stays callable as a plain
  * function in its tests.
  */
@@ -349,10 +338,9 @@ export function useSpeechModelsAsked(): void {
 /**
  * The speech model: a choice of three (since 2026-11-20), drawn once the
  * helper can transcribe, and under a ready helper the sentence about where
- * model presses download from. `legend` off where the card gives the row its
- * own heading (the setup card).
+ * model presses download from. Its heading is the page's or the setup card's.
  */
-export function SpeechModelSection({ legend = true }: { legend?: boolean }): ReactNode {
+export function SpeechModelSection(): ReactNode {
   const row = useHelperRow()
   const status = useEditor((s) => s.helperStatus)
   const speechModels = useEditor((s) => s.speechModels)
@@ -373,8 +361,7 @@ export function SpeechModelSection({ legend = true }: { legend?: boolean }): Rea
         model of its line; one fetch at a time, the other presses waiting for it with the reason said under them.
       */}
       {speech && (
-        <fieldset data-speech-model="" className="space-y-0.5 text-[10.5px] text-ink-400">
-          {legend && <legend className="text-ink-300">Speech model</legend>}
+        <fieldset data-speech-model="" aria-label="Speech model" className="space-y-0.5 text-[10.5px] text-ink-400">
           {speech.map((line) => (
             // The words keep the row's width: a press or a fetch's progress that does not fit beside them goes under them, to the right.
             <div key={line.name} data-speech-line={line.name} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
@@ -512,7 +499,7 @@ export function UpdatesSection(): ReactNode {
 }
 
 /** A service that has a place here and no settings yet. */
-function ComingSoon({ name, what }: { name: string; what: string }): ReactNode {
+export function ComingSoon({ name, what }: { name: string; what: string }): ReactNode {
   return (
     <section aria-disabled="true" className="space-y-0.5">
       <div className="flex items-center justify-between gap-2">
@@ -526,114 +513,17 @@ function ComingSoon({ name, what }: { name: string; what: string }): ReactNode {
   )
 }
 
-/** Mounted once by App, and drawn only while the store says it is open. */
-export function SettingsPanel(): ReactNode {
-  const open = useEditor((s) => s.settingsOpen)
-  const setOpen = useEditor((s) => s.setSettingsOpen)
-  const close = useCallback(() => setOpen(false), [setOpen])
-  if (!open) return null
-  return <SettingsCard onClose={close} />
-}
-
-function SettingsCard({ onClose }: { onClose: () => void }): ReactNode {
-  const card = useRef<HTMLDivElement>(null)
-  const focus = useEditor((s) => s.settingsFocus)
-  const setFocus = useEditor((s) => s.setSettingsFocus)
-  const openSetup = useEditor((s) => s.setSetupOpen)
-  const helperBox = useRef<HTMLDivElement>(null)
-
-  // The speech models' lines and the choice, asked as the card opens (useSpeechModelsAsked). Never downloads.
-  useSpeechModelsAsked()
-
-  // A pointer's press ("needs the AI helper"): the row in view, once.
-  useEffect(() => {
-    if (focus !== 'helper') return
-    helperBox.current?.scrollIntoView({ block: 'nearest' })
-    setFocus(null)
-  }, [focus, setFocus])
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        // Handled: closing settings must not also leave full screen.
-        e.preventDefault()
-        onClose()
-      }
-    }
-    // A press anywhere else closes it, as the clip menu does. Not on a gear:
-    // the header's toggles it, and the Director's opens it.
-    const away = (e: PointerEvent): void => {
-      const target = e.target
-      if (target instanceof Node && card.current?.contains(target)) return
-      if (target instanceof Element && target.closest('[data-settings-gear]')) return
-      onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', away)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', away)
-    }
-  }, [onClose])
-
-  /*
-   * Anchored under the header's right end, where the gear is. A card and no
-   * scrim: nothing covers the header's drag region, and the rest of the
-   * window stays visible — a press on it closes this, as Escape does.
-   */
-  return (
-    <div
-      ref={card}
-      role="dialog"
-      aria-label="Settings"
-      data-settings-card=""
-      className="fixed right-2 top-10 z-50 flex max-h-[calc(100vh-3.5rem)] w-80 flex-col rounded-lg border border-ink-700 bg-ink-900 shadow-lg"
-    >
-      <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-3 py-2">
-        <h2 className="text-[12px] font-semibold text-ink-100">Settings</h2>
-        <button
-          onClick={onClose}
-          title="Close settings"
-          className="rounded p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200"
-        >
-          <X size={13} />
-        </button>
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        <ModelServersSection />
-
-        <div ref={helperBox}>
-          <HelperSection />
-        </div>
-
-        <UpdatesSection />
-
-        <ComingSoon
-          name="Hosted voice"
-          what="Narration read by a hosted voice: its server, model and voice, and your key for it."
-        />
-        <ComingSoon name="Pexels" what="Stock photos and clips from Pexels, searched with your own key." />
-
-        {/* The first-run setup card again (SetupScreen.tsx): opening it closes this card. */}
-        <button type="button" data-setup-reopen="" onClick={() => openSetup(true)} className={small}>
-          {SETUP_REOPEN}
-        </button>
-      </div>
-    </div>
-  )
-}
-
 /**
  * The Director's model servers: Auto, Ollama, LM Studio or Hosted, each
  * server's address and model, and the hosted key, write-only. Its own
  * section so the first-run setup card draws exactly this one (SetupScreen.tsx)
  * and the key has one field in the app, in this file (tests/settingsPanel.test.ts).
+ * `titled` off on Settings > AI models, whose title says it.
  *
  * Asks the servers again when it is drawn: the Director asks on its own mount
  * too; neither depends on the other being on screen.
  */
-export function ModelServersSection(): ReactNode {
+export function ModelServersSection({ titled = true }: { titled?: boolean }): ReactNode {
   const status = useEditor((s) => s.directorStatus)
   const config = useEditor((s) => s.directorConfig)
   const refresh = useEditor((s) => s.refreshDirector)
@@ -685,7 +575,7 @@ export function ModelServersSection(): ReactNode {
 
   return (
     <section className="space-y-1.5">
-      <h3 className={heading}>Model servers</h3>
+      {titled && <h3 className={heading}>AI models</h3>}
       <p className="text-[10.5px] leading-snug text-ink-600">
         The Director plans with one of these. A server on this machine costs nothing per use.
       </p>

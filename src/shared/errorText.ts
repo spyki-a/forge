@@ -82,13 +82,13 @@ export const PLAIN_NO_NETWORK = 'The internet could not be reached. Check the co
  */
 export const PLAIN_NO_ANSWER = 'Nothing answered. If a model on this computer was asked, check that its server is running; otherwise check the internet connection. Then try again.'
 /** A model server's 401 or 403 (main/director.ts "The server returned N"). */
-export const PLAIN_KEY_REFUSED = 'The server did not accept the key. Check the key in Settings > Model servers, then try again.'
+export const PLAIN_KEY_REFUSED = 'The server did not accept the key. Check the key in Settings > AI models, then try again.'
 /** A model server's 404. */
-export const PLAIN_SERVER_NOT_FOUND = 'The server has no such address or model. Check the address and the model in Settings > Model servers.'
+export const PLAIN_SERVER_NOT_FOUND = 'The server has no such address or model. Check the address and the model in Settings > AI models.'
 /** A model server's 429 or 5xx. */
 export const PLAIN_SERVER_BUSY = 'The server is busy, or the account has used its allowance. Try again later.'
 /** Any other refusal by a model server. */
-export const PLAIN_SERVER_REFUSED = 'The server refused the request. Check the address, the model and the key in Settings > Model servers.'
+export const PLAIN_SERVER_REFUSED = 'The server refused the request. Check the address, the model and the key in Settings > AI models.'
 /** A project file that does not read as one (shared/project.ts ProjectFormatError). */
 export const PLAIN_NOT_A_PROJECT = 'That file is not a project this app can open.'
 /** yt-dlp's refusals of a link (HTTP errors, a page it cannot download, a site it does not know). */

@@ -68,6 +68,6 @@ describe('Help', () => {
     const { join } = await import('node:path')
     const app = readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', 'App.tsx'), 'utf8')
     expect([...app.matchAll(/case 'report': setReportOpen\(true\); break/g)]).toHaveLength(1)
-    expect([...app.matchAll(/\{reportOpen && <ReportProblem onClose=\{\(\) => setReportOpen\(false\)\} \/>\}/g)]).toHaveLength(1)
+    expect([...app.matchAll(/\{reportOpen && <ReportProblem covered=\{newOpen\} onClose=\{\(\) => setReportOpen\(false\)\} \/>\}/g)]).toHaveLength(1)
   })
 })

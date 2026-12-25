@@ -99,8 +99,8 @@ export const ROW_WORDS = {
   unavailable: 'Not available on this computer'
 } as const
 
-/** Under a running job's row: its bar and its X are not here (§3a.4: no second cancel). */
-export const JOB_IN_EXPORT = 'Its bar and its X are in EXPORT.'
+/** Under a running job's row: its bar and its X are not here (§3a.4: no second cancel), and both places that draw the row cover EXPORT. */
+export const JOB_IN_EXPORT = 'Its bar and its X are in EXPORT, under this window.'
 
 /** Under the env rung's Install (§16.42 (b)): in an installed app the pack comes before FORGE_PYTHON. */
 export const INSTEAD_OF_FORGE_PYTHON = 'used instead of FORGE_PYTHON once installed'

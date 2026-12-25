@@ -1291,6 +1291,6 @@ describe('the export takes the graphic bakes’ notes', () => {
     expect(bakes).toHaveLength(1)
     expect(takes[0]).toBeLessThan(bakes[0])
     expect(takes[1]).toBeGreaterThan(bakes[0])
-    expect(source.slice(takes[1] - 40, takes[1] + 80)).toMatch(/for \(const note of takeGraphicBakeNotes\(\)\) notify\(`A graphic was \$\{note\}`, 'info'\)/)
+    expect(source.slice(takes[1] - 40, takes[1] + 80)).toMatch(/for \(const note of takeGraphicBakeNotes\(\)\) notify\(`A graphic was \$\{note\}`\)/)
   })
 })

@@ -218,7 +218,7 @@ export async function stopVoiceOver(): Promise<void> {
       // Saved, not placed: it belongs to an edit that is no longer open.
       useEditor
         .getState()
-        .notify(`The project changed while you were recording. The take is kept at ${path}.`, 'info')
+        .notify(`The project changed while you were recording. The take is kept at ${path}.`)
       return
     }
     await useEditor.getState().placeVoiceOver(current.trackId, path, current.startFrame)

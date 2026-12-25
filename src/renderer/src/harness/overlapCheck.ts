@@ -37,9 +37,9 @@
  * regions read (the picture's own overlays and handles, the timeline's lanes,
  * clips and handles are drawn over one another on purpose); anything inside
  * an open full-window picker (position fixed). Pickers and overlays (the clip
- * menu, the settings panel) are not states this check opens, with one kind
+ * menu) are not states this check opens, with one kind
  * of exception: a card drawn over the whole window that a state names
- * (`OverlapState.card`, Help > Report a Problem…'s), which is then the ONE
+ * (`OverlapState.card`: Settings, Help > Report a Problem…'s), which is then the ONE
  * region read, its insides read though it sits in a fixed layer. `BY_DESIGN` is
  * for a deliberate overlap the first runs on the page find, each with its
  * reason, and it excuses only the overlap PAIRING: a control it names is
@@ -325,15 +325,28 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Its tallest face at once (the critics' review): 200 long lines cut, the longest message and email, a failed Send, then Copied.
   { state: 'report-card-tallest', needs: 'report-tallest', homes: [], card: '[data-report-card]' },
   // The update notice (UpdateBar.tsx): the bar alone, and under the recovery bar, both clear of the Mac's window buttons;
-  // and its Settings row read on the Settings card, with a newer version and Download, and after a failed check.
+  // and its row on Settings > Security, updates, logs, with a newer version and Download, and after a failed check.
   { state: 'update-bar', needs: 'update-offered', homes: [], bars: ['update'] },
   { state: 'update-and-recovery-bars', needs: 'update-and-recovery-offered', homes: [], bars: ['recovery', 'update'] },
   { state: 'settings-updates-newer', needs: 'settings-updates-newer', homes: [], card: '[data-settings-card]' },
   { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' },
   // Round 8, item 20: Check now reads Checking… while the check runs.
   { state: 'settings-updates-checking', needs: 'settings-updates-checking', homes: [], card: '[data-settings-card]' },
-  // Model servers' three provider buttons, the third reading 'LM Studio / Hosted' (fine-tuning Round 7 item 22).
-  { state: 'settings-model-servers', needs: 'settings-open', homes: [], card: '[data-settings-card]' },
+  // The settings window (SettingsWindow.tsx), read on its own: its six cards, then each page as it first opens. AI models
+  // has the three provider buttons, the third reading 'LM Studio / Hosted' (fine-tuning Round 7 item 22).
+  { state: 'settings-cards', needs: 'settings-cards', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-ai', needs: 'settings-ai', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-voice', needs: 'settings-voice', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-helper', needs: 'settings-helper', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram', needs: 'settings-telegram', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-security', needs: 'settings-security', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-about', needs: 'settings-about', homes: [], card: '[data-settings-card]' },
+  // Its fullest pages: a saved key kept for another address, the speech models with one downloading, and the helper short
+  // of a feature (three presses, the runtime's sentence and link) with Remove's question open.
+  { state: 'settings-ai-key-elsewhere', needs: 'director-key-elsewhere', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-voice-busy', needs: 'speech-model-busy', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-helper-short', needs: 'helper-short', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-helper-remove', needs: 'helper-remove-asked', homes: [], card: '[data-settings-card]' },
   // The first-run setup card (SetupScreen.tsx), read on its own as the Report card is: as it first opens with nothing
   // installed, the helper ready (three speech lines, the network sentence, the subject finder's press), a machine the
   // helper is not built for, the library downloading (its bar), the subject finder downloading (its words and X), and

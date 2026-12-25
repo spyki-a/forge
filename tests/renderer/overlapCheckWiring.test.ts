@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SETTINGS_PAGES } from '@shared/settingsPages'
 import { HIDDEN_TOOLS, SHELF_TOOLS } from '../../src/renderer/src/components/shelf/tools'
 import { CENSUS_STATES, HOMES, toolHomeOf } from '../../src/renderer/src/harness/census'
 import { BY_DESIGN, CONTROL, OVERHANG_BY_DESIGN, OVERLAP_STATES, installOverlapCheck } from '../../src/renderer/src/harness/overlapCheck'
@@ -169,7 +170,7 @@ describe('what it stands up', () => {
     const report = read('src', 'renderer', 'src', 'components', 'ReportProblem.tsx')
     expect(report).toMatch(/data-report-card=\{status\}/)
     // The update notice: the bar alone and under the recovery bar, read with the Mac's window buttons' corner kept clear;
-    // the Settings card's Updates row with a newer version and after a failed check, read as a card.
+    // Settings' Updates row with a newer version and after a failed check, read as a card.
     for (const [needs, bars] of [
       ['update-offered', ['update']],
       ['update-and-recovery-offered', ['recovery', 'update']]
@@ -181,7 +182,13 @@ describe('what it stands up', () => {
     for (const needs of ['settings-updates-newer', 'settings-updates-failed']) {
       expect(OVERLAP_STATES.find((s) => s.needs === needs)?.card, needs).toBe('[data-settings-card]')
     }
-    expect(read('src', 'renderer', 'src', 'components', 'SettingsPanel.tsx')).toContain('data-settings-card=""')
+    // The settings window, read on its own: its six cards, and every page as it first opens.
+    for (const needs of ['settings-cards', ...SETTINGS_PAGES.map((page) => `settings-${page.id}`)]) {
+      const state = OVERLAP_STATES.find((s) => s.needs === needs)
+      expect(state?.card, needs).toBe('[data-settings-card]')
+      expect(state?.homes, needs).toEqual([])
+    }
+    expect([...read('src', 'renderer', 'src', 'components', 'SettingsWindow.tsx').matchAll(/data-settings-card=""/g)]).toHaveLength(1)
     // The first-run setup card, read on its own (OverlapState.card): first open, the helper ready, a machine it is not
     // built for, each download running, a failed press (its failure line above the foot), and its tallest face.
     for (const needs of ['setup-first-open', 'setup-helper-ready', 'setup-helper-unsupported', 'setup-pack-installing', 'setup-subject-fetching', 'setup-subject-failed', 'setup-tallest']) {

@@ -246,7 +246,7 @@ export type { HelperStatusLike }
  * helperCan.ts) for BOTH `vision.faces` and `vision.facesModel`, so it is
  * decided from the capabilities, never from a message's prose. Registered,
  * not degraded, and not failed by the install's self-test (the faces group):
- * a face finder whose module did not import, or whose mediapipe cannot load,
+ * a face finder whose module did not import, or whose onnxruntime cannot load,
  * is `missing` as much as no Python is: either way nothing can find a face
  * on this machine. No pack, a damaged one, one being installed, or a helper
  * that failed is `missing` (§3a.2: anything not ready is missing); only a

@@ -227,7 +227,7 @@ describe('the menu’s item', () => {
     fire(m, itemIn(m)!, 'onClick', at())
     await flush()
     expect(state().settingsOpen).toBe(true)
-    expect(state().settingsFocus).toBe('helper')
+    expect(state().settingsPage).toBe('helper')
     expect(state().splitting).toBeNull()
     // Nor is it asked whether the model is there: there is nobody to ask.
     expect(main.asked).toEqual([])

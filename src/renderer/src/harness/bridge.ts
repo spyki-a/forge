@@ -502,8 +502,8 @@ async function harnessFaceModel(request: FaceModelRequest = {}): Promise<ModelSt
  * The page starts in the harness's own state, as it always has: a helper that
  * failed with no rung named, in main's own words for Windows' "no Python"
  * ("The AI helper stopped (code 9009)": the row shows it in plain words,
- * PLAIN_HELPER_NO_START, rowed in 'settings-open'). The reframe and Clip it
- * checks and the census's 'settings-open' rows are written against it. A
+ * PLAIN_HELPER_NO_START, rowed in 'settings-helper'). The reframe and Clip it
+ * checks and the census's 'settings-helper' rows are written against it. A
  * check moves the stub with `harnessHelper.set(state)` and puts it back with
  * `reset()`; every move is broadcast on `onSidecarStatus`, as main's are, so
  * App takes it the way it takes main's (the store's status, and Follow the

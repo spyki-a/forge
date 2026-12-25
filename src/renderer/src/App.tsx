@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { caughtError } from '@shared/errorText'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { tinykeys } from 'tinykeys'
-import { AlertCircle, Info, Minimize2, Settings, X } from 'lucide-react'
+import { Minimize2, Settings } from 'lucide-react'
 import { escapeLeavesFullScreen } from '@shared/fullScreen'
 import { windowButtonsRoom } from '@shared/windowButtons'
 import { APP_NAME } from '@shared/appName'
@@ -30,13 +30,16 @@ import { UpdateBar } from './components/UpdateBar'
 import { NewProject } from './components/NewProject'
 import { CurveTray, useTrayPanel } from './components/CurveTray'
 import { Foldout, useFoldoutPanel } from './components/Foldout'
-import { SettingsPanel, dotClass, useHelperRow } from './components/SettingsPanel'
+import { dotClass, useHelperRow } from './components/SettingsPanel'
+import { SettingsWindow } from './components/SettingsWindow'
 import { SetupScreen } from './components/SetupScreen'
 import { OutputStrip } from './components/OutputStrip'
 import { ExportStrip } from './components/ExportStrip'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { Notices } from './components/Notices'
+import { onePress } from './components/tools/shared'
+import { menuTextFocus } from './components/ui/cardKeys'
 import { discardedAutosave, makeProjectRoutes } from './projectRoutes'
-import { isTextEntry } from '@shared/textEntry'
 
 /** The house divider between two side-by-side panels: shared with FoldoutDivider, so the two never drift apart. */
 const DIVIDER_ACROSS = 'w-px bg-ink-800 transition-colors hover:bg-accent-500 active:bg-accent-500'
@@ -67,37 +70,6 @@ function FoldoutDivider(): ReactNode {
       disableDoubleClick
       className={open ? DIVIDER_ACROSS : 'w-0'}
     />
-  )
-}
-
-function Notices(): ReactNode {
-  const notices = useEditor((s) => s.notices)
-  const dismiss = useEditor((s) => s.dismissNotice)
-  if (notices.length === 0) return null
-
-  return (
-    <div className="pointer-events-none absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 flex-col gap-1.5">
-      {notices.slice(-4).map((notice) => (
-        <div
-          key={notice.id}
-          className={`pointer-events-auto flex max-w-lg items-start gap-2 rounded-md border px-3 py-2 text-[11.5px] shadow-lg ${
-            notice.tone === 'error'
-              ? 'border-red-900 bg-red-950/95 text-red-200'
-              : 'border-ink-700 bg-ink-850/95 text-ink-200'
-          }`}
-        >
-          {notice.tone === 'error' ? (
-            <AlertCircle size={13} className="mt-px shrink-0" />
-          ) : (
-            <Info size={13} className="mt-px shrink-0" />
-          )}
-          <span className="flex-1 leading-snug">{notice.text}</span>
-          <button onClick={() => dismiss(notice.id)} className="shrink-0 opacity-60 hover:opacity-100">
-            <X size={12} />
-          </button>
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -141,14 +113,18 @@ function Header(): ReactNode {
         </span>
       )}
       {/*
-        Settings: the model servers, the AI helper, and later the hosted keys
-        (SettingsPanel.tsx). The dot is the AI helper's, as the "AI" dot that
-        stood here was. The header is a drag region, so without no-drag the
-        gear would move the window instead of being pressed.
+        Settings, on its six cards (SettingsWindow.tsx). The dot is the AI
+        helper's, as the "AI" dot that stood here was. The header is a drag
+        region, so without no-drag the gear would move the window instead of
+        being pressed. The first click of a burst alone: the second landed on
+        the dimmed part under the pointer and closed what the first had opened.
       */}
       <button
         data-settings-gear
-        onClick={() => setSettingsOpen(!settingsOpen)}
+        onClick={(e) => {
+          if (e.detail === 1) onePress()
+          setSettingsOpen(!settingsOpen)
+        }}
         title="Settings"
         aria-pressed={settingsOpen}
         className={`no-drag absolute right-2 flex items-center gap-1 rounded px-1.5 py-1 transition-colors ${
@@ -224,6 +200,8 @@ export default function App(): ReactNode {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   /** Help > Report a Problem…'s card (components/ReportProblem.tsx). */
   const [reportOpen, setReportOpen] = useState(false)
+  /** Settings, the setup card, the shortcuts list or the Report card is over the editor: the Edit menu's keys are not the timeline's. */
+  const cardOpen = useEditor((s) => s.settingsOpen || s.setupOpen) || shortcutsOpen || reportOpen
   /** The window is full screen — so the way out has to be on screen too. */
   const [fullScreen, setFullScreen] = useState(false)
   /** The Curve tray's Panel, opened and closed by the store's `trayOpen` (CurveTray.tsx). */
@@ -394,7 +372,7 @@ export default function App(): ReactNode {
         load: (opened, opts) => useEditor.getState().loadProject(opened.project, opened.path, opened.decisions, opts),
         newProject: (choice) => useEditor.getState().newProject(choice),
         rememberRecent: (path) => window.forge.rememberRecent(path),
-        notify: (text) => useEditor.getState().notify(text, 'info')
+        notify: (text) => useEditor.getState().notify(text)
       }),
     [saveNow]
   )
@@ -452,8 +430,8 @@ export default function App(): ReactNode {
         dirty: s.dirty,
         // Closing or quitting mid-take asks first (main/leaving.ts).
         recording: s.recording !== null,
-        // In a text box, Cut, Copy, Paste and Select All are the text's (main/menu.ts editSubmenu).
-        textFocus: isTextEntry(document.activeElement),
+        // In a text box or under a card, Cut, Copy, Paste, Delete and Select All are the text's (main/menu.ts editSubmenu).
+        textFocus: menuTextFocus(document.activeElement, cardOpen),
         // The close question's Don't Save deletes this project's autosave copy (main/leaving.ts).
         projectId: s.project.id ?? null
       })
@@ -468,7 +446,8 @@ export default function App(): ReactNode {
       document.removeEventListener('focusin', report)
       document.removeEventListener('focusout', report)
     }
-  }, [])
+    // A card closing runs this again once it is off the page, so the keys are the timeline's at once: no focus event says so.
+  }, [cardOpen])
 
   /** The menu is a remote control; the store is where the editor lives. */
   useEffect(() => {
@@ -732,20 +711,6 @@ export default function App(): ReactNode {
         <UpdateBar fullScreen={fullScreen} />
 
         {/*
-          The first-run setup card (shared/setup.ts); draws nothing while closed (store `setupOpen`). Drawn BEFORE the
-          Shortcuts and Report cards, which share its z-[60]: a later sibling paints on top, so Help's cards open over
-          it, not under its scrim. `covered` hands them the keyboard (and Escape) while they are open; New project is
-          z-[70], over it too.
-        */}
-        <SetupScreen covered={shortcutsOpen || reportOpen || newOpen} />
-
-        {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
-        {reportOpen && <ReportProblem onClose={() => setReportOpen(false)} />}
-
-        {/* Under the header's gear; draws nothing while closed (store `settingsOpen`). */}
-        <SettingsPanel />
-
-        {/*
           The way out of full screen, where anyone looks for it. On Windows full
           screen hides the menu bar, so without this the toggle that went in was
           the only thing that could come out — and it was hidden.
@@ -919,6 +884,21 @@ export default function App(): ReactNode {
             </Group>
           </Panel>
         </Group>
+
+        {/*
+          The cards over the editor, after the Group: on a Mac the header is the window's drag strip, and where a bar
+          pushes it down onto a card, the card's own no-drag wins only when it stands later in the page
+          (SettingsWindow.tsx). Settings and the setup card draw nothing while closed.
+
+          The setup card (shared/setup.ts) stands BEFORE the Shortcuts and Report cards, which share its z-[60]: a
+          later sibling paints on top, so Help's cards open over it, not under its scrim. `covered` hands them the
+          keyboard (and Escape) while they are open; New project is z-[70], over all of them.
+        */}
+        <SettingsWindow covered={shortcutsOpen || reportOpen || newOpen} onReport={() => setReportOpen(true)} />
+        <SetupScreen covered={shortcutsOpen || reportOpen || newOpen} />
+
+        {shortcutsOpen && <Shortcuts covered={reportOpen || newOpen} onClose={() => setShortcutsOpen(false)} />}
+        {reportOpen && <ReportProblem covered={newOpen} onClose={() => setReportOpen(false)} />}
       </ErrorBoundary>
 
       <Notices />

@@ -393,7 +393,7 @@ describe('one caption route, asked by every caller (captionRoute, docs/CLIPS.md 
         "typeof navigator === 'undefined' \\? '' : navigator\\.platform,",
         // The export's own id and the Preparing row's control (Round 2, items 2 and 9); a stopped bake's notice is not said.
         "\\(\\) => bakeCaptions\\(exported, canvas, exportId, control\\('captions'\\)\\),",
-        "\\(message\\) => stopped\\(\\) \\|\\| notify\\(message, 'info'\\)",
+        '\\(message\\) => stopped\\(\\) \\|\\| notify\\(message\\)',
         '\\)',
         ': undefined\\n'
       ].join('\\s*'),

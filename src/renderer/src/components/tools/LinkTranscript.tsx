@@ -93,10 +93,10 @@ export const FILE_TRANSCRIPT_TOGGLE_TITLE = 'Show or hide your video’s words, 
 export const WHISPER_BUTTON = 'Transcribe with Whisper'
 /** Its title, with the speech model chosen in Settings (small, medium, large-v3). */
 export const whisperTitle = (model: string): string =>
-  `Transcribe your video’s sound on this computer with the ${model} speech model chosen in Settings, listening for the project’s Listen for words`
+  `Transcribe your video’s sound on this computer with the ${model} speech model chosen in Settings > Voice models, listening for the project’s Listen for words`
 /** Its title when the video has words already: a press transcribes it again. */
 export const whisperAgainTitle = (model: string): string =>
-  `Transcribe your video again with the ${model} speech model chosen in Settings — the words it has now are replaced`
+  `Transcribe your video again with the ${model} speech model chosen in Settings > Voice models — the words it has now are replaced`
 /** While it runs, under the row (the per cent follows when the AI helper says how far it is). */
 export const WHISPER_RUNNING = 'Whisper is transcribing your video…'
 export const STOP_WHISPER = 'Stop transcribing'
@@ -111,13 +111,13 @@ export const FILE_NO_WORDS = 'Your video has no words yet. Transcribe with Whisp
  */
 /** Its title for a link: what is downloaded (the sound, the whole video, about how much) and which speech model transcribes it. */
 export const whisperLinkTitle = (model: string): string =>
-  `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings, listening for the project’s Listen for words. Nothing is downloaded before you press.`
+  `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings > Voice models, listening for the project’s Listen for words. Nothing is downloaded before you press.`
 /** Its title for a link whose words are its CAPTIONS': the sound was never downloaded, so the title says what is (the size, the whole video), and that the captions' words go. */
 export const whisperLinkOverCaptionsTitle = (model: string): string =>
-  `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings — the captions’ words it has now are replaced`
+  `Download this video’s sound (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it on this computer with the ${model} speech model chosen in Settings > Voice models — the captions’ words it has now are replaced`
 /** Its title for a link whose words the speech model made: a press downloads the sound again (the size said again) and those words are replaced. */
 export const whisperLinkAgainTitle = (model: string): string =>
-  `Download this video’s sound again (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it with the ${model} speech model chosen in Settings — the words it made before are replaced`
+  `Download this video’s sound again (about ${SOUND_MB_PER_HOUR} MB an hour, the whole video) and transcribe it with the ${model} speech model chosen in Settings > Voice models — the words it made before are replaced`
 /** Under the row while it runs: reading the link's details (as Get transcript's line says it), the sound, then the words (the per cent follows where known). */
 export const READING_LINK = 'Reading the link…'
 /**

@@ -85,7 +85,7 @@ const named = (all: Host[], label: string): Host | undefined =>
   buttons(all).find((h) => textOf(h.props.children as ReactNode).trim() === label)
 const press = (button: Host | undefined, what: string): void => {
   expect(button, what).toBeTruthy()
-  ;(button!.props.onClick as () => void)()
+  ;(button!.props.onClick as (e: unknown) => void)({ detail: 0 })
 }
 
 /** Markup with the tags dropped and entities decoded: the words on screen, in order. */
@@ -256,7 +256,7 @@ describe('the canvas bar’s reframe offer', () => {
     expect(named(bar(), 'Reframe to 9:16')?.props.disabled).toBe(false)
   })
 
-  it('makes "needs the AI helper" a pointer that opens Settings at the AI helper row, its words unchanged (§3a.4, §16.41)', () => {
+  it('makes "needs the AI helper" a pointer that opens Settings at the AI helper, its words unchanged (§3a.4, §16.41)', () => {
     scene()
     watch('missing')
     const pointers = buttons(bar()).filter((b) => textOf(b.props.children as ReactNode).trim() === 'needs the AI helper')
@@ -265,7 +265,7 @@ describe('the canvas bar’s reframe offer', () => {
     expect(state().settingsOpen).toBe(false)
     press(pointers[0], 'the pointer')
     expect(state().settingsOpen).toBe(true)
-    expect(state().settingsFocus).toBe('helper')
+    expect(state().settingsPage).toBe('helper')
     // Not a second Install: the pointer is the only new press, and it starts nothing.
     expect(spies.reframeAll).not.toHaveBeenCalled()
   })
@@ -314,7 +314,7 @@ describe('Follow the subject, in the Trimmer dock', () => {
     const pointer = buttons(section()).find((b) => textOf(b.props.children as ReactNode).trim() === 'needs the AI helper')
     expect(pointer?.props.title).toBe('install it in Settings')
     press(pointer, 'the pointer')
-    expect([state().settingsOpen, state().settingsFocus]).toEqual([true, 'helper'])
+    expect([state().settingsOpen, state().settingsPage]).toEqual([true, 'helper'])
     expect(spies.reframeClip).not.toHaveBeenCalled()
     scene()
     watch('unknown', null)

@@ -47,7 +47,7 @@ export interface ProjectRouteDeps {
   load: (opened: OpenedFile, opts?: { unsaved?: boolean }) => void
   newProject: (choice: NewProjectChoice) => void
   rememberRecent: (path: string) => void
-  /** An information notice (the store's notify with 'info'). */
+  /** The store's notify, in the tone that stays: what it says of an opened project is said once. */
   notify: (text: string) => void
 }
 

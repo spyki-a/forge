@@ -1,5 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { once } from './tools/shared'
+import { stopInside, useCardFocus } from './ui/cardKeys'
 
 /**
  * The keyboard, written down.
@@ -11,6 +13,10 @@ import { X } from 'lucide-react'
  *
  * Grouped by what you are doing rather than alphabetically, because the
  * question people arrive with is "how do I move this", not "what does D do".
+ *
+ * It keeps the keyboard by the cards' one rule (ui/cardKeys.ts): opened over
+ * Settings, Backspace after a press on its words took out the clip selected
+ * under both. `covered`: Report a Problem or New project is over it.
  */
 
 const MAC = typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac')
@@ -66,9 +72,27 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
   }
 ]
 
-export function Shortcuts({ onClose }: { onClose: () => void }): ReactNode {
+export function Shortcuts({ onClose, covered = false }: { onClose: () => void; covered?: boolean }): ReactNode {
+  const card = useRef<HTMLDivElement>(null)
+  const coveredNow = useRef(covered)
+  coveredNow.current = covered
+
+  // What had the focus gets it back: a caption half typed when the list was asked for goes on.
+  useEffect(() => {
+    if (coveredNow.current) return
+    const had = document.activeElement as HTMLElement | null
+    card.current?.focus()
+    return () => {
+      if (had?.isConnected) had.focus({ preventScroll: true })
+    }
+  }, [])
+
+  useCardFocus(card, coveredNow)
+
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
+      // The card over it may have taken this Escape already: React can draw between two listeners.
+      if (coveredNow.current || e.defaultPrevented) return
       if (e.key === 'Escape') {
         // Handled: closing this sheet must not also leave full screen.
         e.preventDefault()
@@ -83,17 +107,24 @@ export function Shortcuts({ onClose }: { onClose: () => void }): ReactNode {
     <div
       // Click anywhere off the sheet to close it, which is what every sheet
       // like this does and what people try first.
-      onClick={onClose}
+      onClick={once(onClose)}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-ink-950/70 p-6"
     >
       <div
+        ref={card}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-title"
+        data-own-keys=""
+        tabIndex={-1}
+        onKeyDown={stopInside}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-full w-full max-w-3xl overflow-y-auto rounded-lg border border-ink-700 bg-ink-900 p-5 shadow-2xl"
+        className="max-h-full w-full max-w-3xl overflow-y-auto rounded-lg border border-ink-700 bg-ink-900 p-5 shadow-2xl no-drag"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink-100">Keyboard shortcuts</h2>
+          <h2 id="shortcuts-title" className="text-sm font-semibold text-ink-100">Keyboard shortcuts</h2>
           <button
-            onClick={onClose}
+            onClick={once(onClose)}
             className="rounded p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-200"
           >
             <X size={15} />

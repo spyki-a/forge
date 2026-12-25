@@ -217,10 +217,8 @@ describe('a take and the project it belongs to', () => {
     // recorded against; and the person is told where it went.
     expect(saveVoiceOver).toHaveBeenCalledTimes(1)
     expect(fake.state.placeVoiceOver).not.toHaveBeenCalled()
-    expect(fake.state.notify).toHaveBeenCalledWith(
-      expect.stringContaining('/voiceover/A1 take 1.wav'),
-      'info'
-    )
+    // In the tone that stays (Notices.tsx): the only word of where the take is, and nobody copies a path in eight seconds.
+    expect(fake.state.notify.mock.calls.filter(([text]) => String(text).includes('/voiceover/A1 take 1.wav')).map((call) => call.slice(1))).toEqual([[]])
   })
 
   it('cancels the count-in, recording nothing, when the project changes during it', async () => {

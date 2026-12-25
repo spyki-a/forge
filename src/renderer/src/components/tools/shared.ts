@@ -74,3 +74,15 @@ function dropLaterPress(e: MouseEvent): void {
 export function onePress(): void {
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, dropLaterPress, true)
 }
+
+/**
+ * An onClick for a press that moves what is under the pointer (a card opened or
+ * shut, a page changed): `onePress` on its first click, or the second lands on
+ * what came up there, where it can start a download or turn a switch off.
+ */
+export const once =
+  (run: () => void) =>
+  (e: Pick<MouseEvent, 'detail'>): void => {
+    if (e.detail === 1) onePress()
+    run()
+  }

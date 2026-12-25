@@ -59,7 +59,7 @@ describe('every way App replaces the project goes through the routes', () => {
   it('the routes’ notice (the depth layers left on the other computer, item 13) reaches the store as information', () => {
     const deps = routeDeps()
     expect(count(deps, /notify:/g)).toBe(1)
-    expect(deps).toContain("notify: (text) => useEditor.getState().notify(text, 'info')")
+    expect(deps).toContain("notify: (text) => useEditor.getState().notify(text)\n")
   })
 
   it('File > Open, Open Recent and Cmd/Ctrl+O are openNow, and openNow is routes.openFromFile', () => {

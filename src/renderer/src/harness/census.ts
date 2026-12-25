@@ -53,6 +53,7 @@ import { catalogFamilies, useCatalog } from '../catalog'
 import { usePacks } from '../packs'
 import { SHELF_TOOLS } from '../components/shelf/tools'
 import { EMPTY_DRAWER_LINE, noMatchesLine, SFX_PLAY_TITLE, SFX_STOP_TITLE } from '../components/Library'
+import type { SettingsPageId } from '@shared/settingsPages'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { HELPER_JOB_INPUT, HELPER_PRESET, INSTALL_STAGES, downloadingText } from '@shared/sidecar/install'
 import { packBytes } from '@shared/sidecar/pack'
@@ -1077,12 +1078,12 @@ function topBars(o: { recovery?: boolean; update?: boolean }): Built {
 }
 
 /**
- * The Settings card with its Updates row after Check now, pressed through the
+ * Settings > Security, updates, logs with its Updates row after Check now, pressed through the
  * store over the bridge's stub (`harnessUpdate`), which answers `answer` or
  * fails with main's own sentence. The row scrolled into view.
  */
 function updatesChecked(answer: UpdateCheck | 'fail'): Built {
-  const panel = settingsPanel()
+  const panel = settingsWindow('security')
   return {
     show: async () => {
       const stub = (window as unknown as { __forgeUpdateStub: typeof harnessUpdate }).__forgeUpdateStub
@@ -1094,7 +1095,7 @@ function updatesChecked(answer: UpdateCheck | 'fail'): Built {
       await frames()
       if (stub.checks !== 1) throw new Error(`census: Check now asked main ${stub.checks} times, not once`)
       const row = document.querySelector('[data-settings-card] [data-updates-row]')
-      if (!row) throw new Error('census: the Settings card has no Updates row')
+      if (!row) throw new Error('census: Settings > Security, updates, logs has no Updates row')
       row.scrollIntoView({ block: 'nearest' })
       await frames()
     },
@@ -1106,13 +1107,13 @@ function updatesChecked(answer: UpdateCheck | 'fail'): Built {
 }
 
 /**
- * The Settings card with its Updates row while a check runs: the state set in
+ * Settings > Security, updates, logs with its Updates row while a check runs: the state set in
  * the store (the bridge's stub answers at once, so a real press would never
  * be seen running). The row scrolled into view; closing puts the row back to
  * idle.
  */
 function updatesChecking(): Built {
-  const panel = settingsPanel()
+  const panel = settingsWindow('security')
   return {
     show: async () => {
       await panel.show?.()
@@ -1218,7 +1219,7 @@ function reportCard(o: { lines: string[]; cut?: number; message?: string; email?
  * store as Help > Set Up… opens it, after `prepare` has put what it should
  * show: the helper's status, the speech models and the subject finder in the
  * store (so the card asks the bridge nothing over them), and the packs store's
- * listing. The model servers' answer is let land first, as `settingsPanel`
+ * listing. The model servers' answer is let land first, as `settingsWindow`
  * does, before `after` changes it. Closed by Escape, the card's own way out,
  * which writes "seen" as every close does.
  */
@@ -1923,15 +1924,16 @@ async function linkAt(status: UrlSourceStatus, error: string | null = null): Pro
 }
 
 /**
- * The settings panel, opened through the store as the header's gear opens it —
- * after `prepare` has put the state it should show, and with `config` changing
- * what the model servers offer.
+ * The settings window on a page (null: its six cards), opened through the store
+ * as the header's gear and the pointers open it — after `prepare` has put the
+ * state it should show, and with `config` changing what the model servers offer.
  *
- * The panel asks the model servers again when it opens. Its answer is let land
- * first and then asked for once more, in order, so neither can arrive after
- * `config` and overwrite it. Closed by Escape, which is the panel's own way out.
+ * AI models asks the model servers again when it is drawn. Its answer is let
+ * land first and then asked for once more, in order, so neither can arrive after
+ * `config` and overwrite it. Closed by Escape, which is the window's own way out.
  */
-function settingsPanel(
+function settingsWindow(
+  page: SettingsPageId | null,
   options: {
     prepare?: () => void
     config?: (c: NonNullable<ReturnType<typeof useEditor.getState>['directorConfig']>) => void
@@ -1942,13 +1944,14 @@ function settingsPanel(
   return {
     show: async () => {
       options.prepare?.()
-      editor().setSettingsOpen(true)
+      if (page === null) editor().setSettingsOpen(true)
+      else editor().openSettingsAt(page)
       await frames()
       await editor().refreshDirector()
-      // The Updates row asks main for the version and the switch when drawn: its answer landed before anything is counted.
+      // The Updates row and About ask main for the version and the switch when drawn: its answer landed before anything is counted.
       await editor().refreshUpdateInfo()
       const current = editor().directorConfig
-      if (!current) throw new Error('census: the settings panel has no model config')
+      if (!current) throw new Error('census: the settings window has no model config')
       if (options.config) {
         const next = { ...current, ollama: { ...current.ollama }, openai: { ...current.openai } }
         options.config(next)
@@ -1981,7 +1984,7 @@ function harnessReadyHelper(): SidecarStatus {
 /**
  * The three speech models as `asr.model` answers for each (on disk or not, each
  * model's bytes from the shared table, as the bridge's stub has them), and the
- * choice: every model known, so the Settings card asks nothing over them.
+ * choice: every model known, so Settings > Voice models asks nothing over them.
  */
 const speechModelsAre = (onDisk: Partial<Record<SpeechModelName, boolean>>, choice: SpeechModelName = 'small'): void => {
   const speechModels = Object.fromEntries(
@@ -2018,12 +2021,22 @@ async function poolWithoutSpeechModel(env: Env): Promise<Built> {
   return {}
 }
 
-/** A row of the AI helper in Settings, in a state of the bridge's stub, the speech model as `speech` says (absent from the panel when null). */
-function helperRowIn(status: SidecarStatus, speech: boolean | null = null, extra?: () => void): Built {
-  return settingsPanel({
+/** Settings > AI helper, its row in a state of the bridge's stub. */
+function helperRowIn(status: SidecarStatus, extra?: () => void): Built {
+  return settingsWindow('helper', {
     prepare: () => {
       editor().setHelperStatus(status)
-      if (speech !== null) speechModelIs(speech)
+      extra?.()
+    }
+  })
+}
+
+/** Settings > Voice models with a ready helper, Small on disk or not. */
+function speechLinesWith(small: boolean, extra?: () => void): Built {
+  return settingsWindow('voice', {
+    prepare: () => {
+      editor().setHelperStatus(harnessReadyHelper())
+      speechModelIs(small)
       extra?.()
     }
   })
@@ -2157,15 +2170,26 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
 
   /*
-   * The settings panel, as the harness has it: the bridge's AI helper has
-   * failed by design (bridge.ts sidecarStatus), so it says "Not running"; and
-   * in the two states the harness never reaches on its own.
+   * The settings window's six cards and each page, as the harness has them:
+   * the bridge's AI helper has failed by design (bridge.ts sidecarStatus), so
+   * AI helper says "Not running" and Voice models that it needs it.
    */
-  'settings-open': async () => settingsPanel(),
-  /* the AI helper has not reported yet */
-  'sidecar-starting': async () => settingsPanel({ prepare: () => editor().setHelperStatus(null) }),
+  'settings-cards': async () => settingsWindow(null),
+  'settings-ai': async () => settingsWindow('ai'),
+  'settings-voice': async () => settingsWindow('voice'),
+  /* Voice models while the AI helper is not installed, and in the moment it starts */
+  'settings-voice-absent': async () => settingsWindow('voice', { prepare: () => editor().setHelperStatus(harnessHelperStatus('absent')) }),
+  'settings-voice-starting': async () => settingsWindow('voice', { prepare: () => editor().setHelperStatus(null) }),
+  /* Voice models on a computer the AI helper is not built for */
+  'settings-voice-unsupported': async () => settingsWindow('voice', { prepare: () => editor().setHelperStatus(harnessHelperStatus('unsupported')) }),
+  'settings-helper': async () => settingsWindow('helper'),
+  'settings-telegram': async () => settingsWindow('telegram'),
+  'settings-security': async () => settingsWindow('security'),
+  'settings-about': async () => settingsWindow('about'),
+  /* AI helper before it has reported */
+  'sidecar-starting': async () => settingsWindow('helper', { prepare: () => editor().setHelperStatus(null) }),
   /* the AI helper is up: an installed pack with every feature (docs/CLIPS.md §3a.4's green row): Repair and Remove */
-  'sidecar-running': async () => settingsPanel({ prepare: () => editor().setHelperStatus(harnessReadyHelper()) }),
+  'sidecar-running': async () => helperRowIn(harnessReadyHelper()),
   /*
    * The AI helper's row in each state of §3a.4's table, as the bridge's stub
    * builds it from the manifest (bridge.ts `harnessHelperStatus`): sizes from
@@ -2182,7 +2206,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return helperRowIn({ state: 'installing', stage: INSTALL_STAGES[1].label })
   },
   /* a pack whose beats group failed for want of the Visual C++ runtime: N−1 of N, its sentence and link, Check again */
-  'helper-short': async () => helperRowIn(harnessHelperStatus('ready-short'), true),
+  'helper-short': async () => helperRowIn(harnessHelperStatus('ready-short')),
   /* an older pack's receipt: Update */
   'helper-update': async () => helperRowIn(harnessHelperStatus('update')),
   /* a Mac on macOS 13: nothing to press */
@@ -2210,18 +2234,17 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }),
   /* Remove pressed on a whole pack: its question, its box off */
   'helper-remove-asked': async () =>
-    helperRowIn(harnessReadyHelper(), true, () => useEditor.setState({ helperUi: { busy: null, error: null, removing: { models: false } } })),
-  /* the helper can transcribe and the speech model is not on disk: the row's model list offers it, sized */
-  'speech-model-offered': async () => helperRowIn(harnessReadyHelper(), false),
+    helperRowIn(harnessReadyHelper(), () => useEditor.setState({ helperUi: { busy: null, error: null, removing: { models: false } } })),
+  /* the helper can transcribe and the speech model is not on disk: Voice models' list offers it, sized */
+  'speech-model-offered': async () => speechLinesWith(false),
   /* …and once it is on disk */
-  'speech-model-present': async () => helperRowIn(harnessReadyHelper(), true),
-  /* the speech model being fetched: "Getting the speech model… 42%" in the row's model list, and its X */
-  'speech-model-fetching': async () =>
-    helperRowIn(harnessReadyHelper(), false, () => speechFetching('small')),
+  'speech-model-present': async () => speechLinesWith(true),
+  /* the speech model being fetched: "Getting the speech model… 42%" in the list, and its X */
+  'speech-model-fetching': async () => speechLinesWith(false, () => speechFetching('small')),
   /* the choice of three: Small on this machine and chosen, Medium and Large each with its sized press */
-  'speech-models-choice': async () => helperRowIn(harnessReadyHelper(), true),
+  'speech-models-choice': async () => speechLinesWith(true),
   /* Medium being fetched while Small is chosen: Large's press waits, the sentence saying why under the list */
-  'speech-model-busy': async () => helperRowIn(harnessReadyHelper(), true, () => speechFetching('medium')),
+  'speech-model-busy': async () => speechLinesWith(true, () => speechFetching('medium')),
   /* the same state, for the greyed press's title: a row is one label in one home and state, and the sentence and the title are both SPEECH_MODEL_BUSY */
   'speech-model-busy-press': async (env) => RECIPES['speech-model-busy'](env),
   /* the Media pool with a video in it, the helper up and no speech model: the bar over the pool with its sized press */
@@ -2271,7 +2294,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'update-offered': async () => topBars({ update: true }),
   'update-and-recovery-offered': async () => topBars({ recovery: true, update: true }),
 
-  /* ---- the Settings card's Updates row after Check now (`updatesChecked`): the newest, a newer version, a failed check */
+  /* ---- Settings > Security, updates, logs: its Updates row after Check now (`updatesChecked`): the newest, a newer version, a failed check */
   'settings-updates-newest': async () => updatesChecked({ kind: 'newest' }),
   'settings-updates-newer': async () => updatesChecked({ kind: 'newer', version: HARNESS_UPDATE.version, page: HARNESS_UPDATE.page }),
   'settings-updates-failed': async () => updatesChecked('fail'),
@@ -4504,20 +4527,20 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }
   },
   /*
-   * The model servers in the settings panel (step 6; they were under Director's
-   * gear). As the harness bridge answers they are a local server with no key —
-   * 'settings-open' — and these two change that.
+   * The model servers on Settings > AI models (they were under Director's
+   * gear until step 6). As the harness bridge answers they are a local server
+   * with no key — 'settings-ai' — and these two change that.
    */
   /* the OpenAI-shaped server pointed somewhere that is not this machine, with no key yet */
   'director-hosted': async () =>
-    settingsPanel({
+    settingsWindow('ai', {
       config: (c) => {
         c.openai.baseUrl = 'https://census.invalid/v1'
       }
     }),
   /* a key saved: the field says so, and offers to clear it */
   'director-key': async () =>
-    settingsPanel({
+    settingsWindow('ai', {
       config: (c) => {
         c.openai.hasKey = true
       }
@@ -4528,7 +4551,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * state adds exactly one.
    */
   'director-key-elsewhere': async () =>
-    settingsPanel({
+    settingsWindow('ai', {
       config: (c) => {
         c.openai.baseUrl = 'https://census.invalid/v1'
         c.openai.hasKey = true
@@ -4537,7 +4560,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }),
   /* a key saved for a plain http address that is not this computer: kept, never sent */
   'director-key-plain-http': async () =>
-    settingsPanel({
+    settingsWindow('ai', {
       config: (c) => {
         c.openai.baseUrl = 'http://census.invalid/v1'
         c.openai.hasKey = true
@@ -4546,7 +4569,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     }),
   /* a keyed check the server tried to send on to another address: not followed, and the reason says so */
   'director-key-not-sent-on': async () =>
-    settingsPanel({
+    settingsWindow('ai', {
       config: (c) => {
         c.openai.baseUrl = 'https://census.invalid/v1'
         c.openai.hasKey = true

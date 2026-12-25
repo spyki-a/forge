@@ -12,6 +12,7 @@ import { framesToSeconds, type MediaAsset } from '@shared/timeline'
 import { plainError } from '@shared/errorText'
 import { STOP_DIRECTING, buildRunning, buildWaitsLine, useEditor } from '../store'
 import { SourceLine } from './tools/SourceLine'
+import { onePress } from './tools/shared'
 
 /**
  * The director's panel: a brief in, an ad out.
@@ -25,9 +26,9 @@ import { SourceLine } from './tools/SourceLine'
  * ordinary clip with a reason on it, and Clear takes exactly its own work
  * away again, music trim included.
  *
- * Which model server answers, and its key, are set in the settings panel
- * under the header's gear (SettingsPanel.tsx, docs/WINDOW.md §3.9), with the
- * other outside services. What stays here is the line saying who would answer
+ * Which model server answers, and its key, are set in Settings > AI models
+ * (SettingsPanel.tsx ModelServersSection), with the other outside services in
+ * the pages beside it. What stays here is the line saying who would answer
  * now — so Direct is never pressed blind — and a gear that opens them.
  */
 
@@ -190,7 +191,7 @@ export function Director(): ReactNode {
   const status = useEditor((s) => s.directorStatus)
   const config = useEditor((s) => s.directorConfig)
   const refresh = useEditor((s) => s.refreshDirector)
-  const setSettingsOpen = useEditor((s) => s.setSettingsOpen)
+  const openSettingsAt = useEditor((s) => s.openSettingsAt)
   const recipe = useEditor((s) => s.directRecipe)
   const setRecipe = useEditor((s) => s.setDirectRecipe)
 
@@ -487,9 +488,13 @@ export function Director(): ReactNode {
         </span>
         <button
           data-settings-gear
-          onClick={() => setSettingsOpen(true)}
+          onClick={(e) => {
+            // The window opens under the pointer: the second click of a double-click would press what is on its page.
+            if (e.detail === 1) onePress()
+            openSettingsAt('ai')
+          }}
           className={small}
-          title="Model servers — open Settings"
+          title="AI models — open Settings"
         >
           <Settings2 size={11} />
         </button>

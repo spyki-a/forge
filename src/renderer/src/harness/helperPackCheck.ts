@@ -15,8 +15,8 @@
  *      subject's grey is `missing`.
  *   2. A talk on a 9:16 canvas, selected: the Trimmer dock's Follow the subject
  *      is greyed, with one "needs the AI helper" pointer titled "install it in
- *      Settings". Its press opens Settings with the AI helper row in view, and
- *      the row reads "Not installed", grey, with "Install the AI helper · <the
+ *      Settings". Its press opens Settings at its AI helper page, where the
+ *      row reads "Not installed", grey, with "Install the AI helper · <the
  *      offer's bytes>" and the hosts sentence under it.
  *   3. Install pressed (the stub slowed): EXPORT lists "Installing the AI
  *      helper" with a stage in its speed column, and the row reads
@@ -146,8 +146,8 @@ const dotOf = (el: Element | null): RowSeen['dot'] => DOTS.find(([cls]) => el?.c
 function rowSeen(): RowSeen {
   const box = section()
   if (!box) throw new Error('helper check: the AI helper row is not on screen')
-  // <section><h3/><div>dot · word · line</div>[presses][sentences]…</section>
-  const head = box.children[1]
+  // <section>[<h3/>]<div>dot · word · line</div>[presses][sentences]…</section>: the page's own title is the heading in Settings.
+  const head = box.querySelector(':scope > div')
   return {
     dot: dotOf(head?.querySelector('.rounded-full') ?? null),
     text: norm(head?.textContent),
@@ -309,20 +309,18 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(norm(pointer?.textContent) === NEEDS_THE_HELPER, `the dock's pointer reads "${norm(pointer?.textContent)}"`)
     expect(pointer?.title === POINTER_TITLE, `the dock's pointer is titled "${pointer?.title}", not "${POINTER_TITLE}"`)
     expect(section() === null, 'Settings was already open before the pointer was pressed')
-    // The press asks for the row, and Settings scrolls to it and clears the ask: in a tall window the row is
-    // in view whether or not it scrolled, so the ask is watched too (a pointer that only opened Settings).
-    const focuses: (string | null)[] = [editor().settingsFocus]
+    // The press opens Settings at the row's page, and it stays there: never the six cards on the way.
+    const pages: (string | null)[] = [editor().settingsPage]
     const unwatch = useEditor.subscribe((state) => {
-      if (focuses[focuses.length - 1] !== state.settingsFocus) focuses.push(state.settingsFocus)
+      if (pages[pages.length - 1] !== state.settingsPage) pages.push(state.settingsPage)
     })
     pointer?.click()
     await until(() => editor().settingsOpen && section(), 3000, "Settings opening at the pointer's press")
     await frames()
     unwatch()
-    expect(JSON.stringify(focuses) === JSON.stringify([null, 'helper', null]), `the pointer's press asked Settings for ${JSON.stringify(focuses)}, not [null, "helper", null]: the row was not asked for, or never scrolled to`)
+    expect(JSON.stringify(pages) === JSON.stringify([null, 'helper']), `the pointer's press took Settings through ${JSON.stringify(pages)}, not [null, "helper"]`)
     const place = rowPlace()
     expect(place.inView, `the AI helper row is not in view: its top at ${place.rowTop} px, the card's box ${place.boxTop}–${place.boxBottom} px, the window ${place.viewport} px`)
-    expect(editor().settingsFocus === null, 'Settings kept its focus request after scrolling to the row')
     const absent = rowSeen()
     const installLabel = `Install the AI helper · ${formatBytes(offerBytes())}`
     const hosts = hostsSentence(offer.bytesOnDisk, offer.hosts)
@@ -330,7 +328,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(absent.dot === 'grey', `Not installed is drawn ${absent.dot}, not grey`)
     expect(JSON.stringify(labels(absent)) === JSON.stringify([installLabel]), `the row offers ${JSON.stringify(labels(absent))}, not ["${installLabel}"]`)
     expect(absent.detail.includes(hosts), `the hosts sentence is not under Install: ${JSON.stringify(absent.detail)}`)
-    saw('pointer', { followDisabled: follow.disabled, pointer: norm(pointer?.textContent), title: pointer?.title, focuses, place, row: absent })
+    saw('pointer', { followDisabled: follow.disabled, pointer: norm(pointer?.textContent), title: pointer?.title, pages, place, row: absent })
 
     /* 3. Install, slowed so the job can be watched and cancelled mid-download */
     harnessHelper.stepMs = 150
@@ -452,7 +450,9 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     const speechLabel = speechModelLabel({ bytes: HARNESS_SPEECH_MODEL_BYTES })
     const pressLine = norm(press.querySelector(':scope > span')?.textContent)
     const pressLabel = norm(pressButton.textContent)
-    // Small's line in Settings' choice of three (reset() leaves Small chosen): its words, its press's words with them.
+    // Small's line on Settings > Voice models (reset() leaves Small chosen): its words, its press's words with them.
+    editor().openSettingsAt('voice')
+    await until(() => document.querySelector('[data-speech-line="small"]'), 3000, "Settings' Voice models page showing its lines")
     const speechLine = (): string => norm(document.querySelector('[data-speech-line="small"] label')?.textContent)
     const settingsPress = (): string | null => {
       const get = document.querySelector('[data-speech-get="small"]')
@@ -477,6 +477,9 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(settingsPress() === null, 'after the press Settings still offers Small')
     expect(harnessHelper.presses.some((p) => p.call === 'speechModel' && JSON.stringify(p.options) === '{"download":true,"model":"small"}'), 'the press never asked the bridge with download: true for Small')
     saw('speech', { transcribeBefore: greyed, pressLine, press: pressLabel, settingsBefore, transcribeAfter: after, settingsAfter })
+    // Back to the row for the steps after this one.
+    editor().openSettingsAt('helper')
+    await until(() => section(), 3000, 'the AI helper page coming back')
 
     /* 7. a failed beats group: N−1 of N, the runtime's sentence and link, Check again */
     const n = THIS_PACK.expects.length
@@ -567,13 +570,13 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
       aspect: kept.aspect,
       speechModel: kept.speechModel,
       speechFetch: kept.speechFetch,
-      helperUi: kept.helperUi,
-      settingsFocus: null
+      helperUi: kept.helperUi
     })
     editor().setHelperStatus(kept.helperStatus)
     editor().setReframeHelper(kept.reframe.helper)
     editor().setReframeModel(kept.reframe.model)
     editor().setSettingsOpen(kept.settingsOpen)
+    editor().setSettingsPage(kept.settingsPage)
     editor().setExportOpen(kept.exportOpen)
     editor().setShelfTool(kept.shelfTool)
     await sleep(0)

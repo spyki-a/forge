@@ -190,12 +190,39 @@ describe('the card’s own calls to main', () => {
 })
 
 /*
+ * At 911x430, a small Windows laptop's page, the buttons were drawn over the
+ * log and its switch. How it is laid out there is a browser's to show (seen in
+ * Chromium 149 at 430, 599, 601, 652 and 872 px); what is held is which parts scroll.
+ */
+describe('in a window too short for the whole card', () => {
+  it('what is filled in and shown scrolls; the title, what a press answers and the buttons never do', () => {
+    const markup = card({ error: 'It could not be sent', copied: true, message: 'x' })
+    const from = markup.indexOf('<div class="contents short:')
+    expect(from).toBeGreaterThan(markup.indexOf('id="report-title"'))
+    expect(markup.slice(from, markup.indexOf('>', from))).toMatch(/ short:flex short:min-h-0 [^"]*short:overflow-y-auto/)
+    // Its own end: the tag that closes it.
+    let deep = 0
+    const to = [...markup.slice(from).matchAll(/<(\/?)div\b/g)].find((tag) => (deep += tag[1] ? -1 : 1) === 0)!.index + from
+    for (const part of ['data-report-message', 'data-report-email', 'data-report-preview', 'data-report-include-log', 'data-report-log']) {
+      expect(markup.indexOf(part), part).toBeGreaterThan(from)
+      expect(markup.indexOf(part), part).toBeLessThan(to)
+    }
+    for (const part of ['data-report-error', 'data-report-buttons', 'data-report-send']) expect(markup.indexOf(part), part).toBeGreaterThan(to)
+    // `contents` in every other window, so the card is laid out there as it always was.
+    const styles = readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 'styles.css'), 'utf8')
+    expect([...styles.matchAll(/^@custom-variant short \(@media \(max-height: 600px\)\);$/gm)]).toHaveLength(1)
+  })
+})
+
+/*
  * The words typed are kept while the app runs (the polish audit's round 1,
  * item 16): Escape and the X close the card as before, and the words are back
  * when it opens again; Cancel and a report sent empty them.
  */
 describe('the draft', () => {
-  type Element = { type: unknown; props: { children?: unknown; onClick?: () => void; [k: string]: unknown } }
+  type Element = { type: unknown; props: { children?: unknown; onClick?: (e: { detail: number }) => void; [k: string]: unknown } }
+  /** A press with the keyboard: no burst of clicks to wait for (that is settingsWindow.test.tsx's). */
+  const KEY = { detail: 0 }
   const elements = (node: unknown): Element[] => {
     if (Array.isArray(node)) return node.flatMap(elements)
     if (!node || typeof node !== 'object' || !('props' in node)) return []
@@ -222,11 +249,11 @@ describe('the draft', () => {
     const pressed: string[] = []
     const tree = ReportCard({ ...cardProps(), onClose: () => pressed.push('close'), onCancel: () => pressed.push('cancel') })
     const buttons = elements(tree).filter((e) => e.type === 'button')
-    buttons.find((b) => b.props['aria-label'] === REPORT_CLOSE)!.props.onClick!()
-    buttons.find((b) => b.props.children === REPORT_CANCEL)!.props.onClick!()
+    buttons.find((b) => b.props['aria-label'] === REPORT_CLOSE)!.props.onClick!(KEY)
+    buttons.find((b) => b.props.children === REPORT_CANCEL)!.props.onClick!(KEY)
     expect(pressed).toEqual(['close', 'cancel'])
     const plain = elements(ReportCard({ ...cardProps(), onClose: () => pressed.push('close') })).filter((e) => e.type === 'button')
-    plain.find((b) => b.props.children === REPORT_CANCEL)!.props.onClick!()
+    plain.find((b) => b.props.children === REPORT_CANCEL)!.props.onClick!(KEY)
     expect(pressed.at(-1)).toBe('close')
   })
 

@@ -729,16 +729,16 @@ describe('a video with no captions', () => {
     expect(whisperButton()?.props.disabled).toBe(true)
   })
 
-  it('makes "needs the AI helper" a pointer that opens Settings at the AI helper row, its words unchanged', async () => {
+  it('makes "needs the AI helper" a pointer that opens Settings at the AI helper, its words unchanged', async () => {
     state().setHelperStatus(NO_HELPER)
     await getTranscript(NO_CAPTIONS)
     const pointer = transcriptHosts().find((h) => h.type === 'button' && textOf(h.props.children as ReactNode).trim() === 'needs the AI helper')
     expect(pointer, 'the pointer').toBeTruthy()
     expect(pointer!.props.title).toBe('install it in Settings')
     expect(state().settingsOpen).toBe(false)
-    ;(pointer!.props.onClick as () => void)()
+    ;(pointer!.props.onClick as (e: unknown) => void)({ detail: 0 })
     expect(state().settingsOpen).toBe(true)
-    expect(state().settingsFocus).toBe('helper')
+    expect(state().settingsPage).toBe('helper')
   })
 
   it('with no language and no caption track of any kind, says so at once — no language to choose, From and To typed, Transcribe with Whisper pointed at and greyed without the helper', async () => {

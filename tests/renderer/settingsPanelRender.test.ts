@@ -4,17 +4,19 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PublicDirectorConfig } from '@shared/director/provider'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
-import { SettingsPanel, dotClass } from '../../src/renderer/src/components/SettingsPanel'
+import type { SettingsPageId } from '@shared/settingsPages'
+import { dotClass } from '../../src/renderer/src/components/SettingsPanel'
+import { SettingsWindow } from '../../src/renderer/src/components/SettingsWindow'
 
 /*
- * The settings panel, rendered (docs/WINDOW.md §3.9, step 6).
+ * Settings, rendered: its sections on their pages (docs/WINDOW.md §3.9, step 6; the window since UI Round 2).
  *
  * The source half is tests/settingsPanel.test.ts: the panel reads nothing
  * key-shaped but `hasKey`. This is what it actually draws: a key handed to it
  * anyway — the main process strips it in publicConfig, so this is the second
  * wall — never reaches the markup, and the password field holds only what is
  * being typed. Rendered to static markup, so effects (the refresh on open, the
- * Escape and click-away listeners) do not run and no bridge is needed.
+ * Escape listener) do not run and no bridge is needed.
  *
  * The store is replaced by a plain selector over a plain object: rendered on
  * the server, zustand answers every selector from its INITIAL state (its
@@ -41,7 +43,11 @@ const smuggled = (hasKey: boolean): PublicDirectorConfig =>
     openai: { baseUrl: 'https://api.example.com/v1', model: 'm', hasKey, apiKey: SECRET }
   }) as unknown as PublicDirectorConfig
 
-const render = (): string => renderToStaticMarkup(createElement(SettingsPanel))
+/** Settings on a page: AI models, unless a test says another. */
+const render = (page: SettingsPageId = 'ai'): string => {
+  fake.state.settingsPage = page
+  return renderToStaticMarkup(createElement(SettingsWindow, { onReport: () => undefined }))
+}
 
 beforeEach(() => {
   fake.state = {
@@ -51,8 +57,7 @@ beforeEach(() => {
     directorConfig: null,
     refreshDirector: async () => undefined,
     setDirectorProvider: async () => undefined,
-    settingsFocus: null,
-    setSettingsFocus: () => undefined,
+    setSettingsPage: () => undefined,
     openSettingsAt: () => undefined,
     helperStatus: null,
     helperJob: null,
@@ -77,7 +82,7 @@ beforeEach(() => {
   }
 })
 
-describe('the panel, rendered', () => {
+describe('the window, rendered', () => {
   it('draws nothing while closed', () => {
     fake.state.settingsOpen = false
     expect(render()).toBe('')
@@ -115,7 +120,7 @@ describe('the panel, rendered', () => {
       }
     ]
     const html = render()
-    // The markup writes Settings > Model servers' '>' as &gt; (Round 7, item 22 named the screen).
+    // The markup writes Settings > AI models' '>' as &gt; (Round 7, item 22 named the screen).
     expect(html).toContain(PLAIN_KEY_REFUSED.replace(/>/g, '&gt;'))
     expect(html).toContain('Ollama is not running. Start it, or install it from ollama.com')
     for (const raw of ['returned 401', 'Incorrect API key', 'sk-ab', '{&quot;error']) expect(html, raw).not.toContain(raw)
@@ -143,18 +148,25 @@ describe('the panel, rendered', () => {
 
   it('shows the AI helper in plain words, with the reason when there is one', () => {
     fake.state.helperStatus = { state: 'failed', error: 'Could not start the AI helper: spawn python3 ENOENT', source: { kind: 'path', python: 'python3' } }
-    const html = render()
-    expect(html).toContain('AI helper (Python)')
+    const html = render('helper')
     expect(html).toContain('>Not running<')
     // The reason, in plain words (R2 item 5): never the spawn's own text.
     expect(html).toContain(PLAIN_HELPER_NO_START)
     expect(html).not.toContain('ENOENT')
     expect(html).toContain(dotClass('red'))
-    expect([...html.matchAll(/coming with Narration/g)]).toHaveLength(2)
+  })
+
+  it('says what is still to come once on the page it will be on: Pexels under AI models, the hosted voice under Voice models', () => {
+    fake.state.directorConfig = smuggled(false)
+    for (const [page, service] of [['ai', '>Stock photos and clips (Pexels) · coming with Narration<'], ['voice', '>Hosted voice<']] as const) {
+      const html = render(page)
+      expect(html, page).toContain(service)
+      expect([...html.matchAll(/coming with Narration/g)], page).toHaveLength(1)
+    }
   })
 
   it('reads Starting, grey, before the helper has answered', () => {
-    const html = render()
+    const html = render('helper')
     expect(html).toContain('>Starting<')
     expect(html).toContain(dotClass('grey'))
     expect(html).not.toContain(dotClass('red'))

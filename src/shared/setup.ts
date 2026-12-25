@@ -18,7 +18,7 @@ import { helperCan, type HelperStatusLike } from './sidecar/helperCan'
  * a later build that adds a row raises SETUP_VERSION and shows it once more.
  * It is the window's key (like `speechModel`), written through `setSetting`:
  * no main field, no channel of its own. Reopened from Help > Set Up… and from
- * the line at the foot of Settings.
+ * Settings > About 3dit.
  *
  * WHAT IT IS. The rows Settings and the Library already draw, the same
  * components (one source of truth: SetupScreen.tsx holds no key field, no
@@ -82,7 +82,7 @@ export const SETUP_BUILT_IN = 'Graphics and effects are built in: nothing to dow
 export const SETUP_KEEPS_GOING = 'Downloads keep going after you close this.'
 /** The foot's press: closes the card, for good (it is reopened from Help or Settings). */
 export const SETUP_LATER = 'Later'
-/** Settings' foot line: the card again. */
+/** On Settings > About 3dit: the card again. */
 export const SETUP_REOPEN = 'Show the setup list'
 
 /**

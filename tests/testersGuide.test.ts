@@ -7,6 +7,7 @@ import { APP_NAME } from '@shared/appName'
 import { BUILT_IN_MANIFEST, formatBytes, HELD_PACK_IDS, PACK_COMING_SOON_LABEL } from '@shared/assets/pack'
 import { SPEECH_MODELS, speechModelLabel } from '@shared/asr/speechModel'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
+import { SETTINGS_PAGES } from '@shared/settingsPages'
 import { SETUP_TITLE } from '@shared/setup'
 import { subjectModelLabel } from '@shared/subjectModel'
 import { DOWNLOAD_PAGE, UPDATE_FILE_ADDRESS, UPDATE_IS_OUT } from '@shared/update'
@@ -79,6 +80,8 @@ const OUTSIDE_WORDS = new Set([
   'More info',
   'Run anyway',
   'Apps',
+  // Windows' own Settings, said as such in its sentence.
+  'Settings > Apps',
   'Uninstall',
   'Go',
   'Go to Folder…',
@@ -92,6 +95,16 @@ const OUTSIDE_WORDS = new Set([
   'Developer',
   'google/gemma-4-e2b'
 ])
+
+/**
+ * Where 0.1.0-beta.1, the version this guide is for, has things and the source
+ * has not any more: UI Round 2 made Settings six pages (Model servers is AI
+ * models, Updates is in Security, updates, logs, AI helper lost its "(Python)"),
+ * and an install's sentence says that EXPORT is under the window.
+ * Good for that version alone, so the first version after it fails here until
+ * the guide follows (docs/PACKAGING.md, release day).
+ */
+const PUBLISHED_WORDS = new Set(PKG.version === '0.1.0-beta.1' ? ['Model servers', 'Settings > Model servers', 'Settings > Updates', 'Settings > AI helper (Python)', 'Its bar and its X are in EXPORT.'] : [])
 
 const helperDownload = (platform: keyof typeof HELPER_PACK.platforms): number => {
   const p = HELPER_PACK.platforms[platform]
@@ -132,7 +145,10 @@ const inSource = (text: string): boolean =>
 function unknownSpan(span: string): string | null {
   // Help's items are the menu's own labels, exactly.
   if (span.startsWith('Help > ')) return MENU_LABELS.has(span.slice('Help > '.length)) ? null : span
-  if (WORKED_OUT.has(span) || OUTSIDE_WORDS.has(span) || inSource(span)) return null
+  if (WORKED_OUT.has(span) || OUTSIDE_WORDS.has(span) || PUBLISHED_WORDS.has(span)) return null
+  // A place in Settings is one of its pages.
+  if (span.startsWith('Settings > ')) return SETTINGS_PAGES.some((page) => page.name === span.slice('Settings > '.length)) ? null : span
+  if (inSource(span)) return null
   // A settings or system path: each step on its own.
   if (span.includes(' > ')) {
     const steps = span.split(' > ')
@@ -168,6 +184,11 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     const spans = bold(GUIDE)
     expect(spans.length).toBeGreaterThan(60)
     expect(spans.map(unknownSpan).filter((s) => s !== null)).toEqual([])
+  })
+
+  it('has no published word left over that the guide no longer says', () => {
+    const spans = new Set(bold(GUIDE))
+    for (const word of PUBLISHED_WORDS) expect(spans.has(word), word).toBe(true)
   })
 
   it('carries every sized press it means to, from the same constants', () => {

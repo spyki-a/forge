@@ -769,14 +769,14 @@
     "newHome": "Shelf tile Film strip"
   },
   {
-    "label": "Model servers — open Settings",
+    "label": "AI models — open Settings",
     "match": "title",
     "home": "director",
     "needs": "none",
     "file": "src/renderer/src/components/Director.tsx",
-    "line": 290,
-    "newHome": "Shelf tile Director (the gear opens the settings panel)",
-    "note": "Step 6: the gear that showed the model settings here now opens the settings panel (setSettingsOpen(true)); it was \"Model settings\"."
+    "line": 497,
+    "newHome": "Shelf tile Director (the gear opens Settings > AI models)",
+    "note": "UI Round 2: it opens Settings at AI models (openSettingsAt); since step 6 it opened the settings panel, and it was \"Model settings\" before that."
   },
   {
     "label": "More",
@@ -5802,38 +5802,39 @@
     "label": "The AI helper could not start. Repair or install it in Settings, then try again.",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-helper",
     "file": "src/shared/errorText.ts",
     "line": 45,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI helper",
     "note": "Beta day one, piece 3, the critics' fixes (R2 item 5): the AI helper row's line for the harness's own failed status (bridge.ts HARNESS_FAILED, main's \"The AI helper stopped (code 9009)\"), in plain words through plainError in row.ts failedRow."
   },
   {
-    "label": "AI helper (Python)",
+    "label": "AI helper",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 178,
-    "newHome": "settings panel (§3.9)"
+    "needs": "settings-helper",
+    "file": "src/shared/settingsPages.ts",
+    "line": 17,
+    "newHome": "Settings > AI helper",
+    "note": "The page's title in the window's head. The section's own \"AI helper (Python)\" is on the setup card only since UI Round 2."
   },
   {
     "label": "Auto",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 203,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "Check again",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 257,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "Clear",
@@ -5842,17 +5843,17 @@
     "needs": "director-key",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 251,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "Clears the saved key. Director's own Clear (412) shows only after a direction."
   },
   {
     "label": "Close settings",
     "match": "title",
     "home": "settings",
-    "needs": "settings-open",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 177,
-    "newHome": "settings panel (§3.9)"
+    "needs": "settings-cards",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 179,
+    "newHome": "Settings, its X"
   },
   {
     "label": "Hosted",
@@ -5861,96 +5862,97 @@
     "needs": "director-hosted",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 203,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "Hosted voice",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 277,
-    "newHome": "settings panel (§3.9)",
+    "needs": "settings-voice",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 317,
+    "newHome": "Settings > Voice models",
     "note": "Disabled until Narration (phase 3) gives it a write-only IPC like the Director's."
   },
   {
     "label": "Key",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 231,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "LM Studio / Hosted",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 704,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "The third provider button's name while the OpenAI-shaped server is on this machine; Hosted otherwise. Fine-tuning Round 7 item 22: it was 'LM Studio', which hid that a hosted API is chosen with the same button."
   },
   {
     "label": "Model",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 230,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama and the OpenAI-shaped Model fields (216, 230)."
   },
   {
-    "label": "Model servers",
+    "label": "AI models",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 186,
-    "newHome": "settings panel (§3.9)"
+    "needs": "settings-ai",
+    "file": "src/shared/settingsPages.ts",
+    "line": 15,
+    "newHome": "Settings > AI models",
+    "note": "The page's title in the window's head. It was the section's own heading, \"Model servers\", until UI Round 2."
   },
   {
     "label": "Not running",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-helper",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 51,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI helper",
     "note": "The harness's own state: its bridge's AI helper fails by design (bridge.ts sidecarStatus), and the reason under it is the bridge's words, not the interface's."
   },
   {
     "label": "Ollama",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 203,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama provider button and the OLLAMA section header (208)."
   },
   {
     "label": "OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 220,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
-    "label": "Pexels",
+    "label": "Stock photos and clips (Pexels) · coming with Narration",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 280,
-    "newHome": "settings panel (§3.9)",
-    "note": "Disabled until Narration (phase 3)."
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 275,
+    "newHome": "Settings > AI models, its foot",
+    "note": "Greyed, one line, until Narration gives it a write-only IPC like the Director's (UI Round 2, N19)."
   },
   {
     "label": "Running",
@@ -5959,28 +5961,28 @@
     "needs": "sidecar-running",
     "file": "src/shared/sidecar/row.ts",
     "line": 87,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI helper",
     "note": "ROW_WORDS.running, green beside \"Python 3.14.8 · pack 2 · 636 MB\" for a whole pack (helperRow)."
   },
   {
     "label": "Save",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 247,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "Saves the key: write-only, only hasKey is read back."
   },
   {
     "label": "Server",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 209,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama and the OpenAI-shaped Server fields (209, 222)."
   },
   {
@@ -5990,48 +5992,47 @@
     "needs": "sidecar-starting",
     "file": "src/shared/sidecar/row.ts",
     "line": 83,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI helper",
     "note": "Step 6: the AI helper's state before it reports, which the header dot's tooltip \"AI sidecar starting\" said; the gear's dot still shows it in grey."
   },
   {
     "label": "coming with Narration",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
-    "count": 2,
+    "needs": "settings-voice",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 63,
-    "newHome": "settings panel (§3.9)",
-    "note": "Count 2: the Hosted voice and Pexels rows."
+    "newHome": "Settings > Voice models",
+    "note": "Hosted voice's; Pexels says it in its own line on AI models."
   },
   {
     "label": "http://127.0.0.1:1234/v1",
     "match": "placeholder",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 226,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "model name",
     "match": "placeholder",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 136,
-    "newHome": "settings panel (§3.9)",
+    "newHome": "Settings > AI models",
     "note": "Count 2: both Model fields, while no server has listed its models."
   },
   {
     "label": "not needed locally",
     "match": "placeholder",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 236,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "paste your key",
@@ -6040,7 +6041,7 @@
     "needs": "director-hosted",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 236,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "•••••••• (saved)",
@@ -6049,7 +6050,7 @@
     "needs": "director-key",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 236,
-    "newHome": "settings panel (§3.9)"
+    "newHome": "Settings > AI models"
   },
   {
     "label": "Add to the selection",
@@ -6537,7 +6538,7 @@
     "file": "src/renderer/src/components/shelf/panels.tsx",
     "line": 44,
     "newHome": "Shelf tile Narration (coming-soon text reworded)",
-    "note": "Step 9: the Narration tile’s panel says it whenever it is open, so it needs no state of its own; reworded after this half — \"The only part of the app that needs paid services\" went, the keys live in Settings."
+    "note": "Step 9: the Narration tile’s panel says it whenever it is open, so it needs no state of its own; reworded after this half — \"The only part of the app that needs paid services\" went, the keys will be in Settings > Voice models and AI models."
   },
   {
     "label": "Upload",
@@ -10815,7 +10816,7 @@
     "needs": "helper-absent",
     "file": "src/shared/sidecar/row.ts",
     "line": 88,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Grey, never red: every tester's first state (docs/CLIPS.md §3a.4)."
   },
   {
@@ -10826,7 +10827,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 138,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The one Install, its size from the offer through formatBytes: \"Install the AI helper · 166 MB\" for the Mac's pack 2, \"· 201 MB\" on Windows."
   },
   {
@@ -10837,7 +10838,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 125,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The hosts sentence under Install (§16.40): \"Uses about 636 MB on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org. Its own Python; any Python on this machine is left alone.\""
   },
   {
@@ -10848,7 +10849,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 138,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "A cancelled install left the interpreter verified in downloads/: \"Install the AI helper · 141 MB left\" on the Mac's pack 2."
   },
   {
@@ -10860,7 +10861,7 @@
     "count": 2,
     "file": "src/shared/sidecar/row.ts",
     "line": 138,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Count 2: the Install's \"· N MB left\" (its only static piece after the size) and the hosts sentence's \"is left alone\". Without the bytesLeft reading the Install loses its \"left\" and the count is 1."
   },
   {
@@ -10870,17 +10871,17 @@
     "needs": "helper-installing",
     "file": "src/shared/sidecar/row.ts",
     "line": 84,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The row while the install runs: \"Installing · downloading · 66 of 166 MB · 4.2 MB/s\"."
   },
   {
-    "label": "Its bar and its X are in EXPORT.",
+    "label": "Its bar and its X are in EXPORT, under this window.",
     "match": "text",
     "home": "settings",
     "needs": "helper-installing",
     "file": "src/shared/sidecar/row.ts",
     "line": 95,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "No second cancel in Settings (§3a.4)."
   },
   {
@@ -10900,7 +10901,7 @@
     "needs": "helper-repairing",
     "file": "src/shared/sidecar/row.ts",
     "line": 85,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The row while a Repair runs beside the pack (helperRow's job reading): \"Repairing · <its stage>\", every press waiting on it."
   },
   {
@@ -10920,7 +10921,7 @@
     "needs": "helper-updating",
     "file": "src/shared/sidecar/row.ts",
     "line": 86,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The row while an Update runs over an older pack."
   },
   {
@@ -10992,7 +10993,7 @@
     "needs": "helper-env",
     "file": "src/shared/sidecar/row.ts",
     "line": 98,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Under the Install a FORGE_PYTHON helper keeps (§16.42 (b)): in an installed app the pack comes first."
   },
   {
@@ -11043,7 +11044,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 146,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "\"Repair · 166 MB\" on a whole pack: the manifest's bytes (all of them after a success, §16.47)."
   },
   {
@@ -11053,17 +11054,17 @@
     "needs": "sidecar-running",
     "file": "src/shared/sidecar/row.ts",
     "line": 149,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Asks first (helper-remove-asked)."
   },
   {
     "label": "Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.",
     "match": "text",
     "home": "settings",
-    "needs": "sidecar-running",
+    "needs": "speech-model-offered",
     "file": "src/shared/sidecar/row.ts",
     "line": 112,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "§16.40 (d), the beta's sentence: the model presses go through the helper's own fetchers, which read a proxy only from the environment (§3a.5). Under any running helper, before the model list's closing words."
   },
   {
@@ -11071,11 +11072,10 @@
     "match": "text",
     "home": "settings",
     "needs": "helper-short",
-    "count": 2,
     "file": "src/shared/sidecar/row.ts",
     "line": 150,
-    "newHome": "settings panel (§3.9), the AI helper row",
-    "note": "Count 2: the model servers' Check again (settings-open's row) and the AI helper row's, which a pack short of a feature offers (§16.45 (a))."
+    "newHome": "Settings > AI helper",
+    "note": "The AI helper row's, which a pack short of a feature offers (§16.45 (a)). The model servers' Check again is on its own page (settings-ai)."
   },
   {
     "label": "helper features",
@@ -11085,7 +11085,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 301,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "\"8 of 9 helper features · beats needs Microsoft's Visual C++ runtime\": N of the manifest's expects (9 since asr.model joined it)."
   },
   {
@@ -11096,7 +11096,7 @@
     "part": true,
     "file": "src/shared/sidecar/selftest.ts",
     "line": 60,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The whole Visual C++ sentence under the presses (VCRUNTIME_SENTENCE), its link a text node of its own; the row's line carries only its head."
   },
   {
@@ -11107,7 +11107,7 @@
     "part": true,
     "file": "src/shared/sidecar/selftest.ts",
     "line": 60,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Microsoft's link in the Visual C++ sentence, pressable (SettingsPanel `linked`)."
   },
   {
@@ -11118,7 +11118,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 142,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "An older pack's receipt (§16.46): \"Update the AI helper · 166 MB\"."
   },
   {
@@ -11128,7 +11128,7 @@
     "needs": "helper-update",
     "file": "src/shared/sidecar/row.ts",
     "line": 89,
-    "newHome": "settings panel (§3.9), the AI helper row"
+    "newHome": "Settings > AI helper"
   },
   {
     "label": "The AI helper on this computer is from an older version of the app, and is not used until it is updated.",
@@ -11137,7 +11137,7 @@
     "needs": "helper-update",
     "file": "src/shared/sidecar/row.ts",
     "line": 101,
-    "newHome": "settings panel (§3.9), the AI helper row"
+    "newHome": "Settings > AI helper"
   },
   {
     "label": "Not available on this computer",
@@ -11146,7 +11146,7 @@
     "needs": "helper-unsupported",
     "file": "src/shared/sidecar/row.ts",
     "line": 91,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "With the reason after it (\"The AI helper needs macOS 14 or later\") and no press."
   },
   {
@@ -11156,7 +11156,7 @@
     "needs": "helper-damaged",
     "file": "src/shared/sidecar/helperPython.ts",
     "line": 82,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Red \"Not running\" with this, and Repair first (§3a.4)."
   },
   {
@@ -11166,7 +11166,7 @@
     "needs": "helper-policy",
     "file": "src/shared/sidecar/status.ts",
     "line": 81,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "A pack Windows' policy refuses to start (§3a.4 \"Group Policy\"), red \"Not running\" with Repair."
   },
   {
@@ -11177,7 +11177,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 136,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "The hosts sentence under a failed pack's Repair, which downloads (§16.40 (a)), as under a damaged pack's."
   },
   {
@@ -11187,7 +11187,7 @@
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 212,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Remove's question, with the pack's size on disk (\"636 MB\" on the Mac's pack 2); the downloaded models' size stands beside the box, \"· 464 MB\" with the speech model on disk, measured by main (helper:modelsBytes, §16.47 \"both sizes shown\")."
   },
   {
@@ -11197,7 +11197,7 @@
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 220,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > AI helper",
     "note": "Remove's box, off until ticked (§16.47); its own text node, the models' size in a span after it."
   },
   {
@@ -11207,7 +11207,7 @@
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 224,
-    "newHome": "settings panel (§3.9), the AI helper row"
+    "newHome": "Settings > AI helper"
   },
   {
     "label": "Keep it",
@@ -11216,17 +11216,17 @@
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 227,
-    "newHome": "settings panel (§3.9), the AI helper row"
+    "newHome": "Settings > AI helper"
   },
   {
-    "label": "Speech model",
+    "label": "Speech to words",
     "match": "text",
     "home": "settings",
     "needs": "speech-model-offered",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 253,
-    "newHome": "settings panel (§3.9), the AI helper row",
-    "note": "The speech model's choice of three: the legend over its three lines (since 2026-11-20)."
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 301,
+    "newHome": "Settings > Voice models",
+    "note": "The heading over the three lines."
   },
   {
     "label": "Get",
@@ -11236,7 +11236,7 @@
     "part": true,
     "file": "src/shared/asr/speechModel.ts",
     "line": 50,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "count": 3,
     "note": "Count 3: one sized press on each of the three models' lines while none is on this machine (Small 464 MB, Medium 1.4 GB, Large 2.9 GB; it was one press before the choice of three, 2026-11-20). \"Get the speech model · 464 MB\" on screen: speechModelLabel writes it as `Get ${SPEECH_MODEL_LABEL} · ${size}`, so \"Get\" is its one static piece at a word boundary."
   },
@@ -11247,7 +11247,7 @@
     "needs": "speech-model-present",
     "file": "src/shared/sidecar/row.ts",
     "line": 429,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "A speech model's line once it is on disk: \"Small · 464 MB · fastest · on this machine\", ON_THIS_MACHINE its own text after the separator."
   },
   {
@@ -11258,7 +11258,7 @@
     "part": true,
     "file": "src/shared/sidecar/row.ts",
     "line": 433,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "The line of the model being fetched: \"Getting the speech model… 42%\" (speechFetchText), on that model's line whatever is chosen."
   },
   {
@@ -11268,7 +11268,7 @@
     "needs": "speech-model-fetching",
     "file": "src/shared/asr/speechModel.ts",
     "line": 55,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "The fetch's X beside it: main aborts the request, the helper stops at its next chunk (asr:modelCancel)."
   },
   {
@@ -11278,7 +11278,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
     "line": 54,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "The speech model's line for Small in the choice of three (a radio in its label): its size, its hint, and on this machine or its sized press."
   },
   {
@@ -11288,7 +11288,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
     "line": 67,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "The speech model's line for Medium in the choice of three (a radio in its label): its size, its hint, and on this machine or its sized press."
   },
   {
@@ -11298,7 +11298,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
     "line": 80,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "The speech model's line for Large in the choice of three (a radio in its label): its size, its hint, and on this machine or its sized press."
   },
   {
@@ -11308,7 +11308,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
     "line": 55,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "A speech model's one honest hint, after its size; no claim about any one language."
   },
   {
@@ -11318,7 +11318,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
     "line": 68,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "A speech model's one honest hint, after its size; no claim about any one language."
   },
   {
@@ -11328,7 +11328,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
     "line": 81,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "A speech model's one honest hint, after its size; no claim about any one language."
   },
   {
@@ -11338,7 +11338,7 @@
     "needs": "speech-models-choice",
     "file": "src/shared/sidecar/row.ts",
     "line": 427,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "On the chosen speech model's line only (USED_BY_TRANSCRIBE): the one every Transcribe uses. Choosing never downloads."
   },
   {
@@ -11348,7 +11348,7 @@
     "needs": "speech-model-busy",
     "file": "src/shared/asr/speechModel.ts",
     "line": 140,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "Under the three lines while one model is fetched and another has a press: main fetches one model at a time (SPEECH_MODEL_BUSY)."
   },
   {
@@ -11358,7 +11358,7 @@
     "needs": "speech-model-busy-press",
     "file": "src/shared/asr/speechModel.ts",
     "line": 140,
-    "newHome": "settings panel (§3.9), the AI helper row",
+    "newHome": "Settings > Voice models",
     "note": "The greyed press of a model not being fetched, while another is."
   },
   {
@@ -13295,10 +13295,10 @@
     "file": "src/renderer/src/components/tools/LinkTranscript.tsx",
     "line": 78,
     "newHome": "Shelf tile URL (your own video as the source: the clip maker's lane 2, piece 2)",
-    "note": "Whisper's title when it can be pressed, naming the speech model chosen in Settings (\"… with the small speech model chosen in Settings, …\"): its first static part."
+    "note": "Whisper's title when it can be pressed, naming the speech model chosen in Settings > Voice models (\"… with the small speech model chosen in Settings > Voice models, …\"): its first static part."
   },
   {
-    "label": "speech model chosen in Settings, listening for the project’s Listen for words",
+    "label": "speech model chosen in Settings > Voice models, listening for the project’s Listen for words",
     "match": "title",
     "home": "url",
     "needs": "file-ready",
@@ -13360,7 +13360,7 @@
     "note": "Whisper's title when your video has words already: its first static part."
   },
   {
-    "label": "speech model chosen in Settings — the words it has now are replaced",
+    "label": "speech model chosen in Settings > Voice models — the words it has now are replaced",
     "match": "title",
     "home": "url",
     "needs": "file-words",
@@ -13534,7 +13534,7 @@
     "note": "The static head of whisperLinkTitle: the press is the download's consent, so the title says what is fetched (about SOUND_MB_PER_HOUR MB an hour, the whole video) before it is."
   },
   {
-    "label": "speech model chosen in Settings, listening for the project’s Listen for words. Nothing is downloaded before you press.",
+    "label": "speech model chosen in Settings > Voice models, listening for the project’s Listen for words. Nothing is downloaded before you press.",
     "match": "title",
     "home": "url",
     "needs": "link-no-captions-helper",
@@ -13686,7 +13686,7 @@
     "note": "The static head of whisperLinkAgainTitle: the link's words are the speech model's, so a press downloads the sound again (the size said again: about SOUND_MB_PER_HOUR MB an hour, the whole video) and replaces them."
   },
   {
-    "label": "speech model chosen in Settings — the words it made before are replaced",
+    "label": "speech model chosen in Settings > Voice models — the words it made before are replaced",
     "match": "title",
     "home": "url",
     "needs": "link-heard",
@@ -13718,7 +13718,7 @@
     "note": "The static head of whisperLinkOverCaptionsTitle: the link's words are its captions', so the sound was never downloaded and the title says what is (the size, the whole video) before the press."
   },
   {
-    "label": "speech model chosen in Settings — the captions’ words it has now are replaced",
+    "label": "speech model chosen in Settings > Voice models — the captions’ words it has now are replaced",
     "match": "title",
     "home": "url",
     "needs": "link-captions-helper",
@@ -13898,7 +13898,7 @@
     "needs": "director-key-elsewhere",
     "file": "src/shared/director/keyBinding.ts",
     "line": 34,
-    "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
+    "newHome": "Settings > AI models, the OpenAI-shaped server's reason line",
     "note": "Security review B7 (KEY_FOR_ANOTHER_ADDRESS): a key is saved and the Server box names another address, so the key is kept and not sent; main's status gives it as the reason, under the Key field, so the state adds exactly 1."
   },
   {
@@ -13908,7 +13908,7 @@
     "needs": "director-key-plain-http",
     "file": "src/shared/director/keyBinding.ts",
     "line": 36,
-    "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
+    "newHome": "Settings > AI models, the OpenAI-shaped server's reason line",
     "note": "Security review B7 (KEY_NEEDS_HTTPS): the key was saved for a plain http address that is not this computer, so it is kept and never sent; the reason line under the Key field, so the state adds exactly 1."
   },
   {
@@ -13918,7 +13918,7 @@
     "needs": "director-key-not-sent-on",
     "file": "src/shared/director/keyBinding.ts",
     "line": 39,
-    "newHome": "settings panel (§3.9), the OpenAI-shaped server's reason line",
+    "newHome": "Settings > AI models, the OpenAI-shaped server's reason line",
     "note": "Security review B7 (KEY_NOT_SENT_ON): a keyed request the server sent on to another address is not followed; main's status gives the error as the reason under the Key field (plainError keeps it as written), so the state adds exactly 1. Also a completion's toast."
   },
   {
@@ -14209,37 +14209,37 @@
     "label": "Updates",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-security",
     "file": "src/shared/update.ts",
     "line": 55,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Version",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-security",
     "file": "src/shared/update.ts",
     "line": 57,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Tell me when a new version is out",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-security",
     "file": "src/shared/update.ts",
     "line": 58,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Check now",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-security",
     "file": "src/shared/update.ts",
     "line": 59,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Checking…",
@@ -14248,7 +14248,7 @@
     "needs": "settings-updates-checking",
     "file": "src/shared/update.ts",
     "line": 81,
-    "newHome": "Settings (the gear) > Updates",
+    "newHome": "Settings > Security, updates, logs",
     "note": "Added in fine-tuning Round 8, item 20: Check now's own words while the check runs (it was held and greyed with no word of why). The AI helper's Check again says the same word; the rows differ by state."
   },
   {
@@ -14258,7 +14258,7 @@
     "needs": "settings-updates-newest",
     "file": "src/shared/update.ts",
     "line": 60,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "is out.",
@@ -14267,7 +14267,7 @@
     "needs": "settings-updates-newer",
     "file": "src/shared/update.ts",
     "line": 62,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Download",
@@ -14276,7 +14276,7 @@
     "needs": "settings-updates-newer",
     "file": "src/shared/update.ts",
     "line": 63,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Could not check for a new version. Try again later.",
@@ -14285,7 +14285,7 @@
     "needs": "settings-updates-failed",
     "file": "src/shared/update.ts",
     "line": 66,
-    "newHome": "Settings (the gear) > Updates"
+    "newHome": "Settings > Security, updates, logs"
   },
   {
     "label": "Set up",
@@ -14294,7 +14294,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 54,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "part": true,
     "note": "The card's title, \"Set up 3dit\": SETUP_TITLE writes it as `Set up ${APP_NAME}`, so \"Set up\" is its one static piece."
   },
@@ -14305,7 +14305,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 56,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The card's X: its name for a screen reader (and its tooltip). Closing writes \"seen\" and cancels nothing."
   },
   {
@@ -14315,7 +14315,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 58,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
     "label": "Speech model",
@@ -14324,7 +14324,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 60,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The speech row's own heading (the owner's \"whisper\"): the speech section is drawn without its legend here, so one carrier."
   },
   {
@@ -14334,7 +14334,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 62,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
     "label": "Comes after the AI helper.",
@@ -14343,7 +14343,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 64,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "count": 2,
     "note": "Count 2: the speech model's and the subject finder's rows, before the AI helper is installed."
   },
@@ -14354,7 +14354,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 68,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The fifth row (the owner's \"beirfnt\": BiRefNet, the background-removal model)."
   },
   {
@@ -14364,7 +14364,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 70,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
     "label": "Graphics and effects are built in: nothing to download.",
@@ -14373,7 +14373,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 80,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The owner listed graphics: said once, with no row and no press. Beta, the nine, item 9 (a), 2026-12-09: \"titles\" taken out, as the 50 title templates come with the asset library (docs/PRODUCT.md 4.4, 4.24)."
   },
   {
@@ -14383,7 +14383,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 78,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
     "label": "Later",
@@ -14392,7 +14392,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
     "line": 80,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The foot's one press: closes the card for good (reopened from Help > Set Up… or Settings)."
   },
   {
@@ -14402,7 +14402,7 @@
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 260,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the card draws Settings' own AI helper section (HelperStatusSection), so dropping the reuse fails here."
   },
   {
@@ -14412,7 +14412,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/sidecar/row.ts",
     "line": 96,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the helper section's word with nothing installed, its Install press beside it."
   },
   {
@@ -14422,7 +14422,7 @@
     "needs": "setup-first-open",
     "file": "src/shared/assets/pack.ts",
     "line": 69,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the library pack's own row (PackList.tsx PackRow), its name from the listing."
   },
   {
@@ -14432,18 +14432,18 @@
     "needs": "setup-first-open",
     "file": "src/shared/assets/pack.ts",
     "line": 367,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "part": true,
     "note": "The library pack's press, \"Get · 52 MB\" (packButton), the size from the listing."
   },
   {
-    "label": "Model servers",
+    "label": "AI models",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 691,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "line": 578,
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the card draws Settings' own model servers section (ModelServersSection), the key's one field with it."
   },
   {
@@ -14453,7 +14453,7 @@
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 708,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the model servers' first choice."
   },
   {
@@ -14463,7 +14463,7 @@
     "needs": "setup-helper-ready",
     "file": "src/shared/subjectModel.ts",
     "line": 45,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "part": true,
     "note": "The subject finder's own sized press, \"Get the subject finder · 109 MB\" (subjectModelLabel, from main's bytes): a fetch only on this press."
   },
@@ -14474,7 +14474,7 @@
     "needs": "setup-helper-ready",
     "file": "src/shared/sidecar/row.ts",
     "line": 430,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the speech model's lines (SpeechModelSection), Small chosen."
   },
   {
@@ -14484,7 +14484,7 @@
     "needs": "setup-helper-ready",
     "file": "src/shared/sidecar/row.ts",
     "line": 119,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Said under a ready helper wherever a model press is: on the card too."
   },
   {
@@ -14494,7 +14494,7 @@
     "needs": "setup-helper-unsupported",
     "file": "src/shared/sidecar/row.ts",
     "line": 99,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The helper section's word on a machine it is not built for, its reason after it, no press."
   },
   {
@@ -14504,7 +14504,7 @@
     "needs": "setup-helper-unsupported",
     "file": "src/shared/setup.ts",
     "line": 66,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "count": 2,
     "note": "Count 2: the speech model's and the subject finder's rows on that machine."
   },
@@ -14515,7 +14515,7 @@
     "needs": "setup-speech-fetching",
     "file": "src/shared/asr/speechModel.ts",
     "line": 156,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: a speech model fetch's X, on the card as in Settings."
   },
   {
@@ -14525,7 +14525,7 @@
     "needs": "setup-subject-fetching",
     "file": "src/shared/subjectModel.ts",
     "line": 47,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "part": true,
     "note": "\"Getting the subject finder… 42%\" (subjectFetchText)."
   },
@@ -14536,7 +14536,7 @@
     "needs": "setup-subject-fetching",
     "file": "src/shared/subjectModel.ts",
     "line": 36,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The fetch's X: main aborts the request, the helper stops at its next chunk (depth:subjectModelCancel)."
   },
   {
@@ -14546,7 +14546,7 @@
     "needs": "setup-subject-present",
     "file": "src/shared/setup.ts",
     "line": 72,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)"
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
     "label": "Could not check for it just now. Close this list and open it again to try again.",
@@ -14555,7 +14555,7 @@
     "needs": "setup-subject-unchecked",
     "file": "src/shared/setup.ts",
     "line": 74,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The subject finder's status ask failed: no size, so no press; closing forgets it and the next opening asks again."
   },
   {
@@ -14565,7 +14565,7 @@
     "needs": "setup-subject-failed",
     "file": "src/shared/subjectModel.ts",
     "line": 52,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The card's failure line above its foot (store setupNotice: the newest failure raised while the card is open; the toast is under its scrim)."
   },
   {
@@ -14575,7 +14575,7 @@
     "needs": "setup-pack-installing",
     "file": "src/shared/assets/pack.ts",
     "line": 344,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The library pack's press while it downloads, its bar under it."
   },
   {
@@ -14585,17 +14585,408 @@
     "needs": "setup-key-elsewhere",
     "file": "src/shared/director/keyBinding.ts",
     "line": 34,
-    "newHome": "first launch, and Help > Set Up… or Settings’ foot line: the setup card over the window (SetupScreen.tsx)",
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the model servers' reason on the card as in Settings (the key bound to its address, docs/SECURITY.md §13 rule 9)."
   },
   {
     "label": "Show the setup list",
     "match": "text",
     "home": "settings",
-    "needs": "settings-open",
+    "needs": "settings-about",
     "file": "src/shared/setup.ts",
     "line": 82,
-    "newHome": "settings panel (§3.9), its foot",
+    "newHome": "Settings > About 3dit",
     "note": "Opens the first-run setup card again and closes Settings."
+  },
+  {
+    "label": "Settings",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 173,
+    "newHome": "Settings, its title"
+  },
+  {
+    "label": "AI models",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 15,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Which AI writes and picks",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 15,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Voice models",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 16,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Turns speech into words",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 16,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "AI helper",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 17,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Install, repair, remove",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 17,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Telegram",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 18,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Connect your phone",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 18,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Security, updates, logs",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 19,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Privacy, versions, reports",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 19,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "About 3dit",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 20,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Version and credits",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/settingsPages.ts",
+    "line": 20,
+    "newHome": "Settings, the six cards"
+  },
+  {
+    "label": "Not running",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/sidecar/row.ts",
+    "line": 98,
+    "newHome": "Settings, the six cards",
+    "note": "The dot on the AI helper card, the gear's own: the harness's helper has failed by design."
+  },
+  {
+    "label": "later",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 262,
+    "newHome": "Settings, the six cards",
+    "note": "On the Telegram card until its build."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 252,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close AI models\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-voice",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 252,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close Voice models\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "Voice models",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice",
+    "file": "src/shared/settingsPages.ts",
+    "line": 16,
+    "newHome": "Settings > Voice models",
+    "note": "The page's title."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-helper",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 252,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close AI helper\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 252,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close Telegram\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "Telegram",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/settingsPages.ts",
+    "line": 18,
+    "newHome": "Settings > Telegram",
+    "note": "The page's title."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 252,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close Security, updates, logs\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "Security, updates, logs",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/settingsPages.ts",
+    "line": 19,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "The page's title."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 252,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close About 3dit\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "About 3dit",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/settingsPages.ts",
+    "line": 20,
+    "newHome": "Settings > About 3dit",
+    "note": "The page's title."
+  },
+  {
+    "label": "For Transcribe, captions and Best clips from your own videos.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice",
+    "file": "src/shared/setup.ts",
+    "line": 62,
+    "newHome": "Settings > Voice models",
+    "note": "Under the heading, as on the setup card."
+  },
+  {
+    "label": "Needs the AI helper, which is not fully working.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 290,
+    "newHome": "Settings > Voice models",
+    "note": "An installed helper that stopped (the harness's own), is damaged or runs without its transcriber."
+  },
+  {
+    "label": "Comes after the AI helper.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice-absent",
+    "file": "src/shared/setup.ts",
+    "line": 64,
+    "newHome": "Settings > Voice models",
+    "note": "Only while the helper is not on this computer yet: never an empty page."
+  },
+  {
+    "label": "The AI helper is starting.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice-starting",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 288,
+    "newHome": "Settings > Voice models",
+    "note": "Every launch, for a moment, and nothing to press."
+  },
+  {
+    "label": "Open AI helper",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 311,
+    "newHome": "Settings > Voice models",
+    "note": "Goes to Settings > AI helper."
+  },
+  {
+    "label": "Not available on this computer.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-voice-unsupported",
+    "file": "src/shared/setup.ts",
+    "line": 66,
+    "newHome": "Settings > Voice models"
+  },
+  {
+    "label": "Not ready yet.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 326,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "The plan: send 3dit a link from your phone, and get clips back.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 327,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Nothing is connected now, and nothing is sent.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 328,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Report a problem",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/report.ts",
+    "line": 41,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "Opens Help > Report a Problem…'s card over Settings; closing it comes back here."
+  },
+  {
+    "label": "You see every word before anything is sent.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 341,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "The log is a file on this computer. Help > Show Logs opens its folder.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 342,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "3dit",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/appName.ts",
+    "line": 24,
+    "newHome": "Settings > About 3dit"
+  },
+  {
+    "label": "Version",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/update.ts",
+    "line": 77,
+    "newHome": "Settings > About 3dit"
+  },
+  {
+    "label": "https://3dit.meme",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 365,
+    "newHome": "Settings > About 3dit",
+    "note": "A link, opened in the browser by the window guard."
   }
 ]

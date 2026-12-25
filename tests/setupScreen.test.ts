@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
  * bridge call and no console call of its own; the key keeps its one field in
  * SettingsPanel.tsx (tests/settingsPanel.test.ts counts it there), and every
  * download stays a press on a row Settings also has. Plus where the card is
- * mounted, opened and reopened (App.tsx, the Help menu, Settings' foot).
+ * mounted, opened and reopened (App.tsx, the Help menu, Settings > About 3dit).
  *
  * Source anchors are counted, never trusted to be unique (CLAUDE.md).
  */
@@ -23,6 +23,7 @@ const count = (text: string, needle: string): number => [...text.matchAll(new Re
 const SETUP = 'src/renderer/src/components/SetupScreen.tsx'
 const APP = 'src/renderer/src/App.tsx'
 const PANEL = 'src/renderer/src/components/SettingsPanel.tsx'
+const WINDOW = 'src/renderer/src/components/SettingsWindow.tsx'
 
 /** Every identifier and string in the file, parsed: what the card could call, read or show. */
 function names(path: string): { identifiers: string[]; strings: string[] } {
@@ -44,8 +45,8 @@ describe('the setup card holds nothing of its own', () => {
 
   it('no key field, no key, no bridge call, no console', () => {
     expect(count(card, 'type="password"')).toBe(0)
-    // The keyboard's own names (e.key, onKeyDown, KeyboardEvent, the Escape listener) are not a key; anything else key-shaped is.
-    expect(identifiers.filter((n) => /key|secret|token/i.test(n) && !['key', 'onKey', 'onKeyDown', 'KeyboardEvent'].includes(n))).toEqual([])
+    // The keyboard's own names (e.key, onKeyDown, KeyboardEvent, the Escape listener, the mark that it keeps its keys) are not a key; anything else key-shaped is.
+    expect(identifiers.filter((n) => /key|secret|token/i.test(n) && !['key', 'onKey', 'onKeyDown', 'KeyboardEvent', 'data-own-keys'].includes(n))).toEqual([])
     expect(count(card, 'window.forge')).toBe(0)
     expect(identifiers).not.toContain('forge')
     expect(count(card, 'console.')).toBe(0)
@@ -87,7 +88,7 @@ describe('the setup card holds nothing of its own', () => {
   })
 
   it('draws the sections Settings and the Library draw, each once', () => {
-    for (const reused of ['<HelperStatusSection />', '<SpeechModelSection legend={false} />', '<ModelServersSection />', '<PackRow ']) {
+    for (const reused of ['<HelperStatusSection />', '<SpeechModelSection />', '<ModelServersSection />', '<PackRow ']) {
       expect(count(card, reused), reused).toBe(1)
     }
     // Imported from where Settings and the Library define them, not copied.
@@ -128,31 +129,26 @@ describe('the card’s shape and keys', () => {
     expect(count(card, 'useEditor((s) => s.closeSetup)')).toBe(1)
   })
 
-  it('keys pressed inside it stop at the card, but Escape, so Space and the arrows do not drive playback underneath', () => {
-    expect([...card.matchAll(/onKeyDown=\{\(e\) => \{\s*if \(e\.key !== 'Escape'\) e\.stopPropagation\(\)\s*\}\}/g)]).toHaveLength(1)
-    // and pressed outside it while it is on top, by a capture listener on the window (tests/renderer/setupScreen.test.tsx drives it).
-    expect(count(card, "window.addEventListener('keydown', guard, true)")).toBe(1)
-    expect(count(card, "window.removeEventListener('keydown', guard, true)")).toBe(1)
+  it('keeps the keyboard by the cards’ one rule, so Space and the arrows do not drive playback underneath (tests/renderer/cardKeys.test.tsx)', () => {
+    expect(count(card, 'onKeyDown={stopInside}')).toBe(1)
+    expect(count(card, '  useCardFocus(card, coveredNow)\n')).toBe(1)
+    expect(count(card, 'data-own-keys=""')).toBe(1)
   })
 })
 
 describe('Settings keeps the one key field, and the sections are where the card reads them', () => {
   const panel = source(PANEL)
-  it('exports the three sections the card draws, and Settings draws them in its old order', () => {
+  it('exports the three sections the card draws, and Settings draws each on one page', () => {
     for (const fn of ['export function HelperStatusSection(', 'export function SpeechModelSection(', 'export function ModelServersSection(', 'export function useSpeechModelsAsked(']) {
       expect(count(panel, fn), fn).toBe(1)
     }
-    // HelperSection is the two together, the speech model inside the helper's section, before its foot line.
-    expect([...panel.matchAll(/<HelperStatusSection>\s*<SpeechModelSection \/>\s*<\/HelperStatusSection>/g)]).toHaveLength(1)
-    const card = panel.slice(panel.indexOf('function SettingsCard('), panel.indexOf('export function ModelServersSection('))
-    const order = ['<ModelServersSection />', '<HelperSection />', '<UpdatesSection />', 'name="Hosted voice"', 'name="Pexels"', '{SETUP_REOPEN}']
-    const at = order.map((part) => {
-      expect(count(card, part), part).toBe(1)
-      return card.indexOf(part)
-    })
-    expect([...at].sort((a, b) => a - b)).toEqual(at)
-    // Settings asks the speech models as it opens, through the hook the card shares.
-    expect(count(card, 'useSpeechModelsAsked()')).toBe(1)
+    // Every section of the old one card stands on exactly one page (which page: tests/renderer/settingsWindow.test.tsx).
+    const window = source(WINDOW)
+    for (const part of ['<ModelServersSection titled={false} />', '<HelperStatusSection titled={false} />', '<SpeechModelSection />', '<UpdatesSection />', 'name="Hosted voice"', 'Stock photos and clips (Pexels)', '{SETUP_REOPEN}']) {
+      expect(count(window, part), part).toBe(1)
+    }
+    // Voice models asks the speech models when it is drawn, through the hook the card shares.
+    expect(count(window, 'useSpeechModelsAsked()')).toBe(1)
   })
 })
 
@@ -181,10 +177,10 @@ describe('where the card opens', () => {
     expect([...app.matchAll(/case 'setup': s\.setSetupOpen\(true\); break/g)]).toHaveLength(1)
   })
 
-  it('Settings’ foot line opens it, through the store', () => {
-    const panel = source(PANEL)
-    expect(count(panel, 'useEditor((s) => s.setSetupOpen)')).toBe(1)
-    expect(count(panel, 'onClick={() => openSetup(true)}')).toBe(1)
+  it('Settings > About 3dit opens it, through the store', () => {
+    const window = source(WINDOW)
+    expect(count(window, 'useEditor((s) => s.setSetupOpen)')).toBe(1)
+    expect(count(window, 'onClick={once(() => openSetup(true))}')).toBe(1)
   })
 })
 

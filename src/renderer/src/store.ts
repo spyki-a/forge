@@ -425,6 +425,7 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { SETUP_SETTING, SETUP_VERSION, setupSeen } from '@shared/setup'
+import type { SettingsPageId } from '@shared/settingsPages'
 import { SUBJECT_MODEL_NOT_DOWNLOADED, type SubjectModelProgress } from '@shared/subjectModel'
 import { caughtError, plainError, unwrapError, SOMETHING_WENT_WRONG } from '@shared/errorText'
 import { UPDATE_NOT_CHECKED, readUpdateFound, type UpdateFound, type UpdateState } from '@shared/update'
@@ -1830,22 +1831,18 @@ interface EditorState {
    */
   foldDownOpen: string | null
   setFoldDownOpen: (id: string | null) => void
-  /** The settings panel under the header's gear. */
+  /** The settings window (components/SettingsWindow.tsx). Opened by the header's gear, always on its six cards. */
   settingsOpen: boolean
   setSettingsOpen: (open: boolean) => void
-  /**
-   * The section a pointer asked to see (docs/CLIPS.md §3a.4, §16.41): every
-   * "needs the AI helper" opens Settings with the AI helper row in view. The
-   * panel scrolls to it and clears this.
-   */
-  settingsFocus: 'helper' | null
-  /** Open Settings at a section: the pointers' press, as the Director's gear opens the same card. */
-  openSettingsAt: (focus: 'helper') => void
-  setSettingsFocus: (focus: 'helper' | null) => void
+  /** The page it shows, or null: its six cards. */
+  settingsPage: SettingsPageId | null
+  setSettingsPage: (page: SettingsPageId | null) => void
+  /** Open Settings at a page: every "needs the AI helper" at the AI helper (docs/CLIPS.md §3a.4), the Director's gear at AI models. */
+  openSettingsAt: (page: SettingsPageId) => void
   /**
    * The first-run setup card (components/SetupScreen.tsx, shared/setup.ts):
    * open at a window's start when the settings file has not seen it, and
-   * from Help > Set Up… or Settings' foot line. Opening it closes Settings.
+   * from Help > Set Up… or Settings > About 3dit. Opening it closes Settings.
    */
   setupOpen: boolean
   setSetupOpen: (open: boolean) => void
@@ -3162,7 +3159,7 @@ interface EditorState {
   markSaved: (path: string, saved?: Project) => void
 }
 
-/** The Settings row's presses (SettingsPanel.tsx `HelperSection`). */
+/** The Settings row's presses (SettingsPanel.tsx `HelperStatusSection`). */
 export interface HelperUi {
   /** The press in flight: every button waits for it. */
   busy: HelperActionKind | null
@@ -3395,14 +3392,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   // One card at a time: Settings opening closes the setup card (as a close, so seen is written), and the other way round.
   setSettingsOpen: (settingsOpen) => {
     if (settingsOpen && get().setupOpen) get().closeSetup()
-    set({ settingsOpen })
+    set({ settingsOpen, settingsPage: null })
   },
-  settingsFocus: null,
-  openSettingsAt: (settingsFocus) => {
+  settingsPage: null,
+  setSettingsPage: (settingsPage) => set({ settingsPage }),
+  openSettingsAt: (settingsPage) => {
     if (get().setupOpen) get().closeSetup()
-    set({ settingsOpen: true, settingsFocus })
+    set({ settingsOpen: true, settingsPage })
   },
-  setSettingsFocus: (settingsFocus) => set({ settingsFocus }),
   setupOpen: false,
   setupNotice: null,
   setSetupOpen: (setupOpen) => set(setupOpen ? { setupOpen, settingsOpen: false, setupNotice: null } : { setupOpen }),
@@ -4037,7 +4034,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         return 'failed'
       }
       if (!heardWordsLand(get(), linkKey)) {
-        notify(LISTEN_NOT_KEPT, 'info')
+        notify(LISTEN_NOT_KEPT)
         return 'cancelled'
       }
       // Exactly as captions' words land (getTranscript): the link's record, rows to pick from, no run yet.
@@ -4361,8 +4358,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       // `models` exactly as the box was left: off unless it was ticked.
       await window.forge.removeHelper({ models: asked.models === true })
-      // The models folder went with it: Transcribe asks again.
-      if (asked.models === true) set({ speechModel: null, speechModels: {}, subjectModel: null, splitModel: null })
+      // The models folder went with it: Transcribe asks again, and so does Follow the subject for the face finder.
+      if (asked.models === true)
+        set((s) => ({ speechModel: null, speechModels: {}, subjectModel: null, splitModel: null, reframe: { ...s.reframe, model: null } }))
     } catch (err) {
       error = caughtError(err, 'helper remove')
     }
@@ -4812,7 +4810,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const { loose, folders } = await window.forge.listDropped(paths)
       if (left()) return
-      for (const folder of folders) for (const text of droppedNotices(folder)) notify(text, 'info')
+      for (const folder of folders) for (const text of droppedNotices(folder)) notify(text)
       // A folder that could not be read is not made: nothing says it holds what the disk holds.
       const filled = folders.filter((f) => f.files.length > 0)
       const project = get().project
@@ -5915,7 +5913,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const analysis = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
       if (get().reelCancelled || left()) return
       if (!analysis) {
-        notify(reelBeatsLine(get().helperStatus), 'info')
+        notify(reelBeatsLine(get().helperStatus))
         return
       }
 
@@ -5970,7 +5968,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         } catch (err) {
           // Stopped (the cancel lands here) or another project opened: nothing more is built, and `finally` speaks.
           if (get().reelCancelled || left()) return
-          notify(`${LYRICS_FAILED} ${caughtError(err, 'lyrics')}`, 'info')
+          notify(`${LYRICS_FAILED} ${caughtError(err, 'lyrics')}`)
           lyrics = []
           set({ reelStage: null })
         } finally {
@@ -6025,7 +6023,7 @@ export const useEditor = create<EditorState>((set, get) => ({
           if (depthFailure !== null) break
         }
         set({ reelStage: null })
-        if (depthFailure !== null) notify(`${DEPTH_FAILED} ${depthFailure}`, 'info')
+        if (depthFailure !== null) notify(`${DEPTH_FAILED} ${depthFailure}`)
         else if (flat > 0) notify(depthFlatLine(flat, toBake.length), 'info')
       }
 
@@ -6036,7 +6034,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (shots.length === 0) {
         get().update(() => cleared)
         placed = true
-        notify('No beats found in that track', 'info')
+        notify('No beats found in that track')
         return
       }
 
@@ -6071,7 +6069,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        */
       const lane = freeVideoLane(cleared, musicClip.start, musicEnd, videoTrack)
       if (!lane) {
-        notify(REEL_NO_LANE, 'info')
+        notify(REEL_NO_LANE)
         return
       }
       const clips = reelClips(lane.project, placedShots, lane.track.id)
@@ -6196,7 +6194,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // Stop is read here, not only after the subject is found: no depth bake starts after a Stop.
       if (get().reelCancelled || left()) return
       if (!analysis) {
-        notify(reelBeatsLine(get().helperStatus), 'info')
+        notify(reelBeatsLine(get().helperStatus))
         return
       }
 
@@ -6262,7 +6260,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (shots.length === 0) {
         get().update(() => cleared)
         built = true
-        notify('No beats found in that track', 'info')
+        notify('No beats found in that track')
         return
       }
 
@@ -6286,7 +6284,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        */
       const lane = freeVideoLane(cleared, musicClip.start, musicEnd, videoTrack)
       if (!lane) {
-        notify(REEL_NO_LANE, 'info')
+        notify(REEL_NO_LANE)
         return
       }
       const clips = onePhotoClips(lane.project, placed, lane.track.id, photo.id)
@@ -8047,7 +8045,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         !current.assets.some((a) => a.id === photo.id) ||
         !current.tracks.some((t) => t.id === track.id)
       ) {
-        notify('The project changed while the music was being analysed — build it again', 'info')
+        notify('The project changed while the music was being analysed — build it again')
         return
       }
 
@@ -8199,7 +8197,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         !current.clips.some((c) => c.id === base.id) ||
         !current.tracks.some((t) => t.id === overlay.id)
       ) {
-        notify('The timeline changed while the music was being analysed — build it again', 'info')
+        notify('The timeline changed while the music was being analysed — build it again')
         return
       }
 
@@ -8870,7 +8868,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       // Removed while the ask was out: nothing lands, nothing is recorded.
       if (!get().project.clips.some((c) => c.id === clipId)) {
-        notify(GRAPHICS_CLIP_GONE_NOTE, 'info')
+        notify(GRAPHICS_CLIP_GONE_NOTE)
         return
       }
       const { catalog, root } = useCatalog.getState()
@@ -9692,10 +9690,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         owner &&
         (owner.projectId != null ? owner.projectId !== (get().project.id ?? null) : owner.projectPath !== get().projectPath)
       if (elsewhere) {
-        notify(
-          `That download finished under a different project. It is saved at ${result.path}`,
-          'info'
-        )
+        notify(`That download finished under a different project. It is saved at ${result.path}`)
         settleCardDownload(jobId, { kind: 'other-project' })
         settleLinkClip(jobId, { kind: 'other-project' })
         return
@@ -9757,7 +9752,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         get().update((p) => ({ ...p, transcripts: { ...p.transcripts, [asset.id]: words } }))
       }
       if (opened) get().commit()
-      if (wordsLost !== null) notify(`That clip landed without its words: ${wordsLost}`, 'info')
+      if (wordsLost !== null) notify(`That clip landed without its words: ${wordsLost}`)
       settleCardDownload(jobId, placedId !== null ? { kind: 'landed', clipId: placedId } : { kind: 'failed' })
       settleLinkClip(jobId, placedId !== null ? { kind: 'landed', clipId: placedId } : { kind: 'failed', error: null })
 
@@ -10328,7 +10323,7 @@ function landVocals(clipId: string, ask: SplitAsk, files: SplitFiles, selected: 
   const state = useEditor.getState()
   const landing = landSplit(state.project, clipId, ask, files)
   if (!landing.ok) {
-    state.notify(landing.why, 'info')
+    state.notify(landing.why)
     return
   }
   state.update(() => landing.project)
@@ -10589,8 +10584,7 @@ function landTrack(assetId: string, track: SubjectTrack, clipIds: readonly strin
   })
   if (dropped > 0) {
     state.notify(
-      `${dropped} framing adjustment${dropped === 1 ? '' : 's'} no longer matched a shot once the file was analysed again, so ${dropped === 1 ? 'it was' : 'they were'} dropped`,
-      'info'
+      `${dropped} framing adjustment${dropped === 1 ? '' : 's'} no longer matched a shot once the file was analysed again, so ${dropped === 1 ? 'it was' : 'they were'} dropped`
     )
   }
   if (editor().project !== before) void editor().rebakeFollowed([assetId])
@@ -10651,7 +10645,7 @@ async function collectReframe(jobId: string): Promise<void> {
     const also = reframeAlso.get(jobId) ?? []
     reframeAlso.delete(jobId)
     if (askedIn !== undefined && askedIn !== (editor().project.id ?? null)) {
-      editor().notify('That clip’s subject was found after another project was opened: follow it again there', 'info')
+      editor().notify('That clip’s subject was found after another project was opened: follow it again there')
       reframeSettledAs(jobId, 'elsewhere')
       return
     }

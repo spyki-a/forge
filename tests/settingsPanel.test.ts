@@ -4,7 +4,9 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 /*
- * The settings panel under the header's gear (docs/WINDOW.md §3.9, step 6).
+ * Settings' sections (SettingsPanel.tsx) and the header's gear (docs/WINDOW.md
+ * §3.9, step 6; the window they stand in since UI Round 2 is
+ * tests/renderer/settingsWindow.test.tsx's).
  *
  * The user's decision, sheet 28: every outside service in one panel at the top
  * right, where the "AI" dot was. The Director's model servers moved into it,
@@ -72,7 +74,9 @@ describe('the model servers leave the Director for the settings panel', () => {
     for (const gone of ['setDirectorProvider', 'setDirectorSettings', 'apiKey', 'hasKey', 'type="password"', 'modelPicker', 'setKey(']) {
       expect(count(director, gone), gone).toBe(0)
     }
-    expect(count(director, 'onClick={() => setSettingsOpen(true)}')).toBe(1)
+    // Its gear, the first click of a burst alone, to the page that has them: the gear in the header opens the six cards.
+    expect([...director.matchAll(/onClick=\{\(e\) => \{\s*(?:\/\/[^\n]*\s*)*if \(e\.detail === 1\) onePress\(\)\s*openSettingsAt\('ai'\)\s*\}\}/g)]).toHaveLength(1)
+    expect(count(director, 'setSettingsOpen')).toBe(0)
     // It still asks on its own mount, so its status line resolves without the panel ever opening.
     expect([...director.matchAll(/useEffect\(\(\) => \{\s*void refresh\(\)\s*\}, \[refresh\]\)/g)]).toHaveLength(1)
   })
@@ -95,13 +99,6 @@ describe('the model servers leave the Director for the settings panel', () => {
     // Both model fields go through the one picker.
     expect(count(panel, "{modelPicker('ollama', ollama?.models, config.ollama.model)}")).toBe(1)
     expect(count(panel, "{modelPicker('openai', openai?.models, config.openai.model)}")).toBe(1)
-  })
-
-  it('a pointer’s press brings the AI helper row into view, once (docs/CLIPS.md §3a.4)', () => {
-    // The harness check (helperPackCheck) sees it on screen; this pins the shape where no DOM runs.
-    expect([...panel.matchAll(/<div ref=\{helperBox\}>\s*<HelperSection \/>\s*<\/div>/g)]).toHaveLength(1)
-    expect([...panel.matchAll(/if \(focus !== 'helper'\) return\s*helperBox\.current\?\.scrollIntoView\(\{ block: 'nearest' \}\)\s*setFocus\(null\)/g)]).toHaveLength(1)
-    expect(count(panel, 'scrollIntoView(')).toBe(1)
   })
 
   it('the panel asks the servers again when it opens', () => {
@@ -188,7 +185,8 @@ describe('the header gear', () => {
     // The header is a .drag-region: without no-drag the press moves the window.
     const className = attribute(gear, 'className')?.initializer?.getText() ?? ''
     expect([...className.matchAll(/(?<![\w-])no-drag(?![\w-])/g)]).toHaveLength(1)
-    expect(attribute(gear, 'onClick')?.initializer?.getText()).toBe('{() => setSettingsOpen(!settingsOpen)}')
+    // The first click of a burst alone: the second landed on the dimmed part and closed what the first had opened.
+    expect(attribute(gear, 'onClick')?.initializer?.getText().replace(/\s+/g, ' ')).toBe('{(e) => { if (e.detail === 1) onePress() setSettingsOpen(!settingsOpen) }}')
     // It carries the AI helper's dot, as the "AI" span it replaced did.
     expect(count(titled[0].getText(), 'helper.dot')).toBe(1)
   })
@@ -225,10 +223,27 @@ describe('the header gear', () => {
     for (const gone of ['sidecarReady', 'sidecarError', 'helperState', 'helperRowFrom']) expect(count(source(APP), gone), gone).toBe(0)
   })
 
-  it('the panel is mounted once, unconditionally, and the old AI span is gone', () => {
+  it('the window is mounted once, unconditionally, after the panel group with the other cards, and the old AI span is gone', () => {
     const app = source(APP)
-    expect(count(app, '<SettingsPanel />')).toBe(1)
-    expect(app).toMatch(/\n\s*<SettingsPanel \/>\n/)
+    const mount = '<SettingsWindow covered={shortcutsOpen || reportOpen || newOpen} onReport={() => setReportOpen(true)} />'
+    expect(count(app, '<SettingsWindow')).toBe(1)
+    expect(count(app, `\n        ${mount}\n`)).toBe(1)
+    /*
+     * After the Group, as its next sibling, and so are the setup card, the shortcuts list and the Report card: on a
+     * Mac the header is the window's drag strip, and where two such rects overlap the later one in the page wins, so
+     * mounted before the header a card's own no-drag does nothing. With the update bar up, the Report's X lay wholly
+     * inside the strip at 1100x652.
+     */
+    const elements = everyNode(file).filter((n): n is Tagged => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n))
+    const window = elements.filter((n) => opening(n).tagName.getText() === 'SettingsWindow')[0]
+    const boundary = elements.filter((n): n is ts.JsxElement => ts.isJsxElement(n) && opening(n).tagName.getText() === 'ErrorBoundary')[0]
+    const names = boundary.children.filter((n): n is Tagged => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)).map((n) => opening(n).tagName.getText())
+    expect(window.parent).toBe(boundary)
+    expect(names.slice(names.indexOf('Header'))).toEqual(['Header', 'Group', 'SettingsWindow', 'SetupScreen'])
+    for (const card of ['<Shortcuts ', '<ReportProblem ']) {
+      expect(count(app, card), card).toBe(1)
+      expect(app.indexOf(card), card).toBeGreaterThan(app.indexOf(mount))
+    }
     expect(count(app, 'AI sidecar')).toBe(0)
   })
 })

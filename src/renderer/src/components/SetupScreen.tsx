@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import {
@@ -23,6 +23,7 @@ import { useEditor } from '../store'
 import { usePacks } from '../packs'
 import { HelperStatusSection, ModelServersSection, SpeechModelSection, useHelperRow, useSpeechModelsAsked } from './SettingsPanel'
 import { PackRow, useLoadedPacks } from './PackList'
+import { stopInside, useCardFocus } from './ui/cardKeys'
 
 /**
  * The first-run setup card (shared/setup.ts says when it opens and why).
@@ -45,15 +46,11 @@ import { PackRow, useLoadedPacks } from './PackList'
  * (shrink-0) and its body scrolling (min-h-0 overflow-y-auto). A press on the
  * scrim does nothing, so a stray click does not lose it mid-download.
  *
- * KEYS. Pressed inside it they stop at the card (but Escape, which closes it).
- * Pressed anywhere else while it is on top (focus fell to the page when a
- * press it held was replaced by its progress, or after a click on the scrim)
- * they are stopped before the editor's shortcuts see them, and the card takes
- * the focus back: Space, S and the arrows never play, split or move the
- * playhead under it (`setupStops`). While a card App draws over it is open
- * (`covered`: Keyboard Shortcuts, Report a Problem, New project), it lets
- * every key go, Escape included, so that card has the keyboard and one Escape
- * closes only the card on top.
+ * KEYS. The cards' one rule (ui/cardKeys.ts): Space, S and the arrows never
+ * play, split or move the playhead under it, and Escape closes it. While a
+ * card App draws over it is open (`covered`: Keyboard Shortcuts, Report a
+ * Problem, New project), it lets every key go, Escape included, so that card
+ * has the keyboard and one Escape closes only the card on top.
  *
  * Its failure line, above the foot, carries the newest failure raised while
  * it is open (store `setupNotice`): the toasts sit under its scrim.
@@ -62,18 +59,6 @@ export function SetupScreen({ covered = false }: { covered?: boolean }): ReactNo
   const open = useEditor((s) => s.setupOpen)
   if (!open) return null
   return <SetupCard covered={covered} />
-}
-
-/**
- * Whether the window's capture listener stops a key: not while a card over
- * this one is open, never Escape (the card's way out), never a key pressed
- * inside the card (its own fields and presses keep their keys).
- */
-export function setupStops(key: string, target: EventTarget | null, card: Pick<Node, 'contains'> | null, covered: boolean): boolean {
-  if (covered || key === 'Escape') return false
-  // A node (its nodeType) and inside the card; the window or the document as target is outside it.
-  if (card && typeof (target as { nodeType?: unknown } | null)?.nodeType === 'number' && card.contains(target as Node)) return false
-  return true
 }
 
 const heading = 'text-[11.5px] font-medium text-ink-200'
@@ -92,13 +77,15 @@ function SetupCard({ covered }: { covered: boolean }): ReactNode {
   useSpeechModelsAsked()
   useLoadedPacks()
 
+  // Not from a card over it: opened under one (Help > Set Up…), it has the focus once that one closes.
   useEffect(() => {
-    card.current?.focus()
-  }, [])
+    if (!covered) card.current?.focus()
+  }, [covered])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (coveredNow.current) return
+      // The card over it may have taken this Escape already: React can draw between two listeners.
+      if (coveredNow.current || e.defaultPrevented) return
       if (e.key === 'Escape') {
         // Handled: closing the card must not also leave full screen.
         e.preventDefault()
@@ -109,7 +96,7 @@ function SetupCard({ covered }: { covered: boolean }): ReactNode {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  useEffect(() => guardWindow(card, coveredNow), [])
+  useCardFocus(card, coveredNow)
 
   const speech = helperDependency(helperStatus, SIDECAR_METHODS.transcribe)
 
@@ -121,11 +108,10 @@ function SetupCard({ covered }: { covered: boolean }): ReactNode {
         aria-modal="true"
         aria-labelledby="setup-title"
         data-setup-card=""
+        data-own-keys=""
         tabIndex={-1}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') e.stopPropagation()
-        }}
-        className="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-lg border border-ink-700 bg-ink-900 shadow-2xl outline-none"
+        onKeyDown={stopInside}
+        className="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-lg border border-ink-700 bg-ink-900 shadow-2xl no-drag"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-5 py-3">
           <h2 id="setup-title" className="text-sm font-semibold text-ink-100">
@@ -147,7 +133,7 @@ function SetupCard({ covered }: { covered: boolean }): ReactNode {
             <h3 className={heading}>{SETUP_SPEECH_TITLE}</h3>
             <p className={line}>{SETUP_SPEECH_UNLOCKS}</p>
             {speech === 'ready' ? (
-              <SpeechModelSection legend={false} />
+              <SpeechModelSection />
             ) : (
               <p className={line}>{speech === 'unavailable' ? SETUP_NOT_HERE : SETUP_AFTER_HELPER}</p>
             )}
@@ -186,21 +172,6 @@ function SetupCard({ covered }: { covered: boolean }): ReactNode {
       </div>
     </div>
   )
-}
-
-/**
- * The window's capture listener (setupStops says which keys): it runs
- * before the editor's shortcuts (tinykeys listens on the window, bubbling),
- * stops the key there and gives the card the focus back. Returns its removal.
- */
-function guardWindow(card: RefObject<HTMLDivElement | null>, covered: RefObject<boolean>): () => void {
-  const guard = (e: KeyboardEvent): void => {
-    if (!setupStops(e.key, e.target, card.current, covered.current === true)) return
-    e.stopPropagation()
-    card.current?.focus()
-  }
-  window.addEventListener('keydown', guard, true)
-  return () => window.removeEventListener('keydown', guard, true)
 }
 
 /** The asset library's pack, as the Library draws it: the listing's own name, summary, size, bar and press. */

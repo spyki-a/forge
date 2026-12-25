@@ -88,11 +88,14 @@ afterEach(() => vi.unstubAllGlobals())
 const made = (rule: string): Clip[] => useEditor.getState().project.clips.filter((c) => c.generatedBy?.rule === rule)
 const notices = (): { text: string; tone: string }[] => useEditor.getState().notices.map((n) => ({ text: n.text, tone: n.tone }))
 
-/** No toast carries the error: not the channel, not "Error", not the folder with the person's name. */
-function nothingRaw(): void {
+/**
+ * No toast carries the error: not the channel, not "Error", not the folder with the person's name.
+ * Its tone: built on an even pace is a result; nothing built is a failure, which stays (noticeTones.test.ts).
+ */
+function nothingRaw(tone: 'info' | 'error' = 'info'): void {
   expect(asked, 'the song was asked for its beats').toEqual([SONG.path])
   for (const n of notices()) {
-    expect(n.tone, n.text).toBe('info')
+    expect(n.tone, n.text).toBe(tone)
     expect(n.text).not.toMatch(/remote method|audio:beats|Error|not installed|someone/)
   }
 }
@@ -117,7 +120,7 @@ describe('a song whose beats cannot be read', () => {
     await useEditor.getState().buildReel()
     expect(made(REEL_RULE)).toEqual([])
     expect(useEditor.getState().project).toBe(before)
-    nothingRaw()
+    nothingRaw('error')
     expect(notices().map((n) => n.text)).toContain(REEL_BEATS_UNREAD)
     expect(useEditor.getState().reelBuilding).toBe(false)
   })
@@ -127,7 +130,7 @@ describe('a song whose beats cannot be read', () => {
     await useEditor.getState().buildOnePhotoReel()
     expect(made(ONE_PHOTO_RULE)).toEqual([])
     expect(useEditor.getState().project).toBe(before)
-    nothingRaw()
+    nothingRaw('error')
     expect(notices().map((n) => n.text)).toContain(REEL_BEATS_UNREAD)
   })
 

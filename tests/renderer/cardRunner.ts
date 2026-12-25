@@ -134,6 +134,22 @@ export function mountTree(element: ReactNode, host: (el: El) => unknown = () => 
       const at = root.instances.get(key) ?? { slots: [], i: 0 }
       root.instances.set(key, at)
       at.i = 0
+      if ((type as { getDerivedStateFromError?: unknown }).getDerivedStateFromError) {
+        // An error boundary (the one class here): its children, or what it draws once one of them has thrown, which it keeps while it stands.
+        const Boundary = type as unknown as { new (p: unknown): { props: unknown; state: object; render: () => ReactNode }; getDerivedStateFromError: (err: unknown) => object }
+        const slot = (at.slots[0] ??= { value: new Boundary(props) })
+        const boundary = slot.value as InstanceType<typeof Boundary>
+        boundary.props = props
+        const before = [drawn.length, root.pending.length]
+        try {
+          walk(boundary.render(), key, live)
+        } catch (err) {
+          ;[drawn.length, root.pending.length] = before
+          boundary.state = { ...boundary.state, ...Boundary.getDerivedStateFromError(err) }
+          walk(boundary.render(), key, live)
+        }
+        return
+      }
       const outer = now
       now = { root, at }
       let out: ReactNode

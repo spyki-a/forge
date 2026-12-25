@@ -41,7 +41,7 @@ import { CardPanel, type CardPanelProps } from './CardPanel'
  * true once its keys live in Settings like the rest.
  */
 export const NARRATION_SOON =
-  'Topic and length in, narration and a cut out. The keys it will use — a hosted voice, Pexels — are in Settings, top right.'
+  'Topic and length in, narration and a cut out. The keys it will use, for a hosted voice and for Pexels, will be in Settings > Voice models and Settings > AI models.'
 
 export function NarrationPanel(): ReactNode {
   return (

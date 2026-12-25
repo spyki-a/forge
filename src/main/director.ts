@@ -289,8 +289,8 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
     } else if (!chosen) {
       const suggestion = suggestModel(models)
       reason = suggestion
-        ? `Choose a model in Settings > Model servers. ${suggestion} is on this machine.`
-        : 'Choose a model in Settings > Model servers.'
+        ? `Choose a model in Settings > AI models. ${suggestion} is on this machine.`
+        : 'Choose a model in Settings > AI models.'
     } else if (!hasModel(models, chosen)) {
       reason = `${chosen} is not pulled — run \`ollama pull ${chosen}\``
     } else {
@@ -309,7 +309,7 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
 }
 
 /** The row's line when the hosted address or key is missing (as it was before B7). */
-const NO_ENDPOINT = 'Add the address and your key in Settings > Model servers.'
+const NO_ENDPOINT = 'Add the address and your key in Settings > AI models.'
 
 /**
  * Why a hosted address cannot be asked: no key, a key saved for another
@@ -335,7 +335,7 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
       ready: false,
       // Deliberately not "invalid key": nothing has been tried yet.
       reason: local
-        ? 'Add the server address in Settings > Model servers. LM Studio uses http://127.0.0.1:1234/v1'
+        ? 'Add the server address in Settings > AI models. LM Studio uses http://127.0.0.1:1234/v1'
         : hostedKeyReason(config)
     }
   }
@@ -358,8 +358,8 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
     } else if (!chosen) {
       const suggestion = suggestModel(models)
       reason = suggestion
-        ? `Choose a model in Settings > Model servers. ${suggestion} is available.`
-        : 'Choose a model in Settings > Model servers.'
+        ? `Choose a model in Settings > AI models. ${suggestion} is available.`
+        : 'Choose a model in Settings > AI models.'
     } else if (!hasModel(models, chosen)) {
       reason = `${chosen} is not on the server${local ? ' — load it in LM Studio' : ''}`
     } else {

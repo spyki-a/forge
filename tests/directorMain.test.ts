@@ -121,7 +121,7 @@ describe('directorStatus — Ollama', () => {
     serve({ tags: [{ name: 'nomic-embed-text:latest' }, { name: 'llama3.1:8b' }, { name: 'qwen3.5:4b' }], models: 'down' })
     const [ollama] = await directorStatus()
     expect(ollama.ready).toBe(false)
-    expect(ollama.reason).toBe('Choose a model in Settings > Model servers. qwen3.5:4b is on this machine.')
+    expect(ollama.reason).toBe('Choose a model in Settings > AI models. qwen3.5:4b is on this machine.')
     expect(ollama.models).toEqual(['nomic-embed-text:latest', 'llama3.1:8b', 'qwen3.5:4b'])
   })
 
@@ -176,7 +176,7 @@ describe('directorStatus — OpenAI shape', () => {
     configured({ openai: { ...DEFAULT_DIRECTOR.openai } })
     serve({ tags: 'down', models: [{ id: 'text-embedding-nomic-embed-text-v1.5' }, { id: 'meta/llama-3.1-8b' }, { id: 'qwen/qwen3.5-4b' }] })
     let [, openai] = await directorStatus()
-    expect(openai.reason).toBe('Choose a model in Settings > Model servers. qwen/qwen3.5-4b is available.')
+    expect(openai.reason).toBe('Choose a model in Settings > AI models. qwen/qwen3.5-4b is available.')
 
     configured({ openai: { ...DEFAULT_DIRECTOR.openai, model: 'google/gemma-4-e2b' } })
     serve({ tags: 'down', models: [{ id: 'qwen/qwen3.5-4b' }] })
@@ -854,7 +854,7 @@ describe('the hosted key stays with its address', () => {
     serve({ tags: 'down', models: [{ id: 'm' }] })
     const [, openai] = await directorStatus()
     expect(openai.ready).toBe(false)
-    expect(openai.reason).toBe('Add the address and your key in Settings > Model servers.')
+    expect(openai.reason).toBe('Add the address and your key in Settings > AI models.')
     expect(openai.reason).not.toBe(KEY_FOR_ANOTHER_ADDRESS)
     expect(keyed()).toEqual([])
     // And the key, untouched, works again once its address is back.

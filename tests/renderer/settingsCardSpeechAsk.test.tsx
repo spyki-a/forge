@@ -7,9 +7,9 @@ import { SELFTEST_GROUP_NAMES } from '@shared/sidecar/selftest'
 import type { SidecarStatus } from '@shared/sidecar/status'
 
 /*
- * The Settings card's OWN ask for the speech models (the speech model choice,
- * piece 2's fixes): opened with the AI helper able to transcribe and any of the
- * three models (or the choice) not known, the card asks after all of them,
+ * Settings > Voice models' OWN ask for the speech models (the speech model
+ * choice, piece 2's fixes): drawn with the AI helper able to transcribe and any
+ * of the three models (or the choice) not known, it asks after all of them,
  * never with `download`. In the real app nothing else fills Medium's and
  * Large's lines (the Media pool asks only the chosen one), so without this ask
  * those lines have no sized press and the owner has nothing to press.
@@ -44,7 +44,8 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 })
 
 const { useEditor } = await import('../../src/renderer/src/store')
-const { SettingsPanel, THIS_PACK } = await import('../../src/renderer/src/components/SettingsPanel')
+const { THIS_PACK } = await import('../../src/renderer/src/components/SettingsPanel')
+const { SettingsWindow } = await import('../../src/renderer/src/components/SettingsWindow')
 
 const hello = (capabilities: readonly string[]): HelloResult => ({
   protocolVersion: 1,
@@ -77,26 +78,29 @@ const forge = {
   speechModel: vi.fn(async (request: { download?: boolean; model?: SpeechModelName }) => statusOf(request.model ?? 'small'))
 }
 
-/** Render the card, run the effects its render registered (as React does after a commit), and let their asks land. */
+const draw = (): string => renderToStaticMarkup(createElement(SettingsWindow, { onReport: () => undefined }))
+
+/** Render the page, run the effects its render registered (as React does after a commit), and let their asks land. */
 async function openSettings(): Promise<string> {
   effects.list = []
-  renderToStaticMarkup(createElement(SettingsPanel))
+  draw()
   for (const effect of effects.list) effect()
   await new Promise((resolve) => setTimeout(resolve, 0))
-  return renderToStaticMarkup(createElement(SettingsPanel))
+  return draw()
 }
 const asks = (): unknown[] => forge.speechModel.mock.calls.map((c) => c[0])
 
 beforeEach(() => {
   for (const spy of Object.values(forge)) spy.mockClear()
   vi.stubGlobal('window', { forge, addEventListener: () => undefined, removeEventListener: () => undefined })
-  useEditor.setState({ ...useEditor.getInitialState(), settingsOpen: true })
+  vi.stubGlobal('document', { activeElement: null })
+  useEditor.setState({ ...useEditor.getInitialState(), settingsOpen: true, settingsPage: 'voice' })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('Settings asks after the speech models itself when it opens', () => {
+describe('Settings > Voice models asks after the speech models itself when it is drawn', () => {
   it('nothing asked yet: all three and the choice are asked, none downloads, and Medium’s and Large’s sized presses are drawn', async () => {
     useEditor.setState({ helperStatus: ready() })
     const html = await openSettings()
@@ -142,7 +146,15 @@ describe('Settings asks after the speech models itself when it opens', () => {
     })
     await openSettings()
     expect(asks()).toEqual([])
-    useEditor.setState({ ...useEditor.getInitialState(), settingsOpen: true, helperStatus: ready(THIS_PACK.expects.filter((m) => m !== SIDECAR_METHODS.transcribe)) })
+    useEditor.setState({ ...useEditor.getInitialState(), settingsOpen: true, settingsPage: 'voice', helperStatus: ready(THIS_PACK.expects.filter((m) => m !== SIDECAR_METHODS.transcribe)) })
+    await openSettings()
+    expect(asks()).toEqual([])
+  })
+})
+
+describe('and no other page of Settings does', () => {
+  it.each([null, 'ai', 'helper', 'telegram', 'security', 'about'] as const)('%s asks after no speech model', async (settingsPage) => {
+    useEditor.setState({ helperStatus: ready(), settingsPage })
     await openSettings()
     expect(asks()).toEqual([])
   })

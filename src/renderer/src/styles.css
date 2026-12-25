@@ -12,6 +12,9 @@
  */
 @source "../../shared";
 
+/* A window too short for a card's whole height (a small Windows laptop leaves about 430 px of page): its middle scrolls. */
+@custom-variant short (@media (max-height: 600px));
+
 /*
  * The palette.
  *
@@ -298,6 +301,16 @@ input[type="color"]::-webkit-color-swatch {
 :focus-visible {
   outline: 2px solid var(--color-accent-500);
   outline-offset: 1px;
+}
+/*
+ * Not round what nobody can press: a card that keeps the keys (ui/cardKeys.ts)
+ * and Settings' title take the focus from the code, and with a ring the title
+ * looked like a button. Here, because an outline-none utility loses to the rule
+ * above, which is in no layer.
+ */
+[data-own-keys]:focus-visible,
+#settings-title:focus-visible {
+  outline: none;
 }
 /*
  * The ring's rounding, in the base layer so an element's own rounded-* wins.

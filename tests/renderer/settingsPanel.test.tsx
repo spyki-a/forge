@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, isValidElement, type ReactNode } from 'react'
+import { Fragment, createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { formatBytes } from '@shared/assets/pack'
 import {
@@ -30,7 +30,7 @@ import type { Job } from '@shared/types'
  * As tests/renderer/ingestPanel.test.tsx does it: the store mocked to a plain
  * selector over the REAL store's state, so every press runs the real action,
  * and `window.forge` stubbed with spies, so what is checked is what reaches
- * the bridge. `HelperSection` has no hook but the store's for exactly this.
+ * the bridge. The two sections have no hook but the store's for exactly this.
  */
 
 vi.mock('../../src/renderer/src/store', async (importOriginal) => {
@@ -46,7 +46,10 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 })
 
 const { useEditor } = await import('../../src/renderer/src/store')
-const { HelperSection, THIS_PACK, dotClass } = await import('../../src/renderer/src/components/SettingsPanel')
+const { HelperStatusSection, SpeechModelSection, THIS_PACK, dotClass } = await import('../../src/renderer/src/components/SettingsPanel')
+
+/** Settings > AI helper's section and Settings > Voice models', one after the other. */
+const sections = (): ReactNode => createElement(Fragment, null, createElement(HelperStatusSection), createElement(SpeechModelSection))
 
 const state = () => useEditor.getState()
 
@@ -80,7 +83,7 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
-const section = (): Host[] => hosts(createElement(HelperSection))
+const section = (): Host[] => hosts(sections())
 const button = (label: string): Host | undefined =>
   section().find((h) => h.type === 'button' && textOf(h.props.children as ReactNode).trim() === label)
 const buttonStarting = (prefix: string): Host | undefined =>
@@ -89,7 +92,7 @@ const press = (host: Host | undefined, what: string): unknown => {
   expect(host, what).toBeTruthy()
   return (host!.props.onClick as () => unknown)()
 }
-const markup = (): string => renderToStaticMarkup(createElement(HelperSection))
+const markup = (): string => renderToStaticMarkup(sections())
 const words = (html: string): string =>
   html
     .replace(/<[^>]+>/g, ' ')
@@ -339,10 +342,12 @@ describe('the presses reach the bridge', () => {
     expect(state().helperUi.removing).toBeNull()
   })
 
-  it('Remove with the box ticked forgets every speech model’s status, so Settings asks again; unticked it forgets none', async () => {
+  it('Remove with the box ticked forgets every speech model’s status and the face finder’s, so each is asked again; unticked it forgets none', async () => {
+    // The face finder's answer too: its panel says "gets the face finder, 1.1 MB, first time" from it, and the file is gone.
+    const FACES: ModelStatus = { present: true, bytes: 1_083_786, label: 'the face finder', host: 'storage.googleapis.com' }
     const known = (): Partial<ReturnType<typeof state>> => {
       const speechModels = { small: statusOf('small', true), medium: statusOf('medium', true), 'large-v3': statusOf('large-v3') }
-      return { speechModels, speechChoice: 'medium', speechModel: speechModels.medium }
+      return { speechModels, speechChoice: 'medium', speechModel: speechModels.medium, reframe: { ...state().reframe, helper: 'ready', model: FACES, pending: { talk: 'job-7' } } }
     }
     show(readyPack(), known())
     await press(button('Remove'), 'Remove')
@@ -350,6 +355,7 @@ describe('the presses reach the bridge', () => {
     expect(forge.removeHelper.mock.calls.map((c) => c[0])).toEqual([{ models: false }])
     expect(Object.keys(state().speechModels).sort()).toEqual(['large-v3', 'medium', 'small'])
     expect(state().speechModel?.model).toBe('medium')
+    expect(state().reframe.model).toEqual(FACES)
     show(readyPack(), known())
     await press(button('Remove'), 'Remove')
     const box = section().find((h) => h.type === 'input' && h.props.type === 'checkbox')
@@ -358,6 +364,8 @@ describe('the presses reach the bridge', () => {
     expect(forge.removeHelper.mock.calls.at(-1)?.[0]).toEqual({ models: true })
     expect(state().speechModels).toEqual({})
     expect(state().speechModel).toBeNull()
+    // Only its answer: the rest of what Follow the subject knows stays, a job under way too.
+    expect(state().reframe).toEqual({ helper: 'ready', model: null, fetching: null, pending: { talk: 'job-7' } })
   })
 
   it('a refused Remove keeps its confirm and says why', async () => {
@@ -408,10 +416,10 @@ describe('the speech model in the row: a choice of three', () => {
     expect(getOf('large-v3')?.props.disabled).toBe(false)
   })
 
-  it('is one radio group under the legend "Speech model", each choice in its own label, the chosen one checked', () => {
+  it('is one radio group called "Speech model", each choice in its own label, the chosen one checked', () => {
     three('medium')
     const html = markup()
-    expect(html).toMatch(/<fieldset data-speech-model=""[^>]*><legend[^>]*>Speech model<\/legend>/)
+    expect(html).toMatch(/<fieldset data-speech-model="" aria-label="Speech model"/)
     const radios = section().filter((h) => h.type === 'input' && h.props.type === 'radio')
     expect(radios.map((r) => r.props.value)).toEqual(['small', 'medium', 'large-v3'])
     expect(new Set(radios.map((r) => r.props.name)).size).toBe(1)

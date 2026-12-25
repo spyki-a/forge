@@ -221,14 +221,11 @@ export function ExportStrip(): ReactNode {
       // A store bake's notes are not this export's: dropped before it, and the graphics' own taken after (each once).
       takeGraphicBakeNotes()
       const baked = await bakeForExport(useEditor.getState().project, canvas, liveBakers, (clip, err) =>
-        notify(
-          `A card could not be redrawn, so its last picture is used. ${caughtError(err, 'card redraw')}`,
-          'info'
-        ),
+        notify(`A card could not be redrawn, so its last picture is used. ${caughtError(err, 'card redraw')}`),
         exportId,
         control('cards')
       )
-      for (const note of takeGraphicBakeNotes()) notify(`A graphic was ${note}`, 'info')
+      for (const note of takeGraphicBakeNotes()) notify(`A graphic was ${note}`)
 
       /*
        * A preset's loudness and captions, for THIS export only.
@@ -278,7 +275,7 @@ export function ExportStrip(): ReactNode {
               routing,
               typeof navigator === 'undefined' ? '' : navigator.platform,
               () => bakeCaptions(exported, canvas, exportId, control('captions')),
-              (message) => stopped() || notify(message, 'info')
+              (message) => stopped() || notify(message)
             )
           : undefined
       // Stopped: no export starts, and nothing is said (the person pressed the X).

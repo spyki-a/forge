@@ -66,7 +66,7 @@ describe('the export flow’s preparation (ExportStrip.tsx onExport)', () => {
     expect(ask).toBeGreaterThan(at('await captionBakeOrFallback('))
     expect(ask).toBeLessThan(at('await window.forge.startRender({'))
     // The fallback's notice is not said for a stopped bake, and a stopped card loop's ExportStopped is not shown.
-    at("(message) => stopped() || notify(message, 'info')")
+    at('(message) => stopped() || notify(message)')
     at("if (!(err instanceof ExportStopped)) notify(caughtError(err, 'export'))")
   })
 

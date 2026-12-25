@@ -181,7 +181,7 @@ describe('Smart placement in OUTPUT', () => {
     expect(state().project.captions.placement).toBe('smart')
   })
 
-  it('with neither: greyed, with "needs the AI helper" as a pointer that opens Settings at the AI helper row', () => {
+  it('with neither: greyed, with "needs the AI helper" as a pointer that opens Settings at the AI helper', () => {
     scene({ track: false, helper: FAILED })
     const t = toggle()
     expect(t.switch.props.disabled).toBe(true)
@@ -190,9 +190,9 @@ describe('Smart placement in OUTPUT', () => {
     expect(textOf(t.pointers[0].props.children as ReactNode).trim()).toBe('needs the AI helper')
     expect(t.pointers[0].props.title).toBe('install it in Settings')
     expect(state().settingsOpen).toBe(false)
-    ;(t.pointers[0].props.onClick as () => void)()
+    ;(t.pointers[0].props.onClick as (e: unknown) => void)({ detail: 0 })
     expect(state().settingsOpen).toBe(true)
-    expect(state().settingsFocus).toBe('helper')
+    expect(state().settingsPage).toBe('helper')
     // The pointer is not a second switch: placement is untouched.
     expect('placement' in state().project.captions).toBe(false)
   })

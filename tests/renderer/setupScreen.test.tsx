@@ -25,8 +25,6 @@ import {
 } from '@shared/setup'
 import { APP_NAME } from '@shared/appName'
 import { STOP_SUBJECT_MODEL, SUBJECT_MODEL_NOT_DOWNLOADED, subjectFetchText, subjectModelLabel } from '@shared/subjectModel'
-import { MODEL_PRESSES_NETWORK } from '@shared/sidecar/row'
-import { SPEECH_MODEL_NAMES } from '@shared/asr/speechModel'
 
 /*
  * The first-run setup card (components/SetupScreen.tsx, shared/setup.ts),
@@ -64,8 +62,9 @@ vi.mock('../../src/renderer/src/packs', async (importOriginal) => {
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { usePacks } = await import('../../src/renderer/src/packs')
-const { SetupScreen, setupStops } = await import('../../src/renderer/src/components/SetupScreen')
-const { THIS_PACK, HelperSection } = await import('../../src/renderer/src/components/SettingsPanel')
+const { SetupScreen } = await import('../../src/renderer/src/components/SetupScreen')
+const { setupStops } = await import('../../src/renderer/src/components/ui/cardKeys')
+const { THIS_PACK } = await import('../../src/renderer/src/components/SettingsPanel')
 
 const hello = (capabilities: readonly string[]): HelloResult => ({
   protocolVersion: 1,
@@ -247,7 +246,7 @@ describe('opening it asks statuses, and nothing else', () => {
     expect(forge.speechModel.mock.calls.length).toBeGreaterThanOrEqual(4)
     // The rows, in their order: the AI helper, the speech model, the library, the model servers, the subject finder.
     const words = text(html)
-    const order = ['AI helper (Python)', SETUP_SPEECH_TITLE, 'Asset library', 'Model servers', SETUP_SUBJECT_TITLE, SETUP_BUILT_IN]
+    const order = ['AI helper (Python)', SETUP_SPEECH_TITLE, 'Asset library', 'AI models', SETUP_SUBJECT_TITLE, SETUP_BUILT_IN]
     const at = order.map((w) => words.indexOf(w))
     for (const [i, w] of order.entries()) expect(at[i], w).toBeGreaterThanOrEqual(0)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
@@ -283,7 +282,7 @@ describe('opening it asks statuses, and nothing else', () => {
     expect(html).not.toContain('data-subject-get')
     expect(html).not.toContain('data-helper-action')
     expect(text(html)).toContain('Asset library')
-    expect(text(html)).toContain('Model servers')
+    expect(text(html)).toContain('AI models')
   })
 
   it('the subject finder on disk, and while it is fetched (its words and its X)', async () => {
@@ -560,23 +559,5 @@ describe('its words are true', () => {
   it('the intro does not send the person to Settings for rows only the card has (the subject finder; the library is the Library’s)', () => {
     expect(SETUP_INTRO).not.toMatch(/settings/i)
     expect(SETUP_INTRO).toMatch(/Set Up…/)
-  })
-})
-
-describe('Settings’ AI helper section draws as before the refactor (HelperStatusSection around SpeechModelSection)', () => {
-  it('heading, row, presses, the speech model with its legend and lines, the network sentence, then the foot line once', () => {
-    const known = Object.fromEntries(
-      SPEECH_MODEL_NAMES.map((name) => [name, { present: name === 'small', bytes: speechModelPin(name).bytes, label: 'the speech model', host: 'huggingface.co', model: name }])
-    )
-    useEditor.setState({ setupOpen: false, helperStatus: ready(), speechModels: known, speechChoice: 'small' })
-    const html = renderToStaticMarkup(createElement(HelperSection))
-    const foot = 'On this machine: transcription, beat finding'
-    expect([...html.matchAll(new RegExp(foot, 'g'))]).toHaveLength(1)
-    const order = ['>AI helper (Python)<', 'data-helper-action=', '<legend', '>Speech model<', 'data-speech-line="small"', 'data-speech-line="medium"', 'data-speech-line="large-v3"', `>${MODEL_PRESSES_NETWORK}<`, foot]
-    const at = order.map((part) => {
-      expect(html.indexOf(part), part).toBeGreaterThanOrEqual(0)
-      return html.indexOf(part)
-    })
-    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 })
