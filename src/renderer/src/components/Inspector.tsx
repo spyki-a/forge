@@ -32,6 +32,7 @@ import { CarouselPanel } from './CarouselPanel'
 import { GraphicPanel } from './GraphicPanel'
 import { PaperPanel } from './PaperPanel'
 import { SpeedPanel } from './SpeedPanel'
+import { LineLevel } from './LineLevel'
 import { PartLevel } from './PartLevel'
 import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
@@ -318,27 +319,21 @@ export function Inspector(): ReactNode {
                     because quiet footage is the commonest audio problem there
                     is and a fader that stopped at 100 % had no answer for it.
                     The position is `faderPosition` x 1000; the same curve the
-                    envelope on the clip is drawn in.
+                    envelope on the clip is drawn in. With a line drawn, it is
+                    the line that it moves (LineLevel.tsx).
                   */}
-                  <Slider
-                    label="Level"
-                    value={Math.round(faderPosition(clip.volume ?? 1) * 1000)}
-                    min={0}
-                    max={1000}
-                    suffix=""
-                    display={formatDb(clip.volume ?? 1)}
-                    onChange={(v) => setClipVolume(clip.id, gainAtPosition(v / 1000))}
-                  />
-                  {/*
-                    A drawn envelope REPLACES this fader, in the export and now
-                    the preview too (audibility.ts clipLevelAt). That was true of
-                    the export all along and nothing said so — a fader that moved
-                    and changed nothing, with no hint why.
-                  */}
-                  {(clip.keyframes?.volume?.length ?? 0) > 0 && (
-                    <div className="mt-0.5 text-[10px] leading-snug text-amber-800">
-                      The drawn envelope sets this clip's level — clear it to use the fader.
-                    </div>
+                  {(clip.keyframes?.volume?.length ?? 0) > 0 ? (
+                    <LineLevel clip={clip} />
+                  ) : (
+                    <Slider
+                      label="Level"
+                      value={Math.round(faderPosition(clip.volume ?? 1) * 1000)}
+                      min={0}
+                      max={1000}
+                      suffix=""
+                      display={formatDb(clip.volume ?? 1)}
+                      onChange={(v) => setClipVolume(clip.id, gainAtPosition(v / 1000))}
+                    />
                   )}
 
                   <PartLevel clip={clip} />

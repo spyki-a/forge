@@ -16,6 +16,7 @@ import type { Menu, Slot } from './menu'
 import type { SegmentLayout } from './validate'
 import { fitHeadline } from './baseline'
 import { drawsItself } from '../edit/recipes'
+import { WHOLE_LINE, loudestIn } from '../render/volumeStretch'
 import { songClipIds } from '../edit/song'
 
 /**
@@ -169,12 +170,17 @@ function restoreTrim(clip: Clip): Clip {
   if (!directorTrim) return clip
   // The silence the Director drew on the music goes with the ad; an envelope of the user's own was never written over.
   let kept = keyframes
+  let volume = clip.volume
   if (directorTrim.silenced && keyframes) {
     const { volume: _silence, ...others } = keyframes
     kept = Object.keys(others).length > 0 ? others : undefined
+    // Level moves that line and not the fader (LineLevel.tsx), so the level it stands at now is the song's: taken off
+    // alone, a song brought down 12 dB was back at full. Nothing but silence has no level of its own to give.
+    volume = loudestIn(clip, WHOLE_LINE, 0) || clip.volume
   }
   return {
     ...rest,
+    volume,
     ...(kept ? { keyframes: kept } : {}),
     duration: directorTrim.duration,
     ...(directorTrim.fadeOut !== undefined ? { fadeOut: directorTrim.fadeOut } : {})

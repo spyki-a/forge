@@ -1,6 +1,7 @@
 /**
  * Only a part of a clip made quieter or louder: which stretch the in and out
- * marks cover, and the clip's volume line after that stretch was pulled.
+ * marks cover, and the clip's volume line after that stretch was pulled. And
+ * the whole of a drawn line, which is what Level moves on a clip that has one.
  *
  * Pure, because the line on the clip and the slider in the dock both change a
  * part, and there is one answer to what a pull does to a line. What it writes
@@ -30,6 +31,9 @@ export interface VolumeStretch {
   to: Frames | null
 }
 
+/** The whole of a clip's line, for Level. It has no edges, so any `edge` does for it. */
+export const WHOLE_LINE: VolumeStretch = { from: null, to: null }
+
 /**
  * The part being worked on (the store's `volumePart`): a stretch the marks
  * became at the first change made with them, so that they are gone and Play
@@ -37,14 +41,23 @@ export interface VolumeStretch {
  */
 export interface VolumePart extends VolumeStretch {
   clipId: string
-  /** The level of its loudest place when it was made, or since then with no line drawn: what `partReading` reads the change against. */
+  /**
+   * The level of its loudest place when it was made, or since then with no line
+   * drawn: what `partReading` reads the change against. It goes with the line
+   * when Level moves the whole of it (`ownAfterLevel`).
+   */
   own: number
 }
 
 type LineClip = Pick<Clip, 'duration' | 'volume' | 'keyframes'>
 
-const levelAt = (clip: LineClip, frame: Frames): number =>
-  clipLevelAt(clip, frame, (keys, f, duration) => valueAt(keys, f, duration, 1))
+/**
+ * The line's or the fader's level, of a muted clip too: Level still shows and
+ * moves it there. Read as silence, a drawn shape would be flattened by the first
+ * step of the slide that is to bring the clip back.
+ */
+const levelAt = ({ duration, volume, keyframes }: LineClip, frame: Frames): number =>
+  clipLevelAt({ duration, volume, keyframes }, frame, (keys, f, d) => valueAt(keys, f, d, 1))
 
 /** Silence on the fader, which ends at -40 dB. */
 const isSilent = (level: number): boolean => faderPosition(level) === 0
@@ -123,6 +136,49 @@ export function loudestIn(clip: LineClip, stretch: VolumeStretch, edge: Frames):
 }
 
 /**
+ * What `travel` does to a level of the stretch, not yet held to the fader's top;
+ * null when the stretch stays as it is.
+ */
+function mover(clip: LineClip, stretch: VolumeStretch, travel: number, edge: Frames): ((level: number) => number) | null {
+  const height = faderPosition(loudestIn(clip, stretch, edge))
+  const by = Math.min(travel, 1 - height)
+  if (by === 0 || (height === 0 && by < 0)) return null
+  if (height === 0) return (level) => (isSilent(level) ? gainAtPosition(by) : level)
+  const factor = height + by <= 0 ? 0 : 10 ** ((by * (gainToDb(MAX_GAIN) - FADER_FLOOR_DB)) / 20)
+  return (level) => level * factor
+}
+
+/**
+ * The points a stretch is moved from: the clip's own, but for an open end where
+ * the line slopes on to a point beyond the clip that `move` would take past the
+ * fader's top. Held to the top there, that point takes the slope the clip plays
+ * with it: a clip cut half-way through a fade from silence to 0 dB could be
+ * raised to 0 dB and no further, however far the slider went. So the line then
+ * ends at the clip's own edge, at the level it has there (a smooth slope is
+ * eased anew to it). Only then, because a clip pulled long again holds that
+ * level and no longer goes on up the slope.
+ */
+function startingPoints(clip: LineClip, { from, to }: VolumeStretch, move: (level: number) => number): Keyframe[] {
+  let keys = normaliseKeys(clip.keyframes?.volume ?? [], clip.duration)
+  // One as loud as the loudest place inside lands on the top itself, give or take the last digit.
+  const passesTop = (k: Keyframe | undefined): boolean => k !== undefined && move(k.value) > MAX_GAIN + 1e-6
+  if (to === null) {
+    const next = keys.findIndex((k) => k.frame >= clip.duration)
+    // Beyond a held step it has no say in what the clip plays.
+    if (passesTop(keys[next]) && keys[next - 1]?.ease !== 'hold') {
+      keys = [...keys.slice(0, next), { frame: clip.duration, value: levelAt(clip, clip.duration), ease: 'linear' }]
+    }
+  }
+  if (from === null) {
+    const last = keys.findLastIndex((k) => k.frame <= 0)
+    if (passesTop(keys[last])) {
+      keys = [{ ...keys[last], frame: 0, value: levelAt(clip, 0) }, ...keys.slice(last + 1)]
+    }
+  }
+  return keys
+}
+
+/**
  * The clip's volume points after its stretch moved by `travel`, in heights of
  * the fader (1 is the whole of it, up is louder).
  *
@@ -138,14 +194,11 @@ export function loudestIn(clip: LineClip, stretch: VolumeStretch, edge: Frames):
  */
 export function moveStretch(clip: LineClip, stretch: VolumeStretch, travel: number, edge: Frames): Keyframe[] {
   const { from, to } = clearOfEdges(clip, stretch, edge)
-  const keys = normaliseKeys(clip.keyframes?.volume ?? [], clip.duration)
-  const height = faderPosition(loudestIn(clip, stretch, edge))
-  const by = Math.min(travel, 1 - height)
-  if (by === 0 || (height === 0 && by < 0)) return keys
+  const move = mover(clip, stretch, travel, edge)
+  if (!move) return normaliseKeys(clip.keyframes?.volume ?? [], clip.duration)
 
-  const factor = height + by <= 0 ? 0 : 10 ** ((by * (gainToDb(MAX_GAIN) - FADER_FLOOR_DB)) / 20)
-  const moved = (level: number): number =>
-    height > 0 ? clampGain(level * factor) : isSilent(level) ? gainAtPosition(by) : level
+  const keys = startingPoints(clip, { from, to }, move)
+  const moved = (level: number): number => clampGain(move(level))
   const easeAt = (frame: Frames): Keyframe['ease'] => keys.filter((k) => k.frame <= frame).at(-1)?.ease ?? 'linear'
 
   const inside = keys.filter((k) => (from === null || k.frame > from) && (to === null || k.frame < to))
@@ -172,13 +225,24 @@ export function moveStretch(clip: LineClip, stretch: VolumeStretch, travel: numb
 }
 
 /**
+ * What a part is read against once Level moved the whole line it stands in:
+ * the same distance on. Lowered with its clip, a part is no quieter against it
+ * than it was. Not held to the fader's top, which the line itself never passes
+ * and the level a lowered part came from may.
+ */
+export function ownAfterLevel(clip: LineClip, travel: number, own: number): number {
+  return mover(clip, WHOLE_LINE, travel, 0)?.(own) ?? own
+}
+
+/**
  * How high on the fader a part's loudest place is now, and how that reads: the
  * change from the clip's own line, "−12 dB". The loudest place, because it is
  * the one a pull is stopped by at both ends. A part that was silent has no
- * level to be compared with and reads as the level itself.
+ * level to be compared with and reads as the level itself. Silent is nothing at
+ * all here and not the fader's floor: Level takes the quieter places of a line
+ * under -40 dB, and a part there is still played, as far from its clip as before.
  */
 export function partReading(clip: LineClip, stretch: VolumeStretch, own: number, edge: Frames): { height: number; text: string } {
   const level = loudestIn(clip, stretch, edge)
-  const change = isSilent(level) ? 0 : level / (isSilent(own) ? 1 : own)
-  return { height: faderPosition(level), text: formatDb(change) }
+  return { height: faderPosition(level), text: formatDb(level / (own > 0 ? own : 1)) }
 }

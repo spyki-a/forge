@@ -334,6 +334,28 @@ describe('a product reveal, with its sounds', () => {
     expect(restored.duration).toBe(20 * fps)
   })
 
+  it('a song brought down by Level, which moves the silence’s own line, keeps that level when the ad is cleared', () => {
+    const lowered = (line: { frame: number; value: number }[]): Project => ({ ...p, clips: p.clips.map((c) => (c.id === 'music' ? { ...c, keyframes: { volume: line } } : c)) })
+    const cleared = (project: Project): Clip => clearDirector(project).clips.find((c) => c.id === 'music')!
+    const line = music.keyframes!.volume!
+    expect(cleared(p).volume).toBe(0.8)
+    const after = cleared(lowered(line.map((k) => ({ ...k, value: k.value / 4 }))))
+    expect([after.volume, after.keyframes, after.duration]).toEqual([0.2, undefined, 20 * fps])
+    // A silence from the song's first frame to its last has no level to give.
+    expect(cleared(lowered([{ frame: 0, value: 0 }])).volume).toBe(0.8)
+  })
+
+  it('stands on the level the song is heard at, by its fader or by a line drawn on it', () => {
+    const gains = (volume: number, line?: number): number[] => {
+      const song = edit(volume)
+      if (line !== undefined) song.clips[0] = { ...song.clips[0], keyframes: { volume: [{ frame: 0, value: line }] } }
+      return soundsOf(direct(song, PACK).project).map((c) => c.volume)
+    }
+    expect(gains(1, 0.1)).toEqual(gains(0.1))
+    expect(gains(0, 0.5)).toEqual(gains(0.5))
+    expect(gains(0.1)).not.toEqual(gains(1))
+  })
+
   it('a sound the user imported is reused and kept on Clear; only what the Director brought goes', () => {
     const mine: MediaAsset = { id: 'my-sub', path: '/sfx/sub1.wav', name: 'sub1.wav', kind: 'audio', durationFrames: 30, width: null, height: null, fps: null, hasVideo: false, hasAudio: true, size: 4000 }
     const out = direct(edit(1, 0, [mine]), PACK)

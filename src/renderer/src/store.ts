@@ -92,8 +92,8 @@ import {
 import { saneKey, type ChromaKey } from '@shared/render/chromaKey'
 import { clipSpeed, durationForSource, maxDurationAtSpeed, sourceFramesFor, withClipSpeed } from '@shared/render/speed'
 import type { VoiceId } from '@shared/render/voice'
-import { clampGain, clipMuted, playsOwnSound } from '@shared/render/audibility'
-import { loudestIn, moveStretch, sameStretchOfSound, volumeEdge, type VolumePart, type VolumeStretch } from '@shared/render/volumeStretch'
+import { clampGain, clipMuted } from '@shared/render/audibility'
+import { WHOLE_LINE, loudestIn, moveStretch, ownAfterLevel, sameStretchOfSound, volumeEdge, type VolumePart, type VolumeStretch } from '@shared/render/volumeStretch'
 import type { EncoderId } from '@shared/render/encode'
 import type { ClipKind } from '@shared/edit/clipKind'
 import { applyRelink } from '@shared/project/relink'
@@ -2680,6 +2680,13 @@ interface EditorState {
    * forever".
    */
   setClipVolume: (clipId: string, volume: number) => void
+  /**
+   * What Level does on a clip with a volume line, which sets its level instead
+   * of `volume`: moves the whole line by `travel` heights of the fader, from
+   * the clip as it was when the slide began. `volume` stays as it is, for when
+   * the line is cleared.
+   */
+  moveVolumeLine: (was: Clip, travel: number) => void
   /**
    * The Sound row's Mute button: one edit, one undo step, either way.
    *
@@ -8326,6 +8333,29 @@ export const useEditor = create<EditorState>((set, get) => ({
     }))
   },
 
+  moveVolumeLine: (was, travel) => {
+    const { project, volumePart } = get()
+    const now = project.clips.find((c) => c.id === was.id)
+    const line = was.keyframes?.volume
+    // As in pullPart: the line worked out from `was` may not be this clip's any more.
+    if (!now || !line || !sameStretchOfSound(was, now)) return
+    const moved = moveStretch(was, WHOLE_LINE, travel, 0)
+    const heard = travel !== 0 && moved.some((k) => k.value > 0)
+    if (volumePart?.clipId === was.id) {
+      set({ volumePart: { ...volumePart, own: ownAfterLevel(was, travel, ownOn(line, volumePart.own)) } })
+    }
+    get().update((p) => ({
+      ...p,
+      clips: p.clips.map((c) => {
+        if (c.id !== was.id) return c
+        const { muted: _muted, ...rest } = c
+        // Unmuted as the fader does it (above); slid back to where it began, the clip is muted again.
+        const quiet = was.muted && (!heard || quietBySplit(p, was.id))
+        return { ...rest, ...(quiet ? { muted: true } : {}), keyframes: { ...c.keyframes, volume: moved } }
+      })
+    }))
+  },
+
   toggleClipMute: (clipId) => {
     get().update((p) => {
       const clip = p.clips.find((c) => c.id === clipId)
@@ -9296,7 +9326,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const now = project.clips.find((c) => c.id === was.id)
     if (!now || !sameStretchOfSound(was, now)) return
     const edge = volumeEdge(project.settings.fps)
-    const own = volumePart?.clipId === was.id ? volumePart.own : loudestIn(was, stretch, edge)
+    const going = volumePart?.clipId === was.id
+    if (!going) ownByLine = new WeakMap()
+    const own = going ? volumePart.own : loudestIn(was, stretch, edge)
     set({ volumePart: { clipId: was.id, from: stretch.from, to: stretch.to, own }, rangeIn: null, rangeOut: null })
     get().setKeyframes(was.id, 'volume', moveStretch(was, stretch, travel, edge))
   },
@@ -10046,14 +10078,31 @@ useEditor.subscribe((s) => {
   if (s.tileFile && !s.project.assets.some((a) => a.id === s.tileFile?.assetId)) useEditor.setState({ tileFile: null })
 })
 
+/**
+ * What the part is read against, by the volume line it was read on. Level moves
+ * it with the line, and an undo brings back the line but nothing of the part,
+ * which is not in the history: without this a part of -12 dB read -6 after
+ * Level was lowered by 6 and that was undone. Made anew with each part.
+ */
+let ownByLine = new WeakMap<Keyframe[], number>()
+
+/** That level on this line; `first` when the part meets it for the first time. */
+function ownOn(line: Keyframe[], first: number): number {
+  const own = ownByLine.get(line) ?? first
+  ownByLine.set(line, own)
+  return own
+}
+
 /*
  * The part ends with what it was about: another clip selected, or its own
  * clip gone, trimmed, split, slipped or at another speed, by any door, an
  * undo's among them. Its frames would then be about another stretch of sound.
  * Moved along the timeline, or its line changed, it stays.
  *
- * With no line drawn (the pull was undone) nothing of it is changed, so what
- * its next change is read against goes with the fader until there is one.
+ * With no line drawn (the pull was undone, or the line cleared) nothing of it
+ * is changed, so what its next change is read against goes with the fader until
+ * there is one. The same on a line from before the part, which an undo goes
+ * back to.
  */
 useEditor.subscribe((s, prev) => {
   const part = s.volumePart
@@ -10063,8 +10112,11 @@ useEditor.subscribe((s, prev) => {
   const was = clipIn(prev.project)
   const another = s.selectedClipId !== null && s.selectedClipId !== part.clipId
   if (another || !now || !was || !sameStretchOfSound(was, now)) useEditor.setState({ volumePart: null })
-  else if (playsOwnSound(now) && !now.keyframes?.volume?.length) {
-    const own = loudestIn(now, part, volumeEdge(s.project.settings.fps))
+  else {
+    const line = now.keyframes?.volume
+    const unchanged = loudestIn(now, part, volumeEdge(s.project.settings.fps))
+    const undone = s.future[0] === prev.project
+    const own = line?.length ? ownOn(line, undone ? unchanged : part.own) : unchanged
     if (own !== part.own) useEditor.setState({ volumePart: { ...part, own } })
   }
 })

@@ -2507,12 +2507,32 @@
     "newHome": "trimmer dock"
   },
   {
+    "label": "Level moves the whole volume line.",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-envelope",
+    "file": "src/renderer/src/components/LineLevel.tsx",
+    "line": 32,
+    "newHome": "trimmer dock, under Level",
+    "note": "On a clip with a volume line only: Level is then the line's own (LineLevel.tsx), and not the clip's fader."
+  },
+  {
+    "label": "Clear line",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-envelope",
+    "file": "src/renderer/src/components/LineLevel.tsx",
+    "line": 33,
+    "newHome": "trimmer dock, under Level",
+    "note": "Takes every point off the volume line: the clip is at its fader's level again."
+  },
+  {
     "label": "Only a part",
     "match": "text",
     "home": "dock",
     "needs": "video-clip",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 114,
+    "line": 152,
     "newHome": "trimmer dock, under Level (Only a part)",
     "note": "The heading over whatever the state shows. Not on a clip with no sound."
   },
@@ -2522,7 +2542,7 @@
     "home": "dock",
     "needs": "video-clip",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 57,
+    "line": 103,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2531,7 +2551,7 @@
     "home": "dock",
     "needs": "video-clip",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 46,
+    "line": 91,
     "newHome": "trimmer dock, under Level (Only a part)",
     "note": "The strip above the tracks has its own pair (home timeline). With one mark set on the clip, the other's button stays beside Clear marks; with the marks elsewhere both stand under the sentence that says so."
   },
@@ -2541,7 +2561,7 @@
     "home": "dock",
     "needs": "video-clip",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 46,
+    "line": 91,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2550,7 +2570,7 @@
     "home": "dock",
     "needs": "video-clip",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 47,
+    "line": 92,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2559,7 +2579,7 @@
     "home": "dock",
     "needs": "video-clip",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 47,
+    "line": 92,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2568,7 +2588,7 @@
     "home": "dock",
     "needs": "part-marks",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 90,
+    "line": 123,
     "newHome": "trimmer dock, under Level (Only a part)",
     "note": "The slider's label: its thumb is at the part's own level, on Level's scale, and it reads the change in dB."
   },
@@ -2578,7 +2598,7 @@
     "home": "dock",
     "needs": "part-marks",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 99,
+    "line": 137,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2587,7 +2607,7 @@
     "home": "dock",
     "needs": "part-marks",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 104,
+    "line": 142,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2596,7 +2616,7 @@
     "home": "dock",
     "needs": "part-changed",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 94,
+    "line": 132,
     "newHome": "trimmer dock, under Level (Only a part)",
     "note": "After the first change made with the marks: they have become the part (the store's volumePart), which neither reads."
   },
@@ -2606,7 +2626,7 @@
     "home": "dock",
     "needs": "part-changed",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 95,
+    "line": 133,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2615,7 +2635,7 @@
     "home": "dock",
     "needs": "part-marks-elsewhere",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 55,
+    "line": 100,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -2624,7 +2644,7 @@
     "home": "dock",
     "needs": "timeline-quiet",
     "file": "src/renderer/src/components/PartLevel.tsx",
-    "line": 50,
+    "line": 95,
     "newHome": "trimmer dock, under Level (Only a part)"
   },
   {
@@ -3646,15 +3666,6 @@
     "needs": "photo-clip",
     "file": "src/renderer/src/components/Inspector.tsx",
     "line": 1424,
-    "newHome": "trimmer dock"
-  },
-  {
-    "label": "The drawn envelope sets this clip's level — clear it to use the fader.",
-    "match": "text",
-    "home": "dock",
-    "needs": "video-envelope",
-    "file": "src/renderer/src/components/Inspector.tsx",
-    "line": 1000,
     "newHome": "trimmer dock"
   },
   {

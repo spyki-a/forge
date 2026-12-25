@@ -806,6 +806,14 @@ describe('an original the split made quiet (M23)', () => {
     expect(clipOf('c')).toMatchObject({ muted: true, volume: 0.5 })
   })
 
+  it('and when Level moves a volume line drawn on it', async () => {
+    open(project([clip({ keyframes: { volume: [{ frame: 0, value: 1 }, { frame: 60, value: 0.5 }] } })]))
+    await landed()
+    state().moveVolumeLine(clipOf('c')!, -0.1)
+    expect(clipOf('c')!.muted).toBe(true)
+    expect(clipOf('c')!.keyframes!.volume![0].value).toBeLessThan(1)
+  })
+
   it('and once its halves are off the timeline, the fader unmutes it as ever', async () => {
     await landed()
     useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.filter((c) => c.id === 'c') } }))

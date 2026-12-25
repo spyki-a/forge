@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { clipLevelAt, dbToGain, faderPosition, formatDb, gainToDb } from '@shared/render/audibility'
+import { MAX_GAIN, clipLevelAt, dbToGain, faderPosition, formatDb, gainToDb } from '@shared/render/audibility'
 import { valueAt, type Keyframe } from '@shared/render/keyframes'
 import { withClipSpeed } from '@shared/render/speed'
 import { emptyProject, splitClip, trimEnd, trimStart, type Clip, type MediaAsset } from '@shared/timeline'
 import {
   VOLUME_EDGE_SECONDS,
+  WHOLE_LINE,
   loudestIn,
   moveStretch,
+  ownAfterLevel,
   partReading,
   sameStretchOfSound,
   stretchNow,
@@ -20,7 +22,8 @@ import {
  * Which stretch of a clip the marks cover, and its volume points after that
  * stretch was pulled. What the points then sound like in the file is
  * tests/integration/volumeEnvelope.int.test.ts; the pull, the slider and the
- * part's life are tests/renderer/partLevel.test.tsx.
+ * part's life are tests/renderer/partLevel.test.tsx, and Level on a drawn line
+ * tests/renderer/lineLevel.test.tsx.
  */
 
 /** 0.2 s at 30 fps. */
@@ -328,6 +331,108 @@ describe('what a part reads', () => {
     expect(partReading(up, stretch, own, EDGE).text).toBe('−10 dB')
     // The clip stays silent around it.
     expect(level(up, 50)).toBe(0)
+  })
+
+  it('goes on under the fader’s bottom, where Level takes a part and it is still played', () => {
+    const low = (value: number): Clip => drawn([{ frame: 114, value }, { frame: 120, value: value / 10 }, { frame: 210, value: value / 10 }, { frame: 216, value }])
+    for (const at of [-19, -21, -34]) {
+      const own = dbToGain(at)
+      expect(partReading(low(own), stretch, own, EDGE).text, `the clip at ${at} dB`).toBe('−20 dB')
+      // And one that was raised, whose own level is what lies under it.
+      expect(partReading(low(own), stretch, own / 20, EDGE).text, `raised, the clip at ${at} dB`).toBe('+6 dB')
+    }
+  })
+})
+
+describe('the whole of a line, which Level moves', () => {
+  /** A part of 12 dB down in a clip at -3 dB. */
+  const lowered = pulled(clip({ volume: dbToGain(-3) }), { from: 120, to: 210 }, -12)
+
+  it('goes by the same distance all along and adds no point; its loudest place is what Level reads', () => {
+    expect(formatDb(loudestIn(lowered, WHOLE_LINE, EDGE))).toBe('−3 dB')
+    expect(reads(pulled(lowered, WHOLE_LINE, -6))).toBe('114 −9 dB, 120 −21 dB, 210 −21 dB, 216 −9 dB')
+    expect(reads(pulled(lowered, WHOLE_LINE, 40))).toBe('114 +6 dB, 120 −6 dB, 210 −6 dB, 216 +6 dB')
+  })
+
+  it('of a muted clip is the line itself and not silence, so its shape is still there when it moves', () => {
+    const muted = { ...lowered, muted: true }
+    expect(loudestIn(muted, WHOLE_LINE, EDGE)).toBe(loudestIn(lowered, WHOLE_LINE, EDGE))
+    expect(moveStretch(muted, WHOLE_LINE, travel(-6), EDGE)).toEqual(moveStretch(lowered, WHOLE_LINE, travel(-6), EDGE))
+  })
+
+  it('takes with it what a part in it is read against, past the top too, and not further than the line itself went', () => {
+    const stretch = { from: 120, to: 210 }
+    const own = dbToGain(-3)
+    const after = (change: number): string => {
+      const c = pulled(lowered, WHOLE_LINE, change)
+      return partReading(c, stretch, ownAfterLevel(lowered, travel(change), own), EDGE).text
+    }
+    for (const change of [-6, 0, 3, 9, 40]) expect(after(change), `${change} dB`).toBe('−12 dB')
+    // A part of the whole clip: its own level is above the line all along, and goes over the top.
+    const all = pulled(clip(), WHOLE_LINE, -20)
+    const up = pulled(all, WHOLE_LINE, 40)
+    expect(gainToDb(ownAfterLevel(all, travel(40), 1))).toBeCloseTo(26.02, 2)
+    expect(partReading(up, WHOLE_LINE, ownAfterLevel(all, travel(40), 1), EDGE).text).toBe('−20 dB')
+  })
+
+  it('silent all over, rises as one, and a part in it is then no quieter than the rest', () => {
+    const silent = pulled(lowered, WHOLE_LINE, -100)
+    expect(reads(silent)).toBe('114 −∞ dB, 120 −∞ dB, 210 −∞ dB, 216 −∞ dB')
+    const up = { ...silent, keyframes: { volume: moveStretch(silent, WHOLE_LINE, 0.5, EDGE) } }
+    expect(reads(up)).toBe('114 −17 dB, 120 −17 dB, 210 −17 dB, 216 −17 dB')
+    expect(partReading(up, { from: 120, to: 210 }, ownAfterLevel(silent, 0.5, 0), EDGE).text).toBe('0 dB')
+  })
+})
+
+describe('a clip cut through a slope of its line', () => {
+  /** From silence at the clip's start to 0 dB at frame 300, of which the clip plays half. */
+  const rising = drawn([{ frame: 0, value: 0, ease: 'linear' }, { frame: 300, value: 1, ease: 'linear' }], { duration: 150 })
+  /** Its other way round: what is left of a fade away after its first half is cut off. */
+  const falling = drawn([{ frame: -150, value: 1, ease: 'linear' }, { frame: 150, value: 0, ease: 'linear' }], { duration: 150 })
+  const values = (c: Clip): number[] => c.keyframes!.volume!.map((k) => k.value)
+
+  it('is read at its edge, and goes by the same distance all along right up to the top', () => {
+    for (const c of [rising, falling]) {
+      expect(formatDb(loudestIn(c, WHOLE_LINE, EDGE))).toBe('−6 dB')
+      for (const change of [-30, 3, 6, 9]) {
+        const after = pulled(c, WHOLE_LINE, change)
+        for (const frame of [1, 40, 75, 149]) expect(db(after, frame) - db(c, frame), `${change} dB, frame ${frame}`).toBeCloseTo(change, 4)
+        expect(Math.max(...values(after)), `${change} dB`).toBeLessThanOrEqual(MAX_GAIN)
+      }
+      const top = pulled(c, WHOLE_LINE, 40)
+      expect(formatDb(loudestIn(top, WHOLE_LINE, EDGE))).toBe('+6 dB')
+      expect(formatDb(loudestIn(pulled(top, WHOLE_LINE, -12), WHOLE_LINE, EDGE))).toBe('−6 dB')
+    }
+  })
+
+  it('and so does a part that runs to that edge', () => {
+    for (const [c, stretch] of [[rising, { from: 60, to: null }], [falling, { from: null, to: 90 }]] satisfies [Clip, VolumeStretch][]) {
+      const after = pulled(c, stretch, 9)
+      for (const frame of [60, 75, 90]) expect(db(after, frame) - db(c, frame), `frame ${frame}`).toBeCloseTo(9, 4)
+      // Beside it the line is as it was, to its far end.
+      for (const frame of stretch.from ? [0, 30, 54] : [96, 120, 149]) expect(level(after, frame), `frame ${frame}`).toBeCloseTo(level(c, frame), 6)
+    }
+  })
+
+  it('keeps the points outside it while the top does not stop them, for the day it is pulled long again', () => {
+    for (const change of [-12, 3, 6]) {
+      const after = pulled(rising, WHOLE_LINE, change)
+      expect(after.keyframes!.volume!.map((k) => k.frame), `${change} dB`).toEqual([0, 300])
+      expect(formatDb(level({ ...after, duration: 300 }, 300))).toBe(formatDb(dbToGain(change)))
+    }
+    // A flat line runs out of the clip on both sides, as loud there as in it.
+    const flat = drawn([{ frame: -30, value: 0.613 }, { frame: 500, value: 0.613 }])
+    expect(reads(pulled(flat, WHOLE_LINE, 40))).toBe('-30 +6 dB, 500 +6 dB')
+    // The far side of a held step has no say in the clip: it stays a step, held to the top.
+    const step = drawn([{ frame: 0, value: 0.25, ease: 'hold' }, { frame: 200, value: 1 }], { duration: 150 })
+    expect(reads(pulled(step, WHOLE_LINE, 12))).toBe('0 0 dB, 200 +6 dB')
+  })
+
+  it('silent inside, rises alone: what is louder beyond its end stays as it was', () => {
+    const c = drawn([{ frame: 0, value: 0 }, { frame: 200, value: 0 }, { frame: 300, value: 1 }], { duration: 150 })
+    expect(loudestIn(c, WHOLE_LINE, EDGE)).toBe(0)
+    const up = { ...c, keyframes: { volume: moveStretch(c, WHOLE_LINE, 0.5, EDGE) } }
+    expect(reads(up)).toBe('0 −17 dB, 200 −17 dB, 300 0 dB')
   })
 })
 

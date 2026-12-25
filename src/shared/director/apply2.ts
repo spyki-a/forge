@@ -23,6 +23,7 @@ import { dropPatch } from '../render/dropIntent'
 import { SOUND_LANE_NAME, placeSounds } from './sound'
 import type { SoundPack } from './soundRoles'
 import { SILENCE_RAMP_FRAMES } from '../render/soundLevels'
+import { WHOLE_LINE, loudestIn } from '../render/volumeStretch'
 import { punchIndex } from './validate'
 import type { Brief } from './schema'
 import type { Role2 } from './recipes'
@@ -642,14 +643,15 @@ export function applyRecipe(project: Project, composed: Composed, menu: Menu2, c
   }
   if (layout.shots.length > 0 && layout.sounds.length > 0) {
     const music = ctx.musicClipId ? next.clips.find((c) => c.id === ctx.musicClipId) : undefined
-    // Levels ride the music's fader — unless it is down at nothing, when they stand at their own.
-    const musicSilent = music !== undefined && music.volume <= 0
+    // Levels ride the music's: its line's when one is drawn, which plays instead of the fader. Down at nothing, they stand at their own.
+    const musicLevel = music ? loudestIn(music, WHOLE_LINE, 0) : 1
+    const musicSilent = musicLevel <= 0
     if (musicSilent && layout.sounds.some((s) => s.event !== 'silence')) {
       problems.push({ path: '$.sounds', message: 'the music is turned all the way down — the sounds are placed at their own level' })
     }
     const placed = placeSounds(layout.sounds, ctx.sounds ?? [], {
       fps,
-      musicVolume: music && !musicSilent ? music.volume : 1,
+      musicVolume: musicSilent ? 1 : musicLevel,
       intensity,
       transitions: landedTransitions,
       endFrame: layout.endFrame,

@@ -299,7 +299,7 @@ describe('the slider', () => {
     const m = dock()
     const stood = slider(m)!.props.value as number
     slide(m, 600, stood)
-    // Four points a hundredth of a dB down read 0 dB too, and would take the clip's Level fader away.
+    // Four points a hundredth of a dB down read 0 dB too, and would leave a line drawn on the clip.
     expect(clipOf().keyframes).toBeUndefined()
     expect(reading(m)).toBe('0 dB')
     m.unmount()

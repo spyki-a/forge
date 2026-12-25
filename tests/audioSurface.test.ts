@@ -816,9 +816,10 @@ describe('the sites the review found now ask the shared rules', () => {
     expect(editor).toContain('.map((k) => ({ ...k, value: valueAtAxis(property, k.value) }))')
   })
 
-  it('the Inspector says when the envelope, not the fader, sets the level', () => {
+  it('the Inspector’s Level moves the drawn line when there is one, and the fader only without', () => {
+    // What it then does and says is tests/renderer/lineLevel.test.tsx.
     const inspector = source('src/renderer/src/components/Inspector.tsx')
-    expect(inspector).toMatch(/clip\.keyframes\?\.volume\?\.length \?\? 0\) > 0 && \(\s*<div[^>]*>\s*The drawn envelope sets this clip's level/)
+    expect(inspector).toMatch(/clip\.keyframes\?\.volume\?\.length \?\? 0\) > 0 \? \(\s*<LineLevel clip=\{clip\} \/>\s*\) : \(\s*<Slider\s+label="Level"/)
   })
 
   it('both ways out of the app ask about a take in progress', () => {
