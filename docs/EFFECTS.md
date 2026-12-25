@@ -126,7 +126,8 @@ from a clip on the timeline rather than a file in the library — so the word ca
 be retyped and the fill follows it.
 
 A clip marked `matteOnly` is never composited; it becomes a greyscale mask at
-canvas size and another clip's `matte` points at it. The shape stays an ordinary
+the size of the clip whose `matte` points at it (§72; until 2026-12-25 at
+canvas size, which failed the export of anything smaller). The shape stays an ordinary
 clip: visible, selectable, editable.
 
 **The trap:** the overlay chain hands its output along and the *last* composited
@@ -12880,3 +12881,124 @@ among them. That was the 2018 build's first run of them. CI says pass or
 fail, not the numbers, so the Windows readings themselves are not recorded
 here. Nobody has tried a prop with Shake by hand on Windows, or in the
 installed app.
+
+## 72. A shape has the size and the clock of the clip it cuts, and a turn comes last (2026-12-25)
+
+"Fill with the picture below" (§3) failed the WHOLE export unless the filled
+picture covered the frame, stood upright, was in one piece and was still
+there. Met on 2026-12-24 while measuring §71, as one case; measured on
+2026-12-25 through the real planner and the Mac's ffmpeg, as this many. Fixed
+for 0.1.0-beta.2 (`0aa1b47`), not released.
+
+| what a person had done | before |
+|---|---|
+| nothing: the picture fills the frame, moved or not | exported |
+| made the filled clip smaller, larger, or half as tall | failed: the blend's inputs differ in size (128x96 against 320x240) |
+| turned it, at any size | failed: 398x368 against 320x240 |
+| split it in two after filling, or copied it | failed: `Invalid stream specifier: mt2`, one label read twice |
+| split the word in two | failed: `Filter fps has an unconnected output` |
+| deleted the filled clip, hid its track, or exported a range without it | failed, the same way |
+| filled a clip that is itself a shape, or a Look layer | failed, the same way |
+| **no fill at all**: turned a clip sticker, or gave a turned clip a wipe | failed: 198x184 against 160x120 |
+| **no fill at all**: a clip sticker with Zoom in, at most sizes | failed: 538x958 against 540x960 |
+
+**Three causes, in one stretch of `plan.ts`.**
+
+- Every shape was built once, ahead of the clips, at the canvas's size. Now
+  it is built where a clip is cut by it, at that clip's box, once for each
+  clip, straight from the input. An input can be read by any number of
+  chains; a label can be read by one, and must be read by one.
+- The turn grew the frame before the shape met it. §17's rule, "rotate after
+  the shape", had been carried out for masks only. Now it holds for all four
+  shapes: a mask, a wipe, a sticker's cut-out and a fill.
+- The punch-in (`scale=trunc(iw*1.15/2)*2:-2,crop=iw/1.15:ih/1.15`) rounds to
+  a size a pixel or two off the box. In front of a shape it is now followed
+  by a `scale` back to the box.
+
+**Whose size.** The shape sits on the clip's box and shrinks with a small
+clip, which is what the window already showed. (Holding the word still on the
+canvas while the picture shrinks under it would be another feature.) In the
+window it was drawn over the picture FITTED into the box, so it was right
+only where the picture had the box's shape: a wide photo in a tall frame
+squashed the word into the photo's band on screen, and the file had it whole.
+Seven placements, read at 54x96 points, window against export: 66 to 680
+points differed before, 0 to 8 after, all of them along turned edges.
+
+**Whose clock.** A shape and the clip it cuts need not start together, and a
+split shot's right half never does. The export played every shape from its
+own first frame. `shapeClock` now enters a moving one where the timeline is:
+part-way when it began earlier, waiting on its first frame when it begins
+later, holding its last past its end.
+
+**What it reads.** A still shape is one frame (`trim=end_frame=1`; `blend`
+repeats it). Without that, each piece of a split shot read the whole shape
+while it waited: a ten-second shot at 1080x1920 in ten pieces passed 6 GB
+(the review's run, stopped there). With it, 1.7 GB and 1.9 s, against 1.4 GB
+and 2.5 s for the same ten pieces with no fill. A drawn word is read to its
+last drawn frame and no further: a clip 3,450 frames into one took 24.8 s and
+takes 8.3 s, the same picture (the review's numbers).
+
+**What did not change.** 459 combinations of seventeen settings, on a photo,
+a clip sticker and a filled clip, command against command: 388 are the same
+filters as before, and the 71 that differ are the turned and the resized
+ones, which failed. (Counted before the last two changes above, which touch
+filled clips and punched-in ones only.)
+
+**In the real app.** The built main process in real Electron on the Mac, one
+project: a small turned photo and a small split one filled into shapes, a
+wide photo filled into a typed word, and a shape whose photo is gone. The
+app before the fix: "The video engine could not finish this export", H.264
+and ProRes. After: H.264 at 1080x1920, ProRes 422 HQ at 2160x3840, and the
+Export button itself, each right inside and outside every shape and the same
+as the window. (`tests/output/_session-keep/matte-fix/`, not in the
+repository.)
+
+**Found by the reviews and left**, each the same before this fix: the list is
+in `docs/POLISH.md`, "Found after Round 10".
+
+**Windows.** `tpad` with `start_mode=clone` and `trim` with `start_frame` and
+`end_frame` were read in the 2018 build's own source (f22fcd4). The
+export tests ran there in CI and passed: run 51777003124 for `0aa1b47` on
+Windows (its Mac job never got a machine from GitHub), and run 51779517007
+for `28e8e97`, which holds both this and §73, on Windows and `macos-15`, both
+on 2026-12-25. Nobody has tried a filled word by hand on Windows, or in the
+installed app.
+
+## 73. A word used as a shape is its letters: read by alpha, drawn without its shadow (2026-12-25)
+
+A picture filled into a word (§3, §72) came out of the export through the
+word's BRIGHTNESS, and stood in the window through its alpha. So the window
+showed the picture whole in any word, and the file showed, by the word's
+colour: white 100 %, yellow 88 %, orange 67 %, red 29 %, blue 11 %, black
+none of it (`format=gray` over each colour, measured). Fixed for
+0.1.0-beta.2 (`28e8e97`), not released.
+
+**Alpha alone would have made white worse.** Every word has a soft shadow
+unless it is turned off, and a shadow is ink. Read by alpha, the picture shows
+in it: a haze round each letter, which the window had shown all along. Three
+of the styles go further: a box behind the word is ink too, and read by alpha it
+is a filled rectangle with no word in it; the Hollow style paints its shadow
+as a whole black letter, so its empty letters came out full. By brightness a
+shadow was nothing, which is why a white word had looked right in the file.
+
+**So two changes, on both sides.**
+
+- A shape the app draws itself (`drawsItself`: a word, a title, a graphic, a
+  clipping) is read with `format=yuva420p,alphaextract`. A letter's edge is
+  half clear and lets half the picture through; by brightness it was all or
+  nothing, so the letters came out a little heavy and hard-edged.
+- A word that is a shape is painted as its letters alone (`drawTextOnto`'s
+  `asShape`): fill, outline, depth and rule, without shadow, glow, box or
+  colour ghosts. The window and the export's bakes pass it on, still and
+  moving; the word gets everything back when it stops being a shape.
+
+**A file is still read by its brightness**, because a photo or a black and
+white picture has no other shape. A see-through picture or a prop as a shape
+therefore still differs between the window and the file
+(`docs/POLISH.md`, "Found after Round 10", item 4).
+
+**Checked** with five words over one photo (white, black, red, a glowing
+style, a boxed style) in the real app: the Export button's file against the
+window's own picture, at 270x480 points, 0 of 129,600 far apart. 18 planted
+faults, all caught. CI: run 51779517007, green on
+Windows and `macos-15`.

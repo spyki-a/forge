@@ -4349,14 +4349,14 @@ to 34n, and the corrected 28c, 34 and 34a.
 
 Found while measuring the palette PNG fault (`docs/EFFECTS.md` §71, fixed).
 Each of these is older than UI Round 1 and was the same before that fix.
-None is built.
+Item 1 is fixed, and item 4 for words; the rest are not. Items 8 to 16 were found on 2026-12-25,
+while fixing item 1, and none of them makes an export fail.
 
-1. **A clip smaller than the frame, filled into another clip's shape, fails
-   the whole export.** ffmpeg refuses with sizes that do not match (432x768
-   against 1080x1920): the shape is built at canvas size and multiplied with
-   the clip's alpha at its box's size (`src/shared/render/plan.ts`, the matte
-   shape and the multiply after it). Seen once, at scale 0.4; at scale 1 it
-   works. No test holds it.
+1. **Fixed 2026-12-25 (`0aa1b47`, for 0.1.0-beta.2, not released): a clip
+   smaller than the frame, filled into another clip's shape, failed the whole
+   export.** It was one of many: turning, splitting, copying, deleting or
+   hiding a filled clip failed too, and so did a turned clip sticker, a
+   turned clip with a wipe, and a sticker with Zoom in. `docs/EFFECTS.md` §72.
 2. **Shake and the camera moves on a small see-through picture cut it.** The
    move holds the picture zoomed inside its own box (by 41 % at the owner's
    Shake), so a prop or a sticker grows and is cut flat at the box's edges.
@@ -4370,9 +4370,14 @@ None is built.
    Only a person's own pictures are baked (One photo; Beat sync with Depth
    parallax ticked), never the app's props. The smallest mend: do not bake a
    picture that has clear parts.
-4. **A see-through picture used as the SHAPE of a matte is read by its
-   brightness alone**, so the colour hidden under its clear part lets some
-   of the fill through. The preview was not compared.
+4. **Fixed for words 2026-12-25 (`28e8e97`, for 0.1.0-beta.2, not released):
+   a word that was not white let only part of its photo through in the
+   export**, and a black one none; the window showed it whole, with a haze
+   from the word's shadow. `docs/EFFECTS.md` §73. **Not fixed for a file**: a
+   see-through picture or a prop used as the shape is still read by its
+   brightness in the export and by its alpha in the window. The mend needs
+   main to say which pictures have alpha, as it does for palettes
+   (`src/main/render/stillFacts.ts`).
 5. **A PNG cut off after 60 bytes makes the export run on** until it is
    cancelled; **an animated PNG of three frames fails the export** ("Option
    loop not found."); **a 1-bit grey PNG with a tRNS key colour comes out
@@ -4385,6 +4390,29 @@ None is built.
    the look-alike check) counts the colour hidden under its clear part, and
    the picture sent to the model has black there. Numbers only; no picture a
    person sees.
+8. **A clip turned by rotation KEYFRAMES leaves pieces of its earlier frames
+   around it in the export**, and with keys that pass a quarter turn it is cut
+   at its sides. Any clip, filled or not. The first is `rotate`'s
+   `fillcolor=none`, which clears nothing (`black@0` read right on every
+   frame); the second is `widestTurn`, which sizes the frame for the largest
+   angle and not the largest extent (the box's diagonal is always enough).
+   The one on this list a person is most likely to meet. It belongs with the
+   camera moves and keyframes the owner wants to look at together.
+9. **A clip sticker at another speed keeps its cut-out at normal speed**, so
+   the cut-out slides off its subject in the export.
+10. **A video used as a shape ignores its own speed** in the export.
+11. **A photo with a depth move used as a shape** cuts with its back plane
+    alone, so the filled picture can vanish from the export.
+12. **A clip sticker used as a shape** cuts with its whole rectangle.
+13. **In the window, a shape that is not a word stays on its first frame**
+    (a graphic, a clipping, a card ring, a video) while the export plays it.
+14. **In the window, a filled clip with a "Colour only inside" mask is shown
+    uncut.** The export cuts it.
+15. **The typing box of a word that fills a small clip** stands where the word
+    was, not where it is seen.
+16. **A shape whose own track is hidden** still cuts in the window; the export
+    ignores it and shows the whole photo. And a moment over a filled shot is
+    drawn from the whole photo.
 
 ## Only a person can check
 

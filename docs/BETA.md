@@ -2297,8 +2297,27 @@
 >
 > Older faults met while measuring this, none of them from this round, are
 > listed in `docs/POLISH.md` under "Found after Round 10". The one that
-> matters most: a clip smaller than the frame, filled into another clip's
-> shape, fails the whole export.
+> mattered most: a clip smaller than the frame, filled into another clip's
+> shape, failed the whole export.
+>
+> **2026-12-25: that one is fixed** (`0aa1b47`), on your word ("yes go ahead
+> and fix that export bug"). It was wider than it looked. With "Fill with the
+> picture below", an export failed if the picture was made smaller, turned,
+> split, copied, deleted or hidden afterwards; and with no fill at all, a
+> tilted clip sticker, a tilted clip with a wipe, and a sticker with Zoom in
+> failed the same way. All of them export now. The window was wrong too: a
+> wide photo squashed the word on screen; it now shows what the file has.
+> Checked in the real app, before and after, and with the Export button.
+> CI is green on Windows and on the Mac (run 51779517007). The measurements are in `docs/EFFECTS.md` §72, and what was
+> found on the way and left is in `docs/POLISH.md`.
+>
+> **2026-12-25, later: coloured words** (`28e8e97`), on your word ("yes go
+> ahead and fix the coloured words"). A photo inside a word showed fully in
+> the export only if the word was white: 29 % of it in a red word, nothing in
+> a black one. Now it shows whole in any colour. The word's shadow, glow or
+> box is left out while a photo fills it, on screen and in the file, so the
+> photo is inside the letters and nowhere else; they come back when you undo
+> the fill. CI: the same run, green on both. `docs/EFFECTS.md` §73.
 >
 > The window as it is now is in `docs/WINDOW.md` and
 > `docs/WHERE-THINGS-ARE.md`; the paths and files side is
