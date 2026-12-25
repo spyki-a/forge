@@ -27,7 +27,7 @@ import { audioFadeFilters, fadesWithNeighbours } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
 import { audioRole, clampGain, isAudible, playsOwnSound, type AudioRole } from './audibility'
-import { loudnessFilters } from './loudness'
+import { isLoudnessTarget, loudnessFilters, MIX_METER } from './loudness'
 import { filterNumber } from './filterNumber'
 import { extOf } from '../media'
 import { drawsItself } from '../edit/recipes'
@@ -153,6 +153,13 @@ export interface RenderRequest {
    * from this is judged by its name (`keepClearParts`).
    */
   clearPalette?: Readonly<Record<string, boolean>>
+  /**
+   * The one gain, in dB, that puts the finished mix on the project's loudness,
+   * or null when there was nothing in it to measure. Found by the main process
+   * only (main/render/mixLoudness.ts). Left out, the mix was not measured and
+   * `loudnorm` does it in a single pass (`loudnessFilters`).
+   */
+  mixGain?: number | null
 }
 
 /** What main read of this still, or undefined when it has no answer. */
@@ -171,6 +178,14 @@ export interface RenderPlan {
   args: string[]
   durationFrames: number
   clips: { clip: Clip; asset: MediaAsset; inputIndex: number }[]
+  /**
+   * The run that hears this export's finished mix and prints how loud it is
+   * (`MIX_METER`), writing no file; null when loudness is off or nothing is
+   * heard. Its graph IS this plan's sound: the same lines, the marked range's
+   * trim and `mixGain` with them, so the two cannot come apart. Its inputs are
+   * the heard clips' alone, and nothing of the picture is in it.
+   */
+  measure: string[] | null
 }
 
 export class RenderError extends Error {}
@@ -412,10 +427,16 @@ const opensInside = (at: number): boolean => Number(at.toFixed(6)) > 0
  *
  * One function because a steady clip's analysis pass (main/render/steady.ts)
  * has to decode exactly these frames, or the motion it writes down is for
- * different pictures than the ones it is applied to.
+ * different pictures than the ones it is applied to. And a heard clip's input
+ * in both runs of an export (`RenderPlan.measure`), a sound track's opened
+ * `runUp` seconds early (`soundRunUp`).
  */
-export function videoInputArgs(clip: Clip, asset: Pick<MediaAsset, 'path'>, fps: number): string[] {
-  return [...openedAt(framesToSeconds(clip.inPoint, fps)), '-t', seconds(sourceFramesFor(clip), fps), '-i', localInput(asset.path)]
+export function videoInputArgs(clip: Clip, asset: Pick<MediaAsset, 'path'>, fps: number, runUp = 0): string[] {
+  return [
+    ...openedAt(framesToSeconds(clip.inPoint, fps) - runUp),
+    '-t', (framesToSeconds(sourceFramesFor(clip), fps) + runUp).toFixed(6),
+    '-i', localInput(asset.path)
+  ]
 }
 
 /**
@@ -1434,11 +1455,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     if (!asset) throw new RenderError(`Clip ${clip.id} refers to a missing asset`)
     if (!asset.hasAudio) continue
     const runUp = soundRunUp(clip, fps)
-    args.push(
-      ...openedAt(framesToSeconds(clip.inPoint, fps) - runUp),
-      '-t', (framesToSeconds(sourceFramesFor(clip), fps) + runUp).toFixed(6),
-      '-i', localInput(asset.path)
-    )
+    args.push(...videoInputArgs(clip, asset, fps, runUp))
     audioInputs.push({ clip, index: inputIndex, runUp })
     inputIndex++
   }
@@ -2310,6 +2327,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const dialogueLabels: string[] = []
   const musicLabels: string[] = []
   const otherLabels: string[] = []
+  /** Each heard clip and its chain without the input it reads: the measuring run has inputs of its own (`RenderPlan.measure`). */
+  const heard: { clip: Clip; runUp: number; chain: string }[] = []
+  const soundFrom = filters.length
 
   /*
    * A clip's fades, including the ones its neighbours imply.
@@ -2505,6 +2525,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       .filter((x): x is string => x !== null)
       .join(',')
     filters.push(`[${index}:a]${chain}${label}`)
+    heard.push({ clip, runUp, chain: `${chain}${label}` })
     into.push(label)
   }
 
@@ -2610,6 +2631,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   if (other) finalLabels.push(other)
 
   const audioLabels = finalLabels
+  let measure: RenderPlan['measure'] = null
 
   if (audioLabels.length === 0) {
     /*
@@ -2645,7 +2667,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * silence measures `-inf` LUFS, and asking for a finite target from that
      * is a request to amplify nothing by an unbounded amount.
      */
-    const loudness = loudnessFilters(project.settings.loudness, sampleRate)
+    const loudness = loudnessFilters(project.settings.loudness, sampleRate, request.mixGain)
     /*
      * A range's front comes off the MIX, before loudness.
      *
@@ -2655,10 +2677,24 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * what is actually in the file. The silence branch needs no trim: silence
      * from zero is the same silence, and `-t` bounds it.
      */
-    const after = [
-      ...(trimFrom === null ? [] : [`atrim=start=${trimFrom}`, 'asetpts=PTS-STARTPTS']),
-      ...loudness
-    ]
+    const trim = trimFrom === null ? [] : [`atrim=start=${trimFrom}`, 'asetpts=PTS-STARTPTS']
+    const after = [...trim, ...loudness]
+    if (isLoudnessTarget(project.settings.loudness)) {
+      const sound = [
+        ...heard.map(({ chain }, i) => `[${i}:a]${chain}`),
+        ...filters.slice(soundFrom + heard.length),
+        ...mixFilters(audioLabels, '[amixed]', seconds(totalFrames, fps)),
+        // The end too: the file stops at its `-t`, but one clip alone runs on past an out point, and the meter would hear it.
+        `[amixed]${[...trim, `atrim=end=${seconds(outputFrames, fps)}`, ...loudness, MIX_METER].join(',')}[aout]`
+      ]
+      measure = [
+        '-hide_banner', '-nostdin', '-loglevel', 'info',
+        // With its run-up: the chain takes it off again, and an input opened without one lost its first 0.2 s to that.
+        ...heard.flatMap(({ clip, runUp }) => videoInputArgs(clip, assetById(project, clip.assetId)!, fps, runUp)),
+        '-filter_complex', sound.join(';'),
+        '-map', '[aout]', '-f', 'null', '-'
+      ]
+    }
     if (after.length === 0) {
       filters.push(...mixFilters(audioLabels, '[aout]', seconds(totalFrames, fps)))
     } else {
@@ -2684,5 +2720,5 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     outputPath
   )
 
-  return { args, durationFrames: outputFrames, clips: entries }
+  return { args, durationFrames: outputFrames, clips: entries, measure }
 }

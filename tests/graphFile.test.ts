@@ -149,7 +149,8 @@ describe('the export spawns with its graph in a file', () => {
       transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
       color: { brightness: 0, contrast: 1, saturation: 1 }
     }
-    return { ...emptyProject(), assets: [asset], clips: [clip] }
+    // Loudness off, so the export is the job's one ffmpeg: the runs that measure the mix are tests/mixLoudness.test.ts's.
+    return { ...emptyProject(), settings: { ...emptyProject().settings, loudness: undefined }, assets: [asset], clips: [clip] }
   }
 
   async function exportOnce(outcome: 'ok' | 'fail' | 'cancel'): Promise<unknown> {

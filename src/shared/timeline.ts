@@ -39,8 +39,8 @@ export interface ProjectSettings {
    *
    * Absent rather than a number so a project saved before this existed keeps
    * sounding exactly as it did. New projects get `DEFAULT_LOUDNESS`; see
-   * render/loudness.ts for why one pass is enough and why `aformat` after it
-   * is not optional.
+   * render/loudness.ts for how it is reached: the finished mix is heard first,
+   * and one gain is laid on the whole of it.
    */
   loudness?: number
 }

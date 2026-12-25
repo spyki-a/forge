@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { buildRenderPlan, videoInputArgs, type RenderRequest } from '@shared/render/plan'
+import { buildRenderPlan, videoInputArgs, type RenderPlan, type RenderRequest } from '@shared/render/plan'
 import { filterGraphOf, withGraphFile } from '@shared/render/graphFile'
 import { keyProbeArgs } from '@shared/render/chromaKey'
 import { ENCODERS, probeArgs } from '@shared/render/encode'
@@ -596,7 +596,27 @@ function helperArgs(): HelperArgs {
 
 const FOOTAGE = { path: '/tmp/v.mp4', inPoint: 30, duration: 60, first: 10, count: 12, fps: 30, size: { width: W, height: H }, maxEdge: 2160 }
 
+/**
+ * An export's loudness: the run that hears its mix, and the export with the
+ * gain that found (render/loudness.ts). Read at f22fcd4: f_ebur128.c has `peak`
+ * and `framelog`, begins at the -70 LUFS an unheard graph prints, and prints
+ * the two lines the reader wants in the same words; af_alimiter.c has these
+ * four options and delays by its attack; setpts.c has `SR` and `TB`.
+ * loudness.int is the run, in Windows CI, and fails there if the reading does
+ * not come out of that build's lines.
+ */
+const HEARD_MIX = 'the run that hears an export’s mix, its gain and its limiter on it (plan.ts `measure`)'
+const heardMix = (): RenderPlan =>
+  buildRenderPlan({
+    project: project({ settings: { width: W, height: H, fps: 30, sampleRate: 48000, loudness: -14 }, clips: [clip({ id: 'a' }), clip({ id: 'm', assetId: 'm', trackId: 'a1' })] }),
+    outputPath: '/tmp/out.mp4',
+    range: { start: 10, end: 40 },
+    mixGain: 6
+  })
+
 const ANALYSIS_SHAPES: { name: string; args: () => string[] }[] = [
+  { name: HEARD_MIX, args: () => heardMix().measure! },
+  { name: 'an export with its measured gain and its limiter', args: () => heardMix().args },
   { name: 'the chroma-key scale probe (main, at launch)', args: () => keyProbeArgs() },
   ...ENCODERS.map((e) => ({ name: `the encoder probe, ${e.id}`, args: () => probeArgs(e.id, '/tmp/probe.mp4') })),
   { name: 'a moment’s footage pre-pass, cropped', args: () => momentFrameArgs({ ...FOOTAGE, crop: { x: 40, y: 0, width: 202, height: 360 } }, '/tmp/m/%05d.png') },
@@ -695,6 +715,12 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
     expect(graph).toContain(',asetnsamples=n=256:p=0,volume=volume=')
     // Only where a line is drawn: a clip at one level has nothing to smooth.
     expect(graphOf(SHAPES.find((s) => s.name === SEVERAL)!.project)).not.toContain('asetnsamples')
+  })
+
+  it('reaches the limiter and the meter, so the scan below is not of a loudness without them', () => {
+    const measure = ANALYSIS_SHAPES.find((s) => s.name === HEARD_MIX)!.args().join(' ')
+    expect(measure).toMatch(/volume=6\.00dB,.*alimiter=limit=[\d.]+:attack=5:release=50:level=disabled,.*ebur128=peak=true:framelog=verbose,aformat=channel_layouts=stereo\[aout\]/)
+    expect(heardMix().args.join(' ')).toContain('alimiter=')
   })
 
   it('reaches the drawn shapes’ clocks and the late turn, so the scan above is not of a graph without them', () => {

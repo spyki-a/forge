@@ -302,7 +302,8 @@ describe('the export job: the working folder, the copy, a cancel and the failure
   const asset: MediaAsset = { id: 'v', path: '/media/a.mp4', name: 'a.mp4', kind: 'video', durationFrames: 300, width: 640, height: 360, fps: 30, hasVideo: true, hasAudio: true, size: 0 }
   function project(lut?: string): Project {
     const clip: Clip = { id: 'a', assetId: 'v', trackId: 'v1', start: 0, duration: 60, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1, ...(lut ? { lut: { file: lut, intensity: 1 } } : {}) } }
-    return { ...emptyProject(), assets: [asset], clips: [clip] }
+    // Loudness off, so the export is the job's one ffmpeg: the runs that measure the mix are tests/mixLoudness.test.ts's.
+    return { ...emptyProject(), settings: { ...emptyProject().settings, loudness: undefined }, assets: [asset], clips: [clip] }
   }
 
   /** A tree of its own: `<case>/<NL>/userData/{tmp,looks}` and an out folder. */

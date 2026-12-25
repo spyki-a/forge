@@ -1,17 +1,18 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { basename, join, parse, posix, win32 } from 'node:path'
 import type { Project } from '@shared/timeline'
 import type { Job, JobStatus } from '@shared/types'
 import { framesToSeconds } from '@shared/timeline'
 import { buildRenderPlan, type RenderRequest } from '@shared/render/plan'
-import { commandLine, filterGraphOf, withGraphFile } from '@shared/render/graphFile'
+import { commandLine, withGraphFile } from '@shared/render/graphFile'
 import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
 import { tooLongToStart } from '@shared/errorText'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { analyseSteady } from './steady'
+import { analyseMix, hasMixToMeasure } from './mixLoudness'
+import { writeGraph } from './graphScript'
 import { copyLooks, filterFilesOf, filterNamesOf, looksToCopy } from './filterNames'
 import { needsShortPath, windowsShortPath } from './shortPath'
 import { clearPalettes, stillsOf } from './stillFacts'
@@ -45,23 +46,6 @@ export interface RenderOptions {
    * The system's temp folder when not given.
    */
   tempDir?: string
-}
-
-/**
- * The plan's filtergraph, written to a file for `-filter_complex_script`.
- *
- * The whole graph used to be one argument, and Windows caps a command line at
- * 32,767 characters: a talk cut into 55 pieces was past that, and ffmpeg
- * would not start — on Windows only (docs/CLIPS.md §3.7, EFFECTS.md §47).
- * Written synchronously because the queue needs its handle at once; it is
- * one small text file, UTF-8, which is what ffmpeg makes of its own argv on
- * Windows anyway.
- */
-function writeGraph(args: readonly string[], dir: string): string {
-  mkdirSync(dir, { recursive: true })
-  const file = join(dir, `graph-${randomUUID()}.txt`)
-  writeFileSync(file, filterGraphOf(args), 'utf8')
-  return file
 }
 
 /**
@@ -261,7 +245,8 @@ export function startRender(
     progress: typeof onProgress,
     copies: Readonly<Record<string, string>> = {},
     fontsDir: string | undefined = request.fontsDir,
-    clearPalette?: RenderRequest['clearPalette']
+    clearPalette?: RenderRequest['clearPalette'],
+    mixGain?: RenderRequest['mixGain']
   ): RunHandle => {
     /*
      * Where the render runs, and the names its filters open files by: the
@@ -270,13 +255,14 @@ export function startRender(
      * always. The map is made here, never taken from the request: whatever a
      * caller's options carry under that name is replaced. The same goes for
      * `clearPalette`: only what main read of the stills reaches the plan
-     * (stillFacts.ts).
+     * (stillFacts.ts), and for `mixGain`: only what main measured
+     * (mixLoudness.ts).
      */
     const steadyFolder = renderCwd(request.steady, options.steadyDir)
     const names = filterNamesOf(filterFiles, steadyFolder ?? temp, shape, copies)
     const named = Object.keys(names).length > 0
     const cwd = workingFolder(steadyFolder, named, temp)
-    request = { ...request, fontsDir, filterNames: named ? names : undefined, clearPalette }
+    request = { ...request, fontsDir, filterNames: named ? names : undefined, clearPalette, mixGain }
     const plan = buildRenderPlan({ ...request, outputPath: target })
     // The plan keeps `-filter_complex <graph>`; the spawn takes the file instead.
     const script = writeGraph(plan.args, temp)
@@ -331,8 +317,10 @@ export function startRender(
   const shortening = options.subtitlesPath !== undefined && needsShortPath(options.fontsDir)
   // The pictures whose headers are read before the plan is made (stillFacts.ts).
   const stills = stillsOf(options.project)
-  // Everything at once, as always, unless a look must be copied, the fonts folder's short path asked for or a picture's header read first.
-  if (!steadying && toCopy(undefined).length === 0 && !shortening && stills.length === 0) {
+  // The finished mix is heard before it is written, so that one gain puts it on the project's loudness (mixLoudness.ts).
+  const measuring = hasMixToMeasure(options as RenderRequest)
+  // Everything at once, as always, unless the mix must be measured, a look copied, the fonts folder's short path asked for or a picture's header read first.
+  if (!steadying && !measuring && toCopy(undefined).length === 0 && !shortening && stills.length === 0) {
     const render = run(options as RenderRequest, onProgress)
     return {
       promise: render.promise.then(finish),
@@ -346,8 +334,11 @@ export function startRender(
   /*
    * A steady clip needs its motion analysed before the render can use it, so
    * the job runs in two parts: the analysis (the first quarter of the bar) and
-   * the render (the rest). A look that must be copied first (filterNames.ts
-   * `copyLooks`) is copied between them, or before the render alone; then
+   * the render (the rest). The loudness of the mix is measured between them
+   * (mixLoudness.ts), for a twentieth of the bar: measured on a one-minute
+   * 1080x1920 film it took 1 to 6 % of the export, and a larger share has the
+   * time left read low all through it. A look that must be copied first
+   * (filterNames.ts `copyLooks`) is copied before the render; then
    * the fonts folder's short path is asked for (shortPath.ts), and last the
    * stills' headers are read (stillFacts.ts). One cancel stops whichever is
    * running; one that lands during the copy, the question or the reading
@@ -356,6 +347,7 @@ export function startRender(
    * stopped answering would hold the job, and the queue behind it.
    */
   const ANALYSIS_SHARE = steadying ? 0.25 : 0
+  const RENDER_FROM = ANALYSIS_SHARE + (measuring ? 0.05 : 0)
   let current: { cancel: () => void } | null = null
   const promise = (async (): Promise<void | { output: string }> => {
     let steady: RenderRequest['steady']
@@ -363,6 +355,13 @@ export function startRender(
       const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))
       current = analysis
       steady = await analysis.promise
+      if (cancelled) throw new CancelledError()
+    }
+    let mixGain: RenderRequest['mixGain']
+    if (measuring) {
+      const listening = analyseMix(options as RenderRequest, temp, (f) => onProgress(ANALYSIS_SHARE + f * (RENDER_FROM - ANALYSIS_SHARE), null))
+      current = listening
+      mixGain = await listening.promise
       if (cancelled) throw new CancelledError()
     }
     const looks = toCopy(steady)
@@ -381,7 +380,7 @@ export function startRender(
       clearPalettes(stills, undefined, () => cancelled).then(resolve, reject)
     })
     if (cancelled) throw new CancelledError()
-    const render = run({ ...options, steady } as RenderRequest, (p, speed) => onProgress(ANALYSIS_SHARE + p * (1 - ANALYSIS_SHARE), speed), copies, fontsDir, clearPalette)
+    const render = run({ ...options, steady } as RenderRequest, (p, speed) => onProgress(RENDER_FROM + p * (1 - RENDER_FROM), speed), copies, fontsDir, clearPalette, mixGain)
     current = render
     await render.promise
     return finish()

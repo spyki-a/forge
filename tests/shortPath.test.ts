@@ -251,7 +251,8 @@ describe('the export job hands libass the short path on Windows', () => {
 
   const asset: MediaAsset = { id: 'v', path: '/media/a.mp4', name: 'a.mp4', kind: 'video', durationFrames: 300, width: 640, height: 360, fps: 30, hasVideo: true, hasAudio: true, size: 0 }
   const clip: Clip = { id: 'a', assetId: 'v', trackId: 'v1', start: 0, duration: 60, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
-  const project: Project = { ...emptyProject(), assets: [asset], clips: [clip] }
+  // Loudness off, so the export is the job's one ffmpeg: the runs that measure the mix are tests/mixLoudness.test.ts's.
+  const project: Project = { ...emptyProject(), settings: { ...emptyProject().settings, loudness: undefined }, assets: [asset], clips: [clip] }
   const out = (): string => join(temp, 'out', `Final-${++n}.mp4`)
   const fontsdirs = (script: string): string[] => [...script.matchAll(/fontsdir=/g)].map((m) => script.slice(m.index! + 'fontsdir='.length).split(':shaping')[0])
 
