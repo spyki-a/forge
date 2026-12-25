@@ -599,8 +599,10 @@ export function clipBox(
  * nothing that is sized against the clip's STREAM: no `crop` (cut from the
  * stream's pixels), no mask that masks anything (`isFullFrameMask`: a geq
  * sized by the stream's W and H), no track `matte` and no `transitionIn` (a
- * wipe's pattern and a punch-in are scaled to the stream, as the finish
- * below says). Only such a clip's export bake may take the box: a rotated
+ * wipe's pattern and a punch-in are scaled to the stream, as the clip's own
+ * chain says). Nor a clip that is only another's shape (`matteOnly`): its
+ * whole canvas is scaled onto the clip it cuts, and a box would be stretched
+ * over it. Only a clip at the identity may have its bake take the box: a rotated
  * clip turns about its stream's middle, which for a box is not the canvas's,
  * and each of the others was measured to land on the 840×300 box where the
  * preview draws it against the canvas-sized clip, so the box would part from
@@ -610,7 +612,7 @@ export function clipBox(
  * and by the per-clip box below, so the bake and the plan cannot disagree
  * about which clips the box applies to.
  */
-export function identityPlaced(clip: Pick<Clip, 'transform' | 'path' | 'keyframes' | 'crop' | 'mask' | 'matte' | 'transitionIn'>): boolean {
+export function identityPlaced(clip: Pick<Clip, 'transform' | 'path' | 'keyframes' | 'crop' | 'mask' | 'matte' | 'matteOnly' | 'transitionIn'>): boolean {
   const t = clip.transform
   if (t) {
     if ((t.x ?? 0) !== 0 || (t.y ?? 0) !== 0 || (t.scale ?? 1) !== 1 || (t.rotation ?? 0) !== 0) return false
@@ -619,7 +621,7 @@ export function identityPlaced(clip: Pick<Clip, 'transform' | 'path' | 'keyframe
   if (clip.path && clip.path.length > 0) return false
   if (clip.crop) return false
   if (clip.mask && !isFullFrameMask(clip.mask)) return false
-  if (clip.matte) return false
+  if (clip.matte || clip.matteOnly) return false
   if (clip.transitionIn) return false
   const keys = clip.keyframes
   if (!keys) return true
@@ -1071,6 +1073,33 @@ function holdFilter(clip: Clip, fps: number): string {
 }
 
 /**
+ * What puts a shape on the clock of the clip it cuts.
+ *
+ * The two are clips of their own, so they need not start together: a word laid
+ * over the middle of a shot, or the right half of a shot that was split. A
+ * shape that began earlier is entered part-way, one that begins later waits on
+ * its first frame, and past its end it holds its last (`blend` repeats it). The
+ * preview reads a word the same way (`playhead - matteClip.start`).
+ *
+ * And no more of it than the clip shows. A still is one frame, held: read
+ * whole by every piece, a ten-second shot split in ten held over 6 GB of the
+ * same picture (EFFECTS.md §72). A drawn word stands still after its last
+ * drawn frame, so nothing past that is stepped through to be thrown away.
+ */
+function shapeClock(shape: Clip, asset: MediaAsset | null, clip: Clip): string {
+  if (asset?.kind === 'image' && !asset.frames) return ',trim=end_frame=1'
+  const into = Math.min(clip.start - shape.start, shape.duration, asset?.frames?.count ?? Infinity)
+  if (into > 0) {
+    return `,tpad=stop_mode=clone:stop=${into},trim=start_frame=${into}:end_frame=${into + clip.duration},setpts=PTS-STARTPTS`
+  }
+  const wait = Math.min(-into, clip.duration)
+  return (
+    (wait > 0 ? `,tpad=start_mode=clone:start=${wait}` : '') +
+    (wait + shape.duration > clip.duration ? `,trim=end_frame=${clip.duration}` : '')
+  )
+}
+
+/**
  * Sum audio streams without amix quietly dividing every level by the count.
  *
  * `amix` normalises by default: two clips and each is halved, three and each is
@@ -1363,23 +1392,17 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   )
 
   /*
-   * Matte shapes, emitted before anything consumes them.
+   * Matte shapes: clips that are never composited, only another clip's alpha.
    *
-   * A clip marked matteOnly is never composited — it exists to be another
-   * clip's alpha. Its own stream becomes a greyscale mask at canvas size, which
-   * is exactly what alphamerge wants.
+   * Nothing is built from one here. Its mask is made where a clip is cut by it
+   * (`shapeInputs` read below), once for each clip, at that clip's size. Built
+   * here, one per shape at the canvas's size, it failed the WHOLE export three
+   * ways: a clip smaller or larger than the frame met a mask of another size;
+   * a shot split after it was filled asked for the one label twice; and a
+   * shape whose picture was deleted, hidden or outside the range left a label
+   * nobody read (EFFECTS.md §72).
    */
-  const matteLabels = new Map<string, string>()
-  videoInputs.forEach(({ clip, index }, i) => {
-    if (!clip.matteOnly) return
-    // A drawn animation is short by construction, and a matte that runs out
-    // part-way through leaves the clip it cuts with no alpha at all.
-    const hold = assetById(project, clip.assetId)?.frames ? `${holdFilter(clip, fps)},` : ''
-    filters.push(
-      `[${index}:v]${hold}format=gray,scale=${width}:${height},setsar=1,fps=${fps}[mt${i}]`
-    )
-    matteLabels.set(clip.id, `[mt${i}]`)
-  })
+  const shapeInputs = new Map(videoInputs.filter(({ clip }) => clip.matteOnly).map((input) => [input.clip.id, input]))
 
   /*
    * Which clips actually reach the canvas.
@@ -1398,7 +1421,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
 
   let current = '[base]'
   videoInputs.forEach(({ clip }, i) => {
-    // A shape is not a picture: it was emitted above and is drawn by nobody.
+    // A shape is not a picture: it is read where a clip is cut by it, and drawn by nobody.
     if (clip.matteOnly) return
     const transition = clip.transitionIn ? lookupTransition(clip.transitionIn.id) : null
     const transitionSeconds = clip.transitionIn
@@ -1532,37 +1555,57 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * so anything that has already written alpha — the opacity control, a
      * transition's fade — would be wiped out by the shape landing on top of it.
      * Those steps move to a tail that runs after the mask instead. With no mask
-     * the chain is exactly the one it has always been.
+     * only the turn ever waits, and only when another shape cuts the clip.
      */
     const mask = clip.mask && !isFullFrameMask(clip.mask) ? clip.mask : null
     // A grade mask means the colour belongs to the masked copy alone, so it has
     // to come out of the main chain entirely.
     const gradeInline = mask?.mode !== 'grade'
-    const finish = [
-      /*
-       * Rotation belongs on THIS side of the mask, not before it.
-       *
-       * Every stencil in this renderer — a mask's `geq`, a luma wipe's scaled
-       * pattern, a track matte — is sized against the clip's BOX, and
-       * `alphamerge` refuses two streams of different sizes. Turning the clip
-       * first grows the frame past the box, so a rotated clip with any shape on
-       * it failed outright; and where it did not fail, `geq`'s `W` and `H` were
-       * the grown frame rather than the box, so the shape came out the wrong
-       * size and in the wrong place. Masks are documented as fractions of the
-       * box in render/mask.ts, and that is what the preview draws them against.
-       *
-       * Rotating afterwards also gets the picture right: `rotate:fillcolor=none`
-       * runs on a stream that already carries the mask's alpha, so the shape
-       * turns WITH the photograph, which is what a canvas rotation does in the
-       * preview. Rotating first and masking after would have held the shape
-       * still while the picture spun underneath it.
-       */
-      rotationFilter(clip, box.rotation, fps, grownArgs),
+    // The shapes that arrive as inputs of their own, each scaled to the clip's box further down.
+    const wipeIndex = transition?.mask ? maskInputs.get(clip.id) : undefined
+    const stickerIndex = assetMatteInputs.get(clip.id)
+    const shape = clip.matte ? shapeInputs.get(clip.matte.clipId) : undefined
+    const stencilled = wipeIndex !== undefined || stickerIndex !== undefined || shape !== undefined
+    /*
+     * Rotation belongs on the far side of every stencil, not before one.
+     *
+     * Every stencil in this renderer — a mask's `geq`, a luma wipe's scaled
+     * pattern, a clip sticker's cut-out, a track matte — is sized against the
+     * clip's BOX, and `alphamerge` refuses two streams of different sizes.
+     * Turning the clip first grows the frame past the box, so a rotated clip
+     * with any shape on it failed outright; and where it did not fail, `geq`'s
+     * `W` and `H` were the grown frame rather than the box, so the shape came
+     * out the wrong size and in the wrong place. Masks are documented as
+     * fractions of the box in render/mask.ts, and that is what the preview
+     * draws them against.
+     *
+     * Rotating afterwards also gets the picture right: `rotate:fillcolor=none`
+     * runs on a stream that already carries the shape's alpha, so the shape
+     * turns WITH the photograph, which is what a canvas rotation does in the
+     * preview. Rotating first and masking after would have held the shape
+     * still while the picture spun underneath it.
+     *
+     * This held for a mask alone until 2026-12-25: a turned clip sticker, and
+     * a turned clip with a wipe, still failed the whole export (EFFECTS.md §72).
+     */
+    const turned = rotationFilter(clip, box.rotation, fps, grownArgs)
+    const incoming = transition?.incoming ? transition.incoming(context) : []
+    const settle = [
       opacityFilter(clip, box.opacity, fps),
       // Transition effects run before setpts, so their times are relative to
       // the clip's own start rather than the timeline's.
-      ...(transition?.incoming ? transition.incoming(context) : [])
-    ].filter((s): s is string => s !== null)
+      ...incoming
+    ]
+    /*
+     * A punch-in scales up and crops back, and its rounding lands a pixel or
+     * two off the box at most sizes (538x958 for 540x960). Alone that is
+     * nothing; in front of a shape the size of the box it is a refused export.
+     */
+    if (stencilled && incoming.some((f) => /^(scale|crop)=/.test(f))) settle.push(`scale=${box.width}:${box.height}`)
+    const present = (s: string | null): s is string => s !== null
+    /** What stays in the main chain, and what waits until the shapes are on. A mask holds all of it back. */
+    const inline = (mask ? [] : stencilled ? settle : [turned, ...settle]).filter(present)
+    const tail = (mask ? [turned, ...settle] : stencilled ? [turned] : []).filter(present)
 
     /*
      * The chain comes in halves, split where a key is taken.
@@ -1702,8 +1745,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const afterEq = [
       // Curves after the sliders, before the look: correct, shape, then style.
       gradeInline ? inRgb([curvesFilter(clip.color?.curves)]) : null,
-      // With a mask these move to `finish`, after the shape has been applied.
-      ...(mask ? [] : finish)
+      // What a shape displaces waits in `tail`, until the shape has been applied.
+      ...inline
     ].filter((s): s is string => s !== null)
 
     /*
@@ -1729,7 +1772,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * of it. And it goes on HERE, on the fitted picture, rather than with the
      * shapes further down: everything after this point — the grade, a turn, an
      * opacity, a transition's punch-in — then acts on a picture that is already
-     * keyed. As a late shape it met the picture after `finish` had turned it,
+     * keyed. As a late shape it met the picture after the rotation had turned it,
      * and a rotated keyed clip failed the whole export: the stencil was the
      * box's size and the turned picture was not.
      */
@@ -1918,7 +1961,6 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * The file's brightness decides the order pixels flip, and geq sweeps a
      * threshold across it over the transition's length.
      */
-    const wipeIndex = maskInputs.get(clip.id)
     let wipeLabel: string | null = null
     if (wipeIndex !== undefined && transition?.mask) {
       const expression = lumaAlphaExpression(transitionSeconds, transition.softness)
@@ -1951,7 +1993,6 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * straight to alphamerge is what lets a sticker also be masked, or wiped
      * on, without one shape silently replacing another.
      */
-    const stickerIndex = assetMatteInputs.get(clip.id)
     let stickerLabel: string | null = null
     if (stickerIndex !== undefined) {
       filters.push(
@@ -1961,10 +2002,29 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       stickerLabel = `[mt${i}]`
     }
 
-    const matteLabel = clip.matte ? matteLabels.get(clip.matte.clipId) : undefined
+    /*
+     * The clip it is filled into, on the same footing again: scaled to this
+     * clip's box, so the shape sits on the picture and follows it, as the
+     * preview draws it. An input can be read by any number of chains where a
+     * label can be read by one, so two clips cut by one shape each make their
+     * own.
+     */
+    let matteLabel: string | null = null
+    if (shape) {
+      const from = assetById(project, shape.clip.assetId)
+      // A drawn animation is short by construction, and a matte that runs out
+      // part-way through leaves the clip it cuts with no alpha at all.
+      const held = from?.frames ? `${holdFilter(shape.clip, fps)},` : ''
+      filters.push(
+        `[${shape.index}:v]${held}format=gray,scale=${Math.round(box.width)}:${Math.round(box.height)},` +
+          `setsar=1,fps=${fps}${shapeClock(shape.clip, from, clip)}[sh${i}]`
+      )
+      matteLabel = `[sh${i}]`
+    }
+
     const shapes = [
       stickerLabel,
-      matteLabel ?? null,
+      matteLabel,
       mask?.mode === 'reveal' ? shapeLabel : null,
       wipeLabel
     ].filter((s): s is string => s !== null)
@@ -2053,8 +2113,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       body = ''
     }
 
-    // The tail the mask displaced. With no mask these are already in the chain.
-    if (mask && finish.length > 0) body = body ? `${body},${finish.join(',')}` : finish.join(',')
+    // What the shapes displaced. With none these are already in the chain.
+    if (tail.length > 0) body = [body, ...tail].filter((part) => part.length > 0).join(',')
 
     // setpts moves the clip to its timeline position; without it every clip
     // would start at zero regardless of where it sits.

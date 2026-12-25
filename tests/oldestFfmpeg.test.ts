@@ -248,6 +248,9 @@ const GRAPHIC_BOX = { x: 126, y: 108, width: 324, height: 94 }
 /** The shape with a PNG still that is held and shaken, so the plan converts it itself (plan.ts `keepClearParts`). */
 const CLEAR_PNG = 'a PNG still, held and shaken, converted ahead of both'
 
+/** A picture seen through two drawn words, one that starts after it and one before (plan.ts `shapeClock`): `tpad` at both ends, then a trim. */
+const FILLED = 'two clips filled into drawn shapes on other clocks, one of them turned'
+
 /** The shapes with a followed crop (docs/CLIPS.md §4.7): one crop, and the stacked two-up. */
 const FOLLOWED = 'a followed clip at speed 1: fps=, then a crop keyed by a flat sum'
 const TWO_UP = 'a followed clip with a stacked two-up: split, two keyed crops, vstack, tpad'
@@ -476,6 +479,32 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
       clips: [clip({ id: 'a', hold: true, motion: { kind: 'shake', amount: 0.41, hz: 17, decay: 0.46 } })]
     })
   },
+  {
+    /*
+     * `tpad` with `start`, `start_mode=clone`, `stop` and `stop_mode=clone`
+     * (vf_tpad.c:53-58), and `trim` with `start_frame` and `end_frame`
+     * (trim.c:182-184), all read at the Windows build's own commit, f22fcd4.
+     * matteShapes.int is the render, in Windows CI.
+     */
+    name: FILLED,
+    project: project({
+      tracks: [
+        { id: 'v1', kind: 'video', name: 'V1', muted: false, hidden: false, locked: false },
+        { id: 'v2', kind: 'video', name: 'V2', muted: false, hidden: false, locked: false },
+        { id: 'a1', kind: 'audio', name: 'A1', muted: false, hidden: false, locked: false, duck: true }
+      ],
+      assets: [
+        asset('v'),
+        { ...asset('w'), path: '/tmp/w.seq/00000.png', name: 'word', kind: 'image', fps: null, hasAudio: false, frames: { pattern: '/tmp/w.seq/%05d.png', count: 12 } }
+      ],
+      clips: [
+        clip({ id: 'a', duration: 60, matte: { clipId: 'late' }, transform: { x: 0, y: 0, scale: 0.5, rotation: 20, opacity: 1 } }),
+        clip({ id: 'b', start: 60, duration: 30, matte: { clipId: 'early' } }),
+        clip({ id: 'late', assetId: 'w', trackId: 'v2', start: 10, duration: 40, matteOnly: true }),
+        clip({ id: 'early', assetId: 'w', trackId: 'v2', start: 50, duration: 40, matteOnly: true })
+      ]
+    })
+  },
   /*
    * Step 1f's followed crop (docs/CLIPS.md §4.7). Read at the Windows build's
    * own commit, f22fcd4, not run there (reframe.int is the run, in Windows
@@ -633,6 +662,14 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
   it('reaches the PNG still’s conversion, ahead of its hold and its move, so the scan above is not of a graph without it', () => {
     const graph = graphOf(SHAPES.find((s) => s.name === CLEAR_PNG)!.project)
     expect(graph).toMatch(/\[0:v\]format=rgba,[^;]*tpad=[^;]*zoompan=/)
+  })
+
+  it('reaches the drawn shapes’ clocks and the late turn, so the scan above is not of a graph without them', () => {
+    const graph = graphOf(SHAPES.find((s) => s.name === FILLED)!.project)
+    expect(graph).toMatch(/fps=30,tpad=start_mode=clone:start=10\[sh0\]/)
+    expect(graph).toMatch(/fps=30,tpad=stop_mode=clone:stop=10,trim=start_frame=10:end_frame=40,setpts=PTS-STARTPTS\[sh1\]/)
+    // The turn waits for the shape: it stands after the merge, not before it.
+    expect(graph).toMatch(/alphamerge\[mm0\];\[mm0\]rotate=/)
   })
 
   it('reaches the clip maker’s song: three clips of it delayed, faded and ducked, so the scan above is not of a graph without them', () => {

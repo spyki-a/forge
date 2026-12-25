@@ -40,6 +40,13 @@ function scratchFor(key: string, width: number, height: number): Scratch | null 
  * `source` is drawn from the given source rectangle so a camera move inside the
  * matted clip still works; the shape is drawn whole, because it is a stencil
  * over the finished frame rather than something being moved through.
+ *
+ * `box` is where the clip's box lies on the scratch canvas, which is the size
+ * of the FITTED picture. The two are one only when the picture fills its box:
+ * a wide photo in a tall frame leaves bars, and a photo that covers its box
+ * hangs over its edges. The export scales the shape to the box, so a word
+ * drawn over the picture instead was squashed into the photo's band here and
+ * whole in the file.
  */
 export function mattedSource(
   key: string,
@@ -47,7 +54,8 @@ export function mattedSource(
   shape: CanvasImageSource,
   rect: { sx: number; sy: number; sw: number; sh: number },
   width: number,
-  height: number
+  height: number,
+  box: { x: number; y: number; width: number; height: number }
 ): HTMLCanvasElement | null {
   if (width < 1 || height < 1) return null
   const scratch = scratchFor(key, Math.round(width), Math.round(height))
@@ -59,7 +67,10 @@ export function mattedSource(
   ctx.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, canvas.width, canvas.height)
   // Keep the picture only where the shape has ink.
   ctx.globalCompositeOperation = 'destination-in'
-  ctx.drawImage(shape, 0, 0, canvas.width, canvas.height)
+  // The scratch is whole pixels and the box is not: by the same rounding, or a box that is the picture ends a sliver short.
+  const kx = canvas.width / width
+  const ky = canvas.height / height
+  ctx.drawImage(shape, box.x * kx, box.y * ky, box.width * kx, box.height * ky)
   ctx.globalCompositeOperation = 'source-over'
   return canvas
 }

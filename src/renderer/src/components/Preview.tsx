@@ -1931,7 +1931,8 @@ export function Preview(): ReactNode {
                 matteShape,
                 { sx: crop.x + rect.sx, sy: crop.y + rect.sy, sw: rect.sw, sh: rect.sh },
                 destination[2],
-                destination[3]
+                destination[3],
+                { x: -inner.offsetX, y: -inner.offsetY, width: boxOf.width * px, height: boxOf.height * py }
               )
             : null
 

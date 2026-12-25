@@ -58,6 +58,8 @@ describe('identityPlaced', () => {
     expect(identityPlaced(at({ mask: defaultMask('reveal') }))).toBe(false)
     expect(identityPlaced(at({ mask: defaultMask('blur') }))).toBe(false)
     expect(identityPlaced(at({ matte: { clipId: 'shape' } }))).toBe(false)
+    // Nor one that is only another clip's shape: its whole canvas is scaled onto the clip it cuts.
+    expect(identityPlaced(at({ matteOnly: true }))).toBe(false)
     expect(identityPlaced(at({ transitionIn: { id: 'wipe-x', durationFrames: 14 } }))).toBe(false)
     expect(identityPlaced(at({ transitionIn: { id: 'zoom-in', durationFrames: 14 } }))).toBe(false)
     // A fade would come out the same on both routes; it takes the canvas route with the rest, one predicate without a lookup.
