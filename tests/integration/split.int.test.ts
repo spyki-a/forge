@@ -89,8 +89,9 @@ describe('a split is invisible in the render', () => {
 
     const a = await profile(whole, 0, SECONDS)
     const b = await profile(split, 0, SECONDS)
-    // Before the fix the window after the cut came back ~10 dB hot.
-    for (let i = 0; i < a.length; i++) expect(Math.abs(a[i] - b[i]), `window ${i}`).toBeLessThan(0.6)
+    // Before the fix the window after the cut came back ~10 dB hot. And the tone is an AAC file, whose sound was soft for
+    // its first 12 ms after a cut (plan.ts `soundRunUp`): 0.2 dB in this window on the Mac, 0.6 on the 2018 Windows build.
+    for (let i = 0; i < a.length; i++) expect(Math.abs(a[i] - b[i]), `window ${i}: ${a[i]} dB whole, ${b[i]} split`).toBeLessThan(0.15)
     // And it IS a ramp, or equal levels would prove nothing.
     expect(a[0] - a[a.length - 1]).toBeGreaterThan(12)
   }, 300_000)

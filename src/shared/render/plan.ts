@@ -397,6 +397,30 @@ export function videoInputArgs(clip: Clip, asset: Pick<MediaAsset, 'path'>, fps:
 }
 
 /**
+ * How much earlier than its in-point a sound file is opened, in seconds, for
+ * a clip that starts inside it. Its chain takes it off again (`atrim`).
+ *
+ * A compressed sound's packets lean on the ones before them, and a seek in a
+ * sound file lands on the very packet asked for: the decoder starts with
+ * nothing to lean on. Measured on both routes of a cut: an MP3's first 25 to
+ * 40 ms were silent (74 ms wrong at 64 kbit/s, 106 at 32), an AAC file's first
+ * 12 to 26 ms faded in, and a WAV's or a FLAC's were right. So a song split in
+ * two had a hole at the split, in the export and not in the preview. With 0.1 s
+ * all but the 32 kbit/s MP3 came out as the whole file has them, with 0.2 s
+ * every one. And 0.2 s is a whole number of samples at every rate a file or a
+ * project has: 0.05 s is not at 22,050 Hz, and put the clip a sample off.
+ *
+ * Only the sound tracks' inputs. A video's own sound is read from its picture's
+ * key frame, which is nearly always further back than this; from a cut on the
+ * key frame itself an AAC's first 12 ms are still soft.
+ */
+const SOUND_RUN_UP_SECONDS = 0.2
+
+function soundRunUp(clip: Pick<Clip, 'inPoint'>, fps: number): number {
+  return Math.min(SOUND_RUN_UP_SECONDS, framesToSeconds(clip.inPoint, fps))
+}
+
+/**
  * What a PNG needs in front of a filter that would lose its clear parts:
  * `format=rgba`, or null when nothing in this clip's chain would.
  *
@@ -1370,17 +1394,18 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     inputIndex++
   }
 
-  const audioInputs: { clip: Clip; index: number }[] = []
+  const audioInputs: { clip: Clip; index: number; runUp: number }[] = []
   for (const clip of audioClips) {
     const asset = assetById(project, clip.assetId)
     if (!asset) throw new RenderError(`Clip ${clip.id} refers to a missing asset`)
     if (!asset.hasAudio) continue
+    const runUp = soundRunUp(clip, fps)
     args.push(
-      '-ss', seconds(clip.inPoint, fps),
-      '-t', seconds(sourceFramesFor(clip), fps),
+      '-ss', (framesToSeconds(clip.inPoint, fps) - runUp).toFixed(6),
+      '-t', (framesToSeconds(sourceFramesFor(clip), fps) + runUp).toFixed(6),
       '-i', localInput(asset.path)
     )
-    audioInputs.push({ clip, index: inputIndex })
+    audioInputs.push({ clip, index: inputIndex, runUp })
     inputIndex++
   }
 
@@ -2276,7 +2301,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     return { ...clip, fadeIn: fades.fadeIn, fadeOut: fades.fadeOut }
   }
 
-  const addAudio = (index: number, clip: Clip, label: string, into: string[]): void => {
+  const addAudio = (index: number, clip: Clip, label: string, into: string[], runUp = 0): void => {
     // Clamped to the same +6 dB ceiling the fader stops at: a hand-edited
     // project asking for 50x would otherwise reach the speakers as asked.
     const volume = clampGain(clip.volume ?? 1)
@@ -2385,6 +2410,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const chain = [
       'aformat=sample_fmts=fltp:channel_layouts=stereo',
       `aresample=${sampleRate}`,
+      // The run-up off again (`soundRunUp`), once the stream counts in the project's samples: whole ones, taken from its clock.
+      runUp > 0 ? `atrim=start=${runUp.toFixed(6)},asetpts=PTS-${Math.round(runUp * sampleRate)}` : null,
       /*
        * Tempo before delay: the stretch belongs to the clip, the delay places
        * the stretched result on the timeline. The other order would scale the
@@ -2472,10 +2499,10 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     if (!track || !isAudible(track, project.tracks)) return
     addAudio(index, clip, `[va${i}]`, busFor(audioRole(track)))
   })
-  audioInputs.forEach(({ clip, index }, i) => {
+  audioInputs.forEach(({ clip, index, runUp }, i) => {
     const track = project.tracks.find((t) => t.id === clip.trackId)
     if (!track) return
-    addAudio(index, clip, `[aa${i}]`, busFor(audioRole(track)))
+    addAudio(index, clip, `[aa${i}]`, busFor(audioRole(track)), runUp)
   })
 
   /** Combine a set of labels into one stream, or null when there are none. */

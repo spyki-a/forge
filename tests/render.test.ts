@@ -68,6 +68,29 @@ describe('buildRenderPlan', () => {
     expect(plan.args[i - 1]).toBe('3.000000')
   })
 
+  it('opens a sound file a little before its in-point, and takes that off again (cutSound.int)', () => {
+    const song = asset({ id: 'm', path: '/media/song.mp3', kind: 'audio', hasVideo: false })
+    const heard = (over: Partial<Clip>): { input: string[]; chain: string } => {
+      const { args } = buildRenderPlan({
+        project: project({ assets: [asset({ hasAudio: false }), song], clips: [clip(), clip({ id: 'c2', assetId: 'm', trackId: 'a1', ...over })] }),
+        outputPath: '/out.mp4'
+      })
+      const i = args.indexOf('/media/song.mp3')
+      return { input: args.slice(i - 5, i - 1), chain: args[args.indexOf('-filter_complex') + 1].split(';').find((f) => f.startsWith('[1:a]'))! }
+    }
+    const later = heard({ inPoint: 47, speed: 1.5 })
+    // 47 frames is 1.566667 s; 90 frames at 1.5× is 4.5 s of source.
+    expect(later.input).toEqual(['-ss', '1.366667', '-t', '4.700000'])
+    // In the project's samples, and before the tempo: the run-up is the file's own time.
+    expect(later.chain).toMatch(/aresample=48000,atrim=start=0\.200000,asetpts=PTS-9600,atempo=/)
+    const early = heard({ inPoint: 3 })
+    expect(early.input).toEqual(['-ss', '0.000000', '-t', '3.100000'])
+    expect(early.chain).toContain('atrim=start=0.100000,asetpts=PTS-4800')
+    const first = heard({ inPoint: 0 })
+    expect(first.input).toEqual(['-ss', '0.000000', '-t', '3.000000'])
+    expect(first.chain).not.toContain('atrim=start')
+  })
+
   it('reports the output duration in frames', () => {
     const plan = buildRenderPlan({
       project: project({ clips: [clip({ id: 'a', start: 0, duration: 90 }), clip({ id: 'b', start: 90, duration: 60 })] }),
