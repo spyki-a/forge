@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { SPLIT_LABEL } from '@shared/edit/splitVocals'
 import {
   baseNameOf,
   dirNameOf,
@@ -190,6 +191,12 @@ describe('applying a relink', () => {
     expect(after.assets[0].offline).toBeUndefined()
     // Cleared rather than set false: a false would be serialised noise.
     expect('offline' in after.assets[0]).toBe(false)
+  })
+
+  it('keeps what a split half is a half of, so its song can still make it again', () => {
+    const half = { of: 'song', part: 'music' as const, fromMs: 90_000 }
+    const after = applyRelink(project([asset({ offline: true, half })]), { a: '/found/0123456789abcdef.music.wav' })
+    expect(after.assets[0]).toEqual(asset({ path: '/found/0123456789abcdef.music.wav', half }))
   })
 
   it('leaves assets it was not asked about alone', () => {
@@ -456,10 +463,15 @@ describe('a file the app made on the other computer, looked for in this computer
     expect(candidatePaths(a, '/work/ad', ['/drive/audio'])).not.toContain(rebased)
   })
 
-  it('a voice-over or a download is known as made in the app’s folder; the person’s own folder of that name is not', () => {
+  it('a voice-over, a download or a split half is known as made in the app’s folder; the person’s own folder of that name is not', () => {
     expect(madeInAppFolder(`${MAC_HOME}/voiceover/take.wav`)).toBe(true)
     expect(madeInAppFolder(`${WIN_HOME}\\downloads\\x.mp4`)).toBe(true)
     expect(madeInAppFolder('C:\\Users\\x\\AppData\\Roaming\\forge\\voiceover\\t.wav')).toBe(true)
+    // Half of a split song, in either separator, and in the development app's folder.
+    expect(madeInAppFolder(`${MAC_HOME}/stems/0123456789abcdef.vocals.wav`)).toBe(true)
+    expect(madeInAppFolder(`${WIN_HOME}\\stems\\0123456789abcdef.music.wav`)).toBe(true)
+    expect(madeInAppFolder('C:\\Users\\x\\AppData\\Roaming\\forge\\stems\\0123456789abcdef.music.wav')).toBe(true)
+    expect(madeInAppFolder('/Users/Ravi Kumar/Music/stems/0123456789abcdef.vocals.wav')).toBe(false)
     expect(madeInAppFolder('/Users/Ravi Kumar/Movies/voiceover/x.wav')).toBe(false)
     expect(madeInAppFolder(`${MAC_HOME}/assets/library/x.png`)).toBe(false)
     expect(madeInAppFolder(`${MAC_HOME}/downloads`)).toBe(false)
@@ -475,7 +487,23 @@ describe('a file the app made on the other computer, looked for in this computer
     expect(three).toBe(
       '3 of them are voice-overs or downloads, which 3dit keeps in its own folder. To bring them from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
     )
-    for (const line of [one, three]) {
+    // Halves of a split song need no copying: Split makes them again, and the sentence names the menu's own item.
+    const pair = madeElsewhereNote(2, 2)!
+    expect(pair).toBe(`2 of them are the Vocals and Music of a sound that was split. To make them again, right-click one on the timeline and press ${SPLIT_LABEL}.`)
+    const single = madeElsewhereNote(1, 1)!
+    expect(single).toBe(`1 of them is the Vocals or the Music of a sound that was split. To make it again, right-click it on the timeline and press ${SPLIT_LABEL}.`)
+    expect(madeElsewhereNote(3, 2)).toBe(`${one} ${pair}`)
+    // Of a sound that has left the project, Split is on no menu.
+    const lostPair = madeElsewhereNote(2, 2, 2)!
+    expect(lostPair).toBe(
+      '2 of them are the Vocals and Music of a sound that is no longer in this project, so they cannot be made again. Delete their clips from the timeline, or press Relink if you have the files.'
+    )
+    const lostOne = madeElsewhereNote(1, 1, 1)!
+    expect(lostOne).toBe(
+      '1 of them is the Vocals or the Music of a sound that is no longer in this project, so it cannot be made again. Delete its clip from the timeline, or press Relink if you have the file.'
+    )
+    expect(madeElsewhereNote(4, 3, 1)).toBe(`${one} ${pair} ${lostOne}`)
+    for (const line of [one, three, pair, single, lostPair, lostOne]) {
       // Not "on the other computer": a voice-over deleted from this computer's own folder is missing too.
       expect(line).not.toMatch(/the other computer/)
       expect(line).not.toMatch(/Forge|\u2014|[\u2018\u2019\u201c\u201d]/)

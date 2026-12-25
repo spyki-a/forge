@@ -3,8 +3,12 @@ import { Check } from 'lucide-react'
 import { LOOK_STRENGTH } from '@shared/render/looks'
 import { SPEED_PRESETS, clipSpeed, formatSpeed } from '@shared/render/speed'
 import { VOICES } from '@shared/render/voice'
+import { SPLIT_AGAIN_TITLE, SPLIT_LABEL, SPLIT_TITLE, splitOffer, type SplitOffer } from '@shared/edit/splitVocals'
+import { SPLIT_BUSY, splitNote } from '@shared/splitModel'
+import { helperCan } from '@shared/sidecar/helperCan'
+import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { useEditor } from '../store'
-import { MENU_WIDTH, MenuDivider, MenuItem as Item, MenuShell, SUBMENU_WIDTH, Submenu, useMenuDismiss } from './ui/Menu'
+import { MENU_WIDTH, MenuDivider, MenuItem as Item, MenuShell, SUBMENU_WIDTH, Submenu, menuHeight, swallowSecondPress, useMenuDismiss } from './ui/Menu'
 
 /**
  * The right-click menu on a clip.
@@ -29,8 +33,46 @@ export interface ClipMenuTarget {
   frame: number
 }
 
-// The room the menu keeps inside the window: itself and a submenu beside it, and its tallest face.
-const ROOM = { width: MENU_WIDTH + SUBMENU_WIDTH, height: 330 }
+/**
+ * Is the voice splitter on disk? Asked once the AI helper can split and nobody
+ * knows; never downloads. The timeline asks as soon as it can, so that by the
+ * first right-click the item has its second line and does not grow under the
+ * pointer; the item asks again after an ask that failed.
+ */
+export function useSplitModelAsked(): boolean {
+  const canSplit = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.split))
+  const unknown = useEditor((s) => s.splitModel === null)
+  const ask = useEditor((s) => s.refreshSplitModel)
+  useEffect(() => {
+    if (canSplit && unknown) void ask()
+  }, [canSplit, unknown, ask])
+  return canSplit
+}
+
+/** Split vocals and music on a clip that is offered it: a press, or greyed with why. */
+function SplitItem({ clipId, offer, onClose }: { clipId: string; offer: SplitOffer; onClose: () => void }): ReactNode {
+  const running = useEditor((s) => s.splitting !== null)
+  const model = useEditor((s) => s.splitModel)
+  const splitVocals = useEditor((s) => s.splitVocals)
+  const helper = useSplitModelAsked()
+  const why = !offer.ok ? offer.why : running ? SPLIT_BUSY : null
+  const again = offer.ok && offer.ask.again
+  return (
+    <Item
+      label={SPLIT_LABEL}
+      note={why === null ? (splitNote({ helper, again, model }) ?? undefined) : undefined}
+      // Greyed too for the moment its size is not known: only a press that showed it may fetch.
+      disabled={why !== null || (helper && model === null)}
+      title={why ?? (again ? SPLIT_AGAIN_TITLE : SPLIT_TITLE)}
+      data={['clip-menu-item', 'split-vocals']}
+      onClick={(event) => {
+        void splitVocals(clipId)
+        swallowSecondPress(event)
+        onClose()
+      }}
+    />
+  )
+}
 
 export function ClipMenu({
   target,
@@ -74,6 +116,23 @@ export function ClipMenu({
   const hasRate = asset?.kind !== 'image'
   const hasPicture = track?.kind === 'video'
   const speed = clipSpeed(clip)
+  const canDetach = hasPicture && hasSound && !clip.audioDetached
+  const offer = splitOffer(project, clip.id)
+  /*
+   * The room this face needs, its rows counted: seven are always there. It was
+   * 330 for every clip, and the last rows of a video's stood below the
+   * window's edge; the tallest face's for every clip would lift a photo's
+   * short menu well off the pointer. tests/renderer/splitVocals.test.tsx
+   * counts what is drawn. The 8 is what it keeps from the window's foot, as
+   * from its head.
+   */
+  const height =
+    8 +
+    menuHeight({
+      rows: 7 + [hasRate, hasSound, hasPicture, clip.duration >= 2, canDetach || clip.audioDetached, offer].filter(Boolean).length,
+      notes: !offer ? 0 : offer.ok && offer.ask.again ? 2 : 1,
+      dividers: 3
+    })
 
   const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl'
   const run = (fn: () => void) => (): void => {
@@ -82,7 +141,7 @@ export function ClipMenu({
   }
 
   return (
-    <MenuShell x={target.x} y={target.y} room={ROOM}>
+    <MenuShell x={target.x} y={target.y} room={{ width: MENU_WIDTH + SUBMENU_WIDTH, height }}>
       <Item label="Cut" keys={`${mod}X`} onClick={run(() => store.getState().cutSelection())} />
       <Item label="Copy" keys={`${mod}C`} onClick={run(() => store.getState().copySelection())} />
       <Item
@@ -204,7 +263,7 @@ export function ClipMenu({
         it existed. Offered only where it means something: a picture that has
         sound of its own, on a video track.
       */}
-      {hasPicture && hasSound && !clip.audioDetached && (
+      {canDetach && (
         <Item
           label="Detach audio"
           onClick={run(() => store.getState().detachAudio(target.clipId))}
@@ -216,6 +275,7 @@ export function ClipMenu({
           onClick={run(() => store.getState().reattachAudio(target.clipId))}
         />
       )}
+      {offer && <SplitItem clipId={target.clipId} offer={offer} onClose={onClose} />}
       <Item label="Select all" keys={`${mod}A`} onClick={run(() => store.getState().selectAll())} />
 
       <MenuDivider />

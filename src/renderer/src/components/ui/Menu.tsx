@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { ChevronRight, Check } from 'lucide-react'
 
 /**
@@ -12,8 +12,20 @@ import { ChevronRight, Check } from 'lucide-react'
 export const MENU_WIDTH = 196
 export const SUBMENU_WIDTH = 210
 
+/**
+ * A menu's height from what is in it, for the room it asks (`menuPosition`),
+ * by the page's own rules: a row is a line of 12 px text at 1.5 and 6 px above
+ * and below it, a line of a row's `note` is 10 px at 1.25, a divider is 1 px
+ * and 4 on each side, and the shell adds 4 px of padding and a border at each
+ * end.
+ */
+export function menuHeight({ rows, notes = 0, dividers }: { rows: number; notes?: number; dividers: number }): number {
+  return rows * 30 + notes * 12.5 + dividers * 9 + 10
+}
+
 export function MenuItem({
   label,
+  note,
   keys,
   onClick,
   danger,
@@ -23,8 +35,10 @@ export function MenuItem({
   data
 }: {
   label: string
+  /** A small second line, for what the press costs or needs: beside the label it would wrap at this width. */
+  note?: string
   keys?: string
-  onClick: () => void
+  onClick: (event: ReactMouseEvent) => void
   danger?: boolean
   ticked?: boolean
   /** Greyed, with `title` saying why. */
@@ -47,7 +61,14 @@ export function MenuItem({
         {ticked !== undefined && (
           <Check size={11} className={ticked ? 'text-accent-400' : 'opacity-0'} />
         )}
-        {label}
+        {note === undefined ? (
+          label
+        ) : (
+          <span>
+            <span className="block">{label}</span>
+            <span className="block text-[10px] leading-tight text-ink-500">{note}</span>
+          </span>
+        )}
       </span>
       {keys && <span className="text-[10px] tabular-nums text-ink-500">{keys}</span>}
     </button>
@@ -208,6 +229,32 @@ export function swallowSecondClick(ms = SECOND_CLICK_MS): void {
   const timer = setTimeout(done, ms)
   window.addEventListener('click', stop, true)
   window.addEventListener('dblclick', stop, true)
+}
+
+/** A second press this soon after the first, and this near it, is the rest of a double-click. */
+export const SECOND_PRESS_MS = 500
+export const SECOND_PRESS_PX = 5
+
+/**
+ * `swallowSecondClick` for a menu over the timeline, where the second press
+ * does its harm on the way DOWN: a point on the volume line under the pointer,
+ * another clip selected. A `pointerdown` carries no count of clicks, so the
+ * next one is dropped by when and where it comes. `at` is the item's own press.
+ */
+export function swallowSecondPress(at: { clientX: number; clientY: number }): void {
+  swallowSecondClick()
+  const stop = (e: PointerEvent): void => {
+    done()
+    if (Math.hypot(e.clientX - at.clientX, e.clientY - at.clientY) > SECOND_PRESS_PX) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  }
+  const done = (): void => {
+    clearTimeout(timer)
+    window.removeEventListener('pointerdown', stop, true)
+  }
+  const timer = setTimeout(done, SECOND_PRESS_MS)
+  window.addEventListener('pointerdown', stop, true)
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
-import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { clipEnd, emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { buildSlots } from '@shared/director/menu'
 import { PRODUCT_REVEAL } from '@shared/director/recipes'
 import { rhythmGrid } from '@shared/director/rhythm'
@@ -285,6 +285,42 @@ describe('a product reveal, with its sounds', () => {
     // The sounds land on the hero's timeline frame, wherever the song sits.
     const hero = later.clips.find((c) => c.generatedBy?.rule === 'director.spine' && c.generatedBy.reason.includes('hero'))!
     for (const c of soundsOf(later)) expect(peakFrameOf(c, byPath.get(later.assets.find((a) => a.id === c.assetId)!.path)!)).toBe(hero.start)
+  })
+
+  /** `edit`'s song split: the quiet original first, then its Music and its Vocals. `music` is the clip Direct is given. */
+  const splitSong = (music: 'the Music' | 'the original', vocals: Partial<Clip> = {}): Project => {
+    const song = edit(0.8)
+    const half = (part: 'vocals' | 'music'): MediaAsset => ({ ...song.assets.find((a) => a.id === 'song')!, id: part, half: { of: 'song', part, fromMs: 0 } })
+    const [original, played] = music === 'the Music' ? ['quiet', 'music'] : ['music', 'played']
+    return {
+      ...song,
+      assets: [...song.assets, half('vocals'), half('music')],
+      clips: [
+        { ...song.clips[0], id: original, muted: true },
+        { ...song.clips[0], id: played, assetId: 'music', trackId: 'a2' },
+        { ...song.clips[0], id: 'sung', assetId: 'vocals', trackId: 'a2', volume: 0.5, ...vocals }
+      ]
+    }
+  }
+
+  it.each(['the Music', 'the original'] as const)('a split song ends with the ad and goes silent before the black, given %s: all three clips end there, the two heard fall silent, each at its own level', (music) => {
+    const split = splitSong(music)
+    const out = direct(split, PACK).project
+    const [original, played, sung] = split.clips.map(({ id }) => out.clips.find((c) => c.id === id)!)
+    // Not a frame of it after the ad, heard or not: the file is as long as the ad.
+    const adEnd = Math.max(...out.clips.filter((c) => c.generatedBy).map(clipEnd))
+    expect(adEnd).toBeLessThan(20 * fps)
+    expect([original, played, sung].map(clipEnd)).toEqual([adEnd, adEnd, adEnd])
+    expect(projectDuration(out)).toBe(adEnd)
+    expect([original, played, sung].map((c) => c.keyframes?.volume?.map((k) => k.value))).toEqual([undefined, [0.8, 0, 0, 0.8], [0.5, 0, 0, 0.5]])
+    expect(clearDirector(out).clips).toEqual(split.clips)
+  })
+
+  it('a Vocals with a volume line of its own is not drawn over, and it says so', () => {
+    const line = [{ frame: 0, value: 0.3 }, { frame: 60, value: 0.9 }]
+    const applied = direct(splitSong('the Music', { keyframes: { volume: line } }), PACK)
+    expect(applied.project.clips.find((c) => c.id === 'sung')!.keyframes!.volume).toEqual(line)
+    expect(applied.problems.map((p) => p.message).join(' ')).toMatch(/envelope of its own/)
   })
 
   it('clearing the ad takes the sounds, their files, their lanes and the silence with it', () => {

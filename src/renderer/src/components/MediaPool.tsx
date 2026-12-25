@@ -532,8 +532,11 @@ export function MediaPool(): ReactNode {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
   const offline = project.assets.filter((a) => a.offline)
-  // Voice-overs and downloads kept in the app's own folder: the bar says where to copy them from.
-  const madeElsewhere = madeElsewhereNote(offline.filter((a) => madeInAppFolder(a.source ?? a.path)).length)
+  // Files kept in the app's own folder: the bar says where to copy them from, or that a split makes its halves again.
+  const ours = offline.filter((a) => madeInAppFolder(a.source ?? a.path))
+  const halves = ours.flatMap((a) => a.half ?? [])
+  const lost = halves.filter((half) => !project.assets.some((a) => a.id === half.of))
+  const madeElsewhere = madeElsewhereNote(ours.length, halves.length, lost.length)
   const notify = useEditor((s) => s.notify)
   const [over, setOver] = useState(false)
   const depth = useRef(0)

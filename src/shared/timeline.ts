@@ -211,6 +211,24 @@ export interface MediaAsset {
    * a switch in one panel quietly changing another would surprise.
    */
   leaveOut?: true
+
+  /**
+   * One half of another file's sound, made by Split vocals and music
+   * (edit/splitVocals.ts). The one way a half is known: its path says nothing
+   * once the project is on another computer, and its name is the person's.
+   */
+  half?: AssetHalf
+}
+
+/** Which half of a split sound. */
+export type HalfPart = 'vocals' | 'music'
+
+export interface AssetHalf {
+  /** The id of the asset whose sound was split. It may have left the project since. */
+  of: string
+  part: HalfPart
+  /** Where in that asset's file this half begins, in ms, on a whole second. It runs for its own asset's `durationFrames`. */
+  fromMs: number
 }
 
 /**
@@ -1162,7 +1180,26 @@ export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
   return frame >= clip.start && frame < clipEnd(clip)
 }
 
+/**
+ * How long the film is: what the export makes, Play stops at and the timecode
+ * counts to.
+ *
+ * Where its last clip ends, but for the song Split vocals and music made quiet
+ * (edit/splitVocals.ts) while a half of it is on the timeline. The halves play
+ * instead of it, and nobody sees or hears it: with the Vocals and the Music
+ * trimmed to a 2 s picture, a 6 s song still gave a 6 s file, black and silent
+ * to its end. A clip the person muted counts, as it always did.
+ */
 export function projectDuration(project: Project): Frames {
+  const played = new Set(project.clips.map((c) => c.assetId))
+  const split = new Set(project.assets.flatMap((a) => (a.half && played.has(a.id) ? [a.half.of] : [])))
+  const quiet = (clip: Clip): boolean =>
+    clip.muted === true && split.has(clip.assetId) && project.tracks.find((t) => t.id === clip.trackId)?.kind === 'audio'
+  return project.clips.reduce((max, clip) => (quiet(clip) ? max : Math.max(max, clipEnd(clip))), 0)
+}
+
+/** Where the last clip on the timeline ends, quiet ones too: how far the timeline is drawn. */
+export function lastClipEnd(project: Pick<Project, 'clips'>): Frames {
   return project.clips.reduce((max, clip) => Math.max(max, clipEnd(clip)), 0)
 }
 

@@ -18,12 +18,14 @@
  * no word has a frame of its own in it. So is a picture whose SOUND was lifted
  * onto a track of its own (`audioDetached`): the cut keeps the clip's start and
  * moves its in-point, and the lifted sound — the very words the rows list —
- * would stay where it was, seconds out of sync with its picture.
+ * would stay where it was, seconds out of sync with its picture. And so is one
+ * part of a split sound (splitVocals.ts) while another plays with it.
  */
 
 import { clipRamp, clipRateAt, sourceFrameAt } from '../render/speed'
 import { clipEnd, rebaseAnimation, timelineFrameAt, type Clip, type Frames, type Project } from '../timeline'
 import type { Segment, Transcript } from '../transcript'
+import { inStepWith } from './song'
 
 /**
  * What the Transcript tile says for a hold, in place of its rows. A note, not a
@@ -37,6 +39,26 @@ export const HOLD_NOTE = 'this clip has a hold; cut it by hand'
  * sync with its sound. A note in place of the rows, as the hold's.
  */
 export const DETACHED_NOTE = 'this clip’s sound is on its own track; cut both by hand'
+
+/**
+ * What it says under the rows of one part of a split sound, with its cut
+ * greyed. The split selects the Vocals and gives it the words, so this is where
+ * a person meets the cut: of a clip that opens 3 s into the song, the voice cut
+ * to the words at 10 s played 7 s away from its music.
+ */
+export const SPLIT_NOTE = 'this sound is split; cut each part of it by hand'
+
+/**
+ * Why a clip is not cut to its words, or null when it can be. One part of a
+ * split sound is not while another plays with it, but for a quiet original on
+ * an audio track, which nobody sees or hears: a Vocals left alone over it cuts.
+ */
+export function cutRefusal(project: Project, clip: Clip): string | null {
+  if (clip.hold) return HOLD_NOTE
+  if (clip.audioDetached) return DETACHED_NOTE
+  const quiet = (other: Clip): boolean => other.muted === true && project.tracks.find((t) => t.id === other.trackId)?.kind === 'audio'
+  return inStepWith(project, clip).some((part) => part.half || !quiet(part.clip)) ? SPLIT_NOTE : null
+}
 
 type Timed = Pick<Clip, 'speed' | 'start' | 'inPoint' | 'ramp' | 'duration' | 'hold'>
 
@@ -91,7 +113,7 @@ export function cutFrames(clip: Timed, startMs: number, endMs: number, fps: numb
   return { from, to: Math.max(from + 1, Math.min(after, end)) }
 }
 
-/** What a cut did: the project, and a note when it was refused for a reason a person must be told (a hold, a lifted sound). */
+/** What a cut did: the project, and a note when it was refused for a reason a person must be told (`cutRefusal`). */
 export interface ClipCut {
   project: Project
   note: string | null
@@ -129,17 +151,17 @@ export interface ClipCut {
  * re-opened a frame later on a second press). A ramp keeps the property it
  * had: within one frame, not a fixed point.
  *
- * Refused, the project unchanged: a hold (with HOLD_NOTE); a picture whose
- * sound is on its own track (with DETACHED_NOTE); a clip that is not there, a
- * still, or a range wholly outside what the clip plays (no note — the
- * Transcript tile only lists the words a clip plays, so it never asks). A cut
- * that keeps the whole clip changes nothing, and adds no undo step.
+ * Refused, the project unchanged: what `cutRefusal` names, with its note; a
+ * clip that is not there, a still, or a range wholly outside what the clip
+ * plays (no note — the Transcript tile only lists the words a clip plays, so it
+ * never asks). A cut that keeps the whole clip changes nothing, and adds no
+ * undo step.
  */
 export function clipToRange(project: Project, clipId: string, startMs: number, endMs: number): ClipCut {
   const clip = project.clips.find((c) => c.id === clipId)
   if (!clip) return { project, note: null }
-  if (clip.hold) return { project, note: HOLD_NOTE }
-  if (clip.audioDetached) return { project, note: DETACHED_NOTE }
+  const note = cutRefusal(project, clip)
+  if (note !== null) return { project, note }
   const asset = project.assets.find((a) => a.id === clip.assetId)
   if (!asset || asset.kind === 'image') return { project, note: null }
   const fps = project.settings.fps

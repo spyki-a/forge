@@ -3,6 +3,7 @@ import { useCallback, useRef, type PointerEvent as ReactPointerEvent, type React
 import type { Clip } from '@shared/timeline'
 import { normaliseKeys, valueAt, type Keyframe } from '@shared/render/keyframes'
 import { inOneStep, useEditor } from '../store'
+import { isMenuPress } from '../menuPress'
 import { releaseFocusedField } from '../shortcutKeys'
 
 /**
@@ -74,6 +75,7 @@ export function VolumeEnvelope({
    * commonest correction and re-drawing the point is a poor way to ask for it.
    */
   const grab = (index: number) => (event: ReactPointerEvent): void => {
+    if (isMenuPress(event)) return
     // The clip underneath is draggable; without this, touching the line slides
     // the whole clip down the timeline instead.
     event.stopPropagation()
@@ -120,6 +122,7 @@ export function VolumeEnvelope({
    * what "add a point" should mean.
    */
   const addPoint = (event: ReactPointerEvent): void => {
+    if (isMenuPress(event)) return
     event.stopPropagation()
     const point = at(event)
     if (!point) return

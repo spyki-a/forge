@@ -85,6 +85,20 @@ export function richProject(root = '/forge-rich'): Project {
     size: 8000000,
     broughtBy: 'director.sound'
   }
+  const vocals: MediaAsset = {
+    id: 'asset-vocals',
+    path: at('stems/0123456789abcdef.vocals.wav'),
+    name: 'ceremony (vocals)',
+    kind: 'audio',
+    durationFrames: 600,
+    width: null,
+    height: null,
+    fps: null,
+    hasVideo: false,
+    hasAudio: true,
+    size: 3528044,
+    half: { of: 'asset-video', part: 'vocals', fromMs: 90000 }
+  }
   const card: MediaAsset = {
     id: 'asset-card',
     path: at('titles/text-1.png'),
@@ -245,7 +259,7 @@ export function richProject(root = '/forge-rich'): Project {
     ...emptyProject('Rich'),
     id: 'p-rich-1',
     settings: { ...DEFAULT_SETTINGS, width: 1080, height: 1920, fps: 30, loudness: -14 },
-    assets: [video, photo, song, card, sticker, blank],
+    assets: [video, photo, song, card, sticker, blank, vocals],
     tracks: [
       { id: 'v1', kind: 'video', name: 'V1', muted: false, hidden: false, locked: false },
       { id: 'v2', kind: 'video', name: 'V2', muted: false, hidden: false, locked: false, director: true },

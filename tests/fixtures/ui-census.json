@@ -303,6 +303,37 @@
     "newHome": "unchanged (right-click); mirrored in the Trimmer dock Sound section per Decision 4"
   },
   {
+    "label": "Split vocals and music",
+    "match": "text",
+    "home": "clipmenu",
+    "needs": "clipmenu-open",
+    "file": "src/renderer/src/components/ClipMenu.tsx",
+    "line": 62,
+    "newHome": "the clip’s right-click menu, under Detach audio",
+    "note": "The word is SPLIT_LABEL in src/shared/edit/splitVocals.ts. Under Detach audio, on any clip that has sound."
+  },
+  {
+    "label": "Needs the AI helper (Settings)",
+    "match": "text",
+    "home": "clipmenu",
+    "needs": "clipmenu-open",
+    "file": "src/renderer/src/components/ClipMenu.tsx",
+    "line": 63,
+    "newHome": "the clip’s right-click menu, under Detach audio",
+    "note": "The item's second line (src/shared/splitModel.ts splitNote): the harness page's helper is not running."
+  },
+  {
+    "label": "First gets a",
+    "match": "text",
+    "home": "clipmenu",
+    "needs": "clipmenu-split-first",
+    "part": true,
+    "file": "src/renderer/src/components/ClipMenu.tsx",
+    "line": 63,
+    "newHome": "the clip’s right-click menu, under Detach audio",
+    "note": "The item's second line with the voice splitter not on disk: its size, then \"MB file, once\"."
+  },
+  {
     "label": "Add music",
     "match": "text",
     "home": "beatsync",
@@ -8672,6 +8703,34 @@
     "file": "src/renderer/src/components/Timeline.tsx",
     "line": 504,
     "newHome": "unchanged"
+  },
+  {
+    "label": "Splitting vocals and music…",
+    "match": "text",
+    "home": "timeline",
+    "needs": "timeline-splitting",
+    "part": true,
+    "file": "src/renderer/src/components/Timeline.tsx",
+    "line": 1143,
+    "newHome": "the strip above the tracks, left of Mark in"
+  },
+  {
+    "label": "Stop splitting",
+    "match": "title",
+    "home": "timeline",
+    "needs": "timeline-splitting",
+    "file": "src/renderer/src/components/Timeline.tsx",
+    "line": 1156,
+    "newHome": "the strip above the tracks, left of Mark in"
+  },
+  {
+    "label": "This clip's own sound is off",
+    "match": "title",
+    "home": "timeline",
+    "needs": "timeline-quiet",
+    "file": "src/renderer/src/components/Timeline.tsx",
+    "line": 1024,
+    "newHome": "on the clip, before its name"
   },
   {
     "label": "Blur inside a shape — invert it for a blurred background",

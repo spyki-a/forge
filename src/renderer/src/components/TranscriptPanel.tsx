@@ -7,6 +7,7 @@ import {
   clipSourceWindow,
   clipWords,
   cutFrames,
+  cutRefusal,
   DETACHED_NOTE,
   HOLD_NOTE,
   type ClipWords as ClipWordsOf
@@ -51,6 +52,8 @@ import { lit } from './ui/lit'
  * a track of its own, which a cut would put out of sync with it. Edit still
  * works on both (`clipEditWords`): it lists every word the clip's captions
  * burn, or a hold's whole transcript, and is not offered when there are none.
+ * One part of a split sound keeps its rows, to read and to jump by, with a line
+ * where the cut would be (`cutRefusal`).
  *
  * A corrected word keeps its timing and the captions read the transcript live,
  * so a misheard name is fixed once, here, and is right in every caption of the
@@ -256,6 +259,8 @@ export function ClipWords({ clip, words: t }: { clip: Clip; words: Transcript })
   const setClipRun = useEditor((s) => s.setClipRun)
   const setPlayhead = useEditor((s) => s.setPlayhead)
   const cutToWords = useEditor((s) => s.cutToWords)
+  // Only a split sound's: a hold and a lifted sound have a line and no rows (TranscriptBody).
+  const noCut = useEditor((s) => cutRefusal(s.project, clip))
 
   const pick = clipRun && clipRun.clipId === clip.id && clipRun.words === t ? clipRun : null
   const run = pick?.run ?? null
@@ -291,7 +296,9 @@ export function ClipWords({ clip, words: t }: { clip: Clip; words: Transcript })
           if (at) setPlayhead(at.from)
         }}
       />
-      {cut ? (
+      {noCut !== null ? (
+        <p className="mt-2 shrink-0 text-[10.5px] leading-snug text-ink-500">{noCut}</p>
+      ) : cut ? (
         <p className="mt-2 shrink-0 text-[10.5px] text-ink-300">
           <span className="tabular-nums">{formatMark(((cut.to - cut.from) / fps) * 1000)}</span> selected
         </p>
@@ -301,8 +308,8 @@ export function ClipWords({ clip, words: t }: { clip: Clip; words: Transcript })
       <button
         type="button"
         onClick={() => cutToWords()}
-        disabled={!cut}
-        title={CUT_TITLE}
+        disabled={!cut || noCut !== null}
+        title={noCut ?? CUT_TITLE}
         className="mt-2 flex shrink-0 items-center gap-1.5 self-start rounded bg-accent-500 px-3 py-1.5 text-[11px] font-medium text-ink-950 transition-colors hover:bg-accent-400 disabled:opacity-40"
       >
         <Scissors size={12} />

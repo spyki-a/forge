@@ -6,11 +6,11 @@ import { dirname, join, resolve } from 'node:path'
  * The caches that grew forever, swept at launch (fine-tuning Round 8, item 9).
  *
  * Written the way the export's own sweep is (render/exportPrep.ts): a name is
- * read from one of three named folders under userData (readdir, never a path
+ * read from one of the folders named below under userData (readdir, never a path
  * from the page or a project), its whole shape is checked right before it is
  * removed, it must sit in that folder itself, and every operation is caught.
  * lstat, never stat: a link is neither followed nor removed as a folder, and
- * one of the three folders that is itself a link is not read at all. It
+ * one of those folders that is itself a link is not read at all. It
  * logs nothing and never throws. Only these, each untouched for 30 days:
  *
  * - `steady/<24 hex>.trf`: a steadied clip's motion analysis
@@ -27,8 +27,14 @@ import { dirname, join, resolve } from 'node:path'
  *   always made again, so no copy is ever touched; neither is the sips
  *   leftover (`.sips.png`), whose name a copy of an oddly named file can share.
  *
- * Every other folder (titles, raster, stems, voice, voiceover, downloads,
- * url, the converted copies, helper-cache, models, python, assets, tools,
+ * And, untouched for a day (`sweepPartials`), what the AI helper was writing
+ * when it was killed: in `stems/` a split's half-made halves, in
+ * `models/files/` a model half fetched. The helper removes them itself however
+ * else a job ends. A finished half is pointed at by a project, and a finished
+ * model is a download with its own Remove: neither is ever touched.
+ *
+ * Every other folder (titles, raster, voice, voiceover, downloads, url, the
+ * converted copies, helper-cache, the rest of models, python, assets, tools,
  * autosave) is never read here: a project or the person's own work points
  * into each, or it is a download with its own Remove.
  */
@@ -46,6 +52,17 @@ export const STEADY_FILE = /^[0-9a-f]{24}\.trf$/
 export const MOMENTS_FOLDER = /^[0-9a-f]{24}$/
 /** A copy's write cut short: `<copy>.jpg|png.<pid>-<random>.part` (imports.ts). A copy itself ends in .jpg or .png, never .part. */
 export const CONVERTED_PARTIAL = /\.(?:jpg|png)\.\d+-[0-9a-z]{1,6}\.part$/
+
+/**
+ * A day: a file being written is touched at least once a minute, and these are
+ * the largest leftovers there are, 1.3 GB for an hour of sound.
+ */
+export const PARTIAL_LEFT_MS = 24 * 60 * 60 * 1000
+
+/** A half being written (capabilities/separate.py `split`): `<16 hex>.vocals.wav.<pid>-<request>.part`. A half itself ends in .wav. */
+export const HALF_PARTIAL = /^[0-9a-f]{16}\.(?:vocals|music)\.wav\.\d+-\d+\.part$/
+/** A model being fetched (media.py `fetch_url`): `<16 hex>-<its name>.<pid>-<n>.part`, or `.<pid>.part` as 0.1.0-beta.1's helper wrote it. */
+export const MODEL_PARTIAL = /^[0-9a-f]{16}-.+\.\d+(?:-\d+)?\.part$/
 
 /** `dir/name`, only when it sits in `dir` itself. */
 function inside(dir: string, name: string): string | null {
@@ -113,6 +130,21 @@ export async function sweepConverted(userData: string, maxAgeMs: number, now = D
     const removed: string[] = []
     for (const { name, path } of await idle(join(userData, CONVERTED), CONVERTED_PARTIAL, 'file', maxAgeMs, now)) {
       if (await rm(path, { force: true }).then(() => true, () => false)) removed.push(`${CONVERTED}/${name}`)
+    }
+    return removed
+  } catch {
+    return []
+  }
+}
+
+/** Old half-written files of the AI helper's, never a finished one; returns the names removed. Nothing waits for it, and it never throws. */
+export async function sweepPartials(userData: string, maxAgeMs = PARTIAL_LEFT_MS, now = Date.now()): Promise<string[]> {
+  try {
+    const removed: string[] = []
+    for (const [folder, shape] of [['stems', HALF_PARTIAL], ['models/files', MODEL_PARTIAL]] as const) {
+      for (const { name, path } of await idle(join(userData, folder), shape, 'file', maxAgeMs, now)) {
+        if (await rm(path, { force: true }).then(() => true, () => false)) removed.push(`${folder}/${name}`)
+      }
     }
     return removed
   } catch {

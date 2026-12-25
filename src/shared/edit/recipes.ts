@@ -38,7 +38,7 @@ import { anySolo, audioRole } from '../render/audibility'
 import { clipSpeed } from '../render/speed'
 
 /** A fresh id in the shape the rest of the app makes them. */
-function freshId(prefix: string): string {
+export function freshId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
@@ -647,6 +647,39 @@ export function detachRefusalMessage(reason: DetachRefusal): string {
 }
 
 /**
+ * A clip's sound as a clip of its own on the audio track `on.trackId`, playing
+ * `on.assetId`: everything that describes the sound and nothing that describes
+ * the picture. For Detach audio and for each half of Split vocals and music
+ * (splitVocals.ts), so the two cannot come to carry different things. The
+ * fades are the clip's own unless `fades` says otherwise.
+ */
+export function soundOf(
+  clip: Clip,
+  on: Pick<Clip, 'id' | 'assetId' | 'trackId'>,
+  fades: Pick<Clip, 'fadeIn' | 'fadeOut'> = clip
+): Clip {
+  const envelope = clip.keyframes?.volume
+  return {
+    id: on.id,
+    assetId: on.assetId,
+    trackId: on.trackId,
+    start: clip.start,
+    duration: clip.duration,
+    inPoint: clip.inPoint,
+    volume: clip.volume,
+    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+    color: { brightness: 0, contrast: 1, saturation: 1 },
+    ...(clip.speed !== undefined ? { speed: clip.speed } : {}),
+    ...(envelope && envelope.length > 0 ? { keyframes: { volume: envelope } } : {}),
+    ...(fades.fadeIn !== undefined ? { fadeIn: fades.fadeIn } : {}),
+    ...(fades.fadeOut !== undefined ? { fadeOut: fades.fadeOut } : {}),
+    ...(clip.voice ? { voice: clip.voice } : {}),
+    // A muted clip's sound stays muted when it is lifted off.
+    ...(clip.muted ? { muted: true } : {})
+  }
+}
+
+/**
  * Lift a video clip's sound onto an audio track of its own.
  *
  * The gesture every editor has and this one did not: the picture and the sound
@@ -732,25 +765,7 @@ export function detachAudio(project: Project, clipId: string): DetachResult {
   const laneSolo = soloing && soloed
 
   const audioClipId = freshId('audio')
-  const envelope = clip.keyframes?.volume
-  const sound: Clip = {
-    id: audioClipId,
-    assetId: clip.assetId,
-    trackId: laneId,
-    start: clip.start,
-    duration: clip.duration,
-    inPoint: clip.inPoint,
-    volume: clip.volume,
-    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
-    color: { brightness: 0, contrast: 1, saturation: 1 },
-    ...(clip.speed !== undefined ? { speed: clip.speed } : {}),
-    ...(envelope && envelope.length > 0 ? { keyframes: { volume: envelope } } : {}),
-    ...(clip.fadeIn !== undefined ? { fadeIn: clip.fadeIn } : {}),
-    ...(clip.fadeOut !== undefined ? { fadeOut: clip.fadeOut } : {}),
-    ...(clip.voice ? { voice: clip.voice } : {}),
-    // A muted clip's sound stays muted when it is lifted off.
-    ...(clip.muted ? { muted: true } : {})
-  }
+  const sound = soundOf(clip, { id: audioClipId, assetId: clip.assetId, trackId: laneId })
 
   return {
     ok: true,

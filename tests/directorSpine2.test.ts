@@ -237,6 +237,21 @@ describe('the standard cut, composed and applied', () => {
       const musicTrack = a.project.tracks.find((t) => t.id === 'a1')!
       expect(Boolean(musicTrack.duck), speaks ? 'ducked under speech' : 'not ducked').toBe(speaks)
     }
+    // A split song ducks on both its lanes, whichever of its clips Direct was given; the quiet original's lane is left as it was.
+    const half = (part: 'vocals' | 'music'): MediaAsset => ({ ...withSpeech.assets.find((x) => x.id === 'song')!, id: part, half: { of: 'song', part, fromMs: 0 } })
+    const song = withSpeech.clips[0]
+    const p: Project = {
+      ...withSpeech,
+      assets: [...withSpeech.assets, half('vocals'), half('music')],
+      tracks: [...withSpeech.tracks, ...['voc', 'mus'].map((id) => ({ ...withSpeech.tracks[2], id }))],
+      clips: [{ ...song, id: 'quiet', muted: true }, { ...song, assetId: 'music', trackId: 'mus' }, { ...song, id: 'sung', assetId: 'vocals', trackId: 'voc' }]
+    }
+    const m = menu(p)
+    const v = ok(validateSpine2(plan([shot('slot_01', { role: 'hook' }), shot('slot_02'), shot('slot_04', { weight: 'hold' })], { recipe: 'fashion', style: 'clean', animation: 'fade' }), m))
+    for (const musicClipId of ['music', 'quiet']) {
+      const a = applyRecipe(p, composeAd(v.plan, v.recipe, m, grid), m, { fps, videoTrackId: 'v1', brief, model: 'm', catalogue: [], musicClipId, newId: (x) => `${x}-${Math.random()}` })
+      expect(['a1', 'voc', 'mus'].map((id) => Boolean(a.project.tracks.find((t) => t.id === id)!.duck)), musicClipId).toEqual([false, true, true])
+    }
   })
 
   it('a ramped clip is ramped — 1× easing to 0.4× — held longer than its footage, never past it', () => {

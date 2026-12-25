@@ -1,6 +1,7 @@
 import type { Clip, CropRect, MediaAsset, MomentSpec, Motion, MotionMove, Project, TextSpec, Track } from '../timeline'
 import { DEFAULT_TEXT, addTrack, anchorTransition, clipEnd, overlapsOn, stackedSlot, trackLimitReached } from '../timeline'
 import { detachAudio } from '../edit/recipes'
+import { songClipIds } from '../edit/song'
 import type { DecisionRecord } from '../project'
 import type { Problem } from './conforms'
 import {
@@ -606,13 +607,13 @@ export function applyRecipe(project: Project, composed: Composed, menu: Menu2, c
   }
 
   /* The music: as long as the ad, and ducked under speech. */
-  if (ctx.musicClipId && layout.shots.length > 0) {
+  const song = ctx.musicClipId ? songClipIds(next, ctx.musicClipId) : null
+  if (song && layout.shots.length > 0) {
+    const lanes = new Set(next.clips.filter((c) => song.heard.has(c.id)).map((c) => c.trackId))
     next = {
       ...next,
-      clips: next.clips.map((c) => (c.id === ctx.musicClipId ? trimMusic(c, layout.endFrame, fps) : c)),
-      tracks: anySpeech
-        ? next.tracks.map((t) => (t.id === next.clips.find((c) => c.id === ctx.musicClipId)?.trackId ? { ...t, duck: true } : t))
-        : next.tracks
+      clips: next.clips.map((c) => (song.all.has(c.id) ? trimMusic(c, layout.endFrame, fps) : c)),
+      tracks: anySpeech ? next.tracks.map((t) => (lanes.has(t.id) ? { ...t, duck: true } : t)) : next.tracks
     }
   }
 
@@ -659,26 +660,24 @@ export function applyRecipe(project: Project, composed: Composed, menu: Menu2, c
     problems.push(...placed.problems)
     next = { ...next, assets: [...next.assets, ...placed.assets], clips: [...next.clips, ...placed.clips] }
     soundClipIds.push(...placed.clips.map((c) => c.id))
-    if (music && placed.silences.length > 0) {
-      if (music.keyframes?.volume && music.keyframes.volume.length > 0 && !music.directorTrim?.silenced) {
+    if (song && music && placed.silences.length > 0) {
+      if (next.clips.some((c) => song.heard.has(c.id) && (c.keyframes?.volume?.length ?? 0) > 0 && !c.directorTrim?.silenced)) {
         problems.push({ path: '$.sounds', message: 'the music has an envelope of its own — the silence before the black was not drawn over it' })
       } else {
-        const keys = placed.silences
-          .flatMap((s) => [
-            { frame: s.at - music.start - SILENCE_RAMP_FRAMES, value: music.volume },
-            { frame: s.at - music.start, value: 0 },
-            ...(s.until !== null ? [{ frame: s.until - music.start, value: 0 }, { frame: s.until - music.start + SILENCE_RAMP_FRAMES, value: music.volume }] : [])
-          ])
-          .filter((k) => k.frame >= 0)
-          .sort((a, b) => a.frame - b.frame)
-        // Stamped like a trim, so Clear gives the music its length, its own fade-out and its plain level back.
-        const stamp = music.directorTrim ?? { duration: music.duration, ...(music.fadeOut !== undefined ? { fadeOut: music.fadeOut } : {}) }
-        const silenced: Clip = {
-          ...music,
-          keyframes: { ...(music.keyframes ?? {}), volume: keys },
-          directorTrim: { ...stamp, silenced: true }
+        const silenced = (c: Clip): Clip => {
+          const keys = placed.silences
+            .flatMap((s) => [
+              { frame: s.at - c.start - SILENCE_RAMP_FRAMES, value: c.volume },
+              { frame: s.at - c.start, value: 0 },
+              ...(s.until !== null ? [{ frame: s.until - c.start, value: 0 }, { frame: s.until - c.start + SILENCE_RAMP_FRAMES, value: c.volume }] : [])
+            ])
+            .filter((k) => k.frame >= 0)
+            .sort((a, b) => a.frame - b.frame)
+          // Stamped like a trim, so Clear gives the music its length, its own fade-out and its plain level back.
+          const stamp = c.directorTrim ?? { duration: c.duration, ...(c.fadeOut !== undefined ? { fadeOut: c.fadeOut } : {}) }
+          return { ...c, keyframes: { ...(c.keyframes ?? {}), volume: keys }, directorTrim: { ...stamp, silenced: true } }
         }
-        next = { ...next, clips: next.clips.map((c) => (c.id === music.id ? silenced : c)) }
+        next = { ...next, clips: next.clips.map((c) => (song.heard.has(c.id) ? silenced(c) : c)) }
       }
     }
   }

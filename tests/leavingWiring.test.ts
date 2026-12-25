@@ -59,6 +59,8 @@ describe('the questions have one set of words', () => {
     const busy = blockAfter(index, 'async function askBusy(): Promise<boolean> {')
     for (const field of ['message', 'detail', 'defaultId', 'cancelId']) expect(busy).toContain(`${field}: BUSY_QUESTION.${field}`)
     expect(busy).toContain('buttons: [...BUSY_QUESTION.buttons]')
+    // What ipc.ts busyWork counts, each by its name: the person is asked about the one that runs.
+    for (const work of ['export', 'download', 'split']) expect(BUSY_QUESTION.message).toContain(work)
     // Over the window, or alone when a Mac has none.
     expect(busy).toContain('window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)')
     expect(busy).toContain('return response === 0')

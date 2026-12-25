@@ -72,7 +72,7 @@ function projectLeaves(file: ProjectFile, kinds: string[]): Leaf[] {
 }
 
 /** The fields whose words are a fixed set (each of these keys holds one in the rich project). */
-const CHOICE_KEYS = new Set(['fit', 'kind', 'direction', 'anchor', 'mode', 'ease', 'align', 'position', 'reveal', 'depth', 'template', 'third', 'id', 'planes', 'placement', 'looks'])
+const CHOICE_KEYS = new Set(['fit', 'kind', 'direction', 'anchor', 'mode', 'ease', 'align', 'position', 'reveal', 'depth', 'template', 'third', 'id', 'planes', 'placement', 'looks', 'part'])
 
 describe('a string where a number goes (B3)', () => {
   it('never comes out of the loader: every number of a project holding everything is a number again, or gone', () => {
@@ -232,6 +232,28 @@ describe('a title whose template is not a file of the library (B5)', () => {
     const file = fileOf(richProject())
     const i = file.project.clips.findIndex((c) => c.title)
     expect(deserializeProject(file).project.clips[i].title).toEqual(file.project.clips[i].title)
+  })
+})
+
+describe('what a split half says it is a half of', () => {
+  it('is kept whole or goes whole, and the file stays', () => {
+    const opened = (half: unknown): Project['assets'][number] => {
+      const file = fileOf(richProject())
+      const vocals = file.project.assets.find((a) => a.half)! as unknown as Record<string, unknown>
+      vocals.half = half
+      return deserializeProject(file).project.assets.find((a) => a.id === 'asset-vocals')!
+    }
+    const good = { of: 'asset-video', part: 'music', fromMs: 0 }
+    expect(opened(good).half).toEqual(good)
+    // What a newer build put beside them is kept, as everywhere.
+    expect(opened({ ...good, newer: 1 }).half).toEqual({ ...good, newer: 1 })
+    const { of: _of, ...ofNothing } = good
+    const bad = ['vocals', null, [], 7, ofNothing, { ...good, of: '' }, { ...good, of: 4 }, { ...good, part: 'drums' }, { ...good, part: undefined }, { ...good, fromMs: '0' }, { ...good, fromMs: -1000 }, { ...good, fromMs: 1e300 }, { of: 'asset-video', part: 'music' }]
+    for (const half of bad) {
+      const asset = opened(half)
+      expect('half' in asset, JSON.stringify(half)).toBe(false)
+      expect([asset.name, asset.size, asset.hasAudio]).toEqual(['ceremony (vocals)', 3528044, true])
+    }
   })
 })
 

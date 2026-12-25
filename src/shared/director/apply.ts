@@ -16,6 +16,7 @@ import type { Menu, Slot } from './menu'
 import type { SegmentLayout } from './validate'
 import { fitHeadline } from './baseline'
 import { drawsItself } from '../edit/recipes'
+import { songClipIds } from '../edit/song'
 
 /**
  * Turn a validated plan into ordinary clips, in one project update.
@@ -407,14 +408,12 @@ export function applySpine(
   /* The music: as long as the ad, and heard under speech. */
   if (ctx.musicClipId && lastShot) {
     const adEnd = layout[lastShot.index].endFrame
+    const song = songClipIds(next, ctx.musicClipId)
+    const lanes = new Set(next.clips.filter((c) => song.heard.has(c.id)).map((c) => c.trackId))
     next = {
       ...next,
-      clips: next.clips.map((c) => (c.id === ctx.musicClipId ? trimMusic(c, adEnd, fps) : c)),
-      tracks: anySpeech
-        ? next.tracks.map((t) =>
-            t.id === next.clips.find((c) => c.id === ctx.musicClipId)?.trackId ? { ...t, duck: true } : t
-          )
-        : next.tracks
+      clips: next.clips.map((c) => (song.all.has(c.id) ? trimMusic(c, adEnd, fps) : c)),
+      tracks: anySpeech ? next.tracks.map((t) => (lanes.has(t.id) ? { ...t, duck: true } : t)) : next.tracks
     }
   }
 

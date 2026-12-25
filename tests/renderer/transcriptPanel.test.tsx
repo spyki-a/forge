@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { clipSourceWindow, clipToRange, clipWords, cutFrames, DETACHED_NOTE, HOLD_NOTE } from '@shared/edit/clipIt'
+import { clipSourceWindow, clipToRange, clipWords, cutFrames, DETACHED_NOTE, HOLD_NOTE, SPLIT_NOTE } from '@shared/edit/clipIt'
 import { emptyProject, timelineFrameAt, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { PAUSE_BOUNDARY_MS, segmentIntoSentences, withWordText, type Transcript, type Word } from '@shared/transcript'
 import { rowsOf, runFromRows } from '@shared/ingest/wordRun'
@@ -337,6 +337,32 @@ describe('the rows of a selected clip', () => {
     expect(html).toContain('Listen for')
     expect(html).toContain(EDIT_TITLE)
     expect(editing().map((w) => w.startMs)).toEqual(TALK.words.map((w) => w.startMs))
+  })
+
+  it('of a split sound’s Vocals stay, to read and to jump by, with a note where the cut would be: the voice alone would leave its music', () => {
+    load({ trackId: 'a1' })
+    const half = (part: 'vocals' | 'music'): MediaAsset => ({ ...ASSET, id: part === 'vocals' ? 'talk' : part, kind: 'audio', hasVideo: false, half: { of: 'film', part, fromMs: 0 } })
+    useEditor.setState((s) => ({
+      project: { ...s.project, assets: [half('vocals'), half('music')], clips: [clip({ trackId: 'a1' }), clip({ id: 'm', assetId: 'music', trackId: 'a2' })] }
+    }))
+    const html = panel()
+    expect(html).toContain('data-transcript-rows')
+    expect(html).toContain(SPLIT_NOTE)
+    expect(html).not.toContain(CLIP_ROWS_HINT)
+    expect(html).toContain(EDIT_TITLE)
+    // A row pressed still takes the playhead to its words, and the cut stays greyed, saying why.
+    pressRow(1)
+    // 20 s of source, at 2× from 15 s: 2.5 s into the clip, which starts at 4 s.
+    expect(state().playhead).toBe(195)
+    expect(cutButton()?.props).toMatchObject({ disabled: true, title: SPLIT_NOTE })
+    const before = state().project
+    state().cutToWords()
+    expect(state().project).toBe(before)
+    // The Music deleted, the voice is its own to cut.
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.filter((c) => c.id === 'c') } }))
+    expect(panel()).not.toContain(SPLIT_NOTE)
+    pressRow(1)
+    expect(cutButton()?.props).toMatchObject({ disabled: false, title: CUT_TITLE })
   })
 
   it('give way to a note on a picture whose sound is on its own track — a cut would put them out of sync — and Edit still corrects', () => {

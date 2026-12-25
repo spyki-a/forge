@@ -85,6 +85,11 @@ export function installFallbackBridge(): void {
     subjectModel: unavailable,
     cancelSubjectModel: async () => undefined,
     onSubjectModelProgress: () => () => undefined,
+    // Split vocals and music: asked only of an AI helper that can, which this window never has.
+    splitModel: unavailable,
+    splitVocals: unavailable,
+    cancelSplit: async () => undefined,
+    onSplitProgress: () => () => undefined,
     cancelSpeechModel: async () => undefined,
     // A look's file: only from a button, by which time the warning is on screen; the store says the reason.
     exportLook: unavailable,

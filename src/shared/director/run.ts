@@ -23,6 +23,7 @@ import { MAX_CANDIDATES } from './menu'
 import { type GraphicCandidate, type GraphicDrop, type GraphicTemplateId, type KeptGraphic } from '../graphics/template'
 import { GRAPHICS_OUT_OF_ROOM, answerDataForAdd, droppedCandidate, validateBaseline, validateGraphics, type AnswerGraphic } from './validateGraphics'
 import { drawnStrings, quoteSpeakerOf } from '../graphics/apply'
+import { songClip } from '../edit/song'
 import { GRAPHICS_PASS, graphicsSchema, maxTokensForGraphics } from './schemaGraphics'
 import { stepSixOffered } from './menuGraphics'
 import { graphicsPrompt } from './promptGraphics'
@@ -66,17 +67,10 @@ export interface MusicChoice {
   endMs: number
 }
 
-/**
- * The music the ad is cut to: the first clip on an audio track whose asset has
- * sound. The same rule the reel uses.
- */
+/** The music the ad is cut to: the song on the timeline (edit/song.ts, the one rule the reel uses too). */
 export function musicFor(project: Project): MusicChoice | null {
   const fps = project.settings.fps
-  const clip = project.clips.find((c) => {
-    const track = project.tracks.find((t) => t.id === c.trackId)
-    const asset = project.assets.find((a) => a.id === c.assetId)
-    return track?.kind === 'audio' && asset?.hasAudio
-  })
+  const clip = songClip(project)
   if (!clip) return null
   const asset = project.assets.find((a) => a.id === clip.assetId)
   if (!asset) return null

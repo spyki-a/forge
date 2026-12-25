@@ -127,9 +127,13 @@ import {
   reattachAudio as reattachAudioTo,
   placeTake as placeTakeOn,
   pasteClipboard as placeClipboard,
+  freshId,
   type Clipboard,
   type PasteResult
 } from '@shared/edit/recipes'
+import { SONG_MUTED, songClip, songMuted, vocalsOf } from '@shared/edit/song'
+import { SPLIT_LANDED, SPLIT_LANDED_AGAIN, correctWord, landSplit, playingTooLine, quietBySplit, splitOffer, type SplitAsk, type SplitFiles } from '@shared/edit/splitVocals'
+import { SPLIT_BUSY, SPLIT_NOT_FETCHED, type SplitProgress } from '@shared/splitModel'
 import { isLoudnessTarget } from '@shared/render/loudness'
 import { normalisePath, pathAt } from '@shared/render/path'
 import { normaliseKeys, type Ease, type Keyframe, type KeyedProperty } from '@shared/render/keyframes'
@@ -392,7 +396,7 @@ import {
   type PublicDirectorConfig
 } from '@shared/director/provider'
 import type { Brief, Tone } from '@shared/director/schema'
-import { vocabularyPrompt, withWordText, type Transcript } from '@shared/transcript'
+import { vocabularyPrompt, type Transcript } from '@shared/transcript'
 import { FILE_STRETCH_OUTSIDE, fileOfSourceKey, fileRunStretch, fileSourceKey, tileSourceRefusal } from '@shared/tileSource'
 import {
   REFRAME_FAILURES,
@@ -2239,6 +2243,10 @@ interface EditorState {
   getSubjectModel: () => Promise<void>
   /** The press's X while it fetches. */
   cancelSubjectModel: () => void
+  /** The voice splitter (shared/splitModel.ts): its status as main last answered it, null until asked. The menu's second line is made from it. */
+  splitModel: ModelStatus | null
+  /** Ask whether it is on disk. Never downloads. */
+  refreshSplitModel: () => Promise<void>
 
   past: Project[]
   future: Project[]
@@ -2803,6 +2811,17 @@ interface EditorState {
   detachAudio: (clipId: string) => void
   /** Give a detached clip its own sound back; the lifted audio clip stays. */
   reattachAudio: (clipId: string) => void
+  /** Split vocals and music under way, for the strip above the tracks; null when none is. */
+  splitting: Pick<SplitProgress, 'stage' | 'progress'> | null
+  /**
+   * The menu's Split vocals and music (shared/edit/splitVocals.ts): the voice
+   * splitter fetched first when it is not on disk (the item's second line said
+   * its size), then the split, then both lanes as one undo step, on the project
+   * as it is by then. Without the AI helper it opens Settings there.
+   */
+  splitVocals: (clipId: string) => Promise<void>
+  /** The strip's X. New and Open call it too: nothing of it lands, nothing is said. */
+  stopSplit: () => void
   toggleTrackHidden: (trackId: string) => void
   setCaptionStyle: (styleId: string) => void
   setCaptionsEnabled: (enabled: boolean) => void
@@ -3162,6 +3181,7 @@ const DIRECT_BRIEF_DEFAULT: DirectBrief = {
 function leftWithTheProject(): {
   playing: false
   importing: 0
+  splitting: null
   directBrief: DirectBrief
   slotNotes: Record<string, string>
   lastDirection: null
@@ -3169,7 +3189,7 @@ function leftWithTheProject(): {
   chosenPhoto: Record<string, never>
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { playing: false, importing: 0, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
+  return { playing: false, importing: 0, splitting: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
 }
 
 /**
@@ -3219,6 +3239,12 @@ let directStop: AbortController | null = null
 let reelStop: AbortController | null = null
 /** The running Find graphics' own Stop (Round 7, item 12); one Find runs at a time (GRAPHICS_BUSY_NOTE). */
 let graphicsStop: AbortController | null = null
+/**
+ * The press of Split vocals and music whose answer still counts, by the id
+ * main knows it by; null once it has landed, failed or been stopped. What
+ * main still sends for another id is dropped (shared/splitModel.ts).
+ */
+let splitRun: string | null = null
 /** Which "Transcribe with Whisper" press for a link is the one on screen: a stop during its details' read, or a later press, makes an earlier answer late. */
 let listenSeq = 0
 /** Each choice of speech model's turn: a status ask of the chosen model begun before a choice does not set the choice back. */
@@ -4314,7 +4340,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // `models` exactly as the box was left: off unless it was ticked.
       await window.forge.removeHelper({ models: asked.models === true })
       // The models folder went with it: Transcribe asks again.
-      if (asked.models === true) set({ speechModel: null, speechModels: {}, subjectModel: null })
+      if (asked.models === true) set({ speechModel: null, speechModels: {}, subjectModel: null, splitModel: null })
     } catch (err) {
       error = caughtError(err, 'helper remove')
     }
@@ -4428,6 +4454,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   cancelSubjectModel: () => {
     if (get().subjectFetch) void window.forge.cancelSubjectModel().catch(() => undefined)
+  },
+
+  splitModel: null,
+  refreshSplitModel: async () => {
+    try {
+      set({ splitModel: await window.forge.splitModel({}) })
+    } catch {
+      // Unknown stays unknown: the item stays greyed, since a press without main's size may not fetch.
+    }
   },
 
   past: [],
@@ -5808,13 +5843,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
 
-    const musicClip = project.clips.find((clip) => {
-      const track = project.tracks.find((t) => t.id === clip.trackId)
-      const asset = project.assets.find((a) => a.id === clip.assetId)
-      return track?.kind === 'audio' && asset?.hasAudio
-    })
+    const musicClip = songClip(project)
     if (!musicClip) {
-      notify('Add a music track first — the reel is built from its beats', 'info')
+      notify(songMuted(project) ? SONG_MUTED : 'Add a music track first — the reel is built from its beats', 'info')
       return
     }
 
@@ -5877,16 +5908,19 @@ export const useEditor = create<EditorState>((set, get) => ({
       let lyrics: { ms: number; punch: number; text: string }[] = []
       if (reelLyrics) {
         try {
-          set({ reelStage: 'splitting the song' })
-          const stems = await untilStopped(window.forge.splitStems(musicAsset.path), stop.signal)
-          if (get().reelCancelled || left()) return
+          let voice = vocalsOf(project, musicAsset)?.path
+          if (voice === undefined) {
+            set({ reelStage: 'splitting the song' })
+            voice = (await untilStopped(window.forge.splitStems(musicAsset.path), stop.signal)).voice
+            if (get().reelCancelled || left()) return
+          }
 
           set({ reelStage: 'reading the words' })
           // Under this key while it reads: Stop cancels it, and its progress feeds the bar (Round 7, item 10).
           reelLyricsKey = `lyrics:${musicAsset.id}`
           const heard = await window.forge.transcribe({
             assetId: reelLyricsKey,
-            path: stems.voice
+            path: voice
           })
           if (get().reelCancelled || left()) return
 
@@ -6086,13 +6120,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
 
-    const musicClip = project.clips.find((clip) => {
-      const track = project.tracks.find((t) => t.id === clip.trackId)
-      const asset = project.assets.find((a) => a.id === clip.assetId)
-      return track?.kind === 'audio' && asset?.hasAudio
-    })
+    const musicClip = songClip(project)
     if (!musicClip) {
-      notify('Add a music track first — the reel is built from its beats', 'info')
+      notify(songMuted(project) ? SONG_MUTED : 'Add a music track first — the reel is built from its beats', 'info')
       return
     }
 
@@ -7914,11 +7944,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
 
     const { width, height, fps } = project.settings
-    const musicClip = project.clips.find((clip) => {
-      const lane = project.tracks.find((t) => t.id === clip.trackId)
-      const asset = project.assets.find((a) => a.id === clip.assetId)
-      return lane?.kind === 'audio' && asset?.hasAudio
-    })
+    const musicClip = songClip(project)
 
     // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
     const generation = get().projectGeneration
@@ -8119,11 +8145,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const region = regionAt(base.start)
     const { width, height, fps } = project.settings
 
-    const musicClip = project.clips.find((clip) => {
-      const lane = project.tracks.find((t) => t.id === clip.trackId)
-      const track = project.assets.find((a) => a.id === clip.assetId)
-      return lane?.kind === 'audio' && track?.hasAudio
-    })
+    const musicClip = songClip(project)
 
     // Another project opened while this one waits: what follows was for the project that was open (projectGeneration).
     const generation = get().projectGeneration
@@ -8273,8 +8295,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       ...p,
       clips: p.clips.map((c) => {
         if (c.id !== clipId) return c
-        // Moving the fader up is unmuting, as it was when Mute wrote 0.
-        if (clamped > 0 && c.muted) {
+        // Moving the fader up is unmuting, as it was when Mute wrote 0; but not of a sound its Vocals and Music are playing.
+        if (clamped > 0 && c.muted && !quietBySplit(p, clipId)) {
           const { muted: _unmuted, ...rest } = c
           return { ...rest, volume: clamped }
         }
@@ -8298,6 +8320,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         })
       }
     })
+    sayPlayingToo(clipId)
   },
 
   setFade: (clipId, edge, frames) => {
@@ -8505,7 +8528,80 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().select(result.audioClipId)
   },
 
-  reattachAudio: (clipId) => get().update((p) => reattachAudioTo(p, clipId)),
+  reattachAudio: (clipId) => {
+    get().update((p) => reattachAudioTo(p, clipId))
+    sayPlayingToo(clipId)
+  },
+
+  splitting: null,
+  splitVocals: async (clipId) => {
+    const { project, notify, splitModel: model, selectedClipIds: selected } = get()
+    if (get().splitting) {
+      notify(SPLIT_BUSY, 'info')
+      return
+    }
+    const offer = splitOffer(project, clipId)
+    if (!offer) return
+    if (!offer.ok) {
+      notify(offer.why, 'info')
+      return
+    }
+    if (!helperCan(get().helperStatus, SIDECAR_METHODS.split)) {
+      get().openSettingsAt('helper')
+      return
+    }
+    // Not known yet, so no size was shown: nothing may be fetched on this press.
+    if (!model) return
+
+    const { ask } = offer
+    const id = freshId('split')
+    const mine = (): boolean => splitRun === id
+    splitRun = id
+    set({ splitting: { stage: model.present ? 'split' : 'model', progress: null } })
+    const stopListening = window.forge.onSplitProgress((update) => {
+      if (update.id === id && mine()) set({ splitting: { stage: update.stage, progress: update.progress } })
+    })
+    try {
+      if (!model.present) {
+        const got = await window.forge.splitModel({ download: true, id })
+        set({ splitModel: got })
+        if (!mine()) return
+        if (!got.present) {
+          notify(SPLIT_NOT_FETCHED)
+          return
+        }
+        set({ splitting: { stage: 'split', progress: null } })
+      }
+      const files = await window.forge.splitVocals({ id, path: ask.path, startMs: ask.startMs, endMs: ask.endMs })
+      // After a drag that is held, as its own undo step; the strip and its X stay until then. In a project
+      // opened meanwhile the run is over (New and Open stop it), so nothing lands there either.
+      await new Promise<void>((resolve) =>
+        whenNoGroup(() => {
+          if (mine()) landVocals(clipId, ask, files, selected)
+          resolve()
+        })
+      )
+    } catch (err) {
+      if (!mine()) return
+      notify(caughtError(err, 'split vocals'))
+      // Its file may have been damaged and removed: asked again, so the next press says the size and gets it.
+      void get().refreshSplitModel()
+    } finally {
+      stopListening()
+      if (mine()) {
+        splitRun = null
+        set({ splitting: null })
+      }
+    }
+  },
+
+  stopSplit: () => {
+    const id = splitRun
+    if (id === null) return
+    splitRun = null
+    set({ splitting: null })
+    void window.forge.cancelSplit({ id }).catch(() => undefined)
+  },
 
   setRecording: (recording) => set({ recording }),
 
@@ -9761,13 +9857,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   editTranscriptWord: (assetId, index, text) => {
-    get().update((p) => {
-      const transcript = p.transcripts[assetId]
-      if (!transcript) return p
-      const next = withWordText(transcript, index, text)
-      // Unchanged is no edit — and no history entry for a word left as it was.
-      return next === transcript ? p : { ...p, transcripts: { ...p.transcripts, [assetId]: next } }
-    })
+    // Unchanged is no edit — and no history entry for a word left as it was.
+    get().update((p) => correctWord(p, assetId, index, text))
   },
 
   setVocabulary: (vocabulary) => {
@@ -9798,6 +9889,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const project = choice ? projectFromChoice(choice) : emptyProject()
     // A drag begun in the project being closed must not push it onto the new one's history.
     historyReplaced()
+    get().stopSplit()
     set((s) => ({
       project,
       projectPath: null,
@@ -9834,6 +9926,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   loadProject: (project, path, decisions, opts) => {
     historyReplaced()
+    get().stopSplit()
     set((s) => ({
       project,
       projectPath: path,
@@ -10113,6 +10206,34 @@ function whenNoGroup(land: (left: boolean) => void): void {
  */
 function groupWhenFree(still: () => boolean): Promise<{ dirty: boolean } | null> {
   return new Promise((resolve) => whenNoGroup((left) => resolve(left || !still() ? null : openGroup())))
+}
+
+/**
+ * A split's two files on the project as it is now, one undo step: the lanes,
+ * or the files its halves were missing (shared/edit/splitVocals.ts `landSplit`,
+ * which asks again whether it still can). The Vocals are selected only while
+ * the selection is what it was at the press: a split takes minutes on a small
+ * computer, and by then a Delete or a slider may be meant for another clip.
+ */
+function landVocals(clipId: string, ask: SplitAsk, files: SplitFiles, selected: readonly string[]): void {
+  const state = useEditor.getState()
+  const landing = landSplit(state.project, clipId, ask, files)
+  if (!landing.ok) {
+    state.notify(landing.why, 'info')
+    return
+  }
+  state.update(() => landing.project)
+  state.notify(ask.again ? SPLIT_LANDED_AGAIN : SPLIT_LANDED, 'info')
+  const now = state.selectedClipIds
+  const untouched = now.length === selected.length && now.every((id, i) => id === selected[i])
+  if (landing.vocalsClipId !== null && untouched) state.select(landing.vocalsClipId)
+}
+
+/** After Unmute, or Restore its own sound: a clip whose Vocals and Music are heard now plays twice, and that is said. */
+function sayPlayingToo(clipId: string): void {
+  const { project, notify } = useEditor.getState()
+  const line = playingTooLine(project, clipId)
+  if (line !== null) notify(line, 'info')
 }
 
 /** A project swap: the group, the run and what waited on the group end with the project they were in. */

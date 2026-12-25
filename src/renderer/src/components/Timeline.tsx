@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import type { Clip, Track } from '@shared/timeline'
-import { Eye, EyeOff, Plus, Trash2, Volume2, VolumeX } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Plus, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import {
   clipEnd,
   formatTimecode,
   laneOrder,
+  lastClipEnd,
   projectDuration,
   nearestTransitionTarget,
   MAX_TRACKS
@@ -13,7 +14,9 @@ import { gapAt } from '@shared/edit/recipes'
 import { clipKind, kindsPresent, styleFor } from '@shared/edit/clipKind'
 import { followScroll, laneIndexAt, zoomToFit } from '@shared/edit/follow'
 import { snapFrame, snapTargets, splitFrameAt, trimHandlePx } from '@shared/edit/snap'
-import { ClipMenu, type ClipMenuTarget } from './ClipMenu'
+import { OWN_SOUND_OFF, ownSoundOff } from '@shared/edit/splitVocals'
+import { STOP_SPLIT, splitProgressLine } from '@shared/splitModel'
+import { ClipMenu, useSplitModelAsked, type ClipMenuTarget } from './ClipMenu'
 import { Meter } from './Meter'
 import { startVoiceOver, stopVoiceOver } from '../recorder'
 import { useEditor } from '../store'
@@ -23,7 +26,9 @@ import { ClipWaveform } from './ClipWaveform'
 import { FadeHandles } from './FadeHandles'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnTrack } from '../dropHandlers'
+import { isMenuPress } from '../menuPress'
 import { releaseFieldFocus } from '../shortcutKeys'
+import { onePress } from './tools/shared'
 
 type DragMode = 'move' | 'trim-start' | 'trim-end'
 
@@ -162,7 +167,9 @@ export function Timeline(): ReactNode {
 
   const fps = project.settings.fps
   const duration = Math.max(projectDuration(project), Math.round(fps * 10))
-  const laneWidth = duration * zoom + 400
+  // Drawn to its last clip, which a split song's quiet original can be: past the film's own end (timeline.ts projectDuration).
+  const drawn = Math.max(duration, lastClipEnd(project))
+  const laneWidth = drawn * zoom + 400
 
   /** `frame` snapped to 0, the playhead, or an edge of a clip not in `skip` (the ones being dragged): shared/edit/snap.ts. */
   const snap = useCallback(
@@ -203,6 +210,7 @@ export function Timeline(): ReactNode {
 
   const startDrag = useCallback(
     (mode: DragMode, clip: Clip) => (event: ReactPointerEvent) => {
+      if (isMenuPress(event)) return
       event.preventDefault()
       event.stopPropagation()
       /*
@@ -374,7 +382,7 @@ export function Timeline(): ReactNode {
   const fitToWindow = useCallback(() => {
     const lane = laneRef.current
     if (!lane) return
-    setZoom(zoomToFit(projectDuration(useEditor.getState().project), lane.clientWidth))
+    setZoom(zoomToFit(lastClipEnd(useEditor.getState().project), lane.clientWidth))
     lane.scrollLeft = 0
   }, [setZoom])
 
@@ -403,7 +411,7 @@ export function Timeline(): ReactNode {
 
   const secondsStep = zoom * fps > 90 ? 1 : zoom * fps > 26 ? 5 : zoom * fps > 9 ? 15 : 60
   const ticks: number[] = []
-  for (let f = 0; f <= duration + fps * secondsStep; f += fps * secondsStep) ticks.push(f)
+  for (let f = 0; f <= drawn + fps * secondsStep; f += fps * secondsStep) ticks.push(f)
 
   // Highest video layer at the top, the way every NLE shows it. See laneOrder.
   const lanes = laneOrder(project.tracks)
@@ -470,18 +478,20 @@ export function Timeline(): ReactNode {
           )
         })}
 
-        <div className="ml-auto flex items-center gap-1">
+        {/* In a narrow window the split's line is what gives way (min-w-0), never the marks. */}
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          <SplitProgressLine />
           <button
             onClick={() => setRangeIn(useEditor.getState().playhead)}
             title="Mark in at the playhead (I)"
-            className="rounded px-1.5 py-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-accent-400"
+            className="shrink-0 rounded px-1.5 py-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-accent-400"
           >
             Mark in
           </button>
           <button
             onClick={() => setRangeOut(useEditor.getState().playhead)}
             title="Mark out at the playhead (O)"
-            className="rounded px-1.5 py-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-accent-400"
+            className="shrink-0 rounded px-1.5 py-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-accent-400"
           >
             Mark out
           </button>
@@ -489,7 +499,7 @@ export function Timeline(): ReactNode {
             <button
               onClick={clearRange}
               title="Clear the range"
-              className="rounded px-1.5 py-0.5 text-accent-400 transition-colors hover:bg-ink-800"
+              className="shrink-0 rounded px-1.5 py-0.5 text-accent-400 transition-colors hover:bg-ink-800"
             >
               {formatTimecode(Math.max(0, (rangeOut ?? duration) - (rangeIn ?? 0)), fps)} ✕
             </button>
@@ -545,7 +555,8 @@ export function Timeline(): ReactNode {
                 style={{ height: TRACK_HEIGHT }}
               >
                 <span
-                  className={`w-7 shrink-0 font-medium ${
+                  title={track.name}
+                  className={`w-9 shrink-0 truncate font-medium ${
                     track.hidden || track.muted ? 'text-ink-600' : 'text-ink-200'
                   }`}
                 >
@@ -794,7 +805,7 @@ export function Timeline(): ReactNode {
                    * out a marquee. Both start the same way, so the decision is
                    * made on the way UP — a click that never moved is a click.
                    */
-                  if (e.button !== 0) return
+                  if (isMenuPress(e)) return
                   const box = laneRef.current?.getBoundingClientRect()
                   if (!box) return
                   ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
@@ -947,6 +958,7 @@ export function Timeline(): ReactNode {
                     const width = Math.max(6, clip.duration * zoom)
                     // Never more than half the clip between the two, so a short clip still moves (snap.ts).
                     const handle = trimHandlePx(width)
+                    const quiet = asset?.hasAudio === true && ownSoundOff(clip)
                     return (
                       <div
                         key={clip.id}
@@ -1004,11 +1016,18 @@ export function Timeline(): ReactNode {
                             height={TRACK_HEIGHT - 12}
                             fps={fps}
                             selected={selected}
+                            quiet={quiet}
                           />
                         )}
 
                         <div className="pointer-events-none relative">
                           <div className="truncate px-2 pt-1 text-ink-200">
+                            {/* Takes the pointer for its title; a press on it is still the clip's. */}
+                            {quiet && (
+                              <span title={OWN_SOUND_OFF} className="pointer-events-auto mr-1">
+                                <VolumeX size={11} aria-label={OWN_SOUND_OFF} className="inline align-[-1px] text-amber-800" />
+                              </span>
+                            )}
                             {asset?.name ?? 'missing'}
                           </div>
                           <div className="px-2 text-[10px] text-ink-400">
@@ -1020,12 +1039,13 @@ export function Timeline(): ReactNode {
                           The volume line, on the clip that makes the sound.
 
                           Only where there IS sound: a line over a photograph
-                          is a control that cannot do anything. Its container
+                          is a control that cannot do anything, and so is one
+                          over a clip whose own sound is off. Its container
                           takes no pointer events — only the line and its
                           points do — so the body still drags and the edges
                           still trim.
                         */}
-                        {asset?.hasAudio && (
+                        {asset?.hasAudio && !quiet && (
                           <VolumeEnvelope
                             clip={clip}
                             zoom={zoom}
@@ -1109,6 +1129,40 @@ export function Timeline(): ReactNode {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Split vocals and music under way, left of the marks: near where it was
+ * pressed and always in view. On its own because its number moves several
+ * times a second, and while `Timeline` read it every clip would be redrawn
+ * each time (as with the playhead below).
+ */
+function SplitProgressLine(): ReactNode {
+  const splitting = useEditor((s) => s.splitting)
+  const stopSplit = useEditor((s) => s.stopSplit)
+  useSplitModelAsked()
+  if (!splitting) return null
+  const line = splitProgressLine(splitting)
+  return (
+    <span data-split-progress="" className="mr-1 flex min-w-0 items-center gap-1 text-ink-300">
+      <Loader2 size={10} className="shrink-0 animate-spin" />
+      <span title={line} className="truncate tabular-nums">
+        {line}
+      </span>
+      <button
+        onClick={(e) => {
+          // It goes with its own press, and what stands there then must not take the rest of a double-click.
+          if (e.detail === 1) onePress()
+          stopSplit()
+        }}
+        title={STOP_SPLIT}
+        aria-label={STOP_SPLIT}
+        className="shrink-0 rounded p-0.5 text-ink-400 transition-colors hover:bg-ink-800 hover:text-red-800"
+      >
+        <X size={10} />
+      </button>
+    </span>
   )
 }
 

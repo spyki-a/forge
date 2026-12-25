@@ -14,13 +14,13 @@ export const SAVE_QUESTION = {
 } as const
 
 /**
- * The question asked before the app quits while an export or a download is
- * still running (src/main/leaving.ts): asked only when the app is really
+ * The question asked before the app quits while an export, a download or a
+ * split is still running (src/main/leaving.ts): asked only when the app is really
  * going to quit, never for a Mac window closed on its own. Cancel is the
  * default: the work goes on.
  */
 export const BUSY_QUESTION = {
-  message: 'An export or download is still running. Quit anyway?',
+  message: 'An export, a download or a split is still running. Quit anyway?',
   detail: 'Quitting stops it and removes the unfinished file.',
   buttons: ['Quit', 'Cancel'],
   defaultId: 1,

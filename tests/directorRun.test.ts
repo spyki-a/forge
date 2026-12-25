@@ -46,6 +46,16 @@ describe('the music', () => {
     expect(m.endMs).toBe(18_000)
   })
 
+  it('is the Music half of a split song, not the quiet original and not the singer (edit/song.ts)', () => {
+    const half = (part: 'vocals' | 'music'): MediaAsset => asset({ id: part, half: { of: 'song', part, fromMs: 0 } })
+    const p = project(
+      [asset({ id: 'song' }), half('vocals'), half('music')],
+      [clip({ id: 'quiet', assetId: 'song', muted: true }), clip({ id: 'v', assetId: 'vocals', trackId: 'a2' }), clip({ id: 'm', assetId: 'music', trackId: 'a2' })]
+    )
+    expect(musicFor(p)?.clip.id).toBe('m')
+    expect(musicFor(p)?.asset.id).toBe('music')
+  })
+
   it('is never a clip on a video track, even one with sound', () => {
     const p = project([asset({ id: 'v', kind: 'video', hasVideo: true })], [clip({ assetId: 'v', trackId: 'v1' })])
     expect(musicFor(p)).toBeNull()

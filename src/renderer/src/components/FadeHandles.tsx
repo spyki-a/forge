@@ -2,6 +2,7 @@ import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from '
 import type { Clip } from '@shared/timeline'
 import { clipFades } from '@shared/render/audioFade'
 import { useEditor } from '../store'
+import { isMenuPress } from '../menuPress'
 import { releaseFocusedField } from '../shortcutKeys'
 
 /**
@@ -42,6 +43,7 @@ export function FadeHandles({
   const width = Math.max(1, clip.duration * zoom)
 
   const drag = (edge: 'in' | 'out') => (event: ReactPointerEvent): void => {
+    if (isMenuPress(event)) return
     /*
      * Load-bearing. The clip underneath drags, and the trim strip this sits on
      * top of trims — without stopping here, grabbing a fade slides the whole

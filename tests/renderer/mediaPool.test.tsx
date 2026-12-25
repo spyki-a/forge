@@ -383,6 +383,27 @@ describe('the offline bar: what was made on the other computer', () => {
     )
   })
 
+  it('the halves of a split sound are counted apart, since nobody has to copy them: pressing Split makes them again', () => {
+    const stems = '/Users/Ravi Kumar/Library/Application Support/3dit/stems/'
+    withAssets([
+      { ...TALK, id: 'song' },
+      missing('v', '/Users/Ravi Kumar/Library/Application Support/3dit/voiceover/take.wav'),
+      { ...missing('h1', `${stems}1111111111111111.vocals.wav`), half: { of: 'song', part: 'vocals', fromMs: 0 } },
+      { ...missing('h2', `${stems}1111111111111111.music.wav`), half: { of: 'song', part: 'music', fromMs: 0 } }
+    ])
+    const words = line(render())!
+    expect(words).toMatch(/^1 of them is a voice-over or download/)
+    expect(words).toMatch(/2 of them are the Vocals and Music of a sound that was split\. .*press Split vocals and music\.$/)
+  })
+
+  it('but not once their sound has left the project: no menu has Split on them then', () => {
+    const stems = '/Users/Ravi Kumar/Library/Application Support/3dit/stems/'
+    withAssets((['vocals', 'music'] as const).map((part) => ({ ...missing(part, `${stems}1111111111111111.${part}.wav`), half: { of: 'song', part, fromMs: 0 } })))
+    const words = line(render())!
+    expect(words).toMatch(/^2 of them are the Vocals and Music of a sound that is no longer in this project/)
+    expect(words).not.toContain('press Split')
+  })
+
   it('no line when none of the missing files was made in the app’s folder', () => {
     withAssets([missing('m', '/Users/Ravi Kumar/Movies/voiceover/ceremony.mp4')])
     const html = render()

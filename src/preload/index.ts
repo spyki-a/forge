@@ -11,6 +11,14 @@ import { LOOK_CHANNELS } from '@shared/lookChannels'
 import type { Look, LookRead } from '@shared/look'
 import { SPEECH_MODEL_CHANNELS, type SpeechModelName, type SpeechModelProgress, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { SUBJECT_MODEL_CHANNELS, type SubjectModelProgress } from '@shared/subjectModel'
+import {
+  SPLIT_CHANNELS,
+  type SplitCancelRequest,
+  type SplitModelRequest,
+  type SplitProgress,
+  type SplitRunRequest,
+  type SplitRunResult
+} from '@shared/splitModel'
 import type {
   FaceModelProgress,
   FaceModelRequest,
@@ -620,6 +628,22 @@ const api = {
     const listener = (_e: unknown, update: SubjectModelProgress): void => cb(update)
     ipcRenderer.on(SUBJECT_MODEL_CHANNELS.progress, listener)
     return () => ipcRenderer.removeListener(SUBJECT_MODEL_CHANNELS.progress, listener)
+  },
+
+  /**
+   * Split vocals and music (shared/splitModel.ts). One press is one `id`: the
+   * fetch of the voice splitter when it is not on this computer, `{ download:
+   * true, id }`, only from the press that showed its size; then the split. Both
+   * send their progress on `onSplitProgress` and reject "Cancelled" once
+   * `cancelSplit` named their id. One runs at a time; another is refused.
+   */
+  splitModel: (request: SplitModelRequest = {}): Promise<ModelStatus> => ipcRenderer.invoke(SPLIT_CHANNELS.model, request),
+  splitVocals: (request: SplitRunRequest): Promise<SplitRunResult> => ipcRenderer.invoke(SPLIT_CHANNELS.run, request),
+  cancelSplit: (request: SplitCancelRequest): Promise<void> => ipcRenderer.invoke(SPLIT_CHANNELS.cancel, request),
+  onSplitProgress: (cb: (update: SplitProgress) => void): (() => void) => {
+    const listener = (_e: unknown, update: SplitProgress): void => cb(update)
+    ipcRenderer.on(SPLIT_CHANNELS.progress, listener)
+    return () => ipcRenderer.removeListener(SPLIT_CHANNELS.progress, listener)
   },
 
   onTranscribeProgress: (

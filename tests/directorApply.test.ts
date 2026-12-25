@@ -19,7 +19,7 @@ import { SPINE_PASS, type Brief, type Segment, type SpinePlan } from '@shared/di
 import { validateSpine, type Validated } from '@shared/director/validate'
 import { TRANSITIONS } from '@shared/transitions/registry'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
-import { clipEnd, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { clipEnd, emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
 
 const fps = 30
@@ -414,6 +414,30 @@ describe('applySpine — music', () => {
     const faded = trimMusic({ ...song, fadeOut: 40 }, 600, fps)
     expect(faded.directorTrim).toEqual({ duration: MUSIC_FRAMES, fadeOut: 40 })
     expect(trimMusic(faded, 450, fps).directorTrim).toEqual({ duration: MUSIC_FRAMES, fadeOut: 40 })
+  })
+
+  it.each([
+    ['the Music, the song from then on', 'music'],
+    ['the quiet original, which a split that lands while Direct works leaves it holding', 'quiet']
+  ])('a split song ends with the ad on all three clips and ducks on its two lanes, by %s; Clear gives all of it back', (_which, musicClipId) => {
+    const p = project({ speech: true })
+    const half = (part: 'vocals' | 'music'): MediaAsset => ({ ...p.assets.find((a) => a.id === 'song')!, id: part, half: { of: 'song', part, fromMs: 0 } })
+    const split: Project = {
+      ...p,
+      assets: [...p.assets, half('vocals'), half('music')],
+      tracks: [...p.tracks, ...['voc', 'mus'].map((id) => ({ ...p.tracks[2], id }))],
+      clips: [{ ...p.clips[0], id: 'quiet', muted: true }, { ...p.clips[0], assetId: 'music', trackId: 'mus' }, { ...p.clips[0], id: 'sung', assetId: 'vocals', trackId: 'voc' }]
+    }
+    const { menu, v } = standard(split)
+    const { project: out } = applySpine(split, v.plan, v.layout, menu, ctx({ musicClipId }))
+    for (const id of ['quiet', 'music', 'sung']) {
+      const c = out.clips.find((x) => x.id === id)!
+      expect(clipEnd(c), id).toBe(v.layout[3].endFrame)
+      expect(c.directorTrim, id).toEqual({ duration: MUSIC_FRAMES })
+    }
+    expect(projectDuration(out)).toBe(v.layout[3].endFrame)
+    expect(['a1', 'voc', 'mus'].map((id) => out.tracks.find((t) => t.id === id)?.duck)).toEqual([undefined, true, true])
+    expect(clearDirector(out).clips).toEqual(split.clips)
   })
 
   it('leaves everything alone when there is no music', () => {

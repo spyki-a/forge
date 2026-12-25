@@ -29,7 +29,8 @@ export function ClipWaveform({
   zoom,
   height,
   fps,
-  selected
+  selected,
+  quiet
 }: {
   clip: Clip
   asset: MediaAsset
@@ -38,6 +39,8 @@ export function ClipWaveform({
   height: number
   fps: number
   selected: boolean
+  /** The clip's own sound is off: its shape stays, faint, to cut by. */
+  quiet: boolean
 }): ReactNode {
   const buckets = bucketsForSource(asset.durationFrames, fps)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -59,7 +62,8 @@ export function ClipWaveform({
     return () => {
       cancelled = true
     }
-  }, [asset.path, buckets, peaks])
+    // `offline` too: a split half made again is at the path that failed, and would stay without its waveform.
+  }, [asset.path, asset.offline, buckets, peaks])
 
   /*
    * A video clip gets the lower half; a sound file gets all of it.
@@ -147,7 +151,7 @@ export function ClipWaveform({
       ref={canvasRef}
       aria-hidden
       data-waveform={clip.id}
-      className="pointer-events-none absolute bottom-0 left-0"
+      className={`pointer-events-none absolute bottom-0 left-0 ${quiet ? 'opacity-40' : ''}`}
     />
   )
 }

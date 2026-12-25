@@ -14,6 +14,7 @@ import {
   allowAutosaves,
   busyWork,
   cancelAnalyses,
+  cancelSplit,
   discardAutosave,
   quitHelperJobs,
   registerIpc,
@@ -338,6 +339,9 @@ function createWindow(): void {
     leaving.windowClosed()
   })
   window.webContents.on('destroyed', () => leaving.pageGone())
+  // A split lands in the page that asked for it: one closed (a Mac's app stays), or loaded again after a crash, waits for none.
+  window.webContents.on('destroyed', cancelSplit)
+  window.webContents.on('did-navigate', cancelSplit)
 
   /*
    * Say something when the renderer dies or stops responding.

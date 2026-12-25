@@ -6,9 +6,9 @@
  * missed and something drifts silently: a fade that ends early, a keyframe that
  * lands on the wrong beat, a clip reading past the end of its file. The fields
  * were inventoried from the model before this was written; they are the ones
- * below, and nothing else in a project counts in frames (transcripts are in
- * milliseconds, motion in seconds and fractions, an asset's own `fps` describes
- * the file, not the timeline).
+ * below, and nothing else in a project counts in frames (transcripts and where
+ * a split half begins in its file are in milliseconds, motion in seconds and
+ * fractions, an asset's own `fps` describes the file, not the timeline).
  *
  * **Boundaries, not durations.** A clip's start and END are converted, and its
  * length is the difference, so two clips that touched still touch: rounding

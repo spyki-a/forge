@@ -36,7 +36,7 @@
  * every reader handles.
  */
 
-import type { Clip, MediaAsset, Project } from '../timeline'
+import type { Clip, HalfPart, MediaAsset, Project } from '../timeline'
 import { isLocalAbsolutePath } from '../localPath'
 import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
@@ -151,6 +151,7 @@ const clipRef = obj({ clipId: str })
 
 const MEDIA_KINDS = ['video', 'audio', 'image'] as const
 const TRACK_KINDS = ['video', 'audio'] as const
+const HALF_PARTS: readonly HalfPart[] = ['vocals', 'music']
 /** Every rate a project could sensibly hold; the app itself only ever writes 48000. */
 const SAMPLE_RATES = [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000] as const
 const MOTION_MOVES = ['in', 'out', 'inLeft', 'inRight', 'inUp', 'inDown', 'outLeft', 'outRight', 'panLeft', 'panRight', 'panUp', 'panDown'] as const
@@ -226,6 +227,22 @@ const relative: Check = (value) => {
   return value
 }
 
+/**
+ * What a split half is a half of (timeline.ts AssetHalf). All of it or none:
+ * without one of the three it cannot be made again or told from the other
+ * half, and the file then stays an ordinary sound.
+ */
+const half: Check = (value) =>
+  isRecord(value) &&
+  typeof value.of === 'string' &&
+  value.of !== '' &&
+  HALF_PARTS.includes(value.part as HalfPart) &&
+  typeof value.fromMs === 'number' &&
+  value.fromMs >= 0 &&
+  value.fromMs <= BIG
+    ? value
+    : INVALID
+
 const asset = obj({
   path: or(str, ''),
   relativeTo: relative,
@@ -247,7 +264,8 @@ const asset = obj({
   speaker: str,
   folder: str,
   library: yes,
-  leaveOut: yes
+  leaveOut: yes,
+  half
 })
 
 const track = obj({

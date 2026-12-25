@@ -126,34 +126,62 @@ export function appFolderRebased(file: string, localRoots: readonly string[]): s
   return out
 }
 
+/** The app's folders of files that exist only on the computer that made them. */
+const MADE_HERE = ['voiceover', 'downloads', 'stems']
+
 /**
- * Is this the path of a voice-over or a download the app made (its
- * `voiceover` or `downloads` folder, in a folder named `3dit`, or `forge` for
- * the development app)? Those exist only on the computer that made them, so
- * the offline bar says where to copy them from.
+ * Is this the path of a voice-over, a download or half of a split song the app
+ * made (its `voiceover`, `downloads` or `stems` folder, in a folder named
+ * `3dit`, or `forge` for the development app)? Those exist only on the
+ * computer that made them, so the offline bar says what brings them back.
  */
 export function madeInAppFolder(path: string): boolean {
   const parts = path.split(/[\\/]/).map((p) => p.toLowerCase())
   for (let i = 0; i + 2 < parts.length; i++) {
-    if ((parts[i] === '3dit' || parts[i] === 'forge') && (parts[i + 1] === 'voiceover' || parts[i + 1] === 'downloads')) return true
+    if ((parts[i] === '3dit' || parts[i] === 'forge') && MADE_HERE.includes(parts[i + 1])) return true
   }
   return false
 }
 
 /**
- * The offline bar's second line, when `count` of the missing files are
- * voice-overs or downloads kept in the app's own folder (madeInAppFolder):
- * made on another computer, or deleted from this one's folder.
- * Help > Show Logs shows the log file in its folder, `logs`, which sits beside
- * `voiceover` and `downloads` in the app's folder; Relink's folder search
- * looks in the chosen folder and one level of folders in it (ipc.ts
- * 'project:relink').
+ * The offline bar's second line, when `count` of the missing files are kept in
+ * the app's own folder (madeInAppFolder): made on another computer, or deleted
+ * from this one's folder. `halves` of them are a split song's (MediaAsset.half),
+ * which nobody has to copy: pressing Split makes them again (edit/splitVocals.ts
+ * SplitAsk.again), and until then they stop the export. But `lost` of those are
+ * of a sound that has left the project: Split is not offered on them.
+ *
+ * For the others, Help > Show Logs shows the log file in its folder, `logs`,
+ * which sits beside `voiceover` and `downloads` in the app's folder; Relink's
+ * folder search looks in the chosen folder and one level of folders in it
+ * (ipc.ts 'project:relink').
  */
-export function madeElsewhereNote(count: number): string | null {
-  if (count <= 0) return null
-  return count === 1
-    ? '1 of them is a voice-over or download, which 3dit keeps in its own folder. To bring it from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
-    : `${count} of them are voice-overs or downloads, which 3dit keeps in its own folder. To bring them from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.`
+export function madeElsewhereNote(count: number, halves = 0, lost = 0): string | null {
+  const copied = count - halves
+  const again = halves - lost
+  const lines: string[] = []
+  if (copied > 0) {
+    lines.push(
+      copied === 1
+        ? '1 of them is a voice-over or download, which 3dit keeps in its own folder. To bring it from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.'
+        : `${copied} of them are voice-overs or downloads, which 3dit keeps in its own folder. To bring them from another computer, copy the voiceover and downloads folders from there (Help > Show Logs opens the folder next to them), then press Relink and pick the folder you copied them into.`
+    )
+  }
+  if (again > 0) {
+    lines.push(
+      again === 1
+        ? '1 of them is the Vocals or the Music of a sound that was split. To make it again, right-click it on the timeline and press Split vocals and music.'
+        : `${again} of them are the Vocals and Music of a sound that was split. To make them again, right-click one on the timeline and press Split vocals and music.`
+    )
+  }
+  if (lost > 0) {
+    lines.push(
+      lost === 1
+        ? '1 of them is the Vocals or the Music of a sound that is no longer in this project, so it cannot be made again. Delete its clip from the timeline, or press Relink if you have the file.'
+        : `${lost} of them are the Vocals and Music of a sound that is no longer in this project, so they cannot be made again. Delete their clips from the timeline, or press Relink if you have the files.`
+    )
+  }
+  return lines.length > 0 ? lines.join(' ') : null
 }
 
 /**

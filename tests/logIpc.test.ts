@@ -186,7 +186,8 @@ describe("main's wiring of the log", () => {
     )
     // 16 on 2026-12-03. Each is read for the person's words in the R11 record; a new site must be read too, then counted here.
     // 17 on 2026-12-17: render/renderJob.ts's warning that the fonts folder has no plain short name (no path, nothing of the project).
-    expect(sites, JSON.stringify(sites)).toHaveLength(17)
+    // 18 on 2026-12-25: split.ts's cause of a failed split, in the AI helper's words, which name no media file (tests/splitIpc.test.ts).
+    expect(sites, JSON.stringify(sites)).toHaveLength(18)
     for (const site of sites) {
       // The first argument is the app's own literal words (a quote, or a template that does not open with a value).
       expect(site.first, site.file).toMatch(/^(?:'[^']|`(?!\$\{))/)

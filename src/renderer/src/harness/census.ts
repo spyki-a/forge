@@ -2898,6 +2898,12 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
   'clipmenu-open': async (env) => clipMenu(env, false),
   'clipmenu-detached': async (env) => clipMenu(env, true),
+  /* the same menu with a ready AI helper and the voice splitter not on disk: Split vocals and music says what it gets first */
+  'clipmenu-split-first': async (env) => {
+    editor().setHelperStatus(harnessReadyHelper())
+    useEditor.setState({ splitModel: { present: false, bytes: 59_074_342, label: 'the voice splitter', host: 'downloads.3dit.meme' } })
+    return clipMenu(env, false)
+  },
 
   'text-clip': async (env) => textClip(env, false),
   'text-fill': async (env) => textClip(env, true),
@@ -3084,6 +3090,17 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   },
 
   /* ---- the Output and Export settings */
+  /* a clip being split: the strip's line and its Stop (the store's own state, no split) */
+  'timeline-splitting': async () => {
+    useEditor.setState({ splitting: { stage: 'split', progress: 0.42 } })
+    return {}
+  },
+  /* a clip whose own sound is off: the mark before its name */
+  'timeline-quiet': async (env) => {
+    const { V } = await videoClip(env)
+    editor().toggleClipMute(V)
+    return { ids: { V } }
+  },
   'timeline-marks': async (env) => {
     await photoClip(env)
     editor().select(null)

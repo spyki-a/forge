@@ -1,4 +1,5 @@
 import type { Clip, MediaAsset, Project } from '@shared/timeline'
+import { songClip } from '@shared/edit/song'
 import { useEditor } from '../../store'
 
 /**
@@ -13,16 +14,11 @@ import { useEditor } from '../../store'
  * The music clip on the timeline, and its asset.
  *
  * The music clip on the timeline is the range the reel is built from, so a
- * panel shows that clip rather than keeping a second idea of "the music". The
- * first clip on an audio track whose asset has sound: the rule the Automation
- * panel used, and the one buildReel and buildOnePhotoReel apply (store.ts).
+ * panel shows that clip rather than keeping a second idea of "the music": the
+ * one rule the builds in store.ts apply too (shared/edit/song.ts).
  */
 export function musicOf(project: Project): { musicClip: Clip | undefined; musicAsset: MediaAsset | null } {
-  const musicClip = project.clips.find((clip) => {
-    const track = project.tracks.find((t) => t.id === clip.trackId)
-    const asset = project.assets.find((a) => a.id === clip.assetId)
-    return track?.kind === 'audio' && asset?.hasAudio
-  })
+  const musicClip = songClip(project)
   const musicAsset = musicClip
     ? project.assets.find((a) => a.id === musicClip.assetId) ?? null
     : null

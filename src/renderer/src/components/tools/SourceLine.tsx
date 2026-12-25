@@ -3,6 +3,7 @@ import { Check, Loader2, Upload } from 'lucide-react'
 import type { Clip, MediaAsset, Project } from '@shared/timeline'
 import { isPhoto } from '@shared/edit/photos'
 import { drawsItself } from '@shared/edit/recipes'
+import { songMuted } from '@shared/edit/song'
 import { useEditor } from '../../store'
 import { Thumbnail } from '../MediaPool'
 import { musicOf } from './shared'
@@ -67,6 +68,7 @@ export const NO_SHOT = 'no shot on the timeline yet — put one there first'
 /** The Director's: the pictures listed under it, in order, less any its switches leave out (docs/BETA.md R2 item 3). */
 export const DIRECTOR_USES = 'your pictures below, in order, less any left out'
 export const NO_MUSIC = 'no music yet — upload a song, then drag it onto an audio track'
+export const MUSIC_MUTED = 'the song on the timeline is muted — unmute it first'
 /** The tooltip on the song's name: which clip is "the music", by the store's rule. */
 export const MUSIC_TITLE = 'The first song on an audio track — the one this tool keeps time to'
 /** The tooltip on the mark beside the photo the build will use. */
@@ -165,13 +167,12 @@ export function usesOf(
 }
 
 /**
- * The song a music tool will hear, and where it is: the first clip with sound
- * on an audio track (tools/shared.ts musicOf — buildReel's, buildOnePhotoReel's
- * and buildGrid's rule).
+ * The song a music tool will hear, and where it is (tools/shared.ts musicOf:
+ * buildReel's, buildOnePhotoReel's and buildGrid's rule).
  */
 export function musicLineOf(project: Project): string {
   const { musicClip, musicAsset } = musicOf(project)
-  if (!musicClip || !musicAsset) return NO_MUSIC
+  if (!musicClip || !musicAsset) return songMuted(project) ? MUSIC_MUTED : NO_MUSIC
   const track = project.tracks.find((t) => t.id === musicClip.trackId)?.name ?? 'an audio track'
   return `${musicAsset.name} on ${track}`
 }
@@ -220,7 +221,7 @@ export function SourceLine({ tool, choose }: SourceLineProps): ReactNode {
         <div className="flex items-baseline gap-1.5">
           <span className="w-10 shrink-0 text-[10.5px] text-ink-500">Music:</span>
           <span
-            title={music === NO_MUSIC ? undefined : MUSIC_TITLE}
+            title={music === NO_MUSIC || music === MUSIC_MUTED ? undefined : MUSIC_TITLE}
             className="min-w-0 flex-1 break-words text-[10.5px] leading-snug text-ink-300"
           >
             {music}

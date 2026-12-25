@@ -73,6 +73,16 @@ import {
 import { harnessSubjectTrack } from './reframeStub'
 import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
 import { SUBJECT_MODEL_LABEL, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
+import {
+  SPLIT_BUSY,
+  SPLIT_GET_AGAIN,
+  splitCancelRequest,
+  splitModelRequest,
+  splitRunRequest,
+  type SplitProgress,
+  type SplitRunRequest,
+  type SplitRunResult
+} from '@shared/splitModel'
 
 /**
  * A working stand-in for the Electron bridge, so the UI runs in a browser.
@@ -555,7 +565,8 @@ export const HARNESS_BEATS_FAILED = `beats ${VCRUNTIME_SENTENCE}`
 
 /**
  * A ready pack's status as main broadcasts it (service.ts `readyStatus`):
- * hello registers every method the manifest expects, and a failed self-test
+ * hello registers every method the manifest expects, and the splitter's two,
+ * which came with the app's own code and changed no pack; a failed self-test
  * group's methods are merged into `degraded`.
  */
 function readyStatus(selftest: SelftestRecord): SidecarStatus {
@@ -566,7 +577,7 @@ function readyStatus(selftest: SelftestRecord): SidecarStatus {
       protocolVersion: 1,
       python: HELPER_PACK.python.version,
       platform: 'harness',
-      capabilities: [...HARNESS_HELPER_PACK.expects],
+      capabilities: [...HARNESS_HELPER_PACK.expects, SIDECAR_METHODS.split, SIDECAR_METHODS.splitModel],
       degraded: degradedBySelftest(selftest),
       executable: `${PACK_SOURCE.root}/${HARNESS_HELPER_PACK.python}`,
       prefix: PACK_SOURCE.root,
@@ -705,6 +716,7 @@ export const harnessHelper = {
     harnessHelper.presses = []
     harnessHelper.stepMs = HELPER_STEP_MS
     harnessSubject.reset()
+    harnessSplit.reset()
     broadcastJobs()
     harnessHelper.set('harness')
   }
@@ -890,7 +902,10 @@ async function harnessRemoveHelper(options: unknown): Promise<void> {
   if (activeHelperJob()) throw new Error(HELPER_BUSY)
   await wait(harnessHelper.stepMs)
   harnessHelper.downloaded = {}
-  if (models) harnessHelper.speechOnDisk = { small: false, medium: false, 'large-v3': false }
+  if (models) {
+    harnessHelper.speechOnDisk = { small: false, medium: false, 'large-v3': false }
+    harnessSplit.onDisk = false
+  }
   harnessHelper.set('absent')
 }
 
@@ -1032,6 +1047,108 @@ async function harnessSubjectModel(payload?: unknown): Promise<ModelStatus> {
     })()
   }
   return subjectFetch.done
+}
+
+/* ------------------------------------------------ Split vocals and music */
+
+/**
+ * Split vocals and music with no AI helper to do it (shared/splitModel.ts), so
+ * that all of it can be looked at here: the item's second line, the strip and
+ * its Stop, and two lanes that play. The fetch and the split take about two
+ * seconds each and answer as main does: refused with no helper, one at a time,
+ * "Cancelled" after a Stop, the same two files for the same stretch. The
+ * halves are two tones this page makes, a high one for the Vocals and a low
+ * one for the Music, as long as the stretch.
+ *
+ * To see it: `__forgeHelperStub.set('ready')`, a song on an audio track, then
+ * the clip's right-click. `window.__forgeSplitStub` is this object.
+ */
+export const harnessSplit = {
+  /** Whether the voice splitter is "on disk": false at first, so the item says its size. */
+  onDisk: false,
+  /** ms between two of a stage's eight steps. */
+  stepMs: 250,
+  /** While true a stage stops half way and waits there, for its line to be read or its X pressed. */
+  hold: false,
+  /** The next split fails with these words, as main words one (SPLIT_FAILED); then null again. */
+  fail: null as string | null,
+  /** Every call, in order, with what it was sent. */
+  asked: [] as { call: 'splitModel' | 'splitVocals' | 'cancelSplit'; request: unknown }[],
+  reset(): void {
+    harnessSplit.onDisk = false
+    harnessSplit.stepMs = 250
+    harnessSplit.hold = false
+    harnessSplit.fail = null
+    harnessSplit.asked = []
+    splitRunning = null
+  }
+}
+const SPLIT_STEPS = 8
+const splitListeners = new Set<(update: SplitProgress) => void>()
+let splitRunning: { id: string } | null = null
+/** The halves made, by the file and the stretch. */
+const splitMade = new Map<string, Pick<SplitRunResult, 'vocals' | 'music'>>()
+
+async function splitSteps(id: string, stage: SplitProgress['stage']): Promise<void> {
+  if (splitRunning) throw new Error(SPLIT_BUSY)
+  const mine = { id }
+  splitRunning = mine
+  const stopped = (): boolean => splitRunning !== mine
+  for (let step = 1; step <= SPLIT_STEPS; step++) {
+    await wait(harnessSplit.stepMs)
+    if (stopped()) throw new Error('Cancelled')
+    for (const listener of splitListeners) listener({ id, stage, progress: step / SPLIT_STEPS })
+    while (step === SPLIT_STEPS / 2 && harnessSplit.hold && !stopped()) await wait(harnessSplit.stepMs)
+  }
+  splitRunning = null
+}
+
+function splitNeedsHelper(): void {
+  const { status } = harnessHelper
+  if (status.state !== 'ready') throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+}
+
+async function harnessSplitModel(payload?: unknown): Promise<ModelStatus> {
+  const { download, id } = splitModelRequest(payload)
+  harnessSplit.asked.push({ call: 'splitModel', request: payload })
+  splitNeedsHelper()
+  if (download && id !== null && !harnessSplit.onDisk) {
+    await splitSteps(id, 'model')
+    harnessSplit.onDisk = true
+  }
+  return { present: harnessSplit.onDisk, bytes: 59_074_342, label: 'the voice splitter', host: 'downloads.3dit.meme' }
+}
+
+function halfFile(seconds: number, hz: number, name: string): SplitRunResult['vocals'] {
+  const rate = 8000
+  const path = toneWav(seconds, rate, hz)
+  soundFiles.set(path, { name, seconds, sound: true })
+  return { path, size: 44 + Math.round(seconds * rate) * 2 }
+}
+
+async function harnessSplitVocals(request: SplitRunRequest): Promise<SplitRunResult> {
+  // Main's own check, but for the file: this page's are blob: addresses, which main refuses.
+  const { id, startMs, endMs } = splitRunRequest({ ...request, path: '/harness' })
+  harnessSplit.asked.push({ call: 'splitVocals', request })
+  splitNeedsHelper()
+  if (!harnessSplit.onDisk) throw new Error(SPLIT_GET_AGAIN)
+  await splitSteps(id, 'split')
+  if (harnessSplit.fail !== null) {
+    const words = harnessSplit.fail
+    harnessSplit.fail = null
+    throw new Error(words)
+  }
+  const key = `${startMs} ${endMs} ${request.path}`
+  const seconds = (endMs - startMs) / 1000
+  const files = splitMade.get(key) ?? { vocals: halfFile(seconds, 660, 'vocals.wav'), music: halfFile(seconds, 165, 'music.wav') }
+  splitMade.set(key, files)
+  return { id, ...files }
+}
+
+function harnessCancelSplit(payload: unknown): void {
+  const id = splitCancelRequest(payload)
+  harnessSplit.asked.push({ call: 'cancelSplit', request: payload })
+  if (splitRunning?.id === id) splitRunning = null
 }
 
 const packCancels = new Set<string>()
@@ -1330,8 +1447,8 @@ export const harnessSong = {
 const soundFiles = new Map<string, { name: string; seconds: number; sound: boolean }>()
 
 /** A second of a quiet 440 Hz tone as a WAV blob URL (made here, never anyone's music), so the preview's mixer has a file it can open. */
-function toneWav(seconds = 1, rate = 8000): string {
-  const samples = seconds * rate
+function toneWav(seconds = 1, rate = 8000, hz = 440): string {
+  const samples = Math.round(seconds * rate)
   const view = new DataView(new ArrayBuffer(44 + samples * 2))
   const ascii = (at: number, text: string): void => {
     for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i))
@@ -1349,7 +1466,7 @@ function toneWav(seconds = 1, rate = 8000): string {
   view.setUint16(34, 16, true)
   ascii(36, 'data')
   view.setUint32(40, samples * 2, true)
-  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 1600), true)
+  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 1600), true)
   return URL.createObjectURL(new Blob([view.buffer], { type: 'audio/wav' }))
 }
 
@@ -1931,6 +2048,14 @@ export function installHarnessBridge(): void {
       subjectListeners.add(cb)
       return () => subjectListeners.delete(cb)
     },
+    // Split vocals and music, stubbed (see `harnessSplit`).
+    splitModel: (request?: unknown) => harnessSplitModel(request ?? {}),
+    splitVocals: (request: SplitRunRequest) => harnessSplitVocals(request),
+    cancelSplit: async (request: unknown) => harnessCancelSplit(request),
+    onSplitProgress: (cb: (update: SplitProgress) => void) => {
+      splitListeners.add(cb)
+      return () => splitListeners.delete(cb)
+    },
     onTranscribeProgress: (cb: (update: { assetId: string; progress: number | null; message?: string }) => void) => {
       transcribeListeners.add(cb)
       return () => transcribeListeners.delete(cb)
@@ -2076,6 +2201,7 @@ export function installHarnessBridge(): void {
   // The AI helper stub's switches and its record (`harnessHelper`): set(state), reset(), presses.
   ;(window as unknown as { __forgeHelperStub: typeof harnessHelper }).__forgeHelperStub = harnessHelper
   ;(window as unknown as { __forgeSubjectStub: typeof harnessSubject }).__forgeSubjectStub = harnessSubject
+  ;(window as unknown as { __forgeSplitStub: typeof harnessSplit }).__forgeSplitStub = harnessSplit
   // The look file in memory (`harnessLookFile`): put(text) a file to import, read the last export's text and name.
   ;(window as unknown as { __forgeLookFile: typeof harnessLookFile }).__forgeLookFile = harnessLookFile
   // The report card's stub (`harnessReport`): its preview, Send's failure switch, what was sent and copied.

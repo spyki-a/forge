@@ -40,11 +40,12 @@ import { lastLogLines } from './log'
 import { copyReport, reportPreview, sendReport, type ReportDeps } from './report'
 import { REPORT_CHANNELS, systemLabel } from '@shared/report'
 import { probeMany } from './ffmpeg/probe'
-import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus } from './sidecar/service'
+import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus, stopSidecar } from './sidecar/service'
 import { createHelperPackJobs, unbuiltWorkers, type HelperPackJobs, type HelperPackWorkers } from './sidecar/install'
 import { HELPER_CHANNELS, helperInstallRequest, helperRemoveRequest } from '@shared/sidecar/install'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { SUBJECT_MODEL_CHANNELS, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
+import { SPLIT_CHANNELS } from '@shared/splitModel'
 import {
   SPEECH_MODEL_BUSY,
   SPEECH_MODEL_CHANNELS,
@@ -86,6 +87,7 @@ import { peaksFor } from './waveform'
 import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpeg/paths'
 import { ensureLooks } from './looks'
 import { separateStems } from './separate'
+import { createSplit, type Split } from './split'
 import { speak, voiceOptions, voiceStatus } from './voice'
 import { getSettings, rendererSettings, setRendererSetting, setSettings } from './store'
 import { checkForUpdate, laterUpdate, type UpdateDeps } from './update'
@@ -105,7 +107,7 @@ import { markLibraryAssets, searchFoldersOf } from './assets/libraryMark'
 import { drawOwnPictures } from './openCards'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
-import { IDLE_CACHE_MS, sweepIdleCaches } from './cacheSweep'
+import { IDLE_CACHE_MS, sweepIdleCaches, sweepPartials } from './cacheSweep'
 import type { FootageRequest } from '@shared/render/moment'
 import { tagMasks } from './transitions/maskTags'
 import { downloadMedia, downloadsDir, type IngestHandle } from './ingest/download'
@@ -220,17 +222,35 @@ let exportQueue: JobQueue | null = null
 let downloadQueue: JobQueue | null = null
 const workQueues = (): JobQueue[] => [exportQueue, downloadQueue].filter((q): q is JobQueue => q !== null)
 
-/** An export or a download is queued or running (the quit's busy question, src/main/leaving.ts). */
+/** Split vocals and music, once registerIpc has made it. */
+let split: Split | null = null
+
+/** For a page that closed or was loaded again: its split has nobody to land in, and would refuse the next page's press. */
+export function cancelSplit(): void {
+  split?.stop()
+}
+
+/** An export or a download is queued or running, or a clip is being split (the quit's busy question, src/main/leaving.ts). */
 export function busyWork(): boolean {
-  return queuesBusy(workQueues())
+  return queuesBusy(workQueues()) || split?.busy() === true
 }
 
 /**
- * For a quit that goes ahead: cancel every export and download, and wait for
- * their clean-up (the unfinished file removed), at most `limitMs`.
+ * For a quit that goes ahead: cancel every export and download and the split,
+ * and wait for their clean-up (the unfinished files removed), at most `limitMs`.
+ *
+ * The split's files are the AI helper's to remove, and its exit is what says
+ * they are gone. Waited for here because Windows may end the helper with the
+ * app that started it, before it has removed them (not measured; on a Mac it
+ * clears up whether or not the app is still there).
  */
-export function stopRunningWork(limitMs = STOP_WORK_LIMIT_MS): Promise<void> {
-  return stopQueues(workQueues(), limitMs)
+export async function stopRunningWork(limitMs = STOP_WORK_LIMIT_MS): Promise<void> {
+  const splitting = split?.busy() === true
+  cancelSplit()
+  await Promise.all([
+    stopQueues(workQueues(), limitMs),
+    splitting ? Promise.race([stopSidecar(), new Promise<void>((resolve) => setTimeout(resolve, limitMs))]) : undefined
+  ])
 }
 
 const autosaveDir = (): string => join(app.getPath('userData'), 'autosave')
@@ -339,6 +359,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * for the partial copies'.
    */
   const idleCaches = sweepIdleCaches(app.getPath('userData'), IDLE_CACHE_MS)
+  // What the AI helper was writing when it was killed: halves of a split, and models half fetched.
+  void sweepPartials(app.getPath('userData'))
 
   /*
    * Every export is one pass now.
@@ -1169,6 +1191,21 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     // separate.ts now, shared with the download job. See there for why.
     return separateStems(path, quality === 'separated' ? 'separated' : 'emphasised', {})
   })
+
+  /*
+   * Split vocals and music (shared/splitModel.ts is the contract, split.ts the
+   * work): the AI helper's real separation, and never the quick one above.
+   */
+  const splitter = createSplit({
+    sidecar: getSidecar,
+    userData: app.getPath('userData'),
+    ffmpeg: FFMPEG_PATH,
+    onProgress: (update) => getWindow()?.webContents.send(SPLIT_CHANNELS.progress, update)
+  })
+  split = splitter
+  ipcMain.handle(SPLIT_CHANNELS.model, (_e, payload: unknown) => splitter.model(payload))
+  ipcMain.handle(SPLIT_CHANNELS.run, (_e, payload: unknown) => splitter.run(payload))
+  ipcMain.handle(SPLIT_CHANNELS.cancel, (_e, payload: unknown) => splitter.cancel(payload))
 
   /* ---------------------------------------------------------------- voice */
 

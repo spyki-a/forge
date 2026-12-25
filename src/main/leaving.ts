@@ -117,7 +117,7 @@ export interface LeavingDeps {
   /** Close the window (it comes back through onClose, approved). */
   closeWindow: () => void
   state: () => LeaveState
-  /** An export or a download is queued or running. */
+  /** An export or a download is queued or running, or a clip is being split. */
   busy: () => boolean
   /** The take question: true for Stop and Keep. */
   askTake: () => Promise<boolean>
@@ -131,7 +131,7 @@ export interface LeavingDeps {
   requestSave: () => SaveWait
   /** Delete the autosave copy of the project left (Don't Save), and refuse its in-flight writes. */
   discardAutosave: (projectId: string) => Promise<void>
-  /** Cancel the exports and downloads, and wait for their clean-up (capped). */
+  /** Cancel the exports, the downloads and the split, and wait for their clean-up (capped). */
   stopWork: () => Promise<void>
   /** app.quit(). */
   quit: () => void

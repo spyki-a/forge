@@ -101,6 +101,13 @@ describe('playing redraws the playhead, not the timeline', () => {
     expect(moves(body, { playing: true })).toEqual([])
   })
 
+  it('nor with how far a split has come (Split vocals and music): its line is drawn by itself', () => {
+    const { body, below } = drawn()
+    const further = { splitting: { stage: 'split', progress: 0.5 } }
+    expect(moves(body, further)).toEqual([])
+    expect(moves(below, further)).toHaveLength(1)
+  })
+
   it('in the whole drawn tree exactly one selector follows the playhead and one follows playing', () => {
     const { body, below } = drawn()
     const all = [...body, ...below]
