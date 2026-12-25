@@ -18,18 +18,18 @@ import { defaultMask } from '@shared/render/mask'
  * it was asked for, because what is under test is what gets ASKED.
  */
 
-interface Call { kind: string; key: string; width: number; height: number }
+interface Call { kind: string; key: string; width: number; height: number; asShape?: boolean }
 
 function fakeBakers(fail: string[] = []): { bakers: Bakers; calls: Call[] } {
   const calls: Call[] = []
-  const record = (kind: string, key: string, width: number, height: number): void => {
-    calls.push({ kind, key, width, height })
+  const record = (kind: string, key: string, width: number, height: number, asShape?: boolean): void => {
+    calls.push({ kind, key, width, height, ...(asShape === undefined ? {} : { asShape }) })
     if (fail.includes(key)) throw new Error(`could not draw ${key}`)
   }
   const bakers: Bakers = {
-    text: async (_s, key, w, h) => { record('text', key, w, h); return `/cache/${key}.png` },
-    textSequence: async (spec, key, w, h) => {
-      record('textSequence', key, w, h)
+    text: async (_s, key, w, h, asShape) => { record('text', key, w, h, asShape || undefined); return `/cache/${key}.png` },
+    textSequence: async (spec, key, w, h, _fps, _most, asShape) => {
+      record('textSequence', key, w, h, asShape || undefined)
       return spec.animationId ? { pattern: `/cache/${key}.seq/%05d.png`, frames: 30 } : null
     },
     solid: async (_s, key, w, h) => { record('solid', key, w, h); return `/cache/${key}.png` },
@@ -132,6 +132,22 @@ describe('baking for one export', () => {
     for (const kind of ['text', 'solid', 'title', 'paper', 'carousel']) {
       expect(sizeOf(calls, kind), kind).toEqual({ width: 1080, height: 1920 })
     }
+  })
+
+  it('draws a word that is another clip’s shape as its letters alone, still and moving', async () => {
+    const { bakers, calls } = fakeBakers()
+    const edit = landscape()
+    const words = edit.clips.filter((c) => c.text)
+    expect(words.length).toBeGreaterThan(0)
+    await bakeForExport({ ...edit, clips: edit.clips.map((c) => (c.id === words[0].id ? { ...c, matteOnly: true } : c)) }, { width: 1080, height: 1920 }, bakers)
+    const drawn = calls.filter((c) => c.kind === 'text' || c.kind === 'textSequence')
+    const shapes = drawn.filter((c) => c.asShape)
+    expect(shapes.map((c) => c.kind).sort()).toEqual(['text', 'textSequence'])
+    expect(new Set(shapes.map((c) => c.key)).size).toBe(1)
+    // Every other word keeps its shadow.
+    const plain = fakeBakers()
+    await bakeForExport(edit, { width: 1080, height: 1920 }, plain.bakers)
+    expect(plain.calls.filter((c) => c.asShape)).toEqual([])
   })
 
   it('points the copy at the export’s files, with their real sizes', async () => {

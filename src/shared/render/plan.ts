@@ -30,6 +30,7 @@ import { audioRole, clampGain, isAudible, playsOwnSound, type AudioRole } from '
 import { loudnessFilters } from './loudness'
 import { filterNumber } from './filterNumber'
 import { extOf } from '../media'
+import { drawsItself } from '../edit/recipes'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '../localPath'
 import {
   DEFAULT_SHAKE_DECAY,
@@ -2008,6 +2009,11 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * preview draws it. An input can be read by any number of chains where a
      * label can be read by one, so two clips cut by one shape each make their
      * own.
+     *
+     * What the app draws itself — a word, above all — is read by its ALPHA, as
+     * the preview reads it: by brightness a red word let 29 % of the picture
+     * through and a black one none of it (EFFECTS.md §73). A file is read by
+     * its brightness, the only shape a photo or a black and white picture has.
      */
     let matteLabel: string | null = null
     if (shape) {
@@ -2016,8 +2022,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       // part-way through leaves the clip it cuts with no alpha at all.
       const held = from?.frames ? `${holdFilter(shape.clip, fps)},` : ''
       filters.push(
-        `[${shape.index}:v]${held}format=gray,scale=${Math.round(box.width)}:${Math.round(box.height)},` +
-          `setsar=1,fps=${fps}${shapeClock(shape.clip, from, clip)}[sh${i}]`
+        `[${shape.index}:v]${held}${drawsItself(shape.clip) ? 'format=yuva420p,alphaextract' : 'format=gray'},` +
+          `scale=${Math.round(box.width)}:${Math.round(box.height)},setsar=1,fps=${fps}${shapeClock(shape.clip, from, clip)}[sh${i}]`
       )
       matteLabel = `[sh${i}]`
     }

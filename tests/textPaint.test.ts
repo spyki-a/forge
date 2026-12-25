@@ -286,3 +286,72 @@ describe('the Indic faces', () => {
     }
   })
 })
+
+describe('a word that is another clip’s shape', () => {
+  /** What was painted round the letters (blurs, and boxes behind them), and the letters: each row, and at how many places. */
+  const painted = (over: Partial<TextSpec>, asShape: boolean, clock?: { frame: number; fps: number }): { blurs: number; boxes: number; rows: string[]; places: number } => {
+    const { ctx } = fakeContext()
+    let blurs = 0
+    let boxes = 0
+    const rows = new Set<string>()
+    const at = new Map<string, Set<number>>()
+    const letters = (text: string, x: number, y: number): void => {
+      const row = `${text}@${Math.round(y)} ${ctx.font}`
+      rows.add(row)
+      at.set(row, (at.get(row) ?? new Set()).add(Math.round(x * 100)))
+    }
+    const watched = new Proxy(ctx, {
+      get(target, key) {
+        if (key === 'fillText' || key === 'strokeText') return letters
+        if (key === 'roundRect') return () => void boxes++
+        return Reflect.get(target, key, target) as unknown
+      },
+      set(target, key, value) {
+        if (key === 'shadowBlur' && (value as number) > 0) blurs++
+        return Reflect.set(target, key, value, target)
+      }
+    })
+    drawTextOnto(watched, spec({ content: 'Play it\nloud now', ...over }), W, H, clock, asShape)
+    return { blurs, boxes, rows: [...rows].sort(), places: Math.max(...[...at.values()].map((xs) => xs.size)) }
+  }
+  const highlight = { word: 1, color: '#ffd400', scale: 1.2 }
+
+  it.each([
+    ['with no style', {}],
+    ['with a word lit', { highlight }],
+    ...TEXT_STYLES.map((s): [string, Partial<TextSpec>] => [`in the ${s.id} style`, { styleId: s.id }]),
+    ...TEXT_STYLES.map((s): [string, Partial<TextSpec>] => [`in the ${s.id} style, a word lit`, { styleId: s.id, highlight }])
+  ])('%s: its letters, where they always were, and nothing round them', (_name, over) => {
+    const [seen, shape] = [painted(over, false), painted(over, true)]
+    expect(shape.blurs, 'no shadow and no glow').toBe(0)
+    expect(shape.boxes, 'no box').toBe(0)
+    const style = textStyleById(over.styleId)
+    // Depth is steps of the letters themselves, and stays; a colour split is two ghosts beside them.
+    if (!style?.base.extrude && !style?.accent?.extrude) {
+      expect(shape.places, 'each row at one place').toBe(1)
+      for (const row of shape.rows) expect(seen.rows).toContain(row)
+    }
+    expect(shape.rows.length).toBeGreaterThan(1)
+  })
+
+  it('while it moves as well', () => {
+    for (const styleId of [undefined, 'shadow-pop']) {
+      const clock = { frame: 9, fps: 30 }
+      expect(painted({ styleId, animationId: 'rise' }, false, clock).blurs, 'an ordinary word').toBeGreaterThan(0)
+      expect(painted({ styleId, animationId: 'rise' }, true, clock).blurs).toBe(0)
+    }
+  })
+
+  it('an ordinary word keeps its shadow, its glow, its box and its ghosts', () => {
+    for (const styleId of [undefined, 'clean', 'shadow-pop', 'neon-green']) expect(painted({ styleId }, false).blurs, String(styleId)).toBeGreaterThan(0)
+    const boxed = TEXT_STYLES.filter((t) => t.base.box || t.accent?.box)
+    const ghosts = TEXT_STYLES.filter((t) => t.base.split || t.accent?.split)
+    expect([boxed.length > 0, ghosts.length > 0]).toEqual([true, true])
+    for (const { id } of boxed) expect(painted({ styleId: id }, false).boxes, id).toBeGreaterThan(0)
+    // A ghost stands beside its letters, or a little above and below them: another place, or another row.
+    for (const { id } of ghosts) {
+      const [seen, shape] = [painted({ styleId: id }, false), painted({ styleId: id }, true)]
+      expect(seen.places + seen.rows.length, id).toBeGreaterThan(shape.places + shape.rows.length)
+    }
+  })
+})

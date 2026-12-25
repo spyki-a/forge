@@ -41,6 +41,12 @@ describe('the shape in the preview', () => {
     expect(drawn[1].slice(2).map((v) => Number((v as number).toFixed(6)))).toEqual([0, 0, 523, 294])
   })
 
+  it('is the word’s letters alone, as the export bakes them', () => {
+    const source = readFileSync(join(process.cwd(), 'src/renderer/src/components/Preview.tsx'), 'utf8')
+    const calls = [...source.matchAll(/\btextPreviewCanvas\(\s*layer\.(clip|matteClip)\.id,([\s\S]*?)\n\s*\)/g)]
+    expect(calls.map((c) => [c[1], /\btrue\s*$/.test(c[2])])).toEqual([['clip', false], ['matteClip', true]])
+  })
+
   it('is handed the box by the one place that draws it', () => {
     const source = readFileSync(join(process.cwd(), 'src/renderer/src/components/Preview.tsx'), 'utf8')
     const calls = [...source.matchAll(/\bmattedSource\(([\s\S]*?)\n {14}\)/g)]

@@ -32,7 +32,9 @@ export { drawTextOnto }
 export async function renderTextPng(
   spec: TextSpec,
   width: number,
-  height: number
+  height: number,
+  /** Another clip's shape: its letters alone (`drawTextOnto`). */
+  asShape = false
 ): Promise<ArrayBuffer> {
   // A face that is not loaded yet falls back silently, which looks exactly like
   // the font picker doing nothing. The Hindi or Telugu face the words need
@@ -45,7 +47,7 @@ export async function renderTextPng(
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Could not get a canvas to draw text on')
 
-  drawTextOnto(ctx, spec, width, height)
+  drawTextOnto(ctx, spec, width, height, undefined, asShape)
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('Could not encode the text image')
@@ -73,7 +75,9 @@ export function textPreviewCanvas(
    * Left out once the movement has finished, which is what keeps a held frame
    * free: the cache key stops changing and the canvas is never redrawn again.
    */
-  clock?: { frame: number; fps: number }
+  clock?: { frame: number; fps: number },
+  /** Another clip's shape: its letters alone, as its bake is (`drawTextOnto`). */
+  asShape = false
 ): HTMLCanvasElement | null {
   if (width < 2 || height < 2) return null
   // The version counter names bytes on disk and says nothing about what should
@@ -86,7 +90,7 @@ export function textPreviewCanvas(
       ? clock.frame < animationFrames(animation, clock.fps, longestRun(spec, animation))
       : false
   // The catalogue's font epoch too: a picture cached in a fallback face is drawn again once a new catalogue has forgotten the failure (catalog.ts `load`).
-  const signature = `${width}x${height}|${JSON.stringify(visible)}|${moving ? clock!.frame : 'settled'}|f${useCatalog.getState().fontsEpoch}`
+  const signature = `${width}x${height}|${JSON.stringify(visible)}|${moving ? clock!.frame : 'settled'}${asShape ? '|shape' : ''}|f${useCatalog.getState().fontsEpoch}`
 
   const existing = previews.get(clipId)
   if (existing && existing.signature === signature) return existing.canvas
@@ -124,7 +128,7 @@ export function textPreviewCanvas(
    */
   const faces = facesFor(spec.font, spec.content)
   const waiting = faces.filter((face) => !faceSettled(face))
-  drawTextOnto(ctx, spec, width, height, moving ? clock : undefined)
+  drawTextOnto(ctx, spec, width, height, moving ? clock : undefined, asShape)
   if (waiting.length > 0) {
     for (const face of waiting) void useCatalog.getState().ensureFont(face)
     previews.delete(clipId)
@@ -164,9 +168,10 @@ export async function bakeText(
   spec: TextSpec,
   clipId: string,
   width: number,
-  height: number
+  height: number,
+  asShape = false
 ): Promise<string> {
-  return window.forge.writeTitleImage(clipId, await renderTextPng(spec, width, height))
+  return window.forge.writeTitleImage(clipId, await renderTextPng(spec, width, height, asShape))
 }
 
 /**
@@ -185,7 +190,8 @@ export async function bakeTextSequence(
   width: number,
   height: number,
   fps: number,
-  maxFrames: number
+  maxFrames: number,
+  asShape = false
 ): Promise<{ pattern: string; frames: number } | null> {
   const animation = textAnimationById(spec.animationId)
   if (!animation) return null
@@ -216,7 +222,7 @@ export async function bakeTextSequence(
     if (isSuperseded(clipId, token)) return null
     for (let frame = 0; frame < frames; frame++) {
       ctx.clearRect(0, 0, width, height)
-      drawTextOnto(ctx, spec, width, height, { frame, fps })
+      drawTextOnto(ctx, spec, width, height, { frame, fps }, asShape)
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('Could not encode a text frame')
       const buffer = await blob.arrayBuffer()

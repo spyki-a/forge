@@ -57,14 +57,16 @@ export interface Bakers {
     frames: number,
     fps: number
   ) => Promise<Sequence>
-  text: (spec: NonNullable<Clip['text']>, key: string, width: number, height: number) => Promise<string>
+  /** `asShape`: the clip is another's shape (`matteOnly`), so its letters alone are drawn (textPaint.ts). */
+  text: (spec: NonNullable<Clip['text']>, key: string, width: number, height: number, asShape: boolean) => Promise<string>
   textSequence: (
     spec: NonNullable<Clip['text']>,
     key: string,
     width: number,
     height: number,
     fps: number,
-    maxFrames: number
+    maxFrames: number,
+    asShape: boolean
   ) => Promise<Sequence>
   solid: (spec: NonNullable<Clip['solid']>, key: string, width: number, height: number) => Promise<string>
   title: (spec: NonNullable<Clip['title']>, key: string, width: number, height: number) => Promise<string>
@@ -232,10 +234,10 @@ export async function bakeForExport(
           onError(clip, new Error(footage === null ? "the screen card's recording cannot be read" : 'the graphic could not be drawn'))
         }
       } else if (clip.text) {
-        const path = await bakers.text(clip.text, key, stills.width, stills.height)
+        const path = await bakers.text(clip.text, key, stills.width, stills.height, clip.matteOnly === true)
         // An animated caption's frames are what the export reads; a still one
         // has none, and must not inherit the edit's.
-        const run = await bakers.textSequence(clip.text, key, stills.width, stills.height, fps, clip.duration)
+        const run = await bakers.textSequence(clip.text, key, stills.width, stills.height, fps, clip.duration, clip.matteOnly === true)
         baked.set(clip.id, {
           ...asset,
           path,

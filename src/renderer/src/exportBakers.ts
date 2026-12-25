@@ -14,9 +14,9 @@ import { bakeGraphicSequence, screenTargetsAt } from './graphicCanvas'
 export const liveBakers: Bakers = {
   moment: (spec, key, textures, width, height, frames, fps) =>
     bakeMomentSequence(spec, key, textures, width, height, frames, fps),
-  text: (spec, key, width, height) => bakeText(spec, key, width, height),
-  textSequence: (spec, key, width, height, fps, maxFrames) =>
-    bakeTextSequence(spec, key, width, height, fps, maxFrames),
+  text: (spec, key, width, height, asShape) => bakeText(spec, key, width, height, asShape),
+  textSequence: (spec, key, width, height, fps, maxFrames, asShape) =>
+    bakeTextSequence(spec, key, width, height, fps, maxFrames, asShape),
   solid: (spec, key, width, height) =>
     window.forge.renderSolid({ color: spec.color, opacity: spec.opacity, gradient: spec.gradient, clipId: key, width, height }),
   title: (spec, key, width, height) =>

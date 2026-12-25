@@ -1917,7 +1917,8 @@ export function Preview(): ReactNode {
               ASPECTS[aspect].height,
               // The shape animates too — words that fly in carry the footage
               // they are cut from with them.
-              { frame: playhead - layer.matteClip.start, fps }
+              { frame: playhead - layer.matteClip.start, fps },
+              true
             )
           : layer.matteElement && elementReady(layer.matteElement)
             ? layer.matteElement

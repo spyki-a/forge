@@ -12,7 +12,8 @@ import {
   textStyleById,
   type Face,
   type Fill,
-  type Paint
+  type Paint,
+  type TextStyle
 } from './textStyle'
 
 /**
@@ -52,10 +53,20 @@ export function drawTextOnto(
    * Optional so every existing caller draws the settled text — a tile, a still
    * preview and the plain bake all want the finished state, not frame zero.
    */
-  clock?: { frame: number; fps: number }
+  clock?: { frame: number; fps: number },
+  /**
+   * The word is another clip's shape (`Clip.matteOnly`), never seen itself.
+   *
+   * Drawn as its letters alone: the picture is seen wherever there is ink. A
+   * shadow is ink round the letters, and every word has a soft one unless it is
+   * turned off, so the picture stood in a haze round each; a style's box is ink
+   * behind them, and filled whole there is no word left to read.
+   */
+  asShape = false
 ): void {
+  if (asShape) spec = { ...spec, shadow: 0 }
   const layout = layoutText(spec, width, height)
-  const style = textStyleById(spec.styleId)
+  const style = asShape ? lettersOnly(textStyleById(spec.styleId)) : textStyleById(spec.styleId)
   const animation = clock ? textAnimationById(spec.animationId) : null
 
   ctx.textAlign = layout.anchor === 'middle' ? 'center' : layout.anchor === 'end' ? 'right' : 'left'
@@ -250,6 +261,13 @@ export function drawTextOnto(
 
     if (index + 1 < rows.length) y += Math.round(descent(fontPx) + ascent(sizes[index + 1]))
   })
+}
+
+/** A style's letters, with their outline, their depth and a rule through them, and nothing it paints round or behind them. */
+function lettersOnly(style: TextStyle | null): TextStyle | null {
+  if (!style) return null
+  const bare = <T extends Partial<Paint>>({ shadow: _shadow, glow: _glow, box: _box, split: _split, ...letters }: T): Omit<T, 'shadow' | 'glow' | 'box' | 'split'> => letters
+  return { ...style, base: bare(style.base), ...(style.accent ? { accent: bare(style.accent) } : {}) }
 }
 
 /**

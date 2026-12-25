@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
 import { buildRenderPlan, clipBox, type RenderRequest } from '@shared/render/plan'
-import { emptyProject, splitClip, type Clip, type MediaAsset, type Project, type Track } from '@shared/timeline'
+import { DEFAULT_TEXT, emptyProject, splitClip, type Clip, type MediaAsset, type Project, type Track } from '@shared/timeline'
 
 /*
  * A clip cut to a shape, wherever it sits and whatever was done to it since.
@@ -27,6 +27,9 @@ const H = 240
 const FPS = 10
 const FRAMES = 10
 
+/** Colours a word is written in. By brightness they let 100, 29, 11 and 0 % of a picture through. */
+const INKS = ['white', 'red', 'blue', 'black']
+
 let dir = ''
 const at = (name: string): string => join(dir, name)
 
@@ -41,6 +44,15 @@ beforeAll(async () => {
   // Lit only in a stripe from 3/8 to 1/2 of its height.
   await make(`color=c=black:size=${W}x${H}`, `drawbox=x=0:y=${(H * 3) / 8}:w=${W}:h=${H / 8}:color=white:t=fill`, 'stripe.png', '-frames:v', '1')
   await make(`color=c=0x606060:size=${W}x${H}`, 'null', 'grey.png', '-frames:v', '1')
+  // Words as the app bakes them: ink in one colour on a clear canvas, the left half solid and a stripe of it half clear.
+  // White is stored under the clear part, which a reader of brightness would take for the brightest ink of all.
+  for (const ink of INKS) {
+    await make(
+      `color=c=white@0:size=${W}x${H},format=rgba`,
+      `drawbox=x=0:y=0:w=${W / 2}:h=${H}:color=${ink}@1:t=fill:replace=1,drawbox=x=0:y=0:w=${W / 2}:h=${H / 4}:color=${ink}@0.5:t=fill:replace=1`,
+      `ink-${ink}.png`, '-frames:v', '1'
+    )
+  }
   // A wipe's pattern, drawn here: the library's own are not in the repository, so CI has none.
   await make(`color=c=black:size=${W}x${H}`, `format=gray,geq=lum='255*X/W'`, 'wipe.png', '-frames:v', '1')
   // A drawn animation of five frames, each with its own column lit: 32 px wide, at 32 × the frame.
@@ -88,6 +100,7 @@ function projectOf(clips: Clip[], hidden: string[] = []): Project {
       still('left', 'left.png'),
       still('stripe', 'stripe.png'),
       still('grey', 'grey.png'),
+      ...INKS.map((ink) => still(`ink-${ink}`, `ink-${ink}.png`)),
       { ...still('steps', 'steps/f0.png'), frames: { pattern: at(join('steps', 'f%d.png')), count: 5 } } as MediaAsset,
       { ...still('sticker', 'sticker.mp4'), kind: 'video', matte: at('sticker.matte.mp4') }
     ],
@@ -207,6 +220,28 @@ describe('a clip filled into a shape, at any size and angle', () => {
     // Up the clip's own axis: inside the shape's left half, outside the mask's middle.
     expect(read(W / 2 - 20 + 16, H / 2 - 8 - 44), 'outside the mask').toBeLessThan(40)
   }, 60_000)
+})
+
+describe('a word lets the whole picture through, whatever its colour', () => {
+  const typed = { text: { ...DEFAULT_TEXT, content: 'PLAY', version: 1 } }
+  it.each(INKS)('%s', async (ink) => {
+    const filled = picture(placed({ scale: 0.5 }))
+    const read = await (await exported([filled, word({ assetId: `ink-${ink}`, ...typed })]))(4)
+    const box = clipBox(filled, { width: W, height: H })
+    const seen = (u: number, v: number): number => read(box.x + u * box.width, box.y + v * box.height)
+    expect(seen(0.25, 0.6), 'in the letters').toBeGreaterThan(240)
+    expect(seen(0.75, 0.6), 'beside them').toBeLessThan(15)
+    // A letter's edge is half clear, and half the picture is seen there.
+    expect(seen(0.25, 0.12), 'on their edge').toBeGreaterThan(105)
+    expect(seen(0.25, 0.12), 'on their edge').toBeLessThan(150)
+  }, 60_000)
+
+  it('a file is read by its brightness: it has no other shape', async () => {
+    const graph = (shape: Clip): string => buildRenderPlan({ project: projectOf([picture(), shape]), outputPath: at('x.mp4') }).args.join(' ')
+    expect(graph(word())).toMatch(/\]format=gray,scale=320:240,setsar=1,fps=10,trim=end_frame=1\[sh0\]/)
+    expect(graph(word(typed))).toMatch(/\]format=yuva420p,alphaextract,scale=320:240,setsar=1,fps=10,trim=end_frame=1\[sh0\]/)
+    expect(graph(word({ assetId: 'steps', ...typed }))).toMatch(/setpts=PTS-STARTPTS,format=yuva420p,alphaextract,scale=320:240/)
+  })
 })
 
 describe('a clip filled into a shape, edited afterwards', () => {
