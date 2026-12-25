@@ -386,6 +386,28 @@ export function planeShare(motion: Clip['motion'], amount: number, depth: number
 }
 
 /**
+ * Where an input is opened, in seconds. The file's own start is not asked for:
+ * it is where ffmpeg starts anyway.
+ *
+ * Asked for, a seek to 0 lands on an AAC sound's second packet and loses the
+ * silent one the encoder put before the sound. Measured on an M4A and on a
+ * video with no B-frames, as many phones write them: the export began with
+ * 10 ms of silence on the Mac, and the 2018 Windows build threw the first
+ * 21 ms away and played all the rest that much early. Not asked for, both have
+ * the sound from its first sample, and the pictures are the same to the byte.
+ *
+ * What the seek also did is count `-t` from the file's start. Without one it
+ * counts from the stream's first frame, so a sound that begins half a second
+ * into its film ran half a second past its clip: `trimOpened` ends it. The
+ * picture needs nothing, a clip is shown for its own frames only.
+ */
+function openedAt(at: number): string[] {
+  return opensInside(at) ? ['-ss', at.toFixed(6)] : []
+}
+
+const opensInside = (at: number): boolean => Number(at.toFixed(6)) > 0
+
+/**
  * A video clip's input: `duration × speed` of source from its in-point.
  *
  * One function because a steady clip's analysis pass (main/render/steady.ts)
@@ -393,7 +415,7 @@ export function planeShare(motion: Clip['motion'], amount: number, depth: number
  * different pictures than the ones it is applied to.
  */
 export function videoInputArgs(clip: Clip, asset: Pick<MediaAsset, 'path'>, fps: number): string[] {
-  return ['-ss', seconds(clip.inPoint, fps), '-t', seconds(sourceFramesFor(clip), fps), '-i', localInput(asset.path)]
+  return [...openedAt(framesToSeconds(clip.inPoint, fps)), '-t', seconds(sourceFramesFor(clip), fps), '-i', localInput(asset.path)]
 }
 
 /**
@@ -418,6 +440,18 @@ const SOUND_RUN_UP_SECONDS = 0.2
 
 function soundRunUp(clip: Pick<Clip, 'inPoint'>, fps: number): number {
   return Math.min(SOUND_RUN_UP_SECONDS, framesToSeconds(clip.inPoint, fps))
+}
+
+/**
+ * What a sound's opening left on it, taken off by the file's own clock: the
+ * run-up in front (`soundRunUp`), and the end of one opened without a seek
+ * (`openedAt`). For a stream that counts in the project's samples already.
+ */
+function trimOpened(clip: Clip, fps: number, runUp: number, sampleRate: number): string | null {
+  const ends = opensInside(framesToSeconds(clip.inPoint, fps) - runUp) ? null : runUp + framesToSeconds(sourceFramesFor(clip), fps)
+  const edges = [runUp > 0 ? `start=${runUp.toFixed(6)}` : null, ends === null ? null : `end=${ends.toFixed(6)}`].filter((x) => x !== null)
+  if (edges.length === 0) return null
+  return `atrim=${edges.join(':')}${runUp > 0 ? `,asetpts=PTS-${Math.round(runUp * sampleRate)}` : ''}`
 }
 
 /**
@@ -1350,7 +1384,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   for (const { clip, asset } of entries) {
     if (!asset.matte) continue
     args.push(
-      '-ss', seconds(clip.inPoint, fps),
+      ...openedAt(framesToSeconds(clip.inPoint, fps)),
       '-t', seconds(sourceFramesFor(clip), fps),
       '-i', localInput(asset.matte)
     )
@@ -1401,7 +1435,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     if (!asset.hasAudio) continue
     const runUp = soundRunUp(clip, fps)
     args.push(
-      '-ss', (framesToSeconds(clip.inPoint, fps) - runUp).toFixed(6),
+      ...openedAt(framesToSeconds(clip.inPoint, fps) - runUp),
       '-t', (framesToSeconds(sourceFramesFor(clip), fps) + runUp).toFixed(6),
       '-i', localInput(asset.path)
     )
@@ -2410,8 +2444,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const chain = [
       'aformat=sample_fmts=fltp:channel_layouts=stereo',
       `aresample=${sampleRate}`,
-      // The run-up off again (`soundRunUp`), once the stream counts in the project's samples: whole ones, taken from its clock.
-      runUp > 0 ? `atrim=start=${runUp.toFixed(6)},asetpts=PTS-${Math.round(runUp * sampleRate)}` : null,
+      trimOpened(clip, fps, runUp, sampleRate),
       /*
        * Tempo before delay: the stretch belongs to the clip, the delay places
        * the stretched result on the timeline. The other order would scale the

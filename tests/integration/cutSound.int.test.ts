@@ -15,6 +15,10 @@ import { FFMPEG, run, outputDir, makeColour, writeNote } from './output'
  * neither. A song split in two is rendered whole and split here, and the two
  * files must sound the same through every cut.
  *
+ * And a sound played from its file's start has its first moment, in its place.
+ * An AAC sound, a song's or a video's own, began 10 ms muted, and on the 2018
+ * Windows build 21 ms early (plan.ts `openedAt`).
+ *
  * Noise, not a tone: a tone against itself a few samples off still looks alike.
  */
 
@@ -37,6 +41,12 @@ const SOURCES = [
   { name: 'wav', file: 'song.wav', args: ['-c:a', 'pcm_s16le'] }
 ]
 
+/** The two whose sound is opened at the file's start; a video with no B-frames, as many phones write them. */
+const FROM_START = [
+  { name: 'a song', file: 'song.m4a' },
+  { name: 'a video', file: 'phone.mp4' }
+]
+
 let dir = ''
 let picture = ''
 
@@ -49,6 +59,10 @@ beforeAll(async () => {
         '-i', `anoisesrc=color=pink:amplitude=0.4:duration=${FRAMES / FPS}:sample_rate=${RATE}:seed=4`, ...s.args, join(dir, s.file)])
     )
   )
+  await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-i', join(dir, 'song.wav'),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-bf', '0', '-c:a', 'aac', '-b:a', '128k', '-aac_pns', '0', join(dir, 'phone.mp4')])
+  await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', picture, '-itsoffset', '0.5', '-i', join(dir, 'song.wav'),
+    '-t', String(FRAMES / FPS), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', join(dir, 'late.mp4')])
   await writeNote(dir, [
     `Noise in four kinds of file, each split at frames ${CUTS.join(', ')} (30 fps), against the same clip whole.`,
     '',
@@ -130,6 +144,37 @@ describe('a cut in a sound file', () => {
     const measured = CUTS.map((frame) => +apart(split, whole, Math.round((frame / FPS) * RATE), AFTER).toFixed(1))
     const worst = Math.max(...measured)
     expect(worst, `the ${(AFTER * 1000) / RATE} ms after each cut against the whole, in dB: ${measured.join(', ')}`).toBeLessThan(-60)
+  }, 300_000)
+
+  it.each(FROM_START)("has the file's first moment, in its place: $name", async ({ file }) => {
+    const video = file.endsWith('.mp4')
+    const p = project({ name: '', file, args: [] }, video ? [] : [song()])
+    if (video) p.assets[0] = { ...p.assets[0], path: join(dir, file), hasAudio: true }
+    const [x, wav] = await Promise.all([heard(p, `start-${file}`), heard(project(SOURCES[3], [song()]), `start-${file}-wav`)])
+    const energy = (of: Float32Array, from: number, to: number): number => of.subarray(from, to).reduce((sum, v) => sum + v * v, 0)
+    // The first 10 ms, that were muted.
+    const first = 10 * Math.log10(energy(x, 0, 480) / energy(wav, 0, 480) + 1e-12)
+    // And where a stretch of it fits the WAV's best, in samples: it was 1,024 of the file's own early.
+    let place = [0, Infinity]
+    for (let late = -1500; late <= 1500; late++) {
+      let wrong = 0
+      for (let i = 9600; i < 11600; i++) wrong += (x[i + late] - wav[i]) ** 2
+      if (wrong < place[1]) place = [late, wrong]
+    }
+    expect(Math.abs(first), `the first 10 ms against the WAV's: ${first.toFixed(1)} dB`).toBeLessThan(3)
+    expect(Math.abs(place[0]), `samples late: ${place[0]}`).toBeLessThanOrEqual(1)
+    expect(place[1] / energy(wav, 9600, 11600), 'the two are the same sound').toBeLessThan(0.2)
+  }, 300_000)
+
+  it('ends with its clip when it began late in its film', async () => {
+    // Two seconds of a film whose sound begins at 0.5: without a seek ffmpeg counts the two from the sound.
+    const p = project({ name: '', file: 'late.mp4', args: [] }, [])
+    p.assets[1] = { ...p.assets[0], id: 'song', path: join(dir, 'late.mp4'), hasAudio: true }
+    p.clips.push(song({ trackId: 'v2', duration: 60 }))
+    const x = await heard(p, 'late')
+    // The samples come without their clock, so the silence in front is not among them: a second and a half is the whole sound.
+    expect(10 * Math.log10(x.reduce((sum, v) => sum + v * v, 0) / x.length)).toBeGreaterThan(-40)
+    expect(Math.abs(x.length / RATE - 1.5), `the sound is ${(x.length / RATE).toFixed(3)} s long`).toBeLessThan(0.05)
   }, 300_000)
 
   it('keeps its place and its start on a clip that is sped up', async () => {

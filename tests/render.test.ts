@@ -76,7 +76,7 @@ describe('buildRenderPlan', () => {
         outputPath: '/out.mp4'
       })
       const i = args.indexOf('/media/song.mp3')
-      return { input: args.slice(i - 5, i - 1), chain: args[args.indexOf('-filter_complex') + 1].split(';').find((f) => f.startsWith('[1:a]'))! }
+      return { input: args.slice(args.lastIndexOf('-i', i - 2) + 2, i - 1), chain: args[args.indexOf('-filter_complex') + 1].split(';').find((f) => f.startsWith('[1:a]'))! }
     }
     const later = heard({ inPoint: 47, speed: 1.5 })
     // 47 frames is 1.566667 s; 90 frames at 1.5× is 4.5 s of source.
@@ -84,11 +84,28 @@ describe('buildRenderPlan', () => {
     // In the project's samples, and before the tempo: the run-up is the file's own time.
     expect(later.chain).toMatch(/aresample=48000,atrim=start=0\.200000,asetpts=PTS-9600,atempo=/)
     const early = heard({ inPoint: 3 })
-    expect(early.input).toEqual(['-ss', '0.000000', '-t', '3.100000'])
-    expect(early.chain).toContain('atrim=start=0.100000,asetpts=PTS-4800')
+    expect(early.input).toEqual(['-t', '3.100000'])
+    // Opened without a seek, `-t` counts from the first sound and not from the file's start: the chain ends it.
+    expect(early.chain).toContain('atrim=start=0.100000:end=3.100000,asetpts=PTS-4800')
     const first = heard({ inPoint: 0 })
-    expect(first.input).toEqual(['-ss', '0.000000', '-t', '3.000000'])
-    expect(first.chain).not.toContain('atrim=start')
+    expect(first.input).toEqual(['-t', '3.000000'])
+    expect(first.chain).toMatch(/aresample=48000,atrim=end=3\.000000(,|\[)/)
+    expect(heard({ inPoint: 0, speed: 2 }).chain).toMatch(/atrim=end=6\.000000,atempo=/)
+  })
+
+  it("never asks to be put at a file's own start: that loses an AAC sound's first 10 to 21 ms (cutSound.int)", () => {
+    const cutOut = asset({ id: 'k', path: '/media/cutout.mp4', matte: '/media/cutout.matte.mp4' })
+    const opened = (inPoint: number): string[] => {
+      const { args } = buildRenderPlan({
+        project: project({ assets: [asset(), cutOut], clips: [clip({ inPoint }), clip({ id: 'c2', assetId: 'k', trackId: 'v2', inPoint })] }),
+        outputPath: '/out.mp4'
+      })
+      const inputs = args.slice(0, args.indexOf('-filter_complex'))
+      expect(inputs.filter((a) => a.startsWith('/media/'))).toEqual([asset().path, cutOut.path, cutOut.matte])
+      return inputs.filter((_, i) => inputs[i - 1] === '-ss')
+    }
+    expect(opened(0)).toEqual([])
+    expect(opened(1)).toEqual(['0.033333', '0.033333', '0.033333'])
   })
 
   it('reports the output duration in frames', () => {
