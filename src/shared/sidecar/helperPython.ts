@@ -215,16 +215,21 @@ const MODULE = ['-m', 'forge_sidecar'] as const
  */
 export const PACK_FLAGS = ['-E', '-s', '-u', '-B'] as const
 
-/** The two Hugging Face switches the app always sets (client.ts's comment says why). */
-const APP_HF = { HF_HUB_DISABLE_XET: '1', HF_HUB_DISABLE_TELEMETRY: '1' } as const
+/**
+ * The switches the app always sets: the two Hugging Face ones (client.ts's
+ * comment says why), and onnxruntime's, whose official builds report to
+ * Microsoft unless this is set before they load (sidecar/forge_sidecar/quiet_ort.py
+ * sets it again for a helper started by hand, and makes the call Windows needs).
+ */
+const APP_SWITCHES = { HF_HUB_DISABLE_XET: '1', HF_HUB_DISABLE_TELEMETRY: '1', ORT_DISABLE_TELEMETRY: '1' } as const
 
 /**
  * How to start a choice: `null` for `absent` and `damaged`, which spawn
  * nothing anywhere.
  *
  * - **The pack, in either mode**: `<python> -E -s -u -B -m forge_sidecar`
- *   with `cleanHelperEnv(base)` and the app's own five variables (the two
- *   folders, numba's cache under the second, the two `HF_*`). In
+ *   with `cleanHelperEnv(base)` and the app's own six variables (the two
+ *   folders, numba's cache under the second, the three switches). In
  *   development too: tests that reach the pack rung (§3a.6's
  *   `FORGE_HELPER_PACK`) must run it as an installed user gets it, or CI
  *   certifies an environment nobody gets. No `PYTHONUNBUFFERED` or
@@ -314,7 +319,7 @@ export function plainHelperEnv(
     // Hugging Face's Xet backend talks to a separate CDN host that
     // restricted networks and corporate proxies routinely block. The plain
     // HTTP path is slower but works everywhere.
-    ...APP_HF
+    ...APP_SWITCHES
   }
 }
 
@@ -358,7 +363,7 @@ function withAppKeys(
   platform: NodeJS.Platform
 ): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { ...env }
-  const all: Record<string, string> = { ...own, ...APP_HF }
+  const all: Record<string, string> = { ...own, ...APP_SWITCHES }
   if (platform === 'win32') {
     const names = new Set(Object.keys(all).map((k) => k.toUpperCase()))
     for (const key of Object.keys(out)) if (names.has(key.toUpperCase())) delete out[key]

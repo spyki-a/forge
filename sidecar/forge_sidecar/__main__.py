@@ -5,8 +5,13 @@ from __future__ import annotations
 import io
 import sys
 
-from .capabilities import register_all
-from .rpc import Server
+from . import quiet_ort
+
+# Before anything below can load onnxruntime: after its import is too late (quiet_ort.py).
+quiet_ort.hush()
+
+from .capabilities import register_all  # noqa: E402
+from .rpc import Server  # noqa: E402
 
 
 def utf8_stdio() -> None:

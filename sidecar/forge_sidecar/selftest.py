@@ -92,7 +92,11 @@ SOURCES: dict[str, str] = {
         "librosa.stft(numpy.zeros(22050, dtype=numpy.float32))\n"
     ),
     "onnx": (
+        # Its usage reports off, as quiet_ort.py loads it: written out, because no group imports the helper.
+        "import os\n"
+        "os.environ['ORT_DISABLE_TELEMETRY'] = '1'\n"
         "import numpy, onnxruntime\n"
+        "onnxruntime.disable_telemetry_events()\n"
         f"session = onnxruntime.InferenceSession({MODEL!r}, providers=['CPUExecutionProvider'])\n"
         "x = numpy.full((1, 1), 0.5, dtype=numpy.float32)\n"
         "if not (session.run(None, {'x': x})[0] == x).all():\n"

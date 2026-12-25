@@ -126,6 +126,8 @@ describe('the pack’s launch', () => {
       expect(env.FORGE_CACHE_DIR).toBe(CACHE)
       expect(env.HF_HUB_DISABLE_XET).toBe('1')
       expect(env.HF_HUB_DISABLE_TELEMETRY).toBe('1')
+      // onnxruntime reports to Microsoft unless this is set before it loads (quiet_ort.py).
+      expect(env.ORT_DISABLE_TELEMETRY).toBe('1')
       // Everything else is the user's and stays.
       expect(env.PATH).toBe(BASE.PATH)
       expect(env.HOME).toBe(BASE.HOME)
@@ -199,12 +201,13 @@ describe('FORGE_PYTHON in a packaged app', () => {
     expect(l.env.NUMBA_CACHE_DIR).toBe(NUMBA)
     expect(l.env.HF_HUB_DISABLE_XET).toBe('1')
     expect(l.env.HF_HUB_DISABLE_TELEMETRY).toBe('1')
+    expect(l.env.ORT_DISABLE_TELEMETRY).toBe('1')
     expect(l.source).toEqual({ kind: 'env', python: OWN_PYTHON })
   })
 })
 
 describe('development, and the venv and PATH rungs anywhere', () => {
-  /** client.ts's sidecarEnv, key for key: the parent's environment and these six, and numba's cache since §16.52. */
+  /** client.ts's sidecarEnv, key for key: the parent's environment and these seven, and numba's cache since §16.52. */
   const TODAY = {
     ...BASE,
     PYTHONUNBUFFERED: '1',
@@ -213,7 +216,8 @@ describe('development, and the venv and PATH rungs anywhere', () => {
     FORGE_CACHE_DIR: CACHE,
     NUMBA_CACHE_DIR: NUMBA,
     HF_HUB_DISABLE_XET: '1',
-    HF_HUB_DISABLE_TELEMETRY: '1'
+    HF_HUB_DISABLE_TELEMETRY: '1',
+    ORT_DISABLE_TELEMETRY: '1'
   }
 
   const cases: [string, Extract<HelperChoice, { python: string }>, boolean][] = [

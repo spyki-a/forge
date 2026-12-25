@@ -26,7 +26,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from .. import media
+from .. import media, quiet_ort
 from ..rpc import Context, Server, Unavailable
 from . import depth
 
@@ -192,7 +192,7 @@ def salient(params: dict[str, Any], context: Context) -> dict[str, Any]:
 def register(server: Server) -> None:
     try:
         import numpy  # noqa: F401
-        import onnxruntime  # noqa: F401
+        quiet_ort.load()
         import scipy  # noqa: F401
         from huggingface_hub import try_to_load_from_cache  # noqa: F401
     except ImportError as exc:

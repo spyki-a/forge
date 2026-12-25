@@ -460,10 +460,12 @@ describeWithVenv(
     }, 60_000)
 
     it("keeps the stubs off the helper's own path, and the worker's environment out of the helper's", async () => {
-      // The helper's start, as __main__.py makes it: a Server, every capability registered.
+      // The helper's start, as __main__.py makes it: onnxruntime's reports off (quiet_ort.py), a Server, every capability registered.
       const seen = await python<{ path: string[]; pythonpath: string | null; cv2: string | null; capabilities: string[]; env: boolean }>(
         [
           'import importlib.util, json, os, sys',
+          'from forge_sidecar import quiet_ort',
+          'quiet_ort.hush()',
           'from forge_sidecar.rpc import Server',
           'from forge_sidecar.capabilities import register_all, faces',
           'before = dict(os.environ)',

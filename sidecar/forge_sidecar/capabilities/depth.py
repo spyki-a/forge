@@ -22,7 +22,7 @@ import subprocess
 import threading
 from typing import Any
 
-from .. import media
+from .. import media, quiet_ort
 from ..rpc import Context, Server, Unavailable
 
 # Bump when the output format or the algorithm changes, so stale bakes are not
@@ -118,7 +118,7 @@ def _cache_dir() -> str:
 
 
 def _session(variant: str, context: Context | None = None) -> Any:
-    import onnxruntime as ort
+    ort = quiet_ort.load()
 
     with _session_lock:
         if variant not in _sessions:
@@ -139,7 +139,7 @@ def _session(variant: str, context: Context | None = None) -> Any:
 
 
 def _matte_session(variant: str, context: Context | None = None) -> Any:
-    import onnxruntime as ort
+    ort = quiet_ort.load()
 
     key = f"matte:{variant}"
     with _session_lock:
@@ -363,7 +363,7 @@ def _content_key(path: str, layers: int, variant: str) -> str:
 def register(server: Server) -> None:
     try:
         import numpy  # noqa: F401
-        import onnxruntime  # noqa: F401
+        quiet_ort.load()
         import scipy  # noqa: F401
         from huggingface_hub import hf_hub_download  # noqa: F401
     except ImportError as exc:

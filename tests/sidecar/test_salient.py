@@ -463,7 +463,8 @@ class OneSession(unittest.TestCase):
             def run(self, _names: object, feeds: dict[str, object]) -> list[object]:
                 return [np.zeros((1, 1, depth.MATTE_SIZE, depth.MATTE_SIZE), dtype=np.float32)]
 
-        ort = types.SimpleNamespace(SessionOptions=lambda: types.SimpleNamespace(), InferenceSession=Session)
+        ort = types.SimpleNamespace(
+            SessionOptions=lambda: types.SimpleNamespace(), InferenceSession=Session, disable_telemetry_events=lambda: None)
         frame = np.zeros((depth.MATTE_SIZE, depth.MATTE_SIZE, 3), dtype=np.uint8)
         gate = threading.Barrier(2)
         answers: list[object] = []
@@ -499,6 +500,7 @@ class OneSession(unittest.TestCase):
 class Registration(unittest.TestCase):
     def test_registers_both_methods_when_its_dependencies_import(self) -> None:
         present = {name: types.ModuleType(name) for name in ("numpy", "onnxruntime", "scipy")}
+        present["onnxruntime"].disable_telemetry_events = lambda: None  # type: ignore[attr-defined]
         present["huggingface_hub"] = Hub().module()  # type: ignore[assignment]
         server = Server()
         with mock.patch.dict(sys.modules, present):
@@ -508,6 +510,7 @@ class Registration(unittest.TestCase):
     def test_a_missing_dependency_is_unavailable_by_name(self) -> None:
         for missing in ("numpy", "onnxruntime", "scipy", "huggingface_hub"):
             modules: dict[str, object] = {name: types.ModuleType(name) for name in ("numpy", "onnxruntime", "scipy")}
+            modules["onnxruntime"].disable_telemetry_events = lambda: None  # type: ignore[attr-defined]
             modules["huggingface_hub"] = Hub().module()
             modules[missing] = None  # an import of a None entry raises ImportError
             server = Server()
