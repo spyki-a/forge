@@ -201,6 +201,14 @@ export function deserializeProject(raw: unknown): ProjectFile {
   }
 
   /*
+   * No loudness in the file means Off (timeline.ts `ProjectSettings`): it is
+   * how the Off button leaves a project, and how one saved before the setting
+   * is. The new project's default was laid under it here, so Off came back
+   * as -14 the next time the project was opened.
+   */
+  if (settings.loudness === undefined) delete merged.settings.loudness
+
+  /*
    * Each video file's subject track (docs/CLIPS.md §4.6). Every file written
    * before it has none, which needs nothing: a followed clip without its
    * track reads its stored crop. But a track the follow path cannot walk —

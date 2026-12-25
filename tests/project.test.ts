@@ -112,6 +112,29 @@ describe('validation', () => {
   })
 })
 
+describe('the export loudness', () => {
+  const opened = (loudness: unknown) => {
+    const project = populated()
+    const file = JSON.parse(JSON.stringify(serializeProject(project, { appVersion: '0' })))
+    if (loudness === undefined) delete file.project.settings.loudness
+    else file.project.settings.loudness = loudness
+    return deserializeProject(file).project.settings
+  }
+
+  it('switched off is still off when the project is opened again', () => {
+    expect(opened(undefined)).not.toHaveProperty('loudness')
+  })
+
+  it('is the one the project was saved with', () => {
+    expect(opened(-23).loudness).toBe(-23)
+  })
+
+  it('is off for a value that is no loudness, and the other settings stay', () => {
+    expect(opened(null)).not.toHaveProperty('loudness')
+    expect(opened('loud')).toEqual({ width: 1920, height: 1080, fps: 30, sampleRate: 48000 })
+  })
+})
+
 describe('transcripts', () => {
   const transcript = {
     assetId: 'a1',
