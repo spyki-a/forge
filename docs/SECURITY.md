@@ -1111,6 +1111,17 @@ Added 2026-12-24 (§26):
     `tests/importRings.test.ts` holds that it has no import, and that no new
     ring appears anywhere under `src`.
 
+Added 2026-12-25 (§27):
+
+19. **A library that runs on a person's computer is asked first whether it
+    reports.** Two of the AI helper's did, by default, to Microsoft and to
+    Google, and nothing on screen said so. Before a new one goes in: read
+    its own privacy page, look in its files for addresses, and run it for
+    five minutes watching for sockets, because one of the two waits a
+    minute before it sends. onnxruntime is loaded only through
+    `forge_sidecar/quiet_ort.py`, and the mediapipe library is not used
+    again.
+
 ---
 
 ## 14. What was read for the whole, and CI
@@ -2550,3 +2561,57 @@ spoken word.
 `resources` folder (the probe ran from the checkout), anything on Windows by
 hand, and a real project with props carried between an installed app and a
 checkout, or between two computers.
+
+## 27. The voice splitter, and two libraries that reported (2026-12-25)
+
+Built for 0.1.0-beta.2 (`8c9adf9..546e5ae`), not released. **The public
+0.1.0-beta.1 has both of (a) and (b).**
+
+**(a) onnxruntime reported to Microsoft** (`8c9adf9`). Its official builds do
+unless told not to (its own Privacy.md: "Telemetry is turned ON by default"),
+and the helper never told it. On a Mac, importing it makes a device id under
+`Library/Application Support/Microsoft`, and about nine seconds later it
+prepares an upload with the processor, the system's version, a hashed device id
+and, once a model is loaded, that model's file name. On Windows it writes to
+the system's own event log. Off now in two halves, because neither is enough:
+`ORT_DISABLE_TELEMETRY=1` before the import (main sets it at every start of the
+helper, and the helper for itself), and `disable_telemetry_events()` right after
+it, which is Windows' switch. One door, `quiet_ort.py`; a test refuses any other
+import of it and checks that the real one leaves no device id behind.
+
+**(b) mediapipe reported to Google** (`4bc8d0a`). About a minute after it
+starts it sends to `https://play.googleapis.com/log`; the address is in its
+library and there is no official switch. Seen when the sandbox refused it, so
+what it sends was not read; by its names, which task ran, on what system, for
+how long. It ran for Follow the subject and Reframe to 9:16 only. The library is
+not used any more: the same model file runs on onnxruntime
+(`docs/SIDECAR.md`, Faces). An installed pack still has mediapipe on the disk,
+where nothing starts it; the next pack leaves it out. Watched for 4.9 minutes
+outside the sandbox, 561 looks at every socket of the helper and its worker:
+none.
+
+**(c) Split vocals and music** (`ec88937`, `f100c16`).
+
+- **Four channels**, `split:model`, `split:run`, `split:cancel` and
+  `split:progress`. The page sends a file's path and two times. The path goes
+  through `isLocalAbsolutePath`; the folder (`userData/stems`), the key and
+  ffmpeg's path are main's, and whatever a page sends beside its fields is never
+  read. One run at a time; a page that is gone and a quit stop it.
+- **One new download**, 59,074,342 bytes from the owner's own storage,
+  `downloads.3dit.meme`, checked against a sha256 in the code, and only from the
+  press that showed its size.
+- **One new project field**, `MediaAsset.half`: which source, which half, from
+  where. Read through `sanitizeProject`; a wrong shape drops the field and never
+  the file. It holds no path. The halves' own paths are ordinary asset paths.
+- **No log line and no error carries a file's name.** The helper's words for a
+  failure go to the log, the person reads one of three sentences.
+- `fetch_url` says it is `3dit` and nothing more: the storage refuses Python's
+  own name.
+
+**(d) The loudness is measured by one more run of ffmpeg** (`c7e22f5`) before an
+export: the same files the export opens, no new path, no channel, no file
+written. When it cannot be measured one line in the log says so, with no name in
+it.
+
+**Not checked**: anything on the installed app, a split on the Surface, and
+what Windows' event log shows.

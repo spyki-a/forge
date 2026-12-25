@@ -9,7 +9,8 @@ speech model's status and its press; since 2026-11-20 both take one of three mod
 beats (`audio.beats`), parallax layers (`depth.layers`), the Director's photo measures
 (`vision.measure`), stems (`audio.stems`), the local voice (`voice.speak`, `voice.voices`), and
 since 2026-10-13 step 1's two: **the face finder** (`vision.faces`, `vision.facesModel`; below)
-and **the subject finder** (`vision.salient`, `vision.salientModel`; below). Beside them,
+and **the subject finder** (`vision.salient`, `vision.salientModel`; below), and since
+2026-12-25 **the voice splitter** (`audio.split`, `audio.splitModel`; below). Beside them,
 always there: `system.hello`,
 `system.ping`, `system.sleep` and, since 2026-10-14, `system.selftest` (Setup, below). The
 installed pack's `expects`, what its check and the Settings row count as "N of 9 helper
@@ -243,18 +244,30 @@ not gated. No CI step probes their URLs (`probe-pack-urls.mjs` reads only the pa
 
 ## Faces — the helper's first child process
 
-`vision.faces` (`capabilities/faces.py`, `docs/CLIPS.md` §4.3) runs MediaPipe's BlazeFace
-full-range detector **in a worker process**, `forge_sidecar.workers.mp_faces` started through
-its bootstrap (below), never in the helper: the macOS wheel aborts the whole process where there is no Metal device, even
-on the CPU delegate (`EFFECTS.md` §37). Measured in the dev sandbox through the helper: the
-worker imports mediapipe cleanly, dies at `create_from_options` with return code **−6**
-(`graph_service.h:139] Check failed: service_`), and the request answers `unavailable`, "the
-face detector stopped (code -6): …", while the helper keeps answering `ping`.
+`vision.faces` (`capabilities/faces.py`, `docs/CLIPS.md` §4.3) runs BlazeFace's full-range
+model **in a worker process**, `forge_sidecar.workers.mp_faces` started through its bootstrap
+(below), never in the helper: its memory goes back when it ends (94 MB at its most), a cancel
+can always be made to hold, and a crash in a native library ends the worker alone.
 
-- **mediapipe is never imported in the helper.** Its import needs `cv2` and
-  `matplotlib.pyplot`, which only the stubs satisfy, on the worker's path alone (the stubs rule,
-  below); without them the worker's import fails on `No module named 'cv2'` (measured).
-  Registration asks only `importlib.util.find_spec('mediapipe')`.
+- **Since 2026-12-25 (`4bc8d0a`) it runs on onnxruntime, not on Google's mediapipe**, which
+  sends usage reports to Google and has no official way to stop it (`docs/SECURITY.md` §27).
+  The download is the same `.tflite` file. `workers/tflite_onnx.py` reads it and writes the
+  network as ONNX in memory (nine operators, standard library only, anything else refused by
+  name); `workers/blaze_face.py` does what the library did around it: the picture as OpenCV's
+  `warpPerspective` would make it (counted from the pixels' corners, in thirty-seconds of a
+  pixel), the places above the floor, and the boxes of one face averaged by their scores.
+- **Held to the library's own answers.** Four tracks mediapipe 0.10.35 wrote of two films on
+  this Mac (668 frames, 795 faces, down to a score of 0.1) come out byte for byte the same. A
+  pass over the 4K film takes 2.6 to 2.9 s where it took 6.4. One thread: a second one was no
+  quicker and took twice the processor time.
+- **Watched for almost five minutes outside the sandbox** (19,516 frames, every socket of the
+  helper and its worker looked for 561 times): none was opened, and onnxruntime was the only
+  one of the two libraries loaded. Not run on Windows by hand; CI's pack step runs it there.
+- The worker keeps its old name, `mp_faces`, because the log and the tests read it. The pack
+  still holds mediapipe until it is next made; nothing imports it. The detector's name in the
+  answer and in the cache's key is new, so a film followed before is looked at once more.
+- **A damaged model file is removed and said so**, as the voice splitter's is. When something
+  holds it open, the answer says that and not that it is gone.
 - **The conversation**: one JSON spec line on the worker's stdin, which then stays open — its
   end is the cancel, and it also ends by itself if the helper dies, so a worker never outlives
   it; `ready` / `progress <fraction> <frames>` / `done` / `error <kind> <message>` lines on its
@@ -302,8 +315,7 @@ with `runpy` (`faces.worker_command`, `docs/CLIPS.md` §3a.2), started with `med
 packaged Windows app has no console, so a child without it opens a window) and with its own
 environment, a copy of the helper's, which `-E` keeps from reaching its path. It talks to the capability that started it only through its pipes and the files it
 writes. A library goes into a worker when loading it can kill the process that loads it, or
-when it needs import-time shims the helper must not see; today that is `mp_faces`, for both
-reasons. The helper imports nothing from the package (`-X importtime` across a face pass: 601
+when what it holds must go back when it ends; today that is `mp_faces` and `mdx_split`. The helper imports nothing from the package (`-X importtime` across a face pass: 601
 import lines, none of them `forge_sidecar.workers`), so registration can only ask
 `find_spec`, and the worker's own import is the real check, made per run. The capability
 reads the worker's last `error <kind> <message>` line, not only its code: `import` (exit 69)
@@ -312,29 +324,35 @@ answers `unavailable` ("could not start: …"); `input`, bad input or an undecod
 return code and the line of its stderr that says why — its C++ `Check failed` line when there
 is one, since an abort's log ends in a stack trace (−6 on macOS for an abort; Windows' is unmeasured,
 3 or `0xC0000409`). It costs one process start and one import per request: 0.14–0.23 s for
-`mp_faces` on the dev Mac. Since 2026-10-14 its `_mediapipe()` also loads mediapipe's native
-library (`mediapipe_c_bindings.load_raw_library()`, 0.068 s, no model and no Metal), which the
-three imports alone do not, so `ready` means the library is loaded; its `{"mode": "import"}` run
-is the self-test's faces group (below).
+`mp_faces` on the dev Mac when it was mediapipe. `ready` means the library is loaded; its
+`{"mode": "import"}` run is the self-test's faces group (below).
 
-## The stubs — `forge_sidecar/stubs/`
+**onnxruntime is loaded through one door**, `forge_sidecar/quiet_ort.py` (`8c9adf9`), which
+switches off the reports its official builds send to Microsoft (`docs/SECURITY.md` §27). A test
+refuses any other import of it in the helper.
 
-Three empty files, `cv2/__init__.py`, `matplotlib/__init__.py` and `matplotlib/pyplot.py`,
-satisfy mediapipe 0.10.35's import-time `import cv2` and `import matplotlib.pyplot`
-(`drawing_utils.py:20-21`), so the ~65 MB of `opencv-contrib-python` and matplotlib that its
-dependency list would bring are never installed (`--no-deps`, the second pip run below; the
-app's pack installs everything in one `--no-deps` run over a complete lock), and
-detection runs without them (`EFFECTS.md` §37). **The rule: they go first on a worker's
-`sys.path`, put there by its bootstrap, and nowhere else** — never the helper's `sys.path`, its
-environment, the helper's launch in main (`helperLaunch`), or the package's `__main__`. (They
-were on the worker's `PYTHONPATH` until 2026-10-14; `-E` ignores that, and a user's own
-`PYTHONPATH` or the Windows registry could reach it too, `docs/CLIPS.md` §3a.2.) A stub on the
-helper's path would answer for a real `cv2` installed later (mask tracking's planned
-`opencv-python-headless`) and break it silently. `faces.worker_env` builds the worker's
-environment as a plain copy; `faces.int.test.ts` starts the helper as main does on a
-development rung (`plainHelperEnv`, cwd `sidecar/`, the package's `__main__`) and asserts no
-stub folder on its path and no `mediapipe`, `cv2` or `matplotlib` loaded. The stubs
-are tied to the pinned mediapipe: an upgrade re-runs the worker's import test in the same file.
+## The voice splitter — `audio.split`
+
+`audio.split` (`capabilities/separate.py`, since 2026-12-25, `ec88937`) writes a stretch of a
+file's sound as two 16-bit stereo WAVs at 44.1 kHz, the voice and the music, each exactly as
+long as the stretch and adding up to it sample for sample. `audio.splitModel` answers
+`{present, bytes, label, host}` and fetches UVR-MDX-NET-Inst_HQ_4 (59,074,342 B, from
+downloads.3dit.meme, against its pinned sha256) only on `download: true`. Both need numpy and
+onnxruntime, which every pack has: no new pack. On screen it is a clip's right-click > **Split
+vocals and music** (`docs/WHERE-THINGS-ARE.md`).
+
+- The work is a worker, `workers/mdx_split`, which holds one 5.92 s window at a time, on Core
+  ML on a Mac and on the processor everywhere else, and turns to the processor by itself when
+  Core ML fails. A 155.6 s song took 6.8 s on Core ML and 57 s on the processor of an M1 Pro
+  (1.2 GB held there). **Nobody has timed it on the Surface.**
+- On a mix whose halves are known the voice scores 21.5 dB and the music 24.5, on both.
+- **That the halves add up proves nothing about the split**: it holds for any answer. The
+  tests' stand-in gives a known, lopsided one and compares sample by sample.
+- Found on the way: a plain decode loses the gap of a sound that starts after its picture; an
+  MP3's or an M4A's first 0.1 s are wrong right after a seek; one level for a whole file ruins
+  quiet speech beside a loud moment; ffmpeg calls a decode good (exit 0) when the drive is
+  pulled half way.
+- It is not `audio.stems` (Demucs), which stays as it was and is in no pack.
 
 ## Setup
 
@@ -370,13 +388,8 @@ under `userData/python-dev/`, then `python` on Windows and `python3` elsewhere. 
 runs the pack the app installed, then `FORGE_PYTHON`, and otherwise nothing: it never starts a
 Python from PATH.
 
-The face finder, optional, is two pip runs, because pip rejects `--no-deps` inside a
-requirements file:
-
-```bash
-sidecar/.venv/bin/python -m pip install -r sidecar/requirements-faces.txt
-sidecar/.venv/bin/python -m pip install --no-deps -r sidecar/requirements-faces-nodeps.txt
-```
+The face finder and the voice splitter need nothing beside `requirements.txt`'s numpy and
+onnxruntime (until 2026-12-25 the face finder was two more pip runs, for mediapipe).
 
 Run it by hand to inspect the protocol:
 
@@ -395,6 +408,7 @@ onnx, vision, sklearn, faces) runs in its own `<sys.executable> -E -s -B -c` chi
 another, 60 s each, and answers `{exit, ms, error}`. The install job runs it after pip, and
 Check again reruns it alone (`docs/CLIPS.md` §3a.3). A failed group greys its methods
 (`SELFTEST_GROUPS`, `src/shared/sidecar/selftest.ts`: the asr group takes both
-`asr.transcribe` and `asr.model`, since 2026-10-16), and the Settings row names it; on
+`asr.transcribe` and `asr.model`, since 2026-10-16; the onnx group takes the two face methods as
+well, since 2026-12-25), and the Settings row names it; on
 Windows a loader failure reads "needs Microsoft's Visual C++ runtime" with Microsoft's link
 and Check again.

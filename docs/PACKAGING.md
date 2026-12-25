@@ -86,7 +86,10 @@ installs itself, into `userData/python/<pack>/`, when the user presses
   and `!**/.DS_Store` (since 2026-10-16, `a943cd3`; they shipped before).
 - **`sidecar/:memory:.ses`** — a colon is illegal in a Windows filename, so an
   installer carrying this would fail to extract on the platform it is aimed at.
-  It is gitignored, which is not the same as unpackaged.
+  It is gitignored, which is not the same as unpackaged. (Since 2026-12-25 it is
+  known whose it is: onnxruntime's usage reports open a store of that name in
+  the folder they are started from. They are off now, `docs/SECURITY.md` §27; one
+  made before may still lie in a checkout.)
 - **`__pycache__`, `.pyc`** — noise, and compiled for whatever interpreter
   happened to be here.
 

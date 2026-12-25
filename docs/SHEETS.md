@@ -16,7 +16,8 @@ author's own it is quoted. If one of those sheets needs to be looked at again �
 a layout judgement, something ambiguous in a sketch — the photograph has to be
 re-sent. The second notebook's photographs ARE kept, under
 `docs/sheets/2026-10-02/`, one JPEG per sheet, so those can be opened; so are
-the two of 2026-11-27, under `docs/sheets/2026-11-27/`.
+the two of 2026-11-27, under `docs/sheets/2026-11-27/`, and the two of
+2026-12-25, under `docs/sheets/2026-12-25/`.
 
 Sheets are listed in the order they were photographed. Several carry their own
 circled number in the notebook, which is given where it exists; some are
@@ -1208,3 +1209,39 @@ your word. (2026-12-03: R1, R2 and R3's rules built 2026-12-01, the
 security fixes and the Electron and sharp updates 2026-12-03, and lane 4's
 code green on macOS CI at `330d5f0`; `docs/BETA.md`'s top blocks of those
 dates.)
+
+---
+
+# Settings and the Notepad — 2026-12-25 — 2 sheets
+
+Two pencil sketches for UI Round 2, photographed and kept as
+`docs/sheets/2026-12-25/01-settings.jpg` and `02-notepad.jpg`; the numbers go on
+from sheet 31. The author's words before them: "the setting toggle it is and the
+noted for the whole app ( just to right notes or reminders something like that,
+felt worth imp for an editor )". After the session's drawing of what it
+understood: "good, go ahead with it after the split, thats exactly how i wantted
+it".
+
+## 32 — 01 · Settings
+
+- The gear stays where it is ("Setting currently", an arrow to it), with
+  **Notes** beside it on its left.
+- Pressing it opens a large window in the middle of the app, not today's narrow
+  panel, with six cards in two rows: **A.I modes**, **Voice modes**, **A.I
+  helper**; **Telegram / Mobile Integration**, **Security / update / logs**,
+  **About 3dit**.
+
+**Status.** Being built (2026-12-25). Each card opens a page of its own, with
+Back. The cards read AI models, Voice models, AI helper, Telegram, Security and
+About 3dit. Telegram's page says it is not ready until it is built, which comes
+straight after this round.
+
+## 33 — 02 · The Notepad
+
+- **NotePad** is a button in the header, left of **Settings**, with a small
+  triangle under it: the panel hangs from its button.
+- The panel has two halves. On the left, three names: **Reminders**,
+  **Calendar**, **Notes**. On the right, lines: the content of the one chosen.
+
+**Status.** Agreed, not built: the third of the round's four pieces. One notepad
+for the whole app, not one per project.

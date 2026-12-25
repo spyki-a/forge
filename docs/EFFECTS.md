@@ -2141,6 +2141,11 @@ ITU BS.1770 — so the fix is to hit a number instead of eyeballing a meter.
 `loudnorm` merged in **3.1 (June 2016)**, comfortably inside the 2018-12-17
 floor (§25). It is on the Windows build and the integration test runs there.
 
+> **Since 2026-12-25 (`c7e22f5`) an export does not use the single pass any
+> more, unless the mix cannot be measured: it hears the finished mix first and
+> lays one gain on it. "If drawn-envelope material ever sounds squashed" came
+> true: §74 has the numbers. The two traps below still hold for the fallback.
+
 **Single pass is enough here.** Measured on this build, three sources spanning
 twenty-six decibels, normalised in one pass and re-measured:
 
@@ -2999,6 +3004,12 @@ the moment's first frame 1.1, its last 1.2, the frame after 0.3; the cut
 frame itself 138. The moment's picture is the footage's, to the frame.
 
 ## 37. MediaPipe face detection on a real Mac — it runs, and the full-range model detects where the short-range one does not (2026-10-05)
+
+> **Since 2026-12-25 (`4bc8d0a`) nothing in the app runs mediapipe.** Its
+> library reports to Google (`docs/SECURITY.md` §27), so the same downloaded
+> model runs on onnxruntime (`docs/SIDECAR.md`, Faces). What follows is the
+> measurement of the library, kept because its numbers are what the new code
+> was held to.
 
 Measured by the user on their own Mac with the planning measurer's venv
 `/tmp/claude-501/mpvenv` (CPython 3.14.6 by its `pyvenv.cfg`; mediapipe
@@ -13002,3 +13013,132 @@ style, a boxed style) in the real app: the Export button's file against the
 window's own picture, at 270x480 points, 0 of 129,600 far apart. 18 planted
 faults, all caught. CI: run 51779517007, green on
 Windows and `macos-15`.
+
+## 74. The export hears its mix first: one gain, then a limiter (2026-12-25)
+
+A part of a song pulled down by 12 dB (the volume drag, `9bfbe0d`) came out of
+the export 6.4 to 10.4 dB down, and the music after it up to 1.1 dB louder. The
+cause was §28's single pass of `loudnorm`: it rides its own gain as it goes, and
+turns back up what the person turned down. With loudness off the file was exact,
+and the preview always was. Fixed for 0.1.0-beta.2 (`c7e22f5`), not released.
+
+**What an export does now** (`src/main/render/mixLoudness.ts`,
+`src/shared/render/loudness.ts`): one run of ffmpeg with the plan's own sound
+graph and no picture (`RenderPlan.measure`) reads the mix's loudness and its
+highest true peak; ONE gain goes on the whole mix; a limiter holds the peaks
+that gain pushes past the ceiling. When the limiter could take more than half a
+unit, the mix is heard once more with both on, and what it took is given back.
+
+The owner's song, 15 s of it lowered, exported at -14 LUFS:
+
+| asked | single pass: the part | after it | one gain: the part | after it |
+|---|---|---|---|---|
+| -6 dB | -4.9 to -5.9 | +0.4 to +1.1 | -5.9 to -6.1 | -0.1 to +0.1 |
+| -12 dB | -6.4 to -10.4 | +0.2 to +1.1 | -11.9 to -12.1 | -0.1 to +0.1 |
+| -20 dB | -15.1 to -17.0 | -0.4 to -0.1 | -19.9 to -20.1 | -0.1 to +0.1 |
+
+In the real app, a pull of 9.86 dB on an M4A is 9.86 dB in the file, and the
+file reads -14.0 LUFS.
+
+**Where the target is met.** Speech, music and tones: within 0.3 LU. A drum
+loop whose hits are at the top already lands on -14.8 (-15.0 before), sparse
+drums on -16.5 (-17.8 before): the limiter holds each hit where it is. Very
+quiet talk (-44 LUFS) with one loud hit lands on -27.6, which the single pass
+brought to -14.5; a third hearing would be needed. Where the limiter works, two
+stretches come a little closer: two speakers 10.4 dB apart are 9.5 apart in the
+file (7.0 with the single pass).
+
+**What was measured on the way**
+
+- **The meter is `ebur128`, not `loudnorm`'s own report.** That one hears the
+  last three seconds twice: two loud seconds and four at -12 dB read -18.2 LUFS
+  and are -16.7. It also took 105 s for an hour of sound where `ebur128` took
+  16. It prints a summary when its graph closes, and ffmpeg builds a
+  `-filter_complex` graph twice: the first summary is of nothing
+  (`I: -70.0 LUFS`).
+- **`alimiter` turns its output up by what it holds down** unless
+  `level=disabled` (1.7 dB here), comes out one sample less than its attack
+  late, and loses that much of the end: the chain pads and trims for it.
+- **It has to run at 192 kHz.** At 48 kHz it sees the samples and not the wave
+  between them: a drum loop held at -1 had a true peak of +1.2 dBFS.
+- **AAC puts back up to 0.7 dB**, so the limiter holds at -1.7 for a ceiling
+  of -1.
+- **`asetpts=PTS-STARTPTS` after the limiter put a film whose sound starts late
+  out of sync**: it takes off the sound's own start as well as the limiter's
+  5 ms. Only the 5 ms come off.
+- **A file whose sound changes part way** (mono to stereo, another rate: joined
+  MP3s) makes ffmpeg build the graph again, and each graph prints a summary of
+  its own piece. With sound in two of them there is no one reading, and that
+  export goes through the single pass, with one line in the log.
+- **Time**, a one-hour film on the Mac: 18 s for one clip and 65 s for sixty,
+  and 46 and 94 s for the second hearing when it is needed. The limiter costs
+  80 s an hour less than `loudnorm` did. On a one-minute 1080x1920 film the
+  hearing is 1 to 6 % of the export.
+
+**What a person hears change:** a film that is quiet in one place and loud in
+another stays so. The single pass evened it out by itself.
+
+`tests/integration/loudness.int.test.ts` holds it through the real job.
+
+## 75. Where a sound file is opened: never at 0, and a little early anywhere else (2026-12-25)
+
+Two older faults, both in 0.1.0-beta.1, found because `split.int.test.ts` went
+red on Windows by 0.6 dB. Fixed for 0.1.0-beta.2 (`9fdd9d4`, `a8e29bc`), not
+released.
+
+**A cut started with silence.** An input opened with `-ss` inside a compressed
+sound file starts its decoder with no packet to lean on:
+
+| file | after a cut |
+|---|---|
+| MP3 | the first 25 to 40 ms silent (74 ms wrong at 64 kbit/s, 106 at 32) |
+| AAC | the first 12 to 26 ms faded in |
+| WAV, FLAC | right |
+| a video's own AAC sound | right, but for a cut on a key frame: 12 ms soft |
+
+The preview had none of it. So a sound track's clip is opened 0.2 s before its
+in-point and that is taken off again by the clock (`soundRunUp`, `trimOpened`
+in `plan.ts`): `atrim=start=0.2,asetpts=PTS-9600` after `aresample`. With 0.1 s
+a 32 kbit/s MP3 was still wrong for 15 ms. 0.05 s is not a whole number of
+samples at 22,050 Hz and put a clip a sample off.
+
+**`-ss 0` is not the same as no `-ss`.** A seek to 0 lands on an AAC's second
+packet and loses the silent one the encoder put in front (1,024 samples):
+
+| the file played from its start | Mac (4.4) | Windows (2018-12-17) |
+|---|---|---|
+| M4A, `-ss 0` | its first 10 ms muted | its first 21 to 23 ms gone, and ALL of it that much early |
+| M4A, no `-ss` | right | right |
+| MP4 with B-frames, either way | right | right |
+| MP4 with no B-frames, `-ss 0` | its first 10 ms muted | not measured |
+
+ffmpeg seeks a little further back when a video has B-frames, which is why the
+usual test video never showed it and a phone's does. So a clip that starts at
+its file's start is opened with no `-ss` (`openedAt`); the pictures are the same
+to the byte. And then **`-t` counts from the stream's first frame**, not from
+the file's start: a sound that begins 0.5 s into its film ran 0.5 s past its
+clip, so the chain ends it by the clock (`atrim=end=`).
+
+**Reading it back.** Raw samples carry no clock: a sound that starts at 0.5 s,
+read as raw samples, looks as if it started at 0. Two tests missed a planted
+fault for that. And an AAC encoder's noise substitution makes two files of the
+same sound 28 dB apart: compare what the mix hands to the encoder
+(`tests/integration/cutSound.int.test.ts`, `-aac_pns 0`).
+
+The Windows column was read off GitHub's machine: a test that measured, and
+failed there on purpose, because a failure's message is what can be read of a
+run without signing in (`f85a63b`, out again with the fix).
+
+## 76. A volume line's text, and how often it is read (2026-12-25)
+
+From the volume drag (`9bfbe0d`), measured on the Mac.
+
+- **ffmpeg refuses an expression with about 100 `if`s inside each other**, and
+  the export with it: the 24th lowered part on one clip, about 92 points. Above
+  64 points the line is compiled as a halved tree (`keyframeExpression`); up to
+  64 the text is the one it was. §48's limit is on another expression.
+- **`volume` with `eval=frame` reads its line once per audio frame**, and a
+  frame is as long as the file's packets: 21 ms from a WAV or an AAC file, 96 ms
+  from a FLAC. A 0.2 s edge came out in jumps of up to 1.9 and 7.2 dB. The sound
+  of a clip with a line is cut into frames of 256 samples first
+  (`asetnsamples=n=256:p=0`): the largest jump is 0.7 dB.

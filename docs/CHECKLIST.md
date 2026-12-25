@@ -83,6 +83,9 @@ colours, two tiles gone, and 78 props that come with the app
 (`docs/BETA.md`); the public 0.1.0-beta.1 has none of it, so skip them on
 it. The session has tried none of these on an installed app, nor on Windows
 by hand. After 15z the letters go on as 15za, 15zb, 15zc.)*
+*(2026-12-25: 24zd to 24zg, 27c to 27g and 35k are new. They are for
+0.1.0-beta.2: Split vocals and music, the volume of a part of a clip, Level on a
+clip with a volume line, and an export that keeps what is quiet.)*
 
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers on your own storage:
@@ -306,6 +309,10 @@ folder path.
 | 24za | Select a text card and move its **Size**, **X**, **Y** and **Rotate** sliders. (For 0.1.0-beta.2 only.) | The dashed box stays on the words. |
 | 24zb | On a newspaper clipping, open **Customise**, type a headline of your own slowly, click an empty part of the timeline, then press Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | The whole headline goes in one step. |
 | 24zc | Click in the middle of its **Highlighted word** and type a few small letters. (For 0.1.0-beta.2 only.) | They go in where you clicked, as capitals, and the cursor stays after them. |
+| 24zd | Put a song on the timeline. Move the playhead and press **Mark in**, move it on by about ten seconds and press **Mark out**. Pull the thick piece of the song's volume line down. (For 0.1.0-beta.2 only.) | Only the piece between the marks goes down, with the dB beside the pointer. The marks go away by themselves. |
+| 24ze | Play over it. In the Trimmer, slide **This part** under **Level**, then press **Done**. (For 0.1.0-beta.2 only.) | That part is quieter and the rest is as it was. |
+| 24zf | With **Loudness** on Social (−14) in **OUTPUT**, export it and listen to the file beside the preview. (For 0.1.0-beta.2 only.) | The same part is just as much quieter in the file. The music after it does not get louder. |
+| 24zg | Select the song and slide **Level** down. Then press **Clear line**. (For 0.1.0-beta.2 only.) | The whole line moves down, the quiet part with it. After Clear line there are no points left. |
 
 ## Part 3: after the downloads
 
@@ -328,6 +335,11 @@ folder path.
 | 27 | Help > Set Up… > **Get the subject finder · 109 MB**. Press **Later** while it runs, then open Help > Set Up… again. | "Getting the subject finder… N%" with an X. After Later the download keeps going; the row ends on "On this computer." |
 | 27a | Select a video clip a few minutes long, press **Follow the subject** in the Trimmer, wait until it reads "Finding the subject…", then press the X beside it. (For 0.1.0-beta.2 only.) | The X's tip reads "Stop finding the subject". Pressed, the work stops and **Follow the subject** can be pressed again. No greyed "Follow:" box anywhere. |
 | 27b | The **Library** tile, then the package button, if the list of asset packs is not already showing (on a library with nothing installed it opens by itself, and a press would close it). Turn Wi-Fi off, press **Get · 52 MB** on **Asset library**, then turn Wi-Fi back on, and quit and reopen 3dit before step 28. (For 0.1.0-beta.2 only.) | One sentence that names the pack, such as "Asset library could not be downloaded. Check the internet connection, then try again." Copy it for the session. The button then reads **Try again** until 3dit is reopened. |
+| 27c | With the AI helper installed, put a song on the timeline, right-click it and press **Split vocals and music**. (For 0.1.0-beta.2 only.) | Before the press, a second line on the item: "First gets a 59 MB file, once". Then a line with a percent above the tracks, and two new lanes, **Vocals** and **Music**. The song itself goes quiet. |
+| 27d | Play it. Then press **M** on the Vocals lane, and play again. Then the same with the Music lane. (For 0.1.0-beta.2 only.) | With both, the song as it was. With one off, only the music, or only the voice. Write down how it sounds. |
+| 27e | Press Cmd/Ctrl+Z once. (For 0.1.0-beta.2 only.) | Both lanes are gone and the song is heard again. |
+| 27f | On another song, press **Split vocals and music** and then the X above the tracks. (For 0.1.0-beta.2 only.) | It stops, and nothing is added. |
+| 27g | Follow the subject on a clip you had followed in 0.1.0-beta.1. (For 0.1.0-beta.2 only.) | It looks for the faces once more, and follows as before. If the button is grey, press **Check again** in Settings > AI helper. |
 | 28 | The **Library** tile, then the package button at the top, if the list of asset packs is not already showing (with nothing installed it opens by itself). Look at **Asset library** and press **Get**. | **Get · 52 MB**. If it says 57 MB, the installer was built before the new library: tell the session. It downloads from `downloads.3dit.meme`, and the fonts, transitions and titles appear. On the **Transitions** tile the eight **BUILT IN** tiles stay first, the library's follow, and "More transitions come with the asset library." is gone. If it says "could not be fetched" or that there was no answer, copy the sentence for the session. *(2026-12-19: from 0.1.0-beta.2 a failure names the pack, such as "Asset library could not be downloaded. Check the internet connection, then try again." or "Asset library could not be downloaded right now. Try again later."; copy it the same way. At the end of the install the button may read "Finishing…" for a moment, then **Remove**.)* |
 | 28a | In the same list, look at the row under **Asset library**, and press its button. (For 0.1.0-beta.2 only: the public 0.1.0-beta.1 still offers Get on the sticker packs and the meme sounds.) | ONE row for all eleven: "10 sticker packs and 1 sound pack", their names under it, and one greyed **Coming soon**. Pressing does nothing and nothing downloads. (If you had got one of them on 0.1.0-beta.1, that pack has a row of its own with **Remove** and "Installed. Once removed, it cannot be downloaded again until it is released.", and the folded row counts one fewer. If you have released them, each has its own row with **Get**.) **Asset library** above is not held: after step 28 it reads **Remove**. *(2026-12-19: corrected for Round 8; before it, each of the eleven had its own Coming soon row.)* |
 | 28b | Right after step 28, without quitting 3dit, look again at the Pop captions of 26b in the preview. (For 0.1.0-beta.2 only.) | Within a few seconds they change to Anton. |
@@ -447,6 +459,7 @@ folder path.
 | 35h | Still as a tablet, open **EXPORT** and look at the setting you saved in 11l. (For 0.1.0-beta.2 only.) | Its X shows, faintly. |
 | 35i | Do 34e, 34f and 34g with the longest edit you have on the Surface. (For 0.1.0-beta.2 only.) | The same as there. Write down if it is not smooth. |
 | 35j | Right-click a clip and point at **Voice**. (For 0.1.0-beta.2 only.) | Under None, one grey line on one row: "Pitch sounds cleaner in the export". All six voices show without scrolling. |
+| 35k | On the Surface, split a song of three minutes or so (27c) and time it from the moment the percent starts. (For 0.1.0-beta.2 only.) | It finishes and the app stays usable. Write down the song's length and how long it took: nobody has timed it on Windows. |
 | 36 | Import clips from an SD card and from a OneDrive folder. | They import and play. |
 | 37 | Right-click the desktop shortcut > **Open file location**, then right-click `3dit.exe` > **Properties** > **Details**. | Product name **3dit** and "Copyright © 2026 3dit". Copy the Product version and the File version for the session. |
 | 38 | Windows' **Settings > Apps**: find 3dit, **Uninstall**. Then type `%APPDATA%` in File Explorer's address bar. | 3dit was listed once, as **3dit**, and is gone from the list and the Start menu. In `%APPDATA%\3dit` the `python` folder is gone, and `settings.json`, `logs` and `models` are still there. `%APPDATA%\forge` is untouched. |

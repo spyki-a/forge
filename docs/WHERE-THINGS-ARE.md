@@ -1919,11 +1919,24 @@ start, the panel says "This graphic is drawn flat: 3D needs WebGL, which
 did not start on this computer", and the export says so too.
 
 **Sound** (anything with sound) — **Mute**, and a **Level** fader in dB up to
-+6. When a volume line is drawn on the clip, a note says the line sets the
-level and the fader does nothing until it is cleared. From 0.1.0-beta.2
++6. From 0.1.0-beta.2, on a clip with a volume line drawn on it, **Level**
+moves the whole line up or down by the same distance ("Level moves the whole
+volume line."), and **Clear line** beside it takes every point off in one step
+(`LineLevel.tsx`; in 0.1.0-beta.1 the fader does nothing until the line is
+cleared). From 0.1.0-beta.2
 **Mute** wins over both, the fader and a volume line, in the preview and
 the export (`Clip.muted`); moving the fader above 0 clears it. **Crossfade with the clip
 before** is here too — see the timeline below for why it is a button.
+
+**Only a part** (under Level, from 0.1.0-beta.2; `PartLevel.tsx`) — one stretch
+of a clip louder or quieter. With no marks it says how: put the playhead where
+it starts and press **Mark in**, then where it ends and press **Mark out**; both
+buttons are there too. With marks over the clip: the two times, a slider **This
+part** in dB, and **Clear marks**. The first change turns the marks into a part
+of that clip and clears them ("The marks are cleared, so Play and Export use the
+whole film."), and it stays there to be moved again until **Done**, another
+clip, new marks, or a trim, split or speed change. The same thing by hand: the
+timeline, "The volume line" below.
 
 **Mask** — **Add** puts a shape on the picture. Then which shape (ellipse,
 rectangle, or a line with everything on one side of it), what happens inside it (**Blur** / **Colour** /
@@ -2067,9 +2080,11 @@ converts every clip, and no cut moves by more than half a frame.
 **Loudness** — Off / Social −14 / Podcast −16 / Broadcast −23. Here and not in a
 clip's Sound section because it is a property of the export rather than of a
 clip: every track and the music measured together after the mix. On by default
-at −14 for new projects and off for anything saved before it existed.
-EFFECTS.md §28 has the two things `loudnorm` does behind your back, both of
-which are load-bearing.
+at −14 for new projects and off for anything saved before it existed. From
+0.1.0-beta.2 the export hears the whole mix first and lays one gain on it, so
+what is quiet inside the film stays quiet (EFFECTS.md §74); the first twentieth
+of the bar is that. §28 has the two things `loudnorm`, which it falls back on,
+does behind your back.
 
 **Captions** — **On / Off** and **Reset edits**, then four presets (Pop,
 Kinetic, Clean, Bold centre), then **Looks** (**One look**, **Smart 2**,
@@ -2538,6 +2553,7 @@ presets: Chipmunk, Bright, Deep, Monster, Phone call, Radio; from
 0.1.0-beta.2 heard in the preview too, with one grey line in the list,
 "Pitch sounds cleaner in the export"), **Look** (the
 seven grades), **Split here**, **Detach audio** (and **Restore its own sound**),
+**Split vocals and music** (from 0.1.0-beta.2; below),
 **Select all**, **Delete** and **Ripple delete** (`ClipMenu.tsx`). From
 0.1.0-beta.2 **Split here** cuts the right-clicked clip at the frame under
 the pointer, whatever else is selected, and the playhead stays (S and the
@@ -2589,6 +2605,22 @@ compiled at render into `volume=…:eval=frame`, which is measured to work
 This is the **drawn** kind, the Ableton kind: *quiet here, because I say so*.
 It is not ducking, which is automatic and lives on an audio track's `duck`
 flag. Both should exist; they answer different questions.
+
+From 0.1.0-beta.2, **with Mark in and Mark out over a clip that is heard**, the
+stretch between them is tinted on the clip and its piece of the line is thicker:
+pull that piece up or down and only that stretch changes, with a soft edge of
+0.2 s outside it and the change in dB beside the pointer. A press without a pull
+still adds a point. One pull is one undo step.
+
+**Split vocals and music** (from 0.1.0-beta.2; the clip's right-click menu,
+`src/shared/edit/splitVocals.ts`). On any clip with sound: a **Vocals** lane and
+a **Music** lane appear, playing as the clip did (its place, length, level, line
+and fades), and the clip itself goes quiet, all in one undo step. The first
+press gets a 59 MB file, its size on the item; it needs the AI helper, and says
+so when there is none. The strip above the tracks shows how far it is, with an
+X. A song of up to ten minutes is split whole, so a second clip of it is
+instant. When the halves' files are gone (another computer, a cleared folder)
+the same item reads "Makes its missing files again".
 
 **The Music track Clip it adds** (since 2026-11-30, `docs/CLIPS.md` §10a,
 lane 4): with a song chosen in Best clips' row, Clip it puts it on an

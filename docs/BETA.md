@@ -2323,6 +2323,44 @@
 > `docs/WHERE-THINGS-ARE.md`; the paths and files side is
 > `docs/SECURITY.md` §26. **Nothing is released**: the public 0.1.0-beta.1
 > has none of this.
+>
+> **2026-12-25: the sound, before the update** (`8c9adf9..546e5ae`, built for
+> 0.1.0-beta.2, not released). Your words: "your order but in reverse like first
+> we will do the vocals and music split in the play head with volume drag then
+> the coloured words , shadow and glow shall we do it before the beta release?",
+> and after you had listened to the two models, "yes the voice is clean, go
+> ahead with model A". What a person will notice:
+>
+> - **Split vocals and music.** Right-click a clip with sound: a Vocals lane and
+>   a Music lane, made on the person's own computer. It gets a 59 MB file from your storage,
+>   once.
+> - **The volume of a part.** Mark in and Mark out over a clip, then pull its
+>   line between them, or slide **This part**.
+> - **Level moves a drawn volume line**, and **Clear line** takes it off. It did
+>   nothing on such a clip before.
+> - **The export keeps what is quiet.** A part lowered by 12 dB came out 6 to 10
+>   dB lower, because the export evened the film out by itself. Now it is 12.
+>   A film that is quiet in one place stays quiet there.
+> - **Sound right after a cut.** An MP3 or an M4A cut in two had a short hole at
+>   the cut in the file; on Windows an M4A played from its start was 21 ms
+>   early. Both gone.
+> - **Loudness switched off stays off** when the project is opened again.
+> - **Two reports are off.** Two libraries inside the AI helper sent usage
+>   reports by themselves, to Microsoft and to Google; 0.1.0-beta.1 has both.
+>   Found while building this, not by a tester (`docs/SECURITY.md` §27).
+>
+> **For the update's notes**, beside the above: a project with a split song
+> opened in 0.1.0-beta.1 plays that song twice, because the old version does not
+> know the quiet original; a film followed before is looked at once more; if
+> **Follow the subject** is grey after the update, **Check again** in Settings
+> brings it back. And one honest line that the app's AI helper reported to
+> Microsoft and Google until now.
+>
+> CI: Windows was red from `6bb64cd` to `f85a63b`, for the sound faults above,
+> and is green with the Mac since `a8e29bc` (run 51854349520). Not tried by
+> anyone: a split on the Surface, and anything of this on the installed app.
+> The measurements are `docs/EFFECTS.md` §74 to §76; the drawings of Settings
+> and the Notepad, which are being built now, are `docs/SHEETS.md` 32 and 33.
 
 ## 0. What "beta" means
 

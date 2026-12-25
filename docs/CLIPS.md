@@ -6633,6 +6633,13 @@ from `parseSceneLog` over the lines. An AbortSignal cancels through
 
 ### 4.3 1c — Faces — `sidecar/forge_sidecar/capabilities/faces.py` · 2 days (2.5 if the YuNet fallback's decoder is built)
 
+> **2026-12-25 (`4bc8d0a`, for 0.1.0-beta.2, not released): the detector is not
+> mediapipe any more.** The library reports to Google with no way to stop it, so
+> the same `.tflite` runs on onnxruntime, in the same worker, with the same
+> conversation and the same numbers to the byte (`docs/SIDECAR.md`, Faces;
+> `docs/SECURITY.md` §27). What this section says of mediapipe, its stubs and
+> its pins is how it was built first; the pack keeps them until it is next made.
+
 > **Built 2026-10-13** — `capabilities/faces.py` (`vision.faces`,
 > `vision.facesModel`), the worker `workers/mp_faces.py` (the new
 > `workers/` package, `docs/SIDECAR.md`), `sidecar/requirements-faces.txt`
