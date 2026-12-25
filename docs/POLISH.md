@@ -4361,7 +4361,9 @@ None is built.
    move holds the picture zoomed inside its own box (by 41 % at the owner's
    Shake), so a prop or a sticker grows and is cut flat at the box's edges.
    The preview and the export agree. The session's advice to the owner: let
-   Shake move the whole picture, uncut. Waits on their word.
+   Shake move the whole picture, uncut. The owner's answer (2026-12-25): no
+   change now; the camera moves and the keyframes will be worked on together
+   later, as a bigger piece. Not a fault to mend by itself.
 3. **A picture with a clear background turns opaque when its depth planes
    are baked**, RGBA and palette alike, in the preview and the export: the
    back plane's alpha is set to 255 (`sidecar/forge_sidecar/capabilities/depth.py`).

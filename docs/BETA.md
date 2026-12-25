@@ -2285,10 +2285,15 @@
 > at the top, and the top ring had a Dissolve 309 frames long, so it faded
 > in for ten seconds.
 >
-> One thing is how Shake works today, and waits on your word: Shake holds
-> the picture zoomed in (by 41 % at your setting) inside its own box, so a
-> small prop grows and is cut flat at the box's edges. The preview shows the
-> same. The session's advice: let Shake move the whole prop, uncut.
+> One thing is how Shake works today: Shake holds the picture zoomed in (by
+> 41 % at your setting) inside its own box, so a small prop grows and is cut
+> flat at the box's edges. The preview shows the same. The session's advice
+> was to let Shake move the whole prop, uncut.
+>
+> **Your answer, 2026-12-25:** you started the app again, exported again, and
+> the export and the look are fine. Shake stays as it is. The camera moves
+> and the keyframes will be looked at together later, as one bigger piece of
+> work, when you bring it up. Nothing waits on this.
 >
 > Older faults met while measuring this, none of them from this round, are
 > listed in `docs/POLISH.md` under "Found after Round 10". The one that
