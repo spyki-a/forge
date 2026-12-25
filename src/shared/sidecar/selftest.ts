@@ -26,7 +26,13 @@ export const SELFTEST_GROUPS = {
   // Both of asr's methods stand on the same import (capabilities/__init__.py): a failed group takes both.
   asr: [SIDECAR_METHODS.transcribe, SIDECAR_METHODS.asrModel],
   beats: [SIDECAR_METHODS.beats],
-  onnx: [SIDECAR_METHODS.depthLayers, SIDECAR_METHODS.salient, SIDECAR_METHODS.salientModel],
+  onnx: [
+    SIDECAR_METHODS.depthLayers,
+    SIDECAR_METHODS.salient,
+    SIDECAR_METHODS.salientModel,
+    SIDECAR_METHODS.split,
+    SIDECAR_METHODS.splitModel
+  ],
   vision: [SIDECAR_METHODS.visionMeasure],
   sklearn: [],
   faces: [SIDECAR_METHODS.faces, SIDECAR_METHODS.facesModel]

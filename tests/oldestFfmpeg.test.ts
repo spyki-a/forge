@@ -531,8 +531,9 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
  * moments' footage pre-pass, a steady clip's motion analysis, the Converter's
  * presets, a voice-over's conversion — and the AI helper's decodes, which are
  * Python (sidecar/forge_sidecar/media.py `frame_args` / `decode_args`, the
- * face pass's decoder, §4.3), asked for their argv through the helper's own
- * interpreter. Each is scanned whole by the same blocklist.
+ * face pass's decoder, §4.3, and `audio_args`, the voice splitter's), asked
+ * for their argv through the helper's own interpreter. Each is scanned whole
+ * by the same blocklist.
  *
  * Not here, because no pure builder exists: the helper's beat decode
  * (beats.py `_decode_mono`, `-ss`/`-t`/`-ac`/`-ar` and no filter) and its
@@ -549,8 +550,13 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
  */
 
 /** The helper's decode argv, from the helper itself: stdlib-only, so a bare interpreter answers. Asked once. */
-let helperOnce: { frames: string[]; frame: string[] } | null = null
-function helperArgs(): { frames: string[]; frame: string[] } {
+interface HelperArgs {
+  frames: string[]
+  frame: string[]
+  sound: string[]
+}
+let helperOnce: HelperArgs | null = null
+function helperArgs(): HelperArgs {
   if (helperOnce) return helperOnce
   const script = [
     'import json',
@@ -558,6 +564,7 @@ function helperArgs(): { frames: string[]; frame: string[] } {
     'print(json.dumps({',
     '  "frames": media.frame_args("/tmp/in.mp4", "ffmpeg", 5, 640, 360, 1500, 2500),',
     '  "frame": media.decode_args("/tmp/in.mp4", "ffmpeg", 640, 360, 1500),',
+    '  "sound": media.audio_args("/tmp/in.mp4", "ffmpeg", 1500, 2500),',
     '}))'
   ].join('\n')
   const out = execFileSync(HELPER_PYTHON, ['-c', script], {
@@ -566,7 +573,7 @@ function helperArgs(): { frames: string[]; frame: string[] } {
     encoding: 'utf8',
     windowsHide: true
   })
-  helperOnce = JSON.parse(out) as { frames: string[]; frame: string[] }
+  helperOnce = JSON.parse(out) as HelperArgs
   return helperOnce
 }
 
@@ -604,6 +611,7 @@ const ANALYSIS_SHAPES: { name: string; args: () => string[] }[] = [
   })),
   { name: 'the helper’s frame stream (media.frame_args — the face pass’s decoder)', args: () => helperArgs().frames },
   { name: 'the helper’s one-frame decode (media.decode_args)', args: () => helperArgs().frame },
+  { name: 'the helper’s sound decode (media.audio_args — the voice splitter’s)', args: () => helperArgs().sound },
   { name: 'step 1’s scene pass (sceneArgs — the shot finder)', args: () => sceneArgs('/tmp/in.mp4', { ...SCENE_DEFAULTS, startMs: 1500, endMs: 2500 }) },
   // Step 1's exit reader (docs/CLIPS.md §4.10): the source frames the export shows on chosen clip frames, then a sheet of them.
   ...[1, 2].map((speed) => ({
@@ -891,6 +899,9 @@ describe('every other ffmpeg command runs on the oldest bundled ffmpeg', () => {
     expect(helper.frames.indexOf('-ss'), 'the frame stream seeks').toBeGreaterThanOrEqual(0)
     expect(helper.frames.indexOf('-ss'), 'the seek before the input').toBeLessThan(helper.frames.indexOf('-i'))
     expect(filterOf(helper.frame)).toMatch(/^scale=/)
+    // Its gaps kept as silence and its ends counted in samples, by filters of 2013 and before; the seek is early by the lead.
+    expect(helper.sound[helper.sound.indexOf('-af') + 1]).toBe('aresample=44100:async=1:first_pts=0,atrim=start_sample=11025:end_sample=55125')
+    expect(helper.sound.slice(0, helper.sound.indexOf('-i')).join(' ')).toContain('-ss 1.250')
     // The scene pass: select's scene score, printed, on rgb24, on a branch that ends in a sink.
     const scene = filterOf(byName.get('step 1’s scene pass (sceneArgs — the shot finder)')!)
     expect(scene.split(/[,;]/), 'the scene pass').toEqual(expect.arrayContaining(['format=rgb24', 'metadata=print', 'nullsink']))

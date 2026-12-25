@@ -204,7 +204,8 @@ describe('one helper process', () => {
   })
 
   it('a hello that times out kills its child before it rejects', async () => {
-    const { client, pids } = fake({ env: { FAKE_HELLO: 'never' }, helloTimeoutMs: 300 })
+    // A second, and not less: on a busy machine the stand-in had not started, let alone written its pid, in 300 ms.
+    const { client, pids } = fake({ env: { FAKE_HELLO: 'never' }, helloTimeoutMs: 1_000 })
     const exits: unknown[] = []
     client.on('exit', (e) => exits.push(e))
     await expect(client.start()).rejects.toThrow("The AI helper did not answer within 1 s")

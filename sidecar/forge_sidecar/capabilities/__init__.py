@@ -40,6 +40,8 @@ OPTIONAL: list[tuple[tuple[str, ...], str]] = [
     (("vision.faces", "vision.facesModel"), "faces"),
     # A no-face shot's subject (§4.4): depth's BiRefNet session, one frame per shot; degrades apart from depth.layers.
     (("vision.salient", "vision.salientModel"), "salient"),
+    # A clip's voice and its music as two files, on numpy and onnxruntime alone. Not audio.stems, which stays as it is.
+    (("audio.split", "audio.splitModel"), "separate"),
 ]
 
 

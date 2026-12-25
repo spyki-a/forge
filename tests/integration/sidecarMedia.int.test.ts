@@ -20,7 +20,7 @@ reportFileToCi('sidecarMedia.int')
  * which has numpy, so every test runs — and otherwise with the one the
  * sidecar tests use, `FORGE_PYTHON` or `python` (win32) / `python3` on PATH
  * (venv.ts helperPythonFor, the app's development order): on CI a bare 3.12 with
- * nothing installed. There the six numpy frame tests skip, and ONLY those: a
+ * nothing installed. There the tests that need numpy skip, and ONLY those: a
  * skip for any other reason is a failure here, so a bare interpreter still
  * runs the probe, the decodes and the frame stream read as bytes (the helper's
  * own argv through the bundled ffmpeg — on CI the 2018 Windows build — and
@@ -73,11 +73,13 @@ describe('the helper’s media module', () => {
     expect(code, text).toBe(0)
     const ran = Number(/Ran (\d+) tests?/.exec(text)?.[1] ?? 0)
     /*
-     * 103 on 2026-10-13: test_media 38, test_faces 39, test_salient 26.
-     * Losing the smallest file would leave 77, under this floor; and each
-     * file in the folder must have run tests of its own, by name.
+     * 259 on 2026-12-25: test_separate 55, test_faces 51, test_media 50,
+     * test_salient 26, test_asr 25, test_selftest 25, test_stdio 19,
+     * test_quiet_ort 5, test_rpc 3. Losing one of the six largest would leave
+     * at most 234, under this floor; and each file in the folder must have run
+     * tests of its own, by name.
      */
-    expect(ran, text).toBeGreaterThanOrEqual(90)
+    expect(ran, text).toBeGreaterThanOrEqual(235)
     for (const file of readdirSync(join(ROOT, 'tests', 'sidecar')).filter((f) => /^test_.*\.py$/.test(f))) {
       expect(text, `${file} ran no tests`).toContain(`(${file.replace(/\.py$/, '')}.`)
     }

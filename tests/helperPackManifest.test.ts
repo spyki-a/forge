@@ -16,6 +16,7 @@ import {
 } from '../src/shared/sidecar/pack'
 import { HELPER_PACK } from '../src/shared/sidecar/packManifest'
 import { OPTIONAL_METHODS, SIDECAR_METHODS } from '../src/shared/sidecar/protocol'
+import { SELFTEST_GROUPS, SELFTEST_GROUP_NAMES, degradedBySelftest } from '../src/shared/sidecar/selftest'
 import { formatBytes } from '../src/shared/assets/pack'
 
 /*
@@ -346,6 +347,15 @@ describe('HELPER_PACK: what the self-test expects', () => {
       expect(expects).not.toContain(absent)
     }
     expect(expects.filter((m) => m.startsWith('voice.') || m === 'audio.stems')).toEqual([])
+  })
+
+  it.each(PLATFORMS)('%s: every method it expects stands in a self-test group, and the voice splitter’s two in onnx’s', (platform) => {
+    // One that stands in none stays on offer where the library it needs cannot load.
+    const grouped = SELFTEST_GROUP_NAMES.flatMap((group): readonly string[] => SELFTEST_GROUPS[group])
+    for (const method of HELPER_PACK.platforms[platform].expects) expect(grouped).toContain(method)
+    // Not among what the pack is counted by, but on the same library as depth and the subject finder.
+    const taken = degradedBySelftest({ onnx: 'onnx failed' })
+    expect(taken).toMatchObject({ [SIDECAR_METHODS.split]: 'onnx failed', [SIDECAR_METHODS.splitModel]: 'onnx failed' })
   })
 
   it.each(PLATFORMS)('%s: what the lock installs is expected (faster-whisper, librosa, mediapipe, onnxruntime)', (platform) => {

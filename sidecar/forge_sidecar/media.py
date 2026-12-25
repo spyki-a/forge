@@ -18,6 +18,8 @@ them carries a measured fact that a second copy would drift from
   for 20 s at 640×360; streaming reads one frame at a time and kills ffmpeg the
   moment the caller stops (50 frames then stop: 0.089 s, measured,
   docs/EFFECTS.md §50).
+- ``audio_args`` — the argv that decodes a file's sound, whole or a stretch of
+  it, with a late start kept late.
 - ``models_dir`` / ``cache_dir`` — where downloads and bakes go. The app passes
   both as environment variables pointing under its own userData
   (src/main/sidecar/service.ts); the ``~/.cache/forge`` fallbacks are for the
@@ -32,13 +34,17 @@ huggingface_hub are imported inside the functions that need them.
 
 from __future__ import annotations
 
+import contextlib
+import glob
 import hashlib
+import itertools
 import json
 import math
 import os
 import re
 import subprocess
 import tempfile
+import time
 from typing import TYPE_CHECKING, Any, Callable, Iterator
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -332,6 +338,42 @@ def iter_frames(
                 process.stdout.close()
 
 
+AUDIO_RATE = 44_100
+"""What ``audio_args`` decodes to, samples a second on each of two sides."""
+
+AUDIO_LEAD_MS = 250
+"""How far before a stretch ``audio_args`` starts to decode. A decoder that starts in the middle of an mp3 or an
+m4a gets its first frames wrong: from a seek straight to 3 s, the first 0.1 s missed the whole file's own decode
+by -10.8 dB (mp3) and -38.3 dB (m4a). With 250 ms thrown away it was the same to the last bit, wav, flac and mp4
+too, wherever the stretch starts on a 10 ms step (measured 2026-12-25 on the Mac's ffmpeg). Four kinds land beside
+their whole decode all the same, by samples: a webm (opus) 44, 1 ms, its times being whole milliseconds; an mkv (aac)
+9; a wma 3 to 6; an avi (mp3) 72 to 315, so up to 7 ms. mp3, m4a, raw aac, ogg, flac, wav, aiff, mov, mp4 and ts do
+not move."""
+
+
+def audio_args(path: str, ffmpeg: str, start_ms: float = 0, end_ms: float | None = None) -> list[str]:
+    """The ffmpeg argv for a file's first sound stream, as 44.1 kHz stereo floats: pure, so the floor test can scan it.
+
+    Raw samples carry no clock, so a sound that starts after its picture would come out early by the whole gap (30 s
+    of video gave 29.53 s of sound, measured). ``async=1:first_pts=0`` writes the gap, and any hole after it, as
+    silence. ``atrim`` counts samples, so a stretch starts and ends on its own ones, and ffmpeg stops at the end of it
+    (10 s out of 30 minutes: 0.02 s). A sound that ends before the stretch does gives fewer samples; one with none in
+    it gives no byte and exit 0.
+    """
+    seek_ms = max(0, math.floor(start_ms) - AUDIO_LEAD_MS)
+    first = round((start_ms - seek_ms) * AUDIO_RATE / 1000)
+    ends = [f"start_sample={first}"] if first > 0 else []
+    if end_ms is not None:
+        ends.append(f"end_sample={first + round((end_ms - start_ms) * AUDIO_RATE / 1000)}")
+    trim = f",atrim={':'.join(ends)}" if ends else ""
+    return [
+        ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
+        *(["-ss", _seconds(seek_ms)] if seek_ms > 0 else []), "-i", path,
+        "-map", "0:a:0", "-vn", "-af", f"aresample={AUDIO_RATE}:async=1:first_pts=0{trim}",
+        "-ac", "2", "-f", "f32le", "pipe:1",
+    ]
+
+
 # ------------------------------------------------------------------ folders
 
 
@@ -424,7 +466,8 @@ def progress_class(
                 return
             fraction = min(1.0, max(0.0, self.n / self.total))
             percent = int(fraction * 100)
-            if percent == self._sent:
+            # Never backwards: ``fetch_url`` starts the count again for each try.
+            if percent <= self._sent:
                 return
             self._sent = percent
             context.progress(
@@ -499,9 +542,8 @@ def _tls_context() -> "Any":
     storage.googleapis.com on the dev Mac's 3.14 (measured 2026-10-13, the
     face finder's Get press). certifi's bundle is ADDED to the default
     context rather than replacing it, so roots a company installs in the
-    system store still count. certifi is in requirements-faces.txt — the
-    face finder is the one model fetched through here — and without it this
-    is the default context.
+    system store still count. certifi is in the pack and in
+    requirements-faces.txt, and without it this is the default context.
     """
     import ssl
 
@@ -512,6 +554,21 @@ def _tls_context() -> "Any":
         return tls
     tls.load_verify_locations(cafile=certifi.where())
     return tls
+
+
+USER_AGENT = "3dit"
+"""How ``fetch_url`` names itself: the app, with no version and no system, as its update check does
+(src/shared/update.ts). The app's own storage answers 403 to the name urllib sends by itself
+(``Python-urllib/3.14``), and 200 to a browser's and to curl's (measured 2026-12-25)."""
+
+FETCH_TRIES = 3
+"""How many times in all ``fetch_url`` asks for a file whose body keeps being cut short."""
+
+LEFT_PART_S = 3600
+"""How long a ``.part`` has lain untouched when ``fetch_url`` removes it as left by a helper that was killed. One
+being written is touched at least once a minute, or its read has timed out."""
+
+_FETCHES = itertools.count(1)
 
 
 def fetched_path(url: str, sha256: str) -> str:
@@ -530,6 +587,15 @@ def fetched_path(url: str, sha256: str) -> str:
     return os.path.join(models_dir(), "files", f"{digest[:16]}-{_safe_name(leaf)}")
 
 
+def sha256_of(path: str) -> str:
+    """A file's sha256 in hex: 24 ms for 59 MB on the Mac."""
+    hasher = hashlib.sha256()
+    with open(path, "rb") as file:
+        while chunk := file.read(1 << 20):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
 def fetch_url(
     url: str, sha256: str, context: "Context | None", label: str,
     span: tuple[float, float] = (0.0, 1.0),
@@ -541,15 +607,27 @@ def fetch_url(
     file hashes right, so a cut connection or a changed file never leaves
     something that looks finished. A wrong hash raises and keeps nothing.
 
-    A body shorter than its ``Content-Length`` says so before the hash is
+    A body shorter than its ``Content-Length`` is asked for again, from the
+    start, ``FETCH_TRIES`` times in all, and then says so before the hash is
     compared: ``http.client`` hands back ``b''`` at an early end rather than
     raising (CPython's choice, for compatibility), so the loop saw a short
     file as a whole one and a dropped connection read as "does not match its
     sha256". Measured through the dev sandbox's proxy (2026-10-13): 9 of 10
     fetches of the face finder came back 979,176–1,073,176 of 1,083,786 B and
     silent, whatever the read size (16 KiB to 1 MiB), while curl through the
-    same proxy got the whole file 3 of 3.
+    same proxy got the whole file 3 of 3. A connection that breaks with an
+    error in the middle of the body is the same cut. A refusal, no network at
+    all and a whole file with the wrong hash are not: asking again would give
+    the same answer.
+
+    A cancel is heard as soon as the next bytes come, however few (``read1``;
+    ``read`` waits for all it was asked for, 8 s for a megabyte at 1 Mbit/s),
+    or after the 60 s a silent line is given. The app forgets a cancelled
+    fetch at once, so the next press can start while the first still waits:
+    each fetch writes a ``.part`` of its own, or the first, waking, would
+    remove the second's.
     """
+    import http.client
     import urllib.request
 
     target = fetched_path(url, sha256)
@@ -558,29 +636,46 @@ def fetch_url(
         return target
 
     os.makedirs(os.path.dirname(target), exist_ok=True)
-    partial = f"{target}.{os.getpid()}.part"
-    hasher = hashlib.sha256()
-    received = 0
+    for left in glob.glob(f"{glob.escape(target)}.*.part"):
+        with contextlib.suppress(OSError):  # gone meanwhile, or still open on Windows
+            if time.time() - os.path.getmtime(left) > LEFT_PART_S:
+                os.remove(left)
+    partial = f"{target}.{os.getpid()}-{next(_FETCHES)}.part"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    tls = _tls_context()
+    bar: Any = None
     try:
-        with urllib.request.urlopen(url, timeout=60, context=_tls_context()) as response, open(partial, "wb") as out:
-            length = response.headers.get("Content-Length") if hasattr(response, "headers") else None
-            total = int(length) if length and str(length).isdigit() else None
-            bar = progress_class(context, label, span)(total=total)
-            while True:
-                if context is not None:
-                    context.raise_if_cancelled()
-                chunk = response.read(1 << 20)
-                if not chunk:
-                    break
-                hasher.update(chunk)
-                out.write(chunk)
-                received += len(chunk)
-                bar.update(len(chunk))
-        if total is not None and received < total:
-            raise ValueError(
-                f"{label}: the download from {url} was cut short "
-                f"({received:,} of {total:,} bytes); try again"
-            )
+        for tries_left in reversed(range(FETCH_TRIES)):
+            hasher = hashlib.sha256()
+            received = 0
+            broke = False
+            with urllib.request.urlopen(request, timeout=60, context=tls) as response, open(partial, "wb") as out:
+                length = response.headers.get("Content-Length") if hasattr(response, "headers") else None
+                total = int(length) if length and str(length).isdigit() else None
+                bar = bar or progress_class(context, label, span)(total=total)
+                bar.n = 0
+                while True:
+                    if context is not None:
+                        context.raise_if_cancelled()
+                    try:
+                        chunk = response.read1(1 << 16)
+                    except (OSError, http.client.HTTPException):
+                        broke = True
+                        break
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+                    out.write(chunk)
+                    received += len(chunk)
+                    bar.update(len(chunk))
+            if not broke and (total is None or received >= total):
+                break
+            if tries_left == 0:
+                whole = f"{total:,}" if total is not None else "an unknown number of"
+                raise ValueError(
+                    f"{label}: the download from {url} was cut short "
+                    f"({received:,} of {whole} bytes); try again"
+                )
         if hasher.hexdigest() != digest:
             raise ValueError(
                 f"{label}: the file from {url} does not match its sha256 "

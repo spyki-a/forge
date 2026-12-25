@@ -203,6 +203,16 @@ export const SIDECAR_METHODS = {
   /** The subject finder's model, BiRefNet_lite fp16, 114,538,221 B from Hugging Face: ModelParams -> ModelStatus. */
   salientModel: 'vision.salientModel',
   /**
+   * A stretch of a file's sound split into its voice and its music, as two
+   * wavs that add up to it: SplitParams -> SplitResult. The network runs in a
+   * CHILD process (`forge_sidecar.workers.mdx_split`), as `faces` does. Never
+   * downloads, as `faces`. Not `stems`, which needs torch and is no part of
+   * the pack.
+   */
+  split: 'audio.split',
+  /** The voice splitter's model, UVR-MDX-NET-Inst_HQ_4, 59,074,342 B from downloads.3dit.meme: ModelParams -> ModelStatus. */
+  splitModel: 'audio.splitModel',
+  /**
    * The self-test (docs/CLIPS.md §3a.3 stage 4): each native library loaded
    * in a FRESH child of the helper's interpreter, one group after another
    * (sidecar/forge_sidecar/selftest.py): SelftestParams -> SelftestResult.
@@ -233,7 +243,9 @@ export const OPTIONAL_METHODS: readonly string[] = [
   SIDECAR_METHODS.faces,
   SIDECAR_METHODS.facesModel,
   SIDECAR_METHODS.salient,
-  SIDECAR_METHODS.salientModel
+  SIDECAR_METHODS.salientModel,
+  SIDECAR_METHODS.split,
+  SIDECAR_METHODS.splitModel
 ]
 
 export interface HelloResult {
@@ -314,11 +326,12 @@ export interface ModelStatus {
   present: boolean
   /** What the button names before the press: 1,083,786 for the face finder. */
   bytes: number
-  /** The download's name on screen: 'the face finder', 'the subject finder'. */
+  /** The download's name on screen: 'the face finder', 'the subject finder', 'the voice splitter'. */
   label: string
   /**
    * The host the download is asked of, as the dock names it:
-   * 'storage.googleapis.com' (which serves the bytes itself), 'huggingface.co'.
+   * 'storage.googleapis.com' and 'downloads.3dit.meme' (which serve the bytes
+   * themselves), 'huggingface.co'.
    * NOT the whole of what a restricted network must allow for Hugging Face: a
    * resolve URL there answers 307 to the repo's current name, then 302 to
    * its CDN, `us.aws.cdn.hf.co` (measured by headers, 2026-10-13, with Xet
@@ -446,4 +459,38 @@ export type SalientItem =
 export interface SalientResult {
   /** Parallel to `items`, in their order (two items may share an `ms`). */
   results: SalientItem[]
+}
+
+/* ------------------------------------------------------------------ split */
+
+/** `audio.split`. The files are on disk at `vocals` and `music`, not in here. */
+export interface SplitParams {
+  /** Absolute path of the media file; its first sound stream is split. No error and no log line names it. */
+  path: string
+  /** Main's `ffmpegPath`, handed in: the helper owns no copy of the binary. */
+  ffmpeg: string
+  /** Absolute folder for the two files; made when it is not there. */
+  outDir: string
+  /** The caller's identity for the file's contents, as FacesParams' `key`: a changed file must send a changed key. */
+  key: string
+  /** The stretch, in milliseconds of the file. */
+  startMs: number
+  endMs: number
+}
+
+export interface SplitResult {
+  /**
+   * Absolute paths of the two halves, `<16 hex>.vocals.wav` and
+   * `<16 hex>.music.wav`: 16-bit stereo, 44.1 kHz, each exactly the stretch
+   * long (silence where the file's sound had not begun or was over), and
+   * adding up to its 16-bit sound sample for sample.
+   */
+  vocals: string
+  music: string
+  startMs: number
+  durationMs: number
+  /** What the network ran on, by its LAST window: a Mac's Core ML, or the processor. Null when nothing ran. */
+  backend: 'coreml' | 'cpu' | null
+  /** Both files were already there, from an earlier split of the same stretch. */
+  cached: boolean
 }

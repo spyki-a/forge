@@ -12,20 +12,26 @@ Standard library only: unittest, no pytest.
 
 from __future__ import annotations
 
+import array
 import hashlib
+import http.client
+import http.server
 import importlib
 import io
 import os
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
 import urllib.error
+from typing import Callable, Iterator
 from unittest import mock
 
 from forge_sidecar import media
@@ -440,6 +446,59 @@ class FrameArgs(unittest.TestCase):
 # ------------------------------------------------------------------ folders
 
 
+class AudioArgs(unittest.TestCase):
+    """``audio_args``: the argv, and what the bundled ffmpeg makes of it. Its 2018 filters are held in oldestFfmpeg.test.ts."""
+
+    def samples(self, *stretch: float, path: str) -> "array.array[float]":
+        out = subprocess.run(media.audio_args(path, FFMPEG, *stretch), check=True, capture_output=True).stdout
+        return array.array("f", out)
+
+    def test_a_whole_file_is_not_cut_and_a_stretch_starts_early_by_the_lead(self) -> None:
+        whole = media.audio_args("/in.mp4", "ff")
+        self.assertNotIn("-ss", whole)
+        self.assertEqual(whole[whole.index("-af") + 1], "aresample=44100:async=1:first_pts=0")
+        part = media.audio_args("/in.mp4", "ff", 3000, 7000)
+        self.assertEqual(part[part.index("-ss") + 1], "2.750")
+        self.assertLess(part.index("-ss"), part.index("-i"))
+        self.assertIn("atrim=start_sample=11025:end_sample=187425", part[part.index("-af") + 1])
+        # Nothing to seek over inside the first quarter second, and the cut is still at the start asked for.
+        near = media.audio_args("/in.mp4", "ff", 100, 1100)
+        self.assertNotIn("-ss", near)
+        self.assertIn("atrim=start_sample=4410:end_sample=48510", near[near.index("-af") + 1])
+
+    @needs_ffmpeg
+    def test_a_stretch_is_the_whole_files_own_samples(self) -> None:
+        # An mp3, whose decoder gets its first frames wrong after a seek: without the lead this missed by -10.8 dB.
+        path = os.path.join(OUT, "stretch.mp3")
+        ffmpeg("-f", "lavfi", "-i", "aevalsrc='0.4*sin(2*PI*(200+90*t)*t)|0.4*sin(2*PI*(900-70*t)*t)':s=48000:d=4", "-b:a", "192k", path)
+        whole, part = self.samples(path=path), self.samples(1500, 2500, path=path)
+        self.assertEqual(len(part), 44_100 * 2)
+        first = round(1.5 * 44_100) * 2
+        self.assertLess(max(abs(a - b) for a, b in zip(part, whole[first:first + len(part)])), 1e-4)
+
+    @needs_ffmpeg
+    def test_a_sound_that_starts_late_keeps_its_gap(self) -> None:
+        # Raw samples carry no clock: without first_pts=0 the sound came out 0.5 s early, against its own picture.
+        path = os.path.join(OUT, "late.mov")
+        ffmpeg("-f", "lavfi", "-i", "color=c=black:s=64x64:r=30:d=2", "-itsoffset", "0.5",
+               "-f", "lavfi", "-i", "aevalsrc=0.5:s=44100:d=1", "-c:v", "mpeg4", "-c:a", "pcm_s16le", path)
+        for start, at in ((0, 0.5), (300, 0.2)):
+            sound = self.samples(start, 2000, path=path)
+            begins = next(i for i, x in enumerate(sound) if abs(x) > 0.1) // 2
+            self.assertLessEqual(abs(begins - at * 44_100), 44, f"from {start} ms")
+            self.assertEqual(max(map(abs, sound[:begins * 2 - 88])), 0)
+
+    @needs_ffmpeg
+    def test_of_two_sounds_the_first_is_decoded(self) -> None:
+        # A screen recorder keeps the screen's sound and the microphone's apart. Both mapped come out as one stream,
+        # twice as long, a piece of each in turn, and ffmpeg calls that good.
+        path = os.path.join(OUT, "two-sounds.mkv")
+        ffmpeg("-f", "lavfi", "-i", "aevalsrc=0.25|0.25:s=44100:d=1", "-f", "lavfi", "-i", "aevalsrc=0.75|0.75:s=44100:d=1",
+               "-map", "0", "-map", "1", "-c:a", "pcm_s16le", path)
+        sound = self.samples(path=path)
+        self.assertEqual((len(sound), {round(x, 2) for x in sound}), (2 * 44_100, {0.25}))
+
+
 class Folders(unittest.TestCase):
     def test_models_dir(self) -> None:
         with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": "/somewhere/models"}):
@@ -582,29 +641,201 @@ class FetchUrl(unittest.TestCase):
             folder = os.path.join(self.models, "files")
             self.assertEqual(os.listdir(folder) if os.path.isdir(folder) else [], [])
 
-    def test_a_body_cut_short_says_so_and_keeps_nothing(self) -> None:
+    def fetch_from(self, *bodies: object, context: object = None, size: int = 1000) -> tuple[object, int]:
+        """``fetch_url`` against ``bodies``, one an ask: bytes, or an exception met after the first 256 of a body.
+        ``(what came back or was raised, how often it was asked)``."""
+        def respond(body: object) -> mock.MagicMock:
+            raw = io.BytesIO(body if isinstance(body, bytes) else os.urandom(256))
+
+            def read(amount: int = -1) -> bytes:
+                chunk = raw.read(min(amount, 256))
+                if not chunk and isinstance(body, Exception):
+                    raise body
+                return chunk
+
+            response = mock.MagicMock()
+            response.headers = {"Content-Length": str(size)}
+            response.read1.side_effect = read
+            response.__enter__.return_value = response
+            return response
+
+        with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": self.models}), \
+                mock.patch("urllib.request.urlopen", side_effect=[respond(body) for body in bodies]) as opened:
+            try:
+                answer: object = media.fetch_url("https://example.invalid/m/blaze.tflite", self.sha, context, "the face finder")  # type: ignore[arg-type]
+            except Exception as exc:  # noqa: BLE001 - the answer under test
+                answer = exc
+        return answer, opened.call_count
+
+    def test_a_body_cut_short_every_time_says_so_and_keeps_nothing(self) -> None:
         # http.client hands back b'' at an early end instead of raising, so a
         # dropped connection looks like a whole, short file (measured through
         # the dev sandbox's proxy: 4 of 5 fetches of the face finder).
-        body = io.BytesIO(os.urandom(600))
-        response = mock.MagicMock()
-        response.headers = {"Content-Length": "1000"}
-        response.read.side_effect = lambda amount=-1: body.read(min(amount, 256))
-        response.__enter__.return_value = response
-        with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": self.models}), \
-                mock.patch("urllib.request.urlopen", return_value=response):
-            with self.assertRaises(ValueError) as caught:
-                media.fetch_url("https://example.invalid/m/blaze.tflite", self.sha, Recorder(), "the face finder")
-        self.assertIn("was cut short (600 of 1,000 bytes); try again", str(caught.exception))
-        self.assertNotIn("sha256", str(caught.exception))
+        answer, asked = self.fetch_from(*[os.urandom(600)] * 5)
+        self.assertEqual(asked, 3)
+        self.assertIsInstance(answer, ValueError)
+        self.assertIn("was cut short (600 of 1,000 bytes); try again", str(answer))
+        self.assertNotIn("sha256", str(answer))
         self.assertEqual(os.listdir(os.path.join(self.models, "files")), [])
+
+    def test_a_body_cut_short_is_asked_for_again_from_its_start(self) -> None:
+        # Cut quietly, then by an error in the middle, then whole: the file is the third answer alone, and the bar,
+        # which had reached 60%, waits there rather than running back.
+        for broken in (ConnectionResetError("reset"), http.client.IncompleteRead(b"")):
+            whole = os.urandom(1000)
+            self.sha = hashlib.sha256(whole).hexdigest()
+            context = Recorder()
+            answer, asked = self.fetch_from(whole[:600], broken, whole, context=context)
+            self.assertEqual(asked, 3)
+            with open(str(answer), "rb") as handle:
+                self.assertEqual(handle.read(), whole)
+            # 256 bytes a read: 0, 256, 512, 600, then the third answer's from 768 on, counted from its own start.
+            self.assertEqual([round(progress, 2) for progress, _message in context.seen], [0, 0.26, 0.51, 0.6, 0.77, 1])
+
+    def test_an_answer_that_would_be_the_same_again_is_asked_for_once(self) -> None:
+        answer, asked = self.fetch_from(os.urandom(1000), os.urandom(1000))
+        self.assertEqual(asked, 1)
+        self.assertIn("does not match its sha256", str(answer))
+        self.assertEqual(os.listdir(os.path.join(self.models, "files")), [])
+        refused = urllib.error.HTTPError("https://example.invalid/m", 404, "Not Found", http.client.HTTPMessage(), io.BytesIO())
+        self.addCleanup(refused.close)
+        with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": self.models}), \
+                mock.patch("urllib.request.urlopen", side_effect=refused) as opened:
+            with self.assertRaises(urllib.error.HTTPError):
+                media.fetch_url("https://example.invalid/m/blaze.tflite", self.sha, None, "the face finder")
+        self.assertEqual(opened.call_count, 1)
+
+    def fetch_over_http(self, answer: Callable[[http.server.BaseHTTPRequestHandler], None], context: object = None) -> str:
+        """``fetch_url`` in a real HTTP conversation with a server that gives ``answer``, over a socket pair: the dev
+        sandbox lets nothing listen on a port."""
+        class Storage(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                answer(self)
+
+            def log_message(self, *_args: object) -> None:
+                pass
+
+        def connect(connection: http.client.HTTPConnection) -> None:
+            connection.sock, far = socket.socketpair()
+            self.server = threading.Thread(target=lambda: (Storage(far, ("", 0), None), far.close()), daemon=True)  # type: ignore[arg-type,func-returns-value]
+            self.server.start()
+            self.addCleanup(self.server.join, 5)
+
+        with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": self.models}), \
+                mock.patch("http.client.HTTPConnection.connect", connect), \
+                mock.patch("urllib.request.getproxies", return_value={}):
+            return media.fetch_url("http://storage.invalid/models/model.onnx", self.sha, context, "a model")  # type: ignore[arg-type]
+
+    def test_it_names_itself_as_the_app_does(self) -> None:
+        # The app's own storage answers 403 to the name urllib sends by itself, and so does this one.
+        named: list[str] = []
+        with open(self.source, "rb") as handle:
+            body = handle.read()
+
+        def answer(storage: http.server.BaseHTTPRequestHandler) -> None:
+            named.append(storage.headers["User-Agent"])
+            storage.send_response(403 if named[-1].startswith("Python-urllib") else 200)
+            storage.send_header("Content-Length", str(len(body)))
+            storage.end_headers()
+            storage.wfile.write(body)
+
+        self.assertTrue(os.path.isfile(self.fetch_over_http(answer)))
+        self.assertEqual(named, ["3dit"])
+
+    def test_a_cancel_is_heard_at_the_next_bytes_however_few(self) -> None:
+        # A thousand bytes of 59 MB, then a line that goes quiet: waiting for a whole megabyte, or for as much as 64 KB,
+        # nobody would hear the cancel that came with them.
+        heard = threading.Event()
+        quiet: list[bool] = []
+
+        def answer(storage: http.server.BaseHTTPRequestHandler) -> None:
+            storage.send_response(200)
+            storage.send_header("Content-Length", "59000000")
+            storage.end_headers()
+            storage.wfile.write(bytes(1000))
+            quiet.append(heard.wait(3))
+
+        # Asked before the first read, twice; the third time is after it.
+        with self.assertRaises(Cancelled):
+            self.fetch_over_http(answer, Recorder(cancel_after=2))
+        heard.set()
+        self.server.join(5)
+        self.assertEqual(quiet, [True], "the cancel was heard only once the line had closed")
+
+    def test_a_press_after_a_cancelled_one_keeps_its_own_download(self) -> None:
+        # The app forgets a cancelled fetch at once, and one on a quiet line hears of it only when the line speaks again:
+        # here in the middle of the next press's download. With one .part between them it took that one's away.
+        whole = os.urandom(1000)
+        self.sha = hashlib.sha256(whole).hexdigest()
+        quiet, awake = threading.Event(), threading.Event()
+
+        def response(half_way: Callable[[], object]) -> mock.MagicMock:
+            def body() -> Iterator[bytes]:
+                yield whole[:500]
+                half_way()
+                yield whole[500:]
+                yield b""
+
+            made = mock.MagicMock()
+            made.headers = {"Content-Length": "1000"}
+            made.read1.side_effect = body()
+            made.__enter__.return_value = made
+            return made
+
+        first_said: list[object] = []
+        cancelled = threading.Event()
+        context = types.SimpleNamespace(progress=lambda *_: None, raise_if_cancelled=lambda: self.stop_if(cancelled))
+
+        def press(context: object) -> str:
+            return media.fetch_url("https://example.invalid/m/model.onnx", self.sha, context, "a model")  # type: ignore[arg-type]
+
+        def first() -> None:
+            try:
+                first_said.append(press(context))
+            except Cancelled as exc:
+                first_said.append(type(exc))
+
+        thread = threading.Thread(target=first, daemon=True)
+        answers = [response(lambda: (quiet.set(), awake.wait(5))), response(lambda: (awake.set(), thread.join(5)))]
+        with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": self.models}), mock.patch("urllib.request.urlopen", side_effect=answers):
+            thread.start()
+            self.assertTrue(quiet.wait(5))
+            cancelled.set()
+            path = press(None)
+        self.assertEqual(first_said, [Cancelled])
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), whole)
+        self.assertEqual(os.listdir(os.path.dirname(path)), [os.path.basename(path)])
+
+    @staticmethod
+    def stop_if(event: threading.Event) -> None:
+        if event.is_set():
+            raise Cancelled()
+
+    def test_what_a_killed_helper_left_goes_at_the_next_fetch(self) -> None:
+        # Up to 59 MB that nothing else would remove: its name carries the number of a process that is gone.
+        with mock.patch.dict(os.environ, {"FORGE_MODELS_DIR": self.models}):
+            target = media.fetched_path(self.url, self.sha)
+            os.makedirs(os.path.dirname(target))
+            for name, age in (("left", 7200), ("being written", 30)):
+                path = f"{target}.{name}.part"
+                with open(path, "wb"):
+                    pass
+                os.utime(path, (time.time() - age,) * 2)
+            other = os.path.join(os.path.dirname(target), "another-model.onnx.1-1.part")
+            with open(other, "wb"):
+                pass
+            os.utime(other, (1, 1))
+            media.fetch_url(self.url, self.sha, None, "a model")
+        self.assertEqual(sorted(os.listdir(os.path.dirname(target))),
+                         sorted(map(os.path.basename, (target, f"{target}.being written.part", other))))
 
     def test_https_is_verified_with_certifi_added_to_the_platform_roots(self) -> None:
         # The dev Mac's python.org 3.14 has an empty etc/openssl: urllib's
         # default context alone failed with CERTIFICATE_VERIFY_FAILED.
         seen: list[object] = []
 
-        def opened(_url: str, timeout: float | None = None, context: object = None) -> object:
+        def opened(_request: object, timeout: float | None = None, context: object = None) -> object:
             seen.append(context)
             raise urllib.error.URLError("no network in this test")
 
@@ -654,8 +885,9 @@ class NoWindow(unittest.TestCase):
                         end += 1
                     where = os.path.relpath(path, root)
                     sites.append((where, source.count("\n", 0, call.start()) + 1, source[call.end():end]))
-        # media's probe, one-frame decode and stream; the face worker; depth's PNG; beats' audio.
-        self.assertGreaterEqual(len(sites), 6, [f"{w}:{n}" for w, n, _ in sites])
+        # media's probe, one-frame decode and stream; the face worker; depth's PNG; beats' audio; the splitter's
+        # worker and that worker's decoder.
+        self.assertGreaterEqual(len(sites), 8, [f"{w}:{n}" for w, n, _ in sites])
         for where, line, arguments in sites:
             self.assertIn("_NO_WINDOW", arguments, f"{where}:{line} spawns without the no-window flag")
 

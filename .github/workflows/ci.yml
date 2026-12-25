@@ -262,10 +262,31 @@ jobs:
       # cases may skip nothing (venv.ts `pythonCasesGate`). Left out:
       # asr.int, whose jfk.flac fixture and speech model are not seeded into
       # this userData, and salient.int (a 115 MB model, §16.35).
+      #
+      # splitVocals.int is here because its whole file skips on the bare
+      # interpreter `npm test` runs on: without this step CI never starts the
+      # splitter's worker. Its last test runs the real model, which the two
+      # steps before it bring: 59 MB, kept under its own sha256 (separate.py
+      # refuses any other file), and fetched, when the cache has none, by the
+      # helper's own `audio.splitModel` code on the bare interpreter, so the
+      # Get press's address, name and check are tried on both systems too.
+      # How long the split took is a notice, never a pass or a fail.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/forge-split-model
+          key: split-model-3c4b5b9b05090fdf-${{ runner.os }}
+      - name: Get the voice splitter's model with the helper's own fetch
+        run: |
+          python -c "from forge_sidecar.capabilities import separate; print(separate.split_model({'download': True}, None))"
+        env:
+          PYTHONPATH: sidecar
+          FORGE_MODELS_DIR: ${{ runner.temp }}/forge-split-model
+
       - name: Run the AI helper's suites from inside the pack
-        run: npx vitest run tests/integration/sidecar.int.test.ts tests/integration/sidecarMedia.int.test.ts tests/integration/vision.int.test.ts tests/integration/beats.int.test.ts tests/integration/faces.int.test.ts tests/integration/reframeJob.int.test.ts --reporter=default --reporter=github-actions
+        run: npx vitest run tests/integration/sidecar.int.test.ts tests/integration/sidecarMedia.int.test.ts tests/integration/vision.int.test.ts tests/integration/beats.int.test.ts tests/integration/faces.int.test.ts tests/integration/reframeJob.int.test.ts tests/integration/splitVocals.int.test.ts --reporter=default --reporter=github-actions
         env:
           FORGE_HELPER_PACK: ${{ runner.temp }}/forge pack é/userData
+          FORGE_TEST_SPLIT_MODEL: ${{ runner.temp }}/forge-split-model/files/3c4b5b9b05090fdf-UVR-MDX-NET-Inst_HQ_4.onnx
 
       # What the pack's two steps above left in tests/output, kept whether they
       # passed or not (and so also when the install step failed and the suites
@@ -289,6 +310,8 @@ jobs:
             tests/output/reframe-job/
             tests/output/vision/
             tests/output/sidecar-media/
+            tests/output/split-vocals/
+            tests/output/split-vocals-real/
 
       # (5) pip check from inside the pack, after the suites have run in it:
       # every problem reported must be one the lock leaves out on purpose
