@@ -2507,6 +2507,127 @@
     "newHome": "trimmer dock"
   },
   {
+    "label": "Only a part",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 114,
+    "newHome": "trimmer dock, under Level (Only a part)",
+    "note": "The heading over whatever the state shows. Not on a clip with no sound."
+  },
+  {
+    "label": "To lower only a part: put the playhead where it starts and press Mark in, then where it ends and press Mark out.",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 57,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "Mark in",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 46,
+    "newHome": "trimmer dock, under Level (Only a part)",
+    "note": "The strip above the tracks has its own pair (home timeline). With one mark set on the clip, the other's button stays beside Clear marks; with the marks elsewhere both stand under the sentence that says so."
+  },
+  {
+    "label": "Mark in at the playhead (I)",
+    "match": "title",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 46,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "Mark out",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 47,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "Mark out at the playhead (O)",
+    "match": "title",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 47,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "This part",
+    "match": "text",
+    "home": "dock",
+    "needs": "part-marks",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 90,
+    "newHome": "trimmer dock, under Level (Only a part)",
+    "note": "The slider's label: its thumb is at the part's own level, on Level's scale, and it reads the change in dB."
+  },
+  {
+    "label": "Or pull the volume line on the clip.",
+    "match": "text",
+    "home": "dock",
+    "needs": "part-marks",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 99,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "Clear marks",
+    "match": "text",
+    "home": "dock",
+    "needs": "part-marks",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 104,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "The marks are cleared, so Play and Export use the whole film.",
+    "match": "text",
+    "home": "dock",
+    "needs": "part-changed",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 94,
+    "newHome": "trimmer dock, under Level (Only a part)",
+    "note": "After the first change made with the marks: they have become the part (the store's volumePart), which neither reads."
+  },
+  {
+    "label": "Done",
+    "match": "text",
+    "home": "dock",
+    "needs": "part-changed",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 95,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "The marks are not on this clip.",
+    "match": "text",
+    "home": "dock",
+    "needs": "part-marks-elsewhere",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 55,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
+    "label": "This clip's sound is off.",
+    "match": "text",
+    "home": "dock",
+    "needs": "timeline-quiet",
+    "file": "src/renderer/src/components/PartLevel.tsx",
+    "line": 50,
+    "newHome": "trimmer dock, under Level (Only a part)"
+  },
+  {
     "label": "Line",
     "match": "placeholder",
     "home": "dock",
@@ -8569,6 +8690,16 @@
     "line": 178,
     "newHome": "unchanged",
     "note": "An SVG <title>, the envelope line's tooltip: match 'title' reads those too."
+  },
+  {
+    "label": "Pull up or down to change only this part. Click to add a point",
+    "match": "title",
+    "home": "timeline",
+    "needs": "part-marks",
+    "file": "src/renderer/src/components/VolumeEnvelope.tsx",
+    "line": 300,
+    "newHome": "unchanged",
+    "note": "An SVG <title>, on the piece of the volume line between the marks."
   },
   {
     "label": "Drag in to fade the sound down",

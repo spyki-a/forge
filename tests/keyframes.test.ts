@@ -216,6 +216,32 @@ describe('keyframeExpression', () => {
     expect(evaluate(shifted, 7)).toBeCloseTo(2)
   })
 
+  /*
+   * ffmpeg refuses an expression nested a hundred deep, and one `if` a key is
+   * that at 96 points (measured, EFFECTS.md §48): four points a lowered part,
+   * the 24th failed the export. volumeEnvelope.int has 30 parts through ffmpeg.
+   */
+  it('is not nested deeper for a long track, and still agrees with valueAt', () => {
+    const depth = (text: string): number => {
+      let [now, most] = [0, 0]
+      for (const c of text) most = Math.max(most, (now += c === '(' ? 1 : c === ')' ? -1 : 0))
+      return most
+    }
+    const eases: Keyframe['ease'][] = ['linear', 'hold', 'smooth']
+    const track = (length: number): Keyframe[] => Array.from({ length }, (_, i) => key(5 + i * 3, (i * 7) % 5, eases[i % 3]))
+    for (const length of [64, 65, 96, 1000]) {
+      const keys = track(length)
+      const expression = keyframeExpression(keys, { ...options, boundary: 'instant' })
+      // The deepest thing in it but the nesting is an eased piece, six deep.
+      expect(depth(expression), `${length} keys`).toBeLessThanOrEqual(length > 64 ? Math.ceil(Math.log2(length + 1)) + 6 : 64 + 6)
+      for (let frame = 0; frame <= 5 + length * 3; frame += length > 100 ? 7 : 1) {
+        // A thousandth of a frame on: a held step's own boundary is written to four places.
+        const at = frame + 0.002
+        expect(evaluate(expression, at / 30), `${length} keys, frame ${frame}`).toBeCloseTo(valueAt(keys, at, 60, 1), 1)
+      }
+    }
+  })
+
   it('maps values into the filter units', () => {
     // Alpha is 0..1 to the user and 0..255 to geq.
     const expression = keyframeExpression([key(0, 0), key(60, 1)], {

@@ -92,7 +92,8 @@ import {
 import { saneKey, type ChromaKey } from '@shared/render/chromaKey'
 import { clipSpeed, durationForSource, maxDurationAtSpeed, sourceFramesFor, withClipSpeed } from '@shared/render/speed'
 import type { VoiceId } from '@shared/render/voice'
-import { clampGain, clipMuted } from '@shared/render/audibility'
+import { clampGain, clipMuted, playsOwnSound } from '@shared/render/audibility'
+import { loudestIn, moveStretch, sameStretchOfSound, volumeEdge, type VolumePart, type VolumeStretch } from '@shared/render/volumeStretch'
 import type { EncoderId } from '@shared/render/encode'
 import type { ClipKind } from '@shared/edit/clipKind'
 import { applyRelink } from '@shared/project/relink'
@@ -2942,6 +2943,18 @@ interface EditorState {
   setRangeOut: (frame: number | null) => void
   clearRange: () => void
   /**
+   * The part of one clip whose volume is being changed (shared/render/
+   * volumeStretch.ts), in the clip's own frames. The first change made with
+   * the marks turns them into it and clears them: left on, they would have
+   * Export write only that stretch and Play stop at its end. Nothing but the
+   * band on the clip and the dock's slider reads it; not saved, not undone.
+   * It ends with Done, with new marks, and by itself (the subscription below).
+   */
+  volumePart: VolumePart | null
+  /** Moves a stretch's level by `travel` heights of the fader, from the clip as it was when the pull began. */
+  pullPart: (was: Clip, stretch: VolumeStretch, travel: number) => void
+  endPart: () => void
+  /**
    * Kinds hidden from view — the coloured toggles above the tracks.
    *
    * A view filter and nothing more: a hidden kind is still exported, still
@@ -3182,6 +3195,7 @@ function leftWithTheProject(): {
   playing: false
   importing: 0
   splitting: null
+  volumePart: null
   directBrief: DirectBrief
   slotNotes: Record<string, string>
   lastDirection: null
@@ -3189,7 +3203,7 @@ function leftWithTheProject(): {
   chosenPhoto: Record<string, never>
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { playing: false, importing: 0, splitting: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
+  return { playing: false, importing: 0, splitting: null, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
 }
 
 /**
@@ -3332,6 +3346,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   encoders: null,
   rangeIn: null,
   rangeOut: null,
+  volumePart: null,
   hiddenKinds: [],
   selectedClipIds: [],
   selectedClipId: null,
@@ -4962,7 +4977,7 @@ export const useEditor = create<EditorState>((set, get) => ({
    * fixes it by dragging.
    */
   setFrameRate: (fps) => {
-    const { project, playhead, rangeIn, rangeOut, zoom, notify } = get()
+    const { project, playhead, rangeIn, rangeOut, volumePart, zoom, notify } = get()
     const from = project.settings.fps
     const next = convertFrameRate(project, fps)
     if (next === project) return
@@ -4974,6 +4989,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       playhead: at(playhead),
       rangeIn: rangeIn === null ? null : at(rangeIn),
       rangeOut: rangeOut === null ? null : at(rangeOut),
+      // The update above ended the part, its clip having another length: it goes with its points.
+      volumePart: volumePart && {
+        ...volumePart,
+        from: volumePart.from === null ? null : at(volumePart.from),
+        to: volumePart.to === null ? null : at(volumePart.to)
+      },
       // A gap and a clipboard are in the old frames; dropped rather than
       // converted, since neither is worth a second place for this to go wrong.
       selectedGap: null,
@@ -9257,17 +9278,30 @@ export const useEditor = create<EditorState>((set, get) => ({
       // An in past the out is a range that cannot exist. Pushing the out
       // rather than refusing keeps the gesture working: someone setting in
       // beyond out means "the range starts here now".
-      return { rangeIn: at, rangeOut: s.rangeOut !== null && s.rangeOut <= at ? null : s.rangeOut }
+      return { rangeIn: at, rangeOut: s.rangeOut !== null && s.rangeOut <= at ? null : s.rangeOut, volumePart: null }
     }),
 
   setRangeOut: (frame) =>
     set((s) => {
       if (frame === null) return { rangeOut: null }
       const at = Math.max(0, Math.round(frame))
-      return { rangeOut: at, rangeIn: s.rangeIn !== null && s.rangeIn >= at ? null : s.rangeIn }
+      return { rangeOut: at, rangeIn: s.rangeIn !== null && s.rangeIn >= at ? null : s.rangeIn, volumePart: null }
     }),
 
   clearRange: () => set({ rangeIn: null, rangeOut: null }),
+
+  pullPart: (was, stretch, travel) => {
+    const { project, volumePart } = get()
+    // Deleted or trimmed while it was being pulled: the line worked out from `was` is not this clip's any more.
+    const now = project.clips.find((c) => c.id === was.id)
+    if (!now || !sameStretchOfSound(was, now)) return
+    const edge = volumeEdge(project.settings.fps)
+    const own = volumePart?.clipId === was.id ? volumePart.own : loudestIn(was, stretch, edge)
+    set({ volumePart: { clipId: was.id, from: stretch.from, to: stretch.to, own }, rangeIn: null, rangeOut: null })
+    get().setKeyframes(was.id, 'volume', moveStretch(was, stretch, travel, edge))
+  },
+
+  endPart: () => set({ volumePart: null }),
 
   toggleKind: (kind) =>
     set((s) => ({
@@ -10010,6 +10044,29 @@ export function saveTheOpen(forceDialog = false): ReturnType<typeof saveOpenProj
  */
 useEditor.subscribe((s) => {
   if (s.tileFile && !s.project.assets.some((a) => a.id === s.tileFile?.assetId)) useEditor.setState({ tileFile: null })
+})
+
+/*
+ * The part ends with what it was about: another clip selected, or its own
+ * clip gone, trimmed, split, slipped or at another speed, by any door, an
+ * undo's among them. Its frames would then be about another stretch of sound.
+ * Moved along the timeline, or its line changed, it stays.
+ *
+ * With no line drawn (the pull was undone) nothing of it is changed, so what
+ * its next change is read against goes with the fader until there is one.
+ */
+useEditor.subscribe((s, prev) => {
+  const part = s.volumePart
+  if (!part || (s.project === prev.project && s.selectedClipId === prev.selectedClipId)) return
+  const clipIn = (project: Project): Clip | undefined => project.clips.find((c) => c.id === part.clipId)
+  const now = clipIn(s.project)
+  const was = clipIn(prev.project)
+  const another = s.selectedClipId !== null && s.selectedClipId !== part.clipId
+  if (another || !now || !was || !sameStretchOfSound(was, now)) useEditor.setState({ volumePart: null })
+  else if (playsOwnSound(now) && !now.keyframes?.volume?.length) {
+    const own = loudestIn(now, part, volumeEdge(s.project.settings.fps))
+    if (own !== part.own) useEditor.setState({ volumePart: { ...part, own } })
+  }
 })
 
 /** The source an Analyse was asked of, as it is now: the link's record, or the file (still in the project) with its words now. */

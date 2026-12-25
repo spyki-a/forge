@@ -251,6 +251,9 @@ const CLEAR_PNG = 'a PNG still, held and shaken, converted ahead of both'
 /** A picture seen through two drawn words, one that starts after it and one before (plan.ts `shapeClock`): `tpad` at both ends, then a trim. */
 const FILLED = 'two clips filled into drawn shapes on other clocks, one of them turned'
 
+/** The shape with a drawn volume line: the sound cut into short frames ahead of it. */
+const DRAWN_LINE = 'a volume line drawn on a clip'
+
 /** The shapes with a followed crop (docs/CLIPS.md §4.7): one crop, and the stacked two-up. */
 const FOLLOWED = 'a followed clip at speed 1: fps=, then a crop keyed by a flat sum'
 const TWO_UP = 'a followed clip with a stacked two-up: split, two keyed crops, vstack, tpad'
@@ -505,6 +508,20 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
       ]
     })
   },
+  {
+    /*
+     * `asetnsamples` with `n` and `p`, so a volume line is a slope whatever the
+     * file's own packets are (plan.ts addAudio). It has been in ffmpeg since
+     * 2012 with the same two options, which is from memory: its source was not
+     * read at f22fcd4. volumeEnvelope.int is the render, in Windows CI, and if
+     * that build refuses it, it goes: the edge is then a flight of steps, as
+     * it was.
+     */
+    name: DRAWN_LINE,
+    project: project({
+      clips: [clip({ id: 'a', keyframes: { volume: [{ frame: 10, value: 1 }, { frame: 16, value: 0.25 }] } })]
+    })
+  },
   /*
    * Step 1f's followed crop (docs/CLIPS.md §4.7). Read at the Windows build's
    * own commit, f22fcd4, not run there (reframe.int is the run, in Windows
@@ -670,6 +687,14 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
   it('reaches the PNG still’s conversion, ahead of its hold and its move, so the scan above is not of a graph without it', () => {
     const graph = graphOf(SHAPES.find((s) => s.name === CLEAR_PNG)!.project)
     expect(graph).toMatch(/\[0:v\]format=rgba,[^;]*tpad=[^;]*zoompan=/)
+  })
+
+  it('reaches the short frames ahead of a drawn line, and no other form of them, so the scan above is not of a graph without them', () => {
+    const graph = graphOf(SHAPES.find((s) => s.name === DRAWN_LINE)!.project)
+    expect([...graph.matchAll(/asetnsamples=[^,;[\]]*/g)].map((m) => m[0])).toEqual(['asetnsamples=n=256:p=0'])
+    expect(graph).toContain(',asetnsamples=n=256:p=0,volume=volume=')
+    // Only where a line is drawn: a clip at one level has nothing to smooth.
+    expect(graphOf(SHAPES.find((s) => s.name === SEVERAL)!.project)).not.toContain('asetnsamples')
   })
 
   it('reaches the drawn shapes’ clocks and the late turn, so the scan above is not of a graph without them', () => {

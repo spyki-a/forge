@@ -11,8 +11,8 @@ import type { Shot, SubjectSample, SubjectTrack, UnitRect } from './types'
  * ordinary edit would leave stale (§4.7). Everything here is in SOURCE pixels
  * of the upright frame and SOURCE milliseconds; 1f maps both onto the clip.
  *
- * The output is shaped for 1f's keys. ffmpeg's expression parser refuses a
- * nested `if` of more than about 92 keys (EFFECTS.md §48), so the keys compile
+ * The output is shaped for 1f's keys. ffmpeg's expression parser refuses more
+ * than about 92 `if`s one inside the other (EFFECTS.md §48), so the keys compile
  * as a flat sum of steps — and a flat sum wants exactly this: per shot one
  * held position (a step on the cut's frame, §45's half-frame boundary) and
  * each pan as one segment `[fromMs, toMs] → to` (one eased term).

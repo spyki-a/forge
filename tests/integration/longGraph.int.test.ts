@@ -22,9 +22,9 @@ import { commandLineLength, cutTimeline } from '../fixtures/longGraph'
  * export now writes the graph to a file and passes `-filter_complex_script`.
  *
  * Why 72 pieces and not the plan's one clip with 360 keyed cuts: that clip
- * cannot render on either build, whatever its route — ffmpeg's expression
- * parser stops at 100 levels of nesting, and a keyed track nests one per key
- * (measured: about 93 keys is the most one track can hold; EFFECTS.md §48).
+ * could not render on either build, whatever its route — ffmpeg's expression
+ * parser stops at 100 levels of nesting, and a keyed track nested one per key
+ * (measured: about 93 keys was the most one track could hold; EFFECTS.md §48).
  * A timeline of cuts is the graph that reaches the limit today.
  *
  * This renders with `startRender` itself, the export job: the plan, the

@@ -775,7 +775,7 @@ describe.runIf(process.platform === 'darwin')('a slowed clip keeps its last sour
 })
 
 describe('more cuts than a nested if() can hold', () => {
-  it('110 held keys on one clip render, every frame on its crop — the flat sum, where keyframeExpression refuses past 96', async () => {
+  it('110 held keys on one clip render, every frame on its crop — the flat sum, where an if() inside the last for each is refused past 96', async () => {
     const s = sources.get('30')!
     const times = s.pts.map((_, n) => seconds(s, n))
     const track = manyCutTrack(times, 2, printedMs(times[times.length - 1] + 1 / 30))

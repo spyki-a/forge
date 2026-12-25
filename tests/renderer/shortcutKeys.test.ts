@@ -450,7 +450,7 @@ describe('the other cancelled presses give a field’s focus up too', () => {
       'components/TextOverlay.tsx': 1,
       'components/CropOverlay.tsx': 2,
       'components/FadeHandles.tsx': 2,
-      'components/VolumeEnvelope.tsx': 2,
+      'components/VolumeEnvelope.tsx': 3,
       'components/ColourCurve.tsx': 1,
       'components/CurveEditor.tsx': 2,
       'components/MusicRange.tsx': 1,

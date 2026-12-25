@@ -324,11 +324,22 @@ export interface ExpressionOptions {
 }
 
 /**
+ * How many keys are compiled one inside the other. ffmpeg refuses an
+ * expression nested a hundred deep, and with it the whole export: a volume line
+ * of 92 points rendered and one of 96 did not (EFFECTS.md §48), which is the
+ * 24th part of a song lowered under a talk (volumeStretch.ts, four points
+ * each). Under the limit, for what the filter wraps round it.
+ */
+const MOST_NESTED = 64
+
+/**
  * Compile a track into an ffmpeg expression of `t`.
  *
- * Built from the last segment backwards so each `if` only has to decide "are we
- * before this point yet" — the same shape as the motion path, which is the one
- * animation mechanism in the renderer already known to work.
+ * Each `if` only has to decide "are we before this point yet" — the same shape
+ * as the motion path, which is the one animation mechanism in the renderer
+ * already known to work. A short track asks its points in order, each inside
+ * the one before; a long one asks the middle point first, and is then as deep
+ * as the number of times it can be halved: ten for a thousand points.
  */
 export function keyframeExpression(keys: Keyframe[], options: ExpressionOptions): string {
   const { durationFrames, fps, startSeconds, fallback, precision = 4, timeVar = 't', boundary = 'frame' } = options
@@ -344,8 +355,9 @@ export function keyframeExpression(keys: Keyframe[], options: ExpressionOptions)
   const edge = (frame: number): string =>
     boundary === 'instant' ? time(frame).toFixed(4) : (startSeconds + (frame - 0.5) / fps).toFixed(6)
 
-  let expression = fixed(points[points.length - 1].value)
-  for (let i = points.length - 1; i >= 1; i--) {
+  // Before the first key the clip waits at its opening value, and after the last at its closing one.
+  const pieces = [fixed(points[0].value)]
+  for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]
     const b = points[i]
     const t0 = time(a.frame)
@@ -354,19 +366,24 @@ export function keyframeExpression(keys: Keyframe[], options: ExpressionOptions)
     const from = map(a.value)
     const to = map(b.value)
 
-    let segment: string
     if (span <= 1e-6 || a.ease === 'hold') {
       // A held key keeps its value right up to the next one, then steps.
-      segment = from.toFixed(precision)
+      pieces.push(from.toFixed(precision))
     } else {
       const p = `min(1,max(0,(${timeVar}-${t0.toFixed(4)})/${span.toFixed(4)}))`
       const shaped = a.ease === 'smooth' ? `(${p})*(${p})*(3-2*(${p}))` : p
-      segment = `${from.toFixed(precision)}+(${(to - from).toFixed(precision)})*(${shaped})`
+      pieces.push(`${from.toFixed(precision)}+(${(to - from).toFixed(precision)})*(${shaped})`)
     }
-    expression = `if(lt(${timeVar},${edge(b.frame)}),${segment},${expression})`
   }
-  // Before the first key the clip waits at its opening value.
-  return `if(lt(${timeVar},${edge(points[0].frame)}),${fixed(points[0].value)},${expression})`
+  pieces.push(fixed(points[points.length - 1].value))
+
+  /** The pieces from one to another: piece i is what stands before point i. */
+  const between = (first: number, last: number): string => {
+    if (first === last) return pieces[first]
+    const at = points.length > MOST_NESTED ? (first + last) >> 1 : first
+    return `if(lt(${timeVar},${edge(points[at].frame)}),${between(first, at)},${between(at + 1, last)})`
+  }
+  return between(0, points.length)
 }
 
 /** Does this clip animate this property? One key is a value, not an animation. */

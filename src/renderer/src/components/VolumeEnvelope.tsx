@@ -1,7 +1,8 @@
 import { faderPosition, gainAtPosition } from '@shared/render/audibility'
-import { useCallback, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Clip } from '@shared/timeline'
 import { normaliseKeys, valueAt, type Keyframe } from '@shared/render/keyframes'
+import { loudestIn, partReading, stretchNow, volumeEdge } from '@shared/render/volumeStretch'
 import { inOneStep, useEditor } from '../store'
 import { isMenuPress } from '../menuPress'
 import { releaseFocusedField } from '../shortcutKeys'
@@ -17,6 +18,9 @@ import { releaseFocusedField } from '../shortcutKeys'
  * The points are ordinary `volume` keyframes, the same ones the inspector's
  * curve editor writes and the same ones the render compiles into a
  * `volume=…:eval=frame` expression. Nothing here is a second source of truth.
+ *
+ * Between the in and out marks the line is pulled as a whole: up or down, and
+ * only that part changes (shared/render/volumeStretch.ts).
  */
 
 /** A point's grab radius, and how far the line sits inside the clip. */
@@ -25,6 +29,9 @@ const PADDING = 4
 
 /** How far either side of the line counts as grabbing it, in pixels. */
 const REACH = 5
+
+/** A press that moved no further than this, in pixels, is a click: the marquee's own limit. */
+const CLICK = 3
 
 export function VolumeEnvelope({
   clip,
@@ -38,6 +45,13 @@ export function VolumeEnvelope({
 }): ReactNode {
   const setKeyframes = useEditor((s) => s.setKeyframes)
   const select = useEditor((s) => s.select)
+  const rangeIn = useEditor((s) => s.rangeIn)
+  const rangeOut = useEditor((s) => s.rangeOut)
+  const volumePart = useEditor((s) => s.volumePart)
+  const pullPart = useEditor((s) => s.pullPart)
+  const edge = useEditor((s) => volumeEdge(s.project.settings.fps))
+  /** Where the pointer is while the part is pulled, for the level beside it. */
+  const [pulling, setPulling] = useState<{ x: number; y: number } | null>(null)
   const dragging = useRef<number | null>(null)
   const boxRef = useRef<HTMLDivElement | null>(null)
 
@@ -67,6 +81,9 @@ export function VolumeEnvelope({
   )
 
   const commit = (next: Keyframe[]): void => setKeyframes(clip.id, 'volume', next)
+
+  /** What a pull on the line changes: the part, or what the marks cover of this clip. */
+  const stretch = stretchNow(clip, volumePart, rangeIn, rangeOut)
 
   /**
    * Dragging a point moves it in BOTH axes.
@@ -129,8 +146,54 @@ export function VolumeEnvelope({
     // Touching a clip selects it everywhere else in the editor; the line is
     // not an exception just because it also does something.
     select(clip.id)
-    const value = keys.length === 0 ? flat : point.value
-    commit([...keys, { frame: point.frame, value, ease: 'linear' }])
+    putPoint(point)
+  }
+
+  const putPoint = (point: { frame: number; value: number }): void =>
+    commit([...keys, { frame: point.frame, value: keys.length === 0 ? flat : point.value, ease: 'linear' }])
+
+  /**
+   * A press on the line between the marks: pulled, the part goes with the
+   * hand; let go where it was pressed, it is the click that adds a point. So
+   * the point waits for the release, where outside the marks it does not:
+   * added at the press, every pull would leave one behind.
+   *
+   * Up and down only. Each move is worked out from the clip as it was at the
+   * press, which is the one this closure holds.
+   */
+  const pressPart = (event: ReactPointerEvent): void => {
+    if (isMenuPress(event) || !stretch) return
+    event.stopPropagation()
+    event.preventDefault()
+    releaseFocusedField()
+    select(clip.id)
+    ;(event.currentTarget as Element).setPointerCapture(event.pointerId)
+    const point = at(event)
+    const pressed = event.clientY
+    // The whole pull is one undo step, as a point's drag is.
+    const drag = {}
+    let pulled = false
+
+    const move = (ev: PointerEvent): void => {
+      const up = pressed - ev.clientY
+      if (!pulled && Math.abs(up) <= CLICK) return
+      pulled = true
+      inOneStep(drag, () => pullPart(clip, stretch, up / usable))
+      setPulling({ x: ev.clientX, y: ev.clientY })
+    }
+    const end = (): void => {
+      setPulling(null)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', end)
+    }
+    const release = (): void => {
+      end()
+      if (!pulled && point) putPoint(point)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', end)
   }
 
   const removePoint = (index: number) => (event: { stopPropagation: () => void; preventDefault: () => void }): void => {
@@ -161,60 +224,129 @@ export function VolumeEnvelope({
           `L ${width} ${yOf(valueAt(keys, clip.duration, clip.duration, flat))}`
         ].join(' ')
 
+  /** The stretch's own piece of that line, and its ends on the clip. */
+  const from = stretch?.from ?? 0
+  const to = stretch?.to ?? clip.duration
+  const partPath = stretch && [
+    `M ${from * zoom} ${yOf(valueAt(keys, from, clip.duration, flat))}`,
+    ...keys.filter((k) => k.frame > from && k.frame < to).map((k) => `L ${k.frame * zoom} ${yOf(k.value)}`),
+    `L ${to * zoom} ${yOf(valueAt(keys, to, clip.duration, flat))}`
+  ].join(' ')
+  /*
+   * Zoomed far out a part is narrower than the points a pull leaves on it, and
+   * they would take every press on it from then on: a point would move, and the
+   * part could not be pulled again. So there they let the press through.
+   */
+  const under = (frame: number): boolean =>
+    stretch !== null && (to - from) * zoom < DOT * 3 && frame >= from - edge && frame <= to + edge
+
   /*
    * The container passes pointers straight through, and only the line and its
    * points take them back. That is what keeps the clip underneath draggable.
    */
   return (
-    <div ref={boxRef} className="pointer-events-none absolute inset-0 z-10">
-      <svg
-        width={width}
-        height={height}
-        className="pointer-events-none absolute inset-0 overflow-visible"
-      >
-        {/*
-          An invisible fat copy of the line, purely to be hit. `stroke` hit
-          testing follows the stroke geometry rather than what it is painted
-          with, so a transparent one ten pixels wide is a grabbable line
-          without being a visible one.
-        */}
-        <path
-          d={path}
-          fill="none"
-          stroke="rgba(0,0,0,0)"
-          strokeWidth={REACH * 2}
-          style={{ pointerEvents: 'stroke', cursor: 'crosshair' }}
-          onPointerDown={addPoint}
+    <>
+      <div ref={boxRef} className="pointer-events-none absolute inset-0 z-10">
+        <svg
+          width={width}
+          height={height}
+          className="pointer-events-none absolute inset-0 overflow-visible"
         >
-          <title>Click the line to add a point · drag a point to shape it · double-click to remove</title>
-        </path>
-        <path
-          d={path}
-          fill="none"
-          stroke="#1B4CD5"
-          strokeWidth={1.5}
-          className="pointer-events-none"
-        />
-      </svg>
-      {/* Handles for the keys that are on the clip; `index` stays the real one,
-          because every drag and delete handler indexes the full list. */}
-      {keys.map((key, index) => ({ key, index }))
-        .filter(({ key }) => key.frame >= 0 && key.frame <= clip.duration)
-        .map(({ key, index }) => (
+          {partPath && (
+            <rect
+              data-volume-part=""
+              x={from * zoom}
+              y={0}
+              width={(to - from) * zoom}
+              height={height}
+              fill="rgba(27,76,213,0.14)"
+              className="pointer-events-none"
+            />
+          )}
+          {/*
+            An invisible fat copy of the line, purely to be hit. `stroke` hit
+            testing follows the stroke geometry rather than what it is painted
+            with, so a transparent one ten pixels wide is a grabbable line
+            without being a visible one.
+          */}
+          <path
+            d={path}
+            fill="none"
+            stroke="rgba(0,0,0,0)"
+            strokeWidth={REACH * 2}
+            style={{ pointerEvents: 'stroke', cursor: 'crosshair' }}
+            onPointerDown={addPoint}
+          >
+            <title>Click the line to add a point · drag a point to shape it · double-click to remove</title>
+          </path>
+          <path
+            d={path}
+            fill="none"
+            stroke="#1B4CD5"
+            strokeWidth={1.5}
+            className="pointer-events-none"
+          />
+          {/* The same pair for the part, over the line's own: thicker, and pulled instead of clicked. */}
+          {partPath && (
+            <>
+              <path
+                d={partPath}
+                fill="none"
+                stroke="rgba(0,0,0,0)"
+                strokeWidth={REACH * 2}
+                style={{ pointerEvents: 'stroke', cursor: 'ns-resize' }}
+                onPointerDown={pressPart}
+              >
+                <title>Pull up or down to change only this part. Click to add a point</title>
+              </path>
+              <path
+                d={partPath}
+                fill="none"
+                stroke="#1B4CD5"
+                strokeWidth={3.5}
+                className="pointer-events-none"
+              />
+            </>
+          )}
+        </svg>
+        {/* Handles for the keys that are on the clip; `index` stays the real one,
+            because every drag and delete handler indexes the full list. */}
+        {keys.map((key, index) => ({ key, index }))
+          .filter(({ key }) => key.frame >= 0 && key.frame <= clip.duration)
+          .map(({ key, index }) => (
+          <span
+            key={`${key.frame}-${index}`}
+            onPointerDown={grab(index)}
+            onDoubleClick={removePoint(index)}
+            className="pointer-events-auto absolute rounded-full border border-ink-950 bg-accent-400 hover:bg-accent-300"
+            style={{
+              width: DOT,
+              height: DOT,
+              left: key.frame * zoom - DOT / 2,
+              top: yOf(key.value) - DOT / 2,
+              cursor: 'grab',
+              ...(under(key.frame) ? { pointerEvents: 'none' } : {})
+            }}
+          />
+        ))}
+      </div>
+      {/*
+        The part's change, beside the hand. Placed on the page and not in the
+        clip, which cuts off what leaves it: a short clip is narrower than the
+        words. On the side of the pointer that has the room.
+      */}
+      {pulling && stretch && (
         <span
-          key={`${key.frame}-${index}`}
-          onPointerDown={grab(index)}
-          onDoubleClick={removePoint(index)}
-          className="pointer-events-auto absolute rounded-full border border-ink-950 bg-accent-400 hover:bg-accent-300"
+          data-part-level=""
+          className="pointer-events-none fixed z-40 whitespace-nowrap rounded border border-ink-700 bg-ink-800 px-1 py-0.5 font-mono text-[10px] tabular-nums text-ink-100"
           style={{
-            width: DOT,
-            height: DOT,
-            left: key.frame * zoom - DOT / 2,
-            top: yOf(key.value) - DOT / 2,
-            cursor: 'grab'
+            top: pulling.y - 10,
+            ...(pulling.x > window.innerWidth / 2 ? { right: window.innerWidth - pulling.x + 12 } : { left: pulling.x + 12 })
           }}
-        />
-      ))}
-    </div>
+        >
+          {partReading(clip, stretch, volumePart?.own ?? loudestIn(clip, stretch, edge), edge).text}
+        </span>
+      )}
+    </>
   )
 }

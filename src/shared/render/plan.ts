@@ -2404,6 +2404,15 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * sound rather than being re-scaled by a band filter afterwards.
        */
       ...voiceFilters(clip.voice, sampleRate),
+      /*
+       * A drawn line is read once per audio frame, and a frame is as long as
+       * the file's own packets: 21 ms from a WAV or an AAC file, 96 ms from a
+       * FLAC. The 0.2 s edge of a lowered part (volumeStretch.ts) came out in
+       * jumps of 1.9 and 7.2 dB; in frames of 256 samples the largest is 0.7,
+       * and every sample away from the edges is the one it was (measured
+       * through this plan on the Mac). `p=0`: the last frame is not padded.
+       */
+      hasEnvelope ? 'asetnsamples=n=256:p=0' : null,
       volumeFilter,
       /*
        * Fades after the level, before the delay.

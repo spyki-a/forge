@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
  * one-step mechanism (docs/POLISH.md Round 3, item 1): each range input and
  * colour well among the editor's components (src/renderer/src/oneStep.ts's
  * `stepStarts` and `writeInStep`; the shared Slider is one of them and stands
- * for its 45 uses), and each pointer drag of its own that writes on every
+ * for its 46 uses), and each pointer drag of its own that writes on every
  * move (`inOneStep` with a key made at the press). The behaviour is held by
  * tests/renderer/oneStepControls.test.ts; this holds that no site was missed
  * and that a new one cannot be added without it.
@@ -51,7 +51,7 @@ describe('the controls that write on every move', () => {
 
   it('each pointer drag of its own writes every move inside one run keyed at the press', () => {
     const drags: [file: string, write: RegExp][] = [
-      ['VolumeEnvelope.tsx', /inOneStep\(drag, \(\) => commit\(next\)\)/g],
+      ['VolumeEnvelope.tsx', /inOneStep\(drag, \(\) => (?:commit\(next\)|pullPart\(clip, stretch, up \/ usable\))\)/g],
       ['ColourCurve.tsx', /inOneStep\(drag, \(\) => write\(next\)\)/g],
       ['CurveEditor.tsx', /inOneStep\(drag, \(\) => onChange\(normaliseKeys\(next, durationFrames\)\)\)/g],
       ['TextOverlay.tsx', /inOneStep\(drag, \(\) => void setText\(clip\.id, next\)\)/g]
@@ -59,8 +59,9 @@ describe('the controls that write on every move', () => {
     for (const [file, write] of drags) {
       const source = read(file)
       const writes = [...source.matchAll(write)]
-      // The text overlay has two drags (move and resize), the others one.
-      expect(writes, file).toHaveLength(file === 'TextOverlay.tsx' ? 2 : 1)
+      // The text overlay has two drags (move and resize) and so has the volume line (a point, and the part between the marks); the others one.
+      expect(new Set(writes.map((w) => w[0])).size, file).toBe(file === 'VolumeEnvelope.tsx' ? 2 : 1)
+      expect(writes, file).toHaveLength(['TextOverlay.tsx', 'VolumeEnvelope.tsx'].includes(file) ? 2 : 1)
       // Each key is made fresh at its own press, never shared between gestures.
       expect([...source.matchAll(/const drag = \{\}/g)], file).toHaveLength(writes.length)
     }
@@ -89,5 +90,8 @@ describe('the controls that write on every move', () => {
     const source = read('VolumeEnvelope.tsx')
     expect(source).toContain("window.addEventListener('pointercancel', up)")
     expect(source).toContain("window.removeEventListener('pointercancel', up)")
+    // The pull of a part: a press that is taken away adds no point either (volumeEnvelope.test.tsx).
+    expect(source).toContain("window.addEventListener('pointercancel', end)")
+    expect(source).toContain("window.removeEventListener('pointercancel', end)")
   })
 })

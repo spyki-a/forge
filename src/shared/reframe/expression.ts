@@ -2,7 +2,8 @@
  * The flat sum — the expression a followed crop's x (and y) is compiled into
  * (docs/CLIPS.md §4.7, step 1f).
  *
- * `keyframeExpression` nests one `if(lt(t,…),…)` per key, and ffmpeg's
+ * `keyframeExpression` nested one `if(lt(t,…),…)` per key when this was made (it
+ * halves a long track since, keyframes.ts `MOST_NESTED`), and ffmpeg's
  * expression parser refuses that past a hundred levels: as the crop's x inside
  * `max(0,min(…,in_w-out_w))` it rendered 96 held keys and refused 97, and 91
  * smooth keys and refused 92 ("Missing ')' or too many args", EFFECTS.md §48,

@@ -1381,6 +1381,13 @@ async function directorAd(env: Env): Promise<void> {
   editor().select(null)
 }
 
+/** The in and out marks, set in a clip's own frames. */
+function marksOn(clipId: string, from: number, to: number): void {
+  const { start } = clipById(clipId)
+  editor().setRangeIn(start + from)
+  editor().setRangeOut(start + to)
+}
+
 async function videoClip(env: Env): Promise<{ m: Media; V: string }> {
   const m = await media(env)
   const V = place(m.video.id)
@@ -3099,6 +3106,24 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'timeline-quiet': async (env) => {
     const { V } = await videoClip(env)
     editor().toggleClipMute(V)
+    return { ids: { V } }
+  },
+  /* only a part of a clip's sound (components/PartLevel.tsx): the marks on the selected clip, a part made of them, and the marks somewhere else */
+  'part-marks': async (env) => {
+    const { V } = await videoClip(env)
+    marksOn(V, 10, 30)
+    return { ids: { V } }
+  },
+  'part-changed': async (env) => {
+    const { V } = await videoClip(env)
+    marksOn(V, 10, 30)
+    editor().pullPart(clipById(V), { from: 10, to: 30 }, -0.25)
+    return { ids: { V } }
+  },
+  'part-marks-elsewhere': async (env) => {
+    const { V } = await videoClip(env)
+    const { duration } = clipById(V)
+    marksOn(V, duration + 10, duration + 30)
     return { ids: { V } }
   },
   'timeline-marks': async (env) => {

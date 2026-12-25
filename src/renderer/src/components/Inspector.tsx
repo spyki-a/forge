@@ -32,6 +32,7 @@ import { CarouselPanel } from './CarouselPanel'
 import { GraphicPanel } from './GraphicPanel'
 import { PaperPanel } from './PaperPanel'
 import { SpeedPanel } from './SpeedPanel'
+import { PartLevel } from './PartLevel'
 import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
 import { Slider } from './Slider'
@@ -339,6 +340,8 @@ export function Inspector(): ReactNode {
                       The drawn envelope sets this clip's level — clear it to use the fader.
                     </div>
                   )}
+
+                  <PartLevel clip={clip} />
 
                   {/*
                     Crossfade needs a button because it cannot be a drag.

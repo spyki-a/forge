@@ -3,12 +3,13 @@ import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/
 /*
  * A graph past Windows' 32,767-character command line (docs/CLIPS.md §3.7, EFFECTS.md §47).
  *
- * The plan's case was one followed clip with 360 held cuts as keys. That cannot render at all, on
- * either build: one `keyframeExpression` nests an `if` per key, and ffmpeg's expression parser stops
- * at 100 levels (libavutil/eval.c, `stack_index`), so a track of about 93 keys or more is refused —
- * measured, EFFECTS.md §48. The graph that DOES reach the limit today is a timeline of cuts: one
- * source cut into pieces, which is what transcript cutting and Clip it make. Each piece is an input
- * and a chain, about 510 characters of graph, so some 55 pieces of one talk were already past it.
+ * The plan's case was one followed clip with 360 held cuts as keys. That could not render at all, on
+ * either build: one `keyframeExpression` nested an `if` per key, and ffmpeg's expression parser stops
+ * at 100 levels (libavutil/eval.c, `stack_index`), so a track of about 93 keys or more was refused —
+ * measured, EFFECTS.md §48; keyframes.ts halves a long track since. The graph that DOES reach the
+ * limit today is a timeline of cuts: one source cut into pieces, which is what transcript cutting
+ * and Clip it make. Each piece is an input and a chain, about 510 characters of graph, so some 55
+ * pieces of one talk were already past it.
  */
 
 export function cutTimeline(
