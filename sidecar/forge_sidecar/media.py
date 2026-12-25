@@ -542,8 +542,9 @@ def _tls_context() -> "Any":
     storage.googleapis.com on the dev Mac's 3.14 (measured 2026-10-13, the
     face finder's Get press). certifi's bundle is ADDED to the default
     context rather than replacing it, so roots a company installs in the
-    system store still count. certifi is in the pack and in
-    requirements-faces.txt, and without it this is the default context.
+    system store still count. certifi is in the pack and comes with
+    requirements.txt's huggingface-hub, and without it this is the default
+    context.
     """
     import ssl
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { chmod, copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
@@ -26,46 +27,45 @@ import { HAS_VENV, PACK_UNDER_TEST, SIDECAR_DIR, VENV_PYTHON, describeWithVenv, 
  * (docs/CLIPS.md §4.3, §4.9): sidecar/forge_sidecar/capabilities/faces.py
  * and workers/mp_faces.py.
  *
- * The sandbox this was built in has no Metal device, and MediaPipe's macOS
- * wheel aborts the process there even on the CPU delegate (docs/EFFECTS.md
- * §37). So the first suite proves everything BUT the detection: the install
- * (mediapipe imports in the worker with the stubs and not without them), the
- * helper's own path kept clean of the stubs, the real detector's death
+ * Three suites. The first proves everything but the detection: the start (the
+ * worker loads numpy and onnxruntime, and no mediapipe), a worker's death
  * reported as the code it died with while the helper keeps answering, the
  * model gate, the cache, the cancel — and the pass itself, the track's
  * shape, the two largest faces first, source ms, the upright frame of a
  * turned clip, through the worker's stand-in detector
  * (FORGE_FACES_WORKER_FAKE=colour: each saturated colour's bounding box).
  *
- * The second suite is the detection, on the user's own face fixture
- * (decision §16.5; gitignored, never committed), and runs only when asked:
+ * The second is the real detector on faces drawn here, on a machine that has
+ * its file (a download, so CI has none and no test makes it).
+ * tests/sidecar/test_blaze_face.py runs all of it but Google's weights
+ * anywhere the pack is, on a network written by hand.
+ *
+ * The third is the detection on the user's own face fixture (decision §16.5;
+ * gitignored, never committed), and runs only when asked:
  *
  *     FORGE_FACES_REAL=1 npx vitest run tests/integration/faces.int.test.ts
  *
- * Both need the helper's venv with requirements-faces.txt and
- * requirements-faces-nodeps.txt installed.
+ * All need the helper's venv with requirements.txt installed.
  */
 
 const FFPROBE: string = ffprobeInstaller.path
-const STUBS = join(SIDECAR_DIR, 'forge_sidecar', 'stubs')
-/** The model the user's Mac detected with (EFFECTS §37); seeds a models folder so no test downloads. */
+/** The model, as the user's Mac first fetched it (EFFECTS §37); seeds a models folder so no test downloads. */
 const SEED = join(SIDECAR_DIR, '.venv-faces', 'models', 'blaze_face_full_range.tflite')
 const FIXTURE = resolve(__dirname, '../../references/recordings/face-fixture-2026-10-05.mov')
 const USER_COMMAND = 'FORGE_FACES_REAL=1 npx vitest run tests/integration/faces.int.test.ts'
-const HAS_MEDIAPIPE =
+const HAS_LIBRARY =
   HAS_VENV &&
-  spawnSync(VENV_PYTHON, ['-c', 'import importlib.util, sys; sys.exit(0 if importlib.util.find_spec("mediapipe") else 1)'], {
+  spawnSync(VENV_PYTHON, ['-c', 'import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(n) for n in ("numpy", "onnxruntime")) else 1)'], {
     windowsHide: true
   }).status === 0
-const NEEDS = { 'mediapipe in the helper venv (sidecar/requirements-faces*.txt)': HAS_MEDIAPIPE }
+const NEEDS = { 'onnxruntime in the helper venv (sidecar/requirements.txt)': HAS_LIBRARY }
 
 /* ----------------------------------------------------------------- helpers */
 
 /**
  * The worker's stand-in switches. A test turns one on for ONE helper, through
  * its `env`; inherited from the shell they would reach the tests that need the
- * real mediapipe import and the real detector too, which then read red under
- * the sandbox's documented `FORGE_FACES_WORKER_FAKE=colour npx vitest run …`.
+ * real import and the real detector too.
  * So each process here starts without them unless its own `env` sets them.
  */
 const STAND_INS = ['FORGE_FACES_WORKER_FAKE', 'FORGE_FACES_WORKER_ABORT']
@@ -340,7 +340,7 @@ async function readTrack(path: string): Promise<FacesTrack> {
   return JSON.parse(await readFile(path, 'utf8')) as FacesTrack
 }
 
-/* ------------------------------------------------- the sandbox's suite */
+/* --------------------------------------- everything but the detection */
 
 let dir = ''
 let models = ''
@@ -358,8 +358,7 @@ afterAll(async () => {
     await writeNote(dir, [
       '# vision.faces — the AI helper and its worker (docs/CLIPS.md §4.3)',
       '',
-      'The detection itself needs a Mac with Metal (or the Surface); the sandbox aborts.',
-      'Run it on your own machine with:',
+      'The detection on your own face fixture is a run of its own:',
       '',
       `    ${USER_COMMAND}`,
       '',
@@ -381,10 +380,8 @@ describeWithVenv(
         FORGE_MODELS_DIR: models
       })
       await mkdir(dirname(modelPath), { recursive: true })
-      // The real model when this Mac has it (the abort test needs the detector to get that far); a
-      // placeholder otherwise, which the stand-in never reads.
-      if (existsSync(SEED)) await copyFile(SEED, modelPath)
-      else await writeFile(modelPath, 'placeholder: the stand-in detector never reads the model')
+      // The stand-in never reads it, so any file at its place will do.
+      await writeFile(modelPath, 'placeholder: the stand-in detector never reads the model')
 
       // Two scenes of four coloured boxes, 2 s each, lossless 4:4:4 so the colours survive exactly.
       clips.boxes = join(dir, 'boxes.mp4')
@@ -406,7 +403,7 @@ describeWithVenv(
       await ff('-f', 'lavfi', '-i', `color=c=black:s=640x360:r=30:d=20,${drawn(SCENES[0])}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clips.long)
     }, 120_000)
 
-    it('lists both methods as capabilities on the venv, and degrades both where mediapipe is absent', async () => {
+    it('lists both methods as capabilities on the venv, and degrades both where nothing is installed', async () => {
       const hello = (await helper({ models, cache: join(dir, 'cache', 'hello') })).info!
       expect(hello.capabilities).toContain(SIDECAR_METHODS.faces)
       expect(hello.capabilities).toContain(SIDECAR_METHODS.facesModel)
@@ -419,51 +416,55 @@ describeWithVenv(
       const without = client.info!
       for (const method of [SIDECAR_METHODS.faces, SIDECAR_METHODS.facesModel]) {
         expect(without.capabilities, method).not.toContain(method)
-        expect(without.degraded[method], method).toMatch(/^faces unavailable: mediapipe is not installed/)
+        expect(without.degraded[method], method).toMatch(/^faces unavailable: numpy is not installed \(pip install -r sidecar\/requirements\.txt\)$/)
       }
-      await expectRejection(client.request(SIDECAR_METHODS.faces, params(clips.boxes)), RPC_ERRORS.unavailable, /mediapipe is not installed/)
+      await expectRejection(client.request(SIDECAR_METHODS.faces, params(clips.boxes)), RPC_ERRORS.unavailable, /numpy is not installed/)
       notes.push(`- hello: a capability on ${VENV_PYTHON}; degraded on a bare venv: "${without.degraded[SIDECAR_METHODS.faces]}"`)
     }, 120_000)
 
-    it('the worker imports mediapipe with the stubs first on ITS path, and fails on cv2 without them', async () => {
-      const { command, stubs } = await python<{ command: { argv: string[]; cwd: string; env: Record<string, string> }; stubs: string }>(
-        'import json; from forge_sidecar.capabilities import faces; print(json.dumps({"command": faces.worker_command(), "stubs": repr(faces.STUBS_DIR)}))'
-      )
-      const start = (env: Record<string, string>, argv = command.argv): Promise<{ code: number | null; out: string; ms: number }> =>
-        new Promise((done) => {
-          const began = performance.now()
-          const child = spawn(argv[0], argv.slice(1), { cwd: command.cwd, env, windowsHide: true })
-          let out = ''
-          child.stdout.on('data', (d: Buffer) => (out += d.toString()))
-          child.stderr.on('data', (d: Buffer) => (out += d.toString()))
-          child.on('exit', (code) => done({ code, out, ms: performance.now() - began }))
-          child.stdin.end('{"mode": "import"}\n')
-        })
+    /** Prints, as its last line, which of the libraries that must not be there a Python process ended with. */
+    const REPORT = [
+      'import atexit, json, os, runpy, sys',
+      'def report():',
+      '    print("PROBE " + json.dumps({"path": sys.path, "modules": sorted({m.split(".")[0] for m in sys.modules} & {"mediapipe", "cv2", "matplotlib", "absl", "onnxruntime"}),',
+      '        "pythonpath": os.environ.get("PYTHONPATH")}), flush=True)',
+      'atexit.register(report)'
+    ].join('\n')
+    const reported = (out: string): { path: string[]; modules: string[]; pythonpath: string | null } => {
+      const line = out.split('\n').find((l) => l.startsWith('PROBE '))
+      expect(line, out).toBeDefined()
+      return JSON.parse(line!.slice('PROBE '.length))
+    }
 
-      // The behaviour first, so a worker without its stubs fails here on the import's own words.
-      const withStubs = await start(command.env)
-      expect(withStubs.out).toMatch(/^ready 0\.10\.35 \d+\.\d{3}$/m)
-      expect(withStubs.code, withStubs.out).toBe(0)
-      // Started as -E -s -B -c <bootstrap>: the stubs reach it through the bootstrap's sys.path, never its environment.
+    it('the worker loads numpy and onnxruntime, and no mediapipe though the pack still has it', async () => {
+      const command = await python<{ argv: string[]; cwd: string; env: Record<string, string> }>(
+        'import json; from forge_sidecar.capabilities import faces; print(json.dumps(faces.worker_command()))'
+      )
       expect(command.argv.slice(1, 5)).toEqual(['-E', '-s', '-B', '-c'])
-      expect(command.env.PYTHONPATH ?? '').not.toContain(resolve(STUBS))
-
-      // The same command with the stubs taken off its bootstrap's path: what the stubs are for.
+      // Its own start, with a report of what it had loaded when it ended put before the line that runs it.
       const bootstrap = command.argv[command.argv.length - 1]
-      expect(bootstrap.split(`${stubs}, `).length - 1, 'the stubs, once, first in the bootstrap').toBe(1)
-      const withoutStubs = await start(command.env, [...command.argv.slice(0, -1), bootstrap.replace(`${stubs}, `, '')])
-      expect(withoutStubs.out).toMatch(/error import ModuleNotFoundError: No module named 'cv2'/)
-      expect(withoutStubs.code).toBe(69)
-      notes.push(
-        `- the worker, started and mediapipe imported: ${Math.round(withStubs.ms)} ms wall (${withStubs.out.trim()}); without the stubs: exit ${withoutStubs.code}, ${withoutStubs.out.trim()}`
-      )
+      expect(bootstrap.split('runpy.run_module(').length - 1, 'the worker is run once').toBe(1)
+      const began = performance.now()
+      const worker = spawnSync(command.argv[0], [...command.argv.slice(1, -1), bootstrap.replace('runpy.run_module(', `${REPORT}\nrunpy.run_module(`)], {
+        cwd: command.cwd,
+        env: command.env,
+        input: '{"mode": "import"}\n',
+        windowsHide: true,
+        encoding: 'utf8'
+      })
+      expect(worker.status, worker.stdout + worker.stderr).toBe(0)
+      expect(worker.stdout).toMatch(/^ready \d+\.\d+\.\d+ \d+\.\d{3}$/m)
+      const { path, modules } = reported(worker.stdout)
+      expect(modules).toEqual(['onnxruntime'])
+      expect(resolve(path[0])).toBe(resolve(SIDECAR_DIR))
+      notes.push(`- the worker, started and onnxruntime loaded: ${Math.round(performance.now() - began)} ms wall (${worker.stdout.split('\n')[0]})`)
     }, 60_000)
 
-    it("keeps the stubs off the helper's own path, and the worker's environment out of the helper's", async () => {
+    it("the helper itself loads no mediapipe, and the worker's environment stays out of its own", async () => {
       // The helper's start, as __main__.py makes it: onnxruntime's reports off (quiet_ort.py), a Server, every capability registered.
-      const seen = await python<{ path: string[]; pythonpath: string | null; cv2: string | null; capabilities: string[]; env: boolean }>(
+      const seen = await python<{ capabilities: string[]; env: boolean }>(
         [
-          'import importlib.util, json, os, sys',
+          'import json, os',
           'from forge_sidecar import quiet_ort',
           'quiet_ort.hush()',
           'from forge_sidecar.rpc import Server',
@@ -471,44 +472,30 @@ describeWithVenv(
           'before = dict(os.environ)',
           'server = Server(); register_all(server)',
           'faces.worker_command()',
-          'spec = importlib.util.find_spec("cv2")',
-          'print(json.dumps({"path": sys.path, "pythonpath": os.environ.get("PYTHONPATH"), "cv2": spec.origin if spec else None,',
-          '  "capabilities": server.capabilities, "env": dict(os.environ) == before}))'
+          'print(json.dumps({"capabilities": server.capabilities, "env": dict(os.environ) == before}))'
         ].join('\n')
       )
       expect(seen.capabilities).toContain(SIDECAR_METHODS.faces)
-      const stubs = resolve(STUBS)
-      for (const entry of seen.path) expect(resolve(SIDECAR_DIR, entry || '.').startsWith(stubs), entry).toBe(false)
-      expect(seen.pythonpath ?? '').not.toContain(stubs)
-      // No real cv2 is installed; if one ever is, it must be that one the helper finds, not a stub.
-      if (seen.cv2 !== null) expect(resolve(seen.cv2).startsWith(stubs + sep), seen.cv2).toBe(false)
       expect(seen.env).toBe(true)
 
       /*
        * And the helper exactly as main starts it in development: the dev
-       * rungs' environment (helperPython.ts plainHelperEnv), its cwd, and the package's own __main__ — the two places
-       * a stub folder could be added without any check above seeing it. stdin
-       * is closed, so it registers everything, serves nothing and exits; an
-       * atexit hook then prints what its interpreter ended with.
+       * rungs' environment (helperPython.ts plainHelperEnv), its cwd, and the
+       * package's own __main__. stdin is closed, so it registers everything,
+       * serves nothing and exits; the report is what its interpreter ended with.
        */
-      const probe = [
-        'import atexit, json, os, runpy, sys',
-        'def report():',
-        '    print("PROBE " + json.dumps({"path": sys.path, "modules": sorted(m for m in sys.modules if m.split(".")[0] in ("mediapipe", "cv2", "matplotlib")),',
-        '        "pythonpath": os.environ.get("PYTHONPATH")}), flush=True)',
-        'atexit.register(report)',
-        'runpy.run_module("forge_sidecar", run_name="__main__", alter_sys=True)'
-      ].join('\n')
       const env = plainHelperEnv(process.env, { modelsDir: models, cacheDir: join(dir, 'cache', 'as-main') })
-      const asMain = spawnSync(VENV_PYTHON, ['-c', probe], { cwd: SIDECAR_DIR, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, encoding: 'utf8' })
+      const asMain = spawnSync(VENV_PYTHON, ['-c', `${REPORT}\nrunpy.run_module("forge_sidecar", run_name="__main__", alter_sys=True)`], {
+        cwd: SIDECAR_DIR,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        encoding: 'utf8'
+      })
       expect(asMain.status, asMain.stderr).toBe(0)
-      const line = asMain.stdout.split('\n').find((l) => l.startsWith('PROBE '))
-      expect(line, asMain.stdout + asMain.stderr).toBeDefined()
-      const main = JSON.parse(line!.slice('PROBE '.length)) as { path: string[]; modules: string[]; pythonpath: string | null }
-      for (const entry of main.path) expect(resolve(SIDECAR_DIR, entry || '.').startsWith(stubs), `${entry} on the helper's path`).toBe(false)
-      expect(main.pythonpath ?? '').not.toContain(stubs)
-      expect(main.modules, 'the helper imported mediapipe, cv2 or matplotlib').toEqual([])
-      notes.push(`- the helper as main starts it: ${main.path.length} sys.path entries, none under stubs/; no mediapipe, cv2 or matplotlib loaded`)
+      const { modules } = reported(asMain.stdout)
+      for (const name of ['mediapipe', 'cv2', 'matplotlib', 'absl']) expect(modules, `the helper loaded ${name}`).not.toContain(name)
+      notes.push('- the helper as main starts it: no mediapipe, cv2 or matplotlib loaded')
     }, 60_000)
 
     it('the stand-in pass taken apart: the stream, the stream beside a held stdin read, the worker from Node, run_worker alone and in the helper’s shape — each finishes', async () => {
@@ -730,29 +717,6 @@ describeWithVenv(
       expect((await client.request<{ pong: string }>(SIDECAR_METHODS.ping, { echo: 'after the abort' })).pong).toBe('after the abort')
     }, 60_000)
 
-    it('the real detector on this machine: it runs, or it dies with its code after a clean import — and the helper answers', async () => {
-      if (!existsSync(SEED)) {
-        notes.push(`- the real detector: not run, no model at ${SEED}`)
-        return
-      }
-      const client = await helper({ models, cache: join(dir, 'cache', 'real-abort') })
-      const began = performance.now()
-      let outcome: string
-      try {
-        const result = await client.request<FacesResult>(SIDECAR_METHODS.faces, params(clips.boxes))
-        expect(result.detector).toBe('mediapipe/blaze_face_full_range@0.10.35')
-        outcome = `ran: ${result.frames} samples, ${result.withFace} with a face`
-      } catch (err) {
-        const { code, message } = err as { code: number; message: string }
-        // Never "could not start": that is the import failing, which the stubs exist to prevent.
-        expect(message).toMatch(/^the face detector stopped \(code -?\d+\)/)
-        expect(code).toBe(RPC_ERRORS.unavailable)
-        outcome = message
-      }
-      expect((await client.request<{ pong: string }>(SIDECAR_METHODS.ping, { echo: 'after' })).pong).toBe('after')
-      notes.push(`- the real detector here, ${Math.round(performance.now() - began)} ms: ${outcome}`)
-    }, 120_000)
-
     it('a cancel mid-pass leaves no worker, no ffmpeg and no half-track', async () => {
       // An ffmpeg that writes down its own pid before becoming the real one (exec keeps the pid).
       let decoder = FFMPEG
@@ -923,6 +887,118 @@ describeWithVenv(
   NEEDS
 )
 
+/* ------------------------------------------- the real detector, on drawn faces */
+
+/**
+ * A face the detector takes for one, scoring 0.8 to 0.95: ten ellipses, each a
+ * centre and two half axes in units of the head's half height, and a colour.
+ * Nobody's picture: none may be in the repository.
+ */
+const FACE: [number, number, number, number, [number, number, number]][] = [
+  [0, -0.12, 0.86, 1.12, [60, 40, 30]],
+  [0, 0, 0.72, 1, [224, 172, 140]],
+  [-0.3, -0.18, 0.15, 0.08, [250, 250, 250]],
+  [0.3, -0.18, 0.15, 0.08, [250, 250, 250]],
+  [-0.3, -0.18, 0.07, 0.08, [30, 20, 20]],
+  [0.3, -0.18, 0.07, 0.08, [30, 20, 20]],
+  [-0.3, -0.36, 0.19, 0.04, [60, 40, 30]],
+  [0.3, -0.36, 0.19, 0.04, [60, 40, 30]],
+  [0, 0.12, 0.09, 0.2, [196, 140, 112]],
+  [0, 0.5, 0.27, 0.08, [170, 60, 60]]
+]
+
+/** A 640×360 picture with a face at each `[x, y, half height]`, as a PPM file's bytes. */
+function pictureOf(faces: [number, number, number][]): Buffer {
+  const pixels = Buffer.alloc(640 * 360 * 3, 110)
+  for (const [cx, cy, r] of faces)
+    for (const [px, py, a, b, colour] of FACE)
+      for (let y = 0; y < 360; y++)
+        for (let x = 0; x < 640; x++)
+          if (((x - cx - px * r) / (a * r)) ** 2 + ((y - cy - py * r) / (b * r)) ** 2 <= 1) pixels.set(colour, (y * 640 + x) * 3)
+  return Buffer.concat([Buffer.from('P6 640 360 255\n'), pixels])
+}
+
+/**
+ * Each scene: its faces, and what the detector said of them on the user's Mac
+ * on 2026-12-25 (x, y, width, height in pixels of the 640×360 frame, and the
+ * score), the two largest first. That it is what mediapipe said was measured
+ * on two films of real people (workers/blaze_face.py), not on these.
+ */
+const DRAWN: { what: string; faces: [number, number, number][]; found: [number, number, number, number, number][] }[] = [
+  { what: 'one face in the middle', faces: [[320, 180, 60]], found: [[275, 141, 91, 91, 0.9468]] },
+  { what: 'three faces, of which the two largest are kept', faces: [[130, 180, 90], [350, 180, 60], [540, 180, 30]], found: [[56, 115, 144, 144, 0.8446], [303, 140, 92, 92, 0.8894]] },
+  { what: 'a face past the top edge', faces: [[320, 40, 90]], found: [[246, 0, 151, 151, 0.9454]] },
+  { what: 'nobody', faces: [], found: [] }
+]
+
+describeWithVenv(
+  'vision.faces — the real detector on drawn faces',
+  () => {
+    let folder = ''
+    let client: SidecarClient
+    let upright = ''
+    const FRAMES = 5
+
+    beforeAll(async () => {
+      folder = await outputDir('faces-drawn')
+      const drawnModels = join(folder, 'models')
+      const path = await python<string>('import json; from forge_sidecar.capabilities import faces; print(json.dumps(faces.model_path()))', {
+        FORGE_MODELS_DIR: drawnModels
+      })
+      await mkdir(dirname(path), { recursive: true })
+      await copyFile(SEED, path)
+      const inputs: string[] = []
+      for (const [i, scene] of DRAWN.entries()) {
+        const picture = join(folder, `scene-${i}.ppm`)
+        await writeFile(picture, pictureOf(scene.faces))
+        inputs.push('-loop', '1', '-framerate', '5', '-t', '1', '-i', picture)
+      }
+      upright = join(folder, 'drawn.mp4')
+      await ff(
+        ...inputs, '-filter_complex', `${DRAWN.map((_, i) => `[${i}:v]`).join('')}concat=n=${DRAWN.length}:v=1[v]`, '-map', '[v]',
+        '-c:v', 'libx264', '-qp', '0', '-pix_fmt', 'yuv444p', upright
+      )
+      client = await helper({ models: drawnModels, cache: join(folder, 'cache') })
+    }, 120_000)
+
+    it('reads the downloaded file into the same model on every computer', async () => {
+      const made = await python<string>(
+        `import hashlib, json; from forge_sidecar.workers.tflite_onnx import onnx_from_tflite; print(json.dumps(hashlib.sha256(onnx_from_tflite(open(${JSON.stringify(SEED)}, "rb").read())).hexdigest()))`
+      )
+      expect(createHash('sha256').update(await readFile(SEED)).digest('hex')).toBe('3698b18f063835bc609069ef052228fbe86d9c9a6dc8dcb7c7c2d69aed2b181b')
+      expect(made).toBe('06b3ce3e56f923500825b1c8872c8cf0176771263a5025d1c2dd5aa2b46c61a3')
+    }, 60_000)
+
+    it('finds each drawn face where it is drawn, and nobody where nobody is', async () => {
+      const result = await client.request<FacesResult>(SIDECAR_METHODS.faces, params(upright, { key: 'drawn' }))
+      expect(result).toMatchObject({ frames: FRAMES * DRAWN.length, withFace: FRAMES * (DRAWN.length - 1), detector: 'onnxruntime/blaze_face_full_range@1', cached: false })
+      const { samples } = await readTrack(result.track)
+      DRAWN.forEach((scene, i) => {
+        for (const sample of samples.slice(i * FRAMES, (i + 1) * FRAMES)) {
+          const said = JSON.stringify(sample.faces.map((f) => [f.x * 640, f.y * 360, f.width * 640, f.height * 360, f.score].map((v) => Math.round(v * 1000) / 1000)))
+          expect(sample.faces.length, `${scene.what}: ${said}`).toBe(scene.found.length)
+          sample.faces.forEach((face, k) => {
+            expect(near(face, unit(scene.found[k].slice(0, 4) as Px)), `${scene.what}: ${said}`).toBeLessThan(0.01)
+            expect(Math.abs(face.score - scene.found[k][4]), `${scene.what}: ${said}`).toBeLessThan(0.02)
+          })
+        }
+      })
+    }, 60_000)
+
+    it('finds them in a phone clip, stored on its side and turned upright by its matrix', async () => {
+      const sideways = join(folder, 'sideways.mp4')
+      await ff('-i', upright, '-vf', 'transpose=clock', '-c:v', 'libx264', '-qp', '0', '-pix_fmt', 'yuv444p', sideways)
+      const phone = join(folder, 'phone.mp4')
+      await ff('-i', sideways, '-c', 'copy', '-metadata:s:v:0', 'rotate=90', phone)
+      const plain = await readTrack((await client.request<FacesResult>(SIDECAR_METHODS.faces, params(upright, { key: 'drawn' }))).track)
+      const turned = await readTrack((await client.request<FacesResult>(SIDECAR_METHODS.faces, params(phone, { key: 'phone' }))).track)
+      expect(turned.samples.map((s) => s.faces.length)).toEqual(plain.samples.map((s) => s.faces.length))
+      turned.samples.forEach((sample, i) => sample.faces.forEach((face, k) => expect(near(face, plain.samples[i].faces[k]), `sample ${i}`).toBeLessThan(0.01)))
+    }, 60_000)
+  },
+  { ...NEEDS, [`the model at ${SEED}`]: existsSync(SEED) }
+)
+
 /* ---------------------------------------------------- the user's suite */
 
 describeWithVenv(
@@ -989,7 +1065,7 @@ describeWithVenv(
       lines.push(
         `- the original (${width}×${height}): ${result.withFace} of ${result.frames} samples with a face, in ${seconds.toFixed(1)} s; track ${size} B at ${result.track}`
       )
-      expect(result.detector).toBe('mediapipe/blaze_face_full_range@0.10.35')
+      expect(result.detector).toBe('onnxruntime/blaze_face_full_range@1')
       expect(result.withFace / result.frames).toBeGreaterThanOrEqual(0.5)
     }, 300_000)
 

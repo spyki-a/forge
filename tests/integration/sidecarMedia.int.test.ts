@@ -73,13 +73,13 @@ describe('the helper’s media module', () => {
     expect(code, text).toBe(0)
     const ran = Number(/Ran (\d+) tests?/.exec(text)?.[1] ?? 0)
     /*
-     * 259 on 2026-12-25: test_separate 55, test_faces 51, test_media 50,
+     * 292 on 2026-12-25: test_separate 55, test_faces 54, test_media 50,
      * test_salient 26, test_asr 25, test_selftest 25, test_stdio 19,
-     * test_quiet_ort 5, test_rpc 3. Losing one of the six largest would leave
-     * at most 234, under this floor; and each file in the folder must have run
-     * tests of its own, by name.
+     * test_blaze_face 18, test_tflite_onnx 12, test_quiet_ort 5, test_rpc 3.
+     * Losing one of the six largest would leave at most 267, under this floor;
+     * and each file in the folder must have run tests of its own, by name.
      */
-    expect(ran, text).toBeGreaterThanOrEqual(235)
+    expect(ran, text).toBeGreaterThanOrEqual(268)
     for (const file of readdirSync(join(ROOT, 'tests', 'sidecar')).filter((f) => /^test_.*\.py$/.test(f))) {
       expect(text, `${file} ran no tests`).toContain(`(${file.replace(/\.py$/, '')}.`)
     }

@@ -334,11 +334,14 @@ describe('the Visual C++ sentence reaches the faces group too', () => {
   const result = (error: string): SelftestResult =>
     Object.fromEntries(SELFTEST_GROUP_NAMES.map((g) => [g, g === 'faces' ? { exit: 69, ms: 90, error } : { exit: 0, ms: 1, error: null }])) as SelftestResult
 
-  it('maps ctypes’ “or one of its dependencies” on Windows, and only there', () => {
-    // mediapipe loads libmediapipe.dll through ctypes.CDLL, whose ERROR_MOD_NOT_FOUND reads so (CPython's callproc.c).
-    const line =
-      "error import FileNotFoundError: Could not find module 'C:\\Users\\Ana\\AppData\\Roaming\\Forge\\python\\1\\python\\Lib\\site-packages\\mediapipe\\tasks\\c\\libmediapipe.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+  it('maps the loader’s words on Windows, and only there, from an import and from ctypes', () => {
+    // What the face worker says when onnxruntime's native half finds no runtime.
+    const line = 'error import ImportError: DLL load failed while importing onnxruntime_pybind11_state: The specified module could not be found.'
     expect(selftestRecordFrom(result(line), 'win32').faces).toBe(`faces ${VCRUNTIME_SENTENCE}`)
+    // ctranslate2 loads its own DLLs through ctypes.CDLL, whose ERROR_MOD_NOT_FOUND reads so (CPython's callproc.c).
+    const ctypes =
+      "FileNotFoundError: Could not find module 'C:\\Users\\Ana\\AppData\\Roaming\\Forge\\python\\1\\python\\Lib\\site-packages\\ctranslate2\\ctranslate2.dll' (or one of its dependencies). Try using the full path with constructor syntax."
+    expect(selftestRecordFrom(result(ctypes), 'win32').faces).toBe(`faces ${VCRUNTIME_SENTENCE}`)
     expect(selftestRecordFrom(result(line), 'darwin').faces).toBe(`faces failed: ${line}`)
     expect(degradedBySelftest(selftestRecordFrom(result(line), 'win32'))).toEqual({
       'vision.faces': `faces ${VCRUNTIME_SENTENCE}`,
@@ -347,7 +350,7 @@ describe('the Visual C++ sentence reaches the faces group too', () => {
   })
 
   it('leaves an ordinary import failure worded as itself', () => {
-    const line = "error import ModuleNotFoundError: No module named 'cv2'"
+    const line = "error import ModuleNotFoundError: No module named 'onnxruntime'"
     expect(selftestRecordFrom(result(line), 'win32').faces).toBe(`faces failed: ${line}`)
   })
 

@@ -32,15 +32,15 @@ import { HAS_VENV, HELPER_PYTHON, PACK_UNDER_TEST, SIDECAR_DIR, VENV_PYTHON, des
  * ipc.ts registers on `reframe:*`, on its own `analysis` JobQueue — through
  * the real shot finder (main's ffmpeg) and the real AI helper and its worker.
  *
- * The sandbox has no Metal device, so MediaPipe cannot detect here (EFFECTS.md
- * §37, §54): the helper's worker runs its STAND-IN detector
+ * The detector's file is a download no test makes, and the boxes have to be
+ * known beforehand: the helper's worker runs its STAND-IN detector
  * (FORGE_FACES_WORKER_FAKE=colour), which boxes each saturated colour. The
  * clip is made here: 6 s of 640×360, three shots cut at 2 and 4 s (the
  * backgrounds change), a red square moving through each and, in the third, a
  * larger blue one beside it. So the job's shots, samples, file, collect-once,
  * cancel and gates are all real, and only the detector is not.
  *
- * The real detector is the user's run, on their own clip, outside the sandbox:
+ * The real detector is the user's run, on their own clip:
  *
  *     FORGE_REFRAME_REAL=/path/to/clip.mp4 npx vitest run tests/integration/reframeJob.int.test.ts
  *
@@ -49,7 +49,7 @@ import { HAS_VENV, HELPER_PYTHON, PACK_UNDER_TEST, SIDECAR_DIR, VENV_PYTHON, des
  * The first suite needs no venv and runs on CI's bare interpreter too: the
  * request's re-validation, the refusals that come before any work (a phrase,
  * a size the file is not), and no AI helper. The second needs the helper's
- * venv with mediapipe installed (the stand-in never imports it, but the
+ * venv with onnxruntime installed (the stand-in never imports it, but the
  * helper registers vision.faces only when it is there).
  */
 
@@ -295,7 +295,7 @@ afterAll(async () => {
     '',
     'clip.mp4: 6 s of 640×360 at 30 fps, lossless 4:4:4, cut at 2 and 4 s; a red square moving through',
     'each shot, a larger blue one beside it in the third. The helper’s worker ran its stand-in detector',
-    '(FORGE_FACES_WORKER_FAKE=colour): the sandbox has no Metal, so MediaPipe cannot run here.',
+    '(FORGE_FACES_WORKER_FAKE=colour), whose boxes are known beforehand.',
     '',
     ...notes,
     '',
@@ -372,7 +372,7 @@ describe('the analysis job — what it refuses before any work', () => {
     // An interpreter that is not there: the helper cannot start at all.
     const nowhere = new SidecarClient({ cwd: SIDECAR_DIR, launch: launchFor(join(dir, 'no-such-python')), maxRestarts: 0 })
     clients.push(nowhere)
-    // A bare interpreter: the helper starts, and vision.faces is degraded (no mediapipe).
+    // A bare interpreter: the helper starts, and vision.faces is degraded (no onnxruntime).
     let bare = HELPER_PYTHON
     if (HAS_VENV) {
       const bareDir = join(dir, 'bare-venv')
@@ -570,12 +570,12 @@ describe('the analysis job with a stand-in helper client — the shot finder rea
 
 /* ------------------------------------------ the suite on the real helper */
 
-const HAS_MEDIAPIPE =
+const HAS_LIBRARY =
   HAS_VENV &&
-  spawnSync(VENV_PYTHON, ['-c', 'import importlib.util, sys; sys.exit(0 if importlib.util.find_spec("mediapipe") else 1)'], {
+  spawnSync(VENV_PYTHON, ['-c', 'import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(n) for n in ("numpy", "onnxruntime")) else 1)'], {
     windowsHide: true
   }).status === 0
-const NEEDS = { 'mediapipe in the helper venv (sidecar/requirements-faces*.txt)': HAS_MEDIAPIPE }
+const NEEDS = { 'onnxruntime in the helper venv (sidecar/requirements.txt)': HAS_LIBRARY }
 
 describeWithVenv(
   'the analysis job on the real helper and its stand-in detector',

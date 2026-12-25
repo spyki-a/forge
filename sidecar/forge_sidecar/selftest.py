@@ -24,9 +24,10 @@ another, doing the smallest real call that loads its native code:
 - ``vision``: numpy, scipy.ndimage, scipy.spatial;
 - ``sklearn``: sklearn ALONE, so its preload masks nobody;
 - ``faces``: the face worker's own import-only run, through its bootstrap
-  (``faces.worker_command``), which loads mediapipe's native library with
-  ``mediapipe_c_bindings.load_raw_library()`` (workers/mp_faces.py
-  ``_mediapipe``): no model and no Metal needed.
+  (``faces.worker_command``), which loads numpy and onnxruntime as a pass does
+  (workers/mp_faces.py ``load``): no model needed. It runs no session, so the
+  face finder stands on the onnx group as well (SELFTEST_GROUPS); what this one
+  adds is the worker itself, started as it is for a pass.
 
 A group's source never imports ``forge_sidecar``: the child is bare, and what
 it proves is what a fresh process of this interpreter can load.
@@ -43,8 +44,7 @@ Each has ``GROUP_TIMEOUT_S``; a child past it is killed and reported as exit
 The answer per group is ``{exit, ms, error}``: the child's exit code (0
 passed; negative for a signal on POSIX), its wall time, and ``error`` — the
 faces worker's ``error import …`` line when it printed one, else the child's
-last stderr line that says why (``faces.last_words``: a C++ ``Check failed``
-line over the stack frames after it) — or None when it passed.
+last stderr line that says why (``faces.last_words``) — or None when it passed.
 
 Imports only the standard library and the helper's own stdlib-only modules,
 so it runs (and is tested, tests/sidecar/test_selftest.py) on a bare

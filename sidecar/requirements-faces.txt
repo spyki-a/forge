@@ -1,28 +1,18 @@
-# The face finder — optional (docs/CLIPS.md §4.3, vision.faces).
+# What pack 2 has for mediapipe, which nothing here loads any more.
 #
-# MediaPipe's face detector, BlazeFace full range, run in a child process
-# (forge_sidecar/workers/mp_faces.py). Two files, installed in two pip runs,
-# because pip rejects --no-deps inside a requirements file:
+# The face finder (docs/CLIPS.md §4.3, vision.faces) ran Google's BlazeFace
+# through mediapipe until 2026-12-25. That library reports usage to Google
+# with no official way to stop it, so the same model runs on onnxruntime now
+# (forge_sidecar/workers/blaze_face.py), which requirements.txt installs: a
+# venv made by hand needs neither this file nor requirements-faces-nodeps.txt.
 #
-#   pip install -r sidecar/requirements-faces.txt
-#   pip install --no-deps -r sidecar/requirements-faces-nodeps.txt
+# Both stay as they are because the pack's locks (sidecar/pack/) are made from
+# them, and an installed pack is not made again for this. The next pack drops
+# them: certifi, whose roots media.fetch_url checks a download against, comes
+# with requirements.txt's huggingface-hub as well.
 #
-# This first file is what mediapipe 0.10.35 needs at runtime, pinned to the
-# versions that ran on CPython 3.14.6 — pinned here because the second run's
-# --no-deps checks none of mediapipe's own ranges (absl-py~=2.3,
-# sounddevice~=0.5, flatbuffers~=25.9). numpy is not pinned here: requirements.txt
-# brings it, through onnxruntime, librosa and faster-whisper's ctranslate2
-# (pip show numpy on sidecar/.venv, 2026-10-13).
-#
-# What --no-deps leaves out is opencv-contrib-python and matplotlib, ~65 MB
-# that detection never uses. mediapipe still imports them at import time
-# (drawing_utils.py:20-21), so the worker runs with three empty stub files
-# first on ITS PYTHONPATH (forge_sidecar/stubs) — never the helper's, so a
-# real cv2 installed later is not shadowed there.
-#
-# The model, blaze_face_full_range.tflite (1,083,786 B), is not installed
-# here: it is fetched from storage.googleapis.com on the press of the button
-# that names its size (vision.facesModel with download: true).
+# The pins are what mediapipe 0.10.35 needs, written out because it is
+# installed with --no-deps.
 
 absl-py==2.5.0
 flatbuffers==25.12.19

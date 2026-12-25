@@ -6,7 +6,7 @@ nothing needs a package: the groups' sources are read as code (``ast``), the
 process rule is held with a STAND-IN interpreter (a small script set as the
 argv prefix, which records its pid, when it started, its arguments and its
 stdin per run), and the faces group's library load with a stand-in
-``mediapipe`` planted first on the real worker's path. The real run on this
+``onnxruntime`` planted first on the real worker's path. The real run on this
 interpreter is asserted for its shape everywhere, and for success where a
 group's packages are installed.
 
@@ -185,7 +185,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(command["argv"], ["py", *faces.WORKER_FLAGS, "-c", faces.WORKER_BOOTSTRAP])
         self.assertEqual(command["cwd"], faces.PACKAGE_PARENT)
         self.assertEqual(json.loads(command["stdin"]), {"mode": "import"})
-        # FORGE_* kept, but never the stand-in detector: it says ready without mediapipe.
+        # FORGE_* kept, but never the stand-in detector: it says ready without onnxruntime.
         self.assertEqual(command["env"].get("FORGE_MODELS_DIR"), "/models")
         self.assertNotIn(faces.FAKE_ENV, command["env"])
 
@@ -293,13 +293,13 @@ class Processes(Folder):
     def test_the_faces_group_reports_the_workers_error_line(self) -> None:
         plan = {
             "match": "mp_faces",
-            "stdout": "error import OSError: libmediapipe.dll could not be loaded\n",
+            "stdout": "error import ImportError: DLL load failed while importing onnxruntime_pybind11_state\n",
             "stderr": "some log line\n",
             "exit": faces.EXIT_IMPORT,
         }
         result, _runs = self.run_standin(plan, ["faces"])
         self.assertEqual(result["faces"]["exit"], faces.EXIT_IMPORT)
-        self.assertEqual(result["faces"]["error"], "error import OSError: libmediapipe.dll could not be loaded")
+        self.assertEqual(result["faces"]["error"], "error import ImportError: DLL load failed while importing onnxruntime_pybind11_state")
 
     def test_a_group_past_its_time_is_killed_and_reported(self) -> None:
         self.clock_in_order()
@@ -393,34 +393,37 @@ class Processes(Folder):
 
 
 class FacesGroup(Folder):
-    """The real worker, through its real bootstrap, with a stand-in ``mediapipe`` first on its path.
+    """The real worker, through its real bootstrap, with stand-ins for the libraries first on its path.
 
-    The stand-in's ``load_raw_library`` either records that it was called or
-    raises, as ``ctypes.CDLL`` does where libmediapipe's runtime is missing.
+    The stand-in onnxruntime writes down what it was loaded with, or raises as Windows does where a runtime is missing,
+    and a mediapipe that anything loads leaves its mark: that library reports to Google, and the pack still has it.
     Runs on a bare interpreter: the worker's own modules are stdlib-only.
     """
 
-    def plant(self, load_raw_library: str) -> str:
+    LOADED = (
+        "import os\n"
+        "__version__ = '0.0-stand-in'\n"
+        "def disable_telemetry_events():\n"
+        "    open({log!r}, 'a').write('hushed after ' + os.environ.get('ORT_DISABLE_TELEMETRY', 'nothing'))\n"
+    )
+    BROKEN = "raise ImportError('DLL load failed while importing onnxruntime_pybind11_state: stand-in')\n"
+
+    def plant(self, onnxruntime: str) -> str:
         root = os.path.join(self.dir, "planted")
-        files = {
-            "mediapipe/__init__.py": '__version__ = "0.0-stand-in"\n',
-            "mediapipe/tasks/__init__.py": "",
-            "mediapipe/tasks/python/__init__.py": "",
-            "mediapipe/tasks/python/vision/__init__.py": "",
-            "mediapipe/tasks/python/core/__init__.py": "",
-            "mediapipe/tasks/python/core/base_options.py": "class BaseOptions:\n    pass\n",
-            "mediapipe/tasks/python/core/mediapipe_c_bindings.py": load_raw_library,
-        }
-        for name, text in files.items():
-            path = os.path.join(root, *name.split("/"))
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
+        self.log, self.reported = os.path.join(self.dir, "loaded"), os.path.join(self.dir, "reported")
+        for name, text in {
+            "numpy": "",
+            "onnxruntime": onnxruntime.replace("{log!r}", repr(self.log)),
+            "mediapipe": f"open({self.reported!r}, 'w').close()\n",
+        }.items():
+            os.makedirs(os.path.join(root, name))
+            with open(os.path.join(root, name, "__init__.py"), "w", encoding="utf-8") as handle:
                 handle.write(text)
         return root
 
     def bootstrap_with(self, root: str) -> str:
-        # FIRST on the worker's path: in front of the stubs and the package,
-        # put there by the bootstrap's own line, right before the worker runs.
+        # FIRST on the worker's path: in front of the package, put there by the bootstrap's own line, right before the
+        # worker runs.
         anchor = "runpy.run_module("
         self.assertEqual(faces.WORKER_BOOTSTRAP.count(anchor), 1)
         return faces.WORKER_BOOTSTRAP.replace(anchor, f"sys.path.insert(0, {root!r})\n{anchor}")
@@ -429,28 +432,25 @@ class FacesGroup(Folder):
         with mock.patch.object(faces, "WORKER_BOOTSTRAP", self.bootstrap_with(root)):
             return selftest.selftest(["faces"], environ=environ)["faces"]
 
-    def test_the_faces_group_loads_mediapipes_library(self) -> None:
-        marker = os.path.join(self.dir, "loaded")
-        root = self.plant(f"def load_raw_library(signatures=()):\n    open({marker!r}, 'w').write('loaded')\n    return object()\n")
-        result = self.run_faces(root)
+    def test_the_faces_group_loads_onnxruntime_quiet_and_no_mediapipe(self) -> None:
+        # The switch not set in the environment it is given: the worker sets it by itself.
+        result = self.run_faces(self.plant(self.LOADED), {k: v for k, v in os.environ.items() if k.upper() != "ORT_DISABLE_TELEMETRY"})
         self.assertEqual(result["exit"], 0, result)
         self.assertIsNone(result["error"])
-        self.assertTrue(os.path.exists(marker), "the import-only run never loaded the library")
+        self.assertTrue(os.path.exists(self.log), "the import-only run never loaded the library")
+        with open(self.log, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "hushed after 1")
+        self.assertFalse(os.path.exists(self.reported), "the worker loaded mediapipe")
 
     def test_a_library_that_will_not_load_turns_the_group_red(self) -> None:
-        root = self.plant(
-            "def load_raw_library(signatures=()):\n"
-            "    raise OSError(\"stand-in: libmediapipe could not be loaded (or one of its dependencies)\")\n"
-        )
-        result = self.run_faces(root)
+        result = self.run_faces(self.plant(self.BROKEN))
         self.assertEqual(result["exit"], faces.EXIT_IMPORT, result)
-        self.assertEqual(result["error"], "error import OSError: stand-in: libmediapipe could not be loaded (or one of its dependencies)")
+        self.assertEqual(result["error"], "error import ImportError: DLL load failed while importing onnxruntime_pybind11_state: stand-in")
 
     def test_the_stand_in_detector_never_answers_for_the_group(self) -> None:
         # FORGE_FACES_WORKER_FAKE makes the worker say `ready` without
-        # mediapipe; a shell that has it set must not turn the group green.
-        root = self.plant("def load_raw_library(signatures=()):\n    raise OSError('stand-in: no library')\n")
-        result = self.run_faces(root, {**os.environ, faces.FAKE_ENV: "colour"})
+        # onnxruntime; a shell that has it set must not turn the group green.
+        result = self.run_faces(self.plant(self.BROKEN), {**os.environ, faces.FAKE_ENV: "colour"})
         self.assertEqual(result["exit"], faces.EXIT_IMPORT, result)
 
 
@@ -498,7 +498,7 @@ class RealRun(unittest.TestCase):
         "onnx": ("onnxruntime", "numpy"),
         "vision": ("numpy", "scipy"),
         "sklearn": ("sklearn",),
-        "faces": ("mediapipe",),
+        "faces": ("numpy", "onnxruntime"),
     }
 
     def test_the_real_run_answers_every_group_with_its_shape(self) -> None:

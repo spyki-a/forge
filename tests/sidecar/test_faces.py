@@ -3,12 +3,13 @@
 sidecar/forge_sidecar/capabilities/faces.py and workers/mp_faces.py. Run by
 tests/integration/sidecarMedia.int.test.ts with every other file here, on the
 helper's venv or on CI's bare interpreter, so nothing in this file needs
-mediapipe or numpy: the boxes, the size, the cache's name, the spec, the model
-gate, the registration and the stub rule are plain Python, and the worker's
+onnxruntime or numpy: the boxes, the size, the cache's name, the spec, the model
+gate and the registration are plain Python, and the worker's
 CONVERSATION — progress relayed, an abort reported, a cancel that stops and
 cleans up — is driven with small stand-in workers the test writes, run through
-faces.run_worker exactly as the real one is. The real worker, the real ffmpeg
-and the real mediapipe are tests/integration/faces.int.test.ts.
+faces.run_worker exactly as the real one is. The detector is test_blaze_face.py;
+the real worker, the real ffmpeg and the real model are
+tests/integration/faces.int.test.ts.
 
 Standard library only: unittest, no pytest.
 """
@@ -19,6 +20,7 @@ import ast
 import contextlib
 import hashlib
 import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -170,6 +172,15 @@ class Cache(unittest.TestCase):
         with mock.patch.dict(os.environ, {faces.FAKE_ENV: "colour"}):
             self.assertNotEqual(faces.track_path(settings()), base, "a stand-in's track must never be served as real")
 
+    def test_a_track_an_older_app_made_through_mediapipe_is_another_track(self) -> None:
+        mine = faces.track_path(settings())
+        with mock.patch.object(faces, "DETECTOR", "mediapipe/blaze_face_full_range@0.10.35"):
+            old = faces.track_path(settings())
+        self.assertNotEqual(old, mine)
+        # The name that older app gave this very request (its own code, run on 2026-12-25): the patch above asks the right thing.
+        self.assertEqual(os.path.basename(old), "1234567-1728912345678.25-e4aa9576b44bf225.json")
+        self.assertEqual(faces.detector_name({}), "onnxruntime/blaze_face_full_range@1")
+
     def test_two_keys_that_clean_alike_are_still_two_tracks(self) -> None:
         self.assertNotEqual(faces.track_path(settings(key="12:34")), faces.track_path(settings(key="12-34")))
 
@@ -279,7 +290,7 @@ class WorkerStopsShort(unittest.TestCase):
             raise stopped_by
 
         with mock.patch.object(mp_faces.media, "iter_frames", side_effect=frames), mock.patch.object(mp_faces, "_say"):
-            code = mp_faces.run(self.spec, (lambda _frame, _ms: [], lambda: None), mock.Mock(ended=False), {})
+            code = mp_faces.run(self.spec, lambda _frame: [], mock.Mock(ended=False), {})
         self.assertEqual(written, [True], "the pass never wrote its partial, so this proves nothing")
         return code
 
@@ -343,7 +354,7 @@ class WorkerOrder(unittest.TestCase):
 
         def detector(_delay_ms: float) -> object:
             watching_at_import.append(watching())
-            return lambda _frame, _ms: []
+            return lambda _frame: []
 
         def frames(*_args: object, **_kwargs: object):  # type: ignore[no-untyped-def]
             yield 0, None
@@ -376,35 +387,52 @@ class WorkerOrder(unittest.TestCase):
         self.assertTrue(os.path.isfile(track))
 
 
-# -------------------------------------------------------------------- stubs
+# ---------------------------------------------------------------- the start
 
 
-class Stubs(unittest.TestCase):
-    def test_the_stubs_are_the_workers_and_never_the_helpers(self) -> None:
-        stubs = os.path.normcase(os.path.realpath(faces.STUBS_DIR))
+class NoMediapipe(unittest.TestCase):
+    """mediapipe sends usage reports to Google and has no official way to stop it, so nothing of the helper loads it."""
+
+    def test_nothing_of_the_helper_imports_it(self) -> None:
+        # As an import of its own at any depth, as source handed to a child, or by name.
+        package = pathlib.Path(faces.__file__).resolve().parent.parent
+        files = sorted(package.rglob("*.py"))
+        self.assertIn(package / "workers" / "mp_faces.py", files)
+        for file in files:
+            tree = ast.parse(file.read_text(encoding="utf-8"))
+            prose = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)}
+            for node in ast.walk(tree):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    names = [node.module or ""]
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in prose:
+                    # Its model's address has the word in it, between a slash and a hyphen.
+                    names = ["mediapipe"] if re.search(r"(?<!/)\bmediapipe\b", node.value) else []
+                found = [name for name in names if name.split(".")[0] in ("mediapipe", "cv2", "matplotlib")]
+                self.assertEqual(found, [], f"{file.relative_to(package)}, line {getattr(node, 'lineno', '?')}")
+
+    def test_its_two_stand_ins_are_gone(self) -> None:
+        # Empty cv2 and matplotlib modules that only its import needed: left there, they would hide the real ones.
+        # The .py files alone: git leaves a __pycache__ behind when a pull takes them away, and that hides nothing.
+        package = pathlib.Path(faces.__file__).resolve().parent.parent
+        names = {part for file in package.rglob("*.py") for part in file.relative_to(package).with_suffix("").parts}
+        self.assertIn("mp_faces", names)
+        self.assertEqual(names & {"stubs", "cv2", "matplotlib", "mediapipe"}, set())
+
+
+class Start(unittest.TestCase):
+    def test_the_worker_is_this_interpreter_with_a_clean_path(self) -> None:
         before = dict(os.environ)
-        server = Server()
-        from forge_sidecar import capabilities
-
-        with mock.patch.object(capabilities, "OPTIONAL", [(("vision.faces", "vision.facesModel"), "faces")]):
-            capabilities.register_all(server)
         command = faces.worker_command()
-        # The helper's own path and environment: no stub folder, before or after building the worker's.
-        for entry in sys.path:
-            self.assertFalse(
-                os.path.normcase(os.path.realpath(entry or os.curdir)).startswith(stubs),
-                f"{entry} is on the helper's sys.path",
-            )
         self.assertEqual(dict(os.environ), before, "building the worker's environment changed the helper's")
-        # The worker's: this interpreter, -E -s -B, and a bootstrap — never the stubs in its environment.
+        # This interpreter, -E -s -B, and a bootstrap.
         self.assertEqual(command["argv"][0], sys.executable)
         self.assertEqual(command["argv"][1:5], ["-E", "-s", "-B", "-c"])
         self.assertEqual(command["argv"][5], faces.WORKER_BOOTSTRAP)
         self.assertEqual(len(command["argv"]), 6)
         self.assertNotIn("-I", command["argv"])
-        self.assertNotIn(faces.STUBS_DIR, command["env"].get("PYTHONPATH", ""))
-        self.assertTrue(os.path.isfile(os.path.join(faces.STUBS_DIR, "cv2", "__init__.py")))
-        self.assertTrue(os.path.isfile(os.path.join(faces.STUBS_DIR, "matplotlib", "pyplot.py")))
 
     def test_the_worker_env_is_the_helpers_own_forge_settings_and_all(self) -> None:
         env = faces.worker_env({"FORGE_CACHE_DIR": "/c", "FORGE_FACES_WORKER_FAKE": "colour", "PATH": "/bin"})
@@ -419,8 +447,8 @@ class Stubs(unittest.TestCase):
         run = f"runpy.run_module({faces.WORKER_MODULE!r}, run_name='__main__', alter_sys=True)"
         self.assertEqual(bootstrap.count(run), 1, bootstrap)
         report = (
-            "import importlib.util, json; spec = importlib.util.find_spec('cv2'); "
-            "print(json.dumps({'path': sys.path, 'cv2': spec.origin if spec else None, "
+            "import json; "
+            "print(json.dumps({'path': sys.path, "
             "'flags': [sys.flags.ignore_environment, sys.flags.no_user_site, sys.flags.dont_write_bytecode]}))"
         )
         done = subprocess.run(
@@ -430,22 +458,17 @@ class Stubs(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr.decode(errors="replace"))
         return json.loads(done.stdout)
 
-    def test_the_bootstrap_puts_the_stubs_first_and_the_package_second(self) -> None:
+    def test_the_bootstrap_puts_the_package_first(self) -> None:
         seen = self.probe(dict(os.environ))
-        self.assertEqual(seen["path"][:2], [faces.STUBS_DIR, faces.PACKAGE_PARENT])
-        self.assertEqual(os.path.dirname(os.path.dirname(seen["cv2"])), faces.STUBS_DIR)
+        self.assertEqual(seen["path"][0], faces.PACKAGE_PARENT)
         self.assertEqual(seen["flags"], [1, 1, 1])
 
     def test_a_pythonpath_of_the_users_never_reaches_the_worker(self) -> None:
-        # A folder with a cv2 of its own on PYTHONPATH: -E keeps it off the worker's path.
+        # A folder of modules of its own on PYTHONPATH: -E keeps it off the worker's path.
         planted = tempfile.mkdtemp(prefix="forge-faces-planted-")
         self.addCleanup(shutil.rmtree, planted, True)
-        os.makedirs(os.path.join(planted, "cv2"))
-        pathlib.Path(planted, "cv2", "__init__.py").write_text("raise ImportError('the planted cv2')\n")
         seen = self.probe({**os.environ, "PYTHONPATH": planted})
-        resolved = [os.path.realpath(entry or os.curdir) for entry in seen["path"]]
-        self.assertNotIn(os.path.realpath(planted), resolved)
-        self.assertEqual(os.path.dirname(os.path.dirname(seen["cv2"])), faces.STUBS_DIR)
+        self.assertNotIn(os.path.realpath(planted), [os.path.realpath(entry or os.curdir) for entry in seen["path"]])
 
     def test_the_worker_speaks_utf8_whatever_the_locale(self) -> None:
         # A spec it refuses, naming a non-ASCII value: the "error input" line must reach
@@ -523,7 +546,7 @@ class WindowsCommandLine(unittest.TestCase):
 
     On Windows a child gets ONE command line, which Popen builds with
     ``list2cmdline`` and the child's C runtime splits again; the bootstrap is
-    three lines of Python with every folder in it as a ``repr`` — which turns
+    three lines of Python with its folder in it as a ``repr`` — which turns
     to double quotes for a folder with an apostrophe (``C:\\Users\\O'Brien``).
     The install's self-test runs this command on Windows (CI's step 12 passed
     with it); this holds it for the folders that run did not have.
@@ -544,72 +567,58 @@ class WindowsCommandLine(unittest.TestCase):
 
     def test_the_bootstrap_comes_back_whole_for_any_folder(self) -> None:
         folders = [
-            (faces.STUBS_DIR, faces.PACKAGE_PARENT),
-            (r"C:\Program Files\3dit\resources\sidecar\forge_sidecar\stubs", r"C:\Program Files\3dit\resources\sidecar"),
-            (r"C:\Users\O'Brien\AppData\Local\Programs\3dit\resources\sidecar\forge_sidecar\stubs", r"C:\Users\O'Brien\AppData\Local\Programs\3dit\resources\sidecar"),
-            (r"D:\a\_temp\forge pack é\sidecar\forge_sidecar\stubs", r"D:\a\_temp\forge pack é\sidecar"),
-            ("C:\\Users\\Zoë\\stubs\\", "\\\\server\\share\\sidecar\\\\"),
-            ('C:\\a "quoted" name\\stubs', "C:\\tab\there\\and a 'quote'"),
+            faces.PACKAGE_PARENT,
+            r"C:\Program Files\3dit\resources\sidecar",
+            r"C:\Users\O'Brien\AppData\Local\Programs\3dit\resources\sidecar",
+            r"D:\a\_temp\forge pack é\sidecar",
+            "C:\\Users\\Zoë\\sidecar\\",
+            "\\\\server\\share\\sidecar\\\\",
+            'C:\\a "quoted" name\\sidecar',
+            "C:\\tab\there\\and a 'quote'",
         ]
-        for stubs, parent in folders:
-            bootstrap = faces.worker_bootstrap(stubs, parent)
+        for folder in folders:
+            bootstrap = faces.worker_bootstrap(faces.WORKER_MODULE, folder)
             argv = [r"C:\Program Files\3dit\python\python.exe", *faces.WORKER_FLAGS, "-c", bootstrap]
             line = subprocess.list2cmdline(argv)
             self.assertEqual(crt_argv(line), argv, line)
-            # And the line the worker runs puts exactly these two folders first.
-            assign = ast.parse(bootstrap).body[1]
-            self.assertIsInstance(assign, ast.Assign)
-            self.assertEqual(ast.literal_eval(assign.value), [stubs, parent])  # type: ignore[union-attr]
-        self.assertEqual(faces.WORKER_BOOTSTRAP, faces.worker_bootstrap(faces.STUBS_DIR, faces.PACKAGE_PARENT))
+            # And the line the worker runs puts exactly this folder first, and runs exactly this module.
+            _imports, first, runs = ast.parse(bootstrap).body
+            self.assertEqual([ast.literal_eval(one) for one in first.value.args], [0, folder])  # type: ignore[attr-defined]
+            self.assertEqual(ast.literal_eval(runs.value.args[0]), "forge_sidecar.workers.mp_faces")  # type: ignore[attr-defined]
+        self.assertEqual(faces.WORKER_BOOTSTRAP, faces.worker_bootstrap(faces.WORKER_MODULE, faces.PACKAGE_PARENT))
         command = faces.worker_command()
         self.assertEqual(crt_argv(subprocess.list2cmdline(command["argv"])), command["argv"])
 
 
 class Registration(unittest.TestCase):
-    def test_absent_mediapipe_is_unavailable_with_how_to_install(self) -> None:
-        server = Server()
-        with mock.patch.object(faces.importlib.util, "find_spec", return_value=None):
-            with self.assertRaises(Unavailable) as caught:
-                faces.register(server)
-        self.assertIn("requirements-faces.txt", str(caught.exception))
-        self.assertNotIn("vision.faces", server.capabilities)
+    """vision.faces registers where numpy and onnxruntime are, and asks for no more: every installed pack has the two."""
 
-    def test_present_mediapipe_registers_both_without_importing_it(self) -> None:
-        server = Server()
-        found = importlib.machinery.ModuleSpec("mediapipe", None)
-        had = "mediapipe" in sys.modules
-        with mock.patch.object(faces.importlib.util, "find_spec", return_value=found) as asked:
-            faces.register(server)
-        asked.assert_called_once_with("mediapipe")
-        self.assertIn("vision.faces", server.capabilities)
-        self.assertIn("vision.facesModel", server.capabilities)
-        self.assertEqual("mediapipe" in sys.modules, had, "registration imported mediapipe")
-
-    def test_absent_mediapipe_leaves_vision_measure_registered(self) -> None:
-        # docs/CLIPS.md §4.3: never in vision.py — a missing mediapipe must not
-        # take vision.measure, the Director's gate, down with it. That holds
-        # only by register_all's structure, one module a row, so it is asked
-        # of register_all itself. vision.measure needs numpy and scipy; on an
-        # interpreter without them it is degraded anyway, and this cannot ask.
-        try:
-            import numpy  # noqa: F401
-            import scipy  # noqa: F401
-        except ImportError:
-            self.skipTest("numpy is not installed")
-        from forge_sidecar import capabilities
-
-        real = faces.importlib.util.find_spec
+    def without(self, *missing: str):  # type: ignore[no-untyped-def]
+        real = importlib.util.find_spec
 
         def find(name: str, *args: object, **kwargs: object) -> object:
-            return None if name == "mediapipe" else real(name, *args, **kwargs)  # type: ignore[arg-type]
+            if name in missing:
+                return None
+            return importlib.machinery.ModuleSpec(name, None) if name in ("numpy", "onnxruntime") else real(name, *args, **kwargs)  # type: ignore[arg-type]
 
+        return mock.patch.object(faces.importlib.util, "find_spec", side_effect=find)
+
+    def test_either_one_absent_is_unavailable_with_how_to_install(self) -> None:
+        for name in ("numpy", "onnxruntime"):
+            server = Server()
+            with self.without(name), self.assertRaises(Unavailable) as caught:
+                faces.register(server)
+            self.assertEqual(str(caught.exception), f"{name} is not installed (pip install -r sidecar/requirements.txt)")
+            self.assertNotIn("vision.faces", server.capabilities)
+
+    def test_with_both_it_registers_both_methods_and_imports_neither(self) -> None:
+        # mediapipe absent too: the next pack leaves it out.
         server = Server()
-        with mock.patch.object(faces.importlib.util, "find_spec", side_effect=find):
-            capabilities.register_all(server)
-        self.assertIn("vision.measure", server.capabilities)
-        self.assertNotIn("vision.measure", server.degraded)
-        for method in ("vision.faces", "vision.facesModel"):
-            self.assertIn("mediapipe is not installed", server.degraded.get(method, ""), method)
+        # None in sys.modules refuses the import: another file's tests may have loaded both by now.
+        with self.without("mediapipe"), mock.patch.dict(sys.modules, {"numpy": None, "onnxruntime": None}):
+            faces.register(server)
+        self.assertIn("vision.faces", server.capabilities)
+        self.assertIn("vision.facesModel", server.capabilities)
 
 
 # -------------------------------------------------------------------- model
@@ -624,10 +633,14 @@ class Model(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_the_pin(self) -> None:
+        # Every person who has the face finder has this file, from this address, under a name made of both: whole, or a
+        # `latest` in the middle of it goes by.
         self.assertEqual(faces.MODEL_BYTES, 1_083_786)
-        self.assertRegex(faces.MODEL_SHA256, r"^[0-9a-f]{64}$")
-        self.assertTrue(faces.MODEL_URL.startswith("https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_full_range/"))
-        self.assertTrue(faces.MODEL_URL.endswith("/blaze_face_full_range.tflite"))
+        self.assertEqual(faces.MODEL_SHA256, "3698b18f063835bc609069ef052228fbe86d9c9a6dc8dcb7c7c2d69aed2b181b")
+        self.assertEqual(
+            faces.MODEL_URL,
+            "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_full_range/float16/1/blaze_face_full_range.tflite",
+        )
 
     def test_asking_never_fetches(self) -> None:
         def no_network(*_args: object, **_kwargs: object) -> None:
@@ -680,6 +693,42 @@ class Model(unittest.TestCase):
             self.assertIn("320×180", str(wrong.exception))
             self.assertIn("180×320", str(wrong.exception))
 
+    @needs_ffmpeg
+    def test_a_damaged_model_is_removed_and_said_so_and_starts_nothing(self) -> None:
+        # Hurt in its weights alone it would load, and find faces a little beside where they are; and Get fetches
+        # nothing while a file of that name is there.
+        clip = os.path.join(OUT, "faces-damaged.mp4")
+        subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "color=c=black:s=320x180:r=10:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", clip], check=True)
+        asked = {"path": clip, "ffmpeg": FFMPEG, "ffprobe": FFPROBE, "width": 320, "height": 180, "key": "1:2"}
+        path = faces.model_path()
+        os.makedirs(os.path.dirname(path))
+        with open(path, "wb") as handle:
+            handle.write(b"TFL3" * 1000)
+        with mock.patch.dict(os.environ, {"FORGE_CACHE_DIR": os.path.join(self.models, "cache")}), \
+                mock.patch.object(faces, "run_worker", side_effect=AssertionError("a worker was started")):
+            os.environ.pop(faces.FAKE_ENV, None)
+            with self.assertRaises(Unavailable) as caught:
+                faces.faces(asked, Context())
+            self.assertEqual(str(caught.exception), "the face finder's file was damaged and has been removed; get it again")
+            self.assertFalse(faces.faces_model({}, Context())["present"], "and so the button to get it is back")
+            # One that cannot be removed yet, as Windows has it while a virus scanner reads it, is not said to be gone:
+            # Get would fetch nothing.
+            with open(path, "wb") as handle:
+                handle.write(b"TFL3" * 1000)
+            with mock.patch.object(faces.os, "remove", side_effect=PermissionError(13, "in use")), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(Unavailable) as held:
+                faces.faces(asked, Context())
+            self.assertEqual(str(held.exception), "the face finder's file is damaged and could not be removed; try again in a moment")
+            self.assertTrue(faces.faces_model({}, Context())["present"])
+            # The stand-in never opens the file, so it asks nothing of it.
+            with open(path, "wb") as handle:
+                handle.write(b"placeholder")
+            os.environ[faces.FAKE_ENV] = "colour"
+            with self.assertRaisesRegex(AssertionError, "a worker was started"):
+                faces.faces(asked, Context())
+        self.assertTrue(os.path.exists(path))
+
 
 # ------------------------------------------------------- the worker's pipe
 
@@ -728,7 +777,7 @@ class Pipe(unittest.TestCase):
         context = self.run_with(
             """
             open(spec["partial"], "w").write('{"version":1,"samples":[]}')
-            say("ready", "0.10.35", "0.1")
+            say("ready", "1.30.0", "0.1")
             say("progress", "0.25", "10")
             say("progress", "0.5", "20")
             say("progress", "-", "30")
@@ -744,8 +793,8 @@ class Pipe(unittest.TestCase):
             self.run_with(
                 """
                 open(spec["partial"], "w").write('{"version":1,"samples":[{"ms":0,"faces":[]}')
-                sys.stderr.write("F0000 graph_service.h:139] Check failed: service_ Service is unavailable.\\n")
-                sys.stderr.write("*** Check failure stack trace: ***\\n    @ 0x18b540c1c thread_start\\n")
+                sys.stderr.write("libc++abi: terminating due to uncaught exception of type std::bad_alloc\\n")
+                sys.stderr.write("mp_faces: the first frame read (+0.100 s)\\n")
                 sys.stderr.flush()
                 os.abort()
                 """
@@ -759,14 +808,14 @@ class Pipe(unittest.TestCase):
         codes = (3, 0xC0000409) if os.name == "nt" else (-6,)
         message = str(caught.exception)
         self.assertTrue(any(message.startswith(f"the face detector stopped (code {c}): ") for c in codes), message)
-        self.assertIn("Check failed: service_", str(caught.exception))
+        self.assertTrue(message.endswith("): libc++abi: terminating due to uncaught exception of type std::bad_alloc"), message)
         self.assertFalse(os.path.exists(self.partial), "the abort's half-track was kept")
         self.assertFalse(os.path.exists(self.track))
 
     def test_a_failed_import_is_unavailable_with_the_reason(self) -> None:
         with self.assertRaises(Unavailable) as caught:
-            self.run_with('say("error", "import", "ModuleNotFoundError: No module named \'cv2\'"); sys.exit(69)')
-        self.assertEqual(str(caught.exception), "the face detector could not start: ModuleNotFoundError: No module named 'cv2'")
+            self.run_with('say("error", "import", "ModuleNotFoundError: No module named \'onnxruntime\'"); sys.exit(69)')
+        self.assertEqual(str(caught.exception), "the face detector could not start: ModuleNotFoundError: No module named 'onnxruntime'")
 
     def test_an_unreadable_file_is_an_error_not_unavailable(self) -> None:
         with self.assertRaises(ValueError) as caught:
@@ -833,12 +882,12 @@ class Pipe(unittest.TestCase):
 
     def test_the_real_worker_exits_cleanly_with_its_stdin_still_open(self) -> None:
         # The worker module itself, through faces.worker_command, in its import
-        # mode with the stand-in (no numpy, no mediapipe: runs on a bare
+        # mode with the stand-in (no numpy, no onnxruntime: runs on a bare
         # interpreter). stdin stays OPEN while it exits, as it does after every
         # pass in the helper, whose stdin is closed only once the worker has
         # gone. A watcher thread blocked in sys.stdin.buffer made the
-        # interpreter's shutdown abort (-6) after a finished pass — the
-        # detector's own death code.
+        # interpreter's shutdown abort (-6) after a finished pass, which reads
+        # as a crash.
         command = faces.worker_command()
         env = {**command["env"], faces.FAKE_ENV: "colour"}
         process = subprocess.Popen(command["argv"], cwd=command["cwd"], env=env,
@@ -868,23 +917,23 @@ class Pipe(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(Unavailable) as caught:
             self.run_with(
                 """
-                sys.stderr.write("loading libmediapipe.dll\\n"); sys.stderr.flush()
+                sys.stderr.write("loading onnxruntime.dll\\n"); sys.stderr.flush()
                 time.sleep(30)
                 """
             )
         took = time.monotonic() - started
         message = str(caught.exception)
         self.assertTrue(message.startswith("the face detector did not start within 1 s (stopped while still running): "), message)
-        self.assertIn("loading libmediapipe.dll", message)
+        self.assertIn("loading onnxruntime.dll", message)
         self.assertLess(took, 8, "stopped at the bound, not when the stand-in gave up")
-        self.assertRegex(log.getvalue(), r"faces: worker \d+: the face detector did not start within 1 s .*loading libmediapipe\.dll")
+        self.assertRegex(log.getvalue(), r"faces: worker \d+: the face detector did not start within 1 s .*loading onnxruntime\.dll")
         self.assertFalse(os.path.exists(self.partial))
 
     def test_a_silent_worker_is_reported_with_its_stderr_and_its_pass_goes_on(self) -> None:
         with mock.patch.object(faces, "SILENT_REPORT_S", 0.3), contextlib.redirect_stderr(io.StringIO()) as log:
             context = self.run_with(
                 """
-                say("ready", "0.10.35", "0.1")
+                say("ready", "1.30.0", "0.1")
                 sys.stderr.write("mp_faces: ffmpeg 4242 started (+0.010 s)\\n"); sys.stderr.flush()
                 time.sleep(1.2)
                 open(spec["partial"], "w").write('{"version":2,"samples":[]}')
@@ -895,8 +944,8 @@ class Pipe(unittest.TestCase):
             )
         said = log.getvalue()
         # The first report carries its stderr; the next ones, the same stderr, say so in a word.
-        self.assertRegex(said, r"faces: worker \d+ silent \d+ s, still running; its last line 'ready 0\.10\.35 0\.1'; its stderr: notes: mp_faces: ffmpeg 4242 started \(\+0\.010 s\)\n")
-        self.assertRegex(said, r"faces: worker \d+ silent \d+ s, still running; its last line 'ready 0\.10\.35 0\.1'; its stderr unchanged\n")
+        self.assertRegex(said, r"faces: worker \d+ silent \d+ s, still running; its last line 'ready 1\.30\.0 0\.1'; its stderr: notes: mp_faces: ffmpeg 4242 started \(\+0\.010 s\)\n")
+        self.assertRegex(said, r"faces: worker \d+ silent \d+ s, still running; its last line 'ready 1\.30\.0 0\.1'; its stderr unchanged\n")
         self.assertRegex(said, r"faces: worker \d+ ended \(code 0\) after \d+\.\d s")
         self.assertEqual(context.seen, [(0.5, "finding faces")])
         self.assertTrue(os.path.isfile(self.track))
@@ -970,16 +1019,7 @@ class Pipe(unittest.TestCase):
         self.assertNotIn("Zoë", said)
         self.assertEqual(faces.stderr_summary(""), "")
 
-    def test_the_last_words_of_a_measured_abort(self) -> None:
-        log = (
-            "W0000 gl_context_nsgl.cc:80] failed to create pixel format; trying without acceleration\n"
-            "INFO: Created TensorFlow Lite XNNPACK delegate for CPU.\n"
-            "F0000 00:00:1791902123.964178 1639393 graph_service.h:139] Check failed: service_ Service is unavailable.\n"
-            "*** Check failure stack trace: ***\n"
-            "    @        0x112520fd8  absl::log_internal::LogMessage::SendToLog()\n"
-            "    @        0x18b540c1c  thread_start\n"
-        )
-        self.assertTrue(faces.last_words(log).endswith("Check failed: service_ Service is unavailable."))
+    def test_the_last_words_are_the_last_line(self) -> None:
         self.assertEqual(faces.last_words("one\ntwo\n"), "two")
         self.assertEqual(faces.last_words(""), "")
 

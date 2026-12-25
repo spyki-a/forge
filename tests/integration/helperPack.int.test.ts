@@ -60,7 +60,7 @@ import { cachedPackIn, packSuiteGate, pipCheckProblems, SIDECAR_DIR } from './ve
  * - `FORGE_PACK_MUTATION=<package>|user-site`: install a pack this test must
  *   FAIL on, to prove its assertions bite (§3a.7's three mutations, and one
  *   for pip check): the lock and the manifest without that package's line
- *   and wheel (`librosa`: audio.beats degraded; `mediapipe`: vision.faces
+ *   and wheel (`librosa`: audio.beats degraded; `onnxruntime`: vision.faces
  *   degraded; `idna`: pip check reports what requires it); or `user-site`,
  *   the launch without `-s` and with a user site planted in its own HOME and
  *   APPDATA.

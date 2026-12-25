@@ -309,7 +309,7 @@ describe('HELPER_PACK: the locks', () => {
     expect(lockShaProblems(lockBytes('darwin-arm64'), { ...pack, lock: { ...pack.lock, sha256: sha256('another lock\n') } })).toHaveLength(1)
   })
 
-  it.each(PLATFORMS)('%s: the lock holds mediapipe and no opencv or matplotlib (the stub route)', (platform) => {
+  it.each(PLATFORMS)('%s: the lock holds mediapipe, which nothing loads, and neither opencv nor matplotlib, which it asks for', (platform) => {
     const names = lockNames(lockBytes(platform).toString('utf8'))
     expect(names).toContain('mediapipe')
     expect(names.filter((n) => n.startsWith('opencv'))).toEqual([])
@@ -349,16 +349,24 @@ describe('HELPER_PACK: what the self-test expects', () => {
     expect(expects.filter((m) => m.startsWith('voice.') || m === 'audio.stems')).toEqual([])
   })
 
-  it.each(PLATFORMS)('%s: every method it expects stands in a self-test group, and the voice splitter’s two in onnx’s', (platform) => {
+  it.each(PLATFORMS)('%s: every method it expects stands in a self-test group, and everything that runs on onnxruntime in onnx’s', (platform) => {
     // One that stands in none stays on offer where the library it needs cannot load.
     const grouped = SELFTEST_GROUP_NAMES.flatMap((group): readonly string[] => SELFTEST_GROUPS[group])
     for (const method of HELPER_PACK.platforms[platform].expects) expect(grouped).toContain(method)
-    // Not among what the pack is counted by, but on the same library as depth and the subject finder.
-    const taken = degradedBySelftest({ onnx: 'onnx failed' })
-    expect(taken).toMatchObject({ [SIDECAR_METHODS.split]: 'onnx failed', [SIDECAR_METHODS.splitModel]: 'onnx failed' })
+    // The splitter's two are not among what the pack is counted by, but on the same library as depth and the subject
+    // finder. And so are the face finder's, whose own group runs no session: here with the record an older app left,
+    // where faces passed because mediapipe did.
+    const taken = degradedBySelftest({ onnx: 'onnx failed', faces: 'ok' })
+    for (const method of [SIDECAR_METHODS.split, SIDECAR_METHODS.splitModel, SIDECAR_METHODS.faces, SIDECAR_METHODS.facesModel])
+      expect(taken[method], method).toBe('onnx failed')
+    // The worker that will not start takes the two by itself, too.
+    expect(degradedBySelftest({ onnx: 'ok', faces: 'faces failed' })).toEqual({
+      [SIDECAR_METHODS.faces]: 'faces failed',
+      [SIDECAR_METHODS.facesModel]: 'faces failed'
+    })
   })
 
-  it.each(PLATFORMS)('%s: what the lock installs is expected (faster-whisper, librosa, mediapipe, onnxruntime)', (platform) => {
+  it.each(PLATFORMS)('%s: what the lock installs is expected (faster-whisper, librosa, onnxruntime)', (platform) => {
     const names = lockNames(lockBytes(platform).toString('utf8'))
     const expects = HELPER_PACK.platforms[platform].expects
     const served: Array<[string, string]> = [
@@ -366,7 +374,8 @@ describe('HELPER_PACK: what the self-test expects', () => {
       // The speech model's press goes with faster-whisper (CLIPS §3a.4): counted among the features.
       ['faster-whisper', SIDECAR_METHODS.asrModel],
       ['librosa', SIDECAR_METHODS.beats],
-      ['mediapipe', SIDECAR_METHODS.faces],
+      // The face finder runs on it too since 2026-12-25; mediapipe is still in the lock, and nothing loads it.
+      ['onnxruntime', SIDECAR_METHODS.faces],
       ['onnxruntime', SIDECAR_METHODS.depthLayers]
     ]
     for (const [dist, method] of served) {

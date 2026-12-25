@@ -17,6 +17,7 @@ Standard library only: unittest, no pytest.
 from __future__ import annotations
 
 import contextlib
+import gc
 import hashlib
 import importlib.machinery
 import io
@@ -385,6 +386,9 @@ class Files(Folder):
     def test_both_files_are_closed_and_on_the_disk_before_either_has_its_name(self) -> None:
         # Windows moves and removes no file that is open; and only the length of a finished file is ever looked at.
         def steps(network):  # type: ignore[no-untyped-def]
+            # Those that earlier tests left behind close again when they are collected, and when that is hangs on how many
+            # objects have been made by now: a line changed in another file turned this red in 15 runs of 15.
+            gc.collect()
             seen: list[str] = []
 
             def noted(what: str, real):  # type: ignore[no-untyped-def]
@@ -742,6 +746,16 @@ class Gate(Folder):
                     worker.assert_not_called()
                 self.assertEqual(separate.model_status()["present"], answers)
 
+    def test_a_damaged_model_that_something_holds_open_is_not_said_to_be_gone(self) -> None:
+        os.makedirs(os.path.dirname(separate.model_path()))
+        with open(separate.model_path(), "wb") as file:
+            file.write(b"not the model")
+        with mock.patch.object(separate.os, "remove", side_effect=PermissionError(13, "held", separate.model_path())), \
+                self.assertRaises(Unavailable) as caught:
+            separate.split(self.params(), Context())
+        self.assertEqual(str(caught.exception), "the voice splitter's file is damaged and could not be removed; try again in a moment")
+        self.assertTrue(separate.model_status()["present"])
+
     def test_two_whole_halves_are_the_answer_and_one_is_not(self) -> None:
         whole = separate.wav_bytes(110_250)
         music = self.half("music", whole)
@@ -927,10 +941,9 @@ class Pipe(Folder):
             separate.run_worker({}, Context())
         self.assertEqual(started.call_args.kwargs["creationflags"], 0x08004000)
 
-    def test_the_worker_is_started_clean_and_without_the_face_finders_stubs(self) -> None:
+    def test_the_worker_is_started_clean_and_is_this_one(self) -> None:
         command = separate.worker_command({"FORGE_MODELS_DIR": "/m"})
         self.assertEqual(command["argv"][1:-1], ["-E", "-s", "-B", "-c"])
-        self.assertNotIn("stubs", command["argv"][-1])
         self.assertIn(separate.WORKER_MODULE, command["argv"][-1])
 
 

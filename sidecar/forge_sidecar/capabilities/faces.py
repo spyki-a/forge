@@ -1,4 +1,4 @@
-"""Faces through a clip, for the reframe — MediaPipe in a child process.
+"""Faces through a clip, for the reframe — Google's BlazeFace in a child process.
 
 docs/CLIPS.md §4.3. Two methods, one OPTIONAL row:
 
@@ -16,27 +16,22 @@ docs/CLIPS.md §4.3. Two methods, one OPTIONAL row:
   cancel. Why two methods and not a flag on the analysis is written in
   src/shared/sidecar/protocol.ts above ModelParams.
 
-**mediapipe is never imported here.** Its import needs ``cv2`` and
-``matplotlib.pyplot`` (drawing_utils.py:20-21), which only the empty stubs in
-``forge_sidecar/stubs`` satisfy, and those go first on the WORKER's
-``sys.path`` alone (``worker_command``'s bootstrap), so a real ``cv2``
-installed later for mask tracking is never shadowed in the helper. Registration asks ``importlib.util.find_spec``
-whether the package is there at all; the worker's own import is the real
-check, made per run, and a failure there is that request's ``Unavailable``.
-
 **The detector runs in ``forge_sidecar.workers.mp_faces``**, a child process
-that decodes the clip itself (``media.iter_frames``) and writes the track. Its
-macOS wheel aborts the process where there is no Metal device, even on the
-CPU delegate (docs/EFFECTS.md §37: SIGABRT, return code -6, which a shell
-prints as 134); that ends the child, and this answers ``Unavailable('the face
-detector stopped (code -6)')`` while the helper keeps answering. The child's
-progress lines are relayed as "finding faces"; a cancel closes its stdin (it
-stops before the next frame and kills its ffmpeg) and kills it if it has not
-gone within ``STOP_GRACE_S``; whatever it leaves half-written is removed.
+that decodes the clip itself (``media.iter_frames``), finds the faces with the
+downloaded model on onnxruntime (workers/blaze_face.py) and writes the track.
+A crash in a native library ends the child, and this answers
+``Unavailable('the face detector stopped (code -11)')`` while the helper keeps
+answering. The child's progress lines are relayed as "finding faces"; a cancel
+closes its stdin (it stops before the next frame and kills its ffmpeg) and
+kills it if it has not gone within ``STOP_GRACE_S``; whatever it leaves
+half-written is removed.
+
+**mediapipe is never imported**, here or in the child. It ran the same model
+until 2026-12-25, and it reports usage to Google with no official way to stop
+it. Pack 2 still has it installed; nothing loads it.
 
 Install with:
-    pip install -r sidecar/requirements-faces.txt
-    pip install --no-deps -r sidecar/requirements-faces-nodeps.txt
+    pip install -r sidecar/requirements.txt
 """
 
 from __future__ import annotations
@@ -58,11 +53,12 @@ from typing import Any, Mapping
 from .. import media
 from ..rpc import Cancelled, Context, Server, Unavailable
 
-MEDIAPIPE_VERSION = "0.10.35"
-"""requirements-faces-nodeps.txt's pin. The stubs are tied to it: an upgrade
-re-runs the worker's import test (tests/integration/faces.int.test.ts)."""
-
-DETECTOR = f"mediapipe/blaze_face_full_range@{MEDIAPIPE_VERSION}"
+DETECTOR = "onnxruntime/blaze_face_full_range@1"
+"""Who found the faces: in every answer, and in the track's cache key, so a
+track an older app wrote through mediapipe
+(``mediapipe/blaze_face_full_range@0.10.35``) is never served as this one's.
+The number is this app's own: raised when workers/blaze_face.py would answer
+the same frame another way."""
 
 MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/face_detector/"
@@ -95,11 +91,11 @@ DEFAULT_MIN_SCORE = 0.5
 
 STOP_GRACE_S = 3.0
 """How long a cancelled worker gets to stop by itself (it checks between frames,
-5 ms apart on the user's Mac) before it is killed."""
+8 ms apart on the user's Mac, 17 in a 4K film) before it is killed."""
 
 READY_TIMEOUT_S = 60.0
-"""How long a running worker may take to say ``ready`` (mediapipe imported, its
-native library loaded) before it is stopped and the request answers
+"""How long a running worker may take to say ``ready`` (numpy and onnxruntime
+loaded) before it is stopped and the request answers
 ``Unavailable`` with the last lines of its stderr. Without it, a worker that
 hung before ``ready`` held the request for as long as the caller waited. The
 self-test's ceiling for the same import (selftest.GROUP_TIMEOUT_S: a cold
@@ -122,10 +118,8 @@ TAIL_BYTES = 64 * 1024
 """How much of the end of the worker's stderr is read for a message or a report."""
 
 _PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STUBS_DIR = os.path.join(_PACKAGE_DIR, "stubs")
-"""``forge_sidecar/stubs``: first on the worker's sys.path, never on the helper's."""
 PACKAGE_PARENT = os.path.dirname(_PACKAGE_DIR)
-"""The folder ``forge_sidecar`` is in — the worker's cwd, and second on its sys.path."""
+"""The folder ``forge_sidecar`` is in — the worker's cwd, and first on its sys.path."""
 
 WORKER_MODULE = "forge_sidecar.workers.mp_faces"
 
@@ -136,19 +130,18 @@ that CPython puts ahead of the stdlib, ``-s`` skips the user site, ``-B``
 writes no ``__pycache__`` into the app's own folder. Not ``-I``: the
 bootstrap sets the path itself, and ``-I``'s ``-P`` is not needed for that."""
 
-def worker_bootstrap(stubs: str, parent: str) -> str:
-    """``WORKER_BOOTSTRAP`` for two folders: a function so a test can build it for any path."""
+def worker_bootstrap(module: str, parent: str = PACKAGE_PARENT) -> str:
+    """How a worker starts, as ``-c``: for any module (separate.py has one of its own) and, so a test can ask, any folder."""
     return (
         "import runpy, sys\n"
-        f"sys.path[0:0] = [{stubs!r}, {parent!r}]\n"
-        f"runpy.run_module({WORKER_MODULE!r}, run_name='__main__', alter_sys=True)\n"
+        f"sys.path.insert(0, {parent!r})\n"
+        f"runpy.run_module({module!r}, run_name='__main__', alter_sys=True)\n"
     )
 
 
-WORKER_BOOTSTRAP = worker_bootstrap(STUBS_DIR, PACKAGE_PARENT)
-"""How the worker starts, as ``-c``: the stubs FIRST on its ``sys.path``,
-the package's folder second, then the worker module run as ``__main__``.
-It used to get both through ``PYTHONPATH``, which ``-E`` ignores — and which
+WORKER_BOOTSTRAP = worker_bootstrap(WORKER_MODULE)
+"""The package's folder first on the worker's ``sys.path``, then the worker
+module run as ``__main__``. Not ``PYTHONPATH``, which ``-E`` ignores — and which
 a user's own ``PYTHONPATH`` or the Windows registry could reach as well.
 Three lines: on Windows ``subprocess.list2cmdline`` quotes it whole and the C
 runtime gives it back newlines and all (a ``repr`` with a quote in it
@@ -309,8 +302,8 @@ def summary(track: str) -> tuple[int, int] | None:
 def worker_env(base: Mapping[str, str]) -> dict[str, str]:
     """The worker's environment: a copy of ``base``, FORGE_* and all.
 
-    Nothing is added: the stubs reach the worker through its bootstrap's
-    ``sys.path``, not ``PYTHONPATH`` (``-E`` ignores it), and the worker sets
+    Nothing is added: the package's folder reaches the worker through its
+    bootstrap, not ``PYTHONPATH`` (``-E`` ignores it), and the worker sets
     its own stdio to UTF-8 and flushes every line, so ``PYTHONUNBUFFERED`` and
     ``PYTHONIOENCODING`` (ignored under ``-E`` too) are not needed. A copy, so
     the helper's own ``os.environ`` is never touched.
@@ -351,9 +344,9 @@ def worker_spec(s: dict[str, Any], duration_ms: float | None, model: str, track:
     }
 
 
-_NOT_WHY = ("@", "***", NOTE_PREFIX, "Timeout (", "Thread 0x", "Current thread 0x", "<no Python frame>", "...")
-"""Lines of a worker's stderr that never say why it died: an abort's stack
-frames, the worker's own stage notes, and ``faulthandler``'s stall dump (its
+_NOT_WHY = (NOTE_PREFIX, "Timeout (", "Thread 0x", "Current thread 0x", "<no Python frame>", "...")
+"""Lines of a worker's stderr that never say why it died: the worker's own
+stage notes, and ``faulthandler``'s stall dump (its
 ``Timeout (0:00:08)!`` header, each thread's line, and its frames, whose
 ``line N in f`` has no comma — a Python traceback's ``line N, in f`` does, and
 its last line, the exception, is a reason)."""
@@ -361,19 +354,10 @@ _DUMP_FRAME = re.compile(r'File ".*", line \d+ in ')
 
 
 def last_words(text: str) -> str:
-    """The line of a dead worker's stderr that says why: its C++ ``Check failed`` if there is one.
-
-    An abort ends its log with a stack trace (``*** Check failure stack
-    trace: ***`` then ``@ 0x… frame`` lines, measured in the sandbox), whose
-    last line is a thread entry point; the line that names the failure is the
-    ``F…] Check failed: …`` above it. Otherwise the last line that is not a
-    stack frame, a stage note or a stall dump's (``_NOT_WHY``).
-    """
+    """The line of a dead worker's stderr that says why: the last that is not a stage note or a stall dump's (``_NOT_WHY``)."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     lines = [line for line in lines if not line.startswith(_NOT_WHY) and not _DUMP_FRAME.match(line)]
-    checks = [line for line in lines if "Check failed" in line]
-    chosen = checks[-1] if checks else (lines[-1] if lines else "")
-    return chosen[:300]
+    return lines[-1][:300] if lines else ""
 
 
 def worker_log(errors: Any) -> str:
@@ -502,7 +486,7 @@ def run_worker(spec: dict[str, Any], context: Context) -> None:
     """Run one pass in the worker, relaying its progress; return once the track is in place.
 
     Raises ``Cancelled`` (the worker stopped, its partial removed),
-    ``Unavailable`` (it could not import mediapipe, it died — an abort
+    ``Unavailable`` (the detector could not start, it died — a crash
     included — with the code it died with, or it was still running without a
     ``ready`` after ``READY_TIMEOUT_S``), or ``ValueError`` (the file could
     not be decoded). While it is silent the helper's log says so every
@@ -661,6 +645,13 @@ def faces(params: dict[str, Any], context: Context) -> dict[str, Any]:
             f"{MODEL_LABEL} is not downloaded yet ({MODEL_BYTES:,} bytes from {MODEL_HOST}); "
             "vision.facesModel with download: true fetches it"
         )
+    # A damaged file fails every pass, or, hurt in its weights alone, makes each one a little wrong; and Get fetches
+    # nothing while a file of that name is there (separate.py's rule). 1 ms. A stand-in never opens the file.
+    if not os.environ.get(FAKE_ENV) and media.sha256_of(model) != MODEL_SHA256:
+        _remove(model)
+        if os.path.exists(model):  # held open on Windows, by a virus scanner or another pass: Get would fetch nothing yet
+            raise Unavailable(f"{MODEL_LABEL}'s file is damaged and could not be removed; try again in a moment")
+        raise Unavailable(f"{MODEL_LABEL}'s file was damaged and has been removed; get it again")
 
     os.makedirs(os.path.dirname(track), exist_ok=True)
     partial = f"{track}.{os.getpid()}-{context.request_id}.part"
@@ -671,12 +662,9 @@ def faces(params: dict[str, Any], context: Context) -> dict[str, Any]:
 
 
 def register(server: Server) -> None:
-    # find_spec only looks: importing mediapipe here would fail on cv2 (the
-    # stubs are the worker's alone), and would load 55 MB into the helper.
-    if importlib.util.find_spec("mediapipe") is None:
-        raise Unavailable(
-            "mediapipe is not installed (pip install -r sidecar/requirements-faces.txt, "
-            "then pip install --no-deps -r sidecar/requirements-faces-nodeps.txt)"
-        )
+    # Only looked for: the worker loads them, and the helper's own copy of the model's library is depth's.
+    for name in ("numpy", "onnxruntime"):
+        if importlib.util.find_spec(name) is None:
+            raise Unavailable(f"{name} is not installed (pip install -r sidecar/requirements.txt)")
     server.register("vision.faces", faces)
     server.register("vision.facesModel", faces_model)

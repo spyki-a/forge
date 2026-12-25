@@ -1,19 +1,17 @@
-"""MediaPipe's face detector over a clip — a CHILD process of the AI helper.
+"""The face finder over a clip — a CHILD process of the AI helper.
 
 docs/CLIPS.md §4.3. ``capabilities/faces.py`` starts it as
 
     python -E -s -B -c <bootstrap>
 
-whose bootstrap puts ``forge_sidecar/stubs`` FIRST on this process's
-``sys.path`` (never the helper's) and runs this module as ``__main__``
-(docs/CLIPS.md §3a.2): three empty files that satisfy mediapipe's import-time
-``import cv2`` and ``import matplotlib.pyplot`` (drawing_utils.py:20-21), which
-detection never calls. Without them ``import mediapipe`` fails on ``cv2``
-(measured on sidecar/.venv, 2026-10-13). A separate process because
-MediaPipe's macOS wheel ABORTS the whole process (SIGABRT, return code -6)
-where it cannot get a Metal device, even on the CPU delegate
-(docs/EFFECTS.md §37): here that ends this child, and the helper says so and
-keeps answering.
+whose bootstrap puts the package's folder on this process's ``sys.path`` and
+runs this module as ``__main__`` (docs/CLIPS.md §3a.2). The detector is
+Google's BlazeFace on onnxruntime (blaze_face.py); until 2026-12-25 it was
+Google's own library, mediapipe, which reports to Google, and this file has
+its name from then (faces.py's log and the tests read it). A separate process so
+that what a pass takes (94 MB at its most) goes back when it ends, a cancel
+can always be made to hold, and a crash in a native library ends this child:
+the helper says so and keeps answering.
 
 The conversation, line-based UTF-8:
 
@@ -25,11 +23,12 @@ The conversation, line-based UTF-8:
   everything the pass needs: on Windows a read of stdin left waiting held up
   this process's ``import numpy`` for good (stdio.py).
 - **stdout**, one flushed line each:
-  ``ready <mediapipe version> <import seconds>`` once the detector's library
+  ``ready <onnxruntime version> <import seconds>`` once the detector's library
   has loaded; ``progress <fraction, or - when the length is unknown> <frames>``
   every ``PROGRESS_EVERY`` frames; ``done <frames> <frames with a face>`` once
   the track is in place; ``error <kind> <message>`` before a handled non-zero
-  exit (``input`` → EXIT_INPUT, ``import`` → EXIT_IMPORT).
+  exit (``input`` → EXIT_INPUT, ``import`` → EXIT_IMPORT: the detector could
+  not start, its library or its model's file).
 - **stderr**: the library's own log. The helper keeps its last line for the
   message when this process dies without saying why. Beside it, this
   worker's own stage notes (``_note``: ``mp_faces: <what> (+<s> s)``) and,
@@ -56,17 +55,17 @@ first (by area, a tie to the higher score), each scoring at least
 
 The pure parts — the spec, the size, the boxes, the writer — import only the
 standard library, so tests/sidecar/test_faces.py runs them on CI's bare
-interpreter. numpy and mediapipe are imported by ``load``, after the spec and
+interpreter. numpy and onnxruntime are imported by ``load``, after the spec and
 before the watch.
 
-Two environment variables exist for tests/integration/faces.int.test.ts and
-nothing else, because the sandbox the tests are built in cannot run the
-detector (no Metal) and a test must still see the plumbing work:
+Two environment variables exist for the tests and nothing else, because the
+detector's file is a download that CI does not make and a test must still see
+the plumbing work, with boxes it can name beforehand:
 
 - ``FORGE_FACES_WORKER_ABORT=1`` — ``os.abort()`` once the first sample is on
-  disk: a C++ CHECK failing mid-pass, deterministically.
+  disk: a native library's crash mid-pass, deterministically.
 - ``FORGE_FACES_WORKER_FAKE=colour[:<ms a frame>]`` — a stand-in detector
-  that never imports mediapipe: one box per saturated colour present
+  that never imports onnxruntime: one box per saturated colour present
   (red 0.9, green 0.8, blue 0.7, yellow 0.3 — the score), the colour's
   bounding box in analysed pixels, optionally slowed. capabilities/faces.py
   names it in the result's ``detector`` and in the cache's hash, so a
@@ -85,8 +84,10 @@ import threading
 import time
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from .. import media, stdio
+from .. import media, quiet_ort, stdio
 from ..rpc import Cancelled
+from . import blaze_face
+from .blaze_face import Detection
 
 PROGRESS_EVERY = 10
 """A progress line every this many frames (docs/CLIPS.md §4.3)."""
@@ -99,7 +100,7 @@ crop path, which frames one person or two (rule 3's two-up)."""
 EXIT_INPUT = 65
 """A spec the worker cannot use, or a file ffmpeg cannot decode."""
 EXIT_IMPORT = 69
-"""mediapipe did not import — the stubs missing from sys.path, or a broken install."""
+"""onnxruntime did not import, or the model's file could not be read."""
 EXIT_CANCELLED = 75
 """Stopped because stdin ended. The helper started the cancel and ignores the code."""
 
@@ -118,7 +119,7 @@ frame, or ten frames — every thread's stack goes to stderr, once, through
 cancelled at the end. A stuck pass then names the line it is stuck on (the
 helper relays it, capabilities/faces.py ``SILENT_REPORT_S``). On the dev Mac
 the stand-in's whole 20-frame pass takes well under a second, and the real
-detector ten frames in about 50 ms (5 ms a frame, faces.STOP_GRACE_S)."""
+detector ten frames of a 4K film in under 200 ms (faces.STOP_GRACE_S)."""
 
 TRACK_VERSION = 2
 """capabilities/faces.py's ``TRACK_VERSION``, a literal copy (the helper never
@@ -127,12 +128,8 @@ imports this module): 2 = each sample the frame on screen at its ms."""
 _began = time.perf_counter()
 """When this module was imported, just before ``main``: what each stage note's ``+<s> s`` counts from."""
 
-Detection = tuple[float, float, float, float, float]
-"""``(x, y, width, height, score)`` in analysed pixels, as MediaPipe's
-``bounding_box`` gives them: an origin and a size, possibly past the frame."""
-
-Detector = tuple[Callable[[Any, int], list[Detection]], Callable[[], None]]
-"""``(detect, close)``: one frame's detections at its ms, and the detector's release."""
+Detector = Callable[[Any], list[Detection]]
+"""One frame's detections, in analysed pixels."""
 
 
 # --------------------------------------------------------------------- spec
@@ -156,7 +153,7 @@ def parse_spec(text: str) -> dict[str, Any]:
     """The spec line, checked: every field the pass reads, with its type and range.
 
     ``mode`` is ``"detect"`` (the default) or ``"import"``, which only loads
-    mediapipe and its native library (``_mediapipe``), says ``ready`` and
+    numpy and onnxruntime (``load``), says ``ready`` and
     exits — the import check tests/integration/faces.int.test.ts runs through
     faces.py's own command, and the self-test's faces group
     (forge_sidecar/selftest.py).
@@ -323,60 +320,16 @@ class TrackWriter:
 # ---------------------------------------------------------------- detectors
 
 
-def _mediapipe() -> tuple[Any, Any, Any, float]:
-    """mediapipe and the two Tasks names the pass needs, its native library loaded, with the seconds.
+def _blaze_face(ort: Any, spec: Mapping[str, Any]) -> Detector:
+    """The real detector, for the spec's model and its analysed size. Raises ValueError for a file that is not the model."""
+    with open(spec["model"], "rb") as handle:
+        session = blaze_face.session(ort, handle.read())
 
-    The three imports do not load the library: after them
-    ``mediapipe_c_bindings._shared_lib`` is still None (measured in
-    sidecar/.venv-faces, mediapipe 0.10.35), and ``ctypes.CDLL`` runs only
-    inside ``FaceDetector.create_from_options``. On Windows that library is
-    ``mediapipe/tasks/c/libmediapipe.dll``, 28,736,000 B of C++ whose wheel
-    ships no ``msvcp140`` (docs/CLIPS.md §16.45), so a machine without the
-    Visual C++ runtime would pass every import and fail at the first pass.
-    ``load_raw_library()`` is that same load with no model and no Metal device
-    (0.068 s on the dev Mac, in the sandbox that has none): the import-only
-    run, which is the self-test's faces group (forge_sidecar/selftest.py),
-    fails here with its ``error import`` line, and ``ready`` comes only once
-    the library is in. ``create_from_options`` then reuses the loaded copy.
-    """
-    started = time.perf_counter()
-    import mediapipe as mp
-    from mediapipe.tasks.python import vision
-    from mediapipe.tasks.python.core import mediapipe_c_bindings
-    from mediapipe.tasks.python.core.base_options import BaseOptions
+    def run(picture: Any) -> Any:
+        return session.run([blaze_face.BOXES, blaze_face.SCORES], {blaze_face.INPUT: picture})
 
-    mediapipe_c_bindings.load_raw_library()
-    return mp, vision, BaseOptions, time.perf_counter() - started
-
-
-def _blaze_face(mp: Any, vision: Any, base_options: Any, model: str, min_score: float) -> tuple[Callable[[Any, int], list[Detection]], Callable[[], None]]:
-    """The Tasks FaceDetector, VIDEO mode, CPU delegate — as sidecar/scripts/facetest.py ran it.
-
-    The model is handed over as bytes rather than a path: the path is under the
-    user's profile, which may hold characters the C++ side reads wrongly on
-    Windows, and the bytes are 1 MB.
-    """
-    import numpy as np
-
-    with open(model, "rb") as handle:
-        buffer = handle.read()
-    options = vision.FaceDetectorOptions(
-        base_options=base_options(model_asset_buffer=buffer, delegate=base_options.Delegate.CPU),
-        running_mode=vision.RunningMode.VIDEO,
-        min_detection_confidence=min_score,
-    )
-    detector = vision.FaceDetector.create_from_options(options)
-
-    def detect(frame: Any, ms: int) -> list[Detection]:
-        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.array(frame, dtype=np.uint8, order="C", copy=True))
-        found: list[Detection] = []
-        for detection in detector.detect_for_video(image, int(ms)).detections:
-            box = detection.bounding_box
-            score = detection.categories[0].score if detection.categories else 0.0
-            found.append((float(box.origin_x), float(box.origin_y), float(box.width), float(box.height), float(score)))
-        return found
-
-    return detect, detector.close
+    width, height = analysis_size(spec["edge"], spec["width"], spec["height"])
+    return blaze_face.detector(run, width, height, spec["minScore"])
 
 
 COLOURS: tuple[tuple[tuple[bool, bool, bool], float], ...] = (
@@ -388,11 +341,11 @@ COLOURS: tuple[tuple[tuple[bool, bool, bool], float], ...] = (
 """The stand-in's colours, each a channel pattern (on > 200, off < 60) and the score it reports."""
 
 
-def _colour_detector(delay_ms: float) -> Callable[[Any, int], list[Detection]]:
+def _colour_detector(delay_ms: float) -> Detector:
     """FORGE_FACES_WORKER_FAKE's stand-in: each saturated colour's bounding box, in analysed pixels."""
     import numpy as np
 
-    def detect(frame: Any, _ms: int) -> list[Detection]:
+    def detect(frame: Any) -> list[Detection]:
         if delay_ms > 0:
             time.sleep(delay_ms / 1000)
         high, low = frame > 200, frame < 60
@@ -437,12 +390,12 @@ class _StdinEnd:
     aborts the process ("Fatal Python error: _enter_buffered_busy: could not
     acquire lock for <_io.BufferedReader name='<stdin>'>", return code -6) —
     measured, on a pass that had written its whole track and said ``done``.
-    That is the detector's own death code, so a clean pass would have read as
-    a crash. And on Windows the reader never leaves a read waiting: one did,
-    in this thread through the whole pass, and the main thread's ``import
-    numpy`` never finished (CI run 38982628323, stdio.py). Made only by
-    ``main``, after ``load``, so no import runs beside it on any platform; it
-    notes ``watching stdin`` once its thread has started.
+    The helper answers any code but 0 as a detector that stopped, so a clean
+    pass would have read as a crash. And on Windows the reader never leaves a
+    read waiting: one did, in this thread through the whole pass, and the main
+    thread's ``import numpy`` never finished (CI run 38982628323, stdio.py).
+    Made only by ``main``, after ``load``, so no import runs beside it on any
+    platform; it notes ``watching stdin`` once its thread has started.
     """
 
     def __init__(self, reader: stdio.LineReader) -> None:
@@ -501,9 +454,9 @@ def load(spec: dict[str, Any], environ: Mapping[str, str]) -> Detector | int:
     """The detector, everything the pass imports already imported — or the exit code to end with.
 
     Says ``ready``. The import-only run (``mode: import``) ends there with 0;
-    a mediapipe that does not import says ``error import`` and ends with
-    EXIT_IMPORT. ``main`` calls this BEFORE ``_StdinEnd`` starts watching
-    stdin, so neither numpy nor mediapipe nor the detector's native library
+    a library that does not import, or a model that does not load, says
+    ``error import`` and ends with EXIT_IMPORT. ``main`` calls this BEFORE
+    ``_StdinEnd`` starts watching stdin, so neither numpy nor onnxruntime
     is ever loaded beside a read of stdin: on Windows the stand-in's ``import
     numpy`` beside the watch's read never finished (CI run 38982628323).
     stdio.py's reader no longer leaves a read waiting there; this order is
@@ -517,29 +470,29 @@ def load(spec: dict[str, Any], environ: Mapping[str, str]) -> Detector | int:
             return 0
         detect = _colour_detector(fake[1])
         _note("the stand-in detector made (numpy imported)")
-        return detect, lambda: None
+        return detect
+    started = time.perf_counter()
     try:
-        mp, vision, base_options, seconds = _mediapipe()
-    except Exception as exc:  # noqa: BLE001 - any import failure is the same answer
-        _say("error", "import", f"{type(exc).__name__}: {exc}")
+        import numpy  # noqa: F401 - onnxruntime's native half needs it, and the letterbox
+
+        ort = quiet_ort.load()
+        _say("ready", ort.__version__, f"{time.perf_counter() - started:.3f}")
+        if spec["mode"] == "import":
+            return 0
+        detect = _blaze_face(ort, spec)
+    except Exception as exc:  # noqa: BLE001 - whatever stopped it, the detector could not start
+        _say("error", "import", " ".join(f"{type(exc).__name__}: {exc}".split()))
         return EXIT_IMPORT
-    _say("ready", getattr(mp, "__version__", "?"), f"{seconds:.3f}")
-    if spec["mode"] == "import":
-        return 0
-    # On a machine with no Metal device THIS is where the macOS wheel
-    # aborts the process (docs/EFFECTS.md §37); nothing after it runs.
-    detector = _blaze_face(mp, vision, base_options, spec["model"], spec["minScore"])
-    _note("the detector made (numpy and mediapipe imported)")
-    return detector
+    _note("the detector made (numpy and onnxruntime imported)")
+    return detect
 
 
-def run(spec: dict[str, Any], detector: Detector, stop: _StdinEnd, environ: Mapping[str, str]) -> int:
-    """The pass: every frame through ``detector``, the track written, ``done`` said; the exit code.
+def run(spec: dict[str, Any], detect: Detector, stop: _StdinEnd, environ: Mapping[str, str]) -> int:
+    """The pass: every frame through ``detect``, the track written, ``done`` said; the exit code.
 
     A cancel that came during ``load`` is seen before the first frame is
     read (``media.iter_frames`` asks ``stop`` before each).
     """
-    detect, close = detector
     _arm_stall_dump()
     width, height = analysis_size(spec["edge"], spec["width"], spec["height"])
     expected = expected_frames(spec)
@@ -556,7 +509,7 @@ def run(spec: dict[str, Any], detector: Detector, stop: _StdinEnd, environ: Mapp
         for ms, frame in frames:
             if writer.frames == 0:
                 _note("the first frame read")
-            writer.add(ms, boxes_of(detect(frame, ms), width, height, spec["minScore"]))
+            writer.add(ms, boxes_of(detect(frame), width, height, spec["minScore"]))
             if abort and writer.frames == 1:
                 os.abort()
             if writer.frames % PROGRESS_EVERY == 0:
@@ -575,7 +528,6 @@ def run(spec: dict[str, Any], detector: Detector, stop: _StdinEnd, environ: Mapp
     finally:
         faulthandler.cancel_dump_traceback_later()
         writer.close()
-        close()
         if not whole:
             # Closed first: Windows will not delete a file that is still open.
             try:

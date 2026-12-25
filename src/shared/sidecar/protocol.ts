@@ -186,9 +186,10 @@ export const SIDECAR_METHODS = {
   voiceVoices: 'voice.voices',
   /**
    * Faces through a clip, for the reframe: FacesParams -> FacesResult, the
-   * track itself written to disk (docs/CLIPS.md §4.3). MediaPipe's BlazeFace
-   * full-range model, run in a CHILD process (`forge_sidecar.workers.mp_faces`)
-   * so a C++ abort ends the child and not the helper. Never downloads: a model
+   * track itself written to disk (docs/CLIPS.md §4.3). Google's BlazeFace
+   * full-range model on onnxruntime, run in a CHILD process
+   * (`forge_sidecar.workers.mp_faces`) so a crash ends the child and not the
+   * helper. Not on mediapipe, which reports to Google. Never downloads: a model
    * not on disk is `unavailable`, and `facesModel` is the question and the fetch.
    */
   faces: 'vision.faces',
@@ -385,7 +386,7 @@ export interface FacesResult {
   frames: number
   /** Samples holding at least one face. */
   withFace: number
-  /** 'mediapipe/blaze_face_full_range@0.10.35' ('yunet/2023mar' only if §4.3's fallback is ever built). */
+  /** 'onnxruntime/blaze_face_full_range@1'; before 2026-12-25 'mediapipe/blaze_face_full_range@0.10.35', still in projects made then. */
   detector: string
   /**
    * Absolute path of a FacesTrack: `$FORGE_CACHE_DIR/faces/<key>-<params hash>.json`

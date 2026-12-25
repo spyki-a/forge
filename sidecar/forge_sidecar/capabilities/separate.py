@@ -59,12 +59,7 @@ TOO_LONG = "This stretch is too long to split in one go. Split a shorter clip."
 WORK = "splitting vocals and music"
 
 WORKER_MODULE = "forge_sidecar.workers.mdx_split"
-WORKER_BOOTSTRAP = (
-    "import runpy, sys\n"
-    f"sys.path.insert(0, {faces.PACKAGE_PARENT!r})\n"
-    f"runpy.run_module({WORKER_MODULE!r}, run_name='__main__', alter_sys=True)\n"
-)
-"""faces.py's, without the stubs: this worker needs none."""
+WORKER_BOOTSTRAP = faces.worker_bootstrap(WORKER_MODULE)
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 """subprocess's own name for it exists on Windows alone."""
@@ -272,7 +267,12 @@ def split(params: dict[str, Any], context: Context) -> dict[str, Any]:
     # and Get fetches nothing while a file of that name is there. Asked here and not in model_status, which is a
     # question the window asks. A stand-in never opens the file.
     if not os.environ.get(FAKE_ENV) and media.sha256_of(model) != MODEL_SHA256:
-        os.remove(model)
+        try:
+            os.remove(model)
+        except FileNotFoundError:
+            pass
+        except OSError:  # held open on Windows: still there, so Get would fetch nothing, as the face finder says it (faces.py)
+            raise Unavailable(f"{MODEL_LABEL}'s file is damaged and could not be removed; try again in a moment") from None
         raise Unavailable(f"{MODEL_LABEL}'s file was damaged and has been removed; get it again")
 
     os.makedirs(s["outDir"], exist_ok=True)

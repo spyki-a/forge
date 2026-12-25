@@ -19,8 +19,9 @@
 import { SIDECAR_METHODS } from './protocol'
 
 /**
- * Each group, and the helper methods it stands for. A group with no methods
- * (sklearn) is run for what it would MASK, not for a feature of its own.
+ * Each group, and the helper methods it stands for; a method in two of them
+ * needs both. A group with no methods (sklearn) is run for what it would MASK,
+ * not for a feature of its own.
  */
 export const SELFTEST_GROUPS = {
   // Both of asr's methods stand on the same import (capabilities/__init__.py): a failed group takes both.
@@ -31,7 +32,11 @@ export const SELFTEST_GROUPS = {
     SIDECAR_METHODS.salient,
     SIDECAR_METHODS.salientModel,
     SIDECAR_METHODS.split,
-    SIDECAR_METHODS.splitModel
+    SIDECAR_METHODS.splitModel,
+    // The face finder runs on onnxruntime since 2026-12-25, and only this group runs a session. In a record an older app
+    // wrote, `faces: ok` says no more than that mediapipe loaded, and an update of the app does not run the test again.
+    SIDECAR_METHODS.faces,
+    SIDECAR_METHODS.facesModel
   ],
   vision: [SIDECAR_METHODS.visionMeasure],
   sklearn: [],
@@ -69,9 +74,9 @@ export const VCRUNTIME_SENTENCE =
 /**
  * The patterns Python prints when a Windows DLL or its dependency cannot be
  * loaded. The last is `ctypes.CDLL`'s own (CPython's callproc.c, for
- * ERROR_MOD_NOT_FOUND): mediapipe loads `libmediapipe.dll` through ctypes, so
- * the faces group's line on a machine without the runtime is "error import
- * FileNotFoundError: Could not find module '…\libmediapipe.dll' (or one of
+ * ERROR_MOD_NOT_FOUND): ctranslate2 loads its own DLLs through ctypes, so
+ * the asr group's line on a machine without the runtime is
+ * "FileNotFoundError: Could not find module '…\ctranslate2.dll' (or one of
  * its dependencies). Try using the full path with constructor syntax.", which
  * names neither "DLL load failed" nor a WinError.
  *

@@ -33,8 +33,8 @@ const SIDECAR = join(ROOT, 'sidecar')
 const TARGETS: PackPlatform[] = ['darwin-arm64', 'win32-x64']
 
 /**
- * The ONE allowlist (CLIPS §3a.1): what mediapipe asks for and the stub route
- * stands in for (§4.3, SIDECAR.md), and huggingface-hub's hf-xet, which the
+ * The ONE allowlist (CLIPS §3a.1): what mediapipe asks for and does without
+ * (nothing loads it since 2026-12-25), and huggingface-hub's hf-xet, which the
  * pack leaves out since pack 2 (§3a.8 row 35: depth's and the speech model's
  * downloads pass without it). Written here, not read from resolved.json, so
  * the generator cannot widen it unseen.
