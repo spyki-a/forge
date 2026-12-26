@@ -95,3 +95,27 @@ export function startDrag(
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', up)
 }
+
+/**
+ * A pressed pointer, heard on the window until it is let go.
+ *
+ * Not on the element that was pressed, which can go while it is held: a
+ * timeline clip that changes track is drawn anew in its new row, and the old
+ * element took the pointer's capture with it, the rest of the drag and its
+ * release. Heard on the way down, so no handler below can stop it.
+ */
+export function followPointer(id: number, onMove: (event: PointerEvent) => void, onEnd: () => void): void {
+  const move = (ev: PointerEvent): void => {
+    if (ev.pointerId === id) onMove(ev)
+  }
+  const up = (ev: PointerEvent): void => {
+    if (ev.pointerId !== id) return
+    window.removeEventListener('pointermove', move, true)
+    window.removeEventListener('pointerup', up, true)
+    window.removeEventListener('pointercancel', up, true)
+    onEnd()
+  }
+  window.addEventListener('pointermove', move, true)
+  window.addEventListener('pointerup', up, true)
+  window.addEventListener('pointercancel', up, true)
+}

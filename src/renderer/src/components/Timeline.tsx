@@ -26,6 +26,7 @@ import { ClipWaveform } from './ClipWaveform'
 import { FadeHandles } from './FadeHandles'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnTrack } from '../dropHandlers'
+import { followPointer } from '../drag'
 import { isMenuPress } from '../menuPress'
 import { releaseFieldFocus } from '../shortcutKeys'
 import { onePress } from './tools/shared'
@@ -208,6 +209,9 @@ export function Timeline(): ReactNode {
     [frameFromEvent, setPlayhead]
   )
 
+  /** What a held clip or edge does at each move and at its release, as of the last render: the zoom can change under a held drag. */
+  const heldDrag = useRef({ move: (_at: { clientX: number; clientY: number }): void => undefined, end: (): void => undefined })
+
   const startDrag = useCallback(
     (mode: DragMode, clip: Clip) => (event: ReactPointerEvent) => {
       if (isMenuPress(event)) return
@@ -265,12 +269,13 @@ export function Timeline(): ReactNode {
         opened: false
       }
       drag.current.opened = begin() || held
+      followPointer(event.pointerId, (e) => heldDrag.current.move(e), () => heldDrag.current.end())
     },
     [select, selectMore, begin]
   )
 
   const onClipMove = useCallback(
-    (event: ReactPointerEvent) => {
+    (event: { clientX: number; clientY: number }) => {
       const state = drag.current
       if (!state) return
       const deltaFrames = (event.clientX - state.startX) / zoom
@@ -406,6 +411,7 @@ export function Timeline(): ReactNode {
     drag.current = null
     if (opened) commit()
   }, [commit])
+  heldDrag.current = { move: onClipMove, end: endDrag }
 
   /* --------------------------------------------------------------- ruler */
 
@@ -982,9 +988,6 @@ export function Timeline(): ReactNode {
                           setClipMenu({ clipId: clip.id, x: e.clientX, y: e.clientY, frame })
                         }}
                         onPointerDown={startDrag('move', clip)}
-                        onPointerMove={onClipMove}
-                        onPointerUp={endDrag}
-                        onPointerCancel={endDrag}
                       >
                         {/*
                           The sound itself, underneath everything.
@@ -1067,17 +1070,11 @@ export function Timeline(): ReactNode {
                               className="absolute left-0 top-0 z-20 h-full cursor-w-resize bg-transparent hover:bg-accent-500/60"
                               style={{ width: handle }}
                               onPointerDown={startDrag('trim-start', clip)}
-                              onPointerMove={onClipMove}
-                              onPointerUp={endDrag}
-                              onPointerCancel={endDrag}
                             />
                             <div
                               className="absolute right-0 top-0 z-20 h-full cursor-e-resize bg-transparent hover:bg-accent-500/60"
                               style={{ width: handle }}
                               onPointerDown={startDrag('trim-end', clip)}
-                              onPointerMove={onClipMove}
-                              onPointerUp={endDrag}
-                              onPointerCancel={endDrag}
                             />
                           </>
                         )}
