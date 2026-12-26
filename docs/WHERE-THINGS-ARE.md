@@ -687,7 +687,9 @@ card's Clip it, Clip it on your video's words). Top to bottom:
   without reopening the tile. A copy from
   `FORGE_YTDLP` is never replaced, and a failed refresh keeps the copy there
   was (`src/main/ingest/fresh.ts`; the full rules are `docs/INGEST.md`'s
-  note of 2026-12-09 under "yt-dlp is fetched on first use").
+  note of 2026-12-09 under "yt-dlp is fetched on first use"). Since
+  2026-12-26, in the development app, a link sent from the phone does the
+  same without a press here (Settings > Telegram, below).
 
 **Get transcript** is greyed until the box holds a link, and while that
 link's Whisper press runs (`tools/LinkTranscript.tsx`; `docs/CLIPS.md`
@@ -808,7 +810,8 @@ instead. A video with no captions says **This video has no captions** and
 **Transcribe with Whisper makes its words from the sound.**; its chapter
 chips set From and To instead. If the fetch fails — offline, say — **Could
 not get the transcript.** with the reason, and From and To stay typed
-fields.
+fields. (From 0.1.0-beta.2 a private or removed video says that too; before,
+it was called one with no captions.)
 
 **What needs the AI helper and the speech model.** Transcribe with Whisper,
 for your video and for a link, needs both: the AI helper able to transcribe
@@ -2910,8 +2913,65 @@ your blends: that needs the AI helper.")
 
 ### Telegram
 
-"Not ready yet." The plan, and that nothing is connected and nothing is sent.
-Its card carries the mark "later".
+**In an installed app**: "Not ready yet.", the plan, and that nothing is
+connected and nothing is sent. Its card carries the mark "later". Telegram is
+asked nothing there, whatever is on the disk.
+
+**In the development app** (2026-12-25/26, in no release; `open:
+!app.isPackaged`, `src/main/index.ts`) the page connects a person's own phone
+through a Telegram bot of their own (`settings/TelegramPage.tsx`; every word on
+it is in `shared/phonePageWords.ts`). It has these faces:
+
+- **Connect your phone**: three steps (open Telegram on this computer, make a
+  bot in the chat @BotFather, bring its key), the **Key** box and **Connect**.
+  BotFather's whole message may be pasted. The box is a password box, emptied
+  as it is sent, and the key is never shown again. A key that did not work says
+  why under the box. Before Connect it says that a link from the phone is read
+  without a press here, and that yt-dlp may come from github.com.
+- **One step left**: six digits to send to the bot from the phone. They work for
+  10 minutes. **New digits** makes others, also after three wrong numbers from
+  one phone or thirty in all; **Cancel** forgets the key.
+- **Connected with <name>**, and **Listening** beside a green dot; or, in red,
+  what is wrong and what to do. Under it whether it is reading a video, how many
+  messages wait, which AI it uses (and, for one not on this computer, that the
+  words of the video go there again with each question), or **Open AI models** when none
+  answers. Then the switch below, and **Disconnect**, which asks first and
+  forgets the key, the phone and the videos.
+- **Not fully disconnected**: the file with the key would not go. **Try again**,
+  and how to end the key in Telegram.
+
+**Stay reachable while plugged in** is a switch on that page, off at first, on a
+Mac only: on Windows it is not drawn until somebody has tried it there. The Mac
+then does not fall asleep by itself while it is plugged in and the phone can be
+heard (`src/main/phone/awake.ts`). The screen still goes dark; a closed lid,
+Sleep, or closing 3dit still stops it.
+
+**On the phone** (every word: `shared/phoneWords.ts`): a YouTube link gets the key
+points, each with its time and the exact words, then the parts most replayed and
+where people laugh most, when the video has them. A question gets the words that
+were said and when. Only a key point, and each part of a subject asked after
+("did they talk about …"), may carry one sentence of the AI's. "Stop" stops it.
+Code decides what a message asks, not the AI (`shared/phoneMessage.ts`,
+`shared/talkAsk.ts`). How a video is read and asked is in `docs/LLM.md`, "Built:
+the phone's asks".
+
+**Main's side** is `src/main/phone/`: `index.ts` (Connect, the digits,
+Disconnect), `telegram.ts` (the only file that asks Telegram), `door.ts`
+(listening and sending), `desk.ts` (what is done about each message), `store.ts`
+and `talks.ts` (the disk), `awake.ts` (the switch), `reader.ts` and `video.ts`
+(a video's words, and the AI). The page is told each change (`phone:changed`)
+and keeps it in the store as `phoneStatus` (`renderer/src/phone.ts`).
+
+**Its folder** is `userData/phone/`, there only while a phone is connected:
+`phone.json` (the key, the bot's name, whose phone it is, and the messages with no
+answer yet; readable by this user alone), `talks/` (the words of the last 20 videos
+asked about, each gone after 30 days without a question), `.lock` (one copy of 3dit
+listens at a time), and `reading-…` while captions are read. Disconnect removes all
+of it. **Files 3dit made** does not list it (`shared/appFiles.ts`). What guards the
+key is in `docs/SECURITY.md` §29.
+
+To see every face without a phone: `npm run harness`, then
+`__forgePhoneStub.show('<name>')`, with the names in `harness/phoneStates.ts`.
 
 ### Security, updates, logs
 
@@ -2935,7 +2995,9 @@ The version reads `Version 0.1.0-beta.1`.
 rows, the update check, the downloads you press, the links you paste, your AI
 and a report, each with what goes and to which address. The AI's row follows the
 addresses on AI models: "3dit sends this only to the AI program on this
-computer", or the host it goes to and whether your key goes with it.
+computer", or the host it goes to and whether your key goes with it. (2026-12-26:
+six in the development app, where **Your phone, through Telegram** has its own, and
+the rows for links and for the AI speak of the phone too.)
 
 **Files 3dit made** (`FilesSection.tsx`, from 0.1.0-beta.2): how big the working
 files are, the downloads from links, the split vocals and music, the voice
@@ -2991,12 +3053,13 @@ each entry in it says why — absent, not rendered, or **ambiguous**, meaning
 something else on screen wears the same label, so the control could go
 unnoticed. It takes about a minute (64 s at `49c836e`) and must run in the fronted tab
 (`harness/census.ts` says why). (2026-12-24, after UI Round 1: 1,449 rows
-checked, 15 skipped, none missing, in 147 s.) A control added anywhere in the window gets a
+checked, 15 skipped, none missing, in 147 s. 2026-12-26: 1,679, 15 and
+none.) A control added anywhere in the window gets a
 row there, or this map and the census drift apart. Since 2026-11-27 (`docs/CLIPS.md`
 §10a, `docs/WINDOW.md` §6's last part) the page also has
 **`__forgeOverlapCheck()`** — controls that sit on one another, are covered
 or cut off, or make a column scroll sideways, read state by state (126
-states since 2026-12-08, 166 since 2026-12-24; a card over the whole window, the setup card, the
+states since 2026-12-08, 166 since 2026-12-24, 202 since 2026-12-26; a card over the whole window, the setup card, the
 Report card or the Settings card, is read on its own, and the bars above the header are
 read with the Mac's window-button corner kept clear), on a fresh page (after `__forgeTileFileCheck()`
 its leftover toasts read as covered); start it with `void`, read

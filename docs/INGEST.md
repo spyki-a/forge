@@ -26,6 +26,7 @@ button reads **Download** since 2026-11-27, `docs/CLIPS.md` §10a).
 | main | `ingest/start.ts` | `ingest:start`'s payload re-validated: the request, and a Clip it job's words and credit, checked |
 | shared | `ingest/captions.ts` | a caption track (json3) → a `Transcript`; moving it onto a ranged download |
 | main | `ingest/meta.ts` | a link's metadata and caption tracks, no media — see below |
+| main | `phone/video.ts` | a link from the phone: its words and nothing else, see "A link from the phone" |
 | shared | `ingest/wordRun.ts` | a run of words picked from the rows, and the range it downloads |
 | shared | `ingest/linkClip.ts` | what a Clip it job carries to main and back: the run's words, the credit |
 | shared | `ingest/collect.ts` | `collectDownload`, `ingest:collect`'s body: the file, once — then `{ alreadyCollected: true }` (`wasCollected`) |
@@ -89,6 +90,18 @@ the date again, and the transfer line over an existing copy is
 `tests/ytdlpLinkWiring.test.ts`, `tests/integration/ingestFresh.int.test.ts`,
 all against a stand-in fetch and `tests/fixtures/fake-yt-dlp.mjs`; no real
 release was fetched by it, and the Windows rename ran only on CI's runner.)
+
+(2026-12-25/26, `d2b07aa`: **a link sent from the person's own phone is a fifth
+link action**, in the development app only (Settings > Telegram). It goes through
+the same `linkTool` by the same rules, so yt-dlp can now be fetched or renewed with
+no press at the computer: when there is no copy, when the copy is over 14 days old
+(once a run), and when yt-dlp itself failed. That is the owner's decision
+(`docs/SECURITY.md` §29 (f)). Still only when a link has come, never on a timer; one
+sent while 3dit was shut is read when it starts. When a newer copy was wanted and
+could not be had, the failure carries `newestMissed`, and the phone hears "3dit could
+not get the newest copy of the program that reads links. Check the internet on your
+computer, then send the link again." Run for real on the Mac on 2026-12-26: with no yt-dlp
+anywhere a link fetched it (37.9 MB) and was read.)
 
 **When GitHub has a bad minute, the fetch tries again.** On 2026-10-07 Windows
 CI run 37655072539 went red with no readable reason, and the same code re-run as
@@ -356,14 +369,18 @@ Two plain invokes, **not jobs**: a job with presetId `'ingest'` is collected
 by the renderer and placed as media, and neither of these is media.
 
 - **`ingest:meta`** → `runMeta`: `--simulate` and one marked print,
-  `@forgemeta@%(.{id,title,duration,language,chapters,heatmap,channel,uploader,webpage_url})j`.
+  `@forgemeta@%(.{id,title,duration,language,chapters,heatmap,channel,uploader,webpage_url,live_status,availability})j`
+  (the last two since 2026-12-26).
   A field the video lacks is omitted by yt-dlp; `parseMeta` makes it `null`
   (or `[]` for chapters). A second print,
   `@forgetracks@%(subtitles&1|0)s%(automatic_captions&1|0)s`, says whether
   yt-dlp listed any uploader track and any automatic one, without printing
   the dicts (`parseTrackFlags` → `hasCaptions`): `00` on a video with no
   caption track at all sends the store straight to "This video has no
-  captions" instead of asking a language (`EFFECTS.md` §51).
+  captions" instead of asking a language (`EFFECTS.md` §51). Since 2026-12-26
+  `runMeta` fails for a YouTube video that came back with neither a length nor a
+  `live_status`: a private or missing one exits 0 and prints `00` too, and was
+  taken for one without captions (`EFFECTS.md` §78).
 - **`ingest:captions`** → `runCaptions`: `--ignore-errors --skip-download
   --no-simulate --write-subs --write-auto-subs --sub-langs <l>,<l>-orig
   --sub-format json3` and `@forgesubs@%(requested_subtitles)j` at
@@ -434,6 +451,26 @@ exactly as the fetch merged them, so the run's word indices mean the same
 words; a transcript that no longer matches the run's word count and first
 and last words (a later fetch replaced the files) lands the words that start
 inside the range instead.
+
+## A link from the phone (2026-12-25/26)
+
+`readVideo` (`src/main/phone/video.ts`, `d2b07aa`), the development app only. From a
+YouTube video's id it runs `runMeta` and `runCaptions` with the shared yt-dlp and the
+window's own time limits, and fetches nothing else of the video.
+
+- **Its own runs and folder.** Not `linkRuns`, where a second ask for a link ends the
+  first: that would be the person's own Get transcript. Not `userData/url/`: the
+  tracks go into `userData/phone/reading-XXXXXX`, removed as soon as they are read;
+  one a crash left goes at the next start or the next read.
+- **Refused from the details**, before any captions are asked for: a video that wants
+  a sign-in, one that is live, about to begin or just over, one over 4 hours, one with
+  no captions or no language. A captions run on a live stream had not ended after six
+  minutes. Each has its own sentence on the phone (`problemWords`,
+  `src/shared/phoneWords.ts`).
+- **Refused by size** (`docs/SECURITY.md` §29 (e)): `runCaptions` takes `maxBytes`,
+  which the window does not pass.
+- Tests: `tests/integration/phoneVideo.int.test.ts`, with the fake yt-dlp. No private,
+  age-limited or live video has gone through the app itself.
 
 ## A link's sound, for "Transcribe with Whisper" (2026-11-28/29)
 

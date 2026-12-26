@@ -312,6 +312,117 @@ three months.
 
 ---
 
+## Built: the phone's asks, 25/26 December 2026
+
+What the model is asked about a video whose link came from the phone (Settings >
+Telegram; `d2b07aa`; the development app only, in no release). `docs/SECURITY.md`
+§29 has what guards it.
+
+**The rule here**: the model points at lines by their numbers, and code copies
+the words and the times. An answer to a question never shows the model's own
+sentence: it is asked for, because the model finds the lines better when it writes
+the answer first, and it only helps to choose among them. A key point, and each
+part of a subject, may carry one sentence of the model's, which code checks
+(`against`, `src/shared/talkText.ts`).
+
+**The four asks** are in `src/shared/talkPrompts.ts`; `src/main/phone/reader.ts`
+sends them.
+
+| ask | over | the answer | room for it |
+|---|---|---|---|
+| `askWhole`, a question | the whole talk | JSON `{ answer, lines }` | 300 tokens |
+| `askAgain`, the second look: the same question, thinking first | the whole talk | plain lines | 2,800 |
+| `askPoint`, one key point | one chapter, or one equal part of about five minutes | KIND, POINT, LINES | 200 |
+| `askSubject`, "did they talk about X" | one equal part | HOLDS (MUCH, LITTLE, NOTHING), SAY, LINES | 160 |
+
+**Their words are measured and pinned** (`tests/talkAsk.test.ts`, "what the model
+is told, to the letter"). A changed word is tried on the real model first, with
+the eval below, and then changed in the test.
+
+Why it is so. Each was tried on Gemma 4 E2B on 25 December:
+
+- **The whole talk stands first and never changes between questions**, so the
+  server need not read it again: 6 s for the first question of a 41-minute talk,
+  then about 1 s each; 30 s and then 1.4 s for one of 132 minutes (39,015 tokens).
+  A search for lines first, and then "do these lines answer it, yes or no", found
+  8 of 31. The whole talk at once found 30 of 33.
+- **A second look only when the first found nothing**: 7 to 27 s. It found the one
+  answer every other way had missed, and invented none in 9 tries.
+- **Points one part at a time.** Asked for all at once they came from the first
+  minutes only.
+- **A subject part by part, with the trailer's lines.** One ask over the whole talk
+  gave one place and missed the others. A podcast's trailer (its opening lines,
+  said again later) is left out of the points, but shown here: one passage was
+  named by the trailer's line alone. What is named there is sent from where it is
+  really said.
+- **The model never sorts a question.** It called ordinary ones a wish for the main
+  points. Code does it, by whole patterns (`src/shared/talkAsk.ts`).
+- **The model never checks its own sentence.** Asked to, it threw away 9 true
+  answers. Do not build one.
+
+**The room.** LM Studio says how much the loaded model has (`/api/v0/models`,
+`loaded_context_length`). Ollama is asked for what the ask needs: 8,192 doubled
+until it fits, at most 32,768 and never over the model's own (`/api/show`). Anything
+unknown counts as 8,192, a model LM Studio has not loaded yet among it. A talk that
+does not fit is asked in pieces with the same words, three lines shared between two
+pieces, and a piece the server cut or refused is halved. "I did not find this in
+the video." is said only when every piece was read. The second look is left out when
+it would take more than four pieces.
+
+**Who answers** is chosen once for a job and held (`holdAi`, `src/main/director.ts`).
+On Auto it is only an AI on this computer. Unlike the window's asks it saves no
+setting: the one model of a server is used and not written down as chosen. **The
+window's asks go first**: the phone's wait until none of those is out and for a
+second after the last, and neither is cut for the other. The window's asks are to
+the byte what they were (`tests/directorHeld.test.ts`).
+
+**Measured with the app's own code**, 26 December (Gemma 4 E2B in LM Studio, room
+131,072; an English interview of 41 minutes and an English lesson of 20, both with
+chapters, and a Hindi comedy show of 57 without):
+
+- An answer that is in the talk: 32 of 32 in the right place. One that is not: 8 of
+  10 rightly not found; the other two sent real words about something like it.
+- The second look found one answer the first had missed (27 s), and took 17 to 27 s
+  where there was nothing to find, once 44 s.
+- Key points: 9 for the interview (18 s), 13 for the lesson (21 s), 11 for the show
+  (20 s). 2, 3 and 4 of them lost the model's sentence. On the show, with no
+  chapters and much teasing, they are weak; the most replayed parts and the laughs
+  are the useful half there, and no model has a part in those.
+- A subject: 12 to 16 s.
+- Every quote was in the captions word for word.
+
+**A model LM Studio loaded by itself read the whole talk again for each question**:
+7 to 8 s each on the 41-minute talk, not 1. It had loaded the model at the first ask
+(`parallel: 4` and a time to live in its `/api/v1/models`). The trial's own script
+was as slow that day, with and without a JSON shape and a seed, so it is not the
+app's request. That the way of loading is the cause is a guess, not tested.
+
+**Two long talks**, the same night, LM Studio having loaded the model by itself (so
+every question read the whole talk again):
+
+| | 132 minutes, to the end | 76 minutes, stopped after 11 questions |
+|---|---|---|
+| key points | 12 in 35 s, 7 without the model's sentence | 12 in 24 s, 3 without |
+| an answer that is there | 8 of 10 in the right place | 10 of 10 |
+| one that is not | 6 of 6 rightly not found | the one asked was given real words about something else |
+| a question | about 30 s, 74 s with the second look | 14 s |
+
+**How many points** (2026-12-26). One for about every five minutes gave 5 for a dense
+talk of 28 minutes, the owner's first video from the phone, and passed over some of
+its best tips. Being changed next, to follow what a video holds and not its length.
+Told to spell names as the title does, the model still wrote the captions' "Quad" for
+"Claude"; the owner's word is to leave the captions' spelling as it is.
+
+**Not run**: a hosted server, Ollama, Telugu on a real model.
+
+The eval, from a terminal outside any sandbox (what the folder holds is in the
+file's head; the talks and the questions stay out of the repository):
+
+    FORGE_TALKS=<folder of talks> FORGE_TALK_SERVER=http://127.0.0.1:1234/v1 \
+      FORGE_TALK_ASKS="<id>=<questions.txt>" npx vitest run tests/eval/talk.eval.test.ts
+
+---
+
 ## Built — no call to action of its own, 9 December 2026
 
 An empty **Call to action** in the Director's brief now means none (the

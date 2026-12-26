@@ -779,6 +779,7 @@ review's fixer; none was made worse):
   today).
 - Electron fuses and signing (with R8).
 - Keys at rest in `safeStorage`; its migration must carry `keyOrigin`.
+  *(2026-12-26: and the phone's key, `userData/phone/phone.json`, §29 (a).)*
 - The hosted voice key: `redirect: 'error'` and an address binding, before
   the first-run setup screen gives it a box (today it also goes over plain
   http to an http address written by hand into the settings file).
@@ -790,7 +791,8 @@ review's fixer; none was made worse):
 - A protocol whitelist on every input, and a local HLS or ffconcat playlist
   found beside a stranger's project, which can still list http or share
   entries (the path rule cannot see inside a file).
-- yt-dlp pinned to a version and hash.
+- yt-dlp pinned to a version and hash. *(2026-12-26: a link from the phone
+  now fetches it with nobody at the computer, §29 (f).)*
 - A CSP and `sandbox: true` for `graphics.html` (dormant today).
 - CI permissions, SHA256SUMS and attestations with each release.
 - The installer's folder rule and the uninstaller on a junction, measured
@@ -877,7 +879,8 @@ and the folder is `userData/logs` with no mode of its own set by the code.
 **Report a problem**: nothing is sent or fetched before Send (the probe:
 0 requests for the preview and Copy); the lines shown are the lines sent
 (`fitLog`) and are the log read back clean, but the person's own words go
-as typed, not scrubbed; one fixed https endpoint; every field capped on
+as typed, not scrubbed *(2026-12-26: but for a key, which is taken out of
+them too, §29 (a))*; one fixed https endpoint; every field capped on
 both sides; the receiver takes only bounded JSON, rate-limited, and
 serves nothing back; it is not deployed (2026-12-08: deployed, §16 (b)). **The update notice**: one fixed
 https address, a strict version (`parseVersion`, 64 characters at most);
@@ -1028,6 +1031,7 @@ Electron). After pulling it: if `node_modules/electron/dist` is empty, run
 9. **A new keyed request**: through `askServer` and `keyRule`; a key saved
    anywhere (the first-run setup screen included) goes through
    `setDirectorSettings` with its address, or the address first.
+   *(2026-12-26: a key that travels in the address is rule 21's.)*
 10. **A new on-screen failure**: a sentence in `src/shared/errorText.ts`
     (or beside its rule, as `keyBinding.ts`'s three), reached through
     `plainError` / `caughtError`, with a census state when it is a line in a
@@ -1050,7 +1054,10 @@ Added 2026-12-03, later (§15):
     `credentials: 'omit'`; `AbortSignal.timeout`; the answer read no
     further than a cap (`answerHead`, `answerText`); every failure one of
     the app's sentences (`networkFailure`); and a test of the exact
-    request.
+    request. *(2026-12-26: `src/main/phone/telegram.ts` keeps all of it but
+    three: its address stands in that one file (rule 21), a failure is a code,
+    and its limit is a timer raced against the request, since one that would
+    not stop would leave the phone unheard.)*
 13. **A link that came from the network** (a release's page) is held to a
     fixed prefix before it reaches the page and again at the press
     (`safeReleasePage`: the parsed address equal to what was written and
@@ -1129,6 +1136,23 @@ Added 2026-12-26 (§28):
     is what the app tells a person it sends. `tests/whatLeaves.test.ts` fails
     until it has one. And what a person writes in the Notepad goes nowhere but
     its own file.
+
+Added 2026-12-26 (§29):
+
+21. **A key that travels in an address has one function that writes the
+    address.** It asks first whether the text is a key at all, never throws,
+    and hands on nothing it caught: Node prints the whole of an address it
+    cannot read, and a `Response` knows its own. The key's shape goes into
+    `KEY_SHAPES` (`src/shared/errorText.ts`) in the same change.
+22. **A box for a secret has no React `value`**: React writes a controlled
+    box's text into the page's HTML. The page knows only whether something is
+    typed, and empties the box in the step that sends it. The channel answers
+    nothing, and throws one fixed sentence whatever went wrong, because a
+    failed channel's words are logged.
+23. **A pattern run over a stranger's text** (a caption, a title, a message)
+    takes time by the text's length and no more, and has a test with 200,000
+    of its worst character. One that did not held the whole app for 23 s
+    (§29 (e)).
 
 ---
 
@@ -1231,6 +1255,8 @@ is `GET https://downloads.3dit.meme/latest.json` (`UPDATE_FILE_ADDRESS`),
 `accept: application/json`, at most 4 KiB read, one object's `version` and
 `page` only, at the same moments; the asset packs and their list moved to
 downloads.3dit.meme too, `d41a826`. The present table is §17's.)*
+*(2026-12-26: in the development app a connected phone is a third: 3dit asks
+Telegram for messages for as long as it is open, with no press, §29.)*
 
 **(b) The files the app now writes.** `userData/logs/main.log`,
 `main.1.log` and `main.2.log`, about 1 MB each, three at most; and
@@ -1244,7 +1270,8 @@ clipboard: the person's own press.
   and the hosted voice's, from `savedKeys()`, at least 4 characters, as
   saved, percent-encoded or JSON-escaped); key-shaped text (`errorText`'s
   shapes, `Authorization: Basic`, an `api-key` field, `gsk_`, `ghp_`,
-  `gho_`, `hf_`, `github_pat_`); any `/Users/<name>`, `/home/<name>`,
+  `gho_`, `hf_`, `github_pat_`, and since 2026-12-26 a Telegram bot's, §29
+  (a)); any `/Users/<name>`, `/home/<name>`,
   `<drive>:\Users\<name>` or `Documents and Settings\<name>`, in any case,
   either slash, doubled, JSON's `\/`, percent-encoded and the 8.3 short
   form; the person's own home in those forms, including a home under no
@@ -1605,6 +1632,7 @@ storage or the release private.
 | `GET https://downloads.3dit.meme/latest.json` (`UPDATE_FILE_ADDRESS`, `src/shared/update.ts`; `src/main/update.ts`) | Check now in Settings › Updates; and once per run, 15 s after the window is ready, in a packaged app with the switch on (unchanged) | `accept: application/json`, `user-agent: 3dit`; nothing of the app's version or of the person | only status 200; at most `UPDATE_ANSWER_MAX_BYTES`, 4 KiB, read, else refused; JSON; one object's `version` and `page` only; a redirect is an error; 10 s |
 | `GET` a pack's `url`, `https://downloads.3dit.meme/packs/<release>/<file>` (`BUILT_IN_MANIFEST`, `src/shared/assets/pack.ts`; `download`, `src/main/assets/packs.ts`) | Get or Update on a pack, a press | no header of the app's own; no credentials | a 2xx (`response.ok`) with a body to stream; the read stops past the manifest's `bytes`; the sha256 equal to the manifest's before anything is unpacked; a redirect is an error; 30 minutes in all |
 | `GET https://downloads.3dit.meme/packs/released.json` (`PACK_RELEASE_ADDRESS`, `src/shared/assets/pack.ts`; `readReleaseFile`, `src/main/assets/packs.ts`). *(2026-12-16, `2e72e1b`: replaces the read of `manifest.json` beside the library's archive, `manifestAddress()`, which is gone.)* | only after a press: the pack list's Refresh, opening the list with the Library's package button, the empty drawer's Get button, the list's reload after an install the person pressed (one on the setup card included) or a cancelled one; never at start, never by the list that opens by itself, never by the setup card's own opening | no header of the app's own; no credentials | a 2xx, read to at most `RELEASE_MAX_BYTES` (64 KiB, in bytes), as JSON; of it only a plain object's `released` array, and of that only strings in `HELD_PACK_IDS` (`releasedPacks`): it can release a held built-in pack and nothing else; over the cap, not JSON or another shape releases nothing; any other status (404) releases nothing; a throw (offline, a redirect, the limit) keeps the last answer; a redirect is an error; one 10 s limit (`RELEASE_TIMEOUT_MS`) covering the body; kept in memory only |
+| `POST https://api.telegram.org/bot<key>/<method>` (`src/main/phone/telegram.ts`). *(Added 2026-12-26, `f9f942e`: the development app only, §29.)* | from Connect on Settings > Telegram to Disconnect, with no press: one ask for messages after another while 3dit is open, and one for each thing said to the phone | the key, in the address; JSON with what the method needs, the words for the phone among it; `content-type: application/json`, `user-agent: 3dit`; no credentials | JSON, read to at most 5 MiB for a list of messages and 256 KiB for anything else; each message read as a stranger's (`readMessage`, `src/shared/phoneMessage.ts`); a refusal by its number; a redirect is an error; 45 s at most |
 
 `readUpdateFile` refuses an array (even one carrying a `version`), a
 string, a number, `null`, `{}`, a `version` that is not a string or does
@@ -1653,7 +1681,9 @@ and the Settings row's Download, through `openDownloadPage`
 it only there), always an address under `https://3dit.meme/download`;
 and an https address inside one of the AI helper row's sentences in
 Settings (`linked`, `SettingsPanel.tsx`, an `<a target="_blank">`, the
-Visual C++ line, say). `src/main/menu.ts` opens no link.
+Visual C++ line, say). *(2026-12-26: and `https://web.telegram.org` on
+Settings > Telegram, through the same `linked`, §29.)* `src/main/menu.ts`
+opens no link.
 `tests/renderer/updateNotice.test.ts` also holds
 `linkToOpen(DOWNLOAD_PAGE)` equal to `DOWNLOAD_PAGE`, so a narrower guard
 cannot silently leave Download doing nothing.
@@ -1845,7 +1875,9 @@ unless its sha256 equals the published one. It is reached only from the
 four link actions, each a press (a link's download job, its details, its
 captions, its sound for Transcribe with Whisper: `src/main/ipc.ts` hands
 each `linkTool`, held by `tests/ytdlpLinkWiring.test.ts`); nothing runs at
-launch and there is no timer. **The new copy is asked its version before
+launch and there is no timer. *(2026-12-26: five in the development app: a
+link sent from the person's own phone, with no press at the computer, §29
+(f).)* **The new copy is asked its version before
 it replaces the working one** (`bc39f2f`): a release that passes its
 checksum but will not start is removed and the working copy stays; on
 Windows it is started under a `.download.exe` name, with no shell, and
@@ -2700,3 +2732,148 @@ or a new program started in `src/main` needs its line there**, and
 alone, never by its path, which may hold a key.
 
 **Not checked**: the installed app; Windows by hand; a real Ollama cloud model.
+
+## 29. The phone (2026-12-25/26)
+
+`d2b07aa` (the reader), `f9f942e` (the phone), `190296b` (its page). A person's
+own Telegram bot carries a YouTube link to 3dit and the words of the video back.
+The owner's decision of 2026-12-25, for themselves alone first. **It works in the
+development app only and is built for no release**: an installed app says "Not
+ready yet." and asks Telegram nothing, whatever is on the disk (`open:
+!app.isPackaged`, `src/main/index.ts`; `tests/phone.test.ts`, "an installed
+app"). Three things of it are in every build: the key's shape and the report's box in
+(a), the caption fix in (e), and that a private or missing video is told from one
+without captions (`docs/INGEST.md`).
+
+**New**: one host, `api.telegram.org`; six channels the page calls
+(`phone:status`, `phone:connect`, `phone:digits`, `phone:cancel`, `phone:stay`,
+`phone:disconnect`) and one main sends (`phone:changed`); one folder,
+`userData/phone/`; one link on a page, `https://web.telegram.org`. No new
+program, dependency or project field, and nothing in `settings.json`. No port is
+opened on the computer: 3dit asks Telegram for messages.
+
+| who | can | cannot, and what holds it |
+|---|---|---|
+| a stranger who finds the bot | write to it | be answered, or learn that anybody listens (b) |
+| the phone | have YouTube videos read, three in one message at most, and ask about them | reach a file, another address, the project, a setting or a window: of a link only the video's id leaves `src/shared/phoneMessage.ts`, and `tests/phoneWiring.test.ts` names all that the phone's files may import (but `reader.ts` and `video.ts`, which reach yt-dlp and the AI) |
+| the words of a video | be read by the AI and sent to the phone | give the AI a tool, hold the app up, or put a live link into a message (e) |
+| somebody with the key | read what the phone sends, take it before 3dit does, and write to the phone as the bot | write as the phone: Telegram puts the sender's number on a message. The page says when another reader has the bot; `/revoke` in BotFather's chat ends the key |
+| Telegram | read and keep everything that is sent | nothing closes this; the person is told (g) |
+
+**(a) The key.**
+- It stands in one file, `userData/phone/phone.json` (mode 0600, its folder
+  0700), and not before the six digits have come: until then it is in memory
+  alone, so Cancel has nothing to remove. Not in `settings.json`, whose failed
+  write is silent.
+- One function makes the address it travels in (`telegram`,
+  `src/main/phone/telegram.ts`; rule 21). What comes out is Telegram's result or
+  a short code.
+- It is taken out of every line of the log, every error on screen and every
+  report, by its shape (`BOT_KEY`, `src/shared/telegramKey.ts`, percent-encoded
+  too), and out of the log as the exact text as well (`phone.keys()` beside
+  `savedKeys()`). A key typed into Report a Problem goes out of the box and out
+  of what is sent.
+- Its box is rule 22's. Main reads at most 4,096 characters of what was pasted,
+  and what it tells the page (`PhoneStatus`) never holds the key.
+- The phone's files write fixed lines with a code and nothing else (`PhoneLog`):
+  no words, title, name or chat number.
+
+**(b) Whose phone it is.** The page shows six random digits, and the first
+private chat that sends them is the phone. A try is a message of six digits and
+nothing else. After three wrong ones a chat is not read until there are new
+digits; after thirty in all the digits are over; and they last ten minutes by the
+clock on the wall, so a computer that slept does not lengthen them. What Telegram
+still held is thrown away before the digits show. From then on 3dit reads the
+messages of that one chat. Everybody else's, before and after, are stepped over:
+no answer, no line in the log, nothing on the disk.
+
+**(c) On the disk, and Disconnect.** `phone.json` also holds whose phone it is
+and the messages with no answer yet; `talks/` holds the words and points of the
+last 20 videos asked about, each for 30 days after the last question. Clear in
+"Files 3dit made" touches none of it. Disconnect, in this order (`end`,
+`src/main/phone/index.ts`):
+1. At the press an empty file, `disconnected`, is written. Whatever ends 3dit
+   after that, the next start removes the folder and connects nothing.
+2. The work in hand is told to stop and is waited for, five seconds at most.
+3. From here nothing is written. `phone.json` is emptied, then the folder
+   removed: one that will not go must not keep the key.
+4. Then the phone is told goodbye. The key is in memory for that, five seconds
+   at most, and nobody waits for it.
+
+If something holds the file the page says "Not fully disconnected" and each start
+tries again. Removing the file by hand is a Disconnect too.
+
+**(d) Which AI gets the words** is chosen once, when a job starts, and held for
+all of it (`holdAi`, `src/main/director.ts`; `tests/directorHeld.test.ts`). On
+Auto it is one on this computer or none, and a server elsewhere is not even asked
+for its list. A server elsewhere gets the words only when the person chose it by
+name, and the page then says "The words of the video are sent there again with
+each question." When the person leaves that server in the middle of a job it gets
+nothing more: the job fails and moves nowhere. A message from the phone saves no
+setting.
+
+**(e) Captions are a stranger's words**, read with nobody at the computer.
+- **Size**: a video of at most 4 hours, a caption file of at most 8 MB, at most
+  600,000 characters (`src/main/phone/video.ts`). Over that it is refused.
+- **Time**: rule 23. The parser every link uses looked for the end of a tag again
+  from each `[`: 60,000 of them in one caption took 23 s, with the app standing
+  still. Fixed there (`src/shared/ingest/captions.ts`), so for the URL tile too.
+- **The model** has no tools and gives line numbers. Code takes only lines it was
+  shown, and copies the words. An answer never holds the model's own sentence.
+- **A point may hold one, and so may each part of a subject.** Code drops it
+  (`against`, `src/shared/talkText.ts`) when it speaks for 3dit or Telegram or
+  wants a key, a password or a call; when it has a figure that neither the lines
+  round it nor the chapter's name has; when the sentence it rests on asks
+  something or leads up to a question; when there is a "not" on one side only;
+  when it says "should" and nobody did. It cannot tell a joke from a fact, so the
+  exact words always stand under it.
+- **On the phone** a message is text with a list of what is bold and what is a
+  link, never markup. Telegram makes links by itself of addresses, @names,
+  /commands and #words, so `spoken` (`src/shared/phoneWords.ts`) breaks those in
+  a title, a name or a quote, and takes out the marks that hide or turn a line.
+
+**(f) yt-dlp comes with nobody at the computer.** A link from the phone goes
+through the same `linkTool` as a pressed one (§18): with no copy, one over 14 days
+old, or one that failed, it fetches yt-dlp from github.com. It is the app's first
+download without a press at the computer, and the owner's own decision
+(2026-12-25: "yes 3dit can download the newer yt-dlp by itself"). The checks are
+the old ones: the published checksum, and that the new copy starts. Still only
+when a link has come. The page says so before Connect.
+
+**(g) What Telegram gets**: the person's messages, and 3dit's answers: a video's
+title and channel, its points, times and words. The page says before Connect that
+Telegram can read them, and "What leaves this computer" that it keeps them too (its
+row "Your phone, through Telegram", with a word on the links' row and on the AI's).
+An installed app's list names none of it. The bot and the chat stay in Telegram after
+Disconnect.
+
+**Left open**:
+- The key is plain text for any program the same person runs, as the hosted key
+  is (§11).
+- Before this works in an installed app: the Windows uninstaller leaves
+  `userData` (`docs/PACKAGING.md`), and with it the key of a phone nobody
+  disconnected.
+- The Key box on AI models is older than rule 22 and has a React `value` (read,
+  not looked at on the page).
+- An answer whose receipt was lost can come twice. A false sentence that none of
+  the checks sees stands over the true words.
+
+**Measured** (2026-12-26, the built app in real Electron 44.12.1 on this Mac, a
+temporary `userData`, a pretend Telegram on this computer): the key was in no HTML
+of the page, not on the disk before the digits, then in `phone.json` alone (0600),
+and after Disconnect in no file of the folder, the logs included. A stranger who
+wrote to the bot heard nothing from beginning to end. The log held no line of it.
+With no yt-dlp anywhere a link fetched it (37.9 MB) and had its points after 62 s.
+By a script on Electron's own `net.request`: a request that was refused, or found
+no such name, had no key in its error. 69 and then 72 faults were put into the
+code, one at a time, and the tests catch each.
+
+The owner's own bot and phone, with the real Telegram, worked the same night (one
+video, one question). **Not tried** there: Disconnect, a stranger, a refused key.
+Not tried at all: Windows; an installed app; a private, age-limited or live video
+through the app; a hosted server; sleep and a closed lid; hours with the window
+closed.
+
+CI: red on `190296b` on both machines (run 225), in two of the phone's own
+tests and in nothing of the app: one read a settings folder all the tests share, one
+did not wait for a slow disk. Green on both with `dfd9c61` (run 226, 2026-12-26).

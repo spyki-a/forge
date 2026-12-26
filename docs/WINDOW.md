@@ -2961,3 +2961,42 @@ made". What each says is in `WHERE-THINGS-ARE.md`; what each may touch, in
 **Not tried**: the installed app; Windows by hand (the date boxes, the flashing
 taskbar button, a tall Telugu letter in the reminder box); a real Ollama cloud
 model.
+
+### 9.5 Settings > Telegram (2026-12-25/26: `d2b07aa`, `f9f942e`, `190296b`)
+
+In the **development app only**, built for no release. There the Telegram card
+loses its "later" and opens a page of its own, under the same row of cards; the
+cards, the row and the window did not change. An installed app keeps "Not ready
+yet." and asks Telegram nothing. What the page shows, and where each piece is:
+`WHERE-THINGS-ARE.md`, Settings > Telegram. Where the key may stand:
+`SECURITY.md` §29.
+
+- **The key's box is the browser's own, not React's**: `SECURITY.md` §13, rule 22.
+- **A press brings no state back.** Main pushes each change, so an older state
+  cannot land over a newer one.
+- **The page says to search for @BotFather and has no link to it.** Looked at in a
+  browser on 2026-12-26: t.me/BotFather has one button, which opens Telegram's own
+  app, and nothing where that app is not installed. The page's one link is
+  web.telegram.org.
+- A line that says why Connect failed, and Disconnect's question, scroll into view
+  by themselves: in a low window they would be under its edge.
+
+Looked at:
+
+- The census: 1,694 rows, 1,679 checked, 15 skipped, 0 missing, at 1440x900. Every
+  state of the page has a recipe (`harness/phoneStates.ts`).
+- The overlap check: all 202 states at 1100x680, nothing found; the 30 of Settings,
+  nine of them Telegram's, also at 911x430, 1440x900 and 1920x1080, nothing found.
+- The built app in real Electron 44.12.1 on this Mac, with a pretend Telegram on
+  this computer: a text that is no key, a refused key, BotFather's whole message,
+  the digits, connected, reading, Disconnect. The key was in no HTML of the page.
+- The suite, in a copy: 12,152 tests passed. Two failed in the crowded run and pass
+  alone (`reframeJob.int`, which wants a bare Python, and Best clips' time limit for
+  a talk of one hour). Typecheck clean on both sides.
+- CI: red on `190296b` on both machines (run 225), in two of the phone's own
+  tests and in nothing of the app: one read a settings folder all the tests share, one
+  did not wait for a slow disk. Green on both with `dfd9c61` (run 226, 2026-12-26).
+
+The owner connected a real bot and their own phone the same night, by the page's own
+three steps. **Not tried**: Windows. The whole list is in `BETA.md`'s block of the
+same date.

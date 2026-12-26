@@ -1234,8 +1234,13 @@ it".
 **Status.** Built (2026-12-25/26, `docs/WINDOW.md` §9), not released. The author's
 change on seeing it: small cards, which go into one row when one is pressed, with
 its page under them and no Back. The cards read AI models, Voice models, AI
-helper, Telegram, Security, updates, logs, and About 3dit. Telegram's page says
-it is not ready until it is built, which comes straight after this round.
+helper, Telegram, Security, updates, logs, and About 3dit.
+
+**Telegram / Mobile Integration** (2026-12-25/26): built in the development app, for
+the author alone first, and in no release. Their own Telegram bot takes a YouTube
+link and sends back the key points and answers about the video. Clips from the phone
+are the next piece and are not built. In an installed app the page still says "Not
+ready yet." (`docs/WHERE-THINGS-ARE.md`, Settings > Telegram).
 
 ## 33 — 02 · The Notepad
 

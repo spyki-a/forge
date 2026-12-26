@@ -5075,7 +5075,8 @@ replacement for a non-empty field and `|`'s default for an empty one):
 measured `00` on both of those, `01` on `eK71EN3P78U` (ASR only), `11` on
 `jze_5hvaVV8` (an uploader track too), in the same 1.4–1.8 s run. `00`
 makes the store go straight to "no captions", with the From and To fields
-and Listen to it, and no language offered.
+and Listen to it, and no language offered. *(2026-12-26: a private or missing
+video prints `00` too, and is told apart first, §78.)*
 
 **The last full run** (2026-10-13, 693 s, all 42 tests green). Eight
 caption links: Get transcript 4.6–7.7 s each; `O35KGzkS4VA` and
@@ -13219,3 +13220,29 @@ gives it the caller's place.
 Left as it was: a picture that changes size in any other kind of film, a sound
 that changes part way inside a film, a hole under 0.03 s, and the last frame of
 a clip that runs past its film, which that build may hold 0.1 s longer.
+
+## 78. What yt-dlp says of a video YouTube refuses, and what it gives besides words (2026-12-25/26)
+
+Real videos on the development Mac, for the phone (`d2b07aa`;
+`src/main/phone/video.ts`). §40 and §51 have the command lines.
+
+- **A private or missing video exits 0.** `--ignore-no-formats-error` turns
+  YouTube's refusal into a `WARNING:` line, and the details come back with no
+  `duration`, no `live_status` and tracks `00`, which the app took for a video with
+  no captions. So a YouTube video with neither a length nor a `live_status` was
+  refused, and the reason is in the warning (`runMeta`, `refusalWarning`). An
+  age-limited one has its details, tracks `00` and `availability: needs_auth`.
+- **`<Untitled Chapter 1>` is yt-dlp's own name.** It gives one to every chapter
+  without a title, and puts a chapter at 0:00 when the first one starts later (read
+  in 2026.08.19's `YoutubeDL.py`; not seen in the videos measured). The phone takes
+  it for no name.
+- **Laughter and applause are tags in the caption track** (`[laughter]`, `[हंसी]`,
+  `[प्रशंसा]`), each with its own time. The app's parser drops everything in
+  brackets, so they are read from the track itself (`marksIn`,
+  `src/shared/talkText.ts`). A comedy show of 57 minutes had 136 laughs. The Telugu
+  words `marksIn` looks for were in no track read.
+- **The replay graph (`heatmap`)** is 100 parts of equal length, each 0 to 1, or not
+  there at all. The opening may stand high only because everybody who opens the
+  video plays it, so `bestParts` (`src/shared/talkAsk.ts`) leaves out the first 30 s.
+  Of the three graphs read the first part was 0.79, 0.11 and 0.32, and the highest
+  came later in all three.

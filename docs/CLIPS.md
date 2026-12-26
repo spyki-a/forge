@@ -1193,7 +1193,8 @@ code composes and checks.** In this piece that means:
   Every retrieved-fact card quotes something that was fetched and carries
   its source; a social quote card carries only what the user typed, with
   its attribution line (§8.4).
-- **Every download is the user's click**: B-roll, and every model that is
+- **Every download is the user's click** *(2026-12-26: but yt-dlp for a link from the
+  person's own phone, the development app only, `docs/SECURITY.md` §29 (f))*: B-roll, and every model that is
   not on disk (the face finder, BiRefNet 115 MB, Florence-2 275 MB,
   faster-whisper small 464 MB) and a link's audio. The button that starts
   one names its size before the press, as the packs do (`Get · 57 MB`) and

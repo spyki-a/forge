@@ -86,6 +86,8 @@ by hand. After 15z the letters go on as 15za, 15zb, 15zc.)*
 *(2026-12-25: 24zd to 24zg, 27c to 27g and 35k are new. They are for
 0.1.0-beta.2: Split vocals and music, the volume of a part of a clip, Level on a
 clip with a volume line, and an export that keeps what is quiet.)*
+*(2026-12-26: Part 6, the phone, is new, and is **not** part of this check: it is in
+the development app only and in no release. 25a has a new sentence for it.)*
 
 You run it once on the Mac and once on the Surface, on the **installed**
 app, from the two installers on your own storage:
@@ -319,7 +321,7 @@ folder path.
 | # | Do | You should see |
 |---|---|---|
 | 25 | Settings > **AI helper (Python)** > **Install the AI helper**. | "Its bar and its X are in EXPORT." The bar runs in EXPORT. The row ends on **Running**. (From 0.1.0-beta.2: Settings > **AI helper**, the page of that name.) |
-| 25a | Press the gear, then each of the six cards, then the open one again. (For 0.1.0-beta.2 only.) | Six small cards. A press makes them one row with that card's page under it; the open card pressed again shuts it. |
+| 25a | Press the gear, then each of the six cards, then the open one again. (For 0.1.0-beta.2 only.) | Six small cards. A press makes them one row with that card's page under it; the open card pressed again shuts it. Telegram's page says "Not ready yet." |
 | 25b | Select a clip, press the gear, open a page, then press Backspace, S and Space. Press Escape. (For 0.1.0-beta.2 only.) | The clip is still there, whole, and nothing plays. Escape shuts Settings. |
 | 25c | Settings > **AI models**: press **Hosted**, then **LM Studio**. (For 0.1.0-beta.2 only.) | The address and the model you had for LM Studio are back. Do not type a key you do not mean to use. |
 | 25d | Settings > **Security, updates, logs**: read **What leaves this computer** and **Files 3dit made**, press **Clear**, then **Clear them**. (For 0.1.0-beta.2 only.) | Plain words you would sign. It says how much it frees and then "Cleared …", or that there is nothing to clear, or that all of it was used in the last ten minutes. Your downloads and recordings are still there. |
@@ -480,6 +482,30 @@ folder path.
 
 An update over an installed copy (the bar "3dit <version> is out." with
 **Download** and **Later**) can only be tried once a later beta exists.
+
+## Part 6: the phone (development app only, not for the release's check)
+
+Written 2026-12-26. On the Mac, with `npm run dev`: stop it and start it again
+first. Open LM Studio with your model as in step 31. In an installed app this page
+says "Not ready yet." The first try with the real Telegram was on 2026-12-26 (P1 to
+P3, and one question): it worked. The rest nobody has tried there yet, so write down
+whatever is different, with its P number. Never send the key to the
+session, nor a picture that shows it.
+
+| # | Do | You should see |
+|---|---|---|
+| P1 | Settings > **Telegram**. Follow the three steps, paste the key and press **Connect**. | **One step left** and six digits. The key is in no box any more. If Telegram's own words differ from the page's, write down where. |
+| P2 | On your phone, open your bot, press Start and send the six digits. | On the page: **Connected with** your name, and **Listening**. On the phone: a message that starts "Connected to 3dit on your computer." Start alone gets no answer. |
+| P3 | Send it the YouTube link of a talk you know. | "Got it. Reading the video…", then its title, then the key points in that same message. Press a time: the video opens there. |
+| P4 | Read the points with one hand. Then send another link and lock the phone. | It buzzes at "Got it", and not when the points are ready, unless they need a second message. Say whether the points are too long, and whether you want it to buzz. |
+| P5 | Ask three things, one after another: something you know is in the video, something that is not, and "which part is the funniest?" | The exact words with their times. Then "Looking again, more carefully…" and "I did not find this in the video.", at times with the closest words it found. Then the parts most replayed or where people laugh most, or a line that YouTube has no replay numbers for it. If an answer is about something else, write down your question. |
+| P6 | Send the link of a long video, and "stop" while it reads. | "Stopped." |
+| P7 | Stop LM Studio's server (and Ollama, if it runs) and send a link 3dit has not read. | The video's own chapters with their times, if it has any, and that the AI on your computer is not answering. The page says "No AI answers now, so your phone gets only the video's own chapters." |
+| P8 | Quit 3dit, send a link, and start 3dit again. | The link is answered by itself. |
+| P9 | Switch on **Stay reachable while plugged in**, leave the Mac plugged in with its lid open until long after the screen is dark, and send a link. | An answer within a minute or so. If not, write down how long the Mac was left alone. |
+| P10 | Close 3dit's window with the red button, without quitting, and send a link some hours later. | An answer. macOS may slow an app that has no window: write down how long it took. |
+| P11 | From somebody else's phone, find your bot and write to it. | They hear nothing back. |
+| P12 | Press **Disconnect**, then **Disconnect** again. | On the phone: "3dit on your computer has disconnected this phone." The page is back at its three steps. The chat and the bot stay in Telegram until you delete them there. |
 
 ## What the session needs from you
 

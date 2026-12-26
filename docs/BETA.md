@@ -2390,6 +2390,77 @@
 > Not tried by anyone: the installed app, Windows by hand, a real Ollama cloud
 > model. The records are `docs/WINDOW.md` §9, `docs/SECURITY.md` §28 and
 > `docs/EFFECTS.md` §77.
+>
+> **2026-12-25/26, later: your phone, through Telegram** (`d2b07aa`, `f9f942e`,
+> `190296b`). In the **development app only**, and built for no release: an
+> installed app says "Not ready yet." on that page and asks Telegram nothing. It
+> is your own trial first, on your phone and your Mac. What you will notice:
+>
+> - **Send your bot a YouTube link.** Back come the key points, each with its time
+>   and the exact words; press a time and the video opens there. Then the parts
+>   most replayed and where people laugh most, when the video has them.
+> - **Ask about that video in your own words.** The answer is what was said and
+>   when, not what the AI makes of it. "Stop" stops it.
+> - **Settings > Telegram** says whether it is listening, whether it is reading a
+>   video and which AI it uses. **Stay reachable while plugged in** keeps the Mac
+>   from falling asleep by itself. **Disconnect** forgets the key, the phone and the
+>   videos.
+> - **A link from the phone may fetch a newer yt-dlp by itself**, on your word ("yes
+>   3dit can download the newer yt-dlp by itself").
+>
+> **What you do once.** Stop the development app and start it again. Settings >
+> Telegram has three steps: open Telegram on the Mac; search there for @BotFather, the
+> one with the blue tick, and make your bot; paste its key into that page. Then send
+> the six digits from your phone. **The key goes into 3dit and nowhere else**: not to
+> the session, not into a note, not to anybody. Whoever has it can read what you send
+> your bot.
+> What to try is Part 6 of `docs/CHECKLIST.md`.
+>
+> **Its limits.** It works while 3dit is open and the Mac is awake. It reads YouTube
+> only, videos with captions, up to 4 hours long. The words are YouTube's captions:
+> a name may be spelt wrong, and they do not say who is speaking. The one short
+> sentence over the words of a key point is the AI's and can be wrong; so is the one
+> over each part when you ask "did they talk about …". Telegram carries the messages,
+> can read them and keeps them. What you send while 3dit is not listening waits there
+> for one day only. It sends no clips: that is the next piece.
+>
+> **Two small things of it are for everyone, from 0.1.0-beta.2**: the URL tile no
+> longer says of a private or removed video that it has no captions, and a key typed
+> into Report a problem is taken out before it is shown or sent.
+>
+> **Measured** on this Mac, with real YouTube, your model and a pretend Telegram: the
+> key points of a 20-minute lesson came after 25 seconds, an answer after 6, and "I
+> did not find this in the video." after 21. Asked about three real talks, it found
+> the right place for 32 of 32 questions the talks answer; of 10 they do not answer,
+> it said so for 8 and sent something near it for 2. A comedy show with no chapters
+> gets weak key points; there the replays and the laughs are the useful part. On a
+> talk of over two hours it found the right place for 8 of 10, at about 30 seconds a
+> question.
+>
+> **Your first try, the same night**: your own bot, the real Telegram, your phone, a
+> 28-minute talk about Claude Code. It worked the first time: five points, every
+> quote and time right. What was seen: five points are few for a talk with a tip a
+> minute, and you want the most a video holds, whatever its length: that is being
+> changed next. "Insights" alone is not known as a wish for the points ("key
+> insights" is), so it was answered as a question. One sentence of the AI's said a
+> little more than the speaker did. "Quad" for "Claude" is YouTube's own caption,
+> and **you said to leave the captions' spelling as it is**.
+>
+> **Not tried**: Windows; a private, age-limited or live video; a hosted AI; sleep
+> and a closed lid; hours with 3dit's window closed; Stay reachable on battery;
+> Telugu with the real model.
+>
+> **What waits on you**: whether the points are too long to read with one hand;
+> whether the phone should buzz when the points are ready (it buzzes at "Got it",
+> and that message then becomes the points without a sound); and how the first page
+> reads in a small window.
+>
+> CI: red on `190296b` on both machines (run 225), in two of the phone's own
+> tests and in nothing of the app: one read a settings folder all the tests share, one
+> did not wait for a slow disk. Green on both with `dfd9c61` (run 226, 2026-12-26).
+> The records are `docs/WINDOW.md` §9.5,
+> `docs/SECURITY.md` §29, `docs/LLM.md` ("Built: the phone's asks") and
+> `docs/WHERE-THINGS-ARE.md`, Settings > Telegram.
 
 ## 0. What "beta" means
 
