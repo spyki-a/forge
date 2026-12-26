@@ -153,8 +153,13 @@ export function TextOverlay({
       },
       onEnd: () => {
         setLive(null)
-        // A press that never moved was a click, and a click opens the editor.
-        if (!moved) setEditing(true)
+        // A press that never moved was a click, and a click opens the editor,
+        // with the words as they are now: they may have been typed in the dock
+        // since the selection set the draft, and the box writes its draft back.
+        if (!moved) {
+          setDraft(useEditor.getState().project.clips.find((c) => c.id === clip.id)?.text?.content ?? '')
+          setEditing(true)
+        }
       }
     })
   }

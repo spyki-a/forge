@@ -44,10 +44,14 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
 })
 
 /** The pointer drag last started on the box or its handle, handed back so a case can move it by hand. */
-const gesture = { onFrame: undefined as undefined | ((event: { clientX: number; clientY: number }) => void) }
+const gesture = {
+  onFrame: undefined as undefined | ((event: { clientX: number; clientY: number }) => void),
+  onEnd: undefined as undefined | (() => void)
+}
 vi.mock('../../src/renderer/src/drag', () => ({
-  startDrag: (_event: unknown, handle: { onFrame: typeof gesture.onFrame }) => {
+  startDrag: (_event: unknown, handle: { onFrame: typeof gesture.onFrame; onEnd: typeof gesture.onEnd }) => {
     gesture.onFrame = handle.onFrame
+    gesture.onEnd = handle.onEnd
   }
 }))
 
@@ -162,6 +166,43 @@ describe('a selected text card', () => {
     expect(useEditor.getState().project.clips[0].text!.content).toBe('NEW WORDS')
     expect(useEditor.getState().past.length).toBe(before + 1)
     // Editing closed.
+    expect(hooks.values[0]).toBe(false)
+  })
+})
+
+/*
+ * The box took the words only when another clip was selected. Words typed in
+ * the dock since then were not in it: it opened with the old ones, and a click
+ * away wrote those over the new.
+ */
+describe('the typing box opens with the words as they are now', () => {
+  /** The store's own card, drawn with the slots kept between renders, as React keeps them. */
+  const again = (): Host[] => {
+    hooks.at = 0
+    return hosts(TextOverlay({ clip: useEditor.getState().project.clips[0], frame: FRAME, canvas: CANVAS }))
+  }
+  const press = { clientX: 100, clientY: 200, preventDefault: () => undefined, stopPropagation: () => undefined }
+
+  it('words typed in the dock are in it, and closing it untouched changes nothing', async () => {
+    hooks.values = [false, card.text!.content, undefined]
+    await useEditor.getState().setText(card.id, { content: 'TYPED IN THE DOCK' })
+    const steps = useEditor.getState().past.length
+    ;(again().find((h) => h.props.title === 'Click to edit, drag to move')!.props.onPointerDown as (e: unknown) => void)(press)
+    gesture.onEnd!()
+    const area = again().find((h) => h.type === 'textarea')!
+    expect(area.props.value).toBe('TYPED IN THE DOCK')
+    ;(area.props.onBlur as () => void)()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(useEditor.getState().project.clips[0].text!.content).toBe('TYPED IN THE DOCK')
+    expect(useEditor.getState().past.length).toBe(steps)
+    expect(hooks.values[0]).toBe(false)
+  })
+
+  it('a drag of the words opens nothing', () => {
+    hooks.values = [false, card.text!.content, undefined]
+    ;(again().find((h) => h.props.title === 'Click to edit, drag to move')!.props.onPointerDown as (e: unknown) => void)(press)
+    gesture.onFrame!({ clientX: 160, clientY: 200 })
+    gesture.onEnd!()
     expect(hooks.values[0]).toBe(false)
   })
 })
