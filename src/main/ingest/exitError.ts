@@ -15,6 +15,8 @@ import { looksOffline } from '@shared/ingest/fresh'
 export class YtDlpExitError extends Error {
   /** The network was away, as yt-dlp said: a newer yt-dlp would fail the same way. */
   readonly offline: boolean
+  /** A newer copy was wanted and could not be had (fresh.ts): the one that failed may only be too old. */
+  newestMissed = false
 
   constructor(message: string, stderr: readonly string[]) {
     super(message)

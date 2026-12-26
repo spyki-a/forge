@@ -109,8 +109,12 @@ function textOf(event: Json3Event): string {
 /**
  * Bracket tags — `[Music]`, `[Applause]`, `[संगीत]`, and YouTube's censored
  * `[ __ ]` — are not words anyone said in that form, and are dropped.
+ *
+ * One that is never closed is no tag and stays, but it is matched, to the end:
+ * looked for again from every `[` after it, 60,000 of them in one caption took
+ * 23 s (measured 2026-12-25), with the whole app standing still.
  */
-const BRACKET_TAG = /\[[^\]]*\]/g
+const BRACKET_TAG = /\[[^\]]*(\]|$)/g
 /** A token of punctuation alone (a danda after a space) belongs to the word before it. */
 const PUNCTUATION_ONLY = /^\p{P}+$/u
 /** Anything with no letter, mark, number or punctuation in it (♪) is not a word. */
@@ -118,7 +122,7 @@ const WORDLIKE = /[\p{L}\p{M}\p{N}\p{P}]/u
 
 function tokensOf(text: string): string[] {
   return text
-    .replace(BRACKET_TAG, ' ')
+    .replace(BRACKET_TAG, (tag: string, closed: string) => (closed ? ' ' : tag))
     .split(/\s+/)
     .filter((t) => t.length > 0 && WORDLIKE.test(t))
 }

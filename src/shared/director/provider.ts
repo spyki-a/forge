@@ -219,8 +219,13 @@ export interface ModelElsewhere {
 export interface CompletionRequest {
   system: string
   user: string
-  /** A flat JSON schema (see conforms.ts). Sent to the decoder as its grammar. */
-  schema: object
+  /**
+   * A flat JSON schema (see conforms.ts). Sent to the decoder as its grammar.
+   * Every ask of the window's has one (ipc.ts refuses one without). The phone's
+   * asks for a talk's points have none: they were tried as plain lines, and the
+   * second look, which thinks first, too (src/shared/talkPrompts.ts).
+   */
+  schema?: object
   /** Absolute paths of images to show the model, when it can see. */
   images?: string[]
   maxTokens?: number
@@ -233,6 +238,12 @@ export interface CompletionRequest {
    * for a second try when the first answer came back as prose.
    */
   think?: boolean
+  /**
+   * Tokens the ask and its answer need together, when that is more than a plan
+   * does: a whole talk. Only Ollama is told (`num_ctx`); an LM Studio model has
+   * the room it was loaded with.
+   */
+  room?: number
   /** Overrides the configured choice for one call. */
   provider?: LlmProviderChoice
 }
@@ -299,7 +310,7 @@ export function ollamaRequestBody(request: CompletionRequest, images: string[], 
       temperature: 0,
       seed: 7,
       top_k: 1,
-      num_ctx: 8192,
+      num_ctx: request.room ?? DEFAULT_ROOM,
       num_predict: request.maxTokens ?? DEFAULT_MAX_TOKENS
     },
     messages: [
@@ -350,10 +361,9 @@ export function openaiRequestBody(
     seed: 7,
     max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
     ...(request.think !== true && options.reasoningEffort !== false ? { reasoning_effort: NO_REASONING_EFFORT } : {}),
-    response_format: {
-      type: 'json_schema',
-      json_schema: { name: 'plan', strict: true, schema: request.schema }
-    },
+    ...(request.schema
+      ? { response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: request.schema } } }
+      : {}),
     messages: [
       { role: 'system', content: request.system },
       { role: 'user', content: userContent }
@@ -436,6 +446,44 @@ export const STATUS_TIMEOUT_MS = 1_500
  */
 export const DEFAULT_MAX_TOKENS = 1_350
 
+/**
+ * The room, in tokens, an Ollama model is asked with, and what a model whose
+ * room nobody says is counted as having.
+ */
+export const DEFAULT_ROOM = 8192
+/** The most Ollama is asked for. It takes the memory at once, and a talk of two hours needs about 40,000. */
+export const MOST_OLLAMA_ROOM = 32_768
+
+/**
+ * The `num_ctx` for an ask that needs `need` tokens: 8,192 doubled until it
+ * fits, never over `most`. In steps, because Ollama loads the model again for
+ * every other number, and the window's own asks are all at 8,192.
+ */
+export function ollamaRoom(need: number, most: number): number {
+  let room = DEFAULT_ROOM
+  while (room < need && room < most) room *= 2
+  return Math.min(room, most)
+}
+
+/** What LM Studio says of its models (GET /api/v0/models): how much room the chosen one has. */
+export function lmStudioRoom(data: unknown, model: string): number | null {
+  const list = (data as { data?: unknown } | null)?.data
+  const row = Array.isArray(list) ? list.find((m) => (m as { id?: unknown } | null)?.id === model) : undefined
+  if (!row) return null
+  const { loaded_context_length: loaded, max_context_length: most } = row as Record<string, unknown>
+  if (typeof loaded === 'number' && loaded > 0) return loaded
+  // Not loaded yet: the first ask loads it, with a room only LM Studio knows.
+  return typeof most === 'number' && most > 0 ? Math.min(DEFAULT_ROOM, most) : DEFAULT_ROOM
+}
+
+/** The most an Ollama model can hold, from POST /api/show: `<family>.context_length`. Null when it does not say. */
+export function ollamaMost(data: unknown): number | null {
+  const info = (data as { model_info?: unknown } | null)?.model_info
+  if (typeof info !== 'object' || info === null) return null
+  const most = Object.entries(info).find(([key]) => key.endsWith('.context_length'))?.[1]
+  return typeof most === 'number' && most > 0 ? most : null
+}
+
 /* ------------------------------------------------------------------ urls */
 
 /** Does this address point at this machine? */
@@ -473,6 +521,10 @@ export function ollamaTagsUrl(baseUrl: string): string {
   return `${ollamaBase(baseUrl)}/api/tags`
 }
 
+export function ollamaShowUrl(baseUrl: string): string {
+  return `${ollamaBase(baseUrl)}/api/show`
+}
+
 /**
  * An OpenAI-shaped base with its path normalised.
  *
@@ -502,6 +554,11 @@ export function openaiChatUrl(baseUrl: string): string {
 
 export function openaiModelsUrl(baseUrl: string): string {
   return `${openaiBase(baseUrl)}/models`
+}
+
+/** LM Studio's own list of its models, which says the room each is loaded with; its /v1/models does not. */
+export function lmStudioModelsUrl(baseUrl: string): string {
+  return new URL('/api/v0/models', openaiBase(baseUrl)).href
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   needsStems,
   outputStem,
   parseMeta,
+  refusalWarning,
   parseRequestedSubtitles,
   unwrittenSubtitles,
   readMarkedLine,
@@ -384,6 +385,19 @@ describe('metadata without a download', () => {
     for (const field of ['channel', 'uploader', 'webpage_url', 'chapters', 'heatmap', 'language']) {
       expect(META_FIELDS, field).toContain(field)
     }
+  })
+
+  it('asks whether it is live and who may watch it, before any captions are (tests/integration/phoneVideo.int.test.ts)', () => {
+    for (const field of ['live_status', 'availability']) expect(META_FIELDS, field).toContain(field)
+    expect(parseMeta('{"live_status":"is_live","availability":"needs_auth"}')).toMatchObject({ live_status: 'is_live', availability: 'needs_auth' })
+    expect(parseMeta('{}')).toMatchObject({ live_status: null, availability: null })
+  })
+
+  it('takes a refusal’s reason from YouTube’s own warning, and from no other line', () => {
+    const lines = ['WARNING: [youtube] dQw4w9WgXcQ: Private video. Sign in if you’ve been granted access', 'WARNING: No supported JavaScript runtime could be found']
+    expect(refusalWarning(lines)).toBe('Private video. Sign in if you’ve been granted access')
+    expect(refusalWarning(lines.slice(1))).toBe('YouTube did not show this video')
+    expect(refusalWarning([])).toBe('YouTube did not show this video')
   })
 
   it('carries the download’s guards first, in order: no config, one video, UTF-8', () => {

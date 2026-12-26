@@ -2,6 +2,8 @@ import sharp from 'sharp'
 import {
   COMPLETION_TIMEOUT_MS,
   DEFAULT_DIRECTOR,
+  DEFAULT_ROOM,
+  MOST_OLLAMA_ROOM,
   carriesReasoningEffort,
   STATUS_TIMEOUT_MS,
   chooseProvider,
@@ -10,12 +12,17 @@ import {
   isLoopback,
   keptAside,
   keptHere,
+  lmStudioModelsUrl,
+  lmStudioRoom,
   modelRunsAt,
   ollamaAnswer,
   ollamaChatUrl,
   ollamaIsHere,
+  ollamaMost,
   ollamaRequestBody,
+  ollamaRoom,
   ollamaRunsAt,
+  ollamaShowUrl,
   ollamaTagsUrl,
   openaiAnswer,
   openaiChatUrl,
@@ -40,6 +47,7 @@ import {
   type ServerSide
 } from '@shared/director/provider'
 import { KEY_NOT_SENT_ON, keyOriginOf, keyRule, keyStateLine } from '@shared/director/keyBinding'
+import type { WhoAnswers } from '@shared/talk'
 import { getSettings, setSettings } from './store'
 
 /**
@@ -129,6 +137,9 @@ export function setDirectorSettings(patch: {
  * the default is to hang on a connection that will never open — or to a model
  * that may take minutes. Both need a bound, and the message when it is hit
  * should say what was being waited for.
+ *
+ * `init.signal` is the asker's own stop (the phone's "stop"): it ends the
+ * request itself, so the model stops working too, and is not a timeout.
  */
 async function fetchWithTimeout(
   url: string,
@@ -138,9 +149,11 @@ async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const stop = init.signal
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    return await fetch(url, { ...init, signal: stop ? AbortSignal.any([stop, controller.signal]) : controller.signal })
   } catch (err) {
+    if (stop?.aborted) throw err
     if (err instanceof Error && err.name === 'AbortError') throw new Error(onTimeout)
     throw err
   } finally {
@@ -432,7 +445,22 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
 
 /* --------------------------------------------------------------- complete */
 
+/** The window's own asks out now, and when the last one ended. The phone's wait for them (`afterTheWindow`). */
+let windowAsks = 0
+let windowDoneAt = -Infinity
+
+/** An ask of the window's: chosen anew each time, as the person has it set at that moment. */
 export async function complete(request: CompletionRequest): Promise<CompletionResult> {
+  windowAsks++
+  try {
+    return await completeNow(request)
+  } finally {
+    windowAsks--
+    windowDoneAt = performance.now()
+  }
+}
+
+async function completeNow(request: CompletionRequest): Promise<CompletionResult> {
   const choice: LlmProviderChoice = request.provider ?? directorConfig().provider
   const status = await directorStatus(choice)
   // Read AFTER the status: a model that status just saved (adoptOnlyModel) is the one sent.
@@ -456,6 +484,148 @@ export async function complete(request: CompletionRequest): Promise<CompletionRe
 }
 
 const CHANGED_MEANWHILE = 'The AI model was changed while it was being asked. Try again.'
+
+/* ------------------------------------------------ one AI for a whole job */
+
+/** The AI the phone's job was given, for all of its asks. */
+export interface HeldAi {
+  who: WhoAnswers
+  /** The room, in tokens, that an ask needing `need` of them gets, its answer in it; with no `need`, the most there is. */
+  room: (need?: number) => number
+  /** Rejects as `complete` does. With `signal`, the request ends with it. `request.room` is what `room` gave. */
+  ask: (request: CompletionRequest, signal?: AbortSignal) => Promise<CompletionResult>
+}
+
+/**
+ * Who answers the phone, chosen once and held until the job is done. Null when
+ * nobody can.
+ *
+ * Not `complete`, which chooses again at every ask. With nobody at the
+ * computer that is the way a video's words could reach a paid server: LM
+ * Studio is closed in the middle of a talk, and on Auto the rest of it goes to
+ * the hosted one with the saved key. So the address and the model are taken
+ * here, once, and no press in Settings moves a job that has started. On Auto
+ * only a model on this computer is taken, and a server that is elsewhere is
+ * asked nothing at all, not even its list; one that is elsewhere is taken only
+ * when the person's own saved choice names it, which the page then says (`here`).
+ * With a choice by name no other server is asked for anything.
+ *
+ * The hold can only end early: a server elsewhere that the person has left
+ * since (Auto or LM Studio pressed, its key emptied) gets no more of the video.
+ * The job then fails, and moves nowhere.
+ *
+ * A server with one model and none chosen is used as `directorStatus` uses it,
+ * but nothing is saved: a message from a phone changes no setting.
+ */
+export async function holdAi(): Promise<HeldAi | null> {
+  const config = directorConfig()
+  const auto = config.provider === 'auto'
+  const kept = auto ? keptHere(config) : null
+  const servers: { config: OllamaConfig | OpenAiConfig; row: Promise<LlmStatus> }[] = []
+  if (auto ? ollamaIsHere(config.ollama.baseUrl) : config.provider === 'ollama') servers.push({ config: config.ollama, row: ollamaStatus(config.ollama) })
+  if (auto ? isLoopback(config.openai.baseUrl) : config.provider === 'openai') servers.push({ config: config.openai, row: openaiStatus(config.openai) })
+  if (kept) {
+    const aside = asOpenAi(config, kept)
+    servers.push({ config: aside, row: openaiStatus(aside).then((row) => ({ ...row, aside: true as const })) })
+  }
+  const asked = await Promise.all(
+    servers.map(async (server) => {
+      const row = await server.row
+      const only = !row.ready && onlyModelPatch(row, server.config.model) ? onlyChatModel(row.models ?? []) : null
+      return { server: { ...server.config, model: only ?? server.config.model }, row: only ? { ...row, ready: true } : row }
+    })
+  )
+  const usable = auto ? asked.filter(({ row }) => row.kind === 'local') : asked
+  const picked = chooseProvider(config.provider, usable.map(({ row }) => row))
+  const chosen = 'error' in picked ? undefined : usable.find(({ row }) => row.id === picked.id && row.aside === picked.aside)
+  if (!chosen) return null
+  const { server, row } = chosen
+  const here = row.kind === 'local'
+  const ready = async (signal?: AbortSignal): Promise<void> => {
+    await afterTheWindow(signal)
+    if (here) return
+    const now = directorConfig()
+    // The one model of a server may have been saved as the chosen one since: that is the same server and the same model.
+    const same = (a: OllamaConfig | OpenAiConfig, b: OllamaConfig | OpenAiConfig): boolean => a.baseUrl === b.baseUrl && (a.model === b.model || a.model === server.model)
+    const held = now.provider === config.provider && (row.id === 'ollama' ? same(now.ollama, config.ollama) : same(now.openai, config.openai) && now.openai.apiKey === config.openai.apiKey)
+    if (!held) throw new Error(CHANGED_MEANWHILE)
+  }
+
+  if (row.id === 'ollama') {
+    const most = await ollamaMostRoom(server)
+    return {
+      who: { label: here ? 'Ollama on this computer' : (modelRunsAt(server.model, row.elsewhere) ?? hostNameOf(server.baseUrl)), here },
+      room: (need = Infinity) => ollamaRoom(need, most),
+      ask: async (request, signal) => {
+        await ready(signal)
+        return completeOllama(request, [], server, signal)
+      }
+    }
+  }
+  const openai: OpenAiConfig = { ...config.openai, ...server }
+  const lmStudio = here ? await lmStudioLoaded(openai) : null
+  return {
+    who: { label: here ? (lmStudio ? 'LM Studio on this computer' : 'The AI server on this computer') : hostNameOf(openai.baseUrl), here },
+    room: () => lmStudio ?? DEFAULT_ROOM,
+    ask: async (request, signal) => {
+      await ready(signal)
+      return completeOpenAi(request, [], openai, signal)
+    }
+  }
+}
+
+/**
+ * The server elsewhere that the person chose by its name, answering or not. When
+ * `holdAi` finds nobody the phone names it: "Open LM Studio there" is no help
+ * with a server that refused the key.
+ */
+export function chosenElsewhere(): WhoAnswers | null {
+  const { provider, ollama, openai } = directorConfig()
+  const away = provider === 'openai' ? !isLoopback(openai.baseUrl) : provider === 'ollama' && !ollamaIsHere(ollama.baseUrl)
+  const label = away ? hostNameOf(provider === 'openai' ? openai.baseUrl : ollama.baseUrl) : ''
+  return label ? { label, here: false } : null
+}
+
+/** The room LM Studio loaded the model with; null when the server is not LM Studio, or does not know the model. */
+async function lmStudioLoaded(config: OpenAiConfig): Promise<number | null> {
+  try {
+    const response = await fetchWithTimeout(lmStudioModelsUrl(config.baseUrl), {}, STATUS_TIMEOUT_MS, 'The server did not answer')
+    return response.ok ? lmStudioRoom(await response.json(), config.model) : null
+  } catch {
+    return null
+  }
+}
+
+/** The most this Ollama model may be asked with: what it can hold, up to MOST_OLLAMA_ROOM; the usual room when it does not say. */
+async function ollamaMostRoom(config: OllamaConfig): Promise<number> {
+  try {
+    const response = await fetchWithTimeout(
+      ollamaShowUrl(config.baseUrl),
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: config.model }) },
+      STATUS_TIMEOUT_MS,
+      'Ollama did not answer'
+    )
+    const most = response.ok ? ollamaMost(await response.json()) : null
+    return most === null ? DEFAULT_ROOM : Math.min(MOST_OLLAMA_ROOM, most)
+  } catch {
+    return DEFAULT_ROOM
+  }
+}
+
+/** Direct and Best clips ask several times in a row: the phone does not slip in between two of those. */
+const WINDOW_NEXT_ASK_MS = 1_000
+
+/**
+ * The person at the computer goes first: an ask of the phone's starts only
+ * when none of the window's is out. Neither is ever cut for the other.
+ */
+async function afterTheWindow(signal?: AbortSignal): Promise<void> {
+  while (windowAsks > 0 || performance.now() - windowDoneAt < WINDOW_NEXT_ASK_MS) {
+    signal?.throwIfAborted()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  signal?.throwIfAborted()
+}
 
 /** The server on this computer, in use or kept: a press of LM Studio or Hosted makes the two change places. Never the hosted one. */
 function serverHere(config: DirectorConfig): OpenAiConfig {
@@ -499,14 +669,15 @@ export async function encodeImages(paths: string[]): Promise<string[]> {
 async function completeOllama(
   request: CompletionRequest,
   images: string[],
-  config: OllamaConfig
+  config: OllamaConfig,
+  signal?: AbortSignal
 ): Promise<CompletionResult> {
   const body = ollamaRequestBody(request, images, config.model)
 
   const started = Date.now()
   const response = await fetchWithTimeout(
     ollamaChatUrl(config.baseUrl),
-    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal },
     COMPLETION_TIMEOUT_MS,
     'The model did not answer in time'
   )
@@ -564,7 +735,8 @@ const refusedAField = (status: number): boolean => status === 400 || status === 
 async function completeOpenAi(
   request: CompletionRequest,
   images: string[],
-  config: OpenAiConfig
+  config: OpenAiConfig,
+  signal?: AbortSignal
 ): Promise<CompletionResult> {
   const key = refusalKey(config)
   const body = openaiRequestBody(request, images, config.model, { reasoningEffort: !refusesReasoningEffort.has(key) })
@@ -575,7 +747,8 @@ async function completeOpenAi(
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(sent)
+        body: JSON.stringify(sent),
+        signal
       },
       COMPLETION_TIMEOUT_MS,
       'The model did not answer in time'

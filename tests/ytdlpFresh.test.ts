@@ -305,14 +305,17 @@ describe('a failure in yt-dlp itself fetches a newer one and tries once more', (
     const w = work(first, 'never')
     expect(await rejection(createLinkTool(s.deps).use(w.run, { signal: signal() }))).toBe(first)
     expect(w.ran).toEqual(['old-yt-dlp'])
+    // It is the newest there is, so nothing was missed.
+    expect(first.newestMissed).toBe(false)
   })
 
-  it('a refresh that fails: the first failure exactly as it was', async () => {
+  it('a refresh that fails: the first failure exactly as it was, and it knows that a newer copy was not to be had', async () => {
     const s = stand({ refresh: async () => Promise.reject(RENAME_REFUSED()) })
     const first = PRIVATE()
     const w = work(first, 'never')
     expect(await rejection(createLinkTool(s.deps).use(w.run, { signal: signal() }))).toBe(first)
     expect(w.ran).toEqual(['old-yt-dlp'])
+    expect(first.newestMissed).toBe(true)
   })
 
   it('one retry only: a second failure is the result, and nothing is fetched again', async () => {
@@ -322,6 +325,7 @@ describe('a failure in yt-dlp itself fetches a newer one and tries once more', (
     expect(await rejection(createLinkTool(s.deps).use(w.run, { signal: signal() }))).toBe(second)
     expect(w.ran).toEqual(['old-yt-dlp', 'new-yt-dlp'])
     expect(s.calls.refresh).toBe(1)
+    expect(second.newestMissed).toBe(false)
   })
 
   it('not for a cancel, a refusal before yt-dlp ran, or the network being away', async () => {
@@ -389,6 +393,11 @@ describe('a failure in yt-dlp itself fetches a newer one and tries once more', (
     const first = PRIVATE()
     expect(await rejection(createLinkTool(s.deps).use(work(first).run, { signal: signal() }))).toBe(first)
     expect(s.calls.refresh).toBe(1)
+    expect(first.newestMissed).toBe(true)
+    // One that came, and was refused all the same, is the newest.
+    const fresh = PRIVATE()
+    await rejection(createLinkTool(stand({ manifest: null }).deps).use(work(fresh).run, { signal: signal() }))
+    expect(fresh.newestMissed).toBe(false)
   })
 
   it('two actions failing together make one refresh, and each runs once more', async () => {

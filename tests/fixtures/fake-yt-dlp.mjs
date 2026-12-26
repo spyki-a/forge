@@ -36,6 +36,9 @@
  *       anyone's speech.
  *
  *   FAKE_META       JSON merged over the made-up video's metadata
+ *   FAKE_WARN       with `--simulate`, a line on stderr beside the details and
+ *                   exit 0: how a private or a removed video comes back under
+ *                   `--ignore-no-formats-error` (measured 2026-12-25)
  *   FAKE_SUBS       the caption keys the video has (default `en,en-orig`)
  *   FAKE_SUB_EXT    the format written instead of json3 (default json3) — a
  *                   site with no json3, whose fallback the runner must not keep
@@ -169,6 +172,7 @@ if (argv.includes('--simulate')) {
     process.stderr.write(`${process.env.FAKE_ERROR ?? 'ERROR: [youtube] fake: Video unavailable. This video is private'}\n`)
     process.exit(1)
   }
+  if (process.env.FAKE_WARN) process.stderr.write(`${process.env.FAKE_WARN}\n`)
   await sleep(Number(process.env.FAKE_HOLD_MS ?? 0))
   // The tracks the video has (FAKE_SUBS): an uploader's is any key but `-orig`.
   const has = (process.env.FAKE_SUBS ?? 'en,en-orig').split(',').filter(Boolean)

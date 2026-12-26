@@ -14,6 +14,7 @@ import {
   parseRequestedSubtitles,
   parseTrackFlags,
   readMarkedLine,
+  refusalWarning,
   unwrittenSubtitles,
   type LinkMeta,
   type MarkKind
@@ -138,13 +139,25 @@ function captionFetchFailure(stderr: readonly string[], keys: readonly string[])
     .trim()
 }
 
-/** The metadata subset (args.ts `buildMetaArgs`), nothing downloaded. */
+/**
+ * The metadata subset (args.ts `buildMetaArgs`), nothing downloaded.
+ *
+ * A YouTube video with neither a length nor a `live_status` was refused, though
+ * yt-dlp exits 0 (`refusalWarning`). A private one is plainly that; anything
+ * else may be yt-dlp grown old, so it is an exit error and a newer copy is
+ * tried where one may be fetched (fresh.ts).
+ */
 export async function runMeta(url: string, tool: IngestTool, options: { signal?: AbortSignal } = {}): Promise<LinkMeta> {
   const run = await runTool(tool, buildMetaArgs(url), options.signal)
   if (run.code !== 0) throw new YtDlpExitError(humanError(run.stderr, run.code), run.stderr)
   const value = lastMark(run, 'meta')
   if (value === null) throw new Error('yt-dlp did not print the video’s details')
-  return { ...parseMeta(value), hasCaptions: parseTrackFlags(lastMark(run, 'tracks')) }
+  const meta = { ...parseMeta(value), hasCaptions: parseTrackFlags(lastMark(run, 'tracks')) }
+  if (meta.duration === null && !meta.live_status && parseLink(url)?.videoId) {
+    const why = refusalWarning(run.stderr)
+    throw /^private video/i.test(why) ? new Error(why) : new YtDlpExitError(why, run.stderr)
+  }
+  return meta
 }
 
 /** Is `path` inside `dir`? yt-dlp writes where `-P` says; this is not taken on trust. */
@@ -152,6 +165,9 @@ function inside(dir: string, path: string): boolean {
   const rel = relative(dir, path)
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
 }
+
+/** A caption track is bigger than the caller reads (`runCaptions`, `maxBytes`). */
+export class CaptionsTooBigError extends Error {}
 
 /** Each caption fetch writes into a folder of its own under the link's, named so. */
 export const STAGING_PREFIX = '.fetch-'
@@ -197,13 +213,14 @@ async function sweepStaging(dir: string): Promise<void> {
  * `removePartials` on the link's stem and deleted the cache too.
  *
  * A video with none of the languages is not an error: `tracks` is empty and
- * `transcript` null.
+ * `transcript` null. With `maxBytes`, a track bigger than that is read by
+ * nobody and the fetch fails with `CaptionsTooBigError` (main/phone/video.ts).
  */
 export async function runCaptions(
   url: string,
   keys: string[],
   tool: IngestTool,
-  options: { signal?: AbortSignal; dir?: string } = {}
+  options: { signal?: AbortSignal; dir?: string; maxBytes?: number } = {}
 ): Promise<CaptionFetch> {
   const link = parseLink(url)
   if (!link) throw new Error('That is not a link yt-dlp can read')
@@ -232,6 +249,7 @@ export async function runCaptions(
   if (printed === null) return discard(new Error('yt-dlp did not say which captions it wrote'))
 
   const read: { key: string; kind: 'asr' | 'lines'; json: unknown; from: string; path: string }[] = []
+  let tooBig = false
   for (const written of parseRequestedSubtitles(printed)) {
     // json3 was asked for; a site that cannot give it falls back to another
     // format, which this parser does not read — it goes with the staging folder.
@@ -239,7 +257,9 @@ export async function runCaptions(
     const name = basename(written.path)
     if (!name.startsWith(`${stem}.`)) continue
     try {
-      if ((await stat(written.path)).size === 0) continue
+      const { size } = await stat(written.path)
+      if (size > (options.maxBytes ?? Infinity)) tooBig = true
+      if (size === 0 || tooBig) continue
       const json: unknown = JSON.parse(await readFile(written.path, 'utf8'))
       const kind = json3Kind(json)
       if (kind) read.push({ key: written.key, kind, json, from: written.path, path: join(dir, name) })
@@ -248,6 +268,7 @@ export async function runCaptions(
     }
   }
   if (options.signal?.aborted) return discard(new CancelledError())
+  if (tooBig) return discard(new CaptionsTooBigError())
   /*
    * Nothing readable, while yt-dlp listed a track of the video's own that it
    * could not write: the fetch FAILED. Under `--ignore-errors` a key that
@@ -432,7 +453,7 @@ export class LinkTimeoutError extends Error {
 }
 
 /** Run `work` under `signal` and a timeout; a timeout rejects as LinkTimeoutError, after the same cleanup. */
-async function bounded<T>(
+export async function bounded<T>(
   signal: AbortSignal,
   ms: number,
   what: string,

@@ -17,8 +17,9 @@ import { YtDlpExitError } from './exitError'
  * binary.ts can already fetch the current release over the app's own copy,
  * verified against its published checksum, into a temporary name renamed into
  * place (`ensureYtDlp(…, { refresh: true })`). This decides WHEN, and only
- * ever inside a link action the person pressed: nothing at launch, nothing on
- * a timer, nothing in the background.
+ * ever inside a link action: one the person pressed, or a link they sent from
+ * their own phone (src/main/phone/video.ts; the owner's word, 2026-12-25).
+ * Nothing at launch, nothing on a timer, nothing in the background.
  *
  *   STALE   The action is about to run the app's own (managed) copy and that
  *           copy was fetched more than YTDLP_STALE_DAYS ago, or its manifest
@@ -32,7 +33,8 @@ import { YtDlpExitError } from './exitError'
  *           from FORGE_YTDLP: fetched again once, and when the fresh copy is
  *           another version the action runs ONCE more, and that is the
  *           result. Same version, or a refresh that fails: the first failure,
- *           as it always read.
+ *           as it always read; `newestMissed` on it says that the newer copy
+ *           was not to be had, which the phone has a sentence for.
  *
  * FORGE_YTDLP's copy is the person's explicit choice and is never refreshed,
  * replaced or retried around. A PATH copy is theirs too and is never touched:
@@ -230,6 +232,14 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
       stopped()
       /** This action already went through a refresh: it is not fetched again on a failure. */
       let refreshed = false
+      /** That refresh failed, and the copy there was runs instead. */
+      let missed = false
+      const refreshSoftly = async (): Promise<void> => {
+        refreshed = true
+        const had = choice
+        choice = await softly(signal, had, onMessage)
+        missed = choice === had
+      }
 
       if (choice.source !== 'env') {
         if (!flight && choice.source === 'managed' && !staleTried) {
@@ -239,15 +249,13 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
           if (stale && !staleTried && !flight) {
             staleTried = true
             say(YTDLP_GETTING_NEWEST)
-            refreshed = true
-            choice = await softly(signal, choice, onMessage)
+            await refreshSoftly()
           }
         }
         if (!refreshed && flight) {
           // A refresh is under way, over the very copy found: wait for it, and run what it brings.
           say('waiting for yt-dlp to finish downloading')
-          refreshed = true
-          choice = await softly(signal, choice, onMessage)
+          await refreshSoftly()
         }
       }
 
@@ -256,6 +264,7 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
       } catch (first) {
         if (signal.aborted || first instanceof CancelledError) throw first
         if (!(first instanceof YtDlpExitError) || first.offline) throw first
+        first.newestMissed = missed
         if (choice.source === 'env' || refreshed) throw first
         if (await fetchedThisRun(choice)) throw first
         stopped()
@@ -273,6 +282,7 @@ export function createLinkTool(deps: FreshDeps): LinkTool {
           fresh = await refreshShared(signal, 'failed', onMessage)
         } catch (err) {
           if (signal.aborted || err instanceof CancelledError) throw new CancelledError()
+          first.newestMissed = true
           throw first
         }
         if (fresh.version === choice.version) throw first

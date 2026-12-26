@@ -301,7 +301,10 @@ export const META_FIELDS = [
   'heatmap',
   'channel',
   'uploader',
-  'webpage_url'
+  'webpage_url',
+  // Whether it is live, and who may watch it: read before its captions are asked for (src/main/phone/video.ts).
+  'live_status',
+  'availability'
 ] as const
 
 /**
@@ -481,6 +484,10 @@ export interface LinkMeta {
    * absent, not known.
    */
   hasCaptions?: boolean | null
+  /** `not_live`, `was_live`, `is_live`, `is_upcoming`, `post_live`; null when YouTube refused to show the video at all. */
+  live_status?: string | null
+  /** `public`, `unlisted`, `needs_auth`, `subscriber_only`, `premium_only`, `private`. */
+  availability?: string | null
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -523,7 +530,9 @@ export function parseMeta(value: string): LinkMeta {
     heatmap: heatmap && heatmap.length > 0 ? heatmap : null,
     channel: str(r.channel),
     uploader: str(r.uploader),
-    webpage_url: str(r.webpage_url)
+    webpage_url: str(r.webpage_url),
+    live_status: str(r.live_status),
+    availability: str(r.availability)
   }
 }
 
@@ -592,6 +601,18 @@ function subtitleEntries(value: string): [string, Record<string, unknown> | null
   }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return []
   return Object.entries(raw as Record<string, unknown>).map(([key, entry]) => [key, entry as Record<string, unknown> | null])
+}
+
+/**
+ * Why YouTube would not show a video, from a details run that exited 0.
+ *
+ * `--ignore-no-formats-error` turns a refusal into a WARNING, so a private or a
+ * removed video comes back with no length, no `live_status`, no track and exit
+ * 0 (measured 2026-12-25), which read as "This video has no captions".
+ */
+export function refusalWarning(stderrTail: readonly string[]): string {
+  const line = stderrTail.findLast((l) => /^WARNING:\s*\[youtube[^\]]*\]\s*[A-Za-z0-9_-]{11}:/i.test(l.trim()))
+  return line ? humanError([line.trim().replace(/^WARNING:/i, 'ERROR:')], 0) : 'YouTube did not show this video'
 }
 
 /**

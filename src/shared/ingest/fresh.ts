@@ -5,9 +5,9 @@
  *
  * yt-dlp goes stale every few weeks: the sites it reads change on purpose,
  * and then every link fails for everyone until a newer yt-dlp is fetched.
- * Nothing fetches it in the background (every download in this app is the
- * person's click), so a link action the person pressed does it, at most once
- * a run of the app, when the copy is older than this.
+ * Nothing fetches it in the background, so a link action does it, pressed here
+ * or sent from the person's own phone, at most once a run of the app, when the
+ * copy is older than this.
  */
 
 /** A managed copy fetched more than this many days ago is fetched again by the next link action. */
