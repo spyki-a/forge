@@ -1049,6 +1049,12 @@ describe('a press for the menu starts nothing (M27)', () => {
     expect(isMenuPress({ button: 0, ctrlKey: true }, 'Win32')).toBe(false)
   })
 
+  /** The pressed pointer moved or let go: a held clip hears it on the window (drag.ts, followPointer). */
+  const drag = (type: string, clientX: number, how: Record<string, unknown> = {}): void => {
+    const { clientY, pointerId } = pointer() as { clientY: number; pointerId: number }
+    view.dispatchEvent(Object.assign(new Event(type), { ...how, clientX, clientY, pointerId }))
+  }
+
   const PRESSES: [string, Record<string, unknown>][] = [
     ['the right button', { button: 2, buttons: 2 }],
     ['Ctrl+click on a Mac', { ctrlKey: true }]
@@ -1064,8 +1070,8 @@ describe('a press for the menu starts nothing (M27)', () => {
       // The lane underneath hears it too.
       const lane = m.all().filter((e) => typeof e.props.onPointerDown === 'function' && typeof e.props.onDrop === 'function')
       for (const l of lane) fire(m, l, 'onPointerDown', pointer(how))
-      fire(m, el, 'onPointerMove', pointer({ ...how, clientX: 120 }))
-      fire(m, el, 'onPointerUp', pointer({ ...how, clientX: 120 }))
+      drag('pointermove', 120, how)
+      drag('pointerup', 120, how)
     }
     expect(state().project).toBe(before)
     expect(steps()).toBe(0)
@@ -1093,8 +1099,8 @@ describe('a press for the menu starts nothing (M27)', () => {
     const m = timeline()
     const zoom = state().zoom
     fire(m, clipBox(m, 'c'), 'onPointerDown', pointer())
-    fire(m, clipBox(m, 'c'), 'onPointerMove', pointer({ clientX: 100 + 200 * zoom }))
-    fire(m, clipBox(m, 'c'), 'onPointerUp', pointer())
+    drag('pointermove', 100 + 200 * zoom)
+    drag('pointerup', 100 + 200 * zoom)
     expect(clipOf('c')!.start).toBe(260)
     expect(steps()).toBe(1)
     m.unmount()

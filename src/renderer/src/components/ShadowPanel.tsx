@@ -54,7 +54,7 @@ export function ShadowPanel({ clip }: { clip: Clip }): ReactNode {
         <>
           {shadow.kind === 'glow' && (
             <div className="flex items-center gap-2">
-              <span className="w-14 shrink-0 whitespace-nowrap text-[10.5px] text-ink-400">Glow colour</span>
+              <span className="min-w-14 shrink-0 text-[10.5px] text-ink-400">Glow colour</span>
               <input
                 type="color"
                 aria-label="Glow colour"
