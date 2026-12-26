@@ -157,7 +157,8 @@ describe('the export’s expression', () => {
     expect(e).toContain('(X-ld(0)*W)')
     // The size is read everywhere it is used: the half-extent, the rounded corner.
     expect(e).toContain('ld(2)*W')
-    expect(e).toContain('min(ld(2),')
+    // The shorter side in pixels: which one that is can change while the size moves.
+    expect(e).toContain('min(ld(2)*W,')
     // Y is not keyed: still a number.
     expect(e).toContain('(Y-0.50000*H)')
   })
@@ -212,7 +213,7 @@ describe('the wiring', () => {
   it('the plan hands the mask its clip’s keys, fps and length', () => {
     const plan = source('src/shared/render/plan.ts')
     expect(plan).toContain('const motion = { keyframes: clip.keyframes, fps, durationFrames: clip.duration }')
-    expect(plan).toContain("geq=lum='${maskExpression(mask.shape, motion)}'")
+    expect(plan).toContain("geq=lum='${maskExpression(mask.shape, motion, box)}'")
     // And it reaches the graph.
     const p: Project = {
       ...emptyProject(),
@@ -222,6 +223,13 @@ describe('the wiring', () => {
     }
     const args = buildRenderPlan({ project: p, outputPath: '/o.mp4' }).args
     expect(args[args.indexOf('-filter_complex') + 1]).toContain('geq=lum=\'if(eq(X,0),st(0,')
+    // And its box: a rounded window on a tall one has corners by its width, and on a wide one by its height.
+    const corners = (width: number, height: number): string => {
+      const mask = { mode: 'reveal' as const, blur: 0, shape: { kind: 'rectangle' as const, x: 0.5, y: 0.5, width: 0.5, height: 0.5, rotation: 0, feather: 0.02, radius: 0.2, invert: false } }
+      const own = buildRenderPlan({ project: { ...p, settings: { ...p.settings, width, height }, clips: [{ ...clip({ mask }), start: 0 }] }, outputPath: '/o.mp4' }).args
+      return own[own.indexOf('-filter_complex') + 1].match(/lum='\(clip\(\(\((0\.\d+\*[WH])\)/)![1]
+    }
+    expect([corners(180, 320), corners(320, 180)]).toEqual(['0.10000*W', '0.10000*H'])
   })
 
   it('the preview draws the mask, and puts its handles, where it is at the playhead', () => {

@@ -219,8 +219,12 @@ export function maskGeometry(shape: MaskShape, width: number, height: number): M
  *
  * The rotation is folded in as two precomputed constants rather than calls to
  * sin and cos, because this is evaluated once per pixel per plane per frame.
+ *
+ * `stream` is only for a rounded rectangle, whose corners are a share of its
+ * shorter side: which of the two that is hangs on the stream's own shape.
+ * Without one the stream is taken for a square.
  */
-export function maskExpression(shape: MaskShape, motion?: MaskMotion): string {
+export function maskExpression(shape: MaskShape, motion?: MaskMotion, stream: { width: number; height: number } = { width: 1, height: 1 }): string {
   const n = (value: number): string => value.toFixed(5)
   const radians = (shape.rotation * Math.PI) / 180
   const cos = Math.cos(radians)
@@ -379,21 +383,22 @@ export function maskExpression(shape: MaskShape, motion?: MaskMotion): string {
        * against the bundled binary before this was written, and it is.
        *
        * The radius is a fraction of the SHORTER half-extent so the corners stay
-       * circular rather than stretching with the box.
+       * circular rather than stretching with the box. Shorter in pixels, as the
+       * preview has it: by the two shares alone, always of the height, a 9:16
+       * clip's corners were 1.8 times as big in the file as on screen.
        */
-      const shorter = Math.min(
-        Math.max(0.002, Math.abs(shape.width)),
-        Math.max(0.002, Math.abs(shape.height))
-      )
+      const across = Math.max(0.002, Math.abs(shape.width))
+      const down = Math.max(0.002, Math.abs(shape.height))
+      const [shorter, side] = across * stream.width < down * stream.height ? [across, 'W'] : [down, 'H']
       const sizing = moving.width || moving.height
-      const least = sizing ? `min(${wf},${hf})` : null
-      const r = least ? `${least}*${n(corner)}*H` : `${n(shorter * corner)}*H`
+      const least = sizing ? `min(${wf}*W,${hf}*H)` : null
+      const r = least ? `${least}*${n(corner)}` : `${n(shorter * corner)}*${side}`
       const pastX = `abs(${xr})-((${rx})-${r})`
       const pastY = `abs(${yr})-((${ry})-${r})`
       // One feather in pixels, so the corner and the flat edges fade together.
       const edge = least
-        ? `max(0.0015,${least}*${n(soft)})*H`
-        : `${n(Math.max(0.0015, shorter * soft))}*H`
+        ? `max(0.0015*H,${least}*${n(soft)})`
+        : `${n(Math.max(0.0015, shorter * soft))}*${side}`
       /*
        * That distance goes no deeper than the corner's own radius: further in,
        * both terms are zero. So with a feather wider than the corner the middle
