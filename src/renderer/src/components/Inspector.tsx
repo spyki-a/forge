@@ -26,6 +26,7 @@ import { CameraPanel } from './CameraPanel'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
 import { ScreenCardButton } from './tools/ScreenCardButton'
+import { onePress } from './tools/shared'
 import { LOOK_STRENGTH } from '@shared/render/looks'
 import { canSteady } from '@shared/render/steady'
 import { canMoveCamera } from '@shared/edit/camera'
@@ -774,11 +775,15 @@ export function Inspector(): ReactNode {
                     the mix and it stays under the pointer: the second click of
                     a double-click lands on it again and is ignored. Last in the
                     block, that click fell on whatever had moved up under it,
-                    'Put behind the subject' among them.
+                    'Put behind the subject' among them. With the dock scrolled
+                    to its end the rows that leave bring everything DOWN, a
+                    slider or the Looks' file button under the pointer: so the
+                    rest of the burst is dropped too.
                   */}
                   <button
                     onClick={(e) => {
                       if (e.detail >= 2) return
+                      if (e.detail === 1) onePress()
                       // A glow turned to one colour keeps the one it was chosen for: around it, the card is often near black.
                       if (mix && round?.centre === 'to') setSolid(clip.id, { color: mix.to, gradient: undefined })
                       else setSolid(clip.id, { gradient: mix ? undefined : { to: secondColour(clip.solid!.color), angle: 90 } })

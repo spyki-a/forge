@@ -5,6 +5,7 @@ import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowRight, CircleDot } from 
 import { emptyProject, type CardRound, type Clip, type MediaAsset, type SolidSpec } from '@shared/timeline'
 import { MIXED_COLOURS } from '@shared/render/cardColours'
 import { sameLook } from '@shared/render/cardColour'
+import { pageWindow } from './pageWindow'
 
 /*
  * A colour card in the Trimmer (UI round 1, build 2): a flat one has its
@@ -125,10 +126,19 @@ const clickArrow = (i: number): void => (arrows()[i].props.onClick as () => void
 const lit = (): unknown[] => arrows().filter((e) => (e.props.className as string).split(' ').includes('bg-ink-700')).map((e) => e.props.title)
 const pressed = (): unknown[] => arrows().filter((e) => e.props['aria-pressed'] === true).map((e) => e.props.title)
 
+let page = pageWindow()
+/** What a press, just made with that `detail`, leaves of its burst: after a first click nothing on the page hears the rest, and the next press is heard again. */
+const restIsDropped = (detail: number): void => {
+  expect([page.press(2), page.press(3)]).toEqual([detail !== 1, detail !== 1])
+  expect(page.press(1)).toBe(true)
+  expect(page.listening()).toBe(0)
+}
+
 beforeEach(() => {
   // The redraw waits for the control to rest; none of it is this file's.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  vi.stubGlobal('window', { forge: {} })
+  page = pageWindow()
+  vi.stubGlobal('window', { forge: {}, ...page.window })
 })
 afterEach(() => {
   vi.clearAllTimers()
@@ -215,6 +225,21 @@ describe('a mixed colour card in the Trimmer', () => {
     press('Mix a second colour', 0)
     expect(now().gradient).toBeDefined()
     expect(steps()).toBe(2)
+  })
+
+  /*
+   * The rows that leave with the mix are below the button, and with the dock
+   * scrolled to its end the browser then moves everything above them down. The
+   * second click fell on the Looks' file button, or on Saturate, which it set
+   * to 130 % (seen in the real dock, 2026-12-26).
+   */
+  it('One colour drops the rest of a double-click, wherever in the dock it lands; a key press has none', () => {
+    for (const detail of [1, 0]) {
+      select(THREE)
+      press('One colour', detail)
+      expect(now()).toStrictEqual(FLAT)
+      restIsDropped(detail)
+    }
   })
 
   it('an edit keeps what a newer build wrote inside the mix', () => {
