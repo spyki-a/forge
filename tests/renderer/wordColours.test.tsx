@@ -226,7 +226,7 @@ describe('a press that takes the words out of the box on the picture', () => {
     expect(now().wordColors!.map((w) => w.word)).toEqual([2, 3])
   })
 
-  it('and colours left open while the card is typed in go on to the word they were opened for', () => {
+  it('and colours that stay open, another coloured word having come to their place, are still those of the word they were opened for', () => {
     const m = card('A B C', { wordColors: [{ word: 1, color: '#2f6bff' }, { word: 2, color: '#ff3b30' }] })
     const [, dot] = wells(m)
     down(m, dot)

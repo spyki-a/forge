@@ -62,8 +62,7 @@ const type = (letters: string, at: string, after = false, id = 'a'): void => {
   }
 }
 /** A word taken out letter by letter from its end, and others typed there at once. */
-const over = (word: string, letters: string): void => {
-  const place = text().content.indexOf(word)
+const over = (word: string, letters: string, place = text().content.indexOf(word)): void => {
   for (let left = word.length; left > 0; left--) {
     const { content } = text()
     void s().setText('a', { content: content.slice(0, place + left - 1) + content.slice(place + left) })
@@ -139,6 +138,30 @@ describe('typed in the dock', () => {
     expect(shown(text())).toBe('WE TURN SHORT* CLIPS FAST')
   })
 
+  it('a word that stands twice, and the coloured one of the two is retyped: it keeps its colour, and the other has none', () => {
+    start('NO NO EXCUSES', 1)
+    over('NO', 'MORE', 3)
+    expect(shown(text())).toBe('NO MORE* EXCUSES')
+
+    start('MORE MORE VIDEOS', 0)
+    over('MORE', 'MANY')
+    expect(shown(text())).toBe('MANY* MORE VIDEOS')
+
+    start('NO NO NO', 1)
+    over('NO', 'YES', 3)
+    expect(shown(text())).toBe('NO YES* NO')
+  })
+
+  it('its like typed in front of it, or taken out beside it, letter by letter: where the keys fell says which of the two is which', () => {
+    start('WE GO NOW', 1)
+    type('GO ', 'GO')
+    expect(shown(text())).toBe('WE GO GO* NOW')
+
+    start('NO NO YES', 1)
+    over(' NO', '', 2)
+    expect(shown(text())).toBe('NO YES')
+  })
+
   it('a chip pressed between two letters is kept, and the typing after it starts from there', () => {
     start('WE TURN LONG VIDEOS', 2)
     type(' IN', 'VIDEOS', true)
@@ -179,6 +202,16 @@ describe('whole words at once', () => {
     start('WE TURN LONG VIDEOS', 2)
     void s().setText('a', { content: 'NOW WE TURN YOUR LONG VIDEOS INTO CLIPS' })
     expect(shown(text())).toBe('NOW WE TURN YOUR LONG* VIDEOS INTO CLIPS')
+  })
+
+  it('of two equal words the one that changed there, and with one of them gone, which of them nobody can tell, the colour is kept', () => {
+    start('NO NO EXCUSES', 1)
+    void s().setText('a', { content: 'NO MORE EXCUSES' })
+    expect(shown(text())).toBe('NO MORE* EXCUSES')
+    wait(3000)
+    start('NO NO EXCUSES', 1)
+    void s().setText('a', { content: 'NO EXCUSES' })
+    expect(shown(text())).toBe('NO* EXCUSES')
   })
 
   it('a colour put on in the same write is not moved', () => {

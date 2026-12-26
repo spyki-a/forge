@@ -76,10 +76,38 @@ const EDGES = /^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu
 /** A word as it is compared: small letters and a comma after it change nothing. One with no letter in it (an emoji, a dash) is itself. */
 const plain = (word: string): string => (/[\p{L}\p{N}]/u.test(word) ? word.normalize('NFC').toLowerCase().replace(EDGES, '') : word)
 
+/** The stretch of the new words that was written in: before it and behind it they are the old ones, letter for letter. */
+type Stretch = readonly [start: number, end: number]
+
+/** What one write changed: the old words from `start` to `oldEnd` are the new ones from `start` to `newEnd`. */
+function changed(was: string, content: string): { start: number; oldEnd: number; newEnd: number } {
+  let start = 0
+  const shorter = Math.min(was.length, content.length)
+  while (start < shorter && was[start] === content[start]) start++
+  let same = 0
+  while (same < shorter - start && was[was.length - 1 - same] === content[content.length - 1 - same]) same++
+  const [oldEnd, newEnd] = [was.length - same, content.length - same]
+
+  // A whole word put in or taken out in one go beside its like: it could have been either of the two, so both have changed.
+  const length = Math.abs(newEnd - oldEnd)
+  if (length > 1 && Math.min(oldEnd, newEnd) === start) {
+    const longer = newEnd > oldEnd ? content : was
+    let back = 0
+    while (back < start && longer[start - 1 - back] === longer[start + length - 1 - back]) back++
+    if (back >= length - 1) start -= back
+  }
+  return { start, oldEnd, newEnd }
+}
+
+const stretchOf = (before: string, after: string): Stretch => {
+  const { start, newEnd } = changed(before, after)
+  return [start, newEnd]
+}
+
 /**
- * The most pairs of words that are all compared. Past it only the equal ends
- * are, so that a book pasted into a card cannot hold up the next key: 20,000
- * words take 11 ms.
+ * The most pairs of words that are all compared. Past it what was written in
+ * is another text, so that a book pasted over a book cannot hold up the next
+ * key: 20,000 words take 11 ms.
  */
 const PAIRS = 40_000
 
@@ -87,24 +115,30 @@ const PAIRS = 40_000
  * Where marks on the words of `before` stand in `after`: each word of `after`
  * with the mark it now carries. `weighty` are the words that carry any mark.
  *
- * The longest run of common words in order keeps its marks; of two equally
- * long, the one that keeps more of them. What was typed in place of a marked
- * word takes its mark: word for word when as many came as went, all of them
- * when the words that went were marked alike, and the first mark among them
- * when they were joined into one.
+ * The words outside the stretch that was written in are the same words. Only
+ * what lies in it is compared by its spelling: compared with the whole card,
+ * the second NO of NO NO EXCUSES retyped as MORE gave its colour to the first.
+ *
+ * There the longest run of common words in order keeps its marks; of two
+ * equally long, the one that keeps more of them. What was typed in place of a
+ * marked word takes its mark: word for word when as many came as went, all of
+ * them when the words that went were marked alike, and the first mark among
+ * them when they were joined into one.
  */
-function moveMarks(before: string, after: string, weighty: ReadonlySet<number>): (marks: ReadonlyMap<number, string>) => Map<number, string> {
+function moveMarks(before: string, after: string, weighty: ReadonlySet<number>, stretch: Stretch): (marks: ReadonlyMap<number, string>) => Map<number, string> {
   const old = wordsOf(before)
   const now = wordsOf(after)
   const a = old.map(plain)
   const b = now.map(plain)
-  let lead = 0
-  let tail = 0
-  if (a.length * b.length > PAIRS) {
-    const shorter = Math.min(a.length, b.length)
-    while (lead < shorter && a[lead] === b[lead]) lead++
-    while (tail < shorter - lead && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++
-  }
+  /*
+   * The words before the stretch and behind it, and one it only reaches into
+   * when that is spelt as it was. Behind it first: GO typed in front of GO
+   * begins with the old word's letter, and what is left of that word is its end.
+   */
+  let tail = wordsOf(after.slice(stretch[1])).length
+  if (tail > 0 && a[a.length - tail] !== b[b.length - tail]) tail--
+  let lead = Math.min(wordsOf(after.slice(0, stretch[0])).length, a.length - tail, b.length - tail)
+  if (lead > 0 && a[lead - 1] !== b[lead - 1]) lead--
   const rows = a.length - lead - tail
   const cols = b.length - lead - tail
   /** Word of `after` to the same word of `before`. */
@@ -168,15 +202,16 @@ function moveMarks(before: string, after: string, weighty: ReadonlySet<number>):
 /**
  * What to write when a card's words become `content`: them, and each colour on
  * the word it was on, the Director's picked word included. A word that is gone
- * takes its colour with it.
+ * takes its colour with it. `touched` is where they were typed in; left out,
+ * the words came in one write, and it is where the two differ.
  */
-export function retyped(from: TextSpec, content: string): Pick<TextSpec, 'content'> & Coloured {
+export function retyped(from: TextSpec, content: string, touched: Stretch = stretchOf(from.content, content)): Pick<TextSpec, 'content'> & Coloured {
   const { wordColors, highlight } = from
   if (!wordColors && !highlight) return { content }
   const colours = new Map((wordColors ?? []).map((entry) => [entry.word, entry.color]))
   const weighty = new Set(colours.keys())
   if (highlight) weighty.add(highlight.word)
-  const move = moveMarks(from.content, content, weighty)
+  const move = moveMarks(from.content, content, weighty, touched)
   const picked = highlight ? firstOf(move(new Map([[highlight.word, 'picked']]))) : null
   return {
     content,
@@ -187,7 +222,7 @@ export function retyped(from: TextSpec, content: string): Pick<TextSpec, 'conten
 
 /** Where word `word` of `before` is in `after`, or null when it is gone. */
 export function wordAfter(before: string, word: number, after: string): number | null {
-  return firstOf(moveMarks(before, after, new Set([word]))(new Map([[word, 'it']])))
+  return firstOf(moveMarks(before, after, new Set([word]), stretchOf(before, after))(new Map([[word, 'it']])))
 }
 
 /** One word may have become several; the first of them stands for it. */
@@ -209,7 +244,7 @@ export interface TypingRun {
   from: TextSpec
   /** When its last key came, and the stretch of the content its keys have touched. */
   at: number
-  touched: [start: number, end: number]
+  touched: Stretch
 }
 
 /**
@@ -220,13 +255,7 @@ export interface TypingRun {
  */
 export function typeOn(run: TypingRun | null, spec: TextSpec, content: string, at: number): TypingRun {
   const was = spec.content
-  let start = 0
-  const shorter = Math.min(was.length, content.length)
-  while (start < shorter && was[start] === content[start]) start++
-  let same = 0
-  while (same < shorter - start && was[was.length - 1 - same] === content[content.length - 1 - same]) same++
-  const [oldEnd, newEnd] = [was.length - same, content.length - same]
-
+  const { start, oldEnd, newEnd } = changed(was, content)
   if (run && at - run.at < PAUSE_MS) {
     // Out to the ends of the words it touched, as they are now.
     let [a, b] = run.touched

@@ -184,10 +184,11 @@ export function drawTextOnto(
   const colours = new Map(spec.wordColors?.map(({ word, color }) => [word, color]))
   if (colours.size > 0) {
     for (const row of rows) {
-      // A row that mixes the two directions keeps the card's colour: its words do not stand in the order they are written.
-      if (!row.text.trim() || directionOf(row.text) === 'both') continue
-      row.text.split(' ').forEach((_word, within) => {
-        const color = colours.get(row.firstWord + within)
+      if (!row.text.trim()) continue
+      const own = row.text.split(' ').map((_word, within) => colours.get(row.firstWord + within))
+      // A row that mixes the two directions keeps the card's colour, or has one for all of it: its words do not stand in the order they are written.
+      if (directionOf(row.text) === 'both' && own.some((color) => color !== own[0])) continue
+      own.forEach((color, within) => {
         if (color) (row.inks ??= new Map()).set(within, color)
       })
     }
@@ -307,12 +308,23 @@ interface Run {
   color?: string
 }
 
-const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu
+/**
+ * What stands in its turn in a right-to-left row: its letters, and of the rest
+ * the stretch, the Arabic semicolon, question mark, digits and decimal sign,
+ * the Urdu full stop, the maqaf, the geresh and the gershayim.
+ */
+const RIGHT_TO_LEFT =
+  /(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]|[\u0640\u061b\u061f\u0660-\u0669\u066b\u06d4\u05be\u05f3\u05f4]/gu
 
-/** Which way the words of a row run. */
+/**
+ * Which way the words of a row run. One sign more in a right-to-left row, and
+ * it runs both: the canvas lays a '!' or a '.' that ends the row at the other
+ * end of it, and cut into runs there the letters left their own outline.
+ * Marks and joiners go with their letters.
+ */
 function directionOf(text: string): 'right' | 'left' | 'both' {
   const others = text.replace(RIGHT_TO_LEFT, '')
-  return others === text ? 'right' : /[\p{L}\p{N}]/u.test(others) ? 'both' : 'left'
+  return others === text ? 'right' : /[^\s\p{M}\u200c\u200d]/u.test(others) ? 'both' : 'left'
 }
 
 /**

@@ -23,7 +23,7 @@ export function WordColours({ clipId, spec }: { clipId: string; spec: TextSpec }
   const words = wordsOnCard(spec)
   /** The last press in the box: the words as they stood, and the word when it was on one's button. */
   const press = useRef<{ content: string; word: number | null } | null>(null)
-  /** The word whose colours are open. They stay open while the card is typed in, and by then their dot is another word's. */
+  /** The word whose colours are open. They close when typing brings a plain word to its place; when it brings a coloured one they stay, at a dot that is that word's. */
   const well = useRef<{ content: string; word: number } | null>(null)
 
   const paint = (word: number, color: string | null): void => void setText(clipId, withWordColour(spec, word, color))

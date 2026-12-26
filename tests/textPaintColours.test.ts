@@ -156,6 +156,54 @@ describe('a word in a colour of its own', () => {
       expect(draw({ content: 'אבג Reels חט', ...move, wordColors: [{ word: 0, color: BLUE }] }, clock).some((d) => d.colour === BLUE)).toBe(false)
     }
   })
+
+  /*
+   * A canvas lays a mark at the end of a right-to-left row at its other end,
+   * and digits of ours at the start at its left. Cut into runs such a row came
+   * apart: red letters beside their own black outline, and the mark in among
+   * the words. Which signs do and do not was measured in Chromium, a row's runs
+   * in the card's colour laid over the row in one call.
+   */
+  it.each([
+    ['an exclamation mark', 'مرحبا بالعالم الجميل!'],
+    ['a full stop', 'שלום עולם יפה.'],
+    ['a comma', 'שלום, עולם יפה'],
+    ['the Arabic comma', 'مرحبا، بالعالم الجميل'],
+    ['a hash', '#مرحبا بالعالم الجميل'],
+    ['quotes', '"مرحبا" بالعالم الجميل'],
+    ['a dash', 'שלום - עולם יפה'],
+    ['an emoji', 'مرحبا بالعالم 🚀'],
+    ['digits', '50 שקל בלבד'],
+    ['Persian digits', '۵۰ تومان فقط'],
+    ['a per cent sign', 'خصم اليوم ٥٠٪']
+  ])('a right-to-left row with %s in it stays in one piece, in the card’s colour; all of it in one colour it takes', (_what, content) => {
+    // Small enough to stay one row: a row of one word is one colour whatever is in it.
+    const plain = { content, size: 0.03, shadow: 0, stroke: 0.05 }
+    const all = content.split(' ').map((_word, word) => ({ word, color: BLUE }))
+    for (const own of all) expect(draw({ ...plain, wordColors: [own] })).toEqual(draw(plain))
+    expect(draw({ ...plain, wordColors: all })).toEqual(draw({ ...plain, color: BLUE }))
+  })
+
+  it.each([
+    ['vowel signs', 'مَرْحَبًا بِالعَالَمِ'],
+    ['a stretched word', 'مرحـــبا بالعالم'],
+    ['the Arabic question mark', 'مرحبا بالعالم؟'],
+    ['the Arabic semicolon', 'مرحبا؛ بالعالم'],
+    ['the Urdu full stop', 'یہ کتاب۔'],
+    ['a joiner', 'این می‌خواهم'],
+    ['a maqaf', 'בית־ספר יפה'],
+    ['gershayim', 'צה״ל יפה'],
+    ['Arabic digits', '٥٠ ريال'],
+    ['Arabic digits with a decimal sign', 'فقط ٥٠٫٥']
+  ])('but %s stand in their turn, and each word has its colour', (_what, content) => {
+    for (const word of [0, 1]) {
+      const other = draw({ content, size: 0.03, shadow: 0 })
+      const drawn = draw({ content, size: 0.03, shadow: 0, wordColors: [{ word, color: BLUE }] })
+      expect(drawn.filter((d) => d.colour === BLUE).map((d) => d.what)).toEqual([content.split(' ')[word]])
+      // The first word is the one on the right.
+      expect(drawn.find((d) => d.what === content.split(' ')[1])!.left).toBe(other[0].left)
+    }
+  })
 })
 
 describe('a glow', () => {
@@ -198,6 +246,24 @@ describe('a glow', () => {
         expect(new Set(row.map((d) => d.op)), `${id}, ${when}`).toEqual(new Set(['strokeText']))
         expect(row.every((d) => d.lineWidth > 0)).toBe(true)
       }
+    }
+  })
+
+  it('is laid on three times where the style says nothing else: once is far too faint to be seen as one', () => {
+    for (const styleId of [NONE, 'clean', 'hollow']) {
+      const drawn = glows(draw({ content: 'abc', styleId, glow: 0.49, glowColor: GLOW }))
+      expect(drawn, named(styleId)).toHaveLength(3)
+    }
+  })
+
+  it('under everything else also when only a word’s colour is the card’s own: a red word’s glow would fall on the row above', () => {
+    for (const styleId of ['white-glow', 'flames']) {
+      const own = textStyleById(styleId)!.base.glow!
+      const isGlow = (d: Drawn): boolean => d.shadow.includes(`,${own.opacity}) `) && d.shadow.endsWith(' 0 0')
+      const kinds = draw({ content, styleId, wordColors: [{ word: 2, color: '#ff2020' }] }).map(isGlow)
+      expect(kinds.filter(Boolean).length, styleId).toBeGreaterThan(2)
+      expect(kinds.lastIndexOf(true), styleId).toBe(kinds.filter(Boolean).length - 1)
+      expect(kinds.length, styleId).toBeGreaterThan(kinds.filter(Boolean).length)
     }
   })
 

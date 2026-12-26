@@ -7090,7 +7090,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     } else {
       // New words: each colour stays on the word it was on (shared/render/wordColour.ts).
       const run = typeOn(typed?.clipId === clipId && typed.last === clip.text ? typed.run : null, clip.text, patch.content, Date.now())
-      spec = { ...spec, ...retyped(run.from, patch.content) }
+      spec = { ...spec, ...retyped(run.from, patch.content, run.touched) }
       typed = { clipId, run, last: spec }
     }
     inOneStep(key, () =>

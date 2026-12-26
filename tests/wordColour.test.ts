@@ -74,7 +74,15 @@ describe('a colour stays on its word', () => {
     ['a price changed', 'ONLY $20* TODAY', 'ONLY $25* TODAY'],
     ['two of one colour, the word between them out', 'A* B C*', 'A* C*'],
     ['two coloured words, one in their place', 'MAKE LONG* VIDEOS* SHORT', 'MAKE CLIPS* SHORT'],
-    ['two colours, as many words in their place', 'WE LONG*a VIDEOS*b NOW', 'WE SHORT*a CLIPS*b NOW']
+    ['two colours, as many words in their place', 'WE LONG*a VIDEOS*b NOW', 'WE SHORT*a CLIPS*b NOW'],
+    // The same word twice, and the one with the colour is the one that changed.
+    ['of two equal words, the second', 'NO NO* EXCUSES', 'NO MORE* EXCUSES'],
+    ['of two equal words, the first', 'MORE* MORE VIDEOS', 'MANY* MORE VIDEOS'],
+    ['of three equal words, the middle one', 'NO NO* NO', 'NO YES* NO'],
+    // More than one change in one go, where only the spelling says which word is which.
+    ['a comma and quotes, and a word in front', 'WE TURN LONG* VIDEOS', 'WE TURN VERY “LONG,”* VIDEOS!'],
+    ['an accent written as a sign of its own, and a word in front', 'MY CAFE\u0301* TODAY', 'MY OLD CAF\u00c9* NOW'],
+    ['of two words alike but for a capital, the one spelt the same', 'OH Go* NOW', 'MY GO Go* DAY']
   ])('%s: %s', (_what, from, to) => {
     expect(change(from, to.replace(/\*[ab]?(?=\s|$)/g, ''))).toBe(to)
   })
@@ -100,6 +108,7 @@ describe('a colour stays on its word', () => {
   })
 
   it('where one word went: the chip pressed before the words changed', () => {
+    expect(wordAfter('NO NO EXCUSES', 1, 'NO MORE EXCUSES')).toBe(1)
     expect(wordAfter('WE TURN LONG VIDEOS', 2, 'NOW WE TURN LONG VIDEOS')).toBe(3)
     expect(wordAfter('WE TURN LONG VIDEOS', 2, 'WE TURN VIDEOS')).toBeNull()
     expect(wordAfter('WE TURN LONG VIDEOS', 2, 'WE TURN VERY BORING VIDEOS')).toBe(2)
@@ -124,12 +133,13 @@ describe('a colour stays on its word', () => {
     }
   })
 
-  it('a book pasted into a card is compared at its ends, not word by word with every other', () => {
+  it('a book in a card is compared where it changed, and one pasted over another not word by word with every other', () => {
     const words = Array.from({ length: 20_000 }, (_, i) => `w${i % 700}`)
     const from = card(words.join(' '), { wordColors: [{ word: 1, color: '#ff0000' }, { word: 19_999, color: '#0000ff' }] })
     const longer = [...words.slice(0, 10_000), 'new', ...words.slice(10_000)].join(' ')
     const began = performance.now()
     expect(retyped(from, longer).wordColors).toEqual([{ word: 1, color: '#ff0000' }, { word: 20_000, color: '#0000ff' }])
+    expect(retyped(from, `another ${longer} here`).wordColors).toBeUndefined()
     // 11 ms on the Mac; every pair would be 400 million.
     expect(performance.now() - began).toBeLessThan(2000)
   })
@@ -142,7 +152,7 @@ describe('a colour stays on its word', () => {
  * or spread it over their words.
  */
 describe('a colour through a whole typing session', () => {
-  interface Step { at: string; after?: true; del?: number; type?: string; pause?: number }
+  interface Step { at: string; after?: true; del?: number; type?: string; paste?: string; pause?: number }
   const type = (from: string, steps: Step[]): string => {
     let spec = read(from)
     let run: TypingRun | null = null
@@ -150,11 +160,15 @@ describe('a colour through a whole typing session', () => {
     const key = (content: string, pause: number): void => {
       time += pause
       run = typeOn(run, spec, content, time)
-      spec = { ...spec, ...retyped(run.from, content) }
+      spec = { ...spec, ...retyped(run.from, content, run.touched) }
     }
-    for (const { at, after, del = 0, type: letters = '', pause = 3000 } of steps) {
+    for (const { at, after, del = 0, type: letters = '', paste, pause = 3000 } of steps) {
       let place = spec.content.indexOf(at) + (after ? at.length : 0)
       let wait = pause
+      if (paste !== undefined) {
+        key(spec.content.slice(0, place) + paste + spec.content.slice(place + del), pause)
+        continue
+      }
       for (let k = 1; k <= del; k++, wait = 100) key(spec.content.slice(0, place + del - k) + spec.content.slice(place + del - k + 1), wait)
       for (const letter of letters) {
         key(spec.content.slice(0, place) + letter + spec.content.slice(place), wait)
@@ -197,6 +211,59 @@ describe('a colour through a whole typing session', () => {
       'MAKE VIDOES* TODAY',
       [{ at: 'OES', del: 3, type: 'EOS', pause: 100 }, { at: 'TODAY', del: 5, type: 'NOW', pause: 100 }, { at: 'MAKE', type: 'GO ', pause: 100 }],
       'GO MAKE VIDEOS* NOW'
+    ],
+    ['NO NO, and the coloured second is retyped', 'NO NO* EXCUSES', [{ at: 'NO EX', del: 2, type: 'MORE' }], 'NO MORE* EXCUSES'],
+    ['MORE MORE, and the coloured first is retyped', 'MORE* MORE VIDEOS', [{ at: 'MORE', del: 4, type: 'MANY' }], 'MANY* MORE VIDEOS'],
+    ['NO NO NO, and the middle one is retyped', 'NO NO* NO', [{ at: ' NO NO', del: 3, type: ' YES' }], 'NO YES* NO'],
+    ['of two equal words the coloured one is taken out: the other does not get its colour', 'NO NO* YES', [{ at: ' NO YES', del: 3 }], 'NO YES'],
+    ['of two equal words the plain one is', 'NO NO* YES', [{ at: 'NO', del: 2 }, { at: ' ', del: 1, pause: 100 }], 'NO* YES'],
+    ['the same word typed in front of it', 'WE GO* NOW', [{ at: 'GO', type: 'GO ' }], 'WE GO GO* NOW'],
+    ['and behind it', 'WE GO* NOW', [{ at: 'GO', after: true, type: ' GO' }], 'WE GO* GO NOW'],
+    ['taken out, typed again and once more behind it', 'WE GO* NOW', [{ at: 'GO', del: 2, type: 'GO GO' }], 'WE GO* GO NOW'],
+    // The stretch a run has touched goes along with what is typed before its end, and shrinks with what is taken out.
+    [
+      'a word behind it and at once one before it',
+      'WE TURN LONG* VIDEOS',
+      [{ at: 'LONG', after: true, type: ' FAST' }, { at: 'LONG', type: 'VERY ', pause: 100 }],
+      'WE TURN VERY LONG* FAST VIDEOS'
+    ],
+    [
+      'shortened, and at once the next word is another',
+      'WE TURN LONG* VIDEOS',
+      [{ at: 'NG', del: 2 }, { at: 'VIDEOS', del: 6, type: 'CLIPS FAST', pause: 100 }],
+      'WE TURN LO* CLIPS FAST'
+    ],
+    // What came in one go reaches no further than itself, nor does a space beside a space: the word before is another place.
+    [
+      'a word pasted in, and at once the one before it is retyped',
+      'WE TURN LONG* VIDEOS',
+      [{ at: 'VIDEOS', paste: 'BIG ' }, { at: 'LONG', del: 4, type: 'SHORT', pause: 100 }],
+      'WE TURN SHORT* BIG VIDEOS'
+    ],
+    [
+      'two words pasted over one, and the same',
+      'WE LONG* OK NOW',
+      [{ at: 'OK', del: 2, paste: 'I AM' }, { at: 'LONG', del: 4, type: 'SHORT', pause: 100 }],
+      'WE SHORT* I AM NOW'
+    ],
+    [
+      'a word typed in with a space too many, and the same',
+      'WE TURN LONG* VIDEOS',
+      [{ at: 'VIDEOS', type: ' BIG ' }, { at: 'LONG', del: 4, type: 'SHORT', pause: 100 }],
+      'WE TURN SHORT*  BIG VIDEOS'
+    ],
+    // Joined by a slip, put right at one end of the long word, and parted again: all one run, or the first colour is on both.
+    [
+      'two words joined by a slip, a letter at the far end, and parted again',
+      'WE LONG*a VIDEO*b NOW',
+      [{ at: ' VIDEO', del: 1 }, { at: 'VIDEO', after: true, type: 'S', pause: 100 }, { at: 'VIDEOS', type: ' ', pause: 100 }],
+      'WE LONG*a VIDEOS*b NOW'
+    ],
+    [
+      'and with the letter at the near end',
+      'WE ONG*a VIDEOS*b NOW',
+      [{ at: ' VIDEOS', del: 1 }, { at: 'ONG', type: 'L', pause: 100 }, { at: 'VIDEOS', type: ' ', pause: 100 }],
+      'WE LONG*a VIDEOS*b NOW'
     ]
   ])('%s', (_what, from, steps, to) => {
     expect(type(from, steps)).toBe(to)

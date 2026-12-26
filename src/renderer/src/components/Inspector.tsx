@@ -684,8 +684,8 @@ export function Inspector(): ReactNode {
                       min={0}
                       max={100}
                       suffix="%"
-                      // 0 is kept only where there is a style's glow to switch off.
-                      onChange={(v) => void setText(clip.id, { glow: v > 0 || styleGlow(clip.text!.styleId) > 0 ? v / 100 : undefined })}
+                      // At the number the style came with it is the style's own again, which can be on one word alone; with none that is 0.
+                      onChange={(v) => void setText(clip.id, { glow: v === Math.round(styleGlow(clip.text!.styleId) * 100) ? undefined : v / 100 })}
                     />
                     {(clip.text.glow ?? styleGlow(clip.text.styleId)) > 0 && (
                       <div className="flex items-center gap-2">

@@ -137,6 +137,19 @@ describe('a text card’s Glow', () => {
     expect(glowing()).toEqual([])
   })
 
+  it('put back to the number a style came with, is the style’s own glow again: on one word alone, as it was', () => {
+    for (const { id } of TEXT_STYLES.filter((style) => styleGlow(style.id) > 0)) {
+      select({ styleId: id })
+      const came = slider('Glow').props.value as number
+      const picked = now()
+      drag('Glow', came + 20)
+      expect(now().glow, id).toBe((came + 20) / 100)
+      drag('Glow', came)
+      expect(now(), id).toEqual(picked)
+      expect(slider('Glow').props.value, id).toBe(came)
+    }
+  })
+
   it('a style is picked with the glow it comes with, whatever was on the card, and so is None', () => {
     for (const before of [{ glow: 0 }, { glow: 1, glowColor: '#123456' }, { styleId: 'neon-green', glow: 0 }]) {
       select(before)
@@ -167,6 +180,10 @@ describe('a text card’s Glow', () => {
     ;(reset().props.onClick as () => void)()
     expect(now().glowColor).toBeUndefined()
     expect(glowing()).toEqual(['rgba(99,217,47,0.65)'])
+    // The colour alone goes back: the strength is the slider's.
+    select({ styleId: 'neon-green', glow: 0.1, glowColor: '#2f6bff' })
+    ;(reset().props.onClick as () => void)()
+    expect([now().glowColor, now().glow]).toEqual([undefined, 0.1])
     drag('Glow', 0)
     expect(well()).toEqual([])
   })
