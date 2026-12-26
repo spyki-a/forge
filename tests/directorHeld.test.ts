@@ -321,6 +321,27 @@ describe('beside the person at the computer', () => {
     expect(seen.some((s) => s.signal.aborted)).toBe(false)
   })
 
+  it.each([
+    ['LM Studio', { provider: 'openai', openai: { baseUrl: LM, model: 'gemma', apiKey: '' } }, lmStudio('gemma')],
+    ['Ollama', { provider: 'ollama', ollama: { baseUrl: OLLAMA, model: 'gemma3:4b' } }, ollama('gemma3:4b')]
+  ] as const)('an ask with a limit of its own ends there, and its wait for the window is not counted: %s', async (_name, director, lists) => {
+    const main = await launch(director as Partial<DirectorConfig>)
+    serve(lists)
+    const ai = await main.holdAi()
+    let release = (): void => undefined
+    hold = (asked) => (asked.body.includes('window') ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve())
+    const window = main.complete({ ...PLAIN, user: 'window', schema: {} })
+    await vi.waitFor(() => expect(seen.at(-1)?.body).toContain('window'))
+    const phone = ai?.ask({ ...PLAIN, limitMs: 200 })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    release()
+    await window
+    expect((await phone)?.text).toBe('ok')
+
+    hold = (asked) => new Promise((_, reject) => asked.signal.addEventListener('abort', () => reject(asked.signal.reason)))
+    await expect(ai?.ask({ ...PLAIN, limitMs: 200 })).rejects.toThrow(main.NOT_IN_TIME)
+  }, 10_000)
+
   it('the window does not wait for the phone, and does not end its ask', async () => {
     const main = await launch({ provider: 'openai', openai: { baseUrl: LM, model: 'gemma', apiKey: '' } })
     serve(lmStudio('gemma'))

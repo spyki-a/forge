@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, wri
 import { join } from 'node:path'
 import { isBotKey } from '@shared/telegramKey'
 import type { PhoneMessage } from '@shared/phoneMessage'
+import type { Wish } from '@shared/talk'
 
 /**
  * `userData/phone/phone.json`: the key, whose phone it is, and what the phone
@@ -23,6 +24,9 @@ import type { PhoneMessage } from '@shared/phoneMessage'
  * No Electron import, so a test drives it against a temp folder.
  */
 
+/** What one part of a message was answered with; `noWords`: that there are no words of the video. */
+export type Given = Wish | 'noWords'
+
 /** A message with no answer yet, and how far the answering got. */
 export interface Waiting extends PhoneMessage {
   /** The times its work was begun: a message that has ended 3dit twice is not begun a third time. */
@@ -31,6 +35,10 @@ export interface Waiting extends PhoneMessage {
   step: number
   /** The "Got it" on the phone, which becomes the answer. */
   note: number | null
+  /** What the part in hand was taken for. The model is not asked that again after a start in between: it may say another word. */
+  kind: Wish | null
+  /** What the parts before it were answered with: most of it comes once for a message. */
+  had: Given[]
 }
 
 export interface PhoneFile {
@@ -97,7 +105,7 @@ function waitingFrom(raw: unknown): Waiting | null {
   const m = raw as Partial<Waiting> | null
   if (!m || !isNumber(m.id) || typeof m.text !== 'string') return null
   const links = list(m.links).filter((l): l is string => typeof l === 'string')
-  return { id: m.id, text: m.text, links, replyTo: isNumber(m.replyTo) ? m.replyTo : null, tries: isNumber(m.tries) ? m.tries : 0, step: isNumber(m.step) ? m.step : 0, note: isNumber(m.note) ? m.note : null }
+  return { id: m.id, text: m.text, links, replyTo: isNumber(m.replyTo) ? m.replyTo : null, tries: isNumber(m.tries) ? m.tries : 0, step: isNumber(m.step) ? m.step : 0, note: isNumber(m.note) ? m.note : null, kind: typeof m.kind === 'string' ? m.kind : null, had: list(m.had).filter((h): h is Given => typeof h === 'string') }
 }
 
 function fileFrom(text: string): PhoneFile | null {

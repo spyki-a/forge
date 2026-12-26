@@ -77,6 +77,8 @@ export interface TalkPoint extends TalkPlace {
   name: string | null
   /** The model's one sentence, or null when code sees that it cannot stand. Only a point has one, never an answer. */
   say: string | null
+  /** Left out of the message with the key points: it is sent for "more". */
+  small?: true
 }
 
 /** Who answers, decided once when a job starts and held for all of it. */
@@ -113,5 +115,8 @@ export type AnswerResult =
   | { is: 'wordsOnly'; places: TalkPlace[] }
   | { is: 'failed'; why: AiProblem }
 
-/** What a question is, sorted by code: never by the model, which gets it wrong. */
-export type AskKind = 'points' | 'best' | 'subject' | 'question'
+/** What a message asks for, as code's patterns sort it (talkAsk.ts): what none of them is sure of is a `question`. `more`: the points that were left out. */
+export type AskKind = 'points' | 'more' | 'best' | 'subject' | 'question'
+
+/** The same once the model was asked about what code left as a `question`. `other`: thanks, a remark, an order. */
+export type Wish = AskKind | 'other'

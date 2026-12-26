@@ -156,7 +156,7 @@ describe('killed at any step', () => {
   /** A link, a question and a photo, sent while 3dit is closed; answered by a copy that is killed at `step`, then by the next. */
   async function chat(step: number): Promise<{ priya: Person; pc: Computer; steps: number }> {
     const reader = fakeReader()
-    reader.ms = { read: 300, points: 300, answer: 200, second: 300 }
+    reader.ms = { read: 300, wish: 100, points: 300, answer: 200, second: 300 }
     const pc = new Computer(new PretendTelegram(), reader)
     const priya = pc.telegram.person(501, 'Priya')
     const first = pc.open()

@@ -92,7 +92,7 @@ export const LINKS_MAX = 3
 
 export type Want =
   | { is: 'stop' }
-  /** Start, which Telegram's own button sends, any other command, or somebody who asks what this is. */
+  /** Start, which Telegram's own button sends, any other command but one that means "more", or somebody who asks what this is. */
   | { is: 'hello' }
   | { is: 'videos'; ids: string[]; more: boolean; question: string | null }
   | { is: 'list' }
@@ -151,7 +151,7 @@ export function wantOf(message: Pick<PhoneMessage, 'text' | 'links'>): Want {
   }
   if (text === '') return { is: 'noWords' }
   if (STOP.test(text)) return { is: 'stop' }
-  if (text.startsWith('/')) return { is: 'hello' }
+  if (text.startsWith('/') && asksIn(text)[0]?.kind !== 'more') return { is: 'hello' }
   if (BARE_ADDRESS.test(text)) return { is: 'elsewhere' }
   if (CLIP.test(text)) return { is: 'clip' }
   const words = text.replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()

@@ -5,17 +5,20 @@ import { join, resolve } from 'node:path'
 import { DEFAULT_DIRECTOR } from '@shared/director/provider'
 import { captionKeys, parseMeta } from '@shared/ingest/args'
 import { json3Kind, transcriptFromTracks } from '@shared/ingest/captions'
+import { wantOf } from '@shared/phoneMessage'
 import type { AnswerResult, Talk, TalkLine, TalkPlace, TalkPoint } from '@shared/talk'
 import { asksIn, bestParts } from '@shared/talkAsk'
 import { talkLines } from '@shared/talkText'
+import { holdAi } from '../../src/main/director'
 import { createReader } from '../../src/main/phone/reader'
 import { talkOf } from '../../src/main/phone/video'
 import { setSettings } from '../../src/main/store'
+import { madeUpTalk } from '../fixtures/madeUpTalk'
 
 /**
  * The phone's reader against a real model, on real talks: the app's own code
  * from the captions to the places a phone would get. Run by a person, from a
- * terminal; skipped wherever FORGE_TALKS is not set.
+ * terminal; skipped wherever neither FORGE_TALKS nor FORGE_TALK_WANTS is set.
  *
  *   FORGE_TALKS=<folder> npx vitest run tests/eval/talk.eval.test.ts
  *
@@ -27,6 +30,13 @@ import { setSettings } from '../../src/main/store'
  *                       (a file is looked for from the folder). When not given,
  *                       q-<word>.txt goes to the talk with that word in its title
  *   FORGE_TALK_ONLY     points, or questions
+ *   FORGE_TALK_MARKS    a file that says what readers of the talks thought worth
+ *                       knowing, to score the points by: [{ id, howMany (points
+ *                       they would send), points: [{ from, to (lines, from 1),
+ *                       worth: must, good or small }] }], one for each reader
+ *   FORGE_TALK_WANTS    messages to sort, a file or more with commas between
+ *                       them: [{ text, wants: points, best, subject, question,
+ *                       more or other }]. Needs no talks
  *
  * The folder holds, for each video, <id>.meta.json (yt-dlp's details),
  * <id>.<language key>.json3 (its captions) and, when it was fetched apart,
@@ -41,6 +51,7 @@ const FOLDER = process.env.FORGE_TALKS ?? ''
 const SERVER = process.env.FORGE_TALK_SERVER ?? DEFAULT_DIRECTOR.openai.baseUrl
 const MODEL = process.env.FORGE_TALK_MODEL ?? 'google/gemma-4-e2b'
 const ONLY = process.env.FORGE_TALK_ONLY
+const WANTS = process.env.FORGE_TALK_WANTS ?? ''
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'))
 const clock = (s: number): string =>
@@ -109,20 +120,100 @@ function verdictOf(failed: boolean, places: TalkPlace[], where: { from: number; 
   return places.some((p) => where.some((w) => p.end >= w.from - 5 && p.start <= w.to + 5)) ? 'right place' : 'wrong place'
 }
 
-describe.skipIf(!FOLDER)('the reader on real talks, with a real model', () => {
-  it('prints what the phone would get, and counts', { timeout: 60 * 60_000 }, async () => {
-    process.env.FORGE_TEST_USERDATA = mkdtempSync(join(tmpdir(), 'forge-talk-eval-'))
-    const lmStudio = /\/v1\/?$/.test(SERVER)
-    setSettings({
-      director: {
-        ...DEFAULT_DIRECTOR,
-        provider: lmStudio ? 'openai' : 'ollama',
-        ...(lmStudio ? { openai: { baseUrl: SERVER, model: MODEL, apiKey: '' } } : { ollama: { baseUrl: SERVER, model: MODEL } })
+/** What one reader of a talk thought worth knowing. Lines are counted from 1, as the model sees them. */
+interface Marks {
+  id: string
+  howMany: number
+  points: { from: number; to: number; worth: 'must' | 'good' | 'small' }[]
+}
+type Range = { from: number; to: number }
+/** The same place, or the line beside it. */
+const near = (a: Range, b: Range): boolean => a.from - 1 <= b.to && b.from - 1 <= a.to
+
+/** How the points do against the marks: each stands at the lines whose words are shown. */
+function scoreOf(talk: Talk, points: readonly TalkPoint[], marks: readonly Marks[]): { musts: number; found: number; strong: number; small: number; empty: number } {
+  const all = marks.flatMap((m) => m.points)
+  const musts: Range[] = []
+  for (const mark of all) if (mark.worth === 'must' && !musts.some((m) => near(mark, m))) musts.push(mark)
+  const at = points.map((p) => ({ from: talk.lines.findIndex((l) => l.start >= p.start) + 1, to: talk.lines.findLastIndex((l) => l.end <= p.end) + 1 }))
+  const best = at.map((place) => (['must', 'good', 'small'] as const).find((worth) => all.some((m) => m.worth === worth && near(m, place))) ?? 'empty')
+  return {
+    musts: musts.length,
+    found: musts.filter((m) => at.some((place) => near(m, place))).length,
+    strong: best.filter((b) => b === 'must' || b === 'good').length,
+    small: best.filter((b) => b === 'small').length,
+    empty: best.filter((b) => b === 'empty').length
+  }
+}
+
+const say = (text: string): void => void process.stdout.write(`${text}\n`)
+
+/** The model that answers, in settings of this run's own. */
+function chooseModel(): void {
+  process.env.FORGE_TEST_USERDATA = mkdtempSync(join(tmpdir(), 'forge-talk-eval-'))
+  const lmStudio = /\/v1\/?$/.test(SERVER)
+  setSettings({
+    director: {
+      ...DEFAULT_DIRECTOR,
+      provider: lmStudio ? 'openai' : 'ollama',
+      ...(lmStudio ? { openai: { baseUrl: SERVER, model: MODEL, apiKey: '' } } : { ollama: { baseUrl: SERVER, model: MODEL } })
+    }
+  })
+}
+
+describe('the reader with a real model', () => {
+  it.skipIf(!WANTS)('sorts messages as the phone does, the patterns first and then the model, and counts', { timeout: 60 * 60_000 }, async () => {
+    chooseModel()
+    const job = await createReader({ linkTool: { use: () => Promise.reject(new Error('the eval reads no link')) } }).startJob()
+    expect(job.who, `nobody answers at ${SERVER} with ${MODEL}`).not.toBeNull()
+    for (const path of WANTS.split(',').map((p) => p.trim()).filter(Boolean)) {
+      const messages = json(path) as { text: string; wants: string }[]
+      const count: Record<string, [right: number, of: number]> = {}
+      const wrong: string[] = []
+      let [asks, ms] = [0, 0]
+      for (const { text, wants } of messages) {
+        // As the desk does it. What gets its sentence at once ("thanks", an order for a clip) is "other" here, a "stop" too.
+        const pieces = wantOf({ text, links: [] }).is === 'question' ? asksIn(text) : []
+        const got: string[] = pieces.length === 0 ? ['other'] : []
+        for (const piece of pieces) {
+          const began = Date.now()
+          const kind = piece.kind === 'question' ? await job.wish(madeUpTalk(), piece.text) : piece.kind
+          if (piece.kind === 'question') [asks, ms] = [asks + 1, ms + Date.now() - began]
+          got.push(piece.kind === 'question' ? `${kind} (the model)` : kind)
+        }
+        // A message cut in two is right when each half is.
+        const right = got.every((kind) => kind.split(' ')[0] === wants)
+        const [before, of] = (count[wants] ??= [0, 0])
+        count[wants] = [before + Number(right), of + 1]
+        if (!right) wrong.push(`  wants ${wants}, got ${got.join(' + ')}: ${JSON.stringify(text)}`)
+      }
+      const kinds = Object.entries(count).map(([kind, [right, of]]) => `${kind} ${right} of ${of}`).join(', ')
+      say(`\n=== ${path}: ${messages.length - wrong.length} of ${messages.length} right: ${kinds}. The model was asked ${asks} times, ${asks > 0 ? Math.round(ms / asks) : 0} ms each`)
+      for (const line of wrong) say(line)
+    }
+  })
+
+  it.skipIf(!FOLDER)('prints what the phone would get of real talks, and counts', { timeout: 60 * 60_000 }, async () => {
+    chooseModel()
+    /** Milliseconds the sort of a talk's points took. */
+    let sorting = 0
+    // The talks are files here: no link is read.
+    const reader = createReader({
+      linkTool: { use: () => Promise.reject(new Error('the eval reads no link')) },
+      holdAi: async () => {
+        const held = await holdAi()
+        return held && {
+          ...held,
+          ask: async (request, signal) => {
+            const began = Date.now()
+            const result = await held.ask(request, signal)
+            if (request.user.includes('\n\nTHE NOTES:\n')) sorting += Date.now() - began
+            return result
+          }
+        }
       }
     })
-    const say = (text: string): void => void process.stdout.write(`${text}\n`)
-    // The talks are files here: no link is read.
-    const reader = createReader({ linkTool: { use: () => Promise.reject(new Error('the eval reads no link')) } })
+    const marks = process.env.FORGE_TALK_MARKS ? (json(process.env.FORGE_TALK_MARKS) as Marks[]) : []
     const talks = await talksIn(FOLDER)
     const { of, none } = asksOf(talks)
     if (none.length > 0) say(`No talk has these words in its title, so FORGE_TALK_ASKS must say where they go: ${none.join(', ')}`)
@@ -135,7 +226,7 @@ describe.skipIf(!FOLDER)('the reader on real talks, with a real model', () => {
       const whole = talk.lines.map((l) => l.text).join(' ')
       const show = (place: TalkPlace | TalkPoint): string => {
         if (!whole.includes(place.words.replace(/…$/, ''))) unfaithful++
-        const head = 'say' in place ? [place.name, place.say].filter(Boolean).join(': ') : ''
+        const head = 'say' in place ? [place.small && '(small)', place.name, place.say].filter(Boolean).join(': ') : ''
         return `  ${clock(place.start)}${head ? `  ${head}` : ''}\n      "${place.words}"`
       }
       const count: Record<string, number> = {}
@@ -149,9 +240,18 @@ describe.skipIf(!FOLDER)('the reader on real talks, with a real model', () => {
 
       if (ONLY !== 'questions') {
         const began = Date.now()
+        sorting = 0
         const points = await job.points(talk)
         const list = points.ok ? points.points : points.chapters
-        say(`\n=== KEY POINTS (${((Date.now() - began) / 1000).toFixed(1)} s) ${points.ok ? `${list.length}, ${list.filter((p) => !p.say).length} with their sentence taken away` : `FAILED: ${points.why}`}`)
+        const strong = list.filter((p) => !p.small)
+        const took = `${((Date.now() - began) / 1000).toFixed(1)} s, ${(sorting / 1000).toFixed(1)} of them the sort`
+        say(`\n=== KEY POINTS (${took}) ${points.ok ? `${list.length}: ${strong.length} strong and ${list.length - strong.length} small, ${list.filter((p) => !p.say).length} with their sentence taken away` : `FAILED: ${points.why}`}`)
+        const read = marks.filter((m) => m.id === talk.id)
+        if (points.ok && read.length > 0) {
+          const sent = scoreOf(talk, strong, read)
+          say(`    sent ${strong.length} (its readers would send ${read.map((m) => m.howMany).join(' and ')}): musts ${sent.found} of ${sent.musts}, must or good ${sent.strong}, small ${sent.small}, empty ${sent.empty}; with "more" musts ${scoreOf(talk, list, read).found}`)
+          for (const [name, n] of [['musts', sent.musts], ['musts found', sent.found], ['points sent', strong.length], ['of them must or good', sent.strong]] as const) all[name] = (all[name] ?? 0) + n
+        }
         for (const point of list) say(show(point))
         const best = bestParts(talk)
         if (best.replayed.length > 0) say(`Most replayed\n${best.replayed.map(show).join('\n')}`)
@@ -164,11 +264,12 @@ describe.skipIf(!FOLDER)('the reader on real talks, with a real model', () => {
         if (!line.trim() || line.startsWith('#')) continue
         const [message, at] = line.split('|').map((part) => part.trim())
         const where = !at ? null : at === 'none' ? [] : at.split(',').map((range) => ({ from: seconds(range.split('-')[0]), to: seconds(range.split('-')[1]) }))
-        for (const { kind, text } of asksIn(message)) {
+        for (const { kind: sorted, text } of asksIn(message)) {
           const began = Date.now()
-          if (kind === 'points') {
-            say(`\n--- ${text}\n  sorted: the key points again`)
-            tally('sorted as points')
+          const kind = sorted === 'question' ? await job.wish(talk, text) : sorted
+          if (kind === 'points' || kind === 'more' || kind === 'other') {
+            say(`\n--- ${text}\n  sorted: ${{ points: 'the key points again', more: 'the points that were left out', other: 'a remark, which asks nothing' }[kind]}`)
+            tally(`sorted as ${kind}`)
             continue
           }
           let looks = ''

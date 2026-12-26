@@ -1,4 +1,4 @@
-import type { AnswerResult, BestParts, PointsResult, ReadResult, Talk, TalkPlace, TalkPoint, WhoAnswers } from '@shared/talk'
+import type { AnswerResult, BestParts, PointsResult, ReadResult, Talk, TalkPlace, TalkPoint, WhoAnswers, Wish } from '@shared/talk'
 import type { PhoneJob, PhoneReader } from '../../src/main/phone/desk'
 
 /*
@@ -56,7 +56,7 @@ export const BEST: BestParts = { replayed: [placeOf(talk(), 3)], laughed: [place
 export const HERE: WhoAnswers = { label: 'LM Studio on this computer', here: true }
 
 export interface FakeReader extends PhoneReader {
-  /** What was asked of it, in order: "read bread_talk1", "points …", "answer …". */
+  /** What was asked of it, in order: "read bread_talk1", "wish …", "points …", "answer …". */
   asked: string[]
   /** A video that cannot be read, and why. */
   cannot: Map<string, Extract<ReadResult, { ok: false }>>
@@ -64,8 +64,10 @@ export interface FakeReader extends PhoneReader {
   /** In place of what it would answer. */
   points: ((t: Talk) => PointsResult) | null
   answers: Map<string, AnswerResult>
+  /** What the model says of a message code left as a question; it is one when nothing is set. */
+  wishes: Map<string, Wish>
   /** How long each kind of work takes. */
-  ms: { read: number; points: number; answer: number; second: number }
+  ms: { read: number; wish: number; points: number; answer: number; second: number }
   /** Every signal it was given. */
   signals: AbortSignal[]
   /** Goes on although it was told to stop. */
@@ -91,6 +93,11 @@ export function fakeReader(talks: Record<string, Talk> = { [BREAD]: talk(), [TEA
   }
   const job = (who: WhoAnswers | null): PhoneJob => ({
     who,
+    wish: async (t, text, signal) => {
+      reader.asked.push(`wish ${t.id}: ${text}`)
+      reader.signals.push(signal)
+      return (await wait(reader.ms.wish, signal)) && who ? (reader.wishes.get(text) ?? 'question') : 'question'
+    },
     points: async (t, signal) => {
       reader.asked.push(`points ${t.id}`)
       reader.signals.push(signal)
@@ -123,7 +130,8 @@ export function fakeReader(talks: Record<string, Talk> = { [BREAD]: talk(), [TEA
     who: HERE,
     points: null,
     answers: new Map(),
-    ms: { read: 3000, points: 6000, answer: 1500, second: 8000 },
+    wishes: new Map(),
+    ms: { read: 3000, wish: 200, points: 6000, answer: 1500, second: 8000 },
     signals: [],
     deaf: false,
     readTalk: async (id, { signal }) => {

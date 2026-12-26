@@ -1,9 +1,9 @@
 import type { PhoneText } from '@shared/phoneWords'
 import * as words from '@shared/phoneWords'
 import { wantOf } from '@shared/phoneMessage'
-import type { AnswerResult, AskKind, BestParts, PointsResult, ReadResult, Talk, WhoAnswers } from '@shared/talk'
+import type { AnswerResult, AskKind, BestParts, PointsResult, ReadResult, Talk, WhoAnswers, Wish } from '@shared/talk'
 import { pause, type Outbox } from './door'
-import type { PhoneFile, Waiting } from './store'
+import type { Given, PhoneFile, Waiting } from './store'
 import type { Talks } from './talks'
 
 /**
@@ -29,6 +29,8 @@ export interface PhoneReader {
 export interface PhoneJob {
   /** The AI chosen for the whole of it. When it does not answer: the server elsewhere the person chose, or null, any on this computer. */
   who: WhoAnswers | null
+  /** What a message wants that code left as a question. One it is still, whenever no AI can say. */
+  wish: (talk: Talk, text: string, signal: AbortSignal) => Promise<Wish>
   points: (talk: Talk, signal: AbortSignal) => Promise<PointsResult>
   answer: (talk: Talk, question: string, o: { signal: AbortSignal; onSecondLook: () => void }) => Promise<AnswerResult>
   subject: (talk: Talk, question: string, signal: AbortSignal) => Promise<AnswerResult>
@@ -230,15 +232,17 @@ export function createDesk(o: DeskOptions): Desk {
     mine.begun = true
     const steps = stepsOf(m)
     const job = once(() => o.reader.startJob())
+    // What this message was answered with already, before a start in between too. Beside a link the points come anyway, and neither "more" nor a remark asks for anything else.
+    const had = new Set<Given>([...m.had, ...(videosIn(m).length > 0 ? (['points', 'more', 'other'] as const) : [])])
     for (const [i, step] of steps.entries()) {
       if (i < m.step) continue
       const slate = i === m.step ? createSlate(mine, m.note, said?.text ?? null, signal) : createSlate(mine, null, null, signal)
       if (step.do === 'video') await video(m, step.id, slate, job, signal, i > 0)
-      else if (videosIn(m).length === 0) await ask(videoOf(m), step, slate, job, signal)
+      else if (videosIn(m).length === 0) await ask(m, videoOf(m), step, had, slate, job, signal)
       // Beside a link that could not be read: why it could not is said already. The words beside it may be only its title.
-      else if (o.file().video && !isTitle(m)) await ask(o.file().video, step, slate, job, signal)
+      else if (o.file().video && !isTitle(m)) await ask(m, o.file().video, step, had, slate, job, signal)
       if (signal.aborted) return
-      alter(m.id, { step: i + 1, note: null })
+      alter(m.id, { step: i + 1, note: null, kind: null, had: [...had] })
     }
   }
 
@@ -246,8 +250,7 @@ export function createDesk(o: DeskOptions): Desk {
   function stepsOf(m: Waiting): Step[] {
     const want = wantOf(m)
     if (want.is !== 'videos') return asks(m.text)
-    // "What are the main points?" beside a link is what a link gets.
-    return [...want.ids.map((id): Step => ({ do: 'video', id })), ...(want.question ? asks(want.question).filter((s) => s.kind !== 'points') : [])]
+    return [...want.ids.map((id): Step => ({ do: 'video', id })), ...(want.question ? asks(want.question) : [])]
   }
   /** YouTube's Share writes the video's title beside its link, and "Why I left the city" is not asked by anybody. */
   function isTitle(m: Waiting): boolean {
@@ -303,9 +306,22 @@ export function createDesk(o: DeskOptions): Desk {
     await slate.finish(words.chaptersMessages(talk, got.chapters, o.bestParts(talk), why, j.who), talk.id)
   }
 
-  async function ask(id: string | null, { kind, text }: { kind: AskKind; text: string }, slate: Slate, job: () => Promise<PhoneJob>, signal: AbortSignal): Promise<void> {
-    const talk = id ? o.talks.get(id)?.talk : null
-    if (!talk) return slate.finish([words.plainText(id === null ? words.NO_VIDEO : id === '' ? words.NO_WORDS : words.FORGOTTEN)])
+  async function ask(m: Waiting, id: string | null, { kind: sorted, text }: { kind: AskKind; text: string }, had: Set<Given>, slate: Slate, job: () => Promise<PhoneJob>, signal: AbortSignal): Promise<void> {
+    /** Another piece of the message had it. */
+    const repeats = (given: Given): boolean => had.has(given) || !had.add(given)
+    const kept = id ? o.talks.get(id) : null
+    if (!kept) return repeats('noWords') ? undefined : slate.finish([words.plainText(id === null ? words.NO_VIDEO : id === '' ? words.NO_WORDS : words.FORGOTTEN)])
+    const { talk } = kept
+    // The word it had before a start in between; else code's, which is sure of whatever it does not call a question.
+    const wish = now(m.id)?.kind ?? (sorted === 'question' ? await (await job()).wish(talk, text, signal) : sorted)
+    if (signal.aborted) return
+    // No points yet: "more" is the points.
+    const kind = wish === 'more' && !kept.points ? 'points' : wish
+    alter(m.id, { kind })
+    // Two questions are two; the rest comes once, however many pieces of the message ask for it.
+    if (kind !== 'question' && kind !== 'subject' && repeats(kind)) return
+    if (kind === 'other') return slate.finish([words.plainText(words.CHATTER)])
+    if (kind === 'more') return slate.finish(words.moreMessages(talk, kept.points!), talk.id)
     if (kind === 'points') return points(talk, slate, job, signal)
     if (kind === 'best') return slate.finish(words.bestMessages(talk, o.bestParts(talk)), talk.id)
     if (kind === 'subject') await slate.show(words.plainText(words.LOOKING_THROUGH), talk.id)

@@ -244,6 +244,8 @@ export interface CompletionRequest {
    * the room it was loaded with.
    */
   room?: number
+  /** Milliseconds from the request itself, when that is less than a plan gets (COMPLETION_TIMEOUT_MS). */
+  limitMs?: number
   /** Overrides the configured choice for one call. */
   provider?: LlmProviderChoice
 }

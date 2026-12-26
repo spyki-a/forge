@@ -29,6 +29,27 @@ describe('the key points', () => {
     )
   })
 
+  it('the small ones are left out, which the last line says in place of "Ask me"; "more" has them, headed as an answer is, and says that there are no others', () => {
+    const [a, b, c] = pointsOf(t)
+    const small = (p: TalkPoint): TalkPoint => ({ ...p, small: true })
+    const first = bare(words.pointsMessages(t, [small(a), b, small(c)], BEST))
+    expect(first).toMatch(/^A morning in the bakery · Station Street · 8 min\n\n4:00 Flour[^]*”\n\nMost replayed\n3:00 [^]*\n\nWhere people laugh most\n6:00 [^]*”\n\nI left out 2 smaller points\. Reply "more" to this message to see them, or ask me about this video\.$/)
+    expect(first).not.toMatch(/1:00|7:00|Ask me/)
+    expect(bare(words.pointsMessages(t, [a, b, small(c)], NOTHING))).toMatch(/\n\nI left out 1 smaller point\. Reply "more" to this message to see it, or ask me about this video\.$/)
+    expect(bare(words.moreMessages(t, [small(a), b, small(c)]))).toBe(
+      'In “A morning in the bakery”:\n\n1:00 Before the doors open\nThe dough needs three hours, so the day begins at four.\n“We begin at four because the dough needs three hours before anybody can touch it”\n\n7:00 “If you remember one thing then remember to wait”\n\nThose were all the points I found.'
+    )
+    expect(bare(words.moreMessages(t, [a, b, c]))).toBe('In “A morning in the bakery”:\n\nThose were all the points I found.')
+  })
+
+  it('a chapter’s name stands over the first of its points that is sent, and not again over the next', () => {
+    const point = (i: number, name: string | null, small = false): TalkPoint => ({ ...pointsOf(t)[1], start: i * 60, name, ...(small ? { small: true } : {}) })
+    const points = [point(0, 'The flour', true), point(1, 'The flour'), point(2, 'The flour'), point(3, 'The salt'), point(4, null), point(5, 'The flour', true), point(6, 'The flour', true)]
+    const named = (messages: PhoneText[]): string[] => [...bare(messages).matchAll(/^\d+:\d\d .*$/gm)].map((m) => m[0])
+    expect(named(words.pointsMessages(t, points, NOTHING))).toEqual(['1:00 The flour', '2:00 Flour costs nine percent more than it did.', '3:00 The salt', '4:00 Flour costs nine percent more than it did.'])
+    expect(named(words.moreMessages(t, points))).toEqual(['0:00 The flour', '5:00 Flour costs nine percent more than it did.', '6:00 Flour costs nine percent more than it did.'])
+  })
+
   it('a time opens the video there; the title and the chapter’s name are bold', () => {
     const [message] = words.pointsMessages(t, pointsOf(t), NOTHING)
     expect(covered(message, 'text_link')).toEqual(['1:00', '4:00', '7:00'])
@@ -162,7 +183,7 @@ describe('the sentences', () => {
     }
   })
   it('the first message says whose words are whose', () => {
-    for (const part of ['the key points, each with its time and the exact words', 'ask me anything about that video, in your own words', 'so a name may be spelt wrong', 'they do not say who is speaking', "is the AI's own and can be wrong", 'Send stop to stop me.']) expect(words.HELLO).toContain(part)
+    for (const part of ['the key points, each with its time and the exact words', 'A long video\'s smaller points come when you send "more".', 'ask me anything about that video, in your own words', 'so a name may be spelt wrong', 'they do not say who is speaking', "is the AI's own and can be wrong", 'Send stop to stop me.']) expect(words.HELLO).toContain(part)
   })
   it('how long a video is, how many are ahead, how long 3dit was away', () => {
     expect(words.problemWords('long', 18_000)).toBe('This video is 5 h. I can read up to 4 hours.')

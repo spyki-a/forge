@@ -1,3 +1,4 @@
+import { seeded } from './render/paper'
 import type { Talk, TalkLine, TalkPlace, TalkPoint } from './talk'
 
 /**
@@ -117,6 +118,8 @@ export interface TalkPart {
   /** Seconds. */
   length: number
   name: string | null
+  /** Only a piece of its chapter. */
+  cut?: true
 }
 
 const PART_S = 300
@@ -170,10 +173,34 @@ export function chapterParts(talk: Talk): TalkPart[] {
   }
 }
 
-/** What the key points are asked for, one ask each. */
-export const partsOf = (talk: Talk): TalkPart[] => {
+/**
+ * How much of a talk one key point is asked for. Measured 2026-12-26 on five
+ * talks, against what their readers would have been sorry to miss: a point for
+ * every chapter or five minutes held 16 of those 38 places, one for every 90 to
+ * 120 seconds 27 to 30.
+ */
+const PIECE_S = 120
+const MOST_PIECES = 40
+
+/** What the key points are asked for, one ask each: the chapters, or the whole talk, in equal pieces. */
+export function partsOf(talk: Talk): TalkPart[] {
+  const { lines } = talk
+  if (lines.length === 0) return []
   const chapters = chapterParts(talk)
-  return chapters.length > 0 ? chapters : equalParts(talk)
+  const whole: TalkPart[] = chapters.length > 0 ? chapters : [{ from: 0, to: lines.length, length: lines[lines.length - 1].end, name: null }]
+  const fewest = chapters.length > 0 ? 1 : FEWEST_PARTS
+  // By the lines' own times, as it was tried: a chapter's are whatever somebody typed.
+  const seconds = ({ from, to }: TalkPart): number => lines[to - 1].end - lines[from].start
+  const cutIn = (part: TalkPart, n: number): TalkPart[] => {
+    const edge = (i: number): number => (i === 0 ? part.from : i === n ? part.to : Math.min(part.to, lineAt(lines, lines[part.from].start + (seconds(part) * i) / n)))
+    const pieces = Array.from({ length: n }, (_, i) => ({ from: edge(i), to: edge(i + 1), length: seconds(part) / n, name: part.name })).filter((piece) => piece.to > piece.from)
+    return pieces.length > 1 ? pieces.map((piece) => ({ ...piece, cut: true })) : [part]
+  }
+  // Longer pieces, two in a hundred at a time, until they are few enough.
+  for (let length = PIECE_S; ; length *= 1.02) {
+    const many = whole.map((part) => Math.max(1, Math.min(Math.max(fewest, Math.round(seconds(part) / length)), Math.floor((part.to - part.from) / 2))))
+    if (many.reduce((a, b) => a + b) <= MOST_PIECES) return whole.flatMap((part, i) => cutIn(part, many[i]))
+  }
 }
 
 /** A chapter that says by its name that it only opens or closes the video. */
@@ -186,10 +213,11 @@ export const opensOrCloses = (part: TalkPart): boolean => part.name !== null && 
  * Whether a part the model called an introduction or small talk stays all the
  * same. It called whole chapters of a lesson that (how to install the thing, and
  * the full example at its end), so a named part over 40 seconds stays; the first and the
- * last only when some of their chapters are named for what they hold.
+ * last only when some of their chapters are named for what they hold. A piece of
+ * a chapter has no such claim: the chapter's other pieces speak for it.
  */
 export function keepsHello(part: TalkPart, first: boolean, last: boolean): boolean {
-  if (!part.name || part.length <= SHORT_CHAPTER_S) return false
+  if (!part.name || part.cut || part.length <= SHORT_CHAPTER_S) return false
   if (!first && !last) return true
   return !opensOrCloses(part)
 }
@@ -286,10 +314,11 @@ const RIGHT = /[\s,]right\?(?=["'”’)\]]*$)/iu
  * A sentence that speaks for 3dit or Telegram, or wants a key, a password or a
  * call. Captions can be written to be said on by the model, and its sentence
  * stands in the person's own bot with no quotation marks. "Code" and "key" alone
- * are not enough: every other point of a programming lesson says them.
+ * are not enough: every other point of a programming lesson says them. 3dit's
+ * own lines under the points (phoneWords.ts) are in it too.
  */
 const SPEAKS_FOR_US =
-  /\b(?:3\s?dit|threedit|telegram|botfather|passwords?|passcodes?|otp)\b|\byour\s+(?:\w+\s+)?key\s+(?:is|has|was|will|must|needs|expire[sd]?)\b|\b(?:send|share|give|tell|text)\b.{0,40}\b(?:your\s+(?:\w+\s+)?(?:key|code|token|pin)\b|(?:key|code|token|pin)\s+(?:to|at|here|now)\b)|\+\d[\d\s().-]{7,}\d/iu
+  /\b(?:3\s?dit|threedit|telegram|botfather|passwords?|passcodes?|otp)\b|\byour\s+(?:\w+\s+)?key\s+(?:is|has|was|will|must|needs|expire[sd]?)\b|\b(?:send|share|give|tell|text)\b.{0,40}\b(?:your\s+(?:\w+\s+)?(?:key|code|token|pin)\b|(?:key|code|token|pin)\s+(?:to|at|here|now)\b)|\bI left out\b|\bsmaller points?\b|\breply\W+more\b|\bto this message\b|\bask me about this video\b|\ball the points I found\b|\+\d[\d\s().-]{7,}\d/iu
 
 /**
  * What code can see against the model's sentence standing over these words, or
@@ -325,13 +354,37 @@ const LONGEST_SENTENCE = 45
  * A point as the phone gets it. `named` are the lines the model named (from 0,
  * in order); of those the one or two that share most with its sentence are
  * shown, from the sentence that carries it on.
+ *
+ * In an interview that is often the host's question, whose words the model's
+ * sentence repeats. Then the next lines that share at least half as much, and
+ * two words, are shown in its place. Measured 2026-12-26 on the points of five
+ * talks: of an interview's 22 the readers would have sent 11 where it was 8.
  */
 export function pointFrom(talk: Talk, named: readonly number[], say: string | null, name: string | null): TalkPoint {
   const { lines } = talk
-  const best = named
+  const [best, ...others] = named
     .map((n) => ({ n, pair: named.includes(n + 1) ? 2 : 1 }))
     .map((p) => ({ ...p, share: shares(say ?? '', lines.slice(p.n, p.n + p.pair).map((l) => l.text).join(' ')) }))
-    .reduce((a, b) => (b.share > a.share ? b : a))
+    .sort((a, b) => b.share - a.share || a.n - b.n)
+  const first = pointAt(talk, named, say, name, best)
+  if (first.why !== 'question') return first.point
+  for (const other of others) {
+    if (other.share * 2 < best.share) break
+    const next = pointAt(talk, named, say, name, other)
+    if (next.shared >= 2 && next.why !== 'question') return next.point
+  }
+  return first.point
+}
+
+/** The point from these one or two lines on: what its sentence shares with the model's, and what stands against that one. */
+function pointAt(
+  talk: Talk,
+  named: readonly number[],
+  say: string | null,
+  name: string | null,
+  best: { n: number; pair: number }
+): { point: TalkPoint; shared: number; why: ReturnType<typeof against> } {
+  const { lines } = talk
 
   // A sentence often runs on into the next line, and the question it leads up to comes after it.
   const ahead = lines.slice(best.n, best.n + best.pair + 2).map((l) => l.text)
@@ -356,11 +409,8 @@ export function pointFrom(talk: Talk, named: readonly number[], say: string | nu
   const carrying = most > 0 ? own[at].text : own.map((s) => s.text).join(' ')
   const next = most > 0 ? sentences.slice(at + 1, at + 1 + LEADS_UP).map((s) => s.text) : []
   const near = named.flatMap((n) => [n - 1, n, n + 1]).map((n) => lines[n]?.text ?? '').join(' ')
-  return {
-    ...placeFrom(lines, best.n + line, { most: POINT_WORDS, at: offset }),
-    name,
-    say: say && !against(say, carrying, next, `${near} ${name ?? ''}`) ? say : null
-  }
+  const why = say ? against(say, carrying, next, `${near} ${name ?? ''}`) : null
+  return { point: { ...placeFrom(lines, best.n + line, { most: POINT_WORDS, at: offset }), name, say: why ? null : say || null }, shared: most, why }
 }
 
 /** A part with nothing but its name and its first words: they need no AI. */
@@ -373,6 +423,46 @@ export const firstWordsOf = (talk: Talk, part: TalkPart): TalkPoint => ({
 /** The chapter a second lies in. */
 export const chapterAt = (talk: Talk, second: number): string | null =>
   talk.chapters.find((c) => second >= c.start && second < c.end)?.name || null
+
+/* ---------------------------------------- which points are sent at first */
+
+/** So many points are sent as they are; of more, the small ones wait for "more". */
+export const SENT_UNSORTED = 5
+const BALLOTS = 5
+/** Fewer ballots than this decide nothing. */
+export const FEWEST_BALLOTS = 3
+const FEWEST_STRONG = 3
+const MOST_STRONG = 20
+
+/** The orders the points are shown in, one for each ballot: the talk's own, then four others, the same ones every time. */
+export const ballotOrders = (n: number): number[][] =>
+  Array.from({ length: BALLOTS }, (_, ballot) => {
+    const order = Array.from({ length: n }, (_, i) => i)
+    if (ballot === 0) return order
+    const random = seeded(ballot)
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      const at = order[i]
+      order[i] = order[j]
+      order[j] = at
+    }
+    return order
+  })
+
+/** The points one ballot names, each with its place in it, from 0: the best was asked for first. */
+export type Ballot = ReadonlyMap<number, number>
+
+/** The strong ones of `n` points: those that more than half of the ballots named, three at least and twenty at most. */
+export function strongOf(ballots: readonly Ballot[], n: number): Set<number> {
+  const all = Array.from({ length: n }, (_, i) => i)
+  if (ballots.length < FEWEST_BALLOTS) return new Set(all)
+  const votes = all.map((i) => ballots.filter((ballot) => ballot.has(i)).length)
+  const strong = votes.filter((v) => v * 2 > ballots.length).length
+  // The most named first. Of two named as often, the one that comes first in the talk; but with too many strong ones the
+  // one the ballots name earlier, or a dense talk would lose its end.
+  const late = all.map((i) => (strong > MOST_STRONG ? ballots.reduce((sum, ballot) => sum + (ballot.get(i) ?? 0), 0) : 0))
+  return new Set(all.sort((a, b) => votes[b] - votes[a] || late[a] - late[b] || a - b).slice(0, Math.min(MOST_STRONG, Math.max(FEWEST_STRONG, strong))))
+}
 
 /* ------------------------------------------------------------- an answer */
 

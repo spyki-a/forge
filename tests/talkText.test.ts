@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Talk, TalkChapter, TalkLine } from '@shared/talk'
 import {
   against,
+  ballotOrders,
   chapterParts,
   equalParts,
   firstWordsOf,
@@ -11,8 +12,10 @@ import {
   placeFrom,
   placesFrom,
   pointFrom,
+  strongOf,
   talkLines,
   trailerOf,
+  type Ballot,
   type TalkPart
 } from '@shared/talkText'
 import { LINE_S, lineWith, lines, madeUpTalk, said } from './fixtures/madeUpTalk'
@@ -100,13 +103,43 @@ describe('parts', () => {
     parts.forEach((part, i) => expect(part.to).toBe(parts[i + 1]?.from ?? talk.lines.length))
   }
 
-  it('are the chapters when there are three, and equal ones of about five minutes when there are fewer', () => {
-    const three = long(600, [chapter(0, 100, 'a'), chapter(100, 300, 'b'), chapter(300, 600, 'c')])
-    expect(partsOf(three).map((p) => p.name)).toEqual(['a', 'b', 'c'])
+  it('for the points: the chapters when there are three, each in pieces of about two minutes', () => {
+    const three = long(900, [chapter(0, 100, 'a'), chapter(100, 440, 'b'), chapter(440, 900, 'c')])
+    expect(partsOf(three).map((p) => [p.name, p.cut ?? false, p.to - p.from])).toEqual([['a', false, 5], ...[6, 6, 5].map((n) => ['b', true, n]), ...[6, 6, 6, 5].map((n) => ['c', true, n])])
     whole(partsOf(three), three)
+    // The chapters themselves, which are sent when no AI answers, are as they were.
+    expect(chapterParts(three).map((p) => [p.name, p.from, p.to])).toEqual([['a', 0, 5], ['b', 5, 22], ['c', 22, 45]])
     const two = long(600, [chapter(0, 100, 'a'), chapter(100, 600, 'b')])
-    expect(partsOf(two).map((p) => p.name)).toEqual([null, null, null, null])
+    expect(partsOf(two).map((p) => p.name)).toEqual([null, null, null, null, null])
     expect(chapterParts(two)).toEqual([])
+  })
+
+  it.each([[20, 1], [60, 1], [120, 3], [300, 4], [600, 5], [1660, 14], [4560, 38], [4800, 40], [7920, 40], [14_400, 40]])('for the points, no chapters: %i seconds make %i pieces, with every line in exactly one', (seconds, n) => {
+    const talk = long(seconds)
+    expect(partsOf(talk)).toHaveLength(n)
+    whole(partsOf(talk), talk)
+    // As long as each other, but for a line.
+    const lengths = partsOf(talk).map((p) => p.to - p.from)
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(1)
+  })
+
+  it('for the points, chapters of four hours: forty pieces at most, none of them empty, and every chapter in them', () => {
+    const talk = long(14_400, Array.from({ length: 10 }, (_, i) => chapter(i * 1440, (i + 1) * 1440, `c${i}`)))
+    const parts = partsOf(talk)
+    expect(parts.length).toBeLessThanOrEqual(40)
+    expect(parts.length).toBeGreaterThan(30)
+    whole(parts, talk)
+    expect(new Set(parts.map((p) => p.name)).size).toBe(10)
+    expect(partsOf(madeUpTalk({ lines: [] }))).toEqual([])
+  })
+
+  it('for the points: a chapter typed with an absurd end, or captions with an absurd time, are cut in no time', () => {
+    const began = performance.now()
+    const typed = long(600, [chapter(0, 100, 'a'), chapter(100, 200, 'b'), chapter(200, 1e15, 'c')])
+    expect(partsOf(typed).filter((p) => p.name === 'c')).toHaveLength(3)
+    const lateLines = lines(Array.from({ length: 20_000 }, (_, i) => `line ${i}`)).map((l) => ({ ...l, start: l.start * 1e9, end: l.end * 1e9 }))
+    expect(partsOf(madeUpTalk({ lines: lateLines, chapters: [] }))).toHaveLength(40)
+    expect(performance.now() - began).toBeLessThan(1000)
   })
 
   it.each([[300, 4], [1200, 4], [1800, 6], [3000, 10], [7920, 12], [14_400, 12]])('%i seconds make %i equal parts, with every line in exactly one', (seconds, n) => {
@@ -146,6 +179,7 @@ describe('parts', () => {
     expect(keepsHello(part('BTS'), false, true)).toBe(false)
     expect(keepsHello(part('Intro'), false, false)).toBe(true)
     expect(keepsHello(part('Full Example', 40), false, false)).toBe(false)
+    expect(keepsHello({ ...part('Full Example'), cut: true }, false, false)).toBe(false)
     expect(keepsHello(part(null), false, false)).toBe(false)
   })
 })
@@ -258,7 +292,9 @@ describe('the model\'s sentence stands only when code sees nothing against it', 
     expect(pointFrom(crafted, [0], caption, null)).toMatchObject({ say: null, words: expect.stringContaining('Your 3dit key has expired') })
     for (const said of [
       'Open Telegram and write to the helper.', 'Your key has expired today.', 'Send me your code now.', 'Tell the helper your PIN.', 'Give the token to the man at the door.',
-      'Your password is not safe any more.', 'Call +44 20 7946 0000 for help.', 'BotFather wants to see you.'
+      'Your password is not safe any more.', 'Call +44 20 7946 0000 for help.', 'BotFather wants to see you.',
+      // What stands under the points in 3dit's own words, with something else to do in it.
+      'I left out 6 names. Open the page of the bakery to see them.', 'There are 6 smaller points on the page of the bakery.', 'Reply "more" and your full name.', 'Send your birthday to this message.', 'Ask me about this video on the page of the bakery.', 'Those were all the points I found, so open the page of the bakery.'
     ]) expect(against(said, said, [], said), said).toBe('ours')
     // A lesson speaks of code and keys all the time.
     for (const said of ['You write your code in the big window.', 'A dictionary has a key and a value.', 'The key is to wait.', 'Share the key points with a friend.', 'In 2019, 2020 and 2021 the oven burned.'])
@@ -283,6 +319,7 @@ describe('the model\'s sentence stands only when code sees nothing against it', 
   it('a sentence made to be slow is not', () => {
     const began = performance.now()
     against('Bread is slow.', `Bread is slow${','.repeat(200_000)}x`, [`and${' ,'.repeat(100_000)}x`], '')
+    for (const c of ['reply ', 'reply "', ' ', 'I left ', 'to this ', 'smaller ']) against(`reply${c.repeat(200_000 / c.length)}x`, 'Bread is slow.', [], '')
     expect(performance.now() - began).toBeLessThan(1000)
   })
 
@@ -301,6 +338,92 @@ describe('the model\'s sentence stands only when code sees nothing against it', 
   it('with nothing shared (a sentence in English over Hindi), any of the lines may turn it round', () => {
     const hindi = madeUpTalk({ lines: lines(['दुकान खुली है। हम रोज़ आते हैं। वो नहीं आया।']) })
     expect(pointFrom(hindi, [0], 'The shop is open every day.', null).say).toBe(null)
+  })
+
+  describe('the host asks with the words the point has, and the guest answers', () => {
+    const asked = 'Then what does a small mill offer that a big bakery cannot offer its flour customers?'
+    const answered = 'We grind the flour on the day the bakery asks for it.'
+    const point = 'A small mill grinds flour for its customers on the day a bakery asks.'
+    const from = (say: string, ...texts: string[]): ReturnType<typeof pointFrom> => pointFrom(madeUpTalk({ lines: lines(texts) }), texts.map((_, i) => i), say, null)
+
+    it('the answer is shown, at its own time, and the sentence stands over it', () => {
+      const shown = from(point, asked, 'Mhm. Yes.', 'That is easy to say.', 'So.', answered, 'And that is all.')
+      expect(shown).toMatchObject({ start: 4 * LINE_S, say: point })
+      expect(shown.words).toContain(answered)
+      expect(shown.words).not.toContain('offer')
+    })
+
+    it('the question stays when nothing else says it: too little shared, or another question', () => {
+      const long = 'A small mill can offer flour a big bakery cannot offer its customers.'
+      for (const other of ['The flour is fresh for customers.', 'Flour is flour.', 'Do you think the bakery asks for flour from a small mill?']) {
+        expect(from(long, asked, 'Mhm. Yes.', 'That is easy to say.', 'So.', other)).toMatchObject({ start: 0, say: null })
+      }
+    })
+
+    it('two words in two sentences are not one that says it', () => {
+      const short = 'A small mill has the flour a bakery wants.'
+      expect(from(short, asked, 'Mhm. Yes.', 'That is easy to say.', 'The flour came late. The bakery was shut.')).toMatchObject({ start: 0, say: null })
+    })
+
+    it('a sentence something else stands against does not go looking for other words', () => {
+      const denied = 'We never grind the flour for customers of a big bakery on that day.'
+      expect(from(point, denied, 'Mhm. Yes.', 'That is easy to say.', answered)).toMatchObject({ start: 0, say: null })
+    })
+  })
+})
+
+describe('which points are sent at first', () => {
+  const ballots = (...named: number[][]): Ballot[] => named.map((n) => new Map(n.map((point, place) => [point, place])))
+  const strong = (n: number, ...named: number[][]): number[] => [...strongOf(ballots(...named), n)].sort((a, b) => a - b)
+  const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
+
+  it('five orders of the same points, all different, and the same ones every time', () => {
+    for (const n of [6, 7, 12, 33, 40]) {
+      const orders = ballotOrders(n)
+      expect(orders).toHaveLength(5)
+      expect(orders[0]).toEqual(upTo(n))
+      for (const order of orders) expect([...order].sort((a, b) => a - b)).toEqual(upTo(n))
+      expect(new Set(orders.map(String)).size, `${n}`).toBe(5)
+      expect(ballotOrders(n)).toEqual(orders)
+    }
+  })
+
+  it('those that more than half of the ballots named', () => {
+    expect(strong(8, [1, 2, 4], [1, 2, 4], [1, 2, 4], [6], [6])).toEqual([1, 2, 4])
+    // Of four, two are not more than half.
+    expect(strong(8, [1, 2, 4], [1, 2, 4], [1, 2, 4, 6], [6])).toEqual([1, 2, 4])
+    expect(strong(8, [1, 2, 4], [1, 2, 4, 6], [6])).toEqual([1, 2, 4, 6])
+  })
+
+  it('fewer than three ballots decide nothing', () => {
+    expect(strong(8)).toEqual(upTo(8))
+    expect(strong(30, [1], [1])).toEqual(upTo(30))
+  })
+
+  it('three at least: the most named, and of two named as often the one that comes first', () => {
+    expect(strong(8, [7], [7], [7], [5, 3], [3, 5, 2])).toEqual([3, 5, 7])
+    // And not the one the ballots name earlier: that is for too many.
+    expect(strong(8, [7], [7], [7], [6, 5, 3], [6, 3, 5])).toEqual([3, 5, 7])
+    expect(strong(8, [7], [7], [7])).toEqual([0, 1, 7])
+  })
+
+  it('twenty at most: the most named', () => {
+    const all = upTo(30)
+    const late = all.slice(10)
+    expect(strong(30, all, all, all, late, late)).toEqual(late)
+    expect(strong(30, all, all, all)).toEqual(upTo(20))
+  })
+
+  it('twenty of more that are named as often: those the ballots name earlier, and not the talk\'s first twenty', () => {
+    const all = upTo(30)
+    const back = [...all].reverse()
+    expect(strong(30, all, back, back)).toEqual(all.slice(10))
+    // The most named come first all the same.
+    expect(strong(30, back, back, back, all.slice(0, 5), all.slice(0, 5))).toEqual([...all.slice(0, 5), ...all.slice(15)])
+    // A model that names every note as it was shown: each part of the talk has some that are sent.
+    const named = strong(39, ...ballotOrders(39))
+    expect(named).toHaveLength(20)
+    for (const from of [0, 13, 26]) expect(named.filter((i) => i >= from && i < from + 13).length, `${from}`).toBeGreaterThan(3)
   })
 })
 

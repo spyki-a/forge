@@ -71,7 +71,7 @@ describe('the video a message names', () => {
 
   it.each([
     'Check out this video', 'Look at this: sent from my phone', 'have a look', 'have a watch when you can', 'give it a listen', 'Everything You Need To Know About Bread', 'Every Day Bread', 'Some People Never Sleep',
-    'The Baker Of The Valley | Slow Mornings', 'this one', 'hi', 'watch this please', 'और देखो'
+    'The Baker Of The Valley | Slow Mornings', 'more', 'the other points', 'this one', 'hi', 'watch this please', 'और देखो'
   ])('a title or a note beside it is no question: %s', (note) => {
     expect(want(`${note} https://youtu.be/${ID}`)).toEqual(video(ID))
   })
@@ -95,7 +95,7 @@ describe('what a message without one asks for', () => {
       'stop',
       ['stop', 'Stop', '/stop', 'STOP!', 'stop it', ' stop please. ', 'stop reading', 'please stop', 'stop pls', 'Ok, stop', 'stop stop', 'cancel', '/cancel', 'cancel that', 'stop the video', 'can you stop please', 'stop, stop!!']
     ],
-    ['hello', ['/start', '/help', '/start abc', '/what is this', 'help', 'Help!', 'start', 'who are you?', 'what can you do', 'how does this work?']],
+    ['hello', ['/start', '/help', '/start abc', '/what is this', '/next video', '/', 'help', 'Help!', 'start', 'who are you?', 'what can you do', 'how does this work?']],
     ['clip', ['send me the third one as a clip', 'clip the part about flour', 'please make a reel of that', 'can you cut a short from the start?', 'give me the clip']],
     // About a clip, or about this short: a question for all that.
     // "Short" is a thing only where nothing comes after it that is.
@@ -121,6 +121,7 @@ describe('what a message without one asks for', () => {
         'for the smallest one python tutorial what are the important points to rememeber  from this link?',
         'from the comedy link which part is most funny one ?',
         'what are the final take aways ? or did they anything out politics?',
+        'more', 'More please!', 'send the rest', 'the other points', '/more', 'keep going', 'what else?', '/next',
         'yeast',
         'yes or no, does he like it?',
         'उसने पैसे के बारे में क्या कहा?'

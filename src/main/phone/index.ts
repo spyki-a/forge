@@ -129,7 +129,7 @@ function afterLast(updates: readonly unknown[]): number | null {
   return ids.length > 0 ? ids[ids.length - 1] + 1 : null
 }
 
-const waitingOf = (message: Incoming['message']): Waiting => ({ ...message, tries: 0, step: 0, note: null })
+const waitingOf = (message: Incoming['message']): Waiting => ({ ...message, tries: 0, step: 0, note: null, kind: null, had: [] })
 
 export function createPhone(o: PhoneDeps): Phone {
   const disk = o.disk ?? DISK

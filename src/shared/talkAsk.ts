@@ -2,9 +2,10 @@ import type { AskKind, BestParts, Talk } from './talk'
 import { placeFrom } from './talkText'
 
 /**
- * What a message about a talk asks for, sorted by code. The model was tried at
- * this and called ordinary questions that begin with "why" a wish for the main
- * points.
+ * What a message about a talk asks for, as far as code can say. These patterns
+ * go first and take only what is sure: what they leave as a question is put to
+ * the model (`askWish`, talkPrompts.ts), which is good at a wish for the points
+ * in anybody's own words, and weak at a subject and at "more".
  */
 
 /* ------------------------------------------------------ what kind it is */
@@ -23,17 +24,39 @@ const AFTER = new RegExp(
 )
 /** The small words a request is made with. */
 const SMALL =
-  "(?:(?:what|whats|what's|wat|wht|which|is|are|r|was|were|the|a|an|all|me|us|give|tell|send|show|share|list|get|make|write|can|could|would|you|i|have|want|need|like|to|see|know|please|pls|plz|just|only|now|ok|okay|hi|hey|hello|some|any|its|it's|of|so|out|final|overall|whole|full|quick|short|brief|small|few|top|real|most|very|your|do|did|then|\\d+|three|five|ten)\\s+)*"
+  "(?:(?:what|whats|what's|wat|wht|which|is|are|r|was|were|the|a|an|all|me|us|give|tell|send|show|share|list|get|make|write|can|could|would|you|i|have|want|need|like|to|see|know|please|pls|plz|just|only|now|ok|okay|hi|hey|hello|some|any|every|its|it's|of|so|out|final|overall|whole|full|quick|short|brief|small|few|top|real|most|very|your|do|did|then|\\d+|three|five|ten)\\s+)*"
 
 const POINTS = new RegExp(
   `^${SMALL}(?:` +
     `(?:(?:important|importent|imp\\.?|key|main|major|big|biggest|crucial|essential|useful)\\s+)+(?:points?|ponts?|things?|ideas?|parts?|messages?|highlights?|insights?|facts?|notes?|learnings?|lessons?|take\\s*-?\\s*aways?)` +
-    `|points?|ponts?|take\\s*-?\\s*aways?|conclusions?|lessons?|learnings?|sum+[ae]r(?:y|ies|ise|ize)(?:\\s+(?:it|this|that|(?:this|that|the)\\s+${VIDEO}))?|highlights?|gist|recap|overview|notes?|tl;?\\s?dr` +
+    `|points?|ponts?|take\\s*-?\\s*aways?|conclusions?|lessons?|learnings?|sum+[ae]r(?:y|ies|ise|ize)(?:\\s+(?:it|this|that|(?:this|that|the)\\s+${VIDEO}))?|highlights?|insights|tips|ideas|gist|recap|overview|notes?|tl;?\\s?dr` +
     `|explain\\s+(?:this|that|the)\\s+(?:(?:whole|full)\\s+)?${VIDEO}` +
     // "What is this video about?", with nothing named after it.
     `|(?:this|that|the|it)(?:\\s+(?:whole\\s+)?${VIDEO})?\\s+(?:all\\s+)?about` +
     `|(?:they|he|she)\\s+(?:talk|talking|talked|speak|speaking|say|saying)\\s+about` +
     `)$`
+)
+
+/** The points that were left out, by name: "3 more points", "the smaller points from this video", "the ones you left out". "Small key points" are short ones. */
+const LEFT_POINTS =
+  `(?:(?:(?:any |some |a few |\\d+ )?more|(?:the |all |all the |any |some |\\d+ )?(?:other|remaining|smaller|small(?= point))) (?:(?:key|main|important) )?points?(?: (?:of|from|in) (?:this|that|the) ${VIDEO})?` +
+  '|the (?:points|ones) (?:that )?you left out)'
+/** Or by a word that stands for them. "Rest" has its "the": "I need rest" wants no points. */
+const LEFT = `(?:${LEFT_POINTS}|(?:any |some |a few |\\d+ )?more(?: of (?:these|those|them|the points)| from (?:this|that|the) ${VIDEO})?|(?:all )?the (?:others|(?:other|remaining|small|smaller) ones)|the rest(?: of (?:them|the points))?)`
+/** How a wish begins. No bag of small words: "what can I do more?" and "what do you tell the others?" are made of the same ones. */
+const WISH =
+  '(?:(?:(?:can|could) you )?(?:please )?(?:(?:give|send|show)(?: me| us)?|tell (?:me|us)|list)|see|reply|(?:can|could|may) i (?:see|have|get)|(?:i (?:want|need|would like)|id like)(?: to (?:see|have))?|do you have|(?:is|are) there)'
+/** Names no points, and means the list goes on. */
+const GO_ON = '(?:what else(?: (?:you got|did you find|do you have))?|keep going|go on|continue|next(?: ones)?)'
+/**
+ * "More", "the other points", "send the rest", "what else". Only what is sure,
+ * the whole message and never a piece of one: "tell me more about the fire" and
+ * "what more did she say" are questions, and so is "is it the smaller one?".
+ */
+const MORE = new RegExp(
+  '^(?:(?:ok|okay|yes|yeah|and|hi|hey|sure|nice|great|good|thanks|thank you|please|pls|plz) )*' +
+    `(?:(?:${WISH} )?${LEFT}|what(?:s| is| are) (?:the rest|${LEFT_POINTS})|${GO_ON})` +
+    '(?: (?:please|pls|plz|now|thanks|thank you|bro|sir))*$'
 )
 
 const PART = '(?:parts?|moments?|bits?|scenes?|sections?|portions?)'
@@ -57,6 +80,23 @@ const SUBJECT = [
   new RegExp(`^(?:where|when|(?:in\\s+)?(?:which|what)\\s+(?:parts?|places?|time|minutes?)|at\\s+(?:what|which)\\s+(?:times?|minutes?|points?))\\b.*\\b${SPEAK}\\b.*\\b${THING}`)
 ]
 
+/** How a question opens. */
+const ASKS = /^(?:(?:so|and|but|ok|okay|hi|hello|hey|please|pls|wait|then)\W+)*(?:what|whats|how|hows|why|who|whos|when|where|wheres|which|is|are|was|were|do|does|did|can|could|has|have|will|would|should)\b/i
+/** What a wish for the whole video calls it, or asks of it. */
+const THE_WHOLE =
+  /\b(?:this|it|its|here|vids?|videos?|clip|talk|show|episode|podcast|interview|whole|all|everything|anything|main|key|important|useful|gist|summary|sum|short|miss|missed|take ?aways?|points?|lessons?|basically|overall)\b/i
+/**
+ * "What is a boolean?", "what did he say about cats": opens like a question and
+ * never names the whole. The model calls one in six of the short ones a wish
+ * for the points, and then the person gets the list and no answer.
+ */
+export const asksOneThing = (text: string): boolean => ASKS.test(text.trim()) && !THE_WHOLE.test(text)
+
+/** Telegram takes 4,096 characters. */
+const LONGEST = 4096
+/** Without the thumb, the star or the brackets beside the words. "50% more?" and "$5 more?" keep theirs: they ask something. */
+const wordsAlone = (text: string): string => text.replace(/'/g, '').replace(/[^\p{L}\p{M}\p{N}%\p{Sc}]+/gu, ' ').trim()
+
 /**
  * One question's kind, by whole patterns: the points only when nothing but the
  * video itself is named ("the main points of his plan" is an ordinary
@@ -64,7 +104,11 @@ const SUBJECT = [
  * ("what did she say about the rent?" is ordinary, and right in a second).
  */
 export function kindOf(text: string): AskKind {
+  // No message is longer, and what is taken off its end below goes piece by piece.
+  if (text.length > LONGEST) return 'question'
   let core = text.toLowerCase().replace(/[’‘]/g, "'").replace(/[?!.,;:"“”]+/g, ' ').replace(/\s+/g, ' ').trim().replace(WHICH_VIDEO, '')
+  // Once, before anything is taken off its end: "what more did she say" is not "what more".
+  if (MORE.test(wordsAlone(core))) return 'more'
   for (let before = ''; before !== core; ) {
     before = core
     if (POINTS.test(core)) return 'points'
@@ -86,7 +130,8 @@ export const OPENS_LIKE_ONE = /^(?:what|which|who|whose|how|where|when|why|is|ar
  * What a message asks, in its order: cut at each question mark and new line, a
  * leading "or" or "and" dropped, three at most, the points and the best part
  * once each. A piece that asks nothing ("I have a Mac") stays with the question
- * beside it. Links in it are not read.
+ * beside it, and so does a "more" that is not the whole message: it is more of
+ * what was asked there. Links in it are not read.
  */
 export function asksIn(text: string): { kind: AskKind; text: string }[] {
   const pieces = [...text.replace(LINK, ' ').matchAll(/([^?？\n]+)([?？]*)/g)]
@@ -96,7 +141,8 @@ export function asksIn(text: string): { kind: AskKind; text: string }[] {
   const out: { kind: AskKind; text: string }[] = []
   let aside = ''
   for (const piece of pieces) {
-    const kind = kindOf(piece.text)
+    const sorted = kindOf(piece.text)
+    const kind = sorted === 'more' && pieces.length > 1 ? 'question' : sorted
     if (anyMark && !piece.asks && kind === 'question' && !OPENS_LIKE_ONE.test(piece.text)) {
       const last = out.at(-1)
       if (last) last.text += ` ${piece.text}`

@@ -661,6 +661,9 @@ export async function encodeImages(paths: string[]): Promise<string[]> {
   return out
 }
 
+/** What an ask that ran out of its time is refused with. */
+export const NOT_IN_TIME = 'The model did not answer in time'
+
 /**
  * One structured completion from Ollama. The body — the schema as `format`,
  * thinking off unless asked, pinned sampling — is `ollamaRequestBody`, in
@@ -678,8 +681,8 @@ async function completeOllama(
   const response = await fetchWithTimeout(
     ollamaChatUrl(config.baseUrl),
     { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal },
-    COMPLETION_TIMEOUT_MS,
-    'The model did not answer in time'
+    request.limitMs ?? COMPLETION_TIMEOUT_MS,
+    NOT_IN_TIME
   )
 
   if (!response.ok) {
@@ -750,8 +753,8 @@ async function completeOpenAi(
         body: JSON.stringify(sent),
         signal
       },
-      COMPLETION_TIMEOUT_MS,
-      'The model did not answer in time'
+      request.limitMs ?? COMPLETION_TIMEOUT_MS,
+      NOT_IN_TIME
     )
 
   const started = Date.now()

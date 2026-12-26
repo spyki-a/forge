@@ -2,23 +2,31 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { THINKING_EXTRA_TOKENS, askStructured } from '@shared/director/ask'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
-import type { AiProblem, AnswerResult, PointsResult, ReadResult, Talk, TalkLine, TalkPlace, TalkPoint, WhoAnswers } from '@shared/talk'
+import type { AiProblem, AnswerResult, PointsResult, ReadResult, Talk, TalkLine, TalkPlace, TalkPoint, WhoAnswers, Wish } from '@shared/talk'
 import {
   askAgain,
   askPoint,
+  askSort,
   askSubject,
   askWhole,
+  askWish,
   numbered,
   readAgain,
   readPoint,
+  readSort,
   readSubject,
   readWhole,
+  readWish,
   tokensAbout,
   type Shown
 } from '@shared/talkPrompts'
+import { asksOneThing } from '@shared/talkAsk'
 import { linesWithWords } from '@shared/talkSearch'
 import {
+  FEWEST_BALLOTS,
+  SENT_UNSORTED,
   answerAt,
+  ballotOrders,
   chapterAt,
   chapterParts,
   equalParts,
@@ -29,14 +37,17 @@ import {
   placesFrom,
   pointFrom,
   shares,
+  strongOf,
   trailerOf,
+  type Ballot,
   type TalkPart
 } from '@shared/talkText'
-import { chosenElsewhere, holdAi, type HeldAi } from '../director'
+import { NOT_IN_TIME, chosenElsewhere, holdAi, type HeldAi } from '../director'
 import { readVideo, type VideoDeps } from './video'
 
 /**
- * What the phone's desk asks of a video: its words, its key points, an answer.
+ * What the phone's desk asks of a video: its words, its key points, an answer,
+ * and what a message about it wants.
  *
  * Nothing here is shown or logged. A failure is one word of a list
  * (src/shared/talk.ts), never an error's own text, which may hold a line of the
@@ -50,6 +61,8 @@ export interface Job {
    * any on this computer; then only the words are looked for.
    */
   who: WhoAnswers | null
+  /** What a message wants that code's patterns call a question. One it is still, whenever no AI can say. */
+  wish: (talk: Talk, text: string, signal?: AbortSignal) => Promise<Wish>
   points: (talk: Talk, signal?: AbortSignal) => Promise<PointsResult>
   /** `onSecondLook`: nothing was found, and the model is asked again, thinking first (7 to 27 s). */
   answer: (talk: Talk, question: string, options?: { signal?: AbortSignal; onSecondLook?: () => void }) => Promise<AnswerResult>
@@ -125,6 +138,9 @@ function wasCut(asked: CompletionRequest, room: number, tokens: number | null | 
 /** The room an ask leaves for its answer. askStructured may ask once more, with more room for it. */
 const forAnswer = (r: CompletionRequest): number => (r.maxTokens ?? 0) + (r.schema ? THINKING_EXTRA_TOKENS : 0)
 
+/** The room an ask needs, its answer in it. */
+const roomFor = (ai: HeldAi, r: CompletionRequest): number => ai.room(tokensAbout(r.system + r.user) + forAnswer(r))
+
 /** A stretch in as many pieces as the model's room asks for. */
 function piecesOf(ai: HeldAi, whole: Shown, show: Show, request: (shown: string) => CompletionRequest): Shown[] {
   const frame = request('')
@@ -154,7 +170,7 @@ async function look<T>(ai: HeldAi, whole: Shown, show: Show, { request, read }: 
   const one = async (shown: Shown, halves = 0): Promise<void> => {
     if (signal?.aborted) throw new Stopped()
     const asked = request(show(shown))
-    const room = ai.room(tokensAbout(asked.system + asked.user) + forAnswer(asked))
+    const room = roomFor(ai, asked)
     let tokens: number | null = null
     const ask = async (r: CompletionRequest): Promise<CompletionResult> => {
       const result = await ai.ask({ ...r, room }, signal)
@@ -198,6 +214,15 @@ async function look<T>(ai: HeldAi, whole: Shown, show: Show, { request, read }: 
 
 /* ------------------------------------------------------------------ a job */
 
+/** A point on its way out. */
+interface Found {
+  point: TalkPoint
+  /** How it stands on the list that is sorted: the model's own sentence, even one that is not shown. */
+  note: string
+  /** An advert or a greeting. */
+  aside: boolean
+}
+
 const MOST_SUBJECT_PLACES = 6
 /** A model that did not answer two parts in a row has been closed, or hangs for three minutes each time. */
 const GONE_AFTER = 2
@@ -207,6 +232,14 @@ const GONE_AFTER = 2
  * talk of two hours, with every other message of the phone waiting behind it.
  */
 const MOST_THINKING = 4
+/** A longer message is a question, and is not asked about: nobody writes so much to say "the main points". */
+const LONGEST_WISH = 300
+/**
+ * What a message wants takes 0.2 s to say. A model that has said nothing after
+ * this hangs, and the question itself then waits its own three minutes. No
+ * shorter: the first ask may have to load the model.
+ */
+const WISH_MS = 30_000
 
 function jobWith(ai: HeldAi | null, chosen: WhoAnswers | null): Job {
   /** "Stop" is an answer of its own, not an error. */
@@ -219,6 +252,22 @@ function jobWith(ai: HeldAi | null, chosen: WhoAnswers | null): Job {
     }
   }
   const failed = (why: AiProblem): AnswerResult => ({ is: 'failed', why })
+
+  /** It hung at a message's wish: the pieces after that one are questions, or each would wait for it again. */
+  let hangs = false
+  async function wish(talk: Talk, text: string, signal?: AbortSignal): Promise<Wish> {
+    if (!ai || hangs || text.length > LONGEST_WISH) return 'question'
+    // The room the question itself will need: Ollama loads the model again for every other, and would do it twice for each question.
+    const room = roomFor(ai, askWhole(talk.title, numbered(talk.lines, 0, talk.lines.length), text))
+    try {
+      const said = readWish((await ai.ask({ ...askWish(text), room, limitMs: WISH_MS }, signal)).text)
+      return said === 'points' && asksOneThing(text) ? 'question' : said
+    } catch (err) {
+      hangs = err instanceof Error && err.message === NOT_IN_TIME
+      // Whatever went wrong, or "stop": the question is answered, or not, as if this had never been asked.
+      return 'question'
+    }
+  }
 
   /** The parts of a talk asked one after another. Null when the model went away in the middle. */
   async function eachPart<P extends Shown, T>(held: HeldAi, parts: P[], show: Show, lookAt: (part: P) => Look<T>, signal?: AbortSignal): Promise<{ part: P; heard: Heard<T>[] }[] | null> {
@@ -247,25 +296,52 @@ function jobWith(ai: HeldAi | null, chosen: WhoAnswers | null): Job {
 
     let read = 0
     // "Intro" with nothing said of it is no point, whatever the model called the part.
-    const settled = (part: TalkPart, point: TalkPoint, aside = false): { point: TalkPoint; aside: boolean }[] => [{ point, aside: aside || (point.say === null && opensOrCloses(part)) }]
+    const settled = (part: TalkPart, point: TalkPoint, say: string | null, aside = false): Found[] => [{ point, note: say ?? point.words, aside: aside || (point.say === null && opensOrCloses(part)) }]
+    // A chapter with no answer keeps its name and first words. A piece of one is left out: the chapter's other pieces have its name.
+    const unanswered = (part: TalkPart): Found[] => (part.name && !part.cut ? settled(part, firstWordsOf(talk, part), null) : [])
     const all = answers.flatMap(({ part, heard }, i) => {
       const said = heard.flatMap((h) => (h.is === 'heard' ? [h.value] : []))
       // A chapter in two pieces has a point in the one that holds something.
       const best = said.find((s) => s.kind === 'TALK') ?? said[0]
-      if (!best) return part.name ? settled(part, firstWordsOf(talk, part)) : []
+      if (!best) return unanswered(part)
       read++
       const own = linesOf(part, trailer)
       const named = best.lines.filter((n) => !trailer.has(n))
       // It gave a sentence and no line of this part: the two lines that share most with it, if any do.
       const lines = named.length > 0 ? named : carrying(talk.lines, own, best.say)
-      if (lines.length === 0) return part.name ? settled(part, firstWordsOf(talk, part)) : []
+      if (lines.length === 0) return unanswered(part)
       const aside = best.kind === 'ADVERT' || (best.kind === 'HELLO' && !keepsHello(part, i === 0, i === answers.length - 1))
-      return settled(part, pointFrom(talk, lines, best.say, part.name), aside)
+      return settled(part, pointFrom(talk, lines, best.say, part.name), best.say, aside)
     })
     if (read === 0) return without('failed')
     // A Short that is all greeting and advert still says something: better that than nothing.
     const kept = all.some((p) => !p.aside) ? all.filter((p) => !p.aside) : all
-    return kept.length > 0 ? { ok: true, points: kept.map((p) => p.point) } : without('failed')
+    return kept.length > 0 ? { ok: true, points: await sorted(ai, talk.title, kept, signal) } : without('failed')
+  }
+
+  /**
+   * The points, the small ones among more than five marked. A model that goes
+   * away here costs nobody their points: with fewer than three ballots none of
+   * them is small.
+   */
+  async function sorted(held: HeldAi, title: string, all: Found[], signal?: AbortSignal): Promise<TalkPoint[]> {
+    if (all.length <= SENT_UNSORTED) return all.map((p) => p.point)
+    const orders = ballotOrders(all.length)
+    const ballots: Ballot[] = []
+    for (const [i, order] of orders.entries()) {
+      // It ends when three can no longer be had, and not after two that failed: a model that gave two empty answers has not gone away.
+      if (ballots.length + orders.length - i < FEWEST_BALLOTS) break
+      const show: Show = ({ from, to }) => order.slice(from, to).map((n, k) => `${from + k + 1}. ${all[n].note}`).join('\n')
+      const heard = await look(held, { from: 0, to: order.length }, show, { request: (shown) => askSort(title, shown), read: (text, shown) => readSort(String(text), shown) }, signal)
+      // A list in two pieces is one ballot, and one of the two may name none.
+      const named = new Map<number, number>()
+      for (const h of heard) {
+        if (h.is === 'heard') for (const [place, n] of h.value.entries()) if (!named.has(order[n])) named.set(order[n], place)
+      }
+      if (named.size > 0 && heard.every((h) => h.is === 'heard')) ballots.push(named)
+    }
+    const strong = strongOf(ballots, all.length)
+    return all.map(({ point }, i) => (strong.has(i) ? point : { ...point, small: true }))
   }
 
   async function answer(talk: Talk, question: string, signal?: AbortSignal, onSecondLook?: () => void): Promise<AnswerResult> {
@@ -336,6 +412,7 @@ function jobWith(ai: HeldAi | null, chosen: WhoAnswers | null): Job {
 
   return {
     who: ai ? ai.who : chosen,
+    wish,
     points: (talk, signal) => unlessStopped(() => points(talk, signal), { ok: false, why: 'stopped', chapters: [] }),
     answer: (talk, question, { signal, onSecondLook } = {}) => unlessStopped(() => answer(talk, question, signal, onSecondLook), failed('stopped')),
     subject: (talk, question, signal) => unlessStopped(() => subject(talk, question, signal), failed('stopped'))

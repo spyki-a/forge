@@ -2,6 +2,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as words from '@shared/phoneWords'
+import type { Talk } from '@shared/talk'
+import { bestParts } from '@shared/talkAsk'
+import { chapterParts, firstWordsOf, partsOf } from '@shared/talkText'
 import { AWAKE_EVERY_MS, createAwake } from '../src/main/phone/awake'
 import { DISK, createStore, type PhoneDisk, type PhoneFile, type PhoneStore } from '../src/main/phone/store'
 import { TALKS_MAX, createTalks } from '../src/main/phone/talks'
@@ -19,7 +23,7 @@ beforeEach(() => void (dir = join(root, String(++n), 'phone')))
 afterEach(() => void vi.useRealTimers())
 
 const SECRET = KEY.split(':')[1]
-const FILE: PhoneFile = { v: 1, key: KEY, bot: 'made_up_bot', phone: { chat: 501, name: 'Priya' }, next: 12, waiting: [{ id: 4, text: 'hello', links: [], replyTo: null, tries: 0, step: 0, note: null }], done: [3], video: BREAD, about: [[2, BREAD]], stay: true, heard: 1000 }
+const FILE: PhoneFile = { v: 1, key: KEY, bot: 'made_up_bot', phone: { chat: 501, name: 'Priya' }, next: 12, waiting: [{ id: 4, text: 'hello', links: [], replyTo: null, tries: 0, step: 1, note: null, kind: 'points', had: ['question', 'noWords'] }], done: [3], video: BREAD, about: [[2, BREAD]], stay: true, heard: 1000 }
 const path = (name = 'phone.json'): string => join(dir, name)
 /** A disk that will not do one of its jobs, for a while or for good. */
 const refusing = (what: Partial<Record<keyof PhoneDisk, string>>, when = (_path: string): boolean => true): PhoneDisk =>
@@ -94,7 +98,7 @@ describe('the phone’s file', () => {
     writeFileSync(path(), JSON.stringify({ key: KEY, bot: 'b', phone: { chat: 5 }, next: 3, waiting: [null, { id: 'x' }, { id: 6, text: 'kept', links: [5, 'https://x.example'] }], done: ['x', 5], about: [[1], [2, 'a']], stay: 'yes' }))
     expect(createStore(dir).read()).toEqual({
       is: 'file',
-      file: { v: 1, key: KEY, bot: 'b', phone: { chat: 5, name: '' }, next: 3, waiting: [{ id: 6, text: 'kept', links: ['https://x.example'], replyTo: null, tries: 0, step: 0, note: null }], done: [5], video: null, about: [[2, 'a']], stay: false, heard: 0 }
+      file: { v: 1, key: KEY, bot: 'b', phone: { chat: 5, name: '' }, next: 3, waiting: [{ id: 6, text: 'kept', links: ['https://x.example'], replyTo: null, tries: 0, step: 0, note: null, kind: null, had: [] }], done: [5], video: null, about: [[2, 'a']], stay: false, heard: 0 }
     })
   })
 
@@ -184,6 +188,84 @@ describe('the words of the videos', () => {
     createTalks(talks()).put(kept)
     expect(createTalks(talks()).get(BREAD)).toEqual(kept)
     expect(createTalks(talks()).get(TEA)).toBeNull()
+  })
+
+  it('points that were made another way are not there, and the words are: they are made anew, and then kept', () => {
+    const t = talk()
+    mkdirSync(talks(), { recursive: true })
+    // As the first builds wrote it, and as one to come might.
+    for (const way of [{}, { way: 1 }, { way: 99 }]) {
+      writeFileSync(join(talks(), `${BREAD}.json`), JSON.stringify({ talk: t, points: pointsOf(t), ...way }))
+      expect(createTalks(talks()).get(BREAD)).toEqual({ talk: t, points: null })
+    }
+    const small = pointsOf(t).map((p) => ({ ...p, small: true as const }))
+    createTalks(talks()).put({ talk: t, points: small })
+    expect(createTalks(talks()).get(BREAD)).toEqual({ talk: t, points: small })
+  })
+
+  // The parts of such a talk are looked for without end, and the whole app stands still with it.
+  it('a file with a time that is missing, or is none, is not there', () => {
+    const t = talk()
+    mkdirSync(talks(), { recursive: true })
+    const whole = JSON.stringify({ talk: t, points: null, way: 2 })
+    const last = t.lines.length - 1
+    for (const [what, damaged] of Object.entries({
+      'the last line has no end': whole.replace(`,"end":${t.lines[last].end}`, ''),
+      'the first line has no start': whole.replace('"start":0,', ''),
+      'an end that is a word': whole.replace(`"end":${t.lines[last].end}`, '"end":"late"'),
+      'an end without an end': whole.replace(`"end":${t.lines[last].end}`, '"end":1e999'),
+      'an end in ten thousand years': whole.replace(`"end":${t.lines[last].end}`, '"end":3e11'),
+      'a chapter has no end': whole.replace(`,"end":${t.chapters[1].end},"name"`, ',"name"'),
+      'no chapters at all': whole.replace('"chapters"', '"others"')
+    })) {
+      expect(damaged, what).not.toBe(whole)
+      writeFileSync(join(talks(), `${BREAD}.json`), damaged)
+      expect(createTalks(talks()).get(BREAD), what).toBeNull()
+    }
+    writeFileSync(join(talks(), `${BREAD}.json`), whole)
+    expect(createTalks(talks()).get(BREAD)).toEqual({ talk: t, points: null })
+  })
+
+  // Such a file stayed, and "Something went wrong" came back for that video for ever.
+  it('a file damaged anywhere else is not there either: whatever is taken for a talk can be told of', () => {
+    const t = talk(BREAD, { replays: [{ start: 60, end: 66, value: 0.9 }], laughs: Array.from({ length: 9 }, (_, i) => 100 + i), claps: [5] })
+    const whole = { talk: t, points: pointsOf(t), way: 2 }
+    mkdirSync(talks(), { recursive: true })
+    /** The file with the value at `at` replaced, or taken out, and what is read of it. */
+    const read = (at: (string | number)[], value?: unknown): ReturnType<ReturnType<typeof createTalks>['get']> => {
+      const file = structuredClone(whole)
+      const last = at.at(-1)!
+      const inside = at.slice(0, -1).reduce<Record<string | number, unknown>>((o, key) => o[key] as Record<string | number, unknown>, file as never)
+      if (value === undefined) delete inside[last]
+      else inside[last] = value
+      writeFileSync(join(talks(), `${BREAD}.json`), JSON.stringify(file))
+      return createTalks(talks()).get(BREAD)
+    }
+    expect(read(['way'], 2)).toEqual({ talk: t, points: whole.points })
+    for (const at of [['talk', 'lines', 2, 'text'], ['talk', 'laughs'], ['talk', 'claps'], ['talk', 'replays'], ['talk', 'title'], ['talk', 'channel'], ['talk', 'length'], ['talk', 'chapters', 1, 'name'], ['points', 0, 'words'], ['points']]) expect(read(at), at.join('.')).toBeNull()
+    // These can be told of, as "NaN:NaN": it is the check that keeps them from the phone.
+    for (const at of [['talk', 'replays', 0, 'start'], ['talk', 'replays', 0, 'end'], ['talk', 'replays', 0, 'value'], ['talk', 'laughs', 0], ['talk', 'claps', 0], ['points', 0, 'start'], ['points', 0, 'end']]) expect(read(at), at.join('.')).toBeNull()
+    expect(read(['talk', 'lines'], [])).toBeNull()
+    expect(read(['talk', 'lines', 0, 'start'], -3e11)).toBeNull()
+    expect(read(['talk', 'v'], 2)).toBeNull()
+
+    const everyPlace = (value: unknown, at: (string | number)[] = []): (string | number)[][] =>
+      typeof value === 'object' && value !== null ? Object.keys(value).flatMap((key) => [[...at, key], ...everyPlace((value as Record<string, unknown>)[key], [...at, key])]) : []
+    const tell = (told: Talk, points: typeof whole.points | null): void => {
+      const best = bestParts(told)
+      words.lookingWords(told)
+      words.bestMessages(told, best)
+      words.pointsMessages(told, points ?? [], best)
+      words.moreMessages(told, (points ?? []).map((p) => ({ ...p, small: true as const })))
+      words.chaptersMessages(told, chapterParts(told).map((part) => firstWordsOf(told, part)), best, 'none', null)
+      partsOf(told)
+    }
+    for (const at of everyPlace(whole)) {
+      for (const value of [undefined, null, 'x', '', 7, true, [], {}, [null]]) {
+        const got = read(at, value)
+        if (got) expect(() => tell(got.talk, got.points), `${at.join('.')}: ${JSON.stringify(value)}`).not.toThrow()
+      }
+    }
   })
 
   it('are the last 20 asked about, and none that was not for 30 days', () => {

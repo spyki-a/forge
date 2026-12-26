@@ -98,8 +98,10 @@ const ITS_OWN = 'Nila seems rather proud of her kitchen, if you ask me'
 const KNOWS: [asked: RegExp, said: string][] = [[/buy first/, 'thermometer'], [/insurance/, 'insurance']]
 /** Found only when it thinks first. */
 const KNOWS_LATER: [asked: RegExp, said: string][] = [[/weather/, 'weather']]
+/** What it calls a message; the one about the weather it chats about, any other is a question. */
+const CALLS: [message: RegExp, word: string][] = [[/tram/, 'POINTS'], [/aunt/, 'OTHER'], [/weather/, 'What a lovely message!']]
 
-type Kind = 'point' | 'whole' | 'again' | 'subject'
+type Kind = 'wish' | 'point' | 'whole' | 'again' | 'subject'
 const ai = {
   /** The hosts that answer. */
   up: new Set<string>(),
@@ -114,6 +116,8 @@ function answerOf(kind: Kind, user: string): string {
   const question = /A person asks: (.*)/.exec(user)?.[1] ?? ''
   const held = (kind === 'again' ? KNOWS_LATER : KNOWS).filter(([asks]) => asks.test(question)).flatMap(([, said]) => lines.filter((l) => l.text.includes(said)).map((l) => l.n)).slice(0, 2)
   switch (kind) {
+    case 'wish':
+      return CALLS.find(([message]) => message.test(user.split('\n')[0]))?.[1] ?? 'QUESTION'
     case 'point': {
       const name = /This part is called: (.*)/.exec(user)?.[1] ?? ''
       return `KIND: ${name === 'Dry Shelf' ? 'ADVERT' : name === 'Intro' ? 'HELLO' : 'TALK'}\nPOINT: ${lines[0].text.split(' ').slice(0, 12).join(' ')}\nLINES: ${lines[0].n}`
@@ -133,7 +137,7 @@ async function serve(url: string, init: RequestInit = {}): Promise<Response> {
   if (pathname.endsWith('/models')) return Response.json({ data: [{ id: 'gemma' }] })
   const body = JSON.parse(String(init.body)) as { messages: { content: string }[]; response_format?: unknown; reasoning_effort?: string }
   const user = body.messages[1].content
-  const kind: Kind = body.response_format ? 'whole' : body.reasoning_effort === undefined ? 'again' : user.includes('HOLDS:') ? 'subject' : 'point'
+  const kind: Kind = user.startsWith('The person wrote: ') ? 'wish' : body.response_format ? 'whole' : body.reasoning_effort === undefined ? 'again' : user.includes('HOLDS:') ? 'subject' : 'point'
   ai.asked.push({ kind, host, signal: init.signal! })
   if (ai.hangs === kind) await new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError')), { once: true }))
   if (ai.answersLeft-- <= 0) throw new TypeError('fetch failed')
@@ -148,10 +152,10 @@ const { setSettings } = await import('../../src/main/store')
 
 const wait = globalThis.setTimeout
 /** Until it is so. The clock runs five times as fast as this computer's: yt-dlp's stand-in is a real program and needs some of the real one. */
-async function until(so: () => boolean): Promise<void> {
+async function until(so: () => boolean, step = 100): Promise<void> {
   for (let i = 0; !so(); i++) {
     if (i > 5000) throw new Error(`never so: ${so.toString()}`)
-    await vi.advanceTimersByTimeAsync(100)
+    await vi.advanceTimersByTimeAsync(step)
     await new Promise((done) => wait(done, 20))
   }
 }
@@ -264,10 +268,15 @@ describe('from the page to the phone and back', () => {
     // Not by the AI, but its words are there.
     expect((await ask('flour on a truck from the coast?'))[0]).toMatch(/^I did not find this in the video\. The closest I found:\n\n4:26 “The flour comes on a truck from the coast\./)
 
-    // The best part asks no AI.
+    // Four points, so none was left out; and the best part. Neither asks an AI.
     ai.asked = []
+    expect(await ask('show me more')).toEqual(['In “The baker of the valley”:\n\nThose were all the points I found.'])
     expect((await ask('which part is most funny one ?'))[0]).toMatch(/^In “The baker of the valley”:\n\nMost replayed\n6:00 [^]*\n\nWhere people laugh most\n5:20 /)
     expect(ai.asked).toEqual([])
+    // In words no pattern knows: one short ask says that it is the points again, or a remark.
+    expect(await ask('boil it down, my tram is here')).toEqual([points])
+    expect(await ask('my aunt would love her')).toEqual([words.CHATTER])
+    expect(ai.asked.map((a) => a.kind)).toEqual(['wish', 'wish'])
 
     // The owner's own message, word for word: the points as they were, then a subject nobody spoke of. And one that somebody did.
     const both = await ask('what are the final take aways ? or did they anything out politics?')
@@ -351,6 +360,19 @@ describe('what can go wrong on the way', () => {
     expect((await ask(link(BAKER)))[0]).toMatch(/\n0:00 Intro\n[^]*The AI on your computer gave no key points this time, so these are the video's own chapters\.$/)
     expect(await ask('What should I buy first?')).toEqual(['The AI on your computer could not answer this time. Ask me again.'])
     expect(app.log).toEqual(['no key points: none', 'no key points: none', 'no key points: failed', 'an answer failed'])
+  })
+
+  it('a model that hangs at what the message wants: half a minute, once, and its questions are answered', async () => {
+    const { pc, app, priya, heard, ask, idle } = chain()
+    await pc.connected(app, priya)
+    await ask(link(BAKER))
+    Object.assign(ai, { asked: [], hangs: 'wish' })
+    const [before, began] = [heard().length, Date.now()]
+    priya.send('What should I buy first? Who paid the insurance?')
+    await until(idle, 1000)
+    expect(ai.asked.map((a) => a.kind)).toEqual(['wish', 'whole', 'whole'])
+    expect(heard().slice(before)).toEqual([expect.stringContaining('Buy a thermometer'), expect.stringContaining('insurance')])
+    expect(Date.now() - began).toBeLessThan(90_000)
   })
 
   it('a paid server gets no word by itself; chosen by name it is asked, and when it does not answer it is the one named', async () => {

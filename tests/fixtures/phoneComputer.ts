@@ -158,6 +158,7 @@ export class Computer {
           const job = await alive(() => this.reader.startJob())
           return {
             who: job.who,
+            wish: (t, text, signal) => alive(() => job.wish(t, text, signal)),
             points: (t, signal) => alive(() => job.points(t, signal)),
             answer: (t, q, o) => alive(() => job.answer(t, q, o)),
             subject: (t, q, signal) => alive(() => job.subject(t, q, signal))

@@ -84,7 +84,7 @@ export function lengthWords(seconds: number): string {
 
 export const HELLO = `Connected to 3dit on your computer.
 
-Send me a YouTube link. I send back the key points, each with its time and the exact words. Then ask me anything about that video, in your own words.
+Send me a YouTube link. I send back the key points, each with its time and the exact words. A long video's smaller points come when you send "more". Then ask me anything about that video, in your own words.
 
 The words in quotes come from YouTube's captions, so a name may be spelt wrong, and they do not say who is speaking. The short sentence of each point is the AI's own and can be wrong.
 
@@ -99,6 +99,7 @@ export const LINE_FULL = 'A lot is waiting already. Send it again when I have an
 export const LOOKING_THROUGH = 'Looking through the whole video…'
 export const LOOKING_AGAIN = 'Looking again, more carefully…'
 export const ASK_ME = 'Ask me about this video.'
+export const NO_MORE = 'Those were all the points I found.'
 
 export const PLAYLIST = 'That is a playlist or a channel. Send me one video.'
 export const OTHER_SITE = 'I can read YouTube links only, for now.'
@@ -120,6 +121,9 @@ const CLOSEST = 'The closest I found:'
 const NO_REPLAYS = 'YouTube has no replay numbers for this video, so I cannot tell which part people like most.'
 const MOST_REPLAYED = 'Most replayed'
 const MOST_LAUGHS = 'Where people laugh most'
+
+/** In place of `ASK_ME`, when some of the points are small. A reply, because "more" alone is about the last video. */
+const leftOut = (n: number): string => `I left out ${n === 1 ? '1 smaller point' : `${n} smaller points`}. Reply "more" to this message to see ${n === 1 ? 'it' : 'them'}, or ask me about this video.`
 
 /** For one that has to wait. `ahead`: the videos before it, the one being read among them; none when only questions are. */
 export function waitingWords(ahead: number, question: boolean): string {
@@ -191,6 +195,9 @@ function pointText(id: string, point: TalkPoint): PhoneText {
   return put(at(id, point.start), ' ', { bold: name }, name && say ? '\n' : '', say, name || say ? '\n' : '', quote(point.words))
 }
 
+/** Points one after another. A chapter's name stands over the first of its own, not again over the next. */
+const pointTexts = (id: string, points: readonly TalkPoint[]): PhoneText[] => points.map((p, i) => pointText(id, p.name === points[i - 1]?.name ? { ...p, name: null } : p))
+
 /** No model has a part in these (YouTube's graph and the laughs in the captions). */
 function bestTexts(id: string, best: BestParts): PhoneText[] {
   const group = (name: string, places: TalkPlace[]): PhoneText[] => (places.length === 0 ? [] : [glue([put({ bold: name }), ...places.map((p) => placeText(id, p))], '\n')])
@@ -235,7 +242,14 @@ function head(talk: Talk): PhoneText {
 }
 
 export function pointsMessages(talk: Talk, points: readonly TalkPoint[], best: BestParts): PhoneText[] {
-  return messagesFrom([head(talk), ...points.map((p) => pointText(talk.id, p)), ...bestTexts(talk.id, best), put(ASK_ME)])
+  const strong = points.filter((p) => !p.small)
+  const small = points.length - strong.length
+  return messagesFrom([head(talk), ...pointTexts(talk.id, strong), ...bestTexts(talk.id, best), put(small > 0 ? leftOut(small) : ASK_ME)])
+}
+
+/** Which video, what `pointsMessages` left out of the same points, if anything, and that this was all. */
+export function moreMessages(talk: Talk, points: readonly TalkPoint[]): PhoneText[] {
+  return messagesFrom([inTalk(talk), ...pointTexts(talk.id, points.filter((p) => p.small)), put(NO_MORE)])
 }
 
 /** No key points: the video's own chapters, which need no AI, and why. */
