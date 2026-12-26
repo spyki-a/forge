@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { APP_FILES } from '../src/shared/appFiles'
 import { PAD_CHANNELS, padFrom } from '../src/shared/notepad'
 
 /*
@@ -65,7 +66,9 @@ describe('who may read it', () => {
 
   it('its file’s name and its calls are written nowhere else', () => {
     const naming = (words: RegExp): string[] => files(join(root, 'src')).filter((path) => words.test(code(path))).map(posix).sort()
-    expect(naming(/notepad\.(?:json|previous|damaged)/)).toEqual(['src/main/notepad.ts'])
+    // And in the list of what 3dit keeps, as a thing that is neither counted nor cleared: nothing opens a file by it.
+    expect(naming(/notepad\.(?:json|previous|damaged)/)).toEqual(['src/main/notepad.ts', 'src/shared/appFiles.ts'])
+    expect(Object.entries(APP_FILES).filter(([name]) => /notepad/i.test(name))).toEqual([['notepad.json', null], ['notepad.previous.json', null]])
     const calls = naming(/\b(?:readPad|putPad)\b/).filter((file) => !file.includes('/harness/'))
     expect(calls).toEqual(['src/preload/index.ts', 'src/renderer/src/fallbackBridge.ts', 'src/renderer/src/notepad.ts'])
   })

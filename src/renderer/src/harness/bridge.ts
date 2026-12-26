@@ -26,6 +26,7 @@ import { HELPER_PYTHON_MISSING, type HelperSource } from '@shared/sidecar/helper
 import { REPORT_NOT_SENT } from '@shared/report'
 import { changeFrom, emptyPad, withChange, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
 import { UPDATE_NOT_CHECKED, type UpdateCheck } from '@shared/update'
+import type { AppFilesSizes, ClearAnswer } from '@shared/appFiles'
 import { SELFTEST_GROUP_NAMES, VCRUNTIME_SENTENCE, degradedBySelftest, type SelftestRecord } from '@shared/sidecar/selftest'
 import {
   CHECKING_SPACE,
@@ -1594,6 +1595,43 @@ export const harnessUpdate = {
   }
 }
 
+const GB = 1024 ** 3
+const MB = 1024 ** 2
+/** Sizes of the kind a person would have. The working files whole, and 40 MB of them used just now. */
+const harnessSizes = (): AppFilesSizes => ({
+  working: { bytes: 1.2 * GB, free: 1.2 * GB - 40 * MB },
+  kept: {
+    downloads: { bytes: 4.8 * GB, folder: '/harness/3dit/downloads' },
+    split: { bytes: 310 * MB, folder: '/harness/3dit/stems' },
+    recordings: { bytes: 0, folder: null },
+    pictures: { bytes: 96 * MB, folder: null }
+  }
+})
+
+/*
+ * Files 3dit made, stubbed: made-up sizes, and a Clear that takes what is free.
+ * No file is touched. A driving script (the census's files recipes) sets the
+ * sizes, or has Clear refused, and reads how often it was asked.
+ */
+export const harnessFiles = {
+  sizes: harnessSizes(),
+  /** What a Clear is refused for, or null. */
+  busy: null as 'export' | 'preview' | null,
+  clears: 0,
+  reset(): void {
+    harnessFiles.sizes = harnessSizes()
+    harnessFiles.busy = null
+    harnessFiles.clears = 0
+  },
+  clear(): ClearAnswer {
+    harnessFiles.clears++
+    if (harnessFiles.busy !== null) return { kind: 'busy', with: harnessFiles.busy }
+    const { bytes, free } = harnessFiles.sizes.working
+    harnessFiles.sizes = { ...harnessFiles.sizes, working: { bytes: bytes - free, free: 0 } }
+    return { kind: 'cleared', freed: free, sizes: harnessFiles.sizes }
+  }
+}
+
 /** How many frames each clip has baked, for the harness to read back. */
 const titleFrames = new Map<string, number>()
 /** Byte sizes of the caption pictures baked, and the concat list naming them. */
@@ -2122,6 +2160,9 @@ export function installHarnessBridge(): void {
     // Nothing is missing here — no file the harness made can move — so a relink finds nothing to repoint.
     relinkAssets: async () => ({}),
     revealPath: async () => undefined,
+    // Files 3dit made (`harnessFiles`).
+    measureFiles: async () => harnessFiles.sizes,
+    clearFiles: async () => harnessFiles.clear(),
     // Kept, so a stubbed reframe job reaches the store as main's broadcast would.
     onJobsChanged: (cb: (jobs: Job[]) => void) => {
       jobListeners.add(cb)
@@ -2247,4 +2288,6 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgePadStub: typeof harnessPad }).__forgePadStub = harnessPad
   // The update notice's stub (`harnessUpdate`): Check now's answer and failure switch, how many checks and Laters.
   ;(window as unknown as { __forgeUpdateStub: typeof harnessUpdate }).__forgeUpdateStub = harnessUpdate
+  // The files 3dit made (`harnessFiles`): their sizes, what a Clear is refused for, how many Clears.
+  ;(window as unknown as { __forgeFilesStub: typeof harnessFiles }).__forgeFilesStub = harnessFiles
 }

@@ -11,6 +11,7 @@ import { UPDATE_VERSION } from '@shared/update'
 import { LEAVES_TITLE, LEAVES_TOP, whatLeaves } from '@shared/whatLeaves'
 import { useEditor } from '../store'
 import { ErrorBoundary } from './ErrorBoundary'
+import { FilesSection } from './settings/FilesSection'
 import {
   ComingSoon,
   HelperPartsSection,
@@ -359,12 +360,15 @@ function WhatLeaves(): ReactNode {
   )
 }
 
+/** Four parts in the approved drawing's order: the switch is over the sentence that says "above". */
 function Security({ onReport }: { onReport: (e: MouseEvent) => void }): ReactNode {
   return (
     <>
       <UpdatesSection />
       <WhatLeaves />
-      <section className="space-y-1">
+      <FilesSection />
+      <section className="space-y-1.5">
+        <h3 className={heading}>Reports</h3>
         <button type="button" data-settings-report="" onClick={onReport} className={small}>
           {REPORT_TITLE}
         </button>

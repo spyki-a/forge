@@ -33,6 +33,9 @@ import { dirname, join, resolve } from 'node:path'
  * else a job ends. A finished half is pointed at by a project, and a finished
  * model is a download with its own Remove: neither is ever touched.
  *
+ * Settings' Clear (appFiles.ts) runs the first two at a shorter age, and
+ * `sweepLeftPulls` with them.
+ *
  * Every other folder (titles, raster, voice, voiceover, downloads, url, the
  * converted copies, helper-cache, the rest of models, python, assets, tools,
  * autosave) is never read here: a project or the person's own work points
@@ -50,6 +53,8 @@ const CONVERTED = 'converted'
 export const STEADY_FILE = /^[0-9a-f]{24}\.trf$/
 /** A pulled moment's whole folder name (render/momentFrames.ts): never one holding `.pulling-`. */
 export const MOMENTS_FOLDER = /^[0-9a-f]{24}$/
+/** What a pull that died, or a sweep Windows would not let finish, leaves beside them. */
+export const LEFT_PULL = /^[0-9a-f]{24}\.pulling-(?:sweep-)?[0-9a-f-]{36}$/
 /** A copy's write cut short: `<copy>.jpg|png.<pid>-<random>.part` (imports.ts). A copy itself ends in .jpg or .png, never .part. */
 export const CONVERTED_PARTIAL = /\.(?:jpg|png)\.\d+-[0-9a-z]{1,6}\.part$/
 
@@ -122,6 +127,34 @@ export async function sweepMoments(userData: string, maxAgeMs: number, now = Dat
   } catch {
     return []
   }
+}
+
+/**
+ * Old leftovers of pulls in `moments/`; returns the names removed. The pull
+ * clears them itself (momentFrames.ts), but only at the first one of a run:
+ * till then they are counted in Settings, and Clear would say they are in use.
+ * Never while a pull runs.
+ */
+export async function sweepLeftPulls(userData: string, maxAgeMs: number, now = Date.now()): Promise<string[]> {
+  try {
+    const removed: string[] = []
+    for (const { name, path } of await idle(join(userData, MOMENTS), LEFT_PULL, 'folder', maxAgeMs, now)) {
+      if (await rm(path, { recursive: true, force: true }).then(() => true, () => false)) removed.push(`${MOMENTS}/${name}`)
+    }
+    return removed
+  } catch {
+    return []
+  }
+}
+
+/** What `sweepSteady`, `sweepMoments` and `sweepLeftPulls` would take at this age, by the same rule, each one's path. Removes nothing. */
+export async function idleWorking(userData: string, maxAgeMs: number, now = Date.now()): Promise<string[]> {
+  const moments = join(userData, MOMENTS)
+  return [
+    ...(await idle(join(userData, STEADY), STEADY_FILE, 'file', maxAgeMs, now)),
+    ...(await idle(moments, MOMENTS_FOLDER, 'folder', maxAgeMs, now)),
+    ...(await idle(moments, LEFT_PULL, 'folder', maxAgeMs, now))
+  ].map(({ path }) => path)
 }
 
 /** Old stray `.part` files in `converted/`, never a converted copy; returns the names removed. */

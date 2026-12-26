@@ -41,7 +41,7 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, harnessPad, type harnessReport, type harnessUpdate } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, harnessPad, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
 import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
@@ -1136,6 +1136,37 @@ function updatesChecking(): Built {
       await panel.close?.()
       useEditor.setState({ updateCheck: { kind: 'idle' } })
       await frames()
+    }
+  }
+}
+
+/**
+ * Settings > Security, updates, logs with its Files 3dit made after `press` is
+ * pressed: 'Clear', which asks, or then 'Clear them' too. The bridge's stub
+ * answers (`harnessFiles`), its sizes as it has them unless `prepare` changes them.
+ */
+function filesPressed(press: ('Clear' | 'Clear them')[], prepare?: (stub: typeof harnessFiles) => void, state?: () => void): Built {
+  const panel = settingsWindow('security', { prepare: state })
+  const stub = (window as unknown as { __forgeFilesStub: typeof harnessFiles }).__forgeFilesStub
+  return {
+    show: async () => {
+      stub.reset()
+      prepare?.(stub)
+      await panel.show?.()
+      await frames()
+      const files = document.querySelector('[data-settings-card] [data-files]')
+      if (!files) throw new Error('census: Settings > Security, updates, logs has no Files 3dit made')
+      for (const words of press) {
+        const button = [...files.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === words)
+        if (!button || button.disabled) throw new Error(`census: Files 3dit made has no "${words}" to press`)
+        await click(button)
+      }
+      files.scrollIntoView({ block: 'nearest' })
+      await frames()
+    },
+    close: async () => {
+      await panel.close?.()
+      stub.reset()
     }
   }
 }
@@ -2294,6 +2325,14 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         c.openai = { baseUrl: 'https://census.invalid/v1', model: 'census', hasKey: true, keyGoes: true }
       }
     }),
+  /* Files 3dit made: Clear's question, what it says after, and each reason there is nothing to press */
+  'settings-files-asked': async () => filesPressed(['Clear']),
+  'settings-files-cleared': async () => filesPressed(['Clear', 'Clear them']),
+  'settings-files-preview': async () => filesPressed(['Clear', 'Clear them'], (stub) => (stub.busy = 'preview')),
+  'settings-files-in-use': async () => filesPressed(['Clear'], (stub) => (stub.sizes.working.free = 0)),
+  'settings-files-nothing': async () => filesPressed([], (stub) => (stub.sizes.working = { bytes: 0, free: 0 })),
+  'settings-files-export': async () =>
+    filesPressed([], undefined, () => editor().setExportPreparing({ id: '0123456789ab', name: 'census-9x16.mp4', stage: 'cards', done: 3, total: 12 })),
   'settings-about': async () => settingsWindow('about'),
   /* AI helper before it has reported */
   'sidecar-starting': async () => settingsWindow('helper', { prepare: () => editor().setHelperStatus(null) }),

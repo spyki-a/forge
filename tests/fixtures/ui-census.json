@@ -15712,5 +15712,209 @@
     "line": 365,
     "newHome": "Settings > About 3dit",
     "note": "A link, opened in the browser by the window guard."
+  },
+  {
+    "label": "Files 3dit made",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 81,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Working files",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 84,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Clear",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 86,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "The working files only, and it asks first."
+  },
+  {
+    "label": "Made while you preview and export. 3dit makes them again when it needs them.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 85,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Downloads from links",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 88,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Split vocals and music",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 89,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Voice recordings",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 90,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "none yet",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 93,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Pictures for your projects",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 91,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Show in Finder",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 195,
+    "newHome": "Settings > Security, updates, logs",
+    "count": 2,
+    "note": "On Downloads from links and on Split vocals and music: a row with no files, and the one that is several folders, have none. On Windows it reads \"Show in Explorer\" (revealLabel)."
+  },
+  {
+    "label": "Your projects use these, so 3dit never deletes them.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 94,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "The AI helper and its models are removed on its own page.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 103,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Open AI helper",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/renderer/src/components/settings/FilesSection.tsx",
+    "line": 153,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Reports",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 371,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Clear the working files? It frees about",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-asked",
+    "file": "src/shared/appFiles.ts",
+    "line": 106,
+    "newHome": "Settings > Security, updates, logs",
+    "part": true
+  },
+  {
+    "label": "Clear them",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-asked",
+    "file": "src/shared/appFiles.ts",
+    "line": 95,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Keep them",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-asked",
+    "file": "src/shared/appFiles.ts",
+    "line": 96,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "is in use and stays.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-cleared",
+    "file": "src/shared/appFiles.ts",
+    "line": 109,
+    "newHome": "Settings > Security, updates, logs",
+    "part": true,
+    "note": "\"Cleared 1.2 GB. 40 MB is in use and stays.\""
+  },
+  {
+    "label": "3dit is making a preview. Try again in a moment.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-preview",
+    "file": "src/shared/appFiles.ts",
+    "line": 101,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "3dit used all of them in the last ten minutes. Clear them a little later.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-in-use",
+    "file": "src/shared/appFiles.ts",
+    "line": 99,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Nothing to clear.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-nothing",
+    "file": "src/shared/appFiles.ts",
+    "line": 98,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "An export is running. Clear when it ends.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-files-export",
+    "file": "src/shared/appFiles.ts",
+    "line": 100,
+    "newHome": "Settings > Security, updates, logs"
   }
 ]

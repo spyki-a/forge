@@ -41,6 +41,7 @@ import { LISTEN_CHANNELS, type ListenProgress } from '@shared/ingest/listen'
 import { REPORT_CHANNELS, type ReportPreview } from '@shared/report'
 import { UPDATE_CHANNELS, type UpdateCheck, type UpdateState } from '@shared/update'
 import { PAD_CHANNELS, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
+import { FILES_CHANNELS, type AppFilesSizes, type ClearAnswer } from '@shared/appFiles'
 import type {
   CompletionRequest,
   CompletionResult,
@@ -669,6 +670,10 @@ const api = {
   },
 
   revealPath: (path: string): Promise<void> => ipcRenderer.invoke('shell:reveal', path),
+
+  /** The files 3dit made: how big they are, and Clear for the working ones alone (src/main/appFiles.ts). Nothing goes with either. */
+  measureFiles: (): Promise<AppFilesSizes> => ipcRenderer.invoke(FILES_CHANNELS.measure),
+  clearFiles: (): Promise<ClearAnswer> => ipcRenderer.invoke(FILES_CHANNELS.clear),
 
   onJobsChanged: (cb: (jobs: Job[]) => void): (() => void) => {
     const listener = (_e: unknown, jobs: Job[]): void => cb(jobs)

@@ -13,6 +13,7 @@ import { MODEL_PRESSES_NETWORK } from '@shared/sidecar/row'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { SELFTEST_GROUP_NAMES } from '@shared/sidecar/selftest'
 import type { SidecarStatus } from '@shared/sidecar/status'
+import { FILES_TITLE } from '@shared/appFiles'
 import { LEAVES_TITLE, LEAVES_TOP, whatLeaves } from '@shared/whatLeaves'
 import { cardPage, type Spot } from './cardPage'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
@@ -410,9 +411,12 @@ describe('what is on each page', () => {
     }
   })
 
-  it('Security: the updates row, Report a problem, and where the log is', () => {
+  it('Security: its four parts under their own headings, in the drawing’s order, Report a problem, and where the log is', () => {
     const { m, text } = shown('security')
-    expect(m.all().filter(has('data-updates-row'))).toHaveLength(1)
+    expect(m.all().filter((el) => el.type === 'h3').map((el) => wordsOf(el))).toEqual(['Updates', LEAVES_TITLE, FILES_TITLE, 'Reports'])
+    // Each part's own mark, one time (what is in them: whatLeaves.test.ts, filesSection.test.tsx).
+    const marks = ['data-updates-row', 'data-what-leaves', 'data-files', 'data-settings-report']
+    expect(m.all().flatMap((el) => marks.filter((mark) => mark in el.props))).toEqual(marks)
     expect(text).toContain('You see every word before anything is sent.')
     expect(text).toContain('The log is a file on this computer. Help > Show Logs opens its folder.')
     tap(m, one(m, has('data-settings-report'), 'Report a problem'))
@@ -651,7 +655,7 @@ describe('what is asked of main as each page opens', () => {
     ['helper', [], [['splitModel', {}], ['faceModel', {}]]],
     ['telegram', [], []],
     // The saved addresses and no AI: the page that says what goes out sends nothing to a server.
-    ['security', [['updateState'], ['directorSettings']], [['updateState'], ['directorSettings']]],
+    ['security', [['updateState'], ['directorSettings'], ['measureFiles']], [['updateState'], ['directorSettings'], ['measureFiles']]],
     ['about', [['updateState']], [['updateState']]]
   ]
 

@@ -110,6 +110,8 @@ import { drawOwnPictures } from './openCards'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
 import { IDLE_CACHE_MS, sweepIdleCaches, sweepPartials } from './cacheSweep'
+import { createAppFiles } from './appFiles'
+import { FILES_CHANNELS } from '@shared/appFiles'
 import type { FootageRequest } from '@shared/render/moment'
 import { tagMasks } from './transitions/maskTags'
 import { downloadMedia, downloadsDir, type IngestHandle } from './ingest/download'
@@ -569,6 +571,15 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     helperRunning = running
   })
 
+  /*
+   * Files 3dit made (appFiles.ts): their sizes, and Clear. What a page sends
+   * with either is not read. The two handlers below that use the folders Clear
+   * empties, moments:frames and render:start, are registered through `files`.
+   */
+  const files = createAppFiles({ userData: app.getPath('userData'), exportBusy: () => queuesBusy([queue]) })
+  ipcMain.handle(FILES_CHANNELS.measure, () => files.measure())
+  ipcMain.handle(FILES_CHANNELS.clear, () => files.clear())
+
   /* ---------------------------------------------------------------- media */
 
   ipcMain.handle('media:probe', async (_e, payload: unknown) => {
@@ -742,7 +753,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
 
   /* A moment's footage frames, pulled by ffmpeg through the clip's own retime and kept (render/momentFrames.ts). */
-  ipcMain.handle('moments:frames', async (_e, payload: unknown) => {
+  ipcMain.handle('moments:frames', files.pulling(async (_e, payload: unknown) => {
     const req = (payload ?? {}) as Partial<FootageRequest>
     if (typeof req.path !== 'string' || !req.path) throw new Error("Pulling a moment's frames needs the file")
     /*
@@ -760,7 +771,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     // Never under the launch sweep's feet: it may be removing an old folder of this cache.
     await idleCaches.moments
     return extractMomentFrames(req as FootageRequest, join(app.getPath('userData'), 'moments'))
-  })
+  }))
 
   /* Styled captions, baked in the renderer where the fonts are. */
   // Each names its export (shared/render/exportId.ts): the id is checked where it becomes a folder (captions.ts `captionBakeDir`).
@@ -1487,7 +1498,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
 
   /* --------------------------------------------------------------- export */
 
-  ipcMain.handle('render:start', async (_e, payload: unknown) => {
+  ipcMain.handle('render:start', files.exporting(async (_e, payload: unknown) => {
     const request = payload as ExportRequest
     if (!request?.project || typeof request.outputPath !== 'string') {
       throw new Error('Export is missing a project or an output path')
@@ -1576,7 +1587,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
         preparations.set(id, request.exportId)
       }
     )
-  })
+  }))
 
   /*
    * Which encoders work HERE, probed with the export's own arguments.

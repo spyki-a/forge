@@ -101,7 +101,10 @@ export function installFallbackBridge(): void {
     updateState: unavailable,
     setUpdateNotice: unavailable,
     checkUpdate: unavailable,
-    updateLater: async () => undefined
+    updateLater: async () => undefined,
+    // Files 3dit made: the section says its sizes could not be read, and there is nothing to press.
+    measureFiles: unavailable,
+    clearFiles: unavailable
   } as unknown as Window['forge']
 
   queueMicrotask(() => {

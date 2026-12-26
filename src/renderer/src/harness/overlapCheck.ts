@@ -340,6 +340,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'settings-helper', needs: 'settings-helper', homes: [], card: '[data-settings-card]' },
   { state: 'settings-telegram', needs: 'settings-telegram', homes: [], card: '[data-settings-card]' },
   { state: 'settings-security', needs: 'settings-security', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-files-asked', needs: 'settings-files-asked', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-files-cleared', needs: 'settings-files-cleared', homes: [], card: '[data-settings-card]' },
   { state: 'settings-about', needs: 'settings-about', homes: [], card: '[data-settings-card]' },
   // Its fullest pages: a saved key kept for another address, the speech models with one downloading, and the helper short
   // of a feature (three presses, the runtime's sentence and link) with Remove's question open.
