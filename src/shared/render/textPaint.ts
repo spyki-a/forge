@@ -584,9 +584,15 @@ function paintAnimated(
    * case, where a piece and a word are the same thing. A shaped-script line
    * under character scope is cut into words already (`piecesOf`), and the gap
    * count below still gives each of them its own word's number.
+   *
+   * Under a move of the whole line the row is one piece, and one paint for a
+   * piece lost the word: plain on every word but the first, and the whole line
+   * in the accent when it was the first. There the row is drawn below as it is
+   * at rest, word by word (`paintSegments`), inside the one move.
    */
   const accentPieces = new Set<number>()
-  if (accent) {
+  const wholeLine = animation.scope === 'block'
+  if (accent && !wholeLine) {
     let piece = -1
     let word = 0
     let started = false
@@ -638,7 +644,9 @@ function paintAnimated(
       ctx.scale(step.scale, step.scale)
       ctx.translate(-cx, -cy)
 
-      if (piecePaint) {
+      if (accent && wholeLine) {
+        paintSegments(ctx, text, paint ?? plainPaint(spec), accent, fontPx, x, baseline, anchor, spec)
+      } else if (piecePaint) {
         paintLine(ctx, part, cursor, baseline, fontPx, piecePaint, spec)
       } else {
         drawPlain(ctx, part, cursor, baseline, motion.layout, spec)

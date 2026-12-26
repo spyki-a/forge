@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { drawTextOnto, facesFor, indicFontsFor, INDIC_FONTS } from '@shared/render/textPaint'
 import { APP_FONT_FILES, fontFamilyFromFilename } from '@shared/assets/catalog'
 import { ASCENT, LINE_HEIGHT, layoutText } from '@shared/render/textLayout'
-import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
+import { STILL, TEXT_ANIMATIONS, animationFrames, stepAt, textAnimationById } from '@shared/render/textAnimation'
 import { DEFAULT_TEXT, type TextSpec } from '@shared/timeline'
 import { TEXT_STYLES, textStyleById } from '@shared/render/textStyle'
+import { recordingCanvas, type Drawn } from './fixtures/recordingCanvas'
 
 /**
  * Where the painter puts each row — found on the first real ad (2026-09-26).
@@ -172,6 +173,90 @@ describe('a shaped line under a letter animation', () => {
     drawTextOnto(ctx, hindi({ content: 'ab cd', highlight: { word: 1, color: ACCENT } }), W, H, MID)
     expect(new Set(placed.map((p) => p.text))).toEqual(new Set(['A', 'B', 'C', 'D']))
     expect(new Set(placed.filter((p) => p.fill === ACCENT).map((p) => p.text))).toEqual(new Set(['C', 'D']))
+  })
+})
+
+/*
+ * Fade, Slide and Zoom out move a line as one piece, and a piece had one paint:
+ * a style's own word (the last of "Smooth Ocean") and the word a caption
+ * lights were plain while the line moved AND in the frame the export holds,
+ * and when it was the line's first word the whole line took its paint.
+ */
+describe('a line that moves whole keeps its one word that is painted differently', () => {
+  const drawnBy = (over: Partial<TextSpec>, clock?: { frame: number; fps: number }): Drawn[] => {
+    const { ctx, drawn } = recordingCanvas()
+    drawTextOnto(ctx, spec({ size: 0.05, tracking: 0, ...over }), W, H, clock)
+    return drawn
+  }
+  /** What is painted and with what, less where the move has put it: its shift, its size and its fading in. */
+  const still = (drawn: Drawn[]): Omit<Drawn, 'alpha' | 'matrix'>[] => drawn.map(({ alpha: _alpha, matrix: _matrix, ...rest }) => rest)
+  const WAYS = TEXT_ANIMATIONS.filter((a) => a.scope === 'block').map((a) => a.id)
+  const lit = { word: 1, color: '#ffd400', scale: 1.25 }
+  const LOOKS: [string, Partial<TextSpec>][] = [
+    ['a style’s first word', { styleId: 'first-word' }],
+    ['a style’s last word', { styleId: 'ocean-word' }],
+    ['a style’s last word on a bar', { styleId: 'highlight-word' }],
+    ['a lit word', { highlight: lit }],
+    ['a lit first word', { highlight: { ...lit, word: 0 } }],
+    ['a lit word in a style', { styleId: 'neon-green', highlight: lit }]
+  ]
+  const ROWS: [string, string][] = [
+    ['one row', 'We turn long videos'],
+    ['two rows', 'We turn long videos\ninto short ones']
+  ]
+
+  it('there is such a move, and it is the three it was found on', () => {
+    expect(WAYS).toEqual(expect.arrayContaining(['fade', 'slide', 'zoom-out']))
+  })
+
+  for (const animationId of WAYS) {
+    for (const [name, look] of LOOKS) {
+      for (const [rows, content] of ROWS) {
+        it(`${animationId}, ${name}, ${rows}: every frame is the settled words, moved`, () => {
+          const animation = textAnimationById(animationId)!
+          const settled = drawnBy({ content, ...look })
+          // The word is another paint than its neighbours at rest, or the case shows nothing.
+          expect(new Set(settled.filter((d) => d.op === 'fillText').map((d) => d.what)).size).toBeGreaterThan(rows === 'one row' ? 3 : 4)
+          const last = animationFrames(animation, 30, 1) - 1
+          const end = drawnBy({ content, ...look, animationId }, { frame: last, fps: 30 })
+          expect(end).toEqual(settled)
+          for (const frame of [3, 6]) {
+            const moving = drawnBy({ content, ...look, animationId }, { frame, fps: 30 })
+            expect(still(moving), `frame ${frame}`).toEqual(still(settled))
+            // It is moving: seen through, shifted or larger, and all of a row alike.
+            expect(moving.every((d) => d.alpha < 1 || d.matrix !== '1 0 0'), `frame ${frame}`).toBe(true)
+          }
+        })
+      }
+    }
+  }
+})
+
+describe('a plain card whose letters move one by one', () => {
+  /** As the recording canvas writes a number. */
+  const to4 = (v: number): number => Math.round(v * 1e4) / 1e4 + 0
+  it.each(['bounce', 'wave'])('%s: each letter once for its shadow and once for itself, at its resting place, moved by its own step, to the last frame', (animationId) => {
+    const s = spec({ content: 'AB C', size: 0.1, tracking: 0, styleId: undefined, animationId })
+    const { fontPx, x, firstBaseline, shadow } = layoutText(s, W, H)
+    const animation = textAnimationById(animationId)!
+    const wide = fontPx * 0.6
+    const font = `700 ${fontPx}px "sans-serif", "sans-serif", "Noto Sans Devanagari", "Noto Sans Telugu", sans-serif`
+    for (const frame of [4, 9, animationFrames(animation, 30, 3) - 1]) {
+      const { ctx, drawn } = recordingCanvas()
+      drawTextOnto(ctx, s, W, H, { frame, fps: 30 })
+      const expected = [...'ABC'].flatMap((letter, i): Drawn[] => {
+        const step = stepAt(animation, frame, 30, i, 3)
+        if (step.alpha <= 0.002) return []
+        const at = {
+          op: 'fillText' as const, what: letter, left: x - 2 * wide + [0, 1, 3][i] * wide, y: firstBaseline, font, spacing: '0.00px', colour: s.color, lineWidth: 0,
+          alpha: expect.closeTo(step.alpha, 3) as unknown as number,
+          matrix: `1 ${to4(step.dx * fontPx)} ${to4(step.dy * fontPx)}`
+        }
+        return [{ ...at, shadow: `rgba(0,0,0,${shadow!.opacity}) ${to4(shadow!.blur)} 0 ${to4(shadow!.dy)}` }, { ...at, shadow: '' }]
+      })
+      expect(expected.length).toBeGreaterThan(0)
+      expect(drawn, `frame ${frame}`).toEqual(expected)
+    }
   })
 })
 
