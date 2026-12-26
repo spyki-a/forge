@@ -162,6 +162,43 @@ describe('buildSolidSvg', () => {
     const two = buildSolidSvg('#ff0000', 5, 320, 180, { to: '#0000ff', angle: 90 })
     expect([...two.matchAll(/stop-color="([^"]+)"/g)].map((m) => m[1])).toEqual(['#ff0000', '#0000ff'])
     expect(two).toContain('fill-opacity="1.000"')
+    // The whole of it, letter for letter: a kept picture is not drawn again, so a changed drawing would sit beside it.
+    expect(buildSolidSvg('#0b1026', 1, 1080, 1920, { to: '#2a478f', angle: 90 })).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">' +
+        '<defs><linearGradient id="g" x1="0.5" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#0b1026"/><stop offset="1" stop-color="#2a478f"/></linearGradient></defs>' +
+        '<rect width="100%" height="100%" fill="url(#g)" fill-opacity="1.000"/></svg>'
+    )
+  })
+
+  /** A glow's centre and radius, in pixels, and its stops. */
+  const glowIn = (svg: string): { cx: number; cy: number; r: number; stops: [number, string][] } => {
+    const [, cx, cy, r] = /<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="([^"]+)" cy="([^"]+)" r="([^"]+)">/.exec(svg)!
+    return { cx: Number(cx), cy: Number(cy), r: Number(r), stops: [...svg.matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)"\/>/g)].map((m) => [Number(m[1]), m[2]]) }
+  }
+
+  it('writes a glow in pixels: one radius across and down at every shape, its middle where it was put', () => {
+    const glow = { to: '#0000ff', angle: 45, round: { x: 0.25, y: 0, size: 0.8, centre: 'to' } } as const
+    for (const [width, height] of [[1080, 1920], [1920, 1080], [1080, 1080], [120, 90]]) {
+      const svg = buildSolidSvg('#ff0000', 0.4, width, height, glow)
+      const { cx, cy, r, stops } = glowIn(svg)
+      expect([cx, cy]).toEqual([width / 4, 0])
+      expect(r).toBeCloseTo(0.8 * Math.sqrt(width * height), 2)
+      // One circle: nothing that would squeeze it, and no line left of the straight mix.
+      expect(svg).not.toMatch(/linearGradient|gradientTransform|rx=|ry=/)
+      expect(svg.match(/fill="[^"]*"/g)).toEqual(['fill="url(#g)"'])
+      expect(svg).toContain('fill-opacity="0.400"')
+      expect(stops).toHaveLength(17)
+      expect(stops[0]).toEqual([0, '#0000ff'])
+      expect(stops[16]).toEqual([1, '#ff0000'])
+    }
+    expect(glowIn(buildSolidSvg('#ff0000', 1, 320, 180, { ...glow, round: { ...glow.round, centre: 'from' } })).stops[0]).toEqual([0, '#ff0000'])
+  })
+
+  it('lets nothing through a glow’s numbers but numbers', () => {
+    const bad = '"/><image href="http://x"/>'
+    const svg = buildSolidSvg('#ff0000', 1, 320, 180, { to: '#0000ff', angle: 0, round: { x: bad, y: bad, size: bad, centre: bad } as never })
+    expect(svg).not.toContain('image')
+    expect(glowIn(svg)).toMatchObject({ cx: 160, cy: 90, r: 192 })
   })
 
   it('lets no markup in through any of its colours, whoever calls it', () => {

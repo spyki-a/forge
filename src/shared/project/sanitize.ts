@@ -340,12 +340,14 @@ const motion: Check = (value) => {
 
 /** A colour card's colours go into a drawing as they stand, so each is a colour or is not kept (render/cardColour.ts, the one door). */
 const cardColourCheck: Check = (value) => (isCardColour(value) ? value : INVALID)
-/** One that is no gradient goes, and the card is flat; a bad middle colour goes alone. What a newer build put beside them is kept, as `obj` does. */
+/** One that is no gradient goes, and the card is flat; a bad middle colour goes alone, and so does a glow that is not one. What a newer build put beside them is kept, as `obj` does. */
 const gradientCheck: Check = (value) => {
   const clean = cardGradient(value)
   if (!clean) return INVALID
   const out: Record<string, unknown> = { ...(value as Record<string, unknown>), ...clean }
   if (clean.via === undefined) delete out.via
+  if (clean.round === undefined) delete out.round
+  else out.round = { ...((value as Record<string, unknown>).round as object), ...clean.round }
   return out
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cardGradient } from '@shared/render/cardColour'
-import { FLAT_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
+import { FLAT_COLOURS, GLOW_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
 import { LOOKS } from '@shared/render/looks'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 
@@ -85,5 +85,39 @@ describe('the mixed shades', () => {
   it('are each found by their own id, with their mix, beside the flat ones', () => {
     for (const shade of MIXED_COLOURS) expect(cardColourById(shade.id)).toBe(shade)
     for (const colour of FLAT_COLOURS) expect(cardColourById(colour.id)).not.toHaveProperty('gradient')
+  })
+})
+
+describe('the glows', () => {
+  const light = (hex: string): number => 0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)
+
+  it('are each two strict #rrggbb colours, with an id that is the name in plain words, and pass the checking door unchanged', () => {
+    expect(GLOW_COLOURS.length).toBeGreaterThan(0)
+    for (const { id, name, color, gradient } of GLOW_COLOURS) {
+      for (const stop of [color, gradient.to]) expect(stop, name).toMatch(/^#[0-9a-f]{6}$/)
+      expect(name).toMatch(/^[A-Z][a-z]+( [a-z]+)*$/)
+      expect(id, name).toBe(name.toLowerCase().replace(/ /g, '-'))
+      expect(cardGradient(gradient), name).toEqual(gradient)
+      expect(gradient.round, name).toBeDefined()
+    }
+  })
+
+  /* 0.1.0-beta.1 draws a card's own colour flat and keeps the rest: around, that is a quiet card; the centre would be a loud one. */
+  it('have their centre at the mix’s end, lighter than the card’s own colour around it', () => {
+    for (const { name, color, gradient } of GLOW_COLOURS) {
+      expect(gradient.round!.centre, name).toBe('to')
+      expect(light(gradient.to), name).toBeGreaterThan(light(color))
+    }
+  })
+
+  it('share no id or name with another card of the tile, and no name with a text style or a look', () => {
+    const all = [...FLAT_COLOURS, ...MIXED_COLOURS, ...GLOW_COLOURS]
+    for (const of of ['id', 'name'] as const) expect(new Set(all.map((c) => c[of])).size, of).toBe(all.length)
+    const taken = [...TEXT_STYLES, ...LOOKS].map((other) => other.name.toLowerCase())
+    for (const { name } of GLOW_COLOURS) expect(taken, name).not.toContain(name.toLowerCase())
+  })
+
+  it('are each found by their own id, with their glow', () => {
+    for (const glow of GLOW_COLOURS) expect(cardColourById(glow.id)).toBe(glow)
   })
 })

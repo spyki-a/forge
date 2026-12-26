@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { PROPS_MISSING, PROPS_NEED_WORDS } from '@shared/automation/apply'
 import { APP_PROP_GROUPS, OTHER_PROPS_LABEL } from '@shared/assets/catalog'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
-import { FLAT_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
+import { FLAT_COLOURS, GLOW_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { LOOKS } from '@shared/render/looks'
 import { PAPER_LOOKS } from '@shared/render/paper'
 import { TEXT_STYLES } from '@shared/render/textStyle'
@@ -298,6 +298,7 @@ describe('the UI census fixture', () => {
     expect(named('colourcards', 'aria-label')).toContain(FLAT_COLOURS.at(-1)!.name)
     // A mixed shade wears its own.
     expect(named('colourcards', 'text')).toContain(MIXED_COLOURS.at(-1)!.name)
+    expect(named('colourcards', 'text')).toContain(GLOW_COLOURS.at(-1)!.name)
     // The short lists have a row a card.
     expect(named('newspaper', 'text')).toEqual(expect.arrayContaining(PAPER_LOOKS.map((look) => look.label)))
     expect(named('grade', 'text')).toEqual(expect.arrayContaining(['No look', ...LOOKS.map((look) => look.name)]))
@@ -306,7 +307,7 @@ describe('the UI census fixture', () => {
 
   it('has each card tile’s name for a screen reader, and the line for a computer with no looks on that state only', () => {
     const labels = (home: string, match: string): string[] => rows.filter((row) => row.home === home && row.match === match).map((row) => row.label)
-    for (const [home, name] of [['text', 'Text styles'], ['colourcards', 'Colours and mixed shades'], ['newspaper', 'Papers'], ['cardring', 'Ring designs'], ['grade', 'Colour looks']]) {
+    for (const [home, name] of [['text', 'Text styles'], ['colourcards', 'Colours, mixed shades and glows'], ['newspaper', 'Papers'], ['cardring', 'Ring designs'], ['grade', 'Colour looks']]) {
       expect(labels(home, 'aria-label'), home).toContain(name)
     }
     // With the looks there the line is not drawn, so a row on another state could only read absent.
@@ -332,9 +333,12 @@ describe('the UI census fixture', () => {
   it('has a row for each thing the Trimmer shows on a mixed colour card only', () => {
     // Rows on the state whose card has three colours: on a flat one none of these is drawn, on one of two there is no Middle.
     const labels = rows.filter((row) => row.home === 'dock' && row.needs === 'colour-clip-mixed').map((row) => row.label)
-    for (const label of ['From', 'Middle', 'To', 'Direction', 'Left to right', 'Corner to corner, down to the right', 'Top to bottom', 'Corner to corner, down to the left', 'One colour']) {
+    for (const label of ['From', 'Middle', 'To', 'Direction', 'Left to right', 'Corner to corner, down to the right', 'Top to bottom', 'Corner to corner, down to the left', 'From the centre out', 'One colour']) {
       expect(labels).toContain(label)
     }
+    // And for each a glow adds: its wells' other names and its three sliders.
+    const glow = rows.filter((row) => row.home === 'dock' && row.needs === 'colour-clip-round').map((row) => row.label)
+    for (const label of ['Around', 'Between', 'Centre', 'Size', 'Across', 'Down']) expect(glow).toContain(label)
     expect(rows.some((row) => row.home === 'dock' && row.needs === 'colour-clip' && row.label === 'Mix a second colour')).toBe(true)
   })
 })

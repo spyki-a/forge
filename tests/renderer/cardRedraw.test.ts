@@ -71,7 +71,8 @@ const base = (id: string, assetId: string, start: number): Clip => ({
 const state = useEditor.getState
 const clipNow = (id: string): Clip => state().project.clips.find((c) => c.id === id)!
 /** How a render's `what` says a gradient. */
-const mixed = (g: CardGradient | undefined): string => ` to ${g?.to} by ${g?.via} at ${g?.angle}`
+const mixed = (g: CardGradient | undefined): string =>
+  ` to ${g?.to} by ${g?.via} at ${g?.angle}${g?.round ? ` round ${g.round.x} ${g.round.y} ${g.round.size} ${g.round.centre}` : ''}`
 /** Lets the store's waits and the rest timer run. */
 const rest = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(GRAPHIC_TRIM_REBAKE_MS + 10)
@@ -273,6 +274,25 @@ describe('a mixed colour card (UI round 1, build 2)', () => {
       expect(clipNow('s').solid?.gradient, JSON.stringify(gradient)).toEqual(gradient)
       expect(state().past, JSON.stringify(gradient)).toHaveLength(steps + 1)
     }
+  })
+
+  it('a glow moved, resized or turned inside out is a change each, drawn once at rest; the same one again is none', async () => {
+    dusk()
+    const round = { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } as const
+    state().setSolid('s', { gradient: { ...DUSK, round } })
+    expect(state().past).toHaveLength(1)
+    state().setSolid('s', { gradient: { ...DUSK, round: { ...round } } })
+    expect(state().past).toHaveLength(1)
+    for (const more of [{ x: 0.4 }, { y: 0.4 }, { size: 0.7 }, { centre: 'from' as const }]) {
+      const steps = state().past.length
+      state().setSolid('s', { gradient: { ...DUSK, round: { ...round, ...more } } })
+      expect(clipNow('s').solid?.gradient?.round, JSON.stringify(more)).toEqual({ ...round, ...more })
+      expect(state().past, JSON.stringify(more)).toHaveLength(steps + 1)
+    }
+    await rest()
+    expect(renders.map((r) => r.what)).toEqual([`#000000@1${mixed({ ...DUSK, round: { ...round, centre: 'from' } })}`])
+    await last()
+    expect(clipNow('s').solid?.gradient?.round).toEqual({ ...round, centre: 'from' })
   })
 
   it('another first colour or opacity keeps the mix, and is drawn with it', async () => {

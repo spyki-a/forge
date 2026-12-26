@@ -127,3 +127,30 @@ describe('a mixed colour card, exported', () => {
     expect(last[0]).toBeGreaterThan(200)
   }, 60_000)
 })
+
+describe('a glow, exported', () => {
+  const [AROUND, CENTRE] = [[16, 16, 32], [40, 100, 230]]
+  const glow = { color: '#101020', opacity: 1, gradient: { to: '#2864e6', angle: 90, round: { x: 0.5, y: 0.5, size: 0.4, centre: 'to' } } } as const
+
+  for (const size of [{ width: 320, height: 180 }, { width: 180, height: 320 }, { width: 240, height: 240 }]) {
+    const { width, height } = size
+    const shape = `${width}x${height}`
+
+    it(`at ${shape} is as wide as it is tall: one colour at one distance across, down and corner-wise, and its corners the colour around it`, async () => {
+      const at = await exported(edit(card('glow', 'v1', glow)), `glow-${shape}`, size)
+      const [cx, cy] = [width / 2, height / 2]
+      const middle = await at(cx, cy)
+      const near45 = Math.round(48 / Math.SQRT2)
+      const ring = [await at(cx - 48, cy), await at(cx + 47, cy), await at(cx, cy - 48), await at(cx, cy + 47), await at(cx + near45, cy + near45), await at(cx - near45, cy - near45)]
+      const corners = [await at(3, 3), await at(width - 4, 3), await at(3, height - 4), await at(width - 4, height - 4)]
+      notes.push(`glow-${shape}   centre ${middle}; 48 px out ${ring.join(' | ')}; corners ${corners.join(' | ')}`)
+      await writeNote(dir, notes)
+      near(middle, CENTRE, 14)
+      for (const corner of corners) near(corner, AROUND, 10)
+      for (const point of ring) near(point, ring[0], 8)
+      // The ring is on the slope: neither the middle's colour nor the edge's, so a radius out by a tenth would show.
+      expect(ring[0][2]).toBeLessThan(middle[2] - 60)
+      expect(ring[0][2]).toBeGreaterThan(corners[0][2] + 40)
+    }, 120_000)
+  }
+})

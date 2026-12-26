@@ -84,6 +84,12 @@ describe("'titles:solid' and a card's gradient", () => {
     expect(electron.asked).toEqual([{ ...FLAT, gradient: { to: '#0000ff', via: '#00ff00', angle: 45 } }])
   })
 
+  it('and a glow, as its four things, each held inside its bounds', async () => {
+    const call = await channel()
+    await call({ ...FLAT, gradient: { to: '#0000ff', angle: 45, round: { x: 0.25, y: '"/>', size: 40, centre: 'from', href: 'http://x' } } })
+    expect(electron.asked).toEqual([{ ...FLAT, gradient: { to: '#0000ff', angle: 45, round: { x: 0.25, y: 0.5, size: 2, centre: 'from' } } }])
+  })
+
   it('draws a flat card for none and for a bad one, and writes nothing of it in the log', async () => {
     const said = vi.fn()
     for (const way of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, way).mockImplementation(said)

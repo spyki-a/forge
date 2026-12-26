@@ -1,5 +1,5 @@
 import type { CardGradient, TextSpec } from '../timeline'
-import { cardColour, cardGradient, gradientEnds } from './cardColour'
+import { cardColour, cardGradient, glowColour, gradientEnds, hexOf } from './cardColour'
 import { centreFix, layoutText } from './textLayout'
 
 /**
@@ -61,12 +61,15 @@ export function buildTextSvg(spec: TextSpec, width: number, height: number): str
   )
 }
 
+const GLOW_STEPS = 16
+
 /**
  * A colour card: one colour, or that colour running to `gradient.to`.
  *
- * The colours are checked HERE (cardColour.ts), whoever calls. The gradient
- * has no units written, so it is on the card's own box and stretched with it:
- * its first and last colours are in the same corners at every shape.
+ * The colours are checked HERE (cardColour.ts), whoever calls. A straight
+ * gradient has no units written, so it is on the card's own box and stretched
+ * with it: its first and last colours are in the same corners at every shape.
+ * A round one is in pixels, a circle at every shape.
  */
 export function buildSolidSvg(
   color: string,
@@ -79,7 +82,16 @@ export function buildSolidSvg(
   const first = cardColour(color)
   const mix = cardGradient(gradient)
   let defs = ''
-  if (mix) {
+  if (mix?.round) {
+    const { x, y, size } = mix.round
+    const at = (pixels: number): number => Number(pixels.toFixed(2))
+    // 16 steps of the curve: a level from it at most, and 6 in a thin ring where a middle colour turns. 8 were up to three.
+    const stops = Array.from({ length: GLOW_STEPS + 1 }, (_, i) => i / GLOW_STEPS)
+    defs =
+      `<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="${at(x * width)}" cy="${at(y * height)}" r="${at(size * Math.sqrt(width * height))}">` +
+      stops.map((t) => `<stop offset="${t}" stop-color="${hexOf(glowColour(first, mix, t))}"/>`).join('') +
+      '</radialGradient></defs>'
+  } else if (mix) {
     const { x1, y1, x2, y2 } = gradientEnds(mix.angle)
     const stops: [number, string][] = [[0, first], ...(mix.via ? [[0.5, mix.via] as [number, string]] : []), [1, mix.to]]
     defs =

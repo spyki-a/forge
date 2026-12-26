@@ -359,6 +359,26 @@ describe('the name is made from everything that is drawn', () => {
     expect(kept()).toHaveLength(5)
   })
 
+  it('a flat and a straight mixed card are kept under the names they always had', async () => {
+    const name = (...inputs: unknown[]): string => `${createHash('sha1').update(JSON.stringify([2, 'solid', ...inputs])).digest('hex')}.png`
+    expect(basename(await pathOf(solid('#ff0000')))).toBe(name('#ff0000', 1, 160, 90))
+    expect(basename(await pathOf(mixed('#ff0000', { to: '#0000ff', angle: 45 })))).toBe(name('#ff0000', 1, 160, 90, '#0000ff', null, 45))
+  })
+
+  it('a glow: where it is, how far it reaches and which end is in the middle, and not the straight mix’s picture', async () => {
+    const round = { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } as const
+    const glow = (more: object = {}): Partial<Clip> => mixed('#ff0000', { to: '#0000ff', angle: 45, round: { ...round, ...more } })
+    const paths = [await pathOf(mixed('#ff0000', { to: '#0000ff', angle: 45 }))]
+    for (const more of [{}, { x: 0.4 }, { y: 0.4 }, { size: 0.7 }, { centre: 'from' }]) paths.push(await pathOf(glow(more)))
+    expect(new Set(paths).size).toBe(6)
+    expect(await pathOf(glow())).toBe(paths[1])
+    // Two on one record, each with a glow of its own, are each given their own picture.
+    const out = await drawOwnPictures(
+      project([asset('card', `${GONE}/titles/solid-1.png`, { offline: true })], [clip('solid-1', 'card', glow()), clip('solid-2', 'card', glow({ x: 0.4 }))])
+    )
+    expect([assetOf(out, 'solid-1').path, assetOf(out, 'solid-2').path]).toEqual([paths[1], paths[2]])
+  })
+
   it('a colour card kept before its picture was the canvas’s own size (drawing 1) is drawn again', async () => {
     const old = createHash('sha1').update(JSON.stringify([1, 'solid', '#ff0000', 1, 160, 90])).digest('hex')
     mkdirSync(inApp('titles', 'kept'), { recursive: true })

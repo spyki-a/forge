@@ -84,7 +84,23 @@ export const MIXED_COLOURS: readonly MixedColour[] = [
   { id: 'dark-stage', name: 'Dark stage', color: '#08080a', gradient: { via: '#3f434e', to: '#08080a', angle: 0 } }
 ]
 
-const BY_ID = new Map<string, CardColour | MixedColour>([...FLAT_COLOURS, ...MIXED_COLOURS].map((colour) => [colour.id, colour]))
+/**
+ * The glows: `color` is around, `to` is the centre, so a build that knows only
+ * flat cards draws a quiet dark one. White words read on the first seven, dark
+ * words on the last.
+ */
+export const GLOW_COLOURS: readonly MixedColour[] = [
+  { id: 'blue-glow', name: 'Blue glow', color: '#07080d', gradient: { to: '#1f49d8', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } } },
+  { id: 'purple-glow', name: 'Purple glow', color: '#0a0711', gradient: { to: '#6a2bd9', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } } },
+  { id: 'pink-glow', name: 'Pink glow', color: '#0e070b', gradient: { to: '#b92c74', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } } },
+  { id: 'red-glow', name: 'Red glow', color: '#0d0707', gradient: { to: '#b02424', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } } },
+  { id: 'amber-glow', name: 'Amber glow', color: '#0e0a06', gradient: { to: '#a05a18', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } } },
+  { id: 'green-glow', name: 'Green glow', color: '#060c09', gradient: { to: '#13774c', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } } },
+  { id: 'light-from-above', name: 'Light from above', color: '#08090c', gradient: { to: '#46566f', angle: 90, round: { x: 0.5, y: 0, size: 1, centre: 'to' } } },
+  { id: 'warm-light', name: 'Warm light', color: '#e8cfae', gradient: { to: '#fff8ea', angle: 90, round: { x: 0.5, y: 0.5, size: 1, centre: 'to' } } }
+]
 
-/** A card's colours by its id, flat or mixed. */
+const BY_ID = new Map<string, CardColour | MixedColour>([...FLAT_COLOURS, ...MIXED_COLOURS, ...GLOW_COLOURS].map((colour) => [colour.id, colour]))
+
+/** A card's colours by its id: flat, mixed or a glow. */
 export const cardColourById = (id: string): CardColour | MixedColour | undefined => BY_ID.get(id)

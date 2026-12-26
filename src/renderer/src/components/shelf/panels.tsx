@@ -3,7 +3,7 @@ import { Contrast, Newspaper, Orbit, Palette, Type } from 'lucide-react'
 import type { CardGradient } from '@shared/timeline'
 import { DEFAULT_CAROUSEL } from '@shared/render/carousel'
 import { ringOutlines } from '@shared/render/carouselSketch'
-import { FLAT_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
+import { FLAT_COLOURS, GLOW_COLOURS, MIXED_COLOURS, cardColourById } from '@shared/render/cardColours'
 import { lookCard, lookSample, type LookSample } from '@shared/render/lookSample'
 import { LOOKS, lookById } from '@shared/render/looks'
 import { PAPER_CARD_CROP, PAPER_LOOKS } from '@shared/render/paper'
@@ -117,12 +117,13 @@ export function TextPanel(): ReactNode {
 /**
  * A colour's picture: the SVG its card is drawn from (main's renderSolid), so
  * a sample and its clip are one drawing. A mix is stretched with its box, so
- * it is the same picture here as on a wide or a tall card.
+ * it is the same picture here as on a wide or a tall card. A glow is not: it is
+ * drawn in the box's own 4:3, or its circle would be an ellipse.
  */
 function ColourFace({ color, gradient }: { color: string; gradient?: CardGradient }): ReactNode {
   return (
     <img
-      src={`data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, 1, 90, 90, gradient))}`}
+      src={`data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, 1, 120, 90, gradient))}`}
       alt=""
       draggable={false}
       className="absolute inset-0 size-full"
@@ -141,6 +142,11 @@ const COLOUR_CARDS: readonly CardGroup[] = [
     heading: 'Mixed shades',
     shape: 'picture',
     cards: MIXED_COLOURS.map(({ id, name, color, gradient }) => ({ id, name, face: <ColourFace color={color} gradient={gradient} /> }))
+  },
+  {
+    heading: 'Glows',
+    shape: 'picture',
+    cards: GLOW_COLOURS.map(({ id, name, color, gradient }) => ({ id, name, face: <ColourFace color={color} gradient={gradient} /> }))
   }
 ]
 
@@ -153,10 +159,10 @@ export function ColourCardsPanel(): ReactNode {
       id="colour-cards"
       icon={Palette}
       button="+ Colour"
-      label="Colours and mixed shades"
+      label="Colours, mixed shades and glows"
       groups={COLOUR_CARDS}
       add={addColour}
-      foot="It lands at the playhead, under any words already there. Change its colour in the Trimmer below."
+      foot="It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above."
     />
   )
 }

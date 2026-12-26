@@ -1,5 +1,5 @@
 import { useMemo as useMemoLocal, useState as useLocalState, type ReactNode } from 'react'
-import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowRight } from 'lucide-react'
+import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowRight, CircleDot } from 'lucide-react'
 import {
   NEUTRAL_COLOR_PATCH,
   clipEnd,
@@ -14,7 +14,7 @@ import { availableTags, transitionsWithTag } from '@shared/transitions/registry'
 import { TAG_LABELS, type MaskTag } from '@shared/transitions/classify'
 import { TEXT_PRESETS, matchingPreset } from '@shared/render/textPresets'
 import { SANDWICH_RULE } from '@shared/automation/sandwich'
-import { secondColour } from '@shared/render/cardColour'
+import { glowFrom, secondColour } from '@shared/render/cardColour'
 import { DEFAULT_TEXT, maxTransitionFrames, transitionBase } from '@shared/timeline'
 import { styleGlow } from '@shared/render/textStyle'
 import { glowColour } from '@shared/render/textPaint'
@@ -151,6 +151,9 @@ export function Inspector(): ReactNode {
    */
   if (!clip) return null
   const mix = clip.solid?.gradient
+  const round = mix?.round
+  /* The wells keep their fields and their order; on a glow each says where its colour stands. */
+  const [fromName, toName] = !round ? ['From', 'To'] : round.centre === 'from' ? ['Centre', 'Around'] : ['Around', 'Centre']
 
   return (
     <div>
@@ -775,7 +778,10 @@ export function Inspector(): ReactNode {
                   */}
                   <button
                     onClick={(e) => {
-                      if (e.detail < 2) setSolid(clip.id, { gradient: mix ? undefined : { to: secondColour(clip.solid!.color), angle: 90 } })
+                      if (e.detail >= 2) return
+                      // A glow turned to one colour keeps the one it was chosen for: around it, the card is often near black.
+                      if (mix && round?.centre === 'to') setSolid(clip.id, { color: mix.to, gradient: undefined })
+                      else setSolid(clip.id, { gradient: mix ? undefined : { to: secondColour(clip.solid!.color), angle: 90 } })
                     }}
                     className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 hover:bg-ink-700 hover:text-ink-100"
                   >
@@ -783,10 +789,10 @@ export function Inspector(): ReactNode {
                   </button>
                   {/* One well for a flat card's colour and a mix's first: they are one field. */}
                   <div className="flex items-center gap-2">
-                    <span className="w-14 shrink-0 text-[10.5px] text-ink-400">{mix ? 'From' : 'Colour'}</span>
+                    <span className="w-14 shrink-0 text-[10.5px] text-ink-400">{mix ? fromName : 'Colour'}</span>
                     <input
                       type="color"
-                      aria-label={mix ? 'From' : 'Colour'}
+                      aria-label={mix ? fromName : 'Colour'}
                       value={clip.solid.color}
                       {...stepStarts}
                       onChange={(e) => writeInStep(e, () => setSolid(clip.id, { color: e.target.value }))}
@@ -796,10 +802,10 @@ export function Inspector(): ReactNode {
                   </div>
                   {mix?.via && (
                     <div className="flex items-center gap-2">
-                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">Middle</span>
+                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">{round ? 'Between' : 'Middle'}</span>
                       <input
                         type="color"
-                        aria-label="Middle"
+                        aria-label={round ? 'Between' : 'Middle'}
                         value={mix.via}
                         {...stepStarts}
                         onChange={(e) => writeInStep(e, () => setSolid(clip.id, { gradient: { ...mix, via: e.target.value } }))}
@@ -810,10 +816,10 @@ export function Inspector(): ReactNode {
                   )}
                   {mix && (
                     <div className="flex items-center gap-2">
-                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">To</span>
+                      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">{toName}</span>
                       <input
                         type="color"
-                        aria-label="To"
+                        aria-label={toName}
                         value={mix.to}
                         {...stepStarts}
                         onChange={(e) => writeInStep(e, () => setSolid(clip.id, { gradient: { ...mix, to: e.target.value } }))}
@@ -829,19 +835,64 @@ export function Inspector(): ReactNode {
                         {CARD_DIRECTIONS.map(({ angle, name, Icon }) => (
                           <button
                             key={angle}
-                            onClick={() => setSolid(clip.id, { gradient: { ...mix, angle } })}
+                            onClick={() => {
+                              const { round: _, ...straight } = mix
+                              setSolid(clip.id, { gradient: { ...straight, angle } })
+                            }}
                             title={name}
                             aria-label={name}
-                            aria-pressed={mix.angle === angle}
+                            aria-pressed={!round && mix.angle === angle}
                             className={`flex flex-1 items-center justify-center rounded px-1.5 py-1 ${
-                              mix.angle === angle ? 'bg-ink-700 text-ink-200' : 'bg-ink-800 text-ink-500 hover:bg-ink-700'
+                              !round && mix.angle === angle ? 'bg-ink-700 text-ink-200' : 'bg-ink-800 text-ink-500 hover:bg-ink-700'
                             }`}
                           >
                             <Icon size={12} />
                           </button>
                         ))}
+                        <button
+                          // On a glow it does nothing: a second press must not take its size and its place away.
+                          onClick={() => {
+                            if (!round) setSolid(clip.id, { gradient: { ...mix, round: glowFrom(clip.solid!.color, mix.to) } })
+                          }}
+                          title="From the centre out"
+                          aria-label="From the centre out"
+                          aria-pressed={round !== undefined}
+                          className={`flex flex-1 items-center justify-center rounded px-1.5 py-1 ${
+                            round ? 'bg-ink-700 text-ink-200' : 'bg-ink-800 text-ink-500 hover:bg-ink-700'
+                          }`}
+                        >
+                          <CircleDot size={12} />
+                        </button>
                       </div>
                     </div>
+                  )}
+                  {mix && round && (
+                    <>
+                      <Slider
+                        label="Size"
+                        value={Math.round(round.size * 100)}
+                        min={10}
+                        max={200}
+                        suffix="%"
+                        onChange={(v) => setSolid(clip.id, { gradient: { ...mix, round: { ...round, size: v / 100 } } })}
+                      />
+                      <Slider
+                        label="Across"
+                        value={Math.round(round.x * 100)}
+                        min={0}
+                        max={100}
+                        suffix="%"
+                        onChange={(v) => setSolid(clip.id, { gradient: { ...mix, round: { ...round, x: v / 100 } } })}
+                      />
+                      <Slider
+                        label="Down"
+                        value={Math.round(round.y * 100)}
+                        min={0}
+                        max={100}
+                        suffix="%"
+                        onChange={(v) => setSolid(clip.id, { gradient: { ...mix, round: { ...round, y: v / 100 } } })}
+                      />
+                    </>
                   )}
                   <Slider
                     label="Opacity"

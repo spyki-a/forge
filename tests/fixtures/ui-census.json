@@ -2531,6 +2531,77 @@
     "note": "UI round 1, build 2 (2026-12-23): takes the mix away."
   },
   {
+    "label": "From the centre out",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip-mixed",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 811,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26): the fifth direction, which makes the mix a glow; it is the button’s aria-label too."
+  },
+  {
+    "label": "Around",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-round",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 153,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26): the well that reads From on a straight mix; on a glow whose centre is the card’s own colour it is the last one."
+  },
+  {
+    "label": "Between",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-round",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 759,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26): the well that reads Middle on a straight mix."
+  },
+  {
+    "label": "Centre",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-round",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 153,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26): the colour in the middle of the glow."
+  },
+  {
+    "label": "Size",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-round",
+    "count": 2,
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 826,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26). Count 2: how far the glow reaches, and the clip’s own Size at the top of the dock."
+  },
+  {
+    "label": "Across",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-round",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 834,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26): where the glow’s middle is."
+  },
+  {
+    "label": "Down",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip-round",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 842,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "The glow card (2026-12-26): where the glow’s middle is."
+  },
+  {
     "label": "Colour",
     "match": "text",
     "home": "dock",
@@ -5521,14 +5592,14 @@
     "note": "UI round 1 (2026-12-23): the last of the 30 swatches, whose names are aria-labels and tooltips. The rest of the names are not rows: they are a list, held card by card in tests/renderer/colourCardsPanel.test.tsx."
   },
   {
-    "label": "Colours and mixed shades",
+    "label": "Colours, mixed shades and glows",
     "match": "aria-label",
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 156,
+    "line": 162,
     "newHome": "Shelf tile Colour cards",
-    "note": "UI round 1, build 2 (2026-12-23): the cards’ one radio group, for a screen reader; it was \"Colours\" while there were only the flat ones."
+    "note": "UI round 1, build 2 (2026-12-23): the cards’ one radio group, for a screen reader; it was \"Colours\" while there were only the flat ones, and \"Colours and mixed shades\" until the glows (2026-12-26)."
   },
   {
     "label": "Colours",
@@ -5561,14 +5632,34 @@
     "note": "UI round 1, build 2 (2026-12-23): the last of the mixed shades, each of which wears its name. The rest of the names are not rows: they are a list, held card by card in tests/renderer/colourCardsPanel.test.tsx."
   },
   {
-    "label": "It lands at the playhead, under any words already there. Change its colour in the Trimmer below.",
+    "label": "Glows",
     "match": "text",
     "home": "colourcards",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 159,
+    "line": 147,
     "newHome": "Shelf tile Colour cards",
-    "note": "UI round 1 (2026-12-23): the line under the swatches."
+    "note": "The glow card (2026-12-26): the heading over the glows."
+  },
+  {
+    "label": "Warm light",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/shared/render/cardColours.ts",
+    "line": 100,
+    "newHome": "Shelf tile Colour cards",
+    "note": "The glow card (2026-12-26): the last of the eight glows, each of which wears its name; the rest are held in tests/renderer/colourCardsPanel.test.tsx."
+  },
+  {
+    "label": "It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above.",
+    "match": "text",
+    "home": "colourcards",
+    "needs": "none",
+    "file": "src/renderer/src/components/shelf/panels.tsx",
+    "line": 165,
+    "newHome": "Shelf tile Colour cards",
+    "note": "UI round 1 (2026-12-23): the line under the cards. Since the glows (2026-12-26) it says where the footage has to be to stand on one."
   },
   {
     "label": "+ Look",

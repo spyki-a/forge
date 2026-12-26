@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import type { CardGradient } from '@shared/timeline'
-import { MIXED_COLOURS } from '@shared/render/cardColours'
+import { glowColour } from '@shared/render/cardColour'
+import { GLOW_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { buildSolidSvg } from '@shared/render/text'
 
 /*
@@ -82,9 +83,9 @@ describe('a colour card’s picture', () => {
   })
 
   it('is the picture the Colour tile shows for it, at every shape', async () => {
-    // The tile's sample is the same SVG 90 by 90 (panels.tsx ColourFace), stretched to its 4:3 box.
+    // The tile's sample is the same SVG 120 by 90 (panels.tsx ColourFace), its 4:3 box.
     for (const { name, color, gradient } of MIXED_COLOURS) {
-      const sample = await read(Buffer.from(buildSolidSvg(color, 1, 90, 90, gradient)))
+      const sample = await read(Buffer.from(buildSolidSvg(color, 1, 120, 90, gradient)))
       for (const [width, height] of [[320, 180], [180, 320]] as const) {
         const card = await draw(width, height, gradient, color)
         for (const across of [0, 0.25, 0.5, 0.75, 1]) {
@@ -98,4 +99,25 @@ describe('a colour card’s picture', () => {
       }
     }
   }, 60_000)
+
+  for (const [width, height] of [[360, 640], [640, 360], [480, 480]] as const) {
+    it(`a glow at ${width}x${height} is round and cut off by nothing: at each distance from its middle one colour, the formula’s`, async () => {
+      for (const { name, color, gradient } of GLOW_COLOURS) {
+        const card = await draw(width, height, gradient, color)
+        expect([card.width, card.height]).toEqual([width, height])
+        const { x, y, size } = gradient.round!
+        const radius = size * Math.sqrt(width * height)
+        for (let turn = 0; turn < 16; turn++) {
+          const [across, down] = [Math.cos((turn * Math.PI) / 8), Math.sin((turn * Math.PI) / 8)]
+          for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1, 1.2]) {
+            const [px, py] = [Math.floor(x * width + across * t * radius), Math.floor(y * height + down * t * radius)]
+            if (px < 0 || py < 0 || px >= width || py >= height) continue
+            const want = glowColour(color, gradient, Math.hypot(px + 0.5 - x * width, py + 0.5 - y * height) / radius)
+            const off = Math.max(...want.map((v, i) => Math.abs(v - card.at(px, py)[i])))
+            expect(off, `${name}, ${t} out, turned ${turn}: ${card.at(px, py)} for ${want}`).toBeLessThanOrEqual(2.5)
+          }
+        }
+      }
+    }, 60_000)
+  }
 })

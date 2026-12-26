@@ -72,7 +72,7 @@ function projectLeaves(file: ProjectFile, kinds: string[]): Leaf[] {
 }
 
 /** The fields whose words are a fixed set (each of these keys holds one in the rich project). */
-const CHOICE_KEYS = new Set(['fit', 'kind', 'direction', 'anchor', 'mode', 'ease', 'align', 'position', 'reveal', 'depth', 'template', 'third', 'id', 'planes', 'placement', 'looks', 'part'])
+const CHOICE_KEYS = new Set(['fit', 'kind', 'direction', 'anchor', 'mode', 'ease', 'align', 'position', 'reveal', 'depth', 'template', 'third', 'id', 'planes', 'placement', 'looks', 'part', 'centre'])
 
 describe('a string where a number goes (B3)', () => {
   it('never comes out of the loader: every number of a project holding everything is a number again, or gone', () => {
@@ -315,7 +315,8 @@ describe('a colour card’s colours (UI round 1)', () => {
     for (const gradient of [
       { to: '#0000ff', angle: 45 },
       { to: '#0000FF', via: '#00ff00', angle: 0 },
-      { to: '#0000ff', angle: 90, later: { kind: 'round' } }
+      { to: '#0000ff', angle: 90, later: { kind: 'round' } },
+      { to: '#0000ff', angle: 90, round: { x: 0.2, y: 0, size: 1.4, centre: 'from', later: 1 } }
     ]) {
       const once = read({ ...FLAT, gradient })
       expect(once.solid).toEqual({ ...FLAT, gradient })
@@ -334,6 +335,15 @@ describe('a colour card’s colours (UI round 1)', () => {
     // A middle colour that is not one goes alone; an angle that is none, or more than a turn, becomes one.
     expect(read({ ...FLAT, gradient: { to: '#0000ff', via: markup, angle: '45' } }).solid).toEqual({ ...FLAT, gradient: { to: '#0000ff', angle: 90 } })
     expect(read({ ...FLAT, gradient: { to: '#0000ff', angle: -45 } }).solid).toEqual({ ...FLAT, gradient: { to: '#0000ff', angle: 315 } })
+    // A glow that is no object goes, and the mix is straight; one with a bad number keeps its good ones.
+    for (const round of ['x', 7, null, [], true]) {
+      const { solid } = read({ ...FLAT, gradient: { to: '#0000ff', angle: 45, round } })
+      expect(solid, JSON.stringify(round)).toStrictEqual({ ...FLAT, gradient: { to: '#0000ff', angle: 45 } })
+    }
+    expect(read({ ...FLAT, gradient: { to: '#0000ff', angle: 45, round: { x: markup, y: 9, size: 0.4 } } }).solid).toEqual({
+      ...FLAT,
+      gradient: { to: '#0000ff', angle: 45, round: { x: 0.5, y: 1, size: 0.4, centre: 'to' } }
+    })
   })
 
   it('a card’s own colour is a colour, or black', () => {

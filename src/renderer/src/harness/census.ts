@@ -10,7 +10,7 @@ import { transitionsFromMasks } from '@shared/transitions/registry'
 import { APP_PROPS_FOLDER, APP_PROP_FILES, groupedProps, type CatalogEntry } from '@shared/assets/catalog'
 import { BUILT_IN_MANIFEST, PACK_REFRESH_LABEL, type PackListing } from '@shared/assets/pack'
 import { SUBJECT_MODEL_LABEL, SUBJECT_MODEL_NOT_DOWNLOADED } from '@shared/subjectModel'
-import type { Clip, MediaAsset } from '@shared/timeline'
+import type { CardGradient, Clip, MediaAsset } from '@shared/timeline'
 import type { Job } from '@shared/types'
 import { REEL_RULE } from '@shared/automation/reel'
 import { ONE_PHOTO_RULE } from '@shared/automation/onePhoto'
@@ -3189,17 +3189,13 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'colour-clip': async () => colourClip(),
   /*
    * A mixed card with a middle colour, so the dock shows every row it can have
-   * for one (From, Middle, To, Direction, Opacity, One colour): the block at
-   * its tallest. It is far down the dock, so it is scrolled into view: the
-   * overlap check asks what covers a control only where it can be seen.
+   * for one (From, Middle, To, Direction, Opacity, One colour). It is far down
+   * the dock, so it is scrolled into view: the overlap check asks what covers
+   * a control only where it can be seen.
    */
-  'colour-clip-mixed': async () => ({
-    ...(await colourClip({ color: '#3b1d6e', gradient: { to: '#ffb35c', via: '#d6457a', angle: 90 } })),
-    show: async () => {
-      buttonByText((t) => t === 'One colour', 'the colour card One colour').parentElement!.scrollIntoView({ block: 'nearest' })
-      await frames()
-    }
-  }),
+  'colour-clip-mixed': async () => mixedCard({ to: '#ffb35c', via: '#d6457a', angle: 90 }),
+  /* The same card as a glow: its wells' other names, and Size, Across and Down under Direction. The block at its tallest. */
+  'colour-clip-round': async () => mixedCard({ to: '#ffb35c', via: '#d6457a', angle: 90, round: { x: 0.5, y: 0.5, size: 0.8, centre: 'to' } }),
   /*
    * The Looks tile when main could write no look's file: the bridge always
    * lists all seven, so the list is emptied here. No look is then the only
@@ -5212,6 +5208,16 @@ async function colourClip(look?: Parameters<ReturnType<typeof editor>['addSolidC
   editor().update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === assetId ? { ...a, name: 'census card' } : a)) }))
   focus(C)
   return { ids: { C } }
+}
+
+async function mixedCard(gradient: CardGradient): Promise<Built> {
+  return {
+    ...(await colourClip({ color: '#3b1d6e', gradient })),
+    show: async () => {
+      buttonByText((t) => t === 'One colour', 'the colour card One colour').parentElement!.scrollIntoView({ block: 'nearest' })
+      await frames()
+    }
+  }
 }
 
 async function textClip(env: Env, filled: boolean): Promise<Built> {

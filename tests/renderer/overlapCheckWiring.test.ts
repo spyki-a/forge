@@ -97,8 +97,8 @@ describe('what it stands up', () => {
     }
     // A clip selected: the dock is on screen in every one of these.
     for (const homes of [['shelf'], ['url'], ['transcript'], ['library'], ['director'], ['text'], ['colourcards'], ['newspaper'], ['grade'], ['cardring']]) expect(has('video-clip', homes), homes[0]).toBe(true)
-    // UI round 1, build 2: a mixed colour card's block in the dock, the tallest a colour card's gets.
-    expect(has('colour-clip-mixed', ['colourcards'])).toBe(true)
+    // UI round 1, build 2: a mixed colour card's block in the dock; and a glow's, the tallest a colour card's gets.
+    for (const needs of ['colour-clip-mixed', 'colour-clip-round']) expect(has(needs, ['colourcards']), needs).toBe(true)
     // The words of a text card as chips, more of them than their box shows.
     expect(has('text-long', ['text'])).toBe(true)
     // Build 3: the Looks tile with no look's file, the only state that draws its line.
@@ -216,7 +216,7 @@ describe('what it stands up', () => {
   it('reads a dock state only with the dock on screen, and a panel state only on its face', () => {
     // A selected clip puts the dock on screen, so a state whose recipe selects one says so (and is skipped, not
     // counted clean, if the dock fails to appear). The panel's clip states and the graphic's are among them.
-    for (const name of ['dock', 'dock-url', 'dock-transcript', 'dock-library', 'dock-library-props', 'dock-director', 'dock-text', 'dock-colour-cards', 'dock-newspaper', 'dock-grade', 'dock-card-ring', 'dock-colour-mixed', 'panel-clip-words', 'panel-both-words', 'panel-clip-editing', 'panel-clip-drops', 'dock-graphic', 'wide-left-dock']) {
+    for (const name of ['dock', 'dock-url', 'dock-transcript', 'dock-library', 'dock-library-props', 'dock-director', 'dock-text', 'dock-colour-cards', 'dock-newspaper', 'dock-grade', 'dock-card-ring', 'dock-colour-mixed', 'dock-colour-round', 'panel-clip-words', 'panel-both-words', 'panel-clip-editing', 'panel-clip-drops', 'dock-graphic', 'wide-left-dock']) {
       expect(OVERLAP_STATES.find((s) => s.state === name)?.dock, name).toBe(true)
     }
     for (const s of OVERLAP_STATES.filter((s) => s.homes.includes('foldclips'))) expect(s.foldout, s.state).toBe('clips')

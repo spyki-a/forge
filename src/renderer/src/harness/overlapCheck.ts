@@ -169,8 +169,10 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock-card-ring', needs: 'video-clip', dock: true, homes: ['cardring'] },
   // The Looks tile where main could write no look's file: one card, and the line that says why.
   { state: 'looks-missing', needs: 'looks-missing', homes: ['grade'] },
-  // A mixed colour card selected (UI round 1, build 2): its block at its tallest, six rows with the four arrows on one, scrolled into view under the tile it came from.
+  // A mixed colour card selected (UI round 1, build 2): its block, six rows with the five directions on one, scrolled into view under the tile it came from.
   { state: 'dock-colour-mixed', needs: 'colour-clip-mixed', dock: true, homes: ['colourcards'] },
+  // The same card as a glow: three sliders more, a colour card's block at its tallest.
+  { state: 'dock-colour-round', needs: 'colour-clip-round', dock: true, homes: ['colourcards'] },
   // A text card of 201 words: the box of their chips, two rows of them in view, under the words' own box.
   { state: 'dock-text-words', needs: 'text-long', dock: true, homes: ['text'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).

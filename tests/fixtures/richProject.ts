@@ -232,7 +232,7 @@ export function richProject(root = '/forge-rich'): Project {
       matteOnly: true
     },
     { ...base, id: 'auto-props.keyword-0-mo3x2k', assetId: 'asset-video', trackId: 'v3', start: 0, duration: 90, matte: { clipId: 'text-mo3x2k-abcde' } },
-    { ...base, id: 'solid-1', assetId: 'asset-card', trackId: 'v3', start: 100, duration: 30, solid: { color: '#202020', opacity: 0.6, version: 2 } },
+    { ...base, id: 'solid-1', assetId: 'asset-card', trackId: 'v3', start: 100, duration: 30, solid: { color: '#202020', opacity: 0.6, version: 2, gradient: { to: '#1f49d8', via: '#6a2bd9', angle: 90, round: { x: 0.4, y: 0.1, size: 1.2, centre: 'from' } } } },
     { ...base, id: 'adjust-1', assetId: 'asset-blank', trackId: 'v3', start: 140, duration: 30, adjustment: true, color: { brightness: 0.1, contrast: 1.2, saturation: 1.3 } },
     { ...base, id: 'title-1', assetId: 'asset-card', trackId: 'v3', start: 180, duration: 30, title: { template: 'titles/lower-third.svg', texts: ['Priya', 'Bride'], version: 1 } },
     { ...base, id: 'paper-1', assetId: 'asset-card', trackId: 'v3', start: 220, duration: 45, paper: { ...DEFAULT_PAPER, keyword: 'forever', mode: 'letters', reveal: 'type', shape: 'torn', scale: 1.1, distortion: 0.3, texture: 0.4, highlight: '#ffeb3b', paper: '#f3ead8', ink: '#111111', headline: 'Wed', masthead: 'The Times' } },

@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Clip } from '@shared/timeline'
-import { FLAT_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
+import { FLAT_COLOURS, GLOW_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { buildSolidSvg } from '@shared/render/text'
 import { addButton, cardOf, cardsOf, chosenIn, fire, mountTree, wordsOf, type Mounted } from './cardRunner'
 
@@ -64,22 +64,23 @@ const chosenName = (m: Mounted): string[] => m.all().filter((el) => 'data-card-c
 const flat = (color: string) => ({ color, opacity: 1, version: 1 })
 const NAVY = FLAT_COLOURS.find((c) => c.id === 'navy')!
 const CANDY = MIXED_COLOURS.find((c) => c.id === 'cotton-candy')!
-const ALL = [...FLAT_COLOURS, ...MIXED_COLOURS]
+const NAMED = [...MIXED_COLOURS, ...GLOW_COLOURS]
+const ALL = [...FLAT_COLOURS, ...NAMED]
 
 describe('the Colour cards tile', () => {
-  it('opens on every colour in order, then every mixed shade, Black chosen and named under the button', () => {
+  it('opens on every colour in order, then every mixed shade, then every glow, Black chosen and named under the button', () => {
     const m = mounted()
     expect(cardsOf(m).map((c) => c.props['data-card'])).toEqual(ALL.map((c) => c.id))
     expect(chosenIn(m)).toEqual(['black'])
     expect(chosenName(m)).toEqual(['Black'])
     expect(wordsOf(addButton(m).props.children)).toBe('+ Colour')
-    expect(m.all().filter((el) => el.props.role === 'radiogroup').map((el) => el.props['aria-label'])).toEqual(['Colours and mixed shades'])
+    expect(m.all().filter((el) => el.props.role === 'radiogroup').map((el) => el.props['aria-label'])).toEqual(['Colours, mixed shades and glows'])
     // The words that are no card's: the headings, then the chosen name, the hint and the line under the cards.
-    expect(m.all().filter((el) => el.type === 'div' && typeof el.props.children === 'string').map((el) => wordsOf(el))).toEqual(['Colours', 'Mixed shades'])
+    expect(m.all().filter((el) => el.type === 'div' && typeof el.props.children === 'string').map((el) => wordsOf(el))).toEqual(['Colours', 'Mixed shades', 'Glows'])
     expect(m.all().filter((el) => el.type === 'p').map((el) => wordsOf(el))).toEqual([
       'Black',
       'Click a card to choose it, then press the button. Double-click adds it at once.',
-      'It lands at the playhead, under any words already there. Change its colour in the Trimmer below.'
+      'It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above.'
     ])
   })
 
@@ -92,9 +93,9 @@ describe('the Colour cards tile', () => {
     }
   })
 
-  it('writes each mixed shade’s name under it, which is its accessible name too', () => {
+  it('writes each mixed shade’s and each glow’s name under it, which is its accessible name too', () => {
     const m = mounted()
-    for (const { id, name } of MIXED_COLOURS) {
+    for (const { id, name } of NAMED) {
       expect(wordsOf(cardOf(m, id)), id).toBe(name)
       expect(cardOf(m, id).props['aria-label'], id).toBeUndefined()
       expect(cardOf(m, id).props.title, id).toBe(name)
@@ -107,14 +108,16 @@ describe('the Colour cards tile', () => {
     const seen = m.all().filter((el) => 'data-card' in el.props || el.type === 'img')
     expect(seen).toHaveLength(ALL.length * 2)
     ALL.forEach(({ id, color }, i) => {
-      const gradient = MIXED_COLOURS.find((c) => c.id === id)?.gradient
+      const gradient = NAMED.find((c) => c.id === id)?.gradient
       const [button, img] = [seen[2 * i], seen[2 * i + 1]]
       expect(button.props['data-card']).toBe(id)
       expect(img.type, id).toBe('img')
       const [head, svg] = String(img.props.src).split(/,(.*)/s)
       expect(head, id).toBe('data:image/svg+xml')
-      expect(decodeURIComponent(svg), id).toBe(buildSolidSvg(color, 1, 90, 90, gradient))
-      expect(svg.includes('linearGradient'), id).toBe(gradient !== undefined)
+      // In the card's own 4:3 (ui/CardGrid.tsx 'picture'): drawn square and stretched, a glow was an ellipse.
+      expect(decodeURIComponent(svg), id).toBe(buildSolidSvg(color, 1, 120, 90, gradient))
+      expect(svg.includes('linearGradient'), id).toBe(gradient !== undefined && !gradient.round)
+      expect(svg.includes('radialGradient'), id).toBe(gradient?.round !== undefined)
       expect(img.props.draggable, id).toBe(false)
       expect(img.props.alt, id).toBe('')
       expect(String(img.props.className).split(' '), id).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'size-full']))
@@ -180,9 +183,9 @@ describe('the Colour cards tile', () => {
     expect(mixes).toEqual([CANDY.gradient])
   })
 
-  it('adds each mixed shade in ITS OWN colours', async () => {
+  it('adds each mixed shade and each glow in ITS OWN colours', async () => {
     const m = mounted()
-    for (const { id, name, color, gradient } of MIXED_COLOURS) {
+    for (const { id, name, color, gradient } of NAMED) {
       useEditor.setState(useEditor.getInitialState())
       fire(m, cardOf(m, id), 'onDoubleClick')
       await settle()

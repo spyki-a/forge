@@ -849,6 +849,19 @@ export interface CardGradient {
   via?: string
   /** 0 left to right, 90 top to bottom, 45 top left to bottom right; on a square, stretched with the card. */
   angle: number
+  /** The colours run from a point out to a circle and not along a line; `angle` is then kept and not drawn. */
+  round?: CardRound
+}
+
+/** A glow: where its middle is, how far it reaches, and which end of the mix stands there. */
+export interface CardRound {
+  /** The middle, as parts of the card's width and height. */
+  x: number
+  y: number
+  /** The radius, as a part of the square root of width x height. */
+  size: number
+  /** 'to': the mix's last colour is in the middle and the card's own around it. 'from': the other way. */
+  centre: 'from' | 'to'
 }
 
 export interface SolidSpec {
