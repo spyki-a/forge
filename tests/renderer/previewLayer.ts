@@ -32,11 +32,20 @@ export interface Drawn {
   cut: number[] | null
 }
 
+/** One emptying of a canvas: which part, how big the canvas was, and how many draws of the list came before it. */
+export interface Emptied {
+  on: string
+  at: number[]
+  size: [number, number]
+  after: number
+}
+
 const tidy = (v: number[]): number[] => v.map((n) => Number(n.toFixed(3)) + 0)
 
 /** A page of recording canvases. `named` gives a canvas a name for the reports; the rest are numbered as they are made. */
-export function recorder(): { drawn: Drawn[]; canvas: (name?: string, width?: number, height?: number) => HTMLCanvasElement } {
+export function recorder(): { drawn: Drawn[]; emptied: Emptied[]; canvas: (name?: string, width?: number, height?: number) => HTMLCanvasElement } {
   const drawn: Drawn[] = []
+  const emptied: Emptied[] = []
   let made = 0
   const canvas = (name = `scratch-${made++}`, width = 0, height = 0): HTMLCanvasElement => {
     const self = { name, width, height } as { name: string; width: number; height: number; getContext?: unknown }
@@ -60,7 +69,7 @@ export function recorder(): { drawn: Drawn[]; canvas: (name?: string, width?: nu
       ellipse: (x: number, y: number, rx: number, ry: number) => void (path = place([x - rx, y - ry, rx * 2, ry * 2])),
       clip: () => void (state.cut = path),
       fill: () => void drawn.push({ on: name, what: 'shape', at: path!, from: null, alpha: state.globalAlpha, op: state.globalCompositeOperation, filter: state.filter, turn: 0, cut: state.cut }),
-      clearRect: () => undefined,
+      clearRect: (...r: number[]) => void emptied.push({ on: name, at: place(r), size: [self.width, self.height], after: drawn.length }),
       fillRect: (...r: number[]) => add(`fill ${state.fillStyle}`, r),
       fillText: () => undefined,
       strokeRect: () => undefined,
@@ -79,7 +88,7 @@ export function recorder(): { drawn: Drawn[]; canvas: (name?: string, width?: nu
     body: { appendChild: () => undefined }
   })
   vi.stubGlobal('HTMLVideoElement', class {})
-  return { drawn, canvas }
+  return { drawn, emptied, canvas }
 }
 
 const source = readFileSync(join(process.cwd(), 'src/renderer/src/components/Preview.tsx'), 'utf8').replace(/\r\n/g, '\n')
@@ -130,12 +139,14 @@ export interface Scene {
   raw?: boolean
   parallax?: Project['parallax']
   transitions?: TransitionDef[]
+  /** Files the page has not read yet. */
+  unread?: string[]
 }
 
 /** The frame at `playhead`, drawn; what landed on the picture and on every scratch canvas, in order. */
-export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false, parallax, transitions = [] }: Scene): Promise<{ all: Drawn[]; picture: Drawn[] }> {
+export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false, parallax, transitions = [], unread = [] }: Scene): Promise<{ all: Drawn[]; picture: Drawn[]; emptied: Emptied[] }> {
   vi.resetModules()
-  const { drawn: all, canvas } = recorder()
+  const { drawn: all, emptied, canvas } = recorder()
   const found = await modules()
   const project: Project = { ...emptyProject('Draw'), assets, clips, ...(parallax ? { parallax } : {}) }
   const { transitionById } = await import('@shared/transitions/registry')
@@ -194,7 +205,7 @@ export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false
     repaint: () => undefined,
     unplayable: {},
     elementReady: () => true,
-    ready: () => true,
+    ready: (layer: { element: { name: string } }) => !unread.includes(layer.element.name),
     coversClip: () => false,
     unplayableKey: () => '',
     CANNOT_PREVIEW: '',
@@ -206,5 +217,5 @@ export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false
   }
   // Strict, so a name the loop reads and this does not hand it stops the test by name.
   new Function(...Object.keys(names), `'use strict';\n${LOOP}`)(...Object.values(names))
-  return { all, picture: all.filter((d) => d.on === 'picture') }
+  return { all, picture: all.filter((d) => d.on === 'picture'), emptied }
 }

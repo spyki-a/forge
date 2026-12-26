@@ -115,6 +115,19 @@ describe('where the row is', () => {
   })
 })
 
+describe('a colour card made whole again', () => {
+  it('keeps the row for as long as it has a look, and then has none', () => {
+    select(clipOf({ solid: SOLID }, { scale: 0.8 }))
+    press('Shadow')
+    useEditor.getState().setTransform('c', { scale: 1, x: 0.5, rotation: 20 })
+    expect(offered()).toHaveLength(1)
+    slide('Strength', 0)
+    expect(offered()).toHaveLength(1)
+    press('No shadow')
+    expect(offered()).toHaveLength(0)
+  })
+})
+
 describe('the row', () => {
   it('is three buttons and nothing more until one is on, and then what that one needs', () => {
     select(clipOf())
@@ -183,6 +196,12 @@ describe('the row', () => {
     kept = null
     press('Shadow')
     expect(now().shadow).toEqual(SHADOW)
+  })
+
+  it('and the store holds only sane ones, whoever asks', () => {
+    select(clipOf())
+    useEditor.getState().setShadow('c', { kind: 'glow', color: 'red', opacity: '0.5', blur: 9, y: 1 } as unknown as Clip['shadow'])
+    expect(now().shadow).toEqual({ ...GLOW, blur: 0.1 })
   })
 
   it('shows and writes sane numbers for what a file brought', () => {

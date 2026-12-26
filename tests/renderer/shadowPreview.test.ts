@@ -180,6 +180,39 @@ describe('a shadow of a clip that can be seen through', () => {
   })
 })
 
+describe('the canvases every shadow is made on', () => {
+  it('are emptied for each one over all that is read of them, and grow for a bigger one', async () => {
+    // Each on a track of its own, half there: hard, then soft (the first canvas is bigger, the blurred copy smaller), then hard again.
+    const casts = [0.006, 0.09, 0.006].map((blur, i) => clip({ id: `c${i}`, trackId: `t${i}`, shadow: { ...SHADOW, blur } }, { opacity: 0.5 }))
+    const { all, picture, emptied } = await draw(casts[0], {}, casts.slice(1))
+    const under = picture.filter((_, i) => i % 2 === 0)
+    expect(under).toHaveLength(3)
+    const whole = under[0].what
+    const hole = all.find((d) => d.on === whole && d.op === 'destination-out')!.what
+    const { on: soft, what: shape } = all.find((d) => d.filter.startsWith('blur('))!
+    const four = [shape, soft, whole, hole]
+    expect(new Set(four).size).toBe(4)
+    for (const name of four) {
+      const clears = emptied.filter((e) => e.on === name)
+      expect(clears, name).toHaveLength(3)
+      for (const [i, { at, size, after }] of clears.entries()) {
+        // Before this one's first draw on it, and after the last one's.
+        const its = all.map((d, n) => ({ ...d, n })).filter((d) => d.n >= after && d.n < (clears[i + 1]?.after ?? all.length))
+        expect(its.some((d) => d.on === name), name).toBe(true)
+        const read = its.filter((d) => d.what === name)
+        expect(read.length, name).toBeGreaterThan(0)
+        for (const { from } of read) {
+          expect(at.slice(0, 2)).toEqual([0, 0])
+          for (const side of [0, 1]) {
+            expect(at[side + 2], `${name} emptied`).toBeGreaterThanOrEqual(from![side] + from![side + 2])
+            expect(size[side], `${name} big enough`).toBeGreaterThanOrEqual(at[side + 2])
+          }
+        }
+      }
+    }
+  })
+})
+
 describe('a shadow under the next clip of its track', () => {
   it('goes as that one dissolves in, while the clip itself stays whole', async () => {
     const first = clip({ shadow: SHADOW, duration: 20 })

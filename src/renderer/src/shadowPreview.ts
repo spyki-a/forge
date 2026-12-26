@@ -10,7 +10,9 @@ import { shadowPixels, type ClipShadow } from '@shared/render/shadow'
  * into a glow nor taken out from under its own clip. So the clip is drawn once
  * more, small, and that is blurred and coloured, as the export does it:
  * against the file the two as they start are within 9 levels of 255, but for
- * the row of pixels the clip's own edge stands on (docs/EFFECTS.md).
+ * the row of pixels the clip's own edge stands on (docs/EFFECTS.md). A shadow
+ * much harder than that is a line of its own, and may stand a screen pixel
+ * from the file's.
  */
 
 interface Scratch {

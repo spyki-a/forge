@@ -89,8 +89,11 @@ describe('a depth photo in the preview', () => {
     expect(all.filter((d) => /far|near/.test(d.what)).map((d) => d.what).sort()).toEqual(['far', 'graded far', 'graded near', 'near'])
   })
 
-  it('needs no flat photo: its planes are the photo', async () => {
-    const { picture } = await draw(clip({}, { rotation: 20 }), { assets: [{ ...photo, offline: true }] })
-    expect(picture.map((d) => d.what)).toEqual([expect.stringMatching(/^scratch/)])
+  it('needs no flat photo, one that is gone or one not read yet: its planes are the photo', async () => {
+    for (const more of [{ assets: [{ ...photo, offline: true }] }, { unread: ['photo.png'] }]) {
+      const { picture } = await draw(clip({}, { rotation: 20 }), more)
+      expect(picture.map((d) => d.what)).toEqual([expect.stringMatching(/^scratch/)])
+    }
+    expect((await draw(clip({ motion: undefined }), { unread: ['photo.png'] })).all).toEqual([])
   })
 })

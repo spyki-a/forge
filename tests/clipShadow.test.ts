@@ -93,7 +93,7 @@ describe('which clips cast', () => {
     const refused: Partial<Clip>[] = [...LIVE_DRAWN_FIELDS.map((field) => ({ [field]: {} })), { adjustment: true }, { matteOnly: true }, { planes: 'front' }]
     for (const more of refused) {
       expect(shadowOf(clip('c', { shadow: SHADOW, ...more })), JSON.stringify(more)).toBeNull()
-      expect(canCast(clip('c', more), photo, track), JSON.stringify(more)).toBe(false)
+      for (const field of [{}, { shadow: SHADOW }]) expect(canCast(clip('c', { ...field, ...more }), photo, track), JSON.stringify(more)).toBe(false)
     }
   })
 
@@ -111,14 +111,16 @@ describe('which clips cast', () => {
     expect(canCast(clip('c'), photo, { kind: 'audio' })).toBe(false)
     expect(canCast(clip('c'), null, track)).toBe(false)
     expect(canCast(clip('c'), photo, null)).toBe(false)
-    const card = (place: Partial<Clip['transform']>, mask?: Mask): boolean =>
-      canCast(clip('c', { solid: { color: '#123456', opacity: 1, version: 1 }, ...(mask ? { mask } : {}) }, { scaleY: undefined, ...place }), photo, track)
+    const card = (place: Partial<Clip['transform']>, mask?: Mask, shadow?: ClipShadow): boolean =>
+      canCast(clip('c', { solid: { color: '#123456', opacity: 1, version: 1 }, ...(mask ? { mask } : {}), ...(shadow ? { shadow } : {}) }, { scaleY: undefined, ...place }), photo, track)
     expect(card({ scale: 1 })).toBe(false)
     expect(card({ scale: 1.2 })).toBe(false)
     expect(card({ scale: 0.8 })).toBe(true)
     expect(card({ scale: 1, scaleY: 0.5 })).toBe(true)
     expect(card({ scale: 1 }, reveal)).toBe(true)
     expect(card({ scale: 1 }, defaultMask('blur'))).toBe(false)
+    // One that has a look keeps the row at any size, its strength at nought too: the look is drawn, and nowhere else changes it or takes it off.
+    for (const look of [SHADOW, GLOW, { ...GLOW, opacity: 0 }]) expect(card({ scale: 1, x: 0.5 }, undefined, look)).toBe(true)
   })
 })
 
