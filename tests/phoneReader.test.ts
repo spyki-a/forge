@@ -1,4 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
 import type { AnswerResult, Talk, TalkPlace, TalkPoint } from '@shared/talk'
 import { readAgain, readPoint, readSubject, readWhole, tokensAbout } from '@shared/talkPrompts'
@@ -12,6 +15,15 @@ import { LINE_S, lineWith, lines, madeUpTalk, said } from './fixtures/madeUpTalk
  * nothing, says no to everything, answers in no form at all, or goes away. The
  * real model is tests/eval/talk.eval.test.ts's.
  */
+
+/*
+ * Settings of its own, and none in them. Which server the person chose is read
+ * from the settings (`chosenElsewhere`), and the folder the tests share may hold
+ * what another test chose: seen in CI on 2026-12-26, on both machines.
+ */
+const home = mkdtempSync(join(tmpdir(), 'forge-phone-reader-'))
+process.env.FORGE_TEST_USERDATA = home
+afterAll(() => rmSync(home, { recursive: true, force: true }))
 
 type Kind = 'point' | 'subject' | 'whole' | 'again'
 interface Ask {

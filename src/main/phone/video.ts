@@ -120,7 +120,7 @@ export async function talkOf(id: string, meta: LinkMeta, captions: CaptionFetch)
   }
 }
 
-/** yt-dlp gives a chapter without a name one of its own: it does when a video's first listed time is not 0:00. */
+/** yt-dlp gives a chapter without a name one of its own, among them the one it adds when a video's first listed time is not 0:00. */
 const nameOf = (title: string): string => title.replace(/\s+/g, ' ').trim().replace(/^<Untitled Chapter \d+>$/, '')
 
 /** Which reason an error is. Its own words go nowhere: they hold the video's id and yt-dlp's flags. */

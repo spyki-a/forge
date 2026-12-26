@@ -115,7 +115,7 @@ export function asksIn(text: string): { kind: AskKind; text: string }[] {
 
 const MOST_PLACES = 3
 const APART_S = 120
-/** Every video is played most at its first seconds, by everybody who opens it. */
+/** The first seconds may stand high only because everybody who opens the video plays them: no part people came back to. */
 const OPENING_S = 30
 const REPLAYED_LEAST = 0.5
 const LAUGHS_LEAST = 8

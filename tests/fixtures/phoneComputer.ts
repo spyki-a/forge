@@ -101,7 +101,7 @@ export class Computer {
   }
 
   /** `dieAt`: the step it is killed at, before that step is done. `asksSystem`: which programs run is the system's to say, not `alive`'s. */
-  open({ asksSystem, ...over }: Partial<PhoneDeps> & { asksSystem?: boolean } = {}, dieAt = Infinity): Copy {
+  open({ asksSystem, lock = acquireLock, ...over }: Partial<PhoneDeps> & { asksSystem?: boolean } = {}, dieAt = Infinity): Copy {
     const pid = ++this.pid
     this.alive.add(pid)
     let steps = 0
@@ -169,10 +169,11 @@ export class Computer {
       power: this.power,
       changed: (status) => void (dead || told.push(status)),
       log: (line) => void (dead || log.push(line)),
+      // A test's own lock is waited for like the usual one: it is the disk's too, and slow on a Windows runner.
       lock: async (root, fs, o) => {
         locking++
         try {
-          return await acquireLock(root, fs, { ...o, pid, settle: async () => undefined, ...(asksSystem ? {} : { isAlive: (other: number) => this.alive.has(other) }) })
+          return await lock(root, fs, { ...o, pid, settle: async () => undefined, ...(asksSystem ? {} : { isAlive: (other: number) => this.alive.has(other) }) })
         } finally {
           locking--
         }
