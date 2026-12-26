@@ -1937,6 +1937,9 @@ export function Preview(): ReactNode {
               )
             : null
 
+        // The clip's box on the fitted picture's scratch canvas, for the mask and the wipe, as the shape above is handed it.
+        const boxHere = { x: -inner.offsetX, y: -inner.offsetY, width: boxOf.width * px, height: boxOf.height * py }
+
         /*
          * The mask, applied here and not inside the grade pass.
          *
@@ -1962,7 +1965,8 @@ export function Preview(): ReactNode {
                 : { sx: crop.x + rect.sx, sy: crop.y + rect.sy, sw: rect.sw, sh: rect.sh },
               destination[2],
               destination[3],
-              mask.mode === 'grade' ? shown() : undefined
+              mask.mode === 'grade' ? shown() : undefined,
+              boxHere
             )
           : null
 
@@ -1991,7 +1995,8 @@ export function Preview(): ReactNode {
                 destination[2],
                 destination[3],
                 layer.wipe.progress,
-                layer.wipe.softness
+                layer.wipe.softness,
+                boxHere
               )
             : null
 

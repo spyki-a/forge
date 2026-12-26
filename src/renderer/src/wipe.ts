@@ -84,7 +84,9 @@ function scratchFor(key: string, width: number, height: number): Scratch | null 
  * `source` is drawn from its source rectangle so a camera move inside the
  * clip still works; the mask is drawn whole and stretched to the clip's box,
  * which is what the render does too — it scales the mask to the box before the
- * geq rather than leaving it at the canvas size.
+ * geq rather than leaving it at the canvas size. `box` is where that box lies
+ * on the scratch canvas, which is the size of the fitted picture
+ * (`mattedSource`, matte.ts).
  */
 export function wipedSource(
   key: string,
@@ -94,7 +96,8 @@ export function wipedSource(
   width: number,
   height: number,
   progress: number,
-  softness = LUMA_SOFTNESS
+  softness = LUMA_SOFTNESS,
+  box: { x: number; y: number; width: number; height: number }
 ): HTMLCanvasElement | null {
   if (width < 1 || height < 1) return null
   const matrix = ensureFilter()
@@ -111,7 +114,11 @@ export function wipedSource(
   ctx.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, canvas.width, canvas.height)
   ctx.globalCompositeOperation = 'destination-in'
   ctx.filter = `url(#${FILTER_ID})`
-  ctx.drawImage(mask, 0, 0, canvas.width, canvas.height)
+  const kx = canvas.width / width
+  const ky = canvas.height / height
+  // A pixel past the box on every side: where the pattern is not, the filter reads black, which is shown first, and a
+  // picture that hangs over its box came through as a thin line down the box's edge.
+  ctx.drawImage(mask, box.x * kx - 1, box.y * ky - 1, box.width * kx + 2, box.height * ky + 2)
   ctx.filter = 'none'
   ctx.globalCompositeOperation = 'source-over'
   return canvas

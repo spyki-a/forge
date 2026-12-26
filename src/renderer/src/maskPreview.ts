@@ -148,18 +148,32 @@ function pathFor(
   ctx.restore()
 }
 
+/** Where the clip's box lies on a scratch canvas the size of the fitted picture. */
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 /**
  * The stencil: white inside the shape, transparent outside, feathered.
  *
  * Kept on its own scratch canvas so the feather blur cannot bleed the picture
  * itself — blurring a shape and blurring a photograph are one filter apart, and
  * getting them on the same canvas is how a soft mask turns into a soft image.
+ *
+ * Measured on the clip's box, as the export measures it, and moved to where
+ * that box lies. Measured on the fitted picture instead, a rounded square
+ * window of 16:9 footage (a picture of 576 by 324 on a box of 324 by 324) had
+ * its round corners out of sight past the box's sides: square on screen and
+ * round in the file.
  */
-function stencilFor(key: string, mask: Mask, width: number, height: number): Scratch | null {
+function stencilFor(key: string, mask: Mask, width: number, height: number, box: Box): Scratch | null {
   const scratch = scratchFor(`${key}:stencil`, width, height)
   if (!scratch) return null
   const { canvas, ctx } = scratch
-  const g = maskGeometry(mask.shape, width, height)
+  const g = maskGeometry(mask.shape, box.width, box.height)
   const feather = Math.max(g.featherX, g.featherY)
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -167,7 +181,9 @@ function stencilFor(key: string, mask: Mask, width: number, height: number): Scr
   ctx.globalCompositeOperation = 'source-over'
   ctx.filter = feather > 1.5 ? `blur(${(feather / 2).toFixed(1)}px)` : 'none'
   ctx.fillStyle = '#fff'
-  pathFor(ctx, mask, width, height)
+  ctx.translate(box.x, box.y)
+  pathFor(ctx, mask, box.width, box.height)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.filter = 'none'
 
   if (mask.shape.invert) {
@@ -190,7 +206,10 @@ export interface SourceRect {
 }
 
 /**
- * The clip with its mask applied, at box size, ready to draw whole.
+ * The clip with its mask applied, at the fitted picture's size, ready to draw whole.
+ *
+ * `box` is where the clip's box lies on that picture, as `mattedSource` has it
+ * (matte.ts): a mask's fractions are of the box.
  *
  * `graded` is the same picture with the clip's colour on it, needed only by
  * grade mode — where the plain copy is the background and the graded one is
@@ -203,7 +222,8 @@ export function maskedSource(
   rect: SourceRect | null,
   width: number,
   height: number,
-  graded?: CanvasImageSource
+  graded: CanvasImageSource | undefined,
+  box: Box
 ): CanvasImageSource | null {
   if (isFullFrameMask(mask)) return null
   const w = Math.round(width)
@@ -211,7 +231,10 @@ export function maskedSource(
   if (w < 2 || h < 2) return null
 
   const out = scratchFor(`${key}:out`, w, h)
-  const stencil = stencilFor(key, mask, w, h)
+  // The scratch is whole pixels and the box is not: by the same rounding, or a box that is the picture ends a sliver short.
+  const kx = w / width
+  const ky = h / height
+  const stencil = stencilFor(key, mask, w, h, { x: box.x * kx, y: box.y * ky, width: box.width * kx, height: box.height * ky })
   if (!out || !stencil) return null
 
   const { canvas, ctx } = out
