@@ -2632,9 +2632,8 @@ it was run again).
   because those are other companies' marks. The product names are trigger
   words instead ("Claude" or "ChatGPT" spoken brings the robot).
 
-**UI Round 2 is not designed.** Settings, and a Notepad for the whole app
-beside the settings toggle, wait for the owner's picture. Nothing of them is
-built.
+**UI Round 2** (Settings, and a Notepad for the whole app beside the settings
+toggle) waited for the owner's picture. It came on 2026-12-25: §9.
 
 ### 8.1 Build 1: the card grid, Text, the flat colours (`072cf64`)
 
@@ -2886,3 +2885,79 @@ The cause, the fix and the numbers are `docs/EFFECTS.md` §71.
 an installed app and a checkout by hand; dragging a prop from the drawer to
 the timeline in real Electron; touch. The owner has not tried any of the
 round yet.
+
+---
+
+## 9. UI Round 2 (2026-12-25/26): the record
+
+Settings and the Notepad, from the owner's two sketches (`docs/SHEETS.md` 32 and
+33), built for `0.1.0-beta.2` and **not released**. Four commits, `86e7910`,
+`71c6e70`, `fa5cae5` and `e6084d3`, and one push, as the owner asked ("do all
+the 4 steps in one run? because it has nothing to do the export or ffmpg its UI
+so it will save time for every push").
+
+**The owner's change on the way.** The first build had large cards, and a page
+of its own with Back. After looking at it: "please can you make those cards
+small ? and also make it, and when they press the button they should go little
+small and show the card info down there it self ?" So the cards are small, a
+press makes them one row, the page opens under them in the same window, and
+there is no Back. Approved the same evening ("they good now").
+
+### 9.1 The window (`86e7910`)
+
+- `shared/settingsPages.ts` holds the six names; it imports nothing, and
+  `tests/settingsPages.test.ts` holds every sentence in the app that says
+  "Settings > …" to a page that is there.
+- The window is as tall as what is in it, up to 560 px, 640 from 1280 px wide,
+  inside a room of fixed height, so its top edge never moves.
+- **Keys** (`ui/cardKeys.ts`): with a card open over the editor no key and no
+  Edit menu command reaches the timeline. Backspace over the setup card or a
+  report could delete a clip before. Of two cards the one on top answers Escape.
+- `once(run)` (`tools/shared.ts`) wraps every press that moves what is under the
+  pointer: a double-click is one press.
+- A message that answers a press leaves after eight seconds; one that says
+  something failed stays until its X (`Notices.tsx`).
+
+### 9.2 Its pages (`71c6e70`, `e6084d3`)
+
+Four choices on AI models, "What leaves this computer", the credits, "Files 3dit
+made". What each says is in `WHERE-THINGS-ARE.md`; what each may touch, in
+`SECURITY.md` §28.
+
+### 9.3 The Notepad (`fa5cae5`)
+
+- One for the whole app, in its own file, never in a project.
+- The panel hangs from its button at the right, 460 x 480. In the Calendar the
+  pressed day's reminders stand right under the month and the boxes after them:
+  the other way round, the first reminder was out of sight at 1100x680.
+- A due reminder is a card in the window, not the computer's own notification: a
+  Mac asks leave for those, and whether an app signed as this one is may show
+  one is not known before it is installed. Behind another program 3dit bounces
+  or flashes, and says nothing of the words.
+- Main asks the clock every fifteen seconds, never with one long timer:
+  `setTimeout` takes no more than 24.8 days, and one of thirty fires at once.
+
+### 9.4 Checked
+
+- The census: 1,608 rows checked, 15 skipped, 0 missing, at 1440x900.
+- The overlap check: all 194 states at 1100x680, nothing found and none skipped;
+  the 33 states of Settings, the Notepad, the reminder card and the Report card
+  also at 911x430, 1440x900 and 1920x1080, nothing found. At 911x430, far under
+  the window's smallest usual size, 193 of the 194 are clean and one cannot be
+  read: the Library's list of packs is 20 px taller than its drawer there, and
+  scrolls. That one is UI Round 1's.
+- The built app in real Electron 44.12.1 on this Mac: every card and page by the
+  mouse; the keys and the Edit menu over a selected clip, which stayed as it
+  was; a reminder set for the next minute came up in it; "In 10 minutes" and
+  "Done" were in the file; shut and opened again, the note was there and the
+  missed reminder came up; Clear took the one working file and left a download
+  and a stranger's file beside it.
+- The suite: 11,448 tests passed in three parts before the join was pushed, and
+  the integration tests once more after the last change to them (951). Typecheck
+  clean on both sides.
+- CI for the push (`1356214`, run 51881457484): Windows and `macos-15` green at
+  the first attempt.
+
+**Not tried**: the installed app; Windows by hand (the date boxes, the flashing
+taskbar button, a tall Telugu letter in the reminder box); a real Ollama cloud
+model.

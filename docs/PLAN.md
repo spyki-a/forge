@@ -828,7 +828,7 @@ All on filters listed in §8; each with a render check.
   inverse); and `sourceFrameAtRamp()` so the preview scrubs to the frame the
   export shows — the same one-rule pattern as `moveAt`. **`sourceFramesFor`
   gains a ramp branch**: today it is `duration × clipSpeed(clip)`, and every
-  decode window is sized by it — `videoInputArgs`'s `-t` (the video inputs,
+  decode window is sized by it — `videoInputArgs`'s `-t` (`openFilm` since 2026-12-25) (the video inputs,
   and Steady's analysis pass through the same function), the clip-matte
   input block, the audio input block, and `main/render/steady.ts`'s own frame
   count — so a ramped clip with `clip.speed` unset would decode its *output*
@@ -1208,7 +1208,7 @@ first use, `drawMoment(spec, textures, t)` a pure function of `(spec, t)`
 planes for `depth-push`, from the parallax bake); for footage, the frames
 across the moment's window pulled by a pre-pass in main —
 `main/render/momentFrames.ts`, `ffmpeg -ss … -frames:v N -vf fps=<fps>,scale=…`
-over `videoInputArgs` (shared with the plan, as Steady's analysis is — and
+over `videoInputArgs` (`openFilm` since 2026-12-25; shared with the plan, as Steady's analysis is — and
 ramp-aware once §5.5 lands) into `userData/moments/<key>/`, keyed by asset
 `size:mtime` + in-point + frames + size, reused by the preview and the bake.
 The preview shows the moment live from the same textures (nearest frame by

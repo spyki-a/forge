@@ -1122,6 +1122,14 @@ Added 2026-12-25 (§27):
     `forge_sidecar/quiet_ort.py`, and the mediapipe library is not used
     again.
 
+Added 2026-12-26 (§28):
+
+20. **A new host, a new `fetch` or a new program started in `src/main` gets a
+    line in "What leaves this computer"** (`src/shared/whatLeaves.ts`), which
+    is what the app tells a person it sends. `tests/whatLeaves.test.ts` fails
+    until it has one. And what a person writes in the Notepad goes nowhere but
+    its own file.
+
 ---
 
 ## 14. What was read for the whole, and CI
@@ -2615,3 +2623,80 @@ it.
 
 **Not checked**: anything on the installed app, a split on the Surface, and
 what Windows' event log shows.
+
+## 28. Settings, the Notepad and the files 3dit made (2026-12-25/26)
+
+Built for 0.1.0-beta.2, not released. Two new channels for each of the Notepad
+and the files, no new download, no new thing sent. One new host is named and
+never asked: `127.0.0.1:9` (d).
+
+**(a) The hosted server and the one on this computer are kept beside each
+other** (`other` in `settings.json`; `src/main/director.ts`). There is still ONE
+key, bound to the address it was saved for (§8), and no page can read it back or
+write the kept server. LM Studio's rows call the key saved, and can clear it,
+only when it goes to LM Studio. A key cannot be saved before its server has an
+address, and the page says when saving one replaces another. Checked with the
+published version's own code: a settings file written by this one opens there
+with the server in use, its model, the key and its binding whole.
+
+**(b) An ask given to an AI on this computer is sent only to one on this
+computer.** Main reads the settings again at each ask, so a press on Hosted
+while Direct works used to send the ask under way there too. It now fails with
+"The AI model was changed while it was being asked. Try again." The asks after
+it go to the server chosen by then. An Ollama model can run on Ollama's own
+servers (`remote_model` or `remote_host` in its answer, or a tag ending in
+`cloud`): it is not counted as on this computer, says so under its box, and is
+never picked by the app.
+
+**(c) A settings file that is held is not an empty one.** Any read error but
+"no such file" used to give the defaults, and the next save wrote them over the
+person's own, the key with them. Now only a missing file, or one that is not
+JSON, gives the defaults; after any other error nothing is written until the
+file has been read.
+
+**(d) The spell checker fetched its dictionaries from Google on Windows**, as
+Chromium does by itself, with the first text box. It is off there, its
+dictionary address is `http://127.0.0.1:9/`, and both windows are made with
+`spellcheck: false` (`src/main/spellChecker.ts`). A Mac uses the system's own
+and fetches nothing. `scripts/spell-proof.cjs` proves it on the built app in
+real Electron, and CI runs it on Windows after the build: a control window with
+nothing turned off must be SEEN starting a download, or the proof fails. The
+first run in real Electron failed on its own trick: with every name kept from
+resolving, Chromium's log says `~notfound` for each look-up, beside the address
+that was asked for. **On GitHub's Windows machine** (run 51881457484): the
+control started Welsh, Faroese, Armenian and Tajik and asked
+`redirector.gvt1.com`, Google's; the app started none and asked nobody. Told to
+use those four languages, the app began them too, at the dead address on its own
+computer, and still asked nobody.
+
+**(e) The Notepad** (`notepad:read`, `notepad:put`; `src/shared/notepad.ts`,
+`src/main/notepad.ts`). A person writes a client's name, a price or a password
+there, so it is in one file, `userData/notepad.json` (mode 0600), and never in a
+project, the settings, the log, a report or anything an AI is sent:
+`tests/notepadPrivacy.test.ts` names the only files that may import it. A
+problem crosses as a code, never with text: `JSON.parse`'s own message quotes
+what it stopped at. The page sends one change at a time; main checks each one's
+shape and size (100,000 letters a note, 300 a reminder, 500 of each, 4 MB in
+all). Read back in the real app: the words typed were in that file and in no
+other.
+
+**What is left on the disk.** The words of a deleted note stay in
+`notepad.previous.json`, the copy of how the last start found it, until a later
+start that has something in the Notepad; with an empty Notepad they stay. A
+`notepad.damaged-*.json` stays until it is removed by hand.
+
+**(f) Files 3dit made** (`files:measure`, `files:clear`; `src/main/appFiles.ts`).
+Neither reads anything the page sends. Clear is the launch's own sweeps of
+`steady` and `moments` at ten minutes instead of thirty days, so it refuses what
+they refuse: a name the app does not make, a link, every other folder. It and
+the export and the preview's pull take turns. `tests/appFiles.test.ts` fails
+when main or the AI helper starts to write a new place in the app's folder that
+has no line in the table.
+
+**(g) What leaves this computer** is a list on Settings > Security, updates,
+logs (`src/shared/whatLeaves.ts`). **Rule 20: a new host, a new use of `fetch`
+or a new program started in `src/main` needs its line there**, and
+`tests/whatLeaves.test.ts` fails until it has one. A server is named by its host
+alone, never by its path, which may hold a key.
+
+**Not checked**: the installed app; Windows by hand; a real Ollama cloud model.

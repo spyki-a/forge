@@ -2460,7 +2460,7 @@ known size — and the marker's centre found in every frame (`integration/steady
 A periodic texture (a grid) fools deshake's block matching — test on noise.
 The 2018 Windows build lists `vidstabdetect` and `vidstabtransform` and runs
 both (CI #83). The analysis must see the frames the render decodes, so it runs
-with the plan's own `-ss/-t` input (`videoInputArgs`), and vidstabtransform goes
+with the plan's own input (`openFilm` since §77), and vidstabtransform goes
 first in the chain, before `setpts`. `deshake` drops the alpha plane like `eq`
 does (0 in, 255 out) — harmless where it sits, on decoded footage before any
 padding exists.
@@ -2958,7 +2958,7 @@ fails, and a frame off is 9.
   `minterpolate` emits a frame only once it holds the two after it, so a
   window with one frame of slack came back five of six at both ends of a
   clip and the moment was dropped. Every pull is now given the render's
-  whole input window (`sourceFramesFor`, exactly `videoInputArgs`'s `-t`),
+  whole input window (`sourceFramesFor`, exactly what `openFilm` reads, §77),
   and smooth slow-motion eight source frames more: on CI the Windows
   build's `minterpolate` closed its stream without flushing — a window on a
   smooth clip's last six frames came back **three**, and a `tpad` placed
@@ -13078,7 +13078,8 @@ file (7.0 with the single pass).
 **What a person hears change:** a film that is quiet in one place and loud in
 another stays so. The single pass evened it out by itself.
 
-`tests/integration/loudness.int.test.ts` holds it through the real job.
+`tests/integration/loudness.int.test.ts` holds it through the real job, on
+Windows' 2018 build too (CI run 51856871172, green on both).
 
 ## 75. Where a sound file is opened: never at 0, and a little early anywhere else (2026-12-25)
 
@@ -13094,7 +13095,7 @@ sound file starts its decoder with no packet to lean on:
 | MP3 | the first 25 to 40 ms silent (74 ms wrong at 64 kbit/s, 106 at 32) |
 | AAC | the first 12 to 26 ms faded in |
 | WAV, FLAC | right |
-| a video's own AAC sound | right, but for a cut on a key frame: 12 ms soft |
+| a video's own AAC sound | right, but for a cut on a key frame: 12 ms soft (§77 mended it) |
 
 The preview had none of it. So a sound track's clip is opened 0.2 s before its
 in-point and that is taken off again by the clock (`soundRunUp`, `trimOpened`
@@ -13142,3 +13143,79 @@ From the volume drag (`9bfbe0d`), measured on the Mac.
   from a FLAC. A 0.2 s edge came out in jumps of up to 1.9 and 7.2 dB. The sound
   of a clip with a line is cut into frames of 256 samples first
   (`asetnsamples=n=256:p=0`): the largest jump is 0.7 dB.
+
+## 77. A sound is laid out on its file's own clock before anything counts it (2026-12-25)
+
+Older faults, in 0.1.0-beta.1 too. Fixed for 0.1.0-beta.2, not released. A
+phone, a browser or a screen recorder often starts the sound a moment after the
+picture, and `atempo`, `adelay` and `amix` count samples and never look at the
+times on them; the whole mix takes its clock from its first input alone.
+
+Measured in the real app, a flash and a beep once a second, in samples at
+48 kHz from flash to beep (+ is late), read off the exported MP4:
+
+| the edit | before | now |
+|---|---|---|
+| sound 0.5 s late, first cut | 0 | 0 |
+| the same film, every later cut | +22,880 (0.48 s) | 0 |
+| the same film after another film | -22,970 | 0 |
+| a browser recording that changes size | 5 flashes of 10 | 10 of 10 |
+| joined MP3s (mono, then stereo), a WAV later | the WAV silent | whole |
+| five lost pieces of 50 ms, by the packets' times | 0 | 0 |
+| the same, for a player that counts samples | -12,000 by the end | 0 |
+
+What each chain begins with now, and why each word is there:
+
+- **`aresample=48000:async=1:min_hard_comp=0.03:first_pts=0`.** `first_pts`
+  writes the silence before the first sample, `async=1` the holes.
+  `min_hard_comp` is 0.1 s by itself: smaller holes were closed up, and a film
+  with five of 50 ms came out 0.1 s ahead of its picture, which the export
+  before this work had right. **Look at the app's own MP4 when judging a
+  hole**: PCM in a MOV cannot hold one, so "before" looks wrong there as well.
+- **`asetpts=N` on every input of a mix.** A clip with nothing in its stretch,
+  first in the mix, put every other sound 1,024 samples late.
+
+**A film is opened 0.1 s before its cut, by one function, `openFilm`** (it took
+`videoInputArgs`' place): the export, Steady's analysis, a moment's frames and
+the reframe check. From a cut on the key frame itself an AAC's first 12 ms were
+soft, an MP3's first 40 gone. The picture's chain gives the clock back
+(`setpts`, the cut and the opening rounded to ticks EACH BY ITSELF, or one
+export in 25 had another frame) and ends the clip (`trim`). Three things that
+bite:
+
+- **An input's `-t` counts from the first frame there was**, not from the seek.
+  In a film of few frames (a slideshow, a still screen) it ended before the
+  next one, the clip's last frames were black, and a slowed clip with no frame
+  at all ended the export. So no `-t` when it is opened early.
+- **A film coded with open groups** (x265's default) loses the frames just
+  ahead of a key frame when it is opened there. Steady analysed from the cut
+  while the export read from earlier, and the shake came out worse than as
+  shot. Everything that reads a clip's frames opens it with `openFilm`.
+- **`.ts`, `.mpg` and `.mpeg` have no index**: a seek lands on the NEXT key
+  frame, so those are opened at the cut as before.
+
+**ffmpeg builds the whole graph anew when an input changes shape**, and every
+clip's sound with it. For the picture `-reinit_filter:v 0` stops that, with a
+leading `scale` that brings later frames to the first one's size (without it a
+crop or Steady read past the frame's edge, and smooth slow motion ended the
+export). `.webm` and `.mkv` only: it costs 20 characters a cut of Windows'
+32,767. For sound there is no such option ("Changing audio frame properties on
+the fly is not supported"), so main reads an MP3's or an AAC's frame heads and,
+if they change, writes the file out once as a WAV (`src/main/render/evenSound.ts`);
+an hour of MP3 is looked through in about 20 ms.
+
+**On the 2018 Windows build**, read in its own source at `f22fcd4`:
+`-reinit_filter` is there and obeyed (`fftools/ffmpeg.c:2148`), a bare `scale`
+keeps its first size, and `min_hard_comp`, `first_pts`, `rf64` and `asetpts`'s
+`N` are all there. **And run there**: `lateSound.int.test.ts` is green on
+GitHub's Windows machine (run 51881457484). It was red twice first, for the
+test's own ways: with libvpx's VP8 in its setup it ran out of time there
+(why was not looked into; Motion JPEG does as well), and a
+concat list finds the films beside it by `/` alone, so a list named with `\`
+finds none. An error of `execFile`'s names no file of ours, and GitHub's notes
+leave such a one out: the tests' shared `run` (`tests/integration/output.ts`)
+gives it the caller's place.
+
+Left as it was: a picture that changes size in any other kind of film, a sound
+that changes part way inside a film, a hole under 0.03 s, and the last frame of
+a clip that runs past its film, which that build may hold 0.1 s longer.

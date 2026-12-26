@@ -1231,10 +1231,11 @@ it".
   helper**; **Telegram / Mobile Integration**, **Security / update / logs**,
   **About 3dit**.
 
-**Status.** Being built (2026-12-25). Each card opens a page of its own, with
-Back. The cards read AI models, Voice models, AI helper, Telegram, Security and
-About 3dit. Telegram's page says it is not ready until it is built, which comes
-straight after this round.
+**Status.** Built (2026-12-25/26, `docs/WINDOW.md` §9), not released. The author's
+change on seeing it: small cards, which go into one row when one is pressed, with
+its page under them and no Back. The cards read AI models, Voice models, AI
+helper, Telegram, Security, updates, logs, and About 3dit. Telegram's page says
+it is not ready until it is built, which comes straight after this round.
 
 ## 33 — 02 · The Notepad
 
@@ -1243,5 +1244,5 @@ straight after this round.
 - The panel has two halves. On the left, three names: **Reminders**,
   **Calendar**, **Notes**. On the right, lines: the content of the one chosen.
 
-**Status.** Agreed, not built: the third of the round's four pieces. One notepad
+**Status.** Built (2026-12-25/26, `docs/WINDOW.md` §9), not released. One notepad
 for the whole app, not one per project.

@@ -2359,8 +2359,37 @@
 > CI: Windows was red from `6bb64cd` to `f85a63b`, for the sound faults above,
 > and is green with the Mac since `a8e29bc` (run 51854349520). Not tried by
 > anyone: a split on the Surface, and anything of this on the installed app.
-> The measurements are `docs/EFFECTS.md` §74 to §76; the drawings of Settings
-> and the Notepad, which are being built now, are `docs/SHEETS.md` 32 and 33.
+> The measurements are `docs/EFFECTS.md` §74 to §76.
+>
+> **2026-12-25/26: Settings, the Notepad, and a sound that starts late**
+> (`69064ad..1356214`, built for 0.1.0-beta.2, not released). Settings and the
+> Notepad are your two drawings (`docs/SHEETS.md` 32 and 33), all four pieces in
+> one run as you asked, with the small cards you asked for on seeing the first
+> ("they good now"). What a person will notice:
+>
+> - **The gear opens a window** with six small cards. A press makes them one row
+>   and opens that card's page under them. LM Studio and a hosted server are
+>   kept side by side. **What leaves this computer** says in plain words what
+>   goes out and where. **Files 3dit made** shows how big they are and clears
+>   the working ones. **About** has the credits the app owed.
+> - **The Notepad**, beside the gear: reminders, a calendar, notes. One for the
+>   whole app, in one file on the person's computer. Reminders come up while
+>   3dit is open; one missed while it was shut comes up at the next start.
+> - **A sound that starts late in its film stays with its picture** in the
+>   export. It could be up to half a second off after a cut; browser and screen
+>   recordings are the likeliest to have it.
+> - **On Windows the spell checker is off**: Chromium fetched its word lists
+>   from Google by itself.
+>
+> **For the update's notes**: Settings looks new, and the AI keys and choices
+> stay as they were; "Reminders show while 3dit is open". In the credits the
+> maker's line says 3dit, with no person's name.
+>
+> CI: Windows was red twice for the late sounds, both times the new test and
+> never an export, and is green with the Mac at `1356214` (run 51881457484).
+> Not tried by anyone: the installed app, Windows by hand, a real Ollama cloud
+> model. The records are `docs/WINDOW.md` §9, `docs/SECURITY.md` §28 and
+> `docs/EFFECTS.md` §77.
 
 ## 0. What "beta" means
 

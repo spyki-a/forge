@@ -60,7 +60,7 @@ no width at all; open, the picture shrinks beside it and is never covered.
 
 **Full screen** is View → Toggle Full Screen. The way out is an **Exit full
 screen** button across the top of the window, or **Esc** when nothing else — a
-menu, a picker, a text edit, the Settings panel, the Report card — is using it.
+menu, a picker, a text edit, Settings, the Notepad, the Report card — is using it.
 
 ---
 
@@ -71,7 +71,8 @@ changes (from 0.1.0-beta.2 also after **Recover**, since a recovered project is
 not yet in its file), and the file's path after it. On the right, the **build stamp** — a
 time of day, whose tooltip says the running app is stale if that time is old —
 (from 0.1.0-beta.2 in development only: an installed app shows no clock;
-0.1.0-beta.1 still shows it) and the **gear**, which opens the Settings panel (below). The small dot on the
+0.1.0-beta.1 still shows it), from 0.1.0-beta.2 the **Notepad** button (its own
+section, before Settings), and the **gear**, which opens Settings (below). The small dot on the
 gear is the AI helper's, the same reading as its row in Settings: green only
 when it runs with every helper feature; grey while it starts, installs or is
 not installed, and for a pack that runs short of a feature or with a warning;
@@ -130,8 +131,7 @@ a GitHub page.
 **The setup card** (`SetupScreen.tsx`; `src/shared/setup.ts`), "Set up
 3dit", over the whole window. It opens by itself once, at a window's first
 start (when the window's settings have no `setupSeen`), and again from
-Help › Set Up… or the line **Show the setup list** at the foot of
-Settings; opening it closes Settings, and opening Settings closes it.
+Help › Set Up… or the line **Show the setup list** in Settings (About 3dit); opening it closes Settings, and opening Settings closes it.
 Under the title: "All of this is optional, and nothing downloads until
 you press it. Help > Set Up… brings this list back." Then five rows, each
 the same one Settings or the Library draws: **AI helper (Python)**
@@ -1475,8 +1475,8 @@ the ad. Put one back to direct." What the app brought is never in this list: a
 Library sticker, prop or picture, an adjustment layer, a colour card or a title
 placed on the timeline (`MediaAsset.library`, set by main when it places one,
 and on open or recovery for an older project's). Under the list, a line saying which model
-would answer now, and a gear that opens the **Settings panel**, where the model
-servers are.
+would answer now, and a gear that opens **Settings** on **AI models** (Model servers
+in 0.1.0-beta.1).
 
 **Direct** asks the model for a plan, checks it, and the recipe times it to the
 beat: shots on V1 with the black and the end card after them, the recipe's
@@ -2711,15 +2711,59 @@ whole range (volume matches the fader). **Colour** is the tone curve.
 
 ---
 
+## The Notepad
+
+From 0.1.0-beta.2 (`Notepad.tsx`, `ReminderCard.tsx`; its file is
+`main/notepad.ts`). The button **Notepad**, left of the gear, on every project:
+it is one notepad for the whole app, and nothing of it is ever in a project. The
+panel hangs from its button; the button again, its X, Escape or a press outside
+shuts it. Three names on the left:
+
+- **Reminders**: "Remind me to…", a day, a time, **Add**. The list says Due,
+  Coming up and Done. The ring marks one done, a press on its words changes it
+  (the caret goes to the words box), and the bin asks before it deletes.
+- **Calendar**: a month, a dot under each day with a reminder (grey once all
+  are done), **Today** and the two arrows. Under it the pressed day's
+  reminders, then the same three boxes, with that day filled in.
+- **Notes**: **New note** and the list, the newest first, each named by its
+  first line. An open note saves as you type ("Saved"); **All notes** goes back.
+
+**When a reminder is due** a card comes up at the lower right with its words,
+**Done** and **In 10 minutes**; its X hides it until 3dit opens again. When 3dit
+is behind another program its Dock icon bounces, or its taskbar button flashes:
+the words wait in the window. Reminders show while 3dit is open. One that came
+due while it was shut shows at the next start, "Missed. It was for yesterday,
+20:00". A blue dot on the button says one is due; a red one, that the file could
+not be opened or saved, and the panel then says what to do.
+
+Everything is in one file on this computer, `notepad.json` in the app's folder,
+written within a second and at the quit. A damaged file is kept beside it and
+what could be read is shown. A note that is deleted is gone, but its words stay
+in the second copy (`notepad.previous.json`) until a later start.
+
 ## Settings
 
-The gear at the top right (`SettingsPanel.tsx`). A card under the header; Esc,
-its X, or a press anywhere else closes it. The Director's own gear opens the
-same card.
+The gear at the top right (`SettingsWindow.tsx`; the pages' names and order are
+`shared/settingsPages.ts`). **From 0.1.0-beta.2 it is a window in the middle**
+with six cards: **AI models**, **Voice models**, **AI helper**, **Telegram**,
+**Security, updates, logs**, **About 3dit**. A press makes all six small, in one
+row at the top, and opens that card's page under them; another card changes the
+page, and the open one pressed again shuts it. Esc, its X or a press beside it
+closes the window. While it is open no key and no Edit menu command reaches the
+timeline. The Director's own gear opens AI models, and every "needs the AI
+helper" opens AI helper. (0.1.0-beta.1 has one card under the header with the
+same rows in one list, from Model servers down.)
 
-**Model servers** — the ones the Director plans with: **Auto**, **Ollama**, or
-an OpenAI-shaped server (the button reads **LM Studio** for one on this
-machine, from 0.1.0-beta.2 **LM Studio / Hosted**, and **Hosted** otherwise).
+### AI models
+
+(In 0.1.0-beta.1: Model servers.) The ones the Director, Best clips and Find
+graphics ask: **Auto**, **Ollama**, **LM Studio**, **Hosted**. LM Studio and
+Hosted are two servers, each with its own address and model: a press changes
+between them and forgets neither. (0.1.0-beta.1 keeps one of the two, and its
+button reads LM Studio or Hosted by its address. A settings file written by the
+new version opens there with the server in use, its model and its key.) An
+Ollama model that runs on Ollama's own servers says so under its box and is
+never picked by the app.
 From 0.1.0-beta.2, with no model chosen for a row and exactly one chat model
 on its server, the app saves that one and the row is ready; with two or more
 you still choose. The typed **Model** box saves when you leave it, as the
@@ -2731,7 +2775,9 @@ On **Auto** the Director asks a ready OpenAI-shaped server on this computer
 (LM Studio) before a ready Ollama, and a server on this computer before a
 hosted one; the Director's "who answers" line names the one it would ask,
 and with nothing ready it gives LM Studio's reason (or the hosted row's,
-when a hosted address is set).
+when a hosted address is set). From 0.1.0-beta.2 Auto also asks an LM Studio
+that is kept while Hosted is in use, and never a hosted server that is only
+kept; a line on the page says which.
 
 The two **Server** boxes save what you typed when you leave the box, press
 Enter, or close the panel (Escape, its X or a press elsewhere, so Escape
@@ -2743,7 +2789,9 @@ if the app quits with the panel open. An OpenAI-shaped address with no
 belongs to the address it was saved beside (`docs/SECURITY.md` §8): it is
 kept when the address changes and sent only to that address. A server on
 this computer needs no key to be asked; a key saved beside its address is
-sent to it, and to no other. Such a server shows none of the lines below;
+sent to it, and to no other. There is one key: saving another replaces it, and
+from 0.1.0-beta.2 the page says so before you do, and **Save** waits until the
+server has an address. Such a server shows none of the lines below;
 for an address on another computer, the line under the row says which case
 it is, word for word:
 - "Your key was saved for another server address. Enter it again for this
@@ -2757,7 +2805,8 @@ it is, word for word:
   goes only to the address it was saved for, so it was not sent." when the
   server answered by pointing elsewhere (also as the toast of a Direct or
   an Analyse that asked it);
-- "Add the address and your key in Settings > Model servers." when the box
+- "Add the address and your key in Settings > AI models." (0.1.0-beta.1:
+  "Settings > Model servers") when the box
   is empty, or holds an address on another computer and no key is saved
   (on 0.1.0-beta.1, "Add the endpoint and your key in the Director
   settings").
@@ -2770,10 +2819,14 @@ app a link opens there only when it starts with https, and the editor stays
 as it is. The other link that opens your browser is the update bar's and
 the Updates row's **Download**; the Report card has none.
 
+**Pexels** stands last on this page, marked "coming with Narration".
+
+### AI helper
+
 **AI helper (Python)** — the one place it is installed (`HelperSection`; the
 reading is `shared/sidecar/row.ts`, the same one the gear's dot shows). Every
 "needs the AI helper" elsewhere in the window is a small underlined button
-that opens this card with this row in view. A dot, a word, what follows it,
+that opens this page. A dot, a word, what follows it,
 then its buttons, small in the Key row's style, each with its size, and the
 sentences under them:
 
@@ -2811,6 +2864,13 @@ and **Keep it**. With the box ticked, every downloaded model goes, all the
 speech models among them. A refusal ("the AI helper is working…") shows in
 red under the buttons.
 
+From 0.1.0-beta.2, under it: what the helper does, in one sentence, and a line
+each for the **Voice splitter** (59 MB, "comes with your first split") and the
+**Face finder** (1.1 MB, "comes the first time you follow a face"), or "on this
+computer". No sentence on this page sends you to Settings: it names the press.
+
+### Voice models
+
 Under a helper that can transcribe: **Speech model**, a choice of three
 (since 2026-11-20, `161450a` … `1b366ef`), one line each, a round button
 before each, in this order:
@@ -2837,17 +2897,25 @@ its own line. The choice is not shown, and cannot be set, until the AI
 helper can transcribe. One model cannot be removed alone: Remove, with its
 box, takes them all.
 
-Then a line saying each model downloads on its
-own press, from huggingface.co and *.hf.co (storage.googleapis.com for the
-face finder), and needs a direct connection or a proxy in `HTTPS_PROXY`.
-Last, what the helper does on this machine — transcription, beat finding,
+Then a line saying each one downloads only on its press and from where
+(huggingface.co, storage.googleapis.com or downloads.3dit.meme), and that an
+office's or a school's network may block it (0.1.0-beta.1 names `HTTPS_PROXY`
+there). **Hosted voice** stands under it, marked "coming with Narration".
+In 0.1.0-beta.1, last, what the helper does on this machine — transcription, beat finding,
 depth, stem splitting, the local voice and the Director's look at your
 photos — and that the editor works without it. (Beat finding is also what
 Clip it's sync reads, since 2026-11-30: without the helper the song is
 laid unslid, and the card's Music line ends "Its beat is not fitted to
 your blends: that needs the AI helper.")
 
-**Updates** (`UpdatesSection`, since 2026-12-03), under the AI helper:
+### Telegram
+
+"Not ready yet." The plan, and that nothing is connected and nothing is sent.
+Its card carries the mark "later".
+
+### Security, updates, logs
+
+**Updates** (`UpdatesSection`, since 2026-12-03):
 "Version <version>" at the right of the heading; the switch **Tell me
 when a new version is out** (on by default; with it on, a packaged app
 checks once a run, about 15 s after its window shows, and the update bar
@@ -2863,10 +2931,28 @@ internet could not be reached. Check the connection, then try again.".
 The development app never checks by itself; Check now works there too.
 The version reads `Version 0.1.0-beta.1`.
 
-**Hosted voice** and **Pexels** — listed, and marked "coming with Narration".
+**What leaves this computer** (`shared/whatLeaves.ts`, from 0.1.0-beta.2): five
+rows, the update check, the downloads you press, the links you paste, your AI
+and a report, each with what goes and to which address. The AI's row follows the
+addresses on AI models: "3dit sends this only to the AI program on this
+computer", or the host it goes to and whether your key goes with it.
 
-Last, **Show the setup list**: it closes Settings and opens the setup card
-(above, under the Help menu).
+**Files 3dit made** (`FilesSection.tsx`, from 0.1.0-beta.2): how big the working
+files are, the downloads from links, the split vocals and music, the voice
+recordings and the pictures made for projects. **Clear** takes the working files
+alone (a steadied clip's motion, a moment's frames), asks first and says how much
+it frees. Nothing used in the last ten minutes goes, and it waits while an export
+or a preview is made. The others only show their size and **Show in Finder** (or
+Explorer), because projects use them.
+
+**Reports**: **Report a problem** opens the Report card over Settings.
+
+### About 3dit
+
+The version, "Made by 3dit" with the site's address, **Show the setup list** (it
+closes Settings and opens the setup card, above, under the Help menu), and from
+0.1.0-beta.2 **Credits and licences** (`shared/credits.ts`): the programs, the
+models, the Library's emoji and title cards, every font and every package.
 
 ---
 

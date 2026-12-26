@@ -5,7 +5,7 @@ Catalogued from the existing `viral-director-studio` asset library. **1,803 entr
 | Kind | Count | Format | Lands in |
 |---|---|---|---|
 | **Fonts** | 88 | ttf/otf/ttc | Captions + titles — Phase 2 |
-| **Stickers** | 1,239 | Noto emoji SVG, named by codepoint | Overlays — Phase 4/6 |
+| **Stickers** | 1,239 | OpenMoji SVG (CC BY-SA 4.0; this line said Noto until 2026-12-26), named by codepoint | Overlays — Phase 4/6 |
 | **Transitions** | 412 | 7 SVG + 405 grayscale luma masks | Transitions — Phase 4 |
 | **Titles** | 50 | OpenShot/Inkscape SVG, 1920×1080 | Title cards — Phase 2/4 |
 | **SFX** | 8 | WAV, 120 ms – 1.1 s | Beat-synced audio — Phase 4 |
@@ -344,7 +344,7 @@ does not exist yet; nothing has been re-archived. That the pick is of clip
 stickers is the session's reading of their words; a pick of the emoji
 (`color/svg`) is not built.
 
-**Not examined**: licences beyond fonts (the 1,239 Noto emoji SVGs, the 50
+**Not examined**: licences beyond fonts (the 1,239 emoji SVGs (OpenMoji, read later), the 50
 titles, the 412 transitions ship in v2 as in v1, without licence texts);
 the titles' SVGs name "DejaVu Sans", which no pack ships; a listed face is
 checked by name, not by a hash of its bytes.

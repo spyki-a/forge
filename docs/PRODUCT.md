@@ -76,7 +76,8 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | OUTPUT and captions | works, with limits | deep; needs about 630 MB downloads |
 | EXPORT | solid | mp4/mov, up to 4K, queue |
 | Reframing to 9:16 | works, with limits | follows faces; needs helper |
-| Settings | works, with limits | two "coming with Narration" rows |
+| Settings | works, with limits | two "coming with Narration" rows; from 0.1.0-beta.2 a window with six pages |
+| Notepad | from 0.1.0-beta.2 | reminders, a calendar and notes for the whole app; reminders show only while 3dit is open |
 | First-run setup card | works, with limits | honest sizes; its lines true |
 | Help, Report, log | works, with limits | receiver live; Send never pressed |
 | Saving and crash recovery | solid | autosave every minute; from 0.1.0-beta.2, Open, New and Recover ask first |
@@ -618,7 +619,11 @@ What follows is the tile as 0.1.0-beta.1 has it.
 
 **Where it stands**: works, with limits. CI installs the real AI helper download on both machines and runs its tests inside it. Never installed from an installed app. Since 2026-12-09 (a5282d3) the setup card's last line reads "Graphics and effects are built in: nothing to download." (src/shared/setup.ts); "titles" went, because the 50 titles come with the asset library.
 
-**The website may say**: On first start 3dit lists what you can add, with each download's size, and downloads nothing until you press it. The AI features install with one press into the app's own folder.
+**From 0.1.0-beta.2** (built 2026-12-25/26, not released): the gear opens a window in the middle with six cards, **AI models**, **Voice models**, **AI helper**, **Telegram** (it says it is not ready), **Security, updates, logs** and **About 3dit**; a press makes them one row and opens the page under them. LM Studio and Hosted are two choices, and each keeps its own address and model. Security lists **What leaves this computer** and **Files 3dit made**, with a Clear for the working files alone. About has the credits. Beside the gear, the **Notepad**: reminders, a calendar and notes, one for the whole app, kept in a file on the person's computer. [SettingsWindow.tsx, Notepad.tsx; docs/WINDOW.md §9]
+
+**The website may say**: On first start 3dit lists what you can add, with each download's size, and downloads nothing until you press it. The AI features install with one press into the app's own folder. (From 0.1.0-beta.2, and with the owner's word:) A notepad beside your edit, with reminders, a calendar and notes, kept on your computer.
+
+**The website must not say**: that reminders reach you when 3dit is shut, or that Telegram works.
 
 **The website must not say**: "Everything included". "Voice narration" or "Pexels stock". "AI on Windows on Arm".
 
