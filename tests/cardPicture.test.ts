@@ -19,10 +19,10 @@ import { buildSolidSvg } from '@shared/render/text'
 
 /*
  * Main paints a glow itself, on its own thread (render/cardPixels.ts). The real
- * painter, with what it was asked for written down, and at every row how often
- * the event loop had turned by then.
+ * painter, with what it was asked for written down, at every row how often the
+ * event loop had turned by then, and a clock on which a row takes 1 ms.
  */
-const painted = vi.hoisted(() => ({ cards: [] as { size: string; turnAt: number[] }[], order: [] as number[], turns: 0, fail: false }))
+const painted = vi.hoisted(() => ({ cards: [] as { size: string; turnAt: number[] }[], order: [] as number[], turns: 0, clock: 0, fail: false }))
 vi.mock('@shared/render/cardPixels', async (importOriginal) => {
   const real = await importOriginal<typeof import('@shared/render/cardPixels')>()
   return {
@@ -37,6 +37,7 @@ vi.mock('@shared/render/cardPixels', async (importOriginal) => {
         row: (y: number) => {
           card.turnAt.push(painted.turns)
           painted.order.push(id)
+          painted.clock++
           row(y)
         }
       }
@@ -46,6 +47,20 @@ vi.mock('@shared/render/cardPixels', async (importOriginal) => {
 beforeEach(() => {
   painted.cards.length = painted.order.length = 0
 })
+/** Runs `work` with the turns of the event loop counted, and gives how many rows were painted in each that painted any. */
+async function rowsATurn(work: () => Promise<unknown>): Promise<number[]> {
+  let watching = true
+  const tick = (): void => {
+    painted.turns++
+    if (watching) setImmediate(tick)
+  }
+  setImmediate(tick)
+  await work()
+  watching = false
+  const rows = new Map<number, number>()
+  for (const turn of painted.cards.flatMap((card) => card.turnAt)) rows.set(turn, (rows.get(turn) ?? 0) + 1)
+  return [...rows.values()]
+}
 
 let root = ''
 
@@ -269,23 +284,32 @@ describe('a glow’s grain', () => {
   })
 
   it('is painted in short turns: the rest of the app gets its own all through a 4K card', async () => {
-    let watching = true
-    const tick = (): void => {
-      painted.turns++
-      if (watching) setImmediate(tick)
-    }
-    setImmediate(tick)
-    await rendered({ color: GLOW_COLOURS[0].color, gradient: glow(0), width: 3840, height: 2160 })
-    watching = false
+    const rows = await rowsATurn(() => rendered({ color: GLOW_COLOURS[0].color, gradient: glow(0), width: 3840, height: 2160 }))
     expect(painted.cards.map((c) => c.size)).toEqual(['3840x2160'])
-    const { turnAt } = painted.cards[0]
-    expect(turnAt).toHaveLength(2160)
-    const rowsOf = new Map<number, number>()
-    for (const turn of turnAt) rowsOf.set(turn, (rowsOf.get(turn) ?? 0) + 1)
+    expect(painted.cards[0].turnAt).toHaveLength(2160)
     // 4 ms at a time out of 80 on the Mac this was measured on: about 20 turns.
-    expect(rowsOf.size).toBeGreaterThanOrEqual(5)
-    expect(Math.max(...rowsOf.values())).toBeLessThan(1080)
+    expect(rows.length).toBeGreaterThanOrEqual(5)
+    expect(Math.max(...rows)).toBeLessThan(1080)
   }, 60_000)
+
+  /*
+   * How long a turn is, on a clock of the test's own, so that a fast computer
+   * and a busy one say the same: the clock above cannot tell 4 ms from 20.
+   */
+  it('never holds the rest of the app for more than 8 ms, in one glow or where one ends and the next begins', async () => {
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => painted.clock)
+    try {
+      const card = (i: number, height: number): Promise<Buffer> => rendered({ color: GLOW_COLOURS[i].color, gradient: glow(i), width: 16, height }, `turn-${i}`)
+      expect(Math.max(...(await rowsATurn(() => card(0, 100))))).toBeLessThanOrEqual(8)
+      painted.cards.length = 0
+      // Small ones, each done well inside a turn: four at once are what a project's opening asks for.
+      const four = await rowsATurn(() => Promise.all([0, 1, 2, 3].map((i) => card(i, 3))))
+      expect(painted.cards.map((c) => c.turnAt.length)).toEqual([3, 3, 3, 3])
+      expect(Math.max(...four)).toBeLessThanOrEqual(8)
+    } finally {
+      clock.mockRestore()
+    }
+  })
 
   it('is one glow’s work at a time, so that four asked for at once do not take four turns out of one', async () => {
     const { renderSolid } = await import('../src/main/titles')

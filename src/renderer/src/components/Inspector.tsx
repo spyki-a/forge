@@ -26,7 +26,7 @@ import { CameraPanel } from './CameraPanel'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
 import { ScreenCardButton } from './tools/ScreenCardButton'
-import { onePress } from './tools/shared'
+import { once, onePress } from './tools/shared'
 import { LOOK_STRENGTH } from '@shared/render/looks'
 import { canSteady } from '@shared/render/steady'
 import { canMoveCamera } from '@shared/edit/camera'
@@ -840,10 +840,11 @@ export function Inspector(): ReactNode {
                         {CARD_DIRECTIONS.map(({ angle, name, Icon }) => (
                           <button
                             key={angle}
-                            onClick={() => {
+                            // A glow's three sliders leave with it, and a dock scrolled to its end slides down.
+                            onClick={once(() => {
                               const { round: _, ...straight } = mix
                               setSolid(clip.id, { gradient: { ...straight, angle } })
-                            }}
+                            })}
                             title={name}
                             aria-label={name}
                             aria-pressed={!round && mix.angle === angle}

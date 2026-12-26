@@ -122,7 +122,7 @@ const slide = (label: string, v: number): void => {
 }
 const WAYS = ['Left to right', 'Corner to corner, down to the right', 'Top to bottom', 'Corner to corner, down to the left']
 const arrows = (): Element[] => dock().all.filter((e) => e.type === 'button' && WAYS.includes(e.props.title as string))
-const clickArrow = (i: number): void => (arrows()[i].props.onClick as () => void)()
+const clickArrow = (i: number, detail = 1): void => (arrows()[i].props.onClick as (e: unknown) => void)({ detail })
 const lit = (): unknown[] => arrows().filter((e) => (e.props.className as string).split(' ').includes('bg-ink-700')).map((e) => e.props.title)
 const pressed = (): unknown[] => arrows().filter((e) => e.props['aria-pressed'] === true).map((e) => e.props.title)
 
@@ -368,6 +368,24 @@ describe('a glow in the Trimmer', () => {
       expect(steps(), way).toBe(1)
       expect(pressed()).toEqual([way])
       expect(roundButton().props['aria-pressed']).toBe(false)
+    })
+  })
+
+  /*
+   * Size, Across and Down leave with the glow, and as with One colour a dock
+   * scrolled to its end slides down: the second click opened the colour picker
+   * of whichever well had come up there. Dropped here and not at the wells: a
+   * second press on a well shuts its picker and the click opens it again, so a
+   * well that took no second click would be left shut by a double-click.
+   */
+  it('an arrow drops the rest of a double-click, wherever in the dock it lands; a key press has none', () => {
+    WAYS.forEach((_, i) => {
+      for (const detail of [1, 0]) {
+        select(GLOW)
+        clickArrow(i, detail)
+        expect(now().gradient).not.toHaveProperty('round')
+        restIsDropped(detail)
+      }
     })
   })
 
