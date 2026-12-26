@@ -36,10 +36,12 @@ const H = 120
 const RATE = 48_000
 const LATE = 0.5
 const SECONDS = 8
+/** A run that hangs is ended, and fails with its command. One that was not took the whole Windows machine with it, and other tests' time. */
+const WAIT = { timeout: 60_000, killSignal: 'SIGKILL' } as const
 
 let dir = ''
 const file = (name: string): string => join(dir, name)
-const ff = (...args: string[]): Promise<unknown> => run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args], { maxBuffer: 1 << 26 })
+const ff = (...args: string[]): Promise<unknown> => run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args], { ...WAIT, maxBuffer: 1 << 26 })
 /** Noise on one side only, the other silent, so that two sounds can be told apart in a mix. */
 const noise = (name: string, seed: number, side: 0 | 1): Promise<unknown> =>
   ff('-f', 'lavfi', '-i', `anoisesrc=color=pink:amplitude=0.4:duration=${SECONDS}:sample_rate=${RATE}:seed=${seed}`,
@@ -91,11 +93,12 @@ beforeAll(async () => {
   ])
   await writeFile(file('joined.mp3'), Buffer.concat([await readFile(file('one.mp3')), await readFile(file('two.mp3'))]))
   // Recordings of a window that is made larger, or taller, after four seconds: a white picture for a tenth of every second.
+  // Not in a browser's own VP8: nothing here made one before, and on Windows the test never got past this place.
   const browser = (name: string, size: string): Promise<unknown> =>
-    ff('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${FPS}:d=4,drawbox=c=white:t=fill:enable='lt(mod(n\\,30)\\,3)',scale=${size}`, '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '800k', file(name))
-  await Promise.all([browser('before.webm', `${W}:${H}`), browser('larger.webm', `${W * 2}:${H * 2}`), browser('taller.webm', `${H}:${W}`)])
+    ff('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${FPS}:d=4,drawbox=c=white:t=fill:enable='lt(mod(n\\,30)\\,3)',scale=${size}`, '-c:v', 'mjpeg', '-q:v', '3', '-pix_fmt', 'yuvj420p', file(name))
+  await Promise.all([browser('before.mkv', `${W}:${H}`), browser('larger.mkv', `${W * 2}:${H * 2}`), browser('taller.mkv', `${H}:${W}`)])
   await Promise.all(['larger', 'taller'].map(async (size) => {
-    await writeFile(file(`${size}.txt`), `file before.webm\nfile ${size}.webm\n`)
+    await writeFile(file(`${size}.txt`), `file before.mkv\nfile ${size}.mkv\n`)
     await ff('-f', 'concat', '-safe', '0', '-i', file(`${size}.txt`), ...left, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'pcm_s16le', file(`window-${size}.mkv`))
   }))
   await writeNote(dir, [
@@ -128,7 +131,7 @@ const project = (clips: Clip[], tracks: Partial<Record<string, Partial<Track>>> 
 async function sound(path: string, byClock = true): Promise<[Float32Array, Float32Array]> {
   // Each packet at its time, to the millisecond: ffmpeg's own step for a hole is a tenth of a second, and nothing smaller would be seen.
   const clock = byClock ? ['-af', `aresample=${RATE}:async=1:min_hard_comp=0.001:first_pts=0`] : []
-  const { stdout } = await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', path, '-vn', ...clock, '-ac', '2', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { encoding: 'buffer', maxBuffer: 1 << 28 })
+  const { stdout } = await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', path, '-vn', ...clock, '-ac', '2', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { ...WAIT, encoding: 'buffer', maxBuffer: 1 << 28 })
   const bytes = stdout as unknown as Buffer
   const both = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))
   return [both.filter((_, i) => i % 2 === 0), both.filter((_, i) => i % 2 === 1)]
@@ -142,7 +145,7 @@ async function exported(p: Project, name: string, request: Partial<RenderRequest
   expect(args.slice(codec, codec + 3)).toEqual(['-c:a', 'aac', '-b:a'])
   // AAC alone is some -45 dB from what it was given.
   if (!coded) args.splice(codec + 1, 3, 'pcm_f32le')
-  await run(FFMPEG, args, { maxBuffer: 1 << 25 })
+  await run(FFMPEG, args, { ...WAIT, maxBuffer: 1 << 25 })
   return sound(out)
 }
 
@@ -225,7 +228,7 @@ describe('a film whose sound begins half a second after its picture sounds as if
     const readings = await Promise.all(['late.mov', 'written.mov'].map(async (film) => {
       const p = project([clip(film, 'v1', 0, 60, 12), song(20, 60)])
       const { measure } = buildRenderPlan({ project: { ...p, settings: { ...p.settings, loudness: -14 } }, outputPath: file('unused.mov'), mixGain: null, range: { start: 1, end: 75 } })
-      const { stderr } = await run(FFMPEG, measure!, { maxBuffer: 1 << 25 })
+      const { stderr } = await run(FFMPEG, measure!, { ...WAIT, maxBuffer: 1 << 25 })
       const summary = String(stderr).slice(String(stderr).lastIndexOf('Summary:'))
       return [/I:\s+(\S+) LUFS/.exec(summary)![1], /Peak:\s+(\S+) dBFS/.exec(summary)![1]]
     }))
@@ -287,7 +290,7 @@ describe('a sound with a clock of its own', () => {
 
 /** An export's pictures, one hash a frame. */
 async function pictures(args: string[], graph: string): Promise<string[]> {
-  const { stdout } = await run(FFMPEG, [...args.slice(0, args.indexOf('-filter_complex') + 1), graph, '-map', '[vout]', '-t', args[args.lastIndexOf('-t') + 1], '-f', 'framemd5', 'pipe:1', '-map', '[aout]', '-t', '0.1', '-f', 'null', '-'], { maxBuffer: 1 << 25 })
+  const { stdout } = await run(FFMPEG, [...args.slice(0, args.indexOf('-filter_complex') + 1), graph, '-map', '[vout]', '-t', args[args.lastIndexOf('-t') + 1], '-f', 'framemd5', 'pipe:1', '-map', '[aout]', '-t', '0.1', '-f', 'null', '-'], { ...WAIT, maxBuffer: 1 << 25 })
   return stdout.split('\n').filter((l) => l !== '' && !l.startsWith('#'))
 }
 
@@ -382,7 +385,7 @@ describe('a recording of a window whose size changes', () => {
    * counts its frames from 0 again.
    */
   const heeded = async (): Promise<boolean> => {
-    const { stdout } = await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-reinit_filter:v', '0', '-i', file('window-larger.mkv'), '-an', '-vf', "scale,select='eq(n,0)'", '-vsync', '0', '-f', 'framemd5', 'pipe:1'])
+    const { stdout } = await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-reinit_filter:v', '0', '-i', file('window-larger.mkv'), '-an', '-vf', "scale,select='eq(n,0)'", '-vsync', '0', '-f', 'framemd5', 'pipe:1'], WAIT)
     const frames = String(stdout).split('\n').filter((l) => l !== '' && !l.startsWith('#')).length
     expect([1, 2]).toContain(frames)
     return frames === 1
@@ -410,7 +413,7 @@ describe('a recording of a window whose size changes', () => {
     const p = project([clip(`window-${size}.mkv`, 'v1', 0, 150 / speed, 45, over)])
     const [left] = await exported(p, name, {}, true)
     // As the frames come out of the file, on its middle: white on the film's frames 60, 90 and so on.
-    const { stdout } = await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', file(`${name}.mp4`), '-vf', 'crop=40:30,scale=1:1:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'], { encoding: 'buffer', maxBuffer: 1 << 25 })
+    const { stdout } = await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', file(`${name}.mp4`), '-vf', 'crop=40:30,scale=1:1:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'], { ...WAIT, encoding: 'buffer', maxBuffer: 1 << 25 })
     const light = [...(stdout as unknown as Buffer)]
     expect(light).toHaveLength(150 / speed)
     for (const frame of [60, 90, 120, 150, 180]) {
