@@ -13246,3 +13246,119 @@ Real videos on the development Mac, for the phone (`d2b07aa`;
   video plays it, so `bestParts` (`src/shared/talkAsk.ts`) leaves out the first 30 s.
   Of the three graphs read the first part was 0.79, 0.11 and 0.32, and the highest
   came later in all three.
+
+## 79. A shadow under a clip, or a glow round it (2026-12-26)
+
+`Clip.shadow = { kind, color, opacity, blur, y }`, `src/shared/render/shadow.ts`;
+the file in `plan.ts`, the screen in `src/renderer/src/shadowPreview.ts`.
+
+What is laid under the clip is `strength x curve(blur(A)) x F x share`. `A` is
+the clip's own shape (its clear parts, mask, turn), `F` what fades it, `share`
+what gives way to the next clip in a transition. A shadow's curve is `a`, a
+glow's `1 - (1 - a)^2`.
+
+- **A clip that can be seen through has its shape taken out of its own cast**,
+  `x (1 - A^4)`. Without that a dissolve between two windows with a glow turned the
+  picture from 135,156,151 to 110,142,177 half way. With `A` once and not to the
+  fourth, a soft edge had a thin line of 32 levels; to the fourth, about 2.
+- **`gblur` with one step is not a gaussian** (16 levels off). With `steps=6` it is,
+  5 % narrower than asked: the sigma is multiplied by 1.054. On all planes
+  (`planes=8` is alpha alone) a coloured glow is dark at its rim, because the clear
+  margin's black is blurred in: so blur the alpha, then lay the colour with `lutyuv`.
+- **Blur a small copy.** A full-size `gblur` of six steps cost 17 ms a frame for one
+  window at 1080x1920; at 1/2 to 1/16 and enlarged, 2.5 ms, within 5 of 255 levels.
+- **`blend=c3_mode=multiply`** keeps the first picture's colour and multiplies only
+  the alpha: one filter for what took split, alphaextract, blend and alphamerge.
+- **A negative offset in `pad` centres the picture, without a word.** So the margin is
+  at least as large as the distance down.
+- **ffmpeg refuses a picture of 16256x16256 or more, and the whole export with it.** A
+  clip whose shape and margin come near that casts nothing.
+- **A moving clip's shadow** stood 2 px off now and then: `overlay` rounds each place
+  by itself. The clip's own place is rounded first (`st`, `ld`, `trunc`) and the
+  shadow measured from it. Not on a path of 80 points or more: ffmpeg's expressions
+  end near 100 levels deep.
+- **Cost**, on a busy Mac, so rough: 1 to 4 ms a frame for one window at 1080x1920,
+  about 100 ms for a clip twice a 4K frame while it fades. Memory grows more: that
+  clip 936 to 2,184 MB; a whole 4K frame 413 to 772 MB.
+- **Screen against file**: within about 10 of 255 at the settings a press gives. Under
+  Softness 20 the far edge can stand a pixel higher on screen; white at 90 % on black
+  is up to 14 off.
+- A clip without one is exported by the same text as before: 900 random projects.
+
+**A canvas's `shadowBlur` is twice the sigma**, and neither it nor the offset follows
+the canvas's transform. It also multiplies a shadow's opacity by the fill's: Glow on
+words uses the square root. All glows are painted before any letter: row by row, the
+next row's glow tinted a Highlight bar above it by up to 39 levels.
+
+**A canvas lays a neutral mark ('!', '.', a comma, an emoji) at the other end of a
+right-to-left row**, and Persian digits (not Arabic ones) that begin a row at its left.
+Such a row cut into runs of colour comes apart, by up to 1,271 pixels, so it keeps one
+colour. A row of letters, vowel signs, the Arabic question mark, semicolon and digits
+can be cut: 0 pixels.
+
+**Fade, Slide and Zoom out moved a line as one piece with one paint**, so a style's one
+different word lost its look in the file: 2,114 to 66,088 pixels, now 0 (`cc77a4a`).
+Captions in Highlight bar, Subtitle block or Underlined with one of the three now have
+a piece for each word, as the same caption has without a move.
+
+## 80. Masks on screen and in the file (2026-12-26)
+
+The two were drawn by two rules, and nothing compared them pixel by pixel.
+`tests/renderer/maskOnScreen.test.ts` does now, twelve shapes in a wide and a tall
+frame, against ffmpeg: 1.5 to 5.5 of 255 levels apart at the worst, 27 on a few pixels
+where a waving side meets a straight one.
+
+Mended on screen only (`075ddf7`, `e485f0c`, `b9b0ca2`): a mask and a wipe were measured
+on the picture and not on the clip's window; a photo with a Depth move ignored its turn,
+window and mask; and a soft edge was a blur of the shape, half of it outside, so a window
+ended in a hard line at half strength where the file fades to nothing.
+
+**A ramp can be drawn exactly by filling the shape many times**, each time smaller, with
+`globalCompositeOperation = 'lighter'` and an alpha of 15, 5 or 3 of 255: 17, 51 or 85
+fills that add up to exactly solid. 85 fills of 620x1100 took 1.0 ms in the app on the Mac.
+A mask that stands still is drawn once and kept.
+
+Mended in the file (`46eec18`, `fcda749`), so **an edit made before can export
+differently**, and then as the screen always showed it:
+
+- **A feather wider than the corners** (Layout's are 12 %) left the whole window
+  see-through: at 40 %, 30 % of its strength. The rounded-box distance goes no deeper than
+  the corner's radius; past it the nearer side is measured: no dearer for an upright
+  window, about 40 % for a turned one (176 and 264 ms a frame at 1080x1920, against 185).
+- **The corners' radius was a share of the wrong side**: the smaller of the two shares, and
+  always of the height. In a 9:16 clip the corners were 1.8 times as big as on screen
+  (77 px where 48 is right, at 400x711). `maskExpression` is told the stream's size now.
+
+**A `geq` may not keep a number for a pixel.** The first form of that formula held its two
+halves in `st`/`ld`, and on Windows the window came out as noise, up to 255 levels off,
+while the Mac's was right (CI run 52021494121). The 2018 build works a `geq` out in several
+threads over ONE expression, so with one set of variables (`libavfilter/vf_geq.c` at
+f22fcd4, `AVExpr *e[4]`); 4.4 has one for each thread (`e[NB_PLANES][MAX_NB_THREADS]`).
+What every row stores the same is safe, so a moving mask's curves are (§ "A moving mask").
+Written out now, byte for byte the same picture over 264 shapes, and
+`tests/oldestFfmpeg.test.ts` ("no pixel of a geq keeps a number for itself") refuses the
+other form on the Mac.
+
+Not touched, and worth a look: **a mask that stands still is worked out by `geq` anew for
+every frame of the export**, about 200 ms a frame for a rounded one at 1080x1920 on a busy
+Mac.
+
+## 81. Rings in a glow, and the grain that hides them (2026-12-26)
+
+A glow over the whole frame runs through a few dozen steps of light, and the file showed
+them as rings. Rings left, in levels of light, Cb and Cr, Blue glow at 1080x1920, crf 20:
+
+| | light | Cb | Cr |
+|---|---|---|---|
+| no grain | 0.30 | 0.21 | 0.28 |
+| grain, one pixel | 0.04 | 0.14 | 0.17 |
+| grain, squares of 2 by 2 | 0.03 | 0.05 | 0.06 |
+
+- **The grain is added before the rounding and in squares of two pixels**: yuv420p keeps
+  the colour planes at half size and averages single pixels away. Two levels at most.
+- It stops at black, at white and at the colour around, or its end is a ring itself.
+- crf 23, 26 and 30 strip it step by step; at 30 a trace is back.
+- Painted in turns of 4 ms on main's thread (`src/shared/render/cardPixels.ts`,
+  `src/main/titles.ts`), one card at a time, up to 9 megapixels; past that the plain SVG.
+  The PNG is 1.0 to 1.9 MB at 1080x1920.
+- The harness draws glows without grain: rings there are the harness's.

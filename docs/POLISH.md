@@ -4414,6 +4414,30 @@ while fixing item 1, and none of them makes an export fail.
     ignores it and shows the whole photo. And a moment over a filled shot is
     drawn from the whole photo.
 
+Found on 2026-12-26, while the shadow, the glows and the coloured words were built. Not
+fixed:
+
+17. **With a text style on, the Trimmer's colour, Shadow and Weight do nothing**: the style
+    has its own.
+18. **The style Hollow looks filled**, by its own shadow.
+19. **Zoom in on a letterboxed clip** grows over its bars in the file and only inside the
+    picture on screen. By reading only: a mask, a sticker or a word with a turn and Zoom in
+    is squashed back to its box in the export.
+20. **The yellow lit word of a caption can hardly be read on the yellow Highlight bar.**
+21. **The files of colour cards an open made** (`titles/kept`) are never cleaned up, and a
+    glow is 1 to 2 MB there. A clean-up could take what no recent project names.
+22. **A still mask is worked out anew for every exported frame** (`docs/EFFECTS.md` §80):
+    drawing it once would make exports with rounded windows much faster.
+23. By reading only: turning by a round handle, and pulling the transform box's corners,
+    may run unevenly when the preview does not begin at the window's corner.
+
+Fixed the same day, older than that work: the text box on the picture that brought old
+words back (`c30248e`); the one different word under Fade, Slide and Zoom out (`cc77a4a`);
+masks, wipes, depth photos and the mask's handles on screen (`075ddf7`, `e485f0c`,
+`9861ffd`, `b9b0ca2`); a rounded window with a wide soft edge, and a tall one's corners, in
+the file (`46eec18`, `fcda749`); the second click of a double-click on One colour
+(`ac77a5f`); a clip dragged past a taken track (`2bc85b4`).
+
 ## Only a person can check
 
 - Moving a real project between the Mac and the Surface (CHECKLIST step 34): which items come up offline, and whether Relink gets them back. *(2026-12-22: Round 10 (10.6, 10.7) has titles, colour cards, adjustment layers, built-in looks and emoji made on the computer that opens the project. No real project has been carried between the two: `docs/CHECKLIST.md` rows 34a and 34h to 34j. Built for 0.1.0-beta.2, not released.)*

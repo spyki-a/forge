@@ -1713,7 +1713,7 @@ the dock: the cards only add.
 | tile | button | the cards | what it makes |
 |---|---|---|---|
 | Text | `+ Text` | **Plain**, then the 42 text styles of the dock's Style library | A card of your own words over the picture. Its words, font, style and movement are in the dock; title templates are in the Library, under Titles. |
-| Colour cards | `+ Colour` | **Colours**: 30 flat ones, black first. **Mixed shades**: 12 that run from one colour to another | A card of colour, for text to sit on or as a wash between shots. From 0.1.0-beta.2 it lands under any words, title or graphic already at that moment. |
+| Colour cards | `+ Colour` | **Colours**: 30 flat ones, black first. **Mixed shades**: 12 that run from one colour to another. **Glows**: 8 with a light in the middle | A card of colour, for text to sit on or as a wash between shots. From 0.1.0-beta.2 it lands under any words, title or graphic already at that moment, and over your footage: to put footage on top of it, drag the footage to a track above (**+V** beside the timeline adds one), which the line under the cards says. |
 | Looks (was Grade) | `+ Look` | **No look**, then the seven looks: Warm Film, Golden Hour, Teal & Orange, Cool Cine, Faded, Bleach Bypass, Noir | An adjustment layer. It covers every track **below** it, for as long as it runs. A look lands at 80%; "No look" is the empty layer, for your own colour or `.cube`. |
 | Newspaper clipping | `+ Newspaper clippings` | **Newsprint, Tabloid, Aged, Press release** | A word highlighted across a run of torn newspaper clippings, over your footage, on that paper. |
 | Card ring | `+ Card ring` | one, a sketch of the ring | Your photographs on a rotating ring, in 3D. Its panel starts with the source block: the first twelve photos. |
@@ -1722,7 +1722,8 @@ the dock: the cards only add.
 name is the tooltip, and the chosen one's is written under the button. The
 mixed shades are larger, with their names: Candlelight, Soft rose, Morning sky,
 Cotton candy, Amber, Dusk, Nightclub, Electric, Lime pop, Deep sea, Night blue,
-Dark stage (`src/shared/render/cardColours.ts`). A placed card's colours are
+Dark stage (`src/shared/render/cardColours.ts`). The glows, since 2026-12-26:
+Blue, Purple, Pink, Red, Amber and Green glow, Light from above, Warm light. A placed card's colours are
 changed in the dock's **Colour card** section, below.
 
 **Looks**: for one clip only, select the clip and use **Looks** under Colour in
@@ -1780,6 +1781,17 @@ stops at the next clip on the track), the source in-point, and the reframe
 when there is one.
 
 **Size, Opacity, X, Y, Rotate** — the same values the preview handles change.
+
+**No shadow / Shadow / Glow** (one row of three buttons right under Rotate,
+since 2026-12-26, for 0.1.0-beta.2; `components/ShadowPanel.tsx`) — a soft
+shadow under the clip or a light round it, in the clip's own shape: a prop's
+outline, a rounded window, a turned one. **Shadow** opens Strength, Softness
+and Distance; **Glow** opens Glow colour, Strength and Softness. "Seen round a
+clip that is smaller than the frame, or cut to a shape." On photos, videos,
+stickers, props and Library titles, and on a colour card with room round it.
+Not on words (they have their own, below), graphics, clippings, rings or looks.
+Going from one to the other and back keeps the numbers while the clip stays
+selected.
 
 **Speed** (video and sound only) — 0.25×, 0.5×, 1×, 1.5×, 2×, 4× as presets,
 plus a **Rate** slider. The clip keeps its footage and changes how long it sits
@@ -1943,7 +1955,8 @@ timeline, "The volume line" below.
 
 **Mask** — **Add** puts a shape on the picture. Then which shape (ellipse,
 rectangle, or a line with everything on one side of it), what happens inside it (**Blur** / **Colour** /
-**Show**), blur amount, feather, width, height, angle, and **Invert**. **Edit on
+**Show**), blur amount, feather (from the edge inward, on screen as in the
+file since 2026-12-26), width, height, angle, and **Invert**. **Edit on
 picture** toggles the handles in the preview; **Remove** takes the mask off.
 **Animate** makes it move: it puts a key where the shape is, and from then on
 moving or resizing the shape — on the picture or with the sliders — at another
@@ -1989,6 +2002,19 @@ are hovering, in your own font, style and words, so you can try all nine
 without choosing any. A third independent axis: any animation works with any
 style on any face.
 
+**A word in its own colour** (since 2026-12-26, for 0.1.0-beta.2;
+`components/WordColours.tsx`): right under the words' box each word is a small
+button. A click gives it a colour, another takes it off, and its dot changes
+the colour. The colour stays on its word through typing, on the picture too,
+through a split, a copy and a saved project. The first 200 words have a button.
+A line that holds Arabic or Hebrew beside English words, our digits or marks
+such as a full stop keeps the card's one colour, though the button shows
+another. A word of a caption has no colour of its own yet.
+
+**Glow**, under Shadow: a light round the letters, with **Glow colour** and
+**Reset**. It starts at what the style has, 0 switches a style's own glow off,
+and picking a style brings that style's glow.
+
 Then the font (**Change** opens the full-window picker; from 0.1.0-beta.2
 its first row is the face a new text card starts in (sans-serif), tagged "default", and with only the
 app's two faces "More fonts come with the asset library." is at its top), top / centre / lower
@@ -2003,9 +2029,12 @@ the section starts with **Mix a second colour**, which makes a flat card run
 from its colour to another. A mixed card, made so or added from the tile's
 Mixed shades, has **From**, **Middle** (only on a shade of three colours),
 **To**, **Direction** (four arrows: left to right, top to bottom, and the two
-corner to corner) and **Opacity**, and the button reads **One colour**, which
+corner to corner; and since 2026-12-26 a fifth, **From the centre out**, which
+makes it a glow) and **Opacity**, and the button reads **One colour**, which
 makes it flat again. The second colour is not remembered after that; undo
-brings it back.
+brings it back. A glow's colours are called **Centre**, **Between** and
+**Around**, and it has **Size**, **Across** and **Down**; **One colour** keeps
+the colour of its centre.
 
 **Fill with the picture below** — the trailer look. The clip stops being drawn
 and the picture on the track underneath shows only inside its shape. Retype the

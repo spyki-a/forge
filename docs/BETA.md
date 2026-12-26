@@ -2463,8 +2463,8 @@
 > show real words that do not answer; guards for that, and for silly messages, are for
 > later on your word. The numbers are in `docs/LLM.md`.
 >
-> CI: `a8c6091` green on Windows; GitHub had no Mac to run the other half on, so it
-> runs again with the commit of these lines.
+> CI: `a8c6091` green on Windows; GitHub had no Mac for it that day. The Mac half ran
+> with `79f12a2` (run 52021494121): green.
 >
 > **Not tried**: Windows; a private, age-limited or live video; a hosted AI; sleep
 > and a closed lid; hours with 3dit's window closed; Stay reachable on battery;
@@ -2481,6 +2481,47 @@
 > The records are `docs/WINDOW.md` §9.5,
 > `docs/SECURITY.md` §29, `docs/LLM.md` ("Built: the phone's asks") and
 > `docs/WHERE-THINGS-ARE.md`, Settings > Telegram.
+>
+> **2026-12-26, later: a word in its own colour, a shadow, a glow** (`c30248e..f96e62b`,
+> built for `0.1.0-beta.2`, not released). Your go: "yes go ahead with the coloured
+> word, shadow and glow".
+>
+> - **A word in its own colour.** Under a text card's words each word is a button: click,
+>   and it takes a colour, which stays on it whatever you type. **Glow** stands under
+>   Shadow, with its own colour.
+> - **Shadow and Glow on a clip**, one row under Rotate: photos, videos, stickers, props,
+>   Library titles, rounded windows.
+> - **Eight glows** in Colour cards, and any mixed card can be one ("From the centre out").
+>
+> **Older faults found on the way and mended.** Some change what you see:
+>
+> - On screen, a rounded or masked window, a wipe and a photo with a Depth move now look
+>   as they do in the file, and a soft edge fades out instead of ending in a line.
+> - In the file, two things now look as they do on screen, so **an edit made before can
+>   export a little differently**: a rounded window with a wide soft edge was half
+>   see-through, and a tall window's corners were too round.
+> - With Fade, Slide or Zoom out, a style's one different word keeps its look in the file,
+>   in captions too.
+> - Footage dragged up past a track that is taken goes where you drag it. It used to stop
+>   behind the clip on the way, and Undo then took too much back.
+> - The words box on the picture no longer brings your old words back.
+>
+> The reference reel was made by hand in the built app on the Mac (the glow card, +V and the
+> drag, the shadow, the blue word), saved, opened again and exported: beside the screen
+> the file differs only along edges, by a pixel.
+> 13,005 tests (150 skipped), every control found, nothing overlapping at three sizes.
+>
+> CI: `79f12a2` green on the Mac and red on Windows (run 52021494121), and rightly: a
+> rounded window with a soft edge was exported as noise there, because the 2018 ffmpeg's
+> threads share one set of numbers (`docs/EFFECTS.md` §80). Mended in `f96e62b`, with a
+> test that refuses it on the Mac; run 52025454642 green on both. No release had it.
+>
+> **Not tried**: Windows by hand; an old project of yours exported again.
+>
+> **Next, small, on your word**: one word of a CAPTION in its own colour.
+> The records are `docs/EFFECTS.md` §79 to §81, `docs/WINDOW.md` §8.8,
+> `docs/SECURITY.md` §30, `docs/POLISH.md` (items 17 to 23 of what was found) and
+> `docs/CHECKLIST.md` rows 15zd to 15zg.
 
 ## 0. What "beta" means
 

@@ -2878,3 +2878,22 @@ closed.
 CI: red on `190296b` on both machines (run 225), in two of the phone's own
 tests and in nothing of the app: one read a settings folder all the tests share, one
 did not wait for a slow disk. Green on both with `dfd9c61` (run 226, 2026-12-26).
+
+## 30. Coloured words, glows and shadows (2026-12-26)
+
+No new channel, host, program or log line. Five new project fields, each asked at one
+door when a project is opened, and again where it is drawn or reaches ffmpeg:
+
+- `TextSpec.wordColors`, `glow`, `glowColor`: `src/shared/render/wordColour.ts` and
+  `isSixDigitColour` (`cardColour.ts`). A list of whole word numbers up to a limit, each
+  once, colours `#rrggbb` only.
+- `CardGradient.round`: `cardColour.ts`; two shares 0 to 1, a size 0.1 to 2, one of two
+  words. The page's request for a card's picture is held to whole pixels, and a size past
+  ffmpeg's or sharp's own limit is refused before anything is painted.
+- `Clip.shadow`: `saneShadow` (`shadow.ts`), asked by the loader, by the store and by
+  `shadowOf` before a number is written into the filter graph. Its colour reaches ffmpeg as
+  three numbers, never as text.
+
+A glow's grain is painted on main's thread: bounded in size (9 megapixels) and in time (a
+turn of 4 ms), one card at a time. Opening a project draws the cards it lacks; 300
+different glows would be about 12 s at full HD.

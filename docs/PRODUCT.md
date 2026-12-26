@@ -65,7 +65,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Film strip | thin | plain slide, ignores the music |
 | 3D props | thin | six flat pictures; not 3D; no switch (from 0.1.0-beta.2 no tile: in the Library's Props drawer, with 78 pictures) |
 | Text | solid | one click, deep editor (from 0.1.0-beta.2, opens on 43 cards) |
-| Colour cards | thin | black card covers the picture (from 0.1.0-beta.2, under any words already there, with 30 colours and 12 mixed shades to choose from) |
+| Colour cards | thin | black card covers the picture (from 0.1.0-beta.2, under any words already there, with 30 colours, 12 mixed shades and 8 glows to choose from) |
 | Grade (Looks from 0.1.0-beta.2) | solid | real adjustment layer, render-tested |
 | Newspaper clipping | works, with limits | four looks, drawn pages (from 0.1.0-beta.2, chosen on cards) |
 | Card ring | works, with limits | exported once by the owner; no automated export test |
@@ -452,13 +452,15 @@ What follows is the tile as 0.1.0-beta.1 has it.
 
 *(2026-12-23: from 0.1.0-beta.2, built and not released (072cf64), the tile opens on 43 cards: Plain, which is what **+ Text** always made, then the 42 text styles. Each card shows the words in that style. Choose one and press **+ Text**, or double-click it, and the words land in that style from the start, as one undo step. In a tall project (4:5 or 9:16) the five styles that colour one word land smaller, so that both words fit one row; in 16:9 and 1:1 they land at the usual size. The size is worked out for the project's shape at that moment, so changing 16:9 to 9:16 afterwards can break the row. Words, font, style and movement are changed in the Trimmer as before.)*
 
+*(2026-12-26: from 0.1.0-beta.2, built and not released, any word of a text card can have a colour of its own, by its button under the words' box, and the card has a Glow with its own colour. A photo, a video, a sticker, a prop or a Library title can have a soft shadow or a glow round it, in the Trimmer under Rotate.)*
+
 **How it works**: the card is drawn by the app and baked to a picture in the background; the same card also comes from the tool strip's **Text** on the picture's edge. [store.ts:5699-5778; src/shared/render/text*.ts]
 
 **What it needs**: nothing; more fonts come with the asset library.
 
 **Where it stands**: solid. Unit tests and a real-ffmpeg animation render test. Never used in an installed app.
 
-**The website may say**: Add your own words over the picture in one click, then choose from 42 text styles and nine ways for the words to arrive. *(From the day 0.1.0-beta.2 is released: "See each of the 42 styles on a card before you add it.")*
+**The website may say**: Add your own words over the picture in one click, then choose from 42 text styles and nine ways for the words to arrive. *(From the day 0.1.0-beta.2 is released: "See each of the 42 styles on a card before you add it. Give any word its own colour, and the words a glow.")*
 
 **The website must not say**: "Hundreds of text templates". "Text that follows the subject" (no tracking).
 
@@ -470,13 +472,15 @@ What follows is the tile as 0.1.0-beta.1 has it.
 
 *(2026-12-23: from 0.1.0-beta.2, built and not released (072cf64, 34a8318), the tile opens on two groups of cards. **Colours**: 30 flat colours, Black first, so an untouched **+ Colour** still makes the black card. **Mixed shades**: 12 cards that run from one colour into another: Candlelight, Soft rose, Morning sky, Cotton candy, Amber, Dusk, Nightclub, Electric, Lime pop, Deep sea, Night blue and Dark stage. The chosen card's name stands under the button. In the Trimmer a flat card has Colour, Opacity and **Mix a second colour**; a mixed one has From, To (and Middle, when it has three colours), Direction (four arrows), Opacity and **One colour**, which makes it flat again.)*
 
+*(2026-12-26: from 0.1.0-beta.2, built and not released, a third group, **Glows**: Blue, Purple, Pink, Red, Amber and Green glow, Light from above and Warm light, so 50 cards in all. Any mixed card becomes a glow with a fifth direction, **From the centre out**, and then has Size, Across and Down. A little grain keeps rings out of the exported video.)*
+
 **How it works**: a picture of the colour is made at the canvas size and placed. Default: opaque black. A mix is stretched with the card, so corner to corner stays corner to corner on a wide or a tall picture. [store.ts:6303-6351]
 
 **What it needs**: nothing.
 
 **Where it stands**: thin. The first press looks as if the picture vanished (opaque black). No test named for it. *(2026-12-18: from 0.1.0-beta.2, built and not released, a card added over words lands under them, so the words stay readable on the black card; it is still opaque black, the session's choice (`docs/POLISH.md`, Round 5's record). Its placement has tests, `tests/colourCardSlot.test.ts` and `tests/renderer/colourCardUnder.test.ts`.)* *(2026-12-17: from 0.1.0-beta.2, built and not released, its drag, its redraw and its one undo step have tests, `tests/renderer/cardRedraw.test.ts`.)* *(2026-12-23: from 0.1.0-beta.2 the first press need not be black: choose a colour first. Mixed cards are render-checked in real exports at 16:9 and 9:16 (tests/integration/gradientCard.int.test.ts), and were drawn, changed and previewed in real Electron on the Mac. A project with a mixed card opened in 0.1.0-beta.1 keeps the mix but exports its first colour, by reading that version's code. Not looked at: whether the darkest and the gentlest shades show stripes on a phone.)*
 
-**The website may say**: Add a card of solid colour to write on or to wash between shots. *(From the day 0.1.0-beta.2 is released: "30 colours and 12 mixed shades, or mix your own two.")*
+**The website may say**: Add a card of solid colour to write on or to wash between shots. *(From the day 0.1.0-beta.2 is released: "30 colours, 12 mixed shades and 8 glows, or mix your own two.")*
 
 **The website must not say**: "Backgrounds and gradients" (from the day 0.1.0-beta.2 is released, "cards that run from one colour to another" is true; moving or picture backgrounds are not built).
 

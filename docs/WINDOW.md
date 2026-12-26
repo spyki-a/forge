@@ -933,7 +933,8 @@ built-in transitions; the Depth/Parallax pointer's line gives the wait,
 
 (2026-12-23, UI Round 1, `072cf64`, `34a8318`, `bcbf566`, `1a5407a`; §8.
 The five Add buttons keep their tiles, and under each there are now cards to
-choose from: 43 text cards, 30 flat colours and 12 mixed shades, eight
+choose from: 43 text cards, 30 flat colours, 12 mixed shades (and since
+2026-12-26 eight glows), eight
 looks, four papers, one ring. The table's **Grade** tile is called **Looks**
 on screen and its button **+ Look**; its id is still `grade`. The
 **Depth/Parallax tile** is hidden: its checkbox is Beat sync's own (§3.10),
@@ -2749,6 +2750,8 @@ near it. Every one of these was in the app or on its way in:
 | any of those Clears, with a placed clip selected | anything: the Trimmer dock closes, the panel grows and slides; a slider, or a pack's **Get**, which starts a download | 4 |
 | Library, the package button | the same button: it shut the list the first click had brought | 5 |
 | a pack's **Get** | **Cancel**, which takes its place: the download was undone | 5 |
+| Trimmer scrolled to its end, **One colour** | a slider or a Looks button that came down from above: Saturate or Contrast went to 130 %, or the file box opened | 2026-12-26 |
+| Trimmer scrolled to its end, a glow's arrow | a colour's well, whose picker opened | 2026-12-26 |
 
 One layout rule and two guards close them.
 
@@ -2757,6 +2760,12 @@ is drawn above the pressed control. So the mix button is first in its block;
 **Clear** in the props row keeps its place, unseen, when there is nothing to
 clear; and the props block keeps the height it was pressed at until the
 pointer leaves it.
+
+It has a second half (2026-12-26): in a panel scrolled to its end, rows that
+go away BELOW a control move that control down too, because the browser
+fills the room from above. Those two rows of the table use guard 2. And never
+refuse the second click on a colour well: a double-click's second press shuts
+its picker, and the second click opens it again, so refused it stays shut.
 
 **Guard 1: the control ignores a click whose `detail` is 2 or more.** The
 browser counts the clicks of a burst in `event.detail`: 1, 2, 3. A key press
@@ -2887,6 +2896,37 @@ the timeline in real Electron; touch. The owner has not tried any of the
 round yet.
 
 ---
+
+### 8.8 Coloured words, glows and shadows (2026-12-26, `c30248e..f96e62b`)
+
+The owner's go: "yes go ahead with the coloured word, shadow and glow". Three
+builds in three copies, each attacked and mended, then joined.
+
+- **The words' buttons** (`components/WordColours.tsx`) stand in a box 46 px
+  high whatever the words: a press there hands over the words typed on the
+  picture, and a taller box would have moved every button under the pointer.
+  On a word filled with the picture below, the buttons and Glow are dimmed and
+  not taken away, for the same reason.
+- **No shadow / Shadow / Glow** (`components/ShadowPanel.tsx`) is a row right
+  under Rotate, its sliders below it only when one is on. A full-size colour
+  card has no row, unless it already has a look.
+- **A clip dragged past a taken track** (`2bc85b4`), found by making the
+  reference reel in the built app: the drag was heard on the clip itself, and a
+  clip that changes track is drawn anew in its new row. So footage dragged from
+  V1 past a card on V2 to an empty V3 stopped on V2 behind the card, and its
+  release was lost, which left the undo step open. A held clip or edge is heard
+  on the window now (`followPointer`, `src/renderer/src/drag.ts`). For a new
+  drag: listen on the window, not on what was pressed.
+- **The preview's masks**: a mask, a wipe and a depth photo now lie on the clip's
+  window on screen as in the file, their handles too (`docs/EFFECTS.md` §80).
+
+13,005 tests, 150 of them skipped; census 1,707 rows, 15 skipped, 0 missing; 206 overlap
+states, clean at 1100x680 and 1440x900. At 911x430, far under any window 3dit opens in,
+205 are clean and one could not be read: in Library > Props on a fresh start the pack list
+is 20 px taller than its drawer, as it was before this work. The reference reel was made by hand in the built app with real clicks and a real
+drag (`tests/output/_session-keep/looks3/probe/probe-looks.cjs`, not in the repository),
+saved, opened, exported, and the file laid over the canvas's own pixels: a picture of the
+window itself goes through the screen's colours and cannot be compared.
 
 ## 9. UI Round 2 (2026-12-25/26): the record
 
