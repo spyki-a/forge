@@ -1,6 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Clip } from '@shared/timeline'
 import { maskGeometry, type Mask } from '@shared/render/mask'
+import { clipBox } from '@shared/render/plan'
 import { useEditor } from '../store'
 import { startDrag } from '../drag'
 
@@ -15,7 +16,9 @@ import { startDrag } from '../drag'
  *
  * The dashed outline is drawn from `maskGeometry`, the same function that
  * builds the export's `geq` expression, so the ring here and the edge in the
- * file cannot come apart.
+ * file cannot come apart. On the clip's own box, turned as the clip is, which is
+ * where both renderers cut the mask: drawn on the whole frame, the handles of a
+ * smaller window stood round something else than the shape they moved.
  */
 
 /** Everything outside the shape, dimmed, so the region reads at a glance. */
@@ -39,12 +42,15 @@ export function MaskOverlay({
   const commit = useEditor((s) => s.commit)
 
   const scale = frame.width / canvas.width
-  const g = maskGeometry(mask.shape, canvas.width, canvas.height)
-  const cx = frame.x + g.cx * scale
-  const cy = frame.y + g.cy * scale
+  const box = clipBox(clip, canvas)
+  const g = maskGeometry(mask.shape, box.width, box.height)
+  /** How far the clip is turned about the middle of its box, and the shape with it. */
+  const turn = (box.rotation * Math.PI) / 180
+  const cx = frame.x + (box.x + box.width / 2 + along(g.cx - box.width / 2, g.cy - box.height / 2, -turn, 'x')) * scale
+  const cy = frame.y + (box.y + box.height / 2 + along(g.cx - box.width / 2, g.cy - box.height / 2, -turn, 'y')) * scale
   const rx = g.rx * scale
   const ry = g.ry * scale
-  const degrees = mask.shape.rotation
+  const degrees = mask.shape.rotation + box.rotation
 
   /**
    * One undo step for the whole drag, and one store write per displayed frame.
@@ -61,10 +67,10 @@ export function MaskOverlay({
     const baseY = mask.shape.y
     gesture(e, (ev) => {
       setMaskShape(clip.id, {
-        // Fractions of the canvas, so the shape stays put through an aspect
-        // change instead of sliding off the side of the frame.
-        x: clamp01(baseX + (ev.clientX - fromX) / frame.width),
-        y: clamp01(baseY + (ev.clientY - fromY) / frame.height)
+        // Fractions of the clip's box, so the shape stays on its clip wherever
+        // that is moved, and through an aspect change.
+        x: clamp01(baseX + along(ev.clientX - fromX, ev.clientY - fromY, turn, 'x') / (box.width * scale)),
+        y: clamp01(baseY + along(ev.clientX - fromX, ev.clientY - fromY, turn, 'y') / (box.height * scale))
       })
     })
   }
@@ -79,7 +85,7 @@ export function MaskOverlay({
     const base = axis === 'x' ? mask.shape.width : mask.shape.height
     const radians = (degrees * Math.PI) / 180
     const from = along(e.clientX - cx, e.clientY - cy, radians, axis)
-    const span = axis === 'x' ? frame.width : frame.height
+    const span = (axis === 'x' ? box.width : box.height) * scale
     gesture(e, (ev) => {
       const now = along(ev.clientX - cx, ev.clientY - cy, radians, axis)
       const delta = (now - from) / span
@@ -89,7 +95,7 @@ export function MaskOverlay({
   }
 
   const startRotate = (e: ReactPointerEvent): void => {
-    const base = degrees
+    const base = mask.shape.rotation
     const from = angleAt(e.clientX, e.clientY, cx, cy)
     gesture(e, (ev) => {
       const now = angleAt(ev.clientX, ev.clientY, cx, cy)
