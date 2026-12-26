@@ -1902,6 +1902,8 @@ export function installHarnessBridge(): void {
     /*
      * Main's own drawing (titles.ts renderSolid), painted by the browser and
      * not by sharp: a rectangle of this file's own showed a mixed card flat.
+     * A glow is main's in its colours and its shape, without the grain that
+     * main paints into it (cardPixels.ts): its rings are this page's alone.
      * The exact size is this canvas's; that main's file is that size too is
      * tests/cardPicture.test.ts's.
      */

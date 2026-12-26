@@ -885,13 +885,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle('titles:solid', async (_e, payload: unknown) => {
     const { color, opacity, gradient, clipId, width, height } = (payload ?? {}) as Record<string, unknown>
     if (typeof clipId !== 'string') throw new Error('A colour card needs a clip')
+    // A whole number of pixels that sharp will take, whatever was sent: before, any number was passed on as it came.
+    const side = (value: unknown, otherwise: number): number =>
+      typeof value === 'number' && Number.isFinite(value) ? Math.min(32_767, Math.max(1, Math.round(value))) : otherwise
     return renderSolid({
       color: typeof color === 'string' ? color : '#000000',
       opacity: typeof opacity === 'number' ? opacity : 1,
       gradient: cardGradient(gradient) ?? undefined,
       clipId,
-      width: typeof width === 'number' ? width : 1920,
-      height: typeof height === 'number' ? height : 1080
+      width: side(width, 1920),
+      height: side(height, 1080)
     })
   })
 

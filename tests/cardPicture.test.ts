@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import type { CardGradient } from '@shared/timeline'
+import type { glowPainter, RoundMix } from '@shared/render/cardPixels'
 import { glowColour } from '@shared/render/cardColour'
 import { GLOW_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { buildSolidSvg } from '@shared/render/text'
@@ -15,6 +16,36 @@ import { buildSolidSvg } from '@shared/render/text'
  * file a third too large showed the top left three quarters of a mixed card
  * and never its last colour, while the export was right.
  */
+
+/*
+ * Main paints a glow itself, on its own thread (render/cardPixels.ts). The real
+ * painter, with what it was asked for written down, and at every row how often
+ * the event loop had turned by then.
+ */
+const painted = vi.hoisted(() => ({ cards: [] as { size: string; turnAt: number[] }[], order: [] as number[], turns: 0, fail: false }))
+vi.mock('@shared/render/cardPixels', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@shared/render/cardPixels')>()
+  return {
+    ...real,
+    glowPainter: (...asked: Parameters<typeof glowPainter>) => {
+      if (painted.fail) throw new Error('no room for the picture')
+      const card = { size: `${asked[3]}x${asked[4]}`, turnAt: [] as number[] }
+      const id = painted.cards.push(card)
+      const { pixels, row } = real.glowPainter(...asked)
+      return {
+        pixels,
+        row: (y: number) => {
+          card.turnAt.push(painted.turns)
+          painted.order.push(id)
+          row(y)
+        }
+      }
+    }
+  }
+})
+beforeEach(() => {
+  painted.cards.length = painted.order.length = 0
+})
 
 let root = ''
 
@@ -114,10 +145,167 @@ describe('a colour card’s picture', () => {
             if (px < 0 || py < 0 || px >= width || py >= height) continue
             const want = glowColour(color, gradient, Math.hypot(px + 0.5 - x * width, py + 0.5 - y * height) / radius)
             const off = Math.max(...want.map((v, i) => Math.abs(v - card.at(px, py)[i])))
-            expect(off, `${name}, ${t} out, turned ${turn}: ${card.at(px, py)} for ${want}`).toBeLessThanOrEqual(2.5)
+            expect(off, `${name}, ${t} out, turned ${turn}: ${card.at(px, py)} for ${want}`).toBeLessThanOrEqual(2.75)
           }
         }
       }
     }, 60_000)
   }
+})
+
+describe('a glow’s grain', () => {
+  const glow = (i: number): RoundMix => GLOW_COLOURS[i].gradient as RoundMix
+  const pixelsOf = async (file: string): Promise<Buffer> => sharp(file).ensureAlpha().raw().toBuffer()
+  const rendered = async (o: { color: string; gradient: CardGradient; width: number; height: number; opacity?: number }, clipId = 'grain'): Promise<Buffer> => {
+    const { renderSolid } = await import('../src/main/titles')
+    return pixelsOf(await renderSolid({ opacity: 1, clipId, ...o }))
+  }
+  /** Each 32 px square of a picture: how far its mean is from the formula's, the worst of the three colours, and how far one pixel strays. */
+  function against(data: Buffer, color: string, mix: RoundMix, width: number, height: number): { mean: number; one: number } {
+    const radius = mix.round.size * Math.sqrt(width * height)
+    let [mean, one] = [0, 0]
+    for (let top = 0; top + 32 <= height; top += 32) {
+      for (let left = 0; left + 32 <= width; left += 32) {
+        const sum = [0, 0, 0]
+        for (let y = top; y < top + 32; y++) {
+          for (let x = left; x < left + 32; x++) {
+            const want = glowColour(color, mix, Math.hypot(x + 0.5 - mix.round.x * width, y + 0.5 - mix.round.y * height) / radius)
+            for (let c = 0; c < 3; c++) {
+              const off = data[(y * width + x) * 4 + c] - want[c]
+              sum[c] += off
+              one = Math.max(one, Math.abs(off))
+            }
+          }
+        }
+        mean = Math.max(mean, ...sum.map((v) => Math.abs(v) / 1024))
+      }
+    }
+    return { mean, one }
+  }
+
+  /*
+   * What the grain is for: between two levels the picture holds that share of
+   * each, so there is no step to see. Laid over colours already rounded, the
+   * mean stays up to half a level out, and the rings stay with it.
+   */
+  it('leaves the mean of every patch where the formula has it, and moves no pixel further than two levels and its rounding', async () => {
+    const cases: [string, RoundMix][] = [
+      [GLOW_COLOURS[0].color, glow(0)],
+      [GLOW_COLOURS[7].color, glow(7)],
+      ['#3b1d6e', { to: '#ffb35c', via: '#d6457a', angle: 90, round: { x: 0.2, y: 0.9, size: 1.1, centre: 'from' } }],
+      // At black and at white a grain that is cut off would lift the one and dull the other.
+      ['#000000', { to: '#ffffff', angle: 90, round: { x: 0.5, y: 0.5, size: 0.7, centre: 'to' } }]
+    ]
+    for (const [color, mix] of cases) {
+      const off = against(await rendered({ color, gradient: mix, width: 640, height: 480 }), color, mix, 640, 480)
+      expect(off.mean, `${color} to ${mix.to}`).toBeLessThan(0.3)
+      expect(off.one, `${color} to ${mix.to}`).toBeLessThanOrEqual(2.75)
+    }
+  })
+
+  it('is there, in squares of two pixels, and not where the glow has come to the colour around it', async () => {
+    const [width, height] = [640, 480]
+    const mix = (size: number): RoundMix => ({ to: '#1f49d8', angle: 90, round: { x: 0.5, y: 0.5, size, centre: 'to' } })
+    const at = (x: number, y: number): number => (y * width + x) * 4
+    // The middle of a wide one, where the colour itself hardly moves: whole squares, and neighbours that differ.
+    let data = await rendered({ color: '#07080d', gradient: mix(2), width, height })
+    let [split, differ, squares] = [0, 0, 0]
+    for (let y = 220; y < 260; y += 2) {
+      for (let x = 300; x < 340; x += 2) {
+        const b = [at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1), at(x + 2, y)].map((i) => data[i + 2])
+        squares++
+        if (new Set(b.slice(0, 4)).size > 1) split++
+        if (b[4] !== b[0]) differ++
+      }
+    }
+    expect([split / squares < 0.1, differ / squares > 0.5], `${split} squares of ${squares} split, ${differ} unlike the next`).toEqual([true, true])
+    data = await rendered({ color: '#07080d', gradient: mix(0.4), width, height })
+    const radius = 0.4 * Math.sqrt(width * height)
+    let outside = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2) <= radius) continue
+        outside++
+        if (data[at(x, y)] !== 7 || data[at(x, y) + 1] !== 8 || data[at(x, y) + 2] !== 13) throw new Error(`not the colour around at ${x}, ${y}: ${[...data.subarray(at(x, y), at(x, y) + 4)]}`)
+      }
+    }
+    expect(outside).toBeGreaterThan(100_000)
+  })
+
+  it('one that could not be painted is said, and leaves the next one to be', async () => {
+    const card = { color: GLOW_COLOURS[0].color, gradient: glow(0), width: 64, height: 64 }
+    painted.fail = true
+    await expect(rendered(card).finally(() => (painted.fail = false))).rejects.toThrow('no room for the picture')
+    const next = await Promise.race([rendered(card), new Promise((_, no) => setTimeout(() => no(new Error('the next glow never came')), 10_000))])
+    expect((next as Buffer).length).toBe(64 * 64 * 4)
+  })
+
+  it('is the same every time, on every start of the app, and the card is as see-through as it was asked to be', async () => {
+    const card = { color: GLOW_COLOURS[2].color, gradient: glow(2), width: 320, height: 180 }
+    const first = await rendered(card)
+    expect((await rendered(card, 'grain-again')).equals(first)).toBe(true)
+    // Read afresh, as when the app starts: a card kept from yesterday and one drawn today are one picture.
+    const anew = async (): Promise<Uint8Array> => {
+      vi.resetModules()
+      const { glowPainter } = await vi.importActual<typeof import('@shared/render/cardPixels')>('@shared/render/cardPixels')
+      const { pixels, row } = glowPainter(card.color, 1, card.gradient, card.width, card.height)
+      for (let y = 0; y < card.height; y++) row(y)
+      return pixels
+    }
+    expect(first.equals(await anew())).toBe(true)
+    expect(first.equals(await anew())).toBe(true)
+    const half = await rendered({ ...card, opacity: 0.4 })
+    for (let i = 3; i < half.length; i += 4) if (half[i] !== 102 || first[i] !== 255) throw new Error(`alpha ${half[i]} and ${first[i]}`)
+  })
+
+  it('is for a glow alone: a flat and a straight mixed card are their SVG, byte for byte', async () => {
+    const { renderSolid } = await import('../src/main/titles')
+    for (const gradient of [undefined, RED_TO_BLUE, ...MIXED_COLOURS.map((c) => c.gradient)]) {
+      const file = await renderSolid({ color: '#0b1026', opacity: 0.8, gradient, clipId: 'plain', width: 320, height: 180 })
+      const plain = await sharp(Buffer.from(buildSolidSvg('#0b1026', 0.8, 320, 180, gradient)), { density: 72 }).png().toBuffer()
+      expect(readFileSync(file).equals(plain), JSON.stringify(gradient)).toBe(true)
+    }
+    expect(painted.cards).toEqual([])
+  })
+
+  it('is painted in short turns: the rest of the app gets its own all through a 4K card', async () => {
+    let watching = true
+    const tick = (): void => {
+      painted.turns++
+      if (watching) setImmediate(tick)
+    }
+    setImmediate(tick)
+    await rendered({ color: GLOW_COLOURS[0].color, gradient: glow(0), width: 3840, height: 2160 })
+    watching = false
+    expect(painted.cards.map((c) => c.size)).toEqual(['3840x2160'])
+    const { turnAt } = painted.cards[0]
+    expect(turnAt).toHaveLength(2160)
+    const rowsOf = new Map<number, number>()
+    for (const turn of turnAt) rowsOf.set(turn, (rowsOf.get(turn) ?? 0) + 1)
+    // 4 ms at a time out of 80 on the Mac this was measured on: about 20 turns.
+    expect(rowsOf.size).toBeGreaterThanOrEqual(5)
+    expect(Math.max(...rowsOf.values())).toBeLessThan(1080)
+  }, 60_000)
+
+  it('is one glow’s work at a time, so that four asked for at once do not take four turns out of one', async () => {
+    const { renderSolid } = await import('../src/main/titles')
+    await Promise.all([0, 1, 2, 3].map((i) => renderSolid({ color: GLOW_COLOURS[i].color, opacity: 1, gradient: glow(i), clipId: `four-${i}`, width: 1920, height: 1080 })))
+    const began = painted.order.filter((id, i) => id !== painted.order[i - 1])
+    expect(began).toEqual([1, 2, 3, 4])
+  }, 60_000)
+
+  it('a size that is none, or past 4K, is never painted on main’s thread: it is the plain glow, or refused', async () => {
+    const { renderSolid } = await import('../src/main/titles')
+    const ask = (width: number, height: number): Promise<string> => renderSolid({ color: '#07080d', opacity: 1, gradient: glow(0), clipId: 'size', width, height })
+    for (const [width, height] of [[1e6, 1e6], [9_000_000, 1], [0, 1080]]) await expect(ask(width, height), `${width}x${height}`).rejects.toThrow()
+    for (const [width, height, w, h] of [[1080.5, 1920, 1081, 1920], [4000, 2300, 4000, 2300], [8200, 100, 8200, 100]]) {
+      const card = await read(await ask(width, height))
+      expect([card.width, card.height]).toEqual([w, h])
+      const [r, g, b] = card.at(Math.floor(w / 2), Math.floor(h / 2))
+      expect(Math.max(Math.abs(r - 31), Math.abs(g - 73), Math.abs(b - 216)), `${[r, g, b]}`).toBeLessThanOrEqual(2)
+    }
+    // Whatever sharp makes of these, main's thread painted nothing for them.
+    for (const [width, height] of [[NaN, 1080], [Infinity, 1080], [-1080, -1920]]) await ask(width, height).catch(() => undefined)
+    expect(painted.cards).toEqual([])
+  }, 60_000)
 })

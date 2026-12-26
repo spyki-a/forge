@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { emptyProject, type CardGradient, type Clip, type MediaAsset, type Project } from '../../src/shared/timeline'
 import { bakeForExport, type Bakers } from '../../src/shared/render/exportBake'
+import { glowColour } from '../../src/shared/render/cardColour'
+import { GLOW_COLOURS } from '../../src/shared/render/cardColours'
 import { buildRenderPlan } from '../../src/shared/render/plan'
 import { FFMPEG, outputDir, pixelAt, run, saveFrame, writeNote } from './output'
 
@@ -140,17 +142,66 @@ describe('a glow, exported', () => {
       const at = await exported(edit(card('glow', 'v1', glow)), `glow-${shape}`, size)
       const [cx, cy] = [width / 2, height / 2]
       const middle = await at(cx, cy)
-      const near45 = Math.round(48 / Math.SQRT2)
-      const ring = [await at(cx - 48, cy), await at(cx + 47, cy), await at(cx, cy - 48), await at(cx, cy + 47), await at(cx + near45, cy + near45), await at(cx - near45, cy - near45)]
+      // Each pixel's own middle 47.4 or 47.5 px from the glow's: the slope is up to four levels a pixel here.
+      const ring = [await at(cx - 48, cy), await at(cx + 47, cy), await at(cx, cy - 48), await at(cx, cy + 47), await at(cx + 33, cy + 33), await at(cx - 34, cy - 34)]
       const corners = [await at(3, 3), await at(width - 4, 3), await at(3, height - 4), await at(width - 4, height - 4)]
       notes.push(`glow-${shape}   centre ${middle}; 48 px out ${ring.join(' | ')}; corners ${corners.join(' | ')}`)
       await writeNote(dir, notes)
       near(middle, CENTRE, 14)
       for (const corner of corners) near(corner, AROUND, 10)
-      for (const point of ring) near(point, ring[0], 8)
-      // The ring is on the slope: neither the middle's colour nor the edge's, so a radius out by a tenth would show.
+      for (const point of ring) near(point, ring[0], 12)
+      // The ring is on the slope, neither the middle's colour nor the edge's: on the shorter side alone it would be one of them.
       expect(ring[0][2]).toBeLessThan(middle[2] - 60)
       expect(ring[0][2]).toBeGreaterThan(corners[0][2] + 40)
     }, 120_000)
   }
+
+  /*
+   * The rings: how far the mean of each ring a pixel wide is
+   * from the formula's colour, the slow part of it taken away, in the frame's
+   * own three planes. Measured on the Mac's ffmpeg: 0.30, 0.21 and 0.28 of a
+   * level with no grain; 0.04, 0.14 and 0.17 with a grain of single pixels,
+   * which its half-size colour planes average away; 0.03, 0.05 and 0.06 as it is.
+   */
+  it('shows no rings in a full HD frame, in light or in colour', async () => {
+    const [width, height] = [1080, 1920]
+    const { color, gradient } = GLOW_COLOURS[0]
+    // Two seconds: the encoder spends more on a frame the longer it stands, and a second gives it less than any card has.
+    const still = card('rings', 'v1', { color, opacity: 1, gradient })
+    await exported(edit({ ...still, clip: { ...still.clip, duration: 60 } }), 'rings', { width, height })
+    const raw = join(dir, 'rings.yuv')
+    await run(FFMPEG, ['-y', '-loglevel', 'error', '-ss', '0.5', '-i', join(dir, 'rings.mp4'), '-frames:v', '1', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', raw])
+    const frame = readFileSync(raw)
+    rmSync(raw)
+    expect(frame.length).toBe(width * height * 1.5)
+    const radius = gradient.round!.size * Math.sqrt(width * height)
+    const planes = [
+      { from: 0, step: 1, of: ([r, g, b]: number[]) => 16 + ((0.299 * r + 0.587 * g + 0.114 * b) * 219) / 255 },
+      { from: width * height, step: 2, of: ([r, g, b]: number[]) => 128 + ((-0.168736 * r - 0.331264 * g + 0.5 * b) * 224) / 255 },
+      { from: width * height * 1.25, step: 2, of: ([r, g, b]: number[]) => 128 + ((0.5 * r - 0.418688 * g - 0.081312 * b) * 224) / 255 }
+    ]
+    const rings = planes.map(({ from, step, of }) => {
+      const [across, down] = [width / step, height / step]
+      const [sum, count] = [new Float64Array(2400), new Float64Array(2400)]
+      for (let y = 0; y < down; y++) {
+        for (let x = 0; x < across; x++) {
+          const out = Math.floor(Math.hypot((x + 0.5) * step - width / 2, (y + 0.5) * step - height / 2) / step)
+          sum[out] += frame[from + y * across + x]
+          count[out]++
+        }
+      }
+      const off = Array.from({ length: Math.floor(height / 2 / step) - 6 }, (_, i) => sum[i + 6] / count[i + 6] - of(glowColour(color, gradient, Math.min(1, ((i + 6.5) * step) / radius))))
+      const slow = Math.round(60 / step)
+      const ring = off.map((v, i) => {
+        const beside = off.slice(Math.max(0, i - slow), i + slow + 1)
+        return v - beside.reduce((a, b) => a + b, 0) / beside.length
+      })
+      return Math.sqrt(ring.reduce((a, v) => a + v * v, 0) / ring.length)
+    })
+    notes.push(`rings-1080x1920   Blue glow: left of its steps, in levels: light ${rings[0].toFixed(3)}, Cb ${rings[1].toFixed(3)}, Cr ${rings[2].toFixed(3)}`)
+    await writeNote(dir, notes)
+    expect(rings[0], 'light').toBeLessThan(0.12)
+    expect(rings[1], 'Cb').toBeLessThan(0.1)
+    expect(rings[2], 'Cr').toBeLessThan(0.12)
+  }, 120_000)
 })

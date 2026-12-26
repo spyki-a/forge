@@ -118,7 +118,8 @@ export function TextPanel(): ReactNode {
  * A colour's picture: the SVG its card is drawn from (main's renderSolid), so
  * a sample and its clip are one drawing. A mix is stretched with its box, so
  * it is the same picture here as on a wide or a tall card. A glow is not: it is
- * drawn in the box's own 4:3, or its circle would be an ellipse.
+ * drawn in the box's own 4:3, or its circle would be an ellipse. Main's glow
+ * has a grain too (render/cardPixels.ts), which is not seen at this size.
  */
 function ColourFace({ color, gradient }: { color: string; gradient?: CardGradient }): ReactNode {
   return (

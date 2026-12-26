@@ -1,6 +1,8 @@
 import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { buildSolidSvg, buildTextSvg } from '@shared/render/text'
+import { cardGradient } from '@shared/render/cardColour'
+import { glowPainter, type RoundMix } from '@shared/render/cardPixels'
 import type { CardGradient, TextSpec } from '@shared/timeline'
 import { dirname, extname, join, relative, resolve, isAbsolute } from 'node:path'
 import { app } from 'electron'
@@ -263,8 +265,46 @@ export async function writeTitleImage(clipId: string, bytes: Buffer): Promise<st
 }
 
 /**
+ * How long a glow is painted before the rest of the app has its turn. The
+ * painting is on main's own thread, where every click and every other window
+ * waits for it: 21 ms for a full HD card, 80 for a 4K one, measured. With this
+ * the longest anything waited was 5 to 8 ms, four 4K cards at once included.
+ */
+const PAINT_MS = 4
+
+/** A glow of 4K and a little more is painted, and none with a row too long to paint in one go. Past that, and for a size that is not one, it is the SVG's, which sharp draws or refuses on a thread of its own. */
+const PAINTED_PIXELS = 9_000_000
+const canPaint = (width: number, height: number): boolean =>
+  [width, height].every((side) => Number.isInteger(side) && side > 0 && side <= 8192) && width * height <= PAINTED_PIXELS
+
+/** The rest of the app's turn. */
+const giveWay = (): Promise<void> => new Promise((done) => setImmediate(done))
+
+/** One glow at a time, each begun on a turn of its own: several side by side (openCards.ts draws four) would each take their time out of the same turn. */
+let painting: Promise<void> = Promise.resolve()
+
+function glowPixels(color: string, opacity: number, mix: RoundMix, width: number, height: number): Promise<Uint8Array> {
+  const painted = painting.then(async () => {
+    let until = performance.now() + PAINT_MS
+    const { pixels, row } = glowPainter(color, opacity, mix, width, height)
+    for (let y = 0; y < height; y++) {
+      if (performance.now() >= until) {
+        await giveWay()
+        until = performance.now() + PAINT_MS
+      }
+      row(y)
+    }
+    return pixels
+  })
+  // Not `painted` itself, which holds the picture: 33 MB for a 4K card, until the next glow.
+  painting = painted.then(giveWay, giveWay)
+  return painted
+}
+
+/**
  * A card of colour, flat or mixed, as a PNG so it is an ordinary clip like any
- * other.
+ * other. A glow is painted here, with grain (render/cardPixels.ts); every
+ * other card is its SVG, and its bytes are what they always were.
  *
  * At density 72, an SVG's own, so the file is EXACTLY the size asked for: the
  * edit records that size, and the preview cuts its source in recorded pixels.
@@ -280,10 +320,14 @@ export async function renderSolid(options: {
   height: number
 }): Promise<string> {
   const { color, opacity, gradient, clipId, width, height } = options
-  const svg = buildSolidSvg(color, opacity, width, height, gradient)
-
   const target = titleFile(clipId, '.png')
+  const mix = cardGradient(gradient)
+  const picture =
+    mix?.round && canPaint(width, height)
+      ? sharp(await glowPixels(color, opacity, { ...mix, round: mix.round }, width, height), { raw: { width, height, channels: 4 } })
+      : sharp(Buffer.from(buildSolidSvg(color, opacity, width, height, gradient)), { density: 72 })
+
   await mkdir(cacheDir(), { recursive: true })
-  await writeFile(target, await sharp(Buffer.from(svg), { density: 72 }).png().toBuffer())
+  await writeFile(target, await picture.png().toBuffer())
   return target
 }

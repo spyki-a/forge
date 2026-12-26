@@ -90,6 +90,21 @@ describe("'titles:solid' and a card's gradient", () => {
     expect(electron.asked).toEqual([{ ...FLAT, gradient: { to: '#0000ff', angle: 45, round: { x: 0.25, y: 0.5, size: 2, centre: 'from' } } }])
   })
 
+  it('is drawn at a whole number of pixels that a picture can have, whatever size was sent', async () => {
+    const call = await channel()
+    const sizes: [unknown, unknown, number, number][] = [
+      [1080, 1920, 1080, 1920],
+      [1080.4, 1919.5, 1080, 1920],
+      [-5, 0, 1, 1],
+      [1e12, 32_768, 32_767, 32_767],
+      [NaN, Infinity, 1920, 1080],
+      ['1080', null, 1920, 1080],
+      [undefined, [1080], 1920, 1080]
+    ]
+    for (const [width, height] of sizes) await call({ ...FLAT, width, height })
+    expect(electron.asked.map((o) => [o.width, o.height])).toEqual(sizes.map(([, , w, h]) => [w, h]))
+  })
+
   it('draws a flat card for none and for a bad one, and writes nothing of it in the log', async () => {
     const said = vi.fn()
     for (const way of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, way).mockImplementation(said)
