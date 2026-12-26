@@ -71,10 +71,30 @@ export interface OpenAiConfig {
   keyOrigin?: string
 }
 
+/** Where an OpenAI-shaped server is, as the person chooses it: LM Studio's place on this computer, or a hosted one. */
+export type ServerSide = 'lmstudio' | 'hosted'
+
+/** The OpenAI-shaped server that is not in use. It has no key: the one key there is stays bound to its own address. */
+export interface OtherServer {
+  side: ServerSide
+  baseUrl: string
+  model: string
+}
+
 export interface DirectorConfig {
   provider: LlmProviderChoice
   ollama: OllamaConfig
+  /** The OpenAI-shaped server in use. Which side it is on is read from its address (`serverSide`). */
   openai: OpenAiConfig
+  /**
+   * The server of the other side, kept so that LM Studio and Hosted do not
+   * write over each other (`onSide`). Beside the server in use and never
+   * inside it: the published 0.1.0-beta.1 drops a field it does not know, so
+   * a settings file written here opens there with the server in use whole.
+   * Whatever rebuilds this object field by field must carry it: directorConfig
+   * and setDirectorSettings (main/director.ts), and director() (main/store.ts).
+   */
+  other?: OtherServer
 }
 
 export const DEFAULT_OLLAMA: OllamaConfig = { baseUrl: 'http://127.0.0.1:11434', model: '' }
@@ -92,7 +112,9 @@ export const DEFAULT_DIRECTOR: DirectorConfig = {
 export interface PublicDirectorConfig {
   provider: LlmProviderChoice
   ollama: OllamaConfig
-  openai: { baseUrl: string; model: string; hasKey: boolean }
+  /** `keyGoes`: whether the saved key is sent to this address (`keyRule`). Never the key, nor where it belongs. */
+  openai: { baseUrl: string; model: string; hasKey: boolean; keyGoes: boolean }
+  other?: OtherServer
 }
 
 export function publicConfig(config: DirectorConfig): PublicDirectorConfig {
@@ -102,9 +124,73 @@ export function publicConfig(config: DirectorConfig): PublicDirectorConfig {
     openai: {
       baseUrl: config.openai.baseUrl,
       model: config.openai.model,
-      hasKey: config.openai.apiKey.trim().length > 0
-    }
+      hasKey: config.openai.apiKey.trim().length > 0,
+      keyGoes: keyRule({ address: config.openai.baseUrl, apiKey: config.openai.apiKey, keyOrigin: config.openai.keyOrigin }).send
+    },
+    ...(config.other ? { other: { ...config.other } } : {})
   }
+}
+
+/* ------------------------------------------- LM Studio and Hosted, both kept */
+
+/** What a side starts as, before the person gives it an address. */
+const FRESH_SIDE: Record<ServerSide, { baseUrl: string; model: string }> = {
+  lmstudio: { baseUrl: DEFAULT_OPENAI.baseUrl, model: '' },
+  hosted: { baseUrl: '', model: '' }
+}
+
+const oppositeSide = (side: ServerSide): ServerSide => (side === 'lmstudio' ? 'hosted' : 'lmstudio')
+
+/** The side of an address that is not empty: this computer is LM Studio's, anywhere else is Hosted. */
+export function sideOf(baseUrl: string): ServerSide {
+  return isLoopback(baseUrl) ? 'lmstudio' : 'hosted'
+}
+
+/**
+ * The side of the server in use. An empty box has no side of its own: it is
+ * the one the kept server is not on, so clearing LM Studio's address does not
+ * make it Hosted.
+ */
+export function serverSide(config: { openai: { baseUrl: string }; other?: OtherServer }): ServerSide {
+  if (config.openai.baseUrl.trim() !== '') return sideOf(config.openai.baseUrl)
+  return config.other ? oppositeSide(config.other.side) : 'hosted'
+}
+
+/**
+ * LM Studio or Hosted pressed: that side's server comes into use, with its
+ * address and its model, and the one that was in use is kept. The key and the
+ * address it is bound to are not part of the swap, so it still goes only
+ * where it was saved for.
+ */
+export function onSide(config: DirectorConfig, side: ServerSide): DirectorConfig {
+  const was = serverSide(config)
+  if (was === side) return config
+  const { baseUrl, model } = config.other?.side === side ? config.other : FRESH_SIDE[side]
+  return {
+    ...config,
+    openai: { ...config.openai, baseUrl, model },
+    other: { side: was, baseUrl: config.openai.baseUrl, model: config.openai.model }
+  }
+}
+
+/**
+ * The server to keep when the one in use gets the address `baseUrl`. An
+ * address typed across (a hosted one in LM Studio's box) belongs to the other
+ * side from then on, so the server it was typed over is kept, not lost.
+ */
+export function keptAside(config: DirectorConfig, baseUrl: string): OtherServer | undefined {
+  const was = serverSide(config)
+  if (baseUrl.trim() !== '' && sideOf(baseUrl) !== was) {
+    return { side: was, baseUrl: config.openai.baseUrl, model: config.openai.model }
+  }
+  if (config.other) return config.other
+  // LM Studio's box emptied, with nothing kept: only a hosted side beside it says whose box is empty (`serverSide`).
+  return baseUrl.trim() === '' && was === 'lmstudio' ? { side: 'hosted', ...FRESH_SIDE.hosted } : undefined
+}
+
+/** The kept server, when it is on this computer: the only one of the two that Auto may ask. */
+export function keptHere(config: { other?: OtherServer }): OtherServer | null {
+  return config.other && isLoopback(config.other.baseUrl) ? config.other : null
 }
 
 /** What a provider says about itself, for the picker and for `auto`. */
@@ -117,6 +203,16 @@ export interface LlmStatus {
   reason: string | null
   /** The models the server offers, when it answered. */
   models?: string[]
+  /** Those of its models that run somewhere else, and where (`ollamaRunsAt`). */
+  elsewhere?: ModelElsewhere[]
+  /** The kept server's row, asked only on Auto (`keptHere`). It is never the server in use. */
+  aside?: true
+}
+
+/** A model a server lists and does not run itself. */
+export interface ModelElsewhere {
+  model: string
+  host: string
 }
 
 /** One structured completion: a system prompt, a user prompt, and the shape the answer must take. */
@@ -441,12 +537,17 @@ export function openaiConfigured(config: OpenAiConfig | undefined): boolean {
  * a person with nothing installed is pointed at LM Studio first
  * (docs/BETA.md R10, 2026-12-08). An explicit choice is honoured or fails; the only thing
  * `auto` may do is fall back. Same rule as speech, same reasoning.
+ *
+ * The kept server's row (`aside`) counts on Auto when it is on this computer:
+ * with LM Studio kept while Hosted is in use, "on this computer first" must
+ * still mean LM Studio. "Local" is `kind`, which main reads from the address
+ * and from the model: an Ollama model that runs on Ollama's own servers is not.
  */
 export function chooseProvider(
   choice: LlmProviderChoice,
   available: LlmStatus[]
-): { id: LlmProviderId } | { error: string } {
-  const byId = (id: LlmProviderId): LlmStatus | undefined => available.find((p) => p.id === id)
+): { id: LlmProviderId; aside?: true } | { error: string } {
+  const byId = (id: LlmProviderId): LlmStatus | undefined => available.find((p) => p.id === id && !p.aside)
 
   if (choice !== 'auto') {
     const picked = byId(choice)
@@ -457,18 +558,72 @@ export function chooseProvider(
 
   const ollama = byId('ollama')
   const openai = byId('openai')
-  const local = [openai, ollama].filter((p): p is LlmStatus => Boolean(p && p.ready && p.kind === 'local'))
-  if (local.length > 0) return { id: local[0].id }
-  if (openai?.ready) return { id: 'openai' }
+  const kept = available.find((p) => p.aside)
+  const here = [openai, kept, ollama].find((p) => p?.ready && p.kind === 'local')
+  if (here) return here.aside ? { id: here.id, aside: true } : { id: here.id }
+  const elsewhere = [ollama, openai].find((p) => p?.ready)
+  if (elsewhere) return { id: elsewhere.id }
 
   // Nothing works: report every reason, so someone who meant to use their
   // key is not sent off to install Ollama. LM Studio's reason first, as above.
-  const reasons = [openai, ollama]
+  const reasons = [openai, kept, ollama]
     .filter((p): p is LlmStatus => Boolean(p))
     .map((p) => `${p.label}: ${p.reason ?? 'not ready'}`)
   return {
     error: reasons.length > 0 ? `No model available. ${reasons.join('. ')}` : 'No model available'
   }
+}
+
+/** Where Ollama runs the models it does not run on the person's computer. */
+export const OLLAMA_CLOUD = 'ollama.com'
+
+/** One model of Ollama's /api/tags. The two `remote_` fields are there only when it runs somewhere else. */
+export interface OllamaTag {
+  name: string
+  remote_model?: unknown
+  remote_host?: unknown
+}
+
+/**
+ * The host an Ollama model runs on when it is not the server that lists it,
+ * or null. Ollama says so itself in /api/tags (`remote_model`, `remote_host`,
+ * left out when empty: docs.ollama.com/api/tags, read 2026-12-25); an older
+ * Ollama does not, and then the tag does (`gpt-oss:120b-cloud`, `glm-4.6:cloud`).
+ * It matters because the words and photos go on to that host.
+ */
+export function ollamaRunsAt(tag: OllamaTag): string | null {
+  const host = typeof tag.remote_host === 'string' ? hostNameOf(tag.remote_host) : ''
+  if (host) return host
+  if (typeof tag.remote_model === 'string' && tag.remote_model.trim() !== '') return OLLAMA_CLOUD
+  const label = tag.name.trim().toLowerCase().split(':').slice(1).pop() ?? ''
+  return label === 'cloud' || label.endsWith('-cloud') ? OLLAMA_CLOUD : null
+}
+
+/** Where the chosen model runs when it is not the server itself: as the server listed it, else by its name alone. */
+export function modelRunsAt(chosen: string, elsewhere: readonly ModelElsewhere[] | undefined): string | null {
+  const listed = elsewhere?.find((m) => hasModel([m.model], chosen))
+  return listed ? listed.host : ollamaRunsAt({ name: chosen })
+}
+
+/** What a person is told of a model that runs somewhere else, wherever it is chosen or listed. */
+export function runsElsewhereLine(host: string): string {
+  const where = host === OLLAMA_CLOUD || host.endsWith(`.${OLLAMA_CLOUD}`) ? "on Ollama's own servers" : `at ${host}`
+  return `This model runs ${where}, so what it is asked goes there.`
+}
+
+/** An address's host name without its port, '' when it is not an address. */
+export function hostNameOf(address: string): string {
+  if (address.trim() === '') return ''
+  try {
+    return new URL(withScheme(address)).hostname
+  } catch {
+    return ''
+  }
+}
+
+/** Is this Ollama on this computer? An empty address is Ollama's own default, which is. */
+export function ollamaIsHere(baseUrl: string): boolean {
+  return isLoopback(ollamaBase(baseUrl))
 }
 
 /**

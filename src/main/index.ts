@@ -30,6 +30,7 @@ import { BUSY_QUESTION, SAVE_QUESTION, leaveAnswer } from '@shared/leaveWords'
 import { addRecent, cleanRecent, missingRecent } from '@shared/recentProjects'
 import { registerMediaProtocol } from './mediaProtocol'
 import { fitFirstWindow } from './windowFit'
+import { SPELLCHECK, keepSpellCheckerHome } from './spellChecker'
 import { assertBinaries } from './ffmpeg/paths'
 import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from './sidecar/service'
 import { helperInstallOptions } from './sidecar/installDeps'
@@ -282,7 +283,8 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      spellcheck: SPELLCHECK
     }
   })
 
@@ -421,6 +423,7 @@ app.whenReady().then(() => {
   recentProjects = cleanRecent(getSettings().recentProjects)
   // The microphone for a voice-over, from the editor's page; every other web permission refused (the session exists once ready).
   guardPermissions(session.defaultSession, pages)
+  keepSpellCheckerHome(session.defaultSession)
   registerMediaProtocol(pages)
   // The AI helper's install job with its real workers: the fetcher, the unpacker, pip and the check (docs/CLIPS.md §3a.3).
   registerIpc(() => mainWindow, helperInstallOptions())

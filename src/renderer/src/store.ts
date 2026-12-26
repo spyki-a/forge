@@ -394,7 +394,8 @@ import {
   type LlmStatus,
   type OllamaConfig,
   type OpenAiConfig,
-  type PublicDirectorConfig
+  type PublicDirectorConfig,
+  type ServerSide
 } from '@shared/director/provider'
 import type { Brief, Tone } from '@shared/director/schema'
 import { vocabularyPrompt, type Transcript } from '@shared/transcript'
@@ -2125,6 +2126,8 @@ interface EditorState {
   setReframeHelper: (helper: ReframeHelper) => void
   /** `faceModel({})`'s answer, or null to forget it (asked again on the dock's next mount). */
   setReframeModel: (model: ModelStatus | null) => void
+  /** Ask main for the face finder's status, for Settings > AI helper. Never downloads; a failed ask leaves it unknown. */
+  refreshReframeModel: () => Promise<void>
   /**
    * Follow the subject on one clip: fetches the face finder first when it is
    * not on disk (the press named its size), then starts the analysis — or
@@ -2473,8 +2476,11 @@ interface EditorState {
   directorStatus: LlmStatus[] | null
   directorConfig: PublicDirectorConfig | null
   refreshDirector: () => Promise<void>
+  /** The saved choice alone, asking no AI anything: for the page that says where its words go. */
+  readDirectorConfig: () => Promise<void>
   setDirectorProvider: (patch: {
     provider?: LlmProviderChoice
+    side?: ServerSide
     ollama?: Partial<OllamaConfig>
     openai?: Partial<OpenAiConfig>
   }) => Promise<void>
@@ -3267,6 +3273,8 @@ let splitRun: string | null = null
 let listenSeq = 0
 /** Each choice of speech model's turn: a status ask of the chosen model begun before a choice does not set the choice back. */
 let speechChoiceSeq = 0
+/** The number of the latest `refreshDirector`: an earlier one that ends after it is dropped. */
+let directorAsks = 0
 
 /**
  * One speech model's status as main answered it: its line in the Settings
@@ -4225,6 +4233,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   reframe: { helper: 'unknown', model: null, fetching: null, pending: {} },
   setReframeHelper: (helper) => set((s) => ({ reframe: { ...s.reframe, helper } })),
   setReframeModel: (model) => set((s) => ({ reframe: { ...s.reframe, model } })),
+  refreshReframeModel: async () => {
+    try {
+      get().setReframeModel(await window.forge.faceModel({}))
+    } catch {
+      // Unknown stays unknown: its line on the page is left out.
+    }
+  },
 
   /*
    * The reframe's actions (docs/CLIPS.md §4.7). The edits themselves are
@@ -5419,11 +5434,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   directorConfig: null,
 
   refreshDirector: async () => {
+    // A press of another choice asks again while the first ask is still out: only the last one's answer is about the servers as they are now.
+    const ask = ++directorAsks
     try {
       // The status first, the settings second (fine-tuning Round 7, item 4): a status may save a server's one
       // model (main/director.ts adoptOnlyModel), and the line then names the model it saved.
       const directorStatus = await window.forge.directorStatus()
       const directorConfig = await window.forge.directorSettings()
+      if (ask !== directorAsks) return
       set({ directorStatus, directorConfig })
     } catch (err) {
       // The panel keeps saying it is looking; there is nothing to show yet.
@@ -5431,10 +5449,19 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
+  readDirectorConfig: async () => {
+    try {
+      set({ directorConfig: await window.forge.directorSettings() })
+    } catch (err) {
+      console.warn('director settings', err)
+    }
+  },
+
   setDirectorProvider: async (patch) => {
     try {
       const directorConfig = await window.forge.setDirectorSettings(patch)
-      set({ directorConfig })
+      // LM Studio or Hosted pressed: what the other server answered (its models, its reason) is not this one's.
+      set(patch.side ? { directorConfig, directorStatus: null } : { directorConfig })
       await get().refreshDirector()
     } catch (err) {
       get().notify(caughtError(err))

@@ -2,6 +2,7 @@ import { BrowserWindow, app } from 'electron'
 import { join } from 'node:path'
 import { devRendererUrl } from '@shared/windowGuard'
 import type { CaptionLayersSpec } from '@shared/graphics/spec'
+import { SPELLCHECK } from '../spellChecker'
 
 /**
  * Renders the graphics layer offscreen, one frame at a time.
@@ -32,6 +33,7 @@ export class FrameServer {
         offscreen: true,
         contextIsolation: true,
         nodeIntegration: false,
+        spellcheck: SPELLCHECK,
         // The page is ours and renders no user input; disabling background
         // throttling keeps rAF running while the window is hidden, which it
         // otherwise would not.

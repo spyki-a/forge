@@ -6,10 +6,16 @@ import {
   STATUS_TIMEOUT_MS,
   chooseProvider,
   hasModel,
+  hostNameOf,
   isLoopback,
+  keptAside,
+  keptHere,
+  modelRunsAt,
   ollamaAnswer,
   ollamaChatUrl,
+  ollamaIsHere,
   ollamaRequestBody,
+  ollamaRunsAt,
   ollamaTagsUrl,
   openaiAnswer,
   openaiChatUrl,
@@ -18,6 +24,7 @@ import {
   openaiRequestBody,
   publicConfig,
   redactKey,
+  onSide,
   onlyChatModel,
   suggestModel,
   type CompletionRequest,
@@ -26,8 +33,11 @@ import {
   type LlmProviderChoice,
   type LlmStatus,
   type OllamaConfig,
+  type OllamaTag,
   type OpenAiConfig,
-  type PublicDirectorConfig
+  type OtherServer,
+  type PublicDirectorConfig,
+  type ServerSide
 } from '@shared/director/provider'
 import { KEY_NOT_SENT_ON, keyOriginOf, keyRule, keyStateLine } from '@shared/director/keyBinding'
 import { getSettings, setSettings } from './store'
@@ -56,7 +66,8 @@ export function directorConfig(): DirectorConfig {
   return {
     provider: saved?.provider ?? DEFAULT_DIRECTOR.provider,
     ollama: { ...DEFAULT_DIRECTOR.ollama, ...(saved?.ollama ?? {}) },
-    openai: { ...DEFAULT_DIRECTOR.openai, ...(saved?.openai ?? {}) }
+    openai: { ...DEFAULT_DIRECTOR.openai, ...(saved?.openai ?? {}) },
+    ...(saved?.other ? { other: { ...saved.other } } : {})
   }
 }
 
@@ -77,13 +88,21 @@ export function directorSettings(): PublicDirectorConfig {
  * other patch keeps the binding it had, so a new address does NOT take the
  * saved key with it. The binding is main's alone: a `keyOrigin` in the patch
  * is never read (the IPC drops it too, ipc.ts 'director:setSettings').
+ *
+ * `side` is LM Studio or Hosted pressed: the kept server and the one in use
+ * change places first (`onSide`), then the rest of the patch lands on what is
+ * in use. `other.model` is main's alone, for a kept server's one model
+ * (adoptOnlyModel); the page cannot send it.
  */
 export function setDirectorSettings(patch: {
   provider?: LlmProviderChoice
+  side?: ServerSide
   ollama?: Partial<OllamaConfig>
   openai?: Partial<OpenAiConfig>
+  other?: { model: string }
 }): PublicDirectorConfig {
-  const current = directorConfig()
+  const saved = directorConfig()
+  const current = patch.side ? onSide(saved, patch.side) : saved
   const openai: OpenAiConfig = { ...current.openai, ...(patch.openai ?? {}) }
   openai.keyOrigin =
     patch.openai?.apiKey !== undefined
@@ -91,10 +110,12 @@ export function setDirectorSettings(patch: {
         ? keyOriginOf(openai.baseUrl)
         : ''
       : (current.openai.keyOrigin ?? '')
+  const other = keptAside(current, openai.baseUrl)
   const next: DirectorConfig = {
-    provider: patch.provider ?? current.provider,
+    provider: patch.side ? 'openai' : (patch.provider ?? current.provider),
     ollama: { ...current.ollama, ...(patch.ollama ?? {}) },
-    openai
+    openai,
+    ...(other ? { other: { ...other, ...(patch.other ?? {}) } } : {})
   }
   return publicConfig(setSettings({ director: next }).director ?? next)
 }
@@ -193,8 +214,8 @@ function hostOf(baseUrl: string): string {
 
 /* ----------------------------------------------------------------- status */
 
-/** What the Ollama server has pulled. Throws when it is not there. */
-export async function ollamaModels(config: OllamaConfig = directorConfig().ollama): Promise<string[]> {
+/** What the Ollama server lists, with where a model runs when it is not there (`ollamaRunsAt`). Throws when it is not there. */
+async function ollamaTags(config: OllamaConfig): Promise<OllamaTag[]> {
   const response = await fetchWithTimeout(
     ollamaTagsUrl(config.baseUrl),
     {},
@@ -202,10 +223,13 @@ export async function ollamaModels(config: OllamaConfig = directorConfig().ollam
     'Ollama did not answer'
   )
   if (!response.ok) throw new Error(`Ollama returned ${response.status} when asked for its models`)
-  const data = (await response.json()) as { models?: { name?: unknown }[] }
-  return (data.models ?? [])
-    .map((m) => m.name)
-    .filter((name): name is string => typeof name === 'string')
+  const data = (await response.json()) as { models?: Partial<Record<keyof OllamaTag, unknown>>[] }
+  return (data.models ?? []).filter((m): m is OllamaTag => typeof m.name === 'string')
+}
+
+/** The names of what the Ollama server has pulled. Throws when it is not there. */
+export async function ollamaModels(config: OllamaConfig = directorConfig().ollama): Promise<string[]> {
+  return (await ollamaTags(config)).map((m) => m.name)
 }
 
 /** What an OpenAI-shaped server offers. Throws when it is not there. */
@@ -228,12 +252,32 @@ export async function openaiModels(config: OpenAiConfig = directorConfig().opena
  * may not have the one that was chosen — and each of those has a different
  * fix, so each gets its own sentence. The list of models rides along for the
  * picker.
+ *
+ * On Auto the kept server is asked too, as a third row, when it is on this
+ * computer. A hosted one that is only kept is never asked: its key and the
+ * list of its models are nobody's business until Hosted is pressed.
  */
-export async function directorStatus(): Promise<LlmStatus[]> {
+export async function directorStatus(choice: LlmProviderChoice = directorConfig().provider): Promise<LlmStatus[]> {
   const config = directorConfig()
-  const [ollama, openai] = await Promise.all([ollamaStatus(config.ollama), openaiStatus(config.openai)])
-  return [adoptOnlyModel(ollama, config.ollama.baseUrl), adoptOnlyModel(openai, config.openai.baseUrl)]
+  const kept = choice === 'auto' ? keptHere(config) : null
+  const [ollama, openai, aside] = await Promise.all([
+    ollamaStatus(config.ollama),
+    openaiStatus(config.openai),
+    kept ? openaiStatus(asOpenAi(config, kept)) : null
+  ])
+  return [
+    adoptOnlyModel(ollama, config.ollama.baseUrl),
+    adoptOnlyModel(openai, config.openai.baseUrl),
+    ...(kept && aside ? [adoptOnlyModel({ ...aside, aside: true }, kept.baseUrl)] : [])
+  ]
 }
+
+/** The kept server as one that can be asked. The key comes along, and `keyRule` still sends it only where it was saved for. */
+const asOpenAi = (config: DirectorConfig, kept: OtherServer): OpenAiConfig => ({
+  ...config.openai,
+  baseUrl: kept.baseUrl,
+  model: kept.model
+})
 
 /**
  * The patch that saves a row's one chat model (fine-tuning Round 7, item 4):
@@ -241,16 +285,18 @@ export async function directorStatus(): Promise<LlmStatus[]> {
  * lists EXACTLY one chat model (`onlyChatModel`). Two or more: null, the
  * person chooses. The patch names the model alone, never the key, so the
  * key and its binding stay as they are (setDirectorSettings keeps keyOrigin
- * for a patch without apiKey). Pure.
+ * for a patch without apiKey). A model that runs somewhere else is never
+ * chosen for the person: what it is asked would leave this computer. Pure.
  */
 export function onlyModelPatch(
   status: LlmStatus,
   savedModel: string
-): { ollama: { model: string } } | { openai: { model: string } } | null {
+): { ollama: { model: string } } | { openai: { model: string } } | { other: { model: string } } | null {
   if (savedModel.trim() || !status.models) return null
   const model = onlyChatModel(status.models)
-  if (!model) return null
-  return status.id === 'ollama' ? { ollama: { model } } : { openai: { model } }
+  if (!model || modelRunsAt(model, status.elsewhere) !== null) return null
+  if (status.id === 'ollama') return { ollama: { model } }
+  return status.aside ? { other: { model } } : { openai: { model } }
 }
 
 /**
@@ -264,8 +310,9 @@ export function onlyModelPatch(
  * anything of the key.
  */
 function adoptOnlyModel(status: LlmStatus, askedAddress: string): LlmStatus {
-  const now = directorConfig()[status.id]
-  if (now.baseUrl !== askedAddress) return status
+  const config = directorConfig()
+  const now = status.aside ? config.other : config[status.id]
+  if (now?.baseUrl !== askedAddress) return status
   const patch = onlyModelPatch(status, now.model)
   if (!patch) return status
   setDirectorSettings(patch)
@@ -274,12 +321,21 @@ function adoptOnlyModel(status: LlmStatus, askedAddress: string): LlmStatus {
 
 async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
   let models: string[] | null = null
+  let elsewhere: LlmStatus['elsewhere'] = []
   let reason: string | null = null
   try {
-    models = await ollamaModels(config)
+    const tags = await ollamaTags(config)
+    models = tags.map((m) => m.name)
+    elsewhere = tags.flatMap((m) => {
+      const host = ollamaRunsAt(m)
+      return host === null ? [] : [{ model: m.name, host }]
+    })
   } catch {
     reason = 'Ollama is not running. Start it, or install it from ollama.com'
   }
+
+  const here = ollamaIsHere(config.baseUrl)
+  const runsAt = modelRunsAt(config.model, elsewhere)
 
   let ready = false
   if (models) {
@@ -287,9 +343,11 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
     if (models.length === 0) {
       reason = 'Ollama has no models yet — pull one, for example `ollama pull gemma4:e2b`'
     } else if (!chosen) {
-      const suggestion = suggestModel(models)
+      // One that runs on the server itself is offered first, and "on this machine" is said only of one that does.
+      const own = suggestModel(models.filter((m) => modelRunsAt(m, elsewhere) === null))
+      const suggestion = own ?? suggestModel(models)
       reason = suggestion
-        ? `Choose a model in Settings > AI models. ${suggestion} is on this machine.`
+        ? `Choose a model in Settings > AI models. ${suggestion} is ${here && own ? 'on this machine' : 'available'}.`
         : 'Choose a model in Settings > AI models.'
     } else if (!hasModel(models, chosen)) {
       reason = `${chosen} is not pulled — run \`ollama pull ${chosen}\``
@@ -300,11 +358,13 @@ async function ollamaStatus(config: OllamaConfig): Promise<LlmStatus> {
 
   return {
     id: 'ollama',
-    label: 'Ollama (on this machine)',
-    kind: 'local',
+    // Said of where the work is done: Direct's line shows it beside the model that would answer.
+    label: runsAt ? `Ollama (runs at ${runsAt})` : here ? 'Ollama (on this machine)' : `Ollama (at ${hostNameOf(config.baseUrl)})`,
+    kind: here && !runsAt ? 'local' : 'hosted',
     ready,
     reason: ready ? null : reason,
-    ...(models ? { models } : {})
+    ...(models ? { models } : {}),
+    ...(elsewhere.length > 0 ? { elsewhere } : {})
   }
 }
 
@@ -373,16 +433,36 @@ async function openaiStatus(config: OpenAiConfig): Promise<LlmStatus> {
 /* --------------------------------------------------------------- complete */
 
 export async function complete(request: CompletionRequest): Promise<CompletionResult> {
-  const status = await directorStatus()
+  const choice: LlmProviderChoice = request.provider ?? directorConfig().provider
+  const status = await directorStatus(choice)
   // Read AFTER the status: a model that status just saved (adoptOnlyModel) is the one sent.
   const config = directorConfig()
-  const choice: LlmProviderChoice = request.provider ?? config.provider
   const picked = chooseProvider(choice, status)
   if ('error' in picked) throw new Error(picked.error)
+  /*
+   * The status takes a second or more, and the person may have pressed Hosted
+   * in it, or typed another address or model. An ask that was meant for this
+   * computer stays on it, whatever was changed meanwhile.
+   */
+  const row = status.find((p) => p.id === picked.id && p.aside === picked.aside)
+  const here = row?.kind === 'local'
+  const ollama = config.ollama
+  if (here && picked.id === 'ollama' && !(ollamaIsHere(ollama.baseUrl) && modelRunsAt(ollama.model, row.elsewhere) === null)) throw new Error(CHANGED_MEANWHILE)
+  const server = here && picked.id === 'openai' ? serverHere(config) : config.openai
   const images = request.images && request.images.length > 0 ? await encodeImages(request.images) : []
   return picked.id === 'ollama'
-    ? completeOllama(request, images, config.ollama)
-    : completeOpenAi(request, images, config.openai)
+    ? completeOllama(request, images, ollama)
+    : completeOpenAi(request, images, server)
+}
+
+const CHANGED_MEANWHILE = 'The AI model was changed while it was being asked. Try again.'
+
+/** The server on this computer, in use or kept: a press of LM Studio or Hosted makes the two change places. Never the hosted one. */
+function serverHere(config: DirectorConfig): OpenAiConfig {
+  const kept = keptHere(config)
+  if (kept) return asOpenAi(config, kept)
+  if (isLoopback(config.openai.baseUrl)) return config.openai
+  throw new Error(CHANGED_MEANWHILE)
 }
 
 /**

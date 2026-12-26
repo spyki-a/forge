@@ -146,7 +146,8 @@ describe('a raw error never reaches the screen (R2 item 5)', () => {
 
   it('a model server’s reason, which can hold a hosted server’s raw answer, is drawn through plainError', () => {
     const settings = readFileSync(resolve(root, 'src/renderer/src/components/SettingsPanel.tsx'), 'utf8')
-    expect([...settings.matchAll(/\{plainError\((?:ollama|openai)\.reason\)\}/g)].length).toBe(2)
+    expect([...settings.matchAll(/\{reasonHere\((?:ollama|openai)\.reason\)\}/g)].length).toBe(2)
+    expect([...settings.matchAll(/const reasonHere = \(reason: string\): string => plainError\(reason\)\./g)].length).toBe(1)
     expect([...settings.matchAll(/\{(?:ollama|openai)\??\.reason\}/g)].length).toBe(0)
     const director = readFileSync(resolve(root, 'src/renderer/src/components/Director.tsx'), 'utf8')
     expect([...director.matchAll(/plainError\(chosen\.reason\)/g)].length).toBe(1)

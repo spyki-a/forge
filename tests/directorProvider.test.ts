@@ -273,7 +273,8 @@ describe('config', () => {
       openai: { baseUrl: 'https://api.example.com/v1', apiKey: 'sk-very-secret-key', model: 'm' }
     })
     expect(JSON.stringify(shown)).not.toContain('secret')
-    expect(shown.openai).toEqual({ baseUrl: 'https://api.example.com/v1', model: 'm', hasKey: true })
+    // No keyOrigin saved: the key has no server, so it goes nowhere.
+    expect(shown.openai).toEqual({ baseUrl: 'https://api.example.com/v1', model: 'm', hasKey: true, keyGoes: false })
     expect(publicConfig(DEFAULT_DIRECTOR).openai.hasKey).toBe(false)
   })
 })

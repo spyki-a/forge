@@ -24,6 +24,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
  * and writes only its own.
  */
 
+/** Says no to the next reads of settings.json, as a scanner holding the file does on Windows. */
+const disk = vi.hoisted(() => ({ refuses: null as string | null }))
+vi.mock('node:fs', async (original) => {
+  const real = await original<typeof import('node:fs')>()
+  const readFileSync = ((path: Parameters<typeof real.readFileSync>[0], ...rest: unknown[]) => {
+    if (disk.refuses && String(path).endsWith('settings.json')) throw Object.assign(new Error('refused'), { code: disk.refuses })
+    return (real.readFileSync as (...args: unknown[]) => unknown)(path, ...rest)
+  }) as typeof real.readFileSync
+  return { ...real, readFileSync }
+})
+
 const KEY = 'sk-proj-SETTINGSFILE-0123456789'
 const VOICE_KEY = 'sk-voice-SETTINGSFILE-9876543210'
 const PRESETS = [{ id: 'mine', name: 'Mine', crf: 20 }]
@@ -65,6 +76,7 @@ async function relaunch(): Promise<typeof import('../src/main/store')> {
 }
 
 afterEach(async () => {
+  disk.refuses = null
   delete process.env.FORGE_TEST_USERDATA
   if (dir) await rm(dir, { recursive: true, force: true })
   dir = ''
@@ -156,6 +168,39 @@ describe('one owner, so neither half drops the other', () => {
     const disk = await onDisk()
     expect(disk.exportChoice).toEqual(CHOICE)
     expect(disk.outputDir).toBe('/out')
+  })
+})
+
+/*
+ * Any error but "not there" was read as an empty file: the app opened on the
+ * defaults, and the first save of anything wrote those over the hosted keys
+ * and every preset.
+ */
+describe('a settings file that is there and cannot be read', () => {
+  it.each(['EBUSY', 'EPERM', 'EACCES'])('%s: the app opens on the defaults and writes nothing, and has the file’s again once it opens', async (code) => {
+    const store = await launch()
+    disk.refuses = code
+    expect(store.getSettings().director?.openai.apiKey).toBe('')
+    expect(store.setSettings({ outputDir: '/meanwhile' }).outputDir).toBe('/meanwhile')
+    expect(store.setRendererSetting('exportChoice', { codec: 'hevc' })).toEqual({ exportChoice: { codec: 'hevc' } })
+    // What was changed is there for as long as the file is not, and is nowhere else.
+    expect(store.getSettings().outputDir).toBe('/meanwhile')
+    expect(await onDisk()).toEqual(seed)
+
+    disk.refuses = null
+    expect([store.getSettings().director?.openai.apiKey, store.getSettings().outputDir, store.rendererSettings().exportPresets]).toEqual([KEY, '/somewhere', PRESETS])
+    store.setSettings({ outputDir: '/after' })
+    const saved = await onDisk()
+    expect([saved.outputDir, saved.exportPresets, (saved.director as { openai: { apiKey: string } }).openai.apiKey]).toEqual(['/after', PRESETS, KEY])
+  })
+
+  it('one that is not there, or not JSON, is the defaults, and the next save writes them', async () => {
+    const store = await launch(null)
+    expect(store.getSettings().outputDir).toBeNull()
+    await writeFile(settingsPath(), '{"outputDir":"/some')
+    const damaged = await relaunch()
+    expect(damaged.setSettings({ outputDir: '/new' }).outputDir).toBe('/new')
+    expect((await onDisk()).outputDir).toBe('/new')
   })
 })
 

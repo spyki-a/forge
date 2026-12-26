@@ -1,6 +1,7 @@
 import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
 import { PLAIN_EXPORT_FAILED, plainError } from '@shared/errorText'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
+import type { LlmStatus, PublicDirectorConfig } from '@shared/director/provider'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { LOOK_STRENGTH } from '@shared/render/looks'
 import { defaultMask } from '@shared/render/mask'
@@ -1936,9 +1937,11 @@ function settingsWindow(
   page: SettingsPageId | null,
   options: {
     prepare?: () => void
-    config?: (c: NonNullable<ReturnType<typeof useEditor.getState>['directorConfig']>) => void
+    config?: (c: PublicDirectorConfig) => void
     /** The OpenAI-shaped server's reason, as main's status would give it (the bridge's server never answers). */
     openaiReason?: string
+    /** Every server's row instead of the bridge's, as main's status would give them. */
+    status?: LlmStatus[]
   } = {}
 ): Built {
   return {
@@ -1957,6 +1960,7 @@ function settingsWindow(
         options.config(next)
         useEditor.setState({ directorConfig: next })
       }
+      if (options.status) useEditor.setState({ directorStatus: options.status })
       if (options.openaiReason) {
         const reason = options.openaiReason
         useEditor.setState({
@@ -1969,6 +1973,41 @@ function settingsWindow(
     },
     close: escape
   }
+}
+
+/** A server's row, as main's status gives it. */
+const AI_ROW = {
+  ollama: { id: 'ollama', label: 'Ollama (on this machine)', kind: 'local', ready: true, reason: null },
+  local: { id: 'openai', label: 'Local server (LM Studio, llama.cpp)', kind: 'local', ready: true, reason: null },
+  hosted: { id: 'openai', label: 'Hosted API', kind: 'hosted', ready: true, reason: null }
+} as const satisfies Record<string, LlmStatus>
+
+/** Auto, with a hosted server in use and LM Studio kept beside it, whose row is `kept`. */
+const autoWithKept = (kept: LlmStatus): Built =>
+  settingsWindow('ai', {
+    config: (c) => {
+      c.other = { side: 'lmstudio', baseUrl: c.openai.baseUrl, model: 'census-model' }
+      c.openai = { baseUrl: 'https://census.invalid/v1', model: 'census', hasKey: true, keyGoes: true }
+    },
+    status: [AI_ROW.ollama, AI_ROW.hosted, kept]
+  })
+
+/** Settings > AI models with a key typed and not saved. */
+const typingAKey = (built: Built): Built => ({
+  ...built,
+  show: async () => {
+    await built.show?.()
+    await frames()
+    const box = document.querySelector<HTMLInputElement>('[data-settings-card] input[type="password"]')
+    if (!box) throw new Error('census: AI models has no key box')
+    typeIn(box, 'census')
+    await frames()
+  }
+})
+
+/** LM Studio in use and a hosted server kept, which Auto does not ask. */
+const hostedKept = (c: PublicDirectorConfig): void => {
+  c.other = { side: 'hosted', baseUrl: 'https://census.invalid/v1', model: 'census' }
 }
 
 /**
@@ -2183,8 +2222,23 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   /* Voice models on a computer the AI helper is not built for */
   'settings-voice-unsupported': async () => settingsWindow('voice', { prepare: () => editor().setHelperStatus(harnessHelperStatus('unsupported')) }),
   'settings-helper': async () => settingsWindow('helper'),
+  // A ready helper, and what main says of the two parts that have no press of their own there.
+  'settings-helper-parts': async () =>
+    helperRowIn(harnessReadyHelper(), () => {
+      const part = { label: 'census', host: 'census.invalid' }
+      useEditor.setState({ splitModel: { ...part, present: true, bytes: 59_074_342 } })
+      editor().setReframeModel({ ...part, present: false, bytes: 1_083_786 })
+    }),
   'settings-telegram': async () => settingsWindow('telegram'),
   'settings-security': async () => settingsWindow('security'),
+  // What leaves, at its longest: an Ollama at another address, and a hosted server the saved key goes to.
+  'security-ai-elsewhere': async () =>
+    settingsWindow('security', {
+      config: (c) => {
+        c.ollama.baseUrl = 'http://ollama.census.invalid:11434'
+        c.openai = { baseUrl: 'https://census.invalid/v1', model: 'census', hasKey: true, keyGoes: true }
+      }
+    }),
   'settings-about': async () => settingsWindow('about'),
   /* AI helper before it has reported */
   'sidecar-starting': async () => settingsWindow('helper', { prepare: () => editor().setHelperStatus(null) }),
@@ -4538,13 +4592,67 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         c.openai.baseUrl = 'https://census.invalid/v1'
       }
     }),
+  /* Hosted pressed for the first time: its own empty boxes, LM Studio kept */
+  'ai-hosted-new': async () =>
+    settingsWindow('ai', {
+      config: (c) => {
+        c.provider = 'openai'
+        c.other = { side: 'lmstudio', baseUrl: c.openai.baseUrl, model: 'census-model' }
+        c.openai.baseUrl = ''
+      },
+      status: [AI_ROW.ollama, { ...AI_ROW.hosted, ready: false, reason: 'Add the address and your key in Settings > AI models.' }]
+    }),
+  /* Ollama alone, with a model that runs on Ollama's own servers */
+  'ai-ollama-cloud': async () =>
+    settingsWindow('ai', {
+      config: (c) => {
+        c.provider = 'ollama'
+        c.ollama.model = 'census:120b-cloud'
+      },
+      status: [{ ...AI_ROW.ollama, kind: 'hosted', models: ['census:120b-cloud'], elsewhere: [{ model: 'census:120b-cloud', host: 'ollama.com' }] }, AI_ROW.hosted]
+    }),
+  /* Auto with Hosted in use and LM Studio kept: ready, and not; and the other way round */
+  'ai-auto-kept': async () => autoWithKept({ ...AI_ROW.local, aside: true }),
+  'ai-auto-kept-off': async () => autoWithKept({ ...AI_ROW.local, aside: true, ready: false, reason: 'census' }),
+  'ai-auto-hosted-kept': async () => settingsWindow('ai', { config: hostedKept }),
+  'setup-ai-hosted-kept': async () =>
+    setupCard(setupReady, () => {
+      const current = editor().directorConfig
+      if (!current) throw new Error('census: the setup card has no model config')
+      const next = { ...current }
+      hostedKept(next)
+      useEditor.setState({ directorConfig: next })
+    }),
   /* a key saved: the field says so, and offers to clear it */
   'director-key': async () =>
     settingsWindow('ai', {
       config: (c) => {
         c.openai.hasKey = true
+        c.openai.keyGoes = true
       }
     }),
+  /* LM Studio in use while the one key is a hosted server's, and a key being typed: the box calls none saved, and says what Save would do */
+  'ai-key-replaces': async () =>
+    typingAKey(
+      settingsWindow('ai', {
+        config: (c) => {
+          c.provider = 'openai'
+          hostedKept(c)
+          c.openai.hasKey = true
+        }
+      })
+    ),
+  /* Hosted with its Server box empty, and a key being typed: Save waits for the address the key is saved for */
+  'ai-key-no-address': async () =>
+    typingAKey(
+      settingsWindow('ai', {
+        config: (c) => {
+          c.provider = 'openai'
+          c.openai.baseUrl = ''
+          c.other = { side: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', model: 'census-model' }
+        }
+      })
+    ),
   /*
    * Security review B7: a key saved, the box on another address (main's
    * hostedKeyReason). The reason's line is the one under the key, so each

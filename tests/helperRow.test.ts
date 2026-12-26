@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { formatBytes } from '@shared/assets/pack'
+import {
+  PLAIN_HELPER_DAMAGED,
+  PLAIN_HELPER_INSTALL_FAILED,
+  PLAIN_HELPER_NEEDS_UPDATE,
+  PLAIN_HELPER_NOT_INSTALLED,
+  PLAIN_HELPER_NO_START,
+  PLAIN_HELPER_PART_MISSING,
+  PLAIN_HELPER_STOPPED
+} from '@shared/errorText'
 import { SPEECH_MODELS, speechModelLabel, speechModelPin, type SpeechModelName, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { packBytes, packHosts } from '@shared/sidecar/pack'
@@ -18,16 +27,17 @@ import {
   OLD_PACK_UNUSED,
   ROW_WORDS,
   helperJobFrom,
+  helperParts,
   helperRow,
   hostsSentence,
   packFactsFor,
+  saidAtTheRow,
   speechModelLines,
   transcribeGate,
   type HelperJob,
   type HelperRow,
   type PackFacts
 } from '@shared/sidecar/row'
-import { PLAIN_HELPER_NO_START, PLAIN_HELPER_STOPPED } from '@shared/errorText'
 
 /*
  * The AI helper's Settings row, state by state (docs/CLIPS.md §3a.4's table,
@@ -322,11 +332,10 @@ describe('Update, Not running, Not available', () => {
 
   it('a failure’s line is in plain words: no exit code, no folder (R2 item 5)', () => {
     const code = row({ state: 'failed', error: 'The AI helper stopped (code 9009)', source: envSource })
-    expect(code.line).toBe(PLAIN_HELPER_NO_START)
+    expect(code.line).toBe('The AI helper could not start. Press Install to try again.')
     const spawn = row({ state: 'failed', error: 'Could not start the AI helper: spawn /Users/someone/forge/.venv/bin/python3 ENOENT', source: venvSource })
-    expect(spawn.line).toBe(PLAIN_HELPER_NO_START)
-    expect(spawn.line).not.toContain('someone')
-    expect(row({ state: 'failed', error: 'The AI helper stopped (signal SIGKILL)', source: packSource }).line).toBe(PLAIN_HELPER_STOPPED)
+    expect(spawn.line).toBe('The AI helper could not start.')
+    expect(row({ state: 'failed', error: 'The AI helper stopped (signal SIGKILL)', source: packSource }).line).toBe('The AI helper stopped unexpectedly. Press Repair to fix it.')
   })
 
   it('a pack another Forge window holds is grey and offers nothing: every press would be refused (§16.53)', () => {
@@ -344,6 +353,38 @@ describe('Update, Not running, Not available', () => {
     expect([row(null).word, row(null).dot]).toEqual([ROW_WORDS.starting, 'grey'])
     const starting = row({ state: 'starting', source: packSource })
     expect([starting.word, starting.dot, starting.line]).toEqual([ROW_WORDS.starting, 'grey', 'installed by the app · pack 1'])
+  })
+})
+
+describe('the parts with no press of their own on the page', () => {
+  it('each has its size, and where it is or how it comes; one main has not answered for has no line', () => {
+    expect(helperParts({ present: true, bytes: 59_074_342 }, { present: false, bytes: 1_083_786 })).toEqual([
+      'Voice splitter · 59 MB · on this computer',
+      'Face finder · 1.1 MB · comes the first time you follow a face'
+    ])
+    expect(helperParts({ present: false, bytes: 59_074_342 }, null)).toEqual(['Voice splitter · 59 MB · comes with your first split'])
+    expect(helperParts(null, null)).toEqual([])
+  })
+})
+
+describe('a sentence said at the row itself (N26)', () => {
+  const at = (...kinds: string[]) => kinds.map((kind) => ({ kind }) as never)
+
+  it('names the press there instead of the way to Settings, or says nothing of one when there is none', () => {
+    expect(saidAtTheRow(PLAIN_HELPER_NO_START, at('repair', 'remove'))).toBe('The AI helper could not start. Press Repair to fix it.')
+    expect(saidAtTheRow(PLAIN_HELPER_NO_START, at('update'))).toBe('The AI helper could not start. Press Update to fix it.')
+    expect(saidAtTheRow(PLAIN_HELPER_NO_START, at('install'))).toBe('The AI helper could not start. Press Install to try again.')
+    expect(saidAtTheRow(PLAIN_HELPER_NO_START, [])).toBe('The AI helper could not start.')
+    expect(saidAtTheRow(HELPER_BLOCKED_BY_POLICY, at('repair'))).toBe(HELPER_BLOCKED_BY_POLICY)
+  })
+
+  it('no sentence of the app about the helper is left sending the person where they are, and none is emptied', () => {
+    const all = [PLAIN_HELPER_NO_START, PLAIN_HELPER_STOPPED, PLAIN_HELPER_PART_MISSING, PLAIN_HELPER_NOT_INSTALLED, PLAIN_HELPER_NEEDS_UPDATE, PLAIN_HELPER_DAMAGED, PLAIN_HELPER_INSTALL_FAILED]
+    for (const sentence of all) {
+      const said = saidAtTheRow(sentence, at('repair'))
+      expect(said).not.toMatch(/\bin Settings\b/)
+      expect(said).toMatch(/^\w.{10,}\. Press Repair to fix it\.$/)
+    }
   })
 })
 

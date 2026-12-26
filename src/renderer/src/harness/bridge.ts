@@ -72,6 +72,8 @@ import {
 } from '@shared/reframe/job'
 import { harnessSubjectTrack } from './reframeStub'
 import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
+import { DEFAULT_DIRECTOR, keptAside, onSide, publicConfig, type DirectorConfig, type ServerSide } from '@shared/director/provider'
+import { keyOriginOf } from '@shared/director/keyBinding'
 import { SUBJECT_MODEL_LABEL, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import {
   SPLIT_BUSY,
@@ -1497,12 +1499,12 @@ function fakeBeats(durationMs: number): Record<string, unknown> {
   }
 }
 
-/** The director's provider settings, kept in memory so the panel round-trips. */
-const harnessDirector = {
-  provider: 'auto' as 'auto' | 'ollama' | 'openai',
-  ollama: { baseUrl: 'http://127.0.0.1:11434', model: '' },
-  openai: { baseUrl: 'http://127.0.0.1:1234/v1', model: '', hasKey: false }
-}
+/**
+ * The director's provider settings, kept in memory so the panel round-trips:
+ * as main holds them, changed by main's own two rules (`onSide`, `keptAside`),
+ * and shown through its `publicConfig`.
+ */
+let harnessDirector: DirectorConfig = { ...DEFAULT_DIRECTOR }
 
 /*
  * The menu and the window's full-screen state, as listeners a script can call.
@@ -2006,18 +2008,24 @@ export function installHarnessBridge(): void {
       { id: 'openai' as const, label: 'Local server (LM Studio, llama.cpp)', kind: 'local' as const, ready: false, reason: 'harness: no model server' }
     ],
     directorModels: async () => [],
-    directorSettings: async () => ({ ...harnessDirector, openai: { ...harnessDirector.openai } }),
+    directorSettings: async () => publicConfig(harnessDirector),
     setDirectorSettings: async (patch: {
       provider?: 'auto' | 'ollama' | 'openai'
+      side?: ServerSide
       ollama?: Partial<{ baseUrl: string; model: string }>
       openai?: Partial<{ baseUrl: string; apiKey: string; model: string }>
     }) => {
-      if (patch.provider) harnessDirector.provider = patch.provider
-      Object.assign(harnessDirector.ollama, patch.ollama ?? {})
-      if (patch.openai?.baseUrl !== undefined) harnessDirector.openai.baseUrl = patch.openai.baseUrl
-      if (patch.openai?.model !== undefined) harnessDirector.openai.model = patch.openai.model
-      if (patch.openai?.apiKey !== undefined) harnessDirector.openai.hasKey = patch.openai.apiKey.length > 0
-      return { ...harnessDirector, openai: { ...harnessDirector.openai } }
+      const current = patch.side ? onSide(harnessDirector, patch.side) : harnessDirector
+      const openai = { ...current.openai, ...(patch.openai ?? {}) }
+      if (patch.openai?.apiKey !== undefined) openai.keyOrigin = keyOriginOf(openai.baseUrl)
+      const other = keptAside(current, openai.baseUrl)
+      harnessDirector = {
+        provider: patch.side ? 'openai' : (patch.provider ?? current.provider),
+        ollama: { ...current.ollama, ...(patch.ollama ?? {}) },
+        openai,
+        ...(other ? { other } : {})
+      }
+      return publicConfig(harnessDirector)
     },
     directorComplete: unsupported('Directing with a model'),
 

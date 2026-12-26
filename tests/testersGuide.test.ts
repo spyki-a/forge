@@ -100,11 +100,13 @@ const OUTSIDE_WORDS = new Set([
  * Where 0.1.0-beta.1, the version this guide is for, has things and the source
  * has not any more: UI Round 2 made Settings six pages (Model servers is AI
  * models, Updates is in Security, updates, logs, AI helper lost its "(Python)"),
- * and an install's sentence says that EXPORT is under the window.
+ * an install's sentence says that EXPORT is under the window, LM Studio and
+ * Hosted are two presses with a heading each, and the helper's foot line and
+ * the model presses' line are in plainer words.
  * Good for that version alone, so the first version after it fails here until
  * the guide follows (docs/PACKAGING.md, release day).
  */
-const PUBLISHED_WORDS = new Set(PKG.version === '0.1.0-beta.1' ? ['Model servers', 'Settings > Model servers', 'Settings > Updates', 'Settings > AI helper (Python)', 'Its bar and its X are in EXPORT.'] : [])
+const PUBLISHED_WORDS = new Set(PKG.version === '0.1.0-beta.1' ? ['Model servers', 'Settings > Model servers', 'Settings > Updates', 'Settings > AI helper (Python)', 'Its bar and its X are in EXPORT.', 'LM Studio / Hosted', 'OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API', "transcription, beat finding, depth, stem splitting, the local voice and the Director's look at your photos. The editor works without it.", 'Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.'] : [])
 
 const helperDownload = (platform: keyof typeof HELPER_PACK.platforms): number => {
   const p = HELPER_PACK.platforms[platform]

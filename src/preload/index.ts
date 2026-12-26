@@ -47,7 +47,8 @@ import type {
   LlmStatus,
   OllamaConfig,
   OpenAiConfig,
-  PublicDirectorConfig
+  PublicDirectorConfig,
+  ServerSide
 } from '@shared/director/provider'
 
 export interface ProbeResult {
@@ -560,9 +561,10 @@ const api = {
   directorModels: (): Promise<string[]> => ipcRenderer.invoke('director:models'),
   /** The provider config, with the key replaced by whether there is one. */
   directorSettings: (): Promise<PublicDirectorConfig> => ipcRenderer.invoke('director:settings'),
-  /** Change part of it. A field that is absent keeps what is there. */
+  /** Change part of it. A field that is absent keeps what is there. `side` is LM Studio or Hosted pressed. */
   setDirectorSettings: (patch: {
     provider?: LlmProviderChoice
+    side?: ServerSide
     ollama?: Partial<OllamaConfig>
     openai?: Partial<OpenAiConfig>
   }): Promise<PublicDirectorConfig> => ipcRenderer.invoke('director:setSettings', patch),

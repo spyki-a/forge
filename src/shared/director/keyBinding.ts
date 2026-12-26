@@ -39,8 +39,13 @@ export const KEY_NEEDS_HTTPS =
 export const KEY_NOT_SENT_ON =
   'The server tried to send the request on to another address. Your key goes only to the address it was saved for, so it was not sent.'
 
+/** Under a key being typed for a server on this computer, while the saved one belongs to another. */
+export const KEY_REPLACES = 'A key is already saved, and 3dit keeps only one. Saving this one replaces it.'
+/** Under a key being typed with no address saved: it would be saved for nowhere, and never sent. */
+export const KEY_WAITS_FOR_ADDRESS = 'Type the server’s address first. Your key is saved for that address alone.'
+
 /** The on-screen sentences of this rule, for the census and the plain-words check. */
-export const KEY_BINDING_SENTENCES = [KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON] as const
+export const KEY_BINDING_SENTENCES = [KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON, KEY_REPLACES, KEY_WAITS_FOR_ADDRESS] as const
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 

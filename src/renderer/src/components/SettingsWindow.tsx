@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { AudioLines, Info, Send, ShieldCheck, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { APP_NAME } from '@shared/appName'
+import { CREDITS, CREDITS_THANKS, CREDITS_TITLE } from '@shared/credits'
 import { REPORT_TITLE } from '@shared/report'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settingsPages'
 import { SETUP_AFTER_HELPER, SETUP_NOT_HERE, SETUP_REOPEN, SETUP_SPEECH_UNLOCKS, helperDependency } from '@shared/setup'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { UPDATE_VERSION } from '@shared/update'
+import { LEAVES_TITLE, LEAVES_TOP, whatLeaves } from '@shared/whatLeaves'
 import { useEditor } from '../store'
 import { ErrorBoundary } from './ErrorBoundary'
 import {
   ComingSoon,
+  HelperPartsSection,
   HelperStatusSection,
   ModelServersSection,
   SpeechModelSection,
@@ -192,7 +195,12 @@ function SettingsCard({ covered, onReport }: { covered: boolean; onReport: () =>
                 <div className="mx-auto w-full max-w-[560px] space-y-5">
                   {id === 'ai' && <AiModels />}
                   {id === 'voice' && <VoiceModels openHelper={once(() => show('helper'))} />}
-                  {id === 'helper' && <HelperStatusSection titled={false} />}
+                  {id === 'helper' && (
+                    <>
+                      <HelperStatusSection titled={false} />
+                      <HelperPartsSection />
+                    </>
+                  )}
                   {id === 'telegram' && <Telegram />}
                   {id === 'security' && <Security onReport={once(onReport)} />}
                   {id === 'about' && <About />}
@@ -330,10 +338,40 @@ function Telegram(): ReactNode {
   )
 }
 
+/**
+ * Every place 3dit reaches (shared/whatLeaves.ts). It asks main for the saved
+ * addresses and no AI for anything: opening the page that says what goes out
+ * must not itself send a key to a server.
+ */
+function WhatLeaves(): ReactNode {
+  const config = useEditor((s) => s.directorConfig)
+  const status = useEditor((s) => s.directorStatus)
+  const read = useEditor((s) => s.readDirectorConfig)
+  useEffect(() => {
+    void read()
+  }, [read])
+  return (
+    <section data-what-leaves="" className="space-y-1.5">
+      <h3 className={heading}>{LEAVES_TITLE}</h3>
+      <p className={line}>{LEAVES_TOP}</p>
+      {/* In a box, as the credits are: its rows' names are not the page's headings, and two of them are called what a part of the page is. */}
+      <ul className="space-y-1.5 rounded border border-ink-800 bg-ink-950 p-2">
+        {whatLeaves(config, status).map(({ lead, words }) => (
+          <li key={words} className={`break-words ${line}`}>
+            <span className="font-medium text-ink-200">{lead}</span>
+            <span className="block">{words}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Security({ onReport }: { onReport: (e: MouseEvent) => void }): ReactNode {
   return (
     <>
       <UpdatesSection />
+      <WhatLeaves />
       <section className="space-y-1">
         <button type="button" data-settings-report="" onClick={onReport} className={small}>
           {REPORT_TITLE}
@@ -361,15 +399,35 @@ function About(): ReactNode {
             {UPDATE_VERSION} {info.version}
           </p>
         )}
-        {/* Opened in the browser by the window guard, as every link here is. */}
-        <a href="https://3dit.meme" target="_blank" rel="noreferrer" className="text-accent-400 underline">
-          https://3dit.meme
-        </a>
+        <p>
+          Made by 3dit
+          {' · '}
+          {/* Opened in the browser by the window guard, as every link here is. */}
+          <a href="https://3dit.meme" target="_blank" rel="noreferrer" className="text-accent-400 underline">
+            https://3dit.meme
+          </a>
+        </p>
       </section>
       {/* The first-run setup card again (SetupScreen.tsx): opening it closes this window. */}
       <button type="button" data-setup-reopen="" onClick={once(() => openSetup(true))} className={small}>
         {SETUP_REOPEN}
       </button>
+      <section data-credits="" className="space-y-1.5">
+        <h3 className={heading}>{CREDITS_TITLE}</h3>
+        <p className={line}>{CREDITS_THANKS}</p>
+        {CREDITS.map(({ title, lines }) => (
+          <div key={title} className="space-y-1 rounded border border-ink-800 bg-ink-950 p-2">
+            <h4 className="text-[10.5px] font-medium text-ink-300">{title}</h4>
+            {lines.map(({ lead, rest }) => (
+              <p key={lead} className={`break-words ${line}`}>
+                <span className="text-ink-200">{lead}</span>
+                {' · '}
+                {rest}
+              </p>
+            ))}
+          </div>
+        ))}
+      </section>
     </>
   )
 }

@@ -102,6 +102,24 @@ describe('the Director’s “who answers” line (BETA.md R10)', () => {
     expect(page).not.toContain('Hosted API')
   })
 
+  it('LM Studio kept while Hosted is in use: named with its own model when it answers, and never when it does not', () => {
+    const other = { side: 'lmstudio' as const, baseUrl: 'http://127.0.0.1:1234/v1', model: 'kept-model' }
+    const page = (kept: boolean): string => {
+      useEditor.setState({
+        directorStatus: [ollama(false), hosted(true), { ...openai(kept), aside: true }],
+        directorConfig: publicConfig({ ...config('auto'), openai: { ...DEFAULT_DIRECTOR.openai, baseUrl: 'https://api.example.com/v1', model: 'hosted-model' }, other })
+      } as never)
+      return text(renderToStaticMarkup(createElement(Director)))
+    }
+    expect(page(true)).toContain('kept-model')
+    expect(page(true)).not.toContain('hosted-model')
+    expect(page(false)).toContain('hosted-model')
+    expect(page(false)).not.toContain('kept-model')
+    // Hosted chosen by name: the kept row answers for nothing.
+    useEditor.setState({ directorConfig: publicConfig({ ...config('openai'), openai: { ...DEFAULT_DIRECTOR.openai, model: 'hosted-model' }, other }) } as never)
+    expect(text(renderToStaticMarkup(createElement(Director)))).toContain('hosted-model')
+  })
+
   it('Ollama alone ready on Auto is still the one named', () => {
     const page = render([ollama(true), openai(false)], 'auto')
     expect(page).toContain(OLLAMA_LABEL)

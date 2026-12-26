@@ -333,7 +333,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Round 8, item 20: Check now reads Checking… while the check runs.
   { state: 'settings-updates-checking', needs: 'settings-updates-checking', homes: [], card: '[data-settings-card]' },
   // The settings window (SettingsWindow.tsx), read on its own: its six cards, then each page as it first opens. AI models
-  // has the three provider buttons, the third reading 'LM Studio / Hosted' (fine-tuning Round 7 item 22).
+  // has its four choices in one row, and below it as many rows as the choice has.
   { state: 'settings-cards', needs: 'settings-cards', homes: [], card: '[data-settings-card]' },
   { state: 'settings-ai', needs: 'settings-ai', homes: [], card: '[data-settings-card]' },
   { state: 'settings-voice', needs: 'settings-voice', homes: [], card: '[data-settings-card]' },
@@ -344,6 +344,12 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // Its fullest pages: a saved key kept for another address, the speech models with one downloading, and the helper short
   // of a feature (three presses, the runtime's sentence and link) with Remove's question open.
   { state: 'settings-ai-key-elsewhere', needs: 'director-key-elsewhere', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-ai-kept', needs: 'ai-auto-kept', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-ai-hosted-new', needs: 'ai-hosted-new', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-ai-key-replaces', needs: 'ai-key-replaces', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-ai-cloud', needs: 'ai-ollama-cloud', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-security-elsewhere', needs: 'security-ai-elsewhere', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-helper-parts', needs: 'settings-helper-parts', homes: [], card: '[data-settings-card]' },
   { state: 'settings-voice-busy', needs: 'speech-model-busy', homes: [], card: '[data-settings-card]' },
   { state: 'settings-helper-short', needs: 'helper-short', homes: [], card: '[data-settings-card]' },
   { state: 'settings-helper-remove', needs: 'helper-remove-asked', homes: [], card: '[data-settings-card]' },

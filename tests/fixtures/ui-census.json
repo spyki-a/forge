@@ -5799,14 +5799,15 @@
     "note": "The rail dot for an animated mask's tracks alone."
   },
   {
-    "label": "The AI helper could not start. Repair or install it in Settings, then try again.",
+    "label": "The AI helper could not start.",
     "match": "text",
     "home": "settings",
     "needs": "settings-helper",
+    "part": true,
     "file": "src/shared/errorText.ts",
     "line": 45,
     "newHome": "Settings > AI helper",
-    "note": "Beta day one, piece 3, the critics' fixes (R2 item 5): the AI helper row's line for the harness's own failed status (bridge.ts HARNESS_FAILED, main's \"The AI helper stopped (code 9009)\"), in plain words through plainError in row.ts failedRow."
+    "note": "Beta day one, piece 3, the critics' fixes (R2 item 5): the AI helper row's line for the harness's own failed status (bridge.ts HARNESS_FAILED, main's \"The AI helper stopped (code 9009)\"), in plain words through plainError in row.ts failedRow. Said at the row itself, it loses the way to Settings and names the press there (saidAtTheRow; N26); this status has none."
   },
   {
     "label": "AI helper",
@@ -5884,14 +5885,14 @@
     "newHome": "Settings > AI models"
   },
   {
-    "label": "LM Studio / Hosted",
+    "label": "LM Studio",
     "match": "text",
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 704,
+    "line": 557,
     "newHome": "Settings > AI models",
-    "note": "The third provider button's name while the OpenAI-shaped server is on this machine; Hosted otherwise. Fine-tuning Round 7 item 22: it was 'LM Studio', which hid that a hosted API is chosen with the same button."
+    "note": "The third of the four choices, for a server on this computer. It was 'LM Studio / Hosted', one button for both, until UI Round 2 kept the two apart."
   },
   {
     "label": "Model",
@@ -5936,13 +5937,14 @@
     "note": "Count 2: the Ollama provider button and the OLLAMA section header (208)."
   },
   {
-    "label": "OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API",
+    "label": "LM Studio, llama.cpp or another on this computer",
     "match": "text",
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 220,
-    "newHome": "Settings > AI models"
+    "line": 563,
+    "newHome": "Settings > AI models",
+    "note": "The heading over the rows of the server in use, while it is on this computer."
   },
   {
     "label": "Stock photos and clips (Pexels) · coming with Narration",
@@ -6051,6 +6053,289 @@
     "file": "src/renderer/src/components/SettingsPanel.tsx",
     "line": 236,
     "newHome": "Settings > AI models"
+  },
+  {
+    "label": "Hosted",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 558,
+    "newHome": "Settings > AI models",
+    "note": "The fourth choice, always there; the row on director-hosted holds it with a server elsewhere in use."
+  },
+  {
+    "label": "The Director, Best clips and Find graphics use it. One that runs on this computer costs nothing.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 690,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "Auto uses whichever of these is ready, on this computer first.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 731,
+    "newHome": "Settings > AI models",
+    "note": "On Auto alone."
+  },
+  {
+    "label": "Hosted: a server elsewhere, with your key",
+    "match": "text",
+    "home": "settings",
+    "needs": "director-hosted",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 564,
+    "newHome": "Settings > AI models",
+    "note": "The heading over the rows of the server in use, while it is not on this computer."
+  },
+  {
+    "label": "https://api.example.com/v1",
+    "match": "placeholder",
+    "home": "settings",
+    "needs": "ai-hosted-new",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 755,
+    "newHome": "Settings > AI models",
+    "note": "Hosted pressed for the first time: an empty box, and what an address looks like."
+  },
+  {
+    "label": "paste your key",
+    "match": "placeholder",
+    "home": "settings",
+    "needs": "ai-hosted-new",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 763,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "A key is already saved, and 3dit keeps only one. Saving this one replaces it.",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-key-replaces",
+    "file": "src/shared/director/keyBinding.ts",
+    "line": 43,
+    "newHome": "Settings > AI models",
+    "note": "KEY_REPLACES: a key typed on LM Studio's rows while the one saved is a hosted server's, which has no \"(saved)\" and no Clear there."
+  },
+  {
+    "label": "not needed locally",
+    "match": "placeholder",
+    "home": "settings",
+    "needs": "ai-key-replaces",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 611,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "Type the server’s address first. Your key is saved for that address alone.",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-key-no-address",
+    "file": "src/shared/director/keyBinding.ts",
+    "line": 45,
+    "newHome": "Settings > AI models",
+    "note": "KEY_WAITS_FOR_ADDRESS: a key typed while the Server box has no saved address. Save is greyed."
+  },
+  {
+    "label": "so what it is asked goes there.",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-ollama-cloud",
+    "part": true,
+    "file": "src/shared/director/provider.ts",
+    "line": 611,
+    "newHome": "Settings > AI models",
+    "note": "Under the Model box of an Ollama model that does not run on this computer (N23)."
+  },
+  {
+    "label": "LM Studio is kept too, and is ready with",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-auto-kept",
+    "part": true,
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 576,
+    "newHome": "Settings > AI models",
+    "note": "On Auto, with Hosted in use and LM Studio kept beside it: Auto asks both, this computer first."
+  },
+  {
+    "label": "LM Studio is kept too, but is not ready. Press LM Studio to see why.",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-auto-kept-off",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 577,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-auto-hosted-kept",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 573,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.",
+    "match": "text",
+    "home": "setup",
+    "needs": "setup-ai-hosted-kept",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 573,
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
+    "note": "The card draws the same section: every choice with the same rows."
+  },
+  {
+    "label": "It turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out for depth. The editor works without it.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-helper",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 314,
+    "newHome": "Settings > AI helper, under the row"
+  },
+  {
+    "label": "Voice splitter",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-helper-parts",
+    "part": true,
+    "file": "src/shared/sidecar/row.ts",
+    "line": 135,
+    "newHome": "Settings > AI helper",
+    "note": "\"Voice splitter · 59 MB · on this computer\", with a helper that can split: the size and whether it is there are main's."
+  },
+  {
+    "label": "comes the first time you follow a face",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-helper-parts",
+    "part": true,
+    "file": "src/shared/sidecar/row.ts",
+    "line": 136,
+    "newHome": "Settings > AI helper",
+    "note": "\"Face finder · 1.1 MB · comes the first time you follow a face\"."
+  },
+  {
+    "label": "What leaves this computer",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 22,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "3dit has no account and does not count what you do. Your projects, videos, recordings, notes and reminders, and exports stay on this computer. Only these things go out. Each place sees your internet address, as any website does.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 26,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Downloads you press",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 37,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Links you paste",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 44,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Your AI",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 69,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "One line while both servers are on this computer; tests/whatLeaves.test.ts has every other."
+  },
+  {
+    "label": "Your AI at",
+    "match": "text",
+    "home": "settings",
+    "needs": "security-ai-elsewhere",
+    "part": true,
+    "count": 2,
+    "file": "src/shared/whatLeaves.ts",
+    "line": 73,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "Count 2: an Ollama at another address, and a hosted server its key goes to."
+  },
+  {
+    "label": "Made by 3dit",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 402,
+    "newHome": "Settings > About 3dit"
+  },
+  {
+    "label": "Credits and licences",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/credits.ts",
+    "line": 30,
+    "newHome": "Settings > About 3dit"
+  },
+  {
+    "label": "3dit is made with the work of these people. Thank you.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/credits.ts",
+    "line": 31,
+    "newHome": "Settings > About 3dit"
+  },
+  {
+    "label": "In the Library",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/credits.ts",
+    "line": 100,
+    "newHome": "Settings > About 3dit",
+    "note": "The five boxes of the credits: these two by name, every line of all five by tests/renderer/settingsWindow.test.tsx."
+  },
+  {
+    "label": "The AI helper's code",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/credits.ts",
+    "line": 103,
+    "newHome": "Settings > About 3dit",
+    "note": "The last box: a list cut short is missed here."
+  },
+  {
+    "label": "All emojis designed by OpenMoji. License: CC BY-SA 4.0",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-about",
+    "file": "src/shared/credits.ts",
+    "line": 47,
+    "newHome": "Settings > About 3dit",
+    "note": "In the words OpenMoji asks for."
   },
   {
     "label": "Add to the selection",
@@ -11058,12 +11343,12 @@
     "note": "Asks first (helper-remove-asked)."
   },
   {
-    "label": "Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.",
+    "label": "Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.",
     "match": "text",
     "home": "settings",
     "needs": "speech-model-offered",
     "file": "src/shared/sidecar/row.ts",
-    "line": 112,
+    "line": 121,
     "newHome": "Settings > Voice models",
     "note": "§16.40 (d), the beta's sentence: the model presses go through the helper's own fetchers, which read a proxy only from the environment (§3a.5). Under any running helper, before the model list's closing words."
   },
@@ -14210,9 +14495,11 @@
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
+    "count": 2,
     "file": "src/shared/update.ts",
     "line": 55,
-    "newHome": "Settings > Security, updates, logs"
+    "newHome": "Settings > Security, updates, logs",
+    "note": "Count 2: the row's heading, and the line of \"What leaves this computer\" that says what the check reads."
   },
   {
     "label": "Version",
@@ -14478,12 +14765,12 @@
     "note": "Anchor: the speech model's lines (SpeechModelSection), Small chosen."
   },
   {
-    "label": "Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.",
+    "label": "Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.",
     "match": "text",
     "home": "setup",
     "needs": "setup-helper-ready",
     "file": "src/shared/sidecar/row.ts",
-    "line": 119,
+    "line": 121,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Said under a ready helper wherever a model press is: on the card too."
   },
@@ -14938,10 +15225,11 @@
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
+    "count": 2,
     "file": "src/shared/report.ts",
     "line": 41,
     "newHome": "Settings > Security, updates, logs",
-    "note": "Opens Help > Report a Problem…'s card over Settings; closing it comes back here."
+    "note": "Opens Help > Report a Problem…'s card over Settings; closing it comes back here. Count 2: the press, and its line of \"What leaves this computer\"."
   },
   {
     "label": "You see every word before anything is sent.",

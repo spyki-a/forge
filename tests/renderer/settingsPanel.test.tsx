@@ -605,7 +605,7 @@ describe('the speech model in the row: a choice of three', () => {
 
   it('says, beside a running helper, what the model presses need from the network; not before there is one (§16.40 (d))', async () => {
     const { MODEL_PRESSES_NETWORK } = await import('@shared/sidecar/row')
-    for (const host of ['huggingface.co', '*.hf.co', 'storage.googleapis.com', 'HTTPS_PROXY']) expect(MODEL_PRESSES_NETWORK).toContain(host)
+    for (const host of ['huggingface.co', 'storage.googleapis.com', 'downloads.3dit.meme']) expect(MODEL_PRESSES_NETWORK).toContain(host)
     show(readyPack(), { speechModel: statusOf('small') })
     expect(words(markup())).toContain(MODEL_PRESSES_NETWORK)
     show({ state: 'ready', hello: hello([]), source: { kind: 'env', python: 'C:\\Python312\\python.exe' } })

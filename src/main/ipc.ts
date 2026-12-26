@@ -1258,8 +1258,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle('director:settings', () => directorSettings())
 
   ipcMain.handle('director:setSettings', (_e, payload: unknown) => {
-    const { provider, ollama, openai } = (payload ?? {}) as {
+    const { provider, side, ollama, openai } = (payload ?? {}) as {
       provider?: unknown
+      side?: unknown
       ollama?: unknown
       openai?: unknown
     }
@@ -1272,6 +1273,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     }
     return setDirectorSettings({
       ...(provider === 'auto' || provider === 'ollama' || provider === 'openai' ? { provider } : {}),
+      ...(side === 'lmstudio' || side === 'hosted' ? { side } : {}),
       ollama: strings(ollama, ['baseUrl', 'model']),
       openai: strings(openai, ['baseUrl', 'model', 'apiKey'])
     })

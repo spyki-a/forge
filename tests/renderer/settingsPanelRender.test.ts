@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PLAIN_HELPER_NO_START, PLAIN_KEY_REFUSED } from '@shared/errorText'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PublicDirectorConfig } from '@shared/director/provider'
@@ -57,6 +56,10 @@ beforeEach(() => {
     directorConfig: null,
     refreshDirector: async () => undefined,
     setDirectorProvider: async () => undefined,
+    splitModel: null,
+    refreshSplitModel: async () => undefined,
+    reframe: { model: null },
+    refreshReframeModel: async () => undefined,
     setSettingsPage: () => undefined,
     openSettingsAt: () => undefined,
     helperStatus: null,
@@ -120,8 +123,8 @@ describe('the window, rendered', () => {
       }
     ]
     const html = render()
-    // The markup writes Settings > AI models' '>' as &gt; (Round 7, item 22 named the screen).
-    expect(html).toContain(PLAIN_KEY_REFUSED.replace(/>/g, '&gt;'))
+    // Without the way to this page (Round 7, item 22): this is that page.
+    expect(html).toContain('The server did not accept the key. Check the key, then try again.')
     expect(html).toContain('Ollama is not running. Start it, or install it from ollama.com')
     for (const raw of ['returned 401', 'Incorrect API key', 'sk-ab', '{&quot;error']) expect(html, raw).not.toContain(raw)
   })
@@ -151,7 +154,7 @@ describe('the window, rendered', () => {
     const html = render('helper')
     expect(html).toContain('>Not running<')
     // The reason, in plain words (R2 item 5): never the spawn's own text.
-    expect(html).toContain(PLAIN_HELPER_NO_START)
+    expect(html).toContain('The AI helper could not start.')
     expect(html).not.toContain('ENOENT')
     expect(html).toContain(dotClass('red'))
   })

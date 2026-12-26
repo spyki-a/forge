@@ -242,17 +242,23 @@ export function Director(): ReactNode {
    * Which provider would answer, and what it would say if asked now: main's
    * own choice (chooseProvider), so this line never names one server while
    * the other answers. With nothing ready on Auto, the local OpenAI shape's
-   * reason (LM Studio), the one chooseProvider would try first.
+   * reason (LM Studio), the one chooseProvider would try first. On Auto the
+   * one that answers may be the server Settings keeps (`aside`).
    */
   const chosen: LlmStatus | undefined = (() => {
     if (!status) return undefined
-    if (config && config.provider !== 'auto') return status.find((p) => p.id === config.provider)
+    if (config && config.provider !== 'auto') return status.find((p) => p.id === config.provider && !p.aside)
     const pick = chooseProvider('auto', status)
-    if ('id' in pick) return status.find((p) => p.id === pick.id)
-    return status.find((p) => p.id === 'openai') ?? status[0]
+    if ('id' in pick) return status.find((p) => p.id === pick.id && p.aside === pick.aside)
+    return status.find((p) => p.id === 'openai' && !p.aside) ?? status[0]
   })()
-  const modelName =
-    chosen?.id === 'ollama' ? config?.ollama.model : chosen?.id === 'openai' ? config?.openai.model : ''
+  const modelName = chosen?.aside
+    ? config?.other?.model
+    : chosen?.id === 'ollama'
+      ? config?.ollama.model
+      : chosen?.id === 'openai'
+        ? config?.openai.model
+        : ''
   const canDirect = !directing && otherBuild === null && brief.product.trim().length > 0 && slots.length > 0
   // The who-answers line, once: its title is the same words, for a line too long to show whole.
   const reasonLine = chosen?.reason ? plainError(chosen.reason) : 'no model available'

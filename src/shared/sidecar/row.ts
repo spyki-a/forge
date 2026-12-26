@@ -114,10 +114,48 @@ export const OLD_PACK_UNUSED = 'The AI helper on this computer is from an older 
  * fetchers, not main's, and huggingface_hub reads a proxy only from the
  * environment, so behind a system-set proxy the pack can install and a model
  * press still fail. Until those fetches move to main's network stack, the row
- * says so.
+ * says so, in words for a person who may not know what a proxy is: how to set
+ * one is docs/TESTERS.md's.
  */
 export const MODEL_PRESSES_NETWORK =
-  'Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.'
+  'Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.'
+
+/** A part's size as its press says it: whole millions of bytes, one place under ten ("59 MB", "1.1 MB"). */
+const partMegabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`
+
+/**
+ * Under the row on Settings > AI helper: the two parts with no press of their
+ * own there. Each comes with a press somewhere else, which said its size. Null
+ * is main not having answered for it, and then it has no line.
+ */
+export function helperParts(splitter: Pick<ModelStatus, 'present' | 'bytes'> | null, faces: Pick<ModelStatus, 'present' | 'bytes'> | null): string[] {
+  const part = (name: string, status: Pick<ModelStatus, 'present' | 'bytes'> | null, comes: string): string[] =>
+    status ? [`${name} · ${partMegabytes(status.bytes)} · ${status.present ? 'on this computer' : comes}`] : []
+  return [
+    ...part('Voice splitter', splitter, 'comes with your first split'),
+    ...part('Face finder', faces, 'comes the first time you follow a face')
+  ]
+}
+
+/**
+ * A plain sentence as the row says it. The app's sentences about the helper end
+ * by sending a person to Settings, which is right everywhere but here, where
+ * the press they mean is under the words: so that end is dropped, and the
+ * press is named when there is one.
+ */
+export function saidAtTheRow(sentence: string, actions: readonly Pick<HelperAction, 'kind'>[]): string {
+  const all = sentence.split(/(?<=\.) /)
+  const kept = all.filter((part) => !/\bin Settings\b/.test(part))
+  if (kept.length === all.length) return sentence
+  const press = actions.some((a) => a.kind === 'repair')
+    ? 'Press Repair to fix it.'
+    : actions.some((a) => a.kind === 'update')
+      ? 'Press Update to fix it.'
+      : actions.some((a) => a.kind === 'install')
+        ? 'Press Install to try again.'
+        : null
+  return [...kept, ...(press ? [press] : [])].join(' ')
+}
 
 /** The queue's words for a helper job not yet started. */
 export const JOB_WAITING = 'waiting to start'
@@ -311,26 +349,29 @@ function failedRow(error: string, source: HelperSource | undefined, pack: PackFa
   // Another Forge window holds the pack's lock (§16.53 (a)): nothing is wrong with this one, and every press would be refused.
   if (error === HELPER_REPAIRED_ELSEWHERE) return { word: ROW_WORDS.notRunning, dot: 'grey', line: error, actions: [] }
   // Main's failure in plain words (R2 item 5): never an exit code or a Python's folder.
-  const base = { word: ROW_WORDS.notRunning, dot: 'red' as const, line: plainError(error) }
+  const base = (actions: HelperAction[]): Pick<HelperRow, 'word' | 'dot' | 'line' | 'actions'> => ({
+    word: ROW_WORDS.notRunning,
+    dot: 'red',
+    line: saidAtTheRow(plainError(error), actions),
+    actions
+  })
   // A status with no source (the harness bridge's) names no rung: nothing to press.
   if (source?.kind === 'pack') {
     // Repair is the way out here, and it downloads: its hosts under it (§16.40 (a)), as under a damaged pack's.
     return {
-      ...base,
+      ...base([{ kind: 'repair', label: repairLabel(packRepairBytes(pack, left)) }, REMOVE]),
       detail: [hostsSentence(pack.bytesOnDisk, pack.hosts)],
-      actions: [{ kind: 'repair', label: repairLabel(packRepairBytes(pack, left)) }, REMOVE],
       hosts: pack.hosts
     }
   }
   if (source?.kind === 'env') {
     return {
-      ...base,
+      ...base([{ kind: 'install', label: installLabel({ bytes: pack.bytes, partial: false }) }]),
       detail: [INSTEAD_OF_FORGE_PYTHON, hostsSentence(pack.bytesOnDisk, pack.hosts)],
-      actions: [{ kind: 'install', label: installLabel({ bytes: pack.bytes, partial: false }) }],
       hosts: pack.hosts
     }
   }
-  return { ...base, actions: [] }
+  return base([])
 }
 
 function readyRow(status: Extract<SidecarStatus, { state: 'ready' }>, pack: PackFacts): HelperRow {

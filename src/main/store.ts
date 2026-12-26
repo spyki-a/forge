@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from '
 import { join, dirname } from 'node:path'
 import { app } from 'electron'
 import type { Settings } from '@shared/types'
-import { DEFAULT_DIRECTOR } from '@shared/director/provider'
+import { DEFAULT_DIRECTOR, sideOf, type OtherServer } from '@shared/director/provider'
 import { keyOriginOf } from '@shared/director/keyBinding'
 import { defaultConcurrency } from './queue'
 import { parseVersion } from '@shared/update'
@@ -130,8 +130,23 @@ function director(raw: unknown, base: NonNullable<Settings['director']>): NonNul
        */
       keyOrigin:
         typeof openai.keyOrigin === 'string' ? openai.keyOrigin : apiKey.trim() ? keyOriginOf(baseUrl) : ''
-    }
+    },
+    ...otherServer(input.other, baseUrl)
   }
+}
+
+/**
+ * The server kept beside the one in use: whole, on the side its own address
+ * says, and not on the side of the one in use (`inUse`), or not at all. A file
+ * from before the two were kept apart has none.
+ */
+function otherServer(raw: unknown, inUse: string): { other?: OtherServer } {
+  if (typeof raw !== 'object' || raw === null) return {}
+  const { side, baseUrl, model } = raw as Record<string, unknown>
+  if ((side !== 'lmstudio' && side !== 'hosted') || typeof baseUrl !== 'string' || typeof model !== 'string') return {}
+  const at = baseUrl.trim() === '' ? side : sideOf(baseUrl)
+  if (inUse.trim() !== '' && sideOf(inUse) === at) return {}
+  return { other: { side: at, baseUrl, model } }
 }
 
 /** Strings only, and never a partial object — every field has a usable default. */
@@ -166,10 +181,26 @@ function rendererKeys(raw: unknown): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => !owned.has(key)))
 }
 
+/**
+ * Whether the file is there and could not be read (a scanner holding it, a
+ * refused open). It is not an empty one: saved over, it lost the hosted keys
+ * and every preset. So until it has been read nothing is written, it is asked
+ * for again at each use, and what is changed meanwhile lasts until it opens.
+ */
+let unread = false
+
 function load(): Settings {
-  if (cache) return cache
+  if (cache && !unread) return cache
+  let text = ''
   try {
-    const raw: unknown = JSON.parse(readFileSync(file(), 'utf8'))
+    text = readFileSync(file(), 'utf8')
+    unread = false
+  } catch (err) {
+    unread = (err as NodeJS.ErrnoException).code !== 'ENOENT'
+    if (cache) return cache
+  }
+  try {
+    const raw: unknown = JSON.parse(text)
     cache = sanitize(raw)
     rest = rendererKeys(raw)
   } catch {
@@ -194,6 +225,7 @@ function load(): Settings {
  * a save that is not atomic beats a save that silently did not happen.
  */
 function write(): void {
+  if (unread) return
   const target = file()
   const temp = `${target}.${process.pid}.tmp`
   const text = JSON.stringify({ ...rest, ...cache }, null, 2)

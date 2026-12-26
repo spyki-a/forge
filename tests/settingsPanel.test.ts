@@ -85,8 +85,8 @@ describe('the model servers leave the Director for the settings panel', () => {
     for (const part of [
       'useEditor((s) => s.setDirectorProvider)',
       'useEditor((s) => s.refreshDirector)',
-      "(['auto', 'ollama', 'openai'] as LlmProviderChoice[]).map((p) =>",
-      'onClick={() => void setProvider({ provider: p })}',
+      '{AI_CHOICES.map(({ id, name }) => (',
+      "void setProvider(id === 'lmstudio' || id === 'hosted' ? { side: id } : { provider: id })",
       // The two Server boxes save through the same action, when left (AddressBox, security review B7).
       'onSave={(address) => void setProvider({ ollama: { baseUrl: address } })}',
       'onSave={(address) => void setProvider({ openai: { baseUrl: address } })}',
@@ -110,12 +110,12 @@ describe('the key is write-only', () => {
   const file = parse(PANEL)
   const nodes = everyNode(file)
 
-  it('the panel reads hasKey back, and nothing else key-shaped', () => {
+  it('the panel reads hasKey back and whether the key goes to this address, and nothing else key-shaped', () => {
     const reads = nodes.map((n) => ({ n, name: readName(n) })).filter((r): r is { n: ts.Node; name: string } => r.name !== null)
     expect(reads.filter((r) => r.name === 'hasKey').length).toBeGreaterThanOrEqual(1)
     // `e.key` is the keyboard's key, in the Escape handler; every other key-shaped read is a leak.
     const leaks = reads
-      .filter((r) => /key/i.test(r.name) && r.name !== 'hasKey' && r.n.getText() !== 'e.key')
+      .filter((r) => /key/i.test(r.name) && !['hasKey', 'keyGoes'].includes(r.name) && r.n.getText() !== 'e.key')
       .map((r) => `${r.n.getText()} (line ${file.getLineAndCharacterOfPosition(r.n.getStart()).line + 1})`)
     expect(leaks).toEqual([])
   })
@@ -151,12 +151,12 @@ describe('the key is write-only', () => {
         if (stringAttr(element, 'type') !== 'password') misused.push(`value on a field that is not a password: ${where}`)
         continue
       }
-      // key.trim(), deciding whether Save can be pressed, or being sent as the key.
+      // key.trim(), deciding whether there is one to save (`typed`), or being sent as the key.
       const trims = ts.isPropertyAccessExpression(ref.parent) && ref.parent.name.text === 'trim' && ts.isCallExpression(ref.parent.parent)
       const up = ancestors(ref)
-      const inDisabled = up.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'disabled')
+      const counted = ts.isVariableDeclaration(ref.parent.parent.parent.parent.parent) && ref.parent.parent.parent.parent.parent.getText() === 'typed = key.trim().length > 0'
       const sent = up.some((a) => ts.isPropertyAssignment(a) && a.name.getText() === 'apiKey')
-      if (trims && (inDisabled || sent)) continue
+      if (trims && (counted || sent)) continue
       misused.push(where)
     }
     expect(misused).toEqual([])

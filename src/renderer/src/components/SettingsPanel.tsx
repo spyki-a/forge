@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { isLoopback, type LlmProviderChoice } from '@shared/director/provider'
+import { keptHere, modelRunsAt, runsElsewhereLine, serverSide, type LlmStatus, type PublicDirectorConfig, type ServerSide } from '@shared/director/provider'
+import { KEY_REPLACES, KEY_WAITS_FOR_ADDRESS, keyOriginOf } from '@shared/director/keyBinding'
 import { formatBytes } from '@shared/assets/pack'
 import { SPEECH_MODEL_BUSY, SPEECH_MODEL_HOST, SPEECH_MODEL_NAMES, STOP_SPEECH_MODEL } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
@@ -9,8 +10,10 @@ import { helperCan } from '@shared/sidecar/helperCan'
 import { plainError } from '@shared/errorText'
 import {
   MODEL_PRESSES_NETWORK,
+  helperParts,
   helperRow,
   packFactsFor,
+  saidAtTheRow,
   ON_THIS_MACHINE,
   USED_BY_TRANSCRIBE,
   speechModelLines,
@@ -307,11 +310,46 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
           </div>
         </div>
       )}
-      {ui.error && <p className="text-[10.5px] leading-snug text-red-800">{ui.error}</p>}
+      {ui.error && <p className="text-[10.5px] leading-snug text-red-800">{saidAtTheRow(ui.error, row.actions)}</p>}
       <p className="text-[10.5px] leading-snug text-ink-600">
-        On this machine: transcription, beat finding, depth, stem splitting, the local voice and
-        the Director&apos;s look at your photos. The editor works without it.
+        It turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out for depth. The editor works
+        without it.
       </p>
+    </section>
+  )
+}
+
+/**
+ * The voice splitter and the face finder on Settings > AI helper: there or not,
+ * and which press brings each. Asked once the helper can answer and nobody
+ * knows; never downloads. Remove with "also remove the downloaded models"
+ * forgets both answers (store.ts `confirmRemove`), so neither is still said to
+ * be here.
+ */
+export function HelperPartsSection(): ReactNode {
+  const splitter = useEditor((s) => s.splitModel)
+  const faces = useEditor((s) => s.reframe.model)
+  const askSplitter = useEditor((s) => s.refreshSplitModel)
+  const askFaces = useEditor((s) => s.refreshReframeModel)
+  const canSplit = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.splitModel))
+  const canFollow = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.facesModel))
+  const splitterUnknown = splitter === null
+  const facesUnknown = faces === null
+  useEffect(() => {
+    if (canSplit && splitterUnknown) void askSplitter()
+  }, [canSplit, splitterUnknown, askSplitter])
+  useEffect(() => {
+    if (canFollow && facesUnknown) void askFaces()
+  }, [canFollow, facesUnknown, askFaces])
+  const parts = helperParts(splitter, faces)
+  if (parts.length === 0) return null
+  return (
+    <section data-helper-parts="" className="space-y-1">
+      {parts.map((part) => (
+        <p key={part} className="text-[10.5px] leading-snug text-ink-500">
+          {part}
+        </p>
+      ))}
     </section>
   )
 }
@@ -513,12 +551,104 @@ export function ComingSoon({ name, what }: { name: string; what: string }): Reac
   )
 }
 
+/** The four choices, as the approved drawing has them. The saved choice is one of three: LM Studio and Hosted are the two sides of one (`serverSide`). */
+const AI_CHOICES = [
+  { id: 'auto', name: 'Auto' },
+  { id: 'ollama', name: 'Ollama' },
+  { id: 'lmstudio', name: 'LM Studio' },
+  { id: 'hosted', name: 'Hosted' }
+] as const
+
+/** What the rows of the server in use stand under. */
+const SERVER_HEADING: Record<ServerSide, string> = {
+  lmstudio: 'LM Studio, llama.cpp or another on this computer',
+  hosted: 'Hosted: a server elsewhere, with your key'
+}
+
+/** A server's reason beside its own boxes: the place it sends a person to is where they are. */
+const reasonHere = (reason: string): string => plainError(reason).replace(' in Settings > AI models', '')
+
+/** On Auto, what is true of the server that has no rows on the page: the kept one. Null while there is nothing to say. */
+function keptLine(config: PublicDirectorConfig, aside: LlmStatus | undefined): string | null {
+  if (!config.other || config.other.baseUrl.trim() === '') return null
+  if (!keptHere(config)) return 'Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.'
+  if (!aside) return null
+  return aside.ready
+    ? `LM Studio is kept too, and is ready with ${config.other.model}.`
+    : 'LM Studio is kept too, but is not ready. Press LM Studio to see why.'
+}
+
 /**
- * The Director's model servers: Auto, Ollama, LM Studio or Hosted, each
- * server's address and model, and the hosted key, write-only. Its own
- * section so the first-run setup card draws exactly this one (SetupScreen.tsx)
- * and the key has one field in the app, in this file (tests/settingsPanel.test.ts).
+ * The hosted key's one field: what is typed, sent once, and emptied. Its own
+ * component so that a press of another choice starts it afresh (`key` on it):
+ * a key typed for one server and not saved must not be saved for the next.
+ *
+ * One key is kept, whichever server is in use. LM Studio's rows call it saved
+ * only when it goes there: the hosted server's read as theirs, and their Clear
+ * deleted it. Hosted's rows say whose it is in the line under them.
+ */
+function KeyField({
+  side,
+  openai,
+  setProvider
+}: {
+  side: ServerSide
+  openai: PublicDirectorConfig['openai']
+  setProvider: ReturnType<typeof useEditor.getState>['setDirectorProvider']
+}): ReactNode {
+  const [key, setKey] = useState('')
+  const typed = key.trim().length > 0
+  const saved = side === 'lmstudio' ? openai.keyGoes : openai.hasKey
+  const noAddress = keyOriginOf(openai.baseUrl) === ''
+  const note = noAddress ? KEY_WAITS_FOR_ADDRESS : openai.hasKey && !saved ? KEY_REPLACES : null
+  return (
+    <>
+      <Field label="Key">
+        <input
+          className={input}
+          type="password"
+          value={key}
+          placeholder={saved ? '•••••••• (saved)' : side === 'lmstudio' ? 'not needed locally' : 'paste your key'}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        <button
+          className={small}
+          disabled={!typed || noAddress}
+          onClick={() => {
+            void setProvider({ openai: { apiKey: key.trim() } })
+            setKey('')
+          }}
+        >
+          Save
+        </button>
+        {saved && (
+          <button className={small} onClick={() => void setProvider({ openai: { apiKey: '' } })}>
+            Clear
+          </button>
+        )}
+      </Field>
+      {typed && note && <div className="text-[10px] text-ink-500">{note}</div>}
+    </>
+  )
+}
+
+/**
+ * The AI the app asks: Auto, Ollama, LM Studio or Hosted, each server's
+ * address and model, and the hosted key, write-only. Its own section so the
+ * first-run setup card draws exactly this one (SetupScreen.tsx) and the key
+ * has one field in the app, in this file (tests/settingsPanel.test.ts).
  * `titled` off on Settings > AI models, whose title says it.
+ *
+ * Which rows each choice shows:
+ *
+ *   Auto        Ollama's Server and Model, then the Server, Model and Key of
+ *               the server in use, then one line on the kept one
+ *   Ollama      its Server and Model
+ *   LM Studio   Server, Model, Key (a local server can be set to want one)
+ *   Hosted      Server, Model, Key
+ *
+ * So the Key is wherever the server's address is, and a sentence that asks for
+ * the key never stands on a page without its box.
  *
  * Asks the servers again when it is drawn: the Director asks on its own mount
  * too; neither depends on the other being on screen.
@@ -528,15 +658,15 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
   const config = useEditor((s) => s.directorConfig)
   const refresh = useEditor((s) => s.refreshDirector)
   const setProvider = useEditor((s) => s.setDirectorProvider)
-  const [key, setKey] = useState('')
+  const [presses, setPresses] = useState(0)
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
   const ollama = status?.find((p) => p.id === 'ollama')
-  const openai = status?.find((p) => p.id === 'openai')
-  const openaiLocal = config ? isLoopback(config.openai.baseUrl) : true
+  const openai = status?.find((p) => p.id === 'openai' && !p.aside)
+  const aside = status?.find((p) => p.aside)
 
   const modelPicker = (
     id: 'ollama' | 'openai',
@@ -573,30 +703,54 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
     )
   }
 
+  const intro = (
+    <p className="text-[10.5px] leading-snug text-ink-600">
+      The Director, Best clips and Find graphics use it. One that runs on this computer costs nothing.
+    </p>
+  )
+  if (!config) {
+    return (
+      <section className="space-y-1.5">
+        {titled && <h3 className={heading}>AI models</h3>}
+        {intro}
+        <div className="text-[10.5px] text-ink-600">Looking for your AI…</div>
+      </section>
+    )
+  }
+
+  const side = serverSide(config)
+  const chosen = config.provider === 'openai' ? side : config.provider
+  const runsAt = modelRunsAt(config.ollama.model, ollama?.elsewhere)
+  const kept = keptLine(config, aside)
+
   return (
     <section className="space-y-1.5">
       {titled && <h3 className={heading}>AI models</h3>}
-      <p className="text-[10.5px] leading-snug text-ink-600">
-        The Director plans with one of these. A server on this machine costs nothing per use.
-      </p>
-      {!config ? (
-        <div className="text-[10.5px] text-ink-600">asking the model servers…</div>
-      ) : (
-        <div className="space-y-1.5">
-          <div className="flex gap-1">
-            {(['auto', 'ollama', 'openai'] as LlmProviderChoice[]).map((p) => (
-              <button
-                key={p}
-                onClick={() => void setProvider({ provider: p })}
-                className={`flex-1 rounded px-1.5 py-1 text-[10.5px] ${
-                  config.provider === p ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
-                }`}
-              >
-                {p === 'auto' ? 'Auto' : p === 'ollama' ? 'Ollama' : openaiLocal ? 'LM Studio / Hosted' : 'Hosted'}
-              </button>
-            ))}
-          </div>
+      {intro}
+      <div className="flex gap-1">
+        {AI_CHOICES.map(({ id, name }) => (
+          <button
+            key={id}
+            data-ai-choice={id}
+            aria-pressed={chosen === id}
+            onClick={() => {
+              setPresses((n) => n + 1)
+              void setProvider(id === 'lmstudio' || id === 'hosted' ? { side: id } : { provider: id })
+            }}
+            className={`flex-1 rounded px-1.5 py-1 text-[10.5px] ${
+              chosen === id ? 'bg-accent-500 text-ink-950' : 'bg-ink-800 text-ink-400 hover:bg-ink-700'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {chosen === 'auto' && (
+        <p className="text-[10px] leading-snug text-ink-500">Auto uses whichever of these is ready, on this computer first.</p>
+      )}
 
+      {(chosen === 'auto' || chosen === 'ollama') && (
+        <>
           <div className="text-[10px] uppercase tracking-wide text-ink-600">Ollama</div>
           <Field label="Server">
             <AddressBox
@@ -605,49 +759,31 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
             />
           </Field>
           <Field label="Model">{modelPicker('ollama', ollama?.models, config.ollama.model)}</Field>
-          {ollama && !ollama.ready && ollama.reason && <div className="text-[10px] text-ink-500">{plainError(ollama.reason)}</div>}
+          {runsAt && <div className="text-[10px] text-ink-500">{runsElsewhereLine(runsAt)}</div>}
+          {ollama && !ollama.ready && ollama.reason && <div className="text-[10px] text-ink-500">{reasonHere(ollama.reason)}</div>}
+        </>
+      )}
 
-          <div className="pt-1 text-[10px] uppercase tracking-wide text-ink-600">
-            OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API
-          </div>
+      {chosen !== 'ollama' && (
+        <>
+          <div className="pt-1 text-[10px] uppercase tracking-wide text-ink-600">{SERVER_HEADING[side]}</div>
           <Field label="Server">
             <AddressBox
               value={config.openai.baseUrl}
-              placeholder="http://127.0.0.1:1234/v1"
+              placeholder={side === 'lmstudio' ? 'http://127.0.0.1:1234/v1' : 'https://api.example.com/v1'}
               onSave={(address) => void setProvider({ openai: { baseUrl: address } })}
             />
           </Field>
           <Field label="Model">{modelPicker('openai', openai?.models, config.openai.model)}</Field>
-          <Field label="Key">
-            <input
-              className={input}
-              type="password"
-              value={key}
-              placeholder={config.openai.hasKey ? '•••••••• (saved)' : openaiLocal ? 'not needed locally' : 'paste your key'}
-              onChange={(e) => setKey(e.target.value)}
-            />
-            <button
-              className={small}
-              disabled={key.trim().length === 0}
-              onClick={() => {
-                void setProvider({ openai: { apiKey: key.trim() } })
-                setKey('')
-              }}
-            >
-              Save
-            </button>
-            {config.openai.hasKey && (
-              <button className={small} onClick={() => void setProvider({ openai: { apiKey: '' } })}>
-                Clear
-              </button>
-            )}
-          </Field>
-          {openai && !openai.ready && openai.reason && <div className="text-[10px] text-ink-500">{plainError(openai.reason)}</div>}
-          <button onClick={() => void refresh()} className={small}>
-            Check again
-          </button>
-        </div>
+          <KeyField key={presses} side={side} openai={config.openai} setProvider={setProvider} />
+          {openai && !openai.ready && openai.reason && <div className="text-[10px] text-ink-500">{reasonHere(openai.reason)}</div>}
+        </>
       )}
+      {chosen === 'auto' && kept && <div className="text-[10px] text-ink-500">{kept}</div>}
+
+      <button onClick={() => void refresh()} className={small}>
+        Check again
+      </button>
     </section>
   )
 }
