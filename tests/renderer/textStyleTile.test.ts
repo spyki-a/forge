@@ -27,6 +27,11 @@ vi.mock('../../src/renderer/src/catalog', async (original) => {
   const over = (select: (s: unknown) => unknown): unknown => select(real.useCatalog.getState())
   return { ...real, useCatalog: Object.assign(over, real.useCatalog) }
 })
+vi.mock('../../src/renderer/src/store', async (original) => {
+  const real = await original<typeof import('../../src/renderer/src/store')>()
+  const over = (select: (s: unknown) => unknown): unknown => select(real.useEditor.getState())
+  return { ...real, useEditor: Object.assign(over, real.useEditor) }
+})
 
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { TextStylePicker } = await import('../../src/renderer/src/components/TextStylePicker')
@@ -72,6 +77,44 @@ it('each tile draws the words in its own style, once, at its own size and the sc
   )
   expect(canvases.map((c) => [c.width, c.height])).toEqual(row.map(() => [260, 76]))
   expect(steps).toEqual(row.flatMap(() => ['scale 2', 'clear 0 0 130 38']))
+  m.unmount()
+})
+
+/*
+ * What a pick gives: a style's own glow, whatever Glow the card has, and the
+ * words' colours, on the first line's words alone. The numbers go on into the
+ * line under it, which on a tile is another line of the card or the style's
+ * name, and the name came out with a word of it coloured.
+ */
+it('each tile draws the style with the glow it comes with, and the colours of the words it shows', () => {
+  vi.stubGlobal('window', { devicePixelRatio: 1 })
+  const colours = [0, 1, 2, 3].map((word) => ({ word, color: '#2f6bff' }))
+  const spec: TextSpec = { ...DEFAULT_TEXT, version: 1, content: '\nGood morning\nall of you', glow: 0, glowColor: '#123456', wordColors: colours }
+  const m = mountTree(createElement(TextStylePicker, { spec, onPick: () => undefined }), (el) =>
+    el.type === 'canvas' ? { clientWidth: 130, clientHeight: 38, getContext: () => ({ setTransform: () => undefined, clearRect: () => undefined }) } : null
+  )
+  expect(painted.calls).toHaveLength(6)
+  for (const { spec: drawn } of painted.calls) {
+    expect(drawn).not.toHaveProperty('glow')
+    expect(drawn).not.toHaveProperty('glowColor')
+    expect((drawn as TextSpec).wordColors).toEqual(colours.slice(0, 2))
+  }
+  m.unmount()
+})
+
+it('and so does the big picture over the frame, with every word’s colour', () => {
+  vi.stubGlobal('window', { devicePixelRatio: 1, addEventListener: () => undefined, removeEventListener: () => undefined })
+  vi.stubGlobal('document', { querySelector: () => null })
+  const wordColors = [{ word: 4, color: '#2f6bff' }]
+  const spec: TextSpec = { ...DEFAULT_TEXT, version: 1, content: 'Good morning\nall of you', styleId: 'neon-green', glow: 0, glowColor: '#123456', wordColors }
+  const m = mountTree(createElement(TextStylePicker, { spec, onPick: () => undefined, initialBrowsing: true }), (el) =>
+    el.type === 'canvas' ? { clientWidth: 300, clientHeight: 200, getContext: () => ({ setTransform: () => undefined, clearRect: () => undefined, fillRect: () => undefined }) } : null
+  )
+  const [big, ...more] = painted.calls.filter(({ spec: drawn }) => (drawn as TextSpec).content === spec.content && (drawn as TextSpec).size === spec.size)
+  expect(more).toEqual([])
+  expect(big.spec).toMatchObject({ styleId: 'neon-green', wordColors })
+  expect(big.spec).not.toHaveProperty('glow')
+  expect(big.spec).not.toHaveProperty('glowColor')
   m.unmount()
 })
 

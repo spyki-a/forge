@@ -3169,6 +3169,18 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
 
   'text-clip': async (env) => textClip(env, false),
   'text-fill': async (env) => textClip(env, true),
+  /* More words than there are chips for: the line that says so, and the box of chips at its fullest, which `show` brings into view. */
+  'text-long': async (env) => {
+    const built = await textClip(env, false)
+    await editor().setText(built.ids!.T, { content: Array.from({ length: 201 }, (_, i) => `w${i}`).join(' ') })
+    return {
+      ...built,
+      show: async () => {
+        buttonByText((t) => t === 'w0', 'the first word’s chip').parentElement!.parentElement!.scrollIntoView({ block: 'nearest' })
+        await frames()
+      }
+    }
+  },
   'text-fontpicker': async (env) => ({
     ...(await textClip(env, false)),
     show: async () => click(buttonByText((t) => t.endsWith('Change'), 'the text card font Change')),
@@ -5205,7 +5217,8 @@ async function colourClip(look?: Parameters<ReturnType<typeof editor>['addSolidC
 async function textClip(env: Env, filled: boolean): Promise<Built> {
   const { P } = await photoClip(env)
   const T = await made(editor().addTextClip(topVideoTrack(), 0), 'addTextClip')
-  await editor().setText(T, { styleId: 'white-glow', stroke: 0.05 })
+  // Its first word in a colour of its own, its second in the card's: a chip of each kind.
+  await editor().setText(T, { styleId: 'white-glow', stroke: 0.05, wordColors: [{ word: 0, color: '#2f6bff' }] })
   if (filled) editor().fillWithClipBelow(T)
   focus(T, 10)
   return { ids: { P, T } }

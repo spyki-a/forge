@@ -659,6 +659,18 @@ export function textStyleById(id: string | undefined): TextStyle | null {
 }
 
 /**
+ * How strong a style's own glow is, as a card's Glow counts it (`TextSpec.glow`,
+ * 0..1): the stronger of its lines' and its accent's, squared as the canvas
+ * lays it on (textPaint.ts `glowOf`). Seven styles glow in their accent alone;
+ * read from the base, the slider said 0 % beside a glowing word and could not
+ * be dragged down to switch it off. 0 for a style with none.
+ */
+export function styleGlow(id: string | undefined): number {
+  const style = textStyleById(id)
+  return Math.max(style?.base.glow?.opacity ?? 0, style?.accent?.glow?.opacity ?? 0) ** 2
+}
+
+/**
  * What a given line should be painted with.
  *
  * Line 0 gets `base`; every line after it gets `accent` layered over `base`, so

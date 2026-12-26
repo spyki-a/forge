@@ -64,7 +64,7 @@ export function drawTextOnto(
    */
   asShape = false
 ): void {
-  if (asShape) spec = { ...spec, shadow: 0 }
+  if (asShape) spec = { ...spec, shadow: 0, glow: undefined, wordColors: undefined }
   const layout = layoutText(spec, width, height)
   const style = asShape ? lettersOnly(textStyleById(spec.styleId)) : textStyleById(spec.styleId)
   const animation = clock ? textAnimationById(spec.animationId) : null
@@ -104,6 +104,8 @@ export function drawTextOnto(
     accent?: { paint: Paint & Face; word: number }
     /** Index of this row's first word within the whole text. */
     firstWord: number
+    /** The words of this row with a colour of their own, by their place in it. */
+    inks?: Inks
     px: number
   }
 
@@ -178,6 +180,19 @@ export function drawTextOnto(
     }
   }
 
+  // The words' own colours, by row, for the same reason again.
+  const colours = new Map(spec.wordColors?.map(({ word, color }) => [word, color]))
+  if (colours.size > 0) {
+    for (const row of rows) {
+      // A row that mixes the two directions keeps the card's colour: its words do not stand in the order they are written.
+      if (!row.text.trim() || directionOf(row.text) === 'both') continue
+      row.text.split(' ').forEach((_word, within) => {
+        const color = colours.get(row.firstWord + within)
+        if (color) (row.inks ??= new Map()).set(within, color)
+      })
+    }
+  }
+
   /*
    * One word wider than the frame still has to fit somehow.
    *
@@ -213,54 +228,213 @@ export function drawTextOnto(
   const shift =
     spec.position === 'top' ? 0 : spec.position === 'lower' ? drift : Math.round(drift / 2)
 
-  let y = Math.round(layout.top + shift + ascent(sizes[0]))
-  rows.forEach((row, index) => {
-    const paint = row.paint
-    const fontPx = sizes[index]
-    ctx.font = fontString(paint, spec, fontPx)
-    const tracking = (paint?.tracking ?? spec.tracking) * fontPx
-    ctx.letterSpacing = letterSpacingOf(paint, spec, fontPx)
+  const paintRows = (layer: Layer): void => {
+    let y = Math.round(layout.top + shift + ascent(sizes[0]))
+    rows.forEach((row, index) => {
+      const paint = row.paint
+      const fontPx = sizes[index]
+      ctx.font = fontString(paint, spec, fontPx)
+      const tracking = (paint?.tracking ?? spec.tracking) * fontPx
+      ctx.letterSpacing = letterSpacingOf(paint, spec, fontPx)
 
-    const text = row.text || ' '
-    // The trailing letter-space shifts centred text; the nudge follows tracking,
-    // which a per-row size may have just changed.
-    const x = layout.x + (layout.anchor === 'middle' ? tracking / 2 : 0)
+      const text = row.text || ' '
+      // The trailing letter-space shifts centred text; the nudge follows tracking,
+      // which a per-row size may have just changed.
+      const x = layout.x + (layout.anchor === 'middle' ? tracking / 2 : 0)
 
-    if (animation && clock) {
-      paintAnimated(ctx, text, paint, row.accent, fontPx, x, y, layout.anchor, spec, {
-        animation,
-        frame: clock.frame,
-        fps: clock.fps,
-        layout
-      })
-    } else if (!paint && !row.accent) {
-      drawPlain(ctx, text, x, y, layout, spec)
-    } else if (row.accent) {
-      /*
-       * One word painted differently from the rest of its line.
-       *
-       * "Smooth Ocean" colours the second WORD, which no amount of per-line
-       * styling can express — and half the reference set does it. Segments are
-       * measured and placed by hand, because two fonts on one line means the
-       * canvas cannot centre it for us.
-       */
-      paintSegments(
-        ctx,
-        row.text,
-        paint ?? plainPaint(spec),
-        row.accent,
-        fontPx,
-        x,
-        y,
-        layout.anchor,
-        spec
-      )
-    } else {
-      paintLine(ctx, text, x, y, fontPx, paint ?? plainPaint(spec), spec)
-    }
+      if (animation && clock) {
+        paintAnimated(ctx, text, paint, row.accent, row.inks, fontPx, x, y, layout.anchor, spec, layer, {
+          animation,
+          frame: clock.frame,
+          fps: clock.fps,
+          layout
+        })
+      } else if (!paint && !row.accent) {
+        drawPlain(ctx, text, x, y, fontPx, layout, spec, runsOf(ctx, text, row.inks), layer)
+      } else if (row.accent) {
+        /*
+         * One word painted differently from the rest of its line.
+         *
+         * "Smooth Ocean" colours the second WORD, which no amount of per-line
+         * styling can express — and half the reference set does it. Segments are
+         * measured and placed by hand, because two fonts on one line means the
+         * canvas cannot centre it for us.
+         */
+        paintSegments(
+          ctx,
+          row.text,
+          paint ?? plainPaint(spec),
+          row.accent,
+          row.inks,
+          fontPx,
+          x,
+          y,
+          layout.anchor,
+          spec,
+          layer
+        )
+      } else {
+        paintLine(ctx, text, x, y, fontPx, paint ?? plainPaint(spec), spec, runsOf(ctx, text, row.inks), layer)
+      }
 
-    if (index + 1 < rows.length) y += Math.round(descent(fontPx) + ascent(sizes[index + 1]))
+      if (index + 1 < rows.length) y += Math.round(descent(fontPx) + ascent(sizes[index + 1]))
+    })
+  }
+  /*
+   * One after another, a word's glow falls on the words and the bars already
+   * drawn. A style's own glow is the colour of its letters and always has. A
+   * blue word's beside a white one shows, and so does any glow on a bar: with a
+   * colour or a glow of the card's own, every glow goes under all the rest.
+   */
+  if (colours.size > 0 || (spec.glow ?? 0) > 0) {
+    paintRows('glow')
+    paintRows('rest')
+  } else {
+    paintRows('all')
+  }
+}
+
+/** Which part of the words a pass draws: their glow, everything else, or both at once. */
+type Layer = 'glow' | 'rest' | 'all'
+
+/** A row's words with a colour of their own, by their place in it. */
+type Inks = Map<number, string>
+
+/** Neighbouring words of one colour: where they begin along their row, and the colour when it is their own. */
+interface Run {
+  text: string
+  dx: number
+  color?: string
+}
+
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu
+
+/** Which way the words of a row run. */
+function directionOf(text: string): 'right' | 'left' | 'both' {
+  const others = text.replace(RIGHT_TO_LEFT, '')
+  return others === text ? 'right' : /[\p{L}\p{N}]/u.test(others) ? 'both' : 'left'
+}
+
+/**
+ * A row cut where the colour changes, or undefined when it is all one colour,
+ * and then every pass below makes one call for the row.
+ *
+ * Only the fill and the glow are drawn in runs. Taken word by word through
+ * `paintSegments`, a coloured word changed the shadow of its whole row, laid
+ * a see-through bar twice where two words' bars meet, and broke an underline.
+ *
+ * A run begins where the canvas would have set it: the row up to its end, less
+ * itself. A right-to-left row is the same from its other side.
+ */
+function runsOf(ctx: CanvasRenderingContext2D, text: string, inks: Inks | undefined): Run[] | undefined {
+  if (!inks) return undefined
+  const widthOf = (part: string): number => ctx.measureText(part).width
+  const leftwards = directionOf(text) === 'left'
+  const words = text.split(' ')
+  const runs: Run[] = []
+  let from = 0
+  for (let i = 1; i <= words.length; i++) {
+    if (i < words.length && inks.get(i) === inks.get(from)) continue
+    const run = words.slice(from, i).join(' ')
+    const end = widthOf(words.slice(0, i).join(' '))
+    runs.push({ text: run, dx: leftwards ? widthOf(text) - end : end - widthOf(run), color: inks.get(from) })
+    from = i
+  }
+  return runs
+}
+
+/** One word, or some letters of one, in the colour it has, if it has one. */
+const pieceRun = (text: string, color: string | undefined): Run[] | undefined => (color === undefined ? undefined : [{ text, dx: 0, color }])
+
+/** Draws a row in one call, or each of its runs at its own place and with its own colour. */
+function eachRun(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  runs: Run[] | undefined,
+  draw: (text: string, x: number, own: string | undefined) => void
+): void {
+  if (!runs) return draw(text, x, undefined)
+  const align = ctx.textAlign
+  const w = align === 'left' ? 0 : ctx.measureText(text).width
+  const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x
+  ctx.textAlign = 'left'
+  for (const run of runs) draw(run.text, left + run.dx, run.color)
+  ctx.textAlign = align
+}
+
+/**
+ * The glow a paint has on this card: its own, or as strong as the card's Glow
+ * says. The canvas multiplies a shadow's opacity by its fill's, so what is
+ * asked for is laid on twice: the square root is what makes a quarter look
+ * like a quarter (unrooted, the lower third of the slider showed nothing).
+ */
+function glowOf(paint: Paint, spec: TextSpec): Paint['glow'] {
+  if (spec.glow === undefined) return paint.glow
+  if (!(spec.glow > 0)) return undefined
+  return {
+    blur: paint.glow?.blur ?? 0.5,
+    passes: paint.glow?.passes ?? 3,
+    opacity: Math.sqrt(Math.min(1, spec.glow)),
+    color: paint.glow?.color ?? letterColour(paint, spec)
+  }
+}
+
+/** The one colour that stands for a paint's letters: a ramp's second stop, and the outline of hollow ones. */
+function letterColour(paint: Paint, spec: TextSpec): string {
+  if (paint.fill.kind === 'solid') return paint.fill.color
+  if (paint.fill.kind === 'gradient') return (paint.fill.stops[1] ?? paint.fill.stops[0]).color
+  return paint.stroke?.color ?? spec.strokeColor
+}
+
+/** The colour a card's glow has round a word with no colour of its own: what the dock's well shows. */
+export function glowColour(spec: TextSpec): string {
+  const style = textStyleById(spec.styleId)
+  const paint = style?.base ?? plainPaint(spec)
+  return spec.glowColor ?? (paint.glow ?? style?.accent?.glow)?.color ?? letterColour(paint, spec)
+}
+
+/**
+ * Glow: several blurred passes, not one.
+ *
+ * A single canvas shadow at a large blur is far too faint to read as a glow —
+ * the energy is spread over the whole radius. Redrawing the same blurred
+ * shape two or three times accumulates it, which is how a compositor builds
+ * one.
+ *
+ * Each pass draws the letters too, for the paint to cover. Hollow ones have
+ * nothing to cover them with, so theirs is the glow of their outline: a filled
+ * one turned them into solid letters.
+ */
+function drawGlow(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  fontPx: number,
+  paint: Paint,
+  spec: TextSpec,
+  runs: Run[] | undefined
+): void {
+  const glow = glowOf(paint, spec)
+  if (!glow || !(glow.opacity > 0)) return
+  const { blur, color, opacity } = glow
+  const hollow = paint.fill.kind === 'none'
+  ctx.save()
+  ctx.shadowBlur = blur * fontPx
+  ctx.shadowOffsetX = 0
+  ctx.shadowOffsetY = 0
+  if (hollow) {
+    ctx.lineWidth = (paint.stroke?.width ?? spec.stroke) * fontPx
+    ctx.lineJoin = 'round'
+  }
+  eachRun(ctx, text, x, runs, (part, at, own) => {
+    const lit = spec.glowColor ?? own ?? color
+    ctx.shadowColor = withAlpha(lit, opacity)
+    ctx[hollow ? 'strokeStyle' : 'fillStyle'] = withAlpha(lit, Math.min(1, opacity))
+    for (let pass = 0; pass < (glow.passes ?? 2); pass++) ctx[hollow ? 'strokeText' : 'fillText'](part, at, y)
   })
+  ctx.restore()
 }
 
 /** A style's letters, with their outline, their depth and a rule through them, and nothing it paints round or behind them. */
@@ -388,9 +562,22 @@ function drawPlain(
   text: string,
   x: number,
   y: number,
+  fontPx: number,
   layout: ReturnType<typeof layoutText>,
-  spec: TextSpec
+  spec: TextSpec,
+  runs: Run[] | undefined,
+  layer: Layer
 ): void {
+  // At the row's own size: the shadow below is the card's, and a word shrunk to fit had a glow far too wide for it.
+  if (layer !== 'rest') drawGlow(ctx, text, x, y, fontPx, plainPaint(spec), spec, runs)
+  if (layer === 'glow') return
+
+  const fill = (): void =>
+    eachRun(ctx, text, x, runs, (part, at, own) => {
+      ctx.fillStyle = own ?? spec.color
+      ctx.fillText(part, at, y)
+    })
+
   /*
    * Shadow first, on its own pass.
    *
@@ -403,8 +590,7 @@ function drawPlain(
     ctx.shadowColor = `rgba(0,0,0,${layout.shadow.opacity})`
     ctx.shadowBlur = layout.shadow.blur
     ctx.shadowOffsetY = layout.shadow.dy
-    ctx.fillStyle = spec.color
-    ctx.fillText(text, x, y)
+    fill()
     ctx.restore()
   }
 
@@ -415,14 +601,13 @@ function drawPlain(
     ctx.strokeText(text, x, y)
   }
 
-  ctx.fillStyle = spec.color
-  ctx.fillText(text, x, y)
+  fill()
 }
 
 /**
  * One styled line.
  *
- * Order: box, glow, extrude, split, shadow, outline, fill, rule. Each of the
+ * Order: glow, box, extrude, split, shadow, outline, fill, rule. Each of the
  * soft ones is its own pass with the others switched off, because canvas
  * applies a shadow to everything drawn in that pass — set a shadow and stroke
  * in one go and the outline grows its own smeared copy, which is exactly what
@@ -435,33 +620,18 @@ function paintLine(
   y: number,
   fontPx: number,
   paint: Paint & Face,
-  spec: TextSpec
+  spec: TextSpec,
+  runs: Run[] | undefined,
+  layer: Layer
 ): void {
+  if (layer !== 'rest') drawGlow(ctx, text, x, y, fontPx, paint, spec, runs)
+  if (layer === 'glow') return
+
   const w = ctx.measureText(text).width
   const left =
     ctx.textAlign === 'center' ? x - w / 2 : ctx.textAlign === 'right' ? x - w : x
 
   drawBox(ctx, left, y, w, fontPx, paint)
-
-  /*
-   * Glow: several blurred passes, not one.
-   *
-   * A single canvas shadow at a large blur is far too faint to read as a glow —
-   * the energy is spread over the whole radius. Redrawing the same blurred
-   * shape two or three times accumulates it, which is how a compositor builds
-   * one.
-   */
-  if (paint.glow && paint.glow.opacity > 0) {
-    const { blur, color, opacity } = paint.glow
-    ctx.save()
-    ctx.shadowColor = withAlpha(color, opacity)
-    ctx.shadowBlur = blur * fontPx
-    ctx.shadowOffsetX = 0
-    ctx.shadowOffsetY = 0
-    ctx.fillStyle = withAlpha(color, Math.min(1, opacity))
-    for (let pass = 0; pass < (paint.glow.passes ?? 2); pass++) ctx.fillText(text, x, y)
-    ctx.restore()
-  }
 
   /*
    * Extrude: the same glyph stepped, not blurred.
@@ -511,16 +681,22 @@ function paintLine(
     ctx.lineWidth = paint.stroke.width * fontPx
     ctx.lineJoin = 'round'
     ctx.miterLimit = 2
-    ctx.strokeStyle = paint.stroke.color
-    ctx.strokeText(text, x, y)
+    // The outline is one colour under words of several, but it is all there is of hollow ones.
+    eachRun(ctx, text, x, paint.fill.kind === 'none' ? runs : undefined, (part, at, own) => {
+      ctx.strokeStyle = own ?? paint.stroke!.color
+      ctx.strokeText(part, at, y)
+    })
     ctx.restore()
   }
 
   // Hollow type has no fill at all; its outline is carrying the whole look.
   if (paint.fill.kind !== 'none') {
     ctx.save()
-    ctx.fillStyle = fillStyleFor(ctx, paint.fill, text, x, y, fontPx)
-    ctx.fillText(text, x, y)
+    const ramp = fillStyleFor(ctx, paint.fill, text, x, y, fontPx)
+    eachRun(ctx, text, x, runs, (part, at, own) => {
+      ctx.fillStyle = own ?? ramp
+      ctx.fillText(part, at, y)
+    })
     ctx.restore()
   }
 
@@ -556,11 +732,13 @@ function paintAnimated(
   text: string,
   paint: (Paint & Face) | null,
   accent: { paint: Paint & Face; word: number } | undefined,
+  inks: Inks | undefined,
   fontPx: number,
   x: number,
   baseline: number,
   anchor: 'start' | 'middle' | 'end',
   spec: TextSpec,
+  layer: Layer,
   motion: { animation: TextAnimation; frame: number; fps: number; layout: TextLayout }
 ): void {
   const { animation, frame, fps } = motion
@@ -576,42 +754,29 @@ function paintAnimated(
   const left = anchor === 'middle' ? x - total / 2 : anchor === 'end' ? x - total : x
 
   /*
-   * Which pieces the accent lands on.
+   * Which word each piece belongs to.
    *
-   * The accent is indexed by WORD, but a character-scope animation counts
-   * LETTERS — so an accent on word two has to become "every letter of word two",
-   * or it would land on the second letter of word one. Word scope is the easy
-   * case, where a piece and a word are the same thing. A shaped-script line
-   * under character scope is cut into words already (`piecesOf`), and the gap
-   * count below still gives each of them its own word's number.
-   *
+   * The accent and the words' own colours are indexed by WORD, but a
+   * character-scope animation counts LETTERS — so an accent on word two has to
+   * become "every letter of word two", or it would land on the second letter
+   * of word one. A word ends at the gap after it, whatever the scope: a shaped
+   * script's line under character scope is cut into words already (`piecesOf`).
+   */
+  const wordAt: number[] = []
+  let words = 0
+  let started = false
+  movable.forEach((isPiece, index) => {
+    if (started && !isPiece) words += 1
+    started = isPiece
+    wordAt[index] = words
+  })
+  /*
    * Under a move of the whole line the row is one piece, and one paint for a
    * piece lost the word: plain on every word but the first, and the whole line
    * in the accent when it was the first. There the row is drawn below as it is
    * at rest, word by word (`paintSegments`), inside the one move.
    */
-  const accentPieces = new Set<number>()
   const wholeLine = animation.scope === 'block'
-  if (accent && !wholeLine) {
-    let piece = -1
-    let word = 0
-    let started = false
-    parts.forEach((part, index) => {
-      if (!movable[index]) {
-        // A gap ends the current word; the next real piece starts the next one.
-        if (started) word += 1
-        started = false
-        return
-      }
-      piece += 1
-      started = true
-      if (animation.scope === 'char') {
-        if (word === accent.word) accentPieces.add(piece)
-      } else if (piece === accent.word) {
-        accentPieces.add(piece)
-      }
-    })
-  }
 
   const previousAlign = ctx.textAlign
   ctx.textAlign = 'left'
@@ -628,7 +793,8 @@ function paintAnimated(
 
     const step = stepAt(animation, frame, fps, moving, count)
     if (step.alpha > 0.002) {
-      const piecePaint = accentPieces.has(moving) ? accent!.paint : (paint ?? null)
+      const piecePaint = accent?.word === wordAt[index] ? accent.paint : (paint ?? null)
+      const runs = wholeLine ? runsOf(ctx, part, inks) : pieceRun(part, inks?.get(wordAt[index]))
 
       ctx.save()
       ctx.globalAlpha *= Math.max(0, Math.min(1, step.alpha))
@@ -645,11 +811,11 @@ function paintAnimated(
       ctx.translate(-cx, -cy)
 
       if (accent && wholeLine) {
-        paintSegments(ctx, text, paint ?? plainPaint(spec), accent, fontPx, x, baseline, anchor, spec)
+        paintSegments(ctx, text, paint ?? plainPaint(spec), accent, inks, fontPx, x, baseline, anchor, spec, layer)
       } else if (piecePaint) {
-        paintLine(ctx, part, cursor, baseline, fontPx, piecePaint, spec)
+        paintLine(ctx, part, cursor, baseline, fontPx, piecePaint, spec, runs, layer)
       } else {
-        drawPlain(ctx, part, cursor, baseline, motion.layout, spec)
+        drawPlain(ctx, part, cursor, baseline, fontPx, motion.layout, spec, runs, layer)
       }
       ctx.restore()
     }
@@ -725,11 +891,13 @@ function paintSegments(
   text: string,
   base: Paint & Face,
   accent: { paint: Paint & Face; word: number },
+  inks: Inks | undefined,
   fontPx: number,
   x: number,
   baseline: number,
   anchor: 'start' | 'middle' | 'end',
-  spec: TextSpec
+  spec: TextSpec,
+  layer: Layer
 ): void {
   const words = text.trim().split(/\s+/)
   const pieces = words.map((word, index) => {
@@ -761,7 +929,7 @@ function paintSegments(
   let cursor = left
   pieces.forEach((piece, index) => {
     ctx.font = fontString(piece.paint, spec, piece.px)
-    paintLine(ctx, piece.text, cursor, baseline, piece.px, piece.paint, spec)
+    paintLine(ctx, piece.text, cursor, baseline, piece.px, piece.paint, spec, pieceRun(piece.text, inks?.get(index)), layer)
     cursor += widths[index] + space
   })
   ctx.textAlign = previousAlign

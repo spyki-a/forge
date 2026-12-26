@@ -3773,6 +3773,80 @@
     "newHome": "trimmer dock"
   },
   {
+    "label": "Glow",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 682,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Glow colour",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 692,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Back to the glow's own colour",
+    "match": "title",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 704,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Click a word to give it a colour. Its dot changes the colour.",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/WordColours.tsx",
+    "line": 42,
+    "newHome": "trimmer dock (text host, Inspector.tsx)"
+  },
+  {
+    "label": "Give this word a colour of its own",
+    "match": "title",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/WordColours.tsx",
+    "line": 63,
+    "newHome": "trimmer dock (text host, Inspector.tsx)",
+    "note": "A chip a word: the state colours one of its two."
+  },
+  {
+    "label": "Take this word's own colour off",
+    "match": "title",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/WordColours.tsx",
+    "line": 63,
+    "newHome": "trimmer dock (text host, Inspector.tsx)"
+  },
+  {
+    "label": "Change this word's colour",
+    "match": "title",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/WordColours.tsx",
+    "line": 74,
+    "newHome": "trimmer dock (text host, Inspector.tsx)"
+  },
+  {
+    "label": "words can have a colour of their own.",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-long",
+    "part": true,
+    "file": "src/renderer/src/components/WordColours.tsx",
+    "line": 91,
+    "newHome": "trimmer dock (text host, Inspector.tsx)"
+  },
+  {
     "label": "Shake the world and hold the person still",
     "match": "title",
     "home": "dock",

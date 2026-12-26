@@ -10,6 +10,10 @@ import { ASPECTS, useEditor } from '../store'
 /**
  * The style library.
  *
+ * Every picture here is a style with the glow it comes with: picking one drops
+ * the card's own Glow (Inspector.tsx), so a Glow left at 0 or at 50 on the
+ * tiles would show looks that no pick gives.
+ *
  * The question this answers is "how do you show two dozen styles across fifty
  * fonts without drowning someone", and the answer is that you do not show the
  * combinations at all — you show the RECIPES, each rendered with the words and
@@ -238,6 +242,7 @@ function Hero({ spec, styleId }: { spec: TextSpec; styleId: string }): ReactNode
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
+    const { glow: _glow, glowColor: _glowColour, ...words } = spec
     const w = canvas.clientWidth
     const h = canvas.clientHeight
     if (w < 8 || h < 8) return
@@ -266,7 +271,7 @@ function Hero({ spec, styleId }: { spec: TextSpec; styleId: string }): ReactNode
     }
 
     try {
-      drawTextOnto(ctx, { ...spec, styleId }, w, h)
+      drawTextOnto(ctx, { ...words, styleId }, w, h)
     } catch {
       // Never let one style take the gallery down.
     }
@@ -324,10 +329,15 @@ function Tile({
      * preview and the export cannot disagree. A tile that merely resembled the
      * style would be worse than none: a promise the export does not keep.
      */
+    const { glow: _glow, glowColor: _glowColour, ...look } = spec
+    const content = previewWords(spec.content, style)
+    const own = content.split('\n')[0].split(/\s+/).length
     const preview: TextSpec = {
-      ...spec,
+      ...look,
       styleId: style.id,
-      content: previewWords(spec.content, style),
+      content,
+      // The card's first line keeps its numbers; under it stands another line, or the style's name, and a colour counted on fell on that.
+      wordColors: spec.wordColors?.filter(({ word }) => word < own),
       // A ceiling, not a guess: the wrap-and-fit inside drawTextOnto brings down
       // anything that will not sit inside the safe margin.
       size: style.accent ? 0.3 : 0.42,

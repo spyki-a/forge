@@ -280,6 +280,7 @@ import { LOOK_STRENGTH } from '@shared/render/looks'
 import { DEFAULT_PAPER, paperLookById, type PaperSpec } from '@shared/render/paper'
 import { textForStyle } from '@shared/render/textCards'
 import { cardGradient, sameLook } from '@shared/render/cardColour'
+import { retyped, typeOn, type TypingRun } from '@shared/render/wordColour'
 import {
   DEFAULT_PIP,
   pipTransform,
@@ -885,6 +886,9 @@ const TEXT_COALESCE_MS = 160
  * keystrokes writes the history, so the next keystroke starts a new step.
  */
 const textBursts = new Map<string, { key: object; timer: ReturnType<typeof setTimeout> }>()
+
+/** The words being typed into a card, and its text as their last key left it: any other writer leaves another object there, and the next key begins a new run (`typeOn`). */
+let typed: { clipId: string; run: TypingRun; last: TextSpec } | null = null
 
 /** The run key of the typing burst named `id` (a caption's clip, or a title's `clip:line`), kept alive TEXT_COALESCE_MS more. */
 function burstKey(id: string): object {
@@ -7080,7 +7084,15 @@ export const useEditor = create<EditorState>((set, get) => ({
      * unrelated edit landing mid-burst keeps its own entry and ENDS the run.
      */
     const key = burstKey(clipId)
-    const spec: TextSpec = { ...clip.text, ...patch }
+    let spec: TextSpec = { ...clip.text, ...patch }
+    if (patch.content === undefined || 'wordColors' in patch) {
+      typed = null
+    } else {
+      // New words: each colour stays on the word it was on (shared/render/wordColour.ts).
+      const run = typeOn(typed?.clipId === clipId && typed.last === clip.text ? typed.run : null, clip.text, patch.content, Date.now())
+      spec = { ...spec, ...retyped(run.from, patch.content) }
+      typed = { clipId, run, last: spec }
+    }
     inOneStep(key, () =>
       get().update((p) => ({
         ...p,

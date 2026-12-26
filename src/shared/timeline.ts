@@ -745,6 +745,14 @@ export interface ClipFollow {
   version: number
 }
 
+/** One word of a card in a colour of its own; checked in one place, render/wordColour.ts. */
+export interface WordColour {
+  /** Which word, counted as `TextSpec.highlight.word` is. */
+  word: number
+  /** '#rrggbb'. */
+  color: string
+}
+
 export interface TextSpec {
   content: string
   /** Font family name, resolved against the catalogue's fonts. */
@@ -803,6 +811,16 @@ export interface TextSpec {
    * from zero across the whole content; -1 highlights nothing.
    */
   highlight?: { word: number; color?: string; scale?: number }
+  /**
+   * The words with a colour of their own: in order, one entry a word, and
+   * absent when there is none, never []. The colour takes the place of the
+   * letters' own and of their glow; everything else in the look stays.
+   */
+  wordColors?: WordColour[]
+  /** Glow round the letters, 0..1. Absent: the style's own, or none. 0: none, the style's own included. */
+  glow?: number
+  /** The glow's colour, '#rrggbb'. Absent: each word's own, or the style's. */
+  glowColor?: string
   /**
    * Side margin as a fraction of the width, when it is not the title-safe one.
    *

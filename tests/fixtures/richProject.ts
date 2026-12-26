@@ -228,7 +228,7 @@ export function richProject(root = '/forge-rich'): Project {
       trackId: 'v3',
       start: 0,
       duration: 90,
-      text: { ...DEFAULT_TEXT, content: 'PRIYA & ARJUN', styleId: 'gradient', animationId: 'rise', highlight: { word: 1, color: '#ffd400', scale: 1.2 }, margin: 0.08, offsetX: 0.02, offsetY: -0.05, version: 4 },
+      text: { ...DEFAULT_TEXT, content: 'PRIYA & ARJUN', styleId: 'gradient', animationId: 'rise', highlight: { word: 1, color: '#ffd400', scale: 1.2 }, wordColors: [{ word: 0, color: '#2f6bff' }, { word: 2, color: '#FF3B30' }], glow: 0.5, glowColor: '#2f6bff', margin: 0.08, offsetX: 0.02, offsetY: -0.05, version: 4 },
       matteOnly: true
     },
     { ...base, id: 'auto-props.keyword-0-mo3x2k', assetId: 'asset-video', trackId: 'v3', start: 0, duration: 90, matte: { clipId: 'text-mo3x2k-abcde' } },

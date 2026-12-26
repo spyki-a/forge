@@ -16,6 +16,8 @@ import { TEXT_PRESETS, matchingPreset } from '@shared/render/textPresets'
 import { SANDWICH_RULE } from '@shared/automation/sandwich'
 import { secondColour } from '@shared/render/cardColour'
 import { DEFAULT_TEXT, maxTransitionFrames, transitionBase } from '@shared/timeline'
+import { styleGlow } from '@shared/render/textStyle'
+import { glowColour } from '@shared/render/textPaint'
 import { canAnchor } from '@shared/edit/recipes'
 import { LayoutPanel } from './LayoutPanel'
 import { MaskPanel } from './MaskPanel'
@@ -36,6 +38,7 @@ import { LineLevel } from './LineLevel'
 import { PartLevel } from './PartLevel'
 import { TextStylePicker } from './TextStylePicker'
 import { TextAnimationPicker } from './TextAnimationPicker'
+import { WordColours } from './WordColours'
 import { Slider } from './Slider'
 import { clipMuted, faderPosition, formatDb, gainAtPosition } from '@shared/render/audibility'
 import { followKeys } from '@shared/reframe/keys'
@@ -509,6 +512,16 @@ export function Inspector(): ReactNode {
                   />
 
                   {/*
+                    A word that is another picture's shape is only its letters,
+                    with no colour and no glow to them. Dimmed and not taken
+                    away, here and at Glow: the button that makes it one is
+                    below, and would slide from under the pointer.
+                  */}
+                  <div inert={clip.matteOnly} className={clip.matteOnly ? 'opacity-40' : undefined}>
+                    <WordColours clipId={clip.id} spec={clip.text} />
+                  </div>
+
+                  {/*
                     Looks, before sliders.
 
                     Ten sliders with no starting point is the slowest way to a
@@ -546,7 +559,8 @@ export function Inspector(): ReactNode {
                   */}
                   <TextStylePicker
                     spec={clip.text}
-                    onPick={(styleId) => void setText(clip.id, { styleId })}
+                    // With the glow it comes with: a Glow left at 0 made every style with a glow land dull.
+                    onPick={(styleId) => void setText(clip.id, { styleId, glow: undefined, glowColor: undefined })}
                   />
 
                   {/*
@@ -663,6 +677,38 @@ export function Inspector(): ReactNode {
                     suffix="%"
                     onChange={(v) => void setText(clip.id, { shadow: v / 100 })}
                   />
+                  <div inert={clip.matteOnly} className={`space-y-1.5 ${clip.matteOnly ? 'opacity-40' : ''}`}>
+                    <Slider
+                      label="Glow"
+                      value={Math.round((clip.text.glow ?? styleGlow(clip.text.styleId)) * 100)}
+                      min={0}
+                      max={100}
+                      suffix="%"
+                      // 0 is kept only where there is a style's glow to switch off.
+                      onChange={(v) => void setText(clip.id, { glow: v > 0 || styleGlow(clip.text!.styleId) > 0 ? v / 100 : undefined })}
+                    />
+                    {(clip.text.glow ?? styleGlow(clip.text.styleId)) > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="min-w-14 shrink-0 text-[10.5px] text-ink-400">Glow colour</span>
+                        <input
+                          type="color"
+                          aria-label="Glow colour"
+                          value={glowColour(clip.text)}
+                          {...stepStarts}
+                          onChange={(e) => writeInStep(e, () => void setText(clip.id, { glowColor: e.target.value }))}
+                          className="h-6 w-10 cursor-pointer rounded border border-ink-700 bg-ink-800"
+                        />
+                        <button
+                          onClick={() => void setText(clip.id, { glowColor: undefined })}
+                          disabled={clip.text.glowColor === undefined}
+                          title="Back to the glow's own colour"
+                          className="rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className="w-14 shrink-0 text-[10.5px] text-ink-400">Colour</span>
                     <input

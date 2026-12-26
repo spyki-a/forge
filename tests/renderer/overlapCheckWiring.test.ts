@@ -99,6 +99,8 @@ describe('what it stands up', () => {
     for (const homes of [['shelf'], ['url'], ['transcript'], ['library'], ['director'], ['text'], ['colourcards'], ['newspaper'], ['grade'], ['cardring']]) expect(has('video-clip', homes), homes[0]).toBe(true)
     // UI round 1, build 2: a mixed colour card's block in the dock, the tallest a colour card's gets.
     expect(has('colour-clip-mixed', ['colourcards'])).toBe(true)
+    // The words of a text card as chips, more of them than their box shows.
+    expect(has('text-long', ['text'])).toBe(true)
     // Build 3: the Looks tile with no look's file, the only state that draws its line.
     expect(has('looks-missing', ['grade'])).toBe(true)
     // Build 4: the Library's Props drawer with Place props in it, at rest, with a dozen placed, waiting for a build, and with no prop.

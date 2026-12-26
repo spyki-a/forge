@@ -41,7 +41,8 @@ import { isLocalAbsolutePath } from '../localPath'
 import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
 import { isCaptionColour, isFontFamily } from '../look'
-import { cardGradient, isCardColour } from '../render/cardColour'
+import { cardGradient, isCardColour, isSixDigitColour } from '../render/cardColour'
+import { wordColours } from '../render/wordColour'
 
 /* ------------------------------------------------------------------ the rules */
 
@@ -364,6 +365,9 @@ const text = obj({
   styleId: str,
   animationId: str,
   highlight: obj({ word: or(n, -1), color: str, scale: n }),
+  wordColors: (value) => wordColours(value) ?? INVALID,
+  glow: num(0, 1),
+  glowColor: (value) => (isSixDigitColour(value) ? value : INVALID),
   margin: n,
   offsetX: n,
   offsetY: n,

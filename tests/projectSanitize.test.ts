@@ -346,6 +346,34 @@ describe('a colour card’s colours (UI round 1)', () => {
   })
 })
 
+describe('a text card’s coloured words and its glow', () => {
+  const read = (over: Record<string, unknown>): Record<string, unknown> => {
+    const file = fileOf(richProject())
+    const card = file.project.clips.find((c) => c.text)! as unknown as { text: Record<string, unknown> }
+    for (const field of ['wordColors', 'glow', 'glowColor']) delete card.text[field]
+    Object.assign(card.text, over)
+    return deserializeProject(JSON.parse(JSON.stringify(file))).project.clips.find((c) => c.text)!.text as unknown as Record<string, unknown>
+  }
+  const NEW = ['wordColors', 'glow', 'glowColor']
+
+  it('good ones come back as they were, and a card without them gains nothing', () => {
+    const good = { wordColors: [{ word: 0, color: '#2f6bff' }, { word: 4, color: '#FF3B30' }], glow: 0, glowColor: '#00ff00' }
+    expect(read(good)).toMatchObject(good)
+    for (const field of NEW) expect(Object.keys(read({}))).not.toContain(field)
+  })
+
+  it('what is not a colour, a word or a strength goes, and the card stays', () => {
+    const markup = '"/><image href="http://x"/>'
+    for (const wordColors of ['x', 7, null, {}, [], [{ word: 1, color: markup }], [{ word: '1', color: '#ff0000' }], [{ word: 1, color: '#f00' }]]) {
+      expect(Object.keys(read({ wordColors })), JSON.stringify(wordColors)).not.toContain('wordColors')
+    }
+    expect(read({ wordColors: [{ word: 3, color: '#ff0000', run: MARK }, MARK, { word: 1, color: '#00ff00' }] }).wordColors).toEqual([{ word: 1, color: '#00ff00' }, { word: 3, color: '#ff0000' }])
+    for (const glowColor of ['red', '#fff', markup, 7, null]) expect(Object.keys(read({ glowColor })), String(glowColor)).not.toContain('glowColor')
+    for (const glow of ['0.5', MARK, null, [1]]) expect(Object.keys(read({ glow })), String(glow)).not.toContain('glow')
+    expect([read({ glow: 40 }).glow, read({ glow: -3 }).glow]).toEqual([1, 0])
+  })
+})
+
 describe('a table key that would set its prototype', () => {
   it('is never taken: a transcript under `__proto__` is dropped, the others kept', () => {
     const file = fileOf(richProject())

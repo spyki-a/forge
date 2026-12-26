@@ -20,7 +20,8 @@ import { gradientVector } from './textStyle'
 const STOP = /^#[0-9a-f]{6}$/i
 const COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 
-const isStop = (value: unknown): value is string => typeof value === 'string' && STOP.test(value)
+/** Strictly '#rrggbb': a gradient's stops, and a word's colour and its glow's (render/wordColour.ts). */
+export const isSixDigitColour = (value: unknown): value is string => typeof value === 'string' && STOP.test(value)
 
 /** '#rgb', '#rrggbb' or '#rrggbbaa'. The app writes only the second; the others are a hand-made file's, and draw as they say. */
 export const isCardColour = (value: unknown): value is string => typeof value === 'string' && COLOUR.test(value)
@@ -37,9 +38,9 @@ export const cardColour = (value: unknown): string => (isCardColour(value) ? val
 export function cardGradient(value: unknown): CardGradient | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   const { to, via, angle } = value as Record<string, unknown>
-  if (!isStop(to)) return null
+  if (!isSixDigitColour(to)) return null
   const turned = typeof angle === 'number' && Number.isFinite(angle) ? ((angle % 360) + 360) % 360 : 90
-  return { to, ...(isStop(via) ? { via } : {}), angle: turned }
+  return { to, ...(isSixDigitColour(via) ? { via } : {}), angle: turned }
 }
 
 /**
