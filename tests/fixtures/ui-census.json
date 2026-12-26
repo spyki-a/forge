@@ -5754,7 +5754,7 @@
     "note": "The glow card (2026-12-26): the last of the eight glows, each of which wears its name; the rest are held in tests/renderer/colourCardsPanel.test.tsx."
   },
   {
-    "label": "It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above.",
+    "label": "It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above: +V beside the timeline adds one.",
     "match": "text",
     "home": "colourcards",
     "needs": "none",

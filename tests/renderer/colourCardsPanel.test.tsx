@@ -80,7 +80,7 @@ describe('the Colour cards tile', () => {
     expect(m.all().filter((el) => el.type === 'p').map((el) => wordsOf(el))).toEqual([
       'Black',
       'Click a card to choose it, then press the button. Double-click adds it at once.',
-      'It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above.'
+      'It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above: +V beside the timeline adds one.'
     ])
   })
 

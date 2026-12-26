@@ -2,6 +2,7 @@ import type { Clip, Frames, MediaAsset, Project, Track } from '../timeline'
 import type { Size } from './crop'
 import { LIVE_DRAWN_FIELDS } from '../edit/recipes'
 import { previewAt, transitionById } from '../transitions/registry'
+import { isSixDigitColour } from './cardColour'
 import { filterNumber } from './filterNumber'
 
 /**
@@ -47,8 +48,6 @@ export const GLOW: ClipShadow = { kind: 'glow', color: '#4f8cff', opacity: 0.9, 
 /** The far end of the softness and of the distance. */
 export const SHADOW_REACH = 0.1
 
-const COLOUR = /^#[0-9a-f]{6}$/i
-
 /** A shadow whatever the file or the page holds: its numbers in their bounds, its colour a colour. Null for what is not one at all. */
 export function saneShadow(value: unknown): ClipShadow | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
@@ -57,7 +56,7 @@ export function saneShadow(value: unknown): ClipShadow | null {
   const within = (v: unknown, most: number, fallback: number): number => Math.min(most, Math.max(0, filterNumber(v, fallback)))
   return {
     kind: own.kind,
-    color: typeof color === 'string' && COLOUR.test(color) ? color : own.color,
+    color: isSixDigitColour(color) ? color : own.color,
     opacity: within(opacity, 1, own.opacity),
     blur: within(blur, SHADOW_REACH, own.blur),
     y: own.kind === 'glow' ? 0 : within(y, SHADOW_REACH, own.y)

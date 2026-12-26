@@ -163,7 +163,7 @@ export function ColourCardsPanel(): ReactNode {
       label="Colours, mixed shades and glows"
       groups={COLOUR_CARDS}
       add={addColour}
-      foot="It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above."
+      foot="It lands at the playhead, over your footage and under any words. To put footage on top of it, drag the footage to a track above: +V beside the timeline adds one."
     />
   )
 }

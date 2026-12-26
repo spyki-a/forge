@@ -25,7 +25,7 @@ import { gradientVector } from './textStyle'
 const STOP = /^#[0-9a-f]{6}$/i
 const COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 
-/** Strictly '#rrggbb': a gradient's stops, and a word's colour and its glow's (render/wordColour.ts). */
+/** Strictly '#rrggbb': a gradient's stops, a word's colour and its glow's (render/wordColour.ts), a clip's shadow (render/shadow.ts). */
 export const isSixDigitColour = (value: unknown): value is string => typeof value === 'string' && STOP.test(value)
 
 /** '#rgb', '#rrggbb' or '#rrggbbaa'. The app writes only the second; the others are a hand-made file's, and draw as they say. */

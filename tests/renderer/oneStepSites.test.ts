@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
  * one-step mechanism (docs/POLISH.md Round 3, item 1): each range input and
  * colour well among the editor's components (src/renderer/src/oneStep.ts's
  * `stepStarts` and `writeInStep`; the shared Slider is one of them and stands
- * for its 46 uses), and each pointer drag of its own that writes on every
+ * for its 53 uses), and each pointer drag of its own that writes on every
  * move (`inOneStep` with a key made at the press). The behaviour is held by
  * tests/renderer/oneStepControls.test.ts; this holds that no site was missed
  * and that a new one cannot be added without it.
