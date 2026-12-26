@@ -34,7 +34,7 @@ import { NO_SCRUB, SCRUB_BURST_MS, leftToScrubBurst, scrubStep, type ScrubState 
 import { motionSourceRect, moveAt } from '@shared/render/motion'
 import { cropAt, type CropOnFrame } from '@shared/render/crop'
 import { previewClipFrame } from '@shared/reframe/playback'
-import { forgetStacks, stackedCrop } from '../stackedCrop'
+import { forgetStacks, stackedCrop, stackedPlanes } from '../stackedCrop'
 import { pickRegion, pickedColor, saneKey } from '@shared/render/chromaKey'
 import { maskAt } from '@shared/render/mask'
 import { clipBox, parallaxBakeFor, planeShare } from '@shared/render/plan'
@@ -787,7 +787,7 @@ export function Preview(): ReactNode {
       if (live.has(clipId.split('#')[0])) continue
       dropPooled(clipId, element)
     }
-    // A two-up's stacked frames, keyed `<clip>#stack…` (stackedCrop.ts).
+    // A two-up's stacked frames and a depth photo's stacked planes, keyed `<clip>#…` (stackedCrop.ts).
     forgetStacks(new Set(project.clips.map((c) => c.id)))
 
     // Plane images outlive individual clips, so they are evicted against the
@@ -1705,11 +1705,13 @@ export function Preview(): ReactNode {
           ? { x: 0, y: 0, width: twoUp.top.width, height: twoUp.top.height + twoUp.bottom.height }
           : cut.crop
         let stack: HTMLCanvasElement | null = null
+        // A depth photo's planes as one picture, when they do not go straight onto the frame (below).
+        let depth: { width: number; height: number; picture: (plain: boolean) => HTMLCanvasElement } | null = null
         const shown = (): CanvasImageSource =>
-          twoUp ? (stack ??= stackedCrop(`${layer.clip.id}#stack`, picture(layer), twoUp)) : picture(layer)
+          depth ? depth.picture(false) : twoUp ? (stack ??= stackedCrop(`${layer.clip.id}#stack`, picture(layer), twoUp)) : picture(layer)
         // A grade mask's plain picture underneath, stacked the same way.
         const plain = (): CanvasImageSource =>
-          twoUp ? stackedCrop(`${layer.clip.id}#stack-plain`, layer.element, twoUp) : layer.element
+          depth ? depth.picture(true) : twoUp ? stackedCrop(`${layer.clip.id}#stack-plain`, layer.element, twoUp) : layer.element
         const motion = layer.clip.motion
 
         /*
@@ -1761,6 +1763,9 @@ export function Preview(): ReactNode {
           crop.height * inner.scale
         ] as const
 
+        const turn = layer.clip.keyframes?.rotation ? layer.keyed.rotation : boxOf.rotation
+        const turned = Math.abs(turn) > 0.01
+
         /*
          * Parallax: draw the planes, back to front, each at its own rate.
          *
@@ -1768,33 +1773,56 @@ export function Preview(): ReactNode {
          * asset pixels — has to be scaled into plane space before the move is
          * applied inside it.
          */
-        if (layer.planes && motion) {
-          for (const [index, plane] of layer.planes.entries()) {
-            if (!plane.element.complete || plane.element.naturalWidth === 0) continue
-            const scale = plane.width / Math.max(1, w)
-            const region = {
-              x: crop.x * scale,
-              y: crop.y * scale,
-              width: crop.width * scale,
-              height: crop.height * scale
+        const planes = layer.planes
+        if (planes && motion) {
+          const paintPlanes = (to: CanvasRenderingContext2D, at: readonly [number, number, number, number], raw: boolean): void => {
+            for (const [index, plane] of planes.entries()) {
+              if (!plane.element.complete || plane.element.naturalWidth === 0) continue
+              const scale = plane.width / Math.max(1, w)
+              const region = {
+                x: crop.x * scale,
+                y: crop.y * scale,
+                width: crop.width * scale,
+                height: crop.height * scale
+              }
+              const rect = motionSourceRect(
+                motion,
+                layer.progress,
+                layer.elapsed,
+                region.width,
+                region.height,
+                planeShare(motion, motion.amount, plane.depth)
+              )
+              to.drawImage(
+                raw
+                  ? plane.element
+                  : gradedSource(plane.element, layer.clip.color, `${layer.clip.id}:p${index}`, repaint, layer.clip.key),
+                region.x + rect.sx, region.y + rect.sy, rect.sw, rect.sh,
+                ...at
+              )
             }
-            const rect = motionSourceRect(
-              motion,
-              layer.progress,
-              layer.elapsed,
-              region.width,
-              region.height,
-              planeShare(motion, motion.amount, plane.depth)
-            )
-            ctx.drawImage(
-              raw
-                ? plane.element
-                : gradedSource(plane.element, layer.clip.color, `${layer.clip.id}:p${index}`, repaint, layer.clip.key),
-              region.x + rect.sx, region.y + rect.sy, rect.sw, rect.sh,
-              ...destination
-            )
           }
-          continue
+          /*
+           * With nothing but the move to them, straight onto the frame. With a
+           * turn, a window, a mask, a word, a wipe or a punch-in they are one
+           * picture first, in the frame's own pixels, and that picture goes
+           * down the path every other clip takes: the export does all of those
+           * to its stack of planes, and drawn plane by plane the photo stood
+           * here upright, square and past its window.
+           */
+          const { mask, matte } = layer.clip
+          if (raw || !(turned || boxOf.fit === 'cover' || mask || matte || layer.wipe || layer.transition.scale !== 1)) {
+            paintPlanes(ctx, destination, raw)
+            continue
+          }
+          const width = Math.max(1, Math.round(destination[2] * dpr))
+          const height = Math.max(1, Math.round(destination[3] * dpr))
+          depth = {
+            width,
+            height,
+            picture: (plain) =>
+              stackedPlanes(`${layer.clip.id}#planes${plain ? '-plain' : ''}`, width, height, (to) => paintPlanes(to, [0, 0, width, height], plain))
+          }
         }
 
         /*
@@ -1804,7 +1832,7 @@ export function Preview(): ReactNode {
          * skipped and the preview showed black — indistinguishable from a clip
          * that is genuinely black, and from the app failing to draw at all.
          */
-        if (layer.asset.offline) {
+        if (!depth && layer.asset.offline) {
           ctx.save()
           ctx.globalAlpha = 1
           ctx.fillStyle = 'rgba(69,10,10,0.92)'
@@ -1860,7 +1888,7 @@ export function Preview(): ReactNode {
           continue
         }
 
-        if (!ready(layer)) continue
+        if (!depth && !ready(layer)) continue
 
         /*
          * Rotation, around the middle of where the clip lands.
@@ -1868,8 +1896,6 @@ export function Preview(): ReactNode {
          * The preview never drew rotation at all — not even the static kind —
          * so a turned prop looked upright on screen and turned in the export.
          */
-        const turn = layer.clip.keyframes?.rotation ? layer.keyed.rotation : boxOf.rotation
-        const turned = Math.abs(turn) > 0.01
         if (turned) {
           ctx.save()
           const cx = destination[0] + destination[2] / 2
@@ -1893,12 +1919,16 @@ export function Preview(): ReactNode {
         }
 
         // A flat move: the same rectangle the renderer's zoompan would show,
-        // narrowed again by a transition that punches in.
-        const moved = motion
-          ? motionSourceRect(motion, layer.progress, layer.elapsed, crop.width, crop.height)
-          : zoomedRect(crop.width, crop.height, layer.keyed.zoom)
+        // narrowed again by a transition that punches in. A depth photo's planes
+        // are cropped and moved already: of their picture, it is the whole.
+        const moved = depth
+          ? { sx: 0, sy: 0, sw: depth.width, sh: depth.height }
+          : motion
+            ? motionSourceRect(motion, layer.progress, layer.elapsed, crop.width, crop.height)
+            : zoomedRect(crop.width, crop.height, layer.keyed.zoom)
         const rect =
           layer.transition.scale === 1 ? moved : insetRect(moved, layer.transition.scale)
+        const from = depth ? rect : { sx: crop.x + rect.sx, sy: crop.y + rect.sy, sw: rect.sw, sh: rect.sh }
 
         /*
          * The shape, live.
@@ -1930,7 +1960,7 @@ export function Preview(): ReactNode {
                 layer.clip.id,
                 shown(),
                 matteShape,
-                { sx: crop.x + rect.sx, sy: crop.y + rect.sy, sw: rect.sw, sh: rect.sh },
+                from,
                 destination[2],
                 destination[3],
                 { x: -inner.offsetX, y: -inner.offsetY, width: boxOf.width * px, height: boxOf.height * py }
@@ -1960,9 +1990,7 @@ export function Preview(): ReactNode {
               layer.clip.id,
               mask.mode === 'grade' ? plain() : (overMatte ? shaped! : shown()),
               mask,
-              overMatte
-                ? null
-                : { sx: crop.x + rect.sx, sy: crop.y + rect.sy, sw: rect.sw, sh: rect.sh },
+              overMatte ? null : from,
               destination[2],
               destination[3],
               mask.mode === 'grade' ? shown() : undefined,
@@ -1989,9 +2017,7 @@ export function Preview(): ReactNode {
                 `${layer.clip.id}#wipe`,
                 finished ?? shown(),
                 layer.wipe.mask,
-                finished
-                  ? { sx: 0, sy: 0, sw: destination[2], sh: destination[3] }
-                  : { sx: crop.x + rect.sx, sy: crop.y + rect.sy, sw: rect.sw, sh: rect.sh },
+                finished ? { sx: 0, sy: 0, sw: destination[2], sh: destination[3] } : from,
                 destination[2],
                 destination[3],
                 layer.wipe.progress,
@@ -2010,7 +2036,7 @@ export function Preview(): ReactNode {
         } else {
           ctx.drawImage(
             shown(),
-            crop.x + rect.sx, crop.y + rect.sy, rect.sw, rect.sh,
+            from.sx, from.sy, from.sw, from.sh,
             ...destination
           )
         }

@@ -12,14 +12,7 @@ import type { CropRect } from '@shared/timeline'
  */
 const stacks = new Map<string, HTMLCanvasElement>()
 
-export function stackedCrop(
-  key: string,
-  picture: CanvasImageSource,
-  halves: { top: CropRect; bottom: CropRect }
-): HTMLCanvasElement {
-  const { top, bottom } = halves
-  const width = top.width
-  const height = top.height + bottom.height
+function canvasFor(key: string, width: number, height: number): HTMLCanvasElement {
   let canvas = stacks.get(key)
   if (!canvas) {
     canvas = document.createElement('canvas')
@@ -29,6 +22,37 @@ export function stackedCrop(
     canvas.width = width
     canvas.height = height
   }
+  return canvas
+}
+
+/**
+ * A depth photo's planes as one picture, `paint` drawing them into it: what a
+ * turn, a window, a mask and the rest then act on, as the export's act on its
+ * own stack of planes. Kept and let go as the stacks above are.
+ */
+export function stackedPlanes(
+  key: string,
+  width: number,
+  height: number,
+  paint: (to: CanvasRenderingContext2D) => void
+): HTMLCanvasElement {
+  const canvas = canvasFor(key, width, height)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  ctx.clearRect(0, 0, width, height)
+  paint(ctx)
+  return canvas
+}
+
+export function stackedCrop(
+  key: string,
+  picture: CanvasImageSource,
+  halves: { top: CropRect; bottom: CropRect }
+): HTMLCanvasElement {
+  const { top, bottom } = halves
+  const width = top.width
+  const height = top.height + bottom.height
+  const canvas = canvasFor(key, width, height)
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
   ctx.clearRect(0, 0, width, height)
