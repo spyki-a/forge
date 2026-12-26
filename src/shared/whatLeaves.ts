@@ -14,7 +14,7 @@ import { hostNameOf, isLoopback, modelRunsAt, ollamaIsHere, runsElsewhereLine, t
 
 /** One line of the list: a few words to find it by, then what goes and where. */
 export interface LeavesRow {
-  id: 'updates' | 'downloads' | 'links' | 'ai' | 'report'
+  id: 'updates' | 'downloads' | 'links' | 'phone' | 'ai' | 'report'
   lead: string
   words: string
 }
@@ -45,6 +45,21 @@ const LINKS: LeavesRow = {
   words: 'A link is read from its own site. The small program that reads it, yt-dlp, comes from github.com, and 3dit gets a newer one when a link needs it.'
 }
 
+/** Where a phone can be connected (Settings > Telegram). Nobody is here when its link comes, so that is said. */
+const LINKS_AND_PHONE: LeavesRow = {
+  ...LINKS,
+  lead: 'Links you paste or send from your phone',
+  words: `${LINKS.words} For a link from your phone it does so without a press here.`
+}
+
+/** From Connect, not from the first message: the key is checked there, and the six digits come that way too. */
+const PHONE: LeavesRow = {
+  id: 'phone',
+  lead: 'Your phone, through Telegram',
+  words:
+    "Only after you press Connect on Telegram, and until you Disconnect. While 3dit is open it asks api.telegram.org for new messages, with the key you gave it, and sends the answers there: the video's title, the key points, the times and the words said in it. Telegram keeps your messages and the answers, and can read them."
+}
+
 const REPORT: LeavesRow = {
   id: 'report',
   lead: 'Report a problem',
@@ -59,6 +74,11 @@ const AI_GETS = `When it works for Direct, Best clips or Find graphics it gets w
 /** Where first, since the list is of what goes out. And all 3dit knows: what that program then does with it is not 3dit's to say. */
 const AI_HERE = `3dit sends this only to the AI program on this computer, for Direct, Best clips and Find graphics: ${AI_THINGS}`
 
+/** What the phone's asks carry (shared/talkPrompts.ts): the title and the whole talk, each time. */
+const AI_PHONE = 'For your phone it gets the title and the words of the video you sent, again with each question, and what you ask.'
+/** On Auto a phone's ask goes to an AI on this computer or to none: nobody is there to see which one answers. */
+const AI_NOT_PHONE = 'On Auto it gets nothing from your phone.'
+
 /** An Ollama that has not answered: only its own list says of a model with a plain name that it runs somewhere else. */
 const OLLAMA_NOT_ASKED = "Some Ollama models run on Ollama's own servers. AI models says so when yours does."
 
@@ -68,9 +88,12 @@ const OLLAMA_NOT_ASKED = "Some Ollama models run on Ollama's own servers. AI mod
  * key goes to it: without that it is asked nothing at all (`openaiConfigured`).
  * A kept hosted server is not asked either, so it has no line.
  */
-function aiRows(config: PublicDirectorConfig | null, status: readonly LlmStatus[] | null): LeavesRow[] {
+function aiRows(config: PublicDirectorConfig | null, status: readonly LlmStatus[] | null, phone: boolean): LeavesRow[] {
   const row = (lead: string, ...words: string[]): LeavesRow => ({ id: 'ai', lead, words: words.join(' ') })
-  if (!config) return [row('Your AI', AI_GETS, 'It goes to the AI chosen on AI models.')]
+  const forPhone = phone ? [AI_PHONE] : []
+  if (!config) return [row('Your AI', AI_GETS, ...forPhone, 'It goes to the AI chosen on AI models.')]
+  /** The phone's line under a server elsewhere: it is asked only when it is the one chosen by name. */
+  const phoneAt = (id: 'ollama' | 'openai'): string[] => (!phone ? [] : config.provider === id ? [AI_PHONE] : config.provider === 'auto' ? [AI_NOT_PHONE] : [])
   const rows: LeavesRow[] = []
 
   // Its host alone: the address itself may carry a key in its path.
@@ -80,20 +103,24 @@ function aiRows(config: PublicDirectorConfig | null, status: readonly LlmStatus[
   const runsAt = modelRunsAt(model, asked?.elsewhere)
   const here = ollamaIsHere(baseUrl)
   if (!here) {
-    rows.push(row(at(baseUrl), '3dit asks it which models it has.', AI_GETS, ...(runsAt ? [runsElsewhereLine(runsAt)] : [])))
+    rows.push(row(at(baseUrl), '3dit asks it which models it has.', AI_GETS, ...phoneAt('ollama'), ...(runsAt ? [runsElsewhereLine(runsAt)] : [])))
   } else if (runsAt) {
-    rows.push(row(`Your AI, ${model.trim()}`, runsElsewhereLine(runsAt), AI_GETS))
+    rows.push(row(`Your AI, ${model.trim()}`, runsElsewhereLine(runsAt), AI_GETS, ...phoneAt('ollama')))
   }
   const notAsked = config.provider !== 'openai' && here && !runsAt && model.trim() !== '' && !asked?.models
 
   if (config.openai.keyGoes && !isLoopback(config.openai.baseUrl)) {
-    rows.push(row(at(config.openai.baseUrl), '3dit asks it which models it has, with your key.', AI_GETS))
+    rows.push(row(at(config.openai.baseUrl), '3dit asks it which models it has, with your key.', AI_GETS, ...phoneAt('openai')))
   }
-  if (rows.length === 0) return [row('Your AI', AI_HERE, ...(notAsked ? [OLLAMA_NOT_ASKED] : []))]
+  if (rows.length === 0) return [row('Your AI', AI_HERE, ...forPhone, ...(notAsked ? [OLLAMA_NOT_ASKED] : []))]
   return notAsked ? [...rows, row(`Your AI, ${model.trim()}`, OLLAMA_NOT_ASKED)] : rows
 }
 
-/** The rows, top to bottom. `status` may be null: a cloud model is then known by its name alone. */
-export function whatLeaves(config: PublicDirectorConfig | null, status: readonly LlmStatus[] | null): LeavesRow[] {
-  return [UPDATES, DOWNLOADS, LINKS, ...aiRows(config, status), REPORT]
+/**
+ * The rows, top to bottom. `status` may be null: a cloud model is then known by
+ * its name alone. `phone`: whether one can be connected in this app. An app
+ * that says "Not ready yet." asks Telegram nothing, so nothing here names it.
+ */
+export function whatLeaves(config: PublicDirectorConfig | null, status: readonly LlmStatus[] | null, phone: boolean): LeavesRow[] {
+  return [UPDATES, DOWNLOADS, ...(phone ? [LINKS_AND_PHONE, PHONE] : [LINKS]), ...aiRows(config, status, phone), REPORT]
 }

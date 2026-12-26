@@ -27,6 +27,8 @@ import { REPORT_NOT_SENT } from '@shared/report'
 import { changeFrom, emptyPad, withChange, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
 import { UPDATE_NOT_CHECKED, type UpdateCheck } from '@shared/update'
 import type { AppFilesSizes, ClearAnswer } from '@shared/appFiles'
+import type { PhoneStatus } from '@shared/phone'
+import { PHONE_STATES, type PhoneStateName } from './phoneStates'
 import { SELFTEST_GROUP_NAMES, VCRUNTIME_SENTENCE, degradedBySelftest, type SelftestRecord } from '@shared/sidecar/selftest'
 import {
   CHECKING_SPACE,
@@ -1595,6 +1597,33 @@ export const harnessUpdate = {
   }
 }
 
+const phoneListeners = new Set<(status: PhoneStatus) => void>()
+/*
+ * The phone (Settings > Telegram), stubbed: a state, and what each press makes
+ * of it. No bot and no Telegram: anything with a colon after a number is taken
+ * for a key. A driving script puts any state on screen by its name (`show`) and
+ * reads which presses main was given; what was pasted is never among them.
+ */
+export const harnessPhone = {
+  status: PHONE_STATES.off as PhoneStatus,
+  /** How long the key is being checked, and Disconnect takes. */
+  stepMs: 600,
+  presses: [] as string[],
+  set(status: PhoneStatus): void {
+    harnessPhone.status = status
+    for (const listener of phoneListeners) listener(status)
+  },
+  show(name: PhoneStateName): void {
+    harnessPhone.set(PHONE_STATES[name])
+  },
+  async press(name: string, then: PhoneStatus, first?: PhoneStatus): Promise<void> {
+    harnessPhone.presses.push(name)
+    if (first) harnessPhone.set(first)
+    await new Promise((r) => setTimeout(r, harnessPhone.stepMs))
+    harnessPhone.set(then)
+  }
+}
+
 const GB = 1024 ** 3
 const MB = 1024 ** 2
 /** Sizes of the kind a person would have. The working files whole, and 40 MB of them used just now. */
@@ -2219,6 +2248,20 @@ export function installHarnessBridge(): void {
       harnessPad.pad = withChange(harnessPad.pad, change)
       return harnessPad.problem === 'disk' ? ('disk' as const) : null
     },
+    // The phone (`harnessPhone`).
+    phoneStatus: async () => harnessPhone.status,
+    onPhoneChanged: (cb: (status: PhoneStatus) => void) => {
+      phoneListeners.add(cb)
+      return () => phoneListeners.delete(cb)
+    },
+    phoneConnect: async (pasted: string) => harnessPhone.press('connect', PHONE_STATES[/\d+:\S+/.test(pasted) ? 'digits' : 'not-a-key'], PHONE_STATES.checking),
+    phoneDigits: async () => harnessPhone.press('digits', { ...PHONE_STATES.digits, digits: '135790' }),
+    phoneCancel: async () => harnessPhone.press('cancel', PHONE_STATES.off),
+    phoneStay: async (on: boolean) => {
+      harnessPhone.presses.push('stay')
+      if (harnessPhone.status.is === 'on') harnessPhone.set({ ...harnessPhone.status, stay: { on, held: on ? 'yes' : 'no' } })
+    },
+    phoneDisconnect: async () => harnessPhone.press('disconnect', PHONE_STATES.off),
     // The update notice (`harnessUpdate`): main's answers, stood in; nothing is asked of the network. Main never sends a notice here.
     updateState: async () => ({ version: harnessUpdate.version, notice: harnessUpdate.notice }),
     setUpdateNotice: async (on: boolean) => {
@@ -2288,6 +2331,8 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgePadStub: typeof harnessPad }).__forgePadStub = harnessPad
   // The update notice's stub (`harnessUpdate`): Check now's answer and failure switch, how many checks and Laters.
   ;(window as unknown as { __forgeUpdateStub: typeof harnessUpdate }).__forgeUpdateStub = harnessUpdate
+  // The phone's stub (`harnessPhone`): show('<a name in phoneStates.ts>'), set(status), the presses main was given.
+  ;(window as unknown as { __forgePhoneStub: typeof harnessPhone }).__forgePhoneStub = harnessPhone
   // The files 3dit made (`harnessFiles`): their sizes, what a Clear is refused for, how many Clears.
   ;(window as unknown as { __forgeFilesStub: typeof harnessFiles }).__forgeFilesStub = harnessFiles
 }

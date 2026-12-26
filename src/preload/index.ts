@@ -42,6 +42,16 @@ import { REPORT_CHANNELS, type ReportPreview } from '@shared/report'
 import { UPDATE_CHANNELS, type UpdateCheck, type UpdateState } from '@shared/update'
 import { PAD_CHANNELS, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
 import { FILES_CHANNELS, type AppFilesSizes, type ClearAnswer } from '@shared/appFiles'
+import {
+  PHONE_CANCEL,
+  PHONE_CHANGED,
+  PHONE_CONNECT,
+  PHONE_DIGITS,
+  PHONE_DISCONNECT,
+  PHONE_STATUS,
+  PHONE_STAY,
+  type PhoneStatus
+} from '@shared/phone'
 import type {
   CompletionRequest,
   CompletionResult,
@@ -252,6 +262,22 @@ const api = {
   readPad: (): Promise<PadAnswer> => ipcRenderer.invoke(PAD_CHANNELS.read),
   /** Null once it is on the disk; else why it is not. */
   putPad: (change: PadChange): Promise<PadProblem | null> => ipcRenderer.invoke(PAD_CHANNELS.put, change),
+  /*
+   * The phone (Settings > Telegram, src/main/phone/). The key goes in with
+   * `phoneConnect` and never comes back. Each press is answered with nothing:
+   * what it changed comes as every change does, by `onPhoneChanged`.
+   */
+  phoneStatus: (): Promise<PhoneStatus> => ipcRenderer.invoke(PHONE_STATUS),
+  phoneConnect: (pasted: string): Promise<void> => ipcRenderer.invoke(PHONE_CONNECT, pasted),
+  phoneDigits: (): Promise<void> => ipcRenderer.invoke(PHONE_DIGITS),
+  phoneCancel: (): Promise<void> => ipcRenderer.invoke(PHONE_CANCEL),
+  phoneStay: (on: boolean): Promise<void> => ipcRenderer.invoke(PHONE_STAY, on),
+  phoneDisconnect: (): Promise<void> => ipcRenderer.invoke(PHONE_DISCONNECT),
+  onPhoneChanged: (cb: (status: PhoneStatus) => void): (() => void) => {
+    const listener = (_e: unknown, status: PhoneStatus): void => cb(status)
+    ipcRenderer.on(PHONE_CHANGED, listener)
+    return () => ipcRenderer.removeListener(PHONE_CHANGED, listener)
+  },
   /*
    * The update notice (src/main/update.ts). The page hands main a switch's
    * on or off, nothing else: Later names no version, and the download page

@@ -63,6 +63,7 @@ beforeEach(() => {
     setSettingsPage: () => undefined,
     openSettingsAt: () => undefined,
     helperStatus: null,
+    phoneStatus: null,
     helperJob: null,
     helperUi: { busy: null, error: null, removing: null },
     pressHelper: async () => undefined,

@@ -339,6 +339,16 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'settings-voice', needs: 'settings-voice', homes: [], card: '[data-settings-card]' },
   { state: 'settings-helper', needs: 'settings-helper', homes: [], card: '[data-settings-card]' },
   { state: 'settings-telegram', needs: 'settings-telegram', homes: [], card: '[data-settings-card]' },
+  // Its other faces: an installed app's, a key that is none, the digits with a wrong number in, connected, that at its
+  // longest, with no AI and its press, Disconnect's question, and a file that would not go.
+  { state: 'settings-telegram-closed', needs: 'settings-telegram-closed', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-refused', needs: 'settings-telegram-not-a-key', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-digits', needs: 'settings-telegram-digits-wrong', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-on', needs: 'settings-telegram-on', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-longest', needs: 'settings-telegram-longest', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-no-ai', needs: 'settings-telegram-no-ai', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-disconnect', needs: 'settings-telegram-disconnect', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-telegram-left-behind', needs: 'settings-telegram-left-behind', homes: [], card: '[data-settings-card]' },
   { state: 'settings-security', needs: 'settings-security', homes: [], card: '[data-settings-card]' },
   { state: 'settings-files-asked', needs: 'settings-files-asked', homes: [], card: '[data-settings-card]' },
   { state: 'settings-files-cleared', needs: 'settings-files-cleared', homes: [], card: '[data-settings-card]' },

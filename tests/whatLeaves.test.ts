@@ -51,8 +51,9 @@ const base = (over: Partial<PublicDirectorConfig> = {}): PublicDirectorConfig =>
   openai: { baseUrl: 'http://127.0.0.1:1234/v1', model: 'g', hasKey: false, keyGoes: false },
   ...over
 })
+/** As the app is where a phone can be connected, which has every row. */
 const row = (id: LeavesRow['id'], config = base()): string => {
-  const rows = whatLeaves(config, null).filter((r) => r.id === id)
+  const rows = whatLeaves(config, null, true).filter((r) => r.id === id)
   expect(rows, id).toHaveLength(1)
   return `${rows[0].lead}. ${rows[0].words}`
 }
@@ -61,7 +62,7 @@ const hostsNamed = (words: string): string[] => [...new Set(words.match(/\b[a-z0
 
 /** The rows an entry below may name. */
 type Row = LeavesRow['id']
-const ROWS: Row[] = ['updates', 'downloads', 'links', 'ai', 'report']
+const ROWS: Row[] = ['updates', 'downloads', 'links', 'phone', 'ai', 'report']
 /** Where a thing belongs: the rows that say it, or in words why nothing of the person's leaves through it. */
 type Belongs = Row[] | string
 
@@ -77,7 +78,7 @@ describe('every request main can make belongs to a row', () => {
     'src/main/ingest/binary.ts': [1, ['links']],
     'src/main/ipc.ts': [2, ['updates', 'report']],
     'src/main/net/fetchFile.ts': [2, ['downloads', 'links']],
-    'src/main/phone/telegram.ts': [1, 'the phone, which nothing on a page can connect yet'],
+    'src/main/phone/telegram.ts': [1, ['phone']],
     'src/main/report.ts': [1, ['report']],
     'src/main/sidecar/install.ts': [1, ['downloads']],
     'src/main/sidecar/installDeps.ts': [4, ['downloads']],
@@ -183,10 +184,11 @@ describe('every address in the app belongs to a row', () => {
     'downloads.3dit.meme': ['updates', 'downloads'],
     'github.com': ['downloads', 'links'],
     'files.pythonhosted.org': ['downloads'],
-    'api.telegram.org': 'the phone, which nothing on a page can connect yet',
+    'api.telegram.org': ['phone'],
     'youtu.be': 'a time in a message on the phone, opened there when it is tapped',
     '3dit.meme': ['report'],
     'aka.ms': 'a link in a sentence, opened in the browser when it is pressed',
+    'web.telegram.org': 'a link in a sentence, opened in the browser when it is pressed',
     'www.youtube.com': 'the start of a link the person pasted, put right',
     'www.w3.org': 'the name of a picture format, never asked for',
     'api.example.com': 'what an empty box shows as an example',
@@ -270,6 +272,28 @@ describe('the rows, as the app is', () => {
     expect(hostOf(DOWNLOAD_PAGE)).toBe('3dit.meme')
   })
 
+  it('the phone: its host, from which press to which, what goes there, and who can read it', () => {
+    expect(hostsNamed(row('phone'))).toEqual(['api.telegram.org'])
+    for (const part of ['Only after you press Connect on Telegram, and until you Disconnect', 'with the key you gave it', "the video's title, the key points, the times and the words said in it", 'Telegram keeps your messages and the answers, and can read them']) expect(row('phone')).toContain(part)
+    expect(row('links')).toMatch(/^Links you paste or send from your phone\./)
+    // A download with nobody at the computer: the one this app makes without a press, and only when a link has come.
+    expect(row('links')).toMatch(/yt-dlp, comes from github\.com, and 3dit gets a newer one when a link needs it\. For a link from your phone it does so without a press here\.$/)
+  })
+
+  it('an app that can connect no phone names none, and is otherwise the same list', () => {
+    for (const config of [null, base(), base({ openai: { baseUrl: 'https://api.example.com/v1', model: 'm', hasKey: true, keyGoes: true } })]) {
+      const [without, withOne] = [whatLeaves(config, null, false), whatLeaves(config, null, true)]
+      expect(JSON.stringify(without)).not.toMatch(/phone|telegram/i)
+      expect(without.map((r) => r.id)).toEqual(withOne.map((r) => r.id).filter((id) => id !== 'phone'))
+      expect(withOne.map((r) => r.id).slice(0, 4)).toEqual(['updates', 'downloads', 'links', 'phone'])
+      // What was there is still said, word for word: the phone only adds.
+      for (const [i, r] of without.filter((r) => r.id !== 'links').entries()) {
+        const other = withOne.filter((r) => r.id !== 'links' && r.id !== 'phone')[i]
+        expect(other.words.replace(/ (?:For your phone|On Auto it gets nothing)[^.]*\./, '')).toBe(r.words)
+      }
+    }
+  })
+
   it('the top line keeps nothing back that a row under it sends: a hosted AI is sent copies of photos', () => {
     const [stays] = LEAVES_TOP.split(' stay on this computer.')
     expect(stays).toContain('Your projects, videos, recordings, exports and Notepad')
@@ -285,7 +309,7 @@ describe('the AI\'s lines', () => {
   const answered = (over: Partial<LlmStatus> = {}): LlmStatus[] => [{ id: 'ollama', label: 'x', kind: 'local', ready: true, reason: null, models: ['gemma4:e2b'], ...over }]
   const GETS = ['your brief', 'the words spoken in your clips', 'the names of your files', 'your notes on them', 'small copies of your photos']
   const hosted = { baseUrl: 'https://api.example.com/v1/some-path', model: 'm', hasKey: true, keyGoes: true }
-  const ai = (config: PublicDirectorConfig | null, status: LlmStatus[] | null = answered()): LeavesRow[] => whatLeaves(config, status).filter((r) => r.id === 'ai')
+  const ai = (config: PublicDirectorConfig | null, status: LlmStatus[] | null = answered(), phone = false): LeavesRow[] => whatLeaves(config, status, phone).filter((r) => r.id === 'ai')
 
   it('photos are among what it gets for as long as any ask carries one', () => {
     // The Director's looks at the photos (director/eyes.ts) send them; if none ever does again, the words may go.
@@ -354,6 +378,27 @@ describe('the AI\'s lines', () => {
     }
   })
 
+  /*
+   * A phone's ask goes where the saved choice says, and nobody is at the
+   * computer to see it: a server elsewhere is asked only when it was chosen by
+   * its name, and on Auto the ask goes to this computer or to no AI at all.
+   */
+  it('the words of a phone\'s video: said wherever they may go, and that they do not on Auto', () => {
+    const PHONE = 'For your phone it gets the title and the words of the video you sent, again with each question, and what you ask.'
+    const NOT = 'On Auto it gets nothing from your phone.'
+    const said = (config: PublicDirectorConfig | null, status: LlmStatus[] | null = answered()): [string, boolean, boolean][] => ai(config, status, true).map((r) => [r.lead, r.words.includes(PHONE), r.words.includes(NOT)])
+    const far = { baseUrl: 'http://192.168.1.50:11434', model: 'x' }
+    const cloud = { baseUrl: 'http://127.0.0.1:11434', model: 'gpt-oss:120b-cloud' }
+    expect(said(null)).toEqual([['Your AI', true, false]])
+    expect(said(base())).toEqual([['Your AI', true, false]])
+    expect(said(base({ openai: hosted }))).toEqual([['Your AI at api.example.com', false, true]])
+    expect(said(base({ provider: 'openai', openai: hosted }))).toEqual([['Your AI at api.example.com', true, false]])
+    expect(said(base({ provider: 'ollama', ollama: far, openai: hosted }))).toEqual([['Your AI at 192.168.1.50', true, false], ['Your AI at api.example.com', false, false]])
+    expect(said(base({ ollama: far }))).toEqual([['Your AI at 192.168.1.50', false, true]])
+    expect(said(base({ provider: 'ollama', ollama: cloud }))).toEqual([['Your AI, gpt-oss:120b-cloud', true, false]])
+    expect(said(base({ ollama: cloud }))).toEqual([['Your AI, gpt-oss:120b-cloud', false, true]])
+  })
+
   it('no sentence anywhere says that nothing goes out for an AI', () => {
     const claims: string[] = []
     for (const path of SOURCE) {
@@ -361,7 +406,7 @@ describe('the AI\'s lines', () => {
         if ((ts.isStringLiteralLike(node) || ts.isJsxText(node)) && /\bnothing (goes|is sent|leaves|is uploaded)\b|\bnever leaves\b/i.test(node.text)) claims.push(`${path}: ${node.text.trim().replace(/\s+/g, ' ')}`)
       })
     }
-    // Telegram's page, which is not built, and the Report card, before its Send.
+    // Telegram's page in an app that can connect no phone, and the Report card, before its Send.
     expect(claims).toEqual([
       'src/renderer/src/components/SettingsWindow.tsx: Nothing is connected now, and nothing is sent.',
       'src/shared/report.ts: This is what will be sent. Nothing is sent until you press Send.'

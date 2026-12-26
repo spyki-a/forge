@@ -6686,15 +6686,6 @@
     "newHome": "Settings > Security, updates, logs"
   },
   {
-    "label": "Links you paste",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/whatLeaves.ts",
-    "line": 44,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
     "label": "Your AI",
     "match": "text",
     "home": "settings",
@@ -15449,16 +15440,6 @@
     "note": "The dot on the AI helper card, the gear's own: the harness's helper has failed by design."
   },
   {
-    "label": "later",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-cards",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 262,
-    "newHome": "Settings, the six cards",
-    "note": "On the Telegram card until its build."
-  },
-  {
     "label": "Close",
     "match": "title",
     "home": "settings",
@@ -15503,28 +15484,6 @@
     "part": true,
     "count": 2,
     "note": "\"Close AI helper\": pressed again, it shuts its page. The other one is the X's."
-  },
-  {
-    "label": "Close",
-    "match": "title",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 252,
-    "newHome": "Settings, the open card in the row",
-    "part": true,
-    "count": 2,
-    "note": "\"Close Telegram\": pressed again, it shuts its page. The other one is the X's."
-  },
-  {
-    "label": "Telegram",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/settingsPages.ts",
-    "line": 18,
-    "newHome": "Settings > Telegram",
-    "note": "The page's title."
   },
   {
     "label": "Close",
@@ -15628,33 +15587,6 @@
     "file": "src/shared/setup.ts",
     "line": 66,
     "newHome": "Settings > Voice models"
-  },
-  {
-    "label": "Not ready yet.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 326,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "The plan: send 3dit a link from your phone, and get clips back.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 327,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "Nothing is connected now, and nothing is sent.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 328,
-    "newHome": "Settings > Telegram"
   },
   {
     "label": "Report a problem",
@@ -15916,5 +15848,735 @@
     "file": "src/shared/appFiles.ts",
     "line": 100,
     "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "later",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards-closed",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 266,
+    "newHome": "Settings, the six cards",
+    "note": "On the Telegram card in an installed app, until a phone can be connected there."
+  },
+  {
+    "label": "Close",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 256,
+    "newHome": "Settings, the open card in the row",
+    "part": true,
+    "count": 2,
+    "note": "\"Close Telegram\": pressed again, it shuts its page. The other one is the X's."
+  },
+  {
+    "label": "Telegram",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/settingsPages.ts",
+    "line": 18,
+    "newHome": "Settings > Telegram",
+    "note": "The page's title."
+  },
+  {
+    "label": "Not ready yet.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-closed",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 338,
+    "newHome": "Settings > Telegram",
+    "note": "An installed app, for now."
+  },
+  {
+    "label": "The plan: send 3dit a link from your phone, and get clips back.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-closed",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 339,
+    "newHome": "Settings > Telegram",
+    "note": "An installed app, for now."
+  },
+  {
+    "label": "Nothing is connected now, and nothing is sent.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-closed",
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 340,
+    "newHome": "Settings > Telegram",
+    "note": "An installed app, for now."
+  },
+  {
+    "label": "Connect your phone",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 15,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Send 3dit a YouTube link from Telegram on your phone. It sends back the key points, each with its time and the exact words. Then ask it about that video in your own words.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 17,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "For that you make a bot: a chat of your own that 3dit answers in. It is free, and you do it once.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 18,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Open Telegram on this computer.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 23,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Use its app if you have it here. If not, go to",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 24,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "https://web.telegram.org",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 24,
+    "newHome": "Settings > Telegram",
+    "part": true,
+    "note": "A link, opened in the browser by the window guard."
+  },
+  {
+    "label": "and sign in with your phone.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 24,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "Make your bot.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 27,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Search for @BotFather, the one with the blue tick. It is Telegram's own chat for making bots.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 30,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Press Start, then send it /newbot",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 31,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "It asks for a name. Send any name.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 32,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "It asks for a username. Send one word that ends in bot, like priya_3dit_bot. If that one is taken, send another.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 33,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Made one before? Its key is still in the BotFather chat.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 34,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Bring the key here.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 38,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "BotFather now sends you a message with a long key in it. Copy the key, or the whole message, and paste it here.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 39,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Key",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 43,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "paste the key here",
+    "match": "placeholder",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 44,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Connect",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 45,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Keep the key to yourself: whoever has it can read what you send. Telegram carries your messages and can read them. After this, a link from your phone is read without a press here.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 48,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "If the small program that reads links (yt-dlp) is missing or too old, 3dit gets it from github.com.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 50,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Checking the key…",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-checking",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 46,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "That does not look like a key from BotFather. It is numbers, a colon, then a long row of letters. Copy it and paste it again.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-not-a-key",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 54,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Telegram did not accept this key. Copy the whole key and paste it again.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-refused",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 55,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "This bot already works for another program. Make a new bot for 3dit.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-webhook",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 56,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Telegram did not answer. Check the internet, then paste the key again. It may also be blocked on this network.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-no-answer",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 57,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit could not save the key. Is the disk full? Make some room, then paste it again.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-not-saved",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 58,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "One step left",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 66,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "On your phone, open Telegram and search for @",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 81,
+    "newHome": "Settings > Telegram",
+    "part": true,
+    "note": "The bot's own name after it."
+  },
+  {
+    "label": ". Press Start, then send it these six digits. They work for 10 minutes.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 81,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "New digits",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 67,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Cancel",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 68,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Forget the key and start again",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-telegram-digits",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 69,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "A wrong number came in. Type the six digits exactly. After three wrong ones, press New digits.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits-wrong",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 71,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "These digits ran out. Press New digits.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits-over",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 75,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Too many wrong tries. Press New digits.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits-tries",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 76,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Telegram did not answer. Check the internet, then press New digits. It may also be blocked on this network.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-digits-unreached",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 77,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Connected with",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 88,
+    "newHome": "Settings > Telegram",
+    "part": true,
+    "note": "The name of the person's own chat after it."
+  },
+  {
+    "label": "Listening",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 92,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Connecting…",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-starting",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 91,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Send a YouTube link to @",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 105,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "The AI it uses:",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 117,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "The words of the video are sent there again with each question.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-hosted",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 117,
+    "newHome": "Settings > Telegram",
+    "part": true,
+    "note": "Only for an AI that is not on this computer."
+  },
+  {
+    "label": "No AI answers now, so your phone gets only the video's own chapters.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-no-ai",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 118,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Open AI models",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-no-ai",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 119,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Telegram cannot be reached. 3dit tries again by itself.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-unreached",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 96,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Telegram does not accept this key any more. Disconnect, then connect with a new one.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-key-ended",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 97,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Another computer or program is using this bot. Disconnect it there.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-taken",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 98,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit could not save what your phone sent. Is the disk full?",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-disk",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 99,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit cannot read its own file yet. It keeps trying.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-unreadable",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 100,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Your phone blocked this chat. Open it in Telegram and press Start.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-blocked",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 101,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit is open twice, and the other one is listening. To disconnect your phone, use the other one.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-twice",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 102,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Reading a video for your phone.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-reading",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 110,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "more are waiting.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-reading",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 109,
+    "newHome": "Settings > Telegram",
+    "part": true
+  },
+  {
+    "label": "1 message from your phone is waiting.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-waiting",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 112,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Stay reachable while plugged in",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 121,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit then keeps this computer from falling asleep by itself. The screen still goes dark. A closed lid, Sleep, or closing 3dit still stops it.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 123,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Stay reachable while plugged in",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-stay",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 121,
+    "newHome": "Settings > Telegram",
+    "note": "On, and this computer held awake: the switch alone says so."
+  },
+  {
+    "label": "Disconnect",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-no-switch",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 138,
+    "newHome": "Settings > Telegram",
+    "note": "Where the switch is not drawn: Windows, until it has been tried there."
+  },
+  {
+    "label": "On battery now, so this computer may fall asleep.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-battery",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 126,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit is not listening now, so this computer may fall asleep.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-stay-idle",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 127,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "It works while 3dit is open and this computer is awake. If a link gets no answer within a minute, 3dit is not listening. Telegram keeps what you send for one day.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 135,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit keeps the words of the last 20 videos on this computer, until you Disconnect.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 136,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Disconnect",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-on",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 138,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Disconnect",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-disconnect",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 138,
+    "newHome": "Settings > Telegram",
+    "count": 2,
+    "note": "Count 2: the press that asked, greyed, and the one that does it."
+  },
+  {
+    "label": "Disconnect this phone? 3dit forgets the key, the phone and the videos it read for it. The chat and the bot stay in Telegram until you delete them there.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-disconnect",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 140,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Stay connected",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-disconnect",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 141,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Not fully disconnected",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-left-behind",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 145,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "3dit no longer listens, but it could not delete its file with the key. It tries again when 3dit starts. To end the key yourself, send /revoke to BotFather in Telegram.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-left-behind",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 147,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Try again",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-telegram-left-behind",
+    "file": "src/shared/phonePageWords.ts",
+    "line": 148,
+    "newHome": "Settings > Telegram"
+  },
+  {
+    "label": "Links you paste or send from your phone",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 51,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Your phone, through Telegram",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 58,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Links you paste",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security-closed",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 44,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "An installed app, for now: nothing on the list names a phone."
   }
 ]

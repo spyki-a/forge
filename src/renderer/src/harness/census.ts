@@ -46,6 +46,7 @@ import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
+import { PHONE_STATES, type PhoneStateName } from './phoneStates'
 import { INDIC_CLUSTERS } from './graphicCheck'
 import { TEXT_STYLES } from '@shared/render/textStyle'
 import { harnessDropsTranscript, harnessGraphicsRun, type HarnessWordSource } from './graphicsStub'
@@ -1167,6 +1168,22 @@ function filesPressed(press: ('Clear' | 'Clear them')[], prepare?: (stub: typeof
     close: async () => {
       await panel.close?.()
       stub.reset()
+    }
+  }
+}
+
+/** Settings > Telegram in one of its states, and then with one thing on it pressed. */
+function telegram(state: PhoneStateName, press?: string): Built {
+  const page = settingsWindow('telegram', { prepare: () => editor().setPhoneStatus(PHONE_STATES[state]) })
+  return {
+    ...page,
+    show: async () => {
+      await page.show?.()
+      await frames()
+      if (!press) return
+      const found = document.querySelectorAll<HTMLElement>(`[data-settings-card] ${press}`)
+      if (found.length !== 1) throw new Error(`census: ${found.length} of ${press} on Settings > Telegram, not one`)
+      await click(found[0])
     }
   }
 }
@@ -2315,7 +2332,42 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       useEditor.setState({ splitModel: { ...part, present: true, bytes: 59_074_342 } })
       editor().setReframeModel({ ...part, present: false, bytes: 1_083_786 })
     }),
-  'settings-telegram': async () => settingsWindow('telegram'),
+  /* Telegram: every state a phone can be in (phoneStates.ts); an installed app is at 'closed', and there alone the card says "later" */
+  'settings-telegram': async () => telegram('off'),
+  'settings-telegram-closed': async () => telegram('closed'),
+  'settings-telegram-checking': async () => telegram('checking'),
+  'settings-telegram-not-a-key': async () => telegram('not-a-key'),
+  'settings-telegram-refused': async () => telegram('refused'),
+  'settings-telegram-webhook': async () => telegram('webhook'),
+  'settings-telegram-no-answer': async () => telegram('no-answer'),
+  'settings-telegram-not-saved': async () => telegram('not-saved'),
+  'settings-telegram-digits': async () => telegram('digits'),
+  'settings-telegram-digits-wrong': async () => telegram('digits-wrong'),
+  'settings-telegram-digits-over': async () => telegram('digits-over'),
+  'settings-telegram-digits-tries': async () => telegram('digits-tries'),
+  'settings-telegram-digits-unreached': async () => telegram('digits-unreached'),
+  'settings-telegram-on': async () => telegram('on'),
+  'settings-telegram-starting': async () => telegram('starting'),
+  'settings-telegram-unreached': async () => telegram('unreached'),
+  'settings-telegram-key-ended': async () => telegram('key-ended'),
+  'settings-telegram-taken': async () => telegram('taken'),
+  'settings-telegram-disk': async () => telegram('disk'),
+  'settings-telegram-unreadable': async () => telegram('unreadable'),
+  'settings-telegram-blocked': async () => telegram('blocked'),
+  'settings-telegram-twice': async () => telegram('twice'),
+  'settings-telegram-reading': async () => telegram('reading'),
+  'settings-telegram-waiting': async () => telegram('waiting'),
+  'settings-telegram-stay': async () => telegram('stay'),
+  'settings-telegram-battery': async () => telegram('battery'),
+  'settings-telegram-stay-idle': async () => telegram('stay-idle'),
+  'settings-telegram-no-switch': async () => telegram('no-switch'),
+  'settings-telegram-hosted': async () => telegram('hosted'),
+  'settings-telegram-no-ai': async () => telegram('no-ai'),
+  'settings-telegram-left-behind': async () => telegram('left-behind'),
+  'settings-telegram-longest': async () => telegram('longest'),
+  'settings-telegram-disconnect': async () => telegram('on', '[data-phone-disconnect]'),
+  'settings-cards-closed': async () => settingsWindow(null, { prepare: () => editor().setPhoneStatus(PHONE_STATES.closed) }),
+  'settings-security-closed': async () => settingsWindow('security', { prepare: () => editor().setPhoneStatus(PHONE_STATES.closed) }),
   'settings-security': async () => settingsWindow('security'),
   // What leaves, at its longest: an Ollama at another address, and a hosted server the saved key goes to.
   'security-ai-elsewhere': async () =>
@@ -5221,6 +5273,8 @@ export async function censusPage(): Promise<CensusPage> {
     // Closed for every scenario, whatever the page had: the panel is an overlay
     // home, found as the thing opening it ADDS, and one already open adds nothing.
     editor().setSettingsOpen(false)
+    // No phone connected, whatever the page had: the Telegram card and the list of what leaves show it.
+    editor().setPhoneStatus(PHONE_STATES.off)
     // The setup card too, for the same reason (the bridge seeds it seen, so only a scenario opens it).
     useEditor.setState({ setupOpen: false })
     /*

@@ -484,7 +484,7 @@ app.whenReady().then(() => {
   keepSpellCheckerHome(session.defaultSession)
   registerMediaProtocol(pages)
   // The AI helper's install job with its real workers: the fetcher, the unpacker, pip and the check (docs/CLIPS.md §3a.3).
-  registerIpc(() => mainWindow, { ...helperInstallOptions(), notepad })
+  registerIpc(() => mainWindow, { ...helperInstallOptions(), notepad, phone: phone ?? undefined })
   createWindow()
   mainWindow?.once('ready-to-show', () => void dropMissingRecent())
 

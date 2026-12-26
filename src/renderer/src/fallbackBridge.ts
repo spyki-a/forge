@@ -97,6 +97,14 @@ export function installFallbackBridge(): void {
     // The Notepad's boxes stay grey: a word typed here would be kept nowhere.
     readPad: async () => ({ pad: { notes: [], reminders: [], drafts: [] }, problem: 'unread' as const, firstDay: 1 }),
     putPad: async () => 'unread' as const,
+    // The phone: the page that says it is not ready, with nothing to press.
+    phoneStatus: async () => ({ is: 'closed' as const }),
+    onPhoneChanged: () => () => undefined,
+    phoneConnect: unavailable,
+    phoneDigits: unavailable,
+    phoneCancel: unavailable,
+    phoneStay: unavailable,
+    phoneDisconnect: unavailable,
     // The Settings row's update calls: a press says why nothing works, as every other press does.
     updateState: unavailable,
     setUpdateNotice: unavailable,

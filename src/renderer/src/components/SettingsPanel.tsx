@@ -67,7 +67,7 @@ import { onePress } from './tools/shared'
  * user's sidecar is the left panel (the Shelf, WINDOW.md §1).
  */
 
-const input =
+export const input =
   'min-w-0 flex-1 rounded border border-ink-800 bg-ink-950 px-1.5 py-1 text-[11px] text-ink-200 placeholder:text-ink-600 focus:border-accent-500 focus:outline-none'
 export const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200 disabled:opacity-40'
 export const heading = 'text-[11.5px] font-medium text-ink-200'
@@ -129,7 +129,7 @@ export function AddressBox({
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
+export function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
     <label className="flex items-center gap-2">
       <span className="w-16 shrink-0 text-[10.5px] text-ink-400">{label}</span>
@@ -215,7 +215,7 @@ const ACTION_BUSY: Record<HelperActionKind, string> = {
 }
 
 /** A sentence with its links pressable: they open in the browser (main's window-open handler, shell.openExternal). */
-function linked(sentence: string): ReactNode {
+export function linked(sentence: string): ReactNode {
   const parts = sentence.split(/(https:\/\/[^\s,]+)/)
   return parts.map((part, i) =>
     i % 2 === 1 ? (

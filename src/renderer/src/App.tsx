@@ -38,6 +38,7 @@ import { ExportStrip } from './components/ExportStrip'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Notices } from './components/Notices'
 import { NotepadButton } from './components/Notepad'
+import { followPhone } from './phone'
 import { ReminderCard } from './components/ReminderCard'
 import { onePress } from './components/tools/shared'
 import { menuTextFocus } from './components/ui/cardKeys'
@@ -278,6 +279,9 @@ export default function App(): ReactNode {
       .then(applyHelperStatus)
       .catch(() => undefined)
   }, [])
+
+  // The phone's state, for the Settings window's cards and its Telegram page.
+  useEffect(() => followPhone(), [])
 
   useEffect(() => {
     void window.forge.listJobs().then(setJobs).catch(() => undefined)

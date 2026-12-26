@@ -6,6 +6,7 @@ import { APP_NAME } from '@shared/appName'
 import { CREDITS, CREDITS_THANKS, CREDITS_TITLE } from '@shared/credits'
 import { KEY_REPLACES, KEY_WAITS_FOR_ADDRESS } from '@shared/director/keyBinding'
 import type { LlmStatus, PublicDirectorConfig } from '@shared/director/provider'
+import type { PhoneStatus } from '@shared/phone'
 import { REPORT_CANCEL, REPORT_CLOSE } from '@shared/report'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settingsPages'
 import { SETUP_AFTER_HELPER, SETUP_NOT_HERE, SETUP_SPEECH_UNLOCKS } from '@shared/setup'
@@ -207,6 +208,19 @@ describe('the six cards', () => {
     expect((on.props.children as El[]).includes(dots[0])).toBe(true)
   })
 
+  it('Telegram’s says "later" only where no phone can be connected yet, and nothing else on the six changes', () => {
+    const of = (phoneStatus: PhoneStatus | null): string[] => {
+      useEditor.setState({ phoneStatus })
+      return wordsOfDrawn(open()).split('\n')
+    }
+    const before = of({ is: 'closed' })
+    expect(before.filter((word) => word === 'later')).toHaveLength(1)
+    expect(of(null)).toEqual(before)
+    for (const phoneStatus of [{ is: 'off' }, { is: 'checking' }, { is: 'digits', bot: 'b', digits: '123456', wrong: false }] as const) {
+      expect(of(phoneStatus)).toEqual(before.filter((word) => word !== 'later'))
+    }
+  })
+
   it('draws nothing while it is shut', () => {
     expect(mount().all()).toEqual([])
   })
@@ -324,7 +338,8 @@ describe('what is on each page', () => {
     expect(m.all().filter(has('data-settings-open-helper'))).toEqual([])
   })
 
-  it('Telegram says it is not ready, that nothing is connected and nothing is sent, and has nothing to press', () => {
+  it.each([['an installed app', { is: 'closed' }], ['main not heard from yet', null]] as const)('Telegram, %s: it is not ready, nothing is connected and nothing is sent, and there is nothing to press', (_what, phoneStatus) => {
+    useEditor.setState({ phoneStatus })
     const { m, text } = shown('telegram')
     for (const line of ['Not ready yet.', 'The plan: send 3dit a link from your phone, and get clips back.', 'Nothing is connected now, and nothing is sent.']) expect(text).toContain(line)
     const body = one(m, has('data-settings-body'), 'the body')
@@ -389,11 +404,21 @@ describe('what is on each page', () => {
       const { m, text } = shown('security')
       const list = one(m, has('data-what-leaves'), 'the list')
       const rows = m.all().filter((el) => el.type === 'li')
-      expect(rows.map((el) => (el.props.children as El[]).map((part) => wordsOf(part)))).toEqual(whatLeaves(config, null).map(({ lead, words }) => [lead, words]))
+      expect(rows.map((el) => (el.props.children as El[]).map((part) => wordsOf(part)))).toEqual(whatLeaves(config, null, false).map(({ lead, words }) => [lead, words]))
       inOrder(text, ['Tell me when a new version is out', LEAVES_TITLE, LEAVES_TOP, 'You see every word before anything is sent.'])
       expect(list.type).toBe('section')
       // A server's host, never its path: that may hold a key.
       expect(text).not.toContain('secret-path')
+    }
+  })
+
+  it('What leaves this computer names the phone as soon as one can be connected here, and not before main has said so', () => {
+    const list = (): unknown[] => shown('security').m.all().filter((el) => el.type === 'li').map((el) => (el.props.children as El[]).map((part) => wordsOf(part)))
+    const as = (phone: boolean): unknown[] => whatLeaves(CONFIG, null, phone).map(({ lead, words }) => [lead, words])
+    expect(as(true)).not.toEqual(as(false))
+    for (const [phoneStatus, phone] of [[null, false], [{ is: 'closed' }, false], [{ is: 'off' }, true]] as const) {
+      useEditor.setState({ phoneStatus })
+      expect(list()).toEqual(as(phone))
     }
   })
 
@@ -405,7 +430,7 @@ describe('what is on each page', () => {
       const { m } = shown('security')
       await new Promise((done) => setTimeout(done, 0))
       expect(words(m)).toContain('It goes to the AI chosen on AI models.')
-      expect(m.all().filter((el) => el.type === 'li')).toHaveLength(whatLeaves(null, null).length)
+      expect(m.all().filter((el) => el.type === 'li')).toHaveLength(whatLeaves(null, null, false).length)
     } finally {
       ANSWERS.directorSettings = settings
     }

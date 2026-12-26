@@ -41,6 +41,8 @@ import { copyReport, reportPreview, sendReport, type ReportDeps } from './report
 import { REPORT_CHANNELS, systemLabel } from '@shared/report'
 import { PAD_CHANNELS, emptyPad, type PadAnswer } from '@shared/notepad'
 import type { Notepad } from './notepad'
+import { PHONE_CANCEL, PHONE_CONNECT, PHONE_DIGITS, PHONE_DISCONNECT, PHONE_STATUS, PHONE_STAY, type PhoneStatus } from '@shared/phone'
+import { PHONE_FAILED } from '@shared/phonePageWords'
 import { probeMany } from './ffmpeg/probe'
 import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus, stopSidecar } from './sidecar/service'
 import { createHelperPackJobs, unbuiltWorkers, type HelperPackJobs, type HelperPackWorkers } from './sidecar/install'
@@ -331,7 +333,22 @@ export interface IpcOptions {
   helperRename?: (from: string, to: string) => Promise<void>
   /** The Notepad's file (src/main/notepad.ts). Without it the page is told that it could not be opened. */
   notepad?: Notepad
+  /** The phone (src/main/phone/). Without it the page says that it is not ready. */
+  phone?: PhoneDesk
 }
+
+/** What the page may ask of the phone (`createPhone`). Its answers are not read: what a press changed is pushed. */
+export interface PhoneDesk {
+  status(): PhoneStatus
+  connect(pasted: string): unknown
+  newDigits(): unknown
+  cancel(): unknown
+  setStay(on: boolean): unknown
+  disconnect(): unknown
+}
+
+/** The longest message Telegram sends, and so the longest that BotFather's, pasted whole, can be. */
+const PASTED_MAX = 4096
 
 /** Every leaf of `value` a finite number or a yes-or-no (a moment's pull request, whose values are written into ffmpeg's filters). */
 export function onlyFiniteLeaves(value: unknown): boolean {
@@ -2210,6 +2227,30 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    */
   ipcMain.handle(PAD_CHANNELS.read, (): PadAnswer => options.notepad?.read() ?? { pad: emptyPad(), problem: 'unread', firstDay: 1 })
   ipcMain.handle(PAD_CHANNELS.put, (_e, change: unknown) => options.notepad?.put(change) ?? 'unread')
+
+  /* --------------------------------------------------- the phone, Telegram */
+
+  /*
+   * What crosses to the page is a PhoneStatus and nothing else, never the key.
+   * A press answers nothing and is pushed as `phone:changed`: a state that came
+   * back both ways could land older over newer. One that fails says ONE fixed
+   * sentence, whatever was thrown: a failed channel's words are logged, and
+   * Telegram's address, which a failed request names, has the key in it.
+   */
+  const phonePress = (channel: string, run: (phone: PhoneDesk, given: unknown) => unknown): void =>
+    ipcMain.handle(channel, async (_e, given: unknown): Promise<void> => {
+      try {
+        if (options.phone) await run(options.phone, given)
+      } catch {
+        throw new Error(PHONE_FAILED)
+      }
+    })
+  ipcMain.handle(PHONE_STATUS, (): PhoneStatus => options.phone?.status() ?? { is: 'closed' })
+  phonePress(PHONE_CONNECT, (phone, pasted) => phone.connect(typeof pasted === 'string' ? pasted.slice(0, PASTED_MAX) : ''))
+  phonePress(PHONE_DIGITS, (phone) => phone.newDigits())
+  phonePress(PHONE_CANCEL, (phone) => phone.cancel())
+  phonePress(PHONE_STAY, (phone, on) => phone.setStay(on === true))
+  phonePress(PHONE_DISCONNECT, (phone) => phone.disconnect())
 
   /* ------------------------------------------------------ the update notice */
 

@@ -423,6 +423,7 @@ import { clipFrameAtPlayhead } from '@shared/reframe/playback'
 import { cropAt } from '@shared/render/crop'
 import { KEYED_PROPERTIES, MASK_PROPERTIES } from '@shared/render/keyframes'
 import type { SidecarStatus } from '@shared/sidecar/status'
+import type { PhoneStatus } from '@shared/phone'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { SETUP_SETTING, SETUP_VERSION, setupSeen } from '@shared/setup'
@@ -2197,6 +2198,9 @@ interface EditorState {
    */
   helperStatus: SidecarStatus | null
   setHelperStatus: (status: SidecarStatus | null) => void
+  /** The phone (Settings > Telegram) as main last said it (App.tsx); null until it has, which reads as an app that has none. */
+  phoneStatus: PhoneStatus | null
+  setPhoneStatus: (status: PhoneStatus) => void
   /** The helper job in the job list (`helperJobFrom`), kept by `setJobs`: the row's "Installing · <stage>". */
   helperJob: HelperJob | null
   /** The Settings row's presses: the one in flight, the last refusal, and Remove's confirm with its box. */
@@ -4334,6 +4338,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   baking: {},
   helperStatus: null,
   setHelperStatus: (helperStatus) => set({ helperStatus }),
+  phoneStatus: null,
+  setPhoneStatus: (phoneStatus) => set({ phoneStatus }),
   helperJob: null,
   helperUi: { busy: null, error: null, removing: null },
 

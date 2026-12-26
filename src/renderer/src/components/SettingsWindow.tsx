@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type 
 import { AudioLines, Info, Send, ShieldCheck, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { APP_NAME } from '@shared/appName'
 import { CREDITS, CREDITS_THANKS, CREDITS_TITLE } from '@shared/credits'
+import type { PhoneStatus } from '@shared/phone'
 import { REPORT_TITLE } from '@shared/report'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settingsPages'
 import { SETUP_AFTER_HELPER, SETUP_NOT_HERE, SETUP_REOPEN, SETUP_SPEECH_UNLOCKS, helperDependency } from '@shared/setup'
@@ -12,6 +13,7 @@ import { LEAVES_TITLE, LEAVES_TOP, whatLeaves } from '@shared/whatLeaves'
 import { useEditor } from '../store'
 import { ErrorBoundary } from './ErrorBoundary'
 import { FilesSection } from './settings/FilesSection'
+import { TelegramPage } from './settings/TelegramPage'
 import {
   ComingSoon,
   HelperPartsSection,
@@ -237,6 +239,7 @@ function useShrink(card: RefObject<HTMLDivElement | null>, row: RefObject<HTMLDi
 /** The six cards, or the row of them over an open page. The gear's dot stands on AI helper too, so a red one leads somewhere. */
 function Cards({ row, open, go }: { row: RefObject<HTMLDivElement | null>; open: SettingsPageId | null; go: (to: SettingsPageId | null) => (e: MouseEvent) => void }): ReactNode {
   const helper = useHelperRow()
+  const phone = usePhone()
   const small = open !== null
   return (
     <div ref={row} data-settings-cards={small ? 'row' : 'cards'} className={`grid shrink-0 ${small ? 'grid-cols-6 gap-2 px-4 py-3' : 'grid-cols-3 gap-3 p-5'}`}>
@@ -260,7 +263,7 @@ function Cards({ row, open, go }: { row: RefObject<HTMLDivElement | null>; open:
             <span className={`font-semibold leading-tight ${small ? 'text-[10.5px]' : 'text-[12px]'} ${here ? 'text-accent-400' : 'text-ink-100'}`}>{name}</span>
             {!small && <span className="text-[10.5px] leading-tight text-ink-500">{words}</span>}
             {id === 'helper' && <span title={helper.word} className={`absolute right-2 top-2 size-1.5 rounded-full ${dotClass(helper.dot)}`} />}
-            {id === 'telegram' && !small && <span className="absolute right-2 top-2 rounded bg-ink-800 px-1.5 py-0.5 text-[10px] text-ink-500">later</span>}
+            {id === 'telegram' && !phone && !small && <span className="absolute right-2 top-2 rounded bg-ink-800 px-1.5 py-0.5 text-[10px] text-ink-500">later</span>}
           </button>
         )
       })}
@@ -320,8 +323,16 @@ function VoiceModels({ openHelper }: { openHelper: (e: MouseEvent) => void }): R
   )
 }
 
-/** Nothing here is built, and it says so: a page that looked ready would have people wait for clips that never come. */
+/** The phone, where one can be connected; null in an installed app, for now, and until main has said. */
+function usePhone(): Exclude<PhoneStatus, { is: 'closed' }> | null {
+  const phone = useEditor((s) => s.phoneStatus)
+  return phone === null || phone.is === 'closed' ? null : phone
+}
+
+/** Without a phone to connect it says so: a page that looked ready would have people wait for clips that never come. */
 function Telegram(): ReactNode {
+  const phone = usePhone()
+  if (phone) return <TelegramPage status={phone} />
   return (
     <section className="space-y-2">
       <p className="text-[12px] leading-snug text-ink-200">Not ready yet.</p>
@@ -340,6 +351,7 @@ function WhatLeaves(): ReactNode {
   const config = useEditor((s) => s.directorConfig)
   const status = useEditor((s) => s.directorStatus)
   const read = useEditor((s) => s.readDirectorConfig)
+  const phone = usePhone() !== null
   useEffect(() => {
     void read()
   }, [read])
@@ -349,7 +361,7 @@ function WhatLeaves(): ReactNode {
       <p className={line}>{LEAVES_TOP}</p>
       {/* In a box, as the credits are: its rows' names are not the page's headings, and two of them are called what a part of the page is. */}
       <ul className="space-y-1.5 rounded border border-ink-800 bg-ink-950 p-2">
-        {whatLeaves(config, status).map(({ lead, words }) => (
+        {whatLeaves(config, status, phone).map(({ lead, words }) => (
           <li key={words} className={`break-words ${line}`}>
             <span className="font-medium text-ink-200">{lead}</span>
             <span className="block">{words}</span>

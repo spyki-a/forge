@@ -188,6 +188,11 @@ describe('what it stands up', () => {
       expect(state?.card, needs).toBe('[data-settings-card]')
       expect(state?.homes, needs).toEqual([])
     }
+    // Telegram's other faces: a phone connected at its longest, a press that asks, a key that is none, the digits, and an installed app's.
+    for (const needs of ['longest', 'on', 'no-ai', 'disconnect', 'left-behind', 'not-a-key', 'digits-wrong', 'closed'].map((name) => `settings-telegram-${name}`)) {
+      const state = OVERLAP_STATES.find((s) => s.needs === needs)
+      expect([state?.card, state?.homes], needs).toEqual(['[data-settings-card]', []])
+    }
     expect([...read('src', 'renderer', 'src', 'components', 'SettingsWindow.tsx').matchAll(/data-settings-card=""/g)]).toHaveLength(1)
     // The first-run setup card, read on its own (OverlapState.card): first open, the helper ready, a machine it is not
     // built for, each download running, a failed press (its failure line above the foot), and its tallest face.
