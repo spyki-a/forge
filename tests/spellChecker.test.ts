@@ -133,6 +133,13 @@ describe('the proof (scripts/spell-proof.cjs)', () => {
     expect(hostsIn(JSON.stringify({ constants: { address: 'https://constant.example' }, events }))).toEqual(['a.example', 'b.example', 'redirector.gvt1.com'])
   })
 
+  it('reads the address asked for, and not the name Chromium looks up in its place', () => {
+    // As real Electron wrote it on 2026-12-26: with every name kept from resolving, the look-up says ~notfound for each.
+    const asked = [{ params: { url: 'https://redirector.gvt1.com/en-us.bdic' } }, { params: { host: 'https://~notfound', dns_query_type: 0 } }, { params: { host: '~NOTFOUND:443' } }]
+    expect(hostsIn(JSON.stringify({ events: asked }))).toEqual(['redirector.gvt1.com'])
+    expect(read('scripts/spell-proof.cjs')).toContain('`--host-resolver-rules=MAP * ${STAND_IN.toUpperCase()}`')
+  })
+
   it.each(['\n', '\r\n'])('and out of one cut off in the middle, as a program that is ended leaves it', (line) => {
     const cut = `{"constants":{"address":"https://constant.example"},${line}"events": [${line}${events.map((e) => `${JSON.stringify(e)},`).join(line)}${line}{"params":{"url":"https://half.example/a`
     expect(hostsIn(cut)).toEqual(['a.example', 'b.example', 'half.example', 'redirector.gvt1.com'])

@@ -58,7 +58,13 @@ const hostOf = (text) => {
     return ''
   }
 }
-const isHere = (host) => host === '' || host === 'localhost' || host === '127.0.0.1' || host === '::1'
+/**
+ * What Chromium looks up in the place of every name, told that none resolves
+ * (NOTHING_OUT). It stands in the log beside the address that was asked for,
+ * which is the one to read.
+ */
+const STAND_IN = '~notfound'
+const isHere = (host) => host === '' || host === STAND_IN || host === 'localhost' || host === '127.0.0.1' || host === '::1'
 
 /**
  * The hosts other than this machine that a Chromium network log names: each
@@ -124,7 +130,7 @@ module.exports = { hostsIn, judge, CONTROL_HOST }
 const fs = require('node:fs')
 const path = require('node:path')
 /** On the command line, so that they hold from the program's first moment. A proxy would look a name up itself. */
-const NOTHING_OUT = ['--host-resolver-rules=MAP * ~NOTFOUND', '--no-proxy-server']
+const NOTHING_OUT = [`--host-resolver-rules=MAP * ${STAND_IN.toUpperCase()}`, '--no-proxy-server']
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 // Not `require.main`: Electron loads its main file with import(), and then there is none.

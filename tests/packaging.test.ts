@@ -241,8 +241,8 @@ describe('the packaged app can find its resources', () => {
 
   it('leaves out the filename Windows cannot extract', () => {
     /*
-     * `sidecar/:memory:.ses` is still on disk here — a test was once handed
-     * ':memory:' as a database path. A colon is illegal in a Windows filename,
+     * `sidecar/:memory:.ses` is still on disk here: onnxruntime wrote its
+     * session's file under that name. A colon is illegal in a Windows filename,
      * so an installer carrying it would fail to extract on the one platform it
      * is aimed at. It is gitignored, which is NOT the same as unpackaged.
      */

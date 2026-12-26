@@ -354,6 +354,19 @@ jobs:
 
       - run: npm run build
 
+      # The built app, in real Electron, must ask no other computer for the
+      # spell checker's dictionaries: Settings says what leaves the computer,
+      # and Chromium on Windows fetches them from Google by itself
+      # (src/main/spellChecker.ts). A control window with nothing turned off
+      # must be seen trying, or the proof fails. Every request is stopped here.
+      # The binary again, because `npm ci` can lose it without a word.
+      - name: The spell checker fetches nothing on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        run: |
+          node node_modules/electron/install.js
+          npx electron scripts/spell-proof.cjs
+
   package:
     name: installer (${{ matrix.os }})
     # Only once the suite is green. An installer built from a red commit is a
