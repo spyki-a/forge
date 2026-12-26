@@ -3790,6 +3790,108 @@
     "note": "The transform slider. Until step 5 this row was count 2 with the Keyframes row's Rotate, which moved to the Curve tray's Keys tab and has its own row there."
   },
   {
+    "label": "No shadow",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 9,
+    "newHome": "trimmer dock",
+    "note": "Under the Rotate slider, on photos, videos, stickers, props and Library titles, and on a colour card with room round it."
+  },
+  {
+    "label": "No shadow and no glow",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 9,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Shadow",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 10,
+    "newHome": "trimmer dock",
+    "note": "The clip’s own. A text clip’s Shadow slider has its row under text-clip: words are not offered this one."
+  },
+  {
+    "label": "A soft shadow under this clip, so it lifts off what is behind it",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 10,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Glow",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 11,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "A soft light round this clip",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 11,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Strength",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-shadow",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 70,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Softness",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-shadow",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 78,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Distance",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-shadow",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 87,
+    "newHome": "trimmer dock",
+    "note": "A shadow’s only: a glow lies where its clip does."
+  },
+  {
+    "label": "Seen round a clip that is smaller than the frame, or cut to a shape.",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-shadow",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 96,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Glow colour",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-glow",
+    "file": "src/renderer/src/components/ShadowPanel.tsx",
+    "line": 57,
+    "newHome": "trimmer dock"
+  },
+  {
     "label": "Saturate",
     "match": "text",
     "home": "dock",

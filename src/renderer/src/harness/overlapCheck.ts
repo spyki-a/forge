@@ -175,6 +175,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock-colour-round', needs: 'colour-clip-round', dock: true, homes: ['colourcards'] },
   // A text card of 201 words: the box of their chips, two rows of them in view, under the words' own box.
   { state: 'dock-text-words', needs: 'text-long', dock: true, homes: ['text'] },
+  // A clip's shadow and its glow, each with its sliders open under Rotate.
+  { state: 'dock-shadow', needs: 'photo-shadow', dock: true, homes: ['shelf'] },
+  { state: 'dock-glow', needs: 'photo-glow', dock: true, homes: ['shelf'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).
   { state: 'dock-reframe-finding', needs: 'reframe-finding', dock: true, homes: ['shelf'] },
   // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).

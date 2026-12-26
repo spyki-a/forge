@@ -29,6 +29,7 @@ import { voiceFilters } from './voice'
 import { audioRole, clampGain, isAudible, playsOwnSound, type AudioRole } from './audibility'
 import { isLoudnessTarget, loudnessFilters, MIX_METER } from './loudness'
 import { filterNumber } from './filterNumber'
+import { castLeaves, fades, shadowFilters, shadowOf } from './shadow'
 import { extOf } from '../media'
 import { drawsItself } from '../edit/recipes'
 import { isLocalAbsolutePath, NOT_A_LOCAL_FILE } from '../localPath'
@@ -1762,9 +1763,34 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      */
     if (stencilled && incoming.some((f) => /^(scale|crop)=/.test(f))) settle.push(`scale=${box.width}:${box.height}`)
     const present = (s: string | null): s is string => s !== null
+    /*
+     * A shadow or a glow is made from the clip's own shape (render/shadow.ts).
+     *
+     * On a clip that is never seen through, that is its finished stream, read
+     * a second time at the very end. On one that fades or wipes the shape is
+     * the picture BEFORE any of that, so it leaves the picture's chain in
+     * front of `settle` and goes the rest of the way by itself (`shapeAlone`,
+     * further down): the punch-in, the shapes still to come, the turn. The
+     * picture's own chain is not touched, so what stands inside the clip is
+     * the picture of the same clip without the look, to the byte.
+     */
+    const settling = settle.filter(present)
+    const punch = settling.filter((f) => /^(scale|crop)=/.test(f))
+    const shadow = shadowOf(clip)
+    // What fades the picture fades its shadow, by the same filters; while a wipe brings it in, a fade of that length does.
+    const fading = [
+      ...settling.filter((f) => !punch.includes(f)),
+      ...(wipeIndex !== undefined && transitionSeconds > 0 ? [`fade=t=in:st=0:d=${transitionSeconds.toFixed(4)}:alpha=1`] : [])
+    ]
+    const cast = shadow && shadowFilters(shadow, { width, height }, extent ?? box, fades(clip) ? fading : null)
+    const apart = Boolean(cast?.cut)
+    const leave = apart ? [`split[cp${i}][cq${i}];[cp${i}]${settling.join(',') || 'null'}`] : settling
+    // A masked clip's shape is whole once the mask is on. Not when a wipe goes on with it: then it leaves before both.
+    const leavesFirst = apart && mask !== null && wipeIndex !== undefined
+    const leavesLast = apart && mask !== null && !leavesFirst
     /** What stays in the main chain, and what waits until the shapes are on. A mask holds all of it back. */
-    const inline = (mask ? [] : stencilled ? settle : [turned, ...settle]).filter(present)
-    const tail = (mask ? [turned, ...settle] : stencilled ? [turned] : []).filter(present)
+    const inline = (mask ? [] : stencilled ? leave : [turned, ...leave]).filter(present)
+    const tail = (mask ? [turned, ...(leavesFirst ? settling : leave)] : stencilled ? [turned] : []).filter(present)
 
     /*
      * The chain comes in halves, split where a key is taken.
@@ -2187,14 +2213,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       matteLabel = `[sh${i}]`
     }
 
-    const shapes = [
-      stickerLabel,
-      matteLabel,
-      mask?.mode === 'reveal' ? shapeLabel : null,
-      wipeLabel
-    ].filter((s): s is string => s !== null)
-
-    if (shapes.length > 0) {
+    /** The picture at the end of `chain`, cut to `shapes`; `n` numbers its labels. */
+    const cutTo = (chain: string, shapes: string[], n: string): string => {
       /*
        * The clip's OWN alpha is the first shape, and the rest multiply into it.
        *
@@ -2205,15 +2225,43 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * mask. Measured: a 4:3 clip over red with a reveal mask — the side bars
        * were 0,0,0 where they should have been the red below.
        */
-      filters.push(`${head}${body || 'null'},split[mb${i}][mo${i}]`)
-      filters.push(`[mo${i}]format=yuva420p,alphaextract[ma${i}]`)
-      let stencil = `[ma${i}]`
+      filters.push(`${chain},split[mb${n}][mo${n}]`)
+      filters.push(`[mo${n}]format=yuva420p,alphaextract[ma${n}]`)
+      let stencil = `[ma${n}]`
       for (let s = 0; s < shapes.length; s++) {
-        filters.push(`${stencil}${shapes[s]}blend=all_mode=multiply[cs${i}_${s}]`)
-        stencil = `[cs${i}_${s}]`
+        filters.push(`${stencil}${shapes[s]}blend=all_mode=multiply[cs${n}_${s}]`)
+        stencil = `[cs${n}_${s}]`
       }
-      filters.push(`[mb${i}]${stencil}alphamerge[mm${i}]`)
-      head = `[mm${i}]`
+      filters.push(`[mb${n}]${stencil}alphamerge[mm${n}]`)
+      return `[mm${n}]`
+    }
+
+    /** The shapes the clip keeps for good: all but a wipe, which only brings it on. */
+    let lasting = [stickerLabel, matteLabel, mask?.mode === 'reveal' ? shapeLabel : null].filter(present)
+    /** The clip's own shape, on its way to its cast: where it is now, and what it still goes through. */
+    let shapeAlone = `[cq${i}]`
+    let still: (string | null)[] = punch
+    if (apart && !leavesLast) {
+      if (leavesFirst) {
+        filters.push(`${head}${body || 'null'},split[cp${i}][cq${i}]`)
+        head = `[cp${i}]`
+        body = ''
+      }
+      // In the order of the picture's own chain: the punch-in, the shapes, and the turn once they are on.
+      const late = stencilled ? turned : null
+      still = [...punch, late]
+      if (lasting.length > 0) {
+        // A label is read once, so a shape that cuts the picture and its cast is handed to each.
+        const both = lasting.map((label) => [label.replace(']', 'a]'), label.replace(']', 'b]')])
+        lasting.forEach((label, s) => filters.push(`${label}split${both[s].join('')}`))
+        lasting = both.map(([picture]) => picture)
+        shapeAlone = cutTo(`${shapeAlone}${punch.join(',') || 'null'}`, both.map(([, copy]) => copy), `${i}c`)
+        still = [late]
+      }
+    }
+    const shapes = wipeLabel ? [...lasting, wipeLabel] : lasting
+    if (shapes.length > 0) {
+      head = cutTo(`${head}${body || 'null'}`, shapes, `${i}`)
       body = ''
     }
 
@@ -2285,7 +2333,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     // would start at zero regardless of where it sits.
     // Rounded to the nearest tick, not truncated: setpts truncates, and 10 frames at 30 fps is
     // 0.333333 s, 9.99999 ticks — the whole clip landed a frame early.
-    filters.push(`${head}${body ? `${body},` : ''}setpts=PTS-STARTPTS+floor(${offset}/TB+0.5)[v${i}]`)
+    const onTimeline = `setpts=PTS-STARTPTS+floor(${offset}/TB+0.5)`
+    filters.push(`${head}${body ? `${body},` : ''}${onTimeline}${cast && !apart ? `,split[v${i}][ua${i}]` : `[v${i}]`}`)
 
     const next = i === lastComposited ? '[vmix]' : `[o${i}]`
 
@@ -2331,6 +2380,41 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
             })
           }
         : { x: `${box.x - growX}`, y: `${box.y - growY}` }
+
+    /*
+     * The shadow or the glow, laid just under its clip (render/shadow.ts): in
+     * the clip's own place, so it slides and travels with it, by a fixed step.
+     */
+    if (cast) {
+      const leaves = castLeaves(project, clip)
+      const out = leaves ? `,fade=t=out:st=${seconds(leaves.from, fps)}:d=${seconds(leaves.frames, fps)}:alpha=1` : ''
+      if (cast.cut) {
+        filters.push(`${shapeAlone}${[...still.filter(present), 'split'].join(',')}[ua${i}][uk${i}]`)
+        filters.push(`[uk${i}]${cast.cut}[ud${i}]`)
+        filters.push(`[ua${i}]${cast.cast}[ue${i}]`)
+        // `blend` leaves a plane it is told nothing of as the first input has it: the colour stays, the alphas multiply.
+        filters.push(`[ue${i}][ud${i}]blend=c3_mode=multiply,${onTimeline}${out}[ub${i}]`)
+      } else {
+        filters.push(`[ua${i}]${cast.cast}${out}[ub${i}]`)
+      }
+      /*
+       * A clip on the move is between two pixels most of the time, and the
+       * overlay cuts such a place off towards nought and then down to an even
+       * one: the other way for a cast that starts left of the frame than for
+       * its clip, which stood 2 pixels off it now and then (3 frames of 24
+       * on a path). So a moving place is made whole first, as the clip's own is. One level more
+       * of ffmpeg's hundred, so not on a path near that many points: there the
+       * 2 pixels are left (EFFECTS.md §48).
+       */
+      const moves = Boolean(transition?.position) || ((clip.path?.length ?? 0) > 1 && clip.path!.length < 80)
+      const step = (at: string, by: number): string =>
+        `${moves ? `st(0,${at});2*floor(trunc(ld(0))/2)` : at}${by < 0 ? by : `+${by}`}`
+      filters.push(
+        `${current}[ub${i}]overlay=x='${step(place.x, cast.x)}':y='${step(place.y, cast.y)}':format=yuv420:` +
+          `eof_action=pass:repeatlast=0:enable='${shown}'[uc${i}]`
+      )
+      current = `[uc${i}]`
+    }
 
     // repeatlast=0 stops the clip's final frame being held for the rest of the
     // timeline; eof_action=pass keeps the base flowing once the clip ends.

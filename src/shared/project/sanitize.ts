@@ -42,6 +42,7 @@ import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
 import { isCaptionColour, isFontFamily } from '../look'
 import { cardGradient, isCardColour, isSixDigitColour } from '../render/cardColour'
+import { saneShadow } from '../render/shadow'
 import { wordColours } from '../render/wordColour'
 
 /* ------------------------------------------------------------------ the rules */
@@ -445,6 +446,12 @@ const graphic = obj({
   anchor: obj({ assetId: str, event: str })
 })
 
+/** A shadow or a glow with its numbers in their bounds and its colour a colour (render/shadow.ts); what is not one at all is none. */
+const shadowCheck: Check = (value) => {
+  const sane = saneShadow(value)
+  return sane ? { ...(value as object), ...sane } : INVALID
+}
+
 const clip = obj({
   assetId: or(str, ''),
   trackId: or(str, ''),
@@ -472,6 +479,7 @@ const clip = obj({
   smoothSlow: bool,
   steady: bool,
   mask,
+  shadow: shadowCheck,
   transitionIn: obj({ id: or(str, ''), durationFrames: or(num(0), 0), anchored: yes }),
   title: obj({ template: or(str, ''), texts: or(list(str), []), version: or(n, 0), pin: yes }),
   text,

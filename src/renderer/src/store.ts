@@ -90,6 +90,7 @@ import {
   type MaskShape
 } from '@shared/render/mask'
 import { saneKey, type ChromaKey } from '@shared/render/chromaKey'
+import { saneShadow, type ClipShadow } from '@shared/render/shadow'
 import { clipSpeed, durationForSource, maxDurationAtSpeed, sourceFramesFor, withClipSpeed } from '@shared/render/speed'
 import type { VoiceId } from '@shared/render/voice'
 import { clampGain, clipMuted } from '@shared/render/audibility'
@@ -2663,6 +2664,8 @@ interface EditorState {
    * One history entry, whatever changed.
    */
   setKey: (clipId: string, key: ChromaKey | undefined) => void
+  /** A shadow under the clip or a glow round it (render/shadow.ts), or neither. */
+  setShadow: (clipId: string, shadow: ClipShadow | undefined) => void
   /** Change part of a mask's shape without restating the rest of it. */
   setMaskShape: (clipId: string, patch: Partial<MaskShape>) => void
   /**
@@ -7818,6 +7821,18 @@ export const useEditor = create<EditorState>((set, get) => ({
         // still cost a split and a chromakey on every frame of the export.
         const { key: _off, ...rest } = c
         return rest
+      })
+    }))
+  },
+
+  setShadow: (clipId, shadow) => {
+    get().update((p) => ({
+      ...p,
+      clips: p.clips.map((c) => {
+        if (c.id !== clipId) return c
+        const { shadow: _off, ...rest } = c
+        const sane = shadow && saneShadow(shadow)
+        return sane ? { ...c, shadow: sane } : rest
       })
     }))
   },

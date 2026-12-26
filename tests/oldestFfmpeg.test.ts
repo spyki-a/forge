@@ -10,6 +10,8 @@ import { SCENE_DEFAULTS, sceneArgs } from '@shared/reframe/shots'
 import { EXIT_COLOURS, exitPullArgs, exitSheetArgs } from '@shared/reframe/exit'
 import { followKeys } from '@shared/reframe/keys'
 import { steadyDetectFilter } from '@shared/render/steady'
+import { defaultMask } from '@shared/render/mask'
+import { GLOW, SHADOW } from '@shared/render/shadow'
 import { voiceOverArgs } from '@shared/render/voiceover'
 import { PRESETS, defaultParams } from '@shared/presets'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -253,6 +255,9 @@ const FILLED = 'two clips filled into drawn shapes on other clocks, one of them 
 
 /** The shape with a drawn volume line: the sound cut into short frames ahead of it. */
 const DRAWN_LINE = 'a volume line drawn on a clip'
+
+/** The shape with a clip's shadow and its glow. */
+const CAST = 'a shadow on a turned rounded clip, and a glow on one that dissolves in over it, on a path'
 
 /** The shapes with a followed crop (docs/CLIPS.md §4.7): one crop, and the stacked two-up. */
 const FOLLOWED = 'a followed clip at speed 1: fps=, then a crop keyed by a flat sum'
@@ -536,6 +541,21 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
    * plan.ts `followClock`) is in its option table at f22fcd4 (vf_fps.c:80),
    * setting the first output pts in config_props (:159–172) as on the Mac.
    */
+  {
+    /*
+     * A clip's shadow and glow (render/shadow.ts), whole and seen through, on a
+     * rounded window: `gblur` (2016), `lutyuv`, and `blend` with one plane's
+     * mode given. From memory, their source not read at f22fcd4;
+     * clipShadow.int is the run, in Windows CI.
+     */
+    name: CAST,
+    project: project({
+      clips: [
+        clip({ id: 'a', mask: defaultMask('reveal'), shadow: SHADOW, transform: { x: 0, y: 0, scale: 0.6, rotation: 10, opacity: 1 } }),
+        clip({ id: 'b', start: 50, duration: 40, mask: defaultMask('reveal'), shadow: GLOW, transitionIn: { id: 'dissolve', durationFrames: 20 }, path: [{ frame: 0, x: 0, y: 0 }, { frame: 30, x: 0.2, y: 0 }] })
+      ]
+    })
+  },
   { name: FOLLOWED, project: followed(false) },
   { name: TWO_UP, project: followed(true) }
 ]
@@ -851,6 +871,14 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
       expect(graph.split(filter), filter).toHaveLength(2)
     }
     expect(graph).not.toContain('geq=')
+  })
+
+  it('reaches the shadow and the glow, each its own way, so the scan above is not of a graph without them', () => {
+    const graph = graphOf(SHAPES.find((s) => s.name === CAST)!.project)
+    expect(graph.split('gblur=sigma=')).toHaveLength(3)
+    expect(graph).toContain('blend=c3_mode=multiply')
+    expect(graph).toContain('fade=t=out:')
+    expect(graph).toContain('ld(0)')
   })
 
   it('reaches the followed crop and the stacked two-up, so the scan above is not of a graph without them', () => {

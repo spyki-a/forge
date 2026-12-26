@@ -57,6 +57,8 @@ import { MaskOverlay } from './MaskOverlay'
 import { forgetGrade, gradeRegion, gradedSource } from '../grade'
 import { forgetMatte, lumaMattedSource, mattedSource } from '../matte'
 import { forgetMask, maskedSource } from '../maskPreview'
+import { castShadow } from '../shadowPreview'
+import { castShare, fades, shadowOf } from '@shared/render/shadow'
 import { forgetTextPreview, textPreviewCanvas } from '../textCanvas'
 import { paperPreviewCanvas } from '../paperCanvas'
 import { carouselPreviewCanvas } from '../carouselCanvas'
@@ -1765,6 +1767,7 @@ export function Preview(): ReactNode {
 
         const turn = layer.clip.keyframes?.rotation ? layer.keyed.rotation : boxOf.rotation
         const turned = Math.abs(turn) > 0.01
+        const cast = raw ? null : shadowOf(layer.clip)
 
         /*
          * Parallax: draw the planes, back to front, each at its own rate.
@@ -1804,14 +1807,14 @@ export function Preview(): ReactNode {
           }
           /*
            * With nothing but the move to them, straight onto the frame. With a
-           * turn, a window, a mask, a word, a wipe or a punch-in they are one
-           * picture first, in the frame's own pixels, and that picture goes
-           * down the path every other clip takes: the export does all of those
-           * to its stack of planes, and drawn plane by plane the photo stood
-           * here upright, square and past its window.
+           * turn, a window, a mask, a word, a wipe, a punch-in or a shadow of
+           * their own they are one picture first, in the frame's own pixels,
+           * and that picture goes down the path every other clip takes: the
+           * export does all of those to its stack of planes, and drawn plane by
+           * plane the photo stood here upright, square and past its window.
            */
           const { mask, matte } = layer.clip
-          if (raw || !(turned || boxOf.fit === 'cover' || mask || matte || layer.wipe || layer.transition.scale !== 1)) {
+          if (raw || !(turned || boxOf.fit === 'cover' || mask || matte || layer.wipe || layer.transition.scale !== 1 || cast)) {
             paintPlanes(ctx, destination, raw)
             continue
           }
@@ -1889,34 +1892,6 @@ export function Preview(): ReactNode {
         }
 
         if (!depth && !ready(layer)) continue
-
-        /*
-         * Rotation, around the middle of where the clip lands.
-         *
-         * The preview never drew rotation at all — not even the static kind —
-         * so a turned prop looked upright on screen and turned in the export.
-         */
-        if (turned) {
-          ctx.save()
-          const cx = destination[0] + destination[2] / 2
-          const cy = destination[1] + destination[3] / 2
-          ctx.translate(cx, cy)
-          ctx.rotate((turn * Math.PI) / 180)
-          ctx.translate(-cx, -cy)
-        }
-
-        const clipped = boxOf.fit === 'cover'
-        if (clipped) {
-          ctx.save()
-          ctx.beginPath()
-          ctx.rect(
-            frame.x + (boxOf.x + driftX + slideX) * px,
-            frame.y + (boxOf.y + driftY + slideY) * py,
-            boxOf.width * px,
-            boxOf.height * py
-          )
-          ctx.clip()
-        }
 
         // A flat move: the same rectangle the renderer's zoompan would show,
         // narrowed again by a transition that punches in. A depth photo's planes
@@ -2011,11 +1986,12 @@ export function Preview(): ReactNode {
          * from its source rectangle.
          */
         const finished = masked ?? shaped
+        const whole = finished ?? shown()
         const wiped =
           layer.wipe && !pending && !raw
             ? wipedSource(
                 `${layer.clip.id}#wipe`,
-                finished ?? shown(),
+                whole,
                 layer.wipe.mask,
                 finished ? { sx: 0, sy: 0, sw: destination[2], sh: destination[3] } : from,
                 destination[2],
@@ -2026,22 +2002,44 @@ export function Preview(): ReactNode {
               )
             : null
 
-        if (wiped) {
-          ctx.drawImage(wiped, destination[0], destination[1], destination[2], destination[3])
-        } else if (masked) {
-          ctx.drawImage(masked, destination[0], destination[1], destination[2], destination[3])
-        } else if (shaped) {
-          // Already cut to size by the scratch canvas, so it draws whole.
-          ctx.drawImage(shaped, destination[0], destination[1], destination[2], destination[3])
-        } else {
-          ctx.drawImage(
-            shown(),
-            from.sx, from.sy, from.sw, from.sh,
-            ...destination
-          )
+        /** The clip's picture at its place, turned and cut to its window: one drawing for the clip and for its shadow, so the two cannot differ. */
+        const paint = (to: CanvasRenderingContext2D, image: CanvasImageSource, cut: boolean): void => {
+          to.save()
+          /*
+           * Rotation, around the middle of where the clip lands.
+           *
+           * The preview never drew rotation at all — not even the static kind —
+           * so a turned prop looked upright on screen and turned in the export.
+           */
+          if (turned) {
+            const cx = destination[0] + destination[2] / 2
+            const cy = destination[1] + destination[3] / 2
+            to.translate(cx, cy)
+            to.rotate((turn * Math.PI) / 180)
+            to.translate(-cx, -cy)
+          }
+          if (boxOf.fit === 'cover') {
+            to.beginPath()
+            to.rect(
+              frame.x + (boxOf.x + driftX + slideX) * px,
+              frame.y + (boxOf.y + driftY + slideY) * py,
+              boxOf.width * px,
+              boxOf.height * py
+            )
+            to.clip()
+          }
+          // Already cut to size by a scratch canvas, it draws whole.
+          if (cut) to.drawImage(image, ...destination)
+          else to.drawImage(image, from.sx, from.sy, from.sw, from.sh, ...destination)
+          to.restore()
         }
-        if (clipped) ctx.restore()
-        if (turned) ctx.restore()
+        if (cast) {
+          // From the clip as it is before a wipe; while one brings it in, the shadow comes up with it (render/shadow.ts).
+          const strength = ctx.globalAlpha * (wiped ? layer.wipe!.progress : 1) * castShare(project, layer.clip, playhead)
+          castShadow(ctx, (to) => paint(to, whole, finished !== null), cast, { frame, dpr, strength, cut: fades(layer.clip) })
+        }
+        if (wiped) paint(ctx, wiped, true)
+        else paint(ctx, whole, finished !== null)
       }
       // Anything above every picture still applies.
       flushGradesBelow(Number.POSITIVE_INFINITY)

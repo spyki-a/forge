@@ -7,6 +7,7 @@ import { DEFAULT_LOUDNESS } from './render/loudness'
 import type { PaperSpec } from './render/paper'
 import type { CarouselClipSpec } from './render/carousel'
 import type { Mask } from './render/mask'
+import type { ClipShadow } from './render/shadow'
 import type { Transcript } from './transcript'
 import type { CaptionLooks } from './captions/looks'
 import type { VoiceEffect } from './render/voice'
@@ -526,6 +527,8 @@ export interface Clip {
    * paint toolbox.
    */
   mask?: Mask
+  /** A shadow under the clip, or a glow round it (render/shadow.ts). One of the two; absent when neither. */
+  shadow?: ClipShadow
   /**
    * Transition into this clip. The clip genuinely overlaps the one before it by
    * `durationFrames` — that overlap IS the transition, and the compositor draws

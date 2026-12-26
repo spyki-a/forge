@@ -22,6 +22,7 @@ import { canAnchor } from '@shared/edit/recipes'
 import { LayoutPanel } from './LayoutPanel'
 import { MaskPanel } from './MaskPanel'
 import { KeyPanel } from './KeyPanel'
+import { ShadowPanel } from './ShadowPanel'
 import { CameraPanel } from './CameraPanel'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
@@ -31,6 +32,7 @@ import { LOOK_STRENGTH } from '@shared/render/looks'
 import { canSteady } from '@shared/render/steady'
 import { canMoveCamera } from '@shared/edit/camera'
 import { isKeyable } from '@shared/render/chromaKey'
+import { canCast } from '@shared/render/shadow'
 import { CarouselPanel } from './CarouselPanel'
 import { GraphicPanel } from './GraphicPanel'
 import { PaperPanel } from './PaperPanel'
@@ -262,6 +264,10 @@ export function Inspector(): ReactNode {
                 suffix="°"
                 onChange={(v) => setTransform(clip.id, { rotation: v })}
               />
+
+              {canCast(clip, asset, project.tracks.find((t) => t.id === clip.trackId) ?? null) && (
+                <ShadowPanel key={clip.id} clip={clip} />
+              )}
 
               {/*
                 Colour.

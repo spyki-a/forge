@@ -110,10 +110,12 @@ async function modules(): Promise<Record<string, unknown>> {
     import('@shared/render/motion'),
     import('@shared/render/mask'),
     import('@shared/render/crop'),
+    import('@shared/render/shadow'),
     import('../../src/renderer/src/wipe'),
     import('../../src/renderer/src/matte'),
     import('../../src/renderer/src/maskPreview'),
-    import('../../src/renderer/src/stackedCrop')
+    import('../../src/renderer/src/stackedCrop'),
+    import('../../src/renderer/src/shadowPreview')
   ])
   return Object.assign({}, ...all)
 }

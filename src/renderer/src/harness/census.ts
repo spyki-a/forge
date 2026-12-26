@@ -5,6 +5,7 @@ import type { LlmStatus, PublicDirectorConfig } from '@shared/director/provider'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { LOOK_STRENGTH } from '@shared/render/looks'
 import { defaultMask } from '@shared/render/mask'
+import { GLOW, SHADOW, type ClipShadow } from '@shared/render/shadow'
 import { DRAG_MIME } from '@shared/dragPayload'
 import { transitionsFromMasks } from '@shared/transitions/registry'
 import { APP_PROPS_FOLDER, APP_PROP_FILES, groupedProps, type CatalogEntry } from '@shared/assets/catalog'
@@ -1471,6 +1472,19 @@ async function photoClip(env: Env): Promise<{ m: Media; P: string }> {
   return { m, P }
 }
 
+/** A photo with a shadow or a glow on it, its row in the dock brought into view: the overlap check asks what covers a control only where it can be seen. */
+async function castClip(env: Env, shadow: ClipShadow, button: string): Promise<Built> {
+  const { P } = await photoClip(env)
+  editor().setShadow(P, { ...shadow })
+  return {
+    ids: { P },
+    show: async () => {
+      buttonByText((t) => t === button, `the dock’s ${button}`).parentElement!.scrollIntoView({ block: 'start' })
+      await frames()
+    }
+  }
+}
+
 /**
  * The Director's result is drawn only while its ad is in the project
  * (Director.tsx: an Undo of the run, New or Open takes it): one clip of the
@@ -2634,6 +2648,9 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
 
   /* ---- clips, one kind each */
   'photo-clip': async (env) => ({ ids: { P: (await photoClip(env)).P } }),
+  /* a shadow and a glow on it, each with its sliders open under Rotate and scrolled into view */
+  'photo-shadow': async (env) => castClip(env, SHADOW, 'Shadow'),
+  'photo-glow': async (env) => castClip(env, GLOW, 'Glow'),
   'photo-move': async (env) => {
     const { P } = await photoClip(env)
     editor().setMotion(P, MOVE)

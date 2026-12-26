@@ -5,6 +5,7 @@ import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { DEFAULT_CAROUSEL } from '@shared/render/carousel'
 import { DEFAULT_PAPER } from '@shared/render/paper'
 import { defaultMask } from '@shared/render/mask'
+import { GLOW, SHADOW } from '@shared/render/shadow'
 import type { GraphicSpec } from '@shared/graphics/template'
 
 /*
@@ -13,7 +14,7 @@ import type { GraphicSpec } from '@shared/graphics/template'
  * stills with each move, text with its frames, a colour card, a title, an
  * adjustment layer, newspaper clippings, a card ring, a moment, a graphic and
  * its sound), masks with waves, keys, grades with curves and a look, a
- * followed crop, ramps, voices, fades, keyframes on every property, a motion
+ * followed crop, a shadow and a glow, ramps, voices, fades, keyframes on every property, a motion
  * path, mattes, transitions, captions with overrides and looks, transcripts,
  * a depth bake, graphic proposals, folders.
  *
@@ -186,6 +187,7 @@ export function richProject(root = '/forge-rich'): Project {
       },
       path: [{ frame: 0, x: 0, y: 0 }, { frame: 60, x: 0.3, y: -0.1 }],
       key: { ...DEFAULT_KEY },
+      shadow: { ...SHADOW },
       generatedBy: { rule: 'director.select', reason: 'the best laugh' }
     },
     {
@@ -208,7 +210,8 @@ export function richProject(root = '/forge-rich'): Project {
       trackId: 'v2',
       start: 0,
       duration: 150,
-      motion: { kind: 'kenburns', direction: 'inLeft', amount: 0.15, window: { from: 30, length: 300 } }
+      motion: { kind: 'kenburns', direction: 'inLeft', amount: 0.15, window: { from: 30, length: 300 } },
+      shadow: { ...GLOW }
     },
     {
       ...base,
@@ -312,7 +315,7 @@ export function richProject(root = '/forge-rich'): Project {
  * a bound set too tight cuts one of these and the deep-equal fails. Volume at
  * the most a clip is turned up (audibility.ts MAX_GAIN), speeds at the slider's
  * two ends (speed.ts MIN_SPEED, MAX_SPEED), turns of -90, 270 and 12.5
- * degrees, an 8K file four hours long at 60 fps (864000 frames), negative
+ * degrees, a shadow at the ends of its sliders, an 8K file four hours long at 60 fps (864000 frames), negative
  * places and key values, a 32-bit seed, a caption style with its own face and
  * colours, and a file whose Mac name holds a colon ("Bride 5:30pm.jpg").
  */
@@ -327,7 +330,7 @@ export function boundaryProject(root = '/forge-rich'): Project {
   const clips = base.clips.map((c, i): Clip => {
     if (i === 0) return { ...c, volume: 2, speed: 0.1, duration: long, inPoint: long - 1, transform: { ...c.transform, rotation: -90, x: -0.4, y: -1.2 } }
     if (i === 1) return { ...c, volume: 0, speed: 8, start: long, transform: { ...c.transform, rotation: 270 } }
-    if (i === 2) return { ...c, transform: { ...c.transform, rotation: 12.5, scale: 0.05 }, keyframes: { rotation: [{ frame: 0, value: -90 }, { frame: long, value: -12.5 }], maskX: [{ frame: 0, value: -0.25 }] } }
+    if (i === 2) return { ...c, shadow: { kind: 'shadow', color: '#ABCDEF', opacity: 0, blur: 0.1, y: 0.1 }, transform: { ...c.transform, rotation: 12.5, scale: 0.05 }, keyframes: { rotation: [{ frame: 0, value: -90 }, { frame: long, value: -12.5 }], maskX: [{ frame: 0, value: -0.25 }] } }
     return c
   })
   return {
