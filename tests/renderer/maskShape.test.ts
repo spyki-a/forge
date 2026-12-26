@@ -68,7 +68,7 @@ const rect = { sx: 1, sy: 2, sw: 3, sh: 4 }
 const WINDOW: Mask = {
   mode: 'reveal',
   blur: 0,
-  shape: { kind: 'rectangle', x: 0.5, y: 0.5, width: 0.5, height: 0.5, rotation: 0, radius: 0.25, feather: 0.05, invert: false }
+  shape: { kind: 'rectangle', x: 0.5, y: 0.5, width: 0.5, height: 0.5, rotation: 0, radius: 0.25, feather: 0, invert: false }
 }
 
 /** 16:9 footage covering a square window, and a tall photo inside a wide box: the picture's size, and the box on it. */
@@ -85,15 +85,44 @@ describe('a mask in the preview', () => {
 
     const shape = drawn.filter((d) => d.what.startsWith('rounded'))
     const short = Math.min(box.width, box.height) / 2
-    // The whole box, its corners a share of the box's shorter half; the feather too is a share of the box.
-    expect(shape).toEqual([
-      expect.objectContaining({
-        what: `rounded blur(${((0.05 * Math.max(box.width, box.height)) / 4).toFixed(1)}px)`,
-        at: [box.x, box.y, box.width, box.height, 0.25 * short]
-      })
-    ])
+    // The whole box, its corners a share of the box's shorter half.
+    expect(shape).toEqual([expect.objectContaining({ what: 'rounded none', at: [box.x, box.y, box.width, box.height, 0.25 * short] })])
     // The picture still fills its own scratch.
     expect(drawn.find((d) => d.what === 'picture')!.at).toEqual([1, 2, 3, 4, 0, 0, width, height])
+  })
+
+  it('has a soft edge from the shape’s own edge inward, in steps that add up to whole', async () => {
+    const { drawn } = page()
+    const { maskedSource } = await import('../../src/renderer/src/maskPreview')
+    const { width, height, box } = CASES[0]
+    // 20 % of the shorter half is 32 px: 51 steps, each 5 of the 255 levels.
+    maskedSource('clip', picture, { ...WINDOW, shape: { ...WINDOW.shape, feather: 0.2 } }, rect, width, height, undefined, box)
+    const steps = drawn.filter((d) => d.what === 'rounded none')
+    expect(steps).toHaveLength(51)
+    expect(new Set(steps.map((d) => d.op))).toEqual(new Set(['lighter']))
+    const inset = steps.map((d) => d.at[0] - box.x)
+    expect(Math.min(...inset)).toBeCloseTo(32.4 * (0.5 / 51), 3)
+    expect(Math.max(...inset)).toBeCloseTo(32.4 * (50.5 / 51), 3)
+  })
+
+  it('is drawn once while it stands still, and again when it, the picture or its box changes', async () => {
+    const { drawn } = page()
+    const { maskedSource } = await import('../../src/renderer/src/maskPreview')
+    const { width, height, box } = CASES[0]
+    const shapes = (): number => drawn.filter((d) => d.what.startsWith('rounded')).length
+    const frame = (mask: Mask, w = width, at = box): unknown => maskedSource('clip', picture, mask, rect, w, height, undefined, at)
+    frame(WINDOW)
+    frame({ ...WINDOW, shape: { ...WINDOW.shape } })
+    expect(shapes()).toBe(1)
+    frame({ ...WINDOW, shape: { ...WINDOW.shape, x: 0.4 } })
+    expect(shapes()).toBe(2)
+    frame({ ...WINDOW, shape: { ...WINDOW.shape, x: 0.4 } }, width, { ...box, x: 100 })
+    expect(shapes()).toBe(3)
+    // Another size empties the canvas, whatever the mask.
+    frame({ ...WINDOW, shape: { ...WINDOW.shape, x: 0.4 } }, width + 10, { ...box, x: 100 })
+    expect(shapes()).toBe(4)
+    // And the picture is cut to it every time.
+    expect(drawn.filter((d) => d.op === 'destination-in')).toHaveLength(5)
   })
 
   it('turned inside out, clears the whole picture and not the box alone', async () => {
