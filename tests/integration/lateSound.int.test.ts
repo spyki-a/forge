@@ -93,13 +93,14 @@ beforeAll(async () => {
   ])
   await writeFile(file('joined.mp3'), Buffer.concat([await readFile(file('one.mp3')), await readFile(file('two.mp3'))]))
   // Recordings of a window that is made larger, or taller, after four seconds: a white picture for a tenth of every second.
-  // Not in a browser's own VP8: nothing here made one before, and on Windows the test never got past this place.
+  // Not in a browser's own VP8: with it, on Windows, this never ended.
   const browser = (name: string, size: string): Promise<unknown> =>
     ff('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${FPS}:d=4,drawbox=c=white:t=fill:enable='lt(mod(n\\,30)\\,3)',scale=${size}`, '-c:v', 'mjpeg', '-q:v', '3', '-pix_fmt', 'yuvj420p', file(name))
   await Promise.all([browser('before.mkv', `${W}:${H}`), browser('larger.mkv', `${W * 2}:${H * 2}`), browser('taller.mkv', `${H}:${W}`)])
   await Promise.all(['larger', 'taller'].map(async (size) => {
     await writeFile(file(`${size}.txt`), `file before.mkv\nfile ${size}.mkv\n`)
-    await ff('-f', 'concat', '-safe', '0', '-i', file(`${size}.txt`), ...left, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'pcm_s16le', file(`window-${size}.mkv`))
+    // With `/`: the 2018 build finds the films beside their list by nothing else.
+    await ff('-f', 'concat', '-safe', '0', '-i', file(`${size}.txt`).replaceAll('\\', '/'), ...left, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'pcm_s16le', file(`window-${size}.mkv`))
   }))
   await writeNote(dir, [
     'late.mov: a sound that begins half a second after its picture. written.mov: the same with that silence written in the file.',

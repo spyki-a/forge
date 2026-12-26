@@ -19,7 +19,29 @@ import { resolve, join } from 'node:path'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
 
 export const FFMPEG: string = ffmpegInstaller.path
-export const run = promisify(execFile)
+
+const start = promisify(execFile)
+
+/**
+ * Run a program, and fail where it was called from.
+ *
+ * An error of `execFile`'s own names no file of ours, and vitest's reporter for
+ * GitHub leaves out an error that does not: on 2026-12-26 a test was red on
+ * Windows and the run said nothing but "exit code 1", which without signing in
+ * is all there is to read. So it carries the caller's place, and one that was
+ * ended for its time says so.
+ */
+export const run = ((...given: Parameters<typeof start>) => {
+  const here: { stack?: string } = {}
+  Error.captureStackTrace(here, run)
+  const started = start(...given)
+  const told = started.catch((err: Error & { killed?: boolean }) => {
+    if (err.killed) err.message = `Ended before it was done (${given[2]?.timeout ?? 0} ms, or too much written). ${err.message}`
+    err.stack = `${err.name}: ${err.message}\n${here.stack?.split('\n').slice(1).join('\n') ?? ''}`
+    throw err
+  })
+  return Object.assign(told, { child: started.child })
+}) as typeof start
 
 /**
  * This binary's chroma-key distance scale, measured the way the app measures
