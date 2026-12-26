@@ -44,7 +44,8 @@ export interface LockHolder {
 export interface LockOptions {
   pid: number
   now(): number
-  isAlive(pid: number): boolean
+  /** `since`: when the holder wrote its lock. A number may be another program's after the computer has started again (src/main/phone/index.ts). */
+  isAlive(pid: number, since: number): boolean
   /**
    * How long a takeover waits after its create before it reads the file
    * again (`TAKEOVER_SETTLE_MS`); a test passes a promise that resolves when
@@ -169,7 +170,7 @@ async function take(root: string, file: string, key: string, fs: PackFs, o: Lock
         () => Infinity
       )
       if (age < TORN_LOCK_GRACE_MS) throw new LockRefused(HELPER_IN_USE_ELSEWHERE)
-    } else if (other.pid !== o.pid && o.isAlive(other.pid)) {
+    } else if (other.pid !== o.pid && o.isAlive(other.pid, other.startedAt)) {
       throw new LockRefused(HELPER_IN_USE_ELSEWHERE)
     }
     // Stale: a dead holder, a previous process that had this pid, or a torn file nobody finished. Taken over.
@@ -240,7 +241,7 @@ export function lockedElsewhere(root: string, o: Pick<LockOptions, 'pid' | 'isAl
     return codeOf(err) !== 'ENOENT' && codeOf(err) !== 'ENOTDIR'
   }
   const holder = holderFrom(text)
-  if (holder) return holder.pid !== o.pid && o.isAlive(holder.pid)
+  if (holder) return holder.pid !== o.pid && o.isAlive(holder.pid, holder.startedAt)
   if (heldHere.has(`${file}\0${o.pid}`)) return false
   try {
     return Date.now() - statSync(file).mtimeMs < TORN_LOCK_GRACE_MS

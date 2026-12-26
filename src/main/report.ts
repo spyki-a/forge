@@ -16,7 +16,7 @@ import {
   type ReportBody,
   type ReportPreview
 } from '@shared/report'
-import { PLAIN_NO_NETWORK, PLAIN_TOO_SLOW } from '@shared/errorText'
+import { PLAIN_NO_NETWORK, PLAIN_TOO_SLOW, withoutKeys } from '@shared/errorText'
 
 /**
  * Help > Report a Problem, main's half (src/shared/report.ts says what the
@@ -90,7 +90,8 @@ function bodyFor(raw: unknown): ReportBody {
   const input = readReportInput(raw)
   const p = shown
   if (!p) throw new Error(REPORT_NOT_SENT)
-  const body = reportBody(input, p.version, p.system, p.lines)
+  // Somebody whose key was refused may paste it here, or BotFather's whole message: the log's lines are clean of keys, and so is this.
+  const body = reportBody({ ...input, message: withoutKeys(input.message) }, p.version, p.system, p.lines)
   // fitLog leaves room for the longest message and email, so this never runs; if it did, the oldest lines go first.
   while (body.log.length > 0 && reportBytes(body) > REPORT_MAX_BYTES) body.log.shift()
   return body

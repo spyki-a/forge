@@ -42,6 +42,7 @@ import { UPDATE_NOT_CHECKED } from './update'
 import { STDERR_TAIL } from './logText'
 // The sentence for a file on a share: its words are localPath.ts's, which imports nothing (tests/importRings.test.ts).
 import { NOT_A_LOCAL_FILE } from './localPath'
+import { BOT_KEY } from './telegramKey'
 
 /* ----------------------------------------------------------- the sentences */
 
@@ -297,7 +298,7 @@ const ENGINE_FAILED = /ffmpeg exited with code|Conversion failed!|@ 0x[0-9a-f]+\
 const NOT_A_PROJECT = /^(?:Project file is not a JSON object|Project file has no project data|Project is missing its |Project setting "|This file is missing a usable schema version|\d+ clip\(s\) refer to media that is not in the project)/
 
 /** The shapes of an API key or a token: never shown, never logged as written. */
-const KEY_SHAPES = /\bsk-[A-Za-z0-9_*-]{4,}|\bBearer\s+\S+|\bAIza[0-9A-Za-z_-]{10,}/g
+const KEY_SHAPES = new RegExp(`\\bsk-[A-Za-z0-9_*-]{4,}|\\bBearer\\s+\\S+|\\bAIza[0-9A-Za-z_-]{10,}|${BOT_KEY}`, 'g')
 
 /** A text with every key-shaped run taken out (for the log: main redacts only the configured key). */
 export function withoutKeys(text: string): string {
@@ -325,6 +326,7 @@ const INTERNAL = [
   /\[object /,
   /\b(?:ffmpeg|ffprobe)\b/i,
   /\bsk-[A-Za-z0-9_*-]{4,}|\bBearer\s+\S|\bAIza[0-9A-Za-z_-]{10,}/,
+  new RegExp(BOT_KEY),
   /\b(?:ipc|invoke|invoking|remote method|sidecar|null|undefined|NaN|json|slot|grid|fallback|stack|errno|syscall|spawn|stderr|stdout|exit(?:ed)? (?:with )?code|exit status|traceback|exception)\b/i,
   /cannot read propert|is not a function|is not defined|is not iterable|unexpected token|unexpected end|maximum call stack|failed to execute|out of memory/i
 ]

@@ -55,6 +55,19 @@ describe('acquireLock', () => {
     expect(existsSync(lockPath(root))).toBe(false)
   })
 
+  it('asks of a holder whether it is alive since it wrote its lock: after a restart the number may be another program’s', async () => {
+    const asked: [number, number][] = []
+    plantLock(200, 5000)
+    const o = { pid: 100, now: Date.now, isAlive: (pid: number, since: number) => (asked.push([pid, since]), since > 6000) }
+    expect(lockedElsewhere(root, o)).toBe(false)
+    const lock = await acquireLock(root, fs, o)
+    expect(asked).toEqual([[200, 5000], [200, 5000]])
+    await lock.release()
+    plantLock(200, 7000)
+    expect(lockedElsewhere(root, o)).toBe(true)
+    await expect(acquireLock(root, fs, o)).rejects.toThrow(HELPER_IN_USE_ELSEWHERE)
+  })
+
   it('refuses while another live instance holds it, with the sentence, and leaves its lock alone', async () => {
     plantLock(200)
     const refused = await acquireLock(root, fs, options(100, [100, 200])).catch((err: unknown) => err)

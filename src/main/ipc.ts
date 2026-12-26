@@ -152,12 +152,13 @@ const linkRuns = new LinkRuns()
 
 /**
  * yt-dlp for every link action — a download, a link's details and captions,
- * "Transcribe with Whisper" — kept fresh by those actions alone (ingest/fresh.ts):
- * a copy over two weeks old is fetched again first, once a run, and a failure in
- * yt-dlp itself fetches a newer one and tries once more. Made once, so "once a
- * run" and "fetched during this run" are this run's.
+ * "Transcribe with Whisper", a link sent from the phone (index.ts hands it on) —
+ * kept fresh by those actions alone (ingest/fresh.ts): a copy over two weeks old
+ * is fetched again first, once a run, and a failure in yt-dlp itself fetches a
+ * newer one and tries once more. Made once, so "once a run" and "fetched during
+ * this run" are this run's.
  */
-const linkTool = createLinkTool({
+export const linkTool = createLinkTool({
   find: async (onMessage, signal) => choiceOf(await ensureYtDlp(onMessage, { signal })),
   refresh: async (onMessage, signal, why) =>
     choiceOf(await ensureYtDlp(onMessage, { refresh: true, signal, ...(why === 'stale' ? { retry: STALE_REFRESH_RETRY } : {}) })),

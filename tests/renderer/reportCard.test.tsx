@@ -259,6 +259,8 @@ describe('the draft', () => {
 
   it('the card keeps the draft as it is typed, drops it on Cancel and on a report sent, and nowhere else', () => {
     expect([...source.matchAll(/reportDraft\.message = text/g)]).toHaveLength(1)
+    // The box shows what is sent: a key goes from the words as they are typed (main takes it out again, report.ts).
+    expect(source).toMatch(/onMessage=\{\(typed\) => \{\s*(?:\/\/[^\n]*\n\s*)?const text = withoutKeys\(typed\)\s*setMessage\(text\)\s*reportDraft\.message = text/)
     expect([...source.matchAll(/reportDraft\.email = text/g)]).toHaveLength(1)
     // Two drops: the Cancel press and the report sent (the function's own line is not a call).
     const drops = [...source.matchAll(/(?<!function )dropReportDraft\(\)/g)]

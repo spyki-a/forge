@@ -32,6 +32,9 @@
  * Every request is `cache: 'no-store'`: 205 MB of wheels must not land in
  * Chromium's disk cache under userData as well as in the pack.
  *
+ * A body is text only (the phone's requests to Telegram, src/main/phone/telegram.ts);
+ * any other kind is refused rather than dropped, as every body once was.
+ *
  * Electron-free: `request` and `resolveProxy` are handed in (installDeps.ts
  * passes `net.request` and the default session's `resolveProxy`), so
  * tests/fetchFile.test.ts drives this with a fake ClientRequest.
@@ -43,6 +46,8 @@ export interface NetRequestOptions {
   method: string
   redirect: 'manual'
   cache: 'no-store'
+  /** Only where the caller says so. Said by nobody, Electron sends the sign-ins its session holds, and no cookies (electron.d.ts). */
+  credentials?: RequestCredentials
 }
 
 /** The part of Electron's IncomingMessage this reads (it is a Readable: pause and resume are there). */
@@ -61,7 +66,7 @@ export interface NetRequestLike {
   setHeader(name: string, value: string): void
   followRedirect(): void
   abort(): void
-  end(): void
+  end(body?: string): void
 }
 
 export interface ChromiumFetchDeps {
@@ -124,13 +129,21 @@ export function chromiumFetch(deps: ChromiumFetchDeps): typeof globalThis.fetch 
     const signal = init?.signal ?? undefined
     return new Promise<Response>((resolve, reject) => {
       if (signal?.aborted) return reject(abortReason(signal))
+      const text = init?.body ?? undefined
+      if (text !== undefined && typeof text !== 'string') return reject(new TypeError('only a body of text can be sent'))
       let current = url
       let hops = 0
       /** The answer is out (resolved or rejected): from here only the body can fail. */
       let settled = false
       let body: { error(e: unknown): void } | null = null
 
-      const request = deps.request({ url, method: init?.method ?? 'GET', redirect: 'manual', cache: 'no-store' })
+      const request = deps.request({
+        url,
+        method: init?.method ?? 'GET',
+        redirect: 'manual',
+        cache: 'no-store',
+        ...(init?.credentials ? { credentials: init.credentials } : {})
+      })
       const onAbort = (): void => {
         request.abort()
         const reason = abortReason(signal!)
@@ -241,7 +254,8 @@ export function chromiumFetch(deps: ChromiumFetchDeps): typeof globalThis.fetch 
         fail(err)
       }) as (...args: never[]) => void)
 
-      request.end()
+      if (text === undefined) request.end()
+      else request.end(text)
     })
   }) as typeof globalThis.fetch
 }

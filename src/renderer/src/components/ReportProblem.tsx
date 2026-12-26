@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
-import { caughtError } from '@shared/errorText'
+import { caughtError, withoutKeys } from '@shared/errorText'
 import {
   REPORT_CANCEL,
   REPORT_CLOSE,
@@ -321,7 +321,9 @@ export function ReportProblem({ onClose, covered = false }: { onClose: () => voi
       status={status}
       error={error}
       copied={copied}
-      onMessage={(text) => {
+      onMessage={(typed) => {
+        // What is sent is what is shown: main takes a key out of the words (src/main/report.ts), so it goes from the box too.
+        const text = withoutKeys(typed)
         setMessage(text)
         reportDraft.message = text
         setCopied(false)

@@ -152,8 +152,12 @@ describe("main's wiring of the log", () => {
   })
 
   it("starts the log first, catches main's console and the fatal events by listening only, and flushes on quit", () => {
-    const init = index.indexOf('initLog({ dir: join(app.getPath(\'userData\'), LOG_FOLDER), home: homedir(), secrets: savedKeys })')
+    const init = index.indexOf('initLog({ dir: join(app.getPath(\'userData\'), LOG_FOLDER), home: homedir(), secrets: () => [...savedKeys(), ...(phone?.keys() ?? [])] })')
     expect(init).toBeGreaterThan(0)
+    // Asked at every line, from the first: a `const` made further down would throw in there, and a throw drops the lines.
+    const phone = index.indexOf('let phone: Phone | null = null')
+    expect(phone).toBeGreaterThan(0)
+    expect(phone).toBeLessThan(init)
     for (const call of ['captureConsole(console)', 'logIpcFailures(ipcMain)', "process.on('uncaughtExceptionMonitor'", "process.on('warning'", "app.on('will-quit', () => flushLog())"]) {
       const at = index.indexOf(call)
       expect(at, call).toBeGreaterThan(init)

@@ -285,6 +285,20 @@ describe('what never reaches a report or the log', () => {
     }
   })
 
+  it('the key of a bot, pasted into the words with BotFather’s whole message: Send and Copy both leave it out', async () => {
+    const bot = `7123456789:${'A'.repeat(35)}`
+    const d = deps()
+    reportPreview(d)
+    const input = { message: `It says my key is wrong:\nUse this token to access the HTTP API:\n${bot}`, email: '', includeLog: true }
+    await sendReport(input, d)
+    await copyReport(input, d)
+    for (const text of [String(d.calls[0].init.body), d.copied[0]]) {
+      expect(text).not.toContain('A'.repeat(35))
+      expect(text).toContain('[key]')
+      expect(text).toContain('It says my key is wrong')
+    }
+  })
+
   it('the email and the person’s words: a failed Send through the channel wrapper writes only the app’s sentence', async () => {
     reportPreview(deps())
     const send = wrapHandler('report:send', (_e: unknown, input: unknown) => sendReport(input, deps({ answer: () => new Response('', { status: 404 }) })))

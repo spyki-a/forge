@@ -51,7 +51,9 @@ export const APP_FILES: Readonly<Record<string, 'working' | KeptRow | null>> = {
   'settings.json': null,
   'notepad.json': null,
   'notepad.previous.json': null,
-  // Each has a Remove of its own: the AI helper's page, the Library.
+  // Each has a Remove of its own: the AI helper's page, the Library, and Disconnect on Telegram for `phone`
+  // (the key, the messages waiting, the words of the videos it read), which must never go without the person's word.
+  phone: null,
   models: null,
   python: null,
   'python-dev': null,

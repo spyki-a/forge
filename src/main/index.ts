@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor, protocol, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, powerSaveBlocker, protocol, screen, session, shell } from 'electron'
 import { afterCrash, BINARIES_BODY, BINARIES_TITLE, crashWords, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
@@ -16,6 +16,7 @@ import {
   cancelAnalyses,
   cancelSplit,
   discardAutosave,
+  linkTool,
   quitHelperJobs,
   registerIpc,
   stopRunningWork,
@@ -37,8 +38,15 @@ import { helperInstallOptions } from './sidecar/installDeps'
 import { appUserModelId } from '@shared/appId'
 import { createNotepad, firstWeekday } from './notepad'
 import { createReminderNudge, wallMinute } from './reminderNudge'
+import { PHONE_CHANGED } from '@shared/phone'
+import { asksIn, bestParts } from '@shared/talkAsk'
+import { createPhone, type Phone } from './phone'
+import { createReader } from './phone/reader'
+import { packFetch } from './sidecar/installDeps'
 
 let mainWindow: BrowserWindow | null = null
+/** Null until it is made, below: the log asks for its key at every line, and a failure before that is still written down. */
+let phone: Phone | null = null
 
 /*
  * One copy of the installed app at a time (the polish audit's round 1, item
@@ -61,7 +69,7 @@ if (!singleCopy) app.quit()
  * nobody caught. The monitor event and the warning event only listen: Node's
  * and Electron's own handling (the error dialog, the crash) is unchanged.
  */
-initLog({ dir: join(app.getPath('userData'), LOG_FOLDER), home: homedir(), secrets: savedKeys })
+initLog({ dir: join(app.getPath('userData'), LOG_FOLDER), home: homedir(), secrets: () => [...savedKeys(), ...(phone?.keys() ?? [])] })
 captureConsole(console)
 logIpcFailures(ipcMain)
 process.on('uncaughtExceptionMonitor', (err, origin) => {
@@ -162,6 +170,27 @@ const nudge = createReminderNudge({
   isActive: () => app.isActive(),
   bounce: () => void app.dock?.bounce('critical'),
   openWindow: () => createWindow()
+})
+
+/*
+ * The phone (Settings > Telegram, src/main/phone/). Not in an installed app yet:
+ * there it answers "closed" and Telegram is never asked, whatever is on the
+ * disk. "Stay reachable" is not offered on Windows, where nobody has seen it
+ * hold with the screen dark.
+ */
+phone = createPhone({
+  dir: join(app.getPath('userData'), 'phone'),
+  open: !app.isPackaged,
+  fetch: (address, options) => packFetch()(address, options),
+  reader: createReader({ linkTool }),
+  asksIn,
+  bestParts,
+  power:
+    process.platform === 'darwin'
+      ? { onBattery: () => powerMonitor.isOnBatteryPower(), hold: () => powerSaveBlocker.start('prevent-app-suspension'), letGo: (id) => void powerSaveBlocker.stop(id) }
+      : null,
+  changed: (status) => mainWindow?.webContents.send(PHONE_CHANGED, status),
+  log: (line) => writeLog('info', 'app', line)
 })
 
 /**
@@ -367,6 +396,7 @@ function createWindow(): void {
   })
   // Windows shutting down ends the app with no quit (electron.d.ts, 'will-quit').
   window.on('session-end', () => notepad.flush())
+  window.on('session-end', () => phone?.stop())
   window.webContents.on('destroyed', () => leaving.pageGone())
   // A split lands in the page that asked for it: one closed (a Mac's app stays), or loaded again after a crash, waits for none.
   window.webContents.on('destroyed', cancelSplit)
@@ -480,6 +510,9 @@ app.whenReady().then(() => {
   nudge.start()
   powerMonitor.on('suspend', () => notepad.flush())
   powerMonitor.on('resume', () => nudge.check())
+  phone?.start()
+  powerMonitor.on('suspend', () => phone?.sleep())
+  powerMonitor.on('resume', () => phone?.wake())
 
   // Deliberately not awaited: the editor must be fully usable whether or not
   // the AI sidecar ever comes up.
@@ -584,6 +617,8 @@ app.on('before-quit', (event) => {
   void stopSidecar()
   // A link read's yt-dlp is a process group of its own; it would outlive us.
   abortLinkRuns()
+  // The phone: what it was answering is begun again next time, and its lock is let go of for the copy that opens next.
+  phone?.stop()
   // A reframe's scene pass is main's own ffmpeg: it would read on after we are gone.
   cancelAnalyses()
   // The AI helper's install: cancelled, and its lock released now, not when the job's clean-up would have run.

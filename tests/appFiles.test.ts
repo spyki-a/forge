@@ -565,6 +565,10 @@ describe('the table names every place', () => {
     expect(sources.find((s) => s.file === 'src/shared/sidecar/helperPython.ts')!.text).toContain("assetPath(cacheDir, 'numba')")
   })
 
+  it('the phone’s is one of them, and neither cleared nor counted as something 3dit can make again: it holds a key', () => {
+    expect(Object.entries(APP_FILES).filter(([place]) => place.startsWith('phone'))).toEqual([['phone', null]])
+  })
+
   it('two of them are working files, and they are the two the sweeps know', () => {
     expect(Object.keys(APP_FILES).filter((place) => APP_FILES[place] === 'working')).toEqual(['steady', 'moments'])
     expect([constant('STEADY'), constant('MOMENTS')]).toEqual([['steady'], ['moments']])

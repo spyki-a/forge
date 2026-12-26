@@ -68,6 +68,10 @@ export const KEPT_FILES: readonly string[] = [
   'python/in-use/4242',
   'python/.lock',
   'python-dev/2/pack.json',
+  // The phone's (Settings > Telegram, main/phone/): the key, the videos it read, its lock.
+  'phone/phone.json',
+  'phone/talks/dQw4w9WgXcQ.json',
+  'phone/.lock',
   'assets/.packs/library.json',
   'assets/library/fonts/Inter.ttf',
   'assets/.library.installing/fonts/Inter.ttf',

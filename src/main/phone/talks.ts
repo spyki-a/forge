@@ -1,0 +1,92 @@
+import { readdirSync, statSync, utimesSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Talk, TalkPoint } from '@shared/talk'
+import { DISK, type PhoneDisk } from './store'
+
+/**
+ * The words of the videos read for the phone, one file each in
+ * `userData/phone/talks/`: the last 20 asked about, and none that was not asked
+ * about for 30 days. Each file's own time is when it was last asked about.
+ */
+
+export const TALKS_MAX = 20
+const DAYS_30 = 30 * 86_400_000
+
+export interface KeptTalk {
+  talk: Talk
+  /** The key points as they were sent; null until an AI has given some. */
+  points: TalkPoint[] | null
+}
+
+export interface Talks {
+  get: (id: string) => KeptTalk | null
+  put: (kept: KeptTalk) => void
+  sweep: () => void
+  /** Nothing is written after this. */
+  close: () => void
+}
+
+const ID = /^[A-Za-z0-9_-]{11}$/
+const isTalk = (name: string): boolean => name.endsWith('.json') && ID.test(name.slice(0, -5))
+
+export function createTalks(dir: string, disk: PhoneDisk = DISK): Talks {
+  let closed = false
+  /** The one in use: a question reads no file, and is answered though the disk is full. */
+  let held: KeptTalk | null = null
+  const at = (id: string): string => join(dir, `${id}.json`)
+
+  const touch = (id: string): void => utimesSync(at(id), new Date(), new Date())
+  const quietly = (run: () => void): void => {
+    try {
+      run()
+    } catch {
+      // A talk is read again from its link; nothing here is worth a stop.
+    }
+  }
+
+  function sweep(): void {
+    if (closed) return
+    quietly(() => {
+      const kept: { name: string; asked: number }[] = []
+      for (const name of readdirSync(dir)) {
+        if (isTalk(name)) kept.push({ name, asked: statSync(join(dir, name)).mtimeMs })
+        else disk.remove(join(dir, name))
+      }
+      kept.sort((a, b) => b.asked - a.asked)
+      for (const [i, one] of kept.entries()) if (i >= TALKS_MAX || Date.now() - one.asked > DAYS_30) disk.remove(join(dir, one.name))
+    })
+  }
+
+  return {
+    get: (id) => {
+      if (closed || !ID.test(id)) return null
+      if (held?.talk.id !== id) {
+        held = null
+        quietly(() => {
+          const raw = JSON.parse(disk.read(at(id))) as KeptTalk
+          // The id as well: "abcDEF12345" and "ABCdef12345" are two videos and, on both systems' disks, one file.
+          if (raw?.talk?.v === 1 && raw.talk.id === id && Array.isArray(raw.talk.lines)) held = { talk: raw.talk, points: Array.isArray(raw.points) ? raw.points : null }
+        })
+      }
+      if (held) quietly(() => touch(id))
+      return held
+    },
+    put: (kept) => {
+      if (closed || !ID.test(kept.talk.id)) return
+      held = kept
+      quietly(() => {
+        disk.makeDir(dir)
+        const temp = `${at(kept.talk.id)}.tmp`
+        disk.write(temp, JSON.stringify(kept))
+        disk.rename(temp, at(kept.talk.id))
+        touch(kept.talk.id)
+      })
+      sweep()
+    },
+    sweep,
+    close: () => {
+      closed = true
+      held = null
+    }
+  }
+}

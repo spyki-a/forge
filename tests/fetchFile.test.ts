@@ -704,6 +704,8 @@ function fakeNetRequest(script: Record<string, NetReply[]>): {
   request: (options: NetRequestOptions) => NetRequestLike
   options: NetRequestOptions[]
   headers: Record<string, string>[]
+  /** What each request ended with: nothing at all, or its body. */
+  bodies: unknown[][]
   calls: Record<string, number>
   aborted: () => number
   followed: () => number
@@ -711,6 +713,7 @@ function fakeNetRequest(script: Record<string, NetReply[]>): {
 } {
   const options: NetRequestOptions[] = []
   const headers: Record<string, string>[] = []
+  const bodies: unknown[][] = []
   const calls: Record<string, number> = {}
   let aborted = 0
   let followed = 0
@@ -766,13 +769,14 @@ function fakeNetRequest(script: Record<string, NetReply[]>): {
         url = pendingHop!
         answer()
       },
-      end: () => {
+      end: (...body: unknown[]) => {
+        bodies.push(body)
         headers.push(sent)
         answer()
       }
     }) as unknown as NetRequestLike
   }
-  return { request, options, headers, calls, aborted: () => aborted, followed: () => followed, chunksSent: () => chunksSent }
+  return { request, options, headers, bodies, calls, aborted: () => aborted, followed: () => followed, chunksSent: () => chunksSent }
 }
 
 describe('chromiumFetch: Chromium’s stack, handing back what fetchVerified follows by hand', () => {
@@ -785,6 +789,26 @@ describe('chromiumFetch: Chromium’s stack, handing back what fetchVerified fol
     expect(net.followed()).toBe(0)
     expect(net.options).toEqual([{ url: GITHUB_URL, method: 'GET', redirect: 'manual', cache: 'no-store' }])
     expect(net.headers).toEqual([{ range: 'bytes=0-0' }])
+    expect(net.bodies).toEqual([[]])
+  })
+
+  it('a POST carries its text and no sign-in; a redirect refused is a failure, and what is asked is asked of one address', async () => {
+    const POST = { method: 'POST', body: '{"text":"नमस्ते"}', credentials: 'omit', redirect: 'error', headers: { 'content-type': 'application/json' } } as const
+    const net = fakeNetRequest({ [GITHUB_URL]: [{ status: 200, body: new TextEncoder().encode('{"ok":true}') }], [WHEEL_URL]: [{ redirect: ASSETS_URL }] })
+    const fetch = chromiumFetch({ request: net.request })
+    expect(await (await fetch(GITHUB_URL, POST)).text()).toBe('{"ok":true}')
+    expect(net.options).toEqual([{ url: GITHUB_URL, method: 'POST', redirect: 'manual', cache: 'no-store', credentials: 'omit' }])
+    expect(net.headers).toEqual([{ 'content-type': 'application/json' }])
+    expect(net.bodies).toEqual([[POST.body]])
+    await expect(fetch(WHEEL_URL, POST)).rejects.toThrow('redirects were refused')
+    expect(net.followed()).toBe(0)
+    expect(net.calls[ASSETS_URL]).toBeUndefined()
+  })
+
+  it('a body that is not text is refused, and nothing is sent without it', async () => {
+    const net = fakeNetRequest({})
+    for (const body of [new Uint8Array(3), new URLSearchParams('a=b'), new Blob(['x']), new FormData()]) await expect(chromiumFetch({ request: net.request })(GITHUB_URL, { method: 'POST', body: body as BodyInit })).rejects.toThrow('only a body of text can be sent')
+    expect(net.options).toEqual([])
   })
 
   it('in follow mode follows the hop itself and says where it landed', async () => {
