@@ -2440,11 +2440,31 @@
 > **Your first try, the same night**: your own bot, the real Telegram, your phone, a
 > 28-minute talk about Claude Code. It worked the first time: five points, every
 > quote and time right. What was seen: five points are few for a talk with a tip a
-> minute, and you want the most a video holds, whatever its length: that is being
-> changed next. "Insights" alone is not known as a wish for the points ("key
-> insights" is), so it was answered as a question. One sentence of the AI's said a
+> minute, and you want the most a video holds, whatever its length: changed the same
+> day, below. "Insights" alone was not known as a wish for the points, so it was
+> answered as a question: changed too. One sentence of the AI's said a
 > little more than the speaker did. "Quad" for "Claude" is YouTube's own caption,
 > and **you said to leave the captions' spelling as it is**.
+>
+> **2026-12-26, as many points as a video holds, and your own words** (`a8c6091`, in the
+> development app only):
+>
+> - **More points, by what the video holds.** That 28-minute talk now gives 14 where it
+>   gave 5, and 12 of the 14 are worth sending, by two readers' marks. Twenty at most;
+>   the smaller ones come when you send "more".
+> - **Say it your way.** Whatever 3dit's own patterns are not sure of, the AI now sorts:
+>   of 100 fresh messages it took 98 as they were meant.
+> - **In an interview the guest's answer is shown**, where it used to quote the host's
+>   question.
+>
+> What it does not do: of 38 places two readers called essential in five talks it finds
+> 18, two more than before. That is a small model's judgement. The points take 24 to 57
+> seconds. Asked about something false ("why did he say these are useless?") it can still
+> show real words that do not answer; guards for that, and for silly messages, are for
+> later on your word. The numbers are in `docs/LLM.md`.
+>
+> CI: `a8c6091` green on Windows; GitHub had no Mac to run the other half on, so it
+> runs again with the commit of these lines.
 >
 > **Not tried**: Windows; a private, age-limited or live video; a hosted AI; sleep
 > and a closed lid; hours with 3dit's window closed; Stay reachable on battery;

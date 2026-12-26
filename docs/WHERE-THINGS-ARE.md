@@ -2947,12 +2947,14 @@ heard (`src/main/phone/awake.ts`). The screen still goes dark; a closed lid,
 Sleep, or closing 3dit still stops it.
 
 **On the phone** (every word: `shared/phoneWords.ts`): a YouTube link gets the key
-points, each with its time and the exact words, then the parts most replayed and
-where people laugh most, when the video has them. A question gets the words that
+points, as many as the video holds and twenty at most, each with its time and the
+exact words, then the parts most replayed and where people laugh most, when the
+video has them. When points were left out the message says how many, and "more"
+brings them. A question gets the words that
 were said and when. Only a key point, and each part of a subject asked after
 ("did they talk about …"), may carry one sentence of the AI's. "Stop" stops it.
-Code decides what a message asks, not the AI (`shared/phoneMessage.ts`,
-`shared/talkAsk.ts`). How a video is read and asked is in `docs/LLM.md`, "Built:
+Code decides what a message asks when it is sure (`shared/phoneMessage.ts`,
+`shared/talkAsk.ts`), and else the AI does, with one word (since 2026-12-26). How a video is read and asked is in `docs/LLM.md`, "Built:
 the phone's asks".
 
 **Main's side** is `src/main/phone/`: `index.ts` (Connect, the digits,

@@ -325,14 +325,16 @@ the answer first, and it only helps to choose among them. A key point, and each
 part of a subject, may carry one sentence of the model's, which code checks
 (`against`, `src/shared/talkText.ts`).
 
-**The four asks** are in `src/shared/talkPrompts.ts`; `src/main/phone/reader.ts`
+**The six asks** are in `src/shared/talkPrompts.ts`; `src/main/phone/reader.ts`
 sends them.
 
 | ask | over | the answer | room for it |
 |---|---|---|---|
 | `askWhole`, a question | the whole talk | JSON `{ answer, lines }` | 300 tokens |
 | `askAgain`, the second look: the same question, thinking first | the whole talk | plain lines | 2,800 |
-| `askPoint`, one key point | one chapter, or one equal part of about five minutes | KIND, POINT, LINES | 200 |
+| `askPoint`, one key point | a piece of about two minutes, cut inside its chapter (until 2026-12-26 a chapter, or five minutes) | KIND, POINT, LINES | 200 |
+| `askSort`, which points are sent at first (2026-12-26) | the points' own sentences, five times, each in another order | numbers, the best first | 300 |
+| `askWish`, what a message wants (2026-12-26) | the message alone | one word of six | 12 |
 | `askSubject`, "did they talk about X" | one equal part | HOLDS (MUCH, LITTLE, NOTHING), SAY, LINES | 160 |
 
 **Their words are measured and pinned** (`tests/talkAsk.test.ts`, "what the model
@@ -355,8 +357,10 @@ Why it is so. Each was tried on Gemma 4 E2B on 25 December:
   said again later) is left out of the points, but shown here: one passage was
   named by the trailer's line alone. What is named there is sent from where it is
   really said.
-- **The model never sorts a question.** It called ordinary ones a wish for the main
-  points. Code does it, by whole patterns (`src/shared/talkAsk.ts`).
+- **Code sorts a message first, by whole patterns** (`src/shared/talkAsk.ts`), and is
+  sure of what it takes. Until 2026-12-26 it did so alone, because the model, asked
+  without examples, called ordinary questions a wish for the main points. What code
+  leaves as a question now goes to `askWish`: see "What a message wants" below.
 - **The model never checks its own sentence.** Asked to, it threw away 9 true
   answers. Do not build one.
 
@@ -407,11 +411,62 @@ every question read the whole talk again):
 | one that is not | 6 of 6 rightly not found | the one asked was given real words about something else |
 | a question | about 30 s, 74 s with the second look | 14 s |
 
-**How many points** (2026-12-26). One for about every five minutes gave 5 for a dense
-talk of 28 minutes, the owner's first video from the phone, and passed over some of
-its best tips. Being changed next, to follow what a video holds and not its length.
+**How many points** (2026-12-26, `a8c6091`; the owner: "how can we chage that part to get
+max output from one video ?"). One for about every five minutes gave 5 for a dense talk of
+28 minutes, the owner's first video from the phone, and passed over its best tips. Now one
+for every two minutes. Then five ballots of the same model (`askSort`), each over the list
+in another order: a point more than half of them name is sent, three at least and twenty at
+most, and the rest come on "more". A video of five points or fewer is not sorted.
+
+Two readers (Opus, blind to each other, the words alone) marked five of the talks: 38
+places are essential. The app's own code on Gemma 4 E2B:
+
+| | sent | the readers would send | must or good | essential ones found |
+|---|---|---|---|---|
+| talk of 28 min | 14 (5 before) | 14 | 12 | 4 of 7 |
+| interview of 41 | 13 | 11 | 8 | 4 of 9 |
+| lesson of 20 | 10 | 10 | 6 | 4 of 5 |
+| comedy show of 57 | 5 | 9 or 10 | 3 | 1 of 5 |
+| talk of 76 | 18 | 20 | 9 | 5 of 12 |
+
+So there are far more good points and hardly more of the essential ones (18 of 38; 16 with
+the old way): the misses are the small model's judgement, many of them two to five lines
+away. It takes 24 to 57 s, the ballots 4 to 9 of them. Tried and worse: every point it can
+find (nearly all of the 38, among 48 to 133), a mark from 1 to 5, a line on its worth in the
+point's own ask, thinking first, and YouTube's replay graph.
+
+**In an interview the host's question shares most words with the model's sentence**, so it
+was quoted in place of the answer. When the words picked ask something, `pointFrom`
+(`src/shared/talkText.ts`) moves to the next lines the model named that share at least half
+as much, and two words in one sentence. Interview: 5 of 11 worth sending became 8 of 13.
+
 Told to spell names as the title does, the model still wrote the captions' "Quad" for
 "Claude"; the owner's word is to leave the captions' spelling as it is.
+
+**What a message wants** (2026-12-26; the owner asked why keywords decide it when "the other
+side is llm it has reasoning right ?", and was right). The patterns knew 7 of 36 ways to ask
+for the points. `askWish` shows the model the message alone, six words and twenty examples.
+Its messages were written by agents who had seen neither the patterns nor the trials:
+
+| | patterns alone | with the model |
+|---|---|---|
+| 80 messages of all six kinds, kept aside | 38 | 64 |
+| 100 questions and wishes for the points, kept aside | not run | 98 |
+
+It is weak at "every place where X comes up" (5 of 10), at "more" in odd words (4 of 8) and
+at remarks (4 of 8): those bring the points again, or an answer, and nothing false. **Only
+the questions of real talks showed that short plain ones ("What is a boolean?") were called
+a wish for the points**, 8 of 42; three more examples and one rule in code
+(`asksOneThing`: opens like a question and never says "this", "it" or "the video") left none.
+A wording that said so in the ask's own rule lost 7 of 35 wishes: measure both sides.
+It costs 0.2 to 0.3 s a question, and the server keeps the talk it holds. A model that says
+nothing for 30 s (`limitMs`) is not asked it again in that job, and the message is a question.
+
+**Silly messages, for later** (the owner: guardrails "for the future not now"). Of 15 asked as
+questions about a talk, 7 were rightly not found, among them every trick; 7 got real words that do not
+answer (a sum, "are you a real person", a time past the end, a false claim about what he
+said); one failed after 59 s. Asking this model whether a message is about the video at all
+does not work: most nonsense was "yes". The guards will have to be code.
 
 **Not run**: a hosted server, Ollama, Telugu on a real model.
 
@@ -420,6 +475,9 @@ file's head; the talks and the questions stay out of the repository):
 
     FORGE_TALKS=<folder of talks> FORGE_TALK_SERVER=http://127.0.0.1:1234/v1 \
       FORGE_TALK_ASKS="<id>=<questions.txt>" npx vitest run tests/eval/talk.eval.test.ts
+
+`FORGE_TALK_ONLY=points` with `FORGE_TALK_MARKS=<marks.json>` scores the points against
+readers' marks, and `FORGE_TALK_WANTS=<messages.json>` sorts messages.
 
 ---
 

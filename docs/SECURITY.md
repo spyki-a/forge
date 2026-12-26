@@ -2788,7 +2788,8 @@ messages of that one chat. Everybody else's, before and after, are stepped over:
 no answer, no line in the log, nothing on the disk.
 
 **(c) On the disk, and Disconnect.** `phone.json` also holds whose phone it is
-and the messages with no answer yet; `talks/` holds the words and points of the
+and the messages with no answer yet (since 2026-12-26 with what each was taken for
+and answered with so far, in fixed words such as `points`, never the message's); `talks/` holds the words and points of the
 last 20 videos asked about, each for 30 days after the last question. Clear in
 "Files 3dit made" touches none of it. Disconnect, in this order (`end`,
 `src/main/phone/index.ts`):

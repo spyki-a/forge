@@ -87,7 +87,7 @@ const THE_WHOLE =
   /\b(?:this|it|its|here|vids?|videos?|clip|talk|show|episode|podcast|interview|whole|all|everything|anything|main|key|important|useful|gist|summary|sum|short|miss|missed|take ?aways?|points?|lessons?|basically|overall)\b/i
 /**
  * "What is a boolean?", "what did he say about cats": opens like a question and
- * never names the whole. The model calls one in six of the short ones a wish
+ * never names the whole. The model called 8 of 42 such questions a wish
  * for the points, and then the person gets the list and no answer.
  */
 export const asksOneThing = (text: string): boolean => ASKS.test(text.trim()) && !THE_WHOLE.test(text)

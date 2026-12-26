@@ -19,7 +19,7 @@ measurements and paper sketches that do not survive a new session.
 | `docs/REFERENCES.md` | the reference recordings, what each was measured at, repo/CI facts |
 | `docs/EFFECTS.md` | ~13,250 lines: every effect, and every ffmpeg finding that cost real time |
 | `docs/WHERE-THINGS-ARE.md` | a map of the UI — read before adding a panel nobody can find (since UI Round 1, 2026-12-23/24: sixteen tiles, cards to choose from in five of them, and placing props inside Library > Props) |
-| `docs/LLM.md` | the LLM design — the plan schema, the passes, what was rejected and why, and what is built; since 2026-12-26 also how a talk is read and asked for the phone, with its measurements (`src/main/phone/reader.ts`, `holdAi`; `tests/eval/talk.eval.test.ts` runs it on the real model) |
+| `docs/LLM.md` | the LLM design — the plan schema, the passes, what was rejected and why, and what is built; since 2026-12-26 also how a talk is read and asked for the phone, with its measurements (`src/main/phone/reader.ts`, `holdAi`; `tests/eval/talk.eval.test.ts` runs it on the real model), how many points a video gives and how the AI says what a message wants |
 | `docs/COMPARISON.md` | Forge against CapCut, Premiere, Resolve, Final Cut and the AI ad tools — every confirmed gap with its file:line, and what each runs on |
 | `docs/FIX.md` | the fix list that closed those gaps — Phases A and B, both DONE, each item with what was actually built — then the agreed summary of Phase C and the record of Phase D (folded into C) |
 | `docs/PLAN.md` | **the current plan: Phase C, the ad-maker** — recipes, eyes, the rhythm engine, sound design, the three.js moments engine — step by step with files, schemas, tests, render checks and an exit bar each. Read before building anything in C |
