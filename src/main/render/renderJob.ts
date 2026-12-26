@@ -11,6 +11,7 @@ import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
 import { tooLongToStart } from '@shared/errorText'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { analyseSteady } from './steady'
+import { evenSounds, removeSounds, soundsToLookAt } from './evenSound'
 import { analyseMix, hasMixToMeasure } from './mixLoudness'
 import { writeGraph } from './graphScript'
 import { copyLooks, filterFilesOf, filterNamesOf, looksToCopy } from './filterNames'
@@ -64,11 +65,11 @@ export function releasesTemporaries(status: JobStatus): boolean {
 
 /**
  * What an export leaves in its temporaries folder: its graph's script, its
- * captions, and the copies of looks it could not name where they were
- * (filterNames.ts `copyLooks`), with a copy's own temporary that a quit cut
- * short.
+ * captions, the sounds it wrote out in one shape (evenSound.ts), and the
+ * copies of looks it could not name where they were (filterNames.ts
+ * `copyLooks`), with a copy's own temporary that a quit cut short.
  */
-const TEMPORARY = /^(graph-[0-9a-f-]{36}\.txt|captions-[0-9a-f-]{36}\.ass|look-[0-9a-f]{32}\.[a-z0-9]{1,8}(\.[0-9a-f]{8}\.part)?)$/
+const TEMPORARY = /^(graph-[0-9a-f-]{36}\.txt|captions-[0-9a-f-]{36}\.ass|sound-[0-9a-f-]{36}\.wav|look-[0-9a-f]{32}\.[a-z0-9]{1,8}(\.[0-9a-f]{8}\.part)?)$/
 
 /**
  * Remove the scripts and captions failed exports kept, and the looks' copies,
@@ -317,10 +318,12 @@ export function startRender(
   const shortening = options.subtitlesPath !== undefined && needsShortPath(options.fontsDir)
   // The pictures whose headers are read before the plan is made (stillFacts.ts).
   const stills = stillsOf(options.project)
+  // The sounds that may change part way, looked through before anything is made of them (evenSound.ts).
+  const sounds = soundsToLookAt(options.project)
   // The finished mix is heard before it is written, so that one gain puts it on the project's loudness (mixLoudness.ts).
   const measuring = hasMixToMeasure(options as RenderRequest)
-  // Everything at once, as always, unless the mix must be measured, a look copied, the fonts folder's short path asked for or a picture's header read first.
-  if (!steadying && !measuring && toCopy(undefined).length === 0 && !shortening && stills.length === 0) {
+  // Everything at once, as always, unless the mix must be measured, a look copied, the fonts folder's short path asked for, or a picture's header or a sound read first.
+  if (!steadying && !measuring && toCopy(undefined).length === 0 && !shortening && stills.length === 0 && sounds.length === 0) {
     const render = run(options as RenderRequest, onProgress)
     return {
       promise: render.promise.then(finish),
@@ -337,8 +340,11 @@ export function startRender(
    * the render (the rest). The loudness of the mix is measured between them
    * (mixLoudness.ts), for a twentieth of the bar: measured on a one-minute
    * 1080x1920 film it took 1 to 6 % of the export, and a larger share has the
-   * time left read low all through it. A look that must be copied first
-   * (filterNames.ts `copyLooks`) is copied before the render; then
+   * time left read low all through it. Before all of it a sound that changes
+   * part way is written out in one shape (evenSound.ts), and the rest is made
+   * with the copy, which goes when the export ends, however it does: it can be
+   * a gigabyte, and a full disk is one way to fail. A look that must be copied
+   * first (filterNames.ts `copyLooks`) is copied before the render; then
    * the fonts folder's short path is asked for (shortPath.ts), and last the
    * stills' headers are read (stillFacts.ts). One cancel stops whichever is
    * running; one that lands during the copy, the question or the reading
@@ -349,8 +355,17 @@ export function startRender(
   const ANALYSIS_SHARE = steadying ? 0.25 : 0
   const RENDER_FROM = ANALYSIS_SHARE + (measuring ? 0.05 : 0)
   let current: { cancel: () => void } | null = null
-  const promise = (async (): Promise<void | { output: string }> => {
+  let made: string[] = []
+  const work = async (): Promise<void | { output: string }> => {
     let steady: RenderRequest['steady']
+    if (sounds.length > 0) {
+      const evening = evenSounds(options.project, temp)
+      current = evening
+      const even = await evening.promise
+      made = even.made
+      options = { ...options, project: even.project }
+      if (cancelled) throw new CancelledError()
+    }
     if (steadying) {
       const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))
       current = analysis
@@ -384,7 +399,8 @@ export function startRender(
     current = render
     await render.promise
     return finish()
-  })()
+  }
+  const promise = work().finally(() => removeSounds(made))
   return {
     promise,
     cancel: () => {

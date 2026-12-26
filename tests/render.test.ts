@@ -58,14 +58,82 @@ function project(over: Partial<Project> = {}): Project {
 const argString = (args: string[]): string => args.join(' ')
 
 describe('buildRenderPlan', () => {
-  it('seeks the source with -ss before -i, using the clip in-point', () => {
+  it('seeks the source with -ss before -i, a tenth of a second before the clip in-point', () => {
     const plan = buildRenderPlan({ project: project(), outputPath: '/out.mp4' })
-    const i = plan.args.indexOf('-i')
-    // 300 frames at 30fps = 10s in, 90 frames = 3s long.
-    expect(plan.args[i - 4]).toBe('-ss')
-    expect(plan.args[i - 3]).toBe('10.000000')
-    expect(plan.args[i - 2]).toBe('-t')
-    expect(plan.args[i - 1]).toBe('3.000000')
+    // 300 frames at 30fps = 10s in.
+    expect(plan.args.slice(5, 9)).toEqual(['-ss', '9.900000', '-i', asset().path])
+  })
+
+  it('opens every film early for its sound, and gives its picture the clock and the length it has at the cut (lateSound.int)', () => {
+    const film = (over: Partial<Clip> = {}, file: Partial<MediaAsset> = {}): { input: string[]; picture: string; sound: string | undefined } => {
+      const { args } = buildRenderPlan({ project: project({ assets: [asset(file)], clips: [clip(over)] }), outputPath: '/out.mp4' })
+      const chains = args[args.indexOf('-filter_complex') + 1].split(';')
+      return { input: args.slice(5, args.indexOf('-i')), picture: chains.find((f) => f.startsWith('[0:v]'))!, sound: chains.find((f) => f.startsWith('[0:a]')) }
+    }
+    const opened = 'setpts=PTS-floor(10.000000/TB+0.500001)+floor(9.900000/TB+0.500001),trim=start=0:duration=3.000000,'
+    // Three seconds from 10 s. No `-t`: it counts from the first frame there is, and in a film of few frames ended before the next one.
+    const heard = film()
+    expect(heard.input).toEqual(['-ss', '9.900000'])
+    expect(heard.picture.startsWith(`[0:v]${opened}scale=`)).toBe(true)
+    expect(heard.sound).toContain(',atrim=start=0.100000:end=3.100000,asetpts=PTS-4800[')
+    // Read the same way when nobody hears it: one film, one set of pictures, whoever reads it.
+    expect(film({ muted: true })).toEqual({ ...heard, sound: undefined })
+    // From its own start there is nothing earlier to read, and nothing to give back.
+    const start = film({ inPoint: 0 })
+    expect(start.input).toEqual(['-t', '3.000000'])
+    expect(start.picture).toMatch(/^\[0:v\]scale=1920:/)
+    expect(start.sound).toContain(',atrim=end=3.000000[')
+    // No index to its key frames: from earlier, a seek lands on another picture.
+    for (const path of ['/media/camera.ts', '/media/old.MPG', '/media/old.mpeg']) {
+      const bare = film({}, { path })
+      expect(bare.input, path).toEqual(['-ss', '10.000000', '-t', '3.000000'])
+      expect(bare.picture, path).toMatch(/^\[0:v\]scale=1920:/)
+      expect(bare.sound, path).toContain(',atrim=end=3.000000[')
+    }
+    // A film that is another clip's shape is read there with the same head.
+    const cut = clip({ id: 'c2', assetId: 'still', trackId: 'v2', matte: { clipId: 'c1' } })
+    const shaped = buildRenderPlan({ project: project({ assets: [asset(), asset({ id: 'still', path: '/media/still.png', kind: 'image', hasAudio: false })], clips: [clip({ id: 'c1', matteOnly: true }), cut] }), outputPath: '/out.mp4' })
+    expect(shaped.args.slice(5, 7)).toEqual(heard.input)
+    expect(argString(shaped.args)).toContain(`[0:v]${opened}format=gray,`)
+  })
+
+  it('keeps the graph through a change of size in what a browser recorded, and spares every other film the words for it (lateSound.int)', () => {
+    const of = (path: string, over: Partial<Clip> = {}): [string[], string] => {
+      const { args } = buildRenderPlan({ project: project({ assets: [asset({ path })], clips: [clip(over)] }), outputPath: '/out.mp4' })
+      return [args.slice(5, args.indexOf('-i')), args[args.indexOf('-filter_complex') + 1]]
+    }
+    for (const path of ['/media/call.webm', '/media/screen.MKV']) {
+      const [input, graph] = of(path)
+      // The picture's only: refused for a sound that changes, ffmpeg ends the export.
+      expect(input, path).toEqual(['-reinit_filter:v', '0', '-ss', '9.900000'])
+      // And first of all `scale`, which gives every frame the first one's size.
+      expect(graph, path).toContain('[0:v]scale,setpts=PTS-floor(')
+      expect(of(path, { inPoint: 0 })[0], path).toEqual(['-reinit_filter:v', '0', '-t', '3.000000'])
+      expect(of(path, { inPoint: 0 })[1], path).toContain('[0:v]scale,scale=1920:')
+    }
+    // Twenty characters a cut, on a line that Windows ends at 32,767.
+    for (const path of ['/media/a.mp4', '/media/a.mov', '/media/a.ts']) expect(of(path).flat().join(' '), path).not.toMatch(/reinit|\]scale,/)
+  })
+
+  it('lays every sound out on its own clock, and gives each one in a mix its count of samples (lateSound.int)', () => {
+    const { args } = buildRenderPlan({
+      project: project({
+        assets: [asset(), asset({ id: 'm', path: '/media/a.wav', kind: 'audio', hasVideo: false })],
+        clips: [clip(), clip({ id: 'c2', assetId: 'm', trackId: 'a1' }), clip({ id: 'c3', assetId: 'm', trackId: 'a2' })]
+      }),
+      outputPath: '/out.mp4'
+    })
+    const graph = args[args.indexOf('-filter_complex') + 1]
+    expect(graph.split(',aresample=48000:async=1:min_hard_comp=0.03:first_pts=0,')).toHaveLength(4)
+    const mixed = [...graph.matchAll(/amix=inputs=(\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0)
+    expect(mixed).toBeGreaterThan(2)
+    expect(graph.split('apad,asetpts=N,atrim=end=')).toHaveLength(mixed + 1)
+  })
+
+  it('hears its mix, to set the loudness of it, through the inputs it is exported from', () => {
+    const p = project({ assets: [asset(), asset({ id: 'm', path: '/media/a.mp3', kind: 'audio', hasVideo: false })], clips: [clip(), clip({ id: 'c2', assetId: 'm', trackId: 'a1' })] })
+    const { args, measure } = buildRenderPlan({ project: { ...p, settings: { ...p.settings, loudness: -14 } }, outputPath: '/out.mp4', mixGain: null })
+    expect(measure!.slice(4, measure!.indexOf('-filter_complex'))).toEqual(args.slice(5, args.indexOf('-filter_complex')))
   })
 
   it('opens a sound file a little before its in-point, and takes that off again (cutSound.int)', () => {
@@ -82,14 +150,14 @@ describe('buildRenderPlan', () => {
     // 47 frames is 1.566667 s; 90 frames at 1.5× is 4.5 s of source.
     expect(later.input).toEqual(['-ss', '1.366667', '-t', '4.700000'])
     // In the project's samples, and before the tempo: the run-up is the file's own time.
-    expect(later.chain).toMatch(/aresample=48000,atrim=start=0\.200000,asetpts=PTS-9600,atempo=/)
+    expect(later.chain).toMatch(/aresample=48000[^,]*,atrim=start=0\.200000:end=4\.700000,asetpts=PTS-9600,atempo=/)
     const early = heard({ inPoint: 3 })
     expect(early.input).toEqual(['-t', '3.100000'])
     // Opened without a seek, `-t` counts from the first sound and not from the file's start: the chain ends it.
     expect(early.chain).toContain('atrim=start=0.100000:end=3.100000,asetpts=PTS-4800')
     const first = heard({ inPoint: 0 })
     expect(first.input).toEqual(['-t', '3.000000'])
-    expect(first.chain).toMatch(/aresample=48000,atrim=end=3\.000000(,|\[)/)
+    expect(first.chain).toMatch(/aresample=48000[^,]*,atrim=end=3\.000000(,|\[)/)
     expect(heard({ inPoint: 0, speed: 2 }).chain).toMatch(/atrim=end=6\.000000,atempo=/)
   })
 
@@ -105,7 +173,9 @@ describe('buildRenderPlan', () => {
       return inputs.filter((_, i) => inputs[i - 1] === '-ss')
     }
     expect(opened(0)).toEqual([])
-    expect(opened(1)).toEqual(['0.033333', '0.033333', '0.033333'])
+    // From the start as well, being less than the tenth of a second into the file that it is opened early by.
+    expect(opened(1)).toEqual([])
+    expect(opened(6)).toEqual(['0.100000', '0.100000', '0.100000'])
   })
 
   it('reports the output duration in frames', () => {

@@ -231,17 +231,19 @@ describe('the two lanes, exported', () => {
     expect(await compare('from a long recording', before, after)).toBeLessThan(SAME_DB)
   }, 300_000)
 
-  it('a video whose sound starts late keeps its gap, the original alone in the film', async () => {
-    // Alone, because a late sound beside another one is placed too early by the export today (an older fault).
+  it('a video whose sound starts late keeps its gap: alone in the film, and beside another sound, where it was placed too early', async () => {
     const plain = project(5, [])
-    const before = { ...plain, clips: [clip({ assetId: 'late', trackId: 'v1', duration: 5 * FPS })] }
-    const after = split(before, 'c')
-    // Not SAME_DB: the resampler starts afresh at a sound's first sample, and half a second in the halves have none.
-    expect(await compare('late', before, after)).toBeLessThan(-60)
-    const [a, b] = await Promise.all([sound(before), sound(after)])
-    for (const s of [a, b]) {
-      expect(db(at(s, 0, 0.49))).toBeLessThan(-100)
-      expect(db(at(s, 0.5, 1))).toBeGreaterThan(-40)
+    const alone = { ...plain, clips: [clip({ assetId: 'late', trackId: 'v1', duration: 5 * FPS })] }
+    // The other sound begins after the first second, which is looked at alone.
+    const beside = { ...alone, clips: [...alone.clips, clip({ id: 'other', assetId: 'song', trackId: 'a2', start: FPS, duration: 2 * FPS, inPoint: 3 * FPS })] }
+    for (const [name, before] of [['late', alone], ['late, beside another sound', beside]] as const) {
+      const after = split(before, 'c')
+      expect(await compare(name, before, after)).toBeLessThan(SAME_DB)
+      const [a, b] = await Promise.all([sound(before), sound(after)])
+      for (const s of [a, b]) {
+        expect(db(at(s, 0, 0.49)), name).toBeLessThan(-100)
+        expect(db(at(s, 0.5, 1)), name).toBeGreaterThan(-40)
+      }
     }
   }, 300_000)
 

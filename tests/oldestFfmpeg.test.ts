@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { buildRenderPlan, videoInputArgs, type RenderPlan, type RenderRequest } from '@shared/render/plan'
+import { buildRenderPlan, openFilm, type RenderPlan, type RenderRequest } from '@shared/render/plan'
 import { filterGraphOf, withGraphFile } from '@shared/render/graphFile'
 import { keyProbeArgs } from '@shared/render/chromaKey'
 import { ENCODERS, probeArgs } from '@shared/render/encode'
@@ -633,9 +633,12 @@ const ANALYSIS_SHAPES: { name: string; args: () => string[] }[] = [
     }
   })),
   {
-    // main/render/steady.ts runs exactly this: the clip's input, then the detect filter.
+    // main/render/steady.ts runs exactly this: the film as the export opens it, then the detect filter.
     name: 'a steady clip’s motion analysis',
-    args: () => [...videoInputArgs(clip({ id: 'a' }), { path: '/tmp/v.mp4' }, 30), '-vf', steadyDetectFilter('steady-0.trf'), '-f', 'null', '-']
+    args: () => {
+      const { input, picture } = openFilm(clip({ id: 'a', inPoint: 30 }), { path: '/tmp/v.webm' }, 30)
+      return [...input, '-vf', [...picture, steadyDetectFilter('steady-0.trf')].join(','), '-f', 'null', '-']
+    }
   },
   { name: 'a voice-over kept', args: () => voiceOverArgs('/tmp/take.webm', '/tmp/take.wav', 48000) },
   ...PRESETS.filter((p) => p.buildArgs).map((p) => ({
@@ -700,7 +703,9 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
      */
     const graph = graphOf(SHAPES[2].project)
     expect(graph).toMatch(/amix=inputs=2:duration=longest:dropout_transition=0,volume=2/)
-    expect(graph).toContain('apad,atrim=end=')
+    expect(graph).toContain('apad,asetpts=N,atrim=end=')
+    // Each on its own clock first, in the words of the helper's own sound command (below) and one more of the resampler's, all of 2013 and before.
+    expect([...graph.matchAll(/\[\d+:a\]aformat=[^,]*,aresample=\d+:async=1:min_hard_comp=0\.03:first_pts=0,/g)]).toHaveLength([...graph.matchAll(/\[\d+:a\]/g)].length)
     expect(graph).toContain('sidechaincompress')
   })
 
@@ -940,7 +945,8 @@ describe('every other ffmpeg command runs on the oldest bundled ffmpeg', () => {
     const pulledStack = filterOf(byName.get('a moment’s footage pre-pass over a followed clip, stacked two-up')!)
     expect([...pulledStack.matchAll(/\[r0t\]\[r0u\]vstack,tpad=stop_mode=clone:stop=1,/g)], 'the pull’s stack').toHaveLength(1)
     expect(filterOf(byName.get('a moment’s footage pre-pass, smooth slow motion')!)).toContain('minterpolate')
-    expect(filterOf(byName.get('a steady clip’s motion analysis')!)).toContain('vidstabdetect=')
+    // With all that opens a film in it: the size held, the cut's clock, the clip's length.
+    expect(filterOf(byName.get('a steady clip’s motion analysis')!)).toMatch(/^scale,setpts=PTS-floor\([^,]*,trim=start=0:duration=[\d.]+,vidstabdetect=/)
     expect(filterOf(byName.get('the chroma-key scale probe (main, at launch)')!)).toContain('chromakey=')
     const helper = helperArgs()
     // fps's `round` and its `up` are in vf_fps.c's option table at f22fcd4 (:81, :85; read): each sample the frame

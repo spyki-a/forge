@@ -26,6 +26,7 @@ const H = 360
 const FPS = 30
 let dir = ''
 let shaky = ''
+let open = ''
 
 beforeAll(async () => {
   dir = await outputDir('steady')
@@ -36,6 +37,10 @@ beforeAll(async () => {
   await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-loop', '1', '-framerate', String(FPS), '-t', '4', '-i', still,
     '-vf', "crop=640:360:'40+10*sin(n*0.35)+4*sin(n*1.3)':'30+8*cos(n*0.27)+3*sin(n*1.1)',format=yuv420p",
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', shaky])
+  // The same with its groups of pictures open, as x265 makes them by itself: the five frames ahead of each key frame, one a second, lean on it.
+  open = join(dir, 'source-open.mp4')
+  await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', shaky, '-c:v', 'libx264', '-preset', 'medium', '-crf', '16',
+    '-x264-params', 'open-gop=1:keyint=30:min-keyint=30:scenecut=0:bframes=5:b-adapt=0', open])
   await writeNote(dir, [
     'A jittered picture with a white marker, exported plain, with deshake and with vidstab.',
     'plain.png / deshake.png / vidstab.png   a frame of each; the numbers are in the test'
@@ -132,6 +137,16 @@ describe('Steady, rendered', () => {
     const plans = await analyseSteady(p, join(dir, 'analysis'), () => undefined).promise
     expect(plans.c.kind).toBe('vidstab')
     const [x, y] = await spread(await exported(p, 'vidstab-late', join(dir, 'analysis')))
+    expect(x, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
+    expect(y, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
+  }, 300_000)
+
+  it('and so is one cut just ahead of a key frame, in a film whose groups of pictures are open', async () => {
+    if (!(await probeVidstab())) return
+    // Opened at the cut, that film begins on the key frame, five frames on; a tenth of a second earlier, as the export opens it, on the cut.
+    const p = project({ steady: true, inPoint: 25, duration: 60 })
+    p.assets[0].path = open
+    const [x, y] = await spread(await exported(p, 'vidstab-open', join(dir, 'analysis')))
     expect(x, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
     expect(y, `${x.toFixed(2)} / ${y.toFixed(2)}`).toBeLessThan(1.5)
   }, 300_000)

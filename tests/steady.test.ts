@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { STEADY_SMOOTHING, canSteady, hasVidstab, steadyDetectFilter, steadyFilter, steadyKey } from '@shared/render/steady'
-import { buildRenderPlan, videoInputArgs } from '@shared/render/plan'
+import { buildRenderPlan, openFilm } from '@shared/render/plan'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { steadyFileName } from '../src/main/render/steady'
 
@@ -75,12 +75,15 @@ describe('the analysis is for exactly the frames the export decodes', () => {
     expect(steadyFileName(steadyKey(clip({ inPoint: 31 }), 60, video, 30))).not.toBe(a)
     expect(steadyFileName(steadyKey(clip(), 61, video, 30))).not.toBe(a)
     expect(steadyFileName(steadyKey(clip(), 60, { ...video, size: 100 }, 30))).not.toBe(a)
+    // Nor is one found when the film was opened at the cut, in some films other frames (plan.ts `openFilm`).
+    expect(steadyFileName(JSON.stringify([video.path, video.size, clip().inPoint, 60, 30]))).not.toBe(a)
   })
 
   it('the export and the analysis read the input with one function', () => {
-    expect(videoInputArgs(clip({ speed: 2 }), video, 30)).toEqual(['-ss', '1.000000', '-t', '4.000000', '-i', video.path])
+    expect(openFilm(clip({ speed: 2 }), video, 30).input).toEqual(['-ss', '0.900000', '-i', video.path])
     const main = readFileSync(resolve(__dirname, '../src/main/render/steady.ts'), 'utf8')
-    expect(main).toContain("args: [...videoInputArgs(clip, asset!, fps), '-vf', steadyDetectFilter(file), '-f', 'null', '-']")
+    expect(main).toContain('const { input, picture } = openFilm(clip, asset!, fps)')
+    expect(main).toContain("args: [...input, '-vf', [...picture, steadyDetectFilter(file)].join(','), '-f', 'null', '-']")
     expect(main).toContain('cwd: dir')
   })
 })
@@ -95,13 +98,14 @@ describe('the plan', () => {
   it('steadies first, on the decoded frames — before speed, crop and fit', () => {
     const graph = project({ steady: true, speed: 2, crop: { x: 10, y: 10, width: 300, height: 160 } }, { c: { kind: 'vidstab', transforms: '/cache/x.trf' } })
     const chain = graph.split(';').find((f) => f.startsWith('[0:v]'))!
-    expect(chain.startsWith('[0:v]vidstabtransform=input=x.trf:')).toBe(true)
-    expect(chain.indexOf('vidstabtransform')).toBeLessThan(chain.indexOf('setpts'))
+    // After what gives the picture its clock at the cut, as the analysis has it.
+    expect(chain.startsWith(`[0:v]${openFilm(clip({ speed: 2 }), video, 30).picture.join(',')},vidstabtransform=input=x.trf:`)).toBe(true)
+    expect(chain.indexOf('vidstabtransform')).toBeLessThan(chain.indexOf('setpts=PTS/2'))
     expect(chain.indexOf('vidstabtransform')).toBeLessThan(chain.indexOf('crop='))
   })
 
   it('falls back to deshake for a steady clip it has no analysis for', () => {
-    expect(project({ steady: true }).split(';').find((f) => f.startsWith('[0:v]'))!.startsWith('[0:v]deshake,')).toBe(true)
+    expect(project({ steady: true, inPoint: 0 }).split(';').find((f) => f.startsWith('[0:v]'))!.startsWith('[0:v]deshake,')).toBe(true)
   })
 
   it('does nothing for a clip that is not steady', () => {

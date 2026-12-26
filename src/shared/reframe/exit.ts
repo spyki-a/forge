@@ -3,7 +3,7 @@ import { cropPath, type CropPath, type ShotCrop } from './path'
 import { exportPixel } from './expression'
 import type { FaceBox, SubjectSample } from './types'
 import type { Clip, CropRect, MediaAsset, Project } from '../timeline'
-import { followedRetime, videoInputArgs } from '../render/plan'
+import { followedRetime, openFilm } from '../render/plan'
 import { safeTakeBase } from '../render/voiceover'
 
 /**
@@ -487,7 +487,7 @@ export const PULL_BATCH = 200
 /**
  * One pass that writes the SOURCE frame the export shows on each of `frames`
  * (clip frames) to `pattern` (an image2 pattern, `%05d.png`), in frame order:
- * the export's own input (`videoInputArgs`: its seek and length), its retime
+ * the film opened as the export opens it (`openFilm`), its retime
  * (`followedRetime`), and the followed clock `fps=…:start_time=0` that makes
  * clip frame k slot k (plan.ts `followClock`) — then `select` on the slot.
  * The upright frame, uncropped: the runner draws the crop on it. Not for a
@@ -505,12 +505,13 @@ export function exitPullArgs(
   const wanted = [...new Set(frames)].sort((a, b) => a - b)
   if (wanted.length === 0 || wanted.length > PULL_BATCH) throw new Error(`A pull takes 1–${PULL_BATCH} frames, not ${wanted.length}`)
   if (wanted.some((k) => !Number.isInteger(k) || k < 0 || k >= clip.duration)) throw new Error('A pulled frame must be a frame of the clip')
-  const chain = [followedRetime(clip, fps, keys), `fps=${fps}:start_time=0`, `select='${wanted.map((k) => `eq(n,${k})`).join('+')}'`]
+  const { input, picture } = openFilm(clip, asset, fps)
+  const chain = [...picture, followedRetime(clip, fps, keys), `fps=${fps}:start_time=0`, `select='${wanted.map((k) => `eq(n,${k})`).join('+')}'`]
     .filter((f): f is string => !!f)
     .join(',')
   return [
     '-hide_banner', '-loglevel', 'error', '-y',
-    ...videoInputArgs(clip, asset, fps),
+    ...input,
     '-vf', chain,
     // One file per selected frame, in order, and stop at the last: nothing past it is decoded.
     '-vsync', '0', '-frames:v', String(wanted.length),

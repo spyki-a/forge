@@ -188,7 +188,8 @@ describe("main's wiring of the log", () => {
     // 17 on 2026-12-17: render/renderJob.ts's warning that the fonts folder has no plain short name (no path, nothing of the project).
     // 18 on 2026-12-25: split.ts's cause of a failed split, in the AI helper's words, which name no media file (tests/splitIpc.test.ts).
     // 19 on 2026-12-25: render/mixLoudness.ts's loudness that could not be measured (one fixed sentence: ffmpeg's own words name the person's files).
-    expect(sites, JSON.stringify(sites)).toHaveLength(19)
+    // 20 on 2026-12-25: render/evenSound.ts's sound that could not be written out in one shape (one fixed sentence, for the same reason).
+    expect(sites, JSON.stringify(sites)).toHaveLength(20)
     for (const site of sites) {
       // The first argument is the app's own literal words (a quote, or a template that does not open with a value).
       expect(site.first, site.file).toMatch(/^(?:'[^']|`(?!\$\{))/)

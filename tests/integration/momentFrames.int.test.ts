@@ -242,6 +242,23 @@ describe('the frames a moment pulls from footage', () => {
     }
   })
 
+  it('cut just ahead of a key frame, in a film whose groups of pictures are open: the frame the render plays, held or not', async () => {
+    // Opened at the cut, that film begins on the key frame: here two frames late.
+    const open = join(dir, 'media', 'greys-open.mp4')
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-c:v', 'libx264', '-crf', '1', '-pix_fmt', 'yuv420p',
+      '-x264-params', 'open-gop=1:keyint=15:min-keyint=15:scenecut=0:bframes=3:b-adapt=0', open])
+    for (const [clip, first, shown] of [[{ inPoint: 13 }, 1, 14], [{ inPoint: 13, hold: true }, 0, 13]] as const) {
+      const pulled = await extractMomentFrames(request({ path: open, ...clip, first, count: 3 }), join(dir, 'cache'))
+      for (const [k, file] of pulled.files.entries()) {
+        const level = await pulledLevel(file)
+        expect(Math.abs(level - levelOf(shown + k)), `frame ${k}: ${level}`).toBeLessThan(3)
+        const rendered = await renderedLevel(clip, first + k, 'open', open)
+        expect(Math.abs(level - rendered), `frame ${k}: pulled ${level}, rendered ${rendered}`).toBeLessThan(NOISE)
+      }
+      lines.push(`- open groups of pictures, in-point 13${'hold' in clip ? ', held' : ''}: pulled ${(await Promise.all(pulled.files.map(pulledLevel))).join(', ')}`)
+    }
+  })
+
   it('through a ramp: the frame the render plays under each clip frame', async () => {
     const clip = { inPoint: 0, ramp: { from: 1, to: 0.4 }, duration: 60 }
     const pulled = await extractMomentFrames(request({ inPoint: 0, ramp: clip.ramp, first: 30, count: 4 }), join(dir, 'cache'))

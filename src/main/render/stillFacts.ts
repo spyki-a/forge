@@ -64,7 +64,7 @@ export async function clearPaletteOf(read: ReadAt): Promise<boolean | null> {
 /** Run `use` over a file's bytes, by position. A folder or a pipe is refused, and opening a pipe does not wait. */
 export type WithFile = <T>(path: string, use: (read: ReadAt) => Promise<T>) => Promise<T>
 
-const withFile: WithFile = async (path, use) => {
+export const withFile: WithFile = async (path, use) => {
   const handle = await open(path, fsConstants.O_RDONLY | (fsConstants.O_NONBLOCK ?? 0))
   try {
     if (!(await handle.stat()).isFile()) throw new Error('not a file')

@@ -161,15 +161,17 @@ describe('a clip sticker', () => {
       clips: [clip('c-bg', 'bg', 'v1'), clip('c-sticker', 'sticker', 'v2', { inPoint: 3, duration: 4 })]
     }
     const args = buildRenderPlan({ project: trimmed, outputPath: '/tmp/x.mp4' }).args
-    // `-ss S -t T -i FILE`: from the `-i`, the flag is four back and its value
-    // three back.
-    const seeks = args
-      .map((a, i) => (a === '-i' ? { file: args[i + 1], ss: args[i - 4] === '-ss' ? args[i - 3] : null } : null))
-      .filter((x): x is { file: string; ss: string | null } => x !== null)
-    const colourSeek = seeks.find((s) => s.file === colour)
-    const matteSeek = seeks.find((s) => s.file === matte)
-    expect(colourSeek?.ss).toBeTruthy()
-    expect(matteSeek?.ss).toBe(colourSeek?.ss)
+    const graph = args[args.indexOf('-filter_complex') + 1]
+    // Each input's words before its `-i`, and what its picture's chain begins with (plan.ts `openFilm`).
+    const inputs = args.flatMap((a, i) => (a === '-i' ? [i] : []))
+    const opened = (path: string): [string[], string] => {
+      const n = inputs.findIndex((i) => args[i + 1] === path)
+      const chain = graph.split(';').find((f) => f.startsWith(`[${n}:v]`))!
+      return [args.slice(n === 0 ? 0 : inputs[n - 1] + 2, inputs[n]), /^\[\d+:v\](setpts=[^,]*,trim=[^,]*,)/.exec(chain)?.[1] ?? '']
+    }
+    expect(opened(colour)[0]).toEqual(['-ss', '0.200000'])
+    expect(opened(colour)[1]).toContain('trim=start=0:duration=0.400000,')
+    expect(opened(matte)).toEqual(opened(colour))
   })
 
   it('leaves an asset with no matte completely alone', () => {

@@ -366,19 +366,26 @@ describe('a sound that begins half a second after its picture', () => {
 })
 
 describe('when there is nothing to go by', () => {
-  it('sets a file whose sound changes part way in the single pass, and does not go by its last part', async () => {
+  it.each<[string, string, number]>([
+    // Written out in one shape before anything is made of it (main/render/evenSound.ts), so it is measured like any other.
+    ['aac', 'adts', 0],
+    // Not one of the kinds that is looked through.
+    ['ts', 'mpegts', 1]
+  ])('sets a file whose sound changes part way (.%s) on its whole, and does not go by its last part', async (kind, muxer, warnings) => {
     // Six loud seconds in stereo and six quiet ones in mono, put end to end as two recordings are. The gain its tail asks for is far too much for the whole.
-    for (const [from, to, layout] of [[loud, 'part-1.aac', '2'], [quiet, 'part-2.aac', '1']]) {
-      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', from, '-ac', layout, '-c:a', 'aac', '-b:a', '128k', '-f', 'adts', join(dir, to)])
-    }
-    const joined = join(dir, 'joined.aac')
-    await writeFile(joined, Buffer.concat([await readFile(join(dir, 'part-1.aac')), await readFile(join(dir, 'part-2.aac'))]))
+    const parts = await Promise.all([[loud, '2'], [quiet, '1']].map(async ([from, layout], i) => {
+      const part = join(dir, `part-${i}.${kind}`)
+      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', from, '-ac', layout, '-c:a', 'aac', '-b:a', '128k', '-f', muxer, part])
+      return readFile(part)
+    }))
+    const joined = join(dir, `joined.${kind}`)
+    await writeFile(joined, Buffer.concat(parts))
     const p = sounds([sound(joined, 0, 12)], TARGET)
     p.clips[0].duration = 12 * FPS
-    const out = join(dir, 'joined.mp4')
+    const out = join(dir, `joined-${kind}.mp4`)
     await startRender({ project: p, outputPath: out, preset: 'ultrafast', tempDir: join(dir, 'tmp') }, () => undefined).promise
-    expect(warned).toHaveBeenCalledTimes(1)
-    expect(String(warned.mock.calls[0][0])).toContain('(no one reading came out)')
+    expect(warned).toHaveBeenCalledTimes(warnings)
+    if (warnings > 0) expect(String(warned.mock.calls[0][0])).toContain('(no one reading came out)')
     expect(Math.abs((await measure(out)).lufs - TARGET)).toBeLessThan(1)
   }, 300_000)
 

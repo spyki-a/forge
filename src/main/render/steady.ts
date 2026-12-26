@@ -4,7 +4,7 @@ import { mkdir, stat, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Project } from '@shared/timeline'
 import { framesToSeconds } from '@shared/timeline'
-import { videoInputArgs } from '@shared/render/plan'
+import { openFilm } from '@shared/render/plan'
 import { sourceFramesFor } from '@shared/render/speed'
 import { canSteady, hasVidstab, steadyDetectFilter, steadyKey, type SteadyPlan } from '@shared/render/steady'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
@@ -50,7 +50,7 @@ export function steadyFileName(key: string): string {
  * The analysis every steady clip in a project needs, as one cancellable step.
  *
  * vidstab's first pass runs over exactly the frames the export will decode —
- * the plan's own `videoInputArgs` — and writes the motion it found to a file
+ * the plan's own `openFilm` — and writes the motion it found to a file
  * in `dir`, named for those frames, so a second export of the same clip does
  * not analyse again. A clip whose analysis fails is steadied with deshake
  * rather than failing the export; a cancel stops everything.
@@ -78,6 +78,7 @@ export function analyseSteady(
     for (const [index, { clip, asset }] of work.entries()) {
       if (cancelled) throw new CancelledError()
       const frames = sourceFramesFor(clip)
+      const { input, picture } = openFilm(clip, asset!, fps)
       const file = steadyFileName(steadyKey(clip, frames, asset!, fps))
       const path = join(dir, file)
       const done = await stat(path).then((s) => s.size > 0).catch(() => false)
@@ -85,7 +86,7 @@ export function analyseSteady(
       if (done) await utimes(path, new Date(), new Date()).catch(() => undefined)
       if (!done) {
         running = runFfmpeg({
-          args: [...videoInputArgs(clip, asset!, fps), '-vf', steadyDetectFilter(file), '-f', 'null', '-'],
+          args: [...input, '-vf', [...picture, steadyDetectFilter(file)].join(','), '-f', 'null', '-'],
           durationMs: Math.round(framesToSeconds(frames, fps) * 1000),
           // A failed or cancelled analysis leaves no half-written file to be reused.
           outputPath: path,

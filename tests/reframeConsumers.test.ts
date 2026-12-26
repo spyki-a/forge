@@ -61,7 +61,8 @@ describe('an export whose canvas is not the project’s', () => {
   it('follows on the export’s shape: a 9:16 export of a 16:9 edit cuts what the 9:16 project cuts', () => {
     const exported = cropOf(chainOf(wide, { width: 1080, height: 1920 }))
     expect(exported).toBe(cropOf(chainOf(tall)))
-    expect(exported.startsWith("fps=30:start_time=0,crop=w='min(608,in_w)':h='min(1080,in_h)'")).toBe(true)
+    // After the clock its picture has at the cut: a film is opened a little early (plan.ts `openFilm`).
+    expect(exported).toMatch(/^setpts=PTS-floor\(0\.200000[^,]*,trim=start=0:duration=7\.000000,fps=30:start_time=0,crop=w='min\(608,in_w\)':h='min\(1080,in_h\)'/)
     // The keys are the 9:16 path's: the first cut steps x by 960 on its export frame.
     expect(exported).toContain('+960*gte(t,0.750000)')
   })

@@ -10,7 +10,7 @@
  *
  * `vidstab` needs its first pass — `vidstabdetect`, which writes the motion it
  * found to a file — run over EXACTLY the frames the export will decode, so the
- * main process runs it with the plan's own input arguments (`videoInputArgs`)
+ * main process runs it on a film opened as the plan opens it (`openFilm`)
  * and hands the plan the file. `deshake` needs nothing and is the fallback: on
  * a build without libvidstab, or a clip the analysis could not be run for.
  * Which build has which is measured on the machine (main/render/steady.ts).
@@ -67,11 +67,18 @@ export function steadyFilter(plan: SteadyPlan): string {
 }
 
 /**
+ * How the export opens a film (plan.ts `openFilm`); bumped when that changes,
+ * so an analysis of the frames it had before is not taken for one of these. 2:
+ * a tenth of a second early, which in some films is other frames.
+ */
+const OPENING = 2
+
+/**
  * What a clip's analysis depends on — the file and the exact stretch of it the
  * export decodes. The same key is the same frames, so the analysis is reused.
  */
 export function steadyKey(clip: Pick<Clip, 'inPoint'>, sourceFrames: number, asset: Pick<MediaAsset, 'path' | 'size'>, fps: number): string {
-  return JSON.stringify([asset.path, asset.size, clip.inPoint, sourceFrames, fps])
+  return JSON.stringify([asset.path, asset.size, clip.inPoint, sourceFrames, fps, OPENING])
 }
 
 /** Whether a build's `-filters` listing has both halves of vidstab. */

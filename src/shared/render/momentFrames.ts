@@ -1,5 +1,5 @@
 import { assetById, framesToSeconds, type Clip, type Project } from '../timeline'
-import { cropFilter, followClock, followedRetime, type CropFollow } from './plan'
+import { cropFilter, followClock, followedRetime, openFilm, type CropFollow } from './plan'
 import { sourceFramesFor } from './speed'
 import { followKeys } from '../reframe/keys'
 import { windowSum, type FlatSum } from '../reframe/expression'
@@ -8,8 +8,8 @@ import type { FootageRequest } from './moment'
 /**
  * The pre-pass for a moment over footage (docs/PLAN.md §7.2): the shot's
  * frames under the moment, pulled from the file by ffmpeg into numbered PNGs,
- * through the SAME chain the render plays the clip with — decoded from the
- * in-point as `videoInputArgs` does, the clip's retime (`followedRetime`: the
+ * through the SAME chain the render plays the clip with — the file opened as
+ * the render opens it (`openFilm`), the clip's retime (`followedRetime`: the
  * ramp's `setpts` curve, or the constant speed's `setpts` and `fps`; at
  * speed 1 the render's own `fps` step, which resamples 24p and 60p footage to
  * the project's rate), the render's `cropFilter` in the file's pixels — a
@@ -57,7 +57,8 @@ export function footageCapFilter(maxEdge: number): string {
  */
 export function momentFrameArgs(req: FootageRequest, pattern: string): string[] {
   const { fps } = req
-  const clip: Pick<Clip, 'crop' | 'speed' | 'ramp' | 'smoothSlow' | 'hold' | 'duration'> = {
+  const clip: Pick<Clip, 'inPoint' | 'crop' | 'speed' | 'ramp' | 'smoothSlow' | 'hold' | 'duration'> = {
+    inPoint: req.inPoint,
     duration: Math.max(1, req.duration),
     ...(req.crop ? { crop: req.crop } : {}),
     ...(req.speed !== undefined ? { speed: req.speed } : {}),
@@ -78,7 +79,8 @@ export function momentFrameArgs(req: FootageRequest, pattern: string): string[] 
   const finish = [footageCapFilter(req.maxEdge), 'format=rgba'].join(',')
 
   if (req.hold) {
-    return ['-ss', seconds(req.inPoint, fps), '-i', req.path, '-vf', `trim=end_frame=1,setpts=PTS-STARTPTS,${cut ? `${cut},` : ''}${finish}`, '-frames:v', '1', '-start_number', '0', pattern]
+    const { input, picture } = openFilm(clip, req, fps)
+    return [...input, '-vf', [...picture, 'trim=end_frame=1', 'setpts=PTS-STARTPTS', ...(cut ? [cut] : []), finish].join(','), '-frames:v', '1', '-start_number', '0', pattern]
   }
 
   /*
@@ -91,8 +93,8 @@ export function momentFrameArgs(req: FootageRequest, pattern: string): string[] 
   const clock = followClock(follow, fps)
   const retime = [followedRetime(clip, fps, follow) ?? (clock ? null : `fps=${fps}`), clock].filter((s) => s !== null).join(',')
   /*
-   * The render's own input window, whole (`videoInputArgs`: `-t` of the
-   * source frames the clip eats), not just the window's — and for smooth
+   * The render's own input window, whole (`openFilm`: every source frame the
+   * clip eats), not just the window's — and for smooth
    * slow-motion eight source frames more. `minterpolate` looks ahead, and
    * the 2018 Windows build's closes its stream without flushing: on CI a
    * window on a smooth clip's last six frames came back three, and a `tpad`
@@ -103,7 +105,7 @@ export function momentFrameArgs(req: FootageRequest, pattern: string): string[] 
    * builds that do flush, so a clip that simply runs out is held.
    */
   const smooth = Boolean(clip.smoothSlow) && (clip.speed ?? 1) < 1
-  const sourceFrames = sourceFramesFor(clip) + (smooth ? 8 : 0)
+  const { input, picture } = openFilm(clip, req, fps, sourceFramesFor(clip) + (smooth ? 8 : 0))
   const hold = `tpad=stop_mode=clone:stop_duration=${seconds(count, fps)},`
   /*
    * The crop right after the retime, ahead of the hold, the trim and the
@@ -115,8 +117,8 @@ export function momentFrameArgs(req: FootageRequest, pattern: string): string[] 
    * static crop cuts the same pixels either side of the trim.
    */
   return [
-    '-ss', seconds(req.inPoint, fps), '-t', seconds(sourceFrames, fps), '-i', req.path,
-    '-vf', `${retime},${cut ? `${cut},` : ''}${hold}trim=start_frame=${req.first}:end_frame=${req.first + count},setpts=PTS-STARTPTS,${finish}`,
+    ...input,
+    '-vf', `${picture.map((f) => `${f},`).join('')}${retime},${cut ? `${cut},` : ''}${hold}trim=start_frame=${req.first}:end_frame=${req.first + count},setpts=PTS-STARTPTS,${finish}`,
     '-frames:v', String(count), '-start_number', '0', pattern
   ]
 }
@@ -178,9 +180,10 @@ export function followedFootage(
 /**
  * How the frames are pulled; bumped when the arguments change, so folders an
  * older pull left are never mistaken for these. 6: the crop moved ahead of
- * the trim, and a followed crop's keys.
+ * the trim, and a followed crop's keys. 7: the file opened a tenth of a second
+ * early, as the render opens it.
  */
-export const PULL_VERSION = 6
+export const PULL_VERSION = 7
 
 /** The name the pulled frames are kept under: the same file, the same frames, the same cut — the same folder. */
 export function momentFramesKey(req: FootageRequest, file: { size: number; mtimeMs: number }): string {

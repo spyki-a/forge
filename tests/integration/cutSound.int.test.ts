@@ -172,9 +172,11 @@ describe('a cut in a sound file', () => {
     p.assets[1] = { ...p.assets[0], id: 'song', path: join(dir, 'late.mp4'), hasAudio: true }
     p.clips.push(song({ trackId: 'v2', duration: 60 }))
     const x = await heard(p, 'late')
-    // The samples come without their clock, so the silence in front is not among them: a second and a half is the whole sound.
-    expect(10 * Math.log10(x.reduce((sum, v) => sum + v * v, 0) / x.length)).toBeGreaterThan(-40)
-    expect(Math.abs(x.length / RATE - 1.5), `the sound is ${(x.length / RATE).toFixed(3)} s long`).toBeLessThan(0.05)
+    // The silence in front is in the file (lateSound.int): with it the sound is the clip's two seconds.
+    const level = (y: Float32Array): number => 10 * Math.log10(y.reduce((sum, v) => sum + v * v, 0) / y.length + 1e-12)
+    expect(level(x.subarray(0, RATE * 0.45))).toBeLessThan(-100)
+    expect(level(x.subarray(RATE * 0.5))).toBeGreaterThan(-40)
+    expect(Math.abs(x.length / RATE - 2), `the sound is ${(x.length / RATE).toFixed(3)} s long`).toBeLessThan(0.05)
   }, 300_000)
 
   it('keeps its place and its start on a clip that is sped up', async () => {

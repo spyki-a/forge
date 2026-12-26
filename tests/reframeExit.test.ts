@@ -567,15 +567,17 @@ describe('the rows', () => {
 
 describe('the runner’s ffmpeg, as argv', () => {
   it('pulls on the export’s own input, retime and clock, then selects the clip frames', () => {
+    // The film opened as the export opens it (plan.ts `openFilm`), and cut to the clip's 200 source frames.
+    const opened = 'setpts=PTS-floor(0.200000/TB+0.500001)+floor(0.100000/TB+0.500001),trim=start=0:duration=6.666667,'
     const { project, clip } = setup(FOLLOWED, { inPoint: 6, duration: 200 })
     const args = exitPullArgs(clip, project.assets[0], FPS, keysOf(project, clip), [96, 94, 95, 94], '/out/%05d.png')
-    expect(args.slice(args.indexOf('-ss'), args.indexOf('-i') + 2)).toEqual(['-ss', '0.200000', '-t', '6.666667', '-i', '/media/talk.mp4'])
-    expect(args[args.indexOf('-vf') + 1]).toBe("fps=30:start_time=0,select='eq(n,94)+eq(n,95)+eq(n,96)'")
+    expect(args.slice(args.indexOf('-ss'), args.indexOf('-i') + 2)).toEqual(['-ss', '0.100000', '-i', '/media/talk.mp4'])
+    expect(args[args.indexOf('-vf') + 1]).toBe(opened + "fps=30:start_time=0,select='eq(n,94)+eq(n,95)+eq(n,96)'")
     expect(args.slice(-5)).toEqual(['-vsync', '0', '-frames:v', '3', '/out/%05d.png'])
     // At 2× the retime comes first, as the render's chain has it.
     const fast = { ...clip, speed: 2, duration: 100 }
     const vf = exitPullArgs(fast, project.assets[0], FPS, followKeys(project, fast, FPS), [10], '/o/%05d.png')
-    expect(vf[vf.indexOf('-vf') + 1]).toBe("setpts=PTS/2,fps=30,fps=30:start_time=0,select='eq(n,10)'")
+    expect(vf[vf.indexOf('-vf') + 1]).toBe(opened + "setpts=PTS/2,fps=30,fps=30:start_time=0,select='eq(n,10)'")
     expect(() => exitPullArgs(clip, project.assets[0], FPS, null, [200], '/o/%05d.png')).toThrow(/frame of the clip/)
     expect(() => exitPullArgs(clip, project.assets[0], FPS, null, Array.from({ length: PULL_BATCH + 1 }, (_, i) => i), '/o/%05d.png')).toThrow()
   })

@@ -54,6 +54,8 @@ const graphOf = (p: Project): string => filterGraphOf(buildRenderPlan({ project:
 const count = (text: string, needle: string): number => [...text.matchAll(new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].length
 /** The clip's own chain, from its input label to the first label it ends in. */
 const chainOf = (graph: string): string => /\[0:v\]([^;]*)/.exec(graph)![1]
+/** What a clip's chain and a moment's pull of it start with: the film is opened a tenth of a second early, and its picture given the clock and the seven seconds it has at the cut (plan.ts `openFilm`). */
+const FROM_CUT = 'setpts=PTS-floor(0.200000/TB+0.500001)+floor(0.100000/TB+0.500001),trim=start=0:duration=7.000000,'
 
 describe('cropFilter: a followed crop', () => {
   const sum: FlatSum = { base: 176, terms: [{ atFrame: 23, delta: 960 }, { fromFrame: 114, toFrame: 142, delta: 576 }] }
@@ -96,7 +98,7 @@ describe('buildRenderPlan: the followed crop in the chain', () => {
     const graph = graphOf(project())
     const chain = chainOf(graph)
     expect(count(graph, 'fps=30:start_time=0,crop=w=')).toBe(1)
-    expect(chain.startsWith("fps=30:start_time=0,crop=w='min(608,in_w)':h='min(1080,in_h)':x='max(0,min(176+960*gte(t,")).toBe(true)
+    expect(chain.startsWith(FROM_CUT + "fps=30:start_time=0,crop=w='min(608,in_w)':h='min(1080,in_h)':x='max(0,min(176+960*gte(t,")).toBe(true)
     // Two fps= in the clip's chain: the clock before the crop and the chain's own after the fit — only the first from slot 0.
     expect(count(chain, 'fps=30')).toBe(2)
     expect(count(chain, 'start_time=0')).toBe(1)
@@ -108,7 +110,7 @@ describe('buildRenderPlan: the followed crop in the chain', () => {
 
   it('at speed 2: the retime, then the clock — the retime’s own fps= does not start at slot 0 — then the crop', () => {
     const chain = chainOf(graphOf(project({ clip: { speed: 2, duration: 105 } })))
-    expect(chain.startsWith("setpts=PTS/2,fps=30,fps=30:start_time=0,crop=w='min(608,in_w)'")).toBe(true)
+    expect(chain.startsWith(FROM_CUT + "setpts=PTS/2,fps=30,fps=30:start_time=0,crop=w='min(608,in_w)'")).toBe(true)
     expect(count(chain, 'fps=30')).toBe(3)
     expect(count(chain, 'start_time=0')).toBe(1)
   })
@@ -117,7 +119,7 @@ describe('buildRenderPlan: the followed crop in the chain', () => {
     const ramp = { from: 1, to: 0.5 }
     // A slowing ramp, so first the clone of its last source frame (plan.ts RETIME_TAIL): the render's and the pull's.
     expect(RETIME_TAIL).toBe('tpad=stop_mode=clone:stop=1')
-    const head = /^tpad=stop_mode=clone:stop=1,setpts='\(-?[\d.]+\)\*log\(\(-?[\d.]+\+\(-?[\d.]+\)\*T\/[\d.]+\)\/[\d.]+\)\/TB',fps=30,fps=30:start_time=0,crop=w='min\(608,in_w\)'/
+    const head = /^setpts=PTS-floor\(0\.200000[^,]*,trim=start=0:duration=[\d.]+,tpad=stop_mode=clone:stop=1,setpts='\(-?[\d.]+\)\*log\(\(-?[\d.]+\+\(-?[\d.]+\)\*T\/[\d.]+\)\/[\d.]+\)\/TB',fps=30,fps=30:start_time=0,crop=w='min\(608,in_w\)'/
     const followed = project({ clip: { ramp, duration: 291 } })
     const chain = chainOf(graphOf(followed))
     expect(chain).toMatch(head)
@@ -161,7 +163,7 @@ describe('buildRenderPlan: the followed crop in the chain', () => {
       expect(graph, name).not.toContain('gte(t,')
       expect(graph, name).not.toContain('split=2[r0a]')
     }
-    expect(chainOf(plain).startsWith("crop=w='min(608,in_w)':h='min(1080,in_h)':x='max(0,min(176,in_w-out_w))'")).toBe(true)
+    expect(chainOf(plain).startsWith(FROM_CUT + "crop=w='min(608,in_w)':h='min(1080,in_h)':x='max(0,min(176,in_w-out_w))'")).toBe(true)
   })
 })
 
@@ -244,7 +246,7 @@ describe('the moments’ pre-pass cuts with the same keys, before its trim', () 
     const crop = cropFilter({}, req.size, { crop: req.crop!, cropX: windowSum(req.cropX!, 50, 60, { fps: FPS, startSeconds: 0 }) }, FPS)!
     expect(count(vf, crop)).toBe(1)
     // The render's own clock, from slot 0, so the pull's frame k is the render's clip frame k; one fps= at speed 1.
-    expect(vf.startsWith(`fps=30:start_time=0,${crop},tpad=stop_mode=clone:stop_duration=`)).toBe(true)
+    expect(vf.startsWith(`${FROM_CUT}fps=30:start_time=0,${crop},tpad=stop_mode=clone:stop_duration=`)).toBe(true)
     expect(count(vf, 'fps=')).toBe(1)
     expect(vf.indexOf(crop)).toBeLessThan(vf.indexOf('trim=start_frame=50:end_frame=60'))
     expect(count(vf, 'gte(t,')).toBeGreaterThan(0)
@@ -257,11 +259,11 @@ describe('the moments’ pre-pass cuts with the same keys, before its trim', () 
       return args[args.indexOf('-vf') + 1]
     }
     const followed = vfOf(base({ ...followedFootage(p, p.clips[0], FPS), speed: 2, duration: 105 }))
-    expect(followed.startsWith("setpts=PTS/2,fps=30,fps=30:start_time=0,crop=w='min(608,in_w)'")).toBe(true)
+    expect(followed.startsWith(FROM_CUT + "setpts=PTS/2,fps=30,fps=30:start_time=0,crop=w='min(608,in_w)'")).toBe(true)
     expect(count(followed, 'start_time=0')).toBe(1)
     const still = vfOf(base({ crop: { x: 176, y: 0, width: 608, height: 1080 }, speed: 2, duration: 105 }))
-    expect(still.startsWith("setpts=PTS/2,fps=30,crop=w='min(608,in_w)'")).toBe(true)
-    expect(vfOf(base({ crop: { x: 176, y: 0, width: 608, height: 1080 } })).startsWith("fps=30,crop=w='min(608,in_w)'")).toBe(true)
+    expect(still.startsWith(FROM_CUT + "setpts=PTS/2,fps=30,crop=w='min(608,in_w)'")).toBe(true)
+    expect(vfOf(base({ crop: { x: 176, y: 0, width: 608, height: 1080 } })).startsWith(FROM_CUT + "fps=30,crop=w='min(608,in_w)'")).toBe(true)
     expect(still).not.toContain('start_time=')
   })
 
@@ -269,7 +271,7 @@ describe('the moments’ pre-pass cuts with the same keys, before its trim', () 
     const p = project({ twoUp: true })
     const args = momentFrameArgs(base(followedFootage(p, p.clips[0], FPS)), '/tmp/m/%05d.png')
     const vf = args[args.indexOf('-vf') + 1]
-    expect(vf).toMatch(/^fps=30:start_time=0,split=2\[r0a\]\[r0b\];\[r0a\]crop=w=/)
+    expect(vf.startsWith(`${FROM_CUT}fps=30:start_time=0,split=2[r0a][r0b];[r0a]crop=w=`)).toBe(true)
     expect(count(vf, 'crop=w=')).toBe(2)
     expect(count(vf, '[r0t][r0u]vstack,tpad=stop_mode=clone:stop=1,tpad=stop_mode=clone:stop_duration=')).toBe(1)
   })
@@ -336,6 +338,6 @@ describe('the moments’ pre-pass cuts with the same keys, before its trim', () 
     const b = base(followedFootage(two, two.clips[0], FPS))
     const bottom = { ...b.halves!.bottom, x: { base: 0, terms: [] } }
     expect(momentFramesKey({ ...b, halves: { ...b.halves!, bottom } }, file)).not.toBe(momentFramesKey(b, file))
-    expect(PULL_VERSION).toBe(6)
+    expect(PULL_VERSION).toBe(7)
   })
 })

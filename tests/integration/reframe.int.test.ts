@@ -167,8 +167,8 @@ type Retime = number | ((rel: number, s: Source, inPoint: number) => number)
  * truncated (setpts.c:144).
  */
 function rampRetime(graph: string, form?: 'T' | 'T-STARTT'): Retime {
-  // Past the slowed clip's tail clone (plan.ts RETIME_TAIL), whose frame is re-timed like any other.
-  const head = graph.replace(`[0:v]${RETIME_TAIL},`, '[0:v]')
+  // Past what opens the film (plan.ts `openFilm`), and the slowed clip's tail clone (RETIME_TAIL), whose frame is re-timed like any other.
+  const head = graph.replace(/\[0:v\](?:scale,)?setpts=PTS-floor[^,]*,trim=[^,]*,/, '[0:v]').replace(`[0:v]${RETIME_TAIL},`, '[0:v]')
   const m = /\[0:v\]setpts='\((-?[\d.]+)\)\*log\(\((-?[\d.]+)\+\((-?[\d.]+)\)\*(T|\(T-STARTT\))\/(-?[\d.]+)\)\/(-?[\d.]+)\)\/TB'/.exec(head)
   if (!m) throw new Error('no ramp at the head of the clip’s chain')
   const [scale, from, k, , D, by] = [1, 2, 3, 4, 5, 6].map((i) => Number(m[i]))
@@ -725,7 +725,10 @@ describe('a followed ramp runs on the seek’s clock', () => {
  * through its own expression, and there POS is NaN, because at an EOF
  * there is no frame (setpts.c `eval_pts`). So
  * `if(isnan(POS),PTS,<the retime>)` re-times every frame as before and
- * leaves the EOF as the 2018 build leaves it.
+ * leaves the EOF as the 2018 build leaves it. A film is opened a little
+ * early, and has a `setpts` more, ahead of its tail clone, that gives its
+ * picture the cut's clock back (plan.ts `openFilm`): that one leaves the EOF
+ * alone as well.
  *
  * Each row is rendered twice more under that emulation:
  * - without the tail clone. This is the control, and it must show CI's
@@ -737,13 +740,13 @@ describe('a followed ramp runs on the seek’s clock', () => {
  * the Mac only.
  */
 function as2018Eof(graph: string): string {
-  // The clip's input, its tail clone if the plan wrote one, then its retime's setpts and fps=: one site.
+  // The clip's input, the cut's clock if it was opened early, its tail clone if the plan wrote one, then its retime's setpts and fps=: one site.
   const tail = `${RETIME_TAIL},`
-  const sites = [...graph.matchAll(/\[0:v\](tpad=[^,;]*,)?setpts=('[^']*'|[^,;']*),fps=/g)]
-  if (sites.length !== 1 || (sites[0][1] !== undefined && sites[0][1] !== tail)) throw new Error(`not one retime at the head of a clip’s chain: ${sites.map((m) => m[0]).join(' | ')}`)
-  const [whole, before, expr] = sites[0]
-  const bare = expr.startsWith("'") ? expr.slice(1, -1) : expr
-  return graph.replace(whole, () => `[0:v]${before ?? ''}setpts='if(isnan(POS),PTS,${bare})',fps=`)
+  const sites = [...graph.matchAll(/\[0:v\](scale,)?(?:setpts=(PTS-floor[^,;']*),(trim=[^,;]*,))?(tpad=[^,;]*,)?setpts=('[^']*'|[^,;']*),fps=/g)]
+  if (sites.length !== 1 || (sites[0][4] !== undefined && sites[0][4] !== tail)) throw new Error(`not one retime at the head of a clip’s chain: ${sites.map((m) => m[0]).join(' | ')}`)
+  const [whole, size, cut, trim, before, expr] = sites[0]
+  const kept = (e: string): string => `setpts='if(isnan(POS),PTS,${e.startsWith("'") ? e.slice(1, -1) : e})',`
+  return graph.replace(whole, () => `[0:v]${size ?? ''}${cut ? kept(cut) + trim : ''}${before ?? ''}${kept(expr)}fps=`)
 }
 
 describe.runIf(process.platform === 'darwin')('a slowed clip keeps its last source frame where setpts does not re-time its EOF (the 2018 build, emulated)', () => {
@@ -753,8 +756,8 @@ describe.runIf(process.platform === 'darwin')('a slowed clip keeps its last sour
       const row = rowOf(s, label)
       const { clip } = row
       const inClip = (n: number): boolean => n >= clip.start && n < clip.start + clip.duration
-      expect(row.rendered.graph, 'the plan clones the last source frame ahead of the slowing retime').toContain(`[0:v]${RETIME_TAIL},setpts=`)
-      const untailed = (g: string): string => g.replace(`[0:v]${RETIME_TAIL},`, '[0:v]')
+      expect(row.rendered.graph.split(`${RETIME_TAIL},setpts=`).length - 1, 'the plan clones the last source frame ahead of the slowing retime').toBe(1)
+      const untailed = (g: string): string => g.replace(`${RETIME_TAIL},setpts=`, 'setpts=')
       const control = await render(`${s.name}-${label}-2018eof-untailed`, row.project, inClip, (g) => as2018Eof(untailed(g)))
       const emulated = await render(`${s.name}-${label}-2018eof`, row.project, inClip, as2018Eof)
       const canvas = (r: Rendered): number[] =>

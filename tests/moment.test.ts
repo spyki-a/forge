@@ -433,51 +433,50 @@ describe('the footage pre-pass', () => {
   })
 
   const cap = footageCapFilter(FOOTAGE_MAX_EDGE)
+  /** The file opened as the render opens it (plan.ts `openFilm`): from a tenth of a second before the in-point, frame 30, and cut to `frames` of it. */
+  const early = ['-ss', '0.900000', '-i', '/media/v.mp4']
+  const cut = (frames: number): string => `setpts=PTS-floor(1.000000/TB+0.500001)+floor(0.900000/TB+0.500001),trim=start=0:duration=${(frames / fps).toFixed(6)},`
 
   it('every case decodes from the in-point through the render’s own retime — its fps step at speed 1 — and trims the window out; a hold is one frame', () => {
     const held6 = (count: number): string => `tpad=stop_mode=clone:stop_duration=${(count / fps).toFixed(6)}`
     const plain = momentFrameArgs(req(), '/out/%05d.png')
-    // From the in-point (frame 30 → 1 s), the render's whole input window: the sixty source frames the clip eats.
-    expect(plain.slice(0, 4)).toEqual(['-ss', '1.000000', '-t', (sourceFramesFor({ duration: 60 }) / fps).toFixed(6)])
-    expect(plain).toContain('/media/v.mp4')
+    // The render's whole input window: the sixty source frames the clip eats.
+    expect(plain.slice(0, 5)).toEqual([...early, '-vf'])
     expect(plain[plain.indexOf('-frames:v') + 1]).toBe('6')
     expect(plain.slice(-3)).toEqual(['-start_number', '0', '/out/%05d.png'])
     // The render's fps step, so 24p and 60p footage gives the frames the render plays; the tail held; then the window.
-    expect(plain[plain.indexOf('-vf') + 1]).toBe(`fps=30,${held6(6)},trim=start_frame=5:end_frame=11,setpts=PTS-STARTPTS,${cap},format=rgba`)
+    expect(plain[plain.indexOf('-vf') + 1]).toBe(`${cut(sourceFramesFor({ duration: 60 }))}fps=30,${held6(6)},trim=start_frame=5:end_frame=11,setpts=PTS-STARTPTS,${cap},format=rgba`)
 
     const slow = momentFrameArgs(req({ speed: 0.5, first: 21, count: 4 }), '/out/%05d.png')
     // Through the render's own retime: a seek to 21 × 0.5 would land a frame off its phase.
-    expect(slow.slice(0, 2)).toEqual(['-ss', '1.000000'])
-    expect(slow[slow.indexOf('-t') + 1]).toBe((sourceFramesFor({ speed: 0.5, duration: 60 }) / fps).toFixed(6))
+    expect(slow.slice(0, 5)).toEqual([...early, '-vf'])
     // Behind the clone of the clip's last source frame a slowed retime starts with (plan.ts RETIME_TAIL), as the render's.
-    expect(slow[slow.indexOf('-vf') + 1]).toBe(`${RETIME_TAIL},setpts=PTS/0.5,fps=30,${held6(4)},trim=start_frame=21:end_frame=25,setpts=PTS-STARTPTS,${cap},format=rgba`)
+    expect(slow[slow.indexOf('-vf') + 1]).toBe(`${cut(sourceFramesFor({ speed: 0.5, duration: 60 }))}${RETIME_TAIL},setpts=PTS/0.5,fps=30,${held6(4)},trim=start_frame=21:end_frame=25,setpts=PTS-STARTPTS,${cap},format=rgba`)
     expect(slow[slow.indexOf('-frames:v') + 1]).toBe('4')
 
     // Smooth slow-motion looks ahead, so it gets the render's whole input window and eight source frames more (the 2018 build's minterpolate does not flush), its tail held.
     const smooth = momentFrameArgs(req({ speed: 0.5, smoothSlow: true, first: 54, count: 6 }), '/out/%05d.png')
-    expect(smooth[smooth.indexOf('-t') + 1]).toBe(((sourceFramesFor({ speed: 0.5, duration: 60 }) + 8) / fps).toFixed(6))
-    expect(smooth[smooth.indexOf('-vf') + 1]).toBe(`${retimeFilter({ speed: 0.5, smoothSlow: true, duration: 60 }, fps)},${held6(6)},trim=start_frame=54:end_frame=60,setpts=PTS-STARTPTS,${cap},format=rgba`)
+    expect(smooth[smooth.indexOf('-vf') + 1]).toBe(`${cut(sourceFramesFor({ speed: 0.5, duration: 60 }) + 8)}${retimeFilter({ speed: 0.5, smoothSlow: true, duration: 60 }, fps)},${held6(6)},trim=start_frame=54:end_frame=60,setpts=PTS-STARTPTS,${cap},format=rgba`)
 
     const ramped = momentFrameArgs(req({ ramp: { from: 1, to: 0.4 }, first: 30, count: 4 }), '/out/%05d.png')
-    expect(ramped.slice(0, 2)).toEqual(['-ss', '1.000000'])
+    expect(ramped.slice(0, 5)).toEqual([...early, '-vf'])
     // The render's own ramp over the clip's WHOLE length (sixty frames), not over the window: the curve depends on it.
-    expect(ramped[ramped.indexOf('-vf') + 1]).toBe(`${retimeFilter({ ramp: { from: 1, to: 0.4 }, duration: 60 }, fps)},${held6(4)},trim=start_frame=30:end_frame=34,setpts=PTS-STARTPTS,${cap},format=rgba`)
-    expect(ramped[ramped.indexOf('-frames:v') + 1]).toBe('4')
     // And the file decoded for the whole ramp: the source frames the clip eats (speed.ts sourceFramesFor).
-    expect(ramped[ramped.indexOf('-t') + 1]).toBe((sourceFramesFor({ ramp: { from: 1, to: 0.4 }, duration: 60 }) / fps).toFixed(6))
+    expect(ramped[ramped.indexOf('-vf') + 1]).toBe(`${cut(sourceFramesFor({ ramp: { from: 1, to: 0.4 }, duration: 60 }))}${retimeFilter({ ramp: { from: 1, to: 0.4 }, duration: 60 }, fps)},${held6(4)},trim=start_frame=30:end_frame=34,setpts=PTS-STARTPTS,${cap},format=rgba`)
+    expect(ramped[ramped.indexOf('-frames:v') + 1]).toBe('4')
 
     const held = momentFrameArgs(req({ hold: true, first: 54, count: 6 }), '/out/%05d.png')
     // Its one frame is the in-point's, whatever the window says.
-    expect(held.slice(0, 2)).toEqual(['-ss', '1.000000'])
+    expect(held.slice(0, 5)).toEqual([...early, '-vf'])
     expect(held[held.indexOf('-frames:v') + 1]).toBe('1')
-    expect(held[held.indexOf('-vf') + 1]).toMatch(/^trim=end_frame=1,setpts=PTS-STARTPTS,/)
+    expect(held[held.indexOf('-vf') + 1].startsWith(`${cut(1)}trim=end_frame=1,setpts=PTS-STARTPTS,scale=`)).toBe(true)
   })
 
   it('the crop is cut in the file’s pixels with the render’s own crop filter, and the cap is measured on the frame that arrives', () => {
     const cropped = momentFrameArgs(req({ crop: { x: 656, y: 0, width: 608, height: 1080 } }), '/out/%05d.png')
     const vf = cropped[cropped.indexOf('-vf') + 1]
     // Right after the retime (here the render's fps step) and ahead of the hold and the trim — the render's own order (§4.7).
-    expect(vf).toMatch(/^fps=30,crop=/)
+    expect(vf.startsWith(`${cut(60)}fps=30,crop=`)).toBe(true)
     expect(vf).toContain(`fps=30,crop=w='min(608,in_w)':h='min(1080,in_h)':x='max(0,min(656,in_w-out_w))':y='max(0,min(0,in_h-out_h))',tpad=`)
     expect(vf.endsWith(`setpts=PTS-STARTPTS,${cap},format=rgba`)).toBe(true)
     // Never sized from the probe: a phone clip's probed size is its coded size, and it decodes turned.
