@@ -404,16 +404,22 @@ export function maskExpression(shape: MaskShape, motion?: MaskMotion, stream: { 
        * both terms are zero. So with a feather wider than the corner the middle
        * was never whole: Layout's corners (0.12) with a feather of 0.4 left the
        * window at 30 % in the file, and whole on screen. There the depth goes
-       * on, by the nearer side. Each half is worked out once and held (slots 0
-       * to 3 are a moving mask's): that costs a seventh more than the line
-       * below at 1080x1920, and written out twice three quarters more.
+       * on, by the nearer side: only past both is it the corner's circle.
+       *
+       * Written out, never held in `st` and `ld`: the Windows ffmpeg (2018)
+       * works a geq out in several threads with ONE set of variables between
+       * them, so what a pixel stores another reads. A window came out as noise
+       * there and right on the Mac, whose build has a set for each thread. A
+       * moving mask's slots are safe: every row stores the same numbers.
        *
        * Only where it can matter. With a narrower feather all of that is whole
        * already, and the text is the one every edit made before exports with.
        */
       if (least ? soft > corner : Math.max(0.0015, shorter * soft) > shorter * corner) {
-        const nearer = `st(6,max(st(4,${pastX}),st(5,${pastY})))`
-        inside = `clip(((${r})-if(lt(${nearer},0),ld(6),hypot(max(ld(4),0),max(ld(5),0))))/(${edge}),0,1)`
+        const straight = sin === 0 && cos === 1
+        const px = straight ? `abs(${dx})-((${rx})-${r})` : pastX
+        const py = straight ? `abs(${dy})-((${ry})-${r})` : pastY
+        inside = `clip(((${r})-if(gt(${px},0),if(gt(${py},0),hypot(${px},${py}),${px}),max(${px},${py})))/(${edge}),0,1)`
         break
       }
       inside = `clip(((${r})-hypot(max(${pastX},0),max(${pastY},0)))/(${edge}),0,1)`

@@ -10,7 +10,7 @@ import { SCENE_DEFAULTS, sceneArgs } from '@shared/reframe/shots'
 import { EXIT_COLOURS, exitPullArgs, exitSheetArgs } from '@shared/reframe/exit'
 import { followKeys } from '@shared/reframe/keys'
 import { steadyDetectFilter } from '@shared/render/steady'
-import { defaultMask } from '@shared/render/mask'
+import { defaultMask, maskExpression, type MaskKind, type MaskShape } from '@shared/render/mask'
 import { GLOW, SHADOW } from '@shared/render/shadow'
 import { voiceOverArgs } from '@shared/render/voiceover'
 import { PRESETS, defaultParams } from '@shared/presets'
@@ -331,6 +331,18 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
           color: { brightness: 0.1, contrast: 1.1, saturation: 1.2 },
           transform: { x: 0, y: 0, scale: 0.9, rotation: 10, opacity: 1 },
           keyframes: { opacity: [{ frame: 0, value: 0 }, { frame: 30, value: 1 }] } as Clip['keyframes']
+        })
+      ]
+    })
+  },
+  {
+    // Its formula goes on past the corner's own radius (mask.ts), which the ones below never need.
+    name: 'a rounded window whose edge is softer than its corners',
+    project: project({
+      clips: [
+        clip({
+          id: 'a',
+          mask: { mode: 'reveal', blur: 0, shape: { kind: 'rectangle', x: 0.5, y: 0.5, width: 0.3, height: 0.3, rotation: 10, feather: 0.4, radius: 0.12, invert: false } }
         })
       ]
     })
@@ -714,6 +726,55 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
       }
     })
   }
+
+  describe('no pixel of a geq keeps a number for itself', () => {
+    /*
+     * The 2018 build works a geq out in several threads that share ONE set of
+     * `st`/`ld` variables (libavfilter/vf_geq.c at f22fcd4: `AVExpr *e[4]`);
+     * the Mac's has a set for each thread. So a number stored for a pixel is
+     * read by another thread's pixel: on 2026-12-26 a soft rounded window came
+     * out as noise on Windows, 255 levels off, and right on the Mac. What every
+     * row stores the same (a curve of T, at X = 0) is safe.
+     */
+    const kept = (expression: string): string[] => {
+      const [, stores, rest] = /^(?:if\(eq\(X,0\),(.*?),0\);)?(.*)$/s.exec(expression)!
+      const wrong = [...rest.matchAll(/\bst\([^,]*,/g)].map((m) => `a store at every pixel: ${m[0]}`)
+      if (stores && /\b(?:[XY]|SW|SH|p|lum|cb|cr|r|g|b|alpha)\b/.test(stores)) wrong.push(`a store that is not the same in every row: ${stores}`)
+      return wrong
+    }
+    const geqs = (graph: string): string[] => [...graph.matchAll(/\bgeq=((?:[a-z]+='[^']*':?)+)/g)].flatMap((m) => [...m[1].matchAll(/='([^']*)'/g)].map((e) => e[1]))
+
+    it('in any graph above', () => {
+      let read = 0
+      for (const { name, project: p, range, captionOverlay } of SHAPES) {
+        const graph = graphOf(p, range, captionOverlay)
+        const found = geqs(graph)
+        expect(found.length >= [...graph.matchAll(/\bgeq=/g)].length, `${name}: every geq read`).toBe(true)
+        read += found.length
+        for (const e of found) expect(kept(e), name).toEqual([])
+      }
+      expect(read).toBeGreaterThan(10)
+    })
+
+    it('in any mask, still or moving', () => {
+      const keys = [{ frame: 0, value: 0.3 }, { frame: 9, value: 0.4 }]
+      let [soft, moving] = [0, 0]
+      for (const kind of ['rectangle', 'ellipse', 'linear'] as MaskKind[])
+        for (const rotation of [0, 25])
+          for (const radius of [0, 0.12, 1])
+            for (const feather of [0, 0.4, 1])
+              for (const keyed of [undefined, { maskX: keys }, { maskY: keys, maskWidth: keys, maskHeight: keys }])
+                for (const stream of [{ width: 160, height: 90 }, { width: 90, height: 160 }]) {
+                  const shape: MaskShape = { kind, x: 0.5, y: 0.5, width: 0.4, height: 0.3, rotation, radius, feather, invert: false }
+                  const e = maskExpression(shape, keyed && { keyframes: keyed, fps: 30, durationFrames: 10 }, stream)
+                  expect(kept(e), JSON.stringify({ kind, rotation, radius, feather })).toEqual([])
+                  if (/if\(gt\(/.test(e)) soft++
+                  if (e.startsWith('if(eq(X,0),')) moving++
+                }
+      // The two kinds of formula that have a reason to hold a number were among them.
+      expect([soft > 0, moving > 0]).toEqual([true, true])
+    })
+  })
 
   it('still mixes rather than silently dropping a stream', () => {
     /*
