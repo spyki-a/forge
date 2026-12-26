@@ -94,6 +94,9 @@ export function installFallbackBridge(): void {
     // A look's file: only from a button, by which time the warning is on screen; the store says the reason.
     exportLook: unavailable,
     importLook: unavailable,
+    // The Notepad's boxes stay grey: a word typed here would be kept nowhere.
+    readPad: async () => ({ pad: { notes: [], reminders: [], drafts: [] }, problem: 'unread' as const, firstDay: 1 }),
+    putPad: async () => 'unread' as const,
     // The Settings row's update calls: a press says why nothing works, as every other press does.
     updateState: unavailable,
     setUpdateNotice: unavailable,

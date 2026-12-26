@@ -21,9 +21,9 @@ export interface LeavesRow {
 
 export const LEAVES_TITLE = 'What leaves this computer'
 
-/** What stays, and what every row under it shares. Photos are not in the first list: a hosted AI is sent copies of them. */
+/** What stays, and what every row under it shares. Photos are not in the first list: a hosted AI is sent copies of them. The Notepad by its name, not "notes": those on a file go to the AI too. */
 export const LEAVES_TOP =
-  '3dit has no account and does not count what you do. Your projects, videos, recordings, notes and reminders, and exports stay on this computer. Only these things go out. Each place sees your internet address, as any website does.'
+  '3dit has no account and does not count what you do. Your projects, videos, recordings, exports and Notepad stay on this computer. Only these things go out. Each place sees your internet address, as any website does.'
 
 const UPDATES: LeavesRow = {
   id: 'updates',

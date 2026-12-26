@@ -267,7 +267,7 @@ export function ReportProblem({ onClose, covered = false }: { onClose: () => voi
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
       // The card over it may have taken this Escape already: React can draw between two listeners.
-      if (coveredNow.current || e.defaultPrevented) return
+      if (coveredNow.current || e.defaultPrevented || e.isComposing) return
       if (e.key === 'Escape') {
         // Handled: closing this card must not also leave full screen.
         e.preventDefault()

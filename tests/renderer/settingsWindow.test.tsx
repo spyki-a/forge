@@ -829,7 +829,8 @@ describe('the frame round the pages', () => {
   it('no frame is drawn round what nobody can press: the title and the cards that keep the keys', () => {
     const styles = readFileSync(resolve(COMPONENTS, '../styles.css'), 'utf8')
     const ring = [...styles.matchAll(/^:focus-visible \{\s*outline: 2px/gm)]
-    const none = [...styles.matchAll(/^\[data-own-keys\]:focus-visible,\n#settings-title:focus-visible \{\s*outline: none;\s*\}/gm)]
+    // The two, and an open note, which fills its panel: the ring was cut to a line on two of its sides.
+    const none = [...styles.matchAll(/^\[data-own-keys\]:focus-visible,\r?\n\[data-notepad-note\]:focus-visible,\r?\n#settings-title:focus-visible \{\s*outline: none;\s*\}/gm)]
     expect([ring.length, none.length]).toEqual([1, 1])
     // In no layer, as the ring is: an outline-none utility loses to it.
     expect(none[0].index).toBeGreaterThan(ring[0].index)
@@ -855,6 +856,8 @@ describe('where the focus goes', () => {
     page.document.body.focus()
     go(m, 'helper')
     expect(focus()).toBe('the helper card')
+    // The window has gone, and the X the focus was on with it.
+    page.document.body.focus()
     tap(m, one(m, has('title', 'Close settings'), 'the X'))
     expect(focus()).toBe('the gear')
   })

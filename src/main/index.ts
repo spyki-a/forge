@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, protocol, screen, session, shell } from 'electron'
 import { afterCrash, BINARIES_BODY, BINARIES_TITLE, crashWords, PRELOAD_BODY, PRELOAD_TITLE } from './crashWords'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
@@ -35,6 +35,8 @@ import { assertBinaries } from './ffmpeg/paths'
 import { runLaunchSweep, startSidecar, stopSidecar, type SidecarStatus } from './sidecar/service'
 import { helperInstallOptions } from './sidecar/installDeps'
 import { appUserModelId } from '@shared/appId'
+import { createNotepad, firstWeekday } from './notepad'
+import { createReminderNudge, wallMinute } from './reminderNudge'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -139,6 +141,28 @@ protocol.registerSchemesAsPrivileged([
     }
   }
 ])
+
+/*
+ * The Notepad, one for the whole app (src/main/notepad.ts): its file is read
+ * once the app knows it is the only copy (`nudge.start`, or the page's first
+ * ask), so a second copy never touches it. What is waiting to be written is
+ * written now at each place below that may be the last: the window gone, the
+ * page gone, the computer asleep, Windows shutting down, the quit.
+ */
+const notepad = createNotepad({
+  dir: app.getPath('userData'),
+  firstDay: () => firstWeekday(app.getSystemLocale()),
+  log: (line) => writeLog('warn', 'app', line)
+})
+const nudge = createReminderNudge({
+  reminders: () => notepad.reminders(),
+  minute: wallMinute,
+  mac: process.platform === 'darwin',
+  window: () => mainWindow,
+  isActive: () => app.isActive(),
+  bounce: () => void app.dock?.bounce('critical'),
+  openWindow: () => createWindow()
+})
 
 /**
  * What the renderer last told us about itself.
@@ -335,11 +359,14 @@ function createWindow(): void {
 
   // A closed window is let go of: nothing is sent to it again, and the menu is built with none.
   window.on('closed', () => {
+    notepad.flush()
     if (mainWindow === window) mainWindow = null
     menuState = EMPTY_MENU_STATE
     applyMenu(null, menuState, [...recentProjects])
     leaving.windowClosed()
   })
+  // Windows shutting down ends the app with no quit (electron.d.ts, 'will-quit').
+  window.on('session-end', () => notepad.flush())
   window.webContents.on('destroyed', () => leaving.pageGone())
   // A split lands in the page that asked for it: one closed (a Mac's app stays), or loaded again after a crash, waits for none.
   window.webContents.on('destroyed', cancelSplit)
@@ -365,7 +392,8 @@ function createWindow(): void {
     // The reason and the exit code are in the log line above; the dialog says what is true and what to do (R2 item 5).
     const action = afterCrash(reloadedAt, Date.now(), details.reason)
     const words = crashWords(action)
-    // The line above is only queued, and the dialog blocks main until it is closed: write it now.
+    // The line above is only queued, and the dialog blocks main until it is closed: write it now, and the Notepad's last words.
+    notepad.flush()
     flushLog()
     dialog.showErrorBox(words.title, words.body)
     // Nothing in a dead window can be saved or stopped: closing it must not ask "Save?" (which waits on the dead renderer and
@@ -426,7 +454,7 @@ app.whenReady().then(() => {
   keepSpellCheckerHome(session.defaultSession)
   registerMediaProtocol(pages)
   // The AI helper's install job with its real workers: the fetcher, the unpacker, pip and the check (docs/CLIPS.md §3a.3).
-  registerIpc(() => mainWindow, helperInstallOptions())
+  registerIpc(() => mainWindow, { ...helperInstallOptions(), notepad })
   createWindow()
   mainWindow?.once('ready-to-show', () => void dropMissingRecent())
 
@@ -448,6 +476,10 @@ app.whenReady().then(() => {
    * beside it.
    */
   void runLaunchSweep()
+
+  nudge.start()
+  powerMonitor.on('suspend', () => notepad.flush())
+  powerMonitor.on('resume', () => nudge.check())
 
   // Deliberately not awaited: the editor must be fully usable whether or not
   // the AI sidecar ever comes up.
@@ -486,6 +518,8 @@ app.whenReady().then(() => {
   })
 })
 
+// Before the log's, which takes its line if it fails.
+app.on('will-quit', () => notepad.flush())
 // Whatever the log still holds, written before the process goes.
 app.on('will-quit', () => flushLog())
 

@@ -24,6 +24,7 @@ import {
 } from '@shared/sidecar/status'
 import { HELPER_PYTHON_MISSING, type HelperSource } from '@shared/sidecar/helperPython'
 import { REPORT_NOT_SENT } from '@shared/report'
+import { changeFrom, emptyPad, withChange, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
 import { UPDATE_NOT_CHECKED, type UpdateCheck } from '@shared/update'
 import { SELFTEST_GROUP_NAMES, VCRUNTIME_SENTENCE, degradedBySelftest, type SelftestRecord } from '@shared/sidecar/selftest'
 import {
@@ -1552,6 +1553,24 @@ export const harnessReport = {
 }
 
 /*
+ * The Notepad, stubbed as main keeps it (main/notepad.ts), in memory: gone with
+ * the page. A driving script (the census's Notepad recipes) puts a pad in it,
+ * and says what its file answers: `problem` 'unread' is a file that cannot be
+ * opened, 'disk' one that cannot be written, 'recovered' one that was damaged.
+ */
+export const harnessPad = {
+  pad: emptyPad(),
+  problem: null as PadProblem | null,
+  /** Every change main was handed, in order. */
+  puts: [] as PadChange[],
+  reset(): void {
+    harnessPad.pad = emptyPad()
+    harnessPad.problem = null
+    harnessPad.puts = []
+  }
+}
+
+/*
  * The update notice, stubbed: main's version, the switch, Check now's answer
  * and Later. Nothing leaves the page. A driving script (the census's update
  * recipes) sets what Check now answers and reads what was asked.
@@ -2149,6 +2168,16 @@ export function installHarnessBridge(): void {
     copyReport: async (input: unknown) => {
       harnessReport.copied.push(input)
     },
+    // The Notepad (`harnessPad`). Monday first, so the page looks the same on every computer.
+    readPad: async (): Promise<PadAnswer> => ({ pad: harnessPad.problem === 'unread' ? emptyPad() : harnessPad.pad, problem: harnessPad.problem, firstDay: 1 }),
+    putPad: async (sent: unknown) => {
+      const change = changeFrom(sent)
+      if (!change) throw new Error('not a change to the Notepad')
+      if (harnessPad.problem === 'unread') return 'unread' as const
+      harnessPad.puts.push(change)
+      harnessPad.pad = withChange(harnessPad.pad, change)
+      return harnessPad.problem === 'disk' ? ('disk' as const) : null
+    },
     // The update notice (`harnessUpdate`): main's answers, stood in; nothing is asked of the network. Main never sends a notice here.
     updateState: async () => ({ version: harnessUpdate.version, notice: harnessUpdate.notice }),
     setUpdateNotice: async (on: boolean) => {
@@ -2214,6 +2243,8 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgeLookFile: typeof harnessLookFile }).__forgeLookFile = harnessLookFile
   // The report card's stub (`harnessReport`): its preview, Send's failure switch, what was sent and copied.
   ;(window as unknown as { __forgeReportStub: typeof harnessReport }).__forgeReportStub = harnessReport
+  // The Notepad's stub (`harnessPad`): what is in it, what its file answers, what was put.
+  ;(window as unknown as { __forgePadStub: typeof harnessPad }).__forgePadStub = harnessPad
   // The update notice's stub (`harnessUpdate`): Check now's answer and failure switch, how many checks and Laters.
   ;(window as unknown as { __forgeUpdateStub: typeof harnessUpdate }).__forgeUpdateStub = harnessUpdate
 }

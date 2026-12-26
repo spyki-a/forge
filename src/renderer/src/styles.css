@@ -305,10 +305,13 @@ input[type="color"]::-webkit-color-swatch {
 /*
  * Not round what nobody can press: a card that keeps the keys (ui/cardKeys.ts)
  * and Settings' title take the focus from the code, and with a ring the title
- * looked like a button. Here, because an outline-none utility loses to the rule
- * above, which is in no layer.
+ * looked like a button. Nor round an open note: it fills the panel to its edges,
+ * which cut the ring to a line on two of its sides, and the caret says where the
+ * typing goes. Here, because an outline-none utility loses to the rule above,
+ * which is in no layer.
  */
 [data-own-keys]:focus-visible,
+[data-notepad-note]:focus-visible,
 #settings-title:focus-visible {
   outline: none;
 }

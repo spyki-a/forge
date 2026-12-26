@@ -77,14 +77,8 @@ export function Shortcuts({ onClose, covered = false }: { onClose: () => void; c
   const coveredNow = useRef(covered)
   coveredNow.current = covered
 
-  // What had the focus gets it back: a caption half typed when the list was asked for goes on.
   useEffect(() => {
-    if (coveredNow.current) return
-    const had = document.activeElement as HTMLElement | null
-    card.current?.focus()
-    return () => {
-      if (had?.isConnected) had.focus({ preventScroll: true })
-    }
+    if (!coveredNow.current) card.current?.focus()
   }, [])
 
   useCardFocus(card, coveredNow)
@@ -92,7 +86,7 @@ export function Shortcuts({ onClose, covered = false }: { onClose: () => void; c
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
       // The card over it may have taken this Escape already: React can draw between two listeners.
-      if (coveredNow.current || e.defaultPrevented) return
+      if (coveredNow.current || e.defaultPrevented || e.isComposing) return
       if (e.key === 'Escape') {
         // Handled: closing this sheet must not also leave full screen.
         e.preventDefault()

@@ -49,7 +49,7 @@ describe('what it stands up', () => {
   })
 
   it('uses only the census’s recipes and homes, and no overlay', () => {
-    const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup']
+    const overlays = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup', 'reminder']
     for (const s of OVERLAP_STATES) {
       expect(CENSUS_STATES, s.state).toContain(s.needs)
       for (const home of s.homes) {

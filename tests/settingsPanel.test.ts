@@ -201,6 +201,27 @@ describe('the header gear', () => {
     expect(gated.map((a) => a.getText().slice(0, 40))).toEqual([])
   })
 
+  it('the Notepad’s button is left of it, once, and a long project name stops before the two', () => {
+    const app = source(APP)
+    expect(count(app, '<NotepadButton />')).toBe(1)
+    const button = everyNode(file).filter((n): n is Tagged => ts.isJsxSelfClosingElement(n) && n.tagName.getText() === 'NotepadButton')[0]
+    const fn = ancestors(button).find((a): a is ts.FunctionDeclaration => ts.isFunctionDeclaration(a))
+    expect(fn?.name?.text).toBe('Header')
+    expect(button.getStart()).toBeLessThan(titled[0].getStart())
+    expect(count(app, 'max-w-[calc(100%-400px)]')).toBe(1)
+  })
+
+  /** It is also what reads the Notepad's file and looks at the clock: without it every box of the panel stays grey. */
+  it('the reminders’ pop-up is mounted once, always, after the messages and outside the editor’s crash boundary', () => {
+    const elements = everyNode(file).filter((n): n is Tagged => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n))
+    const called = (name: string): Tagged[] => elements.filter((n) => opening(n).tagName.getText() === name)
+    expect([called('ReminderCard').length, called('Notices').length]).toEqual([1, 1])
+    const [card, notices] = [called('ReminderCard')[0], called('Notices')[0]]
+    expect(card.parent).toBe(notices.parent)
+    expect(card.getStart()).toBeGreaterThan(notices.getStart())
+    expect(ancestors(card).filter((a) => ts.isJsxElement(a) && opening(a).tagName.getText() === 'ErrorBoundary')).toEqual([])
+  })
+
   it('the helper’s status reaches the store once, whole, and the dot is the row’s (src/shared/sidecar/row.ts, tested there)', () => {
     // Every call of setHelperStatus in App.tsx, counted: a second, hand-made mapping would be a second call.
     const calls = everyNode(file).filter(

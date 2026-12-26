@@ -41,7 +41,7 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, type harnessReport, type harnessUpdate } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, harnessPad, type harnessReport, type harnessUpdate } from './bridge'
 import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
@@ -52,6 +52,9 @@ import { harnessDropsTranscript, harnessGraphicsRun, type HarnessWordSource } fr
 import { stubComplete, STUB_READY } from './bestClipsStub'
 import { catalogFamilies, useCatalog } from '../catalog'
 import { usePacks } from '../packs'
+import { usePad, type PadSection } from '../notepad'
+import { emptyPad, localMinute, type Pad, type PadProblem } from '@shared/notepad'
+import { addDays } from '@shared/month'
 import { SHELF_TOOLS } from '../components/shelf/tools'
 import { EMPTY_DRAWER_LINE, noMatchesLine, SFX_PLAY_TITLE, SFX_STOP_TITLE } from '../components/Library'
 import type { SettingsPageId } from '@shared/settingsPages'
@@ -274,8 +277,11 @@ const FIXED_HOMES = ['header', 'canvasbar', 'preview', 'toolbox', 'foldclips', '
  * `setup` is the first-run setup card (components/SetupScreen.tsx), opened
  * through the store as Help > Set Up… opens it (`setupCard`); the bridge's
  * settings start with it SEEN, so it never opens over the page by itself.
+ * `reminder` is a due reminder's pop-up (components/ReminderCard.tsx). The
+ * Notepad's own panel hangs from its button inside the header, so its rows are
+ * the header's.
  */
-const OVERLAY_HOMES = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup'] as const
+const OVERLAY_HOMES = ['clipmenu', 'poolmenu', 'newproject', 'shortcuts', 'settings', 'report', 'setup', 'reminder'] as const
 
 type Home = ToolHome | typeof SHELF_HOME | (typeof FIXED_HOMES)[number] | (typeof OVERLAY_HOMES)[number]
 /** Every home a row may name. Exported for tests/renderer/censusHomes.test.ts. */
@@ -1166,6 +1172,55 @@ function typeIn(box: HTMLInputElement | HTMLTextAreaElement, text: string): void
   const proto = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(box, text)
   box.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** A line with no space to break at, then words in two scripts: the widest a row meets. */
+const NOTEPAD_LONG = `https://example.invalid/${'a-long-address-'.repeat(12)} వధువు కుటుంబ ఫోటోలు పంపాలి, and the album proofs by Friday`
+
+/** A Notepad with something of every kind in it, by today's own clock. */
+function notepadFull(): Partial<Pad> {
+  const now = localMinute(new Date())
+  const today = now.slice(0, 10)
+  return {
+    reminders: [
+      { id: 'census-missed', text: 'Send the bride the first ten photos', at: `${addDays(today, -1)}T20:00`, doneAt: null },
+      { id: 'census-soon', text: 'Back up the wedding cards', at: `${addDays(today, 1)}T10:00`, doneAt: null },
+      { id: 'census-later', text: NOTEPAD_LONG.slice(0, 300), at: `${addDays(today, 400)}T23:59`, doneAt: null },
+      { id: 'census-done', text: 'Order the frames', at: `${addDays(today, -3)}T09:00`, doneAt: `${addDays(today, -3)}T09:12` }
+    ],
+    notes: Array.from({ length: 14 }, (_, i) => ({ id: `census-note-${i}`, text: i === 1 ? NOTEPAD_LONG : `Note number ${i + 1}\nand its second line`, changedAt: Date.now() - i * 86_400_000 }))
+  }
+}
+
+/**
+ * The Notepad over the bridge's stub (`harnessPad`), read from it as the app
+ * reads main's. The pop-up of what is due is put away, or it would lie over the
+ * panel in a small window; `popped` is for the pop-up itself.
+ */
+function notepad(o: { section?: PadSection; pad?: Partial<Pad>; problem?: PadProblem; shut?: boolean; popped?: boolean; then?: () => void; press?: string }): Built {
+  return {
+    show: async () => {
+      harnessPad.reset()
+      harnessPad.pad = { ...emptyPad(), ...o.pad }
+      harnessPad.problem = o.problem ?? null
+      usePad.setState(usePad.getInitialState(), true)
+      await usePad.getState().load()
+      if (!o.popped) usePad.getState().hide()
+      if (o.section) usePad.getState().show(o.section)
+      if (!o.shut) usePad.getState().setOpen(true)
+      o.then?.()
+      await frames()
+      if (o.press) {
+        const found = document.querySelectorAll<HTMLElement>(o.press)
+        if (found.length !== 1) throw new Error(`census: ${found.length} of ${o.press} in the Notepad, not one`)
+        await click(found[0])
+      }
+    },
+    close: async () => {
+      harnessPad.reset()
+      usePad.setState({ ...usePad.getInitialState(), ready: true }, true)
+    }
+  }
 }
 
 /**
@@ -2354,6 +2409,38 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'settings-updates-failed': async () => updatesChecked('fail'),
   /* ---- the same row while a check runs (Round 8, item 20): Check now reads Checking… and is held; set in the store, since the stub answers at once */
   'settings-updates-checking': async () => updatesChecking(),
+
+  /* ---- the Notepad (`notepad`), hung from its button in the header: each section empty and full, what each press opens, what stands in its way */
+  'notepad-dot': async () => notepad({ pad: notepadFull(), shut: true }),
+  'notepad-reminders': async () => notepad({ section: 'reminders' }),
+  'notepad-reminders-full': async () => notepad({ section: 'reminders', pad: notepadFull() }),
+  'notepad-reminder-changing': async () => notepad({ section: 'reminders', pad: notepadFull(), then: () => usePad.getState().edit('census-soon') }),
+  'notepad-reminder-passed': async () =>
+    notepad({
+      section: 'reminders',
+      then: () => {
+        usePad.getState().fill({ text: 'Too late for this', day: '2020-01-01', time: '10:00' })
+        usePad.getState().keep()
+      }
+    }),
+  'notepad-reminder-delete': async () => notepad({ section: 'reminders', pad: { reminders: notepadFull().reminders!.slice(1, 2) }, press: '[data-notepad] li button[title="Delete"]' }),
+  'notepad-calendar': async () => notepad({ section: 'calendar', pad: notepadFull() }),
+  'notepad-notes': async () => notepad({ section: 'notes' }),
+  'notepad-notes-full': async () => notepad({ section: 'notes', pad: notepadFull() }),
+  'notepad-note': async () => notepad({ section: 'notes', pad: notepadFull(), then: () => usePad.getState().openNote('census-note-0') }),
+  'notepad-note-delete': async () =>
+    notepad({ section: 'notes', pad: notepadFull(), then: () => usePad.getState().openNote('census-note-0'), press: '[data-notepad] fieldset button:last-of-type' }),
+  'notepad-unread': async () => notepad({ section: 'reminders', problem: 'unread' }),
+  'notepad-disk': async () => notepad({ section: 'notes', pad: notepadFull(), problem: 'disk' }),
+  'notepad-recovered': async () => notepad({ section: 'notes', pad: notepadFull(), problem: 'recovered' }),
+  /* ---- a reminder's pop-up: one missed, and more than the window is tall */
+  'reminder-due': async () => notepad({ pad: { reminders: notepadFull().reminders!.slice(0, 1) }, shut: true, popped: true }),
+  'reminder-many': async () =>
+    notepad({
+      pad: { reminders: Array.from({ length: 9 }, (_, i) => ({ ...notepadFull().reminders![0], id: `census-due-${i}`, text: i === 3 ? NOTEPAD_LONG.slice(0, 300) : `Call number ${i + 1}` })) },
+      shut: true,
+      popped: true
+    }),
 
   /* ---- Help > Report a Problem…'s card (`reportCard`): empty, with the log shown and cut, after a failed Send, sent, copied */
   'report-open': async () => reportCard({ lines: [] }),
@@ -5080,6 +5167,8 @@ export async function censusPage(): Promise<CensusPage> {
   const editorBefore = snapshot(useEditor.getState())
   const catalogBefore = snapshot(useCatalog.getState())
   const packsBefore = snapshot(usePacks.getState())
+  const padBefore = snapshot(usePad.getState())
+  const padFileBefore = { pad: harnessPad.pad, problem: harnessPad.problem, puts: harnessPad.puts }
   const exportChoiceBefore = useEditor.getState().exportChoice
   const env: Env = { paths: await syntheticMedia() }
 
@@ -5087,6 +5176,9 @@ export async function censusPage(): Promise<CensusPage> {
     useEditor.setState(editorBefore)
     useCatalog.setState(catalogBefore)
     usePacks.setState(packsBefore)
+    // The Notepad shut and empty, whatever the page had: its panel is counted in the header, and a reminder due would pop up over every scenario.
+    harnessPad.reset()
+    usePad.setState({ ...usePad.getInitialState(), ready: true })
     // Closed for every scenario, whatever the page had: the panel is an overlay
     // home, found as the thing opening it ADDS, and one already open adds nothing.
     editor().setSettingsOpen(false)
@@ -5120,6 +5212,8 @@ export async function censusPage(): Promise<CensusPage> {
   const restore = async (): Promise<void> => {
     await fresh().catch(() => undefined)
     useEditor.setState(editorBefore)
+    Object.assign(harnessPad, padFileBefore)
+    usePad.setState(padBefore)
     // The bridge keeps the export choice in its settings too; put that back.
     editor().setExportChoice(exportChoiceBefore)
   }

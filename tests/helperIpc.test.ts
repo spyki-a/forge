@@ -77,7 +77,7 @@ describe('the app’s wiring (src/main/index.ts, ipc.ts)', () => {
   it('registerIpc is handed the real workers once, so a press installs instead of saying "not part of this build yet"', () => {
     const ready = blockAfter(source('src/main/index.ts'), 'app.whenReady().then(() =>')
     const calls = [...ready.matchAll(/registerIpc\(([^\n]*)\)\n/g)].map((m) => m[1])
-    expect(calls).toEqual(['() => mainWindow, helperInstallOptions()'])
+    expect(calls).toEqual(['() => mainWindow, { ...helperInstallOptions(), notepad }'])
     expect([...source('src/main/index.ts').matchAll(/import \{ helperInstallOptions \} from '\.\/sidecar\/installDeps'/g)]).toHaveLength(1)
   })
 

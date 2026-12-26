@@ -1391,6 +1391,442 @@
     "note": "Step 6: the gear that replaced the \"AI\" status dot; it carries the AI helper's dot and opens the settings panel."
   },
   {
+    "label": "Reminders, calendar and notes",
+    "match": "title",
+    "home": "header",
+    "needs": "none",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 58,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Notepad",
+    "match": "text",
+    "home": "header",
+    "needs": "none",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 62,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "A reminder is due",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-dot",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 66,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Notepad",
+    "match": "aria-label",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 121,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "count": 2,
+    "note": "The panel’s, and its list of three sections’."
+  },
+  {
+    "label": "Reminders",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 35,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "count": 2,
+    "note": "The section’s own, and the panel’s heading while it is the one open."
+  },
+  {
+    "label": "Calendar",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 36,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Notes",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 37,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Close the Notepad",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 163,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Remind me to…",
+    "match": "placeholder",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 220,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Day",
+    "match": "aria-label",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 228,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Time",
+    "match": "aria-label",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 229,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Add",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 231,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Nothing to remember yet.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/shared/notepad.ts",
+    "line": 90,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Reminders show while 3dit is open. One you miss shows the next time you open it.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders",
+    "file": "src/shared/notepad.ts",
+    "line": 92,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Due",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 265,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Coming up",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 266,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Done",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 267,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "count": 2,
+    "note": "The group’s heading, and the word before when the one in it was done."
+  },
+  {
+    "label": "Missed. It was for",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 298,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "part": true
+  },
+  {
+    "label": "Not done",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 314,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Change it",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 320,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "count": 4
+  },
+  {
+    "label": "Delete",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-reminders-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 329,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "count": 4,
+    "note": "Drawn when the row is pointed at or reached with Tab."
+  },
+  {
+    "label": "Save",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminder-changing",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 231,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Cancel",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminder-changing",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 235,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "That time has passed. Pick a later one.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminder-passed",
+    "file": "src/shared/notepad.ts",
+    "line": 87,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Delete this reminder?",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminder-delete",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 307,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Delete it",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminder-delete",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 345,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Keep it",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-reminder-delete",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 348,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Today",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-calendar",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 389,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "count": 2,
+    "note": "The press, and the chosen day’s name under the month, which is today’s as the calendar opens."
+  },
+  {
+    "label": "The month before",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-calendar",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 391,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "The month after",
+    "match": "title",
+    "home": "header",
+    "needs": "notepad-calendar",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 394,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Days",
+    "match": "aria-label",
+    "home": "header",
+    "needs": "notepad-calendar",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 408,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "New note",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-notes",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 477,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "No notes yet.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-notes",
+    "file": "src/shared/notepad.ts",
+    "line": 91,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Kept on this computer.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-notes",
+    "file": "src/shared/notepad.ts",
+    "line": 93,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "notes",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-notes-full",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 474,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)",
+    "part": true
+  },
+  {
+    "label": "All notes",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-note",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 533,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Saved",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-note",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 535,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Delete",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-note",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 537,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "The note",
+    "match": "aria-label",
+    "home": "header",
+    "needs": "notepad-note",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 545,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Delete this note?",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-note-delete",
+    "file": "src/renderer/src/components/Notepad.tsx",
+    "line": 527,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "The Notepad could not be opened. 3dit is trying again. If this stays, close 3dit and open it again.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-unread",
+    "file": "src/shared/notepad.ts",
+    "line": 98,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "The Notepad could not be saved. Your words are still here: copy them before you close 3dit.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-disk",
+    "file": "src/shared/notepad.ts",
+    "line": 99,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "The Notepad’s file was damaged or missing. What could be read is here. If it was damaged, the old file was kept.",
+    "match": "text",
+    "home": "header",
+    "needs": "notepad-recovered",
+    "file": "src/shared/notepad.ts",
+    "line": 100,
+    "newHome": "the Notepad: its button in the header and the panel under it (UI round 2)"
+  },
+  {
+    "label": "Reminder ·",
+    "match": "text",
+    "home": "reminder",
+    "needs": "reminder-due",
+    "file": "src/renderer/src/components/ReminderCard.tsx",
+    "line": 100,
+    "newHome": "a due reminder’s pop-up at the window’s foot (UI round 2)"
+  },
+  {
+    "label": "Done",
+    "match": "text",
+    "home": "reminder",
+    "needs": "reminder-due",
+    "file": "src/renderer/src/components/ReminderCard.tsx",
+    "line": 105,
+    "newHome": "a due reminder’s pop-up at the window’s foot (UI round 2)"
+  },
+  {
+    "label": "In 10 minutes",
+    "match": "text",
+    "home": "reminder",
+    "needs": "reminder-due",
+    "file": "src/renderer/src/components/ReminderCard.tsx",
+    "line": 108,
+    "newHome": "a due reminder’s pop-up at the window’s foot (UI round 2)"
+  },
+  {
+    "label": "Hide until 3dit opens again",
+    "match": "title",
+    "home": "reminder",
+    "needs": "reminder-due",
+    "file": "src/renderer/src/components/ReminderCard.tsx",
+    "line": 76,
+    "newHome": "a due reminder’s pop-up at the window’s foot (UI round 2)"
+  },
+  {
     "label": "Something in the interface crashed",
     "match": "text",
     "home": "header",
@@ -6232,7 +6668,7 @@
     "newHome": "Settings > Security, updates, logs"
   },
   {
-    "label": "3dit has no account and does not count what you do. Your projects, videos, recordings, notes and reminders, and exports stay on this computer. Only these things go out. Each place sees your internet address, as any website does.",
+    "label": "3dit has no account and does not count what you do. Your projects, videos, recordings, exports and Notepad stay on this computer. Only these things go out. Each place sees your internet address, as any website does.",
     "match": "text",
     "home": "settings",
     "needs": "settings-security",

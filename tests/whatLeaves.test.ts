@@ -269,8 +269,9 @@ describe('the rows, as the app is', () => {
 
   it('the top line keeps nothing back that a row under it sends: a hosted AI is sent copies of photos', () => {
     const [stays] = LEAVES_TOP.split(' stay on this computer.')
-    expect(stays).toContain('videos, recordings, notes and reminders, and exports')
-    expect(stays).not.toMatch(/photo|picture|file/i)
+    expect(stays).toContain('Your projects, videos, recordings, exports and Notepad')
+    // Nor "notes": the AI is sent "your notes on them", a file's.
+    expect(stays).not.toMatch(/photo|picture|file|\bnotes?\b/i)
     expect(LEAVES_TOP).toContain('Each place sees your internet address, as any website does.')
   })
 })

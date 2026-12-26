@@ -39,6 +39,8 @@ import { release } from 'node:os'
 import { lastLogLines } from './log'
 import { copyReport, reportPreview, sendReport, type ReportDeps } from './report'
 import { REPORT_CHANNELS, systemLabel } from '@shared/report'
+import { PAD_CHANNELS, emptyPad, type PadAnswer } from '@shared/notepad'
+import type { Notepad } from './notepad'
 import { probeMany } from './ffmpeg/probe'
 import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus, stopSidecar } from './sidecar/service'
 import { createHelperPackJobs, unbuiltWorkers, type HelperPackJobs, type HelperPackWorkers } from './sidecar/install'
@@ -324,6 +326,8 @@ export interface IpcOptions {
   helperWorkers?: HelperPackWorkers
   /** `renameWithRetry`, for the `.part` renames and the receipt; plain `fs.rename` otherwise. */
   helperRename?: (from: string, to: string) => Promise<void>
+  /** The Notepad's file (src/main/notepad.ts). Without it the page is told that it could not be opened. */
+  notepad?: Notepad
 }
 
 /** Every leaf of `value` a finite number or a yes-or-no (a moment's pull request, whose values are written into ffmpeg's filters). */
@@ -2184,6 +2188,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle(REPORT_CHANNELS.preview, () => reportPreview(reportDeps()))
   ipcMain.handle(REPORT_CHANNELS.send, (_e, input: unknown) => sendReport(input, reportDeps()))
   ipcMain.handle(REPORT_CHANNELS.copy, (_e, input: unknown) => copyReport(input, reportDeps()))
+
+  /* ----------------------------------------------------------- the Notepad */
+
+  /*
+   * What crosses is the pad and a code, never a path and never a cause. A
+   * change is read as a stranger's (shared/notepad.ts `changeFrom`), and one
+   * that is none throws a fixed sentence: a failed channel's words are logged.
+   */
+  ipcMain.handle(PAD_CHANNELS.read, (): PadAnswer => options.notepad?.read() ?? { pad: emptyPad(), problem: 'unread', firstDay: 1 })
+  ipcMain.handle(PAD_CHANNELS.put, (_e, change: unknown) => options.notepad?.put(change) ?? 'unread')
 
   /* ------------------------------------------------------ the update notice */
 

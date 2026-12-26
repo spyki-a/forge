@@ -19,6 +19,7 @@ import { installTileFileCheck } from './tileFileCheck'
 import { installOverlapCheck } from './overlapCheck'
 import { installCaptionLooksCheck } from './captionLooksCheck'
 import { useEditor } from '../store'
+import { usePad } from '../notepad'
 import { useCatalog } from '../catalog'
 import '../styles.css'
 
@@ -98,6 +99,9 @@ installCaptionLooksCheck()
  * the one place it can be watched running.
  */
 ;(window as unknown as { forgeCatalog: typeof useCatalog }).forgeCatalog = useCatalog
+
+/* The Notepad's store, a third one (src/renderer/src/notepad.ts). */
+;(window as unknown as { forgePad: typeof usePad }).forgePad = usePad
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

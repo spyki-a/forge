@@ -37,6 +37,8 @@ import { OutputStrip } from './components/OutputStrip'
 import { ExportStrip } from './components/ExportStrip'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Notices } from './components/Notices'
+import { NotepadButton } from './components/Notepad'
+import { ReminderCard } from './components/ReminderCard'
 import { onePress } from './components/tools/shared'
 import { menuTextFocus } from './components/ui/cardKeys'
 import { discardedAutosave, makeProjectRoutes } from './projectRoutes'
@@ -97,43 +99,46 @@ function Header(): ReactNode {
 
   return (
     <div className="drag-region flex h-9 shrink-0 items-center justify-center border-b border-ink-800">
-      {/* Never wider than the room between the window's buttons and the gear: a long path is cut, not drawn under them. */}
-      <span className="max-w-[calc(100%-220px)] truncate text-[11.5px] text-ink-400">
+      {/* Never wider than the room between the window's buttons and the Notepad's: a long path is cut, not drawn under them. */}
+      <span className="max-w-[calc(100%-400px)] truncate text-[11.5px] text-ink-400">
         <span className="font-medium text-ink-200">{project.name || 'Untitled'}</span>
         {dirty && <span className="ml-1 text-accent-500">•</span>}
         {projectPath && <span className="ml-2 text-ink-600">{projectPath}</span>}
       </span>
-      {/* The build's time, for development only (Round 8, item 12): an installed app's header has no clock. */}
-      {import.meta.env.DEV && (
-        <span
-          className="no-drag absolute right-16 font-mono text-[9px] text-ink-600"
-          title={`Build ${BUILD_STAMP} — if this timestamp is old, the running app is stale`}
+      <div className="absolute right-2 flex items-center gap-1">
+        {/* The build's time, for development only (Round 8, item 12): an installed app's header has no clock. */}
+        {import.meta.env.DEV && (
+          <span
+            className="no-drag mr-1 font-mono text-[9px] text-ink-600"
+            title={`Build ${BUILD_STAMP} — if this timestamp is old, the running app is stale`}
+          >
+            {BUILD_STAMP.slice(11, 19)}
+          </span>
+        )}
+        <NotepadButton />
+        {/*
+          Settings, on its six cards (SettingsWindow.tsx). The dot is the AI
+          helper's, as the "AI" dot that stood here was. The header is a drag
+          region, so without no-drag the gear would move the window instead of
+          being pressed. The first click of a burst alone: the second landed on
+          the dimmed part under the pointer and closed what the first had opened.
+        */}
+        <button
+          data-settings-gear
+          onClick={(e) => {
+            if (e.detail === 1) onePress()
+            setSettingsOpen(!settingsOpen)
+          }}
+          title="Settings"
+          aria-pressed={settingsOpen}
+          className={`no-drag flex items-center gap-1 rounded px-1.5 py-1 transition-colors ${
+            settingsOpen ? 'bg-ink-800 text-ink-100' : 'text-ink-500 hover:bg-ink-800 hover:text-ink-200'
+          }`}
         >
-          {BUILD_STAMP.slice(11, 19)}
-        </span>
-      )}
-      {/*
-        Settings, on its six cards (SettingsWindow.tsx). The dot is the AI
-        helper's, as the "AI" dot that stood here was. The header is a drag
-        region, so without no-drag the gear would move the window instead of
-        being pressed. The first click of a burst alone: the second landed on
-        the dimmed part under the pointer and closed what the first had opened.
-      */}
-      <button
-        data-settings-gear
-        onClick={(e) => {
-          if (e.detail === 1) onePress()
-          setSettingsOpen(!settingsOpen)
-        }}
-        title="Settings"
-        aria-pressed={settingsOpen}
-        className={`no-drag absolute right-2 flex items-center gap-1 rounded px-1.5 py-1 transition-colors ${
-          settingsOpen ? 'bg-ink-800 text-ink-100' : 'text-ink-500 hover:bg-ink-800 hover:text-ink-200'
-        }`}
-      >
-        <Settings size={13} />
-        <span className={`size-1.5 rounded-full ${dotClass(helper.dot)}`} />
-      </button>
+          <Settings size={13} />
+          <span className={`size-1.5 rounded-full ${dotClass(helper.dot)}`} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -902,6 +907,7 @@ export default function App(): ReactNode {
       </ErrorBoundary>
 
       <Notices />
+      <ReminderCard />
     </div>
   )
 }

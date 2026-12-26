@@ -142,6 +142,13 @@ describe.each(CARDS)('%s', (_name, open, draw, isClosed) => {
     expect(isClosed()).toBe(true)
   })
 
+  it('stays for an Escape in the middle of a Telugu word: that one is the keyboard’s own', () => {
+    const m = mount(open, draw)
+    first.focus()
+    expect(page.key('Escape', m, card, false, true).prevented).toBe(false)
+    expect(isClosed()).toBe(false)
+  })
+
   it('under a card over it: every key and the focus are that one’s, and Escape does not close this one', () => {
     const m = mount(open, draw, true)
     behind.focus()
@@ -289,14 +296,15 @@ describe('two cards', () => {
     expect(focus()).toBe('the card')
   })
 
-  it('the shortcuts list gives the focus back to what had it, if it is still on the page', () => {
-    for (const there of [true, false]) {
+  it.each(CARDS)('%s gives the focus back to what had it, if it is still on the page, and not from a card that has it by now', (_name, open, draw) => {
+    for (const [there, by, then] of [[true, page.document.body, 'a button behind it'], [false, page.document.body, 'the page'], [true, last, 'its last button']] as const) {
       behind.focus()
-      const m = mount(CARDS[3][1], CARDS[3][2])
+      const m = mount(open, draw)
       behind.isConnected = there
-      page.document.body.focus()
+      by.focus()
       m.unmount()
-      expect(focus()).toBe(there ? 'a button behind it' : 'the page')
+      expect(focus()).toBe(then)
+      behind.isConnected = true
     }
   })
 

@@ -353,6 +353,18 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'settings-voice-busy', needs: 'speech-model-busy', homes: [], card: '[data-settings-card]' },
   { state: 'settings-helper-short', needs: 'helper-short', homes: [], card: '[data-settings-card]' },
   { state: 'settings-helper-remove', needs: 'helper-remove-asked', homes: [], card: '[data-settings-card]' },
+  // The Notepad's panel (Notepad.tsx), read on its own: each section with much in it, a reminder being changed, a question asked
+  // in a row's place, a line over the boxes. And a reminder's pop-up (ReminderCard.tsx), one, and more than the window is tall.
+  { state: 'notepad-reminders', needs: 'notepad-reminders-full', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-reminder-changing', needs: 'notepad-reminder-changing', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-reminder-delete', needs: 'notepad-reminder-delete', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-calendar', needs: 'notepad-calendar', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-notes', needs: 'notepad-notes-full', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-note', needs: 'notepad-note', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-note-delete', needs: 'notepad-note-delete', homes: [], card: '[data-notepad]' },
+  { state: 'notepad-unread', needs: 'notepad-unread', homes: [], card: '[data-notepad]' },
+  { state: 'reminder', needs: 'reminder-due', homes: [], card: '[data-reminder]' },
+  { state: 'reminder-many', needs: 'reminder-many', homes: [], card: '[data-reminder]' },
   // The first-run setup card (SetupScreen.tsx), read on its own as the Report card is: as it first opens with nothing
   // installed, the helper ready (three speech lines, the network sentence, the subject finder's press), a machine the
   // helper is not built for, the library downloading (its bar), the subject finder downloading (its words and X), and

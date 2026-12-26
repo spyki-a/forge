@@ -40,6 +40,7 @@ import type { CollectResult } from '@shared/ingest/collect'
 import { LISTEN_CHANNELS, type ListenProgress } from '@shared/ingest/listen'
 import { REPORT_CHANNELS, type ReportPreview } from '@shared/report'
 import { UPDATE_CHANNELS, type UpdateCheck, type UpdateState } from '@shared/update'
+import { PAD_CHANNELS, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
 import type {
   CompletionRequest,
   CompletionResult,
@@ -246,6 +247,10 @@ const api = {
     ipcRenderer.invoke(REPORT_CHANNELS.send, input),
   copyReport: (input: { message: string; email: string; includeLog: boolean }): Promise<void> =>
     ipcRenderer.invoke(REPORT_CHANNELS.copy, input),
+  /** The Notepad (src/main/notepad.ts): what is in it, and each change as it is typed. */
+  readPad: (): Promise<PadAnswer> => ipcRenderer.invoke(PAD_CHANNELS.read),
+  /** Null once it is on the disk; else why it is not. */
+  putPad: (change: PadChange): Promise<PadProblem | null> => ipcRenderer.invoke(PAD_CHANNELS.put, change),
   /*
    * The update notice (src/main/update.ts). The page hands main a switch's
    * on or off, nothing else: Later names no version, and the download page

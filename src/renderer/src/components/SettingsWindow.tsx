@@ -85,14 +85,6 @@ function SettingsCard({ covered, onReport }: { covered: boolean; onReport: () =>
   const coveredNow = useRef(covered)
   coveredNow.current = covered
 
-  // What had the focus gets it back when the window closes, if it is still on the page.
-  useEffect(() => {
-    const had = document.activeElement as HTMLElement | null
-    return () => {
-      if (had?.isConnected) had.focus({ preventScroll: true })
-    }
-  }, [])
-
   // The title has the focus on opening. After that it is on the card whose page opened or shut: "Open AI helper" goes with its page, and a screen reader says "expanded" there.
   const from = useRef<SettingsPageId | null | undefined>(undefined)
   useEffect(() => {
@@ -122,7 +114,7 @@ function SettingsCard({ covered, onReport }: { covered: boolean; onReport: () =>
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       // A card over this one has its own Escape, and may have taken this one already: React can draw between two listeners.
-      if (coveredNow.current || e.defaultPrevented) return
+      if (coveredNow.current || e.defaultPrevented || e.isComposing) return
       if (e.key === 'Escape') {
         // Handled: closing settings must not also leave full screen.
         e.preventDefault()

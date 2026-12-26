@@ -19,6 +19,7 @@ export interface Spot {
   name: string
   nodeType: 1
   tag: string
+  localName: string
   type: string
   disabled: boolean
   checked: boolean
@@ -26,7 +27,14 @@ export interface Spot {
   tabIndex: number | undefined
   isConnected: boolean
   parentElement: Spot | null
+  /** Those straight inside it, in the page's order. */
+  children: Spot[]
   focus: () => void
+  blur: () => void
+  /** Itself or the nearest thing around it that keeps its own keys: the one selector asked for. */
+  closest: (selector: '[data-own-keys]') => Spot | null
+  /** Drawn with `data-own-keys`. */
+  ownKeys: boolean
   contains: (other: unknown) => boolean
   /** Those inside it, in the page's order, however deep. */
   inside: Spot[]
@@ -53,7 +61,7 @@ function list(selector: string): string[] {
   return parts.map((part) => part.trim())
 }
 
-/** One of the selectors STOPS is made of: a tag, [type="x"], [href], :disabled, :checked and :not() of those. Another throws: teach it here. */
+/** One of the selectors STOPS is made of: a tag, [type="x"], [href], [tabindex="-1"], :disabled, :checked and :not() of those. Another throws: teach it here. */
 function matches(at: Spot, selector: string): boolean {
   return list(selector).some((part) => {
     let rest = part
@@ -67,11 +75,13 @@ function matches(at: Spot, selector: string): boolean {
       const tag = take(/^[a-z]+/)
       const type = tag ? null : take(/^\[type="([a-z]+)"\]/)
       const href = tag || type ? null : take(/^\[href\]/)
-      const state = tag || type || href ? null : take(/^:(disabled|checked)/)
-      const not = tag || type || href || state ? null : take(/^:not\(((?:[^()]|\([^()]*\))*)\)/)
+      const passed = tag || type || href ? null : take(/^\[tabindex="-1"\]/)
+      const state = tag || type || href || passed ? null : take(/^:(disabled|checked)/)
+      const not = tag || type || href || passed || state ? null : take(/^:not\(((?:[^()]|\([^()]*\))*)\)/)
       if (tag) all &&= at.tag === tag[0]
       else if (type) all &&= at.type === type[1]
       else if (href) all &&= at.tag === 'a'
+      else if (passed) all &&= at.tabIndex === -1
       else if (state) all &&= state[1] === 'disabled' ? at.disabled : at.checked
       else if (not) all &&= !matches(at, not[1])
       else throw new Error(`the stand-in page does not know "${rest}"`)
@@ -84,12 +94,15 @@ export function cardPage() {
   const presses = pageWindow()
   const order: Spot[] = []
   const heard = new Map<Spot, { type: string; listener: Listener }[]>()
+  /** What listens on the window, on the way down, for a press or for the focus moving. */
+  const down = new Map<string, Set<Listener>>()
+  const onWindow = (type: string, target: Spot): void => [...(down.get(type) ?? [])].forEach((l) => l({ target }))
   /** An event on its way up from a thing, to whatever holds it and listens. */
   const send = (type: string, target: Spot): void => {
     for (const [at, listeners] of heard) if (at.contains(target)) for (const l of [...listeners]) if (l.type === type) l.listener({ target })
   }
   /** A thing on the page, in the order they are made; those `inside` it are made first. A button unless `is` says otherwise. */
-  const spot = (name: string, inside: Spot[] = [], is: Partial<Pick<Spot, 'tag' | 'type' | 'disabled' | 'checked' | 'tabIndex'>> = {}): Spot => {
+  const spot = (name: string, inside: Spot[] = [], is: Partial<Pick<Spot, 'tag' | 'type' | 'disabled' | 'checked' | 'tabIndex' | 'ownKeys'>> = {}): Spot => {
     const at: Spot = {
       name,
       nodeType: 1,
@@ -98,13 +111,26 @@ export function cardPage() {
       disabled: false,
       checked: false,
       tabIndex: undefined,
+      ownKeys: false,
       ...is,
+      localName: is.tag ?? 'button',
       isConnected: true,
       parentElement: null,
       focus: () => {
         if (!at.isConnected || at.disabled || (at.tabIndex === undefined && !CONTROLS.includes(at.tag))) return
         document.activeElement = at
+        onWindow('focusin', at)
         send('focusin', at)
+      },
+      blur: () => {
+        if (document.activeElement === at) document.activeElement = document.body
+      },
+      closest: () => {
+        for (let up: Spot | null = at; up; up = up.parentElement) if (up.ownKeys) return up
+        return null
+      },
+      get children() {
+        return order.filter((other) => other.parentElement === at && at.inside.includes(other))
       },
       contains: (other) => other === at || at.inside.includes(other as Spot),
       inside,
@@ -139,10 +165,14 @@ export function cardPage() {
   }
 
   const window = {
-    addEventListener: (type: string, fn: Listener, capture?: boolean): void =>
-      type === 'keydown' ? void keys.push({ fn, capture: capture === true }) : presses.window.addEventListener(type, fn, capture),
+    addEventListener: (type: string, fn: Listener, capture?: boolean): void => {
+      if (type === 'keydown') keys.push({ fn, capture: capture === true })
+      else if (type === 'focusin' || type === 'pointerdown') down.set(type, (down.get(type) ?? new Set()).add(fn))
+      else presses.window.addEventListener(type, fn, capture)
+    },
     removeEventListener: (type: string, fn: Listener, capture?: boolean): void => {
-      if (type === 'keydown') keys = keys.filter((l) => !(l.fn === fn && l.capture === (capture === true)))
+      if (type === 'focusin' || type === 'pointerdown') down.get(type)?.delete(fn)
+      else if (type === 'keydown') keys = keys.filter((l) => !(l.fn === fn && l.capture === (capture === true)))
       else presses.window.removeEventListener(type, fn, capture)
     }
   }
@@ -165,9 +195,11 @@ export function cardPage() {
         for (const other of order) if (other !== at && !at.inside.includes(other)) other.inside = other.inside.filter((i) => i !== one)
       }
     },
-    /** A mouse press on a thing: the focus goes to it, or to the nearest thing around it that can have it. */
-    mouse: (at: Spot): void => {
+    /** A mouse press on a thing: the focus goes to it, or to the nearest thing around it that can have it. `cancelled`: by the thing itself, as the timeline does, and the focus stays where it was. */
+    mouse: (at: Spot, cancelled = false): void => {
+      onWindow('pointerdown', at)
       send('mousedown', at)
+      if (cancelled) return
       for (let up: Spot | null = at; up; up = up.parentElement) {
         up.focus()
         if (document.activeElement === up) return
@@ -185,14 +217,17 @@ export function cardPage() {
      * A key on whatever has the focus, through the page: the window on its way
      * down, the card's own handler when the focus is in it, the window on its
      * way up. `heard`: the editor's shortcuts got it (they listen there).
+     * `isComposing`: in the middle of a word being put together (Telugu, Hindi).
      */
-    key: (key: string, m: Mounted, card: Spot, shiftKey = false): { heard: boolean; prevented: boolean } => {
+    key: (key: string, m: Mounted, card: Spot, shiftKey = false, isComposing = false): { heard: boolean; prevented: boolean } => {
       const target = document.activeElement
       const inside = card.contains(target)
       let stopped = false
       const e = {
         key,
         shiftKey,
+        isComposing,
+        nativeEvent: { isComposing },
         target,
         currentTarget: card,
         defaultPrevented: false,
@@ -202,8 +237,8 @@ export function cardPage() {
       const listeners = [...keys]
       for (const l of listeners.filter((l) => l.capture)) l.fn(e)
       if (!stopped && inside) {
-        const drawn = m.all().filter((el: El) => 'data-own-keys' in el.props)
-        if (drawn.length !== 1) throw new Error(`${drawn.length} cards that keep their keys`)
+        const drawn = m.all().filter((el: El) => 'data-own-keys' in el.props && (el.props.ref as { current: unknown } | undefined)?.current === card)
+        if (drawn.length !== 1) throw new Error(`${drawn.length} cards that keep their keys drawn as ${card.name}`)
         ;(drawn[0].props.onKeyDown as Listener)(e)
       }
       if (!stopped) for (const l of listeners.filter((l) => !l.capture)) l.fn(e)
