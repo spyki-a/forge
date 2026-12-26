@@ -388,13 +388,30 @@ export function maskExpression(shape: MaskShape, motion?: MaskMotion): string {
       const sizing = moving.width || moving.height
       const least = sizing ? `min(${wf},${hf})` : null
       const r = least ? `${least}*${n(corner)}*H` : `${n(shorter * corner)}*H`
-      const ax = `max(abs(${xr})-((${rx})-${r}),0)`
-      const ay = `max(abs(${yr})-((${ry})-${r}),0)`
+      const pastX = `abs(${xr})-((${rx})-${r})`
+      const pastY = `abs(${yr})-((${ry})-${r})`
       // One feather in pixels, so the corner and the flat edges fade together.
       const edge = least
         ? `max(0.0015,${least}*${n(soft)})*H`
         : `${n(Math.max(0.0015, shorter * soft))}*H`
-      inside = `clip(((${r})-hypot(${ax},${ay}))/(${edge}),0,1)`
+      /*
+       * That distance goes no deeper than the corner's own radius: further in,
+       * both terms are zero. So with a feather wider than the corner the middle
+       * was never whole: Layout's corners (0.12) with a feather of 0.4 left the
+       * window at 30 % in the file, and whole on screen. There the depth goes
+       * on, by the nearer side. Each half is worked out once and held (slots 0
+       * to 3 are a moving mask's): that costs a seventh more than the line
+       * below at 1080x1920, and written out twice three quarters more.
+       *
+       * Only where it can matter. With a narrower feather all of that is whole
+       * already, and the text is the one every edit made before exports with.
+       */
+      if (least ? soft > corner : Math.max(0.0015, shorter * soft) > shorter * corner) {
+        const nearer = `st(6,max(st(4,${pastX}),st(5,${pastY})))`
+        inside = `clip(((${r})-if(lt(${nearer},0),ld(6),hypot(max(ld(4),0),max(ld(5),0))))/(${edge}),0,1)`
+        break
+      }
+      inside = `clip(((${r})-hypot(max(${pastX},0),max(${pastY},0)))/(${edge}),0,1)`
       break
     }
     case 'linear':
