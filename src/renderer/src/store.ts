@@ -10151,6 +10151,11 @@ useEditor.subscribe((s) => {
   if (s.tileFile && !s.project.assets.some((a) => a.id === s.tileFile?.assetId)) useEditor.setState({ tileFile: null })
 })
 
+/** Finding a person is ten seconds of the whole computer (main/cutouts.ts): a clip that is gone, by any door, no longer needs it. */
+useEditor.subscribe((s) => {
+  for (const clipId of Object.keys(s.printing)) if (!s.project.clips.some((c) => c.id === clipId)) s.stopPrinting(clipId)
+})
+
 /**
  * What the part is read against, by the volume line it was read on. Level moves
  * it with the line, and an undo brings back the line but nothing of the part,

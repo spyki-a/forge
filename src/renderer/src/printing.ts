@@ -156,8 +156,10 @@ export function createPrinting(store: {
         await store.whenFree()
         if (!mine()) return
         if (changed()) continue
-        store.inOneStep(run.step, () => get().update((p) => withPrint(p, clipId, run.assetId, made, { of: photo.id, cut, box, look })))
-        set({ printedWhole: because === null ? without(get().printedWhole, clipId) : { ...get().printedWhole, [clipId]: because } })
+        // Split meanwhile, its right halves came of this clip (store.ts splitAt names them after it), and are printed with it.
+        const all = get().project.clips.filter((c) => c.id === clipId || c.id.startsWith(`${clipId}-b-`)).map((c) => c.id)
+        store.inOneStep(run.step, () => get().update((p) => all.reduce((q, id) => withPrint(q, id, run.assetId, made, { of: photo.id, cut, box, look }), p)))
+        for (const id of all) set({ printedWhole: because === null ? without(get().printedWhole, id) : { ...get().printedWhole, [id]: because } })
         return
       }
     } catch (err) {

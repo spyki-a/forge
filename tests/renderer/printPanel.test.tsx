@@ -510,6 +510,52 @@ const bar = (): { m: Mounted; words: string } | null => {
   return at ? { m, words: m.all().filter((el) => ['p', 'span'].includes(el.type as string)).map((el) => wordsOf(el)).join(' | ') } : null
 }
 
+describe('a clip that changes while its photo is printed', () => {
+  it('split: both halves are printed, in one undo step, and both know why it stands whole', async () => {
+    main.found = whole('none')
+    const go = hold()
+    press('Printed dots')
+    await flush()
+    state().splitAt(45, 'c')
+    await go()
+    await flush()
+    const ids = state().project.clips.map((c) => c.id)
+    expect(ids).toHaveLength(2)
+    expect(ids.map((id) => shown(id).cutout?.of)).toEqual(['photo', 'photo'])
+    expect(new Set(ids.map((id) => shown(id).path)).size).toBe(1)
+    expect(state().printedWhole).toEqual(Object.fromEntries(ids.map((id) => [id, 'none'])))
+    // The split and the print.
+    expect(steps()).toBe(2)
+  })
+
+  it('split off before the press, a half is a clip of its own', async () => {
+    open([clip(), clip({ id: 'c-bride', start: 90 })])
+    const go = hold()
+    press('Printed dots')
+    await flush()
+    await go()
+    await flush()
+    expect(['c', 'c-bride'].map((id) => Boolean(shown(id).cutout))).toEqual([true, false])
+  })
+
+  it.each<[string, () => void]>([
+    ['Delete', () => state().removeClip('c')],
+    ['Remove from project', () => (state().removeAsset('photo'), state().confirmRemoveAsset())]
+  ])('gone, by %s: the looking stops, and nothing is said or printed', async (_how, take) => {
+    const go = hold()
+    press('Printed dots')
+    await flush()
+    const { id } = main.finds[0]
+    take()
+    expect(main.cancelled).toEqual([{ id }])
+    expect(state().printing).toEqual({})
+    await go()
+    await flush()
+    expect(main.prints).toEqual([])
+    expect(state().notices).toEqual([])
+  })
+})
+
 describe('cut-outs left on another computer', () => {
   it('have one line and one press over the files, which cuts them all again as one undo step', async () => {
     expect(bar()).toBeNull()
