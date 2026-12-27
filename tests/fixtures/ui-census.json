@@ -7980,13 +7980,22 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
-    "label": "photos in Upload.",
+    "label": "on posters.",
     "match": "text",
     "home": "narration",
     "needs": "narration-lines",
     "part": true,
     "file": "src/renderer/src/components/tools/Narration.tsx",
-    "line": 254,
+    "line": 265,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Press a small poster to change it.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 390,
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
@@ -8015,6 +8024,7 @@
     "home": "narration",
     "needs": "narration-lines",
     "part": true,
+    "count": 2,
     "file": "src/renderer/src/components/tools/Narration.tsx",
     "line": 435,
     "newHome": "Shelf tile Narration > My words, my photos"
@@ -8375,6 +8385,35 @@
     "part": true,
     "file": "src/shared/posters/build.ts",
     "line": 128,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "One photo is not where it was.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-gone",
+    "part": true,
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 271,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Deleted on the timeline.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-away",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 170,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Make this poster",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-away",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 172,
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {

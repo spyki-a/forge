@@ -386,11 +386,13 @@ function Rows({ open }: { open: string | null }): ReactNode {
   const lines = linesOf(words)
   if (lines.length === 0) return <p className={`px-3 py-4 text-center ${quiet}`}>Your posters show here while you type.</p>
   return (
-    <div data-poster-rows="" className="border-t border-ink-800 px-3">
+    <div className="border-t border-ink-800 px-3">
       <p className={`pt-2 ${quiet}`}>Press a small poster to change it.</p>
-      {lines.slice(0, MOST_POSTERS).map((line, i) =>
-        picks[i] ? <PosterRow key={picks[i].id} line={line} pick={picks[i]} at={i} last={i === Math.min(lines.length, MOST_POSTERS) - 1} open={open === picks[i].id} /> : null
-      )}
+      <div data-poster-rows="">
+        {lines.slice(0, MOST_POSTERS).map((line, i) =>
+          picks[i] ? <PosterRow key={picks[i].id} line={line} pick={picks[i]} at={i} last={i === Math.min(lines.length, MOST_POSTERS) - 1} open={open === picks[i].id} /> : null
+        )}
+      </div>
       {lines.length > MOST_POSTERS && (
         <p className={`py-2 ${quiet}`}>
           {lines.length - MOST_POSTERS === 1 ? 'One more line' : `${lines.length - MOST_POSTERS} more lines`} in the box. {MOST_POSTERS} is the most. Keep the {MOST_POSTERS} you want.

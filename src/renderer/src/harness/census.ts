@@ -2761,7 +2761,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
 
   /* ---- Narration's "My words, my photos": the empty box; four lines with three photos, a row of them opened, Look opened; a line
      too long for a poster; a photo that is gone; photos being cut out, and the finder or the AI helper not here; a build under
-     way, one that is done (its foot, and the end of an opened row), a line changed after it; and another maker building */
+     way, one that is done (its foot, and the end of an opened row), a line changed after it, a poster of it deleted; and another maker building */
   'narration-empty': async () => narration({ lines: [] }),
   'narration-lines': async (env) => narration({ photos: (await media(env)).photos }),
   'narration-open': async (env) => narration({ photos: (await media(env)).photos, then: narrationOpened }),
@@ -2800,6 +2800,17 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         editor().typePosterWords(POSTER_LINES.join('\n').replace('perfect', 'golden'))
         editor().settlePosters(true)
         await postersReady()
+      }
+    }),
+  'narration-away': async (env) =>
+    narration({
+      photos: (await media(env)).photos,
+      then: async () => {
+        await narrationBuilt()
+        const [{ id }] = editor().posterList().lines
+        editor().selectMany(editor().project.clips.filter((c) => c.poster?.line === id).map((c) => c.id))
+        editor().deleteSelection()
+        await frames()
       }
     }),
   /* The poster of the first line selected, so the dock stands under the rows. */
