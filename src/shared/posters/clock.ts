@@ -9,6 +9,7 @@ import { songsWhole } from './songEnd'
 import { songFor, timingOf, voicesOf } from './sounds'
 import type { PosterSpan, TimedLine } from './times'
 import { voiceTimes } from './voiceTimes'
+import { wordsOf } from './words'
 
 /**
  * What sets the times of the posters: a recording of somebody saying the
@@ -76,7 +77,10 @@ export function onClock(project: Project, rows: readonly PosterRow[], plan: read
 function timedLine({ line, pick, poster }: PosterRow, own: readonly Clip[]): TimedLine {
   const first = poster?.parts.filter((p) => p.when === 'first')
   const read = first ? { lead: first.flatMap((p) => (p.part === 'lead' && p.text ? [p.text.content] : [])).join(' '), alone: !first.some((p) => p.text || p.print) } : leadIn(own)
-  return { line, pick, big: bigOf(line, pick), ...read }
+  const big = bigOf(line, pick)
+  // The second of two halves comes whole, with its first word and not with the big one in it.
+  const opens = read.lead ? wordsOf(read.lead).length : Infinity
+  return { line, pick, big: big && opens < big.from ? { from: opens, count: big.from + big.count - opens } : big, ...read }
 }
 
 function onSong(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { beats, ends }: Extract<Clock, { by: 'song' }>): OnClock {

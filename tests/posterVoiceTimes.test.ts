@@ -139,8 +139,29 @@ describe('when its poster is there', () => {
     for (let i = 1; i < 3; i++) expect(spans[i].start).toBe(spans[i - 1].start + spans[i - 1].duration)
     const ends = spoken(SCRIPT).at(-1)!.endMs / 1000
     expect(spans[2].start + spans[2].duration).toBe(Math.ceil(ends * FPS) + 30)
-    // "perfect" is the fourth word and "March" the tenth; four frames before each its zoom begins.
-    expect(spans.map((s) => s.start + s.bigAt! + 4)).toEqual([at(SCRIPT, 3), at(SCRIPT, 9), at(SCRIPT, 12)])
+    // "perfect" is the fourth word and "March" the tenth; five frames before each its zoom begins.
+    expect(spans.map((s) => s.start + s.bigAt! + 5)).toEqual([at(SCRIPT, 3), at(SCRIPT, 9), at(SCRIPT, 12)])
+  })
+
+  it('somebody who thinks in the middle of a long sentence cuts nothing, and nothing is left standing over the next one', () => {
+    const story = [
+      'Last winter I / / / / / / rented a small boat on the green lake.',
+      'The water was flat at first / / / and later / / the wind turned us round.',
+      'Both oars broke / / so / / / we paddled with our hands and slept in a boathouse till morning.',
+      'My brother still laughs about those gloves.'
+    ]
+    const script = story.join(' / / ')
+    const typed = story.map((s) => s.replace(/ \//g, ''))
+    expect(typed.map((s) => s.split(' ').length)).toEqual([11, 13, 16, 7])
+    const firsts = typed.map((_, i) => typed.slice(0, i).join(' ').split(' ').filter(Boolean).length)
+    // A small speech model gives a word all the time until the next one, so that no pause shows but between two sentences.
+    const joined = spoken(script).map((w, i, all) => ({ ...w, endMs: /\.$/.test(w.text) || i === all.length - 1 ? w.endMs : all[i + 1].startMs }))
+    for (const words of [spoken(script), joined]) {
+      const { spans, heard: are } = voiceTimes(typed.map(timed), wordsHeard([take()], { take: { ...recorded(script), words } }, FPS), takes(0), FPS)!
+      expect(are).toEqual([true, true, true, true])
+      expect(spans.map((s) => s.start)).toEqual([0, ...firsts.slice(1).map((nth) => at(script, nth) - 3)])
+      for (let i = 1; i < 4; i++) expect(spans[i].start).toBe(spans[i - 1].start + spans[i - 1].duration)
+    }
   })
 
   it('the first from the beginning of the recording, when that is less than two seconds before its first word', () => {

@@ -414,6 +414,15 @@ describe('on a voice', () => {
     expect(endOf(on, 'l3')).toBe(cutOf(on, 'l4'))
   })
 
+  it('a line that turns in the middle: its second half comes when that is begun, and not with the big word at its end', () => {
+    const lines = [LINES[0], 'The bus came late again but nobody minded', LINES[2]]
+    const turning = withVoice(project(lines.join('\n')), {}, talk(lines))
+    const p = pressed({ ...turning, posters: { ...turning.posters!, lines: turning.posters!.lines.map((l, i) => (i === 1 ? { ...l, pictures: [], design: 'halves.0' } : l)) } })
+    expect(part(p, 'l1', 'big').text!.content.replace(/\n/g, ' ')).toBe('but nobody minded')
+    // "but" is the tenth word, a second after the first four and .3 s for each.
+    expect(lands(p, 'l1')).toBe(Math.round((0.6 + 9 * 0.3 + 1) * FPS))
+  })
+
   it('the song under a voice ends with the last poster too', () => {
     const on = pressed(withSong(withVoice(project(WORDS), { duration: 700 })))
     expect(clipEnd(on.clips.find((c) => c.id === 'song-1')!)).toBe(endOf(on, 'l5'))

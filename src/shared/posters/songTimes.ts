@@ -16,8 +16,8 @@ import { bigAt, FINDS, handSeconds, LAST_HOLDS, LEAST_SECONDS, SHORTEST, type Po
 const RESTS_ON_BEAT = 0.5
 /** About how long a poster is there when its line does not ask for more, so that short lines cut at one pace. */
 const PACE_SECONDS = 2.2
-/** How long the big word's zoom takes to look whole: it begins this much before the moment it lands on. At .13 s it is a tenth too large, two frames later a fiftieth. */
-export const LANDS_SECONDS = 0.13
+/** How long the big word's zoom takes to look whole: it begins this much before the moment it lands on, where it is a twentieth too large, and a frame later a fiftieth. */
+export const LANDS_SECONDS = 0.15
 /** The big word lands no sooner than this after the cut, and stays at least so long. */
 const BIG_AFTER = 0.4
 const BIG_HOLDS = 0.7
