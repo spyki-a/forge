@@ -13492,3 +13492,32 @@ middle and the quietest sound:
 
 **A word that comes in by itself is not on the picture at its clip's first frame.** Who wants to
 show a poster whole asks `standsWhole` (`src/shared/posters/lay.ts`), not for its start.
+
+## 86. Posters on a song and on a voice (2026-12-27)
+
+Measured on two sounds of the owner's, a song recorded off a phone and 25 s of speech, in films
+the app itself exported.
+
+- **A drop is heard before the beat it is given on.** The helper puts a drop on the nearest beat it
+  tracked, and in a soft song those wander (gaps of 534 to 650 ms): 7407 ms, where the bass comes
+  in at 7140. A cut a quarter of a second late is seen. `drops[].hitMs` is the moment the sound
+  itself jumps, and the posters are cut there: at 5.70 s of the film, on the jump. `ms` is as it
+  was, for Beat sync and the Director read it: the same lateness is theirs still, for the build of
+  beat sync with videos.
+- **A recording of a reel ends with the reel's beginning**: after 13.49 s and 160 ms of nothing it
+  is what stood at 1.83 s (likeness .98). `stopsMs` beside the beats says where a song is over: at
+  such a place, or where only silence follows.
+- **Where a song is played again** is chosen by the sound (`sidecar/forge_sidecar/again.py`): whole
+  bars apart, never back to a quiet opening, the likest pair; then moved by up to 80 ms to where the
+  hits lie on one another, for a bar line is up to 57 ms beside them, but only where that place is
+  clearly liker: in soft music all of them are alike, and it went 54 ms off by chance. On 33
+  made-up songs with a known tempo the join is 1 ms off in the middle (13 with the bar lines
+  alone); two of about five seconds stay 40 and 52 ms off. It is left before a fade begins. A rest
+  inside a song is not its end (looked for in the last fifth). The two times cross for .1 s
+  at equal power, as an overlap on one track does anyway; with no beat known the whole is played
+  from its first sound to its last and they cross for a second. In the exported film the second
+  time was 0.0 ms off, likeness .994, with no dip.
+- **A song under a voice**: the loud part of that song was 5.4 dB over the voice (-11.7 dB for
+  -17.1). The track of a song somebody has called one is marked to step back, and one at full volume is laid at .35, as
+  Best clips has its music.
+- **The big word is laid .15 s before its beat**: its zoom looks whole that much later.

@@ -2975,6 +2975,26 @@ person sees is in `WHERE-THINGS-ARE.md`. For whoever changes it:
 - The switch **Prop sounds** is in Library > Props and not beside Graphic sounds: who has just
   heard a prop looks where they pressed.
 
+**Match photos and Timing** (2026-12-27, later). `components/tools/PosterTiming.tsx`, the store's
+half in `src/renderer/src/posterTimes.ts`, the rest in `src/shared/posters/`: `clock.ts` (what
+sets the times), `songTimes.ts`, `voiceTimes.ts`, `sounds.ts` (which clip is the song, which the
+voice), `songEnd.ts`, `songAgain.ts`, `songWhole.ts`, `ask.ts` (what the model is asked).
+
+- **The person's sound is the clock and is never moved for a poster.** Only its end is the app's:
+  a song somebody has called one ends with the posters, or is played again until they end.
+- **A song's own length is read through `songsWhole`**, never off its clip: the posters may have
+  ended it (`Clip.postersEnd`, what it had; its `rest` are pieces that wait for Clear and are on no
+  timeline).
+- **The other times of a song are ordinary clips** on its track with the rule `posters.song`
+  (`isAgain`). They belong to the song: `withItsSong`, in the store's `update`, moves, mutes, turns
+  and deletes them with it, and the next Build lays them again. Whoever goes through a project's
+  sounds asks first whether they mean the person's or the app's.
+- **A song cut in two with S is one song** (`goesOn`), for the place it begins again and for a
+  Build that moves things: its halves went apart by length, and there was a hole in it.
+- A model's answer is on a line only while the line still says what was asked about.
+- In the page's own checks the two faces of a song that is too short are states of their own
+  (`narration-song-short`, `narration-song-once`).
+
 ## 9. UI Round 2 (2026-12-25/26): the record
 
 Settings and the Notepad, from the owner's two sketches (`docs/SHEETS.md` 32 and

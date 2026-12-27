@@ -2638,6 +2638,56 @@
 >
 > `docs/EFFECTS.md` §85, `docs/SECURITY.md` §32, `docs/WINDOW.md` §8.9, `docs/CHECKLIST.md` rows 15zn
 > to 15zt.
+>
+> **2026-12-27, afternoon: Match photos, and posters on a song or a voice** (`978bfd3..d7a7357`,
+> built for `0.1.0-beta.2`, not released). Both are in **Narration > My words, my photos**. You sent
+> a recording of your voice and a song and asked that a song that is too short "should loop to the
+> full"; of the two films made with them you said "perfect i loved them".
+>
+> - **Timing**, a fold above the foot: the posters change on the beats of a **Song**, or each comes
+>   when your **Voice** says its line, with the big word on the word, or they stay as long as it
+>   takes to read. **Add a song**, **Add a voice**; 3dit moves neither.
+> - **Use the words I said** writes the words of your recording into the box, a sentence to a line.
+> - **A song that is too short repeats** to the last poster or your last word: it is taken up on the
+>   beat where it is loud, not at its quiet beginning. One that is too long ends with the posters.
+>   **Play it once** turns the repeating off.
+> - **A song under your voice** is turned down, and steps back while you speak.
+> - **Match photos**: the AI looks at your photos and picks one for each line.
+>
+> **What you may notice**:
+>
+> - Match photos is right for about half of the lines (76 of 143 made-up ones, against 34 in the
+>   order the photos were added); about three in ten get a photo that does not suit, and the rest
+>   get none. So it is a press, and what you picked stays.
+> - A sound you drag onto a track is asked about once, "a song, or your voice?". Before the answer
+>   nothing of it is cut.
+> - A poster comes when its line is said, so a long pause leaves one standing for that long.
+> - Without the AI helper a song has no beats: then the posters go by length, and the song is
+>   repeated whole.
+>
+> **Found by reviewers and by random presses, and mended before you use it for real**: with a voice
+> a song longer than the posters ran on over a black film; **Split vocals and music** on a repeated
+> song left the rest of the film without music; a song cut with S was torn apart by the next Build
+> when a poster before the cut went; the last short piece of a cut song came out shorter than
+> nothing, and the export would have failed; a song that fades out was played down into its fade
+> and burst in again at full loudness; a song with a rest in it was taken to end there; and the
+> place a song is taken up at was up to 57 ms beside the beat (1 ms now for most of 33 songs made
+> for it; two of about five seconds are still 40 and 52 ms off).
+>
+> **Not tried**: Windows by hand; a recording of an hour as the voice; two different songs in one
+> film of posters by ear; Match photos with a hosted model.
+>
+> Checked: 14,076 tests (three failed in the big run: two of them only because the computer was
+> busy, they pass alone; the third was a line in this work, mended), both typechecks; 1,856 rows of
+> the census with none missing; 252 states of the window at 1100 x 680, 1440 x 900 and 1920 x 1080
+> with nothing over anything or cut off; 2,700 random walks through the tile before the join and
+> 1,500 after it, with no fault; and in the built app the two films you watched, built and exported
+> once more after the mending: the same picture and the same sound to the last sample.
+> CI on `d7a7357`: Windows green. The Mac job never began, GitHub had no machine for it ("not
+> acquired by Runner"); the whole suite is green on the owner's Mac, and the next push asks again.
+>
+> `docs/EFFECTS.md` §86, `docs/LLM.md` (Match photos), `docs/SECURITY.md` §33, `docs/WINDOW.md`
+> §8.9, `docs/CHECKLIST.md` rows 15zu to 15zx.
 
 ## 0. What "beta" means
 

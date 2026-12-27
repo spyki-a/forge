@@ -2938,3 +2938,20 @@ No new channel, host, request or program.
   compared). `Project.posters.photos`: at most 200 ids.
 - The export asks whether a prop's sound is on the disk only after `isLocalAbsolutePath`, and
   writes one new log line, a number.
+
+## 33. Match photos, and posters on a song or a voice (2026-12-27)
+
+No new channel, host, request or program, and no new log line.
+
+- **A hosted model, where the person chose one, now also gets their lines and small copies of their
+  photos for Match photos**, at that press and at no other moment: at most forty photos, 1024 pixels
+  wide, each sent twice (what is in it, what it tells), then words only. "What leaves this computer"
+  names it. Its answer is a number, or words that only ever go into the next question.
+- A photo's path goes to main by the channel the Director uses, with its checks.
+- New project fields, each with its check (`posters/saved.ts`, `sanitize.ts`):
+  `Project.posters.timing` (one of three words), `posters.songs` (ids, each once, at most 200
+  of them), `posters.songOnce` (true or nothing), `at` of a line and `later` of a poster's clip
+  (numbers), and `Clip.postersEnd`: its `rest` are clips, each read by the check every clip has, and
+  none holds others.
+- The words of a recording go into the box at the person's own press, and from there they are what
+  was typed: project data, in no log line.

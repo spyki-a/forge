@@ -1079,7 +1079,12 @@ the arrow at its top goes back.
    after another ("Cutting out photo 2 of 3") while the person goes on. With
    no subject finder or no AI helper the whole photo is printed, and the page
    says so and offers them. Photos that were moved on the disk are named here:
-   drop them again and their posters are mended.
+   drop them again and their posters are mended. They go to the lines in the
+   order they were added. **Match photos**, beside them once an AI model that
+   sees pictures is running, has the model look at them (at most forty) and
+   pick one for each line; an X stops it. A picture the person picked stays,
+   and so does the design of a line with a number or an offer, unless a photo
+   that suits it is on no other poster.
 3. **Look**: three sets of colours (**Print**, **Cobalt**, **Garden**), the
    three colours by themselves, **Dots** fine, medium or large, and the
    **Big word** in CAPITALS or as typed. It is for all the posters.
@@ -1091,7 +1096,18 @@ the arrow at its top goes back.
    **Stays**, and once it is built **Make this poster again**. A line that is
    too long has **Divide it**: the AI model says where, else the rule does,
    and only the person's own words are cut apart.
-5. **Build 4 posters**, then **Build again** (only the lines that changed)
+5. **Timing**, a fold above the foot that says beside its name what sets the
+   times: **Song** (the posters change on its beats), **Voice** (each is there
+   when its line is said, its big word on the word) or **By length** (long
+   enough to read). By itself 3dit takes the voice if there is one, else the
+   song, else the length. **Add a song** and **Add a voice** choose a file; a
+   sound that was dragged onto a track is asked about once, "Is … a song, or
+   your voice?". **Use the words I said**, under the box, writes the words of a
+   recording into it, a sentence to a line. A song that is too short repeats
+   until the last poster or the last word, and one that is too long ends with
+   them; **Play it once** in the fold turns the repeating off. Under a voice
+   the song is turned down and steps back while somebody speaks.
+6. **Build 4 posters**, then **Build again** (only the lines that changed)
    and **Clear** (the posters go, the lines stay). They are ordinary clips
    from there: move, trim, change or delete any part. What was changed by
    hand stays until **Make this poster again**. A poster deleted on the

@@ -322,6 +322,38 @@ no word is said. The big word is by rule: measured on Gemma, the model was no be
 (`tests/output/_session-keep/words1/findings-from-their-photos.md`, not in the repository). No
 eval of it is in `tests/eval` yet.
 
+## Built: Match photos, 27 December 2026
+
+`src/shared/posters/ask.ts`, `matchPhotos`. For each line, at the press, the model picks the photo
+that shows it. It says a number; nothing it writes is used.
+
+- **It never sees the photos and the lines together.** Each photo is looked at once by itself, as
+  the Director looks (a list of what is in it, kept in the project), and is told of in a sentence
+  with six words of what the moment is about (kept while the app runs). The question then holds
+  words only: up to 40 a photo, under the whole script. With the photos themselves in it the model
+  mixed up which was which: 22 lines of 75.
+- A line it leaves without a photo is asked about once more without the script. Two lines running
+  do not get the same photo while another suits.
+- **A line with a design made for its words** (a number, an offer, "no … just …") is asked about
+  last, and gives that design up only for a photo that is on no other poster.
+- At most forty photos, 1024 pixels wide, a clear part laid on grey (a JPEG makes it black). One
+  that cannot be opened is not asked about. Another model looks again itself.
+- **Measured on Gemma 4 E2B, with the app's own code** (`tests/eval/match.eval.test.ts`, run by
+  hand; three sets of made-up projects, every mark written before the model was asked): lines with
+  a photo that suits them, and in the order the photos were added:
+
+  | set | lines | Match photos | the order |
+  |---|---|---|---|
+  | 1 | 56 | 33 | 14 |
+  | 2 | 42 | 23 | 10 |
+  | 3 | 45 | 20 | 10 |
+
+  Still about three lines in ten have a photo that does not suit them (42 of 143), which is why it is a press and
+  not done by itself, and why what the person picked is never touched. Two runs differ by a line or
+  two. About 4 s a photo the first time, and under a second a line.
+- Tried and not better: a reason before the number, always choosing one, the sentence without the
+  list, the number without the big word.
+
 ## Built: the phone's asks, 25/26 December 2026
 
 What the model is asked about a video whose link came from the phone (Settings >
