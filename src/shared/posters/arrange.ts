@@ -122,14 +122,20 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId))
     // A prop's sound goes where its prop goes, and the store's settling takes it there (edit/propSounds.ts): moved here as well it was seconds away from it. It is in nobody's way but where its prop stays: a poster that is lifted out has it with it.
     const byId = new Map(clips.map((c) => [c.id, c]))
+    // The sound of a graphic goes with its graphic too, and nothing settles that one afterwards. By its own time a tick went on without a chart that lay over the cut.
+    const leads = (c: Clip): Clip => (c.forGraphic !== undefined && !isPropSound(c) && byId.get(c.forGraphic)) || c
     const stands = (c: Clip | undefined): boolean => c !== undefined && !goes(c)
     const stuck = (track: string): boolean => {
       const own = clips.filter((c) => c.trackId === track && !c.poster)
-      const still = own.filter((c) => stands(isPropSound(c) ? byId.get(c.forGraphic!) : c))
-      return own.some((c) => !isPropSound(c) && goes(c) && (c.start + by < 0 || still.some((s) => clipEnd(s) <= c.start && clipEnd(s) > c.start + by)))
+      const still = own.filter((c) => stands(isPropSound(c) ? byId.get(c.forGraphic!) : leads(c)))
+      return own.some((c) => !isPropSound(c) && leads(c) === c && goes(c) && (c.start + by < 0 || still.some((s) => clipEnd(s) <= c.start && clipEnd(s) > c.start + by)))
     }
     const tracks = new Set(project.tracks.filter((t) => by < 0 && stuck(t.id)).map((t) => t.id))
-    clips = clips.map((c) => (!isPropSound(c) && goes(c) && (c.poster || !tracks.has(c.trackId)) ? { ...c, start: c.start + by } : c))
+    clips = clips.map((c) => {
+      const lead = leads(c)
+      if (isPropSound(c) || !goes(lead) || (!lead.poster && tracks.has(lead.trackId)) || (lead !== c && locked.has(c.trackId))) return c
+      return { ...c, start: lead === c ? c.start + by : Math.max(0, c.start + by) }
+    })
     blocks = blocks.map((b) => (stays.has(b.line) ? b : { ...b, from: b.from + by, to: b.to + by }))
   }
   const own = (line: string): Clip[] => clips.filter((c) => c.poster?.line === line)

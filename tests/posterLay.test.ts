@@ -428,6 +428,32 @@ describe('Build again', () => {
     expect([at(q, 'song-prop'), at(q, 'song-whoosh')]).toEqual([cut - 1, next])
   })
 
+  it('the sound of a graphic goes where its graphic goes, and stays where it stays', () => {
+    const p = first()
+    const next = cutOf(p, 'l4')
+    /** A chart, and a tick of it 12 frames in. */
+    const chart = (start: number): Project => ({ ...p, clips: [...p.clips, clip('film-chart', 'v1', start, 60), clip('song-tick', 'a1', start + 12, 10, { forGraphic: 'film-chart', generatedBy: { rule: 'graphics', reason: '' } })] })
+    const at = (q: Project, id: string): number => q.clips.find((c) => c.id === id)!.start
+    for (const [words, ids] of [[['Nobody waits for slow', ...LINES], [null, ...IDS]], [LINES.slice(1), IDS.slice(1)]] as const) {
+      // One line more at the top, or one less. A chart that begins after that poster goes, and its tick with it.
+      const q = laid(retyped(chart(next + 4), [...words], [...ids]))
+      expect(at(q, 'film-chart')).not.toBe(next + 4)
+      expect(at(q, 'song-tick') - at(q, 'film-chart')).toBe(12)
+    }
+    // It lies over the cut between two posters, and its tick is after it: with the second made longer both stay, and so with it shorter.
+    const over = chart(next - 6)
+    for (const seconds of [8, 1]) {
+      const list = { ...over.posters!, lines: over.posters!.lines.map((pick) => (pick.id === 'l3' ? { ...pick, seconds } : pick)) }
+      const q = laid({ ...over, posters: list })
+      expect(cutOf(q, 'l4')).not.toBe(next)
+      expect([at(q, 'film-chart'), at(q, 'song-tick')]).toEqual([next - 6, next + 6])
+    }
+    // On a track that is locked it stays, whatever its graphic does.
+    const locked = chart(next + 4)
+    const q = laid(retyped({ ...locked, tracks: locked.tracks.map((t) => (t.id === 'a1' ? { ...t, locked: true } : t)) }, ['Nobody waits for slow', ...LINES], [null, ...IDS]))
+    expect([at(q, 'film-chart') !== next + 4, at(q, 'song-tick')]).toEqual([true, next + 16])
+  })
+
   it('no clip is ever shorter than a frame: a part that was moved to end before its poster begins keeps its length when the line before goes', () => {
     const p = addTrack(laid(project(WORDS, { clips: [clip('film-1', 'v1', 0, 200)] })), 'video')
     const free = p.tracks.filter((t) => t.kind === 'video').at(-1)!.id
