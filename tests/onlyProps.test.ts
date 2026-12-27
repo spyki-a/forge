@@ -7,8 +7,9 @@ import { emptyProject, isPropSound, type Clip, type MediaAsset, type Project, ty
 
 /*
  * A film in which only the sounds of props are heard (render/audibility.ts
- * `onlyPropsHeard`) is not lifted to the project's loudness: they are accents,
- * and by themselves they came out louder than a voice would. What is heard in
+ * `onlyPropsHeard`) is made louder up to the project's loudness only as far as
+ * nothing squashes them: they are short and far apart, and brought all the way
+ * there the limiter held them down by 8 dB and more. What is heard in
  * the file is tests/integration/propSounds.int.test.ts, what the job runs is
  * tests/mixLoudness.test.ts.
  */
@@ -41,13 +42,11 @@ const onTheMix = ({ args }: RenderPlan): string => args[args.indexOf('-filter_co
 const LIFTS = /loudnorm|alimiter|dB/
 
 describe('the export of a film with nothing but props’ sounds in it', () => {
-  it('has no loudness laid on its mix, measured or not, and nothing to measure', () => {
-    for (const mixGain of [undefined, null]) {
-      const made = plan(film(), { mixGain })
-      expect(made.onlyProps).toBe(true)
-      expect(onTheMix(made)).not.toMatch(LIFTS)
-      expect(made.measure).toBeNull()
-    }
+  it('is listened to and takes the gain main found; and with none it is left as it is, for a single pass would flatten them', () => {
+    const measured = plan(film(), { mixGain: 6 })
+    expect([measured.onlyProps, measured.measure === null]).toEqual([true, false])
+    expect(onTheMix(measured)).toContain('volume=6.00dB')
+    for (const mixGain of [undefined, null]) expect(onTheMix(plan(film(), { mixGain }))).not.toMatch(LIFTS)
     // Its sounds are in it all the same.
     expect(plan(film()).args.filter((a) => a.endsWith('shutter.wav'))).toHaveLength(2)
   })
@@ -103,12 +102,11 @@ describe('what the window says of its loudness', () => {
     expect([hearsOnlyProps(project), plan(project).onlyProps]).toEqual([onlyProps, onlyProps])
   })
 
-  it('and promises no number the file will not have', () => {
+  it('and promises no number the file may not have', () => {
     const talk = film([clip('talk', 'v1', 400)])
     expect([outputSummary(talk), loudnessLine(talk)]).toEqual(['30 fps · -14 LUFS · captions on', 'Every export measured to -14 LUFS, so one is as loud as the next.'])
-    for (const line of [outputSummary(film()), loudnessLine(film())]) expect(line).not.toMatch(/LUFS|\d\d dB/)
-    // Nor that it is as loud as here: the file plays each of them 3 dB under the window.
-    expect(loudnessLine(film())).not.toMatch(/as loud|here/)
+    for (const line of [outputSummary(film()), loudnessLine(film())]) expect(line).toMatch(/up to -14 LUFS/)
+    expect(loudnessLine(film())).not.toMatch(/as loud as the next/)
     const off = (p: Project): Project => ({ ...p, settings: { ...p.settings, loudness: undefined } })
     for (const say of [outputSummary, loudnessLine]) expect(say(off(film()))).toBe(say(off(talk)))
   })

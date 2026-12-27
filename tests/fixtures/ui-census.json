@@ -3053,7 +3053,7 @@
     "needs": "none",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 39,
+    "line": 34,
     "newHome": "output strip"
   },
   {
@@ -4802,16 +4802,17 @@
     "home": "output",
     "needs": "loudness-off",
     "file": "src/shared/project/outputSummary.ts",
-    "line": 37,
+    "line": 32,
     "newHome": "output strip"
   },
   {
-    "label": "Only the sounds of props are heard in this video, so they are not made louder in the export.",
+    "label": "Only props are heard in this video. They are made louder, up to",
     "match": "text",
     "home": "output",
     "needs": "prop-sound",
+    "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 38,
+    "line": 33,
     "newHome": "output strip"
   },
   {
@@ -11535,7 +11536,7 @@
     "needs": "none",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 17,
+    "line": 21,
     "newHome": "output strip (header, shown while collapsed)",
     "note": "Part of the closed strip’s one line, \"30 fps · -14 LUFS · captions on\" (§3.16)."
   },
@@ -11546,7 +11547,7 @@
     "needs": "none",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 20,
+    "line": 24,
     "newHome": "output strip (header, shown while collapsed)",
     "note": "Part of the closed strip’s one line, \"30 fps · -14 LUFS · captions on\" (§3.16)."
   },
@@ -11557,7 +11558,7 @@
     "needs": "none",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 21,
+    "line": 25,
     "newHome": "output strip (header, shown while collapsed)",
     "note": "Part of the closed strip’s one line, \"30 fps · -14 LUFS · captions on\" (§3.16)."
   },
@@ -11568,7 +11569,7 @@
     "needs": "captions-flipped",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 21,
+    "line": 25,
     "newHome": "output strip (header, shown while collapsed)",
     "note": "Part of the closed strip’s one line, \"30 fps · -14 LUFS · captions on\" (§3.16)."
   },
@@ -11579,12 +11580,12 @@
     "needs": "loudness-off",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 20,
+    "line": 24,
     "newHome": "output strip (header, shown while collapsed)",
     "note": "Part of the closed strip’s one line, \"30 fps · -14 LUFS · captions on\" (§3.16)."
   },
   {
-    "label": "loudness as is",
+    "label": "up to",
     "match": "text",
     "home": "outputbar",
     "needs": "prop-sound",
@@ -11592,7 +11593,7 @@
     "file": "src/shared/project/outputSummary.ts",
     "line": 24,
     "newHome": "output strip (header, shown while collapsed)",
-    "note": "In place of \"-14 LUFS\" when only props' sounds are heard, which no export lifts to a loudness."
+    "note": "\"up to -14 LUFS\" when only props' sounds are heard, which are made louder only as far as they stay clean."
   },
   {
     "label": "Running:",

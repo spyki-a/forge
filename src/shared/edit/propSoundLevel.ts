@@ -123,9 +123,9 @@ const everUp = ({ volume = 1, keyframes }: Clip): boolean => (keyframes?.volume?
 
 /**
  * The sounds back at PROP_SOUND_GAIN once nothing is left to hear them with:
- * the talk was deleted, or muted. Theirs was the level for that talk, and alone
- * they are exported as they are (render/audibility.ts `onlyPropsHeard`): for
- * one recorded at -36 LUFS that was 18 dB too quiet, and nearly nothing. One
+ * the talk was deleted, or muted. Theirs was the level for that talk: for one
+ * recorded at -36 LUFS that is 18 dB under what they land with, and nearly
+ * nothing in the window. One
  * that waits with its prop, for the switch or for a track, too: it comes back
  * as loud as it was kept.
  *

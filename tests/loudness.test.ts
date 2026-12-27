@@ -6,6 +6,7 @@ import {
   TRUE_PEAK_CEILING,
   gainGivenBack,
   gainToTarget,
+  gainUnsquashed,
   isLoudnessTarget,
   limiterMayMiss,
   loudnessFilters,
@@ -235,6 +236,15 @@ describe('the gain', () => {
   it('is none for silence, and for a mix too short or too quiet to be measured', () => {
     expect(gainToTarget(-14, { lufs: -70, peak: -Infinity })).toBeNull()
     expect(gainToTarget(-14, { lufs: -70, peak: -20 })).toBeNull()
+  })
+
+  it('one that may not be squashed stops where the limiter would begin to hold it, and it too has none for silence', () => {
+    // -1.7 is where it holds: 0.7 under the ceiling.
+    expect(gainUnsquashed(-14, { lufs: -30, peak: -9.7 })).toBeCloseTo(8, 6)
+    expect(gainUnsquashed(-14, { lufs: -20, peak: -30 })).toBeCloseTo(6, 6)
+    // Too loud already: down to the target, as anything is.
+    expect(gainUnsquashed(-23, { lufs: -18, peak: -4 })).toBeCloseTo(-5, 6)
+    expect(gainUnsquashed(-14, { lufs: -70, peak: -Infinity })).toBeNull()
   })
 
   it('is asked about again only when the limiter could take more than half a unit', () => {

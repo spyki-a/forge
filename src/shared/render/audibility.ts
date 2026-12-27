@@ -219,13 +219,14 @@ const fromProp = (clip: Pick<Clip, 'generatedBy'>): boolean => clip.generatedBy?
  * Whether these, which are all that is heard, are the sounds of the app's own
  * props and nothing else: accents, and nothing they are the accents of.
  *
- * An export of them is not put on the project's loudness (plan.ts). Six posters
- * with nothing else to hear came out with the dog at -7 LUFS in its loudest
- * tenth of a second and the camera at -10, held down by the limiter, 8 to 16
- * dB louder than beside a voice or a song, and three of them louder than that
- * voice. As they are, all six are about a decibel under what they are beside a
- * song (measured through the export job). One that was copied alone follows no
- * prop any more, and is as much of an accent.
+ * An export of them is made louder up to the project's loudness only as far as
+ * the highest of them has room (main/render/mixLoudness.ts). They are short and
+ * far apart, so the loudness itself is reached only by flattening them: of six
+ * posters with nothing else to hear the dog was at -7 LUFS in its loudest tenth
+ * of a second and the camera at -10, held down by the limiter. Left as they are
+ * they were too quiet: a spoon in a cup 11 dB under the film the owner had
+ * liked, and with this 3 (measured through the export job). One that was copied
+ * alone follows no prop any more, and is as much of an accent.
  */
 export const onlyPropsHeard = (heard: readonly Pick<Clip, 'generatedBy'>[]): boolean => heard.length > 0 && heard.every(fromProp)
 

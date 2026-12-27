@@ -181,12 +181,12 @@ export interface RenderPlan {
   args: string[]
   durationFrames: number
   clips: { clip: Clip; asset: MediaAsset; inputIndex: number }[]
-  /** All that is heard in it are props' sounds (audibility.ts `onlyPropsHeard`): nothing to be put on a loudness by itself. */
+  /** All that is heard in it are props' sounds (audibility.ts `onlyPropsHeard`): made louder only as far as nothing squashes them. */
   onlyProps: boolean
   /**
    * The run that hears this export's finished mix and prints how loud it is
-   * (`MIX_METER`), writing no file; null when loudness is off, or when nothing
-   * is heard or only props' sounds are. Its graph IS this plan's sound: the same lines, the marked range's
+   * (`MIX_METER`), writing no file; null when loudness is off or nothing is
+   * heard. Its graph IS this plan's sound: the same lines, the marked range's
    * trim and `mixGain` with them, so the two cannot come apart. Its inputs are
    * the heard clips' alone, and nothing of the picture is in it.
    */
@@ -2865,8 +2865,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * silence measures `-inf` LUFS, and asking for a finite target from that
      * is a request to amplify nothing by an unbounded amount.
      *
-     * And props' sounds alone are not lifted to it (`onlyPropsHeard`): with no
-     * gain from main they are what the window plays.
+     * And props' sounds alone are never given to the single pass, which would
+     * flatten them (`onlyPropsHeard`): with no gain from main they are left as
+     * they are.
      */
     const loudness = loudnessFilters(project.settings.loudness, sampleRate, onlyProps && request.mixGain === undefined ? null : request.mixGain)
     /*
@@ -2880,7 +2881,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      */
     const trim = trimFrom === null ? [] : [`atrim=start=${trimFrom}`, 'asetpts=PTS-STARTPTS']
     const after = [...trim, ...loudness]
-    if (isLoudnessTarget(project.settings.loudness) && !onlyProps) {
+    if (isLoudnessTarget(project.settings.loudness)) {
       const sound = [
         ...heard.map(({ chain }, i) => `[${i}:a]${chain}`),
         ...filters.slice(soundFrom + heard.length),

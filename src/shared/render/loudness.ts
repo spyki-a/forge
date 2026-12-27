@@ -157,6 +157,16 @@ export function gainToTarget(target: number, mix: MixReading): number | null {
   return target - mix.lufs
 }
 
+/**
+ * The same for a mix that must come out as it is, only louder: never so much
+ * that the limiter has anything to hold. For a film in which only props' sounds
+ * are heard (audibility.ts `onlyPropsHeard`).
+ */
+export function gainUnsquashed(target: number, mix: MixReading): number | null {
+  const gain = gainToTarget(target, mix)
+  return gain === null ? null : Math.min(gain, LIMIT - mix.peak)
+}
+
 /** How far a gain pushes the mix's highest peak past where the limiter holds it, in dB. */
 const over = (mix: MixReading, gain: number): number => mix.peak + gain - LIMIT
 

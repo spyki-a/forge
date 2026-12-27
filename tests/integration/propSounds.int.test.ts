@@ -227,7 +227,7 @@ describe('how loud', () => {
     expect(Math.abs(withThem - without)).toBeLessThan(0.5)
   }, 120_000)
 
-  it('with nothing else to hear they are as loud in the finished film as with its loudness off, and not lifted to it', async () => {
+  it('with nothing else to hear they are made louder in the finished film, all by as much, until the highest of them has no more room', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const finished = async (name: string, project: Project, range?: { start: number; end: number }): Promise<string> => {
       const out = join(dir, `${name}.mp4`)
@@ -242,9 +242,12 @@ describe('how loud', () => {
     const alone = film()
     const [off, file] = [each(await exported('alone-off', alone)), each(await finished('alone', alone))]
     rows.push(`with nothing else to hear: ${PROPS.map(([prop], i) => `${prop} ${file[i].toFixed(1)}`).join(', ')} LUFS in the finished film`)
-    file.forEach((level, i) => expect(Math.abs(level - off[i]), PROPS[i][0]).toBeLessThan(1))
-    // Lifted, they were at -7 to -14, held down by the limiter.
-    expect(Math.max(...file)).toBeLessThan(-20)
+    const gains = file.map((level, i) => level - off[i])
+    rows.push(`each made louder by ${gains.map((g) => g.toFixed(1)).join(', ')} dB`)
+    expect(Math.min(...gains)).toBeGreaterThan(3)
+    // By as much each, or the limiter was at work: lifted to the loudness itself they were at -7 to -14, held down by 8 dB and more.
+    expect(Math.max(...gains) - Math.min(...gains)).toBeLessThan(1)
+    expect(Math.max(...file)).toBeLessThan(-12)
 
     // One sound that is not a prop's, and the film is as loud as any other.
     const beep = join(dir, 'beep.wav')

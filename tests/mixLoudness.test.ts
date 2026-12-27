@@ -310,13 +310,34 @@ describe('an export with nothing but the sounds of props in it', () => {
     writeFileSync(BARK.path, '')
   })
 
-  it('is not listened to, and nothing is laid on it: in the window they are as loud', async () => {
-    const { handle } = await start(barks(false), [])
+  it('is made louder until its highest peak is where the limiter would begin to hold it, and is heard once: 21 dB to the target, and room for 8.3', async () => {
+    const { handle } = await start(barks(false), [{ lufs: -35, peak: -10 }])
     await handle.promise
-    expect(kinds()).toEqual(['export'])
-    expect(ffmpeg.runs[0].args).toContain(BARK.path)
-    expect(finish(ffmpeg.runs[0].script)).not.toMatch(/loudnorm|alimiter|dB/)
+    expect(kinds()).toEqual(['measure', 'export'])
+    expect(ffmpeg.runs[1].args).toContain(BARK.path)
+    expect(finish(ffmpeg.runs[1].script)).toContain('volume=8.30dB,')
     expect(warned).not.toHaveBeenCalled()
+  })
+
+  it('and never past the target, however much room there is', async () => {
+    const { handle } = await start(barks(false), [{ lufs: -20, peak: -30 }])
+    await handle.promise
+    expect(finish(ffmpeg.runs[1].script)).toContain('volume=6.00dB,')
+  })
+
+  it('a part of it is as loud as it is in the whole', async () => {
+    const { handle } = await start(barks(false), [{ lufs: -35, peak: -10 }], { range: { start: 100, end: 130 } })
+    await handle.promise
+    expect(kinds()).toEqual(['measure', 'export'])
+    expect([ffmpeg.runs[0].durationMs, ffmpeg.runs[1].durationMs]).toEqual([6000, 1000])
+    expect(finish(ffmpeg.runs[1].script)).toContain('volume=8.30dB,')
+  })
+
+  it('one that could not be heard is left as it is: a single pass would flatten it', async () => {
+    const { handle } = await start(barks(false), ['fails'])
+    await handle.promise
+    expect(kinds()).toEqual(['measure', 'export'])
+    expect(finish(ffmpeg.runs[1].script)).not.toMatch(/loudnorm|alimiter|dB/)
   })
 
   it('with a talk in the film is, as ever', async () => {

@@ -5,6 +5,7 @@ import { withGraphFile } from '@shared/render/graphFile'
 import {
   gainGivenBack,
   gainToTarget,
+  gainUnsquashed,
   isLoudnessTarget,
   limiterMayMiss,
   mixReader,
@@ -23,9 +24,9 @@ class NoReading extends Error {}
 
 /**
  * What is listened to: the export itself. But a part of a film in which only
- * props' sounds are heard is not lifted by itself (audibility.ts
- * `onlyPropsHeard`): it is as loud as it is in the whole film, whose voice or
- * song the sounds were given their level for, so that is what is heard then.
+ * props' sounds are heard (audibility.ts `onlyPropsHeard`) is as loud as it is
+ * in the whole film, whose voice or song the sounds were given their level for,
+ * so that is what is heard then.
  */
 function listenedTo(request: RenderRequest): RenderRequest {
   return request.range && buildRenderPlan({ ...request, mixGain: null }).onlyProps ? { ...request, range: undefined } : request
@@ -33,8 +34,8 @@ function listenedTo(request: RenderRequest): RenderRequest {
 
 /**
  * Whether there is anything to ask: the project has a loudness and something
- * in the export is heard that is to be put on it. An edit that cannot be
- * planned throws here, at once, and not after its sound was listened to.
+ * in the export is heard. An edit that cannot be planned throws here, at once,
+ * and not after its sound was listened to.
  */
 export function hasMixToMeasure(request: RenderRequest): boolean {
   return isLoudnessTarget(request.project.settings.loudness) && buildRenderPlan({ ...listenedTo(request), mixGain: null }).measure !== null
@@ -44,7 +45,8 @@ export function hasMixToMeasure(request: RenderRequest): boolean {
  * Hear the finished mix, and once more with the gain and the limiter on it
  * when the limiter could leave it more than half a unit short. Measured on the
  * Mac, a one-hour film: 18 s and 46 s for one clip, 65 s and 94 s for sixty
- * (the mix itself is most of that, and the export pays for it again).
+ * (the mix itself is most of that, and the export pays for it again). Props'
+ * sounds alone need no second hearing: their gain leaves the limiter nothing.
  *
  * Resolves with the gain, null for a mix with nothing to measure, or undefined
  * when it could not be measured, and then `loudnorm`'s single pass does it as
@@ -89,6 +91,7 @@ export function analyseMix(
   const promise = (async (): Promise<number | null | undefined> => {
     try {
       const mix = await hear(null, (f) => onProgress(f / 2))
+      if (buildRenderPlan({ ...request, mixGain: null }).onlyProps) return gainUnsquashed(loudness!, mix)
       const gain = gainToTarget(loudness!, mix)
       if (gain === null || !limiterMayMiss(mix, gain)) return gain
       return gainGivenBack(loudness!, mix, gain, await hear(gain, (f) => onProgress((1 + f) / 2)))
