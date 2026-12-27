@@ -4450,3 +4450,18 @@ the file (`46eec18`, `fcda749`); the second click of a double-click on One colou
 - Startup time, SmartScreen and Gatekeeper first-launch prompts, and the installed app at 125% and 150% Windows scaling.
 - In the running app on both machines: whether one Cmd/Ctrl+V pastes once, whether Shift+Z in a text box zooms the timeline, whether + Save current shows nothing, whether quitting leaves ffmpeg or yt-dlp running, how slow drags feel with snapping, whether the new Library tiles sit below the pack rows after install, and whether the window overflows a small Windows screen. *(2026-12-17: + Save current no longer uses the browser prompt: it opens a name field in the strip (Round 2, 2.7), and a real-Electron probe saved a name with it. Built for 0.1.0-beta.2, not released.)* *(2026-12-18: Round 4 (4.5) leaves the dragged clips out of the snap targets, and a 3-pixel drag in the session's test page moved the clip and was not pulled back. How slow drags and snapping feel with a real pointer is still unchecked: `docs/CHECKLIST.md` rows 16h and 16i. Built for 0.1.0-beta.2, not released.)* *(2026-12-19: Round 8 folds the held packs into one row (8.3) and fits the first window to the primary screen's work area (8.4); both are unchecked on a real Windows screen: `docs/CHECKLIST.md` rows 28a and 9b. Built for 0.1.0-beta.2, not released.)*
 - Which video formats Electron 44's preview cannot decode (MPEG-TS, WMV, MPEG-2, ProRes, 10-bit 4:2:2), and how long a long animated caption track takes to prepare before an export. *(2026-12-18: Round 6 (6.1) makes such a video say "Cannot preview this video" on the clip and "No preview" on its thumbnail; which real files are refused is still not measured: `docs/CHECKLIST.md` rows 11s and 11t. Built for 0.1.0-beta.2, not released.)*
+
+Found 2026-12-27, while the printed photos and the card shapes were built, not fixed:
+
+24. **A turned picture has a thin dark line at its straight foot in the file**
+    (`rotationFilter`, 183 on cream).
+25. **The Director draws its colour cards again with only the colour and the opacity**
+    (`store.ts`), so a mix or a shape on one is lost in that drawing.
+26. **Ten library faces that hold several weights are thickened by the browser** and not
+    drawn in their own bold (`docs/EFFECTS.md` §83). Changing it changes cards people made.
+27. **Exporting many stills takes much memory**: `-threads 1` before each one's `-i` would more
+    than halve it, for 9 % of the time (`docs/EFFECTS.md` §84).
+28. **A photo split while it is being printed** shows as two tiles in Upload.
+
+Fixed the same day: the dashed box of a text card whose words wrap by themselves, which sat
+too low because it counted the typed rows.

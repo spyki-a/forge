@@ -13362,3 +13362,90 @@ them as rings. Rings left, in levels of light, Cb and Cr, Blue glow at 1080x1920
   `src/main/titles.ts`), one card at a time, up to 9 megapixels; past that the plain SVG.
   The PNG is 1.0 to 1.9 MB at 1080x1920.
 - The harness draws glows without grain: rings there are the harness's.
+
+## 82. A photo in printed dots, and cutting the person out of it (2026-12-27)
+
+`Clip.cutout`, `src/shared/render/dots.ts`, `src/main/cutouts.ts`, `src/shared/cutoutFacts.ts`;
+the finder is the Depth tile's (`sidecar/forge_sidecar/capabilities/salient.py`), 109 MB,
+downloaded by the person's press. Without it the whole photo is printed.
+
+- **The printed picture is RGBA, never a palette** (§71), and the paper's colour is kept
+  under the clear part, so no dark rim comes when it is enlarged: never darker than 247
+  at 40, 70 and 130 %, turned, and with a slow zoom.
+- **The approved threshold is a curve.** Flat greys of .15, .3, .5, .7 and .85 get an ink
+  share of .095, .225, .5, .775 and .905. The test holds that curve within 2 %.
+- Dots of `fine .009`, `medium .0118`, `large .015` of the canvas's shorter side, where the
+  picture is SHOWN: so a print made for a small window is made again for a large one.
+- A print takes 0.17 to 0.45 s at 1080x1458, 0.22 to 0.48 MB. A cut takes 8 to 15 s on a
+  busy Mac, and the same photo again 10 ms (the outline is kept).
+- **The finder takes about 8 GB for some ten seconds.** It took 13.7 GB from the second cut
+  on; `enable_mem_pattern` off and one cut at a time hold it at 8.2. It is dropped after 30 s
+  of rest.
+- **On a Mac, dropping it gave the memory back once only**: from the second time on macOS
+  keeps large freed blocks (8,225 MB still held after the second rest). `MallocLargeCache=0`
+  in the helper's environment (`APP_SWITCHES`, `src/shared/sidecar/helperPython.ts`) ends it:
+  78 to 79 MB after each of four rests. Apple does not document it, so a test in the real
+  helper guards it. It costs an stft over two minutes of sound 30 ms (113 to 143). Measured
+  with the development Python, not yet with the installed pack.
+- **A head is found by its neck**: at most .88 of the head's width, and below the smaller of
+  .4 of it and .22 of its height. A flat limit of .22 took a thick tree, a map's pin and a
+  robot's antenna for people. A child at a parent's shoulder counts as a second head
+  (`besideThem`, .4); at .25 a rucksack does too. Not found: a wide-brimmed hat, a head tilted
+  40 degrees, hair twice the face's width; the picture is then framed as a thing.
+- Opening a project makes again the prints that a clip shows (at most 200): 12 of them in 6.4 s
+  on a busy Mac, with a line at the window's foot and its Stop from the first second.
+- Fair hair with light clothes can print as one grey field. Seen on a drawn figure only.
+
+Older, not mended: **a turned picture has a thin dark line at its straight foot in the file**
+(`rotationFilter`; 183 on cream).
+
+## 83. A colour card's shape, the gap between a text's lines, and two faces (2026-12-27)
+
+`SolidSpec.shape`, `src/shared/render/cardShape.ts`: circle, bar, star, brush, dots.
+
+- **The export draws the shape's own box at the size it is shown**, with 4 clear pixels round
+  it (a turned one has a dark line without them), up to 9,000,000 pixels. Four seconds at
+  1080x1920 on a busy Mac: the ground alone 1.82 s; with a star 5.41 s, where a canvas-sized
+  picture enlarged took 6.16 s and came out soft; with a large circle 2.59 s, where a mask
+  took 13.77.
+- **It keeps the canvas-sized picture** where the clip has a crop, a move, zoom keys, a filled
+  box, a box of another shape than the canvas, or a blur mask, and where the card is another
+  clip's shape: ffmpeg fits a small picture into the box and so enlarges it, and a blur takes
+  in the black past the 4 clear pixels.
+- Window against file, twelve cases: the area .9978 to 1.0039, the place within 1 px, the mean
+  difference 1.0 to 2.3 of 255. ffmpeg lays a picture on an even pixel, so a file can stand
+  1 px from the window, 2 when turned.
+- The card's own colour is kept under its clear part. The dots' step is a share of the
+  shorter side AT SCALE 1: `shapeInto` divides it.
+- `TextSpec.leading`, .6 to 2 times the letter's size, 1.18 when absent. 3,345 drawings of a
+  card without one are the same picture as before.
+- **A card's picture is told apart by its `version`**, and a card whose file had none kept its
+  first redraw in the window for good, since NaN + 1 is NaN, while the export was right
+  (`42d74f9`). Found by a hand-made project in the real app.
+
+**`new FontFace` without a weight registers a file of several weights as 400.** The browser then
+thickens most faces at 600 and up, but not Bricolage Grotesque, whose file calls itself an
+extra bold: it was drawn thin at every weight. `faceWeights` (`src/shared/assets/catalog.ts`)
+names a face's range, from 400, and every `new FontFace` passes it (a test counts the calls).
+Words in that face that ask for bold are really bold now, and 5 to 7 % wider. Montserrat,
+Oswald, Playfair Display, Rubik, Cinzel, League Spartan, Syne, Teko, Fredoka and Unbounded are
+still thickened and not in their own bold.
+
+**The same face has an optical size axis**: its letters are up to 11 % wider at 12 px than at
+96 px and more. Measure words at the size they are drawn at on a 1080 frame
+(`src/shared/posters/letters.ts`), and leave the wrap width room.
+
+## 84. Posters: words, a printed picture and shapes as ordinary clips (2026-12-27)
+
+`src/shared/posters/`. `layouts.ts` is the one table of the twenty designs: a new design is a
+row there, and no code names one. A poster is only clips (`Clip.poster` says which line they
+belong to), so every part can be changed by hand afterwards.
+
+- **A slide's first frame stands exactly one frame's width outside**, so whatever reaches past
+  the frame's edge, a turned block for one, is already seen on it; and parts that hide each
+  other's edges slide for the same number of frames.
+- **Each still is decoded with as many threads as the computer has**: ten posters take 5.4 GB to
+  export, and 2.2 GB with `-threads 1` before each `-i`, the same file, 9 % slower. Not built.
+- `saved.ts` checks what a project file says of a poster; `inputs.ts` holds what one was made
+  from; `refaced.ts` sets its words in other letters. A poster made again stays below what the
+  person laid over the old one.

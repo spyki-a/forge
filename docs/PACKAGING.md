@@ -163,7 +163,9 @@ the decision is still open. What git does track there is the app's own 78
 props in `assets/app_props` (since 2026-12-24, below) and four files under
 `assets/fonts/`, since 2026-10-29 (`6bc8b07`, `docs/CLIPS.md` §6.20): Noto Sans Devanagari and
 Noto Sans Telugu, Regular, each with its OFL text beside it, the faces the
-canvas painter names for Hindi and Telugu. A CI checkout therefore has no
+canvas painter names for Hindi and Telugu; and since 2026-12-27 Anton and
+Bricolage Grotesque with their licences (0.58 MB, the posters' letters), so four
+faces in all. A CI checkout therefore has no
 asset library, only those tracked files, and **electron-builder treats a missing
 `extraResources` source as nothing to copy rather than as an error.** The
 installer builds, installs, starts and works, with a Library holding only the

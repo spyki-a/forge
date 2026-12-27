@@ -2540,6 +2540,45 @@
 > In the built app on the Mac: thirteen headings, 138 pictures drawn, and one export with all
 > sixty in it, each with its ground clear. **Not tried**: Windows by hand.
 > `docs/ASSETS.md`, `docs/AUTOMATION.md` §2a.
+>
+> **2026-12-27: the groundwork of "My words, my photos"** (`97fba8a..bd077d1`, built for
+> `0.1.0-beta.2`, not released). Your go: "yes go ahead with the build, one poster in three
+> lines". The tile itself, inside Narration, is the next build; what it stands on is in the
+> app already, and works by hand:
+>
+> - **Printed dots**, in the Trimmer of any photo, prop or still sticker: ink on paper, three
+>   sizes of dot, the colours yours, the person or the thing cut out.
+> - **Shape**, on a colour card: circle, bar, star, brush, dots.
+> - **Line gap**, on a text card.
+> - **Two more letters without the library**: Anton and Bricolage Grotesque.
+> - **The posters' engine**, with your twenty layouts. No button reaches it yet.
+>
+> **What you may notice**:
+>
+> - Words in Bricolage Grotesque that ask for bold are now really bold, and 5 to 7 % wider.
+>   The app had always drawn that face thin.
+> - Finding a person takes about 8 GB of memory for some ten seconds.
+> - A person cut out and left alone on the timeline stands on black: put a colour card on
+>   the track under them.
+> - The outlines stay on the computer that made them; on another one the photos are printed
+>   whole until you press **Make them again**.
+> - A project that uses a shape needs `0.1.0-beta.2` on both computers: beta.1 draws the whole
+>   card.
+>
+> **Found by the session in the real app, and mended**: a card whose file gave it no version
+> kept its first shape on screen whatever was pressed after (`42d74f9`); "Line spacing"
+> touched its slider, so it is "Line gap" (`bd077d1`); a child at a parent's shoulder was not
+> seen as a second person (`a2ee44d`).
+>
+> **Checked**: the harness page finds all 1,741 of its controls; 209 states with nothing
+> overlapping at three sizes; and in the built app on the Mac a poster was made by hand from
+> your own photo, with the real finder, exported and opened again: the file differs from
+> the screen only along edges. No log line holds the photo's name.
+>
+> **Not tried**: Windows by hand, above all the 8 GB; the installed Python pack's memory after
+> two cuts in a row; ten posters exported on the Surface (5.4 GB on the Mac); a real portrait
+> with fair hair and light clothes, which may print grey.
+> `docs/EFFECTS.md` §82 to §84, `docs/SECURITY.md` §31, `docs/CHECKLIST.md` rows 15zh to 15zm.
 
 ## 0. What "beta" means
 

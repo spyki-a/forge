@@ -1794,6 +1794,18 @@ Not on words (they have their own, below), graphics, clippings, rings or looks.
 Going from one to the other and back keeps the numbers while the clip stays
 selected.
 
+**Photo / Printed dots** (right under that row, on a photo, a prop or a
+sticker that stands still; since 2026-12-27, for 0.1.0-beta.2;
+`components/PrintPanel.tsx`): the picture printed in ink dots, as in an old
+newspaper. **Dots** Fine, Medium or Large, **Ink**, **Paper**, and **Cut out
+the person or thing**, which needs the subject finder (109 MB, the button is
+there; the Depth moves use the same one). Without it the whole photo is
+printed. **Photo** brings the photo back, and Printed dots after it the same
+print again. The outlines stay on the computer that made them: a project
+opened on another one shows its photos printed whole, with **Make them again**
+in a bar over the files in **Upload**. While a project makes its prints anew, a
+line at the window's foot counts them and has a Stop.
+
 **Speed** (video and sound only) — 0.25×, 0.5×, 1×, 1.5×, 2×, 4× as presets,
 plus a **Rate** slider. The clip keeps its footage and changes how long it sits
 on the timeline, and anything after it on that track moves along with it. Below
@@ -2018,15 +2030,18 @@ and picking a style brings that style's glow.
 
 Then the font (**Change** opens the full-window picker; from 0.1.0-beta.2
 its first row is the face a new text card starts in (sans-serif), tagged "default", and with only the
-app's two faces "More fonts come with the asset library." is at its top), top / centre / lower
-third, left / centre / right, **Size**, **Tracking**, **Weight**, **Shadow**,
-the colour and **CAPS**, and **Outline** with its edge colour.
+app's own faces "More fonts come with the asset library." is at its top), top / centre / lower
+third, left / centre / right, **Size**, **Tracking**, **Line gap** (how far
+apart its lines stand, since 2026-12-27, for 0.1.0-beta.2), **Weight**,
+**Shadow**, the colour and **CAPS**, and **Outline** with its edge colour.
 
 Long text wraps inside the title-safe margin rather than running off the edge;
 subtitles wrap to the same margin in both the preview and the export.
 
-**Colour card**: its colour and opacity. Since 2026-12-23 (for 0.1.0-beta.2)
-the section starts with **Mix a second colour**, which makes a flat card run
+**Colour card**: its colour and opacity. Since 2026-12-27 (for 0.1.0-beta.2)
+the section starts with **Shape**, a row of six: Card, Circle, Bar, Star, Brush
+and Dots. The shape takes the card's place at the size that fits; **Card**
+brings the card back. After it (since 2026-12-23) stands **Mix a second colour**, which makes a flat card run
 from its colour to another. A mixed card, made so or added from the tile's
 Mixed shades, has **From**, **Middle** (only on a shade of three colours),
 **To**, **Direction** (four arrows: left to right, top to bottom, and the two
@@ -2040,7 +2055,8 @@ the colour of its centre.
 **Fill with the picture below** — the trailer look. The clip stops being drawn
 and the picture on the track underneath shows only inside its shape. Retype the
 word and the fill follows, and if the text is animated the footage arrives with
-it — the letters carry the picture they are cut from.
+it — the letters carry the picture they are cut from. It is greyed for a
+colour card's shape that is not at full size in the middle.
 
 **Put behind the subject** — splits the photo underneath into background and
 subject, with this clip between them. On the cut-out it makes, the button reads
@@ -2127,7 +2143,7 @@ tiles showing a real caption with a word highlighted (from 0.1.0-beta.2,
 **None** on Kinetic keeps its words still; another preset does not carry
 it). Then the **Font** (from 0.1.0-beta.2 its picker lists the look's own
 face first, tagged "default", which takes the font back and keeps the other
-caption edits; with only the app's two faces, "More fonts come with the
+caption edits; with only the app's own faces, "More fonts come with the
 asset library." at its top),
 **Size**, **Words** per line, **Place** (top / middle / bottom) with a
 **Margin** off the edge, **Smart placement**, and two colours — the words,

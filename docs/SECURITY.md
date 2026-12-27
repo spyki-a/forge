@@ -2898,3 +2898,26 @@ door when a project is opened, and again where it is drawn or reaches ffmpeg:
 A glow's grain is painted on main's thread: bounded in size (9 megapixels) and in time (a
 turn of 4 ms), one card at a time. Opening a project draws the cards it lacks; 300
 different glows would be about 12 s at full HD.
+
+## 31. Printed photos, card shapes and posters (2026-12-27)
+
+No new host, no new program, no new download (the finder is the Depth tile's, on the
+person's press). Four new channels, all in `src/main/cutouts.ts`:
+
+- `cutout:find`, `cutout:print`, `cutout:cancel`, and `cutout:progress` to the page. Every path
+  goes through `isLocalAbsolutePath`; at most 200 pictures a call; a newer call with the same
+  `for` stops the older one. No picture's name stands in a log line or in an error (read back
+  from the real app's log after a cut, a print and an export).
+- `userData/prints` holds the printed pictures: working files, which Settings > Clear may take
+  and an opened project makes again. `userData/cutouts` holds the outlines and is kept.
+- On opening a project: only prints a clip shows are made, at most 200, for a stranger's file
+  may list any number; the size a file asks for is held to 2,048 pixels; a photo on a network
+  share is not reached for. `project:relink` takes a print's record from the page and checks it
+  with `printOf`.
+
+New project fields, each with one check: `Clip.cutout` (`printOf`), `solid.shape` (`cardShape`:
+an unknown kind stays in the file only as a plain word of at most 24 small letters, and nothing
+draws it), `TextSpec.leading` (.6 to 2), `Clip.poster`, `Track.posters` and `Project.posters`
+(`src/shared/posters/saved.ts`: text cut at 20,000 characters, a design from the table or none,
+ids by `isClipKey` and each once, what a poster was made from at most 4,000 characters and read
+through the same checks). Main refuses a card's picture of more than 2^28 pixels.
