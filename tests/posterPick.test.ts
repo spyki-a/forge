@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest'
+import { APP_PROP_FILES } from '@shared/assets/catalog'
+import { PROP_TAGS, inflectionsOf, normaliseToken } from '@shared/automation/keywords'
+import { LAYOUTS } from '@shared/posters/layouts'
+import { LOOSE_WORDS } from '@shared/posters/looseWords'
+import { dealNewPhotos, fillPicks, NO_DESIGN, NOT_READY, offersFor, placeRow } from '@shared/posters/pick'
+import { photosToDeal, propsFor } from '@shared/posters/pictures'
+import { designOf, TOO_LONG, WHY } from '@shared/posters/place'
+import { bigAt, lineSeconds, secondsOf, spansByLength } from '@shared/posters/times'
+import type { PosterPick } from '@shared/posters/types'
+import { bigWord } from '@shared/posters/words'
+import { settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
+
+/*
+ * What each line gets by itself (pick.ts, pictures.ts) and how long it stays
+ * (times.ts). The pictures are made up; the lines are ordinary ones.
+ */
+const LINES = [
+  'Your photos deserve better', 'We shot 40 weddings last year', 'Nobody tells you this about pricing', 'Stop scrolling',
+  'I bake sourdough in a small kitchen', 'Is your first cut too long?', 'We opened our cafe in March', 'The light was perfect',
+  'No monthly fee', 'Every good story starts with a small detail', 'She said yes', '50% off till Sunday', 'We drove six hours through the rain',
+  'to photograph the first look', 'Good light is free. Good timing is not.', '“He cried before she did”', 'Your whole shop on one screen',
+  'This one took us two years', 'Our team never sleeps in December', 'Book your date before June'
+]
+const picksOf = (lines: readonly string[], from = 0): PosterPick[] => lines.map((_, i) => ({ id: `l${from + i}` }))
+const fill = (lines: readonly string[], photos: readonly string[] = [], canvas = TALL): readonly PosterPick[] => fillPicks(lines, picksOf(lines), settingOf(photos, canvas))
+const layoutOf = (pick: PosterPick): string => pick.design!.split('.')[0]
+const groundOf = (pick: PosterPick): string => designOf(pick.design!)!.colours.ground
+const nameOf = (pick: PosterPick): string => (pick.pictures ?? []).map((p) => ('prop' in p ? p.prop : p.asset)).join('+')
+
+describe('a pick stays', () => {
+  const lines = LINES.slice(0, 9)
+  const setting = settingOf(['bust', 'hung', 'couple'])
+  const picks = fillPicks(lines, picksOf(lines), setting)
+
+  it('a list that lacks nothing is the very same list', () => {
+    expect(fillPicks(lines, picks, setting)).toBe(picks)
+    expect(fillPicks(lines, [...picks], setting).every((p, i) => p === picks[i])).toBe(true)
+  })
+
+  it('a line put in anywhere, one taken away, or one more photo changes no other line\'s', () => {
+    for (const at of [0, 4, 9]) {
+      const more = [...lines.slice(0, at), 'Nobody waits for slow', ...lines.slice(at)]
+      const next = fillPicks(more, [...picks.slice(0, at), { id: 'new' }, ...picks.slice(at)], setting)
+      expect(next[at].design).toBeDefined()
+      expect(next.filter((_, i) => i !== at).every((p, i) => p === picks[i]), `put in at ${at}`).toBe(true)
+    }
+    const less = lines.filter((_, i) => i !== 3)
+    expect(fillPicks(less, picks.filter((_, i) => i !== 3), setting).every((p, i) => p === picks[i < 3 ? i : i + 1])).toBe(true)
+    const photo = settingOf(['bust', 'hung', 'couple', 'selfie'])
+    expect(fillPicks(lines, picks, photo)).toBe(picks)
+    // and the next new line gets it
+    expect(nameOf(fillPicks([...lines, 'hello there'], [...picks, { id: 'new' }], photo)[9])).toBe('selfie')
+  })
+
+  it('what the person chose is never replaced, not even when it fits no more; the row says why', () => {
+    const own: PosterPick[] = [{ id: 'a', design: 'foot.0', pictures: [{ prop: 'clock' }], own: ['design'] }, { id: 'b', pictures: [{ asset: 'side' }], own: ['pictures'] }]
+    const next = fillPicks(['Nobody waits for slow and then some', 'hello there'], own, settingOf())
+    expect(next[0].design).toBe('foot.0')
+    expect(placeRow('Nobody waits for slow and then some', { ...next[0], big: { from: 3, count: 1 } }, settingOf())).toEqual({ ok: false, why: WHY.bigLast })
+    expect(next[1].pictures).toEqual([{ asset: 'side' }])
+    expect(designOf(next[1].design!)!.layout.pictures).toBe(1)
+  })
+
+  it('a design chosen by hand gets a picture it can show', () => {
+    const [a] = fillPicks(['We opened our cafe in March'], [{ id: 'a', design: 'night.0', own: ['design'] }], settingOf(['bust']))
+    // a person cut at the foot cannot float in a circle: the cup of the cafe can
+    expect([a.design, nameOf(a)]).toEqual(['night.0', 'coffee cup'])
+    const [b] = fillPicks(['We opened our cafe in March'], [{ id: 'a', design: 'wall.0', own: ['design'] }], settingOf(['bust']))
+    expect([b.design, b.pictures]).toEqual(['wall.0', []])
+  })
+
+  it('3dit\'s own design is chosen anew when the video\'s shape leaves no room for it, and the picture stays', () => {
+    const picked: PosterPick = { id: 'a', big: { from: 3, count: 1 }, pictures: [{ asset: 'selfie' }], design: 'behind.0' }
+    const line = 'Nobody waits for slow'
+    expect(fillPicks([line], [picked], settingOf())[0]).toBe(picked)
+    const [wide] = fillPicks([line], [picked], settingOf([], WIDE))
+    expect(layoutOf(wide)).not.toBe('behind')
+    expect(nameOf(wide)).toBe('selfie')
+  })
+
+  it('a photo that is still being cut out has its line, and its design comes when it is known', () => {
+    const waits = settingOf(['bust'], TALL, { known: (p) => ('asset' in p ? null : settingOf().known(p)) })
+    const first = fillPicks(['The light was perfect'], [{ id: 'a' }], waits)
+    expect(first[0]).toMatchObject({ pictures: [{ asset: 'bust' }] })
+    expect(first[0].design).toBeUndefined()
+    expect(placeRow('The light was perfect', first[0], waits)).toEqual({ ok: false, why: NOT_READY, waits: true })
+    expect(fillPicks(['The light was perfect'], first, waits)).toBe(first)
+    expect(fillPicks(['The light was perfect'], first, settingOf(['bust']))[0].design).toBeDefined()
+  })
+})
+
+describe('the designs go round', () => {
+  const lists = [LINES, [...LINES].reverse(), LINES.filter((_, i) => i % 3 !== 1), ['Stop.', 'Look.', 'Breathe.', 'Now go.'], ['We shoot.', 'We edit.', 'We deliver.', 'You smile.']]
+
+  it('never the same ground twice running, never the same design twice running, and a loud one once', () => {
+    for (const canvas of [TALL, SQUARE, WIDE]) {
+      for (const photos of [[], ['bust'], ['bust', 'hung', 'couple'], ['whole'], ['side', 'selfie', 'family']]) {
+        for (const lines of lists) {
+          const picks = fill(lines, photos, canvas)
+          const what = `${canvas.width}x${canvas.height} ${photos.join()} ${lines[0]}`
+          for (const [i, pick] of picks.entries()) {
+            expect(pick.design, `${what}: ${lines[i]}`).toBeDefined()
+            if (i > 0) expect(groundOf(pick), `${what}: ${lines[i]}`).not.toBe(groundOf(picks[i - 1]))
+            // words with no picture have one design, and then only its ground changes
+            if (i > 0 && !(layoutOf(pick) === 'wall' && pick.pictures!.length === 0)) expect(layoutOf(pick), `${what}: ${lines[i]}`).not.toBe(layoutOf(picks[i - 1]))
+          }
+          expect(picks.filter((p) => designOf(p.design!)!.layout.loud).length).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+    const offers = ['Free shipping', 'The light was perfect', 'Half price', 'She said yes', 'Free delivery']
+    expect(fill(offers).filter((p) => layoutOf(p) === 'burst')).toHaveLength(1)
+  })
+
+  it('a line put in between two others goes round both of them', () => {
+    const picks = fill(LINES, ['bust', 'hung'])
+    for (let at = 1; at < LINES.length; at++) {
+      const lines = [...LINES.slice(0, at), 'We opened our bakery', ...LINES.slice(at)]
+      const next = fillPicks(lines, [...picks.slice(0, at), { id: 'new' }, ...picks.slice(at)], settingOf(['bust', 'hung']))
+      const [before, now, after] = [next[at - 1], next[at], next[at + 1]]
+      expect([groundOf(before), groundOf(after)], lines[at + 1]).not.toContain(groundOf(now))
+      expect([layoutOf(before), layoutOf(after)], lines[at + 1]).not.toContain(layoutOf(now))
+    }
+  })
+
+  it('every design that fits has its turn', () => {
+    const words = ['coffee', 'pizza', 'camera', 'laptop', 'dress', 'bed', 'dog', 'cat', 'bread', 'guitar', 'umbrella', 'necklace', 'suitcase', 'sofa', 'phone']
+    const lines = words.map((word) => `This is all about ${word}`)
+    const picks = fill(lines)
+    const seen = new Map<string, number>()
+    for (const pick of picks) seen.set(layoutOf(pick), (seen.get(layoutOf(pick)) ?? 0) + 1)
+    const could = new Set(offersFor(lines[0], { ...picks[0], pictures: [{ prop: 'camera' }] }, settingOf()).filter((o) => o.ok && LAYOUTS.find((l) => l.id === o.layout)!.pictures === 1).map((o) => o.layout))
+    expect(could.size).toBeGreaterThanOrEqual(4)
+    expect([...seen.keys()].sort()).toEqual([...could].sort())
+    expect(Math.max(...seen.values()) - Math.min(...seen.values())).toBeLessThanOrEqual(1)
+  })
+
+  it('a design drawn for one kind of line comes by itself for that kind only', () => {
+    const picks = fill(LINES)
+    const of = (line: string): string => layoutOf(picks[LINES.indexOf(line)])
+    expect(of('We shot 40 weddings last year')).toBe('number')
+    expect(of('Is your first cut too long?')).toBe('sign')
+    expect(of('No monthly fee')).toBe('cross')
+    expect(of('50% off till Sunday')).toBe('burst')
+    expect(of('Good light is free. Good timing is not.')).toBe('halves')
+    expect(of('Book your date before June')).toBe('last')
+    for (const [i, pick] of picks.entries()) if (layoutOf(pick) === 'last') expect(LINES[i]).toMatch(/^(?:Book|Stop)/)
+  })
+
+  it('a photo that can be cut out is first seen so, and one that cannot is printed whole', () => {
+    expect(layoutOf(fill(['The light was perfect'], ['bust'])[0])).not.toBe('print')
+    expect(['print', 'over']).toContain(layoutOf(fill(['The light was perfect'], ['whole'])[0]))
+  })
+
+  it('First, Second and Third are one family: one design, each on a ground of its own', () => {
+    const lines = ['Three things before a shoot', 'First, charge your battery', 'Second, pack your suitcase', 'Third, check the venue', 'Then go']
+    for (const photos of [[], ['bust', 'hung', 'couple'], ['bust']]) {
+      const picks = fill(lines, photos)
+      const family = picks.slice(1, 4)
+      expect(new Set(family.map(layoutOf)).size, photos.join()).toBe(1)
+      expect(new Set(family.map(groundOf)).size, photos.join()).toBe(3)
+    }
+    expect(fill(lines).slice(1, 4).map(nameOf)).toEqual(['battery', 'suitcase', 'map pin'])
+  })
+
+  it('a line that fits nowhere has no design, and says so', () => {
+    const line = 'when somebody asks me what I do for a living I never know which of my seven jobs they mean to hear about'
+    const [pick] = fill([line])
+    expect(pick.design).toBeUndefined()
+    expect(placeRow(line, pick, settingOf())).toEqual({ ok: false, why: TOO_LONG })
+    // one that would fit without its picture says that instead
+    const long = 'Do not post another reel before you have watched this one'
+    const [held] = fillPicks([long], [{ id: 'a', pictures: [{ asset: 'close' }], own: ['pictures'] }], settingOf([], WIDE))
+    if (!held.design) expect(placeRow(long, held, settingOf([], WIDE))).toEqual({ ok: false, why: NO_DESIGN })
+  })
+
+  it('what is not offered says why', () => {
+    const offers = offersFor('We opened our cafe in March', { id: 'a', pictures: [{ prop: 'coffee cup' }] }, settingOf())
+    expect(offers).toHaveLength(LAYOUTS.reduce((n, l) => n + l.colours.length, 0))
+    for (const offer of offers) expect(offer.ok ? offer.why === undefined : (Object.values(WHY) as string[]).includes(offer.why!), offer.design).toBe(true)
+    expect(offers.find((o) => o.design === 'number.0')).toMatchObject({ name: 'Big number', ok: false, why: WHY.number })
+  })
+})
+
+describe('the pictures', () => {
+  it('the photos come first, in the order dropped, each once before any comes twice', () => {
+    const lines = ['The light was perfect', 'She said yes', 'to photograph the first look', 'This one took us two years', 'and then we slept', 'for a week']
+    const picks = fill(lines, ['bust', 'hung', 'couple'])
+    expect(picks.slice(0, 3).map(nameOf)).toEqual(['bust', 'hung', 'couple'])
+    expect(picks.filter((p) => nameOf(p) === 'bust').length).toBeLessThanOrEqual(2)
+    for (const photos of [['bust'], ['bust', 'hung']]) {
+      const names = fill(LINES, photos).map(nameOf)
+      for (const photo of photos) {
+        const at = names.flatMap((n, i) => (n === photo ? [i] : []))
+        expect(at.length).toBeGreaterThan(1)
+        for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1], photo).toBeGreaterThan(2)
+      }
+    }
+  })
+
+  it('a question or an offer lets a photo go by, while there are other lines enough', () => {
+    expect(fill(['Is your first cut too long?', 'The light was perfect'], ['bust']).map(nameOf)).toEqual(['', 'bust'])
+    expect(nameOf(fill(['Is your first cut too long?'], ['bust'])[0])).toBe('bust')
+  })
+
+  it('photos added in the tile are the only ones dealt; without any, the project\'s own', () => {
+    expect(photosToDeal(['a'], ['b', 'c'])).toEqual(['a'])
+    expect(photosToDeal([], ['b', 'c'])).toEqual(['b', 'c'])
+  })
+
+  it('photos dropped after the lines were typed go to lines that never were posters, and leave the rest alone', () => {
+    const lines = ['The light was perfect', 'Is your first cut too long?', 'We opened our cafe in March', 'She said yes', 'Our team never sleeps']
+    const first = fill(lines)
+    const built = first.map((p, i) => (i === 0 ? { ...p, built: 'x' } : i === 2 ? { ...p, own: ['pictures' as const] } : p))
+    const next = dealNewPhotos(lines, built, ['bust', 'hung'], settingOf(['bust', 'hung']))
+    expect(next.map(nameOf).filter((n) => n === 'bust' || n === 'hung')).toEqual(['bust', 'hung'])
+    expect([next[0], next[1], next[2]].map((p, i) => p === built[i])).toEqual([true, true, true])
+    expect(next.every((p) => p.design)).toBe(true)
+    // the same photos a second time change nothing
+    expect(dealNewPhotos(lines, next, ['bust', 'hung'], settingOf(['bust', 'hung']))).toBe(next)
+  })
+
+  it('a line\'s words bring the picture of what it is about: a thing before a feeling, a sure word before a loose one', () => {
+    for (const [line, prop] of [
+      ['We opened our cafe in March', 'coffee cup'], ['Stop scrolling', 'phone'], ['check the venue', 'map pin'], ['I love this camera', 'camera'],
+      ['We drove six hours through the rain', 'rain cloud'], ['Every loaf takes two days', 'bread'], ['Our team never sleeps in December', 'bed'],
+      ['nobody would book', 'cross'], ['read the book', 'book'], ['in ten minutes', 'clock'], ['save ₹500 on every dress', 'dress']
+    ]) expect(propsFor(line, bigWord(line)!)[0]?.prop, line).toBe(prop)
+    for (const line of ['He is eighty', 'మన పెళ్లి', 'Second, format the card', 'our album']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
+  })
+
+  it('the same prop does not come twice within four lines', () => {
+    const names = fill(['Our wedding film', 'The wedding day', 'A wedding song', 'Your wedding', 'Any wedding', 'This wedding']).map(nameOf)
+    expect(names.filter((n) => n === 'rings')).toHaveLength(2)
+    for (const [i, name] of names.entries()) if (name) expect(names.slice(Math.max(0, i - 4), i), name).not.toContain(name)
+  })
+
+  it('no loose word belongs to two props, or to one of Place props\' words, in any form', () => {
+    const names = new Set(APP_PROP_FILES.map((file) => file.replace(/\.png$/, '').replaceAll('_', ' ')))
+    const of = new Map<string, string>()
+    const twice: string[] = []
+    for (const tags of [PROP_TAGS, LOOSE_WORDS] as Record<string, readonly string[]>[]) {
+      for (const [prop, list] of Object.entries(tags)) {
+        if (tags === LOOSE_WORDS) expect(names, prop).toContain(prop)
+        for (const tag of list) {
+          expect(normaliseToken(tag), `${prop}: ${tag}`).toBe(tag)
+          for (const form of inflectionsOf(tag)) {
+            if ((of.get(form) ?? prop) !== prop) twice.push(`${of.get(form)} and ${prop}: ${form}`)
+            of.set(form, prop)
+          }
+        }
+      }
+    }
+    expect(twice).toEqual([])
+  })
+})
+
+describe('the times', () => {
+  it('a line stays as long as it takes to read, between one and a half and four seconds', () => {
+    expect(lineSeconds('Stop')).toBe(1.5)
+    expect(lineSeconds('Nobody waits for slow')).toBeCloseTo(0.35 + 21 / 20 + 0.8, 5)
+    expect(lineSeconds('x'.repeat(200))).toBe(4)
+    // a vowel sign is no letter to read by itself
+    expect(lineSeconds('మన పెళ్లి మన ఊరిలోనే జరిగింది')).toBeLessThan(0.35 + 'మన పెళ్లి మన ఊరిలోనే జరిగింది'.length / 20 + 0.8)
+  })
+
+  it('what a hand set wins, between one second and ten, and the last one holds a second more', () => {
+    expect(secondsOf('Stop', { seconds: 2.5 }, false)).toBe(2.5)
+    expect(secondsOf('Stop', { seconds: 2.5 }, true)).toBe(2.5)
+    expect(secondsOf('Stop', { seconds: 0.2 }, false)).toBe(1)
+    expect(secondsOf('Stop', { seconds: 60 }, false)).toBe(10)
+    expect(secondsOf('Stop', undefined, true)).toBe(2.5)
+  })
+
+  it('one follows the other with no frame between', () => {
+    const spans = spansByLength([{ line: 'Stop' }, { line: 'Nobody waits for slow' }, { line: 'Go', pick: { seconds: 2 } }], 30, 100)
+    expect(spans).toEqual([{ start: 100, duration: 45 }, { start: 145, duration: 66 }, { start: 211, duration: 60 }])
+  })
+
+  it('the big word comes when the words before it are read, and at once where there is nothing before it', () => {
+    expect(bigAt('Nobody waits for', false, 66, 30)).toBe(13)
+    expect(bigAt('', true, 45, 30)).toBe(3)
+    expect(bigAt('', true, 45, 60)).toBe(6)
+    expect(bigAt('one two three four five six seven eight nine ten', false, 45, 30)).toBe(20)
+    expect(bigAt('Nobody waits for', false, 132, 60)).toBe(26)
+  })
+})

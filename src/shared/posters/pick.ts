@@ -1,0 +1,302 @@
+import { kindsOf, listsIn, type LineKind } from './kinds'
+import type { Measure } from './letters'
+import { LAYOUTS, type Layout } from './layouts'
+import { photoFor, propAt, type DealRow } from './pictures'
+import { designOf, placePoster, TOO_LONG, type KnownPicture, type Placing } from './place'
+import type { BigWords, PosterChoice, PosterLook, PosterPick, PosterPicture, PosterRole } from './types'
+import { bigWord, wordsOf } from './words'
+
+/**
+ * What each line gets by itself: its big words, its picture and its design.
+ *
+ * A PICK STAYS. It is made when a line has none, and neither a line put in
+ * above it, nor one taken away, nor one more photo changes it: a person moves
+ * things by hand on a poster, and it may not turn into another one under them.
+ * So what is chosen here goes round the rows it finds, and never over them.
+ */
+export interface PosterSetting {
+  look: PosterLook
+  canvas: { width: number; height: number }
+  measure: Measure
+  /** What is known of a picture; null while it is still being cut out. */
+  known(picture: PosterPicture): KnownPicture | null
+  /** The project's photos that are dealt by themselves, in their order (`photosToDeal`). */
+  photos: readonly string[]
+}
+
+export type RowPoster = Placing | { ok: false; why: string; waits: true }
+
+/** Said of a row whose picture is not known yet. */
+export const NOT_READY = 'Its picture is not ready yet'
+export const NO_WORDS = 'There are no words in this line'
+export const NO_DESIGN = 'No design fits this line with this picture'
+
+/** The big words a row has: its own while they are still inside its line, else the rule's. */
+export function bigOf(line: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
+  const { big } = pick
+  return big && big.from + big.count <= wordsOf(line).length ? big : bigWord(line)
+}
+
+const owns = (pick: PosterPick, what: PosterChoice): boolean => !!pick.own?.includes(what)
+
+/** One line set in one design. This is what its row shows and what Build lays. */
+export function placeRow(line: string, pick: PosterPick, setting: PosterSetting, design = pick.design): RowPoster {
+  const big = bigOf(line, pick)
+  if (!big) return { ok: false, why: NO_WORDS }
+  if (!design) {
+    if (pick.pictures?.some((p) => !setting.known(p))) return { ok: false, why: NOT_READY, waits: true }
+    return { ok: false, why: pick.pictures?.length && fitsAnywhere(line, { ...pick, pictures: [] }, setting) ? NO_DESIGN : TOO_LONG }
+  }
+  const layout = designOf(design)?.layout
+  // A design that shows no picture does not wait for one.
+  const pictures = layout && layout.pictures > 0 ? (pick.pictures ?? []).slice(0, layout.pictures).map(setting.known) : []
+  if (pictures.some((p) => p === null)) return { ok: false, why: NOT_READY, waits: true }
+  return placePoster({
+    line, big, bigByHand: owns(pick, 'big'), design, pictures: pictures as KnownPicture[], look: setting.look, canvas: setting.canvas, measure: setting.measure
+  })
+}
+
+export interface Offer {
+  design: string
+  layout: string
+  name: string
+  ground: PosterRole
+  ok: boolean
+  /** Why it is not offered, in the words its card says. */
+  why?: string
+}
+
+/** Every design, and for this line with its pictures whether it fits, or why it does not. */
+export function offersFor(line: string, pick: PosterPick, setting: PosterSetting): Offer[] {
+  return LAYOUTS.flatMap((layout) => {
+    // Every colouring stands on the same boxes: what does not fit in one fits in none.
+    const got = placeRow(line, pick, setting, `${layout.id}.0`)
+    return layout.colours.map((colours, i) => ({ design: `${layout.id}.${i}`, layout: layout.id, name: layout.name, ground: colours.ground, ok: got.ok, ...(got.ok ? {} : { why: got.why }) }))
+  })
+}
+
+/** Whether a line fits in any design at all, with no picture or with the ones it has. A row that does not says `TOO_LONG` and offers Divide it. */
+export const fitsAnywhere = (line: string, pick: PosterPick, setting: PosterSetting): boolean =>
+  offersFor(line, pick, setting).some((o) => o.ok)
+
+/* ------------------------------------------------------------- a row's design */
+
+interface Row {
+  line: string
+  pick: PosterPick
+  big: BigWords | null
+  kinds: LineKind[]
+  /** The designs of its own that show no picture: a question's, a number's, an offer's. */
+  strong: Offer[]
+}
+
+const meets = (a: readonly LineKind[] | undefined, b: readonly LineKind[]): boolean => !!a?.some((kind) => b.includes(kind))
+const layoutOf = (design: string | undefined): Layout | undefined => (design ? designOf(design)?.layout : undefined)
+const groundOf = (design: string | undefined): PosterRole | undefined => (design ? designOf(design)?.colours.ground : undefined)
+
+/** Whether 3dit may take this layout for a line by itself. */
+function byItself(layout: Layout, row: Row, rows: readonly Row[]): boolean {
+  if (layout.suits && !meets(layout.suits, row.kinds)) return false
+  return !(layout.loud && rows.some((other) => other !== row && layoutOf(other.pick.design)?.loud))
+}
+
+/**
+ * The design whose turn it is. Never the ground of the poster before it or
+ * after it, and never the same design twice running: two that follow one
+ * another would look like one that jumped. Of what is left the one that was
+ * used least, the longest ago; so every design that fits has its turn, and a
+ * list is not three designs going round. `cutOut`: its photo is one that
+ * could be cut out. `strict`: none, rather than one that breaks those two
+ * rules. `like`: a family of lines keeps one
+ * design and changes only its ground.
+ */
+function turnOf(rows: readonly Row[], at: number, offers: readonly Offer[], cutOut: boolean, strict: boolean, like?: string): string | undefined {
+  const row = rows[at]
+  const fits = offers.filter((o) => o.ok && (like ? o.layout === like : byItself(LAYOUTS.find((l) => l.id === o.layout)!, row, rows)))
+  const beside = [rows[at - 1], rows[at + 1]].map((r) => r?.pick.design)
+  const grounds = beside.map(groundOf)
+  const layouts = beside.map((d) => layoutOf(d)?.id)
+  const otherGround = fits.filter((o) => !grounds.includes(o.ground))
+  const otherLayout = otherGround.filter((o) => !layouts.includes(o.layout))
+  const from = (strict ? [otherLayout] : [otherLayout, otherGround, fits.filter((o) => o.ground !== grounds[0]), fits]).find((list) => list.length > 0)
+  if (!from) return undefined
+  const uses = (test: (design: string) => boolean): number => rows.filter((r) => r !== row && r.pick.design && test(r.pick.design)).length
+  const since = (layout: string): number => {
+    for (let i = at - 1; i >= 0; i--) if (layoutOf(rows[i].pick.design)?.id === layout) return at - i
+    return rows.length
+  }
+  // A photo that could be cut out is seen that way first; printed whole it still has its turn.
+  const whole = (o: Offer): number => (cutOut && LAYOUTS.find((l) => l.id === o.layout)!.tall.picture?.card !== undefined ? 1 : 0)
+  const order = (o: Offer): number[] => [
+    uses((d) => layoutOf(d)?.id === o.layout), whole(o), -since(o.layout),
+    LAYOUTS.findIndex((l) => l.id === o.layout), uses((d) => d === o.design), uses((d) => groundOf(d) === o.ground)
+  ]
+  return from.map((o) => ({ o, by: order(o) })).reduce((a, b) => ((a.by.map((v, k) => v - b.by[k]).find((d) => d !== 0) ?? -1) > 0 ? b : a)).o.design
+}
+
+/** The designs that show the pictures a row has: its pictures are its own, and one that hid them would look like a fault. */
+const showing = (offers: readonly Offer[], pictures: readonly PosterPicture[]): Offer[] => {
+  const shows = (o: Offer): number => LAYOUTS.find((l) => l.id === o.layout)!.pictures
+  if (pictures.length === 0) return offers.filter((o) => shows(o) === 0)
+  const all = offers.filter((o) => o.ok && shows(o) === 3)
+  return pictures.length > 1 && all.length > 0 ? all : offers.filter((o) => shows(o) === 1)
+}
+
+/* --------------------------------------------------------------- the whole list */
+
+const dealt = (rows: readonly Row[]): DealRow[] =>
+  rows.map(({ line, big, pick, strong }) => ({ line, big: big ?? { from: 0, count: 1 }, strong: strong.length > 0, ...(pick.pictures ? { pictures: pick.pictures } : {}) }))
+
+/** What a row may be given, one after the other, until one of them has a design: a photo, its own design with no picture, a prop, and words alone. */
+function* sources(rows: readonly Row[], at: number, setting: PosterSetting): Generator<{ pictures: PosterPicture[]; offers?: Offer[] }> {
+  const row = rows[at]
+  const others = rows.map((r, i) => (i === at ? { ...r, pick: { ...r.pick, pictures: undefined } } : r))
+  const photo = photoFor(dealt(others), at, setting.photos)
+  if (photo) yield { pictures: [photo] }
+  const near = [rows[at - 1], rows[at + 1]].map((r) => layoutOf(r?.pick.design)?.id)
+  const own = row.strong.filter((o) => !near.includes(o.layout))
+  if (own.length > 0) yield { pictures: [], offers: own }
+  const prop = propAt(dealt(others), at)
+  if (prop) yield { pictures: [prop] }
+  yield { pictures: [] }
+}
+
+/** One row's picture and design, or its pick as it was when there is nothing to choose. `like`: the design its list has. */
+function fillRow(rows: readonly Row[], at: number, setting: PosterSetting, like: string | undefined): PosterPick {
+  const { line, big } = rows[at]
+  if (!big) return rows[at].pick
+  const pick: PosterPick = rows[at].pick.big === big ? rows[at].pick : { ...rows[at].pick, big }
+  const waits = (pictures: readonly PosterPicture[]): boolean => pictures.some((p) => !setting.known(p))
+
+  if (pick.design && (pick.pictures || owns(pick, 'design'))) {
+    if (pick.pictures) {
+      const now = placeRow(line, pick, setting)
+      if (now.ok || 'waits' in now || owns(pick, 'design')) return pick
+    } else if (layoutOf(pick.design)?.pictures === 0) return { ...pick, pictures: [] }
+    else {
+      // The person's own design, and a picture for it.
+      const next = [...sources(rows, at, setting)].map(({ pictures }) => ({ ...pick, pictures }))
+      return next.find((p) => placeRow(line, p, setting).ok) ?? next[0]
+    }
+  }
+
+  const choose = (next: PosterPick, strict: boolean, only?: Offer[]): PosterPick | null => {
+    const offers = only ?? showing(offersFor(line, next, setting), next.pictures!)
+    const cutOut = next.pictures!.some((p) => setting.known(p)?.facts.found)
+    const design = (like && turnOf(rows, at, offers, cutOut, false, like)) || turnOf(rows, at, offers, cutOut, strict)
+    return design ? { ...next, design } : null
+  }
+  const bare = without(pick, 'design')
+  // Its pictures stay while there is a design for them. The person's own stay in any case.
+  if (pick.pictures) {
+    if (waits(pick.pictures)) return bare
+    const kept = choose({ ...bare, pictures: pick.pictures }, false)
+    if (kept || owns(pick, 'pictures')) return kept ?? bare
+  }
+  // A photo that only fits the design of the poster beside it leaves this line to a prop, and waits for the next one.
+  for (const strict of [true, false]) {
+    for (const { pictures, offers } of sources(rows, at, setting)) {
+      const next = { ...bare, pictures }
+      if (waits(pictures)) return next
+      const got = choose(next, strict, offers)
+      if (got) return got
+    }
+  }
+  return { ...bare, pictures: [] }
+}
+
+/** A pick with a choice taken off: the same object when it had none. */
+export function without(pick: PosterPick, ...what: PosterChoice[]): PosterPick {
+  if (what.every((key) => pick[key] === undefined)) return pick
+  const next = { ...pick }
+  for (const key of what) delete next[key]
+  return next
+}
+
+/** Lines said as a list, First, Second, Third, that have nothing yet: one design for all of them that each can take, with a picture each or with none. */
+function fillFamily(rows: readonly Row[], members: readonly number[], setting: PosterSetting): Map<number, PosterPick> | null {
+  const unused = setting.photos.filter((asset) => !rows.some((r) => r.pick.pictures?.some((p) => 'asset' in p && p.asset === asset)))
+  const props = members.map((at) => propAt(dealt(rows), at))
+  const sets: (PosterPicture | null)[][] = [
+    ...(unused.length >= members.length ? [members.map((_, i) => ({ asset: unused[i] }))] : []),
+    ...(props.every((p, i) => p && props.findIndex((q) => q && 'prop' in q && 'prop' in p && q.prop === p.prop) === i) ? [props] : []),
+    members.map(() => null)
+  ]
+  for (const set of sets) {
+    const picks = members.map((at, i): PosterPick => ({ ...rows[at].pick, big: rows[at].big!, pictures: set[i] ? [set[i]!] : [] }))
+    if (picks.some((p) => p.pictures!.some((q) => !setting.known(q)))) return null
+    const offers = members.map((at, i) => showing(offersFor(rows[at].line, picks[i], setting), picks[i].pictures!))
+    const all = offers[0].filter((o) => offers.every((list) => list.some((p) => p.ok && p.design === o.design)))
+    const first = turnOf(rows, members[0], all, true, false)
+    if (!first) continue
+    const like = layoutOf(first)!.id
+    const next = [...rows]
+    const out = new Map<number, PosterPick>()
+    members.forEach((at, i) => {
+      const taken = [...out.values()].map((p) => groundOf(p.design))
+      // Each a ground of its own, as long as there are enough of them.
+      const fresh = offers[i].filter((o) => !taken.includes(o.ground))
+      const pick = { ...picks[i], design: turnOf(next, at, fresh.some((o) => o.ok && o.layout === like) ? fresh : offers[i], true, false, like)! }
+      next[at] = { ...next[at], pick }
+      out.set(at, pick)
+    })
+    return out
+  }
+  return null
+}
+
+const empty = (pick: PosterPick): boolean => !pick.pictures && !pick.design && !pick.own?.length
+
+/**
+ * Every line's pick, with what was missing filled in and nothing else touched:
+ * a pick that lacks nothing is the very same object, and so is the list when
+ * no line lacked anything. What needs a picture that is not known yet
+ * waits for the next time.
+ */
+export function fillPicks(lines: readonly string[], picks: readonly PosterPick[], setting: PosterSetting): readonly PosterPick[] {
+  const rows: Row[] = lines.map((line, i) => {
+    const pick = picks[i]
+    const big = bigOf(line, pick)
+    const kinds = kindsOf(line)
+    const strong = big ? LAYOUTS.filter((l) => l.pictures === 0 && (meets(l.kinds, kinds) || meets(l.suits, kinds))) : []
+    const bare = { ...pick, ...(big ? { big } : {}) }
+    return {
+      line, pick, big, kinds,
+      strong: strong.flatMap((l) => l.colours.map((c, k): Offer => ({ design: `${l.id}.${k}`, layout: l.id, name: l.name, ground: c.ground, ok: placeRow(line, bare, setting, `${l.id}.0`).ok }))).filter((o) => o.ok)
+    }
+  })
+  const lists = listsIn(lines)
+  const put = (at: number, pick: PosterPick): void => {
+    if (pick !== rows[at].pick) rows[at] = { ...rows[at], pick }
+  }
+  for (let at = 0; at < rows.length; at++) {
+    const members = lists[at] < 0 ? [] : lists.flatMap((f, i) => (f === lists[at] ? [i] : []))
+    if (members[0] === at && members.every((i) => empty(rows[i].pick) && rows[i].big)) {
+      const family = fillFamily(rows, members, setting)
+      if (family) for (const [i, pick] of family) put(i, pick)
+    }
+    const like = members.map((i) => (i === at ? undefined : layoutOf(rows[i].pick.design)?.id)).find(Boolean)
+    put(at, fillRow(rows, at, setting, like))
+  }
+  return rows.every((row, i) => row.pick === picks[i]) ? picks : rows.map((row) => row.pick)
+}
+
+/**
+ * The photos that were just added, for the rows that have none: only a row
+ * that never was a poster and whose picture nobody chose. A list is mostly
+ * typed first and its photos dropped after, and then every row has a prop.
+ */
+export function dealNewPhotos(lines: readonly string[], picks: readonly PosterPick[], added: readonly string[], setting: PosterSetting): readonly PosterPick[] {
+  const left = added.filter((asset) => !picks.some((p) => p.pictures?.some((q) => 'asset' in q && q.asset === asset)))
+  const open = lines.flatMap((line, i) => {
+    const pick = picks[i]
+    const taken = !!pick.built || owns(pick, 'pictures') || owns(pick, 'design') || pick.pictures?.some((p) => 'asset' in p)
+    return taken ? [] : [{ i, strong: kindsOf(line).length > 0 }]
+  })
+  // A question or an offer has a design of its own, so the photos go to the other rows first.
+  const get = [...open.filter((o) => !o.strong), ...open.filter((o) => o.strong)].slice(0, left.length).sort((a, b) => a.i - b.i)
+  if (get.length === 0) return picks
+  const next = [...picks]
+  get.forEach(({ i }, k) => (next[i] = { ...without(picks[i], 'design'), pictures: [{ asset: left[k] }] }))
+  return fillPicks(lines, next, setting)
+}

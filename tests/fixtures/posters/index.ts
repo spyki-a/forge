@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import type { CutFacts, CutHead } from '@shared/cutout'
 import type { Ink, Measure } from '@shared/posters/letters'
 import type { KnownPicture } from '@shared/posters/place'
-import type { PosterLook } from '@shared/posters/types'
+import type { PosterSetting } from '@shared/posters/pick'
+import type { PosterLook, PosterPicture } from '@shared/posters/types'
 
 /*
  * What the posters' tests share. There is no canvas in node, so words are
@@ -84,3 +85,10 @@ export type PictureName = keyof typeof PICTURES
 /** The things among them stand for props: they have clear parts of their own. */
 export const known = (name: PictureName): KnownPicture =>
   name === 'thing' || name === 'slim' ? { picture: { prop: name }, facts: PICTURES[name], clear: true } : { picture: { asset: `asset-${name}` }, facts: PICTURES[name], clear: false }
+
+/** A setting whose photos are named after the pictures above ("bust", or "bust-2" for another like it), and whose props are all plain things. */
+export const settingOf = (photos: readonly string[] = [], canvas = TALL, more: Partial<PosterSetting> = {}): PosterSetting => ({
+  look: LOOK, canvas, measure, photos,
+  known: (picture: PosterPicture) => ('prop' in picture ? { picture, facts: PICTURES.thing, clear: true } : { picture, facts: PICTURES[picture.asset.replace(/-.*/, '') as PictureName], clear: false }),
+  ...more
+})
