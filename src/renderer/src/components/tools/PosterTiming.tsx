@@ -108,7 +108,7 @@ function WhatIsIt({ asset, name }: { asset: string; name: string }): ReactNode {
   )
 }
 
-/** A song that is over before the posters are is played again until they end; or once, for somebody who wants the end quiet. */
+/** A song that is over before the posters are, or before the last word, is played again until then; or once, for somebody who wants the end quiet. */
 function TooShort(): ReactNode {
   const name = useEditor((s) => s.posterPlan().plan?.song?.name)
   const once = useEditor((s) => s.posterPlan().plan?.song?.plays === 'once')
@@ -123,7 +123,7 @@ function TooShort(): ReactNode {
         </button>
       }
     >
-      {once ? `${name} is over before the posters are.` : `${name} is shorter than the posters, so it repeats.`}
+      {once ? `${name} is over too soon.` : `${name} is over too soon, so it repeats.`}
     </Says>
   )
 }

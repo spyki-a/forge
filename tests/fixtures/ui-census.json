@@ -8588,7 +8588,7 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
-    "label": "is shorter than the posters, so it repeats.",
+    "label": "is over too soon, so it repeats.",
     "match": "text",
     "home": "narration",
     "needs": "narration-song-short",
@@ -8607,7 +8607,7 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
-    "label": "is over before the posters are.",
+    "label": "is over too soon.",
     "match": "text",
     "home": "narration",
     "needs": "narration-song-once",

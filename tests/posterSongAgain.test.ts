@@ -263,6 +263,15 @@ describe('is not played again', () => {
     expect(times(pressed(once(quiet, false))).length).toBe(times(on).length)
   })
 
+  it('of one that was played again and is not to be any more it is not said that it goes on after the posters, and of one that is muted nothing', () => {
+    const length = by(p, 'length')
+    const on = pressed(length)
+    expect(planned(change(on, 'song-1', { fadeOut: 40 }))).toMatchObject({ problem: null, notes: ['The song will play once.'] })
+    expect(planned(sweepPosters(on, change(on, 'song-1', { muted: true })))).toMatchObject({ problem: null, notes: [] })
+    const ended = pressed({ ...change(length, 'song-1', { duration: 9000 }), assets: p.assets.map((a) => (a.id === 'song' ? { ...a, durationFrames: 9000 } : a)) }, null)
+    expect(planned({ ...ended, clips: [...ended.clips, clip('logo-1', 'v1', 8000, 90)] }, null)).toMatchObject({ problem: null, notes: ['The song will go on after the last poster.'] })
+  })
+
   it('while its beats are still being found nothing is said of it, and what is there stays', () => {
     const on = pressed(p)
     const wait = (q: Project): PosterPlan => {

@@ -523,10 +523,10 @@ describe('the fold', () => {
       expect(again().length).toBeGreaterThan(0)
       expect(again()[0].start).toBe(135 - 3)
       if (all('data-poster-song-once').length === 0) unfold()
-      expect(fold()).toContain('song.wav is shorter than the posters, so it repeats.')
+      expect(fold()).toContain('song.wav is over too soon, so it repeats.')
       const steps = s().past.length
       click(one('data-poster-song-once', 'on'))
-      expect(fold()).toContain('song.wav is over before the posters are.')
+      expect(fold()).toContain('song.wav is over too soon.')
       expect([footSays()[0], s().past.length]).toEqual(['The song will play once.', steps + 1])
       await build()
       expect(again()).toEqual([])

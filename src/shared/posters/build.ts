@@ -173,7 +173,7 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   if (!work && stays && !locked && under) {
     // The posters stand as they are to, and the song under them does not: a logo was put behind them, or somebody has said that it is one.
     work = under.project.clips !== project.clips
-    if (work) notes.push(under.said === SONG_REPEATS ? SONG_WILL_REPEAT : under.said === SONG_ENDS ? SONG_WILL_END : under.lacks ? SONG_PLAYS_ONCE : SONG_GOES_ON)
+    if (work) notes.push(...songNote(under))
   }
   const song = under?.lacks && clock.again && clock.again !== 'unread' ? { name: songName(project, clock.again.clip), plays: clock.again.once ? ('once' as const) : ('again' as const) } : undefined
   const { short, ...times } = on
@@ -199,6 +199,15 @@ export function songUnder(project: Project, blocks: readonly { from: number; to:
   // Nobody listens to a song that is there for as long as they are: it ends with them all the same.
   const song = lastUnder(project, songsFor(songsWhole(project)))
   return posters && song && clipEnd(song) >= posters.to ? songEnded(project, posters) : null
+}
+/** What will become of the song, where nothing but that is new. Of one that is muted nothing is said. */
+function songNote({ project, said, lacks }: SongEnded): string[] {
+  if (said === SONG_REPEATS) return [SONG_WILL_REPEAT]
+  if (said === SONG_ENDS) return [SONG_WILL_END]
+  const song = lastUnder(project, songsFor(project))
+  if (!song) return []
+  // Faded out by hand, or with another sound behind it, it is over before they are and is not repeated.
+  return [lacks || clipEnd(song) <= blocksOf(project.clips, project.settings.fps).at(-1)!.to ? SONG_PLAYS_ONCE : SONG_GOES_ON]
 }
 const songName = (project: Project, clipId: string): string => {
   const { assetId } = project.clips.find((c) => c.id === clipId) ?? {}
