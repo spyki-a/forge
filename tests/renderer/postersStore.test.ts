@@ -633,6 +633,25 @@ describe('Build', () => {
     expect(posters()).toHaveLength(3)
   })
 
+  it('a copy of a poster is the person’s own: Build again and Clear leave it, and the next poster begins where the last one ends', async () => {
+    await build()
+    const end = Math.max(...s().project.clips.map((c) => c.start + c.duration))
+    s().selectMany(of(pick(0).id).map((c) => c.id))
+    s().copySelection()
+    await s().placeCopies(s().clipboard!, end + 60)
+    const copies = (): Clip[] => s().project.clips.filter((c) => c.start >= end + 58 && !c.poster)
+    const made = copies()
+    expect(made).toHaveLength(of(pick(0).id).length)
+    type(`${THREE.replace('perfect', 'so perfect')}\nThe end`)
+    await build()
+    expect(Math.min(...of(pick(3).id).map((c) => c.start))).toBe(Math.max(...of(pick(2).id).filter((c) => c.text).map((c) => c.start + c.duration)) - 1)
+    // They made room for the poster before them, and are what they were.
+    expect(copies().map((c) => c.id)).toEqual(made.map((c) => c.id))
+    await rest(CLEAR_WAITS_MS)
+    s().clearPosters()
+    expect(s().project.clips.map((c) => c.id)).toEqual(made.map((c) => c.id))
+  })
+
   it('for a project that was closed places nothing in the next one', async () => {
     let go = (): void => undefined
     await rest()

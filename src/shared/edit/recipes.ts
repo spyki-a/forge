@@ -590,7 +590,12 @@ export function pasteClipboard(
        * on that graphic never take it, and a move of it never shifts it.
        * A copied prop's own sound is not here but in `sounds`, below.
        */
-      forGraphic: undefined
+      forGraphic: undefined,
+      /*
+       * A copy of a poster's clip is the person's own: with the mark, Build
+       * again and Clear took it away with the poster it was copied from.
+       */
+      poster: undefined
     }
 
     if (generated) toBake.push({ clipId: id, from: source })
