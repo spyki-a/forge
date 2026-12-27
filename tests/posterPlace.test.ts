@@ -464,6 +464,40 @@ describe('what is offered, and why not', () => {
     }
     // but never smaller than small words are
     expect(placed('x'.repeat(70), 'wall.0', [])).toEqual({ ok: false, why: WHY.long })
+    // and typed letters that come out small are as wide as their place says: they are drawn wider than large ones
+    let small = 0
+    for (const line of ['www.studiolumen.co', 'hello@studiolumen.co', 'Congratulations']) {
+      for (const design of ['disc.0', 'burst.0']) {
+        for (const canvas of [SQUARE, WIDE]) {
+          const got = placed(line, design, design === 'disc.0' ? ['bust'] : [], canvas, undefined, typed)
+          if (!got.ok) continue
+          const big = got.poster.parts.find((p) => p.part === 'big')!
+          const px = fontPxOf(big.text!, canvas.height)
+          if (px < 90) small++
+          expect(Math.abs(measure(line, big.text!, px).width * px - big.box.w), `${line} ${design}`).toBeLessThan(0.004 * canvas.width)
+        }
+      }
+    }
+    expect(small).toBeGreaterThan(0)
+  })
+
+  it('small words give way until the big one is big, and no further than a phone shows them', () => {
+    // two and a half times what is left of them at 0.7, 0.62 and 0.55 of their size
+    for (const [design, names, canvas] of [['last.0', [], TALL], ['last.0', [], SQUARE], ['burst.0', [], TALL], ['disc.0', ['bust'], SQUARE]] as [string, PictureName[], typeof TALL][]) {
+      expect(placed('Meet the photographer', design, names, canvas).ok, `${design} ${canvas.width}x${canvas.height}`).toBe(true)
+    }
+    // at the last of these they would be 33 px of 1080
+    expect(placed('Bookings open for photographers', 'print.0', ['bust'], SQUARE)).toEqual({ ok: false, why: WHY.long })
+  })
+
+  it('the dot beside the small words is not drawn where the words come up to it', () => {
+    const typed: PosterLook = { ...LOOK, letters: 'typed' }
+    const dots = (line: string, look: PosterLook): number => {
+      const got = placed(line, 'disc.0', ['bust'], TALL, undefined, look)
+      if (!got.ok) throw new Error(got.why)
+      return got.poster.parts.filter((p) => p.card?.shape?.kind === 'circle' && p.box.w < 0.2 * TALL.width).length
+    }
+    expect([dots('Meet the photographer', typed), dots('Taste it warm', LOOK)]).toEqual([0, 1])
   })
 
   it('a row of big words ends where a sentence does, though more letters would fit another way', () => {

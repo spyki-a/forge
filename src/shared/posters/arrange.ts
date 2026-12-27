@@ -81,7 +81,8 @@ export interface Arranged {
   spans: ReadonlyMap<string, PosterSpan>
 }
 
-export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], given?: readonly PosterSpan[]): Arranged {
+/** `under`: new posters stay below what the person laid over the old ones. Given up where the timeline has no tracks for it, or a sticker would be the end of Build. */
+export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], given?: readonly PosterSpan[], under = true): Arranged {
   const { fps } = project.settings
   const spans = new Map((given ?? spansByLength(rows, fps)).map((span, i) => [rows[i].pick.id, span]))
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
@@ -216,7 +217,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     // Over which it lay is told by the poster that was there, or for a new line by those beside it.
     const tops = [[block.line], [before?.line, blocks[i + 1]?.line]].map((lines) => lines.map((line) => (line ? topOf(line) : -1)).filter((top) => top >= 0)).find((all) => all.length > 0) ?? [Infinity]
     const over = clips.filter((c) => !c.poster && !unseen.has(c.trackId) && c.start < block.to && clipEnd(c) > block.from && height(c) >= Math.min(...tops)).map(height)
-    const logo = lanesNow[Math.min(...over)]
+    const logo = under ? lanesNow[Math.min(...over)] : undefined
     const ceiling = (): number => (logo === undefined ? lanesNow.length : lanesNow.indexOf(logo))
     const low = before && sameCut(before.to, block.from, fps) && lies.has(before.line) ? lanesNow.indexOf(lies.get(before.line)!) : 0
     const own: Lane[] = []
@@ -237,9 +238,10 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       return slidesIn && runs ? [block.line] : []
     })
   )
+  const full = project.tracks.length + added > MAX_TRACKS ? { has: project.tracks.length, needs: added } : null
+  if (full && under) return arrange(project, rows, plan, given, false)
   return {
-    clips: joined(clips, blocks, over, fps), removed, blocks, lanes, moves, order: lanesNow, over, spans,
-    full: project.tracks.length + added > MAX_TRACKS ? { has: project.tracks.length, needs: added } : null,
+    clips: joined(clips, blocks, over, fps), removed, blocks, lanes, moves, order: lanesNow, over, spans, full,
     after: old.length === 0 && !given && end > 0
   }
 }

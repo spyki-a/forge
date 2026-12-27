@@ -427,6 +427,21 @@ describe('Build again', () => {
     expect(moved).toBeGreaterThan(0)
   })
 
+  it('a clip of the person\'s that ends on the cut is in no poster\'s way: what slides in begins a frame before it', () => {
+    const p = laid(project(WORDS))
+    let tried = 0
+    for (const c of p.clips.filter((one) => one.poster && one.transitionIn && one.poster.line !== 'l4')) {
+      const line = c.poster!.line
+      const mine = clip('film-sticker', c.trackId, cutOf(p, line) - 12, 12)
+      if (p.clips.some((o) => o !== c && o.trackId === c.trackId && o.start < clipEnd(mine) && clipEnd(o) > mine.start)) continue
+      tried++
+      const q: Project = { ...p, clips: [...p.clips, mine] }
+      const r = laid(retyped(q, LINES.map((words, i) => (i === 4 ? 'Do not open it yet' : words)), p.posters!.lines.map((pick) => pick.id)))
+      expect(of(r, line).map((o) => o.trackId)).toEqual(of(q, line).map((o) => o.trackId))
+    }
+    expect(tried).toBeGreaterThan(0)
+  })
+
   it('a logo that lies over the posters lies over the ones that are made again, and over a new one', () => {
     let more = 0
     for (const words of [WORDS, 'She said yes\nStop scrolling\nMy camera broke\nTaste it warm']) {
@@ -452,6 +467,25 @@ describe('Build again', () => {
       }
     }
     expect(more).toBeGreaterThan(0)
+  })
+
+  it('a sticker on a poster\'s own top track stays on top too, but where the tracks would run out for it Build goes on', () => {
+    const seen: string[] = []
+    for (const words of [WORDS, 'She said yes\nStop scrolling\nMy camera broke\nTaste it warm']) {
+      const p = laid(project(words))
+      const word = of(p, 'l1').reduce((a, b) => (height(p, b) > height(p, a) ? b : a))
+      // cut short by hand, and the sticker after it
+      const sticker = clip('film-sticker', word.trackId, word.start + 10, 15)
+      const q: Project = { ...p, clips: [...p.clips.map((c) => (c.id === word.id ? { ...c, duration: 10 } : c)), sticker] }
+      const another = retyped(q, linesOf(words).map((line, i) => (i === 1 ? 'Do not open it yet' : line)), p.posters!.lines.map((pick) => pick.id))
+      const r = laid({ ...another, posters: { ...another.posters!, lines: another.posters!.lines.map((pick) => (pick.id === 'l1' ? { ...pick, pictures: [{ prop: 'camera' }], design: 'strip.0', own: ['design', 'pictures'] } : pick)) } })
+      expect([...sound(r), ...inStep(r)]).toEqual([])
+      const mine = r.clips.find((c) => c.id === 'film-sticker')!
+      const over = r.clips.some((c) => c.poster && c.start < clipEnd(mine) && clipEnd(c) > mine.start && height(r, c) > height(r, mine))
+      seen.push(over ? 'under' : 'on top')
+    }
+    // the first needs all twelve tracks as it is
+    expect(seen).toEqual(['under', 'on top'])
   })
 
   it('the first poster of a list whose first line is gone just begins', () => {
