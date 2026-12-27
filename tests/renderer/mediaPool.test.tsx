@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { PROP_SOUND_RULE, emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, SPEECH_MODEL_NOT_DOWNLOADED, STOP_SPEECH_MODEL, speechModelLabel, speechModelPin, type SpeechModelName, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS, type HelloResult } from '@shared/sidecar/protocol'
+import { MAKE_THEM_AGAIN } from '@shared/cutoutCalls'
 import type { SidecarStatus } from '@shared/sidecar/status'
 
 /*
@@ -147,7 +148,18 @@ describe('what was made for the posters', () => {
 
   it('but there as soon as the person uses it for something of their own', () => {
     expect(shown([...built, clip('4', 'photo-print', { poster: undefined }), clip('5', 'prop', { poster: undefined })])).toEqual(['photo', 'prop', 'photo-print'])
-    expect(shown([])).toHaveLength(5)
+    // What nothing shows any more leaves the project with its poster's clip (postersStore.test.ts), so none of it comes back here.
+    expect(shown(built, [photo, { ...prop, folder: 'Mine' }, print('prop-print', 'prop'), words])).toEqual(['photo', 'prop'])
+  })
+
+  it('is among the missing files when it is not on this computer, though it has no tile', () => {
+    // The photo of one print is there, so that one is made again; the other's prop is not, and Export refuses over its print.
+    const away = [photo, { ...prop, offline: true as const }, { ...print('photo-print', 'photo'), offline: true as const }, { ...print('prop-print', 'prop'), offline: true as const }, words]
+    expect(shown(built, away)).toEqual(['photo'])
+    const html = render()
+    expect(html).toMatch(/title="camera"[^>]*>1(<!-- -->)? ?(<!-- -->)?file(<!-- -->)* missing/)
+    expect(html).toContain('Relink…')
+    expect(html).toContain(MAKE_THEM_AGAIN)
   })
 
   it('and with nothing else in the project it says where the photos go', () => {

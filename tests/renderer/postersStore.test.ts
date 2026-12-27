@@ -4,6 +4,8 @@ import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { madeForPosters } from '@shared/posters/lay'
+import { missingFiles } from '@shared/edit/print'
+import { offlineAssets } from '@shared/project/relink'
 import { designOf } from '@shared/posters/layouts'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
@@ -1268,6 +1270,19 @@ describe('what was made for the posters', () => {
     await rest(CLEAR_WAITS_MS)
     s().clearPosters()
     expect(files()).toEqual(['asset-bust', mine.id])
+  })
+
+  it('one of the app’s own pictures that this copy does not have is a missing file, and none once the line has another', async () => {
+    const away = s().project.assets.filter((a) => a.name.startsWith('camera')).map((a) => a.id)
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => (away.includes(a.id) ? { ...a, offline: true } : a)) } })
+    const names = (assets: { name: string }[]): string[] => assets.map((a) => a.name)
+    // Export refuses for the print, and it is the prop that is to be found: the print is made from it.
+    expect([names(offlineAssets(s().project)), names(missingFiles(s().project))]).toEqual([['camera.jpg (printed dots)'], ['camera.jpg']])
+    expect(tiles()).toEqual(['bust.jpg'])
+    s().setPosterPictures(pick(0).id, [{ prop: 'heart' }])
+    await rest()
+    await build()
+    expect([offlineAssets(s().project), missingFiles(s().project), named('camera')]).toEqual([[], [], []])
   })
 })
 

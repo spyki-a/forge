@@ -3,7 +3,8 @@ import { isUncut, type PrintAsk } from '../cutoutCalls'
 import { safeCrop, scaleCrop } from '../render/crop'
 import { DOT_SIZES } from '../render/dots'
 import { clipBox } from '../render/plan'
-import type { Clip, MediaAsset, Project } from '../timeline'
+import { offlineAssets } from '../project/relink'
+import { PROP_SOUND_RULE, type Clip, type MediaAsset, type Project } from '../timeline'
 import { drawsItself, freshId } from './recipes'
 
 /**
@@ -49,6 +50,19 @@ export function printedFrom(project: Pick<Project, 'assets'>, asset: MediaAsset)
  */
 export const isNotMade = (project: Pick<Project, 'assets'>, asset: MediaAsset): boolean =>
   asset.offline === true && asset.cutout !== undefined && project.assets.some((a) => a.id === asset.cutout?.of && !a.offline)
+
+/**
+ * The files Upload says are missing, and Relink looks for: all of the
+ * project's, a poster's pieces among them, though they have no tile there, for
+ * the export is refused over those too and says to look in Upload. Not a print
+ * while the project knows its picture: that is made again from it (`standIns`).
+ * Nor a sound a prop brought, which the film is whole without, but for one that
+ * was copied alone.
+ */
+export function missingFiles(project: Project): MediaAsset[] {
+  const stops = new Set(offlineAssets(project))
+  return project.assets.filter((a) => a.offline && !(a.cutout && printedFrom(project, a)) && (a.broughtBy !== PROP_SOUND_RULE || stops.has(a)))
+}
 
 /** The clips whose print is to be made again: not made here yet, or a cut-out that stands whole because its outline was left on another computer (cutoutCalls.ts `isUncut`). */
 export function standIns(project: Pick<Project, 'assets' | 'clips'>): Clip[] {

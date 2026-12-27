@@ -10,7 +10,7 @@ import { DRAG_MIME, readDragPayload, setDragPayload } from '../dragPayload'
 import type { DragPayload } from '@shared/dragPayload'
 import { CutOutsBar } from './CutOuts'
 import { NOT_MADE, NOT_MADE_HINT } from '@shared/cutoutCalls'
-import { isNotMade, printedFrom } from '@shared/edit/print'
+import { isNotMade, missingFiles } from '@shared/edit/print'
 import { BigButton } from './ui/Tile'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, STOP_SPEECH_MODEL, speechModelLabel } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
@@ -544,11 +544,11 @@ export function MediaPool(): ReactNode {
   useEffect(() => {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
-  // A prop's sound and the pieces of a poster are the app's own and come and go with it: nothing here to find or to transcribe.
+  // A prop's sound and the pieces of a poster are the app's own and come and go with it: no tile, and nothing here to transcribe.
   const forPosters = madeForPosters(project)
   const pool = project.assets.filter((a) => a.broughtBy !== PROP_SOUND_RULE && !forPosters.has(a.id))
-  // A printed picture is no file to find while the project knows its photo: it is made from that.
-  const offline = pool.filter((a) => a.offline && !(a.cutout && printedFrom(project, a)))
+  // Those of a poster too, which only the bar can name: they have no tile.
+  const offline = missingFiles(project)
   // Files kept in the app's own folder: the bar says where to copy them from, or that a split makes its halves again.
   const ours = offline.filter((a) => madeInAppFolder(a.source ?? a.path))
   const halves = ours.flatMap((a) => a.half ?? [])
@@ -862,7 +862,7 @@ export function MediaPool(): ReactNode {
         <div className="border-b border-red-500/30 bg-red-500/10 px-3 py-1.5">
           <div className="flex items-center gap-2">
             <FileWarning size={13} className="shrink-0 text-red-800" />
-            <span className="min-w-0 flex-1 truncate text-[11px] text-red-800">
+            <span title={offline.map((a) => a.name).join('\n')} className="min-w-0 flex-1 truncate text-[11px] text-red-800">
               {offline.length} file{offline.length === 1 ? '' : 's'} missing
             </span>
             <button

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Cutout } from '@shared/cutout'
-import { FIRST_LOOK, canPrint, nextLook, printedFrom, shownSize, withPhoto, withPrint } from '@shared/edit/print'
+import { FIRST_LOOK, canPrint, missingFiles, nextLook, printedFrom, shownSize, standIns, withPhoto, withPrint } from '@shared/edit/print'
 import { isPhoto } from '@shared/edit/photos'
-import { DEFAULT_COLOR, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { offlineAssets } from '@shared/project/relink'
+import { DEFAULT_COLOR, PROP_SOUND_RULE, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 /*
  * A photo on the timeline as printed dots, and back (shared/edit/print.ts):
@@ -105,5 +106,37 @@ describe('where it is offered, and with what look', () => {
     const older = { ...photo, id: 'a', cutout: cutout() }
     const look = { kind: 'dots', dot: 0.015, ink: '#0000ff', paper: '#ffffff' } as const
     expect(nextLook(project([], [photo, older, { ...photo, id: 'b', cutout: cutout({ look: { ...look, ground: '#ff0000' } }) }]))).toEqual(look)
+  })
+})
+
+describe('what Upload says is missing', () => {
+  const away = (a: MediaAsset): MediaAsset => ({ ...a, offline: true })
+  const print: MediaAsset = { ...photo, ...FILE, id: 'print', name: 'Bride (printed dots)', source: undefined, library: true, cutout: cutout() }
+  const prop: MediaAsset = { ...photo, id: 'prop', path: '/app/app_props/camera.png', source: undefined, name: 'camera', library: true }
+  const ofProp: MediaAsset = { ...print, id: 'of-prop', cutout: cutout({ of: 'prop', cut: 'clear' }) }
+  const sound: MediaAsset = { ...prop, id: 'sound', path: '/app/app_sounds/shutter.wav', kind: 'audio', hasVideo: false, hasAudio: true, broughtBy: PROP_SOUND_RULE }
+  const poster: Clip['poster'] = { line: 'a', part: 'picture', design: 'x', of: 'y' }
+  const shutter = (more: Partial<Clip> = {}): Clip => clip({ id: 's', assetId: 'sound', trackId: 'a1', forGraphic: 'c', generatedBy: { rule: PROP_SOUND_RULE, reason: '' }, ...more })
+  /** What is there, what it shows, and the files that are to be found. */
+  const CASES: [string, MediaAsset[], Clip[], string[]][] = [
+    ['nothing', [photo, print], [clip({ assetId: 'print' })], []],
+    ['a photo on no clip', [away(photo)], [], ['photo']],
+    ['a photo and its print', [away(photo), away(print)], [clip({ assetId: 'print' })], ['photo']],
+    ['a print alone, which is made again', [photo, away(print)], [clip({ assetId: 'print' })], []],
+    ['a print whose photo has left the project', [away(print)], [clip({ assetId: 'print' })], ['print']],
+    ['a poster’s photo and print', [away(photo), away(print)], [clip({ assetId: 'print', poster })], ['photo']],
+    ['a poster’s print alone', [photo, away(print)], [clip({ assetId: 'print', poster })], []],
+    ['a poster’s prop, which this copy of the app does not have, and its print', [away(prop), away(ofProp)], [clip({ assetId: 'of-prop', poster })], ['prop']],
+    ['a poster’s prop with Photo pressed', [away(prop)], [clip({ assetId: 'prop', poster })], ['prop']],
+    ['a prop’s sound, which the film is whole without', [prop, away(sound)], [clip({ assetId: 'prop' }), shutter()], []],
+    ['that sound copied alone', [prop, away(sound)], [clip({ assetId: 'prop' }), shutter({ forGraphic: undefined })], ['sound']]
+  ]
+
+  it.each(CASES)('%s', (_what, assets, clips, missing) => {
+    const p = project(clips, assets)
+    expect(missingFiles(p).map((a) => a.id)).toEqual(missing)
+    // Whatever Export refuses over has its way out in Upload: to be found, made from what is to be found, or made again.
+    const again = new Set(standIns(p).map((c) => c.assetId))
+    for (const a of offlineAssets(p)) expect(missing.includes(a.id) || missing.includes(a.cutout?.of ?? '') || again.has(a.id), a.id).toBe(true)
   })
 })
