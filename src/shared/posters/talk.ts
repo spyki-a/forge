@@ -1,5 +1,8 @@
 import { captionTrack } from '../captions/timeline'
+import { FILM_MOST, type FilmRun, type FilmStretch } from '../cutout'
+import { correctWord } from '../edit/splitVocals'
 import { playsOwnSound } from '../render/audibility'
+import { MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import type { Clock } from './clock'
 import { bigSaid, getsOf } from './gets'
@@ -109,6 +112,103 @@ export function hearLines(project: Project, picks: readonly TalkPick[], newId: (
 export function keptPicks(had: readonly TalkPick[], lines: readonly TalkLine[]): TalkPick[] {
   const said = new Set(lines.map((l) => l.pick.id))
   return [...lines.map((l) => l.pick), ...had.filter((pick) => !said.has(pick.id))]
+}
+
+/**
+ * A line put right. Word for word where as many were typed as were heard: then
+ * it is the transcript that was wrong, and the captions, the poster and the row
+ * read one text. Only a line with more words or fewer keeps its own (`words`),
+ * for nobody knows when each of those was said. Emptied, it is as it was heard.
+ */
+export function putRight(project: Project, line: TalkLine, text: string): { project: Project; words?: string } {
+  const typed = wordsOf(text)
+  if (typed.length === 0) return { project }
+  const heard = wordsHeard(talkClips(project), project.transcripts, project.settings.fps).slice(line.from, line.to + 1)
+  // A word of the transcriber's may hold a space.
+  const counts = heard.map((w) => wordsOf(w.text).length)
+  if (typed.length !== counts.reduce((a, b) => a + b, 0)) return { project, words: typed.join(' ') }
+  let next = project
+  let at = 0
+  heard.forEach(({ asset, index }, i) => (next = correctWord(next, asset, index, typed.slice(at, (at += counts[i])).join(' '))))
+  return { project: next }
+}
+
+/* ------------------------------------------------------------- the film under them */
+
+/** Where in its file a clip is on a frame of the timeline, in seconds: between two frames where a speed puts it there. */
+function secondsAt(clip: Clip, frame: Frames, fps: number): number {
+  const ramp = clipRamp(clip)
+  const into = ramp ? rampSourceAt(ramp.from, ramp.to, clip.duration * rampRate(ramp.from, ramp.to), frame - clip.start) : (frame - clip.start) * clipSpeed(clip)
+  return Math.max(0, (clip.inPoint + into) / fps)
+}
+const r6 = (v: number): number => Math.round(v * 1e6) / 1e6
+
+/** The frames of one file that are under this stretch of the timeline, run by run: cuts, speeds, ramps. Null where that file is not seen or stands frozen. */
+export function filmUnder(project: Project, asset: string, from: Frames, to: Frames): FilmStretch | null {
+  const { fps } = project.settings
+  const end = Math.min(to, from + FILM_MOST.seconds * fps)
+  const clips = talkClips(project).filter((c) => c.assetId === asset)
+  const runs: FilmRun[] = []
+  /** The last picture, for as long as nothing of the film is there. At a tenth of its speed the first ten frames are one. */
+  const waits = (at: number, frames: Frames): void => void (frames > 0 && runs.push({ at: r6(at), frames, speed: MIN_SPEED }))
+  let at = from
+  let last: number | null = null
+  clips.forEach((clip, i) => {
+    // Where the next one dissolves in over it, that is the one that is seen.
+    const [a, b] = [Math.max(at, clip.start), Math.min(end, clipEnd(clip), clips[i + 1]?.start ?? Infinity)]
+    if (b <= a) return
+    const opens = secondsAt(clip, a, fps)
+    waits(last ?? opens, a - at)
+    const run: FilmRun = { at: r6(opens), frames: b - a }
+    const [speed, ends] = clipRamp(clip) ? [clipRateAt(clip, a), clipRateAt(clip, b)] : [clipSpeed(clip), clipSpeed(clip)]
+    const before = runs[runs.length - 1]
+    // Cut with S and nothing taken out it is one run still. A cut at another speed rounds to a frame of the file.
+    if (before && speed === ends && before.to === undefined && (before.speed ?? 1) === speed && Math.abs(before.at + (before.frames * speed) / fps - opens) <= 0.51 / fps) before.frames += b - a
+    else runs.push({ ...run, ...(speed === 1 && ends === 1 ? {} : { speed: r6(speed) }), ...(speed === ends ? {} : { to: r6(ends) }) })
+    last = secondsAt(clip, b - 1, fps)
+    at = b
+  })
+  // After the last of them its last picture stays, as with a print that is shorter than its clip.
+  return last === null ? null : { fps, runs: runs.slice(0, FILM_MOST.runs) }
+}
+
+/** Where in its file each frame of a stretch is, in seconds. */
+export function secondsOfFilm({ fps, runs }: FilmStretch): number[] {
+  return runs.flatMap(({ at, frames, speed = 1, to = speed }) => {
+    const span = frames * rampRate(speed, to)
+    return Array.from({ length: frames }, (_, i) => at + rampSourceAt(speed, to, span, i) / fps)
+  })
+}
+/** The same of what a clip shows of its print: from its in-point, at its speed, and the last picture where the print is over. */
+export function secondsShown(clip: Pick<Clip, 'inPoint' | 'duration' | 'speed' | 'ramp' | 'hold'>, film: FilmStretch): number[] {
+  const all = secondsOfFilm(film)
+  const speed = clip.hold ? 0 : clipSpeed(clip)
+  return Array.from({ length: clip.duration }, (_, i) => all[Math.min(all.length - 1, Math.floor(clip.inPoint + i * speed + 1e-6))])
+}
+/** Whether two are the same pictures: half a frame is a rounding, and the last one stays in either. */
+export const samePictures = (a: readonly number[], b: readonly number[], fps: number): boolean =>
+  a.length > 0 && b.length > 0 && Array.from({ length: Math.max(a.length, b.length) }, (_, i) => Math.abs(a[Math.min(i, a.length - 1)] - b[Math.min(i, b.length - 1)])).every((far) => far <= 0.51 / fps)
+
+/**
+ * For `filmsNeeded`: which frames belong on a picture of the talk's posters.
+ * One of the video itself shows what is under it, so the lips go with the
+ * voice; one of another video runs on from where it begins. Null for one that
+ * shows that already: after a cut it does so in several pieces (talkFollow.ts).
+ */
+export function talkUnder(project: Project): (clip: Clip) => FilmStretch | null {
+  const { fps } = project.settings
+  const files = talkFiles(project)
+  const assets = new Map(project.assets.map((a) => [a.id, a]))
+  const picks = new Map((project.talk?.lines ?? []).map((pick) => [pick.id, pick]))
+  return (clip) => {
+    const cutout = clip.poster?.talk && clip.poster.part === 'picture' ? assets.get(clip.assetId)?.cutout : undefined
+    if (!cutout || assets.get(cutout.of)?.kind !== 'video') return null
+    const from = picks.get(clip.poster!.line)?.pictures?.flatMap((p) => ('asset' in p && p.asset === cutout.of ? [p.from ?? 0] : []))[0]
+    const film = files.has(cutout.of)
+      ? filmUnder(project, cutout.of, clip.start, clipEnd(clip))
+      : from === undefined ? null : { fps, runs: [{ at: from, frames: Math.min(clip.duration, FILM_MOST.seconds * fps) }] }
+    return film && cutout.film?.fps === fps && samePictures(secondsShown(clip, cutout.film), secondsOfFilm(film), fps) ? null : film
+  }
 }
 
 /* ------------------------------------------------------------------ the times */
