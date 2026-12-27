@@ -86,8 +86,9 @@ export function savedPosters(value: unknown, isKey: (id: unknown) => id is strin
     taken.add(own)
     return own
   }
-  const { timing, photos: photosAre, ...rest } = value
+  const { timing, photos: photosAre, songs: songsAre, ...rest } = value
   const photos = Array.isArray(photosAre) ? [...new Set(photosAre.filter(isName))].slice(0, MOST_ADDED) : []
+  const songs = Array.isArray(songsAre) ? [...new Set(songsAre.filter(isName))].slice(0, MOST_ADDED) : []
   return {
     ...rest, words, look: lookOf(value.look),
     lines: linesOf(words).map((line, i) => {
@@ -95,7 +96,8 @@ export function savedPosters(value: unknown, isKey: (id: unknown) => id is strin
       return { ...choicesOf(pick, line), id: idFor(pick.id, i) }
     }),
     ...(photos.length > 0 ? { photos } : {}),
-    ...(TIMINGS.includes(timing as string) ? { timing: timing as PosterList['timing'] } : {})
+    ...(TIMINGS.includes(timing as string) ? { timing: timing as PosterList['timing'] } : {}),
+    ...(songs.length > 0 ? { songs } : {})
   }
 }
 

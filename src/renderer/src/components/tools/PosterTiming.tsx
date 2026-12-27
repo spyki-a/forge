@@ -35,7 +35,8 @@ export function PosterTiming(): ReactNode {
   useEffect(() => {
     if (times.lacks === 'reading') readPosterBeats()
   }, [times, readPosterBeats])
-  if (count === 0) return null
+  // Without a line there is nothing to time, but what a sound is may be asked.
+  if (count === 0 && !times.asks) return null
   const Chevron = open ? ChevronUp : ChevronDown
   const lacks = times.lacks !== null || unsaid
   return (
@@ -51,7 +52,7 @@ export function PosterTiming(): ReactNode {
         <span className="ml-auto text-[10.5px] text-ink-500">{NAMES[times.by]}</span>
         <Chevron size={12} className="shrink-0 text-ink-500" />
       </button>
-      {(open || lacks) && (
+      {(open || lacks || times.asks) && (
         <div id="poster-timing" className="space-y-1.5 px-3 pb-2">
           {open && (
             <div role="group" aria-label="Timing" className="flex gap-1">
@@ -62,7 +63,8 @@ export function PosterTiming(): ReactNode {
               ))}
             </div>
           )}
-          {times.by === 'song' ? <OnSong /> : times.by === 'voice' ? <OnVoice unsaid={unsaid} /> : <OnLength />}
+          {times.asks && <WhatIsIt {...times.asks} />}
+          {(open || lacks) && (times.by === 'song' ? <OnSong /> : times.by === 'voice' ? <OnVoice unsaid={unsaid} /> : <OnLength />)}
         </div>
       )}
     </div>
@@ -84,6 +86,39 @@ const Waiting = ({ children }: { children: ReactNode }): ReactNode => (
     <span className="min-w-0 truncate">{children}</span>
   </p>
 )
+
+/** A sound that lies on a track like any other. Taken for a song, a talk went by beats that are none and lost its end. */
+function WhatIsIt({ asset, name }: { asset: string; name: string }): ReactNode {
+  const busy = useEditor((s) => s.postersBuilding)
+  const { namePosterSound } = useEditor.getState()
+  return (
+    <div className="space-y-1">
+      <p className="break-words text-[10.5px] leading-snug text-ink-300">Is {name} a song, or your voice?</p>
+      <div className="flex gap-1">
+        <button type="button" data-poster-name="song" disabled={busy} onClick={once(() => namePosterSound(asset, 'song'))} className={small}>
+          A song
+        </button>
+        <button type="button" data-poster-name="voice" disabled={busy} onClick={once(() => namePosterSound(asset, 'voice'))} className={small}>
+          My voice
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** The way back to a file that is not where it was. */
+function Missing({ name }: { name: string }): ReactNode {
+  const setShelfTool = useEditor((s) => s.setShelfTool)
+  return (
+    <p data-poster-sound-missing="" className="break-words text-[10.5px] leading-snug text-red-800">
+      {name} is not where it was, {BY_LENGTH} Find it in{' '}
+      <button type="button" onClick={once(() => setShelfTool('upload'))} className="underline decoration-dotted underline-offset-2 hover:text-red-700">
+        Upload
+      </button>
+      .
+    </p>
+  )
+}
 
 function OnLength(): ReactNode {
   const seconds = useEditor((s) => {
@@ -112,6 +147,8 @@ function OnSong(): ReactNode {
       )
     case 'muted':
       return <Says>The song on the timeline is muted, {BY_LENGTH}</Says>
+    case 'missing':
+      return <Missing name={name} />
     case 'reading':
       return <Waiting>Finding the beats of {name}</Waiting>
     case 'starting':
@@ -146,7 +183,7 @@ function OnSong(): ReactNode {
 }
 
 function OnVoice({ unsaid }: { unsaid: boolean }): ReactNode {
-  const { lacks, name, asset, takes } = useEditor((s) => s.posterTimes())
+  const { lacks, name, asset, takes, asks } = useEditor((s) => s.posterTimes())
   const progress = useEditor((s) => (asset ? (s.transcribing[asset]?.progress ?? null) : null))
   const helper = useEditor((s) => s.helperStatus)
   const model = useEditor((s) => s.speechModel)
@@ -167,13 +204,21 @@ function OnVoice({ unsaid }: { unsaid: boolean }): ReactNode {
               </button>
             }
           >
-            No voice on the timeline yet.
+            {asks ? 'Or add another one.' : 'No voice on the timeline yet.'}
           </Says>
           <p className={quiet}>Or record one: press the red dot beside an audio track.</p>
         </>
       )
     case 'muted':
       return <Says>The voice on the timeline is muted, {BY_LENGTH}</Says>
+    case 'missing':
+      return <Missing name={name} />
+    case 'wordless':
+      return (
+        <Says>
+          No words are heard in {takes > 1 ? 'your recordings' : name}, {BY_LENGTH}
+        </Says>
+      )
     case 'starting':
       return <Waiting>The AI helper is starting</Waiting>
     case 'listening':

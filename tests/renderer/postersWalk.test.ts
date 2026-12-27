@@ -4,7 +4,9 @@ import { deserializeProject, serializeProject } from '@shared/project'
 import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { joined } from '@shared/edit/joined'
 import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
-import { songFor, voicesOf } from '@shared/posters/sounds'
+import { early } from '@shared/posters/arrange'
+import { endedByPosters, songsWhole } from '@shared/posters/songWhole'
+import { namedSong, songsFor, voicesOf } from '@shared/posters/sounds'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterList } from '@shared/posters/types'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
@@ -154,8 +156,8 @@ function tornBetween(before: Project, after: Project, name: string): string | nu
   const beside = ['Build', 'Make this poster again', 'a look'].includes(name) ? 1 : 0
   for (const [id, { part, away }] of standing(after)) {
     const then = stood.get(id)
-    // At the first frame there is no further to go, with the most tracks there can be no place beside a clip of the person's, and in a line with another time what was there for a blink begins sooner.
-    if (!then || Math.abs(then.away - away) <= beside || part.start === 0 || trackCount(after) === MAX_TRACKS || then.part.poster!.of !== part.poster!.of || then.part.poster!.later !== part.poster!.later || placeOf(before, part.poster!.line) !== placeOf(after, part.poster!.line)) continue
+    // At the first frame there is no further to go, and a ground that came to begin before it is cut there; with the most tracks there can be no place beside a clip of the person's, and in a line with another time what was there for a blink begins sooner.
+    if (!then || Math.abs(then.away - away) <= beside || part.start === 0 || (part.start === away && away < then.away && name.endsWith('closed up')) || trackCount(after) === MAX_TRACKS || then.part.poster!.of !== part.poster!.of || then.part.poster!.later !== part.poster!.later || placeOf(before, part.poster!.line) !== placeOf(after, part.poster!.line)) continue
     return `the ${part.poster!.part} of a poster stood ${then.away} frames from its ground and stands ${away}`
   }
   return null
@@ -387,36 +389,66 @@ const BY_SOUND: typeof HANDS = {
   'their sound faster or slower': [2, (a, b) => void (aTheirs(a) && s().setClipSpeed(aTheirs(a)!.id, oneOf(SPEEDS, b)!))],
   'their sound muted, or heard again': [2, (a) => void (aTheirs(a) && s().toggleClipMute(aTheirs(a)!.id))],
   'their sound deleted': [2, (a) => void (aTheirs(a) && s().removeClip(aTheirs(a)!.id))],
+  'a file dragged onto a track': [3, (a) => {
+    const id = a < 0.5 ? 'song' : 'take'
+    if (!theirs(now()).some((c) => c.assetId === id)) s().addAssetToTimeline(id)
+  }],
+  'a sound named': [5, (a) => {
+    const { asks } = s().posterTimes()
+    if (asks) s().namePosterSound(asks.asset, a < 0.6 ? 'song' : 'voice')
+  }],
+  'the head of their sound trimmed': [2, (a, b) => void (aTheirs(a) && s().trimClipStart(aTheirs(a)!.id, aTheirs(a)!.start + Math.round((b * aTheirs(a)!.duration) / 2)))],
+  'their sound faded': [2, (a, b) => void (aTheirs(a) && s().setFade(aTheirs(a)!.id, 'out', Math.round(b * 90)))],
   'their sound shorter': [2, (a, b) => void (aTheirs(a) && s().trimClipEnd(aTheirs(a)!.id, aTheirs(a)!.start + Math.max(20, Math.round(b * aTheirs(a)!.duration))))]
 }
 
+/** The person's sounds with no end that the posters gave one: no Build may make them others. */
+const soundsAsHad = (p: Project, all = false): string =>
+  theirs(songsWhole(p, all)).map(({ id, trackId, start, inPoint, duration, speed = 1, muted = false }) => JSON.stringify([id, trackId, start, inPoint, duration, speed, muted])).sort().join()
+
 /** What a Build may not do with a song or a voice there. `by`: what set the times when it was pressed. */
 function wrongOnSound(before: Project, after: Project, by: string): string | null {
-  if (by === 'length') return null
+  // It was refused, for want of a track.
+  if (before === after) return null
+  // By length, chosen, they go with the poster they were put with, and one of them out of another's way.
+  const [had, has] = [before, after].map((p) => soundsAsHad(p))
+  if (by !== 'length' && had !== has) return `the person had the sounds ${had} and has ${has}`
   const were = new Map(before.clips.map((c) => [c.id, c]))
-  for (const c of theirs(after)) {
-    const was = were.get(c.id)!
-    const { duration: _, fadeOut: _f, directorTrim: _t, ...rest } = c
-    const { duration: _1, fadeOut: _2, directorTrim: _3, ...rested } = was
-    if (c !== was && (c.assetId !== 'song' || JSON.stringify(rest) !== JSON.stringify(rested))) return `the ${c.assetId} is not the clip it was`
-  }
-  if (theirs(before).length !== theirs(after).length) return 'a sound of theirs is gone'
+  const cut = theirs(after).find((c) => !namedSong(before, c) && (c.duration !== were.get(c.id)!.duration || c.fadeOut !== were.get(c.id)!.fadeOut))
+  if (cut) return `the ${cut.assetId}, which nobody has called a song, is not the clip it was`
+  const last = Math.max(0, ...after.clips.filter((c) => c.poster).map(clipEnd))
+  const long = theirs(after).filter((c) => endedByPosters(c, 30) && clipEnd(c) > last + 1)
+  // But for a voice, which may still be heard, or a piece that a hand put after them.
+  if (long.length > 0 && !theirs(after).some((c) => c.assetId === 'take' || (c.start >= last && !endedByPosters(c, 30)))) return 'a song that was ended with the posters goes on after them'
+  if (by === 'length') return null
   // It went by length: the song has nothing to go by, or not one line is heard.
   if (!s().posterPlan().plan?.spans) return null
   const lines = words()
   const placed = after.posters?.lines ?? []
   if (by === 'song') {
-    const song = songFor(before)!
-    const speed = song.speed ?? 1
+    // One of a second and a half may have no two beats, and is a hole then.
+    const pieces = songsFor(songsWhole(before)).filter((c, _, all) => all.length === 1 || c.duration * (c.speed ?? 1) > 46)
+    // A ground that a hand has moved takes the cut with it, and the one before it.
+    const byHand = before.clips.some((c) => {
+      const stood = c.poster?.part === 'ground' && before.posters?.lines.find((l) => l.id === c.poster!.line)?.at
+      return stood && Math.abs(c.start + (c.transitionIn ? early(30) : 0) - stood.from * 30) > 1.1
+    })
+    if (byHand) return null
     for (const [i, { id, at }] of placed.entries()) {
       const had = before.posters?.lines.find((l) => l.id === id)?.at
       if (at?.by !== 'song' || JSON.stringify(had) === JSON.stringify(at)) continue
       const stood = before.clips.filter((c) => c.poster?.line === id && c.poster.part !== 'ground')
       // The end a hand gave it is its end still.
       if (had && stood.length > 0 && Math.abs(Math.max(...stood.map(clipEnd)) - had.to * 30) > 1.1) continue
-      const heard = (song.inPoint + (at.to * 30 - song.start) * speed) / 30
-      const off = (Math.abs(heard * 2 - Math.round(heard * 2)) * 15) / speed
-      if (off > 1.6) return `the poster of line ${i + 1} ends ${off} frames from a beat`
+      // In a hole of it, and up to the first beat behind one, the pace before goes on.
+      if (pieces.length > 1 && !pieces.some((c) => at.to * 30 > c.start + 16 / (c.speed ?? 1) && at.to * 30 <= clipEnd(c))) continue
+      // Beside a cut of the song the beats of both its sides are heard.
+      const off = Math.min(...pieces.filter((c) => pieces.length === 1 || (at.to * 30 > c.start - 32 && at.to * 30 < clipEnd(c) + 32)).map((c) => {
+        const speed = c.speed ?? 1
+        const heard = (c.inPoint + (at.to * 30 - c.start) * speed) / 30
+        return (Math.abs(heard * 2 - Math.round(heard * 2)) * 15) / speed
+      }))
+      if (off !== Infinity && off > 1.6) return `the poster of line ${i + 1} ends ${off} frames from a beat`
     }
     return null
   }
@@ -434,8 +466,8 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
     const [first] = (lines[i] ?? '').replace(/!/g, '').split(' ')
     const says = heard.filter((w) => SAID.words[w.at].text === first)
     // A take that was cut inside the line begins it later.
-    // Nor is the first that is heard where it is said, with lines before it that are not: they are shown there first.
-    if (at?.by !== 'voice' || !inIt[i] || says.length === 0 || (i > 0 && inIt.indexOf(true) === i)) continue
+    // Nor is the first that is heard where it is said, with lines before it that are not: they are shown there first, and the next one may be put off by them too.
+    if (at?.by !== 'voice' || !inIt[i] || says.length === 0 || (inIt.indexOf(true) > 0 && i <= inIt.indexOf(true) + 1)) continue
     const began = heard.some((w) => w.frame >= at.from * 30 - 1.1 && w.frame < at.to * 30)
     if (!began) return `nobody speaks while the poster of line ${i + 1} is there`
     const whole = heard.filter((w) => SAID.words.slice(w.at, w.at + lines[i].split(' ').length).map((o) => o.text).join(' ') === LINES[bare[i]])
@@ -505,6 +537,8 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
         wrongIn(after) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
         (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? tornBetween(before, after, name))) ??
+        (sounds && name === 'Clear' && after !== before && soundsAsHad(before, true) !== soundsAsHad(after) ? 'after Clear the sounds are not as they were' : null) ??
+        (sounds && !after.clips.some((c) => c.poster) && before.clips.some((c) => c.poster) && theirs(after).some((c) => c.postersEnd && !after.tracks.find((t) => t.id === c.trackId)!.locked && !theirs(after).some((o) => o !== c && o.trackId === c.trackId)) ? 'without a poster a song is ended with them' : null) ??
         (name === 'Build' ? (silentIn(before, after, quiet) ?? (by === 'length' && !sounds ? shortIn(before, after) : wrongOnSound(before, after, by))) : null) ??
         // The slowest to ask, so not after each.
         (at % 6 === 5 && !same(opened(after), after) ? 'saved and opened it is another film' : null)
@@ -570,8 +604,8 @@ const walks = async (seeds: readonly number[], often: string[], sounds: boolean)
   return told.join('\n')
 }
 
-it('60 walks with a song and a voice too: no Build moves them, every cut is on a beat, every line is said under its own poster, and Undo brings back what stood', async () => {
-  expect(await walks(Array.from({ length: 60 }, (_, i) => 1001 + i), WITH_SOUND, true)).toBe('')
+it('90 walks with a song and a voice too: no Build moves them, every cut is on a beat, every line is said under its own poster, and Undo brings back what stood', async () => {
+  expect(await walks(Array.from({ length: 90 }, (_, i) => 1001 + i), WITH_SOUND, true)).toBe('')
 })
 
 it(`${WALKS} walks through posters and their sounds: every sound with its prop, none twice, none on another, none back that was deleted, and Undo, Redo and a saved file are what they were`, async () => {

@@ -122,6 +122,26 @@ describe('posters on a song', () => {
     expect(beatsUnder({ start: 100, inPoint: 300, duration: 300, speed: 2 }, asked, 30, 8000)!.at).toEqual(beats.at)
   })
 
+  it('a drop whose sound comes in beside its beat is cut on with the sound, whatever part of the song was read and however fast it plays', () => {
+    const tracked = song(120, 60, { first: 500, down: 2, drop: [9500] })
+    for (const hitMs of [9240, 9730]) for (const [clip, fromMs, frame] of [
+      [clipOf(60, 30), 0, Math.round(hitMs * 0.03)],
+      [{ ...clipOf(60, 30), start: 100, inPoint: 90, speed: 2 }, 0, 100 + Math.round(((hitMs - 3000) / 2) * 0.03)],
+      [clipOf(60, 30), 4000, Math.round((hitMs + 4000) * 0.03)]
+    ] as const) {
+      const beats = beatsUnder(clip, { ...tracked, drops: [{ ms: 9500, score: 1, hitMs }] }, 30, fromMs)!
+      expect(beats.drops).toEqual([frame])
+      const at = beats.at.indexOf(frame)
+      expect(beats.strong[at]).toBe(true)
+      // In the place of the beat it was put on, and of no other.
+      expect(beats.at).toHaveLength(beatsUnder(clip, tracked, 30, fromMs)!.at.length)
+      expect(beats.at.toSpliced(at, 1)).toEqual(beatsUnder(clip, tracked, 30, fromMs)!.at.toSpliced(at, 1))
+    }
+    // A poster that ends beside it ends with it.
+    const beats = beatsUnder(clipOf(60, 30), { ...tracked, drops: [{ ms: 9500, score: 1, hitMs: 9240 }] }, 30)!
+    expect(songSpan(line('She said yes'), 195, false, beats).duration).toBe(277 - 195)
+  })
+
   it('a break in which no beat was heard is counted through', () => {
     const whole = song(120, 40, { first: 500 })
     const torn = { ...whole, beats: whole.beats.filter((ms) => ms <= 6000 || ms >= 11_000) }
@@ -131,7 +151,7 @@ describe('posters on a song', () => {
   it('a beat that is off by the tracker’s own step does not pull the pace after the song with it', () => {
     const whole = song(120, 20, { first: 500 })
     const rough = { ...whole, beats: whole.beats.map((ms) => Math.round(ms / 23.2) * 23.2) }
-    expect(beatsUnder(clipOf(20, 30), rough, 30)!.step).toBeCloseTo(15, 1)
+    expect(beatsUnder(clipOf(20, 30), rough, 30)!.steps[0]).toBeCloseTo(15, 1)
   })
 
   it('there is nothing to cut on without a beat, with one, or with what is no number', () => {

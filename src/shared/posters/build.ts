@@ -1,10 +1,11 @@
 import type { Project } from '../timeline'
-import { arrange } from './arrange'
+import { arrange, blocksOf } from './arrange'
 import { onClock, type Clock, type OnClock } from './clock'
 import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
 import { GONE, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
+import { SONG_ENDS, songEnded } from './songEnd'
 import type { PosterChoice, PosterPick } from './types'
 
 /**
@@ -86,6 +87,8 @@ export const NOTHING_CHANGED = 'Nothing has changed since the last Build.'
 export const STAYS = 'What you changed on the timeline stays.'
 export const LOCKED = 'The posters are on a locked track. Unlock it first.'
 const TRACKS = 'Remove a track, or start a new project.'
+const SONG_WILL_END = 'The song will end with the last poster.'
+const SONG_GOES_ON = 'The song will go on after the last poster.'
 const AGAIN_ON = { song: 'Build again to put them on the song.', voice: 'Build again to put them on your voice.', length: 'Build again to give each its own length.' }
 
 /** Whether a poster stands on a locked track: then nothing here moves, changes or takes one. */
@@ -153,8 +156,15 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   if (plan.some((p, i) => p === 'time' && asked[i] === 'keep')) notes.push(AGAIN_ON[on.spans ? clock.by : 'length'])
   if (gone > 0) notes.push(gone === 1 ? 'A line is gone, so its poster goes too.' : `${gone} lines are gone, so their posters go too.`)
   if (away.length > 0) notes.push(say(away, 'has no poster: it was deleted on the timeline.', 'have no posters: they were deleted on the timeline.'))
-  const work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
+  let work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
   if (work && ((stays && !said) || plan.includes('time'))) notes.push(STAYS)
+  if (!work && stays && !postersLocked(project)) {
+    // The posters stand as they are to, and the song under them does not: a logo was put behind them, or somebody has said that it is one.
+    const last = blocksOf(project.clips, project.settings.fps).at(-1)!.to
+    const { project: with_, said: ends } = songEnded(project, on.spans && clock.by !== 'length' ? last : null)
+    work = with_.clips !== project.clips
+    if (work) notes.push(ends === SONG_ENDS ? SONG_WILL_END : SONG_GOES_ON)
+  }
   if (on.short) notes.push(on.short === 1 ? 'The song ends before the last poster.' : `The song ends before the last ${on.short} posters.`)
 
   if (!work) return { ...on, gone, notes, problem: NOTHING_CHANGED }

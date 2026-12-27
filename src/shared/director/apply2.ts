@@ -2,6 +2,7 @@ import type { Clip, CropRect, MediaAsset, MomentSpec, Motion, MotionMove, Projec
 import { DEFAULT_TEXT, addTrack, anchorTransition, clipEnd, overlapsOn, stackedSlot, trackLimitReached } from '../timeline'
 import { detachAudio } from '../edit/recipes'
 import { songClipIds } from '../edit/song'
+import { songsWhole } from '../posters/songWhole'
 import type { DecisionRecord } from '../project'
 import type { Problem } from './conforms'
 import {
@@ -155,7 +156,7 @@ export function applyRecipe(project: Project, composed: Composed, menu: Menu2, c
   const newId = ctx.newId ?? defaultId
   const { fps } = ctx
   const { plan, recipe, layout } = composed
-  let next = clearDirector(project)
+  let next = clearDirector(songsWhole(project))
   const { width, height } = next.settings
   const slotById = new Map(menu.slots.map((s) => [s.id, s]))
   const assetById = new Map(next.assets.map((a) => [a.id, a]))

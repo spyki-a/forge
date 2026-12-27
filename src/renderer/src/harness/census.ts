@@ -1834,6 +1834,10 @@ interface TimedFace {
   /** The lines somebody says in the recording. Unset, nobody has read it yet. */
   said?: readonly string[]
   listening?: true
+  /** Dragged onto its track: nobody has said what it is. */
+  unnamed?: true
+  /** Its file is not where it was. */
+  gone?: true
 }
 let timedFiles = 0
 
@@ -1848,16 +1852,17 @@ function spoken(assetId: string, lines: readonly string[]): Transcript {
   return { assetId, language: 'en', model: 'harness speech model', durationMs: 30_000, words, segments: segmentIntoSentences(words) }
 }
 
-async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening }: TimedFace): Promise<Built> {
+async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone }: TimedFace): Promise<Built> {
   const { update, setPosterTiming, setHelperStatus } = editor()
   if (by !== 'length' && !none) {
     const { fps } = editor().project.settings
     // Another file each time: what was read of one is kept for as long as the page is open.
     const id = `census-${by}-${(timedFiles += 1)}`
-    const file = censusAudio(id, by === 'song' ? 'A song.wav' : 'My voice.m4a', true, fps)
+    const file = { ...censusAudio(id, by === 'song' ? 'A song.wav' : 'My voice.m4a', true, fps), ...(gone ? { offline: true } : {}) }
     update((p) => {
-      const laid = withSound({ ...p, assets: [...p.assets, { ...file, path: `${file.path}#${id}` }] }, file, by, 0)
-      if (!laid) throw new Error('census: no track for the sound')
+      const named = withSound({ ...p, assets: [...p.assets, { ...file, path: `${file.path}#${id}` }] }, file, unnamed ? 'song' : by, 0)
+      if (!named) throw new Error('census: no track for the sound')
+      const laid = unnamed ? { ...named, posters: { ...named.posters!, songs: undefined } } : named
       return { ...laid, clips: muted ? laid.clips.map((c) => (c.assetId === id ? { ...c, muted: true } : c)) : laid.clips, transcripts: said ? { ...laid.transcripts, [id]: spoken(id, said) } : laid.transcripts }
     })
     if (listening) useEditor.setState({ transcribing: { [id]: { progress: 0.42 } } } as never)
@@ -1872,7 +1877,7 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
       }
       await click(narrationPart('[data-poster-timing] button'))
       // And how long the second poster stays, in its row.
-      if (by === 'length' || (!none && !muted && !without && beats === 'find')) {
+      if (by === 'length' || (!none && !unnamed && !gone && !muted && !without && beats === 'find')) {
         await click(narrationPart('[data-poster-row]:nth-child(2) [data-poster-open]'))
         narrationPart('[data-poster-seconds]').scrollIntoView({ block: 'end' })
         await frames()
@@ -2922,6 +2927,10 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'narration-voice-no-model': async () => narrationTimed({ by: 'voice', without: 'model' }),
   'narration-voice-no-helper': async () => narrationTimed({ by: 'voice', without: 'helper' }),
   'narration-voice-listening': async () => narrationTimed({ by: 'voice', listening: true }),
+  'narration-song-gone': async () => narrationTimed({ by: 'song', gone: true }),
+  'narration-song-unnamed': async () => narrationTimed({ by: 'song', unnamed: true }),
+  'narration-voice-unnamed': async () => narrationTimed({ by: 'voice', unnamed: true, said: POSTER_LINES }),
+  'narration-voice-wordless': async () => narrationTimed({ by: 'voice', said: [] }),
   'narration-voice-turned': async () => narrationTimed({ by: 'voice', said: [...POSTER_LINES.slice(1), POSTER_LINES[0]] }),
   /* The poster of the first line selected, so the dock stands under the rows. */
   'narration-dock': async (env) =>

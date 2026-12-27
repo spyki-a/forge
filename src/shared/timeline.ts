@@ -645,8 +645,20 @@ export interface Clip {
     fadeOut?: Frames
     /** The volume envelope on this clip is the Director's silence (sound.ts), and goes with the ad. */
     silenced?: true
-    /** The posters ended it with the last of them (posters/songEnd.ts), after this many seconds: at another length, a hand did it since. */
-    posters?: number
+  }
+  /**
+   * The posters ended this song with the last of them (posters/songWhole.ts).
+   * Both in seconds of its file, so a head that is trimmed or another speed
+   * leaves them what they are: where it stops now, and where it stopped when
+   * the person had it. One that stops anywhere else was given that end by hand.
+   */
+  postersEnd?: {
+    at: number
+    was: number
+    /** How long it faded there. */
+    fade?: number
+    /** The pieces of the song that came after that end, back on Clear: each `start` is counted from where this clip ended when it was whole. */
+    rest?: Clip[]
   }
   /**
    * Camera move across a still.

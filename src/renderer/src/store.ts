@@ -262,6 +262,7 @@ import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
+import { songsWhole } from '@shared/posters/songWhole'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
 import { bakeText, bakeTextSequence } from './textCanvas'
@@ -5700,7 +5701,7 @@ export const useEditor = create<EditorState>((set, get) => ({
      * the clip the user placed and not the one the last run trimmed — without
      * this the ad could only ever get shorter.
      */
-    const cleared = clearDirector(startProject)
+    const cleared = clearDirector(songsWhole(startProject))
     const slots = buildSlots(cleared, slotNotes)
     if (slots.length === 0) {
       // Pictures there, every one left out (R2 item 3): say so, rather than ask for an import the pool already has.

@@ -1,60 +1,109 @@
-import { restoreTrim, trimMusic } from '../director/apply'
 import { clipSpeed } from '../render/speed'
+import { clipsHeard } from '../render/audibility'
+import { cameWithPicture, songClipIds } from '../edit/song'
 import { clipEnd, framesToSeconds, type Clip, type Frames, type Project } from '../timeline'
-import { songClipIds } from '../edit/song'
-import { songFor } from './sounds'
+import { wordsHeard } from './heard'
+import { endedByPosters, fadedByHand, fadeGiven, songsWhole, stopsAt } from './songWhole'
+import { namedSong, songsFor, voicesOf } from './sounds'
+import { LAST_HOLDS } from './times'
 
 /**
  * A song that goes on after the last poster is ended with it, faded as the
  * Director fades it: a song of three minutes under twenty seconds of posters
- * was a film of three minutes, black but for its beginning. The song knows its
- * own length still (`Clip.directorTrim`), and gets it back when there is
- * something after the posters, when they go, and when no song sets their times.
+ * was a film of three minutes, black but for its beginning. Only one that
+ * somebody has said is a song (`namedSong`): a talk of forty seconds that was
+ * taken for one lost thirty of them. It gets its end back when there is
+ * something after the posters, when they go, and when no song sets their
+ * times (songWhole.ts).
  */
 
 export const SONG_ENDS = 'The song ends with them.'
+export const SONG_ENDS_LATER = 'The song ends after your last word.'
 
-/** Ended by the last poster, and not changed by a hand since. */
-const oursIn = (clip: Clip, fps: number): boolean =>
-  clip.directorTrim?.posters !== undefined && Math.abs(clip.directorTrim.posters - framesToSeconds(clip.duration, fps)) <= 1.01 / fps
-
-/** The clip as the person had it. */
-export const asPlaced = (clip: Clip, fps: number): Clip => (oursIn(clip, fps) ? restoreTrim(clip) : clip)
-
-/** The project with every song whole that the posters had ended. */
-export function songsWhole(project: Project): Project {
-  const { fps } = project.settings
-  return project.clips.some((c) => oursIn(c, fps)) ? { ...project, clips: project.clips.map((c) => asPlaced(c, fps)) } : project
-}
-
-/** A song that plays to the end of its file, with no fade: nobody chose where it ends. */
+/** It plays to the end of its file, with no fade: nobody chose where it ends. */
 function endsByItself(project: Project, clip: Clip): boolean {
   const file = project.assets.find((a) => a.id === clip.assetId)
   // Another frame rate rounds the file and the clip each by itself.
   return !clip.directorTrim && !clip.fadeOut && !!file && clip.inPoint + clip.duration * clipSpeed(clip) >= file.durationFrames - 3
 }
 
-/** `end`: where the last poster ends, or null where the posters end no song. */
-export function songEnded(project: Project, end: Frames | null): { project: Project; said: string | null } {
+/** The pieces of the song that follow one another round this frame: two with a second and more between them are not one. */
+function runOver(project: Project, end: Frames): Clip[] {
+  const { fps } = project.settings
+  const runs: Clip[][] = []
+  for (const c of songsFor(project)) {
+    const run = runs[runs.length - 1] ?? []
+    if (!namedSong(project, c)) runs.push([])
+    else if (run.length > 0 && c.start - clipEnd(run[run.length - 1]) < fps) run.push(c)
+    else runs.push([c])
+  }
+  // One that hardly begins before that end is for what comes then.
+  return runs.find((run) => run.length > 0 && run[0].start <= end - fps && clipEnd(run[run.length - 1]) > end + fps / 2) ?? []
+}
+
+/** Where the last word is said by somebody who still speaks after this frame, and a moment more; what nobody has read is spoken to its end. */
+function talkEnds(project: Project, end: Frames, song: ReadonlySet<string>): Frames {
+  const { fps } = project.settings
+  const audio = new Set(project.tracks.flatMap((t) => (t.kind === 'audio' ? [t.id] : [])))
+  const voices = new Set(voicesOf(project).map((c) => c.id))
+  let last = 0
+  for (const c of clipsHeard(project)) {
+    if (!audio.has(c.trackId) || song.has(c.id) || cameWithPicture(c) || clipEnd(c) <= end) continue
+    if (!project.transcripts[c.assetId]) last = voices.has(c.id) ? Math.max(last, clipEnd(c)) : last
+    else for (const word of wordsHeard([c], project.transcripts, fps)) last = Math.max(last, word.to)
+  }
+  return last > end ? last + Math.round(LAST_HOLDS * fps) : end
+}
+
+/** `last`: where the last poster ends, or null where the posters end no song. `said`: what became of the song, in words. */
+export function songEnded(project: Project, last: Frames | null): { project: Project; said: string | null } {
   const { fps } = project.settings
   const whole = songsWhole(project)
-  const song = end === null ? undefined : songFor(whole)
-  // One that hardly begins before that end is for what comes then.
-  if (!song || clipEnd(song) <= end! + fps / 2 || song.start > end! - fps) return { project: whole, said: null }
-  const { all } = songClipIds(whole, song.id)
-  const kind = new Map(project.tracks.map((t) => [t.id, t.hidden ? 'hidden' : t.kind]))
-  // A picture that is there after them, or a sound that begins there: the film goes on.
-  const goesOn = whole.clips.some((c) => !c.poster && !all.has(c.id) && (kind.get(c.trackId) === 'video' ? clipEnd(c) > end! + 1 : kind.get(c.trackId) === 'audio' && c.start >= end!))
-  const parts = whole.clips.filter((c) => all.has(c.id))
-  if (goesOn || !parts.every((c) => endsByItself(whole, c))) return { project: whole, said: null }
+  const run = last === null ? [] : runOver(whole, last)
+  if (run.length === 0) return { project: whole, said: null }
+  const parts = new Set(run.flatMap((c) => [...songClipIds(whole, c.id).all]))
+  const end = talkEnds(whole, last!, parts)
+  if (clipEnd(run[run.length - 1]) <= end + fps / 2) return { project: whole, said: null }
   const before = new Map(project.clips.map((c) => [c.id, c]))
-  const clips = whole.clips.map((c) => {
-    if (!all.has(c.id)) return c
-    const cut = trimMusic(c, end!, fps)
-    const made: Clip = { ...cut, directorTrim: { ...cut.directorTrim!, posters: framesToSeconds(cut.duration, fps) } }
-    const was = before.get(c.id)!
-    // The very same clip when it ends there already.
-    return was.duration === made.duration && oursIn(was, fps) ? was : made
+  const kind = new Map(project.tracks.map((t) => [t.id, t.hidden ? 'hidden' : t.kind]))
+  const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
+  // A picture that is there after them, or a sound that begins there and is not only a picture's: the film goes on.
+  const goesOn = whole.clips.some((c) => !c.poster && !parts.has(c.id) && !cameWithPicture(c) && (kind.get(c.trackId) === 'video' ? clipEnd(c) > end + 1 : kind.get(c.trackId) === 'audio' && c.start >= end))
+
+  /** What becomes of each part: another clip, or none. */
+  const made = new Map<string, Clip | null>()
+  for (const track of new Set(whole.clips.filter((c) => parts.has(c.id)).map((c) => c.trackId))) {
+    const own = whole.clips.filter((c) => c.trackId === track && parts.has(c.id)).sort((a, b) => a.start - b.start)
+    const final = own[own.length - 1]
+    const was = before.get(final.id)
+    // One that is not there now waits since an earlier Build, which found its end to be nobody's choice.
+    const ours = was === undefined || endedByPosters(was, fps) || endsByItself(whole, final)
+    if (goesOn || locked.has(track) || !ours) return { project: whole, said: null }
+    const kept = own.filter((c, i) => i === 0 || c.start < end)
+    const holds = kept[kept.length - 1]
+    for (const c of own.slice(kept.length)) made.set(c.id, null)
+    made.set(holds.id, endedAt(holds, end, own.slice(kept.length)))
+  }
+  const clips = whole.clips.flatMap((c) => {
+    const one = made.get(c.id)
+    return one === undefined ? [c] : one ? [one] : []
   })
-  return { project: { ...project, clips: clips.every((c, i) => c === project.clips[i]) ? project.clips : clips }, said: SONG_ENDS }
+  return { project: { ...project, clips: clips.length === project.clips.length && clips.every((c, i) => c === project.clips[i]) ? project.clips : clips }, said: end > last! ? SONG_ENDS_LATER : SONG_ENDS }
+
+  /** This piece ended there, with what comes after it kept. */
+  function endedAt(piece: Clip, at: Frames, after: readonly Clip[]): Clip {
+    const now = before.get(piece.id)
+    const ours = now !== undefined && endedByPosters(now, fps)
+    const duration = Math.min(piece.duration, Math.max(1, at - piece.start))
+    const rest = after.map((c) => ({ ...c, start: c.start - clipEnd(piece) }))
+    // The very same clip when it ends there already, though another frame rate has rounded it.
+    if (ours && Math.abs(now.duration - duration) <= 1 && (now.postersEnd!.rest ?? []).map((c) => c.id).join() === rest.map((c) => c.id).join()) return now
+    if (duration === piece.duration && rest.length === 0) return piece
+    const { fadeOut, ...bare } = piece
+    // A fade that a hand gave that end stays, or none.
+    const byHand = ours && fadedByHand(now, fps)
+    const fades = byHand ? Math.min(now.fadeOut ?? 0, duration - 1) : duration < piece.duration ? fadeGiven(duration, fps) : (fadeOut ?? 0)
+    const cut: Clip = { ...bare, duration, ...(fades > 0 ? { fadeOut: fades } : {}) }
+    return { ...cut, postersEnd: { at: stopsAt(cut, fps), was: stopsAt(piece, fps), ...(fadeOut && !byHand ? { fade: framesToSeconds(fadeOut, fps) } : {}), ...(rest.length > 0 ? { rest } : {}) } }
+  }
 }

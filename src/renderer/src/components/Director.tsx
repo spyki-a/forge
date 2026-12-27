@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Loader2, Settings2, Sparkles, X } from 'lucide-react'
 import { songClip } from '@shared/edit/song'
+import { songsWhole } from '@shared/posters/songWhole'
 import { DIRECTOR_RULES } from '@shared/director/apply'
 import { RECIPES, type RecipeId } from '@shared/director/recipes'
 import { BEATS_NOTES, expectedRecipe, fallbackRecipe } from '@shared/director/run'
@@ -230,7 +231,7 @@ export function Director(): ReactNode {
   const peopleSeen = Object.values(eyesOf(project, slots).looks).some((l) => l.people !== 'none')
 
   const fps = project.settings.fps
-  const musicClip = songClip(project)
+  const musicClip = songClip(songsWhole(project))
   const musicSeconds = musicClip
     ? framesToSeconds(musicClip.directorTrim?.duration ?? musicClip.duration, fps)
     : null

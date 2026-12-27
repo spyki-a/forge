@@ -4,9 +4,9 @@ import { blocksOf, leadIn, postersBegin, sameCut, type Block } from './arrange'
 import type { PosterRow, RowPlan } from './build'
 import { wordsHeard, type HeardWord } from './heard'
 import { bigOf } from './inputs'
-import { beatsUnder, onBeat, songSpan, type SongBeats } from './songTimes'
-import { songsWhole } from './songEnd'
-import { songFor, timingOf, voicesOf } from './sounds'
+import { beatsInTurn, beatsUnder, onBeat, songSpan, type SongBeats } from './songTimes'
+import { songsWhole } from './songWhole'
+import { songsFor, timingOf, voicesOf } from './sounds'
 import type { PosterSpan, TimedLine } from './times'
 import { voiceTimes } from './voiceTimes'
 import { wordsOf } from './words'
@@ -23,15 +23,22 @@ export type Clock =
   | { by: 'song'; beats: SongBeats; ends: Frames }
   | { by: 'voice'; words: readonly HeardWord[]; takes: readonly { start: Frames; end: Frames }[] }
 
-/** The clock as it can be read now. `analysis`: of the song's file, from `fromMs` on. */
-export function clockOf(project: Project, analysis?: { of: MusicAnalysis | null; fromMs: number } | null): Clock {
+/** What is known of the file this piece of a song plays: its beats from `fromMs` on. Null: nothing yet. */
+export type SongRead = (piece: Clip) => { of: MusicAnalysis | null; fromMs: number } | null
+
+/** The clock as it can be read now. */
+export function clockOf(project: Project, read: SongRead = () => null): Clock {
   const { fps } = project.settings
   const timing = timingOf(project)
   if (timing === 'song') {
     // As the person put it there: the beats past the end that the last Build gave it are the song's still.
-    const song = songFor(songsWhole(project))
-    const beats = song && analysis ? beatsUnder(song, analysis.of, fps, analysis.fromMs) : null
-    return beats ? { by: 'song', beats, ends: clipEnd(song!) } : { by: 'length', soundStays: true }
+    const pieces = songsFor(songsWhole(project))
+    // Cut with S, or with a verse taken out: each piece has its beats where it stands.
+    const beats = beatsInTurn(pieces.flatMap((piece) => {
+      const got = read(piece)
+      return (got && beatsUnder(piece, got.of, fps, got.fromMs)) ?? []
+    }))
+    return beats ? { by: 'song', beats, ends: Math.max(...pieces.map(clipEnd)) } : { by: 'length', soundStays: true }
   }
   if (timing === 'voice') {
     const takes = voicesOf(project)
@@ -128,9 +135,9 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
   // Of a beat more than the song has nobody says that it ended too soon.
   const short = spans.filter((s, i) => {
     const block = s ? { to: s.start + s.duration } : out[i] === 'keep' ? old[place.get(rows[i].pick.id)!] : undefined
-    return block !== undefined && block.to > ends + beats.step
+    return block !== undefined && block.to > ends + beats.steps[beats.steps.length - 1]
   }).length
-  return { rows: out, spans, stays, beat: beats.step / fps, ...(short > 0 ? { short } : {}) }
+  return { rows: out, spans, stays, beat: Math.max(beats.steps[0], beats.steps[beats.steps.length - 1]) / fps, ...(short > 0 ? { short } : {}) }
 }
 
 function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { words, takes }: Extract<Clock, { by: 'voice' }>): OnClock | null {

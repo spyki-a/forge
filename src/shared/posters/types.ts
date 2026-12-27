@@ -66,6 +66,8 @@ export interface PosterList {
   photos?: string[]
   /** What sets the times. Absent: the voice, else the song, else the length of each line. */
   timing?: 'song' | 'voice' | 'length'
+  /** The files the person has said are songs, by their assets: only such a one is ended with the last poster. */
+  songs?: string[]
 }
 
 /** The mark on each clip a poster is made of. */

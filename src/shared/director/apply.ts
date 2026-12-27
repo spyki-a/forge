@@ -17,7 +17,8 @@ import type { SegmentLayout } from './validate'
 import { fitHeadline } from './baseline'
 import { drawsItself } from '../edit/recipes'
 import { WHOLE_LINE, loudestIn } from '../render/volumeStretch'
-import { songClipIds } from '../edit/song'
+import { MUSIC_FADE_SECONDS, songClipIds } from '../edit/song'
+import { songsWhole } from '../posters/songWhole'
 
 /**
  * Turn a validated plan into ordinary clips, in one project update.
@@ -71,7 +72,7 @@ export const PUNCH_COLOR = '#FFD400'
 export const PUNCH_SCALE = 1.15
 
 /** How long the music takes to go, when the ad ends before the song does. */
-export const MUSIC_FADE_SECONDS = 0.6
+export { MUSIC_FADE_SECONDS }
 
 /** Camera-move strength by pace. The reel's default sits in the middle. */
 const MOTION_BY_PACE: Record<Pace, number> = { punchy: 0.18, steady: 0.14, calm: 0.1 }
@@ -165,8 +166,7 @@ export function clearDirector(project: Project): Project {
   }
 }
 
-/** A song's own length and fade again, from before `trimMusic`. */
-export function restoreTrim(clip: Clip): Clip {
+function restoreTrim(clip: Clip): Clip {
   const { directorTrim, fadeOut: _fade, keyframes, ...rest } = clip
   if (!directorTrim) return clip
   // The silence the Director drew on the music goes with the ad; an envelope of the user's own was never written over.
@@ -211,7 +211,7 @@ export function applySpine(
   const problems: Problem[] = []
   const newId = ctx.newId ?? defaultId
   const { fps } = ctx
-  let next = clearDirector(project)
+  let next = clearDirector(songsWhole(project))
   const { width, height } = next.settings
 
   const slotById = new Map(menu.slots.map((s) => [s.id, s]))

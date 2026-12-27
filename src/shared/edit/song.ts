@@ -1,6 +1,9 @@
 import { sourceFrameAt } from '../render/speed'
 import { PROP_SOUND_RULE, assetById, clipEnd, secondsToFrames, type AssetHalf, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 
+/** How long the music fades where the app gives it its end: the Director, Best clips and the posters. */
+export const MUSIC_FADE_SECONDS = 0.6
+
 /**
  * Which clip on the timeline is the song.
  *
@@ -37,7 +40,8 @@ export function songMuted(project: Pick<Project, 'clips' | 'tracks' | 'assets'>)
   return !songClip(project) && project.clips.some((clip) => couldBeSong(project, clip))
 }
 
-function couldBeSong(project: Pick<Project, 'tracks' | 'assets'>, clip: Clip): boolean {
+/** Whether a clip is one of those `songClip` chooses from. */
+export function couldBeSong(project: Pick<Project, 'tracks' | 'assets'>, clip: Clip): boolean {
   const track = project.tracks.find((t) => t.id === clip.trackId)
   const asset = project.assets.find((a) => a.id === clip.assetId)
   return track?.kind === 'audio' && asset?.hasAudio === true && asset.half?.part !== 'vocals' && !cameWithPicture(clip)

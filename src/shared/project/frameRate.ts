@@ -88,6 +88,7 @@ export function convertFrameRate(project: Project, fps: number): Project {
       next.motion = { ...clip.motion, window: { from: at(clip.motion.window.from), length: len(clip.motion.window.length, 2) } }
     }
     if (clip.paper) next.paper = { ...clip.paper, holdFrames: len(clip.paper.holdFrames, 1) }
+    if (clip.postersEnd?.rest) next.postersEnd = { ...clip.postersEnd, rest: clip.postersEnd.rest.map(converted) }
     // A sound kept aside is a clip as any other, but for what it does not say.
     if (clip.propSoundWas) next.propSoundWas = converted(clip.propSoundWas as unknown as Clip) as unknown as PropSoundWas
     return next

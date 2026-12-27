@@ -7,6 +7,7 @@ import { planPosters, type PosterRow } from './build'
 import type { Clock } from './clock'
 import type { PlacedPart, PrintWant } from './place'
 import { songEnded } from './songEnd'
+import { songsWhole } from './songWhole'
 import { bigAt, tailAt } from './times'
 
 /**
@@ -246,7 +247,10 @@ export function sweepPosters(before: Project, after: Project): Project {
   if (before.clips === after.clips || !before.clips.some((c) => c.poster)) return after
   const now = new Set(after.clips.map((c) => c.id))
   const gone = before.clips.filter((c) => c.poster && !now.has(c.id))
-  return gone.length > 0 ? sweep(after, before, gone) : after
+  if (gone.length === 0) return after
+  const swept = sweep(after, before, gone)
+  // With the last of them the song has nothing left to end with, and no Clear is there to give it back.
+  return after.clips.some((c) => c.poster) ? swept : songsWhole(swept, true)
 }
 
 /** The tracks made for posters, when nothing is on them any more. One video track always stays. */
@@ -266,7 +270,7 @@ export function clearPosters(project: Project): Project {
     return built === undefined && at === undefined ? pick : rest
   })
   const next: Project = { ...project, clips: project.clips.filter((c) => !c.poster), ...(posters && lines ? { posters: { ...posters, lines } } : {}) }
-  return songEnded(withoutEmpty(withoutPrints(sweep(next, project, removed))), null).project
+  return songsWhole(withoutEmpty(withoutPrints(sweep(next, project, removed))), true)
 }
 
 /** Without the prints and the app's own props that no clip shows: a copy of a poster's picture is the person's own clip, and leaves them there when it goes. */

@@ -477,7 +477,7 @@ export function createPosters(store: PostersStore): PostersState {
     return posters === project.posters ? project : { ...project, posters }
   }
 
-  const times = createPosterTimes({ get, set, change, landSound: store.landSound })
+  const times = createPosterTimes({ get, set, change, settle: () => settlePosters(true), landSound: store.landSound })
 
   /** What was found out by itself: the lines that waited for it get their design. */
   function landed(): void {

@@ -8778,6 +8778,63 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
+    "label": "A song",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-unnamed",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 100,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "My voice",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-unnamed",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 103,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "a song, or your voice?",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-unnamed",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 97,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Or add another one.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-unnamed",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 238,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "is not where it was,",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-gone",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 115,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "No words are heard in",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-wordless",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 250,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
     "label": "Said in another place. Put the lines in the order you say them.",
     "match": "text",
     "home": "narration",

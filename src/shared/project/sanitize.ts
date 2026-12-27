@@ -538,7 +538,8 @@ const clip = obj({
   propSoundWas: keptSound,
   propSoundLevel: num(0, BIG),
   generatedBy: obj({ rule: or(str, ''), reason: or(str, '') }),
-  directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes, posters: num(0) }),
+  directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes }),
+  postersEnd: obj({ at: or(num(0), 0), was: or(num(0), 0), fade: num(0), rest: list((value) => waiting(value)) }),
   motion,
   path: list(obj({ frame: or(frames, 0), x: or(n, 0), y: or(n, 0) })),
   keyframes: table(list(keyframe)),
@@ -551,6 +552,13 @@ const clip = obj({
   planes: oneOf(['background', 'front'] as const),
   poster: (value: unknown) => savedPart(value, isClipKey) ?? INVALID
 })
+
+/** A piece of a song that waits for Clear is a clip like any other then, and holds no others itself. */
+const waiting: Check = (value) => {
+  if (!isRecord(value) || !isClipKey(value.id)) return INVALID
+  const { postersEnd: _, ...piece } = value
+  return clip(piece)
+}
 
 const transcript = obj({
   assetId: str,

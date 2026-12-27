@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { NOTHING_CHANGED, STAYS } from '@shared/posters/build'
+import { clearPosters } from '@shared/posters/lay'
 import { SONG_ENDS } from '@shared/posters/songEnd'
+import { withNamed } from '@shared/posters/sounds'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
 import { addTrack, clipEnd, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -66,7 +68,9 @@ const sound = (id: string, seconds: number): MediaAsset => ({ ...photoAt(id), id
 const clipOn = (id: string, trackId: string, seconds: number, more: Partial<Clip> = {}): Clip => ({
   id: `${id}-1`, assetId: id, trackId, start: 0, duration: seconds * FPS, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
 })
-const withSong = (p: Project): Project => ({ ...p, assets: [...p.assets, sound('song', 60)], clips: [...p.clips, clipOn('song', p.tracks.find((t) => t.kind === 'audio')!.id, 60)] })
+/** A sound dragged from Upload onto a track like any other. */
+const withSound = (p: Project): Project => ({ ...p, assets: [...p.assets, sound('song', 60)], clips: [...p.clips, clipOn('song', p.tracks.find((t) => t.kind === 'audio')!.id, 60)] })
+const withSong = (p: Project): Project => withNamed(withSound(p), 'song', 'song')!
 const withVoice = (p: Project): Project => {
   const next = addTrack(p, 'audio')
   const lane = next.tracks.find((t) => !p.tracks.includes(t))!.id
@@ -97,6 +101,11 @@ async function open(project: Project, { state = READY, model = MODEL, words = LI
   s().settlePosters(true)
   useEditor.setState({ past: [], future: [] })
   m = mountTree(createElement(Narration), (el) => ('data-card-scroll' in el.props ? { scrollTop: 0, querySelectorAll: () => [] } : el.type === 'textarea' ? { value: el.props.value, focus: () => undefined, setSelectionRange: () => undefined } : null))
+  await rest()
+  m.render()
+  // Without a word the tile opens on the choice of where they come from.
+  if (words.length > 0) return
+  click(one('data-narration-open'))
   await rest()
   m.render()
 }
@@ -245,6 +254,80 @@ describe('a song', () => {
     await rest()
     expect(helper.beats[1].range).toEqual({ startMs: 180_000, endMs: 900_000 })
   })
+
+  it('that was cut is read once, its pieces have the beats of the file each at its place, and two files are both read', async () => {
+    const p = withSong(openProject())
+    const lane = p.clips[0].trackId
+    const pieces = [clipOn('song', lane, 5), clipOn('song', lane, 40, { id: 'song-2', start: 150, inPoint: 157 })]
+    await open({ ...p, clips: pieces })
+    expect(helper.beats).toHaveLength(1)
+    await build()
+    // The second piece is played seven frames on, so its beats come eight later than those of a song that was not cut.
+    expect(ends().slice(0, -1).every((frame) => (frame <= 150 ? frame % 15 === 0 : (frame + 7) % 15 === 0))).toBe(true)
+    expect(ends().some((frame) => frame > 180)).toBe(true)
+
+    const two = { ...p, assets: [...p.assets, sound('next', 30)], clips: [clipOn('song', lane, 5), clipOn('next', lane, 30, { start: 150 })] }
+    await open(two)
+    expect(helper.beats.map(({ path }) => path).slice(1)).toEqual([`/sound/${app}/next.wav`])
+    expect(s().posterTimes().lacks).toBeNull()
+  })
+
+  it('whose file is not where it was is said to be missing, with the way to Upload and nothing to try again', async () => {
+    const p = withSong(openProject())
+    await open({ ...p, assets: p.assets.map((a) => ({ ...a, offline: true }) as MediaAsset) })
+    expect(helper.beats).toEqual([])
+    expect(fold().slice(1)).toEqual(['song.wav is not where it was, so the posters go by length. Find it in Upload.', 'Upload'])
+    click(m.all().find((el) => el.type === 'button' && wordsOf(el) === 'Upload')!)
+    expect(s().shelfTool).toBe('upload')
+  })
+})
+
+describe('a sound that lies on a track like any other', () => {
+  it('is asked about though the fold is shut, gives its beats, and only ends with the posters when it is said to be a song', async () => {
+    await open(withSound(openProject()))
+    expect(fold()).toEqual(['TimingSong', 'Is song.wav a song, or your voice?', 'A song', 'My voice'])
+    const [laid] = now().clips
+    await build()
+    expect(ends().every(onBeat)).toBe(true)
+    expect(now().clips.find((c) => c.id === 'song-1')).toBe(laid)
+    expect(s().posterSaid()).not.toContain('song')
+    useEditor.setState({ past: [] })
+    click(one('data-poster-name', 'song'))
+    expect([fold(), s().past.length]).toEqual([['TimingSong'], 1])
+    expect(footSays()).toEqual(['The song will end with the last poster.'])
+    await build()
+    expect(now().clips.find((c) => c.id === 'song-1')!.duration).toBe(Math.max(...ends()))
+    expect(clearPosters(now()).clips.find((c) => c.id === 'song-1')).toEqual(laid)
+  })
+
+  it('is the voice where it lies after My voice, and Add a voice with its file lays no second one', async () => {
+    for (const way of ['press', 'pick'] as const) {
+      await open(withSound(openProject()))
+      s().setPosterTiming('voice')
+      m.render()
+      expect(fold()).toEqual(expect.arrayContaining(['Is song.wav a song, or your voice?', 'Or add another one.']))
+      useEditor.setState({ past: [] })
+      const [laid] = now().clips
+      helper.picked = [now().assets.find((a) => a.id === 'song')!.path]
+      click(way === 'press' ? one('data-poster-name', 'voice') : one('data-poster-add', 'voice'))
+      await rest()
+      m.render()
+      expect(now().clips).toEqual([laid])
+      expect(now().tracks.find((t) => t.id === laid.trackId)!.dialogue).toBe(true)
+      expect([s().posterTimes().by, s().posterTimes().asks, s().past.length]).toEqual(['voice', undefined, 1])
+      expect(fold()).toContain('3dit has to hear the words of song.wav once.')
+      s().undo()
+      expect(now().tracks.some((t) => t.dialogue)).toBe(false)
+    }
+  })
+
+  it('whose words were read sets no times before it is named, and it is asked without a line in the box', async () => {
+    const p = withSound(openProject())
+    await open({ ...p, transcripts: { song: said('song') } }, { words: [] })
+    expect(fold()).toEqual(['TimingBy length', 'Is song.wav a song, or your voice?', 'A song', 'My voice'])
+    click(one('data-poster-name', 'voice'))
+    expect(all('data-poster-timing')).toEqual([])
+  })
 })
 
 describe('a voice', () => {
@@ -374,8 +457,9 @@ describe('the fold', () => {
   })
 
   it('what the page asks for in a selector is the same object while nothing changed', async () => {
-    await open(withVoice(withSong(openProject())))
+    await open(withVoice(withSound(openProject())))
     const asked = [s().posterTimes(), s().posterPlan()]
+    expect(s().posterTimes().asks).toBeDefined()
     s().setPlayhead(9)
     useEditor.setState({ zoom: 2 } as never)
     expect([s().posterTimes(), s().posterPlan()].map((one, i) => one === asked[i])).toEqual([true, true])

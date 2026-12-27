@@ -176,11 +176,27 @@ describe('eight posters exported', () => {
     const p = small()
     const song: Project = { ...p, assets: [...p.assets, audio('song', path, 30)], clips: [clip('song-1', 'a1', 0, 30 * FPS, { assetId: 'song' })] }
     const analysis = { bpm: 120, beats: clicks, downbeats: clicks.filter((_, i) => i % 4 === 0), tiers: clicks.map(() => 2), drops: [], buildups: [], sections: [], durationMs: 30_000 }
-    const { seen } = await filmed('song', song, clockOf(song, { of: analysis, fromMs: 0 }))
+    const { seen } = await filmed('song', song, clockOf(song, () => ({ of: analysis, fromMs: 0 })))
     expect(seen.begins.length).toBeGreaterThan(20)
     for (const [i, cut] of seen.cuts.entries()) if (i > 0) expect(nearest(cut, seen.begins), `the cut to poster ${i + 1}, at frame ${cut}`).toBeLessThanOrEqual(1)
     expect(seen.whole.length).toBeGreaterThanOrEqual(6)
     for (const at of seen.whole) expect(nearest(at, seen.begins), `the big word whole at frame ${at}`).toBeLessThanOrEqual(2)
+  })
+
+  it('on a song that a verse was cut out of, and whose drop comes between two beats: every ground changes on what is heard, the one at the drop with it, and the film ends with the posters', async () => {
+    const clicks = Array.from({ length: 79 }, (_, i) => 500 + i * 500)
+    // The sound comes in 200 ms before the beat that the tracker put the drop on.
+    const [drop, hit] = [9500, 9300]
+    const path = await sounds('cut.wav', [...clicks.filter((ms) => ms !== drop), hit].sort((a, b) => a - b), 40, 0.05)
+    const p = small()
+    const pieces = [clip('song-1', 'a1', 0, 5 * FPS, { assetId: 'song' }), clip('song-2', 'a1', 5 * FPS, 40 * FPS - 187, { assetId: 'song', inPoint: 187 })]
+    const song: Project = { ...p, posters: { ...p.posters!, songs: ['song'] }, assets: [...p.assets, audio('song', path, 40)], clips: pieces }
+    const analysis = { bpm: 120, beats: clicks, downbeats: clicks.filter((_, i) => i % 4 === 2), tiers: clicks.map(() => 2), drops: [{ ms: drop, score: 1, hitMs: hit }], buildups: [], sections: [], durationMs: 40_000 }
+    const { laid, seen } = await filmed('cut', song, clockOf(song, () => ({ of: analysis, fromMs: 0 })))
+    for (const [i, cut] of seen.cuts.entries()) if (i > 0) expect(nearest(cut, seen.begins), `the cut to poster ${i + 1}, at frame ${cut}`).toBeLessThanOrEqual(1)
+    const jump = 5 * FPS + (hit / 1000) * FPS - 187
+    expect(nearest(jump, seen.cuts), `no cut on the drop at ${jump}: ${seen.cuts}`).toBeLessThanOrEqual(1)
+    expect(Math.max(...laid.clips.map(clipEnd))).toBe(Math.max(...laid.clips.filter((c) => c.poster).map(clipEnd)))
   })
 
   it('on a voice: each ground is there when its line begins, .1 s before it at most a frame off, and its big word is whole within two of the word', async () => {

@@ -3,13 +3,15 @@ import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { caughtError } from '@shared/errorText'
 import { postersBegin } from '@shared/posters/arrange'
 import { clockOf, type Clock } from '@shared/posters/clock'
-import { silentIn, songFor, timingOf, voicesOf, withSound, type Timing } from '@shared/posters/sounds'
+import { wordsHeard } from '@shared/posters/heard'
+import { songsWhole } from '@shared/posters/songWhole'
+import { silentIn, songsFor, timingOf, unnamed, voicesOf, withNamed, withPicked, type Timing } from '@shared/posters/sounds'
 import type { PosterList } from '@shared/posters/types'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { transcribeGate } from '@shared/sidecar/row'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { framesToSeconds, type MediaAsset, type Project } from '@shared/timeline'
+import { framesToSeconds, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 /**
  * When the posters of "My words, my photos" come: the store's half of the
@@ -22,10 +24,12 @@ import { framesToSeconds, type MediaAsset, type Project } from '@shared/timeline
 /** Why the posters go by length for now, though a song or a voice is to set their times. */
 export type TimesLack =
   | 'none' | 'muted' | 'no-helper' | 'starting'
+  /** The file is not where it was. */
+  | 'missing'
   /** The song's beats: being found, not to be read, or there are none. */
   | 'reading' | 'unread' | 'no-beat'
-  /** The recording's words: never read yet, or being read. */
-  | 'unheard' | 'listening'
+  /** The recording's words: never read yet, being read, or there are none. */
+  | 'unheard' | 'listening' | 'wordless'
 
 export interface PosterTimes {
   by: Timing
@@ -36,6 +40,8 @@ export interface PosterTimes {
   takes: number
   /** Which part of a long song is read. */
   from?: number
+  /** A sound that nobody has said the name of, and the times hang on it: a song, or somebody's voice. */
+  asks?: { asset: string; name: string }
 }
 
 export interface PosterTimesState {
@@ -47,6 +53,8 @@ export interface PosterTimesState {
   setPosterTiming: (timing: Timing) => void
   /** A file is chosen, brought in as Upload brings one, and laid on an audio track of its own from where the posters begin. */
   addPosterSound: (kind: 'song' | 'voice') => Promise<void>
+  /** What a sound on the timeline is, as the person says it. */
+  namePosterSound: (asset: string, kind: 'song' | 'voice') => void
   /** The words of the recordings that were never read, one file after the other. */
   hearPosterVoice: () => Promise<void>
   /** Asks for the beats of the song that is there now. `again`: though they could not be read before. */
@@ -72,12 +80,15 @@ export interface TimesStore {
   set: (patch: Partial<PosterTimesState>) => void
   /** What the person chose, as one undo step (posters.ts). */
   change: (recipe: (now: PosterList) => PosterList) => void
+  /** What was typed goes into the project now. */
+  settle: () => void
   /** Writes the project with no undo step, and every sound at the level it has beside the others. */
   landSound: (write: (project: Project) => Project) => void
 }
 
 export const NO_SOUND_TRACK = 'There is no track left for it. Remove one, then drag the file from Upload onto an audio track.'
 export const NO_SOUND_FILE = 'That file has no sound. It is in Upload.'
+export const NO_TRACK_FOR_VOICE = 'There is no track left for your voice alone. Remove one first.'
 
 /** A song up to this long is read whole, so that a cut at its end changes no beat of it. */
 const WHOLE_UP_TO_MS = 12 * 60_000
@@ -96,7 +107,7 @@ export interface PosterTimesPart {
   ready: (signal: AbortSignal, say: (line: string, share: number) => void) => Promise<boolean>
 }
 
-export function createPosterTimes({ get, set, change, landSound }: TimesStore): PosterTimesPart {
+export function createPosterTimes({ get, set, change, settle, landSound }: TimesStore): PosterTimesPart {
   /** By file and by the part that was read. */
   const read = new Map<string, MusicAnalysis | null>()
   const failed = new Set<string>()
@@ -105,24 +116,32 @@ export function createPosterTimes({ get, set, change, landSound }: TimesStore): 
   const news = (): void => set({ posterBeats: get().posterBeats + 1 })
   const assetOf = (project: Project, id: string): MediaAsset | undefined => project.assets.find((a) => a.id === id)
 
-  /** What is asked of the helper for the song there is. */
-  function wanted(project: Project): { key: string; path: string; startMs: number; endMs: number } | null {
-    if (timingOf(project) !== 'song') return null
-    const song = songFor(project)
-    const asset = song && assetOf(project, song.assetId)
-    if (!song || !asset?.path || asset.offline) return null
+  interface Want { key: string; path: string; startMs: number; endMs: number }
+  /** What is asked of the helper for this piece of a song. Null: its file is not here. */
+  function wanted(project: Project, piece: Clip): Want | null {
+    const asset = assetOf(project, piece.assetId)
+    if (!asset?.path || asset.offline) return null
     const { fps } = project.settings
     const ms = (frames: number): number => Math.round(framesToSeconds(frames, fps) * 1000)
     const whole = ms(asset.durationFrames) <= WHOLE_UP_TO_MS
     // Of a long mix twelve minutes from where its clip begins, by the whole minute: a drag of its edge asks for no other part at each step.
-    const startMs = whole ? 0 : Math.floor(ms(song.inPoint) / 60_000) * 60_000
+    const startMs = whole ? 0 : Math.floor(ms(piece.inPoint) / 60_000) * 60_000
     const endMs = whole ? ms(asset.durationFrames) : Math.min(ms(asset.durationFrames), startMs + WHOLE_UP_TO_MS)
     return { key: `${asset.path}|${startMs}-${endMs}`, path: asset.path, startMs, endMs }
   }
+  /** The song's pieces as the person has them, when a song sets the times. */
+  const pieces = (project: Project): Clip[] => (timingOf(project) === 'song' ? songsFor(songsWhole(project)) : [])
+  const wants = (project: Project): Want[] => pieces(project).flatMap((piece) => wanted(project, piece) ?? [])
+  const toRead = (project: Project): Want | undefined => wants(project).find(({ key }) => !read.has(key) && !failed.has(key))
+  const clockNow = (project: Project): Clock =>
+    clockOf(project, (piece) => {
+      const want = wanted(project, piece)
+      return want && read.has(want.key) ? { of: read.get(want.key)!, fromMs: want.startMs } : null
+    })
 
   function askBeats(): Promise<void> {
-    const want = wanted(get().project)
-    if (!want || read.has(want.key) || failed.has(want.key) || !helperCan(get().helperStatus, SIDECAR_METHODS.beats)) return asking?.done ?? Promise.resolve()
+    const want = toRead(get().project)
+    if (!want || !helperCan(get().helperStatus, SIDECAR_METHODS.beats)) return asking?.done ?? Promise.resolve()
     if (asking?.key === want.key) return asking.done
     const { key, path, startMs, endMs } = want
     const mine = { key, done: Promise.resolve() }
@@ -141,13 +160,14 @@ export function createPosterTimes({ get, set, change, landSound }: TimesStore): 
   }
 
   /** The recordings whose words nobody has read. */
-  const unheard = (project: Project): string[] => [...new Set(voicesOf(project).map((c) => c.assetId))].filter((id) => !project.transcripts[id])
+  const unheard = (project: Project): string[] => [...new Set(voicesOf(project).map((c) => c.assetId))].filter((id) => !project.transcripts[id] && !assetOf(project, id)?.offline)
 
   let last: { project: Project; helper: unknown; speech: unknown; transcribing: unknown; beats: number; asking: unknown; got: PosterTimes } | null = null
   function posterTimes(): PosterTimes {
     const { project, helperStatus, speechModel, transcribing, posterBeats } = get()
     if (last?.project === project && last.helper === helperStatus && last.speech === speechModel && last.transcribing === transcribing && last.beats === posterBeats && last.asking === asking) return last.got
-    const made = timesIn(project, helperStatus, speechModel, transcribing)
+    const asked = unnamed(project)
+    const made = { ...timesIn(project, helperStatus, speechModel, transcribing), ...(asked ? { asks: { asset: asked, name: assetOf(project, asked)?.name ?? '' } } : {}) }
     // The same object while it says the same: the page asks in a selector.
     const got = last && JSON.stringify(last.got) === JSON.stringify(made) ? last.got : made
     last = { project, helper: helperStatus, speech: speechModel, transcribing, beats: posterBeats, asking, got }
@@ -160,13 +180,14 @@ export function createPosterTimes({ get, set, change, landSound }: TimesStore): 
     if (by === 'length') return none
     const about = (id: string, lacks: TimesLack | null, takes = 0): PosterTimes => ({ by, lacks, asset: id, name: assetOf(project, id)?.name ?? '', takes })
     if (by === 'song') {
-      const song = songFor(project)
+      const [song] = pieces(project)
       if (!song) return { ...none, lacks: silentIn(project).song ? 'muted' : 'none' }
-      const want = wanted(project)
-      if (!want || failed.has(want.key)) return about(song.assetId, 'unread')
-      if (read.has(want.key)) return about(song.assetId, clockOf(project, { of: read.get(want.key)!, fromMs: want.startMs }).by === 'song' ? null : 'no-beat')
-      if (helperCan(helper, SIDECAR_METHODS.beats)) return { ...about(song.assetId, 'reading'), from: want.startMs }
-      return about(song.assetId, helper === null || helper.state === 'starting' ? 'starting' : 'no-helper')
+      const next = toRead(project)
+      if (next && helperCan(helper, SIDECAR_METHODS.beats)) return { ...about(song.assetId, 'reading'), from: next.startMs }
+      if (clockNow(project).by === 'song') return about(song.assetId, null)
+      if (next) return about(song.assetId, helper === null || helper.state === 'starting' ? 'starting' : 'no-helper')
+      const all = wants(project)
+      return about(song.assetId, all.length === 0 ? 'missing' : all.some(({ key }) => failed.has(key)) ? 'unread' : 'no-beat')
     }
     const voices = voicesOf(project)
     if (voices.length === 0) return { ...none, lacks: silentIn(project).voice ? 'muted' : 'none' }
@@ -174,15 +195,17 @@ export function createPosterTimes({ get, set, change, landSound }: TimesStore): 
     const [next] = unheard(project)
     const running = unheard(project).find((id) => transcribing[id])
     if (running) return about(running, 'listening', files)
-    return next ? about(next, transcribeGate(helper, speech) === 'starting' ? 'starting' : 'unheard', files) : about(voices[0].assetId, null, files)
+    if (next) return about(next, transcribeGate(helper, speech) === 'starting' ? 'starting' : 'unheard', files)
+    const gone = voices.find((c) => !project.transcripts[c.assetId])
+    const words = wordsHeard(voices, project.transcripts, project.settings.fps).length > 0
+    return about((!words && gone ? gone : voices[0]).assetId, words ? null : gone ? 'missing' : 'wordless', files)
   }
 
   let timed: { project: Project; beats: number; clock: Clock } | null = null
   function clock(): Clock {
     const { project, posterBeats } = get()
     if (timed?.project === project && timed.beats === posterBeats) return timed.clock
-    const want = wanted(project)
-    const made = clockOf(project, want && read.has(want.key) ? { of: read.get(want.key)!, fromMs: want.startMs } : null)
+    const made = clockNow(project)
     timed = { project, beats: posterBeats, clock: made }
     return made
   }
@@ -235,19 +258,35 @@ export function createPosterTimes({ get, set, change, landSound }: TimesStore): 
     }
     if (!path || !here()) return
     const chosen = path
+    settle()
     const { past } = get()
     await get().importDropped([chosen])
     if (!here()) return
+    const brought = get().past
     const asset = get().project.assets.find((a) => samePath(a.source ?? a.path, chosen))
     // It could not be read, and that was said.
     if (!asset) return
     if (!asset.hasAudio) return get().notify(NO_SOUND_FILE, 'info')
-    const lay = (p: Project): Project | null => withSound(p, asset, kind, postersBegin(p))
+    const lay = (p: Project): Project | null => withPicked(p, asset, kind, postersBegin(p), 0)
     if (!lay(get().project)) return get().notify(NO_SOUND_TRACK, 'info')
     // Where the file brought an undo step the clip is in it.
-    if (get().past !== past) landSound((p) => lay(p) ?? p)
+    if (brought !== past && get().past === brought) landSound((p) => lay(p) ?? p)
     else get().update((p) => lay(p) ?? p)
     void askBeats()
+  }
+
+  function namePosterSound(id: string, kind: 'song' | 'voice'): void {
+    settle()
+    if (!withNamed(get().project, id, kind)) return get().notify(NO_TRACK_FOR_VOICE, 'info')
+    get().update((p) => withNamed(p, id, kind) ?? p)
+    void askBeats()
+  }
+
+  async function hearPosterVoice(): Promise<void> {
+    const { projectGeneration: generation } = get()
+    for (const id of unheard(get().project)) {
+      if ((await get().transcribeAsset(id)) !== 'done' || get().projectGeneration !== generation) return
+    }
   }
 
   return {
@@ -261,12 +300,8 @@ export function createPosterTimes({ get, set, change, landSound }: TimesStore): 
       posterTimes,
       setPosterTiming: (timing) => change((now) => (now.timing === timing ? now : { ...now, timing })),
       addPosterSound,
-      hearPosterVoice: async () => {
-        const { projectGeneration: generation } = get()
-        for (const id of unheard(get().project)) {
-          if ((await get().transcribeAsset(id)) !== 'done' || get().projectGeneration !== generation) return
-        }
-      },
+      namePosterSound,
+      hearPosterVoice,
       readPosterBeats: (again = false) => {
         if (again) {
           failed.clear()

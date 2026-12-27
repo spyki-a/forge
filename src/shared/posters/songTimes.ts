@@ -21,19 +21,19 @@ export const LANDS_SECONDS = 0.15
 /** The big word lands no sooner than this after the cut, and stays at least so long. */
 const BIG_AFTER = 0.4
 const BIG_HOLDS = 0.7
-/** A drop this many beats beside a cut takes it. */
+/** A drop as near to a cut as this many beats takes it. */
 const DROP_NEAR = 2
 
 export interface SongBeats {
   fps: number
   /** The frame each beat is on, first to last. */
   at: readonly Frames[]
-  /** From one beat to the next, in frames, where the song has none. */
-  step: number
-  /** Which beats are strong, the even ones or the odd ones by their place in `at`: a cut falls on those. */
-  strong: 0 | 1
-  /** The drops, by their place in `at`. */
-  drops: readonly number[]
+  /** From each beat to the next, in frames, where the song has none: of two songs each has its own. */
+  steps: readonly number[]
+  /** Whether each beat is a strong one: a cut falls on those. */
+  strong: readonly boolean[]
+  /** The frames the drops are on. */
+  drops: readonly Frames[]
 }
 
 /**
@@ -68,28 +68,73 @@ export function beatsUnder(clip: Pick<Clip, 'start' | 'inPoint' | 'duration' | '
   // The first of them is the song's start, a beat or not: with it the first poster was half as long as the others.
   const at = grid.beats.slice(1)
   if (at.length < 2) return null
-  const nearest = (ms: number): number => {
-    const frame = clip.start + (ms / 1000) * fps
-    return at.reduce((best, beat, i) => (Math.abs(beat - frame) < Math.abs(at[best] - frame) ? i : best), 0)
+  const frameOf = (ms: number): Frames => clip.start + Math.round((ms / 1000) * fps)
+  const nearest = (ms: number): number => at.reduce((best, beat, i) => (Math.abs(beat - frameOf(ms)) < Math.abs(at[best] - frameOf(ms)) ? i : best), 0)
+  const downbeats = heard(analysis.downbeats)
+  const odd = downbeats.filter((ms) => nearest(ms) % 2 === 1).length * 2 > downbeats.length ? 1 : 0
+  let all = at.map((frame, i) => ({ frame, strong: i % 2 === odd }))
+  const drops = new Set([...grid.structural].flatMap(([frame, { reason }]) => (reason === 'drop' && at.includes(frame) ? [frame] : [])))
+  /*
+   * A drop is put on the nearest beat that was tracked, and in a soft song
+   * those wander: a poster a quarter of a second after the sound came in is
+   * seen to be late. Where the helper says when it came in, that is the beat.
+   */
+  for (const { ms, hitMs } of analysis.drops) {
+    const [on] = heard([ms])
+    const [hit] = hitMs === undefined ? [] : heard([hitMs])
+    if (on === undefined || hit === undefined) continue
+    const [late, frame] = [at[nearest(on)], frameOf(hit)]
+    all = [...all.filter((b) => b.frame !== late && Math.abs(b.frame - frame) > 1), { frame, strong: true }].sort((a, b) => a.frame - b.frame)
+    drops.delete(late)
+    drops.add(frame)
   }
-  const odd = heard(analysis.downbeats).filter((ms) => nearest(ms) % 2 === 1).length
-  return {
-    fps, at, step: (step / 1000) * fps, strong: odd * 2 > heard(analysis.downbeats).length ? 1 : 0,
-    drops: [...grid.structural].flatMap(([frame, { reason }]) => (reason === 'drop' && at.includes(frame) ? [at.indexOf(frame)] : []))
+  return { fps, at: all.map((b) => b.frame), strong: all.map((b) => b.strong), steps: all.map(() => (step / 1000) * fps), drops: [...drops].sort((a, b) => a - b) }
+}
+
+/**
+ * The beats of several pieces of a song, or of songs that follow one another,
+ * each as `beatsUnder` has it. Null without one. In what lies between two, a
+ * hole or a song without a beat, the pace before it goes on.
+ */
+export function beatsInTurn(pieces: readonly SongBeats[]): SongBeats | null {
+  const [first, ...rest] = [...pieces].sort((a, b) => a.at[0] - b.at[0])
+  if (!first) return null
+  const [at, steps, strong, drops] = [[...first.at], [...first.steps], [...first.strong], [...first.drops]]
+  for (const next of rest) {
+    const [from] = next.at
+    // A last beat of the one that this one comes in upon.
+    while (at.length > 1 && at[at.length - 1] > from - steps[steps.length - 1] / 2) for (const list of [at, steps, strong]) list.pop()
+    const [last, step] = [at[at.length - 1], steps[steps.length - 1]]
+    for (let n = 1; last + n * step < from - step / 2; n++) {
+      at.push(Math.round(last + n * step))
+      steps.push(step)
+      strong.push(!strong[strong.length - 1])
+    }
+    at.push(...next.at)
+    steps.push(...next.steps)
+    strong.push(...next.strong)
+    drops.push(...next.drops)
   }
+  return { fps: first.fps, at, steps, strong, drops: drops.filter((frame) => at.includes(frame)) }
 }
 
 /** The frame of a beat by its place, which may lie before the song's first or after its last. */
-export function beatFrame({ at, step }: SongBeats, i: number): Frames {
-  if (i < 0) return Math.round(at[0] + i * step)
-  return i < at.length ? at[i] : Math.round(at[at.length - 1] + (i - at.length + 1) * step)
+export function beatFrame({ at, steps }: SongBeats, i: number): Frames {
+  const last = at.length - 1
+  if (i < 0) return Math.round(at[0] + i * steps[0])
+  return i <= last ? at[i] : Math.round(at[last] + (i - last) * steps[last])
+}
+
+const isStrong = ({ at, strong }: SongBeats, i: number): boolean => {
+  const known = Math.min(at.length - 1, Math.max(0, i))
+  return strong[known] === ((i - known) % 2 === 0)
 }
 
 /** The first beat at this frame or after it, by its place. */
 export function beatFrom(beats: SongBeats, frame: number): number {
-  const { at, step } = beats
+  const { at, steps } = beats
   const [first, last] = [at[0], at[at.length - 1]]
-  let i = frame <= first ? Math.floor((frame - first) / step) - 1 : frame > last ? at.length - 1 + Math.floor((frame - last) / step) : at.findIndex((beat) => beat >= frame)
+  let i = frame <= first ? Math.floor((frame - first) / steps[0]) - 1 : frame > last ? at.length - 1 + Math.floor((frame - last) / steps[at.length - 1]) : at.findIndex((beat) => beat >= frame)
   while (beatFrame(beats, i) < frame) i++
   return i
 }
@@ -104,24 +149,26 @@ export const songSeconds = (line: string, last: boolean): number => Math.max(SHO
 
 /** One poster from `from` on: it ends on a beat, and its big words land on one. */
 export function songSpan({ line, pick, lead, alone }: TimedLine, from: Frames, last: boolean, beats: SongBeats): PosterSpan {
-  const { fps, step, strong, drops } = beats
+  const { fps, at, steps, drops } = beats
   const hand = handSeconds(pick)
   // Half a frame less: a beat is rounded to its frame.
-  const reaches = (i: number, seconds: number): boolean => beatFrame(beats, i) - from >= seconds * fps - 0.5
-  let to: number
+  const reaches = (frame: Frames, seconds: number): boolean => frame - from >= seconds * fps - 0.5
+  let to: Frames
   if (hand !== undefined) {
     const after = beatFrom(beats, from + hand * fps)
-    const nearer = from + hand * fps - beatFrame(beats, after - 1) <= beatFrame(beats, after) - from - hand * fps
-    to = nearer && reaches(after - 1, LEAST_SECONDS) ? after - 1 : after
+    const [sooner, later] = [beatFrame(beats, after - 1), beatFrame(beats, after)]
+    to = from + hand * fps - sooner <= later - from - hand * fps && reaches(sooner, LEAST_SECONDS) ? sooner : later
   } else {
+    const step = steps[Math.min(at.length - 1, Math.max(0, beatFrom(beats, from)))]
     const need = songSeconds(line, last)
     const pace = Math.max(2, chooseBeatsPerCut((60 * fps) / step, PACE_SECONDS))
-    to = beatFrom(beats, from + Math.max(need * fps - 0.5, (pace - 0.5) * step))
-    if ((to - strong) % 2 !== 0) to++
-    const drop = drops.find((d) => Math.abs(d - to) <= DROP_NEAR && reaches(d, need))
+    let place = beatFrom(beats, from + Math.max(need * fps - 0.5, (pace - 0.5) * step))
+    while (!isStrong(beats, place)) place++
+    to = beatFrame(beats, place)
+    const drop = drops.find((d) => Math.abs(d - to) <= (DROP_NEAR + 0.25) * step && reaches(d, need))
     if (drop !== undefined && !last) to = drop
   }
-  const duration = Math.max(1, beatFrame(beats, to) - from)
+  const duration = Math.max(1, to - from)
   const big = alone ? undefined : bigOnBeat(beats, from, duration, bigAt(lead, false, duration, fps))
   return { start: from, duration, ...(big !== undefined ? { bigAt: big } : {}) }
 }
