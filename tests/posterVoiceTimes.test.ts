@@ -227,6 +227,17 @@ describe('when its poster is there', () => {
     expect(round.spans[2].duration).toBeGreaterThan(60)
   })
 
+  it('a line that is said is there as it is said, however many that nobody said come after it', () => {
+    const lines = ['The light was perfect', 'The cake was a day late', 'Nobody minded', 'It rained until noon', 'Everybody danced', 'She said yes']
+    // Its poster is there from the recording's beginning, a second and more before its first word.
+    const words = wordsHeard([take()], { take: recorded('the light was perfect | she said yes', 1200) }, FPS)
+    const { spans, heard: are } = voiceTimes(lines.map(timed), words, takes(0), FPS)!
+    expect(are).toEqual([true, false, false, false, false, true])
+    expect(spans[0].start).toBe(0)
+    expect(spans[1].start).toBeGreaterThan(words[0].at + 6)
+    expect(spans[5].start).toBe(words[4].at - 3)
+  })
+
   it('no line is dropped and none is without a frame, however they are said', () => {
     const lines = [...LINES, 'Nobody says this one', 'Nor this other sentence', 'Stop']
     const { spans } = voiceTimes(lines.map(timed), heard('perfect cafe yes stop'), takes(0), FPS)!

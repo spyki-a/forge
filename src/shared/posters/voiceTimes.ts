@@ -103,7 +103,9 @@ export function voiceTimes(lines: readonly TimedLine[], words: readonly HeardWor
     if (n === 0) return
     const [from, to] = [cuts[a], cuts[b]]
     const all = Array.from({ length: n + 1 }, (_, k) => wants(a + k)).reduce((x, y) => x + y, 0)
-    const latest = Math.max(from + (to - from) / (n + 1), to - n * least)
+    // Counted from its first word: the first poster may be there two seconds before that, and was gone again when it was said.
+    const opens = Math.max(from, words[said[a]!.from].at - before)
+    const latest = Math.max(opens + (to - opens) / (n + 1), to - n * least)
     const at = Math.min(latest, Math.max(from + ((to - from) * wants(a)) / all, words[said[a]!.to].to))
     share(a + 1, n, Math.round(at), to)
   }
