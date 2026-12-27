@@ -68,9 +68,10 @@ export interface Arranged {
   /** Those that go. */
   removed: Clip[]
   blocks: Block[]
-  /** The tracks each new poster stands on, back to front, and how many have to be made on top for them. */
+  /** The tracks each new poster stands on, back to front; the clips of the others that go to another one; and all the video tracks there will be, those to be made among them. */
   lanes: ReadonlyMap<string, Lane[]>
-  added: number
+  moves: ReadonlyMap<string, Lane>
+  order: readonly Lane[]
   /** The posters that slide in over the one before them. */
   over: ReadonlySet<string>
   /** There are not enough tracks. */
@@ -155,46 +156,81 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     }
   })
 
+  /* The tracks, back to front, those that are made here among them. */
+  const lanesNow: Lane[] = video.map((t) => t.id)
+  const usable = new Set<Lane>(video.filter((t) => !t.locked && !t.hidden && !t.director).map((t) => t.id))
+  const unseen = new Set(video.filter((t) => t.hidden).map((t) => t.id))
+  let added = 0
+  /** Makes a track right below that place. */
+  const make = (at: number): Lane => {
+    lanesNow.splice(at, 0, added)
+    usable.add(added)
+    return added++
+  }
+  const moves = new Map<string, Lane>()
+  const height = (c: Clip): number => lanesNow.indexOf(moves.get(c.id) ?? c.trackId)
+
   /*
-   * The tracks, back to front, for each new poster by itself: the free ones
-   * there are, from the ground of the poster before it up, for that one runs on
-   * past its cut over whatever lies below it; and then new ones above them all.
+   * A poster that stays may have come upon a clip of the person's on one of
+   * its tracks, when a line between them went or got longer. Two clips on one
+   * track at once play as one or the other, so the poster's goes to the one
+   * below it, or to a new one there.
    */
-  const heights = new Map(video.map((t, i) => [t.id, i]))
-  const usable = video.filter((t) => !t.locked && !t.hidden && !t.director)
-  const taken = (track: string, block: Block, ground: boolean): boolean =>
+  for (const c of clips) {
+    if (!c.poster) continue
+    const at = height(c)
+    // What slides in begins a frame before its cut, and as the first poster it does not (`joined`).
+    const from = c.start + (c.transitionIn ? early(fps) : 0)
+    const until = c.poster.part === 'ground' ? Math.max(clipEnd(c), blockOf(c.poster.line)!.to + runsOn(fps)) : clipEnd(c)
+    const meets = (lane: Lane, whom: (o: Clip) => boolean): boolean => clips.some((o) => o !== c && whom(o) && lanesNow[height(o)] === lane && o.start < until && clipEnd(o) > from)
+    if (!meets(c.trackId, (o) => !o.poster)) continue
+    const below = lanesNow[at - 1]
+    moves.set(c.id, usable.has(below) && !meets(below, () => true) ? below : make(at))
+  }
+
+  /*
+   * And for each new poster by itself: the free ones there are, from the ground
+   * of the poster before it up, for that one runs on past its cut over whatever
+   * lies below it, and up to the lowest clip of the person's that lay over the
+   * posters there, a logo; and then new ones, right below that clip or on top.
+   */
+  const taken = (lane: Lane, block: Block, ground: boolean): boolean =>
     clips.some((c) => {
-      if (c.trackId !== track) return false
+      if (lanesNow[height(c)] !== lane) return false
       if (c.poster?.part === 'ground') return c.start < block.to - early(fps) && clipEnd(c) > block.from + runsOn(fps)
       // The next poster's parts slide in a frame early, and its other parts may not lie under this one's ground as it runs on.
       const to = c.poster && c.transitionIn ? block.to - early(fps) : ground ? block.to + runsOn(fps) : block.to
       return c.start < to && clipEnd(c) > block.from
     })
   const lanes = new Map<string, Lane[]>()
-  const lies = new Map<string, number>()
-  let added = 0
+  const lies = new Map<string, Lane>()
+  /** The highest of a poster's tracks, as it stands or stood; -1 for one that never was. */
+  const topOf = (line: string): number => Math.max(-1, ...(lanes.get(line) ?? []).map((lane) => lanesNow.indexOf(lane)), ...[...clips, ...removed].filter((c) => c.poster?.line === line).map(height))
   blocks.forEach((block, i) => {
     if (!block.row) {
       const ground = groundOf(clips, block.line)
-      if (ground) lies.set(block.line, heights.get(ground.trackId) ?? 0)
+      if (ground) lies.set(block.line, lanesNow[height(ground)])
       return
     }
     const before = blocks[i - 1]
-    const low = before && sameCut(before.to, block.from, fps) ? (lies.get(before.line) ?? 0) : 0
+    // Over which it lay is told by the poster that was there, or for a new line by those beside it.
+    const tops = [[block.line], [before?.line, blocks[i + 1]?.line]].map((lines) => lines.map((line) => (line ? topOf(line) : -1)).filter((top) => top >= 0)).find((all) => all.length > 0) ?? [Infinity]
+    const over = clips.filter((c) => !c.poster && !unseen.has(c.trackId) && c.start < block.to && clipEnd(c) > block.from && height(c) >= Math.min(...tops)).map(height)
+    const logo = lanesNow[Math.min(...over)]
+    const ceiling = (): number => (logo === undefined ? lanesNow.length : lanesNow.indexOf(logo))
+    const low = before && sameCut(before.to, block.from, fps) && lies.has(before.line) ? lanesNow.indexOf(lies.get(before.line)!) : 0
     const own: Lane[] = []
-    for (const t of usable) if (own.length < block.row.poster.parts.length && heights.get(t.id)! >= low && !taken(t.id, block, own.length === 0)) own.push(t.id)
-    for (let k = Math.max(0, low - video.length); own.length < block.row.poster.parts.length; k++) {
-      own.push(k)
-      added = Math.max(added, k + 1)
-    }
+    const count = block.row.poster.parts.length
+    for (const lane of lanesNow.slice(low, ceiling())) if (own.length < count && usable.has(lane) && !taken(lane, block, own.length === 0)) own.push(lane)
+    while (own.length < count) own.push(make(ceiling()))
     lanes.set(block.line, own)
-    lies.set(block.line, typeof own[0] === 'number' ? video.length + own[0] : heights.get(own[0])!)
+    lies.set(block.line, own[0])
   })
   /** Whether the second of two posters that meet slides in over the ground of the first. */
   const over = new Set(
     blocks.flatMap((block, i) => {
       const before = blocks[i - 1]
-      if (!before || !sameCut(before.to, block.from, fps) || !lies.has(before.line) || !lies.has(block.line) || lies.get(before.line)! > lies.get(block.line)!) return []
+      if (!before || !sameCut(before.to, block.from, fps) || !lies.has(before.line) || !lies.has(block.line) || lanesNow.indexOf(lies.get(before.line)!) > lanesNow.indexOf(lies.get(block.line)!)) return []
       const slidesIn = block.row ? block.row.poster.parts[0].comes !== 'cut' : groundOf(clips, block.line)!.transitionIn !== undefined
       // A ground that was cut short by hand is not there to be slid over.
       const runs = before.row || [before.to, before.to + runsOn(fps)].includes(clipEnd(groundOf(clips, before.line)!))
@@ -202,7 +238,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     })
   )
   return {
-    clips: joined(clips, blocks, over, fps), removed, blocks, lanes, added, over, spans,
+    clips: joined(clips, blocks, over, fps), removed, blocks, lanes, moves, order: lanesNow, over, spans,
     full: project.tracks.length + added > MAX_TRACKS ? { has: project.tracks.length, needs: added } : null,
     after: old.length === 0 && !given && end > 0
   }

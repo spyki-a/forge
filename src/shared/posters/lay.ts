@@ -1,6 +1,6 @@
 import { drawsItself } from '../edit/recipes'
 import { addTrack, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
-import { arrange, early, runsOn, slides } from './arrange'
+import { arrange, early, runsOn, slides, type Lane } from './arrange'
 import { planPosters, type PosterRow } from './build'
 import type { PlacedPart, PrintWant } from './place'
 import { bigAt, type PosterSpan } from './times'
@@ -103,14 +103,22 @@ export function layPosters(
 
   const { fps } = project.settings
   let next = project
-  for (let i = 0; i < room.added; i++) next = addTrack(next, 'video', 'top')
-  const fresh = next.tracks.filter((t) => !project.tracks.includes(t)).map((t) => t.id)
-  if (fresh.length > 0) next = { ...next, tracks: next.tracks.map((t) => (fresh.includes(t.id) ? { ...t, posters: true as const } : t)) }
+  const made = new Map<Lane, string>()
+  room.order.forEach((lane, i) => {
+    if (typeof lane === 'string') return
+    const above = room.order.slice(i + 1).find((other) => typeof other === 'string')
+    const { tracks } = next
+    next = addTrack(next, 'video', above === undefined ? 'top' : { below: above as string })
+    made.set(lane, next.tracks.find((t) => !tracks.includes(t))!.id)
+  })
+  const fresh = new Set(made.values())
+  if (fresh.size > 0) next = { ...next, tracks: next.tracks.map((t) => (fresh.has(t.id) ? { ...t, posters: true as const } : t)) }
+  const trackOf = (lane: Lane): string => made.get(lane) ?? (lane as string)
 
   const assets = bringing(project, newId)
   const solidClipIds: string[] = []
   const textClipIds: string[] = []
-  const clips = [...room.clips]
+  const clips = room.clips.map((c) => (room.moves.has(c.id) ? { ...c, trackId: trackOf(room.moves.get(c.id)!) } : c))
   room.blocks.forEach(({ line, row, from, to }, nth) => {
     if (!row) return
     const over = room.over.has(line)
@@ -131,7 +139,7 @@ export function layPosters(
       // What comes with the sheet lies on it already; of the rest the big words shrink onto their place and the others rise to it.
       const animationId = part.when === 'first' ? undefined : part.when === 'big' ? 'zoom-out' : 'rise'
       clips.push({
-        id, assetId, trackId: typeof lanes[lane] === 'number' ? fresh[lanes[lane]] : lanes[lane], start, duration, inPoint: 0, volume: 1, transform: { ...part.transform }, color: { brightness: 0, contrast: 1, saturation: 1 },
+        id, assetId, trackId: trackOf(lanes[lane]), start, duration, inPoint: 0, volume: 1, transform: { ...part.transform }, color: { brightness: 0, contrast: 1, saturation: 1 },
         ...(comes ? { transitionIn: comes } : {}),
         ...(part.text ? { text: { ...part.text, ...(animationId ? { animationId } : {}), version: 1 } } : {}),
         ...(part.card ? { solid: { color: part.card.color, opacity: 1, version: 1, ...(part.card.shape ? { shape: part.card.shape } : {}) } } : {}),
@@ -146,8 +154,8 @@ export function layPosters(
   next = { ...next, assets: assets.list, clips }
   if (next.posters) next = { ...next, posters: { ...next.posters, lines: next.posters.lines.map((pick) => (built.has(pick.id) && pick.built !== built.get(pick.id) ? { ...pick, built: built.get(pick.id)! } : pick)) } }
   next = withoutEmpty(sweep(next, project, room.removed))
-  const made = room.blocks.filter((b) => b.row).length
-  const note = made === 0 ? 'The posters are in step with your lines again.' : `${made} ${made === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`
+  const laid = room.blocks.filter((b) => b.row).length
+  const note = laid === 0 ? 'The posters are in step with your lines again.' : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`
   return { project: next, solidClipIds, textClipIds, note, done: true }
 }
 

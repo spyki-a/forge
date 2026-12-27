@@ -29,6 +29,7 @@ const retyped = (p: Project, words: string[], ids: (string | null)[]): Project =
 })
 /** Where a poster begins: its cut. */
 const cutOf = (p: Project, line: string): number => Math.min(...of(p, line).filter((c) => !c.transitionIn).map((c) => c.start), part(p, line, 'ground').start + (part(p, line, 'ground').transitionIn ? early(p.settings.fps) : 0))
+const height = (p: Project, c: Clip): number => p.tracks.findIndex((t) => t.id === c.trackId)
 const without = <T extends object>(value: T, ...keys: (keyof T)[]): Partial<T> => Object.fromEntries(Object.entries(value).filter(([k]) => !keys.includes(k as keyof T))) as Partial<T>
 
 /** A point about a part's own middle, turned with it. */
@@ -67,7 +68,6 @@ function sound(p: Project): string[] {
 function inStep(p: Project): string[] {
   const wrong: string[] = []
   const lines = p.posters!.lines.map((pick) => pick.id).filter((id) => of(p, id).length > 0)
-  const height = (c: Clip): number => p.tracks.findIndex((t) => t.id === c.trackId)
   lines.forEach((line, i) => {
     const next = lines[i + 1]
     if (!next) return
@@ -75,7 +75,7 @@ function inStep(p: Project): string[] {
     if (end !== cut) wrong.push(`${line} ends at ${end} and ${next} begins at ${cut}`)
     const [ground, over] = [part(p, line, 'ground'), part(p, next, 'ground')]
     if (over.transitionIn && clipEnd(ground) < over.start + over.transitionIn.durationFrames) wrong.push(`${next} slides over nothing`)
-    if (over.transitionIn && height(over) < height(ground)) wrong.push(`${next} slides under ${line}`)
+    if (over.transitionIn && height(p, over) < height(p, ground)) wrong.push(`${next} slides under ${line}`)
     if (!over.transitionIn && clipEnd(ground) > cut) wrong.push(`${line}'s ground lies on ${next}`)
   })
   return wrong
@@ -397,6 +397,63 @@ describe('Build again', () => {
     }
   })
 
+  it('a sticker of the person\'s never comes to lie on one track with a poster at once, whatever happens to the lines', () => {
+    const lines = ['She said yes', 'We shot 40 weddings last year', 'Stop scrolling', 'We opened our cafe in March', 'Our team never sleeps in December']
+    let moved = 0
+    for (const [at] of lines.entries()) {
+      const p = laid(project(lines.join('\n')))
+      const id = p.posters!.lines[at].id
+      const from = Math.max(...of(p, id).map((c) => c.start)) + 2
+      const to = Math.min(...of(p, id).filter((c) => c.poster!.part !== 'ground').map(clipEnd))
+      const ids = p.posters!.lines.map((pick) => pick.id)
+      for (const t of p.tracks.filter((track) => track.kind === 'video')) {
+        const mine = clip('film-sticker', t.id, from, Math.min(30, to - from))
+        if (p.clips.some((c) => c.trackId === t.id && c.start < clipEnd(mine) && clipEnd(c) > mine.start)) continue
+        const q: Project = { ...p, clips: [...p.clips, mine] }
+        const rest = <T,>(all: T[]): T[] => all.filter((_, i) => i !== at)
+        for (const next of [retyped(q, rest(lines), rest(ids)), retyped(q, [...rest(lines), lines[at]], [...rest(ids), id]), retyped(q, lines.map((line, i) => (i === at ? 'Do not open the door today' : line)), ids), retyped(q, [...lines.slice(0, at), 'Nobody waits for slow', ...lines.slice(at)], [...ids.slice(0, at), null, ...ids.slice(at)])]) {
+          const r = laid(next)
+          expect([...sound(r), ...inStep(r)], `line ${at + 1}, ${t.name}`).toEqual([])
+          // a poster that gave way is the same but for a track, and its parts lie as they lay
+          for (const line of ids) {
+            const [was, now] = [of(q, line), of(r, line)].map((all, k) => [...all].sort((a, b) => height([q, r][k], a) - height([q, r][k], b)))
+            if (now.length === 0 || now.some((c) => !was.some((o) => o.id === c.id))) continue
+            expect(now.map((c) => c.id)).toEqual(was.map((c) => c.id))
+            if (now.some((c, i) => c.trackId !== was[i].trackId)) moved++
+          }
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0)
+  })
+
+  it('a logo that lies over the posters lies over the ones that are made again, and over a new one', () => {
+    let more = 0
+    for (const words of [WORDS, 'She said yes\nStop scrolling\nMy camera broke\nTaste it warm']) {
+      const p = laid(project(words))
+      const lines = linesOf(words)
+      const ids = p.posters!.lines.map((pick) => pick.id)
+      const [cut, end] = [cutOf(p, 'l1'), Math.max(...p.clips.map(clipEnd))]
+      const top = addTrack(p, 'video', 'top')
+      const track = top.tracks.filter((t) => t.kind === 'video').at(-1)!.id
+      for (const logo of [clip('film-logo', track, 0, end), clip('film-logo', track, cut + 10, 40)]) {
+        const q: Project = { ...top, clips: [...top.clips, logo] }
+        const picks = (all: PosterPick[]): PosterPick[] => all.map((pick) => (pick.id === 'l1' ? { ...pick, pictures: [{ prop: 'camera' }], design: 'strip.0', own: ['design', 'pictures'] } : pick))
+        const another = retyped(q, lines.map((line, i) => (i === 1 ? 'Do not open it yet' : line)), ids)
+        for (const next of [{ ...another, posters: { ...another.posters!, lines: picks(another.posters!.lines) } }, retyped(q, [lines[0], 'We shot 1,999 weddings last year', ...lines.slice(1)], [ids[0], null, ...ids.slice(1)])]) {
+          const r = laid(next)
+          if (r.tracks.length > q.tracks.length) more++
+          const mine = r.clips.find((c) => c.id === 'film-logo')!
+          expect(r.clips.filter((c) => c.poster && c.start < clipEnd(mine) && clipEnd(c) > mine.start && height(r, c) > height(r, mine)).map((c) => c.poster!.part)).toEqual([])
+          expect([...sound(r), ...inStep(r)]).toEqual([])
+          // the tracks made for it are named and leave again with the posters
+          expect(clearPosters(r).tracks.map((t) => t.id)).toEqual(q.tracks.filter((t) => !t.posters).map((t) => t.id))
+        }
+      }
+    }
+    expect(more).toBeGreaterThan(0)
+  })
+
   it('the first poster of a list whose first line is gone just begins', () => {
     const q = laid(retyped(first(), LINES.slice(1), IDS.slice(1)))
     expect(of(q, 'l1').map((c) => c.transitionIn)).toEqual(of(q, 'l1').map(() => undefined))
@@ -452,7 +509,7 @@ it('300 lists edited over and over, by hand and in the box: nothing lies over an
     const told: string[] = []
     for (let step = 0; step < 4; step++) {
       const at = random(words.length)
-      const how = random(5)
+      const how = random(6)
       if (how === 0) {
         const id = newId('line')
         words = [...words.slice(0, at), MORE[random(MORE.length)], ...words.slice(at)]
@@ -466,7 +523,12 @@ it('300 lists edited over and over, by hand and in the box: nothing lies over an
           return [...rest.slice(0, to), all[at], ...rest.slice(to)]
         }
         ;[words, ids] = [move(words), move(ids)]
-      } else p = { ...p, posters: { ...p.posters!, lines: p.posters!.lines.map((pick) => (pick.id === ids[at] ? { ...pick, seconds: 1 + random(5), own: ['seconds'] } : pick)) } }
+      } else if (how === 4) p = { ...p, posters: { ...p.posters!, lines: p.posters!.lines.map((pick) => (pick.id === ids[at] ? { ...pick, seconds: 1 + random(5), own: ['seconds'] } : pick)) } }
+      else {
+        // a sticker of the person's, wherever there is room for it
+        const mine = clip(newId('film'), p.tracks[random(p.tracks.filter((t) => t.kind === 'video').length)].id, random(400), 10 + random(80))
+        if (!p.clips.some((c) => c.trackId === mine.trackId && c.start < clipEnd(mine) && clipEnd(c) > mine.start)) p = { ...p, clips: [...p.clips, mine] }
+      }
       told.push(`${how}@${at}`)
       p = retyped(p, words, ids)
       const got = build(p)
