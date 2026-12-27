@@ -89,6 +89,11 @@ describe('the parts a kind is drawn in', () => {
     for (const line of ['No one told me', 'No matter what', 'No. That is all', 'Not a drill', 'No filter. Just sunlight.']) expect(struck(line), line).toBeNull()
   })
 
+  it('a line asks for something to be done when that is its first word, and is no question', () => {
+    for (const line of ['Book your date before June', 'Comment PRICE', 'dm us', 'Please share this with a bride', 'बुक करें आज ही']) expect(kindsOf(line), line).toContain('ask')
+    for (const line of ['Try it?', 'Bookings are open', 'We book fast', 'Sharing is caring', '“Call me”']) expect(kindsOf(line), line).not.toContain('ask')
+  })
+
   it('the sign shows the mark the line has', () => {
     expect(signOf('Ready?')).toBe('?')
     expect(signOf('"Ready?"')).toBe('?')

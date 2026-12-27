@@ -3,14 +3,14 @@ import { plain, wordsOf } from './words'
 
 /**
  * What a line says, by plain rules and no AI: a question, a quote, something
- * done without, an offer, a number, a turn in the middle. Some layouts are
+ * done without, an offer, something to do now, a number, a turn in the middle. Some layouts are
  * drawn for one kind and are offered for no other (`Layout.kind`).
  *
  * On a real talk (2026-12-26) three of these read wrong, and are mended here:
  * "First, charge your battery" was taken for a turn, "40% of you come back?"
  * and "15% of the day" for an offer.
  */
-export type LineKind = 'question' | 'quote' | 'without' | 'offer' | 'number' | 'halves'
+export type LineKind = 'question' | 'quote' | 'without' | 'offer' | 'ask' | 'number' | 'halves'
 
 /** A line past this is no poster, and the patterns below are not run over it: some of them begin again at every digit. */
 const MOST_CHARS = 240
@@ -26,6 +26,8 @@ const OFFER =
   /%\s+off\b|[₹$€£]?\d\s+off\b|(?<!\bfeel\s)(?<!\bset\s)\bfree\b|\bsale\b|\bhalf price\b|\boffer\b|\d\s?%(?!\s+of\b)|\bsave\s+[₹$€£]?\d|मुफ़?्त|छूट|ఉచితం|తగ్గింపు/iu
 /** Words an offer has room for beside its star. */
 const OFFER_WORDS = 7
+/** A line that asks for something to be done, now: what a button says. */
+const ASKS = /^(?:please\s+)?(?:book|order|buy|call|comment|dm|download|follow|get|join|reserve|save|send|share|shop|sign up|start|subscribe|swipe|tap|text|try|visit|whatsapp|write|बुक|कॉल|ख़रीदें|खरीदें|देखें|సంప్రదించండి|బుక్)(?=\s|$)/iu
 const TURNS = /^(?:but|or|not|then|than|beats|vs\.?|yet|so|लेकिन|या|కానీ|లేదా)$/i
 /** Words said before the line begins: the comma after one is no turn. */
 const OPENS = new Set(
@@ -88,6 +90,7 @@ export function kindsOf(line: string): LineKind[] {
   if (sign === '“') out.push('quote')
   if (withoutIn(line)) out.push('without')
   if (sign !== '?' && wordsOf(line).length <= OFFER_WORDS && OFFER.test(line)) out.push('offer')
+  if (sign === null && ASKS.test(line.trim())) out.push('ask')
   if (numberIn(line) >= 0) out.push('number')
   if (turnIn(line) >= 0) out.push('halves')
   return out
