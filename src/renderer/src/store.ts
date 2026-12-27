@@ -8801,6 +8801,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     stepNow: () => activeRunKey,
     whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())),
     land: (write) => set({ project: write(get().project), dirty: true }),
+    landSound: (write) => set((s) => ({ project: withSoundLevels(write(s.project), s.project), dirty: true })),
     waits: () => {
       const other = buildRunning(get(), 'narration')
       return other === null ? null : buildWaitsLine(other)

@@ -1487,6 +1487,9 @@ function songFile(): string {
   return url
 }
 
+/** What finding a song's beats comes to: they are found, it is not done yet, it fails, or there are none (the census's Timing states). */
+export const harnessBeats = { does: 'find' as 'find' | 'wait' | 'fail' | 'none' }
+
 /** Steady 120 BPM, so beat-driven planning has something plausible to chew. */
 function fakeBeats(durationMs: number): Record<string, unknown> {
   const step = 500
@@ -2004,8 +2007,12 @@ export function installHarnessBridge(): void {
       return () => packListeners.delete(cb)
     },
 
-    analyseBeats: async (_path: string, range?: { startMs?: number; endMs?: number }) =>
-      fakeBeats((range?.endMs ?? 30_000) - (range?.startMs ?? 0)),
+    analyseBeats: async (_path: string, range?: { startMs?: number; endMs?: number }) => {
+      while (harnessBeats.does === 'wait') await new Promise((r) => setTimeout(r, 30))
+      if (harnessBeats.does === 'fail') throw new Error('harness: the beats could not be read')
+      const found = fakeBeats((range?.endMs ?? 30_000) - (range?.startMs ?? 0))
+      return harnessBeats.does === 'none' ? { ...found, beats: [] } : found
+    },
 
     /*
      * Peaks are INTERLEAVED min/max pairs — two numbers per bucket, the

@@ -1,5 +1,6 @@
 import { clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type Frames, type Project } from '../timeline'
 import type { MadeRow, PosterRow, RowPlan } from './build'
+import type { OnClock } from './clock'
 import { bigAt, spansByLength, tailAt, type PosterSpan } from './times'
 
 /**
@@ -120,10 +121,12 @@ interface InTime {
   blocks: Block[]
 }
 
-/** The posters one after the other, by their length. */
-function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], spans: ReadonlyMap<string, PosterSpan>): InTime {
+/** The posters one after the other, by their length. `soundStays`: a song or a voice is to set their times and cannot yet. Its pieces would come apart, and nothing would put them back. */
+function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], spans: ReadonlyMap<string, PosterSpan>, soundStays: boolean): InTime {
   const { fps } = project.settings
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
+  const sound = new Set(soundStays ? project.tracks.filter((t) => t.kind === 'audio').map((t) => t.id) : [])
+  const heard = (c: Clip): boolean => sound.has(c.trackId) || (soundStays && c.audioDetached === true)
   const removed: Clip[] = []
   let { clips } = project
   const old = blocksOf(clips, fps)
@@ -138,7 +141,7 @@ function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly Row
     const stays = new Set(blocks.filter((b) => b.from < from || b.line === but).map((b) => b.line))
     // A song or a logo that begins with the first poster and lasts longer than it is there for all of them.
     const whole = (c: Clip): boolean => stays.size === 0 && blocks.length > 0 && c.start <= from + early(fps) && clipEnd(c) > blocks[0].to
-    const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId))
+    const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId) && !heard(c))
     // A prop's sound goes where its prop goes, and the store's settling takes it there (edit/propSounds.ts): moved here as well it was seconds away from it. It is in nobody's way but where its prop stays: a poster that is lifted out has it with it.
     const byId = new Map(clips.map((c) => [c.id, c]))
     // The sound of a graphic goes with its graphic too, and nothing settles that one afterwards. By its own time a tick went on without a chart that lay over the cut.
@@ -273,10 +276,10 @@ function inPlace(project: Project, rows: readonly PosterRow[], plan: readonly Ro
 }
 
 /** `given`: the places of a song or a voice, null for a poster that gets none; absent, the posters go by length. `under`: new posters stay below what the person laid over the old ones. Given up where the timeline has no tracks for it, or a sticker would be the end of Build. */
-export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], given?: readonly (PosterSpan | null)[], under = true): Arranged {
+export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { spans: given, soundStays = false }: { spans?: OnClock['spans']; soundStays?: boolean } = {}, under = true): Arranged {
   const { fps } = project.settings
   const spans = new Map((given ?? spansByLength(rows, fps)).flatMap((span, i) => (span ? [[rows[i].pick.id, span] as const] : [])))
-  const { clips, removed, old, blocks } = given ? inPlace(project, rows, plan, given) : inTurn(project, rows, plan, spans)
+  const { clips, removed, old, blocks } = given ? inPlace(project, rows, plan, given) : inTurn(project, rows, plan, spans, soundStays)
   const video = project.tracks.filter((t) => t.kind === 'video')
   const blockOf = (line: string): Block | undefined => blocks.find((b) => b.line === line)
 
@@ -410,7 +413,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   )
   const has = trackCount(project)
   const full = has + added > MAX_TRACKS ? { has, needs: added } : null
-  if (full && under) return arrange(project, rows, plan, given, false)
+  if (full && under) return arrange(project, rows, plan, { spans: given, soundStays }, false)
   return {
     clips: joined(clips, blocks, over, fps), removed, blocks, lanes, moves, order: lanesNow, over, spans, full,
     after: old.length === 0 && blocks.length > 0 && blocks[0].from > 0 && blocks[0].from === filmEnd(project)

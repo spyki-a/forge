@@ -22,6 +22,7 @@ import { lit } from '../ui/lit'
 import { BigButton } from '../ui/Tile'
 import { PosterFace } from './PosterFace'
 import { PosterRow, useStillRow } from './PosterRow'
+import { PosterTiming } from './PosterTiming'
 import { once } from './shared'
 
 const quiet = 'text-[10.5px] leading-snug text-ink-500'
@@ -155,6 +156,7 @@ function MyWords({ writing, onBack }: { writing: boolean; onBack: () => void }):
         </div>
         <Rows open={open} />
       </div>
+      <PosterTiming />
       <Foot />
       {over && (
         <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-ink-950/85">

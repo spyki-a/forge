@@ -101,7 +101,7 @@ export function layPosters(
   const plan = planPosters(project, rows, { again, clock })
   const nothing = (note: string): Laid => ({ project, solidClipIds: [], textClipIds: [], note, done: false })
   if (plan.problem) return nothing(plan.problem)
-  const room = arrange(project, rows, plan.rows, plan.spans)
+  const room = arrange(project, rows, plan.rows, plan)
   if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !files.prints.has(want.key)))) return nothing(NOT_PRINTED)
 
   const { fps } = project.settings

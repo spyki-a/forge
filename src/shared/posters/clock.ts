@@ -18,7 +18,7 @@ import { voiceTimes } from './voiceTimes'
 
 /** What the times are worked out from. A song without a beat, or a recording in which not one line is heard, sets none, and the posters go by length. */
 export type Clock =
-  | { by: 'length' }
+  | { by: 'length'; /** A song or a voice was to set them. */ soundStays?: true }
   | { by: 'song'; beats: SongBeats; ends: Frames }
   | { by: 'voice'; words: readonly HeardWord[]; takes: readonly { start: Frames; end: Frames }[] }
 
@@ -30,12 +30,13 @@ export function clockOf(project: Project, analysis?: { of: MusicAnalysis | null;
     // As the person put it there: the beats past the end that the last Build gave it are the song's still.
     const song = songFor(songsWhole(project))
     const beats = song && analysis ? beatsUnder(song, analysis.of, fps, analysis.fromMs) : null
-    return beats ? { by: 'song', beats, ends: clipEnd(song!) } : { by: 'length' }
+    return beats ? { by: 'song', beats, ends: clipEnd(song!) } : { by: 'length', soundStays: true }
   }
   if (timing === 'voice') {
     const takes = voicesOf(project)
     const words = wordsHeard(takes, project.transcripts, fps)
     if (words.length > 0) return { by: 'voice', words, takes: takes.map((c) => ({ start: c.start, end: clipEnd(c) })) }
+    return { by: 'length', soundStays: true }
   }
   return { by: 'length' }
 }
@@ -46,10 +47,16 @@ export interface OnClock {
   rows: RowPlan[]
   /** Where each poster that is made or gets another time stands. Absent: one after the other, by length. */
   spans?: (PosterSpan | null)[]
+  /** By length, though a song or a voice was to set the times: that is not moved. */
+  soundStays?: true
   /** Whether each line is in the recording. */
   heard?: boolean[]
   /** How many of the last posters are there after the song has ended. */
   short?: number
+  /** How long each poster is there, in seconds, as the song or the voice has it. */
+  stays?: (number | null)[]
+  /** From one beat of the song to the next, in seconds. */
+  beat?: number
 }
 
 /** Two times are one: a frame, or what rounding to another frame rate makes of it. */
@@ -63,7 +70,7 @@ export function onClock(project: Project, rows: readonly PosterRow[], plan: read
     if (got) return got
   }
   // Those that a song or a voice had put somewhere go by their length again.
-  return { rows: plan.map((p, i) => (p === 'keep' && rows[i].pick.at ? 'time' : p)), ...(clock.by === 'voice' ? { heard: rows.map(() => false) } : {}) }
+  return { rows: plan.map((p, i) => (p === 'keep' && rows[i].pick.at ? 'time' : p)), ...(clock.by === 'voice' ? { soundStays: true, heard: rows.map(() => false) } : clock.soundStays ? { soundStays: true } : {}) }
 }
 
 function timedLine({ line, pick, poster }: PosterRow, own: readonly Clip[]): TimedLine {
@@ -80,8 +87,10 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
   let at = postersBegin(project)
   let before = -1
   const spans: (PosterSpan | null)[] = []
+  const stays: (number | null)[] = []
   const out = plan.map((p, i): RowPlan => {
     spans.push(null)
+    stays.push(null)
     if (p === 'away') return p
     const nth = place.get(rows[i].pick.id)
     const had: Block | undefined = nth === undefined ? undefined : old[nth]
@@ -93,6 +102,7 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
     const span = (hand?: number): PosterSpan => songSpan(hand === undefined ? line : { ...line, pick: { seconds: hand } }, from, i === last, beats)
     const lay = (one: PosterSpan, as: RowPlan): RowPlan => {
       spans[i] = one
+      stays[i] = one.duration / fps
       at = one.start + one.duration
       return as
     }
@@ -105,6 +115,7 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
     const sameSong = onBeat(beats, was.to * fps)
     if (stands && (onBeat(beats, had.to) || (byHand && sameSong))) {
       at = had.to
+      stays[i] = long / fps
       return 'keep'
     }
     return lay(byHand ? (sameSong ? { start: from, duration: long } : span(long / fps)) : span(), 'time')
@@ -114,7 +125,7 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
     const block = s ? { to: s.start + s.duration } : out[i] === 'keep' ? old[place.get(rows[i].pick.id)!] : undefined
     return block !== undefined && block.to > ends + beats.step
   }).length
-  return { rows: out, spans, ...(short > 0 ? { short } : {}) }
+  return { rows: out, spans, stays, beat: beats.step / fps, ...(short > 0 ? { short } : {}) }
 }
 
 function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { words, takes }: Extract<Clock, { by: 'voice' }>): OnClock | null {
@@ -131,5 +142,5 @@ function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly Ro
     // Where it was put is where it belongs: what was moved since, a hand has moved.
     return at?.by === 'voice' && (there(at.from * fps, at.to * fps) || (had !== undefined && there(had.from, had.to))) ? 'keep' : 'time'
   })
-  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? got.spans[i] : null)), heard: got.heard }
+  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? got.spans[i] : null)), heard: got.heard, stays: got.spans.map((s) => s.duration / fps) }
 }

@@ -100,7 +100,7 @@ describe('what it stands up', () => {
     // UI round 1, build 2: a mixed colour card's block in the dock; and a glow's, the tallest a colour card's gets.
     for (const needs of ['colour-clip-mixed', 'colour-clip-round']) expect(has(needs, ['colourcards']), needs).toBe(true)
     // Narration's page of lines: each of its faces, and its rows with a poster's dock under them.
-    for (const face of ['empty', 'lines', 'open', 'look', 'long', 'gone', 'cutting', 'match', 'matching', 'matched', 'no-finder', 'no-helper', 'building', 'built', 'built-open', 'changed', 'waits']) expect(has(`narration-${face}`, ['narration']), face).toBe(true)
+    for (const face of ['empty', 'lines', 'open', 'look', 'long', 'gone', 'cutting', 'match', 'matching', 'matched', 'no-finder', 'no-helper', 'building', 'built', 'built-open', 'changed', 'waits', 'timing', 'song', 'no-song', 'song-muted', 'song-reading', 'song-unread', 'no-beat', 'song-no-helper', 'voice', 'no-voice', 'voice-unsaid', 'voice-unheard', 'voice-no-model', 'voice-no-helper', 'voice-listening']) expect(has(`narration-${face}`, ['narration']), face).toBe(true)
     expect(OVERLAP_STATES.some((s) => s.needs === 'narration-dock' && s.dock === true && s.homes.includes('narration'))).toBe(true)
     // The words of a text card as chips, more of them than their box shows.
     expect(has('text-long', ['text'])).toBe(true)

@@ -8532,6 +8532,252 @@
     "note": "Only while files are held over the page, which no script can do."
   },
   {
+    "label": "Timing",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 50,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "By length",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 17,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Song",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-timing",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 17,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Voice",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-timing",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 17,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Each poster stays long enough to read:",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-timing",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 94,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "The posters change on the beats of",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 144,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Add a song",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-song",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 106,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "No song on the timeline yet.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-song",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 110,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "The song on the timeline is muted,",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-muted",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 114,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Finding the beats of",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-reading",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 116,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "could not be read,",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-unread",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 134,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Try again",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-unread",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 130,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "has no beat to follow,",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-beat",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 140,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Finding the beats",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-no-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 122,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Each poster comes when its line is said in",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 220,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Not heard in the recording.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 182,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "as your voice has it",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 339,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "No voice on the timeline yet.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-voice",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 170,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Add a voice",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-voice",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 166,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Or record one: press the red dot beside an audio track.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-voice",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 172,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "None of your lines is heard in",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-unsaid",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 217,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "3dit has to hear the words of",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-unheard",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 209,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Listen",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-unheard",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 204,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Hearing the words",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-no-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 195,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Listening to",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-listening",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 183,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Stop listening",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-voice-listening",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 186,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
     "label": "Upload",
     "match": "text",
     "home": "shelf",

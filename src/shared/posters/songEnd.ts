@@ -39,7 +39,8 @@ export function songEnded(project: Project, end: Frames | null): { project: Proj
   const { fps } = project.settings
   const whole = songsWhole(project)
   const song = end === null ? undefined : songFor(whole)
-  if (!song || clipEnd(song) <= end! + fps / 2) return { project: whole, said: null }
+  // One that hardly begins before that end is for what comes then.
+  if (!song || clipEnd(song) <= end! + fps / 2 || song.start > end! - fps) return { project: whole, said: null }
   const { all } = songClipIds(whole, song.id)
   const kind = new Map(project.tracks.map((t) => [t.id, t.hidden ? 'hidden' : t.kind]))
   // A picture that is there after them, or a sound that begins there: the film goes on.

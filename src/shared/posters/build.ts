@@ -162,7 +162,7 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   // It stood when the rows were made ready, and was deleted since.
   const unplaced = rows.findIndex((row, i) => plan[i] === 'make' && !row.poster)
   if (unplaced >= 0) return { ...on, gone, notes, problem: `Line ${unplaced + 1}: ${GONE[0].toLowerCase()}${GONE.slice(1)}.` }
-  const { full } = arrange(project, rows, plan, on.spans)
+  const { full } = arrange(project, rows, plan, on)
   return {
     ...on, gone, notes,
     problem: full && `There is no room for the posters: the timeline already has ${count(full.has, 'track', 'tracks')} and they need ${full.needs} more. ${TRACKS}`

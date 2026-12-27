@@ -30,7 +30,8 @@ import type { TransitionOutcome } from '@shared/bestclips/transitions'
 import { MUSIC_OFF, type MusicOutcome, type MusicSong } from '@shared/bestclips/music'
 import { clipSourceWindow, clipWords } from '@shared/edit/clipIt'
 import { withClipRamp } from '@shared/render/speed'
-import type { Transcript } from '@shared/transcript'
+import { segmentIntoSentences, type Transcript } from '@shared/transcript'
+import { withSound, type Timing } from '@shared/posters/sounds'
 import { DIRECT_STAGE_MORE_ROOM, urlSourceFor, useEditor, type LinkClipJob, type ShelfToolId, type UrlSourceStatus } from '../store'
 import { unplayableKey } from '../previewPlayable'
 import { MODEL_NO_ROOM_NOTE, MODEL_STOPPED_NOTE } from '@shared/bestclips/run'
@@ -42,7 +43,7 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessBeats, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
 import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
@@ -1819,6 +1820,74 @@ async function narrationOpened(block: 'start' | 'end' = 'start'): Promise<void> 
   await frames()
 }
 
+/**
+ * Its Timing fold unfolded, with the song or the voice it names on the
+ * timeline (`none`: without one), and the thing that is in its way.
+ */
+interface TimedFace {
+  by: Timing
+  none?: true
+  muted?: true
+  beats?: (typeof harnessBeats)['does']
+  /** What is not on this computer. */
+  without?: 'helper' | 'model'
+  /** The lines somebody says in the recording. Unset, nobody has read it yet. */
+  said?: readonly string[]
+  listening?: true
+}
+let timedFiles = 0
+
+/** These lines said, a word every .3 s and a second between two. */
+function spoken(assetId: string, lines: readonly string[]): Transcript {
+  let at = 600
+  const words = lines.flatMap((line) => {
+    const own = line.split(' ').map((text) => ({ index: 0, text, startMs: (at += 300) - 300, endMs: at - 20, confidence: 0.9 }))
+    at += 1000
+    return own
+  }).map((w, index) => ({ ...w, index }))
+  return { assetId, language: 'en', model: 'harness speech model', durationMs: 30_000, words, segments: segmentIntoSentences(words) }
+}
+
+async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening }: TimedFace): Promise<Built> {
+  const { update, setPosterTiming, setHelperStatus } = editor()
+  if (by !== 'length' && !none) {
+    const { fps } = editor().project.settings
+    // Another file each time: what was read of one is kept for as long as the page is open.
+    const id = `census-${by}-${(timedFiles += 1)}`
+    const file = censusAudio(id, by === 'song' ? 'A song.wav' : 'My voice.m4a', true, fps)
+    update((p) => {
+      const laid = withSound({ ...p, assets: [...p.assets, { ...file, path: `${file.path}#${id}` }] }, file, by, 0)
+      if (!laid) throw new Error('census: no track for the sound')
+      return { ...laid, clips: muted ? laid.clips.map((c) => (c.assetId === id ? { ...c, muted: true } : c)) : laid.clips, transcripts: said ? { ...laid.transcripts, [id]: spoken(id, said) } : laid.transcripts }
+    })
+    if (listening) useEditor.setState({ transcribing: { [id]: { progress: 0.42 } } } as never)
+  }
+  harnessBeats.does = beats
+  setPosterTiming(by)
+  const built = await narration({
+    then: async () => {
+      if (without !== 'helper') {
+        setHelperStatus(harnessReadyHelper())
+        speechModelIs(without !== 'model')
+      }
+      await click(narrationPart('[data-poster-timing] button'))
+      // And how long the second poster stays, in its row.
+      if (by === 'length' || (!none && !muted && !without && beats === 'find')) {
+        await click(narrationPart('[data-poster-row]:nth-child(2) [data-poster-open]'))
+        narrationPart('[data-poster-seconds]').scrollIntoView({ block: 'end' })
+        await frames()
+      }
+    }
+  })
+  return {
+    ...built,
+    close: async () => {
+      await built.close?.()
+      harnessBeats.does = 'find'
+    }
+  }
+}
+
 async function narrationBuilt(): Promise<void> {
   await editor().buildPosters()
   if (!editor().project.clips.some((c) => c.poster)) throw new Error(`census: the posters were not built: ${editor().notices.map((n) => n.text).join(' ') || 'no word why'}`)
@@ -2837,6 +2906,22 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         await frames()
       }
     }),
+  /* Its Timing fold: by length, on a song, with a voice, and each thing that can be in the way of the two. */
+  'narration-timing': async () => narrationTimed({ by: 'length' }),
+  'narration-song': async () => narrationTimed({ by: 'song' }),
+  'narration-no-song': async () => narrationTimed({ by: 'song', none: true }),
+  'narration-song-muted': async () => narrationTimed({ by: 'song', muted: true }),
+  'narration-song-reading': async () => narrationTimed({ by: 'song', beats: 'wait' }),
+  'narration-song-unread': async () => narrationTimed({ by: 'song', beats: 'fail' }),
+  'narration-no-beat': async () => narrationTimed({ by: 'song', beats: 'none' }),
+  'narration-song-no-helper': async () => narrationTimed({ by: 'song', without: 'helper' }),
+  'narration-voice': async () => narrationTimed({ by: 'voice', said: POSTER_LINES.filter((_, i) => i !== 2) }),
+  'narration-no-voice': async () => narrationTimed({ by: 'voice', none: true }),
+  'narration-voice-unsaid': async () => narrationTimed({ by: 'voice', said: ['Nobody says any of these'] }),
+  'narration-voice-unheard': async () => narrationTimed({ by: 'voice' }),
+  'narration-voice-no-model': async () => narrationTimed({ by: 'voice', without: 'model' }),
+  'narration-voice-no-helper': async () => narrationTimed({ by: 'voice', without: 'helper' }),
+  'narration-voice-listening': async () => narrationTimed({ by: 'voice', listening: true }),
   /* The poster of the first line selected, so the dock stands under the rows. */
   'narration-dock': async (env) =>
     narration({

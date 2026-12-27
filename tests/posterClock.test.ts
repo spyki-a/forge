@@ -115,6 +115,15 @@ describe('what sets the times', () => {
     expect(voicesOf(change(p, 'take-1', { forGraphic: 'chart' }))).toEqual([])
   })
 
+  it('by length for want of a beat or of the words, a song and a voice in pieces stay where they are; chosen, they move as they always did', () => {
+    const p = withVoice(withSong(project(WORDS), { start: 200 }), { start: 150, duration: 300 })
+    const pieces = { ...p, transcripts: {}, clips: [...p.clips, clip('take-2', 'speech', 500, 400, { assetId: 'take', inPoint: 400 })] }
+    const longer = (q: Project): Project => retyped(pressed(q), ['The light was perfect that whole long afternoon by the river', ...LINES.slice(1)], IDS)
+    const heard = (q: Project): number[] => ['song-1', 'take-1', 'take-2'].map((id) => q.clips.find((c) => c.id === id)!.start)
+    for (const timing of ['voice', 'song'] as const) expect(heard(pressed(longer(by(pieces, timing)), null)), timing).toEqual([200, 150, 500])
+    expect(heard(pressed(longer(by(pieces, 'length'))))).not.toEqual([200, 150, 500])
+  })
+
   it('without a beat, or without one line heard, the posters go by length', () => {
     const p = project(WORDS)
     const length = posters(press(p).project).map((c) => [c.start, c.duration])
@@ -320,6 +329,16 @@ describe('the end of the song', () => {
     expect(song(after)).toEqual(song(p))
     // One that lies under them all ends sooner than they do.
     expect(song(pressed(withSong(project(WORDS, { clips: [clip('film-1', 'v1', 0, 40)] })))).duration).toBeLessThan(SONG_SECONDS * FPS)
+  })
+
+  it('that begins after the last poster, or a moment before its end, is for what comes there', () => {
+    const p = withSong(project(WORDS))
+    const end = lastEnd(pressed(p))
+    for (const start of [end - 10, end + 200]) {
+      const later = pressed(change(p, 'song-1', { start }))
+      expect(song(later)).toMatchObject({ start, duration: SONG_SECONDS * FPS })
+      expect(song(later).directorTrim).toBeUndefined()
+    }
   })
 
   it('all the parts of a split song end together', () => {

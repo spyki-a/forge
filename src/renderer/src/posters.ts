@@ -27,9 +27,12 @@ import type { BigWords, PosterList, PosterLook, PosterPick, PosterPicture } from
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { facesFor } from '@shared/render/textPaint'
 import { foundAgain } from '@shared/project/relink'
+import type { ModelStatus } from '@shared/sidecar/protocol'
+import type { SidecarStatus } from '@shared/sidecar/status'
 import type { MediaAsset, Project } from '@shared/timeline'
 import { faceSettled, useCatalog } from './catalog'
 import type { DrawnPart } from './posterCanvas'
+import { createPosterTimes, type PosterTimesState } from './posterTimes'
 
 /**
  * "My words, my photos" (the Narration tile), the store's half: the typed
@@ -66,7 +69,7 @@ export interface StandingPoster {
   parts: DrawnPart[]
 }
 
-export interface PostersState {
+export interface PostersState extends PosterTimesState {
   /** The list as it is typed, ahead of the project's; null when the project has all of it. */
   posterDraft: PosterList | null
   /** A look on its way to posters that stand, until all of them wear it: the tile shows it already. */
@@ -180,6 +183,11 @@ interface Host extends PostersState {
   update: (recipe: (project: Project) => Project) => void
   notify: (message: string, kind?: 'info' | 'error') => void
   importDropped: (paths: string[]) => Promise<void>
+  helperStatus: SidecarStatus | null
+  speechModel: Pick<ModelStatus, 'present'> | null
+  transcribing: Record<string, { progress: number | null }>
+  transcribeAsset: (assetId: string) => Promise<'done' | 'cancelled' | 'failed' | 'refused'>
+  cancelTranscribe: (assetId: string) => void
 }
 
 export interface PostersStore {
@@ -192,6 +200,8 @@ export interface PostersStore {
   whenFree: () => Promise<void>
   /** Writes the project with no undo step. */
   land: (write: (project: Project) => Project) => void
+  /** The same for a clip that is heard: the other sounds get the level they have beside it. */
+  landSound: (write: (project: Project) => Project) => void
   /** Another build is running: its name's sentence, or null. */
   waits: () => string | null
   /** Draws the colour cards and the words that were just laid, one after the other. */
@@ -467,6 +477,8 @@ export function createPosters(store: PostersStore): PostersState {
     return posters === project.posters ? project : { ...project, posters }
   }
 
+  const times = createPosterTimes({ get, set, change, landSound: store.landSound })
+
   /** What was found out by itself: the lines that waited for it get their design. */
   function landed(): void {
     const { posterDraft, project } = get()
@@ -655,6 +667,7 @@ export function createPosters(store: PostersStore): PostersState {
     dealUploaded()
     landed()
     lookOn()
+    times.ask(opened)
   }
 
   /** The project's photos when the tile last looked, and while more are being added in it. */
@@ -872,6 +885,10 @@ export function createPosters(store: PostersStore): PostersState {
     settlePosters(true)
     await working(async (mine, still) => {
       const { signal } = mine.stop
+      const { past } = get()
+      if (!(await times.ready(signal, (line, share) => set({ posterWork: { line, at: share * 100, of: 100 } }))) || !still()) return
+      // The words it read of a recording are an undo step, and no press of the person's: an Undo from now on still means Build.
+      if (get().past.length === past.length + 1 && get().past[past.length - 1] === past[past.length - 1]) mine.past = get().past
       for (let tries = 0; tries < 6; tries++) {
         if (!(await untilKnown(() => neededBy(again), signal)) || !still()) return
         settlePosters(true)
@@ -883,7 +900,7 @@ export function createPosters(store: PostersStore): PostersState {
         }
         const lines = linesOf(now.words)
         const { rows, problem } = readyRows(lines, now.lines, setting, undefined, { project: get().project, again })
-        const plan = problem ? null : planPosters(get().project, rows, { again })
+        const plan = problem ? null : planPosters(get().project, rows, { again, clock: times.clock() })
         if (!plan || plan.problem) {
           get().notify(problem ?? plan!.problem!, 'info')
           return
@@ -904,7 +921,7 @@ export function createPosters(store: PostersStore): PostersState {
         // The video's shape or the look became another one meanwhile: they are placed again.
         const { project } = get()
         if (!same(project.settings, { ...project.settings, ...setting.canvas }) || !same(list().look, now.look)) continue
-        const laid = layPosters(project, rows, { prints, props }, { again })
+        const laid = layPosters(project, rows, { prints, props }, { again, clock: times.clock() })
         if (!laid.done) continue
         const had = new Set(project.clips.map((c) => c.id))
         store.inOneStep({}, () => {
@@ -1186,9 +1203,10 @@ export function createPosters(store: PostersStore): PostersState {
     const found = known.get(pathOf(get().project, picture) ?? '')
     return !found || found === 'gone' ? null : (found.because ?? null)
   }
-  let planned: { setting: PosterSetting; lines: PosterList['lines']; news: number; plan: ReturnType<PostersState['posterPlan']> } | null = null
+  let planned: { setting: PosterSetting; lines: PosterList['lines']; news: number; clock: unknown; plan: ReturnType<PostersState['posterPlan']> } | null = null
 
   return {
+    ...times.state,
     posterDraft: null,
     posterLook: null,
     posterNews: 0,
@@ -1294,10 +1312,12 @@ export function createPosters(store: PostersStore): PostersState {
       const now = list()
       const setting = settingOf(project, now)
       if (!setting) return NO_PLAN
-      if (planned?.setting === setting && planned.lines === now.lines && planned.news === news) return planned.plan
+      // Until the beats or the words are here nobody knows what a Build will do, and it waits for them.
+      const clock = times.waits() ? null : times.clock()
+      if (planned?.setting === setting && planned.lines === now.lines && planned.news === news && planned.clock === clock) return planned.plan
       const lines = linesOf(now.words)
       const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow, { project })
-      planned = { setting, lines: now.lines, news, plan: { count: lines.length, problem: waits ? null : problem, plan: problem ? null : planPosters(project, rows) } }
+      planned = { setting, lines: now.lines, news, clock, plan: { count: lines.length, problem: waits ? null : problem, plan: problem || !clock ? null : planPosters(project, rows, { clock }) } }
       return planned.plan
     },
     posterPhotos,

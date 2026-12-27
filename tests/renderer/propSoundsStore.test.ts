@@ -139,6 +139,7 @@ describe('the doors, counted in the source', () => {
       'edit/splitVocals.ts': 'halves of a sound',
       'graphics/apply.ts': 'draws itself',
       'posters/arrange.ts': 'the store’s Build asks for them (postersStore.test.ts)',
+      'posters/sounds.ts': 'the song or the voice the posters go by',
       'timeline.ts': 'a freeze frame, of a video'
     }
     const shared = join(ROOT, 'src/shared')

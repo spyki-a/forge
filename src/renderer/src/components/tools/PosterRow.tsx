@@ -104,6 +104,9 @@ function RowWords({ id, line, big }: { id: string; line: string; big: BigWords |
   )
 }
 
+/** One line that is not in the recording the others are in. */
+const isUnheard = (heard: readonly boolean[] | undefined, at: number): boolean => heard?.[at] === false && heard.includes(true)
+
 /** Build, a new look or Match photos is on its way. */
 const posterBusy = (s: { postersBuilding: boolean; posterWork: unknown; posterMatching: unknown }): boolean => s.postersBuilding || s.posterWork !== null || s.posterMatching !== null
 
@@ -125,6 +128,7 @@ export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }:
   const busy = useEditor(posterBusy)
   const shape = useEditor((s) => frameShape(s.project.settings))
   const dividing = useEditor((s) => s.posterDividing.includes(pick.id))
+  const unheard = useEditor((s) => isUnheard(s.posterPlan().plan?.heard, at))
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const divide = useEditor((s) => s.dividePosterLine)
   const free = useEditor((s) => s.freePosterDesign)
@@ -173,6 +177,11 @@ export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }:
               </button>
             </p>
           )}
+          {unheard && !away && (
+            <p data-poster-unheard="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
+              Not heard in the recording.
+            </p>
+          )}
           {!got.ok && !stands && !away && !('waits' in got) && (
             <p data-poster-problem="" className="mt-0.5 text-[10.5px] leading-snug text-red-800">
               {got.why}{' '}
@@ -195,7 +204,7 @@ export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }:
           )}
         </div>
       </div>
-      {open && <OpenRow line={line} pick={pick} last={last} />}
+      {open && <OpenRow line={line} pick={pick} at={at} last={last} />}
     </div>
   )
 })
@@ -207,7 +216,7 @@ const FIRST_PROPS = 10
 /** The app's own pictures in the Library's order. */
 const ALL_PROPS = APP_PROP_GROUPS.flatMap(({ files }) => files.map(propName))
 
-function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: boolean }): ReactNode {
+function OpenRow({ line, pick, at, last }: Omit<PosterRowProps, 'open'>): ReactNode {
   const shape = useEditor((s) => frameShape(s.project.settings))
   const look = useEditor((s) => s.posterLook ?? s.posterList().look)
   const offers = useEditor((s) => s.posterOffers(line, pick))
@@ -232,8 +241,14 @@ function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: b
   }
   const grounds = offers.filter((o) => o.ok && o.layout === mine?.layout.id)
   const not = offers.filter((o, i) => !o.ok && !cards.some((card) => card.layout === o.layout) && offers.findIndex((q) => q.layout === o.layout) === i)
-  const seconds = secondsOf(line, pick, last)
-  const stay = (way: 1 | -1): number => Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, way > 0 ? Math.floor(seconds / STEP + 1.001) * STEP : Math.ceil(seconds / STEP - 1.001) * STEP))
+  // On a song it stays to a beat, and a press is one of them; with a voice as long as the line is said.
+  const timed = useEditor((s) => s.posterPlan().plan?.stays?.[at] ?? null)
+  const beat = useEditor((s) => s.posterPlan().plan?.beat ?? null)
+  const bySaying = timed !== null && beat === null
+  const seconds = timed ?? secondsOf(line, pick, last)
+  const shortest = beat === null ? seconds <= LEAST_SECONDS : seconds - beat < LEAST_SECONDS - 0.05
+  const stay = (way: 1 | -1): number =>
+    beat !== null ? Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, seconds + way * beat)) : Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, way > 0 ? Math.floor(seconds / STEP + 1.001) * STEP : Math.ceil(seconds / STEP - 1.001) * STEP))
   return (
     <div data-poster-picker="" className="mb-2 select-none space-y-3 rounded-md bg-ink-900 p-2">
       <Pictures line={line} pick={pick} />
@@ -309,21 +324,25 @@ function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: b
         </div>
       )}
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className={`mr-1 ${label}`}>Stays</span>
-        <button type="button" title="Shorter" aria-label="Shorter" disabled={seconds <= LEAST_SECONDS} onClick={() => setPosterSeconds(pick.id, stay(-1))} className={`${small} px-1.5`}>
+        <button type="button" title="Shorter" aria-label="Shorter" disabled={bySaying || shortest} onClick={() => setPosterSeconds(pick.id, stay(-1))} className={`${small} px-1.5`}>
           <Minus size={11} />
         </button>
         <span data-poster-seconds="" className="w-10 text-center text-[11px] tabular-nums text-ink-200">
           {seconds.toFixed(1)} s
         </span>
-        <button type="button" title="Longer" aria-label="Longer" disabled={seconds >= MOST_SECONDS} onClick={() => setPosterSeconds(pick.id, stay(1))} className={`${small} px-1.5`}>
+        <button type="button" title="Longer" aria-label="Longer" disabled={bySaying || seconds >= MOST_SECONDS} onClick={() => setPosterSeconds(pick.id, stay(1))} className={`${small} px-1.5`}>
           <Plus size={11} />
         </button>
-        {pick.seconds !== undefined && (
-          <button type="button" title="As long as the line takes to read" onClick={() => setPosterSeconds(pick.id, null)} className={quiet}>
-            By length
-          </button>
+        {bySaying ? (
+          <span className="w-full text-[10.5px] text-ink-500">as your voice has it</span>
+        ) : (
+          pick.seconds !== undefined && (
+            <button type="button" title="As long as the line takes to read" onClick={() => setPosterSeconds(pick.id, null)} className={quiet}>
+              {beat === null ? 'By length' : 'By the song'}
+            </button>
+          )
         )}
       </div>
 
