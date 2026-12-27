@@ -39,6 +39,7 @@
 import type { Clip, HalfPart, MediaAsset, Project } from '../timeline'
 import { printOf } from '../cutoutCalls'
 import { isLocalAbsolutePath } from '../localPath'
+import { savedPart, savedPosters } from '../posters/saved'
 import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
 import { isCaptionColour, isFontFamily } from '../look'
@@ -285,7 +286,8 @@ const track = obj({
   director: yes,
   duck: bool,
   solo: bool,
-  dialogue: bool
+  dialogue: bool,
+  posters: yes
 })
 
 const transform = obj({
@@ -520,7 +522,8 @@ const clip = obj({
   key: obj({ color: or(str, '#00b140'), similarity: or(n, 0.12), blend: or(n, 0.08), despill: or(n, 0.6) }),
   audioDetached: bool,
   muted: yes,
-  planes: oneOf(['background', 'front'] as const)
+  planes: oneOf(['background', 'front'] as const),
+  poster: (value: unknown) => savedPart(value, isClipKey) ?? INVALID
 })
 
 const transcript = obj({
@@ -751,6 +754,11 @@ export function sanitizeProject(raw: Record<string, unknown>): Record<string, un
     const checked = list(proposal)(project.graphicProposals)
     if (checked === INVALID) delete project.graphicProposals
     else project.graphicProposals = checked
+  }
+  if (project.posters !== undefined) {
+    const checked = savedPosters(project.posters, isClipKey)
+    if (checked) project.posters = checked
+    else delete project.posters
   }
   if (project.vocabulary !== undefined && typeof project.vocabulary !== 'string') delete project.vocabulary
   if (typeof project.name !== 'string') project.name = 'Untitled'

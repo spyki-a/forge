@@ -253,6 +253,7 @@ export function richProject(root = '/forge-rich'): Project {
     { ...base, id: 'solid-1', assetId: 'asset-card', trackId: 'v3', start: 100, duration: 30, solid: { color: '#202020', opacity: 0.6, version: 2, gradient: { to: '#1f49d8', via: '#6a2bd9', angle: 90, round: { x: 0.4, y: 0.1, size: 1.2, centre: 'from' } }, shape: { kind: 'fade', ratio: 0.9, cell: 0.034, from: 0, to: 0.47, way: 'down' } } },
     { ...base, id: 'adjust-1', assetId: 'asset-blank', trackId: 'v3', start: 140, duration: 30, adjustment: true, color: { brightness: 0.1, contrast: 1.2, saturation: 1.3 } },
     { ...base, id: 'title-1', assetId: 'asset-card', trackId: 'v3', start: 180, duration: 30, title: { template: 'titles/lower-third.svg', texts: ['Priya', 'Bride'], version: 1 } },
+    { ...base, id: 'poster-mo3x2k-1-abcde', assetId: 'asset-card', trackId: 'v3', start: 400, duration: 60, text: { ...DEFAULT_TEXT, content: 'better', version: 1 }, poster: { line: 'line-mo3x2k-abcde', part: 'big', design: 'disc.0', of: '["Your photos deserve better",{"from":3,"count":1},[{"asset":"asset-photo"}],"disc.0",2.5,0.563]', role: 'accent', edge: 'paper' } },
     { ...base, id: 'paper-1', assetId: 'asset-card', trackId: 'v3', start: 220, duration: 45, paper: { ...DEFAULT_PAPER, keyword: 'forever', mode: 'letters', reveal: 'type', shape: 'torn', scale: 1.1, distortion: 0.3, texture: 0.4, highlight: '#ffeb3b', paper: '#f3ead8', ink: '#111111', headline: 'Wed', masthead: 'The Times' } },
     { ...base, id: 'ring-1', assetId: 'asset-card', trackId: 'v3', start: 270, duration: 60, carousel: { ...DEFAULT_CAROUSEL, assetIds: ['asset-photo', 'asset-photo'] } },
     { ...base, id: 'dir-moment-1', assetId: 'asset-card', trackId: 'v3', start: 105, duration: 12, moment: { kind: 'whip-blur', from: { clipId: 'clip-footage-1' }, to: { clipId: 'clip-footage-2' }, seconds: 0.4, intensity: 0.6, seed: 77, version: 1 } },
@@ -319,7 +320,16 @@ export function richProject(root = '/forge-rich'): Project {
     captions: { enabled: true, styleId: 'pop', overrides: { fontSize: 70, primaryColour: '#ffffff', bold: true }, placement: 'smart', looks: 'smart2' },
     graphics: { styleId: 'neon', overrides: { accent: '#2663e9' }, sound: true },
     graphicProposals: [{ id: 'graphic-proposal-1', clipId: 'clip-footage-1', spec: GRAPHIC_SPECS[1].spec, rule: 'graphics', note: 'Check the number' }],
-    folders: ['Ceremony']
+    folders: ['Ceremony'],
+    posters: {
+      words: 'Your photos deserve better\n\n  Stop scrolling ',
+      lines: [
+        { id: 'line-mo3x2k-abcde', big: { from: 3, count: 1 }, pictures: [{ asset: 'asset-photo' }], design: 'disc.0', seconds: 2.5, own: ['pictures', 'seconds'], built: '["Your photos deserve better",{"from":3,"count":1},[{"asset":"asset-photo"}],"disc.0",2.5,0.563]' },
+        { id: 'line-mo3x2k-fghij', big: { from: 0, count: 1 }, pictures: [{ prop: 'phone' }], design: 'foot.1' }
+      ],
+      look: { id: 'dots', paper: '#f2e6c8', accent: '#e5281e', ink: '#14110f', light: '#faf4e2', dot: 0.0118, letters: 'capitals' },
+      timing: 'song'
+    }
   }
   return project
 }
