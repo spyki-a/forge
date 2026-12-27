@@ -378,17 +378,20 @@ describe('what happens to the prop happens to its sound', () => {
     const cut = edit(p, (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
     expect(heard(cut)).toEqual([['a', 'shutter.wav', 100]])
     expect(heard(setPropSounds(setPropSounds(cut, false), true))).toEqual([['a', 'shutter.wav', 100]])
-    // Nor by itself, the first part moved away or deleted, which takes the sound with it.
+    // Nor with the first part moved away from it.
     const alone = move(cut, 'a', 600)
     expect(heard(setPropSounds(setPropSounds(alone, false), true))).toEqual([['a', 'shutter.wav', 600]])
+    // The first part deleted takes the sound with it. The second lands by itself then.
     const left = remove(cut, 'a')
     expect(sounds(left)).toEqual([])
-    expect(sounds(setPropSounds(setPropSounds(left, false), true))).toEqual([])
+    expect(heard(setPropSounds(setPropSounds(left, false), true)).map(([, file, at]) => [file, at])).toEqual([['shutter.wav', 140]])
     // The rate changed after, a part can be a frame off where the first ends, and is its later part still.
     for (let at = 101; at < 190; at++) {
       const parts = scene(splitClip(clip('a', 'camera', 100, { inPoint: 1 }), at)!)
       expect(heard(withPropSounds(convertFrameRate(parts, 24), parts.clips.map((c) => c.id))), `split at ${at}`).toEqual([['a', 'shutter.wav', 80]])
     }
+    // And the same prop placed twice is no split one, one of them a single frame long.
+    expect(heard(placed(clip('a', 'camera', 100, { duration: 1 }), clip('b', 'camera', 200)))).toHaveLength(2)
     // Split while the switch is off, it is the same.
     const off = edit(setPropSounds(p, false), (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
     expect(heard(setPropSounds(move(off, 'a', 600), true))).toEqual([['a', 'shutter.wav', 600]])

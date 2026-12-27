@@ -616,7 +616,7 @@ export interface Clip {
    * brought (edit/propSounds.ts), told apart by its rule (`isPropSound`).
    */
   forGraphic?: string
-  /** A prop whose sound was deleted by hand, and the later part of a split one: turning Prop sounds off and on again brings it none. */
+  /** A prop whose sound was deleted by hand: turning Prop sounds off and on again does not bring it back. */
   propSoundOff?: true
   /** The sound this prop had when Prop sounds was turned off, for when it is on again. */
   propSoundWas?: PropSoundWas

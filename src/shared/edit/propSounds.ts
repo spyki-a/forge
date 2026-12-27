@@ -115,11 +115,13 @@ function laneFor(project: Project, sound: Pick<Clip, 'id' | 'start' | 'duration'
   return { project: { ...grown, tracks: grown.tracks.map((t) => (t.id === added.id ? added : t)) }, trackId: added.id }
 }
 
-/** The clip carries the one before it on: the right part of a split prop has landed already. To a frame, for a project whose rate was changed after. */
+/**
+ * The clip carries another on: the right part of a split prop has landed
+ * already, wherever either was moved to since. To a frame, for a project whose
+ * rate was changed after.
+ */
 const carriesOn = (project: Project, clip: Clip): boolean =>
-  project.clips.some(
-    (c) => c.id !== clip.id && c.assetId === clip.assetId && c.trackId === clip.trackId && clipEnd(c) === clip.start && Math.abs(sourceFrameFor(c, clip.start) - clip.inPoint) <= 1
-  )
+  clip.inPoint > 0 && project.clips.some((c) => c.id !== clip.id && c.assetId === clip.assetId && Math.abs(sourceFrameFor(c, clipEnd(c)) - clip.inPoint) <= 1)
 
 /**
  * A hit of the Director's is heard on this frame: the loudest moment of one of
@@ -185,7 +187,7 @@ function withKeptSound(project: Project, clip: Clip): Project {
   const prop = was ? propShown(project, clip) : null
   if (!was || prop?.offline) return project
   const next = { ...project, clips: project.clips.map((c) => (c === clip ? bare : c)) }
-  if (!prop) return next
+  if (!prop || carriesOn(next, clip)) return next
   const asset = soundAsset(next, prop)
   const { file, start: after, trackId, ...theirs } = was
   const sound = { ...soundOn(clip, prop, asset), ...theirs }
@@ -199,8 +201,8 @@ function withKeptSound(project: Project, clip: Clip): Project {
 /**
  * The project with the sound of each of these clips that shows a prop of the
  * app's own: in time order, at its first frame. A clip that shows anything
- * else, one that has its sound already, and one that carries the clip before
- * it on bring nothing; nor does any while the switch is off.
+ * else, one that has its sound already, and one that carries another clip on
+ * bring nothing; nor does any while the switch is off.
  */
 export function withPropSounds(project: Project, ids: Iterable<string>): Project {
   if (project.propSounds === false) return project
@@ -276,14 +278,12 @@ export function withCopiedSound(project: Project, sound: Clip, file: MediaAsset,
  * distance is the person's to change, by moving the sound alone. One that
  * shows another prop now has that prop's sound. And a prop left without the
  * sound it had is marked, so that the switch does not bring back what was
- * deleted by hand; a sound that went with its whole track is not that. The
- * later part of a split prop is marked too: it had landed already, and does
- * not land when it is moved away from the first.
+ * deleted by hand; a sound that went with its whole track is not that.
  */
 export function settlePropSounds(before: Project, after: Project): Project {
   const had = before.clips.filter(isPropSound)
   // A new frame rate moves every clip there is, and has moved these.
-  if (before.settings.fps !== after.settings.fps || (had.length === 0 && after.propSounds !== false && !after.clips.some((c) => isPropSound(c) || c.propSoundWas))) return after
+  if (before.settings.fps !== after.settings.fps || (had.length === 0 && !after.clips.some((c) => isPropSound(c) || c.propSoundWas))) return after
   const was = new Map(before.clips.map((c) => [c.id, c]))
   const clipNow = new Map(after.clips.map((c) => [c.id, c]))
   let next = withoutUnusedBrought(withoutLostSounds(after), had.filter((c) => !clipNow.has(c.id)))
@@ -325,9 +325,6 @@ export function settlePropSounds(before: Project, after: Project): Project {
   // Each track these leave empty goes, for the next picture's sake and so that nothing else lands on it: but one the person muted, soloed or locked says how the next sound is to be heard.
   const theirs = next.tracks.find((t) => isPropSoundLane(t) && (t.muted || t.solo || t.locked))
   if (left.length > 0) next = withoutEmptiedLanes(next, left, theirs)
-
-  const parts = new Set(next.clips.filter((c) => !was.has(c.id) && !c.propSoundOff && propShown(next, c) && carriesOn(next, c)).map((c) => c.id))
-  if (parts.size > 0) next = { ...next, clips: next.clips.map((c) => (parts.has(c.id) ? { ...c, propSoundOff: true, propSoundWas: undefined } : c)) }
 
   if (after.propSounds !== false) next = next.clips.reduce(withKeptSound, next)
   if (before.propSounds === false || after.propSounds === false) return next
