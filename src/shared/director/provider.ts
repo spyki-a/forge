@@ -636,6 +636,13 @@ export function chooseProvider(
   }
 }
 
+/** The name of the model that would answer now; empty when none does, or it is not known yet. */
+export function modelNow(status: readonly LlmStatus[] | null, config: PublicDirectorConfig | null): string {
+  if (!status || !config) return ''
+  const picked = chooseProvider(config.provider, [...status])
+  return 'error' in picked ? '' : ((picked.aside ? config.other : config[picked.id])?.model ?? '')
+}
+
 /** Where Ollama runs the models it does not run on the person's computer. */
 export const OLLAMA_CLOUD = 'ollama.com'
 

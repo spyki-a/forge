@@ -1073,14 +1073,11 @@ export function createPosters(store: PostersStore): PostersState {
     try {
       await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
     } catch (err) {
-      return cannotSee(err) ? MATCH_CANNOT_SEE : MATCH_NOT_ANSWERED
+      // With what another model wrote of each of them it can choose all the same.
+      if (seenOf(photos).length < photos.length) return cannotSee(err) ? MATCH_CANNOT_SEE : MATCH_NOT_ANSWERED
     }
     if (signal.aborted) return null
-    const { vision } = get().project
-    const seen = photos.flatMap((asset): SeenPhoto[] => {
-      const wrote = readLook(vision?.[asset]?.look)?.words
-      return wrote ? [{ asset, words: wrote }] : []
-    })
+    const seen = seenOf(photos)
     if (seen.length === 0) return MATCH_SAW_NONE
     // A server may leave out a picture its model cannot take, and say nothing: the model is then asked the same thing each time, and gives the same answer.
     if (seen.length > 1 && seen.every((photo) => photo.words === seen[0].words)) {
@@ -1114,6 +1111,12 @@ export function createPosters(store: PostersStore): PostersState {
     // Those that are there now: one may have been dropped while it chose.
     return said(onNoPosterNote(namesOf(canStand(now).filter((asset) => !shown.has(asset) && !blind.includes(asset)))))
   }
+  /** Those of these photos that an AI model has looked at, with what it wrote. */
+  const seenOf = (photos: readonly string[]): SeenPhoto[] =>
+    photos.flatMap((asset) => {
+      const words = readLook(get().project.vision?.[asset]?.look)?.words
+      return words ? [{ asset, words }] : []
+    })
   /** The photos that can be on a poster: not one whose file cannot be read, nor one no design shows. */
   const canStand = (setting: PosterSetting): string[] => setting.photos.filter((asset) => setting.known({ asset }) !== 'gone' && !notShown(setting).includes(asset))
 

@@ -184,10 +184,15 @@ export async function matchPhotos(
     out[i] = await photoOf(line, photos, ask)
     // The line after it is asked about next, and then looks at this one; one that stays never does.
     const beside = [...showing(i - 1), ...(lines[i + 1]?.stays ? showing(i + 1) : [])]
-    if (!out[i]?.photo || !beside.includes(out[i]!.photo)) continue
-    const others = photos.filter(({ asset }) => !beside.includes(asset))
+    // Two with the same words are most likely two copies of one, and look so beside each other.
+    const alike = photos.filter(({ asset }) => beside.includes(asset)).map(({ words }) => words)
+    const took = photos.find(({ asset }) => asset === out[i]?.photo)
+    if (!took || !alike.includes(took.words)) continue
+    const others = photos.filter(({ words }) => !alike.includes(words))
     const other = others.length > 0 ? await photoOf(line, others, ask) : null
+    const copy = photos.find(({ asset, words }) => words === took.words && !beside.includes(asset))
     if (other?.photo) out[i] = other
+    else if (copy) out[i] = { photo: copy.asset }
     else if (unseen) out[i] = { photo: pictures.flatMap((p) => ('asset' in p && !beside.includes(p.asset) ? [p.asset] : []))[0] ?? null }
   }
   return out

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CompletionRequest } from '@shared/director/provider'
+import { DEFAULT_DIRECTOR, publicConfig, type CompletionRequest } from '@shared/director/provider'
 import { MOST_LOOKED, PHOTO_WITHIN_MS } from '@shared/posters/ask'
 import { designOf } from '@shared/posters/layouts'
 import type { PosterList, PosterPick } from '@shared/posters/types'
@@ -281,6 +281,35 @@ describe('a photo the AI could not look at', () => {
     await done
     expect(shows()).toEqual(['hung', 'couple', 'bust', 'child'])
     expect(said()).toBeNull()
+  })
+})
+
+describe('another AI model', () => {
+  const answers = (model: string): void => useEditor.setState({ directorStatus: [{ id: 'openai', label: 'LM Studio', kind: 'local', ready: true, reason: null }], directorConfig: { ...publicConfig(DEFAULT_DIRECTOR), openai: { ...publicConfig(DEFAULT_DIRECTOR).openai, model } } })
+
+  it('looks at the photos itself, and not again at its own', async () => {
+    answers('m')
+    await match()
+    ai.asked = []
+    await match()
+    expect(looks()).toEqual([])
+    answers('n')
+    await match()
+    expect(looks()).toEqual(['bust', 'couple', 'hung'])
+  })
+
+  it('and one that cannot see chooses by what the last one wrote', async () => {
+    answers('m')
+    await match()
+    s().undo()
+    answers('n')
+    ai.fails.look = 'The server returned 400. Model does not support images'
+    await match()
+    expect(shows()).toEqual(['hung', 'couple', 'bust'])
+    // One photo more, and there is something it does not know.
+    await s().addPosterPhotos([placeOf('child.jpg')])
+    await match()
+    expect(said()).toBe(MATCH_CANNOT_SEE)
   })
 })
 

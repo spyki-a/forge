@@ -35,10 +35,16 @@ export function needsMeasure(vision: AssetVision | undefined, key: string | null
   return !vision || vision.key !== key || !vision.measure || vision.measure.backdropClip === undefined
 }
 
-/** Does this photo need looking at? Same rule; a look by an earlier model is still a look. */
-export function needsLook(vision: AssetVision | undefined, key: string | null): boolean {
+/**
+ * Does this photo need looking at? Same rule; a look by an earlier model is
+ * still a look. Not to one who goes by its words alone and names the model that
+ * answers now (`by`): a weak model's words would stay for good, whichever one
+ * the person takes after it.
+ */
+export function needsLook(vision: AssetVision | undefined, key: string | null, by?: string): boolean {
   if (key === null) return false
-  return !vision || vision.key !== key || !vision.look
+  if (!vision || vision.key !== key || !vision.look) return true
+  return by !== undefined && (vision.look.words === '' || (by !== '' && vision.look.model !== by))
 }
 
 /**

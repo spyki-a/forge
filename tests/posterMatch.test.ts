@@ -107,6 +107,17 @@ describe('a photo for each line', () => {
     expect(photoAsk(LINE, Array(MOST_LOOKED).fill('photograph '.repeat(12))).user.length).toBeLessThan(8000)
   })
 
+  it('two copies of a photo are one to whoever looks: neither stands beside the other, but where the model wants no other', async () => {
+    const twice = [PHOTOS[0], { asset: 'copy', words: WORDS[0] }, PHOTOS[1]]
+    for (const first of [1, 2]) {
+      const { asked, ask } = model(1, first, 1)
+      expect(await matchPhotos(lines('one', 'two'), twice, ask)).toEqual([{ photo: 'a' }, { photo: 'b' }])
+      expect(listOf(asked[2])).toEqual([WORDS[1]])
+    }
+    // Then the other one, for two photos may have got the same words.
+    for (const first of [1, 2]) expect(await matchPhotos(lines('one', 'two'), twice, model(1, first, 0).ask)).toEqual([{ photo: 'a' }, { photo: 'copy' }])
+  })
+
   it('nor is it given twice running while a photo is left that the model never saw: that one it has not refused', async () => {
     const seen = PHOTOS.slice(0, 1)
     const shows = (line: string, ...pictures: MatchLine['pictures']): MatchLine => ({ line, pictures, stays: false })

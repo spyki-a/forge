@@ -6,6 +6,7 @@ import {
   chooseProvider,
   hasModel,
   isLoopback,
+  modelNow,
   ollamaChatUrl,
   ollamaTagsUrl,
   openaiChatUrl,
@@ -32,6 +33,17 @@ const status = (
 
 const missing = (id: 'ollama' | 'openai', reason: string, kind: 'local' | 'hosted' = 'local'): LlmStatus =>
   status(id, { ready: false, reason, kind })
+
+describe('modelNow', () => {
+  it('is the model of the server that is chosen, the kept one’s among them, and empty when nobody answers', () => {
+    const config = { ...publicConfig(DEFAULT_DIRECTOR), ollama: { baseUrl: '', model: 'gemma4:e2b' }, openai: { ...publicConfig(DEFAULT_DIRECTOR).openai, model: 'gemma' }, other: { side: 'lmstudio' as const, baseUrl: '', model: 'kept' } }
+    expect(modelNow([status('ollama'), status('openai')], config)).toBe('gemma')
+    expect(modelNow([status('ollama'), missing('openai', 'no')], config)).toBe('gemma4:e2b')
+    expect(modelNow([missing('ollama', 'no'), status('openai', { kind: 'hosted' }), status('openai', { aside: true })], config)).toBe('kept')
+    expect(modelNow([missing('ollama', 'no')], config)).toBe('')
+    expect(modelNow(null, null)).toBe('')
+  })
+})
 
 describe('chooseProvider', () => {
   it('prefers a local provider, which costs nothing per use', () => {

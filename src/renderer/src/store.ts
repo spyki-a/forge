@@ -402,6 +402,7 @@ import { gate, type Measure } from '@shared/director/gate'
 import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
 import type { Slot } from '@shared/director/menu'
 import {
+  modelNow,
   PICTURE_NOT_OPENED,
   type CompletionRequest,
   type CompletionResult,
@@ -2532,9 +2533,10 @@ interface EditorState extends PrintingState, PostersState {
    * `signal`, when it aborts, ends the wait at once with `WaitStopped`.
    * `other`: somebody else than the Director wants the looks alone. It says
    * how far they are itself (`directStage` is the Director's), and is handed
-   * what ended them early.
+   * what ended them early. What another model than `model` wrote is written
+   * anew (`needsLook`).
    */
-  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal, other?: { looking: (at: number, of: number) => void; failed: (err: unknown) => void }) => Promise<string[]>
+  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal, other?: { model: string; looking: (at: number, of: number) => void; failed: (err: unknown) => void }) => Promise<string[]>
   clearDirectorOutput: () => void
   /** What the last run did: who answered, its reasoning, the recipe and hero it chose, every note. */
   lastDirection: {
@@ -5624,7 +5626,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
     }
 
-    const toLook = stills.filter((x) => needsLook(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null))
+    const toLook = stills.filter((x) => needsLook(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null, other?.model))
     const { system, user } = lookPrompt(brief)
     for (let i = 0; i < toLook.length; i++) {
       if (signal?.aborted) throw new WaitStopped()
@@ -8820,7 +8822,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       let failed: { err: unknown } | null = null
       const slots = photos.map((assetId): Slot => ({ id: assetId, assetId, kind: 'image', label: '', note: '', speech: '', seconds: null, frames: null }))
       // The looks are the Director's too, and no product is known here.
-      await get().seeSlots(slots, { product: 'not named', language: 'English' }, signal, { looking, failed: (err) => (failed = { err }) })
+      await get().seeSlots(slots, { product: 'not named', language: 'English' }, signal, { model: modelNow(get().directorStatus, get().directorConfig), looking, failed: (err) => (failed = { err }) })
       if (failed) throw (failed as { err: unknown }).err
     },
     askModel: async (request, signal) => {

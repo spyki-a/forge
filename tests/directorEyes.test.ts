@@ -32,6 +32,18 @@ describe('when to look again', () => {
     expect(needsLook({ key: 'k1', measure }, 'k1')).toBe(true)
   })
 
+  it('for one who goes by its words, again when another model wrote them or there are none', () => {
+    expect(needsLook(seen, 'k1', 'm')).toBe(false)
+    expect(needsLook(seen, 'k1', 'n')).toBe(true)
+    // Which model answers now is not known: what is there is good.
+    expect(needsLook(seen, 'k1', '')).toBe(false)
+    const wordless = { ...seen, look: { ...look, words: '' } }
+    expect(needsLook(wordless, 'k1', 'm')).toBe(true)
+    // The Director reads more of a look than its words.
+    expect(needsLook(wordless, 'k1')).toBe(false)
+    expect(needsLook(seen, null, 'n')).toBe(false)
+  })
+
   it('not at all for a file that cannot be read', () => {
     expect(needsMeasure(undefined, null)).toBe(false)
     expect(needsLook(undefined, null)).toBe(false)
