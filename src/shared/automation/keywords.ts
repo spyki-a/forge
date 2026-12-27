@@ -99,6 +99,28 @@ export function wordMatchesTag(word: string, tag: string): boolean {
   return inflectionsOf(tag).includes(normaliseToken(word))
 }
 
+/** What stands before a thing. "My clients book me" has a "my" too, but not beside the word. */
+const BEFORE_A_THING = new Set(['a', 'an', 'the', 'my', 'your', 'our', 'his', 'her', 'their', 'this', 'that', 'one', 'new', 'good', 'favourite', 'favorite', 'first', 'next'])
+/** What comes after a thing to be done, and not after its name. */
+const AFTER_A_VERB = new Set([...BEFORE_A_THING, 'out', 'if', 'it', 'whether', 'how', 'what', 'where', 'every', 'each', 'all'])
+
+/**
+ * Whether a word is here the other word that is spelled like it. On the first
+ * real talk (a wedding photographer's, 2026-12-26) three of the twelve props
+ * placed showed the wrong thing: "nobody would book" brought a book, and
+ * "check the venue" a tick, before the pin its venue brings.
+ */
+export function isOtherWord(before: string | undefined, word: string, after: string | undefined): boolean {
+  switch (normaliseToken(word)) {
+    case 'book':
+      return !BEFORE_A_THING.has(normaliseToken(before ?? ''))
+    case 'check':
+      return AFTER_A_VERB.has(normaliseToken(after ?? ''))
+    default:
+      return false
+  }
+}
+
 /**
  * Every word of a transcript that one of the props may be placed on, in the
  * order spoken. How many of them are used, and how far apart, is planPropClips'
@@ -120,9 +142,9 @@ export function matchTriggers(transcript: Transcript, triggers: PropTrigger[]): 
   }
 
   const hits: TriggerHit[] = []
-  for (const word of transcript.words) {
+  for (const [i, word] of transcript.words.entries()) {
     const match = byForm.get(normaliseToken(word.text))
-    if (!match) continue
+    if (!match || isOtherWord(transcript.words[i - 1]?.text, word.text, transcript.words[i + 1]?.text)) continue
     hits.push({
       assetId: match.trigger.assetId,
       file: match.trigger.file,
@@ -178,7 +200,8 @@ export const PROP_TAGS: Record<string, string[]> = {
     'search', 'research', 'discover', 'detail', 'inspect', 'analyse', 'analyze', 'investigate', 'clue', 'zoom',
     'closer'
   ],
-  gear: ['gear', 'settings', 'automate', 'automation', 'automatic', 'workflow', 'engine', 'setup'],
+  // Not "gear" itself: said aloud it is a camera, a bag, a drum kit, and never a cog.
+  gear: ['settings', 'automate', 'automation', 'automatic', 'workflow', 'engine', 'setup'],
 
   // Hype.
   fire: ['fire', 'flame', 'burn', 'hot', 'lit', 'heat', 'blaze', 'spicy'],

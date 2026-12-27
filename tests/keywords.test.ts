@@ -155,9 +155,18 @@ describe('the words of the app’s own props (UI round 1, decision U28)', () => 
   it('a form that is another word is not a form: "planes" fly, "bookings" are no book, "caring" is no car', () => {
     for (const [spoken, prop] of [
       ['planes', 'airplane'], ['plane', 'airplane'], ['plans', 'calendar'], ['planning', 'calendar'],
-      ['book', 'book'], ['books', 'book'], ['car', 'car'], ['cars', 'car'], ['stars', 'star']
+      ['books', 'book'], ['car', 'car'], ['cars', 'car'], ['stars', 'star']
     ]) expect(brings(spoken), spoken).toEqual([prop])
     for (const spoken of ['booking', 'bookings', 'caring', 'cares', 'staring', 'stares']) expect(brings(spoken), spoken).toEqual([])
+  })
+
+  it('a word that is here another one brings nothing: to book, to check the venue, a photographer’s gear', () => {
+    for (const said of ['nobody would book', 'my clients book me', 'book your date', 'book']) expect(brings(...said.split(' ')), said).not.toContain('book')
+    for (const said of ['read the book', 'my book', 'a new book.', 'Books change you']) expect(brings(...said.split(' ')), said).toContain('book')
+    expect(brings('check', 'the', 'venue')).toEqual(['map pin'])
+    expect(brings('check', 'your', 'battery')).toEqual(['battery'])
+    for (const said of ['a quick check', 'check.', 'three checks']) expect(brings(...said.split(' ')), said).toContain('check')
+    expect(brings('light', 'matters', 'more', 'than', 'gear')).toEqual([])
   })
 
   it('the words of a wedding, a shop and a home bring their own picture', () => {
