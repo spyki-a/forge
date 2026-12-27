@@ -397,6 +397,7 @@ const BY_SOUND: typeof HANDS = {
     const { asks } = s().posterTimes()
     if (asks) s().namePosterSound(asks.asset, a < 0.6 ? 'song' : 'voice')
   }],
+  'the words that were said': [1, async () => void (theirs(now()).length < 4 && (await s().usePosterWords()))],
   'the head of their sound trimmed': [2, (a, b) => void (aTheirs(a) && s().trimClipStart(aTheirs(a)!.id, aTheirs(a)!.start + Math.round((b * aTheirs(a)!.duration) / 2)))],
   'their sound faded': [2, (a, b) => void (aTheirs(a) && s().setFade(aTheirs(a)!.id, 'out', Math.round(b * 90)))],
   'their sound shorter': [2, (a, b) => void (aTheirs(a) && s().trimClipEnd(aTheirs(a)!.id, aTheirs(a)!.start + Math.max(20, Math.round(b * aTheirs(a)!.duration))))]

@@ -1838,6 +1838,8 @@ interface TimedFace {
   unnamed?: true
   /** Its file is not where it was. */
   gone?: true
+  /** What stands in the box; without a line the fold is not there. */
+  lines?: string[]
 }
 let timedFiles = 0
 
@@ -1852,7 +1854,7 @@ function spoken(assetId: string, lines: readonly string[]): Transcript {
   return { assetId, language: 'en', model: 'harness speech model', durationMs: 30_000, words, segments: segmentIntoSentences(words) }
 }
 
-async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone }: TimedFace): Promise<Built> {
+async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone, lines = POSTER_LINES }: TimedFace): Promise<Built> {
   const { update, setPosterTiming, setHelperStatus } = editor()
   if (by !== 'length' && !none) {
     const { fps } = editor().project.settings
@@ -1870,11 +1872,13 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
   harnessBeats.does = beats
   setPosterTiming(by)
   const built = await narration({
+    lines,
     then: async () => {
       if (without !== 'helper') {
         setHelperStatus(harnessReadyHelper())
         speechModelIs(without !== 'model')
       }
+      if (lines.length === 0) return
       await click(narrationPart('[data-poster-timing] button'))
       // And how long the second poster stays, in its row.
       if (by === 'length' || (!none && !unnamed && !gone && !muted && !without && beats === 'find')) {
@@ -2932,6 +2936,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'narration-voice-unnamed': async () => narrationTimed({ by: 'voice', unnamed: true, said: POSTER_LINES }),
   'narration-voice-wordless': async () => narrationTimed({ by: 'voice', said: [] }),
   'narration-voice-turned': async () => narrationTimed({ by: 'voice', said: [...POSTER_LINES.slice(1), POSTER_LINES[0]] }),
+  'narration-said': async () => narrationTimed({ by: 'voice', said: POSTER_LINES, lines: [] }),
   /* The poster of the first line selected, so the dock stands under the rows. */
   'narration-dock': async (env) =>
     narration({

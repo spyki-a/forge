@@ -22,7 +22,7 @@ import { lit } from '../ui/lit'
 import { BigButton } from '../ui/Tile'
 import { PosterFace } from './PosterFace'
 import { PosterRow, useStillRow } from './PosterRow'
-import { PosterTiming } from './PosterTiming'
+import { PosterTiming, SaidWords } from './PosterTiming'
 import { once } from './shared'
 
 const quiet = 'text-[10.5px] leading-snug text-ink-500'
@@ -231,6 +231,7 @@ function Words({ writing }: { writing: boolean }): ReactNode {
         <span>{words.length >= MOST_TYPED ? `The box is full: it holds ${MOST_TYPED.toLocaleString('en-US')} letters.` : 'One line is one poster.'}</span>
         {count > 0 && <span className="shrink-0 tabular-nums">{count === 1 ? '1 line' : `${count} lines`}</span>}
       </div>
+      <SaidWords />
     </div>
   )
 }

@@ -8835,6 +8835,33 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
+    "label": "Use the words I said",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-said",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 149,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Use the words I said instead",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 149,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Or take the words from a recording.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 143,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
     "label": "Said in another place. Put the lines in the order you say them.",
     "match": "text",
     "home": "narration",

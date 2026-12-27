@@ -286,6 +286,15 @@ describe('a take on the timeline', () => {
     expect(voiceTimes(LINES.map(timed), late, [{ start: 10, end: 610 }], FPS)!.heard).toEqual([false, true, true])
   })
 
+  it('begun a breath before its first word it has that word, though the transcript lets it begin in the silence before', () => {
+    // "The" is written from 0 to 1.2 s and said from .9 on.
+    const words = spoken(SCRIPT, 1200).map((w, i) => (i === 0 ? { ...w, startMs: 0, endMs: 1200 } : { ...w }))
+    const from = (inPoint: number): HeardWord => wordsHeard([take({ inPoint })], { take: { ...recorded(SCRIPT), words } }, FPS)[0]
+    expect(from(21)).toEqual({ text: 'The', at: 0, to: 15 })
+    // So little of it is no word.
+    expect(from(34).text).toBe('light')
+  })
+
   it('held on one frame it says nothing', () => {
     expect(wordsHeard([take({ hold: true })], base().transcripts, FPS)).toEqual([])
   })

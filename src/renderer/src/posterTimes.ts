@@ -3,15 +3,19 @@ import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { caughtError } from '@shared/errorText'
 import { postersBegin } from '@shared/posters/arrange'
 import { clockOf, type Clock } from '@shared/posters/clock'
+import { FINEST, soundBegins } from '@shared/posters/head'
 import { wordsHeard } from '@shared/posters/heard'
+import { followPicks } from '@shared/posters/lines'
+import { boxOf, linesSaid } from '@shared/posters/saidLines'
 import { songsWhole } from '@shared/posters/songWhole'
 import { silentIn, songsFor, timingOf, unnamed, voicesOf, withNamed, withPicked, type Timing } from '@shared/posters/sounds'
 import type { PosterList } from '@shared/posters/types'
+import { linesOf } from '@shared/posters/words'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { transcribeGate } from '@shared/sidecar/row'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { framesToSeconds, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { framesToSeconds, secondsToFrames, type Clip, type Frames, type MediaAsset, type Project } from '@shared/timeline'
 
 /**
  * When the posters of "My words, my photos" come: the store's half of the
@@ -57,11 +61,16 @@ export interface PosterTimesState {
   namePosterSound: (asset: string, kind: 'song' | 'voice') => void
   /** The words of the recordings that were never read, one file after the other. */
   hearPosterVoice: () => Promise<void>
+  /** What was said in the recordings, into the box: a sentence a line, in the place of what is there. They are listened to first where nobody has. */
+  usePosterWords: () => Promise<void>
+  /** What a press on that comes to. Null: there is nothing to press, for want of a recording, of what hears one, or of any words that are not in the box already. */
+  posterWordsSaid: () => 'use' | 'instead' | 'listening' | null
   /** Asks for the beats of the song that is there now. `again`: though they could not be read before. */
   readPosterBeats: (again?: boolean) => void
 }
 
 interface Host extends PosterTimesState {
+  posterList: () => PosterList
   project: Project
   projectGeneration: number
   past: Project[]
@@ -89,6 +98,7 @@ export interface TimesStore {
 export const NO_SOUND_TRACK = 'There is no track left for it. Remove one, then drag the file from Upload onto an audio track.'
 export const NO_SOUND_FILE = 'That file has no sound. It is in Upload.'
 export const NO_TRACK_FOR_VOICE = 'There is no track left for your voice alone. Remove one first.'
+export const NO_WORDS_SAID = 'No words are heard in your recording.'
 
 /** A song up to this long is read whole, so that a cut at its end changes no beat of it. */
 const WHOLE_UP_TO_MS = 12 * 60_000
@@ -267,12 +277,25 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     // It could not be read, and that was said.
     if (!asset) return
     if (!asset.hasAudio) return get().notify(NO_SOUND_FILE, 'info')
-    const lay = (p: Project): Project | null => withPicked(p, asset, kind, postersBegin(p), 0)
+    const opens = await soundOpens(asset, kind)
+    // An Undo took the file away while it was looked at.
+    if (!here() || !assetOf(get().project, asset.id)) return
+    settle()
+    const lay = (p: Project): Project | null => withPicked(p, asset, kind, postersBegin(p), opens)
     if (!lay(get().project)) return get().notify(NO_SOUND_TRACK, 'info')
     // Where the file brought an undo step the clip is in it.
     if (brought !== past && get().past === brought) landSound((p) => lay(p) ?? p)
     else get().update((p) => lay(p) ?? p)
     void askBeats()
+  }
+
+  /** The frame a file is laid from, without the silence it begins with. */
+  async function soundOpens({ path, durationFrames }: MediaAsset, kind: 'song' | 'voice'): Promise<Frames> {
+    try {
+      return Math.min(durationFrames - 1, secondsToFrames(soundBegins(await window.forge.peaks(path, FINEST), kind), get().project.settings.fps))
+    } catch {
+      return 0
+    }
   }
 
   function namePosterSound(id: string, kind: 'song' | 'voice'): void {
@@ -289,6 +312,40 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     }
   }
 
+  /* ------------------------------------------------------- the words that were said */
+
+  let said: { clips: unknown; tracks: unknown; transcripts: unknown; text: string } | null = null
+  /** What was said, as it would stand in the box. */
+  function saidWords(): string {
+    const { project } = get()
+    if (said?.clips !== project.clips || said.tracks !== project.tracks || said.transcripts !== project.transcripts) {
+      const { fps } = project.settings
+      said = { clips: project.clips, tracks: project.tracks, transcripts: project.transcripts, text: boxOf(linesSaid(wordsHeard(voicesOf(project), project.transcripts, fps), fps)) }
+    }
+    return said!.text
+  }
+
+  function posterWordsSaid(): 'use' | 'instead' | 'listening' | null {
+    const { project, transcribing } = get()
+    const voices = voicesOf(project)
+    if (voices.length === 0) return null
+    if (voices.some((c) => transcribing[c.assetId])) return 'listening'
+    const { words } = get().posterList()
+    if (unheard(project).length > 0 ? !canHear() : saidWords() === '' || saidWords() === words) return null
+    return linesOf(words).length === 0 ? 'use' : 'instead'
+  }
+
+  async function usePosterWords(): Promise<void> {
+    const { projectGeneration: generation } = get()
+    const { words } = get().posterList()
+    if (unheard(get().project).length > 0) await hearPosterVoice()
+    // Stopped, or something was typed meanwhile that nobody has asked to be replaced.
+    if (get().projectGeneration !== generation || unheard(get().project).length > 0 || get().posterList().words !== words) return
+    const text = saidWords()
+    if (text === '') return get().notify(NO_WORDS_SAID, 'info')
+    change((now) => ({ ...now, words: text, lines: followPicks(linesOf(now.words), linesOf(text), now.lines) }))
+  }
+
   return {
     clock, waits, ready,
     ask: (opened = false) => {
@@ -302,6 +359,8 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
       addPosterSound,
       namePosterSound,
       hearPosterVoice,
+      usePosterWords,
+      posterWordsSaid,
       readPosterBeats: (again = false) => {
         if (again) {
           failed.clear()

@@ -25,6 +25,7 @@ const BY_LENGTH = 'so the posters go by length.'
 export function PosterTiming(): ReactNode {
   const count = useEditor((s) => linesOf(s.posterList().words).length)
   const times = useEditor((s) => s.posterTimes())
+  const words = useEditor((s) => s.posterWordsSaid())
   const busy = useEditor((s) => s.postersBuilding)
   const unsaid = useEditor((s) => {
     const heard = s.posterPlan().plan?.heard
@@ -35,8 +36,8 @@ export function PosterTiming(): ReactNode {
   useEffect(() => {
     if (times.lacks === 'reading') readPosterBeats()
   }, [times, readPosterBeats])
-  // Without a line there is nothing to time, but what a sound is may be asked.
-  if (count === 0 && !times.asks) return null
+  // Without a line there is nothing to time: only what a sound is, and what is in the way of hearing its words.
+  if (count === 0 && !times.asks && (words !== null || times.by !== 'voice' || times.lacks === null)) return null
   const Chevron = open ? ChevronUp : ChevronDown
   const lacks = times.lacks !== null || unsaid
   return (
@@ -117,6 +118,36 @@ function Missing({ name }: { name: string }): ReactNode {
       </button>
       .
     </p>
+  )
+}
+
+/**
+ * What was said, for the box: a press beside it where a recording is there,
+ * and where nothing is yet the way to bring one.
+ */
+export function SaidWords(): ReactNode {
+  const empty = useEditor((s) => linesOf(s.posterList().words).length === 0)
+  const press = useEditor((s) => s.posterWordsSaid())
+  const none = useEditor((s) => s.posterTimes().lacks === null && s.posterTimes().by === 'length' && !s.posterTimes().asks)
+  const busy = useEditor((s) => s.postersBuilding)
+  const { usePosterWords, addPosterSound } = useEditor.getState()
+  if (press === null)
+    return empty && none ? (
+      <Says
+        press={
+          <button type="button" data-poster-add="voice" onClick={once(() => void addPosterSound('voice'))} className={small}>
+            Add a voice
+          </button>
+        }
+      >
+        Or take the words from a recording.
+      </Says>
+    ) : null
+  return (
+    <button type="button" data-poster-said-words={press} disabled={press === 'listening' || busy} onClick={once(() => void usePosterWords())} className={`${small} flex items-center gap-1.5`}>
+      {press === 'listening' && <Loader2 size={11} className="shrink-0 animate-spin" />}
+      {press === 'listening' ? 'Listening to your voice' : press === 'instead' ? 'Use the words I said instead' : 'Use the words I said'}
+    </button>
   )
 }
 

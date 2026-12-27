@@ -109,7 +109,7 @@ const BEFORE_A_NUMBER = new Set(['no.', 'rs.', 'approx.', 'vol.', 'ch.', 'pt.', 
 const tail = (word: string): string => (word.length > TAIL ? word.slice(-TAIL) : word)
 
 /** Whether a word ends a sentence, given the word after it and whether it opens the line. */
-function endsSentence(word: string, next: string | undefined, first: boolean): boolean {
+export function endsSentence(word: string, next: string | undefined, first: boolean): boolean {
   const end = tail(word)
   if (!ENDS.test(end)) return false
   const low = end.toLowerCase()

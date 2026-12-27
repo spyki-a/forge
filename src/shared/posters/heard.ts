@@ -22,15 +22,21 @@ export interface HeardWord {
   to: Frames
 }
 
+/** So much of a word is still that word. */
+const HEARD_MS = 150
+
 /** The words of these clips in the order they are heard, however a take was cut, moved or sped up. */
 export function wordsHeard(clips: readonly Clip[], transcripts: Readonly<Record<string, Transcript>>, fps: number): HeardWord[] {
   const out: HeardWord[] = []
-  for (const clip of clips) {
-    const { startMs, endMs } = captionPlayedWindowMs(clip, fps)
+  const plays = clips.map((clip) => ({ of: clip.assetId, ...captionPlayedWindowMs(clip, fps) }))
+  for (const [i, clip] of clips.entries()) {
+    const { startMs, endMs } = plays[i]
     for (const { text, startMs: from, endMs: to } of transcripts[clip.assetId]?.words ?? []) {
       // By its middle: a take cut inside a word has that word in two pieces, and it is said once.
       const middle = (from + to) / 2
-      if (!(middle >= startMs && middle < endMs)) continue
+      // A transcriber lets the first word after a silence begin in that silence: a recording begun a breath before the voice (head.ts) had lost it.
+      const opens = middle < startMs && to - startMs >= HEARD_MS && !plays.some((p) => p.of === clip.assetId && middle >= p.startMs && middle < p.endMs)
+      if (!(opens || (middle >= startMs && middle < endMs))) continue
       const at = captionFrameAt(clip, Math.max(from, startMs), fps)
       if (at !== null && at < clipEnd(clip)) out.push({ text, at, to: Math.max(at + 1, captionFrameAt(clip, to, fps) ?? at) })
     }

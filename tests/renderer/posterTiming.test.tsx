@@ -321,12 +321,13 @@ describe('a sound that lies on a track like any other', () => {
     }
   })
 
-  it('whose words were read sets no times before it is named, and it is asked without a line in the box', async () => {
+  it('whose words were read sets no times before it is named, and a press is there for it without a line in the box', async () => {
     const p = withSound(openProject())
     await open({ ...p, transcripts: { song: said('song') } }, { words: [] })
     expect(fold()).toEqual(['TimingBy length', 'Is song.wav a song, or your voice?', 'A song', 'My voice'])
     click(one('data-poster-name', 'voice'))
     expect(all('data-poster-timing')).toEqual([])
+    expect(all('data-poster-said-words', 'use')).toHaveLength(1)
   })
 })
 
@@ -416,6 +417,64 @@ describe('a voice', () => {
   })
 })
 
+describe('the words that were said', () => {
+  const press = (): string[] => all('data-poster-said-words').map((el) => wordsOf(el).trim())
+
+  it('go into an empty box as they were heard, a sentence a line, in one step, and the posters come when they are said', async () => {
+    helper.lines = ['So the light was perfect.', 'She said yes!', 'We opened our little cafe in March and nobody came for the first two weeks of it.']
+    await open(withVoice(openProject()), { words: [] })
+    expect([press(), all('data-poster-timing'), all('data-poster-add')]).toEqual([['Use the words I said'], [], []])
+    click(one('data-poster-said-words'))
+    await rest(300)
+    m.render()
+    expect([press(), one('data-poster-said-words').props.disabled]).toEqual([['Listening to your voice'], true])
+    helper.tell!()
+    await rest()
+    m.render()
+    const { words } = s().posterList()
+    expect(words.split('\n').slice(0, 2)).toEqual(helper.lines.slice(0, 2))
+    expect(words.split('\n').length).toBeGreaterThan(3)
+    expect(words.replace(/\n/g, ' ')).toBe(helper.lines.join(' '))
+    // Nothing is left to press: they stand in the box.
+    expect(press()).toEqual([])
+    expect(s().posterPlan().plan!.heard!.every(Boolean)).toBe(true)
+    s().undo()
+    expect(s().posterList().words).toBe('')
+    expect(now().transcripts.take).toBeDefined()
+  })
+
+  it('never by themselves, never over what stands there without the press that says so, and not over what was typed while they were heard', async () => {
+    await open({ ...withVoice(openProject()), transcripts: { take: said('take', ['They are other words.']) } })
+    expect([press(), s().posterList().words]).toEqual([['Use the words I said instead'], LINES.join('\n')])
+    click(one('data-poster-said-words'))
+    expect([s().posterList().words, s().past.length]).toEqual(['They are other words.', 1])
+    s().undo()
+    expect(s().posterList().words).toBe(LINES.join('\n'))
+
+    await open(withVoice(openProject()), { words: [] })
+    click(one('data-poster-said-words'))
+    await rest(300)
+    s().typePosterWords('I am typing already')
+    helper.tell!()
+    await rest()
+    m.render()
+    expect(s().posterList().words).toBe('I am typing already')
+    expect(press()).toEqual(['Use the words I said instead'])
+  })
+
+  it('are not to be had without a voice, without what hears one, or where there are none; an empty box says how to bring a voice', async () => {
+    await open(openProject(), { words: [] })
+    expect([press(), all('data-poster-add', 'voice').length]).toEqual([[], 1])
+    await open(openProject())
+    expect([press(), all('data-poster-add')]).toEqual([[], []])
+    await open(withVoice(openProject()), { words: [], state: { state: 'absent' } })
+    expect([press(), fold().slice(1)]).toEqual([[], ['Hearing the words , so the posters go by length.', 'needs the AI helper']])
+    await open({ ...withVoice(openProject()), transcripts: { take: said('take', []) } })
+    expect(press()).toEqual([])
+    expect(fold()).toContain('No words are heard in take.wav, so the posters go by length.')
+  })
+})
+
 describe('the fold', () => {
   it('says what sets the times, is quiet where nothing is in the way, and a choice moves nothing before the next Build', async () => {
     await open(openProject())
@@ -492,6 +551,20 @@ describe('the fold', () => {
 })
 
 describe('Add a song and Add a voice', () => {
+  it('lay the file from where something is heard in it, a voice a breath before that, and all of one that begins at once', async () => {
+    /** Forty seconds as main draws them, 4000 to the file: a quiet room, and then somebody or something loud. */
+    const drawn = (quiet: number, room: number): number[] => Array.from({ length: 4000 }, (_, i) => (i < quiet * 100 || (i - quiet * 100) % 60 > 40 ? room : 0.5)).flatMap((v) => [-v, v])
+    for (const [kind, quiet, room, inPoint] of [['song', 2, 0, 60], ['voice', 2, 0.02, 54], ['song', 0.2, 0, 0], ['voice', 0.4, 0.02, 0]] as const) {
+      await open(openProject())
+      s().setPosterTiming(kind)
+      Object.assign(main.forge, { peaks: async () => ({ values: drawn(quiet, room), durationMs: 40_000 }) })
+      helper.picked = [`/pick/${kind}.wav`]
+      await s().addPosterSound(kind)
+      expect(Math.abs(now().clips[0].inPoint - inPoint), `${kind} ${quiet}`).toBeLessThanOrEqual(1)
+      expect(now().clips[0]).toMatchObject({ start: 0, duration: 40 * FPS - now().clips[0].inPoint })
+    }
+  })
+
   it('bring the file in and lay it from where the posters begin, on a track of its own, in one step', async () => {
     const film = (p: Project): Project => ({ ...p, assets: [...p.assets, { ...photoAt('film'), id: 'film' }], clips: [clipOn('film', p.tracks[0].id, 5)] })
     for (const kind of ['song', 'voice'] as const) {
