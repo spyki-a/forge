@@ -1,3 +1,4 @@
+import { appPropFile } from '../assets/catalog'
 import { drawsItself } from '../edit/recipes'
 import { addTrack, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 import { arrange, early, runsOn, slides, type Lane } from './arrange'
@@ -222,7 +223,16 @@ export function clearPosters(project: Project): Project {
     return built === undefined ? pick : rest
   })
   const next: Project = { ...project, clips: project.clips.filter((c) => !c.poster), ...(posters && lines ? { posters: { ...posters, lines } } : {}) }
-  return withoutEmpty(sweep(next, project, removed))
+  return withoutEmpty(withoutPrints(sweep(next, project, removed)))
+}
+
+/** Without the prints and the app's own props that no clip shows: a poster's picture that was deleted by hand left them there. */
+function withoutPrints(project: Project): Project {
+  const used = new Set(project.clips.map((c) => c.assetId))
+  const shown = project.assets.filter((a) => !(a.cutout && a.library) || used.has(a.id))
+  const asked = new Set(shown.flatMap((a) => (a.cutout ? [a.cutout.of] : [])))
+  const assets = shown.filter((a) => !(a.library && appPropFile(a.path)) || used.has(a.id) || asked.has(a.id))
+  return assets.length === project.assets.length ? project : { ...project, assets }
 }
 
 /** How many posters stand on the timeline. */

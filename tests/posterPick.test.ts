@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { APP_PROP_FILES } from '@shared/assets/catalog'
 import { PROP_TAGS, inflectionsOf, normaliseToken } from '@shared/automation/keywords'
 import { designOf, LAYOUTS } from '@shared/posters/layouts'
-import { LOOSE_WORDS } from '@shared/posters/looseWords'
-import { dealNewPhotos, fillPicks, GONE, LONG_WORD, NO_DESIGN, NOT_READY, offersFor, placeRow, type PosterSetting } from '@shared/posters/pick'
+import { INDIC_WORDS, LOOSE_WORDS } from '@shared/posters/looseWords'
+import { dealNewPhotos, fillPicks, GONE, LONG_WORD, NO_DESIGN, notShown, notShownNote, NOT_READY, offersFor, placeRow, type PosterSetting } from '@shared/posters/pick'
 import { photosToDeal, propsFor } from '@shared/posters/pictures'
 import { TOO_LONG, WHY } from '@shared/posters/place'
 import { bigAt, lineSeconds, secondsOf, spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
 import { bigWord } from '@shared/posters/words'
-import { settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
+import { PICTURES, settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
 
 /*
  * What each line gets by itself (pick.ts, pictures.ts) and how long it stays
@@ -247,7 +247,57 @@ describe('the pictures', () => {
     // given away it is a gift, and else it is none
     expect([propsFor('Free parking', bigWord('Free parking')!)[0]?.prop, propsFor('I am free on Monday', bigWord('I am free on Monday')!)[0]?.prop]).toEqual(['car', 'calendar'])
     for (const line of ['Set yourself free', 'Offer her a chair']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
-    for (const line of ['He is eighty', 'మన పెళ్లి', 'Second, format the card', 'our album']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
+    for (const line of ['He is eighty', 'మనం', 'Second, format the card', 'our album']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
+  })
+
+  it('a photo no design can show is passed over and named, and the others have their turn', () => {
+    const lines = ['Your wedding is one day', 'The photos are for sixty years', 'I arrive before the makeup artist', 'My father cried in the third row', 'We do it slow', 'She said yes']
+    const row = { ...PICTURES.family, width: 3000, height: 1000, box: { x: 0.03, y: 0.25, width: 0.94, height: 0.75 }, heads: [0.08, 0.2, 0.32, 0.44, 0.56, 0.68, 0.8, 0.92].map((x) => ({ x, top: 0.28, foot: 0.44, width: 0.07 })) }
+    const photos = ['eight', 'bust', 'couple', 'figure']
+    for (const canvas of [TALL, SQUARE, WIDE]) {
+      const base = settingOf(photos, canvas)
+      const setting: PosterSetting = { ...base, known: (p) => ('asset' in p && p.asset === 'eight' ? { picture: p, facts: row, clear: false } : base.known(p)) }
+      expect(notShown(setting)).toEqual(['eight'])
+      const names = fillPicks(lines, lines.map((_, i) => ({ id: `l${i}` })), setting).map(nameOf)
+      expect(names.slice(0, 3)).toEqual(['bust', 'couple', 'figure'])
+      expect(names).not.toContain('eight')
+      // and where the lines were typed first
+      const typed = fillPicks(lines, lines.map((_, i) => ({ id: `l${i}` })), { ...setting, photos: [] })
+      expect(dealNewPhotos(lines, typed, photos, setting).map(nameOf).slice(0, 3)).toEqual(['bust', 'couple', 'figure'])
+      // one that is still being cut out is waited for, and not named
+      expect(notShown({ ...setting, known: (p) => ('asset' in p ? null : base.known(p)) })).toEqual([])
+    }
+    expect([notShownNote([]), notShownNote(['group.jpg']), notShownNote(['a.jpg', 'b.jpg'])]).toEqual([null, 'group.jpg fits no design in this shape of video, so it is not used.', '2 photos fit no design in this shape of video, so they are not used.'])
+  })
+
+  it('a line about a death gets no picture by itself, and a skull stands for no person', () => {
+    const none = ['My grandmother died in May', 'She passed away in June', 'He died before the wedding', 'I lost my father last year', 'We lost her in March', 'We lost our first baby', 'Rest in peace, thatha', 'For my mother, who beat cancer twice', 'నాన్న చనిపోయారు', 'दादाजी का निधन हो गया', 'Death is not the end']
+    for (const line of none) expect(propsFor(line, bigWord(line)!), line).toEqual([])
+    for (const [i, pick] of fill(none).entries()) expect(pick.pictures, none[i]).toEqual([])
+    // the person's own photo it may have
+    expect(fill(none, ['bust']).map(nameOf)[0]).toBe('bust')
+    for (const [line, prop] of [['My battery died', 'battery'], ['My phone died again', 'phone'], ['A dress to die for', 'dress'], ['We lost our way', 'chart down'], ['Halloween at our cafe', 'coffee cup'], ['Halloween', 'skull'], ['Walk away', 'sneaker']]) {
+      const got = propsFor(line, bigWord(line)!)
+      expect(got[0]?.prop, line).toBe(prop)
+      if (prop !== 'skull') expect(got.filter((p) => p.prop === 'airplane' || /died?/.test(line) && p.prop === 'skull'), line).toEqual([])
+    }
+  })
+
+  it('Telugu and Hindi lines find their pictures, with the endings and the dots people type or leave out', () => {
+    for (const [line, prop] of [
+      ['మన పెళ్లి రోజు', 'rings'], ['పెళ్లికూతురు వచ్చింది', 'bouquet'], ['అందరికీ బిర్యానీ', 'rice bowl'], ['కొత్త దుకాణం తెరిచాం', 'storefront'], ['మీ ఫోటోలు సిద్ధంగా ఉన్నాయి', 'camera'], ['ఈ వారం మాత్రమే ఉచితం', 'calendar'], ['మంచి టీ', 'tea glass'],
+      ['आपकी शादी का दिन', 'rings'], ['आपकी शादी की हर याद', 'photo prints'], ['सबके लिए चाय', 'tea glass'], ['हमारी नई दुकानों में', 'storefront'], ['सब मुफ़्त', 'gift'], ['सब मुफ्त', 'gift'], ['आपकी तस्वीरें तैयार हैं', 'camera'], ['पूरा परिवार साथ था', 'family']
+    ]) expect(propsFor(line, bigWord(line)!)[0]?.prop, line).toBe(prop)
+    // a short word is that word, and not the beginning of a longer one
+    for (const line of ['टीम तैयार है', 'दिलचस्प बात', 'माँग बढ़ी']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
+    const names = new Set(APP_PROP_FILES.map((file) => file.replace(/\.png$/, '').replaceAll('_', ' ')))
+    const stems = Object.entries(INDIC_WORDS).flatMap(([prop, list]) => {
+      expect(names, prop).toContain(prop)
+      return list.map((stem) => stem.normalize('NFC').replace(/\u093c/g, ''))
+    })
+    expect(stems.filter((stem, i) => stems.indexOf(stem) !== i)).toEqual([])
+    // in one script each
+    for (const stem of stems) expect(stem).toMatch(/^(?:[\u0900-\u097f]+|[\u0c00-\u0c7f]+)$/)
   })
 
   it('the same prop does not come twice within four lines', () => {

@@ -167,7 +167,7 @@ export const LOOSE_WORDS: Record<string, readonly string[]> = {
   'teddy bear': ['soft', 'hugs', 'hugging', 'gentle', 'adorable'],
   garland: ['tradition', 'traditional', 'culture', 'decorate', 'decoration', 'auspicious'],
   'ring light': ['light', 'studio', 'creator', 'spotlight'],
-  airplane: ['fly', 'flew', 'landed', 'away', 'freedom'],
+  airplane: ['fly', 'flew', 'landed', 'freedom'],
   car: ['drive', 'driver', 'ride', 'road', 'traffic', 'fuel', 'petrol', 'wheel', 'tyre', 'race'],
   suitcase: ['adventure', 'journey', 'escape', 'leave', 'resort'],
   'map pin': [
@@ -189,4 +189,51 @@ export const LOOSE_WORDS: Record<string, readonly string[]> = {
   handshake: ['help', 'support', 'team', 'hire', 'lawyer', 'meet', 'met', 'community'],
   diya: ['hope', 'peace'],
   'photo prints': ['moment', 'image', 'frame', 'thumbnail', 'gallery']
+}
+
+/**
+ * Telugu and Hindi, for the wedding, the food and the shop: without these such
+ * a line found no picture at all. Each is the beginning of a word, for its
+ * endings are written onto it (పెళ్లికి, दुकानों); one of three signs or fewer
+ * is the whole word.
+ */
+export const INDIC_WORDS: Record<string, readonly string[]> = {
+  rings: ['పెళ్లి', 'పెళ్ళి', 'వివాహ', 'నిశ్చితార్థ', 'शादी', 'शादियाँ', 'शादियों', 'विवाह', 'सगाई', 'ब्याह'],
+  bouquet: ['పెళ్లికూతురు', 'పెళ్ళికూతురు', 'వధువు', 'పువ్వు', 'పూలు', 'दुल्हन', 'वधू', 'फूल'],
+  garland: ['పూలమాల', 'దండ', 'वरमाला', 'जयमाला'],
+  diya: ['దీపావళి', 'దీపం', 'పూజ', 'दीवाली', 'दिवाली', 'दीपावली', 'दीया', 'पूजा'],
+  dress: ['చీర', 'దుస్తులు', 'లెహంగా', 'साड़ी', 'साड़ियाँ', 'लहंगा', 'लहंगे', 'कपड़े', 'कपड़ों'],
+  necklace: ['నగలు', 'నగల', 'బంగార', 'गहने', 'गहनों', 'ज़ेवर'],
+  lipstick: ['మేకప్', 'मेकअप'],
+  camera: ['ఫోటో', 'ఫొటో', 'కెమెరా', 'फोटो', 'तस्वीर', 'कैमरा', 'कैमरे'],
+  play: ['వీడియో', 'वीडियो'],
+  'photo prints': ['ఆల్బమ్', 'జ్ఞాపక', 'एल्बम', 'याद', 'यादें', 'यादों'],
+  family: ['కుటుంబ', 'పిల్లల', 'పిల్లలు', 'అమ్మ', 'నాన్న', 'స్నేహితు', 'परिवार', 'बच्चे', 'बच्चों', 'माँ', 'पापा', 'दोस्त'],
+  heart: ['ప్రేమ', 'హృదయ', 'ధన్యవాద', 'प्यार', 'प्रेम', 'दिल', 'धन्यवाद', 'शुक्रिया'],
+  cake: ['కేక్', 'పుట్టినరోజు', 'केक', 'जन्मदिन', 'मिठाई'],
+  'rice bowl': ['బిర్యానీ', 'అన్నం', 'बिरयानी', 'चावल'],
+  'dinner plate': ['భోజన', 'విందు', 'రుచి', 'వంటకా', 'खाना', 'खाने', 'भोजन', 'स्वाद', 'दावत'],
+  'tea glass': ['టీ', 'చాయ్', 'चाय'],
+  'coffee cup': ['కాఫీ', 'कॉफी'],
+  bread: ['రొట్టె', 'బ్రెడ్', 'रोटी', 'ब्रेड'],
+  pizza: ['పిజ్జా', 'पिज्जा'],
+  burger: ['బర్గర్', 'बर्गर'],
+  'ice cream': ['ఐస్క్రీ', 'आइसक्रीम'],
+  'water bottle': ['నీళ్లు', 'నీళ్ళు', 'पानी'],
+  storefront: ['దుకాణ', 'షాపు', 'दुकान'],
+  'shopping bag': ['షాపింగ్', 'शॉपिंग', 'खरीदारी'],
+  'price tag': ['ధర', 'ధరలు', 'ధరలో', 'తగ్గింపు', 'డిస్కౌంట్', 'कीमत', 'दाम', 'दामों', 'छूट', 'डिस्काउंट'],
+  gift: ['బహుమతి', 'ఉచిత', 'उपहार', 'तोहफा', 'तोहफे', 'मुफ्त'],
+  'money bag': ['డబ్బు', 'पैसा', 'पैसे', 'पैसों'],
+  calendar: ['తేదీ', 'రోజు', 'రోజులు', 'రోజుల్లో', 'వారం', 'నెల', 'तारीख', 'दिन', 'दिनों', 'हफ्ता', 'हफ्ते', 'महीना', 'महीने'],
+  clock: ['సమయ', 'గంటలు', 'గంటల్లో', 'నిమిషా', 'समय', 'घंटे', 'घंटों', 'मिनट'],
+  house: ['ఇల్లు', 'ఇంటి', 'ఇంట్లో', 'घर', 'घरों'],
+  phone: ['ఫోన్', 'फोन'],
+  book: ['పుస్తక', 'కథలు', 'किताब', 'कहानी', 'कहानियाँ'],
+  'music note': ['సంగీత', 'పాటలు', 'संगीत', 'गाना', 'गाने', 'गानों'],
+  'map pin': ['హైదరాబాద్', 'విజయవాడ', 'చిరునామా', 'हैदराबाद', 'दिल्ली', 'मुंबई', 'जयपुर'],
+  'waving hand': ['నమస్తే', 'నమస్కార', 'नमस्ते', 'नमस्कार'],
+  sun: ['ఉదయ', 'सुबह'],
+  moon: ['రాత్రి', 'रात', 'रातें'],
+  'rain cloud': ['వర్షం', 'వర్షంలో', 'వాన', 'बारिश']
 }

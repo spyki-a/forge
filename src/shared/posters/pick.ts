@@ -1,4 +1,4 @@
-import { bigOf, standsAsBuilt } from './inputs'
+import { bigOf, shapeOf, standsAsBuilt } from './inputs'
 import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
 import { designOf, LAYOUTS, type Layout } from './layouts'
@@ -94,6 +94,26 @@ export function offersFor(line: string, pick: PosterPick, setting: PosterSetting
 export const fitsAnywhere = (line: string, pick: PosterPick, setting: PosterSetting): boolean =>
   offersFor(line, pick, setting).some((o) => o.ok)
 
+/** Whether some design can show this photo at this shape, with the shortest line there is. Eight people in a row fit in none, and as the first photo dropped they kept every other from being dealt. Asked once of each: a list is filled at every letter typed. */
+const showable = new WeakMap<object, Map<number, boolean>>()
+function canShow(asset: string, setting: PosterSetting): boolean {
+  const known = setting.known({ asset })
+  if (known === null || known === 'gone') return true
+  const shape = shapeOf(setting.canvas)
+  const kept = showable.get(known.facts) ?? new Map<number, boolean>()
+  showable.set(known.facts, kept)
+  const answer = kept.get(shape) ?? showing(offersFor('Stop', { id: '', pictures: [{ asset }] }, setting), [{ asset }]).some((o) => o.ok)
+  kept.set(shape, answer)
+  return answer
+}
+
+/** The photos that are dealt and that no design can show at this shape of video: they are passed over, and that is said (`notShownNote`). */
+export const notShown = (setting: PosterSetting): readonly string[] => setting.photos.filter((asset) => !canShow(asset, setting))
+
+/** The sentence for them, by their names. */
+export const notShownNote = (names: readonly string[]): string | null =>
+  names.length === 0 ? null : names.length === 1 ? `${names[0]} fits no design in this shape of video, so it is not used.` : `${names.length} photos fit no design in this shape of video, so they are not used.`
+
 /* ------------------------------------------------------------- a row's design */
 
 interface Row {
@@ -166,7 +186,7 @@ const dealt = (rows: readonly Row[]): DealRow[] =>
 function* sources(rows: readonly Row[], at: number, setting: PosterSetting): Generator<{ pictures: PosterPicture[]; offers?: Offer[] }> {
   const row = rows[at]
   const others = rows.map((r, i) => (i === at ? { ...r, pick: { ...r.pick, pictures: undefined } } : r))
-  const photo = photoFor(dealt(others), at, setting.photos)
+  const photo = photoFor(dealt(others), at, setting.photos.filter((asset) => canShow(asset, setting)))
   if (photo) yield { pictures: [photo] }
   const near = [rows[at - 1], rows[at + 1]].map((r) => layoutOf(r?.pick.design)?.id)
   const own = row.strong.filter((o) => !near.includes(o.layout))
@@ -238,7 +258,7 @@ export function without(pick: PosterPick, ...what: PosterChoice[]): PosterPick {
 
 /** Lines said as a list, First, Second, Third, that have nothing yet: one design for all of them that each can take, with a picture each or with none. */
 function fillFamily(rows: readonly Row[], members: readonly number[], setting: PosterSetting): Map<number, PosterPick> | null {
-  const unused = setting.photos.filter((asset) => !rows.some((r) => r.pick.pictures?.some((p) => 'asset' in p && p.asset === asset)))
+  const unused = setting.photos.filter((asset) => canShow(asset, setting) && !rows.some((r) => r.pick.pictures?.some((p) => 'asset' in p && p.asset === asset)))
   const props = members.map((at) => propAt(dealt(rows), at))
   const sets: (PosterPicture | null)[][] = [
     ...(unused.length >= members.length ? [members.map((_, i) => ({ asset: unused[i] }))] : []),
@@ -316,7 +336,7 @@ export function fillPicks(all: readonly string[], picks: readonly PosterPick[], 
  * typed first and its photos dropped after, and then every row has a prop.
  */
 export function dealNewPhotos(lines: readonly string[], picks: readonly PosterPick[], added: readonly string[], setting: PosterSetting): readonly PosterPick[] {
-  const left = added.filter((asset) => !picks.some((p) => p.pictures?.some((q) => 'asset' in q && q.asset === asset)))
+  const left = added.filter((asset) => canShow(asset, setting) && !picks.some((p) => p.pictures?.some((q) => 'asset' in q && q.asset === asset)))
   const open = lines.flatMap((line, i) => {
     const pick = picks[i]
     const taken = !!pick.built || owns(pick, 'pictures') || owns(pick, 'design') || pick.pictures?.some((p) => 'asset' in p)

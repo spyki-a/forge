@@ -9,7 +9,7 @@ import { spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
 import { linesOf } from '@shared/posters/words'
 import { isClipKey } from '@shared/project/sanitize'
-import { addTrack, clipEnd, emptyProject, MAX_TRACKS, type Clip, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, emptyProject, MAX_TRACKS, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
 import { build, clip, filled, IDS, laid, LINES, newId, of, part, photo, project, rowsOf, WORDS } from './fixtures/posters/laid'
 
@@ -551,6 +551,18 @@ describe('Clear', () => {
     expect(clearPosters(q)).toBe(q)
     expect(clearPosters(p)).toBe(p)
     expect(posterCount(laid(q))).toBe(6)
+  })
+
+  it('takes what was printed for a picture that was deleted by hand, and the prop it was made from', () => {
+    const p = laid(project(WORDS, { photos: ['bust'] }))
+    const lies = (name: string): MediaAsset => ({ ...photo(name), path: `/3dit/app_props/${name}.png`, library: true })
+    const prints = p.assets.filter((a) => a.cutout)
+    const props = p.assets.filter((a) => prints.some((q) => q.cutout!.of === a.id) && a.library).map((a) => a.id)
+    expect(props.length).toBeGreaterThan(0)
+    // as they are on a real computer; and beside them a prop the person has on the timeline, and a sound of the Library's
+    const real = { ...p, assets: [...p.assets.map((a) => (props.includes(a.id) ? { ...lies('camera'), id: a.id } : a)), lies('rings'), { ...photo('whoosh'), kind: 'audio' as const, library: true as const }], clips: [...p.clips.filter((c) => c.poster?.part !== 'picture'), clip('mine', 'v1', 9000, 30, { assetId: 'rings' })] }
+    const q = clearPosters(real)
+    expect(q.assets.map((a) => a.id)).toEqual(['bust', 'film', 'rings', 'whoosh'])
   })
 
   it('a track the person has put something on stays', () => {

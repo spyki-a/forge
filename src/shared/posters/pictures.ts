@@ -1,5 +1,5 @@
 import { PROP_TAGS, inflectionsOf, isOtherWord, normaliseToken } from '../automation/keywords'
-import { LOOSE_WORDS } from './looseWords'
+import { INDIC_WORDS, LOOSE_WORDS } from './looseWords'
 import { kindsOf } from './kinds'
 import type { BigWords, PosterPicture } from './types'
 import { plain, wordsOf } from './words'
@@ -37,6 +37,31 @@ function byWord(): Map<string, { prop: string; sure: boolean }> {
   return words
 }
 
+/** An Indic word as it is compared: without the dot under फ़ and the joiners, which people type or leave out. */
+const bare = (word: string): string => word.normalize('NFC').replace(/[\u093c\u200c\u200d]/g, '').replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, '')
+let stems: { stem: string; prop: string }[] | null = null
+/** The prop of a Telugu or Hindi word, by the longest beginning that is known. */
+function byStem(raw: string): { prop: string; sure: boolean } | undefined {
+  if (!/[\u0900-\u097f\u0c00-\u0c7f]/.test(raw)) return undefined
+  stems ??= Object.entries(INDIC_WORDS).flatMap(([prop, list]) => list.map((stem) => ({ stem: bare(stem), prop }))).sort((a, b) => b.stem.length - a.stem.length)
+  const word = bare(raw)
+  const hit = stems.find(({ stem }) => (stem.length <= 3 ? word === stem : word.startsWith(stem)))
+  return hit && { prop: hit.prop, sure: true }
+}
+
+/*
+ * A line about somebody's death gets no picture by itself. Its words brought a
+ * skull ("died"), an airplane ("passed away") and wedding rings; a photo of the
+ * person's own it may have. A battery that died is another matter.
+ */
+const GRIEF =
+  /\b(?:passed (?:away|on)|funeral|cremat(?:ed|ion)|last rites|condolences?|loving memory|rest in peace|miscarriage|stillborn|suicide|cancer|widow(?:ed|er)?)\b|\blost (?:him|her|them|(?:my|our|his|her|their|a) (?:\w+ )?(?:mother|father|mom|mum|dad|parents?|wife|husband|son|daughter|brother|sister|bab(?:y|ies)|child|children|friend|grand\w+|uncle|aunt|cousin|nana|nani|dada|dadi|thatha|dog|cat))\b|చనిపో|మరణ|అంత్యక్రియ|निधन|मृत्यु|मौत|अंतिम संस्कार|गुज़र ग|गुजर ग/iu
+const DEATH = /\b(?:died|dies|dying|dead|deaths?)\b/i
+const A_THING_DIED = /\b(?:batter(?:y|ies)|phone|laptop|computer|camera|card|drive|dis[ck]|car|bike|engine|app|wifi|internet|lights?|bulb|plants?|flowers?|trends?|reach|channel|page|views?|ideas?|projects?|signal|mic|email|print|seo|dead (?:simple|easy|serious|on|tired|slow|stock|line|lift))\b/i
+const isGrief = (line: string): boolean => GRIEF.test(line) || (DEATH.test(line) && !A_THING_DIED.test(line))
+/** Words of the skull's that are said of people, or of nothing at all ("to die for"). */
+const NO_SKULL = /^(?:di(?:e|es|ed)|dying|dead|deaths?|rip|kill(?:s|ed)?)$/
+
 export interface PropAnswer {
   prop: string
   /** One of the words Place props goes by, and not a loose one. */
@@ -52,13 +77,15 @@ export interface PropAnswer {
  * picture that fits for 158; the big word first, before all else, for 120.
  */
 export function propsFor(line: string, big: BigWords): PropAnswer[] {
+  if (isGrief(line)) return []
   const said = wordsOf(line)
   const given = kindsOf(line).includes('offer')
   const hits: (PropAnswer & { order: number[] })[] = []
   for (const [i, raw] of said.entries()) {
     const word = raw.replace(/[’‘]/g, "'").replace(/^'+|'+$/g, '')
-    const hit = byWord().get(normaliseToken(word))
-    if (!hit || isOtherWord(said[i - 1], word, said[i + 1])) continue
+    const token = normaliseToken(word)
+    const hit = byWord().get(token) ?? byStem(raw)
+    if (!hit || isOtherWord(said[i - 1], word, said[i + 1]) || (hit.prop === 'skull' && NO_SKULL.test(token))) continue
     // "I am free on Monday" gives nothing away.
     if (hit.prop === 'gift' && !given && /^(?:free|offers?)$/.test(plain(raw))) continue
     // "Second, format the card" counts, and is no stopwatch.
