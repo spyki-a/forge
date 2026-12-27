@@ -1858,6 +1858,9 @@ function spoken(assetId: string, lines: readonly string[]): Transcript {
   return { assetId, language: 'en', model: 'harness speech model', durationMs: 30_000, words, segments: segmentIntoSentences(words) }
 }
 
+/** As a file that was dragged onto a track is: nobody has said that it is a song, and its track does not step back. */
+const dragged = (p: Project): Project => ({ ...p, tracks: p.tracks.map(({ duck: _, ...track }) => track), posters: { ...p.posters!, songs: undefined } })
+
 async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone, short, lines = POSTER_LINES, photos }: TimedFace): Promise<Built> {
   const { update, setPosterTiming, setHelperStatus } = editor()
   if (by !== 'length' && !none) {
@@ -1868,7 +1871,7 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
     update((p) => {
       const named = withSound({ ...p, assets: [...p.assets, { ...file, path: `${file.path}#${id}` }] }, file, unnamed ? 'song' : by, 0)
       if (!named) throw new Error('census: no track for the sound')
-      const laid = unnamed ? { ...named, posters: { ...named.posters!, songs: undefined } } : named
+      const laid = unnamed ? dragged(named) : named
       return { ...laid, clips: muted ? laid.clips.map((c) => (c.assetId === id ? { ...c, muted: true } : c)) : laid.clips, transcripts: said ? { ...laid.transcripts, [id]: spoken(id, said) } : laid.transcripts }
     })
     if (listening) useEditor.setState({ transcribing: { [id]: { progress: 0.42 } } } as never)
@@ -1877,7 +1880,7 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
       update((p) => {
         const laid = withSound({ ...p, assets: [...p.assets, { ...song, path: `${song.path}#${song.id}` }] }, song, 'song', 0)
         if (!laid) throw new Error('census: no track for the song beside it')
-        return { ...laid, posters: { ...laid.posters!, songs: undefined } }
+        return dragged(laid)
       })
     }
   }
