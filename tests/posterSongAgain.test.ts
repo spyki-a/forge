@@ -332,6 +332,18 @@ describe('what a hand does to it', () => {
     expect(times(pressed(without))).toEqual([])
   })
 
+  it('a sound that is laid where the posters end takes nothing from it, short or long; one under them does', () => {
+    for (const [at, seconds, stays] of [[lastEnd(on), 2, true], [lastEnd(on), 30, true], [lastEnd(on) - 40, 30, false]] as const) {
+      const more = { ...on, assets: [...on.assets, audio('outro', seconds)], clips: [...on.clips, clip('outro-1', 'a1', at, seconds * FPS, { assetId: 'outro' })] }
+      for (const timing of ['song', 'length', 'ducked'] as const) {
+        // On a track that steps back for voices everything has been called a song.
+        const got = press(timing === 'ducked' ? { ...more, tracks: more.tracks.map((t) => (t.id === 'a1' ? { ...t, duck: true } : t)) } : by(more, timing)).project
+        expect(times(got).length > 0, `${at} ${seconds} ${timing}`).toBe(stays)
+        expect(planned(got).problem).toBe(NOTHING_CHANGED)
+      }
+    }
+  })
+
   it('a copy of one of them is the person’s own', () => {
     const [first] = times(on)
     const { project: more, ids } = pasteClipboard(on, copySelection(on, [first.id])!, lastEnd(on) + 100)

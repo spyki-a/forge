@@ -7,6 +7,7 @@ import { FINEST, soundBegins } from '@shared/posters/head'
 import { wordsHeard } from '@shared/posters/heard'
 import { followPicks } from '@shared/posters/lines'
 import { boxOf, linesSaid } from '@shared/posters/saidLines'
+import { lastUnder } from '@shared/posters/songAgain'
 import { songsWhole } from '@shared/posters/songWhole'
 import { namedSong, silentIn, songsFor, timingOf, unnamed, voicesOf, withNamed, withPicked, type Timing } from '@shared/posters/sounds'
 import { secondsOf } from '@shared/posters/times'
@@ -154,7 +155,7 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
   function pieces(project: Project): Clip[] {
     const all = songsFor(songsWhole(project))
     if (timingOf(project) === 'song') return all
-    const last = all.at(-1)
+    const last = lastUnder(project, all)
     return last && namedSong(project, last) && !project.posters?.songOnce && clipEnd(last) < reaches(project) ? [last] : []
   }
   const wants = (project: Project): Want[] => pieces(project).flatMap((piece) => wanted(project, piece) ?? [])

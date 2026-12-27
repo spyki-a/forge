@@ -44,13 +44,14 @@ export function clockOf(project: Project, read: SongRead = () => null): Clock {
     }))
     const beats = beatsOf(pieces)
     if (!beats) return { by: 'length', soundStays: true, ...again }
-    const last = pieces[pieces.length - 1]
-    if (!goes || goes === 'unread' || goes.once) return { by: 'song', beats, ends: goes && goes !== 'unread' ? last.start + heardFor(goes) : clipEnd(last), ...again }
-    const ends = last.start + heardFor(goes)
+    const nth = goes && goes !== 'unread' ? pieces.findIndex((c) => c.id === goes.clip) : pieces.length - 1
+    const last = pieces[nth]
+    const ends = goes && goes !== 'unread' ? last.start + heardFor(goes) : clipEnd(last)
+    if (!goes || goes === 'unread' || goes.once) return { by: 'song', beats, ends, ...again }
     // As long as the posters could be there at the most.
     const from = postersBegin(project)
     const most = from + (project.posters?.lines.length ?? 0) * (MOST_SECONDS + 2) * fps
-    const longer = most <= ends || overBefore(ends, from, fps) ? null : beatsOf([...pieces.slice(0, -1), { ...last, duration: goes.leaves }, ...timesAgain(last, goes, most).map((time) => ({ ...last, ...time }))])
+    const longer = most <= ends || overBefore(ends, from, fps) ? null : beatsOf([...pieces.slice(0, nth), { ...last, duration: goes.leaves }, ...timesAgain(last, goes, most).map((time) => ({ ...last, ...time }))])
     const until = Math.min(...standsBehind(project, last, goes).map((c) => c.start))
     return { by: 'song', beats, ends, ...(longer ? { longer, ...(Number.isFinite(until) ? { until } : {}) } : {}), ...again }
   }

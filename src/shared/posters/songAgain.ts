@@ -3,6 +3,7 @@ import { clipLevelAt } from '../render/audibility'
 import { valueAt } from '../render/keyframes'
 import { clipSpeed } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project } from '../timeline'
+import { blocksOf } from './arrange'
 import { endedByPosters, fadeGiven, goesOn, isAgain, SONG_AGAIN_RULE, songsWhole, stopsAt } from './songWhole'
 import { namedSong, songsFor } from './sounds'
 
@@ -68,6 +69,14 @@ const levelAt = (piece: Clip, frame: Frames): number => clipLevelAt({ ...piece, 
 /** Its end is a fade that a hand gave it, or a line drawn down to next to nothing there. */
 const fadedOut = (piece: Clip): boolean => !!piece.fadeOut || levelAt(piece, piece.duration) <= Math.max(...(piece.keyframes?.volume ?? []).map((key) => key.value)) / 10
 
+/** Of these pieces the last that begins before the posters there are end, or goes on from one that does: another sound that was laid after them is in nobody's way. */
+export function lastUnder(project: Project, pieces: readonly Clip[]): Clip | undefined {
+  const { fps } = project.settings
+  const to = blocksOf(project.clips, fps).at(-1)?.to ?? Infinity
+  const under = (i: number): boolean => pieces[i].start < to || (i > 0 && namedSong(project, pieces[i]) && pieces[i].start - clipEnd(pieces[i - 1]) < fps && under(i - 1))
+  return pieces.findLast((_, i) => under(i))
+}
+
 /** How long a piece is heard: its own sound ends there though the clip goes on. */
 export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
 
@@ -79,7 +88,7 @@ export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
 export function songAgain(project: Project, read: SongRead): SongAgain | 'unread' | null {
   const { fps } = project.settings
   const whole = songsWhole(project)
-  const piece = songsFor(whole).at(-1)
+  const piece = lastUnder(project, songsFor(whole))
   if (!piece || !namedSong(whole, piece) || fadedOut(piece) || project.tracks.find((t) => t.id === piece.trackId)?.locked) return null
   const now = project.clips.find((c) => c.id === piece.id)
   const laid = project.clips.filter((c) => isAgain(c) && c.trackId === piece.trackId && c.assetId === piece.assetId).sort((a, b) => a.start - b.start)

@@ -19,9 +19,9 @@ export const stopsAt = (clip: Clip, fps: number): number => framesToSeconds(clip
 export const endedByPosters = (clip: Clip, fps: number): boolean =>
   clip.postersEnd !== undefined && Math.abs(stopsAt(clip, fps) - clip.postersEnd.at) <= (2.01 * Math.max(1, clipSpeed(clip))) / fps
 
-/** Whether `c` plays on where `before` ends, in the file as on its track: cut in two with S a sound is one still. */
+/** Whether `c` plays on where `before` ends, in the file as on its track: cut in two with S a sound is one still. A frame between them is what another frame rate rounds. */
 export const goesOn = (before: Clip, c: Clip): boolean =>
-  before.trackId === c.trackId && before.assetId === c.assetId && clipEnd(before) === c.start && Math.abs(before.inPoint + before.duration * clipSpeed(c) - c.inPoint) <= clipSpeed(c)
+  before.trackId === c.trackId && before.assetId === c.assetId && before.start < c.start && Math.abs(clipEnd(before) - c.start) <= 1 && Math.abs(before.inPoint + before.duration * clipSpeed(c) - c.inPoint) <= clipSpeed(c)
 
 /** The fade an end gets that the posters give, in a clip this long. */
 export const fadeGiven = (duration: Frames, fps: number): Frames => Math.max(0, Math.min(Math.round(fps * MUSIC_FADE_SECONDS), duration - 1))
