@@ -3,6 +3,7 @@ import { addTrack, clipEnd, emptyProject, isPropSound, MAX_TRACKS, PROP_SOUND_RU
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
+import { madeForPosters } from '@shared/posters/lay'
 import { designOf } from '@shared/posters/layouts'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
@@ -1151,6 +1152,122 @@ describe('Build', () => {
     expect(s().posterRow(line, saved().lines[0]).ok).toBe(true)
     s().undo()
     expect(saved().lines[0].design).toBe(mine)
+  })
+})
+
+describe('what was made for the posters', () => {
+  const files = (): string[] => s().project.assets.map((a) => a.id)
+  const named = (name: string): string[] => s().project.assets.filter((a) => a.name.startsWith(name)).map((a) => a.name)
+  /** What Upload shows: MediaPool.tsx's own rule. */
+  const tiles = (): string[] => {
+    const made = madeForPosters(s().project)
+    return s().project.assets.filter((a) => a.broughtBy !== PROP_SOUND_RULE && !made.has(a.id)).map((a) => a.name)
+  }
+  const picture = (i: number): Clip => of(pick(i).id).find((c) => c.poster!.part === 'picture')!
+  beforeEach(async () => {
+    await drop('bust')
+    type('The camera never lies\nWe drank coffee till noon\nShe said yes')
+    await rest()
+    s().setPosterPictures(pick(0).id, [{ prop: 'camera' }])
+    s().setPosterPictures(pick(1).id, [{ prop: 'coffee cup' }])
+    s().setPosterPictures(pick(2).id, [{ asset: 'asset-bust' }])
+    await rest()
+    await build()
+    expect(files().length).toBeGreaterThan(12)
+    expect(tiles()).toEqual(['bust.jpg'])
+  })
+
+  it.each<[string, () => void]>([
+    ['Delete with all of it selected', () => (s().selectAll(), s().deleteSelection())],
+    ['Ripple delete', () => (s().selectAll(), s().rippleDeleteSelection())],
+    ['Cut', () => (s().selectAll(), s().cutSelection())],
+    ['Clear', () => s().clearPosters()]
+  ])('goes with them, by %s, in its one step, and Undo and Redo bring it back and take it', async (_what, press) => {
+    await rest(CLEAR_WAITS_MS)
+    const [there, before] = [s().project, steps()]
+    press()
+    expect(files()).toEqual(['asset-bust'])
+    expect(steps()).toBe(before + 1)
+    const gone = s().project
+    s().undo()
+    expect(s().project).toBe(there)
+    s().redo()
+    expect(s().project).toBe(gone)
+    // And the next Build makes it all again, with nothing left over from the first.
+    await build()
+    expect(posters()).toHaveLength(3)
+    expect(tiles()).toEqual(['bust.jpg'])
+    expect(files()).toHaveLength(there.assets.length)
+  })
+
+  it('goes one by one: a word takes its own, a picture its print, its prop and its sound, and the others keep theirs', async () => {
+    const before = files()
+    const word = of(pick(2).id).find((c) => c.text)!
+    s().removeClip(word.id)
+    expect(files()).toEqual(before.filter((id) => id !== word.assetId))
+    expect(named('camera')).toHaveLength(2)
+    s().removeClip(picture(0).id)
+    expect([named('camera'), named('coffee'), named('shutter')]).toEqual([[], ['coffee_cup.jpg', 'coffee_cup.jpg (printed dots)'], []])
+    s().removeClip(picture(2).id)
+    // The photo is the person's.
+    expect(named('bust')).toEqual(['bust.jpg'])
+    expect(tiles()).toEqual(['bust.jpg'])
+  })
+
+  it('stays while anything else shows it, a copy the person made or another print of the prop', async () => {
+    s().selectMany([picture(0).id])
+    await s().duplicateSelection()
+    const copy = s().selectedClipIds[0]
+    expect(s().project.clips.find((c) => c.id === copy)!.poster).toBeUndefined()
+    s().removeClip(picture(0).id)
+    expect(named('camera')).toEqual(['camera.jpg', 'camera.jpg (printed dots)'])
+    // Printed in another colour, the copy's is another picture of the same prop as the poster's.
+    s().undo()
+    const printed = s().setPrintedDots(copy, { ink: '#c00000' })
+    await rest()
+    await printed
+    expect(named('camera')).toHaveLength(3)
+    s().removeClip(picture(0).id)
+    expect(named('camera')).toEqual(['camera.jpg', 'camera.jpg (printed dots)'])
+    expect(s().project.assets.some((a) => a.id === s().project.clips.find((c) => c.id === copy)!.assetId)).toBe(true)
+  })
+
+  it('a poster cut and pasted has all of it again, the picture each print was made from too', async () => {
+    s().selectMany(of(pick(0).id).map((c) => c.id))
+    s().cutSelection()
+    expect(named('camera')).toEqual([])
+    await s().pasteClipboard()
+    const here = new Set(files())
+    const pasted = s().project.clips.filter((c) => s().selectedClipIds.includes(c.id))
+    expect(pasted.length).toBeGreaterThan(4)
+    for (const c of s().project.clips) expect(here.has(c.assetId), c.id).toBe(true)
+    for (const a of s().project.assets) if (a.cutout) expect(here.has(a.cutout.of), a.name).toBe(true)
+    expect(named('camera')).toEqual(['camera.jpg (printed dots)', 'camera.jpg'])
+  })
+
+  it('a prop a poster shows as it is, with Photo pressed, goes with it too', async () => {
+    await s().setPrintedDots(picture(0).id, null)
+    expect([named('camera'), tiles()]).toEqual([['camera.jpg'], ['bust.jpg']])
+    s().removeClip(picture(0).id)
+    expect(named('camera')).toEqual([])
+  })
+
+  it('but a prop the person has put into a folder is theirs: Upload shows it, and nothing takes it away', async () => {
+    await rest(CLEAR_WAITS_MS)
+    s().clearPosters()
+    const mine = { ...photoAt('mine'), name: 'camera', path: '/app/assets/app_props/camera.png', library: true as const }
+    s().update((p) => ({ ...p, assets: [...p.assets, mine] }))
+    s().makeFolder('Props', [mine.id])
+    await build()
+    // The print was made from that very one.
+    expect(s().project.assets.find((a) => a.id === picture(0).assetId)!.cutout!.of).toBe(mine.id)
+    expect(tiles()).toEqual(['bust.jpg', 'camera'])
+    s().removeClip(picture(0).id)
+    expect(files()).toContain(mine.id)
+    s().undo()
+    await rest(CLEAR_WAITS_MS)
+    s().clearPosters()
+    expect(files()).toEqual(['asset-bust', mine.id])
   })
 })
 

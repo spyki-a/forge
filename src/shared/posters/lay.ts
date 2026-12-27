@@ -205,16 +205,35 @@ function arrival(part: PlacedPart, at: { from: Frames; to: Frames; over: boolean
 
 /* --------------------------------------------------------- what leaves with it */
 
-/** The assets of clips that are gone, when nothing shows them any more: what was drawn or printed for them, and a prop only those prints were made from. Never a file of the person's. */
+/** A prop the app brought for a picture. One the person has put into a folder is theirs: Upload shows it, and nothing here takes it away. */
+const isBroughtProp = (a: MediaAsset): boolean => a.library === true && !a.cutout && a.folder === undefined
+
+/** The assets of clips that are gone, when nothing shows them any more: what was drawn or printed for them, and a prop that only they or those prints were made from. Never a file of the person's. */
 export function sweep(project: Project, before: Pick<Project, 'assets'>, removed: readonly Clip[]): Project {
   const used = new Set(project.clips.map((c) => c.assetId))
+  const left = removed.filter((c) => !used.has(c.assetId))
   const ours = new Set(before.assets.filter((a) => a.cutout).map((a) => a.id))
-  const gone = new Set(removed.filter((c) => !used.has(c.assetId) && (drawsItself(c) || ours.has(c.assetId))).map((c) => c.assetId))
-  if (gone.size === 0) return project
+  const gone = new Set(left.filter((c) => drawsItself(c) || ours.has(c.assetId)).map((c) => c.assetId))
   const rest = project.assets.filter((a) => !gone.has(a.id))
-  const from = new Set(before.assets.flatMap((a) => (gone.has(a.id) && a.cutout ? [a.cutout.of] : [])))
+  // A picture that was made a photo again (the Trimmer's Photo) shows the prop itself.
+  const from = new Set([...left.map((c) => c.assetId), ...before.assets.flatMap((a) => (gone.has(a.id) && a.cutout ? [a.cutout.of] : []))])
   const asked = new Set(rest.flatMap((a) => (a.cutout ? [a.cutout.of] : [])))
-  return { ...project, assets: rest.filter((a) => !(a.library === true && !a.cutout && from.has(a.id) && !asked.has(a.id) && !used.has(a.id))) }
+  const assets = rest.filter((a) => !(isBroughtProp(a) && from.has(a.id) && !asked.has(a.id) && !used.has(a.id)))
+  return assets.length === project.assets.length ? project : { ...project, assets }
+}
+
+/**
+ * What an edit did to the posters, done to what was made for them: the store's
+ * `update` runs it after every one. A clip of a poster that is gone, by any
+ * press, takes with it what no other clip shows. Until it did, ten posters
+ * deleted by hand came back into Upload as fifty tiles, and the cards and words
+ * among them could only be taken out one by one.
+ */
+export function sweepPosters(before: Project, after: Project): Project {
+  if (before.clips === after.clips || !before.clips.some((c) => c.poster)) return after
+  const now = new Set(after.clips.map((c) => c.id))
+  const gone = before.clips.filter((c) => c.poster && !now.has(c.id))
+  return gone.length > 0 ? sweep(after, before, gone) : after
 }
 
 /** The tracks made for posters, when nothing is on them any more. One video track always stays. */
@@ -237,12 +256,12 @@ export function clearPosters(project: Project): Project {
   return withoutEmpty(withoutPrints(sweep(next, project, removed)))
 }
 
-/** Without the prints and the app's own props that no clip shows: a poster's picture that was deleted by hand left them there. */
+/** Without the prints and the app's own props that no clip shows: a copy of a poster's picture is the person's own clip, and leaves them there when it goes. */
 function withoutPrints(project: Project): Project {
   const used = new Set(project.clips.map((c) => c.assetId))
   const shown = project.assets.filter((a) => !(a.cutout && a.library) || used.has(a.id))
   const asked = new Set(shown.flatMap((a) => (a.cutout ? [a.cutout.of] : [])))
-  const assets = shown.filter((a) => !(a.library && appPropFile(a.path)) || used.has(a.id) || asked.has(a.id))
+  const assets = shown.filter((a) => !(isBroughtProp(a) && appPropFile(a.path)) || used.has(a.id) || asked.has(a.id))
   return assets.length === project.assets.length ? project : { ...project, assets }
 }
 
@@ -250,10 +269,11 @@ function withoutPrints(project: Project): Project {
  * What the app made for the posters, by its asset: their cards and words, their
  * prints, and the app's props those were printed from. Upload does not show
  * them: ten posters are sixty tiles, and between them the person's own photos
- * are not found. One that is used for anything else as well is the person's.
+ * are not found. One that is used for anything else as well is the person's,
+ * and so is a prop they have put into a folder.
  */
 export function madeForPosters({ assets, clips }: Pick<Project, 'assets' | 'clips'>): Set<string> {
-  const theirs = new Set(clips.flatMap((c) => (c.poster ? [] : [c.assetId])))
+  const theirs = new Set([...clips.flatMap((c) => (c.poster ? [] : [c.assetId])), ...assets.flatMap((a) => (a.folder !== undefined && !a.cutout ? [a.id] : []))])
   const library = new Set(assets.flatMap((a) => (a.library ? [a.id] : [])))
   const made = new Set(clips.flatMap((c) => (c.poster && !theirs.has(c.assetId) && (drawsItself(c) || library.has(c.assetId)) ? [c.assetId] : [])))
   const from = new Set(assets.flatMap((a) => (made.has(a.id) && a.cutout ? [a.cutout.of] : [])))

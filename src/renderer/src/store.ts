@@ -261,6 +261,7 @@ import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { DIVIDE_WITHIN_MS, divideAsk, readDivision } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
+import { sweepPosters } from '@shared/posters/lay'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
 import { bakeText, bakeTextSequence } from './textCanvas'
@@ -4625,8 +4626,9 @@ export const useEditor = create<EditorState>((set, get) => ({
      * project back when no card is involved. And what the edit did to a prop
      * is done to its sound, by the same rule; one that has just landed gets
      * its level (`atTheirLevel`), and one whose voice has gone gives it back.
+     * And a poster's clip that has gone takes what was made for it along.
      */
-    const after = withSoundLevels(settlePropSounds(before, realignScreenCards(before, made)), before)
+    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, realignScreenCards(before, made))), before)
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
