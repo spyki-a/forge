@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { PosterPart } from '@shared/posters/types'
+import { fadesWithNeighbours } from '@shared/render/audioFade'
 import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './postersMain'
 
 /*
@@ -39,8 +40,18 @@ const build = async (): Promise<void> => {
   await done
 }
 const PROPS = ['camera', 'coffee cup', 'umbrella', 'dog']
+const WORDS = ['The camera never lies', 'We drank coffee till noon', 'He forgot his umbrella', 'The dog ate the cake']
+const type = (words: string[]): void => {
+  s().typePosterWords(words.join('\n'))
+  s().settlePosters(true)
+}
+/** A letter more in this line, and Build. */
+const mend = async (at: number): Promise<void> => {
+  type(WORDS.map((line, i) => (i === at ? `${line}!` : line)))
+  await build()
+}
 /** A talk of ten seconds, to its file's end, and four posters after it, each with a prop and its sound. */
-const open = async (clips: Clip[] = [shot('talk', 'v1', 0, 300)], words = ['The camera never lies', 'We drank coffee till noon', 'He forgot his umbrella', 'The dog ate the cake']): Promise<void> => {
+const open = async (clips: Clip[] = [shot('talk', 'v1', 0, 300)], words = WORDS): Promise<void> => {
   const project = { ...openProject(), assets: [film], clips }
   useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], notices: [], shelfTool: 'narration', aspect: '9:16' })
   s().refreshPosters(true)
@@ -123,6 +134,118 @@ describe('what is done to the talk before the posters', () => {
     expect([p().tracks, p().clips.map((c) => [c.id, c.start, c.duration, c.trackId])]).toEqual([before.tracks, before.clips.map((c) => [c.id, c.start, c.duration, c.trackId])])
     expect(s().past.length).toBe(steps + 1)
   })
+})
+
+describe('posters whose grounds are not all on the track of the talk', () => {
+  /** A talk in three pieces: the second is the pause. */
+  const TALK = [shot('t1', 'v1', 0, 100), shot('t2', 'v1', 100, 60, 100), shot('t3', 'v1', 160, 140, 160)]
+  const cutPause = (): void => (s().select('t2'), s().rippleDeleteSelection())
+  /** No two posters at once but for the frames of a slide. */
+  const apart = (): boolean => {
+    const spans = lines().map((line) => of(line).filter((c) => c.poster!.part !== 'ground')).map((own) => [Math.min(...own.map((c) => c.start)), Math.max(...own.map(clipEnd))])
+    return spans.every(([start], i) => i === 0 || spans[i - 1][1] - start <= 2)
+  }
+
+  it('a second talk right after them, one line mended, a pause cut out of the first: they go up with it, all of them', async () => {
+    for (const at of [0, 1, 2, 3]) {
+      await open(TALK)
+      s().addAssetToTimeline('talk', 'v1')
+      await mend(at)
+      const second = p().clips.find((c) => c.assetId === 'talk' && c.start > 300)!
+      expect(second.start).toBe(Math.max(...of(lines()[3]).map(clipEnd)))
+      expect(went(inOneUndo(cutPause)), `line ${at + 1}`).toEqual([-60, -60, -60, -60])
+      expect(lines().map((line) => part(line, 'ground').trackId)).toEqual(lines().map(() => 'v1'))
+      expect(clipEnd(part(lines()[3], 'ground'))).toBeLessThanOrEqual(p().clips.find((c) => c.id === second.id)!.start)
+    }
+  })
+
+  it('a dissolve from the talk into the first one, that line mended: laid above the talk now, it goes with the others', async () => {
+    await open(TALK)
+    s().setTransition(part(lines()[0], 'ground').id, 'dissolve', 15)
+    await mend(0)
+    expect(part(lines()[0], 'ground').trackId).not.toBe('v1')
+    expect(went(inOneUndo(cutPause))).toEqual([-60, -60, -60, -60])
+    expect(apart()).toBe(true)
+  })
+
+  it('the ground of one deleted, or dragged to the end of the film: its words go with the others, and stay when the others do', async () => {
+    for (const how of [(id: string) => s().removeClip(id), (id: string) => s().moveClip(id, 2000)]) for (const at of [0, 1, 3]) {
+      await open([...TALK, shot('broll', 'v2', 20, 90)])
+      const ground = part(lines()[at], 'ground').id
+      how(ground)
+      const before = p()
+      const words = (): number[] => lines().map((line) => part(line, 'big').start - part2(before, line).start)
+      const part2 = (q: Project, line: string): Clip => q.clips.find((c) => c.poster?.line === line && c.poster.part === 'big')!
+      s().select('broll')
+      s().rippleDeleteSelection()
+      expect(words()).toEqual([0, 0, 0, 0])
+      cutPause()
+      expect(words()).toEqual([-60, -60, -60, -60])
+    }
+  })
+
+  it('Ripple delete of a ground alone takes it and closes nothing: no poster comes over its words', async () => {
+    for (const at of [0, 1, 2, 3]) {
+      await open()
+      s().select(part(lines()[at], 'ground').id)
+      const before = inOneUndo(() => s().rippleDeleteSelection())
+      expect(p().clips).toEqual(before.clips.filter((c) => c.poster?.line !== lines()[at] || c.poster.part !== 'ground'))
+      expect(apart()).toBe(true)
+    }
+    // The whole of one: what comes after it closes up, as it always did.
+    s().undo()
+    const gone = lines()[1]
+    const second = part(gone, 'ground')
+    s().selectMany(of(gone).map((c) => c.id))
+    const before = inOneUndo(() => s().rippleDeleteSelection())
+    expect(of(gone)).toEqual([])
+    expect(part(lines()[2], 'ground').start).toBe(second.start)
+    expect([went(before)[2], went(before)[3]].map((by) => Array.isArray(by))).toEqual([false, false])
+  })
+
+  it('the ground of one dragged away by hand, another line given a time, and Build: its words are where they were', async () => {
+    for (const at of [0, 1]) {
+      await open()
+      const ground = part(lines()[at], 'ground')
+      s().moveClip(ground.id, ground.start + 400)
+      const before = p()
+      s().setPosterSeconds(lines()[3], 2)
+      await build()
+      expect(went(before).slice(0, 2).map((by) => (Array.isArray(by) ? by : [by]).every((one) => Math.abs(one) <= 1))).toEqual([true, true])
+      expect(p().clips.filter((c) => c.poster && c.duration < 12)).toEqual([])
+    }
+  })
+})
+
+describe('a clip of the person’s that comes to lie on a part', () => {
+  it('slowed down until it runs into one: the part goes to another track, and its own sound is not faded out under it', async () => {
+    await open([shot('talk', 'v1', 0, 300), shot('broll', 'v2', 240, 50)])
+    const before = inOneUndo(() => s().setClipSpeed('broll', 0.5))
+    const own = at('broll')
+    expect([own.start, own.duration]).toEqual([240, 100])
+    const lane = p().clips.filter((c) => c.trackId === own.trackId).sort((a, b) => a.start - b.start)
+    const next = lane[lane.indexOf(own) + 1]
+    expect(next.start).toBeGreaterThanOrEqual(clipEnd(own))
+    expect(fadesWithNeighbours(own, null, next)).toEqual(fadesWithNeighbours(own, null, null))
+    expect(went(before)).toEqual([0, 0, 0, 0])
+  })
+})
+
+it('the speed slider wears nothing off a word that was moved ahead of its poster', async () => {
+  await open([shot('talk', 'v1', 0, 60)])
+  const word = part(lines()[0], 'lead')
+  s().moveClip(word.id, word.start - 20)
+  const [before, key] = [p(), {}]
+  const draw = (...speeds: number[]): void => speeds.forEach((speed) => inOneStep(key, () => s().setClipSpeed('talk', speed)))
+  draw(1.5, 2, 3, 3.5, 4, 5)
+  const there = at(word.id)
+  s().undo()
+  s().setClipSpeed('talk', 5)
+  expect([there.start, there.duration]).toEqual([0, at(word.id).duration])
+  expect(there.duration).toBeLessThan(word.duration)
+  s().undo()
+  draw(3, 5, 2, 1)
+  expect(p().clips.map((c) => [c.id, c.start, c.duration])).toEqual(before.clips.map((c) => [c.id, c.start, c.duration]))
 })
 
 describe('what is moved by hand', () => {
@@ -315,6 +438,30 @@ describe('a paste where a track is gone', () => {
     expect(copies.map(looks)).toEqual(whole.map(looks))
     expect(copies.map(trackOf)).toEqual(whole.map(() => 'video'))
     expect(placed(ids).filter(isPropSound).map(trackOf)).toEqual(['audio'])
+  })
+
+  it('a whole poster copied and pasted over the talk stands as it stood, its ground under it and over the talk, with Clear between or not', async () => {
+    for (const cleared of [true, false]) {
+      await open()
+      const whole = of(lines()[0]).sort((a, b) => height(p(), a) - height(p(), b))
+      const from = Math.min(...whole.map((c) => c.start))
+      s().selectMany(whole.map((c) => c.id))
+      s().copySelection()
+      if (cleared) {
+        await rest(CLEAR_WAITS_MS + 100)
+        s().clearPosters()
+      }
+      const [ids, end, others] = [p().clips.map((c) => c.id), Math.max(...p().clips.map(clipEnd)), p().clips]
+      s().setPlayhead(60)
+      await s().pasteClipboard()
+      const copies = placed(ids).filter((c) => !isPropSound(c)).sort((a, b) => height(p(), a) - height(p(), b))
+      expect(copies.map((c) => [c.start - 60, c.duration, c.solid?.color, c.text?.content])).toEqual(whole.map((c) => [c.start - from, c.duration, c.solid?.color, c.text?.content]))
+      expect(new Set(copies.map((c) => c.trackId)).size).toBe(whole.length)
+      expect(height(p(), copies[0])).toBeGreaterThan(height(p(), at('talk')))
+      // Nothing was put behind the film, and nothing that was there moved.
+      expect(Math.max(...p().clips.map(clipEnd))).toBe(end)
+      expect(p().clips.filter((c) => ids.includes(c.id))).toEqual(others)
+    }
   })
 
   it('what finds no track is said, in one line', async () => {

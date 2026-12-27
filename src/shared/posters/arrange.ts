@@ -39,12 +39,27 @@ export const sameCut = (a: Frames, b: Frames, fps: number): boolean => Math.abs(
 /** Whether a ground still ends where its poster was laid to end, on the cut or as long after it as the next one slides. A frame beside it is no hand's work: another frame rate rounds every end by itself. */
 const asLaid = (ground: Clip, cut: Frames, fps: number): boolean => [cut, cut + runsOn(fps)].some((end) => sameCut(end, clipEnd(ground), fps))
 
+/**
+ * What says where a poster stands: its ground. With that gone, or dragged away
+ * from all the rest of its poster by hand, the first of the others: a poster
+ * went with such a ground, and its words landed as far before the film's start.
+ */
+function placeOf(own: readonly Clip[], fps: number): Clip {
+  const ground = own.find((c) => c.poster!.part === 'ground')
+  const others = own.filter((c) => c.poster!.part !== 'ground')
+  // Of two that stand apart nothing says which was moved.
+  const beside = (g: Clip): boolean => others.length < 2 || others.some((c) => c.start >= g.start - early(fps) && c.start < g.start + g.duration / 2)
+  return ground && beside(ground) ? ground : others.reduce((a, b) => (b.start < a.start ? b : a))
+}
+
 /** The posters on the timeline, first to last. */
 function blocksOf(clips: readonly Clip[], fps: number): Block[] {
   const parts = new Map<string, Clip[]>()
   for (const c of clips) if (c.poster) parts.set(c.poster.line, [...(parts.get(c.poster.line) ?? []), c])
-  const blocks = [...parts].map(([line, own]) => {
-    const first = groundOf(own, line) ?? own.reduce((a, b) => (b.start < a.start ? b : a))
+  const blocks = [...parts].map(([line, all]) => {
+    const first = placeOf(all, fps)
+    // Nor is a ground that was dragged away there for the end of its poster.
+    const own = first.poster!.part === 'ground' ? all : all.filter((c) => c.poster!.part !== 'ground')
     return { line, own, from: first.start + (first.transitionIn ? early(fps) : 0) }
   })
   blocks.sort((a, b) => a.from - b.from)
@@ -162,8 +177,10 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     if (plan[i] !== 'keep') {
       move(now.to, to - now.to, line)
       if (plan[i] === 'time') {
-        // One the next poster begins with ended with its own clips.
-        const was = now.to > now.from ? now : { ...now, to: Math.max(...own(line).map(clipEnd)) }
+        // One the next poster lies over, for its own ground was taken out and the gap closed up, ended with its own clips and not where that one begins.
+        const words = own(line).filter((c) => c.poster!.part !== 'ground')
+        const ended = Math.min(...(words.length > 0 ? words : own(line)).map(clipEnd))
+        const was = ended > now.to + runsOn(fps) ? { ...now, to: ended } : now
         clips = clips.map((c) => (c.poster?.line === line ? timed(c, was, to, row.of, fps) : c))
       }
       blocks = blocks.map((b) => (b.line === line ? { ...b, to, ...(plan[i] === 'make' ? { row: row as MadeRow } : {}) } : b))
@@ -183,6 +200,8 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   }
   const moves = new Map<string, Lane>()
   const height = (c: Clip): number => lanesNow.indexOf(moves.get(c.id) ?? c.trackId)
+  /** Where the ground of a poster ends: on its cut, but where another poster begins there and slides in over it. With those frames counted for the last one too, the person's next clip was in its way, and it left the track the talk and the other grounds are on. */
+  const groundEnds = (block: Block): Frames => block.to + (blocks.some((b) => b !== block && sameCut(block.to, b.from, fps)) ? runsOn(fps) : 0)
 
   /*
    * A poster that stays may have come upon a clip of the person's on one of
@@ -196,7 +215,8 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     const at = height(c)
     // What slides in begins a frame before its cut, and as the first poster it does not (`joined`).
     const from = c.start + (c.transitionIn ? early(fps) : 0)
-    const until = c.poster.part === 'ground' ? Math.max(clipEnd(c), blockOf(c.poster.line)!.to + runsOn(fps)) : clipEnd(c)
+    const block = blockOf(c.poster.line)!
+    const until = c.poster.part === 'ground' && asLaid(c, block.to, fps) ? groundEnds(block) : clipEnd(c)
     const meets = (lane: Lane, whom: (o: Clip) => boolean): boolean => clips.some((o) => o !== c && whom(o) && lanesNow[height(o)] === lane && o.start < until && clipEnd(o) > from)
     // A ground runs on under the next poster, and what slides in begins that little before the last one ends: a frame of 24 a second is up to three of 60.
     const strayed = (o: Clip): boolean => o.poster!.line !== c.poster!.line && o.poster!.part !== 'ground' && c.poster!.part !== 'ground' && o.start < clipEnd(c) - 2 * early(fps) && clipEnd(o) > c.start + 2 * early(fps)
@@ -218,7 +238,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       const beside = c.poster ? early(fps) : 0
       if (c.poster?.part === 'ground') return c.start < block.to - early(fps) - beside && clipEnd(c) > block.from + runsOn(fps) + beside
       // The next poster's parts slide in a frame early, and its other parts may not lie under this one's ground as it runs on.
-      const to = c.poster && c.transitionIn ? block.to - early(fps) : ground ? block.to + runsOn(fps) : block.to
+      const to = c.poster && c.transitionIn ? block.to - early(fps) : ground ? groundEnds(block) : block.to
       return c.start < to - beside && clipEnd(c) > block.from + beside
     })
   const lanes = new Map<string, Lane[]>()

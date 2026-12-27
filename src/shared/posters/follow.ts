@@ -11,8 +11,16 @@ import { early } from './arrange'
  * `from`: the project before the edit, or before the gesture it is a step of.
  * Each part goes as far as its ground has gone since, and so keeps its distance
  * from it, whatever that was; a part whose own track alone was pushed goes
- * nowhere. The grounds stand where the edit left them, and with its ground
- * gone the part furthest back stands in for it.
+ * nowhere.
+ *
+ * The posters that stand one after the other are a row, on the track most of
+ * their grounds are on, and those grounds stand where the edit left them. One
+ * of the row whose ground is on another track, or gone, goes as that track goes
+ * where it stands, its ground too: a line mended after a dissolve into its
+ * poster is laid on a track above the talk, and with the next pause cut out of
+ * the talk that poster stayed behind and lay over the one after it. A poster
+ * that stands by itself goes with its own ground, or with that gone with the
+ * part furthest back.
  *
  * Only an edit that pushes asks for this (the store's `push`). The store's
  * `update` sees where the clips were and where they are, and cannot know why:
@@ -27,29 +35,29 @@ export function postersFollow(from: Project, after: Project): Project {
   const was = new Map(from.clips.map((c) => [c.id, c]))
   const left = new Map(after.clips.map((c) => [c.id, c]))
   const tracks = new Set(from.tracks.map((t) => t.id))
-  const posters = new Map<string, Clip[]>()
-  for (const c of from.clips) if (c.poster && left.has(c.id)) posters.set(c.poster.line, [...(posters.get(c.poster.line) ?? []), c])
-  if (posters.size === 0) return after
+  const { posters, row } = standing(from)
+  if (posters.length === 0) return after
 
   const goes = new Map<string, Clip>()
-  for (const parts of posters.values()) {
-    const back = parts.reduce((a, b) => (isBehind(from, b, a) ? b : a))
-    const by = left.get(back.id)!.start - back.start
-    for (const part of parts) {
-      if (part.poster!.part === 'ground') continue
+  const wentOf = (c: Clip): Frames => left.get(c.id)!.start - c.start
+  for (const { place, leads, inRow, parts } of posters) {
+    const there = parts.filter((c) => left.has(c.id))
+    if (there.length === 0) continue
+    const by = leads && left.has(place.id) ? wentOf(place) : ((inRow ? alongRow(place) : null) ?? wentOf(there.reduce((a, b) => (isBehind(from, b, a) ? b : a))))
+    for (const part of there) {
       const c = left.get(part.id)!
       const [start, { trackId }] = [part.start + by, part]
-      // One the person had begin long before its poster has no place before the first frame.
-      if (start !== c.start || trackId !== c.trackId) goes.set(c.id, { ...c, trackId, start: Math.max(0, start), duration: Math.max(1, c.duration + Math.min(0, start)) })
+      // One the person had begin long before its poster has no place before the first frame. What it loses there is told from the clip as the gesture found it, or a slider wears it away, a little more at every step.
+      if (start !== c.start || trackId !== c.trackId) goes.set(c.id, { ...c, trackId, start: Math.max(0, start), duration: Math.max(1, Math.max(c.duration, part.duration) + Math.min(0, start)) })
     }
   }
   let next = goes.size === 0 ? after : { ...after, clips: after.clips.map((c) => goes.get(c.id) ?? c) }
   // Without the tracks an earlier step of the gesture made: this one finds what it needs itself.
   if (next.tracks.some((t) => t.posters && !tracks.has(t.id))) next = { ...next, tracks: next.tracks.filter((t) => !t.posters || tracks.has(t.id)) }
 
-  for (const { id } of [...posters.values()].flat()) {
+  for (const { id } of posters.flatMap(({ parts }) => parts.filter((c) => left.has(c.id)))) {
     const part = next.clips.find((c) => c.id === id)!
-    if (part.poster!.part === 'ground' || !next.clips.some((c) => isInTheWay(c, part))) continue
+    if (!next.clips.some((c) => isInTheWay(c, part))) continue
     const room = roomFor(next, part)
     const { start, duration } = left.get(id)!
     const stands = room ? { ...part, trackId: room.trackId } : { ...part, start, duration }
@@ -57,33 +65,90 @@ export function postersFollow(from: Project, after: Project): Project {
   }
   return next
 
-  /** A clip of the person's on the part's track that did not stand there as it does now. One that was laid over a part, or only got longer, is no news. */
+  /** How far the track of the row went where this stood: as the end of what was before it there, or with that taken out as what comes after it. */
+  function alongRow({ start }: Clip): Frames | null {
+    const lane = from.clips.filter((c) => c.trackId === row).sort((a, b) => a.start - b.start)
+    const before = lane.findLast((c) => c.start < start)
+    if (!before) return 0
+    const still = left.get(before.id)
+    if (still) return clipEnd(still) - clipEnd(before)
+    const next = lane.find((c) => c.start >= start && left.has(c.id))
+    return next ? wentOf(next) : null
+  }
+
+  /**
+   * A clip of the person's on the part's track that did not stand there as it
+   * does now. One that was laid over the part is no news, and nor is one that a
+   * transition put on the part made longer (`handTransition`): it is joined to
+   * it. One that was slowed down until it ran into the part is: two on one
+   * track at once are heard as a crossfade, and its sound faded out under it.
+   */
   function isInTheWay(c: Clip, part: Clip): boolean {
     if (c.poster || c.trackId !== part.trackId || shared(c, part) === 0) return false
     const [before, partBefore] = [was.get(c.id), was.get(part.id)!]
-    return !before || before.trackId !== partBefore.trackId || (shared(c, part) > shared(before, partBefore) && c.start - part.start !== before.start - partBefore.start)
+    if (!before || before.trackId !== partBefore.trackId) return true
+    if (c.start - part.start !== before.start - partBefore.start) return shared(c, part) > shared(before, partBefore)
+    return shared(before, partBefore) === 0 && part.transitionIn === partBefore.transitionIn
   }
 
   function roomFor(p: Project, part: Clip): { project: Project; trackId: string } | null {
     const video = p.tracks.filter((t) => t.kind === 'video')
     const heightOf = (c: Clip): number => video.findIndex((t) => t.id === c.trackId)
     const here = heightOf(part)
+    // The next poster slides in a frame before this one ends, and a frame rate rounds each of the two: that much is beside it, and not over it.
+    const beside = (c: Clip): Frames => (c.poster ? 2 * early(p.settings.fps) : 0)
     let [low, high] = [-1, video.length]
     for (const c of p.clips) {
       // The rest of its poster, and what lay over it or under it and still does.
       const before = was.get(c.id)
-      if (c.poster?.line !== part.poster!.line && !(before && shared(before, was.get(part.id)!) > 0 && shared(c, part) > 0)) continue
+      if (c.poster?.line !== part.poster!.line && !(before && shared(before, was.get(part.id)!) > beside(c) && shared(c, part) > beside(c))) continue
       if (heightOf(c) < here) low = Math.max(low, heightOf(c))
       if (heightOf(c) > here) high = Math.min(high, heightOf(c))
     }
-    // The next poster slides in a frame before this one ends, and a frame rate rounds each of the two.
-    const taken = (trackId: string): boolean => p.clips.some((c) => c.trackId === trackId && shared(c, part) > (c.poster ? 2 * early(p.settings.fps) : 0))
+    const taken = (trackId: string): boolean => p.clips.some((c) => c.trackId === trackId && shared(c, part) > beside(c))
     const free = [...video.slice(here + 1, high), ...video.slice(low + 1, here).reverse()].find((t) => !t.locked && !t.hidden && !t.director && !taken(t.id))
     if (free) return { project: p, trackId: free.id }
     const grown = addTrack(p, 'video', high < video.length ? { below: video[high].id } : 'top')
     const made = grown.tracks.find((t) => !p.tracks.includes(t))
     return made ? { project: { ...grown, tracks: grown.tracks.map((t) => (t === made ? { ...t, posters: true as const } : t)) }, trackId: made.id } : null
   }
+}
+
+/** A poster before the edit. */
+interface Standing {
+  /** What says where it stands: its ground, or with that gone the first of the others. */
+  place: Clip
+  /** That is a ground of the row. */
+  leads: boolean
+  /** It stands in the row, by itself or against others that do. */
+  inRow: boolean
+  /** What goes where the poster goes: all of it but a ground of the row, which stands where the edit left it. */
+  parts: Clip[]
+}
+
+/** The posters, and the track of their row: the one most grounds are on, and of two with as many the one that was not made for posters, or the lower. */
+function standing(p: Project): { posters: Standing[]; row: string | undefined } {
+  const { fps } = p.settings
+  const lines = new Map<string, Clip[]>()
+  for (const c of p.clips) if (c.poster) lines.set(c.poster.line, [...(lines.get(c.poster.line) ?? []), c])
+  const isGround = (c: Clip): boolean => c.poster!.part === 'ground'
+  const all = [...lines.values()].map((own) => ({ own, place: own.find(isGround) ?? own.reduce((a, b) => (b.start < a.start ? b : a)) })).sort((a, b) => a.place.start - b.place.start)
+  const grounds = (trackId: string): number => all.filter(({ place }) => isGround(place) && place.trackId === trackId).length
+  const row = p.tracks.filter((t) => grounds(t.id) > 0).sort((a, b) => grounds(b.id) - grounds(a.id) || Number(a.posters ?? false) - Number(b.posters ?? false))[0]?.id
+
+  const posters: Standing[] = []
+  let [run, end]: [Standing[], Frames] = [[], -Infinity]
+  for (const { own, place } of all) {
+    const leads = isGround(place) && place.trackId === row
+    const one: Standing = { place, leads, inRow: leads, parts: leads ? own.filter((c) => !isGround(c)) : own }
+    // The next one slides in a frame early, and a frame rate rounds each of the two.
+    if (place.start > end + 2 * early(fps)) run = []
+    run.push(one)
+    if (run.some((o) => o.leads)) for (const o of run) o.inRow = true
+    end = Math.max(run.length > 1 ? end : -Infinity, ...(isGround(place) ? [place] : own).map(clipEnd))
+    posters.push(one)
+  }
+  return { posters, row }
 }
 
 /** Whether `a` lies further back in their poster than `b`: its ground does, then what is on the lower track. */

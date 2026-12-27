@@ -5,7 +5,8 @@ import { readInputs } from '@shared/posters/inputs'
 import { LAYOUTS } from '@shared/posters/layouts'
 import { clearPosters, layPosters, NOT_PRINTED, posterCount, standsWhole } from '@shared/posters/lay'
 import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
-import { rippleDelete } from '@shared/edit/recipes'
+import { closeGap, gapAt, removeMany } from '@shared/edit/recipes'
+import { postersFollow } from '@shared/posters/follow'
 import { MOST_POSTERS } from '@shared/posters/pick'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
@@ -460,9 +461,11 @@ describe('Build again', () => {
   it('a poster whose ground was deleted, the rest closed up over it, is made again whole and in its place; and one that stays gets its time', () => {
     const p = laid(project(WORDS))
     const [was, next] = [cutOf(p, 'l1'), cutOf(p, 'l2')]
-    // The one after it begins where it does now.
-    const closed = rippleDelete(p, [part(p, 'l1', 'ground').id])
-    expect(part(closed, 'l2', 'ground').start).toBe(part(p, 'l1', 'ground').start)
+    // The one after it begins where its words do now.
+    const gone = removeMany(p, [part(p, 'l1', 'ground').id])
+    const closed = postersFollow(gone, closeGap(gone, gapAt(gone, part(p, 'l1', 'ground').trackId, was + 30)!))
+    expect(part(closed, 'l2', 'ground').start).toBeLessThanOrEqual(was + 6)
+    expect(of(closed, 'l1')).toEqual(of(gone, 'l1'))
     const chosen = (pick: Partial<PosterPick>): Project => laid({ ...closed, posters: { ...closed.posters!, lines: closed.posters!.lines.map((l) => (l.id === 'l1' ? { ...l, ...pick } : l)) } })
     const q = chosen({ pictures: [{ prop: 'umbrella' }], design: undefined, own: ['pictures'] })
     expect([cutOf(q, 'l1'), Math.max(...of(q, 'l1').filter((c) => c.poster!.part !== 'ground').map(clipEnd)), part(q, 'l2', 'ground').start]).toEqual([was, next, part(p, 'l2', 'ground').start])
@@ -470,6 +473,53 @@ describe('Build again', () => {
     const r = chosen({ seconds: 5, own: ['seconds'] })
     expect([Math.max(...of(r, 'l1').map(clipEnd)), part(r, 'l2', 'ground').start]).toEqual([was + 150, was + 150])
     expect(of(r, 'l1').map((c) => c.id)).toEqual(of(closed, 'l1').map((c) => c.id))
+  })
+
+  it('a clip of the person\'s right after them is in nobody\'s way: every ground stays on the track of the talk, whatever is changed', () => {
+    const talk = clip('film-talk', 'v1', 0, 200)
+    const p = laid(project(WORDS, { clips: [talk] }))
+    const end = Math.max(...p.clips.map(clipEnd))
+    const change: [string, (p: Project, at: number) => Project][] = [
+      ['a letter', (q, at) => retyped(q, LINES.map((line, i) => (i === at ? `${line}!` : line)), IDS)],
+      ['a line more', (q, at) => retyped(q, LINES.toSpliced(at + 1, 0, 'Nobody waits for slow'), IDS.toSpliced(at + 1, 0, null as unknown as string))],
+      ['a line less', (q, at) => retyped(q, LINES.toSpliced(at, 1), IDS.toSpliced(at, 1))],
+      ['a time', (q, at) => ({ ...q, posters: { ...q.posters!, lines: q.posters!.lines.map((pick, i) => (i === at ? { ...pick, seconds: 2, own: ['seconds'] as const } : pick)) } } as Project)]
+    ]
+    // A ground the person cut short, and put a clip of theirs behind, is in its way no more than it was.
+    const short = { ...p, clips: [...p.clips.map((c) => (c === part(p, 'l5', 'ground') ? { ...c, duration: c.duration - 30 } : c)), clip('film-next', 'v1', end - 30, 200)] }
+    expect(part(laid(retyped(short, LINES.map((line, i) => (i === 0 ? `${line}!` : line)), IDS)), 'l5', 'ground').trackId).toBe('v1')
+    // Right after them, and with less between than the next ground would have run on for.
+    for (const gap of [0, 3]) for (const [what, how] of change) for (const [at] of LINES.entries()) {
+      const q = laid(how({ ...p, clips: [...p.clips, clip('film-next', 'v1', end + gap, 200)] }, at))
+      const grounds = q.clips.filter((c) => c.poster?.part === 'ground')
+      const say = `${what}, line ${at + 1}, ${gap} frames`
+      expect(new Set(grounds.map((c) => c.trackId)), say).toEqual(new Set(['v1']))
+      expect(q.clips.find((c) => c.id === 'film-next')!.start - Math.max(...grounds.map(clipEnd)), say).toBe(gap)
+      expect([...sound(q), ...inStep(q)], say).toEqual([])
+    }
+  })
+
+  it('a ground that was dragged away from its poster by hand stays there, and the words and the picture where they are, when another line is changed', () => {
+    const p = laid(project(WORDS, { clips: [clip('film-talk', 'v1', 0, 200)] }))
+    for (const [line, by] of [['l0', 40], ['l0', 1000], ['l1', 1000], ['l3', 1000], ['l3', -130], ['l5', 400]] as const) {
+      const ground = part(p, line, 'ground')
+      const moved = { ...p, clips: p.clips.map((c) => (c === ground ? { ...c, start: c.start + by } : c)) }
+      const last = line === 'l5' ? 0 : 5
+      const q = laid(retyped(moved, LINES.map((text, i) => (i === last ? `${text}!` : text)), IDS))
+      const went = (c: Clip): number => clipEnd(q.clips.find((o) => o.id === c.id)!) - clipEnd(c)
+      const say = `${line} by ${by}`
+      // Those before the changed line went nowhere, and the last one, after it, as far as the others there.
+      const shift = line === 'l5' ? cutOf(q, 'l4') - cutOf(p, 'l4') : 0
+      for (const c of moved.clips) if (c.poster?.line === line) expect(went(c), `${say}: ${c.poster.part}`).toBe(shift)
+      expect(q.clips.filter((c) => c.poster && c.duration < 10), say).toEqual([])
+    }
+    // Nor does it say where its poster ends: a new line after the last one begins with its last word gone.
+    const off = { ...p, clips: p.clips.map((c) => (c === part(p, 'l5', 'ground') ? { ...c, start: c.start + 400 } : c)) }
+    expect(cutOf(laid(retyped(off, [...LINES, 'Nobody waits for slow'], [...IDS, 'new'])), 'new')).toBe(clipEnd(part(p, 'l5', 'big')))
+    // One of two parts alone says nothing of which was moved: the ground does, as ever.
+    const pair = { ...p, clips: p.clips.filter((c) => c.poster?.line !== 'l2' || ['ground', 'big'].includes(c.poster.part)).map((c) => (c === part(p, 'l2', 'big') ? { ...c, start: c.start - 200 } : c)) }
+    const q = laid(retyped(pair, LINES.map((text, i) => (i === 5 ? `${text}!` : text)), IDS))
+    expect(of(q, 'l2')).toEqual(of(pair, 'l2'))
   })
 
   it('a poster made again goes round what the person has put there, and slides in over the one before it as it did', () => {

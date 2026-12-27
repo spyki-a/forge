@@ -317,6 +317,10 @@ export function removeMany(project: Project, ids: readonly string[]): Project {
  * is gone, and nothing ends where it starts) loses the transition, and it and
  * the clips after it move back by the frames it overlapped, so nothing lands
  * on anything.
+ *
+ * A poster's ground alone leaves no hole: the rest of its poster stands there
+ * still, and closed up the next poster came whole over its words. It goes as
+ * Delete takes it.
  */
 export function rippleDelete(project: Project, ids: readonly string[]): Project {
   const going = new Set(ids)
@@ -328,7 +332,10 @@ export function rippleDelete(project: Project, ids: readonly string[]): Project 
   // Track by track, latest first: closing a later hole cannot then move the
   // clips an earlier hole is about to be measured against.
   const byTrack = new Map<string, Clip[]>()
+  const stillStands = (ground: Clip): boolean =>
+    ground.poster?.part === 'ground' && project.clips.some((c) => c.poster?.line === ground.poster!.line && !going.has(c.id) && c.start < clipEnd(ground) && clipEnd(c) > ground.start)
   for (const clip of doomed) {
+    if (stillStands(clip)) continue
     byTrack.set(clip.trackId, [...(byTrack.get(clip.trackId) ?? []), clip])
   }
 
@@ -507,7 +514,7 @@ export const notPastedText = (count: number): string =>
   `${count === 1 ? '1 clip was' : `${count} clips were`} not pasted: no track is free there, and the timeline already has the most it can hold (${MAX_TRACKS}).`
 
 /**
- * Where a copy lands whose track has left the project: at the very moment it
+ * Where a copy lands that cannot have its own track: at the very moment it
  * wants, on a free track of the kind or on one made for it.
  *
  * What was copied with it keeps its order back to front, so it goes between
@@ -561,6 +568,11 @@ function landingFor(
  * A clip whose track has gone since goes where `landingFor` says, once those
  * that have theirs are down. It used to keep the name of that track and was
  * lost: in the project, in its length and its file, and nowhere to be seen.
+ *
+ * And so do the clips of one poster, copied together, that find their own
+ * tracks busy. They are one thing: each walking forward by itself, the ground
+ * of a poster that was pasted over a talk stood behind it, seconds after its
+ * words.
  */
 export function pasteClipboard(
   project: Project,
@@ -577,11 +589,14 @@ export function pasteClipboard(
 
   const there = new Set(project.tracks.map((t) => t.id))
   const inTime = [...clipboard.clips].sort((a, b) => a.start - b.start)
+  const at = (c: Clip): Frames => Math.max(0, frame + (c.start - clipboard.anchor))
+  const together = new Set(inTime.filter((c) => c.poster && inTime.some((o) => o !== c && o.poster?.line === c.poster!.line)))
+  const busy = (c: Clip): boolean => overlapsOn(project, c.trackId, at(c), c.duration).length > 0
   // Those without a track, back to front.
-  const lost = clipboard.tracks.filter((t) => !there.has(t.id)).flatMap((t) => inTime.filter((c) => c.trackId === t.id))
+  const lost = clipboard.tracks.flatMap((t) => inTime.filter((c) => c.trackId === t.id && (!there.has(t.id) || (together.has(c) && busy(c)))))
   for (const source of [...inTime.filter((c) => !lost.includes(c)), ...lost]) {
     const id = freshId('clip')
-    const wanted = Math.max(0, frame + (source.start - clipboard.anchor))
+    const wanted = at(source)
 
     /*
      * Was this clip stacked where it came from?
