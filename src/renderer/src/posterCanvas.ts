@@ -1,4 +1,4 @@
-import type { PlacedPart, PlacedPoster, PrintWant } from '@shared/posters/place'
+import type { PlacedPart } from '@shared/posters/place'
 import { shapeAsShown, shapePainter } from '@shared/render/cardShape'
 import { clipBox } from '@shared/render/plan'
 import type { CardShape, Clip } from '@shared/timeline'
@@ -112,8 +112,11 @@ function shapeOf(color: string, shape: CardShape, canvas: { width: number; heigh
   return made[0]
 }
 
+/** What is drawn of a part, back to front: one that is placed, or a clip of a poster that stands. */
+export type DrawnPart = Pick<PlacedPart, 'transform' | 'card' | 'text'> & { print?: { key: string } }
+
 /** The poster on a canvas of its own. `printOf`: a print that is here, small; a picture without one is left out. */
-export function drawPoster({ parts }: PlacedPoster, canvas: { width: number; height: number }, printOf: (want: PrintWant) => HTMLCanvasElement | null): HTMLCanvasElement | null {
+export function drawPoster({ parts }: { parts: readonly DrawnPart[] }, canvas: { width: number; height: number }, printOf: (want: { key: string }) => HTMLCanvasElement | null): HTMLCanvasElement | null {
   const k = DRAWN_AT / Math.min(canvas.width, canvas.height)
   const size = { width: Math.round(canvas.width * k), height: Math.round(canvas.height * k) }
   const made = blank(size.width, size.height)
@@ -121,7 +124,7 @@ export function drawPoster({ parts }: PlacedPoster, canvas: { width: number; hei
   if (!made) return null
   const [out, on] = made
   on.imageSmoothingQuality = 'high'
-  const lay = (part: PlacedPart, draw: (width: number, height: number) => void): void => {
+  const lay = (part: DrawnPart, draw: (width: number, height: number) => void): void => {
     // The export's own reading of a clip's place, on the small canvas.
     const box = clipBox({ transform: part.transform } as Clip, size)
     on.save()

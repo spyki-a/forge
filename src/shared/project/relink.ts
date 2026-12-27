@@ -296,6 +296,32 @@ export function applyRelink(project: Project, found: Record<string, Relinked>): 
   }
 }
 
+/**
+ * The project with its missing files put right by those just brought in
+ * (`fresh`), which leave it again: somebody whose photos were moved drops them
+ * where they were shown, and got every one a second time while the old one
+ * stayed missing. The same name and the same size is the same file; where two
+ * of either are alike, neither is taken for the other. `dropped`: the files
+ * that were dropped, by their paths. One that is there again under its old one
+ * is no new file to anybody.
+ */
+export function foundAgain(project: Project, fresh: ReadonlySet<string>, dropped: ReadonlySet<string>): Project {
+  const key = (a: MediaAsset): string => `${baseNameOf(fileOf(a)).toLowerCase()}|${a.size}`
+  const only = (list: MediaAsset[]): Map<string, MediaAsset> => {
+    const by = new Map(list.map((a) => [key(a), a]))
+    for (const a of list) if (by.get(key(a)) !== a) by.delete(key(a))
+    return by
+  }
+  const lost = only(project.assets.filter((a) => a.offline && !a.cutout && a.size > 0))
+  const found = only(project.assets.filter((a) => fresh.has(a.id) && !a.offline && a.size > 0))
+  const pairs = [...lost].flatMap(([is, a]) => (found.has(is) ? [[a, found.get(is)!] as const] : []))
+  const back = project.assets.filter((a) => a.offline && !a.source && dropped.has(a.path))
+  if (pairs.length + back.length === 0) return project
+  const next = applyRelink(project, Object.fromEntries([...back.map((a) => [a, a] as const), ...pairs].map(([a, { path, source }]) => [a.id, source ? { path, source } : path])))
+  const gone = new Set(pairs.map(([, b]) => b.id))
+  return { ...next, assets: next.assets.filter((a) => !gone.has(a.id)) }
+}
+
 /** The assets an export would be missing, by name, for a refusal that helps. */
 export function offlineAssets(project: Project): MediaAsset[] {
   /*

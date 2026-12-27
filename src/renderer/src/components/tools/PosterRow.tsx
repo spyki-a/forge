@@ -7,7 +7,7 @@ import { bigOf } from '@shared/posters/inputs'
 import { designOf, frameShape } from '@shared/posters/layouts'
 import { GONE, type Offer } from '@shared/posters/pick'
 import { propsFor, samePicture } from '@shared/posters/pictures'
-import { colourOf, TOO_LONG } from '@shared/posters/place'
+import { colourOf, TOO_LONG, WHY } from '@shared/posters/place'
 import { LEAST_SECONDS, MOST_SECONDS, secondsOf } from '@shared/posters/times'
 import type { BigWords, PosterPick, PosterPicture } from '@shared/posters/types'
 import { splitWords, wordsOf } from '@shared/posters/words'
@@ -82,7 +82,7 @@ function RowWords({ id, line, big }: { id: string; line: string; big: BigWords |
     if (last - first < 3) useEditor.getState().setPosterBig(id, { from: first, count: (last - first + 1) as BigWords['count'] })
   }
   return (
-    <p ref={root} dir="auto" role="group" aria-label={PRESS_WORDS} title={PRESS_WORDS} className="select-none text-[11.5px] leading-[1.45] text-ink-400">
+    <p ref={root} dir="auto" role="group" aria-label={PRESS_WORDS} title={PRESS_WORDS} className="text-[11.5px] leading-[1.45] text-ink-400">
       {words.map((word, i) => (
         <span key={i}>
           <button
@@ -104,6 +104,9 @@ function RowWords({ id, line, big }: { id: string; line: string; big: BigWords |
   )
 }
 
+/** Build or a new look is on its way. */
+const posterBusy = (s: { postersBuilding: boolean; posterWork: unknown }): boolean => s.postersBuilding || s.posterWork !== null
+
 export interface PosterRowProps {
   line: string
   pick: PosterPick
@@ -116,20 +119,25 @@ export interface PosterRowProps {
 /** One line as its poster. Only the row that changes is drawn again: a pick is another object when something of it is. */
 export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }: PosterRowProps): ReactNode {
   const got = useEditor((s) => s.posterRow(line, pick))
+  /** Its poster on the timeline is what the line asks for: nothing is in its way, whatever became of its picture. */
+  const stands = useEditor((s) => !got.ok && s.posterStanding(line, pick) !== null)
+  const away = useEditor((s) => s.posterAway(line, pick))
+  const busy = useEditor(posterBusy)
   const shape = useEditor((s) => frameShape(s.project.settings))
   const dividing = useEditor((s) => s.posterDividing.includes(pick.id))
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const divide = useEditor((s) => s.dividePosterLine)
   const free = useEditor((s) => s.freePosterDesign)
+  const remake = useEditor((s) => s.remakePoster)
   const big = got.ok ? got.poster.big : bigOf(line, pick)
   const words = wordsOf(line)
-  const long = !got.ok && got.why === TOO_LONG
+  const long = !got.ok && !stands && got.why === TOO_LONG
   // It fits as one poster, and says a little much for one.
   const divisible = long || splitWords(line).length > 1
   const none = pick.pictures?.length === 0
-  const gone = !got.ok && got.why === GONE
+  const gone = !got.ok && !stands && got.why === GONE
   return (
-    <div data-poster-row={pick.id} className="border-b border-ink-850 last:border-b-0">
+    <div data-poster-row={pick.id} className="select-none border-b border-ink-850 last:border-b-0">
       <div className="flex gap-2.5 py-2">
         <button
           type="button"
@@ -138,19 +146,34 @@ export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }:
           aria-label={`${OPEN_ROW}, line ${at + 1}`}
           aria-expanded={open}
           onClick={once(() => openPosterRow(open ? null : pick.id))}
-          className={`relative shrink-0 self-start overflow-hidden rounded border bg-ink-850 ${FACE[shape]} ${open ? 'border-accent-500 ring-1 ring-accent-500' : 'border-ink-700 hover:border-ink-600'}`}
+          className={`relative shrink-0 self-start overflow-hidden rounded border bg-ink-850 ${FACE[shape]} ${away ? 'opacity-40' : ''} ${open ? 'border-accent-500 ring-1 ring-accent-500' : 'border-ink-700 hover:border-ink-600'}`}
         >
-          {gone ? <ImageOff size={14} className="absolute inset-0 m-auto text-red-800" /> : !got.ok && none ? <Type size={14} className="absolute inset-0 m-auto text-ink-600" /> : <PosterFace line={line} pick={pick} />}
+          {gone ? <ImageOff size={14} className="absolute inset-0 m-auto text-red-800" /> : !got.ok && !stands && none ? <Type size={14} className="absolute inset-0 m-auto text-ink-600" /> : <PosterFace line={line} pick={pick} />}
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <span dir="auto" className="min-w-0 flex-1 truncate text-[15px] font-bold leading-6 text-ink-100">
-              {big ? words.slice(big.from, big.from + big.count).join(' ') : line}
-            </span>
+            {long ? (
+              // As much of it as tells which line it is: a whole letter was pasted as one, and what helps stood five screens under it.
+              <p dir="auto" className="line-clamp-3 min-w-0 flex-1 break-words text-[11.5px] leading-[1.45] text-ink-400">
+                {line.slice(0, 240)}
+              </p>
+            ) : (
+              <span dir="auto" className="min-w-0 flex-1 truncate text-[15px] font-bold leading-6 text-ink-100">
+                {big ? words.slice(big.from, big.from + big.count).join(' ') : line}
+              </span>
+            )}
             <span className="shrink-0 text-[10px] tabular-nums text-ink-600">{at + 1}</span>
           </div>
-          <RowWords id={pick.id} line={line} big={big} />
-          {!got.ok && !('waits' in got) && (
+          {!long && <RowWords id={pick.id} line={line} big={big} />}
+          {away && (
+            <p data-poster-away="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
+              Deleted on the timeline.{' '}
+              <button type="button" data-poster-back="" disabled={busy} onClick={once(() => void remake(pick.id))} className={`-ml-1 ${quiet}`}>
+                Make this poster
+              </button>
+            </p>
+          )}
+          {!got.ok && !stands && !away && !('waits' in got) && (
             <p data-poster-problem="" className="mt-0.5 text-[10.5px] leading-snug text-red-800">
               {got.why}{' '}
               {gone && !open && (
@@ -189,10 +212,11 @@ function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: b
   const look = useEditor((s) => s.posterLook ?? s.posterList().look)
   const offers = useEditor((s) => s.posterOffers(line, pick))
   const got = useEditor((s) => s.posterRow(line, pick))
+  const away = useEditor((s) => s.posterAway(line, pick))
   const stands = useEditor((s) => s.project.clips.some((c) => c.poster?.line === pick.id))
   const nothingFound = useEditor((s) => pick.pictures?.some((p) => s.posterWhole(p) === 'none') ?? false)
   const failed = useEditor((s) => pick.pictures?.some((p) => s.posterWhole(p) === 'failed') ?? false)
-  const busy = useEditor((s) => s.postersBuilding || s.posterWork !== null)
+  const busy = useEditor(posterBusy)
   const { setPosterDesign, setPosterSeconds, remakePoster, cutPosterPhotosAgain } = useEditor.getState()
   const [others, setOthers] = useState(false)
 
@@ -211,8 +235,9 @@ function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: b
   const seconds = secondsOf(line, pick, last)
   const stay = (way: 1 | -1): number => Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, way > 0 ? Math.floor(seconds / STEP + 1.001) * STEP : Math.ceil(seconds / STEP - 1.001) * STEP))
   return (
-    <div data-poster-picker="" className="mb-2 space-y-3 rounded-md bg-ink-900 p-2">
+    <div data-poster-picker="" className="mb-2 select-none space-y-3 rounded-md bg-ink-900 p-2">
       <Pictures line={line} pick={pick} />
+      {!got.ok && got.why === GONE && <p className="text-[10.5px] leading-snug text-red-800">{stands ? `${GONE}. The poster on the timeline stays as it is.` : `${GONE}.`}</p>}
       {nothingFound && <p className="text-[10.5px] leading-snug text-ink-500">{NOTHING_FOUND}</p>}
       {failed && (
         <p className="text-[10.5px] leading-snug text-ink-500">
@@ -302,9 +327,9 @@ function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: b
         )}
       </div>
 
-      {stands && (
-        <button type="button" data-poster-again="" title="Lays it anew. What you changed on it by hand goes." disabled={busy} onClick={once(() => void remakePoster(pick.id))} className={`w-full ${small}`}>
-          Make this poster again
+      {(stands || away) && (
+        <button type="button" data-poster-again="" title={away ? undefined : 'Lays it anew. What you changed on it by hand goes.'} disabled={busy} onClick={once(() => void remakePoster(pick.id))} className={`w-full ${small}`}>
+          {away ? 'Make this poster' : 'Make this poster again'}
         </button>
       )}
     </div>
@@ -314,11 +339,14 @@ function OpenRow({ line, pick, last }: { line: string; pick: PosterPick; last: b
 function Pictures({ line, pick }: { line: string; pick: PosterPick }): ReactNode {
   const assets = useEditor((s) => s.project.assets)
   const added = useEditor((s) => s.posterList().photos)
-  const setPosterPictures = useEditor((s) => s.setPosterPictures)
+  const { setPosterPictures, posterOffers } = useEditor.getState()
   const chosen = pick.pictures ?? []
   const [several, setSeveral] = useState(chosen.length > 1)
   const [allPhotos, setAllPhotos] = useState(false)
   const [allProps, setAllProps] = useState(false)
+  /** The picture that was pressed last does not fit beside the others. */
+  const [refused, setRefused] = useState(false)
+  const [first, more] = useEditor((s) => s.posterRow(line, pick)).ok && pick.design ? [designOf(pick.design)?.layout.pictures === 1, chosen.length > 1] : [false, false]
 
   const photos = [...new Set([...(added ?? []), ...assets.filter(isPhoto).map((a) => a.id)])].filter((id) => assets.some((a) => a.id === id))
   const shownPhotos = allPhotos ? photos : photos.filter((id, i) => i < FIRST_PHOTOS || chosen.some((p) => 'asset' in p && p.asset === id))
@@ -328,10 +356,15 @@ function Pictures({ line, pick }: { line: string; pick: PosterPick }): ReactNode
   const props = allProps ? ALL_PROPS : [...new Set([...said, ...mine, ...ALL_PROPS])].slice(0, Math.max(FIRST_PROPS, said.length))
 
   const press = (picture: PosterPicture): void => {
+    setRefused(false)
     if (!several) return setPosterPictures(pick.id, [picture])
     const without = chosen.filter((p) => !samePicture(p, picture))
     if (without.length < chosen.length) return without.length > 0 ? setPosterPictures(pick.id, without) : undefined
-    setPosterPictures(pick.id, [...chosen.slice(0, 2), picture])
+    const next = [...chosen.slice(0, 2), picture]
+    const side = posterOffers(line, { ...pick, pictures: next }).filter((o) => designOf(o.design)!.layout.pictures === 3)
+    // Two that stand side by side are not given up for a third that does not fit there. One that is not cut out yet is taken.
+    if (next.length > 1 && side.every((o) => !o.ok && o.why === WHY.wide)) return setRefused(true)
+    setPosterPictures(pick.id, next)
   }
   const cell = (picture: PosterPicture, name: string): ReactNode => {
     const at = chosen.findIndex((p) => samePicture(p, picture))
@@ -392,6 +425,11 @@ function Pictures({ line, pick }: { line: string; pick: PosterPick }): ReactNode
         </button>
         {shownPhotos.map((id) => cell({ asset: id }, assets.find((a) => a.id === id)!.name))}
       </div>
+      {(refused || (first && more)) && (
+        <p data-poster-beside="" className="text-[10.5px] leading-snug text-ink-500">
+          {refused ? 'That one does not fit beside the rest.' : 'These do not fit side by side. Only the first is shown.'}
+        </p>
+      )}
       {photos.length > shownPhotos.length && (
         <button type="button" onClick={once(() => setAllPhotos(true))} className={`-ml-1 ${quiet}`}>
           All {photos.length} photos

@@ -6,12 +6,13 @@ import { isPhoto } from '@shared/edit/photos'
 import { freshId } from '@shared/edit/recipes'
 import { caughtError } from '@shared/errorText'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
-import { LOCKED, planPosters, postersLocked, readyRows, type PosterPlan } from '@shared/posters/build'
+import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
-import { readInputs } from '@shared/posters/inputs'
+import { inputsOf, readInputs } from '@shared/posters/inputs'
 import { clearPosters as withoutPosters, layPosters, posterCount, type PosterFiles } from '@shared/posters/lay'
 import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
+import { designOf } from '@shared/posters/layouts'
 import { FIRST_LOOK } from '@shared/posters/looks'
 import { dealNewPhotos, fillPicks, MOST_POSTERS, notShown, notShownNote, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { photosToDeal } from '@shared/posters/pictures'
@@ -20,8 +21,10 @@ import { MOST_ADDED } from '@shared/posters/saved'
 import type { BigWords, PosterList, PosterLook, PosterPick, PosterPicture } from '@shared/posters/types'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { facesFor } from '@shared/render/textPaint'
+import { foundAgain } from '@shared/project/relink'
 import type { MediaAsset, Project } from '@shared/timeline'
 import { faceSettled, useCatalog } from './catalog'
+import type { DrawnPart } from './posterCanvas'
 
 /**
  * "My words, my photos" (the Narration tile), the store's half: the typed
@@ -45,6 +48,17 @@ export interface PosterWork {
   line: string
   at: number
   of: number
+}
+
+export interface PosterPhotos {
+  here: number
+  used: number
+  away: number
+}
+
+/** What is drawn of a poster that is read off its clips. */
+export interface StandingPoster {
+  parts: DrawnPart[]
 }
 
 export interface PostersState {
@@ -129,6 +143,14 @@ export interface PostersState {
   posterPlan: () => { count: number; problem: string | null; plan: PosterPlan | null }
   /** The sentence for photos that no design can show. */
   posterNotShown: () => string | null
+  /** How the photos stand: `here` are those that are dealt, `used` of them on the lines' posters, `away` are those added here or shown by a line whose files are not where they were. */
+  posterPhotos: () => PosterPhotos
+  /** A poster as it stands on the timeline, for a line it is still what the line asks for while its picture cannot be read. */
+  posterStanding: (line: string, pick: PosterPick) => StandingPoster | null
+  /** This line's poster was deleted on the timeline, and stays away until somebody asks for it. */
+  posterAway: (line: string, pick: PosterPick) => boolean
+  /** The posters stand on a locked track. */
+  posterLocked: () => boolean
   /** What the last Build did, for as long as nothing was done after it: an Undo of it must not leave the sentence standing. */
   posterSaid: () => string | null
 }
@@ -213,7 +235,7 @@ export function createPosters(store: PostersStore): PostersState {
   /** Prints that could not be made: not asked for again before something changes. */
   const faceless = new Set<string>()
   /** Photos whose outline was found once more because it had left the disk: a disk that keeps none would have it found for ever. */
-  const foundAgain = new Set<string>()
+  const soughtTwice = new Set<string>()
   let visit: object = {}
   /** The line that is being written for the first time, until the hand goes to another one or leaves the box. */
   let writing: string | null = null
@@ -274,7 +296,12 @@ export function createPosters(store: PostersStore): PostersState {
     if (path === undefined) return null
     if (assetOf(project, picture)?.offline) return filling ? null : 'gone'
     const found = known.get(path)
-    if (!found || found === 'gone') return found ?? null
+    if (!found) return null
+    if (found === 'gone') {
+      // A drive that was pulled out while the app is open: what was printed from the photo stands, so its line keeps it. One that never could be read is replaced.
+      const printed = 'asset' in picture && project.assets.some((a) => a.cutout?.of === picture.asset)
+      return filling && printed ? null : 'gone'
+    }
     const name = 'asset' in picture ? `a:${picture.asset}` : `p:${picture.prop}`
     const same = kept.get(name)
     if (same?.facts === found.facts) return same
@@ -527,7 +554,7 @@ export function createPosters(store: PostersStore): PostersState {
         const cutLost: string[] = []
         made.forEach((file, i) => {
           if ('path' in file) faces.set(some[i].want.key, file.path)
-          else if (file.missing === 'cut' && !foundAgain.has(some[i].ask.picture)) cutLost.push(some[i].ask.picture)
+          else if (file.missing === 'cut' && !soughtTwice.has(some[i].ask.picture)) cutLost.push(some[i].ask.picture)
           else {
             faceless.add(some[i].want.key)
             if (file.missing === 'picture') known.set(some[i].ask.picture, 'gone')
@@ -535,7 +562,7 @@ export function createPosters(store: PostersStore): PostersState {
         })
         // Their outlines were taken off the disk meanwhile: they are found again, and then printed.
         for (const path of cutLost) {
-          foundAgain.add(path)
+          soughtTwice.add(path)
           known.delete(path)
         }
         news('posterPrints')
@@ -572,7 +599,7 @@ export function createPosters(store: PostersStore): PostersState {
     openIn = get().projectGeneration
     if (opened) {
       faceless.clear()
-      foundAgain.clear()
+      soughtTwice.clear()
       // A photo whose file could not be read may be there again, and so may what cuts them out.
       for (const [path, found] of known) if (found === 'gone') known.delete(path)
       if (cutAgain(['finder', 'helper'])) return
@@ -630,9 +657,16 @@ export function createPosters(store: PostersStore): PostersState {
     set({ posterDropNote: null })
     adding = true
     await before.importDropped(paths).finally(() => (adding = false))
-    const now = get()
-    if (now.projectGeneration !== before.projectGeneration) return
+    if (get().projectGeneration !== before.projectGeneration) return
     const had = new Set(before.project.assets.map((a) => a.id))
+    const brought = new Set(get().project.assets.filter((a) => !had.has(a.id)).map((a) => a.id))
+    const healed = foundAgain(get().project, brought, new Set(paths))
+    if (healed !== get().project) {
+      // What was found out while a file was away.
+      for (const { path } of healed.assets) if (known.get(path) === 'gone') known.delete(path)
+      store.land(() => healed)
+    }
+    const now = get()
     const from = (a: MediaAsset): number => paths.findIndex((path) => [a.source, a.path].some((own) => own !== undefined && (own === path || own.startsWith(`${path}/`) || own.startsWith(`${path}\\`))))
     // In the order dropped; a folder's own in the order it was read.
     const dropped = now.project.assets.map((asset) => ({ asset, at: from(asset) })).filter(({ asset, at }) => at >= 0 && (!had.has(asset.id) || paths.includes(asset.source ?? asset.path))).sort((a, b) => a.at - b.at).map(({ asset }) => asset)
@@ -642,7 +676,9 @@ export function createPosters(store: PostersStore): PostersState {
 
     settlePosters(true)
     const list0 = list()
-    const next: PosterList = { ...list0, photos: [...new Set([...added(now.project, list0), ...photos])].slice(0, MOST_ADDED) }
+    // Those that are missing keep their place: they may be the next that are dropped.
+    const stay = (list0.photos ?? []).filter((id) => now.project.assets.some((a) => a.id === id))
+    const next: PosterList = { ...list0, photos: [...new Set([...stay, ...photos])].slice(0, MOST_ADDED) }
     const setting = settingOf(now.project, next, true)
     const lines = linesOf(next.words)
     const fresh = photos.filter((id) => !list0.photos?.includes(id))
@@ -714,6 +750,15 @@ export function createPosters(store: PostersStore): PostersState {
     return !signal.aborted
   }
 
+  /** The pictures a Build has to know: a poster that stays as it stands needs none. */
+  function neededBy(again?: ReadonlySet<string>): PosterPicture[] {
+    const { project } = get()
+    const now = list()
+    const lines = linesOf(now.words).slice(0, MOST_POSTERS)
+    const made = laidFrom(project)
+    return lines.flatMap((line, i) => (rowPlan(made, now.lines[i], inputsOf(line, now.lines[i], project.settings), again) === 'make' ? (now.lines[i].pictures ?? []) : []))
+  }
+
   /** Every one of these pictures printed at its own size; null when it was stopped or one is not there. */
   async function printAll(wants: readonly PrintWant[], mine: NonNullable<typeof run>): Promise<PosterFiles['prints'] | null> {
     if (wants.length === 0) return new Map()
@@ -780,7 +825,7 @@ export function createPosters(store: PostersStore): PostersState {
     await working(async (mine, still) => {
       const { signal } = mine.stop
       for (let tries = 0; tries < 6; tries++) {
-        if (!(await untilKnown(() => shownIn(list()), signal)) || !still()) return
+        if (!(await untilKnown(() => neededBy(again), signal)) || !still()) return
         settlePosters(true)
         const now = list()
         const setting = settingOf(get().project, now)
@@ -789,13 +834,13 @@ export function createPosters(store: PostersStore): PostersState {
           continue
         }
         const lines = linesOf(now.words)
-        const { rows, problem } = readyRows(lines, now.lines, setting)
+        const { rows, problem } = readyRows(lines, now.lines, setting, undefined, { project: get().project, again })
         const plan = problem ? null : planPosters(get().project, rows, { again })
         if (!plan || plan.problem) {
           get().notify(problem ?? plan!.problem!, 'info')
           return
         }
-        const wants = [...new Map(rows.flatMap((row, i) => (plan.rows[i] === 'make' ? row.poster.prints : [])).map((want) => [want.key, want])).values()]
+        const wants = [...new Map(rows.flatMap((row, i) => (plan.rows[i] === 'make' ? row.poster!.prints : [])).map((want) => [want.key, want])).values()]
         const prints = await printAll(wants, mine)
         if (!still()) return
         if (!prints) continue
@@ -923,6 +968,57 @@ export function createPosters(store: PostersStore): PostersState {
     })
   }
 
+  let laidOn: { project: Project; made: Map<string, string>; standing: Map<string, StandingPoster> } | null = null
+  /** What the posters on the timeline were laid from, read once of each project. */
+  function laidNow(): NonNullable<typeof laidOn> {
+    const { project } = get()
+    if (laidOn?.project.clips !== project.clips || laidOn.project.assets !== project.assets || laidOn.project.tracks !== project.tracks) laidOn = { project, made: laidFrom(project), standing: new Map() }
+    return laidOn!
+  }
+  const plans = new WeakMap<PosterPick, { line: string; made: Map<string, string>; width: number; height: number; plan: RowPlan }>()
+  /** Asked by each row at each change of anything, the playhead's too. */
+  function planOf(line: string, pick: PosterPick): RowPlan {
+    const { made } = laidNow()
+    const { width, height } = get().project.settings
+    const had = plans.get(pick)
+    if (had && had.line === line && had.made === made && had.width === width && had.height === height) return had.plan
+    const plan = rowPlan(made, pick, inputsOf(line, pick, { width, height }))
+    plans.set(pick, { line, made, width, height, plan })
+    return plan
+  }
+
+  function posterStanding(line: string, pick: PosterPick): StandingPoster | null {
+    if (!['keep', 'time'].includes(planOf(line, pick))) return null
+    const { standing, project } = laidNow()
+    const had = standing.get(pick.id)
+    if (had) return had
+    const height = new Map(project.tracks.map((t, i) => [t.id, i]))
+    const parts = project.clips
+      .filter((c) => c.poster?.line === pick.id)
+      .sort((a, b) => height.get(a.trackId)! - height.get(b.trackId)!)
+      .map(({ transform, text, solid, assetId }): DrawnPart => {
+        if (text) return { transform, text }
+        if (solid) return { transform, card: { color: solid.color, ...(solid.shape ? { shape: solid.shape } : {}) } }
+        return { transform, print: { key: project.assets.find((a) => a.id === assetId)?.path ?? '' } }
+      })
+    const made = { parts }
+    standing.set(pick.id, made)
+    return made
+  }
+
+  let counted: { assets: Project['assets']; list: PosterList; got: PosterPhotos } | null = null
+  function posterPhotos(): PosterPhotos {
+    const { project } = get()
+    const now = list()
+    if (counted?.assets === project.assets && counted.list === now) return counted.got
+    const shown = new Set(now.lines.slice(0, MOST_POSTERS).flatMap(({ pictures = [], design }) => pictures.slice(0, design ? designOf(design)?.layout.pictures : 3).flatMap((p) => ('asset' in p ? [p.asset] : []))))
+    const here = photosToDeal(added(project, now), inProject(project))
+    const asked = new Set([...(now.photos ?? []), ...shown])
+    const got = { here: here.length, used: here.filter((id) => shown.has(id)).length, away: project.assets.filter((a) => a.offline && asked.has(a.id)).length }
+    counted = { assets: project.assets, list: now, got }
+    return got
+  }
+
   const wholeFor = (picture: PosterPicture): WholeBecause | null => {
     const found = known.get(pathOf(get().project, picture) ?? '')
     return !found || found === 'gone' ? null : (found.because ?? null)
@@ -1031,10 +1127,14 @@ export function createPosters(store: PostersStore): PostersState {
       if (!setting) return NO_PLAN
       if (planned?.setting === setting && planned.lines === now.lines && planned.news === news) return planned.plan
       const lines = linesOf(now.words)
-      const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow)
+      const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow, { project })
       planned = { setting, lines: now.lines, news, plan: { count: lines.length, problem: waits ? null : problem, plan: problem ? null : planPosters(project, rows) } }
       return planned.plan
     },
+    posterPhotos,
+    posterStanding,
+    posterAway: (line, pick) => planOf(line, pick) === 'away',
+    posterLocked: () => postersLocked(get().project),
     posterSaid: () => (get().past === saidAt ? get().posterNote : null),
     posterNotShown: () => {
       const { project } = get()

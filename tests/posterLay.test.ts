@@ -236,6 +236,21 @@ describe('the first Build', () => {
     expect([both.problem, 'waits' in both]).toEqual(['Line 2 is too long for one poster.', false])
   })
 
+  it('a poster that stands as its line asks needs no picture; one that is made, or that was deleted since, does', () => {
+    const p = laid({ ...project('She said yes\nWe cried'), posters: { ...project('She said yes\nWe cried').posters!, lines: ['l1', 'l2'].map((id) => ({ id, pictures: [{ asset: 'bust' }], own: ['pictures'] })) } })
+    const ready = (known: 'gone' | null, again?: ReadonlySet<string>): ReturnType<typeof readyRows> =>
+      readyRows(linesOf(p.posters!.words), p.posters!.lines, settingOf([], TALL, { known: () => known }), undefined, { project: p, again })
+    for (const known of ['gone', null] as const) {
+      const { rows, problem } = ready(known)
+      expect([problem, rows.map((row) => row.poster)]).toEqual([null, [null, null]])
+      expect(planPosters(p, rows)).toMatchObject({ rows: ['keep', 'keep'], problem: NOTHING_CHANGED })
+      expect(planPosters({ ...p, clips: p.clips.filter((c) => c.poster?.line === 'l1') }, rows).problem).toBe(NOTHING_CHANGED)
+      expect(planPosters({ ...p, clips: [] }, rows).problem).toBe('Line 1: its picture is missing.')
+    }
+    expect(ready('gone', new Set(['l2'])).problem).toBe('Line 2: its picture is missing.')
+    expect(ready(null, new Set(['l2']))).toMatchObject({ problem: 'Line 2: its picture is not ready yet.', waits: true })
+  })
+
   it('without all of its prints nothing is laid', () => {
     const p = project('She said yes')
     p.posters!.lines = filled(p)

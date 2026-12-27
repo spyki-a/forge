@@ -97,7 +97,7 @@ describe('another look on every poster', () => {
           if (fits.ok) continue
           held++
           const big = of(q, followed[i].id).find((c) => c.poster!.part === 'big')!
-          const shown = row.poster.parts.find((part) => part.part === 'big')!
+          const shown = row.poster!.parts.find((part) => part.part === 'big')!
           expect([shown.transform, shown.text!.font, shown.text!.size]).toEqual([big.transform, big.text!.font, big.text!.size])
           expect(offersFor(row.line, row.pick, settingFor(q)).find((o) => o.design === row.pick.design)!.ok).toBe(true)
           // another time is no other design

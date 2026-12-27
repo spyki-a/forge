@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect } from 'vitest'
 import { isPhoto } from '@shared/edit/photos'
-import { readyRows, type PosterRow } from '@shared/posters/build'
+import { readyRows, type MadeRow } from '@shared/posters/build'
 import { layPosters, type Laid, type PosterFiles } from '@shared/posters/lay'
 import { fillPicks, type PosterSetting } from '@shared/posters/pick'
 import type { PrintWant } from '@shared/posters/place'
@@ -39,15 +39,15 @@ export const project = (words: string, { fps = 30, canvas = TALL, photos = ['bus
 }
 export const settingFor = (p: Project, more: Partial<PosterSetting> = {}): PosterSetting => settingOf(p.assets.filter((a) => isPhoto(a) && a.id !== 'film').map((a) => a.id), p.settings, { look: p.posters!.look, ...more })
 export const filled = (p: Project): PosterPick[] => fillPicks(linesOf(p.posters!.words), p.posters!.lines, settingFor(p)) as PosterPick[]
-export const rowsOf = (p: Project): PosterRow[] => {
+export const rowsOf = (p: Project): MadeRow[] => {
   const { rows, problem } = readyRows(linesOf(p.posters!.words), p.posters!.lines, settingFor(p))
   expect(problem).toBeNull()
-  return rows
+  return rows as MadeRow[]
 }
 /** Each print made, and named by what it is of. */
 export const printed = (wants: readonly PrintWant[]): PosterFiles['prints'] =>
   new Map(wants.map((want) => [want.key, { path: `/prints/${createHash('sha256').update(want.key).digest('hex').slice(0, 16)}.png`, width: want.width, height: want.height, size: 5000 }]))
-export const filesFor = (rows: readonly PosterRow[]): PosterFiles => ({
+export const filesFor = (rows: readonly MadeRow[]): PosterFiles => ({
   prints: printed(rows.flatMap((r) => r.poster.prints)),
   props: new Map(rows.flatMap((r) => r.poster.prints).flatMap(({ picture }) => ('prop' in picture ? [[picture.prop, { ...photo(`prop-${picture.prop}`), path: `/props/${picture.prop}.png`, name: picture.prop, library: true as const }] as const] : [])))
 })

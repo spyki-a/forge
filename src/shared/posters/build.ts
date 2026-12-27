@@ -2,7 +2,7 @@ import type { Project } from '../timeline'
 import { arrange } from './arrange'
 import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
-import { MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
+import { GONE, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
 import type { PosterSpan } from './times'
 import type { PosterChoice, PosterPick } from './types'
@@ -16,10 +16,12 @@ import type { PosterChoice, PosterPick } from './types'
 export interface PosterRow {
   line: string
   pick: PosterPick
-  poster: PlacedPoster
+  /** Null: it cannot be placed now, for its picture is not here, and needs not be: `rowPlan` leaves it as it stands. */
+  poster: PlacedPoster | null
   /** Its inputs as one string (`PosterPart.of`). */
   of: string
 }
+export type MadeRow = PosterRow & { poster: PlacedPoster }
 
 /* ------------------------------------------------------------- the rows */
 
@@ -30,13 +32,17 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
  * `prints`: the pictures to be printed before it, each once. `waits`: nothing
  * is wrong but that a picture is still being cut out, which a Build waits for;
  * so what is wrong with another line is said first. `place`: a caller that
- * keeps its rows' posters answers with those.
+ * keeps its rows' posters answers with those. `again` and `project`: as
+ * `planPosters` takes them. A line whose poster stays as it is is ready
+ * whatever became of its picture: somebody whose photos are on a drive that is
+ * not plugged in changed one line of six, and could build nothing.
  */
 export function readyRows(
   lines: readonly string[],
   picks: readonly PosterPick[],
   setting: PosterSetting,
-  place: (line: string, pick: PosterPick) => RowPoster = (line, pick) => placeRow(line, pick, setting)
+  place: (line: string, pick: PosterPick) => RowPoster = (line, pick) => placeRow(line, pick, setting),
+  { project, again }: { project?: Pick<Project, 'clips'>; again?: ReadonlySet<string> } = {}
 ): { rows: PosterRow[]; problem: string | null; prints: PrintWant[]; waits?: true } {
   const none = (problem: string): ReturnType<typeof readyRows> => ({ rows: [], problem, prints: [] })
   if (lines.length === 0) return none('Write a line first.')
@@ -44,16 +50,19 @@ export function readyRows(
   if (lines.length > MOST_POSTERS) return none(`That makes ${lines.length} posters. ${MOST_POSTERS} is the most.`)
   const rows: PosterRow[] = []
   let waiting: string | null = null
+  const made = laidFrom(project ?? { clips: [] })
   for (const [i, line] of lines.entries()) {
     const got = place(line, picks[i])
-    if ('waits' in got) waiting ??= `Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`
-    else if (got.ok) rows.push({ line, pick: picks[i], poster: got.poster, of: inputsOf(line, picks[i], setting.canvas) })
+    const of = inputsOf(line, picks[i], setting.canvas)
+    if (!got.ok && rowPlan(made, picks[i], of, again) !== 'make') rows.push({ line, pick: picks[i], poster: null, of })
+    else if ('waits' in got) waiting ??= `Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`
+    else if (got.ok) rows.push({ line, pick: picks[i], poster: got.poster, of })
     else if (got.why === TOO_LONG) return none(`Line ${i + 1} is too long for one poster.`)
     else if (got.why === NO_WORDS) return none(`Line ${i + 1} has no words in it.`)
     else return none(`Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`)
   }
   if (waiting) return { ...none(waiting), waits: true }
-  return { rows, problem: null, prints: [...new Map(rows.flatMap((row) => row.poster.prints).map((want) => [want.key, want])).values()] }
+  return { rows, problem: null, prints: [...new Map(rows.flatMap((row) => row.poster?.prints ?? []).map((want) => [want.key, want])).values()] }
 }
 
 /* -------------------------------------------------------------- the plan */
@@ -99,6 +108,14 @@ function sameWish(pick: PosterPick, of: string): boolean {
   return alikeBut(pick.built, of, 'shape', ...suggested)
 }
 
+/** What becomes of one line's poster. `made`: what each poster on the timeline was laid from. */
+export function rowPlan(made: ReadonlyMap<string, string>, pick: PosterPick, of: string, again?: ReadonlySet<string>): RowPlan {
+  const was = made.get(pick.id)
+  if (again?.has(pick.id)) return 'make'
+  if (was !== undefined) return was === of ? 'keep' : alikeBut(was, of, 'seconds') ? 'time' : 'make'
+  return made.size > 0 && pick.built !== undefined && sameWish(pick, of) ? 'away' : 'make'
+}
+
 /**
  * What Build will do. `again`: lines whose posters are made again whatever they
  * were laid from (Make this poster again). `spans`: the times of a song or a
@@ -107,12 +124,7 @@ function sameWish(pick: PosterPick, of: string): boolean {
  */
 export function planPosters(project: Project, rows: readonly PosterRow[], { again, spans }: { again?: ReadonlySet<string>; spans?: readonly PosterSpan[] } = {}): PosterPlan {
   const made = laidFrom(project)
-  const plan = rows.map(({ pick, of }): RowPlan => {
-    const was = made.get(pick.id)
-    if (again?.has(pick.id)) return 'make'
-    if (was !== undefined) return was === of ? 'keep' : alikeBut(was, of, 'seconds') ? 'time' : 'make'
-    return made.size > 0 && pick.built !== undefined && sameWish(pick, of) ? 'away' : 'make'
-  })
+  const plan = rows.map(({ pick, of }) => rowPlan(made, pick, of, again))
   const here = new Set(rows.map((row) => row.pick.id))
   const gone = [...made.keys()].filter((line) => !here.has(line)).length
 
@@ -142,6 +154,9 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
 
   if (!work) return { rows: plan, gone, notes, problem: NOTHING_CHANGED }
   if (postersLocked(project)) return { rows: plan, gone, notes, problem: LOCKED }
+  // It stood when the rows were made ready, and was deleted since.
+  const unplaced = rows.findIndex((row, i) => plan[i] === 'make' && !row.poster)
+  if (unplaced >= 0) return { rows: plan, gone, notes, problem: `Line ${unplaced + 1}: ${GONE[0].toLowerCase()}${GONE.slice(1)}.` }
   const { full } = arrange(project, rows, plan, spans)
   return {
     rows: plan, gone, notes,

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ImageOff } from 'lucide-react'
-import type { PlacedPoster } from '@shared/posters/place'
 import type { PosterPick, PosterPicture } from '@shared/posters/types'
 import { drawPicture, drawPoster, pictureAt, wantPictures } from '../../posterCanvas'
 import { useEditor } from '../../store'
@@ -14,7 +13,7 @@ function usePictures(paths: readonly string[]): void {
 }
 
 /** Each poster once, however often its row is drawn, for as long as its prints are the same files. */
-const drawn = new WeakMap<PlacedPoster, { files: string; canvas: HTMLCanvasElement }>()
+const drawn = new WeakMap<object, { files: string; canvas: HTMLCanvasElement }>()
 let named = 0
 const names = new WeakMap<object, number>()
 const nameOf = (value: object): number => names.get(value) ?? (names.set(value, ++named), named)
@@ -24,7 +23,8 @@ const nameOf = (value: object): number => names.get(value) ?? (names.set(value, 
  * design's card. Until its picture is cut out and printed it shows the picture
  * as it is, or the poster it was a moment ago while that has the same picture:
  * at each letter typed it would else blink. A design's card shows the poster
- * without its picture meanwhile.
+ * without its picture meanwhile. Where the picture cannot be read any more and
+ * its poster stands on the timeline, that one is shown.
  */
 export function PosterFace({ line, pick, design }: { line: string; pick: PosterPick; design?: string }): ReactNode {
   const got = useEditor((s) => (design ? s.posterIn(line, pick, design) : s.posterRow(line, pick)))
@@ -32,12 +32,14 @@ export function PosterFace({ line, pick, design }: { line: string; pick: PosterP
   useEditor((s) => s.posterPrints)
   const width = useEditor((s) => s.project.settings.width)
   const height = useEditor((s) => s.project.settings.height)
+  const standing = useEditor((s) => (got.ok || design ? null : s.posterStanding(line, pick)))
   const { posterPrint, posterPicturePath } = useEditor.getState()
-  const wants = got.ok ? got.poster.prints : []
-  const files = new Map(wants.map((want) => [want.key, posterPrint(want)]))
+  const shown = got.ok ? got.poster : standing
+  // A clip on the timeline names the very file it shows.
+  const files = new Map(got.ok ? got.poster.prints.map((want) => [want.key, posterPrint(want)]) : (standing?.parts ?? []).flatMap(({ print }) => (print?.key ? [[print.key, print.key] as const] : [])))
   const own = pick.pictures?.[0]
-  const plain = own && !design ? posterPicturePath(own) : null
-  const printed = got.ok && [...files.values()].every((file) => file !== null && pictureAt(file) !== null)
+  const plain = own && !design && !standing ? posterPicturePath(own) : null
+  const printed = shown !== null && [...files.values()].every((file) => file !== null && pictureAt(file) !== null)
   usePictures([...[...files.values()].filter((file) => file !== null), ...(plain && !printed ? [plain] : [])])
 
   const before = useRef<{ of: string; canvas: HTMLCanvasElement } | null>(null)
@@ -45,15 +47,15 @@ export function PosterFace({ line, pick, design }: { line: string; pick: PosterP
   const seen = [...files].map(([key, file]) => (file && pictureAt(file) ? key : '')).join()
   return (
     <CardCanvas
-      drawKey={`${got.ok ? nameOf(got.poster) : got.why}|${seen}|${plain && pictureAt(plain) ? plain : ''}`}
+      drawKey={`${shown ? nameOf(shown) : got.ok || got.why}|${seen}|${plain && pictureAt(plain) ? plain : ''}`}
       draw={(context, w, h) => {
         let poster: HTMLCanvasElement | null = null
-        if (got.ok && (printed || design)) {
-          const had = drawn.get(got.poster)
+        if (shown && (printed || design || standing)) {
+          const had = drawn.get(shown)
           if (had?.files === seen) poster = had.canvas
           else {
-            poster = drawPoster(got.poster, { width, height }, (want) => pictureAt(files.get(want.key) ?? ''))
-            if (poster) drawn.set(got.poster, { files: seen, canvas: poster })
+            poster = drawPoster(shown, { width, height }, (want) => pictureAt(files.get(want.key) ?? ''))
+            if (poster) drawn.set(shown, { files: seen, canvas: poster })
           }
           if (poster) before.current = { of, canvas: poster }
         } else if (before.current?.of === of) poster = before.current.canvas

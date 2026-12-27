@@ -1,5 +1,5 @@
 import { clipEnd, MAX_TRACKS, type Clip, type Frames, type Project } from '../timeline'
-import type { PosterRow, RowPlan } from './build'
+import type { MadeRow, PosterRow, RowPlan } from './build'
 import { spansByLength, type PosterSpan } from './times'
 
 /**
@@ -29,7 +29,7 @@ export interface Block {
   from: Frames
   to: Frames
   /** It is to be laid here. Absent: it stands. */
-  row?: PosterRow
+  row?: MadeRow
 }
 
 const groundOf = (clips: readonly Clip[], line: string): Clip | undefined => clips.find((c) => c.poster?.line === line && c.poster.part === 'ground')
@@ -156,7 +156,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     if (plan[i] !== 'keep') {
       move(now.to, to - now.to)
       if (plan[i] === 'time') clips = clips.map((c) => (c.poster?.line === line ? timed(c, now, to, row.of, fps) : c))
-      blocks = blocks.map((b) => (b.line === line ? { ...b, to, ...(plan[i] === 'make' ? { row } : {}) } : b))
+      blocks = blocks.map((b) => (b.line === line ? { ...b, to, ...(plan[i] === 'make' ? { row: row as MadeRow } : {}) } : b))
     }
   })
 

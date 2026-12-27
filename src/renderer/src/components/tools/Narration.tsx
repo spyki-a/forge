@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square } from 'lucide-react'
-import { isPhoto } from '@shared/edit/photos'
-import { NOTHING_CHANGED } from '@shared/posters/build'
+import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { posterCount } from '@shared/posters/lay'
 import { frameShape } from '@shared/posters/layouts'
 import { LOOKS } from '@shared/posters/looks'
@@ -43,9 +42,9 @@ export function Narration(): ReactNode {
 }
 
 function Pages(): ReactNode {
-  const [page, setPage] = useState<'choice' | 'words'>(() => (begun() ? 'words' : 'choice'))
+  const [page, setPage] = useState<'choice' | 'words' | 'writing'>(() => (begun() ? 'words' : 'choice'))
   useAsking()
-  return page === 'choice' ? <Choice onOpen={() => setPage('words')} /> : <MyWords onBack={() => setPage('choice')} />
+  return page === 'choice' ? <Choice onOpen={() => setPage('writing')} /> : <MyWords writing={page === 'writing'} onBack={() => setPage('choice')} />
 }
 
 /** While the tile is open, what its rows need is found out; when it closes, what was typed is in the project. */
@@ -116,7 +115,8 @@ function Choice({ onOpen }: { onOpen: () => void }): ReactNode {
 
 /* ------------------------------------------------------ my words, my photos */
 
-function MyWords({ onBack }: { onBack: () => void }): ReactNode {
+/** `writing`: it was opened to type in, with the press that says so. */
+function MyWords({ writing, onBack }: { writing: boolean; onBack: () => void }): ReactNode {
   const open = useEditor((s) => s.posterOpen)
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const scroller = useStillRow(open)
@@ -142,7 +142,7 @@ function MyWords({ onBack }: { onBack: () => void }): ReactNode {
             </button>
             <span className="text-[13px] font-medium text-ink-200">My words, my photos</span>
           </div>
-          <Words />
+          <Words writing={writing} />
           <Photos />
           <Look />
         </div>
@@ -190,7 +190,15 @@ function useDrop(): { over: boolean; handlers: Record<'onDragEnter' | 'onDragOve
   }
 }
 
-function Words(): ReactNode {
+function Words({ writing }: { writing: boolean }): ReactNode {
+  const box = useRef<HTMLTextAreaElement>(null)
+  // Without it what is typed next goes to the window's keys: an S cut the clip under the playhead.
+  useEffect(() => {
+    if (!writing) return
+    const end = box.current!.value.length
+    box.current!.focus({ preventScroll: true })
+    box.current!.setSelectionRange(end, end)
+  }, [writing])
   const words = useEditor((s) => s.posterList().words)
   const type = useEditor((s) => s.typePosterWords)
   const settle = useEditor((s) => s.settlePosters)
@@ -198,6 +206,7 @@ function Words(): ReactNode {
   return (
     <div className="space-y-1">
       <textarea
+        ref={box}
         data-poster-words=""
         dir="auto"
         aria-label="Your lines"
@@ -218,17 +227,17 @@ function Words(): ReactNode {
 }
 
 function Photos(): ReactNode {
-  const assets = useEditor((s) => s.project.assets)
-  const photos = useEditor((s) => s.posterList().photos)
+  const { here, used, away } = useEditor((s) => s.posterPhotos())
+  const typed = useEditor((s) => linesOf(s.posterList().words).length > 0)
   const cutting = useEditor((s) => s.posterCutting)
   const dropped = useEditor((s) => s.posterDropNote)
   const notShown = useEditor((s) => s.posterNotShown())
   const lacks = useEditor((s) => s.posterLacks())
   const pick = useEditor((s) => s.pickPosterPhotos)
   const again = useEditor((s) => s.cutPosterPhotosAgain)
-  const here = new Set(assets.filter(isPhoto).map((a) => a.id))
-  const added = (photos ?? []).filter((id) => here.has(id)).length
-  const none = here.size === 0
+  const setShelfTool = useEditor((s) => s.setShelfTool)
+  const none = here + away === 0
+  const one = here === 1
   return (
     <div className="space-y-1">
       <button
@@ -241,18 +250,29 @@ function Photos(): ReactNode {
         {none ? 'Add photos, or drop them here' : 'Add photos'}
       </button>
       {/* One line, always there: what it says changes while photos are cut out, and nothing under it moves. */}
-      {!none && (
+      {here > 0 && (
         <p role="status" className={`flex min-h-[1.375em] items-center gap-1.5 ${quiet}`}>
           {cutting ? (
             <>
               <Loader2 size={11} className="shrink-0 animate-spin" />
               {cutting.of > 1 ? `Cutting out photo ${cutting.at} of ${cutting.of}` : 'Cutting out your photo'}
             </>
-          ) : added > 0 ? (
-            added === 1 ? 'Your photo is used first.' : `Your ${added} photos are used first.`
+          ) : !typed ? (
+            one ? '1 photo. Type a line to see it.' : `${here} photos. Type a line to see them.`
+          ) : one ? (
+            used ? '1 photo, on a poster.' : '1 photo, on no poster yet.'
           ) : (
-            here.size === 1 ? 'One photo in Upload.' : `${here.size} photos in Upload.`
+            `${here} photos, ${used === here ? 'all' : used || 'none'} on posters.`
           )}
+        </p>
+      )}
+      {away > 0 && (
+        <p data-poster-missing="" className="text-[10.5px] leading-snug text-red-800">
+          {away === 1 ? 'One photo is not where it was. Drop it here, or find it in ' : `${away} photos are not where they were. Drop them here, or find them in `}
+          <button type="button" onClick={once(() => setShelfTool('upload'))} className="underline decoration-dotted underline-offset-2 hover:text-red-700">
+            Upload
+          </button>
+          .
         </p>
       )}
       {dropped && <p className={quiet}>{dropped}</p>}
@@ -289,6 +309,7 @@ function Look(): ReactNode {
   const look = useEditor((s) => s.posterLook ?? s.posterList().look)
   const set = useEditor((s) => s.setPosterLook)
   const busy = useEditor((s) => s.postersBuilding)
+  const locked = useEditor((s) => s.posterLocked())
   const [open, setOpen] = useState(false)
   const Chevron = open ? ChevronUp : ChevronDown
   const swatches = (of: Pick<PosterLook, 'paper' | 'accent' | 'ink'>): ReactNode =>
@@ -307,7 +328,8 @@ function Look(): ReactNode {
         <Chevron size={12} className="shrink-0 text-ink-500" />
       </button>
       {open && (
-        <fieldset id="poster-look" disabled={busy} className="space-y-2.5 px-2 pb-2.5 pt-1 disabled:opacity-50">
+        <fieldset id="poster-look" disabled={busy || locked} className="space-y-2.5 px-2 pb-2.5 pt-1 disabled:opacity-50">
+          {locked && <p className="text-[10.5px] leading-snug text-ink-300">{LOCKED}</p>}
           <div role="group" aria-label="Colours" className="grid grid-cols-3 gap-1.5">
             {LOOKS.map(({ id, name, colours }) => {
               const on = COLOURS.every(({ role }) => look[role].toLowerCase() === colours[role])
@@ -365,12 +387,13 @@ function Rows({ open }: { open: string | null }): ReactNode {
   if (lines.length === 0) return <p className={`px-3 py-4 text-center ${quiet}`}>Your posters show here while you type.</p>
   return (
     <div data-poster-rows="" className="border-t border-ink-800 px-3">
+      <p className={`pt-2 ${quiet}`}>Press a small poster to change it.</p>
       {lines.slice(0, MOST_POSTERS).map((line, i) =>
         picks[i] ? <PosterRow key={picks[i].id} line={line} pick={picks[i]} at={i} last={i === Math.min(lines.length, MOST_POSTERS) - 1} open={open === picks[i].id} /> : null
       )}
       {lines.length > MOST_POSTERS && (
         <p className={`py-2 ${quiet}`}>
-          {lines.length - MOST_POSTERS === 1 ? 'One more line' : `${lines.length - MOST_POSTERS} more lines`} in the box. {MOST_POSTERS} posters is the most at once.
+          {lines.length - MOST_POSTERS === 1 ? 'One more line' : `${lines.length - MOST_POSTERS} more lines`} in the box. {MOST_POSTERS} is the most. Keep the {MOST_POSTERS} you want.
         </p>
       )}
     </div>
@@ -392,9 +415,11 @@ function Foot(): ReactNode {
   const busy = building || dressing
 
   const problem = count === 0 ? null : (planned.problem ?? planned.plan?.problem ?? null)
-  const said = other !== null ? [buildWaitsLine(other)] : problem === NOTHING_CHANGED && note ? [] : problem ? [problem] : (planned.plan?.notes ?? [])
+  const notes = planned.plan?.notes ?? []
+  const said = other !== null ? [buildWaitsLine(other)] : problem === NOTHING_CHANGED ? [...(note ? [] : [problem]), ...notes] : problem ? [problem] : notes
   return (
-    <div data-poster-foot="" className="shrink-0 space-y-1.5 border-t border-ink-800 px-3 pb-3 pt-2.5">
+    // In a low window what it says scrolls, and the rows keep more than half.
+    <div data-poster-foot="" className="flex max-h-[45%] shrink-0 flex-col gap-1.5 border-t border-ink-800 px-3 pb-3 pt-2.5">
       {busy ? (
         <div role="status" className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -405,7 +430,7 @@ function Foot(): ReactNode {
           </div>
         </div>
       ) : (
-        <>
+        <div className="min-h-0 space-y-1.5 overflow-y-auto empty:hidden">
           {note && (
             <p role="status" data-poster-note="" className="text-[10.5px] leading-snug text-emerald-800">
               {note}
@@ -416,10 +441,10 @@ function Foot(): ReactNode {
               {line}
             </p>
           ))}
-        </>
+        </div>
       )}
       <div
-        className="flex gap-1.5"
+        className="flex shrink-0 gap-1.5"
         onClickCapture={(e) => {
           // Stop comes in where Clear stood, and Clear where Stop stood.
           if (e.detail > 1) e.stopPropagation()

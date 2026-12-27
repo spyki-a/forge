@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { CUTTING_FAILED, NEEDS_THE_FINDER, NOTHING_FOUND } from '@shared/cutoutCalls'
-import { NOTHING_CHANGED } from '@shared/posters/build'
+import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { LOOKS } from '@shared/posters/looks'
 import { GONE, LONG_WORD, offersFor, type Offer } from '@shared/posters/pick'
 import { TOO_LONG } from '@shared/posters/place'
@@ -59,6 +59,8 @@ let main: PlayedMain
 let app = 0
 let page: EventTarget
 let m: Mounted
+/** What was done to the box by the page itself. */
+let box: string[] = []
 /** The tile opened on a project with these lines, everything it waits for there. */
 async function open(words = '', photos: string[] = []): Promise<void> {
   m?.unmount()
@@ -73,7 +75,8 @@ async function open(words = '', photos: string[] = []): Promise<void> {
     await s().addPosterPhotos(photos.map(placeOf))
   }
   useEditor.setState({ past: [], future: [] })
-  m = mountTree(createElement(Narration))
+  box = []
+  m = mountTree(createElement(Narration), (el) => (el.type === 'textarea' ? { value: el.props.value, focus: () => box.push('focus'), setSelectionRange: (from: number, to: number) => box.push(`caret ${from} ${to}`) } : null))
   await rest()
   m.render()
 }
@@ -159,10 +162,15 @@ describe('the choice', () => {
     const back = m.all().filter((el) => el.type === 'button' && String(el.props.title).startsWith('Back'))
     click(back[0])
     expect(one('data-narration').props['data-narration']).toBe('choice')
+    // Somebody who opens the tool on their lines may be about to press a key of the window's.
+    expect(box).toEqual([])
     click(one('data-narration-open'))
     expect(one('data-poster-words').props.value).toBe(THREE)
+    // Who opened it to type types into it, after what is there: an S went to the window, and cut a clip.
+    expect(box).toEqual(['focus', `caret ${THREE.length} ${THREE.length}`])
     await open('', ['bust.jpg'])
     expect(one('data-narration').props['data-narration']).toBe('words')
+    expect(box).toEqual([])
   })
 })
 
@@ -187,7 +195,7 @@ describe('the box', () => {
   it('says when it is full, and shows no more rows than one Build makes', async () => {
     await open('Stop\n'.repeat(34))
     expect(all('data-poster-row')).toHaveLength(30)
-    expect(said('4 more lines in the box. 30 posters is the most at once.')).toBe(true)
+    expect(said('4 more lines in the box. 30 is the most. Keep the 30 you want.')).toBe(true)
     expect(one('data-poster-build').props.disabled).toBe(true)
     expect(footSays()).toEqual(['That makes 34 posters. 30 is the most.'])
     expect(one('data-poster-words').props.maxLength).toBe(MOST_TYPED)
@@ -228,7 +236,7 @@ describe('the photos', () => {
     await rest()
     m.render()
     expect(list().photos).toEqual(['asset-bust'])
-    expect(said('Your photo is used first.')).toBe(true)
+    expect(said('1 photo, on a poster.')).toBe(true)
   })
 
   it('that are being cut out are counted in a line that was there before, and stays after', async () => {
@@ -240,7 +248,35 @@ describe('the photos', () => {
     await rest()
     m.render()
     expect(said('Cutting out')).toBe(false)
-    expect(said('Your 3 photos are used first.')).toBe(true)
+    expect(said('3 photos, all on posters.')).toBe(true)
+  })
+
+  it('are counted as they are: how many are on posters, and that a line is wanted', async () => {
+    const status = (): string => wordsOf(m.all().find((el) => el.props.role === 'status')!)
+    await open('', ['bust.jpg', 'couple.jpg', 'hung.jpg'])
+    expect(status()).toBe('3 photos. Type a line to see them.')
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: 'She said yes' } })
+    expect(status()).toBe('3 photos, 1 on posters.')
+    s().setPosterPictures(pick(0).id, [])
+    m.render()
+    expect(status()).toBe('3 photos, none on posters.')
+  })
+
+  it('that are not where they were are not counted; the page says so, how to put them right, and opens Upload', async () => {
+    await open(THREE, ['bust.jpg', 'couple.jpg', 'hung.jpg'])
+    const missing = (ids: string[]): void => {
+      useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => (ids.includes(a.id) ? { ...a, offline: true } : a)) } })
+      s().refreshPosters()
+      m.render()
+    }
+    expect(all('data-poster-missing')).toHaveLength(0)
+    missing(['asset-couple'])
+    expect(wordsOf(one('data-poster-missing'))).toBe('One photo is not where it was. Drop it here, or find it in Upload.')
+    expect(said('2 photos, all on posters.')).toBe(true)
+    missing(['asset-couple', 'asset-hung'])
+    expect(wordsOf(one('data-poster-missing'))).toBe('2 photos are not where they were. Drop them here, or find them in Upload.')
+    click(button('Upload'))
+    expect(s().shelfTool).toBe('upload')
   })
 
   it('without what cuts them out: said once, with the press that gets it; and not of one that failed', async () => {
@@ -344,6 +380,15 @@ describe('a row', () => {
     expect(all('data-poster-divide')).toHaveLength(1)
     expect(footSays()).toEqual(['Line 1 is too long for one poster.'])
     expect(one('data-poster-build').props.disabled).toBe(true)
+    // Of one that is a whole letter only its beginning, and none of its words are presses.
+    expect(m.all().filter((el) => el.type === 'p' && wordsOf(el) === LONG)).toHaveLength(1)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: `${`${LONG} `.repeat(20)}\nShe said yes` } })
+    expect(m.all().filter((el) => el.type === 'p' && wordsOf(el).startsWith(LONG)).map((el) => wordsOf(el).length)).toEqual([240])
+    expect(words(0)).toHaveLength(0)
+    expect(words(1)).toHaveLength(3)
+    s().undo()
+    m.render()
+    useEditor.setState({ past: [], future: [] })
     click(one('data-poster-divide'))
     await rest()
     m.render()
@@ -362,6 +407,51 @@ describe('a row', () => {
     click(button('Another picture'))
     expect(all('data-poster-picker')).toHaveLength(1)
     expect(noButton('Another picture')).toBe(true)
+  })
+
+  it('whose picture is missing and whose poster stands shows that poster, and only the open row says it', async () => {
+    await open(THREE, ['bust.jpg', 'couple.jpg'])
+    click(one('data-poster-build'))
+    await rest()
+    m.render()
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => (a.cutout ? a : { ...a, offline: true })) } })
+    s().refreshPosters()
+    for (const clip of s().project.assets) if (clip.cutout) here.files.add(clip.path)
+    m.render()
+    const row = pick(0).pictures!.length > 0 ? 0 : 1
+    expect(s().posterRow(THREE.split('\n')[row], pick(row))).toMatchObject({ ok: false, why: GONE })
+    expect(all('data-poster-problem')).toHaveLength(0)
+    here.drawn = ''
+    ;(all('data-face')[row].props['data-face'] as { draw: (context: object, w: number, h: number) => void }).draw({ drawImage: ({ path }: { path: string }) => (here.drawn = path) }, 36, 64)
+    expect(here.drawn).toContain(THREE.split('\n')[row].split(' ').at(-1))
+    openRow(row)
+    expect(said(`${GONE}. The poster on the timeline stays as it is.`)).toBe(true)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: THREE.replace('yes', 'no') } })
+    await rest()
+    m.render()
+    expect(footSays()).toEqual(['Line 3 is made again. The other posters stay as you left them.'])
+    expect(one('data-poster-build').props.disabled).toBe(false)
+  })
+
+  it('whose poster was deleted on the timeline says so, and brings it back with a press', async () => {
+    await open(THREE)
+    click(one('data-poster-build'))
+    await rest()
+    m.render()
+    expect(all('data-poster-away')).toHaveLength(0)
+    s().selectMany(s().project.clips.filter((c) => c.poster?.line === pick(1).id).map((c) => c.id))
+    s().deleteSelection()
+    m.render()
+    expect(wordsOf(one('data-poster-away'))).toContain('Deleted on the timeline.')
+    expect(footSays()).toEqual([NOTHING_CHANGED, 'Line 2 has no poster: it was deleted on the timeline.'])
+    openRow(1)
+    expect(wordsOf(one('data-poster-again'))).toBe('Make this poster')
+    click(one('data-poster-back'))
+    await rest()
+    m.render()
+    expect(s().project.clips.some((c) => c.poster?.line === pick(1).id)).toBe(true)
+    expect(all('data-poster-away')).toHaveLength(0)
+    expect(wordsOf(one('data-poster-again'))).toBe('Make this poster again')
   })
 
   it('whose own design holds the line no more has the press for another one', async () => {
@@ -466,24 +556,51 @@ describe('the row that is open', () => {
     expect(steps()).toBe(3)
   })
 
-  it('up to three: each press adds one or takes it off again, the last stays, and One goes back to the first', () => {
-    click(picture('asset-bust'))
+  it('up to three: each press adds one or takes it off again, the last stays, and One goes back to the first', async () => {
+    await open(THREE, ['couple.jpg', 'couple-2.jpg', 'couple-3.jpg'])
+    openRow(0)
+    click(picture('asset-couple'))
     click(button('Up to three'))
     expect(steps()).toBe(1)
-    click(picture('asset-couple'))
-    click(picture('asset-hung'))
+    click(picture('asset-couple-2'))
+    click(picture('asset-couple-3'))
     const ids = (): string[] => pick(0).pictures!.map((p) => ('asset' in p ? p.asset : p.prop))
-    expect(ids()).toEqual(['asset-bust', 'asset-couple', 'asset-hung'])
+    expect(ids()).toEqual(['asset-couple', 'asset-couple-2', 'asset-couple-3'])
     click(picture('fire'))
-    expect(ids()).toEqual(['asset-bust', 'asset-couple', 'fire'])
+    expect(ids()).toEqual(['asset-couple', 'asset-couple-2', 'fire'])
+    click(picture('asset-couple-2'))
     click(picture('asset-couple'))
-    click(picture('asset-bust'))
     expect(ids()).toEqual(['fire'])
     click(picture('fire'))
     expect(ids()).toEqual(['fire'])
-    click(picture('asset-bust'))
+    click(picture('asset-couple'))
     click(button('One'))
     expect(ids()).toEqual(['fire'])
+  })
+
+  it('one that does not fit beside the rest is not taken, and says so until the next press', async () => {
+    await open(THREE, ['bust.jpg', 'hung.jpg', 'bust-2.jpg', 'couple.jpg', 'selfie.jpg'])
+    openRow(0)
+    click(picture('asset-bust'))
+    click(button('Up to three'))
+    click(picture('asset-hung'))
+    const two = [{ asset: 'asset-bust' }, { asset: 'asset-hung' }]
+    expect(pick(0).pictures).toEqual(two)
+    expect(all('data-poster-beside')).toHaveLength(0)
+    const before = steps()
+    click(picture('asset-bust-2'))
+    expect(pick(0).pictures).toEqual(two)
+    expect(steps()).toBe(before)
+    expect(wordsOf(one('data-poster-beside'))).toBe('That one does not fit beside the rest.')
+    click(picture('asset-hung'))
+    expect(all('data-poster-beside')).toHaveLength(0)
+    // Chosen before they were cut out, and found to be too wide after.
+    s().setPosterPictures(pick(0).id, [{ asset: 'asset-couple' }, { asset: 'asset-selfie' }])
+    await rest()
+    m.render()
+    expect(wordsOf(one('data-poster-beside'))).toBe('These do not fit side by side. Only the first is shown.')
+    // And only that one counts.
+    expect(s().posterPhotos()).toEqual({ here: 5, used: 3, away: 0 })
   })
 
   it('has a card for each design that fits, its backgrounds, and why the others do not, only when asked', () => {
@@ -561,6 +678,20 @@ describe('Look', () => {
     expect(m.all().filter((el) => el.props.type === 'color').map((el) => el.props['aria-label'])).toEqual(['Light', 'Colour', 'Dark'])
   })
 
+  it('cannot be changed while a poster stands on a locked track, and says why', async () => {
+    await open(THREE)
+    click(one('data-poster-build'))
+    await rest()
+    m.render()
+    fold()
+    expect(one('id', 'poster-look').props.disabled).toBe(false)
+    expect(m.all().filter((el) => wordsOf(el) === LOCKED)).toHaveLength(0)
+    useEditor.setState({ project: { ...s().project, tracks: s().project.tracks.map((t) => ({ ...t, locked: true })) } })
+    m.render()
+    expect(one('id', 'poster-look').props.disabled).toBe(true)
+    expect(m.all().filter((el) => el.type === 'p' && wordsOf(el) === LOCKED && !has(el, 'data-poster-said'))).toHaveLength(1)
+  })
+
   it('a colour that is dragged is one undo step', async () => {
     await open(THREE)
     fold()
@@ -633,6 +764,17 @@ describe('the foot', () => {
     expect(list().words).toBe(THREE)
     expect(all('data-poster-clear')).toHaveLength(0)
     expect(said('Build 3 posters')).toBe(true)
+  })
+
+  it('what was placed is not said any more once one of them is deleted', async () => {
+    await open(THREE)
+    click(one('data-poster-build'))
+    await rest()
+    m.render()
+    s().selectMany(s().project.clips.filter((c) => c.poster?.line === pick(1).id).map((c) => c.id))
+    s().deleteSelection()
+    m.render()
+    expect(all('data-poster-note')).toHaveLength(0)
   })
 
   it('waits for another build, by its name', async () => {

@@ -6,7 +6,7 @@ import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { designOf } from '@shared/posters/layouts'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { WIDE } from '../fixtures/posters'
-import { catalog, FACES, openProject, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
+import { catalog, FACES, openProject, photoAt, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
 
 /*
  * "My words, my photos", the store's half (src/renderer/src/posters.ts) in the
@@ -1082,5 +1082,117 @@ describe('the small prints', () => {
     await rest(20_000)
     expect(finds('couple')).toBe(2)
     expect(s().posterRow('We cried', pick(1)).ok).toBe(true)
+  })
+})
+
+describe('photos that are not where they were', () => {
+  const lost = (names: string[], back = false): void => {
+    const ids = names.map((name) => `asset-${name}`)
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => (ids.includes(a.id) ? { ...a, offline: back ? undefined : true } : a)) } })
+    s().refreshPosters()
+  }
+  const PHOTOS = ['bust', 'couple', 'hung']
+  const FOUR = 'The light was perfect\nShe said yes\nWe cried and danced\nCome and see us'
+  const picked = (): unknown[] => list().lines.map(({ pictures, design }) => [pictures, design])
+  const clipsOf = (at: number): string[] => of(pick(at).id).map((c) => c.id)
+
+  it('do not keep a changed line from being built: the posters that are not made again need none', async () => {
+    await drop(...PHOTOS)
+    type(FOUR)
+    await rest()
+    await build()
+    const shows = list().lines.map(({ pictures }) => pictures!.some((p) => 'asset' in p))
+    expect(shows.filter(Boolean)).toHaveLength(3)
+    const words = shows.indexOf(false)
+    lost(PHOTOS)
+    await rest()
+    const before = [0, 1, 2, 3].map(clipsOf)
+    const lines = FOUR.split('\n')
+    lines[words] += ' again'
+    type(lines.join('\n'))
+    await rest()
+    expect(s().posterPlan().problem).toBeNull()
+    expect(s().posterPlan().plan?.problem).toBeNull()
+    await build()
+    expect(notices()).toEqual([])
+    const after = [0, 1, 2, 3].map(clipsOf)
+    expect(after.map((ids, i) => ids.join() === before[i].join())).toEqual([0, 1, 2, 3].map((i) => i !== words))
+    // One of the others changed: that one needs its photo.
+    lines[shows.indexOf(true)] += ' once more'
+    type(lines.join('\n'))
+    await rest()
+    expect(s().posterPlan().problem).toBe(`Line ${shows.indexOf(true) + 1}: its picture is missing.`)
+    s().setPosterPictures(pick(shows.indexOf(true)).id, [])
+    await rest()
+    expect(s().posterPlan().problem).toBeNull()
+  })
+
+  it('are not waited for either, where a poster that stays shows them', async () => {
+    await drop('bust')
+    type('She said yes\nThe light was perfect')
+    await rest()
+    await build()
+    const words = list().lines.findIndex(({ pictures }) => pictures!.every((p) => !('asset' in p)))
+    // As when the project is opened again: nothing is known of the photo, and finding it takes its time.
+    main.holding.add('bust')
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => (a.id === 'asset-bust' ? { ...a, path: '/photos/again/bust.jpg' } : a)) } })
+    type(list().words.replace(linesOf(list().words)[words], 'We cried'))
+    await rest()
+    const was = of(pick(1 - words).id).map((c) => c.id)
+    await build()
+    expect(s().postersBuilding).toBe(false)
+    expect(of(pick(words).id).some((c) => c.text?.content.toLowerCase().includes('cried'))).toBe(true)
+    expect(of(pick(1 - words).id).map((c) => c.id)).toEqual(was)
+  })
+
+  it('can be shorter or longer all the same, and one is not made again by its own press', async () => {
+    await drop('bust')
+    type('She said yes\nThe light was perfect')
+    await rest()
+    await build()
+    const at = list().lines.findIndex(({ pictures }) => pictures!.some((p) => 'asset' in p))
+    lost(['bust'])
+    const was = clipsOf(at)
+    s().setPosterSeconds(pick(at).id, 6)
+    await build()
+    expect(clipsOf(at)).toEqual(was)
+    const picture = of(pick(at).id)[0]
+    expect(picture.duration).toBeGreaterThanOrEqual(5 * s().project.settings.fps)
+    void s().remakePoster(pick(at).id)
+    await rest(3000)
+    expect(clipsOf(at)).toEqual(was)
+    expect(s().postersBuilding).toBe(false)
+  })
+
+  it('dropped here are found again: the same photos, not new ones, in the one undo step of the drop', async () => {
+    await drop(...PHOTOS)
+    type(FOUR)
+    await rest()
+    const [assets, picks] = [s().project.assets.length, picked()]
+    lost(PHOTOS)
+    await rest()
+    expect(s().posterPhotos()).toEqual({ here: 0, used: 0, away: 3 })
+    // Moved: another folder, the same names and sizes. The first is another photo of that name.
+    const moved = (name: string): string => `/moved/${name}.jpg`
+    main.forge.probe = async (paths: string[]) => ({
+      assets: paths.map((path) => ({ ...photoAt('bust'), id: `new-${path}`, path, name: path.split('/').pop()!, size: path.includes('bust') ? 7 : 1000 })), failed: []
+    })
+    const steps = s().past.length
+    await s().addPosterPhotos(['couple', 'hung'].map(moved))
+    await rest()
+    expect(s().past.length).toBe(steps + 1)
+    expect(s().project.assets).toHaveLength(assets)
+    expect(s().project.assets.filter((a) => a.offline).map((a) => a.id)).toEqual(['asset-bust'])
+    expect(s().project.assets.find((a) => a.id === 'asset-couple')!.path).toBe(moved('couple'))
+    expect(picked()).toEqual(picks)
+    expect(list().photos).toEqual(PHOTOS.map((name) => `asset-${name}`))
+    expect(s().posterPhotos()).toMatchObject({ here: 2, away: 1 })
+    await s().addPosterPhotos([moved('bust')])
+    expect(s().project.assets).toHaveLength(assets + 1)
+    expect(s().project.assets.find((a) => a.id === 'asset-bust')!.offline).toBe(true)
+    // The drive is back, and the photo is dropped from where it always was.
+    await s().addPosterPhotos([placeOf('bust.jpg')])
+    expect(s().project.assets.find((a) => a.id === 'asset-bust')!.offline).toBeUndefined()
+    expect(s().project.assets).toHaveLength(assets + 1)
   })
 })
