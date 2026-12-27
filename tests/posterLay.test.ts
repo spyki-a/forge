@@ -444,6 +444,19 @@ describe('Build again', () => {
     expect(laid(retyped(none, LINES.slice(1), IDS.slice(1))).clips.filter((c) => c.duration < 1)).toEqual([])
   })
 
+  it('a part that was moved to begin before its poster begins there still, whole, when the line before goes; one that only slid in begins with it', () => {
+    const p = addTrack(laid(project(WORDS, { clips: [clip('film-1', 'v1', 0, 200)] })), 'video')
+    const free = p.tracks.filter((t) => t.kind === 'video').at(-1)!.id
+    const [cut, by] = [cutOf(p, 'l1'), cutOf(p, 'l1') - 200]
+    const sliding = of(p, 'l1').filter((c) => c.poster!.part !== 'ground' && c.transitionIn && c.duration > 40)
+    expect(sliding.length).toBeGreaterThan(1)
+    for (const moved of sliding) {
+      const q = laid(retyped({ ...p, clips: p.clips.map((c) => (c === moved ? { ...c, start: cut - 30, trackId: free } : c)) }, LINES.slice(1), IDS.slice(1)))
+      expect(q.clips.find((c) => c.id === moved.id)).toEqual({ ...without(moved, 'transitionIn'), start: cut - 30 - by, trackId: free })
+      for (const other of sliding) if (other !== moved && other.start === cut - early(30)) expect(q.clips.find((c) => c.id === other.id)).toMatchObject({ start: cut - by, duration: other.duration - early(30) })
+    }
+  })
+
   it('a poster whose ground was deleted, the rest closed up over it, is made again whole and in its place; and one that stays gets its time', () => {
     const p = laid(project(WORDS))
     const [was, next] = [cutOf(p, 'l1'), cutOf(p, 'l2')]

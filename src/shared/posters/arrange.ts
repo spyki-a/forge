@@ -291,8 +291,9 @@ function joined(clips: Clip[], blocks: readonly Block[], over: ReadonlySet<strin
     }
     if (!block.slides && next.transitionIn && next.start < block.from) {
       const { transitionIn: _, ...rest } = next
-      // One that ends before its poster begins was moved there, and has no frame left beside it.
-      next = clipEnd(next) > block.from ? { ...rest, start: block.from, duration: clipEnd(next) - block.from } : rest
+      // What slides begins a frame early, which another frame rate rounds. One that a hand moved further ahead than that begins there still.
+      const slid = block.from - next.start <= 2 * early(fps) && clipEnd(next) > block.from
+      next = slid ? { ...rest, start: block.from, duration: clipEnd(next) - block.from } : rest
     }
     // A word that was moved to begin long before its poster has no place before the first frame.
     return next.start < 0 ? { ...next, start: 0, duration: Math.max(1, clipEnd(next)) } : next
