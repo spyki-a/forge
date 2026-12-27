@@ -243,6 +243,7 @@ export const MATCH_NOT_ANSWERED = 'The AI did not answer. Your list is as it was
 export const MATCH_CANNOT_SEE = 'This AI could not look at your photos. Choose one that sees pictures in Settings > AI models.'
 export const MATCH_ALL_ALIKE = 'The AI sees the same thing in all of these photos, so your list is as it was.'
 export const MATCH_ALL_YOURS = 'You chose the picture of every line yourself, so nothing was changed.'
+export const MATCH_NO_LINE = 'There is no line left to pick a photo for.'
 export const MATCH_AS_IT_WAS = 'The AI picked the photos that were there already.'
 
 /** A server's refusal of the picture itself. Each says it in words of its own, and they name it. */
@@ -1053,7 +1054,7 @@ export function createPosters(store: PostersStore): PostersState {
     const { words, lines: picks } = list()
     const lines = linesOf(words)
     const asked = matchLines(lines, picks)
-    if (asked.every(({ stays }) => stays)) return MATCH_ALL_YOURS
+    if (asked.every(({ stays }) => stays)) return picks.slice(0, asked.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
 
     await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
     if (signal.aborted) return null

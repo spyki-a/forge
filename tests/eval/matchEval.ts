@@ -46,6 +46,9 @@ const dealt = (project: MatchProject, photos: readonly string[]): readonly Poste
 const shown = (project: MatchProject, picks: readonly PosterPick[]): (string | null)[] =>
   matchLines(linesIn(project), picks).map(({ pictures }) => pictures.flatMap((p) => ('asset' in p ? [p.asset] : []))[0] ?? null)
 
+/** Which lines the model is asked about: not those with a design made for their words. */
+export const askedAbout = (project: MatchProject): boolean[] => matchLines(linesIn(project), dealt(project, project.photos)).map(({ stays }) => !stays)
+
 /** What the lines have today, without a press: the photos in the order they were dropped. */
 export const byOrder = (project: MatchProject, order: readonly string[] = project.photos): (string | null)[] => shown(project, dealt(project, order))
 
@@ -70,10 +73,11 @@ export async function byModel(project: MatchProject, words: Record<string, strin
   const picks = dealt(project, project.photos)
   const lines = linesIn(project)
   const seen = project.photos.flatMap((asset): SeenPhoto[] => (words[asset] ? [{ asset, words: words[asset] }] : []))
-  const got = await matchPhotos(matchLines(lines, picks), seen, async (request) => {
+  const about = matchLines(lines, picks)
+  const got = await matchPhotos(about, seen, async (request) => {
     const answer = answerOf(await askStructured(ask, request))
     return 'value' in answer ? answer.value : null
   })
   const found = new Map(got.flatMap((one, i) => (one ? [[picks[i].id, { ...one, line: lines[i] }] as const] : [])))
-  return { photos: shown(project, takeMatched(lines, picks, found, settingFor(project.photos))), unread: got.filter((one) => one === null).length }
+  return { photos: shown(project, takeMatched(lines, picks, found, settingFor(project.photos))), unread: got.filter((one, i) => one === null && !about[i].stays).length }
 }

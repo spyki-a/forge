@@ -146,16 +146,30 @@ describe('the lines that are asked about', () => {
     expect(all.map((l) => l.pictures.length)).toEqual([1, 1, 0, 1, 0])
     expect(matchLines(Array(40).fill('Stop'), Array.from({ length: 40 }, (_, i) => ({ id: `l${i}` })))).toHaveLength(MOST_POSTERS)
   })
+
+  it('and not one that has a design for its very words and no picture: a number’s, an offer’s, a turn’s, a question’s, a button’s', () => {
+    const typed = ['We sold 90 chairs in May', '50% off until Sunday', 'First we listen, then we build', 'Is your kitchen too dark?', 'Book your date today', 'They came back anyway', 'She forgot her umbrella']
+    const picks = fillPicks(typed, typed.map((_, i) => ({ id: `l${i}` })), settingOf())
+    const asked = matchLines(typed, picks)
+    expect(asked.map((l) => l.stays)).toEqual([true, true, true, true, true, false, false])
+    // Words only is what is left when a line has nothing else, and a thing by its words is 3dit's guess: both are asked about.
+    expect([layoutOf(picks[5]).id, shows(picks)[6]]).toEqual(['wall', 'umbrella'])
+    // With photos enough for every line such a line has one as well, and then it is asked about too.
+    const all = fillPicks(typed.slice(0, 2), picks.slice(0, 2).map(({ id }) => ({ id })), settingOf(['bust', 'couple']))
+    expect(shows(all)).toEqual(['bust', 'couple'])
+    expect(matchLines(typed.slice(0, 2), all).map((l) => l.stays)).toEqual([false, false])
+  })
 })
 
 describe('what comes back lands', () => {
   it('on the line it was asked for, with a design that shows it, and no other line is another object', () => {
     const before = filled()
     expect(shows(before)).toEqual(['bust', 'couple', 'child', '', 'rings'])
+    // The question had a photo when it was asked about, and has its own design by now: that stays.
     const after = takeMatched(TYPED, before, found([0, 'child'], [3, 'bust'], [4, 'couple']), setting)
-    expect(shows(after)).toEqual(['child', 'couple', 'child', 'bust', 'couple'])
-    expect([1, 2].every((i) => after[i] === before[i])).toBe(true)
-    for (const i of [0, 3, 4]) {
+    expect(shows(after)).toEqual(['child', 'couple', 'child', '', 'couple'])
+    expect([1, 2, 3].every((i) => after[i] === before[i])).toBe(true)
+    for (const i of [0, 4]) {
       expect(layoutOf(after[i]).pictures).toBe(1)
       // It is still 3dit's own suggestion: the next press may choose another.
       expect(after[i].own).toBeUndefined()

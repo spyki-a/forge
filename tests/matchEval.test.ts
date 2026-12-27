@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
-import { byModel, byOrder, coinToss, ordersOf, scoreOf, suits, verdictOf } from './eval/matchEval'
+import { askedAbout, byModel, byOrder, coinToss, NOTHING, ordersOf, scoreOf, suits, verdictOf } from './eval/matchEval'
 import { IN_WORDS, PROJECTS, type MatchProject } from './eval/matchSet'
 
 /*
@@ -39,16 +39,21 @@ it('a photo is right, fine, wrong, or not there', () => {
   expect(verdictOf({ line: 'x', right: ['a'], ok: ['none'] }, null)).toBe('fine')
 })
 
-it('a model that knows gets nearly all of them, through the app’s own code; one that always takes the first does not', async () => {
-  let [knows, first] = [0, 0]
+it('a model that knows gets every line it is asked about, through the app’s own code; one that always takes the first does not', async () => {
+  let [knows, first, asked] = [0, 0, 0]
   for (const project of PROJECTS) {
     const right = new Map(project.lines.map(({ line, right }) => [line, right]))
     const best = await byModel(project, byName(project), played((line, names) => right.get(line)!.find((name) => names.includes(name)) ?? 'none'))
     expect(best.unread).toBe(0)
-    knows += suits(scoreOf(project, best.photos))
+    const about = askedAbout(project)
+    asked += about.filter(Boolean).length
+    knows += project.lines.filter((line, i) => about[i] && suits({ ...NOTHING, [verdictOf(line, best.photos[i])]: 1 })).length
+    // The others have a design made for their words, and keep it.
+    expect(best.photos.filter((photo, i) => !about[i] && photo !== null)).toEqual([])
     first += suits(scoreOf(project, (await byModel(project, byName(project), played((_, names) => names[0]))).photos))
   }
-  expect(knows).toBe(LINES.length)
+  expect(asked).toBeGreaterThan(20)
+  expect(knows).toBe(asked)
   expect(first).toBeLessThan(LINES.length / 2)
 })
 

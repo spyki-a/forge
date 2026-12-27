@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
-const { CLEAR_WAITS_MS, MATCH_ALL_ALIKE, MATCH_ALL_YOURS, MATCH_AS_IT_WAS, MATCH_CANNOT_SEE, MATCH_NOT_ANSWERED, MATCH_STOPPED } = await import('../../src/renderer/src/posters')
+const { CLEAR_WAITS_MS, MATCH_ALL_ALIKE, MATCH_ALL_YOURS, MATCH_AS_IT_WAS, MATCH_CANNOT_SEE, MATCH_NO_LINE, MATCH_NOT_ANSWERED, MATCH_STOPPED } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
 const steps = (): number => s().past.length
@@ -187,6 +187,31 @@ describe('one press', () => {
     s().undo()
     s().undo()
     expect(said()).toBeNull()
+  })
+
+  it('leaves a number, an offer and a turn the posters made for their words, whatever the model would say', async () => {
+    const typed = [...LINES, 'We sold 90 chairs in May', '50% off until Sunday', 'Not a studio, but a home']
+    await open(typed.join('\n'))
+    for (const line of typed) ai.wants[line] ??= 'couple'
+    const before = list()
+    expect(shows()).toEqual(['bust', 'couple', 'hung', '', '', ''])
+    await match()
+    expect(choices()).toEqual(LINES)
+    expect(shows()).toEqual(['hung', 'couple', 'bust', '', '', ''])
+    for (const i of [3, 4, 5]) expect(pick(i)).toBe(before.lines[i])
+  })
+
+  it('and when no line is left to pick for, it says so and asks nothing', async () => {
+    await open('We sold 90 chairs in May\n50% off until Sunday', [])
+    await s().addPosterPhotos(['bust', 'couple'].map((name) => placeOf(`${name}.jpg`)))
+    await rest()
+    ai.wants = {}
+    await match()
+    // Neither photo suits them, so both have their own posters again.
+    expect(shows()).toEqual(['', ''])
+    ai.asked = []
+    await match()
+    expect([ai.asked, said()]).toEqual([[], MATCH_NO_LINE])
   })
 
   it('asks nothing when every picture is the person’s own', async () => {

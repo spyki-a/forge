@@ -167,6 +167,8 @@ interface Row {
 }
 
 const meets = (a: readonly LineKind[] | undefined, b: readonly LineKind[]): boolean => !!a?.some((kind) => b.includes(kind))
+/** A layout for just this kind of line that shows no picture. */
+const forItsWords = (layout: Layout, kinds: readonly LineKind[]): boolean => layout.pictures === 0 && (meets(layout.kinds, kinds) || meets(layout.suits, kinds))
 const layoutOf = (design: string | undefined): Layout | undefined => (design ? designOf(design)?.layout : undefined)
 const groundOf = (design: string | undefined): PosterRole | undefined => (design ? designOf(design)?.colours.ground : undefined)
 
@@ -353,7 +355,7 @@ export function fillPicks(all: readonly string[], picks: readonly PosterPick[], 
     const pick = picks[i]
     const big = bigOf(line, pick)
     const kinds = kindsOf(line)
-    const strong = big ? LAYOUTS.filter((l) => l.pictures === 0 && (meets(l.kinds, kinds) || meets(l.suits, kinds))) : []
+    const strong = big ? LAYOUTS.filter((l) => forItsWords(l, kinds)) : []
     const bare = { ...pick, ...(big ? { big } : {}) }
     return {
       line, pick, big, kinds,
@@ -399,12 +401,21 @@ export function dealNewPhotos(lines: readonly string[], picks: readonly PosterPi
 
 /* ------------------------------------------------------------- Match photos */
 
-/** Whether the AI model may choose this line's photo: the person has not, and a design they chose shows one. */
-const openToMatch = (pick: PosterPick): boolean => !owns(pick, 'pictures') && (!owns(pick, 'design') || layoutOf(pick.design)?.pictures === 1)
+/**
+ * Whether the AI model may choose this line's photo. Not where the person has,
+ * or chose a design that shows none; and not where the line has a design made
+ * for its words, a number's or an offer's: such a line lets the photos go to
+ * the others (`fillPicks`), and a photo would take its design away.
+ */
+function openToMatch(line: string, pick: PosterPick): boolean {
+  const layout = layoutOf(pick.design)
+  if (owns(pick, 'pictures') || (owns(pick, 'design') && layout?.pictures !== 1)) return false
+  return !(layout && forItsWords(layout, kindsOf(line)))
+}
 
 /** The lines a Build makes, as Match photos asks about them (ask.ts). */
 export const matchLines = (lines: readonly string[], picks: readonly PosterPick[]): MatchLine[] =>
-  lines.slice(0, MOST_POSTERS).map((line, i) => ({ line, pictures: (picks[i].pictures ?? []).slice(0, layoutOf(picks[i].design)?.pictures ?? 3), stays: !openToMatch(picks[i]) }))
+  lines.slice(0, MOST_POSTERS).map((line, i) => ({ line, pictures: (picks[i].pictures ?? []).slice(0, layoutOf(picks[i].design)?.pictures ?? 3), stays: !openToMatch(line, picks[i]) }))
 
 /**
  * The photos the AI model chose, on the lines they were chosen for. `found` is
@@ -416,7 +427,7 @@ export const matchLines = (lines: readonly string[], picks: readonly PosterPick[
 export function takeMatched(lines: readonly string[], picks: readonly PosterPick[], found: ReadonlyMap<string, Matched & { line: string }>, setting: PosterSetting): readonly PosterPick[] {
   const next = picks.map((pick, i) => {
     const got = found.get(pick.id)
-    if (!got || got.line !== lines[i] || !openToMatch(pick) || (got.photo !== null && !setting.photos.includes(got.photo))) return pick
+    if (!got || got.line !== lines[i] || !openToMatch(lines[i], pick) || (got.photo !== null && !setting.photos.includes(got.photo))) return pick
     const has = pick.pictures?.flatMap((p) => ('asset' in p ? [p.asset] : [])) ?? []
     if (got.photo === null ? has.length === 0 : has[0] === got.photo) return pick
     const bare = owns(pick, 'design') ? pick : without(pick, 'design')
