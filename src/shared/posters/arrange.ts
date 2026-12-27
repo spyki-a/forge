@@ -1,6 +1,7 @@
 import { clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type Frames, type Project } from '../timeline'
 import type { MadeRow, PosterRow, RowPlan } from './build'
 import type { OnClock } from './clock'
+import { goesOn } from './songWhole'
 import { bigAt, spansByLength, tailAt, type PosterSpan } from './times'
 
 /**
@@ -135,7 +136,8 @@ interface InTime {
 function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], spans: ReadonlyMap<string, PosterSpan>, soundStays: boolean): InTime {
   const { fps } = project.settings
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
-  const sound = new Set(soundStays ? project.tracks.filter((t) => t.kind === 'audio').map((t) => t.id) : [])
+  const audio = new Set(project.tracks.filter((t) => t.kind === 'audio').map((t) => t.id))
+  const sound = new Set(soundStays ? audio : [])
   const heard = (c: Clip): boolean => sound.has(c.trackId) || (soundStays && c.audioDetached === true)
   const removed: Clip[] = []
   let { clips } = project
@@ -146,13 +148,23 @@ function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly Row
    * All that begins at a cut or after it moves with the posters there: they, and what the person put with them. On a track where that would lay two of their clips on one another nothing of theirs moves.
    * `but`: the poster whose end this is. It stays, though it began at that very cut: with its ground deleted and the rest closed up the next one begins where it does.
    * `all`: what is there for all of them too.
+   * A sound that was cut in two goes as one, or there is a hole in it: with the poster it began with.
    */
   const move = (from: Frames, by: Frames, but?: string, all = false): void => {
     if (by === 0) return
     const stays = new Set(blocks.filter((b) => b.from < from || b.line === but).map((b) => b.line))
     // A song or a logo that begins with the first poster and lasts longer than it is there for all of them.
-    const whole = (c: Clip): boolean => !all && stays.size === 0 && blocks.length > 0 && c.start <= from + early(fps) && clipEnd(c) > blocks[0].to
-    const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId) && !heard(c))
+    const next = (c: Clip, on: (other: Clip) => boolean): Clip | undefined => (audio.has(c.trackId) ? clips.find(on) : undefined)
+    const opens = (c: Clip): Frames => {
+      const before = next(c, (b) => goesOn(b, c))
+      return before ? opens(before) : c.start
+    }
+    const ends = (c: Clip): Frames => {
+      const after = next(c, (b) => goesOn(c, b))
+      return after ? ends(after) : clipEnd(c)
+    }
+    const whole = (c: Clip): boolean => !all && stays.size === 0 && blocks.length > 0 && opens(c) <= from + early(fps) && ends(c) > blocks[0].to
+    const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : opens(c) >= from - early(fps) && !whole(c) && !locked.has(c.trackId) && !heard(c))
     // A prop's sound goes where its prop goes, and the store's settling takes it there (edit/propSounds.ts): moved here as well it was seconds away from it. It is in nobody's way but where its prop stays: a poster that is lifted out has it with it.
     const byId = new Map(clips.map((c) => [c.id, c]))
     // The sound of a graphic goes with its graphic too, and nothing settles that one afterwards. By its own time a tick went on without a chart that lay over the cut.

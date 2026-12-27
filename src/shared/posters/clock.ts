@@ -3,7 +3,7 @@ import { blocksOf, leadIn, postersBegin, sameCut, type Block } from './arrange'
 import type { PosterRow, RowPlan } from './build'
 import { wordsHeard, type HeardWord } from './heard'
 import { bigOf } from './inputs'
-import { heardFor, LACKS_SECONDS, overBefore, songAgain, timesAgain, type SongAgain, type SongRead } from './songAgain'
+import { heardFor, LACKS_SECONDS, overBefore, songAgain, standsBehind, timesAgain, type SongAgain, type SongRead } from './songAgain'
 import { beatsInTurn, beatsUnder, onBeat, songSpan, type SongBeats } from './songTimes'
 import { songsWhole } from './songWhole'
 import { songsFor, timingOf, voicesOf } from './sounds'
@@ -20,8 +20,8 @@ import { wordsOf } from './words'
 /** What the times are worked out from. A song without a beat, or a recording in which not one line is heard, sets none, and the posters go by length. */
 export type Clock = (
   | { by: 'length'; /** A song or a voice was to set them. */ soundStays?: true }
-  /** `ends`: where the song is over. `longer`: its beats when it is played again after that, where the posters could be there longer. */
-  | { by: 'song'; beats: SongBeats; ends: Frames; longer?: SongBeats }
+  /** `ends`: where the song is over. `longer`: its beats when it is played again after that, where the posters could be there longer; `until`: there is another sound on its track then, and it is not played again under posters that go on past that. */
+  | { by: 'song'; beats: SongBeats; ends: Frames; longer?: SongBeats; until?: Frames }
   | { by: 'voice'; words: readonly HeardWord[]; takes: readonly { start: Frames; end: Frames }[] }
 ) & {
   /** How the song under them is played again when it is over before they are. 'unread': nobody has listened to it yet. */
@@ -51,7 +51,8 @@ export function clockOf(project: Project, read: SongRead = () => null): Clock {
     const from = postersBegin(project)
     const most = from + (project.posters?.lines.length ?? 0) * (MOST_SECONDS + 2) * fps
     const longer = most <= ends || overBefore(ends, from, fps) ? null : beatsOf([...pieces.slice(0, -1), { ...last, duration: goes.leaves }, ...timesAgain(last, goes, most).map((time) => ({ ...last, ...time }))])
-    return { by: 'song', beats, ends, ...(longer ? { longer } : {}), ...again }
+    const until = Math.min(...standsBehind(project, last, goes).map((c) => c.start))
+    return { by: 'song', beats, ends, ...(longer ? { longer, ...(Number.isFinite(until) ? { until } : {}) } : {}), ...again }
   }
   if (timing === 'voice') {
     const takes = voicesOf(project)
@@ -91,7 +92,7 @@ export function onClock(project: Project, rows: readonly PosterRow[], plan: read
     const longer = clock.longer && onSong(project, rows, plan, { ...clock, beats: clock.longer })
     // While the posters are over with the song, its own beats; those that stand on the longer one stay there.
     const stands = (one: ReturnType<typeof onSong>): boolean => one.rows.every((p) => p === 'keep' || p === 'away')
-    const { over: _, ...got } = longer && longer.over && (own.over || (stands(longer) && !stands(own))) ? longer : own
+    const { over: _, to: __, ...got } = longer && longer.over && longer.to <= (clock.until ?? Infinity) && (own.over || (stands(longer) && !stands(own))) ? longer : own
     return got
   }
   if (clock.by === 'voice') {
@@ -111,7 +112,7 @@ function timedLine({ line, pick, poster }: PosterRow, own: readonly Clip[]): Tim
   return { line, pick, big: big && opens < big.from ? { from: opens, count: big.from + big.count - opens } : big, ...read }
 }
 
-function onSong(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { beats, ends }: Extract<Clock, { by: 'song' }>): OnClock & { over: boolean } {
+function onSong(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { beats, ends }: Extract<Clock, { by: 'song' }>): OnClock & { over: boolean; to: Frames } {
   const { fps } = project.settings
   const old = blocksOf(project.clips, fps)
   const place = new Map(old.map((b, i) => [b.line, i]))
@@ -157,7 +158,7 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
     const block = s ? { to: s.start + s.duration } : out[i] === 'keep' ? old[place.get(rows[i].pick.id)!] : undefined
     return block !== undefined && block.to > ends + beats.steps[beats.steps.length - 1]
   }).length
-  return { rows: out, spans, stays, beat: Math.max(beats.steps[0], beats.steps[beats.steps.length - 1]) / fps, ...(short > 0 ? { short } : {}), over: at > ends + LACKS_SECONDS * fps }
+  return { rows: out, spans, stays, beat: Math.max(beats.steps[0], beats.steps[beats.steps.length - 1]) / fps, ...(short > 0 ? { short } : {}), over: at > ends + LACKS_SECONDS * fps, to: at }
 }
 
 function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { words, takes }: Extract<Clock, { by: 'voice' }>): OnClock | null {

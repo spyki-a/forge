@@ -161,6 +161,41 @@ describe('a song that is over before the posters are', () => {
     for (const more of [{ inPoint: 202 }, { inPoint: 190 }, { start: 210 }, { speed: 1.5 }]) expect(times(pressed(cut(more))).filter((c) => c.inPoint < (more.inPoint ?? 200)), JSON.stringify(more)).toEqual([])
   })
 
+  it('and by length it is not torn apart when a poster before the cut goes or another one comes', () => {
+    const built = (at: number): Project => {
+      const cut = by(withSong(project(WORDS), { duration: at }), 'length')
+      return pressed({ ...cut, clips: [...cut.clips, clip('song-2', 'a1', at, 300 - at, { assetId: 'song', inPoint: at })] })
+    }
+    const on = built(100)
+    const pieces = (p: Project): number[][] => ['song-1', 'song-2'].map((id) => p.clips.find((c) => c.id === id)!).map((c) => [c.start, c.inPoint])
+    expect(pieces(on)).toEqual([[0, 0], [100, 100]])
+    const typed = (lines: readonly string[]): Project => ({ ...on, posters: { ...on.posters!, words: lines.join('\n'), lines: on.posters!.lines.slice(LINES.length - lines.length) } })
+    expect(pieces(pressed(typed(LINES.slice(1))))).toEqual([[0, 0], [100, 100]])
+    // A line that is there for longer moves what is after it, but not half of a song.
+    const longer = pressed({ ...on, posters: { ...on.posters!, lines: on.posters!.lines.map((l, i) => (i === 0 ? { ...l, seconds: 8 } : l)) } })
+    expect(lastEnd(longer)).toBeGreaterThan(lastEnd(on) + 60)
+    expect(pieces(longer)).toEqual([[0, 0], [100, 100]])
+    // One that begins with the first of them and lasts longer is there for all, though its first piece is over sooner.
+    const early = built(20)
+    const before = { ...early, posters: { ...early.posters!, words: ['Come in', ...LINES].join('\n'), lines: [{ id: 'new' }, ...early.posters!.lines] } }
+    expect(pieces(pressed(before))).toEqual([[0, 0], [20, 20]])
+  })
+
+  it('cut so late that its last piece has no bar in it, or nothing of the song at all, it is left at that piece’s own end', () => {
+    for (const [at, of] of [[260, heard()], [285, heard()], [140, heard({ stopsMs: 4600, loop: undefined })]] as const) {
+      const p = withSong(project(WORDS), { duration: at })
+      const on = pressed({ ...p, clips: [...p.clips, clip('song-2', 'a1', at, 6, { assetId: 'song', inPoint: at })] }, of)
+      const last = on.clips.find((c) => c.id === 'song-2')!
+      expect([last.start, last.duration], String(at)).toEqual([at, 6])
+      // It comes in from that piece alone, and not from the one before it.
+      expect(times(on)[0].start, String(at)).toBeGreaterThanOrEqual(at)
+      expect(times(on)[0].start, String(at)).toBeLessThanOrEqual(at + 6)
+    }
+    // And no longer than the person left it, though a bar is a moment later.
+    const short = withSong(project(WORDS), { duration: 134 })
+    expect(clipEnd(song(pressed(short, heard({ loop: undefined }))))).toBe(134)
+  })
+
   it('is over where the helper says it is, though its file goes on', () => {
     const goes = (more: Partial<MusicAnalysis>): SongAgain => songAgain(withSong(project(WORDS)), () => ({ of: heard(more), fromMs: 0 })) as SongAgain
     expect(goes({})).toMatchObject({ leaves: 255, back: 120, rest: 27 })
@@ -190,6 +225,22 @@ describe('is not played again', () => {
     expect(after(400)).toMatchObject({ by: 'song', ends: 282 })
     expect('longer' in after(400)).toBe(false)
     expect('longer' in after(200)).toBe(true)
+  })
+
+  it('nor are they cut on beats of a time that another sound is in the way of', () => {
+    const p = withSong(project(WORDS))
+    const blocked = (start: number): Project => ({ ...p, assets: [...p.assets, audio('bell', 2)], clips: [...p.clips, clip('bell-1', 'a1', start, 40, { assetId: 'bell' })] })
+    // Between two bars of the first time the second one comes in, by itself on another pace.
+    const of = heard({ loop: { fromMs: 4500, toMs: 8250 } })
+    const ends = (q: Project): number[] => pressed(q, of).clips.filter((c) => c.poster?.part === 'ground').map(clipEnd).sort((a, b) => a - b)
+    const free = ends(p)
+    expect(ends(blocked(320))).not.toEqual(free)
+    expect(times(pressed(blocked(320), of))).toEqual([])
+    // One that is out of their way, after them or over the first time, changes nothing.
+    for (const start of [3000, 100]) {
+      expect(ends(blocked(start)), String(start)).toEqual(free)
+      expect(times(pressed(blocked(start), of)).length, String(start)).toBeGreaterThan(0)
+    }
   })
 
   it('when the person wants it once, which Build does and undoes, and says so', () => {

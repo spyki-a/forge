@@ -3,7 +3,7 @@ import { clipLevelAt } from '../render/audibility'
 import { valueAt } from '../render/keyframes'
 import { clipSpeed } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project } from '../timeline'
-import { endedByPosters, fadeGiven, isAgain, SONG_AGAIN_RULE, songsWhole, stopsAt } from './songWhole'
+import { endedByPosters, fadeGiven, goesOn, isAgain, SONG_AGAIN_RULE, songsWhole, stopsAt } from './songWhole'
 import { namedSong, songsFor } from './sounds'
 
 /**
@@ -51,15 +51,17 @@ export type SongRead = (piece: Clip) => { of: MusicAnalysis | null; fromMs: numb
 
 const soundOf = (project: Project, clip: Clip): Clip[] => project.clips.filter((c) => c.trackId === clip.trackId && c.id !== clip.id)
 
-/** The frame of the file from which on it is heard without a break up to this piece: one cut in two with S is still one song. */
+/** The frame of the file from which on it is heard without a break up to this piece. */
 function opensAt(project: Project, piece: Clip): Frames {
-  const speed = clipSpeed(piece)
-  const before = soundOf(project, piece).find((c) => c.assetId === piece.assetId && clipEnd(c) === piece.start && Math.abs(c.inPoint + c.duration * speed - piece.inPoint) <= speed)
+  const before = project.clips.find((c) => goesOn(c, piece))
   return before ? opensAt(project, before) : piece.inPoint
 }
 
 /** One that is over before the first poster comes is not theirs, and is not played again under them. */
 export const overBefore = (ends: Frames, from: Frames, fps: number): boolean => ends < from + fps
+
+/** What else is on its track where it would be played again. */
+export const standsBehind = (project: Project, piece: Clip, { leaves }: SongAgain): Clip[] => soundOf(project, piece).filter((c) => c.start > piece.start && clipEnd(c) > piece.start + leaves && !isAgain(c))
 
 /** How long a piece is heard: its own sound ends there though the clip goes on. */
 export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
@@ -93,28 +95,31 @@ export function songAgain(project: Project, read: SongRead): SongAgain | 'unread
   const inFile = (seconds: number): number => (seconds * fps - piece.inPoint) / speed
   const opens = opensAt(whole, piece) / fps
   const at = (ms: number): number => (ms + got.fromMs) / 1000
-  const stops = Math.min(stopsAt(piece, fps), got.of?.stopsMs === undefined ? Infinity : Math.max(opens, at(got.of.stopsMs)))
+  // The place it is left at is in this piece of it, with room to cross: of one that begins after the song is over there is only its own end.
+  const after = (piece.inPoint + CROSSES_SECONDS * fps * speed) / fps
+  const over = got.of?.stopsMs === undefined ? Infinity : at(got.of.stopsMs)
+  const stops = Math.min(stopsAt(piece, fps), over < after && opens * fps < piece.inPoint ? Infinity : Math.max(opens, over))
   if (stops - opens < LEAST_SECONDS * speed) return null
-  const join = placeIn(got.of, opens, stops, at)
+  const join = placeIn(got.of, opens, stops, at, after)
   const soft = join === null
   const crosses = Math.round((soft ? SOFT_SECONDS : CROSSES_SECONDS) * fps)
   const [from, to] = join ?? [opens + (crosses * speed) / fps, stops]
   const leaves = Math.round(inFile(to))
   return {
     clip: piece.id, leaves, back: Math.round((to - from) * fps), rest: Math.max(0, Math.floor(inFile(stops)) - leaves),
-    // Its beginning has nothing before it to cross with.
-    crosses: Math.max(0, Math.min(crosses, Math.floor((from * fps) / speed))), ...once
+    // Its beginning has nothing before it to cross with, and one that was cut in two is crossed with its last piece alone.
+    crosses: Math.max(0, Math.min(crosses, leaves, Math.floor((from * fps) / speed))), ...once
   }
 }
 
-/** From where to where of the file it is played over and over, in seconds. What the helper heard, where the person has kept that much of the song; else its first and last bar line of what they have. */
-function placeIn(of: MusicAnalysis | null, opens: number, stops: number, at: (ms: number) => number): [from: number, to: number] | null {
+/** From where to where of the file it is played over and over, in seconds, and that not before `after`. What the helper heard, where the person has kept that much of the song; else its first and last bar line of what they have. */
+function placeIn(of: MusicAnalysis | null, opens: number, stops: number, at: (ms: number) => number, after: number): [from: number, to: number] | null {
   if (!of) return null
   const near = 0.05
-  if (of.loop && at(of.loop.fromMs) >= opens - near && at(of.loop.toMs) <= stops + near) return [at(of.loop.fromMs), Math.min(stops, at(of.loop.toMs))]
+  if (of.loop && at(of.loop.fromMs) >= opens - near && at(of.loop.toMs) <= stops + near && at(of.loop.toMs) >= after) return [at(of.loop.fromMs), Math.min(stops, at(of.loop.toMs))]
   const bars = of.downbeats.filter(Number.isFinite).map(at).filter((s) => s >= opens - near && s <= stops + near).sort((a, b) => a - b)
   const [first, last] = [bars[0], bars[bars.length - 1]]
-  return bars.length > 1 && last - first >= LEAST_SECONDS && last >= opens + (stops - opens) / 2 ? [first, last] : null
+  return bars.length > 1 && last - first >= LEAST_SECONDS && last >= Math.max(after, opens + (stops - opens) / 2) ? [first, Math.min(stops, last)] : null
 }
 
 /** The times after the first, until `end`: where each stands and what it plays. */
@@ -135,7 +140,7 @@ export function timesAgain(piece: Clip, { leaves, back, rest, crosses }: SongAga
 /** This piece of the song left where it is to be, and the others after it. Null: something of the person's stands there. `was`: how it stands now, which stays the very same where nothing is another. */
 export function playedAgain(project: Project, whole: Project, piece: Clip, again: SongAgain, end: Frames, newId: () => string): Clip[] | null {
   const { fps } = project.settings
-  if (soundOf(whole, piece).some((c) => clipEnd(c) > piece.start + again.leaves && c.start < end && c.start > piece.start)) return null
+  if (standsBehind(whole, piece, again).some((c) => c.start < end)) return null
   const now = project.clips.find((c) => c.id === piece.id)
   const laid = project.clips.filter((c) => isAgain(c) && c.trackId === piece.trackId).sort((a, b) => a.start - b.start)
   const times = timesAgain(piece, again, end)

@@ -3,10 +3,9 @@ import { appPropFile } from '@shared/assets/catalog'
 import { deserializeProject, serializeProject } from '@shared/project'
 import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { joined } from '@shared/edit/joined'
-import { MUSIC_LEVEL } from '@shared/bestclips/music'
 import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
 import { early } from '@shared/posters/arrange'
-import { endedByPosters, isAgain, songsWhole } from '@shared/posters/songWhole'
+import { endedByPosters, goesOn, isAgain, songsWhole } from '@shared/posters/songWhole'
 import { namedSong, songsFor, voicesOf } from '@shared/posters/sounds'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterList } from '@shared/posters/types'
@@ -49,8 +48,6 @@ const LONGEST = 51
 const SPEEDS = [0.5, 0.8, 1, 1.5, 2, 4]
 /** The level a prop's sound is given beside the talk, whose every peak is TALKS. */
 const [TALKS, BESIDE_IT] = [0.2, 0.28]
-/** And beside a song that is under a voice: as much quieter as the song is. */
-const BESIDE_SONG = Math.round(BESIDE_IT * MUSIC_LEVEL * 1e4) / 1e4
 
 const s = useEditor.getState
 const now = (): Project => s().project
@@ -79,11 +76,11 @@ const soundsOf = (p: Project): Clip[] => p.clips.filter(isPropSound)
 const nameOf = (p: Project, clip: Clip): string => (clip.poster ? `${propOf(p, clip)} of ${clip.poster.line}` : clip.id)
 const propsOf = (p: Project): Map<string, Clip> => new Map(p.clips.filter((c) => propOf(p, c)).map((c) => [nameOf(p, c), c]))
 /** How far from its prop each sound begins, whole, and how loud it is. */
-const heardIn = (p: Project): Map<string, { later: number; volume: number; length: number }> => {
+const heardIn = (p: Project): Map<string, { later: number; volume: number; length: number; byApp: boolean }> => {
   const byId = new Map(p.clips.map((c) => [c.id, c]))
   return new Map(soundsOf(p).flatMap((c) => {
     const prop = byId.get(c.forGraphic!)
-    return prop ? [[nameOf(p, prop), { later: c.start - c.inPoint - prop.start, volume: c.volume, length: c.inPoint + c.duration }] as const] : []
+    return prop ? [[nameOf(p, prop), { later: c.start - c.inPoint - prop.start, volume: c.volume, length: c.inPoint + c.duration, byApp: c.volume === PROP_SOUND_GAIN || c.volume === c.propSoundLevel }] as const] : []
   }))
 }
 const sorted = (value: unknown): unknown =>
@@ -140,8 +137,8 @@ function wrongBetween(before: Project, after: Project, hand: ReadonlySet<string>
     // Over three others there is no track for it, and it waits with its prop.
     if (!b && !clip.propSoundWas) return `the sound of ${prop} is gone`
     if (b && b.later !== a.later) return `the sound of ${prop} was ${a.later} frames after it and is ${b.later}`
-    // The app gives a level when the talk is there to be heard with, and takes it back when that goes.
-    if (b && b.volume !== a.volume && ![a, b].every(({ volume }) => [PROP_SOUND_GAIN, BESIDE_IT, BESIDE_SONG].includes(volume))) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
+    // The app gives a level when the talk is there to be heard with, or a song at the level that has, and takes it back when that goes. What a hand has set stays.
+    if (b && b.volume !== a.volume && !(a.byApp && b.byApp && b.volume <= PROP_SOUND_GAIN)) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
   }
   return null
 }
@@ -391,6 +388,10 @@ const theirs = (p: Project): Clip[] => p.clips.filter((c) => (c.assetId === 'son
 const shortSong = (seed: number): boolean => seed % 5 > 1
 const SHORT = 9
 let picks = ''
+/** The files some part of which could not be listened to. */
+const unheard = new Set<string>()
+/** The second after which no file has a beat. */
+let beatsTo = 60
 /** How many presses wait for the words of a recording. */
 let hearing = 0
 /** As long as it takes, with what it waits for coming meanwhile. */
@@ -460,6 +461,10 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
   const [had, has] = [before, after].map((p) => soundsAsHad(p))
   if (by !== 'length' && had !== has) return `the person had the sounds ${had} and has ${has}`
   const were = new Map(before.clips.map((c) => [c.id, c]))
+  // Two pieces of it that play on are one sound, whatever sets the times.
+  const [whole, there] = [songsWhole(before).clips, new Map(songsWhole(after).clips.map((c) => [c.id, c]))]
+  const torn = whole.find((c) => theirs(before).includes(were.get(c.id)!) && whole.some((b) => goesOn(b, c) && there.has(b.id) && there.has(c.id) && !goesOn(there.get(b.id)!, there.get(c.id)!)))
+  if (torn) return `the ${torn.assetId} is torn apart at ${torn.start}`
   const cut = theirs(after).find((c) => !namedSong(before, c) && (c.duration !== were.get(c.id)!.duration || c.fadeOut !== were.get(c.id)!.fadeOut))
   if (cut) return `the ${cut.assetId}, which nobody has called a song, is not the clip it was`
   const last = Math.max(0, ...after.clips.filter((c) => c.poster).map(clipEnd))
@@ -474,9 +479,9 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
   const lines = words()
   const placed = after.posters?.lines ?? []
   if (by === 'song') {
-    // One of a second and a half may have no two beats, and is a hole then.
-    const all = after.clips.some(isAgain) ? songsFor(after) : songsFor(songsWhole(before))
-    const pieces = all.filter((c) => all.length === 1 || c.duration * (c.speed ?? 1) > 46)
+    // One of a second and a half may have no two beats, and one that could not be read has none, nor has what is after the last of them: a hole then.
+    const all = after.clips.some(isAgain) ? songsFor(after) : songsFor(songsWhole({ ...before, transcripts: after.transcripts }))
+    const pieces = all.filter((c) => all.length === 1 || (Math.min(c.duration * (c.speed ?? 1), beatsTo * 30 - c.inPoint) > 46 && !unheard.has(after.assets.find((a) => a.id === c.assetId)!.path)))
     // A ground that a hand has moved takes the cut with it, and the one before it.
     const byHand = before.clips.some((c) => {
       const stood = c.poster?.part === 'ground' && before.posters?.lines.find((l) => l.id === c.poster!.line)?.at
@@ -492,6 +497,8 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
       if (had && stood.length > 0 && Math.abs(Math.max(...stood.map(clipEnd)) - had.to * 30) > 1.1) continue
       // In a hole of it, and up to the first beat behind one, the pace before goes on.
       if (all.length > 1 && !pieces.some((c) => at.to * 30 > c.start + 16 / (c.speed ?? 1) && at.to * 30 <= clipEnd(c))) continue
+      // With no bar to begin again at two times cross for a second, and the last poster may end on a beat of the next one, which it does not wait for.
+      if (i === placed.length - 1 && after.clips.some((c) => isAgain(c) && all.some((b) => b.start < c.start && clipEnd(b) - c.start > 10))) continue
       // Beside a cut of the song the beats of both its sides are heard.
       const off = Math.min(...pieces.filter((c) => all.length === 1 || (at.to * 30 > c.start - 32 && at.to * 30 < clipEnd(c) + 32)).map((c) => {
         const speed = c.speed ?? 1
@@ -567,11 +574,17 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       if (chance() < 0.12) throw new Error('not to be read')
       return what
     }
+    unheard.clear()
+    const listened = <T,>(path: string, what: T): Promise<T> => found(what).catch((why) => {
+      unheard.add(path)
+      throw why
+    })
     const short = shortSong(seed)
-    const beats = BEATS.filter((ms) => !short || ms < SHORT * 1000)
+    beatsTo = short ? SHORT : 60
+    const beats = BEATS.filter((ms) => ms < beatsTo * 1000)
     project = { ...project, assets: [...project.assets, soundFile('song', short ? SHORT : 60), soundFile('take', 40)] }
     Object.assign(main.forge, {
-      analyseBeats: () => found({ bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 2), drops: [], buildups: [], sections: [], durationMs: (short ? SHORT : 60) * 1000, ...(short ? { stopsMs: 8600, ...(seed % 5 > 2 ? { loop: { fromMs: 4500, toMs: 8500 } } : {}) } : {}) }),
+      analyseBeats: (path: string) => listened(path, { bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 2), drops: [], buildups: [], sections: [], durationMs: (short ? SHORT : 60) * 1000, ...(short ? { stopsMs: 8600, ...(seed % 5 > 2 ? { loop: { fromMs: 4500, toMs: 8500 } } : {}) } : {}) }),
       transcribe: () => found(SAID),
       pickMedia: async () => [picks]
     })
