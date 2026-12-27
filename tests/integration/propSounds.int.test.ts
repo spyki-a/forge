@@ -3,10 +3,12 @@ import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { APP_PROPS_FOLDER } from '@shared/assets/catalog'
 import { APP_SOUNDS_FOLDER } from '@shared/assets/propSounds'
+import { levelPropSounds, recordedPeak } from '@shared/edit/propSoundLevel'
 import { settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
 import { buildRenderPlan } from '@shared/render/plan'
 import { clipEnd, emptyProject, isPropSound, projectDuration, trimEnd, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { startRender } from '../../src/main/render/renderJob'
+import { peaksFor } from '../../src/main/waveform'
 import { FFMPEG, outputDir, run, writeNote } from './output'
 
 /*
@@ -27,6 +29,8 @@ const END = 330
 
 let dir = ''
 let voice = ''
+/** How loud each voice was recorded (`recordedPeak`), by its file. */
+const peaks = new Map<string, number | null>()
 const rows: string[] = []
 
 /** One channel of a file's sound, at 48 kHz, -1 to 1: here the two are the same. */
@@ -82,9 +86,9 @@ const clip = (id: string, assetId: string, trackId: string, start: number, durat
   id, assetId, trackId, start, duration, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 0.4, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }
 })
 /** The props over nothing, each placed as a door of the store places it. */
-function film({ spoken = false, sounds = true, loudness, fps = FPS }: { spoken?: boolean; sounds?: boolean; loudness?: number; fps?: number } = {}): Project {
+function film({ spoken = false, sounds = true, loudness, fps = FPS, file = voice }: { spoken?: boolean; sounds?: boolean; loudness?: number; fps?: number; file?: string } = {}): Project {
   const empty = emptyProject()
-  const speech: MediaAsset = { ...picture('voice'), path: voice, kind: 'audio', durationFrames: END, width: null, height: null, hasVideo: false, hasAudio: true, library: undefined }
+  const speech: MediaAsset = { ...picture('voice'), path: file, kind: 'audio', durationFrames: END, width: null, height: null, hasVideo: false, hasAudio: true, library: undefined }
   const props = PROPS.map(([name, , start], i) => clip(`p${i}`, name, 'v1', start, (PROPS[i + 1]?.[2] ?? END) - start))
   const p: Project = {
     ...empty,
@@ -93,7 +97,8 @@ function film({ spoken = false, sounds = true, loudness, fps = FPS }: { spoken?:
     tracks: empty.tracks.map((t) => (t.id === 'a1' ? { ...t, dialogue: true } : t)),
     clips: [...props, ...(spoken ? [clip('voice', 'voice', 'a1', 0, END)] : [])]
   }
-  return sounds ? withPropSounds(p, props.map((c) => c.id)) : p
+  // As loud as the voice was recorded, for what the timeline's own reading of it says.
+  return sounds ? levelPropSounds(withPropSounds(p, props.map((c) => c.id)), (a) => peaks.get(a.path)).project : p
 }
 /** The plan of the export, rendered, its sound as the mix hands it to the encoder: how an AAC file is opened again is not the same on both systems. */
 async function exported(name: string, project: Project): Promise<string> {
@@ -130,6 +135,7 @@ beforeAll(async () => {
   const { status, stderr } = spawnSync(FFMPEG, ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-', '-ac', '2', voice], { input: Buffer.from(x.buffer), windowsHide: true })
   expect(status, String(stderr)).toBe(0)
   expect(Math.abs((await lufs(voice)) + 14), 'the voice is as loud as an export').toBeLessThan(0.5)
+  peaks.set(voice, recordedPeak(await peaksFor(voice, 220)))
 }, 60_000)
 
 afterAll(async () => {
@@ -171,17 +177,21 @@ describe('when a prop’s sound is heard', () => {
 })
 
 describe('how loud', () => {
-  it('under a voice at the export’s own loudness, 6 dB at the least and still heard', async () => {
-    const [spoken, alone] = [samples(await exported('voice', film({ spoken: true, sounds: false }))), samples(await exported('sounds', film()))].map(asHeard)
+  it.each([0, -26])('under a voice, 6 dB at the least and still heard, as much so under one recorded at %d dB of the export’s own loudness', async (gain) => {
+    const file = join(dir, `voice${gain}.wav`)
+    await run(FFMPEG, ['-v', 'error', '-y', '-i', voice, '-af', `volume=${gain}dB`, file], { windowsHide: true })
+    peaks.set(file, recordedPeak(await peaksFor(file, 220)))
+    const [mixed, without] = [samples(await exported(`voice${gain}`, film({ spoken: true, file }))), samples(await exported(`voice${gain}-alone`, film({ spoken: true, sounds: false, file })))]
+    const [spoken, alone] = [without, mixed.map((x, i) => x - without[i])].map(asHeard)
     const speech = loudest(spoken, 0, spoken.length)
     const under = PROPS.map(([prop, , frame]) => {
       const at = Math.round((frame / FPS) * RATE)
       const down = speech - loudest(alone, at, at + RATE)
-      rows.push(`${prop}: ${down.toFixed(1)} dB under the voice (the loudest tenth of a second of each)`)
+      rows.push(`${prop}: ${down.toFixed(1)} dB under a voice recorded at ${-14 + gain} LUFS (the loudest tenth of a second of each)`)
       return down
     })
     expect(Math.min(...under)).toBeGreaterThan(6)
-    expect(Math.max(...under)).toBeLessThan(20)
+    expect(Math.max(...under)).toBeLessThan(15)
   }, 120_000)
 
   it('and the finished film, through the app’s own export job, is as loud with them as without', async () => {

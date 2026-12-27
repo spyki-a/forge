@@ -256,6 +256,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPrinting, type PrintingState } from './printing'
+import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
 import { bakeText, bakeTextSequence } from './textCanvas'
 import { bakePaperSequence, paperDuration } from './paperCanvas'
@@ -4588,9 +4589,10 @@ export const useEditor = create<EditorState>((set, get) => ({
      * `realignScreenCards`): a move, a trim, a retime, a frame-rate change, a
      * delete, a split, a Drop. In the edit's own history step. The same
      * project back when no card is involved. And what the edit did to a prop
-     * is done to its sound, by the same rule.
+     * is done to its sound, by the same rule; one that has just landed gets
+     * its level (`atTheirLevel`).
      */
-    const after = settlePropSounds(before, realignScreenCards(before, made))
+    const after = withSoundLevels(settlePropSounds(before, realignScreenCards(before, made)))
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
@@ -4636,7 +4638,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (past.length > 0) {
       const snapshot = past[past.length - 1]
       // The name a save gave the project is not undone (Round 4 item 17); the very snapshot when the names agree.
-      const restored = snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name }
+      const restored = withSoundLevels(snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name })
       historyEpoch++
       set({
         project: restored,
@@ -4656,7 +4658,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (future.length > 0) {
       const snapshot = future[0]
       // The name a save gave the project is not undone (Round 4 item 17); the very snapshot when the names agree.
-      const restored = snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name }
+      const restored = withSoundLevels(snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name })
       historyEpoch++
       set({
         project: restored,
@@ -10718,6 +10720,20 @@ function takeAssetOut(assetId: string): void {
     return selectedClipIds.length === s.selectedClipIds.length && selectedClipId === s.selectedClipId
       ? s
       : { selectedClipIds, selectedClipId }
+  })
+}
+
+/**
+ * Props' sounds at their level (propLevels.ts). One that landed before its
+ * voice was read gets it when that is: history-neutral, as `fillAssetPath`
+ * writes a bake, so it is no step of its own; an undo or a redo that brings
+ * one back from before the reading gives it again.
+ */
+function withSoundLevels(project: Project): Project {
+  return atTheirLevel(project, () => {
+    const now = editor().project
+    const levelled = withSoundLevels(now)
+    if (levelled !== now) useEditor.setState({ project: levelled, dirty: true })
   })
 }
 

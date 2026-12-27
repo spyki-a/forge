@@ -3,6 +3,7 @@ import { basename, join, relative, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_VERSION, type CatalogEntry } from '@shared/assets/catalog'
 import { PROP_RULE } from '@shared/automation/apply'
+import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
 import { MAX_TRACKS, PROP_SOUND_LANE_NAME, addTrack, emptyProject, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
 import { useEditor } from '../../src/renderer/src/store'
@@ -216,6 +217,78 @@ describe('a prop comes in', () => {
     scene({ tracks: p.tracks })
     await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
     expect([project().clips.length, sounds().length, state().notices.length]).toEqual([2, 0, 0])
+  })
+})
+
+describe('how loud it is', () => {
+  /** A talk whose file is read as its waveform is, when `read` says so: at this peak, or not at all. */
+  const quietTalk = (path: string, peak: number | null): { reads: ReturnType<typeof vi.fn>; read: () => void } => {
+    let read = (): void => undefined
+    const asked = new Promise<void>((done) => (read = done))
+    const reads = vi.fn(async (_path: string, buckets: number) => {
+      await asked
+      if (peak === null) throw new Error('ffmpeg could not read it')
+      return { values: Array.from({ length: buckets * 2 }, (_, i) => (i % 2 ? peak : -peak)), buckets, durationMs: 120_000 }
+    })
+    Object.assign((window as unknown as { forge: object }).forge, { peaks: reads })
+    scene({ assets: [{ ...talk, path }, song, CAMERA] })
+    return { reads, read }
+  }
+  const levels = (): number[] => sounds().map((c) => c.volume)
+
+  it('is by the voice it lands over: once that is read, in the step that placed it, and from then on as it lands', async () => {
+    const { reads, read } = quietTalk('/v/quiet.mov', 0.05)
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
+    state().moveClip(sounds()[0].forGraphic!, 320)
+    state().moveClip(sounds()[0].forGraphic!, 340)
+    state().undo()
+    // Saved meanwhile: the level is something to save again.
+    useEditor.setState({ dirty: false })
+    expect(levels()).toEqual([PROP_SOUND_GAIN])
+    const steps = state().past.length
+    read()
+    await vi.waitFor(() => expect(levels()).toEqual([0.07]))
+    expect([state().past.length, state().dirty]).toEqual([steps, true])
+    // A redo and an undo of what was done before it was read bring no loud one back.
+    state().redo()
+    expect([heard()[0][2], ...levels()]).toEqual([340, 0.07])
+    state().undo()
+    state().undo()
+    expect(heard()).toEqual([['camera.png', 'shutter.wav', 300]])
+    expect(levels()).toEqual([0.07])
+    state().undo()
+    expect(sounds()).toEqual([])
+    state().redo()
+    expect(levels()).toEqual([0.07])
+    await state().placeLibraryAsset(`${APP}/dog.png`, 'dog', 'v2', 900)
+    expect(levels()).toEqual([0.07, 0.07])
+    expect(reads).toHaveBeenCalledTimes(1)
+    // Place props too, and the switch.
+    state().clearPropRule()
+    await state().applyPropRule()
+    expect(new Set(levels())).toEqual(new Set([0.07]))
+    state().setPropSounds(false)
+    state().setPropSounds(true)
+    expect(new Set(levels())).toEqual(new Set([0.07]))
+  })
+
+  it('one the person set while it was being read stays as they set it', async () => {
+    const { read } = quietTalk('/v/quiet-2.mov', 0.05)
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
+    await state().placeLibraryAsset(`${APP}/dog.png`, 'dog', 'v2', 900)
+    state().setClipVolume(sounds()[0].id, 0.9)
+    read()
+    await vi.waitFor(() => expect(levels()).toEqual([0.9, 0.07]))
+  })
+
+  it('a file that cannot be read is asked for once, and the sound is as it landed', async () => {
+    const { reads, read } = quietTalk('/v/broken.mov', null)
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
+    read()
+    await new Promise((later) => setTimeout(later, 0))
+    for (let at = 310; at < 330; at++) state().moveClip(sounds()[0].forGraphic!, at)
+    await new Promise((later) => setTimeout(later, 0))
+    expect([levels(), reads.mock.calls.length]).toEqual([[PROP_SOUND_GAIN], 1])
   })
 })
 

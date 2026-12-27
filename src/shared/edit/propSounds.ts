@@ -35,10 +35,9 @@ import { shiftedSound, withoutUnusedBrought } from './followers'
  */
 
 /**
- * How loud, for every one of them: the files are levelled alike. Measured in
- * exports, each of the 52 under speech, its loudest tenth of a second: 7 dB
- * under a voice recorded at -18.6 LUFS and 12 dB under one at -14 (the middle
- * one of them, and the loudest 5 and 10), and 11 dB under music at -14.
+ * How loud, for every one of them as it lands: the files are levelled alike.
+ * What it is heard with then says how loud (propSoundLevel.ts), and with
+ * nothing else in the film to hear it stays so.
  */
 export const PROP_SOUND_GAIN = 0.5
 
