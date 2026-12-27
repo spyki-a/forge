@@ -115,7 +115,8 @@ describe('where a line is said', () => {
     linesHeard(['a '.repeat(20_000)], [null], words, FPS)
     linesHeard(many, many.map(bigWord), [{ text: '1,'.repeat(200_000), at: 0, to: 1 }, { text: '-'.repeat(200_000), at: 1, to: 2 }], FPS)
     saidElsewhere(many, many.map(() => null), words)
-    expect(Date.now() - from).toBeLessThan(4000)
+    // 1.7 s alone on a Mac, and 10 s there with the whole suite three times at once. Without the two limits on what is compared it is 47 s alone.
+    expect(Date.now() - from).toBeLessThan(30_000)
   })
 
   it('a line typed in another place than it was said is told from one that nobody said', () => {
