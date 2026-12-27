@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { COMPLETION_TIMEOUT_MS, DEFAULT_DIRECTOR, type DirectorConfig, type LlmStatus } from '@shared/director/provider'
+import { COMPLETION_TIMEOUT_MS, DEFAULT_DIRECTOR, PICTURE_NOT_OPENED, type DirectorConfig, type LlmStatus } from '@shared/director/provider'
 import { getSettings, setSettings } from '../src/main/store'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
 import {
@@ -728,6 +728,29 @@ describe('encodeImages', () => {
     const [image] = await encodeImages([small])
     const meta = await sharp(Buffer.from(image, 'base64')).metadata()
     expect(meta.width).toBe(120)
+  })
+
+  it('lays a picture with a clear part on grey: on black a dark logo is a black square, and that is what the model describes', async () => {
+    for (const [name, palette] of [['palette.png', true], ['rgba.png', false]] as const) {
+      const logo = join(dir, name)
+      await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="100" cy="100" r="60" fill="#111"/></svg>')).png({ palette }).toFile(logo)
+      const [image] = await encodeImages([logo])
+      const { data, info } = await sharp(Buffer.from(image, 'base64')).raw().toBuffer({ resolveWithObject: true })
+      const at = (x: number, y: number): number => data[(y * info.width + x) * info.channels]
+      expect(at(100, 100), name).toBeLessThan(40)
+      expect(at(5, 5), name).toBeGreaterThan(100)
+      expect(at(5, 5), name).toBeLessThan(160)
+    }
+  })
+
+  it('asks nothing about a picture that cannot be opened, for the model would describe one it never saw', async () => {
+    // Upload takes a .bmp, and sharp does not open it.
+    const file = join(dir, 'a.bmp')
+    await writeFile(file, Buffer.concat([Buffer.from('BM'), Buffer.alloc(200)]))
+    serve({ tags: [{ name: 'gemma4:e2b' }], chat: () => ollamaAnswer('{}') })
+    await expect(complete({ ...request, images: [file] })).rejects.toThrow(PICTURE_NOT_OPENED)
+    expect(seen.some(({ url }) => url.endsWith('/api/chat'))).toBe(false)
+    await expect(complete(request)).resolves.toMatchObject({ text: '{}' })
   })
 
   it('rides on the user message for Ollama, and as data URLs for the OpenAI shape', async () => {

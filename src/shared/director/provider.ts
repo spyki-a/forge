@@ -250,6 +250,9 @@ export interface CompletionRequest {
   provider?: LlmProviderChoice
 }
 
+/** What an ask about a picture is refused with when the picture cannot be opened: sent without it, the model describes one it never saw. */
+export const PICTURE_NOT_OPENED = 'This photo could not be opened'
+
 export interface CompletionResult {
   /** The raw text the model produced — parse it with `parseModelJson`. */
   text: string

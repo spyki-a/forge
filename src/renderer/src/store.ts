@@ -402,6 +402,7 @@ import { gate, type Measure } from '@shared/director/gate'
 import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
 import type { Slot } from '@shared/director/menu'
 import {
+  PICTURE_NOT_OPENED,
   type CompletionRequest,
   type CompletionResult,
   type LlmProviderChoice,
@@ -5648,6 +5649,11 @@ export const useEditor = create<EditorState>((set, get) => ({
       } catch (err) {
         // A Stop is not a failure: no note and nothing logged; Direct says it stopped.
         if (signal?.aborted) throw err instanceof WaitStopped ? err : new WaitStopped()
+        const raw = unwrapError(err)
+        if (raw === PICTURE_NOT_OPENED) {
+          notes.push(`${x.slot.label}: this photo could not be opened`)
+          continue
+        }
         /*
          * No model, or one that cannot see: stop, rather than failing once
          * per photo. The Director still runs — on the measurements and the

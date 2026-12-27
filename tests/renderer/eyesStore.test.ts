@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type MediaAsset } from '@shared/timeline'
-import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
+import { PICTURE_NOT_OPENED, type CompletionRequest, type CompletionResult } from '@shared/director/provider'
 import type { Slot } from '@shared/director/menu'
 import { useEditor } from '../../src/renderer/src/store'
 
@@ -82,6 +82,18 @@ describe('seeing the photos', () => {
     expect(notes).toEqual(['the pictures were not looked at — No model available'])
     // The measurements still landed.
     expect(useEditor.getState().project.vision!.b.measure).toBeDefined()
+  })
+
+  it('a photo that cannot be opened costs that photo only: the model is not blamed, and the next one is looked at', async () => {
+    complete = async (r) => {
+      asked.push(r)
+      if (r.images![0] === '/p/a.jpg') throw new Error(`Error invoking remote method 'director:complete': Error: ${PICTURE_NOT_OPENED}`)
+      return answer(look)
+    }
+    const notes = await useEditor.getState().seeSlots(slots, { product: 'x', language: 'English' })
+    expect(notes).toEqual(['a: this photo could not be opened'])
+    expect(useEditor.getState().project.vision!.a.look).toBeUndefined()
+    expect(useEditor.getState().project.vision!.b.look).toBeDefined()
   })
 
   it('an answer that is not a look costs that photo only', async () => {

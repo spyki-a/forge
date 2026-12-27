@@ -4,6 +4,7 @@ import {
   DEFAULT_DIRECTOR,
   DEFAULT_ROOM,
   MOST_OLLAMA_ROOM,
+  PICTURE_NOT_OPENED,
   carriesReasoningEffort,
   STATUS_TIMEOUT_MS,
   chooseProvider,
@@ -478,6 +479,7 @@ async function completeNow(request: CompletionRequest): Promise<CompletionResult
   if (here && picked.id === 'ollama' && !(ollamaIsHere(ollama.baseUrl) && modelRunsAt(ollama.model, row.elsewhere) === null)) throw new Error(CHANGED_MEANWHILE)
   const server = here && picked.id === 'openai' ? serverHere(config) : config.openai
   const images = request.images && request.images.length > 0 ? await encodeImages(request.images) : []
+  if (request.images?.length && images.length === 0) throw new Error(PICTURE_NOT_OPENED)
   return picked.id === 'ollama'
     ? completeOllama(request, images, ollama)
     : completeOpenAi(request, images, server)
@@ -641,8 +643,10 @@ function serverHere(config: DirectorConfig): OpenAiConfig {
  * Downscaled first: a phone photograph is 12 megapixels and the model sees it
  * at a few hundred pixels a side, so the rest is upload and tokens spent on
  * detail nobody reads. `rotate()` with no argument honours the EXIF
- * orientation — a portrait shot would otherwise arrive on its side. A picture
- * that will not open costs the model that picture, not the plan.
+ * orientation — a portrait shot would otherwise arrive on its side. A clear
+ * part is laid on grey, for a JPEG makes it black, and a dark logo was a black
+ * square to the model. A picture that will not open is left out; with none
+ * left nothing is asked (`completeNow`).
  */
 export async function encodeImages(paths: string[]): Promise<string[]> {
   const out: string[] = []
@@ -651,6 +655,7 @@ export async function encodeImages(paths: string[]): Promise<string[]> {
       const buffer = await sharp(path)
         .rotate()
         .resize({ width: IMAGE_EDGE, height: IMAGE_EDGE, fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#808080' })
         .jpeg({ quality: 80 })
         .toBuffer()
       out.push(buffer.toString('base64'))
