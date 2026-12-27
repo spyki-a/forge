@@ -35,7 +35,7 @@ export interface PosterPick {
   design?: string
   /** How long it stays. Absent: by the length of the line, the song or the voice. */
   seconds?: number
-  /** What the person chose. The rest is 3dit's suggestion, and only that may be replaced by itself. */
+  /** What the person chose, the last of it last. The rest is 3dit's suggestion, and only that may be replaced by itself. */
   own?: PosterChoice[]
   /** What its poster was last laid from (`Clip.poster.of`). A line that has it and no clips had them deleted by hand. */
   built?: string
@@ -60,6 +60,8 @@ export interface PosterList {
   words: string
   lines: PosterPick[]
   look: PosterLook
+  /** The photos that were added in the tile, by their assets, in the order dropped: they are dealt first, and the project's others not at all (`photosToDeal`). */
+  photos?: string[]
   /** What sets the times. Absent: the voice, else the song, else the length of each line. */
   timing?: 'song' | 'voice' | 'length'
 }

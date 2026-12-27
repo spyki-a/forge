@@ -415,6 +415,8 @@ export default function App(): ReactNode {
    */
   useEffect(() => {
     const timer = window.setInterval(() => {
+      // What is typed in Narration this moment is work too.
+      useEditor.getState().settlePosters()
       const { project, projectPath, decisions, dirty } = useEditor.getState()
       if (!dirty) return
       void window.forge.autosaveProject(project, projectPath, decisions).catch(() => undefined)

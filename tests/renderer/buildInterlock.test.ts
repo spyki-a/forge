@@ -89,9 +89,9 @@ afterEach(() => {
 
 /* ------------------------------------------------------------- the table */
 
-const SELVES: (BuildSelf | null)[] = ['director', 'beat-sync', 'one-photo', 'grid', 'film-strip', 'strips', null]
+const SELVES: (BuildSelf | null)[] = ['director', 'beat-sync', 'one-photo', 'grid', 'film-strip', 'strips', 'narration', null]
 type Running = Parameters<typeof buildRunning>[0]
-const IDLE: Running = { directing: false, reelBuilding: false, reelMaker: null, gridBuilding: false, stripsBuilding: false }
+const IDLE: Running = { directing: false, reelBuilding: false, reelMaker: null, gridBuilding: false, stripsBuilding: false, postersBuilding: false }
 
 describe('buildRunning: the name of a build that runs and is not this tile’s own', () => {
   const table: [string, Partial<Running>, string, BuildSelf][] = [
@@ -99,7 +99,8 @@ describe('buildRunning: the name of a build that runs and is not this tile’s o
     ['Beat sync', { reelBuilding: true, reelMaker: 'Beat sync' }, 'Beat sync', 'beat-sync'],
     ['One photo', { reelBuilding: true, reelMaker: 'One photo' }, 'One photo', 'one-photo'],
     ['the grid', { gridBuilding: true }, 'Grid split', 'grid'],
-    ['the strips', { stripsBuilding: true }, 'Strip flashes', 'strips']
+    ['the strips', { stripsBuilding: true }, 'Strip flashes', 'strips'],
+    ['the posters', { postersBuilding: true }, 'Narration', 'narration']
   ]
   for (const [what, flags, name, own] of table) {
     it(`while ${what} builds: “${name}” to every other tile, null to its own`, () => {

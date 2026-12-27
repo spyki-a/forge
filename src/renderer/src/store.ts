@@ -256,6 +256,7 @@ import {
   trimStart
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
+import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { createPrinting, type PrintingState } from './printing'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
@@ -1313,6 +1314,28 @@ async function drawCardNow(clipId: string, generation: number): Promise<void> {
   }
 }
 
+/**
+ * The colour cards and the words of posters that were just laid, or that wear
+ * another look: drawn one after the other in the background and landed with no
+ * undo step. The preview draws words live but shows a card from its picture,
+ * so the cards come first; the export draws all of them again (exportBake.ts).
+ */
+async function drawLaid(solidClipIds: readonly string[], textClipIds: readonly string[]): Promise<void> {
+  const { projectGeneration: generation } = useEditor.getState()
+  let failed: unknown = null
+  for (const clipId of solidClipIds) await drawCard(clipId, generation).catch((err) => (failed ??= err))
+  if (failed !== null) useEditor.getState().notify(caughtError(failed))
+  for (const clipId of textClipIds) {
+    const { project, projectGeneration } = useEditor.getState()
+    if (projectGeneration !== generation) return
+    const clip = project.clips.find((c) => c.id === clipId)
+    if (!clip?.text) continue
+    const { width, height, fps } = project.settings
+    const path = await bakeText(clip.text, clipId, width, height).catch(() => null)
+    if (path) landDrawing({ generation, canvas: { width, height, fps }, assetId: clip.assetId, spec: { clipId, field: 'text', drawn: clip.text } }, (p) => ({ ...p, assets: p.assets.map((a) => (a.id === clip.assetId ? { ...a, path, width, height } : a)) }))
+  }
+}
+
 /** `drawCard`, with a failure said on screen as the old setSolid and setTitleText said it. */
 function drawCardSaying(clipId: string, generation: number): Promise<void> {
   return drawCard(clipId, generation).catch((err) => useEditor.getState().notify(caughtError(err)))
@@ -1369,15 +1392,15 @@ function rebakeGraphicClipsWhenRest(get: () => EditorState): void {
 export const REMOVE_WAITS = 'Wait for the build that is running to finish'
 
 /** REMOVE_WAITS while a build that places pool files runs (a reel, the grid, the Director), else null. */
-export function removeWaits(s: Pick<EditorState, 'reelBuilding' | 'gridBuilding' | 'directing'>): string | null {
-  return s.reelBuilding || s.gridBuilding || s.directing ? REMOVE_WAITS : null
+export function removeWaits(s: Pick<EditorState, 'reelBuilding' | 'gridBuilding' | 'directing' | 'postersBuilding'>): string | null {
+  return s.reelBuilding || s.gridBuilding || s.directing || s.postersBuilding ? REMOVE_WAITS : null
 }
 
 /** The two tiles that build a reel on the reel's own state (reelBuilding), by their on-screen names. */
 export type ReelMaker = 'Beat sync' | 'One photo'
 
 /** The tiles whose builds hold each other back (Round 7, item 2): one id per TILE, so the two reel tiles differ. */
-export type BuildSelf = 'director' | 'beat-sync' | 'one-photo' | 'grid' | 'film-strip' | 'strips'
+export type BuildSelf = 'director' | 'beat-sync' | 'one-photo' | 'grid' | 'film-strip' | 'strips' | 'narration'
 
 /**
  * The on-screen name of a build that is running and is not `self`'s own, or null (Round 7, item 2). Two makers
@@ -1385,7 +1408,7 @@ export type BuildSelf = 'director' | 'beat-sync' | 'one-photo' | 'grid' | 'film-
  * other's work or slid past it. Film strip is synchronous and never runs; `self` null (Place props) waits on any.
  */
 export function buildRunning(
-  s: Pick<EditorState, 'directing' | 'reelBuilding' | 'reelMaker' | 'gridBuilding' | 'stripsBuilding'>,
+  s: Pick<EditorState, 'directing' | 'reelBuilding' | 'reelMaker' | 'gridBuilding' | 'stripsBuilding' | 'postersBuilding'>,
   self: BuildSelf | null
 ): string | null {
   if (s.directing && self !== 'director') return 'the Director'
@@ -1396,6 +1419,7 @@ export function buildRunning(
   }
   if (s.gridBuilding && self !== 'grid') return 'Grid split'
   if (s.stripsBuilding && self !== 'strips') return 'Strip flashes'
+  if (s.postersBuilding && self !== 'narration') return 'Narration'
   return null
 }
 
@@ -1771,7 +1795,7 @@ export function noteFor(p: Problem, slots: readonly Slot[]): string {
   return namedSlots(p.message, slots)
 }
 
-interface EditorState extends PrintingState {
+interface EditorState extends PrintingState, PostersState {
   project: Project
   projectPath: string | null
   decisions: DecisionRecord[]
@@ -3264,9 +3288,14 @@ function leftWithTheProject(): {
   lastDirection: null
   clipboard: null
   chosenPhoto: Record<string, never>
+  posterDraft: null
+  posterOpen: null
+  posterNote: null
+  posterDropNote: null
+  posterDividing: null
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { playing: false, importing: 0, splitting: null, printedWhole: {}, printBefore: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
+  return { playing: false, importing: 0, splitting: null, printedWhole: {}, printBefore: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {}, posterDraft: null, posterOpen: null, posterNote: null, posterDropNote: null, posterDividing: null }
 }
 
 /**
@@ -4635,6 +4664,7 @@ export const useEditor = create<EditorState>((set, get) => ({
    * again and cleared Redo. What waits on the group's commit keeps waiting.
    */
   undo: () => {
+    get().settlePosters(true)
     const held = closeGroup()
     const { past, project, future } = get()
     if (past.length > 0) {
@@ -4650,11 +4680,14 @@ export const useEditor = create<EditorState>((set, get) => ({
         dirty: true
       })
       redrawRestoredCards(project, restored)
+      // Lines that nobody sees go, or change, would be missed only when it is too late to bring them back.
+      if (get().shelfTool !== 'narration' && project.posters?.words && project.posters.words !== restored.posters?.words) get().notify(LINES_TAKEN_BACK, 'info')
     }
     if (held) reopenGroup(held)
   },
 
   redo: () => {
+    get().settlePosters(true)
     const held = closeGroup()
     const { future, project, past } = get()
     if (future.length > 0) {
@@ -5104,8 +5137,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const now = get()
     if (now.aspect === aspect && now.project.settings.width === width && now.project.settings.height === height) return
     set({ aspect })
+    get().settlePosters(true)
     const placeNotes: string[] = []
-    get().update((p) => withPlacesAgain({
+    get().update((p) => get().posterRefilled(withPlacesAgain({
       ...p,
       settings: { ...p.settings, width, height },
       clips: p.clips.map((clip) => {
@@ -5141,7 +5175,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (c.crop === undefined && (asset.cutout || isLibrarySticker(asset))) return c
         return { ...c, crop: solveCrop(asset, aspect) }
       })
-    }, placeNotes))
+    }, placeNotes)))
     for (const note of placeNotes) get().notify(note, 'info')
     void get().rebakeGenerated()
   },
@@ -8742,6 +8776,20 @@ export const useEditor = create<EditorState>((set, get) => ({
   // Printed dots (printing.ts).
   ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())) }),
 
+  // My words, my photos (posters.ts).
+  ...createPosters({
+    get, set, inOneStep,
+    stepNow: () => activeRunKey,
+    whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())),
+    land: (write) => set({ project: write(get().project), dirty: true }),
+    waits: () => {
+      const other = buildRunning(get(), 'narration')
+      return other === null ? null : buildWaitsLine(other)
+    },
+    draw: (solidClipIds, textClipIds) => void drawLaid(solidClipIds, textClipIds),
+    askDivision: async () => null
+  }),
+
   splitting: null,
   splitVocals: async (clipId) => {
     const { project, notify, splitModel: model, selectedClipIds: selected } = get()
@@ -10118,6 +10166,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     historyReplaced()
     get().stopSplit()
     get().stopPrinting()
+    get().stopPosters()
     set((s) => ({
       project,
       projectPath: null,
@@ -10156,6 +10205,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     historyReplaced()
     get().stopSplit()
     get().stopPrinting()
+    get().stopPosters()
     set((s) => ({
       project,
       projectPath: path,
@@ -10219,6 +10269,7 @@ export function saveTheOpen(forceDialog = false): ReturnType<typeof saveOpenProj
   return saveOpenProject(
     {
       current: () => {
+        useEditor.getState().settlePosters()
         const { project, projectPath, decisions, dirty, projectGeneration } = useEditor.getState()
         return { project, projectPath, decisions, dirty, generation: projectGeneration }
       },

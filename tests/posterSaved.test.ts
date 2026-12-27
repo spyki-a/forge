@@ -4,6 +4,7 @@ import { readInputs } from '@shared/posters/inputs'
 import { followPicks } from '@shared/posters/lines'
 import { FIRST_LOOK } from '@shared/posters/looks'
 import { fillPicks } from '@shared/posters/pick'
+import { MOST_ADDED } from '@shared/posters/saved'
 import type { PosterList, PosterPart } from '@shared/posters/types'
 import { linesOf, MOST_TYPED, splitWords } from '@shared/posters/words'
 import { deserializeProject, serializeProject } from '@shared/project'
@@ -45,6 +46,17 @@ describe('the typed lines and what was chosen for them', () => {
   it('a poster stays between one and ten seconds', () => {
     expect([0, -5, 0.99, 1, 2.5, 10, 11, 1e300].map((seconds) => pick({ seconds }).seconds)).toEqual([1, 1, 1, 1, 2.5, 10, 10, 10])
     for (const seconds of ['3', null, {}]) expect('seconds' in pick({ seconds })).toBe(false)
+  })
+
+  it('what the person chose is there in their order, each once', () => {
+    const chosen = { big: { from: 1, count: 1 }, design: 'disc.2', pictures: [{ prop: 'clock' }] }
+    expect(pick({ ...chosen, own: ['design', 'pictures', 'big', 'design', 'seconds', 'x', 7] }).own).toEqual(['design', 'pictures', 'big'])
+  })
+
+  it('the photos added in the tile are names, each once, and not without end', () => {
+    expect(opened(list({ photos: ['b', 'a', 'b', 7, '', { asset: 'c' }, 'x'.repeat(300)] })).posters!.photos).toEqual(['b', 'a'])
+    expect(opened(list({ photos: Array.from({ length: 5000 }, (_, i) => `p${i}`) })).posters!.photos).toHaveLength(MOST_ADDED)
+    for (const photos of [[], 'a', { 0: 'a' }, null]) expect(opened(list({ photos })).posters!, JSON.stringify(photos)).not.toHaveProperty('photos')
   })
 
   it('a design is one of the table', () => {

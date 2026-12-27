@@ -21,6 +21,8 @@ const CHOICES: readonly PosterChoice[] = ['big', 'pictures', 'design', 'seconds'
 const TIMINGS = ['song', 'voice', 'length']
 const PARTS = ['ground', 'shape', 'picture', 'over', 'lead', 'big', 'tail']
 const ROLES = ['paper', 'accent', 'ink', 'light']
+/** More photos than anybody adds for thirty posters. */
+export const MOST_ADDED = 200
 /** The inputs of any line a poster can hold are far shorter (inputs.ts). */
 const MOST_INPUTS = 4000
 
@@ -46,8 +48,8 @@ export function choicesOf(value: Record<string, unknown>, line: string): Omit<Po
   const design = typeof designIs === 'string' && designIs.length < 40 && designOf(designIs) ? designIs : undefined
   const seconds = isNumber(secondsAre) ? Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, secondsAre)) : undefined
   const made = { ...(big ? { big } : {}), ...(pictures ? { pictures } : {}), ...(design ? { design } : {}), ...(seconds !== undefined ? { seconds } : {}) }
-  // Nobody chose what is not there.
-  const own = Array.isArray(ownIs) ? CHOICES.filter((what) => ownIs.includes(what) && what in made) : []
+  // Nobody chose what is not there. In the order they were chosen: the last wish counts (change.ts).
+  const own = Array.isArray(ownIs) ? [...new Set(ownIs.slice(0, 50))].filter((what): what is PosterChoice => CHOICES.includes(what) && what in made) : []
   return { ...rest, ...made, ...(own.length > 0 ? { own } : {}), ...(typeof builtIs === 'string' && builtIs.length <= MOST_INPUTS ? { built: builtIs } : {}) }
 }
 
@@ -74,13 +76,15 @@ export function savedPosters(value: unknown, isKey: (id: unknown) => id is strin
     taken.add(own)
     return own
   }
-  const { timing, ...rest } = value
+  const { timing, photos: photosAre, ...rest } = value
+  const photos = Array.isArray(photosAre) ? [...new Set(photosAre.filter(isName))].slice(0, MOST_ADDED) : []
   return {
     ...rest, words, look: lookOf(value.look),
     lines: linesOf(words).map((line, i) => {
       const pick = isRecord(picks[i]) ? picks[i] : {}
       return { ...choicesOf(pick, line), id: idFor(pick.id, i) }
     }),
+    ...(photos.length > 0 ? { photos } : {}),
     ...(TIMINGS.includes(timing as string) ? { timing: timing as PosterList['timing'] } : {})
   }
 }

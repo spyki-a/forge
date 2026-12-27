@@ -1,0 +1,644 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyProject, type Clip, type Project } from '@shared/timeline'
+import type { PosterList, PosterPick } from '@shared/posters/types'
+import { TOO_LONG } from '@shared/posters/place'
+import { NOTHING_CHANGED } from '@shared/posters/build'
+import { linesOf, MOST_TYPED } from '@shared/posters/words'
+import { WIDE } from '../fixtures/posters'
+import { catalog, FACES, openProject, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
+
+/*
+ * "My words, my photos", the store's half (src/renderer/src/posters.ts) in the
+ * real store: what is typed, dropped, chosen, built and undone. Main is played
+ * (postersMain.ts); a word is measured by the fixtures.
+ */
+vi.mock('@shared/posters/letters', async (original) => {
+  const { measure } = await import('../fixtures/posters')
+  return { ...(await original<typeof import('@shared/posters/letters')>()), measureWith: () => measure }
+})
+vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
+
+const { useEditor } = await import('../../src/renderer/src/store')
+const { useCatalog } = await import('../../src/renderer/src/catalog')
+const { saveTheOpen } = await import('../../src/renderer/src/store')
+const { CLEAR_WAITS_MS, LINES_TAKEN_BACK, TYPED_REST_MS, VIDEOS_LATER, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
+
+const s = useEditor.getState
+const steps = (): number => s().past.length
+const notices = (): string[] => s().notices.map((n) => n.text)
+const list = (): PosterList => s().posterList()
+const pick = (i: number): PosterPick => list().lines[i]
+const saved = (): PosterList => s().project.posters!
+const rest = (ms = 1000): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+const type = (words: string): void => s().typePosterWords(words)
+/** Typed letter by letter, as a hand does. */
+const byHand = async (words: string): Promise<void> => {
+  const from = list().words
+  for (let n = from.length + 1; n <= words.length; n++) {
+    type(words.slice(0, n))
+    await rest(60)
+  }
+}
+const of = (line: string): Clip[] => s().project.clips.filter((c) => c.poster?.line === line)
+const posters = (): string[] => [...new Set(s().project.clips.flatMap((c) => (c.poster ? [c.poster.line] : [])))]
+const drop = async (...names: string[]): Promise<void> => {
+  await s().addPosterPhotos(names.map((n) => placeOf(n.includes('.') ? n : `${n}.jpg`)))
+}
+
+let main: PlayedMain
+function open(project: Project = openProject()): void {
+  useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], notices: [], shelfTool: 'narration', aspect: '9:16' })
+  s().refreshPosters(true)
+}
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  main = playMain()
+  stubPage(main)
+  useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
+  open()
+})
+afterEach(async () => {
+  s().stopPosters()
+  await rest()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const THREE = 'The light was perfect\nWe opened our cafe in March\nShe said yes'
+const build = async (): Promise<void> => {
+  const done = s().buildPosters()
+  await rest()
+  await done
+}
+
+describe('what is typed', () => {
+  it('is in the project after a rest, one undo step a visit, and unsaved from the first letter', async () => {
+    type('S')
+    expect(s().dirty).toBe(true)
+    expect(s().project.posters).toBeUndefined()
+    await byHand('She said yes\nAnd we cried')
+    await rest(TYPED_REST_MS)
+    expect(saved().words).toBe('She said yes\nAnd we cried')
+    expect(steps()).toBe(1)
+    await byHand('She said yes\nAnd we cried a lot')
+    await rest()
+    expect(steps()).toBe(1)
+    s().settlePosters(true)
+    type('She said yes\nAnd we cried a lot. ')
+    await rest()
+    expect(steps()).toBe(2)
+    s().undo()
+    expect(list().words).toBe('She said yes\nAnd we cried a lot')
+  })
+
+  it('is lost by no way out: saving, autosaving, an Undo, a letter typed as the project is written', async () => {
+    let written: Project | null = null
+    main.forge.saveProject = async (project: Project) => ((written = project), { path: '/x/a.forge' })
+    main.forge.rememberRecent = async () => undefined
+    main.forge.clearAutosave = async () => undefined
+    type('She said yes')
+    await saveTheOpen()
+    expect(written!.posters!.words).toBe('She said yes')
+    type('She said yes and')
+    s().undo()
+    // One visit, one step.
+    expect(list().words).toBe('')
+    s().redo()
+    expect(list().words).toBe('She said yes and')
+  })
+
+  it('belongs to its project: another one is not written into', async () => {
+    type('She said yes')
+    s().loadProject({ ...emptyProject('other'), id: 'other' }, '/x/other.forge', [])
+    await rest()
+    expect(s().project.posters).toBeUndefined()
+    expect(list().words).toBe('')
+    expect(s().dirty).toBe(false)
+  })
+
+  it('takes 20,000 characters and every line of them has a pick', async () => {
+    type('a word here\n'.repeat(5000))
+    expect(list().words).toHaveLength(MOST_TYPED)
+    expect(list().lines).toHaveLength(linesOf(list().words).length)
+    expect(new Set(list().lines.map((p) => p.id)).size).toBe(list().lines.length)
+  })
+
+  it('says so when an Undo takes it back while another tool is open, and only then', async () => {
+    type(THREE)
+    s().settlePosters(true)
+    s().undo()
+    expect(notices()).toEqual([])
+    s().redo()
+    s().setShelfTool('text')
+    s().undo()
+    expect(notices()).toEqual([LINES_TAKEN_BACK])
+    s().redo()
+    expect(list().words).toBe(THREE)
+  })
+
+  it('gives each line its picture and its design at once, and no other line another one', async () => {
+    await drop('bust', 'couple')
+    await rest()
+    await byHand('She said yes\nWe opened our cafe')
+    await rest()
+    const before = [...list().lines]
+    expect(before.map((p) => p.pictures)).toEqual([[{ asset: 'asset-bust' }], [{ asset: 'asset-couple' }]])
+    expect(before.every((p) => p.design)).toBe(true)
+    // A line put in at the top, one more at the end, and the first one deleted again.
+    type(`Good light is free\n${list().words}\nThe end`)
+    await rest()
+    expect(list().lines.slice(1, 3).every((p, i) => p === before[i])).toBe(true)
+    type(list().words.split('\n').slice(1).join('\n'))
+    await rest()
+    expect(list().lines.slice(0, 2).every((p, i) => p === before[i])).toBe(true)
+    await drop('hung')
+    await rest()
+    expect(list().lines.slice(0, 2).every((p, i) => p === before[i])).toBe(true)
+  })
+})
+
+describe('the photos', () => {
+  it('come in the order dropped, before the project’s others, and are cut out one at a time while the person types', async () => {
+    open(openProject(['close']))
+    main.holding = new Set(['hung', 'bust', 'couple'])
+    await drop('hung', 'bust', 'couple')
+    type(THREE)
+    await rest()
+    expect(list().photos).toEqual(['asset-hung', 'asset-bust', 'asset-couple'])
+    expect(list().lines.map((p) => p.pictures)).toEqual([[{ asset: 'asset-hung' }], [{ asset: 'asset-bust' }], [{ asset: 'asset-couple' }]])
+    expect(list().lines.some((p) => p.design)).toBe(false)
+    const photos = (): string[] => main.finds.filter((f) => f.for === 'posters-photos').flatMap((f) => f.pictures)
+    expect(photos()).toEqual([placeOf('hung.jpg')])
+    main.held.get('hung')!()
+    await rest()
+    expect(photos()).toEqual([placeOf('hung.jpg'), placeOf('bust.jpg')])
+    expect(pick(0).design).toBeDefined()
+    main.held.get('bust')!()
+    await rest()
+    main.held.get('couple')!()
+    await rest()
+    expect(list().lines.every((p) => p.design)).toBe(true)
+    // The project's own photo is offered in the row and never dealt.
+    expect(photos()).toHaveLength(3)
+  })
+
+  it('an outline that lands is no undo step, and leaves Redo alone', async () => {
+    main.holding = new Set(['bust'])
+    await drop('bust')
+    type('She said yes\nWe cried')
+    s().settlePosters(true)
+    s().typePosterWords('She said yes')
+    s().settlePosters(true)
+    s().undo()
+    const before = [steps(), s().future.length]
+    main.held.get('bust')!()
+    await rest()
+    expect(pick(0).design).toBeDefined()
+    expect([steps(), s().future.length]).toEqual(before)
+  })
+
+  it('one that is taken out of the project is not cut out any longer', async () => {
+    main.holding = new Set(['bust', 'couple'])
+    await drop('bust', 'couple')
+    type('She said yes')
+    await rest()
+    s().removeAsset('asset-bust')
+    s().refreshPosters()
+    await rest()
+    expect(main.cancelled).toContain(main.finds.find((f) => f.pictures.includes(placeOf('bust.jpg')))!.id)
+    main.held.get('couple')!()
+    await rest()
+    expect(pick(0).pictures).toEqual([{ asset: 'asset-couple' }])
+    expect(pick(0).design).toBeDefined()
+  })
+
+  it('a drop is one undo step, a photo from an iPhone is one, and a film goes to Upload with a word', async () => {
+    type('She said yes')
+    s().settlePosters(true)
+    const before = steps()
+    await drop('bust.heic', 'film.mp4')
+    await rest()
+    expect(steps()).toBe(before + 1)
+    expect(list().photos).toEqual(['asset-bust'])
+    expect(pick(0).pictures).toEqual([{ asset: 'asset-bust' }])
+    expect(s().posterDropNote).toBe(VIDEOS_LATER)
+    expect(s().project.assets.map((a) => a.kind)).toEqual(['image', 'video'])
+    s().undo()
+    expect(s().project.assets).toEqual([])
+    expect(list().photos).toBeUndefined()
+    await drop('song.mp3')
+    expect(s().posterDropNote).toBe(NO_PICTURE)
+  })
+
+  it('one that is in Upload already is added too, and dropped twice it is there once', async () => {
+    open(openProject(['bust', 'couple']))
+    type('She said yes')
+    await rest()
+    await drop('couple', 'couple')
+    expect(list().photos).toEqual(['asset-couple'])
+    expect(s().project.assets).toHaveLength(2)
+  })
+
+  it('without the finder every line still has its poster, and once it is here the lines nobody chose for get a better one', async () => {
+    main.without = 'finder'
+    await drop('bust', 'couple')
+    type('She said yes\nWe cried')
+    await rest()
+    expect(s().posterWhole({ asset: 'asset-bust' })).toBe('finder')
+    expect(list().lines.every((p) => p.design)).toBe(true)
+    const mine = pick(1).design!
+    s().setPosterDesign(pick(1).id, mine)
+    main.without = null
+    s().cutPosterPhotosAgain()
+    await rest()
+    expect(s().posterWhole({ asset: 'asset-bust' })).toBeNull()
+    expect(pick(1).design).toBe(mine)
+    const row = s().posterRow(linesOf(list().words)[0], pick(0))
+    expect(row.ok && row.poster.prints[0].cut).toBe('subject')
+  })
+
+  it('a main that fails leaves no line waiting', async () => {
+    main.forge.findCutouts = async () => Promise.reject(new Error('gone wrong'))
+    await drop('bust')
+    type('She said yes')
+    await rest()
+    expect(pick(0).design).toBeDefined()
+    expect(s().posterWhole({ asset: 'asset-bust' })).toBe('failed')
+  })
+})
+
+describe('what is chosen in a row', () => {
+  beforeEach(async () => {
+    await drop('bust', 'couple')
+    type(THREE)
+    s().settlePosters(true)
+    await rest()
+  })
+
+  it('is one undo step each, the person’s own, and touches no other row', async () => {
+    const before = steps()
+    const others = [pick(1), pick(2)]
+    s().setPosterBig(pick(0).id, { from: 1, count: 2 })
+    s().setPosterSeconds(pick(0).id, 2.26)
+    s().setPosterPictures(pick(0).id, [{ prop: 'camera' }])
+    await rest()
+    expect(steps()).toBe(before + 3)
+    expect(pick(0)).toMatchObject({ big: { from: 1, count: 2 }, seconds: 2.3, pictures: [{ prop: 'camera' }], own: ['big', 'seconds', 'pictures'] })
+    expect(pick(0).design).toBeDefined()
+    expect([pick(1), pick(2)]).toEqual(others)
+    expect(pick(1)).toBe(others[0])
+    s().setPosterSeconds(pick(0).id, null)
+    expect(pick(0).seconds).toBeUndefined()
+    s().undo()
+    s().undo()
+    expect(pick(0).pictures).toEqual([{ asset: 'asset-bust' }])
+  })
+
+  it('the same press twice is one step', () => {
+    const { id } = pick(0)
+    s().setPosterPictures(id, [])
+    const before = steps()
+    s().setPosterPictures(id, [])
+    s().setPosterBig(id, { from: 0, count: 1 })
+    s().setPosterBig(id, { from: 0, count: 1 })
+    expect(steps()).toBe(before + 1)
+  })
+
+  it('a design that cannot show what was chosen after it gives way, and one that can stays', async () => {
+    const { id } = pick(0)
+    s().setPosterDesign(id, 'behind.0')
+    expect(pick(0).design).toBe('behind.0')
+    // Here the big word has to be the last one.
+    s().setPosterBig(id, { from: 0, count: 1 })
+    expect(pick(0).design).not.toBe('behind.0')
+    expect(s().posterRow('The light was perfect', pick(0)).ok).toBe(true)
+    // Both hold it with the word before the last one as well.
+    const fits = (from: number): string[] => s().posterOffers('The light was perfect', { ...pick(0), big: { from, count: 1 } }).filter((o) => o.ok && o.design !== pick(0).design).map((o) => o.design)
+    const mine = fits(1).find((design) => fits(3).includes(design))!
+    s().setPosterDesign(id, mine)
+    s().setPosterBig(id, { from: 1, count: 1 })
+    s().setPosterBig(id, { from: 3, count: 1 })
+    expect(pick(0).design).toBe(mine)
+    s().setPosterPictures(id, [])
+    await rest()
+    expect(pick(0).design).not.toBe(mine)
+    expect(s().posterRow('The light was perfect', pick(0)).ok).toBe(true)
+  })
+
+  it('the picture of a line the project has not got any more is another one, and one that was chosen is said to be missing', async () => {
+    s().setPosterPictures(pick(0).id, [{ asset: 'asset-bust' }])
+    s().removeAsset('asset-bust')
+    s().removeAsset('asset-couple')
+    s().refreshPosters()
+    await rest()
+    expect(s().posterRow(linesOf(THREE)[0], pick(0))).toMatchObject({ ok: false })
+    expect(pick(1).pictures?.some((p) => 'asset' in p) ?? false).toBe(false)
+    expect(s().posterPlan().problem).toBe('Line 1: its picture is missing.')
+  })
+
+  it('a photo whose disk is away is kept for its line', async () => {
+    const before = list().lines
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => ({ ...a, offline: true })) } })
+    s().refreshPosters(true)
+    await rest()
+    expect(list().lines).toBe(before)
+    expect(s().posterPlan().problem).toBe('Line 1: its picture is missing.')
+  })
+})
+
+describe('Divide it', () => {
+  const LONG = 'so last summer i was working on this one small idea for a really long time and nobody wanted it'
+  it('changes only spaces into line breaks, in one undo step, and nothing of it when it was typed on', async () => {
+    type(LONG)
+    s().settlePosters(true)
+    await rest()
+    expect(s().posterRow(LONG, pick(0))).toEqual({ ok: false, why: TOO_LONG })
+    const { id } = pick(0)
+    const done = s().dividePosterLine(id)
+    expect(s().posterDividing).toBe(id)
+    await done
+    expect(s().posterDividing).toBeNull()
+    expect(linesOf(list().words).length).toBeGreaterThan(1)
+    expect(list().words.replace(/\n/g, ' ')).toBe(LONG)
+    expect(steps()).toBe(2)
+    s().undo()
+    expect(list().words).toBe(LONG)
+
+    const again = s().dividePosterLine(pick(0).id)
+    type(`${LONG} now`)
+    await again
+    expect(list().words).toBe(`${LONG} now`)
+  })
+})
+
+describe('Build', () => {
+  beforeEach(async () => {
+    await drop('bust', 'couple')
+    type(THREE)
+    s().settlePosters(true)
+  })
+
+  it('places all of it in one undo step and selects nothing', async () => {
+    const before = steps()
+    const was = s().project
+    await build()
+    expect(posters()).toEqual(list().lines.map((p) => p.id))
+    expect(steps()).toBe(before + 1)
+    expect(s().selectedClipId).toBeNull()
+    expect(s().posterNote).toBe('3 posters placed, as ordinary clips.')
+    expect(s().postersBuilding).toBe(false)
+    expect(s().posterPlan()).toMatchObject({ count: 3, problem: null, plan: { problem: NOTHING_CHANGED } })
+    // Every colour card is drawn, and landing them took no step.
+    const solids = s().project.clips.filter((c) => c.solid)
+    expect(solids.every((c) => s().project.assets.find((a) => a.id === c.assetId)!.path !== '')).toBe(true)
+    expect(steps()).toBe(before + 1)
+    s().undo()
+    expect(s().project.clips).toEqual([])
+    expect(s().project).toBe(was)
+  })
+
+  it('waits for the photos and says which, and a Stop changes nothing', async () => {
+    open()
+    main.holding = new Set(['hung', 'family'])
+    await drop('hung', 'family')
+    type('She said yes\nWe cried')
+    s().settlePosters(true)
+    const was = s().project
+    const before = steps()
+    const done = s().buildPosters()
+    await rest()
+    expect(s().posterWork).toEqual({ line: 'Finding the person or thing in photo 1 of 2', at: 0, of: 2 })
+    main.held.get('hung')!()
+    await rest()
+    expect(s().posterWork?.line).toBe('Finding the person or thing in photo 2 of 2')
+    s().cancelPosters()
+    await done
+    main.held.get('family')!()
+    await rest()
+    expect(s().postersBuilding).toBe(false)
+    expect(s().project.clips).toEqual(was.clips)
+    expect(steps()).toBe(before)
+    expect(notices()).toEqual([])
+    // What was found is kept.
+    expect(list().lines.every((p) => p.design)).toBe(true)
+  })
+
+  it('stopped while it prints it places nothing, and Clear hears no press for half a second', async () => {
+    await build()
+    type(`${THREE}\nThe end`)
+    let go = (): void => undefined
+    main.printGate = new Promise((r) => (go = r))
+    const clips = s().project.clips
+    const done = s().buildPosters()
+    await rest()
+    expect(s().posterWork?.line).toMatch(/^Printing/)
+    s().cancelPosters()
+    go()
+    main.printGate = null
+    s().clearPosters()
+    await done
+    expect(s().project.clips).toBe(clips)
+    await rest(CLEAR_WAITS_MS)
+    s().clearPosters()
+    expect(s().project.clips).toEqual([])
+    expect(list().words).toBe(`${THREE}\nThe end`)
+    s().undo()
+    expect(posters()).toHaveLength(3)
+  })
+
+  it('again with one line changed leaves every other poster the very same clips', async () => {
+    await build()
+    const kept = [of(pick(0).id), of(pick(2).id)]
+    const moved = kept[0].find((c) => c.text)!
+    s().setText(moved.id, { color: '#123456' })
+    await rest()
+    const hand = of(pick(0).id)
+    type(THREE.replace('in March', 'in May'))
+    await rest()
+    expect(s().posterPlan().plan!.notes[0]).toBe('Line 2 is made again. The other posters stay as you left them.')
+    await build()
+    expect(of(pick(0).id).every((c, i) => c === hand[i])).toBe(true)
+    expect(of(pick(2).id).length).toBe(kept[1].length)
+    expect(of(pick(1).id).some((c) => c.text?.content.includes('May'))).toBe(true)
+  })
+
+  it('Make this poster again makes that one, and the hand work on it is gone', async () => {
+    await build()
+    const text = of(pick(0).id).find((c) => c.text)!
+    s().setText(text.id, { color: '#123456' })
+    await rest()
+    const others = of(pick(1).id)
+    const done = s().remakePoster(pick(0).id)
+    await rest()
+    await done
+    expect(of(pick(0).id).some((c) => c.text?.color === '#123456')).toBe(false)
+    expect(of(pick(1).id).every((c, i) => c === others[i])).toBe(true)
+  })
+
+  it('what is typed while it prints is not lost, and is the next Build’s', async () => {
+    let go = (): void => undefined
+    await rest()
+    main.printGate = new Promise((r) => (go = r))
+    const done = s().buildPosters()
+    await rest()
+    type(`${THREE}\nThe end`)
+    main.printGate = null
+    go()
+    await rest()
+    await done
+    expect(posters()).toHaveLength(3)
+    expect(list().words).toBe(`${THREE}\nThe end`)
+    expect(list().lines.map((p) => p.built !== undefined)).toEqual([true, true, true, false])
+    expect(s().posterPlan().plan!.notes[0]).toBe('Line 4 gets a poster.')
+  })
+
+  it('does not begin while another build runs, holds the others back, and keeps its files in the project', async () => {
+    useEditor.setState({ gridBuilding: true })
+    await build()
+    expect(notices()).toEqual(['Wait for Grid split to finish'])
+    expect(s().project.clips).toEqual([])
+    useEditor.setState({ gridBuilding: false })
+    let go = (): void => undefined
+    main.printGate = new Promise((r) => (go = r))
+    const done = s().buildPosters()
+    await rest()
+    s().removeAsset('asset-bust')
+    expect(s().project.assets.some((a) => a.id === 'asset-bust')).toBe(true)
+    main.printGate = null
+    go()
+    await rest()
+    await done
+    expect(posters()).toHaveLength(3)
+  })
+
+  it('for a project that was closed places nothing in the next one', async () => {
+    let go = (): void => undefined
+    await rest()
+    main.printGate = new Promise((r) => (go = r))
+    const done = s().buildPosters()
+    await rest()
+    s().newProject()
+    main.printGate = null
+    go()
+    await rest()
+    await done
+    expect(s().project.clips).toEqual([])
+    expect(s().past).toEqual([])
+    expect(s().postersBuilding).toBe(false)
+  })
+
+  it('finds an outline again that was taken off the disk', async () => {
+    await rest()
+    main.uncut.add('bust')
+    await build()
+    expect(posters()).toHaveLength(3)
+    expect(main.finds.filter((f) => f.pictures.includes(placeOf('bust.jpg')))).toHaveLength(2)
+  })
+
+  it('says a photo is missing and places nothing', async () => {
+    await rest()
+    main.gone.add('bust')
+    await build()
+    expect(notices()).toEqual([PICTURE_GONE])
+    expect(s().project.clips).toEqual([])
+  })
+
+  it('after the video became wide the lines have designs that fit it, in the same undo step', async () => {
+    await build()
+    const before = steps()
+    s().setAspect('16:9')
+    expect(steps()).toBe(before + 1)
+    const { width, height } = s().project.settings
+    expect({ width, height }).toEqual(WIDE)
+    const lines = linesOf(THREE)
+    expect(lines.every((line, i) => s().posterRow(line, saved().lines[i]).ok)).toBe(true)
+    expect(s().posterPlan().plan!.notes[0]).toContain('The video is 16:9 now')
+  })
+})
+
+describe('Look', () => {
+  beforeEach(async () => {
+    await drop('bust', 'couple')
+    type(THREE)
+    s().settlePosters(true)
+    await rest()
+  })
+
+  it('before a Build it is written at once, one step', () => {
+    const before = steps()
+    s().setPosterLook({ letters: 'typed' })
+    expect(steps()).toBe(before + 1)
+    expect(saved().look.letters).toBe('typed')
+    s().setPosterLook({ paper: '#ffffff' })
+    expect(saved().look).not.toHaveProperty('light')
+  })
+
+  it('after a Build prints first, then changes every poster in one step, and the newest wish is the one that lands', async () => {
+    await build()
+    const before = steps()
+    const was = s().project
+    let go = (): void => undefined
+    main.printGate = new Promise((r) => (go = r))
+    main.prints = []
+    s().setPosterLook({ ink: '#0f6a4a' })
+    expect(s().posterLook?.ink).toBe('#0f6a4a')
+    await rest()
+    expect(s().project).toBe(was)
+    expect(s().posterWork?.line).toMatch(/^Printing/)
+    expect(s().postersBuilding).toBe(false)
+    s().setPosterLook({ ink: '#2442e6' })
+    main.printGate = null
+    go()
+    await rest(3000)
+    expect(s().posterLook).toBeNull()
+    expect(saved().look.ink).toBe('#2442e6')
+    expect(steps()).toBe(before + 1)
+    const inked = s().project.clips.filter((c) => c.text && c.poster?.role === 'ink')
+    expect(inked.length).toBeGreaterThan(0)
+    expect(inked.every((c) => c.text!.color === '#2442e6')).toBe(true)
+    expect(s().project.assets.filter((a) => a.cutout).every((a) => a.cutout!.look.ink === '#2442e6')).toBe(true)
+    s().undo()
+    expect(s().project).toBe(was)
+  })
+
+  it('a Stop leaves the posters as they were', async () => {
+    await build()
+    const was = s().project
+    main.printGate = new Promise(() => undefined)
+    s().setPosterLook({ ink: '#0f1230' })
+    await rest()
+    s().cancelPosters()
+    main.printGate = null
+    await rest()
+    expect(s().project).toBe(was)
+    expect(s().posterLook).toBeNull()
+    expect(s().posterWork).toBeNull()
+  })
+})
+
+describe('the small prints', () => {
+  it('are made for the rows and the open row’s designs, small, each once', async () => {
+    await drop('bust')
+    type('She said yes')
+    await rest()
+    const row = (): ReturnType<ReturnType<typeof s>['posterRow']> => s().posterRow('She said yes', pick(0))
+    const got = row()
+    expect(got.ok && got.poster.prints.every((want) => s().posterPrint(want))).toBe(true)
+    const asked = main.prints.flatMap((p) => p.prints)
+    expect(asked.every((p) => p.side === 360)).toBe(true)
+    s().openPosterRow(pick(0).id)
+    await rest(4000)
+    const offers = s().posterOffers('She said yes', pick(0)).filter((o) => o.ok)
+    expect(offers.length).toBeGreaterThan(6)
+    for (const { design } of offers) {
+      const card = s().posterIn('She said yes', pick(0), design)
+      expect(card.ok && card.poster.prints.every((want) => s().posterPrint(want)), design).toBe(true)
+    }
+    const again = main.prints.length
+    s().refreshPosters()
+    await rest()
+    expect(main.prints).toHaveLength(again)
+  })
+})

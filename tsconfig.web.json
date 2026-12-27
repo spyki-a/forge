@@ -3,7 +3,8 @@
     "src/renderer/src/**/*",
     "src/shared/**/*",
     "src/preload/*.d.ts",
-    "tests/renderer/**/*"
+    "tests/renderer/**/*",
+    "tests/fixtures/posters/**/*"
   ],
   "compilerOptions": {
     "composite": true,
