@@ -7,6 +7,8 @@ import type { Cutout, PrintLook } from '@shared/cutout'
 import { PRINTING_FAILED, isUncut, type CutoutProgress, type PrintAsk } from '@shared/cutoutCalls'
 import type { SalientParams } from '@shared/sidecar/protocol'
 import { createCutouts, type Cutouts } from '../src/main/cutouts'
+import { printDots } from '../src/main/render/dotsPrint'
+import { PLAIN_DISK_FULL } from '@shared/errorText'
 
 /*
  * Cutting out and printing, main's half (main/cutouts.ts), with real pictures
@@ -14,6 +16,16 @@ import { createCutouts, type Cutouts } from '../src/main/cutouts'
  * it is asked for. What a print looks like in the exported file:
  * tests/integration/dotsRender.int.test.ts.
  */
+
+const disk = vi.hoisted(() => ({ full: false }))
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  const writeFile = async (...args: Parameters<typeof real.writeFile>): Promise<void> => {
+    if (disk.full) throw Object.assign(new Error(`ENOSPC: no space left on device, write '${String(args[0])}'`), { code: 'ENOSPC' })
+    return real.writeFile(...args)
+  }
+  return { ...real, writeFile }
+})
 
 const LOOK: PrintLook = { kind: 'dots', dot: 0.0118, ink: '#14110f', paper: '#faf4e2' }
 const WHOLE = { x: 0, y: 0, width: 1, height: 1 }
@@ -48,6 +60,8 @@ interface Helper {
   statusAsked: number
   /** Waited for in the middle of a cut. */
   gate: Promise<void> | null
+  /** What it says of its progress before a cut: null while another job of its own goes first. */
+  progress: (number | null)[]
 }
 let helper: Helper
 let userData = ''
@@ -55,7 +69,8 @@ let told: CutoutProgress[] = []
 let cut: Cutouts
 
 beforeEach(() => {
-  helper = { status: { present: true }, cut: 'man', asked: [], statusAsked: 0, gate: null }
+  disk.full = false
+  helper = { status: { present: true }, cut: 'man', asked: [], statusAsked: 0, gate: null, progress: [] }
   userData = join(root, `u${made++}`)
   told = []
   cut = createCutouts({
@@ -71,6 +86,7 @@ beforeEach(() => {
           return { ...helper.status, bytes: 1, label: '', host: '' }
         }
         helper.asked.push(params)
+        for (const progress of helper.progress) options?.onProgress?.(progress)
         const [{ path, matte }] = params.items
         // The helper holds the size it is told to the file's own.
         const { width, height } = await sharp(path).metadata()
@@ -141,6 +157,12 @@ describe('finding what is in a picture', () => {
   it('sees a thing in each of the app’s own props, whatever its outline', async () => {
     const [found] = await find(pictures.prop)
     expect(found).toMatchObject({ cut: 'clear', facts: { heads: [] } })
+  })
+
+  it('says that a cut waits while the AI helper is at something else, and when it goes on', async () => {
+    helper.progress = [null, 0.5]
+    await find(pictures.photo)
+    expect(told.map((update) => update.waiting ?? false)).toEqual([false, true, false])
   })
 
   it('says why a picture is used whole: no finder, no helper, nothing in it, or a cut that failed', async () => {
@@ -249,6 +271,33 @@ describe('printing', () => {
       return (await sharp(side).stats()).channels[0].mean
     }
     expect(await paperOnTheDarkSide(own)).toBeGreaterThan(20 + (await paperOnTheDarkSide(prop)))
+  })
+
+  it('prints what is in the file now: a photo saved over with another picture is not the old one', async () => {
+    const own = join(root, 'Bride edited.png')
+    copyFileSync(pictures.photo, own)
+    const [before] = await print(ask({ picture: own, cut: 'whole' }))
+    copyFileSync(pictures.wall, own)
+    utimesSync(own, new Date(), new Date(Date.now() + 5000))
+    const [after] = await print(ask({ picture: own, cut: 'whole' }))
+    expect(file(after)).not.toBe(file(before))
+  })
+
+  it('says so when the disk is full, without the name of the file', async () => {
+    disk.full = true
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await expect(print(ask({ cut: 'whole' }))).rejects.toThrow(PLAIN_DISK_FULL)
+    expect(warned.mock.calls.flat().join(' ')).not.toMatch(/prints|forge-cut/)
+    warned.mockRestore()
+  })
+
+  it('paints one at a time, whoever asked', async () => {
+    const order: string[] = []
+    const job = { picture: pictures.photo, matte: null, cut: 'whole' as const, box: WHOLE, look: LOOK, width: 900, height: 506, cell: 9 }
+    await Promise.all(['a', 'b'].map((who) => printDots(job, () => void order.push(who))))
+    // Asked more than once each, or one after the other would be all there is to see.
+    expect(order.filter((who) => who === 'a').length).toBeGreaterThan(1)
+    expect(order.join('')).toMatch(/^a+b+$/)
   })
 
   it('counts what it prints, and names no file when a print fails', async () => {

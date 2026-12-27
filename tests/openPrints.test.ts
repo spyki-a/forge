@@ -9,6 +9,7 @@ import type { Cutout } from '@shared/cutout'
 import { CUTOUT_CHANNELS, MOST_PICTURES, isUncut, madeWithNoPress, type CutoutProgress } from '@shared/cutoutCalls'
 import { serializeProject } from '@shared/project'
 import { offlineAssets } from '@shared/project/relink'
+import { withPrintsHere, withPrintsOf, type Reprinter } from '../src/main/openPrints'
 import { DEFAULT_COLOR, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 /*
@@ -207,6 +208,28 @@ describe('a project opened where its prints are not', () => {
     expect(offlineAssets(gone).map((a) => a.id)).toEqual(['whole'])
   })
 
+  it('is found in this computer’s own folder when the project comes from another, with or without its photo', async () => {
+    const p = project(WHOLE)
+    const own = join(electron.userData, 'prints', basename(WHOLE.path))
+    mkdirSync(dirname(own), { recursive: true })
+    writeFileSync(own, 'the print')
+    renameSync(photo, join(root, `moved-${made}.png`))
+    expect(the(await opened(p), 'whole')).toMatchObject({ path: own })
+    expect(offlineAssets(await opened(p))).toEqual([])
+  })
+
+  it('is no place to look for a person’s own files in', async () => {
+    const p = await opened(project(WHOLE))
+    writeFileSync(join(dirname(the(p, 'whole').path), 'cake.png'), 'not theirs')
+    const cake = { ...the(project(), 'photo'), id: 'cake', path: join(root, 'moved away', 'cake.png'), name: 'cake.png' }
+    // A print is known for the app's own by its mark, and one that has lost it by where it is.
+    for (const library of [true, undefined] as const) {
+      const after = await opened({ ...p, assets: [...p.assets.map((a) => (a.id === 'whole' ? { ...a, library } : a)), cake] })
+      expect(the(after, 'cake')).toMatchObject({ path: cake.path, offline: true })
+      expect(the(after, 'whole').library).toBe(true)
+    }
+  })
+
   it('never prints a size 3dit does not make, whatever a file says', async () => {
     const p = await opened(project({ ...WHOLE, width: 3000, height: 4000 }))
     expect(the(p, 'whole').offline).toBe(true)
@@ -235,5 +258,39 @@ describe('a photo that is found again', () => {
     // Another file found is not theirs.
     electron.picked = [there]
     expect(Object.keys((await call('project:relink', { assets: asked.filter((a) => a.id !== 'photo'), assetId: 'whole', side: 1080 })) as object)).toEqual(['whole'])
+  })
+})
+
+describe('what a project file or the page says is not taken on its word', () => {
+  /** What is asked of the printing. */
+  const asked: { picture: string; box: Cutout['box'] }[] = []
+  const prints: Reprinter = {
+    again: async ({ cutout: { box } }, picture) => {
+      asked.push({ picture, box })
+      return { path: '/prints/made.png', size: 1 }
+    },
+    hold: () => undefined,
+    row: () => ({ next: () => true, done: () => undefined })
+  }
+  beforeEach(() => void asked.splice(0))
+
+  it('a photo on another machine’s share is not reached for', async () => {
+    const p = project(WHOLE)
+    const at = (path: string): Project => ({ ...p, assets: p.assets.map((a) => (a.id === 'photo' ? { ...a, path } : a)) })
+    await withPrintsHere(at(photo), prints)
+    expect(asked).toHaveLength(1)
+    // Two that this computer would open: a share's way of beginning, which a Mac reads as its own disk, and a path from no disk.
+    for (const path of [`/${photo}`, 'package.json']) await withPrintsHere(at(path), prints)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('a photo found again brings a print only as 3dit makes them, and no more than one press may ask for', async () => {
+    const lost = (id: string, box: Cutout['box']): object => ({ id, path: '/x/0123456789abcdef-1274.png', width: 540, height: 720, cutout: cutout({ box }) })
+    const found = { photo: '/wedding/bride.png' }
+    expect(await withPrintsOf(found, [lost('past the edge', { x: 0.5, y: 0, width: 0.75, height: 1 })], 1080, prints)).toEqual(found)
+    expect(asked).toEqual([])
+    const good = Array.from({ length: MOST_PICTURES + 5 }, (_, i) => lost(`p${i}`, { x: 0, y: 0, width: 1, height: 1 }))
+    expect(Object.keys(await withPrintsOf(found, good, 1080, prints))).toHaveLength(MOST_PICTURES + 1)
+    expect(asked).toHaveLength(MOST_PICTURES)
   })
 })
