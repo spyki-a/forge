@@ -65,6 +65,7 @@ describe('a shape as a project file says it', () => {
     expect(cardShape({ kind: 'brush', ratio: 5, seed: 1e30 })).toEqual({ kind: 'brush', ratio: 5, seed: 0xffffffff })
     expect(cardShape({ kind: 'fade', ratio: 2, cell: 0, from: -9, to: 9, way: 'round' })).toEqual({ kind: 'fade', ratio: 2, cell: 0.004, from: -1, to: 2, way: 'down' })
     expect(cardShape({ kind: 'fade' })).toEqual(CARD_SHAPES.fade)
+    expect(cardShape({ kind: 'fade', cell: 99 })).toMatchObject({ cell: 20 })
   })
 })
 
@@ -109,6 +110,9 @@ describe('a shape put into a place on the picture', () => {
     const small = shapeInto(CARD_SHAPES.fade, { width: 270, height: 270 }, TALL)
     expect(small.scale).toBe(0.25)
     expect((small.shape as { cell: number }).cell * small.scale).toBeCloseTo(CARD_SHAPES.fade.cell, 9)
+    // Smaller than one step of them.
+    const speck = shapeInto(CARD_SHAPES.fade, { width: 24, height: 24 }, TALL)
+    expect((speck.shape as { cell: number }).cell * speck.scale).toBeCloseTo(CARD_SHAPES.fade.cell, 9)
   })
 
   it('dots keep their part of the frame and their step when the video turns, and every other clip is itself', () => {
@@ -128,6 +132,21 @@ describe('a shape put into a place on the picture', () => {
       expect(back.transform.scale).toBeCloseTo(1, 9)
     }
     for (const other of [clip(undefined), clip(CARD_SHAPES.circle), clip(CARD_SHAPES.brush, { scale: 1.6 }), { id: 't' } as Clip]) expect(dotsAgain(other, TALL, WIDE)).toBe(other)
+  })
+
+  it('smaller dots, and ones whose box was pulled, keep the part and the step that were SEEN, in one scale', () => {
+    const WIDE = { width: 1920, height: 1080 }
+    // Seen by the shorter side of the box, as the window fits them into it: half the frame, and two fifths of it.
+    for (const [transform, part] of [[{ scale: 0.5 }, 0.5], [{ scale: 0.8, scaleY: 0.4 }, 0.4], [{ scale: 0.4, scaleY: 0.8 }, 0.4]] as const) {
+      const was = { id: 'c', transform: { x: 0, y: 0, rotation: 0, opacity: 1, ...transform }, solid: { color: '#e5281e', opacity: 1, version: 1, shape: { ...CARD_SHAPES.fade, ratio: 1080 / 1920, cell: 0.05 } } } as unknown as Clip
+      const now = dotsAgain(was, TALL, WIDE)
+      const shape = now.solid!.shape as Extract<CardShape, { kind: 'fade' }>
+      const size = shapeSize(shape, WIDE, now.transform.scale)
+      const said = JSON.stringify(transform)
+      expect([size.width / 1920, size.height / 1080], said).toEqual([expect.closeTo(part, 6), expect.closeTo(part, 6)])
+      expect(shape.cell * now.transform.scale, said).toBeCloseTo(0.05 * part, 9)
+      expect(now.transform, said).not.toHaveProperty('scaleY')
+    }
   })
 })
 
@@ -157,6 +176,10 @@ describe('the drawing', () => {
     expect(covered(p)).toBeCloseTo((200 * 100 + Math.PI * 50 * 50) / (300 * 200), 3)
     const square = draw({ kind: 'round', ratio: 3, radius: 0 }, 300, 200)
     expect(square.alpha(0, 50)).toBe(1)
+    // The posters' own corners, .21 of the height: 21 pixels of a bar 300 by 100, so the first row begins 21 in.
+    const posters = draw({ kind: 'round', ratio: 3, radius: 0.21 }, 300, 200)
+    expect(covered(posters)).toBeCloseTo((300 * 100 - (4 - Math.PI) * 21 * 21) / (300 * 200), 3)
+    expect([posters.alpha(0, 73), posters.alpha(23, 50), posters.alpha(3, 53)]).toEqual([1, 1, 0])
     // One taller than wide: its corners are held to half its width.
     expect(covered(draw({ kind: 'round', ratio: 0.4, radius: 0.5 }, 80, 100))).toBeCloseTo((40 * 60 + Math.PI * 20 * 20) / 8000, 2)
   })
@@ -237,6 +260,31 @@ describe('the drawing', () => {
     }
   })
 
+  /** The half covered pixels of a picture for each pixel of the edge between what is covered and what is clear. */
+  const softness = (p: Picture): number => {
+    let [soft, edge] = [0, 0]
+    for (let y = 1; y < p.height; y++) {
+      for (let x = 1; x < p.width; x++) {
+        const v = p.alpha(x, y)
+        if (v > 0.1 && v < 0.9) soft++
+        if (v > 0.5 !== p.alpha(x - 1, y) > 0.5 || v > 0.5 !== p.alpha(x, y - 1) > 0.5) edge++
+      }
+    }
+    return soft / edge
+  }
+
+  it('has an edge one pixel soft: no steps in it, and no haze round it, however large the dots', () => {
+    for (const [name, shape] of [
+      ...SHAPES.filter(([, { kind }]) => kind !== 'brush' && kind !== 'round'),
+      ['small dots', { kind: 'fade', ratio: 1, cell: 0.04, from: 0.3, to: 0.3, way: 'down' }],
+      ['large dots', { kind: 'fade', ratio: 1, cell: 0.16, from: 0.3, to: 0.3, way: 'down' }]
+    ] as [string, CardShape][]) {
+      const soft = softness(draw(shape, 500, 500))
+      expect(soft, `${name}: ${soft}`).toBeGreaterThan(0.5)
+      expect(soft, `${name}: ${soft}`).toBeLessThan(1.4)
+    }
+  })
+
   it('keeps the card’s colour under its clear part, for ffmpeg scales colour and alpha apart', () => {
     for (const [name, shape] of SHAPES) {
       const p = draw(shape, 90, 160)
@@ -264,6 +312,7 @@ describe('the export’s own picture of a shape', () => {
     ['a circle', CARD_SHAPES.circle, 0.96],
     ['a bar', { kind: 'round', ratio: 2.18, radius: 0.21 }, 0.91],
     ['the seam of two halves', { kind: 'fade', ratio: 5.86, cell: 0.015, from: 0, to: 1.05, way: 'down' }, 1.6],
+    ['a strip lower than one step of its dots', { kind: 'fade', ratio: 20, cell: 0.1, from: 0, to: 0.9, way: 'down' }, 1],
     ['dots of nearly the frame’s own shape', { kind: 'fade', ratio: 0.5662, cell: 0.034, from: 0, to: 1, way: 'down' }, 0.8]
   ]
 
@@ -289,6 +338,8 @@ describe('the export’s own picture of a shape', () => {
         if (shape.kind === 'fade' && shown.shape.kind === 'fade') {
           const [step, was] = [shown.shape.cell * Math.min(shown.width, shown.height), shape.cell * Math.min(canvas.width, canvas.height) * scale]
           expect(step / was, said).toBeCloseTo(1, 9)
+          // And main, which checks what it is sent, draws just that.
+          expect(cardShape(shown.shape), said).toEqual(shown.shape)
         }
       }
     }

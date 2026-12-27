@@ -3,7 +3,7 @@ import { bakeForExport, exportBakeSizes, exportKey, type Bakers } from '@shared/
 import { buildRenderPlan } from '@shared/render/plan'
 import { ExportStopped } from '@shared/render/exportId'
 import { emptyProject, type CardShape, type Clip, type MediaAsset, type Project, type SolidSpec } from '@shared/timeline'
-import { CARD_SHAPES } from '@shared/render/cardShape'
+import { CARD_SHAPES, shapeBox, shapeSize } from '@shared/render/cardShape'
 import type { GraphicSpec } from '@shared/graphics/template'
 import type { GraphicTargets } from '@shared/graphics/items'
 import { graphicStyleOf } from '@shared/graphics/style'
@@ -188,6 +188,8 @@ describe('baking for one export', () => {
       expect(said).toEqual(size)
       expect(asked).toEqual({ color: '#ff0000', opacity: 1, version: 1, shape: CARD_SHAPES.burst })
     }
+    // As good as one scale is one: the Size slider writes both, the second through a division (1.2999999999999998 beside 1.3).
+    expect((await bake(CARD_SHAPES.burst, placed(1.3, { scaleY: (0.62 * 130) / 100 / 0.62 }))).size[0]).toBe(1404)
     // Dots keep their step, which is a share of the picture's shorter side.
     const dots = await bake({ ...CARD_SHAPES.fade, ratio: 6, cell: 0.03 }, placed(1.6))
     expect((dots.asked.shape as { cell: number }).cell * Math.min(...dots.size)).toBeCloseTo(0.03 * 1080 * 1.6, 6)
@@ -197,12 +199,41 @@ describe('baking for one export', () => {
       { ...placed(0.5), matteOnly: true },
       { ...placed(0.5), motion: { kind: 'zoom', direction: 'in', amount: 0.1 } as unknown as Clip['motion'] },
       { ...placed(0.5), keyframes: { zoom: [{ frame: 0, value: 1, ease: 'linear' }] } } as Partial<Clip>,
-      placed(0.5, { scaleY: 0.2, fit: 'cover' })
+      placed(0.5, { scaleY: 0.2, fit: 'cover' }),
+      // A side of its box pulled on the picture: the window fits that picture into the box, by the shorter of the two.
+      placed(0.9, { scaleY: 0.6, fit: 'contain' }),
+      placed(0.6, { scaleY: 0.9, fit: 'contain' }),
+      // A blur reaches for the colour round the shape.
+      { ...placed(0.5), mask: defaultMask('blur') }
     ]) {
       const { size, said, asked } = await bake(CARD_SHAPES.circle, more)
       expect([size, said], JSON.stringify(more)).toEqual([[1080, 1920], [1080, 1920]])
       expect(asked.shape).toEqual(CARD_SHAPES.circle)
     }
+  })
+
+  it('dots that fill the edit’s frame fill an export of another shape, and every other clip is the edit’s own', async () => {
+    const { bakers } = fakeBakers()
+    let asked: SolidSpec | undefined
+    bakers.solid = async (spec, key) => ((asked = spec), `/cache/${key}.png`)
+    const edit = landscape()
+    const dots = { ...CARD_SHAPES.fade, ratio: 16 / 9 }
+    edit.clips = edit.clips.map((c) => (c.id === 'card' ? { ...c, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, fit: 'contain' }, solid: { ...c.solid!, shape: dots } } : c))
+    const bakedAt = async (width: number, height: number): Promise<Clip[]> => (await bakeForExport(edit, { width, height }, bakers, undefined, ID)).clips
+    const tall = await bakedAt(1080, 1920)
+    const card = tall.find((c) => c.id === 'card')!
+    const seen = shapeSize(card.solid!.shape!, { width: 1080, height: 1920 }, card.transform.scale)
+    expect([seen.width, seen.height]).toEqual([expect.closeTo(1080, 6), expect.closeTo(1920, 6)])
+    // Drawn as it is then placed.
+    expect(shapeBox(asked!.shape!, 1080, 1920)).toEqual({ x: 0, y: 0, width: 1080, height: 1920 })
+    expect((asked!.shape as { cell: number }).cell).toBeCloseTo(dots.cell, 9)
+    for (const c of tall) if (c.id !== 'card') expect(c, c.id).toBe(edit.clips.find((e) => e.id === c.id))
+    // Ones pulled by a side come out in one scale, the one they were seen at.
+    edit.clips = edit.clips.map((c) => (c.id === 'card' ? { ...c, transform: { ...c.transform, scale: 0.8, scaleY: 0.4 } } : c))
+    const pulled = (await bakedAt(1080, 1920)).find((c) => c.id === 'card')!
+    expect([pulled.transform.scale, 'scaleY' in pulled.transform]).toEqual([expect.closeTo(0.4, 9), false])
+    // The edit's own shape at another size changes no clip.
+    expect(await bakedAt(1280, 720)).toBe(edit.clips)
   })
 
   it('never writes to the edit: the project handed in is unchanged, and its files untouched', async () => {

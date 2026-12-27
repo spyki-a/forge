@@ -34,7 +34,7 @@ import { graphicTargetsAt } from '../graphics/targets'
 import { momentTextures, type MomentTextures } from './momentTextures'
 import type { FootageRequest } from './moment'
 import { isScreenCard, screenCardFootage, screenCardPulledFrames, strikeScreenCardKeys } from '../graphics/screenCard'
-import { cardShape, shapeAsShown } from './cardShape'
+import { cardShape, dotsAgain, shapeAsShown } from './cardShape'
 import { followCanvas, identityPlaced } from './plan'
 import { drawsItself } from '../edit/recipes'
 import { ExportStopped, exportKey, isExportId, newExportId, type PrepControl } from './exportId'
@@ -156,6 +156,7 @@ export async function bakeForExport(
 ): Promise<Project> {
   // It becomes part of file names: the shape main checks too (SECURITY.md §13 rule 3).
   if (!isExportId(exportId)) throw new Error('An export needs an id of its own')
+  project = inFrame(project, exportCanvas)
   const { fps } = project.settings
   const { stills, runs } = exportBakeSizes(project.settings, exportCanvas)
   /** Each drawn clip's export asset, by CLIP id: two clips over one record are two drawings (see the end). */
@@ -310,18 +311,30 @@ export async function bakeForExport(
   }
 }
 
+/** The edit as a frame of another shape has it: dots keep their part of the frame, as every whole card does. The very project when no clip changes. */
+function inFrame(project: Project, frame: Size): Project {
+  const { settings } = project
+  if (settings.width * frame.height === settings.height * frame.width) return project
+  const clips = project.clips.map((clip) => dotsAgain(clip, settings, frame))
+  return clips.some((clip, i) => clip !== project.clips[i]) ? { ...project, clips } : project
+}
+
 /**
  * The card this export draws, and its size: the canvas's, and for a card cut
  * to a shape the shape's own box, as large as the clip shows it (cardShape.ts
  * `shapeAsShown`). What is measured in the canvas-sized picture keeps that
- * picture: a crop, a camera move, keys that zoom, a box that is filled, and a
- * card that is another clip's shape, which is stretched whole over that clip.
+ * picture: a crop, a camera move, keys that zoom, a box that is filled, a box
+ * of another shape than the canvas (one pulled by its side: a smaller picture
+ * would be enlarged until it filled that), a blur, which takes in the colour
+ * far outside the shape, and a card that is another clip's shape, which is
+ * stretched whole over that clip.
  */
 function solidAsShown(clip: Clip, spec: SolidSpec, canvas: Size): { spec: SolidSpec } & Size {
   const shape = cardShape(spec.shape)
   const { scale = 1, scaleY = scale, fit } = clip.transform ?? {}
-  if (!shape || clip.crop || clip.matteOnly || clip.motion || clip.keyframes?.zoom?.length || fit === 'cover') return { spec, ...canvas }
-  const shown = shapeAsShown(shape, canvas, Math.min(scale, scaleY))
+  const byCanvas = clip.crop || clip.matteOnly || clip.motion || clip.keyframes?.zoom?.length || fit === 'cover' || Math.abs(scaleY / scale - 1) > 1e-6 || clip.mask?.mode === 'blur'
+  if (!shape || byCanvas) return { spec, ...canvas }
+  const shown = shapeAsShown(shape, canvas, scale)
   return { spec: { ...spec, shape: shown.shape }, width: shown.width, height: shown.height }
 }
 

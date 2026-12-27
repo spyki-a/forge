@@ -46,7 +46,8 @@ export function cardShape(value: unknown): CardShape | null {
       return {
         kind: 'fade',
         ratio: ratio(whole),
-        cell: held('cell', 0.004, 1, cell),
+        // Over 1 in a strip lower than one step of its dots, whose own picture the export draws, and in a very small place.
+        cell: held('cell', 0.004, 20, cell),
         from: held('from', -1, 2, from),
         to: held('to', -1, 2, to),
         way: WAYS.find((w) => w === said.way) ?? way
@@ -99,9 +100,10 @@ export function shapeInto(shape: CardShape, place: Size, canvas: Size): { shape:
 }
 
 /**
- * A card of dots on a canvas of another shape: the same part of the frame,
- * with the same step, as a whole card keeps its part of it. The other shapes
- * keep their own form, and dots that filled the frame would be a column in it.
+ * A card of dots on a canvas of another shape, the edit's when the video turns
+ * and an export's own: the same part of the frame, with the same step, as a
+ * whole card keeps its part of it. The other shapes keep their own form, and
+ * dots that filled the frame would be a column in it.
  */
 export function dotsAgain(clip: Clip, from: Size, to: Size): Clip {
   const shape = cardShape(clip.solid?.shape)

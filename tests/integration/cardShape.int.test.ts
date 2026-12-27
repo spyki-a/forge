@@ -7,6 +7,7 @@ import { emptyProject, type CardShape, type Clip, type MediaAsset, type Project,
 import { bakeForExport, type Bakers } from '../../src/shared/render/exportBake'
 import { CARD_SHAPES } from '../../src/shared/render/cardShape'
 import { buildRenderPlan, clipBox } from '../../src/shared/render/plan'
+import { defaultMask } from '../../src/shared/render/mask'
 import { FFMPEG, outputDir, run, saveFrame } from './output'
 
 /*
@@ -147,7 +148,12 @@ const SHAPES: [string, CardShape, Partial<Clip['transform']>][] = [
   ['star', CARD_SHAPES.burst, { scale: 1.3, rotation: -8 }],
   ['stroke', CARD_SHAPES.brush, { scale: 1.5, rotation: 50 }],
   ['dots', { ...CARD_SHAPES.fade, ratio: 0.8, cell: 0.06 }, { scale: 1 }],
-  ['turned-dots', { ...CARD_SHAPES.fade, ratio: 5, cell: 0.05 }, { scale: 1.6, rotation: -10 }]
+  ['turned-dots', { ...CARD_SHAPES.fade, ratio: 5, cell: 0.05 }, { scale: 1.6, rotation: -10 }],
+  // A side of the box pulled on the picture: the shape goes by the shorter one.
+  ['pulled-circle', CARD_SHAPES.circle, { scale: 0.9, scaleY: 0.5 }],
+  ['pulled-stroke', CARD_SHAPES.brush, { scale: 0.7, scaleY: 1.2 }],
+  // Lower than one step of its dots.
+  ['thin-dots', { ...CARD_SHAPES.fade, ratio: 20, cell: 0.1 }, { scale: 1 }]
 ]
 
 describe('a card cut to a shape, exported', () => {
@@ -193,6 +199,21 @@ describe('a card cut to a shape, exported', () => {
       const file = await exported(edit(size, card('shape', 'v2', { color: '#ffd400', shape }, place(at))), `rim-${name}`, size)
       // Yellow on cream: 201 and 230 of brightness. Anything much under the yellow is black that was mixed in.
       expect(file.luma.reduce((a, b) => Math.min(a, b)), name).toBeGreaterThan(180)
+    }
+  }, 60_000)
+
+  it('is not darker under a blur, which reaches past its edge', async () => {
+    const size = { width: 360, height: 640 }
+    const least = (f: Frame): number => f.luma.reduce((a, b) => Math.min(a, b))
+    for (const [name, shape, at] of [['circle', CARD_SHAPES.circle, { scale: 0.6 }], ['bar', CARD_SHAPES.round, { scale: 0.9 }]] as [string, CardShape, Partial<Clip['transform']>][]) {
+      const clip = card('shape', 'v2', { shape }, place(at))
+      const plain = least(await exported(edit(size, clip), `unblurred-${name}`, size))
+      const mask = { ...defaultMask('blur'), blur: 40 }
+      // The whole picture blurred, which has a road of its own in plan.ts, and a part of it.
+      for (const [how, over] of [['whole', { kind: 'rectangle', width: 0.5, height: 0.5, feather: 0 }], ['part', {}]] as const) {
+        const blurred: Clip = { ...clip, mask: { ...mask, shape: { ...mask.shape, ...over } } }
+        expect(least(await exported(edit(size, blurred), `blurred-${how}-${name}`, size)), `${name}, ${how}: ${plain} without`).toBeGreaterThan(plain - 6)
+      }
     }
   }, 60_000)
 
