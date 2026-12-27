@@ -72,6 +72,20 @@ describe('the heads of a cut-out', () => {
     expect((await facts(1600, 1000, person(450, 380, 100) + person(780, 340, 100) + person(1120, 400, 95))).heads).toHaveLength(3)
   })
 
+  it('finds a child at the shoulder, and takes no rucksack, fist or bouquet for one', async () => {
+    const beside = {
+      'against the shoulder': person(600, 330, 130) + person(800, 520, 95),
+      'with curls': person(600, 330, 130) + person(815, 520, 90, { hair: 'curls' })
+    }
+    for (const [how, drawn] of Object.entries(beside)) expect((await facts(1500, 1000, drawn)).heads, how).toHaveLength(2)
+    const alone = {
+      rucksack: '<rect x="860" y="500" width="150" height="260" rx="60"/>',
+      'a fist at the shoulder': '<circle cx="900" cy="540" r="60"/>',
+      bouquet: '<circle cx="910" cy="640" r="110"/>'
+    }
+    for (const [what, drawn] of Object.entries(alone)) expect((await facts(1500, 1000, person(700, 380, 130) + drawn)).heads, what).toHaveLength(1)
+  })
+
   it('finds one large head in a close selfie, and one small one on a full-length figure', async () => {
     const close = await facts(1000, 1500, person(480, 620, 430, { to: 1500 }))
     expect(close.heads).toHaveLength(1)

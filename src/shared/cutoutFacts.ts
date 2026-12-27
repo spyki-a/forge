@@ -306,7 +306,9 @@ function twoHeads(small: Lobe, large: Lobe, join: number, at: Outline): [Lobe, H
 /**
  * Beside a head that is certain, another round top of its size is one too,
  * though a veil or an arm round the shoulders hides its neck: a poster that
- * takes a couple for one person cuts the other face in two.
+ * takes a couple for one person cuts the other face in two. A child's head at a
+ * parent's shoulder runs into it early, so .4 of the sure one's width is enough
+ * to see; at .25 a rucksack's strap was a head too.
  */
 function besideThem(lobes: Lobe[], found: ReadonlyMap<Lobe, Head>, at: Outline): [Lobe, Head][] {
   const sure = Math.max(0, ...[...found.values()].map((head) => head.width))
@@ -314,7 +316,7 @@ function besideThem(lobes: Lobe[], found: ReadonlyMap<Lobe, Head>, at: Outline):
     if (sure === 0 || found.has(lobe)) return []
     const joins = [lobe, ...lobes.filter((other) => other.into === lobe)].filter((l) => l.into).map((l) => l.top + l.width.length)
     const high = Math.min(...joins) - lobe.top
-    if (!Number.isFinite(high) || high < 0.6 * sure || !isRound(lobe, Math.min(high, Math.round(1.5 * sure)), at)) return []
+    if (!Number.isFinite(high) || high < 0.4 * sure || !isRound(lobe, Math.min(high, Math.round(1.5 * sure)), at)) return []
     const width = lobe.width[Math.min(high - 1, Math.round(sure))]
     if (width < 0.7 * sure || width > 1.6 * sure) return []
     return [[lobe, made(lobe, high, Math.min(Math.round(1.5 * width), at.tall.to - lobe.top), width)]]
