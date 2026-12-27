@@ -425,6 +425,45 @@ describe('an edit of the prop', () => {
     expect(heard()).toEqual([['camera.png', 'shutter.wav', start]])
   })
 
+  it('an edit that pushes along the sounds’ own track moves none of them but the one it is about', async () => {
+    await withCamera()
+    await state().placeLibraryAsset(`${APP}/umbrella.png`, 'umbrella', 'v2', 100)
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 400)
+    const [start, tracks] = [heard(), lanes()]
+    expect([start.map(([, , at]) => at), tracks.length]).toEqual([[100, 300, 400], 1])
+    const rain = (): Clip => sounds().find((c) => c.start === 100)!
+    const undone = (): void => {
+      state().undo()
+      expect(heard()).toEqual(start)
+    }
+
+    // Half as fast it is twice as long, and rings on where nothing else is.
+    const long = rain().duration
+    await oneStep(() => state().setClipSpeed(rain().id, 0.5))
+    expect([heard(), rain().duration, lanes()]).toEqual([start, 2 * long, tracks])
+    undone()
+    // So long that it would ring over the next: that one is heard beside it.
+    state().setClipSpeed(rain().id, 0.2)
+    expect([heard(), rain().duration, lanes().length]).toEqual([start, 5 * long, 2])
+    expect(sounds().filter((c) => c.trackId === rain().trackId).map((c) => c.start)).toEqual([100, 400])
+    undone()
+    state().selectGapAt(tracks[0], 250)
+    state().deleteSelection()
+    expect(heard()).toEqual(start)
+    undone()
+    // One that is asked for a sound itself moves that one, and not the ones after it.
+    const second = sounds().find((c) => c.start === 300)!.id
+    const others = (): number[] => sounds().filter((c) => c.id !== second).map((c) => c.start).sort((a, b) => a - b)
+    state().crossfadeWithPrevious(second)
+    expect([at(second).start < 300, others()]).toEqual([true, [100, 400]])
+    undone()
+    state().setTransition(second, 'dissolve', 5)
+    const joined = at(second).start
+    expect([joined < 300, others()]).toEqual([true, [100, 400]])
+    state().clearTransition(second)
+    expect([at(second).start > joined, others()]).toEqual([true, [100, 400]])
+  })
+
   it('Ripple delete before it: it moves up, and its sound with it', async () => {
     await withCamera()
     state().update((p) => ({ ...p, clips: [...p.clips, clip('first', 'talk', 'v2', 0, { duration: 100 })] }))

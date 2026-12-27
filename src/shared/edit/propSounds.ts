@@ -4,6 +4,7 @@ import { APP_SOUNDS_FOLDER, APP_SOUND_SECONDS, soundOfProp } from '../assets/pro
 import { SOUND_ROLES } from '../director/soundRoles'
 import { baseNameOf, dirNameOf, joinPath } from '../project/relink'
 import { isAudible } from '../render/audibility'
+import { joined } from './joined'
 import {
   PROP_SOUND_LANE_NAME,
   PROP_SOUND_RULE,
@@ -302,6 +303,30 @@ export function withRemadeSounds(before: Project, after: Project): Project {
 }
 
 /**
+ * `after` an edit that closes or opens a gap along a track (the store's
+ * `push`), with the props' sounds on it where they stood: each goes with its
+ * prop and with nothing else (`settlePropSounds`), as Ripple delete has always
+ * left them. One of them slowed down took every sound after it seconds away
+ * from its prop. `about`: the clip the edit is asked for, a sound that is
+ * crossfaded.
+ */
+export function withSoundsLeft(before: Project, after: Project, about?: string): Project {
+  const was = new Map(before.clips.flatMap((c) => (isPropSound(c) && c.id !== about ? [[c.id, c.start]] : [])))
+  const clips = after.clips.map((c) => (was.has(c.id) && was.get(c.id) !== c.start ? { ...c, start: was.get(c.id)! } : c))
+  return clips.some((c, i) => c !== after.clips[i]) ? { ...after, clips } : after
+}
+
+/** The sounds of props that this edit laid something on: a clip pushed along their track, or several moved together. Two that somebody crossfades are not that, and what lay so before is no news. */
+function laidOver(was: ReadonlyMap<string, Clip>, project: Project): Clip[] {
+  const went = project.clips.filter((c) => was.get(c.id) !== c)
+  const over = (a: Clip, b: Clip): boolean => a.id !== b.id && a.trackId === b.trackId && a.start < clipEnd(b) && b.start < clipEnd(a) && !joined(a, b) && !joined(b, a)
+  return project.clips.filter((sound) => {
+    const before = isPropSound(sound) ? was.get(sound.id) : undefined
+    return before && (before === sound ? went : project.clips).some((c) => over(c, sound) && !(was.has(c.id) && over(was.get(c.id)!, before)))
+  })
+}
+
+/**
  * What an edit did to the props, done to their sounds: the store's `update`
  * runs it after every one.
  *
@@ -311,7 +336,8 @@ export function withRemadeSounds(before: Project, after: Project): Project {
  * distance is the person's to change, by moving the sound alone. One that
  * shows another prop now has that prop's sound. And a prop left without the
  * sound it had is marked, so that the switch does not bring back what was
- * deleted by hand; a sound that went with its whole track is not that.
+ * deleted by hand; a sound that went with its whole track is not that. And one
+ * that something was laid over is heard on another track.
  */
 export function settlePropSounds(before: Project, after: Project): Project {
   const had = before.clips.filter(isPropSound)
@@ -350,7 +376,7 @@ export function settlePropSounds(before: Project, after: Project): Project {
 
   // All of them stand where they go before any looks for room: two that move together are not in each other's way.
   const left = [...gone, ...had.filter((c) => !next.clips.some((n) => n.id === c.id))]
-  for (const soundId of changed) {
+  for (const soundId of new Set([...changed, ...laidOver(was, next).map((c) => c.id)])) {
     const sound = next.clips.find((c) => c.id === soundId)!
     const lane = laneFor(next, sound, sound.trackId)
     if (lane?.trackId === sound.trackId) continue

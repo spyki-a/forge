@@ -135,7 +135,7 @@ import {
   type Clipboard,
   type PasteResult
 } from '@shared/edit/recipes'
-import { setPropSounds, settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
+import { setPropSounds, settlePropSounds, withPropSounds, withSoundsLeft } from '@shared/edit/propSounds'
 import { postersFollow } from '@shared/posters/follow'
 import { SONG_MUTED, songClip, songMuted, vocalsOf } from '@shared/edit/song'
 import { SPLIT_LANDED, SPLIT_LANDED_AGAIN, correctWord, landSplit, playingTooLine, quietBySplit, splitOffer, type SplitAsk, type SplitFiles } from '@shared/edit/splitVocals'
@@ -8633,7 +8633,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const want = frames ?? defaultFadeFrames(project.settings.fps)
-    push((p) => crossfadeAt(p, clipId, Math.min(want, room)))
+    push((p) => crossfadeAt(p, clipId, Math.min(want, room)), clipId)
   },
 
   setPath: (clipId, path) => {
@@ -8713,12 +8713,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     const definition = transitionById(transitionId)
     // By hand: the clip before plays longer and nothing moves where it can
     // (Round 4 item 11, `handTransition`); the automations anchor their own.
-    push((p) =>
-      handTransition(p, clipId, transitionId, durationFrames ?? definition?.defaultFrames ?? 14)
-    )
+    push((p) => handTransition(p, clipId, transitionId, durationFrames ?? definition?.defaultFrames ?? 14), clipId)
   },
 
-  clearTransition: (clipId) => push((p) => clearHandTransition(p, clipId)),
+  clearTransition: (clipId) => push((p) => clearHandTransition(p, clipId), clipId),
 
   addTrack: (kind) => get().update((p) => addTrackTo(p, kind)),
 
@@ -10472,14 +10470,15 @@ function joinsRun(past: Project[]): boolean {
  * goes whole to where its ground went (posters/follow.ts). Every such edit goes
  * through here, and no move by hand does. In a slider's drag each step is
  * worked out from where the drag found the posters: what stood in a part's way
- * halfway leaves no trace of itself.
+ * halfway leaves no trace of itself. And the props' sounds on that track stay
+ * with their props, but for the clip the edit is `about`.
  */
-function push(edit: (project: Project) => Project): void {
+function push(edit: (project: Project) => Project, about?: string): void {
   const { past, update } = useEditor.getState()
   const found = pendingSnapshot === null && joinsRun(past) ? past[past.length - 1] : null
   update((p) => {
     const pushed = edit(p)
-    return pushed === p ? p : postersFollow(found ?? p, pushed)
+    return pushed === p ? p : postersFollow(found ?? p, withSoundsLeft(p, pushed, about))
   })
 }
 

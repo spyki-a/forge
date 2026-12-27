@@ -22,6 +22,7 @@ import {
   PROP_SOUND_RULE,
   addTrack,
   clipEnd,
+  crossfadeAt,
   emptyProject,
   isPropSound,
   lastClipEnd,
@@ -369,6 +370,32 @@ describe('what happens to the prop happens to its sound', () => {
       expect(heard(p)).toEqual([['b', 'dog.wav', 310], ['c', 'match.wav', 600]])
       expect(p.clips.find((c) => c.id === 'b')!.start).toBe(310)
     }
+  })
+
+  it('a clip that is pushed onto a sound that stays: the sound goes to another track, and a crossfade of the two is left', () => {
+    // A copy of the camera's shutter, pasted alone, is a clip like any other and stands on the sounds' track.
+    const p = placed(clip('a', 'umbrella', 100), clip('b', 'camera', 200))
+    const [rain, shutter] = [soundOf(p, 'a'), soundOf(p, 'b')]
+    const copy = { ...shutter, id: 'copy', start: 300, forGraphic: undefined }
+    const with_ = { ...p, clips: [...p.clips, copy] }
+    const pushed = edit(with_, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === 'copy' ? { ...c, start: 140 } : c)) }))
+    expect(heard(pushed)).toEqual(heard(p))
+    expect([soundOf(pushed, 'a').trackId === rain.trackId, soundOf(pushed, 'b').trackId, lanes(pushed).length]).toEqual([false, rain.trackId, 2])
+    expect(pushed.clips.find((c) => c.id === 'copy')).toEqual({ ...copy, start: 140 })
+    // And the other way round: moved onto the copy with others, it is where it was put, on another track.
+    const nudged = edit(with_, (q) => moveMany(q, [shutter.id], 95))
+    expect([soundOf(nudged, 'b').start, soundOf(nudged, 'b').trackId === rain.trackId, lanes(nudged).length]).toEqual([295, false, 2])
+    // Joined by a crossfade they share their frames because somebody asked for it.
+    const beside = { ...with_, clips: with_.clips.map((c) => (c.id === 'copy' ? { ...c, start: clipEnd(shutter) } : c)) }
+    const faded = edit(beside, (q) => crossfadeAt(q, 'copy', 5))
+    expect([faded.clips.find((c) => c.id === 'copy')!.start, soundOf(faded, 'b').trackId, lanes(faded).length]).toEqual([clipEnd(shutter) - 5, shutter.trackId, 1])
+    // Until the one covers the other whole: that is no crossfade any more.
+    const covered = edit(faded, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === shutter.id ? { ...c, duration: 90 } : c)) }))
+    expect([soundOf(covered, 'b').start, soundOf(covered, 'b').trackId === shutter.trackId, lanes(covered).length]).toEqual([200, false, 2])
+    // What lay over it before the edit is no news.
+    const lay = edit(pushed, (q) => q)
+    const over = { ...with_, clips: with_.clips.map((c) => (c.id === 'copy' ? { ...c, start: 140 } : c)) }
+    expect([lay, soundOf(edit(over, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === 'copy' ? { ...c, volume: 1 } : c)) })), 'a')]).toEqual([pushed, rain])
   })
 
   it('trimmed at its start it is heard where the prop now starts; trimmed at its end it rings on', () => {
