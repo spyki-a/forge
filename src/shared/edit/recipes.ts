@@ -461,6 +461,12 @@ export interface Clipboard {
   assets: MediaAsset[]
   /** The sounds the copied props brought, whether they were picked or not: each goes with its prop's copy. */
   sounds?: Clip[]
+  /**
+   * The tracks those clips stood on, back to front. A track can leave the
+   * project between the copy and the paste as well: the props' sounds' goes
+   * with the last of them, a poster's with a Build or a Clear.
+   */
+  tracks: Track[]
   /** Where the earliest of them sat, so relative offsets survive a paste. */
   anchor: Frames
 }
@@ -477,6 +483,7 @@ export function copySelection(project: Project, ids: readonly string[]): Clipboa
     clips: clips.map((c) => ({ ...c })),
     assets: project.assets.filter((a) => shown.has(a.id)),
     ...(sounds.length > 0 ? { sounds } : {}),
+    tracks: project.tracks.filter((t) => clips.some((c) => c.trackId === t.id)),
     anchor: Math.min(...clips.map((c) => c.start))
   }
 }
@@ -491,6 +498,54 @@ export interface PasteResult {
    * it is a property of the clip and belongs here.
    */
   toBake: { clipId: string; from: Clip }[]
+  /** How many were not pasted: their track is gone, and there is no other for them. */
+  left: number
+}
+
+/** Said when some of a paste, or a duplicate, found no place. */
+export const notPastedText = (count: number): string =>
+  `${count === 1 ? '1 clip was' : `${count} clips were`} not pasted: no track is free there, and the timeline already has the most it can hold (${MAX_TRACKS}).`
+
+/**
+ * Where a copy lands whose track has left the project: at the very moment it
+ * wants, on a free track of the kind or on one made for it.
+ *
+ * What was copied with it keeps its order back to front, so it goes between
+ * the copies from the tracks behind its own and those from the tracks in front.
+ * With nothing behind it that was copied too, it goes over whatever is there
+ * then: a word pasted under a photo would not be seen. A muted track is no
+ * place for a sound. Null when there is no such track and none can be made.
+ */
+function landingFor(
+  project: Project,
+  { tracks }: Clipboard,
+  source: Clip,
+  start: Frames,
+  pasted: readonly { from: Clip; trackId: string }[]
+): { project: Project; trackId: string; start: Frames } | null {
+  const height = (c: Clip): number => tracks.findIndex((t) => t.id === c.trackId)
+  const { kind } = tracks[height(source)]
+  const lanes = project.tracks.filter((t) => t.kind === kind)
+  const busy = (t: Track): boolean => overlapsOn(project, t.id, start, source.duration).length > 0
+  let [low, high] = [-1, lanes.length]
+  if (kind === 'video') {
+    for (const { from, trackId } of pasted) {
+      const at = lanes.findIndex((t) => t.id === trackId)
+      // Of two stacked on one track the later lies over the other.
+      const behind = height(from) < height(source) || (from.trackId === source.trackId && overlapFrames(from, source) > 0)
+      if (behind) low = Math.max(low, at)
+      else if (at >= 0 && height(from) > height(source)) high = Math.min(high, at)
+    }
+    // One behind may have climbed over one in front: then there is no between.
+    if (high <= low) high = lanes.length
+    if (low < 0) low = lanes.slice(0, high).findLastIndex(busy)
+  }
+  const free = lanes.slice(low + 1, high).find((t) => !t.locked && !t.hidden && !t.director && !isPropSoundLane(t) && !(kind === 'audio' && t.muted) && !busy(t))
+  if (free) return { project, trackId: free.id, start }
+  const above = kind === 'video' ? lanes[low + 1] : undefined
+  const grown = addTrack(project, kind, above ? { below: above.id } : 'top')
+  const made = grown.tracks.find((t) => !project.tracks.includes(t))
+  return made ? { project: grown, trackId: made.id, start } : null
 }
 
 /**
@@ -502,6 +557,10 @@ export interface PasteResult {
  * decides where it goes instead — a layer climbs (`stackedSlot`), a sequence
  * clip walks forward (`findFreeSlot`) — so a paste never silently overwrites
  * and never silently stacks something that was meant to be a cut.
+ *
+ * A clip whose track has gone since goes where `landingFor` says, once those
+ * that have theirs are down. It used to keep the name of that track and was
+ * lost: in the project, in its length and its file, and nowhere to be seen.
  */
 export function pasteClipboard(
   project: Project,
@@ -513,8 +572,14 @@ export function pasteClipboard(
   /** Each source clip's id to its copy's, so a pasted screen card can follow its pasted recording. */
   const pastedAs = new Map<string, string>()
   let next = project
+  let left = 0
+  const pasted: { from: Clip; trackId: string }[] = []
 
-  for (const source of [...clipboard.clips].sort((a, b) => a.start - b.start)) {
+  const there = new Set(project.tracks.map((t) => t.id))
+  const inTime = [...clipboard.clips].sort((a, b) => a.start - b.start)
+  // Those without a track, back to front.
+  const lost = clipboard.tracks.filter((t) => !there.has(t.id)).flatMap((t) => inTime.filter((c) => c.trackId === t.id))
+  for (const source of [...inTime.filter((c) => !lost.includes(c)), ...lost]) {
     const id = freshId('clip')
     const wanted = Math.max(0, frame + (source.start - clipboard.anchor))
 
@@ -529,15 +594,24 @@ export function pasteClipboard(
     const wasLayered =
       overlapsOn(project, source.trackId, source.start, source.duration, source.id).length > 0
 
-    const landing = wasLayered
-      ? (stackedSlot(next, source.trackId, wanted, source.duration) ?? {
-          trackId: source.trackId,
-          start: findFreeSlot(next, source.trackId, wanted, source.duration)
-        })
-      : {
-          trackId: source.trackId,
-          start: findFreeSlot(next, source.trackId, wanted, source.duration)
-        }
+    const instead = lost.includes(source) ? landingFor(next, clipboard, source, wanted, pasted) : undefined
+    if (instead === null) {
+      left++
+      continue
+    }
+    if (instead) next = instead.project
+    const landing =
+      instead ??
+      (wasLayered
+        ? (stackedSlot(next, source.trackId, wanted, source.duration) ?? {
+            trackId: source.trackId,
+            start: findFreeSlot(next, source.trackId, wanted, source.duration)
+          })
+        : {
+            trackId: source.trackId,
+            start: findFreeSlot(next, source.trackId, wanted, source.duration)
+          })
+    pasted.push({ from: source, trackId: landing.trackId })
 
     /*
      * A clip that draws itself gets an asset of its OWN.
@@ -601,6 +675,9 @@ export function pasteClipboard(
     pastedAs.set(source.id, id)
   }
 
+  // Nothing landed: no edit, and no undo step.
+  if (ids.length === 0) return { project, ids, toBake, left }
+
   /*
    * A screen card pasted with its recording frames the pasted recording
    * (docs/CLIPS.md §6.16): its `clipId` named the source, which keeps its own
@@ -626,7 +703,7 @@ export function pasteClipboard(
     if (was && copy && file) next = withCopiedSound(next, sound, file, was, copy)
   }
 
-  return { project: next, ids, toBake }
+  return { project: next, ids, toBake, left }
 }
 
 /**
@@ -639,7 +716,7 @@ export function pasteClipboard(
  */
 export function duplicateSelection(project: Project, ids: readonly string[]): PasteResult {
   const clipboard = copySelection(project, ids)
-  if (!clipboard) return { project, ids: [], toBake: [] }
+  if (!clipboard) return { project, ids: [], toBake: [], left: 0 }
   const last = Math.max(...clipboard.clips.map(clipEnd))
   return pasteClipboard(project, clipboard, last)
 }

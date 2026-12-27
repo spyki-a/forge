@@ -129,6 +129,7 @@ import {
   ownAssetFor,
   reattachAudio as reattachAudioTo,
   placeTake as placeTakeOn,
+  notPastedText,
   pasteClipboard as placeClipboard,
   freshId,
   type Clipboard,
@@ -9750,7 +9751,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       return result.project
     })
     if (!result) return
-    const { ids, toBake } = result as PasteResult
+    const { ids, toBake, left } = result as PasteResult
+    if (left > 0) get().notify(notPastedText(left))
+    if (ids.length === 0) return
     get().selectMany(ids)
 
     for (const { clipId, from } of toBake) {

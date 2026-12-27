@@ -8,10 +8,13 @@ import {
   copySelection,
   pasteClipboard,
   duplicateSelection,
-  drawsItself
+  drawsItself,
+  notPastedText,
+  type Clipboard,
+  type PasteResult
 } from '@shared/edit/recipes'
 import { collapsesIntoBurst } from '@shared/edit/coalesce'
-import { crossfadeAt, emptyProject, type Clip, type Project } from '@shared/timeline'
+import { crossfadeAt, emptyProject, MAX_TRACKS, PROP_SOUND_LANE_NAME, type Clip, type Project, type Track } from '@shared/timeline'
 
 function clip(over: Partial<Clip>): Clip {
   return {
@@ -457,6 +460,86 @@ describe('copy, paste and duplicate', () => {
     expect(pasted.start).toBe(50)
     // It climbed to another lane rather than being pushed past the shot.
     expect(pasted.trackId).not.toBe('v1')
+  })
+})
+
+describe('pasting a clip whose track has left the project since', () => {
+  const track = (id: string, over: Partial<Track> = {}): Track => ({ id, kind: id.startsWith('a') ? 'audio' : 'video', name: id.toUpperCase(), muted: false, hidden: false, locked: false, ...over })
+  const on = (tracks: Track[], clips: Clip[]): Project => ({ ...project(clips), tracks })
+  /** Four clips at once, on V1 to V4, and what was copied of them. */
+  const pile = ['v1', 'v2', 'v3', 'v4'].map((id) => clip({ id: `on-${id}`, trackId: id, start: 10, duration: 40 }))
+  const board = (ids = pile.map((c) => c.id)): Clipboard => copySelection(on([...['v1', 'v2', 'v3', 'v4'].map((id) => track(id)), track('a1')], pile), ids)!
+  /** Where each copy landed: its track's name, back to front, and when. */
+  const landed = ({ project: p, ids }: PasteResult): [string, number][] => {
+    const place = (c: Clip): number => p.tracks.findIndex((t) => t.id === c.trackId)
+    return ids.map((id) => at(p, id)).sort((a, b) => place(a) - place(b)).map((c) => [p.tracks[place(c)]?.name ?? 'NO TRACK', c.start])
+  }
+  /** The same four, each known by its volume: a copy has an id of its own. */
+  const marked = pile.map((c, i) => ({ ...c, volume: 0.1 * (i + 1) }))
+  /** Which clips the copies are of, back to front. */
+  const order = ({ project: p, ids }: PasteResult, from: Clip[] = marked): string[] => {
+    const place = (c: Clip): number => p.tracks.findIndex((t) => t.id === c.trackId)
+    return ids.map((id) => at(p, id)).sort((a, b) => place(a) - place(b)).map((copy) => from.find((c) => c.volume === copy.volume)!.id)
+  }
+
+  it('a sound lands on a track for sounds that can be heard, or on one made for it, at its frame', () => {
+    const from = on([track('v1'), track('a1'), track('a2')], [clip({ id: 'song', trackId: 'a1', duration: 500 }), clip({ id: 'cut', trackId: 'a2', start: 60, duration: 20 })])
+    const cut = copySelection(from, ['cut'])!
+    const there = (tracks: Track[]): PasteResult => pasteClipboard(on(tracks, [from.clips[0]]), cut, 30)
+    expect(landed(there([track('v1'), track('a1'), track('a3')]))).toEqual([['A3', 30]])
+    // Not after the song, not on the track of the props' sounds, not where nothing is heard: on one of its own.
+    const made = there([track('v1'), track('a1'), track('a3', { muted: true }), track('a4', { name: PROP_SOUND_LANE_NAME })])
+    expect(landed(made).map(([, start]) => start)).toEqual([30])
+    expect(made.project.tracks).toHaveLength(5)
+    expect(made.project.tracks[4]).toMatchObject({ id: at(made.project, made.ids[0]).trackId, kind: 'audio' })
+  })
+
+  it('a word alone lands over what is there then, and not under it', () => {
+    const word = board(['on-v4'])
+    const film = (tracks: string[], busy: string[]): Project => on(tracks.map((id) => track(id)), busy.map((id) => clip({ id: `film-${id}`, trackId: id, duration: 200 })))
+    expect(landed(pasteClipboard(film(['v1', 'v2', 'v3'], ['v2']), word, 30))).toEqual([['V3', 30]])
+    const made = pasteClipboard(film(['v1', 'v2'], ['v2']), word, 30)
+    expect(made.project.tracks.map((t) => t.kind)).toEqual(['video', 'video', 'video'])
+    expect(at(made.project, made.ids[0]).trackId).toBe(made.project.tracks[2].id)
+  })
+
+  it('what was copied together keeps its order back to front, whichever of the tracks are gone', () => {
+    const from = { ...board(), clips: marked }
+    for (let gone = 1; gone < 16; gone++) {
+      const rest = ['v1', 'v2', 'v3', 'v4'].filter((_, i) => !(gone & (1 << i)))
+      for (const more of [[], ['v8'], ['v8', 'v9']]) {
+        const p = on([...rest, ...more, ...(rest.length + more.length === 0 ? ['v7'] : [])].map((id) => track(id)), [])
+        const got = pasteClipboard(p, from, 100)
+        expect(order(got), `without ${gone}, with ${more}`).toEqual(pile.map((c) => c.id))
+        expect(new Set(got.ids.map((id) => at(got.project, id).trackId)).size).toBe(4)
+        expect(landed(got).every(([name, start]) => name !== 'NO TRACK' && start === 100)).toBe(true)
+        expect(got.left).toBe(0)
+      }
+    }
+  })
+
+  it('a sound copied with them is no neighbour of theirs', () => {
+    const with4 = on([...['v1', 'v2', 'v3', 'v4'].map((id) => track(id)), track('a1')], [...marked, clip({ id: 'song', trackId: 'a1', start: 10, duration: 40, volume: 0.9 })])
+    const got = pasteClipboard(on([track('v1'), track('v4'), track('v8'), track('a1')], []), copySelection(with4, with4.clips.map((c) => c.id))!, 100)
+    expect(order(got, with4.clips)).toEqual(['on-v1', 'on-v2', 'on-v3', 'on-v4', 'song'])
+  })
+
+  it('two that were stacked on one track are stacked the same way', () => {
+    const three = on([track('v1'), track('v5')], [clip({ id: 'film', duration: 50 }), clip({ id: 'under', trackId: 'v5', duration: 50, volume: 0.2 }), clip({ id: 'over', trackId: 'v5', start: 10, duration: 20, volume: 0.4 })])
+    const got = pasteClipboard(on([track('v1')], []), copySelection(three, ['film', 'under', 'over'])!, 0)
+    expect(order(got, three.clips)).toEqual(['film', 'under', 'over'])
+  })
+
+  it('with the most tracks there can be, what finds none is left out and counted, and nothing pasted is no edit', () => {
+    const tracks = Array.from({ length: MAX_TRACKS }, (_, i) => track(`v${i + 20}`))
+    const full = on(tracks, tracks.slice(2).map((t) => clip({ id: `busy-${t.id}`, trackId: t.id, duration: 300 })))
+    const none = pasteClipboard(full, board(), 30)
+    expect(none).toEqual({ project: full, ids: [], toBake: [], left: 4 })
+    expect(none.project).toBe(full)
+    // Once the film is past, there is room for all of them.
+    expect(pasteClipboard(full, board(), 400)).toMatchObject({ left: 0 })
+    expect(notPastedText(4)).toBe('4 clips were not pasted: no track is free there, and the timeline already has the most it can hold (12).')
+    expect(notPastedText(1)).toMatch(/^1 clip was not pasted/)
   })
 })
 

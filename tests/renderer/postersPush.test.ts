@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { PosterPart } from '@shared/posters/types'
 import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './postersMain'
 
 /*
  * Posters after a talk, in the real store: what the person does to the talk,
- * to clips of their own beside the posters, and to the posters by hand. The rule itself is tests/posterFollow.test.ts's.
+ * to clips of their own beside the posters, and to the posters by hand; and a
+ * poster copied and pasted. The rule itself is tests/posterFollow.test.ts's.
  */
 vi.mock('@shared/posters/letters', async (original) => {
   const { measure } = await import('../fixtures/posters')
@@ -16,6 +17,7 @@ vi.mock('@shared/posters/letters', async (original) => {
 vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 const { inOneStep, useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
+const { CLEAR_WAITS_MS } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
 const p = (): Project => s().project
@@ -255,5 +257,82 @@ describe('at random: a talk, its posters, and the person’s own clips over and 
       expect([end - starts[0] <= 25, end - starts[0] >= 0], say).toEqual([true, true])
     }
     expect(full).toBeLessThan(20)
+  })
+})
+
+describe('a paste where a track is gone', () => {
+  const placed = (ids: readonly string[]): Clip[] => p().clips.filter((c) => !ids.includes(c.id))
+  const trackOf = (c: Clip): string | undefined => p().tracks.find((t) => t.id === c.trackId)?.kind
+
+  it('a prop’s sound that is cut, its track with it, lands where it is heard', async () => {
+    await open([shot('talk', 'v1', 0, 300)], ['The camera never lies'])
+    const [sound] = sounds()
+    s().select(sound.id)
+    s().cutSelection()
+    expect(p().tracks.some(isPropSoundLane)).toBe(false)
+    const ids = p().clips.map((c) => c.id)
+    s().setPlayhead(30)
+    await s().pasteClipboard()
+    const [copy, ...others] = placed(ids)
+    expect([others.length, copy.start, copy.assetId, trackOf(copy)]).toEqual([0, 30, sound.assetId, 'audio'])
+  })
+
+  it('a word of a poster copied, and pasted after Clear over the talk: it is over it', async () => {
+    await open()
+    const top = p().clips.filter((c) => c.text).sort((a, b) => height(p(), b) - height(p(), a))[0]
+    s().select(top.id)
+    s().copySelection()
+    await rest(CLEAR_WAITS_MS + 100)
+    s().clearPosters()
+    expect(p().tracks.some((t) => t.id === top.trackId)).toBe(false)
+    s().setPlayhead(60)
+    await s().pasteClipboard()
+    const [copy] = placed(['talk'])
+    expect([copy.start, trackOf(copy)]).toEqual([60, 'video'])
+    expect(height(p(), copy)).toBeGreaterThan(height(p(), at('talk')))
+  })
+
+  it('a whole poster copied, its line taken out, and pasted: every part on a track, in their order, in one step', async () => {
+    await open([], ['The camera never lies', 'We drank coffee till noon'])
+    const first = lines()[0]
+    s().setPosterDesign(first, 'strip.0')
+    await build()
+    const whole = of(first).sort((a, b) => height(p(), a) - height(p(), b))
+    s().selectMany(whole.map((c) => c.id))
+    s().copySelection()
+    s().typePosterWords('We drank coffee till noon')
+    s().settlePosters(true)
+    await build()
+    const gone = whole.filter((c) => !p().tracks.some((t) => t.id === c.trackId))
+    expect(gone.length).toBeGreaterThan(1)
+    const ids = p().clips.map((c) => c.id)
+    s().setPlayhead(400)
+    const steps = s().past.length
+    await s().pasteClipboard()
+    expect(s().past.length).toBe(steps + 1)
+    const copies = placed(ids).filter((c) => !isPropSound(c)).sort((a, b) => height(p(), a) - height(p(), b))
+    const looks = (c: Clip): string => JSON.stringify([c.transform, c.text?.content, c.solid?.color, c.duration])
+    expect(copies.map(looks)).toEqual(whole.map(looks))
+    expect(copies.map(trackOf)).toEqual(whole.map(() => 'video'))
+    expect(placed(ids).filter(isPropSound).map(trackOf)).toEqual(['audio'])
+  })
+
+  it('what finds no track is said, in one line', async () => {
+    await open([], ['The camera never lies'])
+    const words = p().clips.filter((c) => c.text)
+    s().selectMany(words.map((c) => c.id))
+    s().copySelection()
+    await rest(CLEAR_WAITS_MS + 100)
+    s().clearPosters()
+    while (trackCount(p()) < MAX_TRACKS) s().addTrack('video')
+    const video = p().tracks.filter((t) => t.kind === 'video')
+    s().update((q) => ({ ...q, assets: [film], clips: video.map((t) => shot(`on-${t.id}`, t.id, 0, 200)) }))
+    const [before, notices] = [p(), s().notices.length]
+    const lost = words.filter((c) => !video.some((t) => t.id === c.trackId)).length
+    expect(lost).toBeGreaterThan(0)
+    s().select(before.clips[0].id)
+    await s().pasteClipboard()
+    expect(s().notices.slice(notices).map((n) => n.text)).toEqual([expect.stringMatching(new RegExp(`^${lost} clips? (was|were) not pasted: no track is free there`))])
+    expect(p().clips.every((c) => p().tracks.some((t) => t.id === c.trackId))).toBe(true)
   })
 })
