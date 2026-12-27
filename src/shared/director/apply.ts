@@ -165,7 +165,8 @@ export function clearDirector(project: Project): Project {
   }
 }
 
-function restoreTrim(clip: Clip): Clip {
+/** A song's own length and fade again, from before `trimMusic`. */
+export function restoreTrim(clip: Clip): Clip {
   const { directorTrim, fadeOut: _fade, keyframes, ...rest } = clip
   if (!directorTrim) return clip
   // The silence the Director drew on the music goes with the ad; an envelope of the user's own was never written over.

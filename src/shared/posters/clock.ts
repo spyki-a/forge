@@ -1,0 +1,135 @@
+import type { MusicAnalysis } from '../automation/cutPlan'
+import { clipEnd, type Clip, type Frames, type Project } from '../timeline'
+import { blocksOf, leadIn, postersBegin, sameCut, type Block } from './arrange'
+import type { PosterRow, RowPlan } from './build'
+import { wordsHeard, type HeardWord } from './heard'
+import { bigOf } from './inputs'
+import { beatsUnder, onBeat, songSpan, type SongBeats } from './songTimes'
+import { songsWhole } from './songEnd'
+import { songFor, timingOf, voicesOf } from './sounds'
+import type { PosterSpan, TimedLine } from './times'
+import { voiceTimes } from './voiceTimes'
+
+/**
+ * What sets the times of the posters: a recording of somebody saying the
+ * lines, a song, or how long each line takes to read. And what of the posters
+ * that stand is to get another time for it: not one that a hand has moved.
+ */
+
+/** What the times are worked out from. A song without a beat, or a recording in which not one line is heard, sets none, and the posters go by length. */
+export type Clock =
+  | { by: 'length' }
+  | { by: 'song'; beats: SongBeats; ends: Frames }
+  | { by: 'voice'; words: readonly HeardWord[]; takes: readonly { start: Frames; end: Frames }[] }
+
+/** The clock as it can be read now. `analysis`: of the song's file, from `fromMs` on. */
+export function clockOf(project: Project, analysis?: { of: MusicAnalysis | null; fromMs: number } | null): Clock {
+  const { fps } = project.settings
+  const timing = timingOf(project)
+  if (timing === 'song') {
+    // As the person put it there: the beats past the end that the last Build gave it are the song's still.
+    const song = songFor(songsWhole(project))
+    const beats = song && analysis ? beatsUnder(song, analysis.of, fps, analysis.fromMs) : null
+    return beats ? { by: 'song', beats, ends: clipEnd(song!) } : { by: 'length' }
+  }
+  if (timing === 'voice') {
+    const takes = voicesOf(project)
+    const words = wordsHeard(takes, project.transcripts, fps)
+    if (words.length > 0) return { by: 'voice', words, takes: takes.map((c) => ({ start: c.start, end: clipEnd(c) })) }
+  }
+  return { by: 'length' }
+}
+
+/* ------------------------------------------------------------------- who gets another time */
+
+export interface OnClock {
+  rows: RowPlan[]
+  /** Where each poster that is made or gets another time stands. Absent: one after the other, by length. */
+  spans?: (PosterSpan | null)[]
+  /** Whether each line is in the recording. */
+  heard?: boolean[]
+  /** How many of the last posters are there after the song has ended. */
+  short?: number
+}
+
+/** Two times are one: a frame, or what rounding to another frame rate makes of it. */
+const near = (a: Frames, b: Frames, fps: number): boolean => Math.abs(a - b) <= Math.max(1.01, 0.035 * fps)
+
+/** The rows' plan with the times of this clock. */
+export function onClock(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], clock: Clock): OnClock {
+  if (clock.by === 'song') return onSong(project, rows, plan, clock)
+  if (clock.by === 'voice') {
+    const got = onVoice(project, rows, plan, clock)
+    if (got) return got
+  }
+  // Those that a song or a voice had put somewhere go by their length again.
+  return { rows: plan.map((p, i) => (p === 'keep' && rows[i].pick.at ? 'time' : p)), ...(clock.by === 'voice' ? { heard: rows.map(() => false) } : {}) }
+}
+
+function timedLine({ line, pick, poster }: PosterRow, own: readonly Clip[]): TimedLine {
+  const first = poster?.parts.filter((p) => p.when === 'first')
+  const read = first ? { lead: first.flatMap((p) => (p.part === 'lead' && p.text ? [p.text.content] : [])).join(' '), alone: !first.some((p) => p.text || p.print) } : leadIn(own)
+  return { line, pick, big: bigOf(line, pick), ...read }
+}
+
+function onSong(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { beats, ends }: Extract<Clock, { by: 'song' }>): OnClock {
+  const { fps } = project.settings
+  const old = blocksOf(project.clips, fps)
+  const place = new Map(old.map((b, i) => [b.line, i]))
+  const last = plan.reduce((at, p, i) => (p === 'away' ? at : i), -1)
+  let at = postersBegin(project)
+  let before = -1
+  const spans: (PosterSpan | null)[] = []
+  const out = plan.map((p, i): RowPlan => {
+    spans.push(null)
+    if (p === 'away') return p
+    const nth = place.get(rows[i].pick.id)
+    const had: Block | undefined = nth === undefined ? undefined : old[nth]
+    // What a hand left open before it stays open.
+    const gap = had && nth! > 0 && before === nth! - 1 ? had.from - old[nth! - 1].to : 0
+    const from = at + (gap > 1 ? gap : 0)
+    if (nth !== undefined) before = nth
+    const line = timedLine(rows[i], project.clips.filter((c) => c.poster?.line === rows[i].pick.id))
+    const span = (hand?: number): PosterSpan => songSpan(hand === undefined ? line : { ...line, pick: { seconds: hand } }, from, i === last, beats)
+    const lay = (one: PosterSpan, as: RowPlan): RowPlan => {
+      spans[i] = one
+      at = one.start + one.duration
+      return as
+    }
+    const was = rows[i].pick.at
+    if (p !== 'keep' || !had || was?.by !== 'song') return lay(span(), p === 'keep' ? 'time' : p)
+    const stands = sameCut(from, had.from, fps)
+    const long = had.to - had.from
+    /** A hand gave it another end, and the song is the one it was given it on. */
+    const byHand = !near(long, (was.to - was.from) * fps, fps)
+    const sameSong = onBeat(beats, was.to * fps)
+    if (stands && (onBeat(beats, had.to) || (byHand && sameSong))) {
+      at = had.to
+      return 'keep'
+    }
+    return lay(byHand ? (sameSong ? { start: from, duration: long } : span(long / fps)) : span(), 'time')
+  })
+  // Of a beat more than the song has nobody says that it ended too soon.
+  const short = spans.filter((s, i) => {
+    const block = s ? { to: s.start + s.duration } : out[i] === 'keep' ? old[place.get(rows[i].pick.id)!] : undefined
+    return block !== undefined && block.to > ends + beats.step
+  }).length
+  return { rows: out, spans, ...(short > 0 ? { short } : {}) }
+}
+
+function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { words, takes }: Extract<Clock, { by: 'voice' }>): OnClock | null {
+  const { fps } = project.settings
+  const old = new Map(blocksOf(project.clips, fps).map((b) => [b.line, b]))
+  const got = voiceTimes(rows.map((row) => timedLine(row, project.clips.filter((c) => c.poster?.line === row.pick.id))), words, takes, fps)
+  if (!got) return null
+  const out = plan.map((p, i): RowPlan => {
+    const { at, id } = rows[i].pick
+    if (p !== 'keep') return p
+    const [from, to] = [got.spans[i].start, got.spans[i].start + got.spans[i].duration]
+    const had = old.get(id)
+    const there = (a: Frames, b: Frames): boolean => near(a, from, fps) && near(b, to, fps)
+    // Where it was put is where it belongs: what was moved since, a hand has moved.
+    return at?.by === 'voice' && (there(at.from * fps, at.to * fps) || (had !== undefined && there(had.from, had.to))) ? 'keep' : 'time'
+  })
+  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? got.spans[i] : null)), heard: got.heard }
+}

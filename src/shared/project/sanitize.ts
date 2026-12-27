@@ -538,7 +538,7 @@ const clip = obj({
   propSoundWas: keptSound,
   propSoundLevel: num(0, BIG),
   generatedBy: obj({ rule: or(str, ''), reason: or(str, '') }),
-  directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes }),
+  directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes, posters: num(0) }),
   motion,
   path: list(obj({ frame: or(frames, 0), x: or(n, 0), y: or(n, 0) })),
   keyframes: table(list(keyframe)),

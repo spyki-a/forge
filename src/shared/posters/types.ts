@@ -39,6 +39,8 @@ export interface PosterPick {
   own?: PosterChoice[]
   /** What its poster was last laid from (`Clip.poster.of`). A line that has it and no clips had them deleted by hand. */
   built?: string
+  /** Where the last Build put its poster when a song or a voice set the time, in seconds of the timeline: by it the next one knows what a hand moved since. Absent: it stands by its length. */
+  at?: { by: 'song' | 'voice'; from: number; to: number }
 }
 
 /** The look all the posters share. */
@@ -78,4 +80,6 @@ export interface PosterPart {
   role?: PosterRole
   /** The role of the line round its letters. */
   edge?: PosterRole
+  /** Seconds after its poster's cut where it was put, when it comes later than the rest: one that is somewhere else was moved by hand. */
+  later?: number
 }

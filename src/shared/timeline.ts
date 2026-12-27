@@ -645,6 +645,8 @@ export interface Clip {
     fadeOut?: Frames
     /** The volume envelope on this clip is the Director's silence (sound.ts), and goes with the ad. */
     silenced?: true
+    /** The posters ended it with the last of them (posters/songEnd.ts), after this many seconds: at another length, a hand did it since. */
+    posters?: number
   }
   /**
    * Camera move across a still.

@@ -1,6 +1,6 @@
 import { clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type Frames, type Project } from '../timeline'
 import type { MadeRow, PosterRow, RowPlan } from './build'
-import { spansByLength, type PosterSpan } from './times'
+import { bigAt, spansByLength, tailAt, type PosterSpan } from './times'
 
 /**
  * Where every poster stands, in time and on which tracks. A poster that stays
@@ -11,6 +11,11 @@ import { spansByLength, type PosterSpan } from './times'
  * to slide in one frame before the cut, over the ground of the last one, which
  * runs on under it for as long as it slides. That is measured at 30 frames a
  * second.
+ *
+ * By their length the posters stand in one another's wake: one that gets
+ * longer moves all that comes after it, a song or a talk too. With a song or a
+ * voice each has a place of its own, and no sound of the person's is moved for
+ * it.
  */
 
 const framesAt = (n: number, fps: number): Frames => Math.max(1, Math.round((n * fps) / 30))
@@ -53,7 +58,7 @@ function placeOf(own: readonly Clip[], fps: number): Clip {
 }
 
 /** The posters on the timeline, first to last. */
-function blocksOf(clips: readonly Clip[], fps: number): Block[] {
+export function blocksOf(clips: readonly Clip[], fps: number): Block[] {
   const parts = new Map<string, Clip[]>()
   for (const c of clips) if (c.poster) parts.set(c.poster.line, [...(parts.get(c.poster.line) ?? []), c])
   const blocks = [...parts].map(([line, all]) => {
@@ -72,6 +77,13 @@ function blocksOf(clips: readonly Clip[], fps: number): Block[] {
     return { line, from, to: words > 0 && end <= words + runsOn(fps) ? words : end }
   })
 }
+
+/** Where the first poster begins: where the posters there do, else after the person's video. */
+export function postersBegin(project: Project): Frames {
+  return blocksOf(project.clips, project.settings.fps)[0]?.from ?? filmEnd(project)
+}
+const filmEnd = ({ clips, tracks }: Pick<Project, 'clips' | 'tracks'>): Frames =>
+  clips.reduce((at, c) => (!c.poster && tracks.some((t) => t.id === c.trackId && t.kind === 'video') ? Math.max(at, clipEnd(c)) : at), 0)
 
 /** Which of these places are already in their order: the longest run of them. */
 function inOrder(places: readonly number[]): Set<number> {
@@ -99,12 +111,19 @@ export interface Arranged {
   spans: ReadonlyMap<string, PosterSpan>
 }
 
-/** `under`: new posters stay below what the person laid over the old ones. Given up where the timeline has no tracks for it, or a sticker would be the end of Build. */
-export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], given?: readonly PosterSpan[], under = true): Arranged {
+/** Everything in its time, and on the tracks it was on. */
+interface InTime {
+  clips: Clip[]
+  removed: Clip[]
+  /** The posters there were, and those there will be. */
+  old: Block[]
+  blocks: Block[]
+}
+
+/** The posters one after the other, by their length. */
+function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], spans: ReadonlyMap<string, PosterSpan>): InTime {
   const { fps } = project.settings
-  const spans = new Map((given ?? spansByLength(rows, fps)).map((span, i) => [rows[i].pick.id, span]))
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
-  const video = project.tracks.filter((t) => t.kind === 'video')
   const removed: Clip[] = []
   let { clips } = project
   const old = blocksOf(clips, fps)
@@ -156,7 +175,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   const held = new Map(blocks.filter((_, at) => !order.has(at)).map(({ line }) => [line, lift(line)] as const))
 
   /* Each line in turn, after the one before it. */
-  const end = clips.reduce((at, c) => (!c.poster && video.some((t) => t.id === c.trackId) ? Math.max(at, clipEnd(c)) : at), 0)
+  const end = filmEnd(project)
   rows.forEach((row, i) => {
     const line = ids[i]
     if (plan[i] === 'away') return
@@ -170,7 +189,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       }
     } else {
       const before = ids.slice(0, i).reverse().map(blockOf).find(Boolean)
-      const from = before?.to ?? blocks[0]?.from ?? old[0]?.from ?? (given ? span.start : end)
+      const from = before?.to ?? blocks[0]?.from ?? old[0]?.from ?? end
       const lifted = held.get(line)
       const length = lifted ? lifted.block.to - lifted.block.from : span.duration
       if (old.length > 0) move(from, length)
@@ -187,11 +206,79 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
         const words = own(line).filter((c) => c.poster!.part !== 'ground')
         const ended = Math.min(...(words.length > 0 ? words : own(line)).map(clipEnd))
         const was = ended > now.to + runsOn(fps) ? { ...now, to: ended } : now
-        clips = clips.map((c) => (c.poster?.line === line ? timed(c, was, to, row.of, fps) : c))
+        // One that a song or a voice had put there has its big words on a beat or a word of it.
+        const lands = row.pick.at && landing(own(line), was, { ...span, start: now.from }, fps)
+        clips = clips.map((c) => (c.poster?.line === line ? timed(c, was, { from: now.from, to }, row.of, fps, lands) : c))
       }
       blocks = blocks.map((b) => (b.line === line ? { ...b, to, ...(plan[i] === 'make' ? { row: row as MadeRow } : {}) } : b))
     }
   })
+
+  return { clips, removed, old, blocks }
+}
+
+/**
+ * Each poster at the place a song or a voice gives it. What the person put
+ * with a poster on a video track goes with it, and what stands after one with
+ * that one's end; a clip whose sound was lifted off it stays under its sound,
+ * and nothing on an audio track moves but the sound of a graphic that does.
+ */
+function inPlace(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], given: readonly (PosterSpan | null)[]): InTime {
+  const { fps } = project.settings
+  const old = blocksOf(project.clips, fps)
+  const was = new Map(old.map((b) => [b.line, b]))
+  const now = new Map<string, Block>()
+  rows.forEach((row, i) => {
+    const { id: line } = row.pick
+    const span = given[i]
+    if (plan[i] === 'keep') now.set(line, was.get(line)!)
+    else if (span && plan[i] !== 'away') now.set(line, { line, from: span.start, to: span.start + span.duration, ...(plan[i] === 'make' ? { row: row as MadeRow } : {}) })
+  })
+
+  const goesBy = (frame: Frames): Frames =>
+    old.reduce((by, b) => {
+      const to = now.get(b.line)
+      if (!to || b.from - early(fps) > frame) return by
+      return frame < b.to - early(fps) ? to.from - b.from : to.to - b.to
+    }, 0)
+  const free = new Set(project.tracks.filter((t) => t.kind === 'video' && !t.locked).map((t) => t.id))
+  const goes = (c: Clip): Frames => (c.poster || c.audioDetached || !free.has(c.trackId) ? 0 : goesBy(c.start))
+  // As by length: where two of theirs would come to lie on one another nothing on that track moves.
+  const stuck = new Set([...free].filter((track) => {
+    const own = project.clips.filter((c) => c.trackId === track && !c.poster).sort((a, b) => a.start - b.start)
+    return own.some((c, i) => c.start + goes(c) < 0 || own.slice(0, i).some((o) => clipEnd(o) <= c.start && clipEnd(o) + goes(o) > c.start + goes(c)))
+  }))
+  const by = new Map(project.clips.map((c) => [c.id, stuck.has(c.trackId) ? 0 : goes(c)]))
+  const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
+
+  const removed: Clip[] = []
+  const timing = new Map(rows.flatMap((row, i) => (plan[i] === 'time' ? [[row.pick.id, { row, span: given[i]! }] as const] : [])))
+  const lands = new Map([...timing].map(([line, { span }]) => [line, landing(project.clips.filter((c) => c.poster?.line === line), was.get(line)!, span, fps)]))
+  const clips = project.clips.flatMap((c): Clip[] => {
+    if (!c.poster) {
+      const sound = c.forGraphic !== undefined && !isPropSound(c) && !locked.has(c.trackId)
+      const frames = (sound ? by.get(c.forGraphic!) : undefined) ?? by.get(c.id)!
+      return [frames === 0 ? c : { ...c, start: Math.max(0, c.start + frames) }]
+    }
+    const { line } = c.poster
+    const to = now.get(line)
+    if (!to || to.row) {
+      removed.push(c)
+      return []
+    }
+    const time = timing.get(line)
+    return [time ? timed(c, was.get(line)!, to, time.row.of, fps, lands.get(line)) : c]
+  })
+  return { clips, removed, old, blocks: [...now.values()].sort((a, b) => a.from - b.from) }
+}
+
+/** `given`: the places of a song or a voice, null for a poster that gets none; absent, the posters go by length. `under`: new posters stay below what the person laid over the old ones. Given up where the timeline has no tracks for it, or a sticker would be the end of Build. */
+export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], given?: readonly (PosterSpan | null)[], under = true): Arranged {
+  const { fps } = project.settings
+  const spans = new Map((given ?? spansByLength(rows, fps)).flatMap((span, i) => (span ? [[rows[i].pick.id, span] as const] : [])))
+  const { clips, removed, old, blocks } = given ? inPlace(project, rows, plan, given) : inTurn(project, rows, plan, spans)
+  const video = project.tracks.filter((t) => t.kind === 'video')
+  const blockOf = (line: string): Block | undefined => blocks.find((b) => b.line === line)
 
   /* The tracks, back to front, those that are made here among them. */
   const lanesNow: Lane[] = video.map((t) => t.id)
@@ -210,6 +297,40 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   const groundEnds = (block: Block): Frames => block.to + (blocks.some((b) => b !== block && sameCut(block.to, b.from, fps)) ? runsOn(fps) : 0)
 
   /*
+   * A voice may be under the person's own video, and there the posters come to
+   * stand over it: above all of theirs they meet there, but what lay over the
+   * posters before, a logo. By length a poster is beside such a clip and never
+   * on it.
+   */
+  const lies0 = new Map(video.map((t, i) => [t.id, i]))
+  const was = new Map(given ? old.map((b) => [b.line, { ...b, on: project.clips.flatMap((c) => (c.poster?.line === b.line ? [lies0.get(c.trackId)!] : [])) }]) : [])
+  const before = new Map(given ? project.clips.map((c) => [c.id, c]) : [])
+  const laps = (c: Clip, { from, to }: Pick<Block, 'from' | 'to'>): boolean => c.start < to && clipEnd(c) > from
+  const isLogo = (c: Clip): boolean => [...was.values()].some((b) => laps(before.get(c.id)!, b) && lies0.get(c.trackId)! > Math.max(...b.on))
+  const theirs = given ? clips.filter((c) => !c.poster && lies0.has(c.trackId) && !unseen.has(c.trackId)) : []
+  const logos = new Set(theirs.filter(isLogo))
+  /** The lowest track a poster may lie on there. */
+  const least = ({ line, from, to }: Block): number => {
+    const stood = was.get(line)
+    const met = theirs.filter((c) => !logos.has(c) && laps(c, { from, to }) && !(stood && laps(before.get(c.id)!, stood)))
+    return Math.max(stood ? Math.min(...stood.on.map((at) => lanesNow.indexOf(video[at].id))) : 0, 1 + Math.max(-1, ...met.map(height)))
+  }
+  const stay = given ? blocks.filter((b) => !b.row) : []
+  const lowest = ({ line }: Block): number => Math.min(...clips.filter((c) => c.poster?.line === line).map(height))
+  if (stay.some((b) => lowest(b) < least(b))) {
+    // All of them go up together, or one would slide in under the ground of the last.
+    const [own, others] = [clips.filter((c) => c.poster), clips.filter((c) => !c.poster)]
+    let at = Math.max(...stay.map(least))
+    for (const lane of [...new Set(own.map(height))].sort((a, b) => a - b).map((i) => lanesNow[i])) {
+      const top = (): number => (under ? Math.min(lanesNow.length, ...[...logos].filter((c) => stay.some((b) => laps(c, b))).map(height)) : lanesNow.length)
+      while (at < top() && (!usable.has(lanesNow[at]) || stay.some((b) => taken(lanesNow[at], b, true, others)))) at++
+      const to = at < top() ? lanesNow[at] : make(at)
+      for (const c of own) if (c.trackId === lane) moves.set(c.id, to)
+      at++
+    }
+  }
+
+  /*
    * A poster that stays may have come upon a clip of the person's on one of
    * its tracks, when a line between them went or got longer, or upon a word
    * that was moved to begin long before its own poster. Two clips on one track
@@ -226,7 +347,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     const meets = (lane: Lane, whom: (o: Clip) => boolean): boolean => clips.some((o) => o !== c && whom(o) && lanesNow[height(o)] === lane && o.start < until && clipEnd(o) > from)
     // A ground runs on under the next poster, and what slides in begins that little before the last one ends: a frame of 24 a second is up to three of 60.
     const strayed = (o: Clip): boolean => o.poster!.line !== c.poster!.line && o.poster!.part !== 'ground' && c.poster!.part !== 'ground' && o.start < clipEnd(c) - 2 * early(fps) && clipEnd(o) > c.start + 2 * early(fps)
-    if (!meets(c.trackId, (o) => !o.poster || strayed(o))) continue
+    if (!meets(lanesNow[at], (o) => !o.poster || strayed(o))) continue
     const below = lanesNow[at - 1]
     moves.set(c.id, usable.has(below) && !meets(below, () => true) ? below : make(at))
   }
@@ -237,8 +358,8 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
    * lies below it, and up to the lowest clip of the person's that lay over the
    * posters there, a logo; and then new ones, right below that clip or on top.
    */
-  const taken = (lane: Lane, block: Block, ground: boolean): boolean =>
-    clips.some((c) => {
+  function taken(lane: Lane, block: Block, ground: boolean, among: readonly Clip[] = clips): boolean {
+    return among.some((c) => {
       if (lanesNow[height(c)] !== lane) return false
       // Another frame rate rounds each end by itself: two posters that meet may lie over each other by that much, or a new one would need tracks of its own.
       const beside = c.poster ? early(fps) : 0
@@ -247,6 +368,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       const to = c.poster && c.transitionIn ? block.to - early(fps) : ground ? groundEnds(block) : block.to
       return c.start < to - beside && clipEnd(c) > block.from + beside
     })
+  }
   const lanes = new Map<string, Lane[]>()
   const lies = new Map<string, Lane>()
   /** The highest of a poster's tracks, as it stands or stood; -1 for one that never was. */
@@ -260,10 +382,14 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     const before = blocks[i - 1]
     // Over which it lay is told by the poster that was there, or for a new line by those beside it.
     const tops = [[block.line], [before?.line, blocks[i + 1]?.line]].map((lines) => lines.map((line) => (line ? topOf(line) : -1)).filter((top) => top >= 0)).find((all) => all.length > 0) ?? [Infinity]
-    const over = clips.filter((c) => !c.poster && !unseen.has(c.trackId) && c.start < block.to && clipEnd(c) > block.from && height(c) >= Math.min(...tops)).map(height)
+    const lowest = least(block)
+    const over = given
+      ? theirs.filter((c) => logos.has(c) && laps(c, block) && height(c) >= lowest).map(height)
+      : clips.filter((c) => !c.poster && !unseen.has(c.trackId) && c.start < block.to && clipEnd(c) > block.from && height(c) >= Math.min(...tops)).map(height)
     const logo = under ? lanesNow[Math.min(...over)] : undefined
     const ceiling = (): number => (logo === undefined ? lanesNow.length : lanesNow.indexOf(logo))
-    const low = before && sameCut(before.to, block.from, fps) && lies.has(before.line) ? lanesNow.indexOf(lies.get(before.line)!) : 0
+    const beside = before && sameCut(before.to, block.from, fps) && lies.has(before.line) ? lanesNow.indexOf(lies.get(before.line)!) : 0
+    const low = Math.max(lowest, beside)
     const own: Lane[] = []
     const count = block.row.poster.parts.length
     for (const lane of lanesNow.slice(low, ceiling())) if (own.length < count && usable.has(lane) && !taken(lane, block, own.length === 0)) own.push(lane)
@@ -287,16 +413,40 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   if (full && under) return arrange(project, rows, plan, given, false)
   return {
     clips: joined(clips, blocks, over, fps), removed, blocks, lanes, moves, order: lanesNow, over, spans, full,
-    after: old.length === 0 && !given && end > 0
+    after: old.length === 0 && blocks.length > 0 && blocks[0].from > 0 && blocks[0].from === filmEnd(project)
+  }
+}
+
+/** What comes later than the rest of its poster, the big words and what follows them. One laid before the mark was there is told by how it comes in. */
+const comesLater = (c: Clip): boolean => c.poster!.later !== undefined || (['big', 'tail'].includes(c.poster!.part) && ['zoom-out', 'rise'].includes(c.text?.animationId ?? ''))
+
+/** The words that stand in a poster before its big ones, read off its clips, and whether nothing does. */
+export function leadIn(own: readonly Clip[]): { lead: string; alone: boolean } {
+  const first = own.filter((c) => !comesLater(c))
+  return { lead: first.flatMap((c) => (c.poster!.part === 'lead' && c.text ? [c.text.content] : [])).join(' '), alone: !first.some((c) => c.text || !c.solid) }
+}
+
+/** Where the big words and what follows them come in a poster's new time; nothing for one that a hand has moved. */
+function landing(own: readonly Clip[], was: Block, { start, duration, bigAt: given }: PosterSpan, fps: number): (c: Clip) => Frames | undefined {
+  const { lead, alone } = leadIn(own)
+  const big = given ?? bigAt(lead, alone, duration, fps)
+  return (c) => {
+    if (!comesLater(c)) return undefined
+    const { later, part } = c.poster!
+    if (later !== undefined && Math.abs(c.start - was.from - later * fps) > 1.01) return undefined
+    return start + (part === 'tail' ? tailAt(big, duration, fps) : big)
   }
 }
 
 /** A clip of a poster that gets another time: what ended with the poster ends with it again, and what would then be seen for no more than a blink begins sooner. */
-function timed(c: Clip, { from, to: was }: Block, to: Frames, of: string, fps: number): Clip {
-  const end = clipEnd(c) >= was - early(fps) ? clipEnd(c) + to - was : Math.min(clipEnd(c), to)
+function timed(c: Clip, was: Block, { from, to }: Pick<Block, 'from' | 'to'>, of: string, fps: number, lands?: (c: Clip) => Frames | undefined): Clip {
+  const by = from - was.from
+  const end = clipEnd(c) >= was.to - early(fps) ? clipEnd(c) + to - was.to : Math.min(clipEnd(c) + by, to)
   const least = Math.min(c.duration, framesAt(12, fps), Math.ceil((to - from) / 4))
-  const start = end - c.start >= least ? c.start : Math.max(0, end - least)
-  return { ...c, start, duration: end - start, poster: { ...c.poster!, of } }
+  const landed = lands?.(c)
+  const wanted = landed ?? c.start + by
+  const start = end - wanted >= least ? wanted : Math.max(0, end - least)
+  return { ...c, start, duration: end - start, poster: { ...c.poster!, of, ...(landed === undefined ? {} : { later: (start - from) / fps }) } }
 }
 
 /**

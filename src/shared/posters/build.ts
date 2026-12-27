@@ -1,10 +1,10 @@
 import type { Project } from '../timeline'
 import { arrange } from './arrange'
+import { onClock, type Clock, type OnClock } from './clock'
 import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
 import { GONE, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
-import type { PosterSpan } from './times'
 import type { PosterChoice, PosterPick } from './types'
 
 /**
@@ -73,8 +73,7 @@ export function readyRows(
  */
 export type RowPlan = 'keep' | 'time' | 'make' | 'away'
 
-export interface PosterPlan {
-  rows: RowPlan[]
+export interface PosterPlan extends OnClock {
   /** How many posters go, because their lines are gone. */
   gone: number
   /** What will happen to the posters that are there. Said before the press. */
@@ -87,6 +86,7 @@ export const NOTHING_CHANGED = 'Nothing has changed since the last Build.'
 export const STAYS = 'What you changed on the timeline stays.'
 export const LOCKED = 'The posters are on a locked track. Unlock it first.'
 const TRACKS = 'Remove a track, or start a new project.'
+const AGAIN_ON = { song: 'Build again to put them on the song.', voice: 'Build again to put them on your voice.', length: 'Build again to give each its own length.' }
 
 /** Whether a poster stands on a locked track: then nothing here moves, changes or takes one. */
 export function postersLocked(project: Pick<Project, 'clips' | 'tracks'>): boolean {
@@ -118,13 +118,16 @@ export function rowPlan(made: ReadonlyMap<string, string>, pick: PosterPick, of:
 
 /**
  * What Build will do. `again`: lines whose posters are made again whatever they
- * were laid from (Make this poster again). `spans`: the times of a song or a
- * voice. With not one poster left on the timeline everything is made: a Build
- * that lays nothing there is no answer to somebody who took them all away.
+ * were laid from (Make this poster again). `clock`: what sets the times; absent,
+ * the length of the lines. With not one poster left on the timeline everything
+ * is made: a Build that lays nothing there is no answer to somebody who took
+ * them all away.
  */
-export function planPosters(project: Project, rows: readonly PosterRow[], { again, spans }: { again?: ReadonlySet<string>; spans?: readonly PosterSpan[] } = {}): PosterPlan {
+export function planPosters(project: Project, rows: readonly PosterRow[], { again, clock = { by: 'length' } }: { again?: ReadonlySet<string>; clock?: Clock } = {}): PosterPlan {
   const made = laidFrom(project)
-  const plan = rows.map(({ pick, of }) => rowPlan(made, pick, of, again))
+  const asked = rows.map(({ pick, of }) => rowPlan(made, pick, of, again))
+  const on = onClock(project, rows, asked, clock)
+  const plan = on.rows
   const here = new Set(rows.map((row) => row.pick.id))
   const gone = [...made.keys()].filter((line) => !here.has(line)).length
 
@@ -133,7 +136,7 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
     at.length === 1 ? `Line ${at[0]} ${one}` : `Lines ${at.slice(0, -1).join(', ')} and ${at[at.length - 1]} ${many}`
   const changed = numbers((p, there) => p === 'make' && there)
   const fresh = numbers((p, there) => p === 'make' && !there)
-  const timed = numbers((p) => p === 'time')
+  const timed = rows.flatMap((_, i) => (asked[i] === 'time' ? [i + 1] : []))
   const away = numbers((p) => p === 'away')
   const stays = plan.includes('keep')
   const notes: string[] = []
@@ -147,19 +150,21 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   }
   if (made.size > 0 && fresh.length > 0) notes.push(say(fresh, 'gets a poster.', 'get posters.'))
   if (timed.length > 0) notes.push(say(timed, 'gets its new time.', 'get their new times.'))
+  if (plan.some((p, i) => p === 'time' && asked[i] === 'keep')) notes.push(AGAIN_ON[on.spans ? clock.by : 'length'])
   if (gone > 0) notes.push(gone === 1 ? 'A line is gone, so its poster goes too.' : `${gone} lines are gone, so their posters go too.`)
   if (away.length > 0) notes.push(say(away, 'has no poster: it was deleted on the timeline.', 'have no posters: they were deleted on the timeline.'))
   const work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
-  if (work && ((stays && !said) || timed.length > 0)) notes.push(STAYS)
+  if (work && ((stays && !said) || plan.includes('time'))) notes.push(STAYS)
+  if (on.short) notes.push(on.short === 1 ? 'The song ends before the last poster.' : `The song ends before the last ${on.short} posters.`)
 
-  if (!work) return { rows: plan, gone, notes, problem: NOTHING_CHANGED }
-  if (postersLocked(project)) return { rows: plan, gone, notes, problem: LOCKED }
+  if (!work) return { ...on, gone, notes, problem: NOTHING_CHANGED }
+  if (postersLocked(project)) return { ...on, gone, notes, problem: LOCKED }
   // It stood when the rows were made ready, and was deleted since.
   const unplaced = rows.findIndex((row, i) => plan[i] === 'make' && !row.poster)
-  if (unplaced >= 0) return { rows: plan, gone, notes, problem: `Line ${unplaced + 1}: ${GONE[0].toLowerCase()}${GONE.slice(1)}.` }
-  const { full } = arrange(project, rows, plan, spans)
+  if (unplaced >= 0) return { ...on, gone, notes, problem: `Line ${unplaced + 1}: ${GONE[0].toLowerCase()}${GONE.slice(1)}.` }
+  const { full } = arrange(project, rows, plan, on.spans)
   return {
-    rows: plan, gone, notes,
+    ...on, gone, notes,
     problem: full && `There is no room for the posters: the timeline already has ${count(full.has, 'track', 'tracks')} and they need ${full.needs} more. ${TRACKS}`
   }
 }

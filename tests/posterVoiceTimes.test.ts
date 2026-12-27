@@ -124,6 +124,8 @@ const timed = (line: string): TimedLine => {
   const big = bigWord(line)
   return { line, big, lead: big ? partsOf(line, big).lead : '', alone: false }
 }
+/** One clip of the recording that goes on long after its last word. */
+const takes = (start: number, end = start + 1800): { start: number; end: number }[] => [{ start, end }]
 const LINES = ['The light was perfect', 'We opened our cafe in March', 'She said yes']
 const SCRIPT = 'The light was perfect. | We opened our cafe in March. | She said yes.'
 /** The frame a word of the script is said on. */
@@ -131,7 +133,7 @@ const at = (script: string, nth: number, from = 0): number => Math.ceil((spoken(
 
 describe('when its poster is there', () => {
   it('from a tenth of a second before its first word until the next one’s, the last a second after its last word, and each big word whole as it is heard', () => {
-    const { spans, heard: are } = voiceTimes(LINES.map(timed), heard(SCRIPT), [0], FPS)!
+    const { spans, heard: are } = voiceTimes(LINES.map(timed), heard(SCRIPT), takes(0), FPS)!
     expect(are).toEqual([true, true, true])
     expect(spans.map((s) => s.start)).toEqual([0, at(SCRIPT, 4) - 3, at(SCRIPT, 10) - 3])
     for (let i = 1; i < 3; i++) expect(spans[i].start).toBe(spans[i - 1].start + spans[i - 1].duration)
@@ -142,37 +144,47 @@ describe('when its poster is there', () => {
   })
 
   it('the first from the beginning of the recording, when that is less than two seconds before its first word', () => {
-    const later = (ms: number): number => voiceTimes(LINES.map(timed), wordsHeard([take({ start: 100 })], { take: recorded(SCRIPT, ms) }, FPS), [100], FPS)!.spans[0].start
+    const later = (ms: number): number => voiceTimes(LINES.map(timed), wordsHeard([take({ start: 100 })], { take: recorded(SCRIPT, ms) }, FPS), takes(100), FPS)!.spans[0].start
     expect(later(1900)).toBe(100)
     expect(later(2600)).toBe(100 + 78 - 3)
     // And never before the film.
-    expect(voiceTimes(LINES.map(timed), heard(SCRIPT), [0], FPS)!.spans[0].start).toBe(0)
+    expect(voiceTimes(LINES.map(timed), heard(SCRIPT), takes(0), FPS)!.spans[0].start).toBe(0)
+  })
+
+  it('the last to the end of the recording, when that is less than two seconds after it', () => {
+    const said = heard('she said yes')
+    const ends = (end: number): number => {
+      const [{ start, duration }] = voiceTimes([timed('She said yes')], said, takes(0, end), FPS)!.spans
+      return start + duration
+    }
+    // Its last word ends at 27, and its second at 57.
+    expect([40, 80, 116, 117, 400].map(ends)).toEqual([57, 80, 116, 57, 57])
   })
 
   it('a big word that is said last is there for half a second all the same', () => {
     const quick = 'she said yes and we cried'
-    const [first] = voiceTimes(['She said yes', 'And we cried'].map(timed), heard(quick), [0], FPS)!.spans
+    const [first] = voiceTimes(['She said yes', 'And we cried'].map(timed), heard(quick), takes(0), FPS)!.spans
     expect(first.duration - first.bigAt!).toBe(15)
   })
 
   it('a poster of nothing but its big word is never empty, and comes with it', () => {
-    const [span] = voiceTimes([{ ...timed('Yes'), alone: true }], heard('yes'), [0], FPS)!.spans
+    const [span] = voiceTimes([{ ...timed('Yes'), alone: true }], heard('yes'), takes(0), FPS)!.spans
     expect(span.bigAt).toBeUndefined()
   })
 
   it('a line that is not in the recording has its place between its neighbours, by length; the one before it is said to its end', () => {
     const missing = ['The light was perfect', 'The cake was a whole day late', 'She said yes']
-    const { spans, heard: are } = voiceTimes(missing.map(timed), heard('The light was perfect. | | | She said yes.'), [0], FPS)!
+    const { spans, heard: are } = voiceTimes(missing.map(timed), heard('The light was perfect. | | | She said yes.'), takes(0), FPS)!
     expect(are).toEqual([true, false, true])
     expect(spans[1].start).toBeGreaterThanOrEqual(at('The light was perfect. | x', 3) + 8)
     expect(spans[1].duration).toBeGreaterThan(24)
     expect(spans[2].start).toBe(at('The light was perfect. | | | She said yes.', 4) - 3)
     // No pause between them: the first gives it some of its own.
-    const close = voiceTimes(missing.map(timed), heard('the light was perfect she said yes'), [0], FPS)!.spans
+    const close = voiceTimes(missing.map(timed), heard('the light was perfect she said yes'), takes(0), FPS)!.spans
     expect(close[1].duration).toBeGreaterThanOrEqual(15)
     expect(close[2].start).toBe(33)
     // Before the first that is heard, and after the last.
-    const round = voiceTimes(['One more thing nobody expected', 'She said yes', 'Come and see the garden'].map(timed), wordsHeard([take({ start: 60 })], { take: recorded('she said yes', 5000) }, FPS), [60], FPS)!
+    const round = voiceTimes(['One more thing nobody expected', 'She said yes', 'Come and see the garden'].map(timed), wordsHeard([take({ start: 60 })], { take: recorded('she said yes', 5000) }, FPS), takes(60), FPS)!
     expect(round.heard).toEqual([false, true, false])
     expect(round.spans[0].start).toBeGreaterThanOrEqual(60)
     expect(round.spans[1].start).toBe(60 + 150 - 3)
@@ -181,7 +193,7 @@ describe('when its poster is there', () => {
 
   it('no line is dropped and none is without a frame, however they are said', () => {
     const lines = [...LINES, 'Nobody says this one', 'Nor this other sentence', 'Stop']
-    const { spans } = voiceTimes(lines.map(timed), heard('perfect cafe yes stop'), [0], FPS)!
+    const { spans } = voiceTimes(lines.map(timed), heard('perfect cafe yes stop'), takes(0), FPS)!
     expect(spans).toHaveLength(6)
     spans.forEach((s, i) => {
       expect(s.duration).toBeGreaterThan(0)
@@ -190,7 +202,7 @@ describe('when its poster is there', () => {
   })
 
   it('a recording in which not one line is said gives no times', () => {
-    expect(voiceTimes(LINES.map(timed), heard('somebody else talks of other matters'), [0], FPS)).toBeNull()
+    expect(voiceTimes(LINES.map(timed), heard('somebody else talks of other matters'), takes(0), FPS)).toBeNull()
     expect(voiceTimes(LINES.map(timed), [], [], FPS)).toBeNull()
   })
 })
@@ -235,7 +247,7 @@ describe('a take on the timeline', () => {
     const from = whole[4].at - 90
     const late = wordsHeard([take({ start: 10, inPoint: from, duration: 600 })], base().transcripts, FPS)
     expect(late[0]).toMatchObject({ text: 'We', at: 10 })
-    expect(voiceTimes(LINES.map(timed), late, [10], FPS)!.heard).toEqual([false, true, true])
+    expect(voiceTimes(LINES.map(timed), late, [{ start: 10, end: 610 }], FPS)!.heard).toEqual([false, true, true])
   })
 
   it('held on one frame it says nothing', () => {

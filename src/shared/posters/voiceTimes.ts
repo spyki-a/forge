@@ -13,7 +13,7 @@ import { LAST_HOLDS, LEAST_SECONDS, lineSeconds, type PosterSpan, type TimedLine
 
 /** The eye needs a moment to follow the cut: on the word itself the poster comes late. */
 const BEFORE_SECONDS = 0.1
-/** A recording that begins this little before the first word has the poster from its beginning. */
+/** A recording that begins this little before the first word has the poster from its beginning, and one that ends this little after the last poster has it to its end: a film that is black for a second is broken. */
 const OPENS_SECONDS = 2
 /** The big word is there at least this long, though it be the last one said before the next line. */
 const SEEN_SECONDS = 0.5
@@ -28,13 +28,14 @@ export interface VoiceTimes {
   heard: boolean[]
 }
 
-/** When each line is said. `begins`: where the clips of the recording begin. Null: not one line is in it. */
-export function voiceTimes(lines: readonly TimedLine[], words: readonly HeardWord[], begins: readonly Frames[], fps: number): VoiceTimes | null {
+/** When each line is said. `takes`: the clips of the recording. Null: not one line is in it. */
+export function voiceTimes(lines: readonly TimedLine[], words: readonly HeardWord[], takes: readonly { start: Frames; end: Frames }[], fps: number): VoiceTimes | null {
   const said = linesHeard(lines.map(({ line }) => line), lines.map(({ big }) => big ?? null), words, fps)
   const frames = (seconds: number): Frames => Math.round(seconds * fps)
   const first = said.findIndex((s) => s !== null)
   if (first < 0) return null
   const [least, before] = [frames(BESIDE_SECONDS), frames(BEFORE_SECONDS)]
+  const begins = takes.map((take) => take.start)
   const wants = (i: number): Frames => frames(lineSeconds(lines[i].line))
 
   /** Where each poster begins, and at the last place where the last one ends. */
@@ -80,6 +81,8 @@ export function voiceTimes(lines: readonly TimedLine[], words: readonly HeardWor
     }
     cuts.push(at + frames(LAST_HOLDS))
   }
+  const ends = cuts[lines.length]
+  cuts[lines.length] = Math.max(ends, ...takes.map((take) => take.end).filter((at) => at - ends < frames(OPENS_SECONDS)))
 
   const spans = lines.map((line, i): PosterSpan => {
     const start = Math.round(cuts[i])

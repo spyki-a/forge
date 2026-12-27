@@ -4,8 +4,10 @@ import { animationFrames, piecesOf, textAnimationById } from '../render/textAnim
 import { addTrack, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 import { arrange, early, runsOn, slides, type Lane } from './arrange'
 import { planPosters, type PosterRow } from './build'
+import type { Clock } from './clock'
 import type { PlacedPart, PrintWant } from './place'
-import { bigAt, type PosterSpan } from './times'
+import { songEnded } from './songEnd'
+import { bigAt, tailAt } from './times'
 
 /**
  * Posters to ordinary clips on the timeline, and the same again after a line
@@ -24,9 +26,6 @@ const framesAt = (n: number, fps: number): Frames => Math.max(1, Math.round((n *
 const OWN_WAY_LATER = 1
 /** This share of the frame may show on that one frame before the cut. */
 const SEEN_EARLY = 0.02
-/** What follows the big words comes this long after them, and with them when it would then be seen for less than `LEAST_TAIL`. */
-const AFTER_BIG = 9
-const LEAST_TAIL = 6
 
 /** The files the posters need, made before they are laid. */
 export interface PosterFiles {
@@ -47,6 +46,8 @@ export interface Laid {
 }
 
 export const NOT_PRINTED = 'The pictures are not printed yet.'
+/** A Build that made no poster anew. */
+const IN_STEP = { song: 'The posters are on the beats of the song.', voice: 'The posters are on your voice.', length: 'The posters are in step with your lines again.' }
 
 let minted = 0
 /** Letters, digits and hyphens, as every clip's id (sanitize.ts isClipKey). */
@@ -95,12 +96,12 @@ export function layPosters(
   project: Project,
   rows: readonly PosterRow[],
   files: PosterFiles,
-  { again, spans, newId = freshId }: { again?: ReadonlySet<string>; spans?: readonly PosterSpan[]; newId?: (prefix: string) => string } = {}
+  { again, clock, newId = freshId }: { again?: ReadonlySet<string>; clock?: Clock; newId?: (prefix: string) => string } = {}
 ): Laid {
-  const plan = planPosters(project, rows, { again, spans })
+  const plan = planPosters(project, rows, { again, clock })
   const nothing = (note: string): Laid => ({ project, solidClipIds: [], textClipIds: [], note, done: false })
   if (plan.problem) return nothing(plan.problem)
-  const room = arrange(project, rows, plan.rows, spans)
+  const room = arrange(project, rows, plan.rows, plan.spans)
   if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !files.prints.has(want.key)))) return nothing(NOT_PRINTED)
 
   const { fps } = project.settings
@@ -145,7 +146,7 @@ export function layPosters(
         ...(comes ? { transitionIn: comes } : {}),
         ...(part.text ? { text: { ...part.text, ...(animationId ? { animationId } : {}), version: 1 } } : {}),
         ...(part.card ? { solid: { color: part.card.color, opacity: 1, version: 1, ...(part.card.shape ? { shape: part.card.shape } : {}) } } : {}),
-        poster: { line, part: part.part, design, of: row.of, ...(part.role ? { role: part.role } : {}), ...(part.edge ? { edge: part.edge } : {}) }
+        poster: { line, part: part.part, design, of: row.of, ...(part.role ? { role: part.role } : {}), ...(part.edge ? { edge: part.edge } : {}), ...(part.when === 'first' ? {} : { later: (start - from) / fps }) }
       })
     })
   })
@@ -155,10 +156,23 @@ export function layPosters(
   rows.forEach((row, i) => plan.rows[i] === 'time' && built.set(row.pick.id, row.of))
   // Nothing is ever shorter than a frame, whatever stood here: one such clip and ffmpeg makes no film at all.
   next = { ...next, assets: assets.list, clips: clips.map((c) => (c.duration >= 1 ? c : { ...c, duration: 1 })) }
-  if (next.posters) next = { ...next, posters: { ...next.posters, lines: next.posters.lines.map((pick) => (built.has(pick.id) && pick.built !== built.get(pick.id) ? { ...pick, built: built.get(pick.id)! } : pick)) } }
+  const by = plan.spans && clock && clock.by !== 'length' ? clock.by : null
+  const seconds = (frame: Frames): number => Math.round((frame / fps) * 1000) / 1000
+  const at = new Map(room.blocks.map(({ line, from, to }) => [line, by && { by, from: seconds(from), to: seconds(to) }]))
+  if (next.posters) {
+    const lines = next.posters.lines.map((pick) => {
+      if (!built.has(pick.id)) return pick
+      const { at: _, ...rest } = pick
+      const now = { ...rest, built: built.get(pick.id)!, ...(at.get(pick.id) ? { at: at.get(pick.id)! } : {}) }
+      return pick.built === now.built && !pick.at && !now.at ? pick : now
+    })
+    next = { ...next, posters: { ...next.posters, lines } }
+  }
   next = withoutEmpty(sweep(next, project, room.removed))
+  const ended = songEnded(next, (by && room.blocks[room.blocks.length - 1]?.to) ?? null)
+  next = ended.project
   const laid = room.blocks.filter((b) => b.row).length
-  const note = laid === 0 ? 'The posters are in step with your lines again.' : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`
+  const note = `${laid === 0 ? IN_STEP[by ?? 'length'] : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`}${ended.said ? ` ${ended.said}` : ''}`
   return { project: next, solidClipIds, textClipIds, note, done: true }
 }
 
@@ -194,8 +208,7 @@ function sheetWay(parts: readonly PlacedPart[], nth: number, { width, height }: 
 function arrival(part: PlacedPart, at: { from: Frames; to: Frames; over: boolean; sheet: string; ground: PlacedPart['comes']; big: Frames; fps: number }): { start: Frames; comes?: Clip['transitionIn'] } {
   const { from, to, over, sheet, ground, big, fps } = at
   if (part.when !== 'first') {
-    const after = from + big + framesAt(AFTER_BIG, fps)
-    return { start: part.when === 'after' && to - after >= framesAt(LEAST_TAIL, fps) ? after : from + big }
+    return { start: from + (part.when === 'after' ? tailAt(big, to - from, fps) : big) }
   }
   if (!over || part.comes === 'cut') return { start: from }
   const id = part.comes === 'sheet' ? sheet : part.comes === 'above' ? 'slide-down' : 'slide-up'
@@ -243,17 +256,17 @@ function withoutEmpty(project: Project): Project {
   return tracks.length === project.tracks.length || !tracks.some((t) => t.kind === 'video') ? project : { ...project, tracks }
 }
 
-/** Every poster off the timeline, with what was drawn for them and the tracks they brought. The lines and what was chosen for them stay, and the next Build makes them all. */
+/** Every poster off the timeline, with what was drawn for them and the tracks they brought, and a song that was ended with them whole again. The lines and what was chosen for them stay, and the next Build makes them all. */
 export function clearPosters(project: Project): Project {
   const removed = project.clips.filter((c) => c.poster)
   const { posters } = project
   if (removed.length === 0 && !posters?.lines.some((pick) => pick.built !== undefined)) return project
   const lines = posters?.lines.map((pick) => {
-    const { built, ...rest } = pick
-    return built === undefined ? pick : rest
+    const { built, at, ...rest } = pick
+    return built === undefined && at === undefined ? pick : rest
   })
   const next: Project = { ...project, clips: project.clips.filter((c) => !c.poster), ...(posters && lines ? { posters: { ...posters, lines } } : {}) }
-  return withoutEmpty(withoutPrints(sweep(next, project, removed)))
+  return songEnded(withoutEmpty(withoutPrints(sweep(next, project, removed))), null).project
 }
 
 /** Without the prints and the app's own props that no clip shows: a copy of a poster's picture is the person's own clip, and leaves them there when it goes. */

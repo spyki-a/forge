@@ -231,7 +231,7 @@ const fromProp = (clip: Pick<Clip, 'generatedBy'>): boolean => clip.generatedBy?
 export const onlyPropsHeard = (heard: readonly Pick<Clip, 'generatedBy'>[]): boolean => heard.length > 0 && heard.every(fromProp)
 
 /** The clips whose sound is in the film, as the export's plan takes them (tests/onlyProps.test.ts holds the two together). */
-function clipsHeard({ clips, tracks, assets }: Pick<Project, 'clips' | 'tracks' | 'assets'>): Clip[] {
+export function clipsHeard({ clips, tracks, assets }: Pick<Project, 'clips' | 'tracks' | 'assets'>): Clip[] {
   const audible = new Map(tracks.filter((t) => isAudible(t, tracks)).map((t) => [t.id, t.kind]))
   const sounding = new Map(assets.filter((a) => a.hasAudio).map((a) => [a.id, a.kind]))
   return clips.filter((c) => {

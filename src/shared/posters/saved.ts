@@ -42,7 +42,7 @@ function picturesOf(value: unknown): PosterPicture[] | undefined {
 
 /** What was chosen for a line, by 3dit or by the person: each choice that is one, and the others gone. */
 export function choicesOf(value: Record<string, unknown>, line: string): Omit<PosterPick, 'id'> {
-  const { big: bigIs, pictures: picturesAre, design: designIs, seconds: secondsAre, own: ownIs, built: builtIs, ...rest } = value
+  const { big: bigIs, pictures: picturesAre, design: designIs, seconds: secondsAre, own: ownIs, built: builtIs, at: atIs, ...rest } = value
   const big = bigOf(bigIs, line)
   const pictures = picturesOf(picturesAre)
   const design = typeof designIs === 'string' && designIs.length < 40 && designOf(designIs) ? designIs : undefined
@@ -50,7 +50,17 @@ export function choicesOf(value: Record<string, unknown>, line: string): Omit<Po
   const made = { ...(big ? { big } : {}), ...(pictures ? { pictures } : {}), ...(design ? { design } : {}), ...(seconds !== undefined ? { seconds } : {}) }
   // Nobody chose what is not there. In the order they were chosen: the last wish counts (change.ts).
   const own = Array.isArray(ownIs) ? [...new Set(ownIs.slice(0, 50))].filter((what): what is PosterChoice => CHOICES.includes(what) && what in made) : []
-  return { ...rest, ...made, ...(own.length > 0 ? { own } : {}), ...(typeof builtIs === 'string' && builtIs.length <= MOST_INPUTS ? { built: builtIs } : {}) }
+  const at = placeOf(atIs)
+  return { ...rest, ...made, ...(own.length > 0 ? { own } : {}), ...(typeof builtIs === 'string' && builtIs.length <= MOST_INPUTS ? { built: builtIs } : {}), ...(at ? { at } : {}) }
+}
+
+/** A day, in seconds: no film is longer. */
+const MOST_TIME = 86_400
+function placeOf(value: unknown): PosterPick['at'] {
+  if (!isRecord(value)) return undefined
+  const { by, from, to } = value
+  if ((by !== 'song' && by !== 'voice') || !isNumber(from) || !isNumber(to)) return undefined
+  return from >= 0 && to > from && to <= MOST_TIME ? { by, from, to } : undefined
 }
 
 function lookOf(value: unknown): PosterLook {
@@ -92,11 +102,12 @@ export function savedPosters(value: unknown, isKey: (id: unknown) => id is strin
 /** A clip's mark, or null: then it is a clip like any other, that no Build takes. */
 export function savedPart(value: unknown, isKey: (id: unknown) => id is string): PosterPart | null {
   if (!isRecord(value) || !isKey(value.line) || value.line.length > 100 || !PARTS.includes(value.part as string)) return null
-  const { role, edge, design, of, ...rest } = value
+  const { role, edge, design, of, later, ...rest } = value
   const known = (one: unknown): boolean => ROLES.includes(one as string)
   return {
     ...rest, line: value.line, part: value.part as PosterPart['part'], design: isName(design) ? design : '',
     of: typeof of === 'string' && of.length <= MOST_INPUTS ? of : '',
-    ...(known(role) ? { role: role as PosterPart['role'] } : {}), ...(known(edge) ? { edge: edge as PosterPart['edge'] } : {})
+    ...(known(role) ? { role: role as PosterPart['role'] } : {}), ...(known(edge) ? { edge: edge as PosterPart['edge'] } : {}),
+    ...(isNumber(later) && later >= 0 && later <= MOST_TIME ? { later } : {})
   }
 }

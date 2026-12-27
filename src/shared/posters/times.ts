@@ -70,3 +70,13 @@ export function bigAt(lead: string, alone: boolean, duration: number, fps: numbe
   if (alone) return Math.min(frames(3), Math.floor(duration / 3))
   return Math.round(Math.min(duration * 0.45, Math.max(duration * 0.2, frames(8 + 1.5 * wordsOf(lead).length))))
 }
+
+/** What follows the big words comes this long after them, and with them when it would then be seen for less than `LEAST_TAIL`. */
+const AFTER_BIG = 9
+const LEAST_TAIL = 6
+
+/** When what follows the big words comes, from the poster's first frame. `big`: when those do. */
+export function tailAt(big: number, duration: number, fps: number): number {
+  const frames = (n: number): number => Math.max(1, Math.round((n * fps) / 30))
+  return duration - big - frames(AFTER_BIG) >= frames(LEAST_TAIL) ? big + frames(AFTER_BIG) : big
+}
