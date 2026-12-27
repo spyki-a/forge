@@ -260,7 +260,7 @@ export function richProject(root = '/forge-rich'): Project {
     { ...base, id: 'dir-moment-2', assetId: 'asset-card', trackId: 'v3', start: 330, duration: 60, moment: { kind: 'kinetic-type', to: { clipId: 'clip-photo-depth' }, seconds: 2, intensity: 0.5, seed: 3816307015, text: 'Forever', version: 1 } },
     { ...base, id: 'graphic-mo3x2k-abcde', assetId: 'asset-card', trackId: 'v3', start: 400, duration: 75, graphic: graphicSpec },
     { ...base, id: 'graphic-sound-1', assetId: 'asset-song', trackId: 'a2', start: 400, duration: 20, forGraphic: 'graphic-mo3x2k-abcde', volume: 0.5 },
-    { ...base, id: 'sticker-1', assetId: 'asset-sticker', trackId: 'v3', start: 500, duration: 60 },
+    { ...base, id: 'sticker-1', assetId: 'asset-sticker', trackId: 'v3', start: 500, duration: 60, propSoundOff: true },
     {
       ...base,
       id: 'music-1',
@@ -321,6 +321,7 @@ export function richProject(root = '/forge-rich'): Project {
     graphics: { styleId: 'neon', overrides: { accent: '#2663e9' }, sound: true },
     graphicProposals: [{ id: 'graphic-proposal-1', clipId: 'clip-footage-1', spec: GRAPHIC_SPECS[1].spec, rule: 'graphics', note: 'Check the number' }],
     folders: ['Ceremony'],
+    propSounds: false,
     posters: {
       words: 'Your photos deserve better\n\n  Stop scrolling ',
       lines: [

@@ -134,6 +134,7 @@ import {
   type Clipboard,
   type PasteResult
 } from '@shared/edit/recipes'
+import { setPropSounds, settlePropSounds, withPropSounds, withoutEmptiedLanes } from '@shared/edit/propSounds'
 import { SONG_MUTED, songClip, songMuted, vocalsOf } from '@shared/edit/song'
 import { SPLIT_LANDED, SPLIT_LANDED_AGAIN, correctWord, landSplit, playingTooLine, quietBySplit, splitOffer, type SplitAsk, type SplitFiles } from '@shared/edit/splitVocals'
 import { SPLIT_BUSY, SPLIT_NOT_FETCHED, type SplitProgress } from '@shared/splitModel'
@@ -176,6 +177,7 @@ import {
   propLength,
   PROP_RULE,
   clearGenerated,
+  clearProps,
   freeVideoLane,
   hasPropWord,
   hasTranscribedClip,
@@ -2898,6 +2900,8 @@ interface EditorState extends PrintingState {
    * reads it (`soundPackFor`). One undo.
    */
   setGraphicSounds: (on: boolean) => void
+  /** The "Prop sounds" switch in Library > Props (edit/propSounds.ts): false takes every prop's sound, true gives each prop that has none its own again. One undo. */
+  setPropSounds: (on: boolean) => void
   /**
    * The footage clip whose graphics are being found right now (docs/CLIPS.md
    * §6.6), or null. A second press while one runs is refused with
@@ -4584,9 +4588,10 @@ export const useEditor = create<EditorState>((set, get) => ({
      * keys, after every edit (docs/CLIPS.md §6.16, graphics/screenCard.ts
      * `realignScreenCards`): a move, a trim, a retime, a frame-rate change, a
      * delete, a split, a Drop. In the edit's own history step. The same
-     * project back when no card is involved.
+     * project back when no card is involved. And what the edit did to a prop
+     * is done to its sound, by the same rule.
      */
-    const after = realignScreenCards(before, made)
+    const after = settlePropSounds(before, realignScreenCards(before, made))
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
@@ -4725,7 +4730,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
 
     const step = {}
-    inOneStep(step, () => get().update((p) => ({ ...p, clips: [...p.clips, clip] })))
+    inOneStep(step, () => get().update((p) => withPropSounds({ ...p, clips: [...p.clips, clip] }, [clip.id])))
     get().revealClip(clip.id)
     printPlaced(clip.id, step)
   },
@@ -6449,7 +6454,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   propsPerMinute: DEFAULT_TRIGGER_OPTIONS.perMinute,
   setPropsPerMinute: (propsPerMinute) => set({ propsPerMinute: Math.max(1, Math.min(30, propsPerMinute)) }),
 
-  clearPropRule: () => get().update((p) => clearGenerated(p, PROP_RULE)),
+  clearPropRule: () => get().update(clearProps),
 
   applyPropRule: async () => {
     const { project, propsPerMinute, notify } = get()
@@ -6498,7 +6503,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       if (planned.length === 0) {
         // Nothing placed and nothing to clear is no change: no Undo step, and the project not marked as changed.
-        if (generatedCount(get().project, PROP_RULE) > 0) get().update(() => cleared)
+        if (generatedCount(get().project, PROP_RULE) > 0) get().update(clearProps)
         // A word that matched with no room left to show its prop is not "no keyword".
         notify(hasPropWord(cleared, props) ? PROPS_NO_ROOM : 'No keywords matched — nothing to place', 'info')
         return
@@ -6515,7 +6520,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
 
       // Rebuilt from the project as it is after those waits, for the same reason: what landed meanwhile stays.
-      const now = clearGenerated(get().project, PROP_RULE)
+      const held = get().project
+      const rest = clearGenerated(held, PROP_RULE)
+      // The track their sounds stood on stays for the new ones, muted if it was; at the track ceiling a picture needs it more.
+      const now = trackLimitReached(rest) ? clearProps(held) : rest
       const lane = overlayTrackFor(now)
       if (!lane) {
         notify('There is no video track to place props on', 'info')
@@ -6576,13 +6584,15 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       const clips = working.clips.filter((c) => c.generatedBy?.rule === PROP_RULE)
       if (clips.length === 0) {
-        if (generatedCount(get().project, PROP_RULE) > 0) get().update(() => now)
+        if (generatedCount(get().project, PROP_RULE) > 0) get().update(clearProps)
         notify(GRAPHIC_NO_TRACK_NOTE, 'info')
         return
       }
       // Only the pictures that were placed join the pool.
       const used = new Set(clips.map((c) => c.assetId))
-      get().update(() => ({ ...working, assets: [...now.assets, ...added.filter((a) => used.has(a.id))] }))
+      get().update(() =>
+        withoutEmptiedLanes(held, withPropSounds({ ...working, assets: [...now.assets, ...added.filter((a) => used.has(a.id))] }, clips.map((c) => c.id)))
+      )
       notify(`Placed ${clips.length} prop${clips.length === 1 ? '' : 's'}`, 'info')
     } catch (err) {
       if (!left()) notify(caughtError(err))
@@ -7470,7 +7480,7 @@ export const useEditor = create<EditorState>((set, get) => ({
          * one it was aimed at — the moment is the whole point of the gesture.
          */
         const slot = stackOverlay(p, trackId, startFrame, duration)
-        return {
+        return withPropSounds({
           ...slot.project,
           assets: existing ? slot.project.assets : [...slot.project.assets, placed],
           clips: [
@@ -7498,7 +7508,7 @@ export const useEditor = create<EditorState>((set, get) => ({
               color: { brightness: 0, contrast: 1, saturation: 1 }
             }
           ]
-        }
+        }, [clipId])
       })
       // Stickers and props are adjusted the moment they land, so the thing
       // just dropped has to be the thing on screen.
@@ -7538,7 +7548,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * aimed at, and the aim is the whole gesture.
        */
       const slot = stackOverlay(p, trackId, startFrame, duration)
-      return {
+      return withPropSounds({
         ...slot.project,
         clips: [
           ...slot.project.clips,
@@ -7555,7 +7565,7 @@ export const useEditor = create<EditorState>((set, get) => ({
             crop: asset.kind === 'audio' || sticker ? undefined : solveCrop(asset, aspect)
           }
         ]
-      }
+      }, [clipId])
     }))
     get().revealClip(clipId)
     printPlaced(clipId, step)
@@ -8954,6 +8964,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     // After the control rests: the accent colour's well writes on every move of the picker.
     if (get().project !== before) rebakeGraphicClipsWhenRest(get)
   },
+
+  setPropSounds: (on) => get().update((p) => setPropSounds(p, on)),
 
   setGraphicSounds: (on) => {
     // The library as the Director reads it (soundPackFor): with none installed, true places nothing, with the one note.

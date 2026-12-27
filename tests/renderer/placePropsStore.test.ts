@@ -45,6 +45,8 @@ const placeAsset = vi.fn(async (file: string): Promise<MediaAsset> => {
 })
 
 const state = useEditor.getState
+/** What is in Upload but for the sounds the props brought (propSoundsStore.test.ts). */
+const pictures = (): MediaAsset[] => state().project.assets.filter((a) => a.kind !== 'audio')
 const ruled = (): Clip[] => state().project.clips.filter((c) => c.generatedBy?.rule === PROP_RULE)
 const scene = (words: string[], assets: MediaAsset[] = [], clips: Clip[] = []): void =>
   useEditor.setState({
@@ -74,7 +76,7 @@ describe('which picture Place props uses (U31)', () => {
     scene(['love'], [own])
     await state().applyPropRule()
     expect(ruled().map((c) => c.assetId)).toEqual(['placed-1'])
-    expect(state().project.assets).toEqual([talk, own, picture('placed-1', `${APP}/heart.png`, 'heart')])
+    expect(pictures()).toEqual([talk, own, picture('placed-1', `${APP}/heart.png`, 'heart')])
   })
 
   it('nor is a photo of theirs at that very path, or a Library item of another kind there', async () => {
@@ -91,7 +93,7 @@ describe('which picture Place props uses (U31)', () => {
     scene(['fire'], [old], [clip('old-prop', 'old-fire', 'v2', 30, { generatedBy: { rule: PROP_RULE, reason: 'earlier' } }), dragged])
     await state().applyPropRule()
     expect(ruled().map((c) => c.assetId)).toEqual(['placed-1'])
-    expect(state().project.assets.map((a) => [a.id, a.path])).toEqual([['talk', talk.path], ['old-fire', old.path], ['placed-1', `${APP}/fire.png`]])
+    expect(pictures().map((a) => [a.id, a.path])).toEqual([['talk', talk.path], ['old-fire', old.path], ['placed-1', `${APP}/fire.png`]])
     // The one the person dragged in still shows the old picture.
     expect(state().project.clips.find((c) => c.id === 'dragged')).toBe(dragged)
   })
@@ -101,11 +103,11 @@ describe('which picture Place props uses (U31)', () => {
     for (let press = 1; press <= 3; press++) {
       await state().applyPropRule()
       expect(ruled(), `press ${press}`).toHaveLength(5)
-      expect(state().project.assets.map((a) => a.name), `press ${press}`).toEqual(['talk.mov', 'fire', 'rocket'])
+      expect(pictures().map((a) => a.name), `press ${press}`).toEqual(['talk.mov', 'fire', 'rocket'])
       // Main is asked once a file at each press, not once a word.
       expect(placeAsset, `press ${press}`).toHaveBeenCalledTimes(2 * press)
     }
-    const at = new Map(state().project.assets.map((a) => [a.id, a.name]))
+    const at = new Map(pictures().map((a) => [a.id, a.name]))
     expect(ruled().map((c) => at.get(c.assetId))).toEqual(['fire', 'rocket', 'fire', 'rocket', 'fire'])
   })
 
@@ -118,7 +120,7 @@ describe('which picture Place props uses (U31)', () => {
     })
     await state().applyPropRule()
     expect(ruled().map((c) => c.assetId)).toEqual(['mine'])
-    expect(state().project.assets).toEqual([talk, mine])
+    expect(pictures()).toEqual([talk, mine])
   })
 
   it('the same Windows file is one item, whichever separator the pool’s path has', async () => {
@@ -129,7 +131,7 @@ describe('which picture Place props uses (U31)', () => {
     scene(['fire'], [known])
     await state().applyPropRule()
     expect(ruled().map((c) => c.assetId)).toEqual(['known'])
-    expect(state().project.assets).toEqual([talk, known])
+    expect(pictures()).toEqual([talk, known])
   })
 
   it('a prop of a person’s own folder, listed by a relative path, is one item too', async () => {
@@ -137,7 +139,7 @@ describe('which picture Place props uses (U31)', () => {
     scene(['zebra'])
     await state().applyPropRule()
     await state().applyPropRule()
-    expect(state().project.assets.map((a) => a.path)).toEqual([talk.path, `${PACK}/props/zebra.png`])
+    expect(pictures().map((a) => a.path)).toEqual([talk.path, `${PACK}/props/zebra.png`])
   })
 })
 
