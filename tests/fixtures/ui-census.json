@@ -8588,6 +8588,44 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
+    "label": "is shorter than the posters, so it repeats.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-short",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 126,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Play it once",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-short",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 122,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "is over before the posters are.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-once",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 126,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Repeat it",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-song-once",
+    "file": "src/renderer/src/components/tools/PosterTiming.tsx",
+    "line": 122,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
     "label": "Add a song",
     "match": "text",
     "home": "narration",

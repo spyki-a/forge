@@ -1838,6 +1838,8 @@ interface TimedFace {
   unnamed?: true
   /** Its file is not where it was. */
   gone?: true
+  /** The song is over after five seconds: it is played again, or once. */
+  short?: 'again' | 'once'
   /** What stands in the box; without a line the fold is not there. */
   lines?: string[]
   /** Photos of theirs, matched to the lines first, and a song beside the sound that nobody has named: all that the page can say at once. */
@@ -1856,13 +1858,13 @@ function spoken(assetId: string, lines: readonly string[]): Transcript {
   return { assetId, language: 'en', model: 'harness speech model', durationMs: 30_000, words, segments: segmentIntoSentences(words) }
 }
 
-async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone, lines = POSTER_LINES, photos }: TimedFace): Promise<Built> {
+async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone, short, lines = POSTER_LINES, photos }: TimedFace): Promise<Built> {
   const { update, setPosterTiming, setHelperStatus } = editor()
   if (by !== 'length' && !none) {
     const { fps } = editor().project.settings
     // Another file each time: what was read of one is kept for as long as the page is open.
     const id = `census-${by}-${(timedFiles += 1)}`
-    const file = { ...censusAudio(id, by === 'song' ? 'A song.wav' : 'My voice.m4a', true, fps), ...(gone ? { offline: true } : {}) }
+    const file = { ...censusAudio(id, by === 'song' ? 'A song.wav' : 'My voice.m4a', true, fps), ...(gone ? { offline: true } : {}), ...(short ? { durationFrames: 5 * fps } : {}) }
     update((p) => {
       const named = withSound({ ...p, assets: [...p.assets, { ...file, path: `${file.path}#${id}` }] }, file, unnamed ? 'song' : by, 0)
       if (!named) throw new Error('census: no track for the sound')
@@ -1881,6 +1883,7 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
   }
   harnessBeats.does = beats
   setPosterTiming(by)
+  editor().setPosterSongOnce(short === 'once')
   const built = await narration({
     lines,
     photos,
@@ -2931,6 +2934,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   /* Its Timing fold: by length, on a song, with a voice, and each thing that can be in the way of the two. */
   'narration-timing': async () => narrationTimed({ by: 'length' }),
   'narration-song': async () => narrationTimed({ by: 'song' }),
+  'narration-song-short': async () => narrationTimed({ by: 'song', short: 'again' }),
+  'narration-song-once': async () => narrationTimed({ by: 'song', short: 'once' }),
   'narration-no-song': async () => narrationTimed({ by: 'song', none: true }),
   'narration-song-muted': async () => narrationTimed({ by: 'song', muted: true }),
   'narration-song-reading': async () => narrationTimed({ by: 'song', beats: 'wait' }),
