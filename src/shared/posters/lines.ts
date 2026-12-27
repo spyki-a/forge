@@ -1,5 +1,5 @@
 import { designOf } from './layouts'
-import { kindsOf } from './kinds'
+import { kindsOf, placeIn } from './kinds'
 import { without } from './pick'
 import { propsFor } from './pictures'
 import type { BigWords, PosterPick } from './types'
@@ -52,6 +52,23 @@ function moved(big: BigWords, before: string, now: string): BigWords | undefined
   return { from: places.reduce((a, b) => (Math.abs(b - big.from) < Math.abs(a - big.from) ? b : a)), count: big.count }
 }
 
+const hasPhoto = (pick: PosterPick): boolean => !!pick.pictures?.some((p) => 'asset' in p)
+/** Nothing on it was chosen by hand, and no poster was made from it. */
+const isOurs = (pick: PosterPick): boolean => !pick.own?.length && pick.built === undefined
+
+/**
+ * The pick of a line that is being written for the first time, at every letter
+ * of it: it gets what it would get pasted. With what its first letters bring,
+ * "Come and see the ring she chose" kept the eyes and a question never had a
+ * question's design: of 116 lines typed, 62 had another picture than pasted
+ * (2026-12-27).
+ */
+export const beingWritten = (pick: PosterPick): PosterPick => without(pick, 'big', 'pictures', 'design')
+
+/** What a line's picture is chosen by, and what its design is. */
+const propsOf = (line: string): string[] => propsFor(line, bigWord(line) ?? { from: 0, count: 1 }).map((p) => p.prop)
+const kindOf = (line: string): string => JSON.stringify([kindsOf(line), placeIn(line)])
+
 /** A line's pick when its words have changed: what the person chose stays, and 3dit's own suggestion for as long as it still says what the line says. */
 function edited(pick: PosterPick, before: string, now: string): PosterPick {
   const own = (what: 'big' | 'pictures' | 'design'): boolean => !!pick.own?.includes(what)
@@ -65,8 +82,11 @@ function edited(pick: PosterPick, before: string, now: string): PosterPick {
       next = left!.length > 0 ? { ...rest, own: left } : rest
     }
   }
-  if (pick.pictures && !own('pictures') && !pick.pictures.some((p) => 'asset' in p)) {
-    const props = propsFor(now, bigWord(now) ?? { from: 0, count: 1 }).map((p) => p.prop)
+  // A question's design shows no picture, whatever its words would bring.
+  const byProp = !hasPhoto(pick) && !(pick.pictures?.length === 0 && kindsOf(now).length > 0)
+  if (isOurs(pick) && (kindOf(now) !== kindOf(before) || (byProp && propsOf(now).join() !== propsOf(before).join()))) return hasPhoto(pick) ? without(next, 'design') : without(next, 'pictures', 'design')
+  if (pick.pictures && !own('pictures') && !hasPhoto(pick)) {
+    const props = propsOf(now)
     const layout = pick.design ? designOf(pick.design)?.layout : undefined
     const kinds = kindsOf(now)
     const still = pick.pictures.length > 0 ? pick.pictures.every((p) => 'prop' in p && props.includes(p.prop)) : props.length === 0 || [...(layout?.kinds ?? []), ...(layout?.suits ?? [])].some((k) => kinds.includes(k))

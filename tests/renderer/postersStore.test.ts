@@ -158,6 +158,49 @@ describe('what is typed', () => {
     await rest()
     expect(list().lines.slice(0, 2).every((p, i) => p === before[i])).toBe(true)
   })
+
+  const SAID = [
+    'They met in a bookshop', 'He asked her on a rainy Tuesday', 'Her grandmother danced till midnight', 'We cried behind the camera', 'Nobody wanted to go home', 'Come and see the ring she chose',
+    'See our new shop in the old town', 'Is your first cut too long?', '50% off till Sunday', 'Good light is free. Good timing is not.', 'No shortcuts, only flour', 'Why does it cost more?'
+  ]
+  const chosen = (): object[] => list().lines.map(({ big, pictures, design }) => ({ big, pictures, design }))
+  it('letter by letter gives each line the picture and the design it gets when it is pasted', async () => {
+    // Once before, so that what is in the app's own pictures is known: a line that waits for it has its turn after the others.
+    type(SAID.join('\n'))
+    await rest()
+    open()
+    type(SAID.join('\n'))
+    await rest()
+    const pasted = chosen()
+    open()
+    await byHand(SAID.join('\n'))
+    await rest()
+    expect(chosen()).toEqual(pasted)
+    expect(new Set(list().lines.map((p) => p.design!.split('.')[0])).size).toBeGreaterThan(5)
+  })
+
+  it('a line that is written keeps its poster: typed on after the box was left, or a letter mended later, changes none', async () => {
+    const words = SAID.join('\n')
+    await byHand(words)
+    await rest()
+    // Another question gets the last line's design by hand: chosen anew, the last one would take another.
+    const last = SAID.length - 1
+    const { design } = pick(last)
+    s().setPosterDesign(pick(SAID.indexOf('Is your first cut too long?')).id, design!)
+    type(words.replace('cost more', 'cost mxre'))
+    await rest()
+    expect(pick(last).design).toBe(design)
+
+    const before = chosen()
+    // As many letters, in words that bring no picture.
+    const mended = list().words.replace('met', 'mxt').replace('danced', 'dxnced').replace('behind', 'bxhind').replace('Nobody wanted', 'Nobody wxnted').replace('first', 'fxrst')
+    for (const [at, line] of linesOf(mended).entries()) {
+      type(linesOf(list().words).map((now, i) => (i === at ? line : now)).join('\n'))
+      await rest(60)
+    }
+    expect(list().words).toBe(mended)
+    expect(chosen()).toEqual(before)
+  })
 })
 
 describe('the photos', () => {

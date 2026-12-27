@@ -87,6 +87,18 @@ describe('each line keeps its picks', () => {
     expect(still).toMatchObject({ pictures: [{ prop: 'coffee cup' }], design: 'night.0' })
   })
 
+  it('a line that turns into another kind of line gets its own design, but not where a poster was made or a person chose', () => {
+    const by = (pick: Partial<PosterPick>, now = 'Did we open our cafe in March?'): PosterPick => followPicks(['We opened our cafe in March'], [now], [{ id: 'a', pictures: [{ asset: 'bust' }], design: 'night.0', ...pick }], newId)[0]
+    expect(by({})).toEqual({ id: 'a', pictures: [{ asset: 'bust' }] })
+    expect(by({}, 'Second, we opened our cafe in March').design).toBeUndefined()
+    expect(by({}, 'We opened a cafe in March').design).toBe('night.0')
+    for (const stays of [{ built: 'x' }, { own: ['seconds'] }, { own: ['design'] }] as Partial<PosterPick>[]) expect(by(stays).design).toBe('night.0')
+    // A better picture came into its words, and the old one still is in them.
+    const more = (pick: Partial<PosterPick>): PosterPick => followPicks(['We drank coffee'], ['We drank coffee and cut the cake'], [{ id: 'a', pictures: [{ prop: 'coffee cup' }], design: 'night.0', ...pick }], newId)[0]
+    expect(more({})).toEqual({ id: 'a' })
+    expect(more({ built: 'x' }).pictures).toEqual([{ prop: 'coffee cup' }])
+  })
+
   it('no id comes twice, and none is lost, over 3,000 edits of a list', () => {
     let seed = 3
     const random = (n: number): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n

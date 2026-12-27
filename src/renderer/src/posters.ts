@@ -11,7 +11,7 @@ import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dr
 import { readInputs } from '@shared/posters/inputs'
 import { clearPosters as withoutPosters, layPosters, posterCount, type PosterFiles } from '@shared/posters/lay'
 import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
-import { divideLine, followPicks } from '@shared/posters/lines'
+import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { FIRST_LOOK } from '@shared/posters/looks'
 import { dealNewPhotos, fillPicks, MOST_POSTERS, notShown, notShownNote, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { photosToDeal } from '@shared/posters/pictures'
@@ -206,6 +206,8 @@ export function createPosters(store: PostersStore): PostersState {
   /** Prints that could not be made: not asked for again before something changes. */
   const faceless = new Set<string>()
   let visit: object = {}
+  /** The line that is being written for the first time, until the hand goes to another one or leaves the box. */
+  let writing: string | null = null
   let typed: ReturnType<typeof setTimeout> | undefined
   let rested: ReturnType<typeof setTimeout> | undefined
   /** The one that finds a photo's person or thing now. */
@@ -335,7 +337,9 @@ export function createPosters(store: PostersStore): PostersState {
   function settlePosters(leaving = false): void {
     const { posterDraft } = get()
     if (posterDraft) keep(posterDraft, visit)
-    if (leaving) visit = {}
+    if (!leaving) return
+    visit = {}
+    writing = null
   }
 
   /** What the person chose, one undo step: what follows from it for the lines is in the same one. */
@@ -358,7 +362,13 @@ export function createPosters(store: PostersStore): PostersState {
     const now = list()
     const next = words.slice(0, MOST_TYPED)
     if (next === now.words) return
-    const lines = followPicks(linesOf(now.words), linesOf(next), now.lines)
+    const [before, after] = [linesOf(now.words), linesOf(next)]
+    const had = new Map(now.lines.map((pick, i) => [pick.id, before[i]]))
+    let lines = followPicks(before, after, now.lines)
+    const changed = lines.filter((pick, i) => had.get(pick.id) !== after[i])
+    // One line, and the one that was begun just now. Several at once are pasted, and an older one keeps what it has.
+    if (changed.length > 0) writing = changed.length === 1 && (changed[0].id === writing || !had.has(changed[0].id)) ? changed[0].id : null
+    if (changed.length > 0 && writing !== null) lines = lines.map((pick) => (pick.id === writing ? beingWritten(pick) : pick))
     // Unsaved from the first letter on: closing the window asks.
     set({ posterDraft: filled(get().project, { ...now, words: next, lines }), dirty: true, posterNote: null })
     clearTimeout(typed)
