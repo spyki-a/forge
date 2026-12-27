@@ -3,7 +3,7 @@ import { assetPath } from '@shared/assetPath'
 import { cutoutProgressLine, type FoundPicture, type PrintAsk, type WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { isPhoto } from '@shared/edit/photos'
-import { withPropSounds } from '@shared/edit/propSounds'
+import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
 import { freshId } from '@shared/edit/recipes'
 import { caughtError } from '@shared/errorText'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
@@ -862,7 +862,7 @@ export function createPosters(store: PostersStore): PostersState {
         if (!laid.done) continue
         const had = new Set(project.clips.map((c) => c.id))
         store.inOneStep({}, () => {
-          get().update(() => laid.project)
+          get().update(() => withRemadeSounds(project, laid.project))
           // The new sounds are asked for once those that stay stand where their props went: beside one that is still to move there was no room for one.
           get().update((p) => withPropSounds(p, laid.project.clips.flatMap((c) => (had.has(c.id) ? [] : [c.id]))))
         })

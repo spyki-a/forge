@@ -8,6 +8,7 @@ import {
   setPropSounds,
   settlePropSounds,
   withPropSounds,
+  withRemadeSounds,
   withoutMissingSounds
 } from '@shared/edit/propSounds'
 import { copySelection, detachAudio, duplicateSelection, moveMany, pasteClipboard, rippleDelete } from '@shared/edit/recipes'
@@ -690,6 +691,64 @@ describe('cleared', () => {
     const base = scene([ruled('a', 'camera', 0)])
     const p = withPropSounds({ ...base, tracks: base.tracks.filter((t) => t.kind === 'video') }, ['a'])
     expect(clearProps(p).tracks.filter((t) => t.kind === 'audio')).toHaveLength(1)
+  })
+})
+
+describe('a poster made again', () => {
+  const on = (line: string, part = 'picture'): Partial<Clip> => ({ poster: { line, part, design: 'x', of: 'y' } as unknown as Clip['poster'] })
+  /** What a Build does with a poster: other clips for it, `to` there. */
+  const again = (p: Project, to: Clip[]): Project => {
+    const lines = new Set(to.map((c) => c.poster!.line))
+    const made = edit(p, (q) => withRemadeSounds(q, { ...q, clips: [...q.clips.filter((c) => !c.poster || !lines.has(c.poster.line)), ...to] }))
+    return edit(made, (q) => withPropSounds(q, to.map((c) => c.id)))
+  }
+
+  it('keeps what the person did to its sound: how loud, muted, how far from its prop, how long', () => {
+    const base = placed(clip('a', 'umbrella', 100, on('l')), clip('b', 'dog', 400, on('m')))
+    const p = move(base, soundOf(base, 'a').id, 90, { volume: 0.1, muted: true, duration: 30 })
+    const q = again(p, [clip('new', 'umbrella', 160, on('l'))])
+    expect(soundOf(q, 'new')).toMatchObject({ start: 150, volume: 0.1, muted: true, duration: 30 })
+    // The other poster's is the very same, and on the one track there was.
+    expect([soundOf(q, 'b') === soundOf(p, 'b'), q.tracks]).toEqual([true, p.tracks])
+    expect(q.clips.some((c) => 'propSoundWas' in c)).toBe(false)
+    // So it is with the only sound there is: its track is the one it was on, as the person set it.
+    const alone = placed(clip('a', 'umbrella', 100, on('l')))
+    const ducked = { ...alone, tracks: alone.tracks.map((t) => (t === lanes(alone)[0] ? { ...t, duck: true } : t)) }
+    expect(again(ducked, [clip('new', 'umbrella', 160, on('l'))]).tracks).toEqual(ducked.tracks)
+  })
+
+  it('one that was deleted by hand stays deleted, and no other prop on that poster is heard in its place', () => {
+    const base = placed(clip('a', 'umbrella', 100, on('l')), clip('b', 'dog', 104, on('l', 'over')))
+    expect(heard(base).map(([id]) => id)).toEqual(['a'])
+    const quiet = remove(base, soundOf(base, 'a').id)
+    const q = again(quiet, [clip('new', 'umbrella', 100, on('l')), clip('next', 'dog', 104, on('l', 'over'))])
+    expect(sounds(q)).toEqual([])
+    // And again.
+    expect(sounds(again(q, [clip('third', 'umbrella', 100, on('l')), clip('more', 'dog', 104, on('l', 'over'))]))).toEqual([])
+    // The silent one's picture gone, the other is a prop like any.
+    expect(heard(again(q, [clip('only', 'dog', 100, on('l'))]))).toEqual([['only', 'dog.wav', 100]])
+  })
+
+  it('another prop has a sound of its own, as new; and so has the same prop on another line', () => {
+    const base = placed(clip('a', 'umbrella', 100, on('l')), clip('b', 'dog', 400, on('m')))
+    const p = remove(move(base, soundOf(base, 'a').id, 90, { volume: 0.1 }), soundOf(base, 'b').id)
+    const q = again(p, [clip('new', 'dog', 100, on('l')), clip('next', 'umbrella', 400, on('m'))])
+    expect(heard(q)).toEqual([['new', 'dog.wav', 100], ['next', 'rain.wav', 400]])
+    expect(sounds(q).map((c) => c.volume)).toEqual([PROP_SOUND_GAIN, PROP_SOUND_GAIN])
+  })
+
+  it('while the switch is off it is kept too, and comes back with the switch', () => {
+    const base = placed(clip('a', 'umbrella', 100, on('l')))
+    const off = edit(move(base, soundOf(base, 'a').id, 104, { volume: 0.1 }), (q) => setPropSounds(q, false))
+    const q = again(off, [clip('new', 'umbrella', 300, on('l'))])
+    expect(sounds(q)).toEqual([])
+    expect(soundOf(edit(q, (r) => setPropSounds(r, true)), 'new')).toMatchObject({ start: 304, volume: 0.1 })
+  })
+
+  it('and nothing else is touched: with no poster made again it is the very project', () => {
+    const p = placed(clip('a', 'umbrella', 100, on('l')))
+    const other = { ...p, clips: [...p.clips, clip('new', 'dog', 300, on('m'))] }
+    expect(withRemadeSounds(p, other)).toBe(other)
   })
 })
 

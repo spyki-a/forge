@@ -149,12 +149,16 @@ const heardJustBefore = (project: Project, frame: Frames): boolean => {
   return project.clips.some((c) => heard.has(c.id) && c.start <= frame && frame - c.start < APART_SECONDS * project.settings.fps)
 }
 
+/** The prop that is heard on this poster had its sound deleted by hand: the next prop on it does not take its turn. */
+const silencedBeside = (project: Project, { poster, start }: Clip): boolean =>
+  poster !== undefined && project.clips.some((c) => c.propSoundOff && c.poster?.line === poster.line && Math.abs(c.start - start) < APART_SECONDS * project.settings.fps)
+
 function withItsSound(project: Project, clip: Clip): Project {
   const prop = propShown(project, clip)
   if (!prop || prop.offline || clip.propSoundOff || clip.propSoundWas || project.clips.some((c) => isPropSound(c) && c.forGraphic === clip.id)) return project
   if (carriesOn(project, clip) || directorHits(project, clip.start)) return project
   // One placed by hand is always heard.
-  if ((clip.generatedBy || clip.poster) && heardJustBefore(project, clip.start)) return project
+  if ((clip.generatedBy || clip.poster) && (heardJustBefore(project, clip.start) || silencedBeside(project, clip))) return project
   const asset = soundAsset(project, prop)
   return laid(project, soundOn(clip, prop, asset), asset)
 }
@@ -274,6 +278,30 @@ export function withCopiedSound(project: Project, sound: Clip, file: MediaAsset,
 }
 
 /**
+ * `after`, where posters of `before` were made again, with what the person did
+ * to their props' sounds: where the new one shows the same prop, a sound that
+ * was deleted by hand stays deleted, and any other is kept with the prop as the
+ * switch keeps it, how loud and how far from it, for `settlePropSounds` to lay.
+ * Another prop has nothing here, and gets a sound of its own.
+ */
+export function withRemadeSounds(before: Project, after: Project): Project {
+  const [had, stay] = [before, after].map(({ clips }) => new Set(clips.map((c) => c.id)))
+  // Of a prop that was split, its first part: that is the one with the sound.
+  const gone = before.clips.filter((c) => c.poster && !stay.has(c.id)).sort((a, b) => a.start - b.start)
+  const fileOf = (project: Project, clip: Clip): string | undefined => appPropFile(propShown(project, clip)?.path ?? '')
+  const clips = after.clips.map((clip) => {
+    const file = clip.poster && !had.has(clip.id) ? fileOf(after, clip) : undefined
+    const old = file && gone.find((c) => c.poster!.line === clip.poster!.line && fileOf(before, c) === file)
+    if (!old) return clip
+    if (old.propSoundOff) return { ...clip, propSoundOff: true as const }
+    const sound = before.clips.filter((c) => isPropSound(c) && c.forGraphic === old.id).sort((a, b) => a.start - b.start)[0]
+    const propSoundWas = sound ? kept(before, sound, old) : old.propSoundWas
+    return propSoundWas ? { ...clip, propSoundWas } : clip
+  })
+  return clips.some((c, i) => c !== after.clips[i]) ? { ...after, clips } : after
+}
+
+/**
  * What an edit did to the props, done to their sounds: the store's `update`
  * runs it after every one.
  *
@@ -334,12 +362,11 @@ export function settlePropSounds(before: Project, after: Project): Project {
     const clips = next.clips.map((c) => (c.id === sound.forGraphic ? { ...c, propSoundWas: kept(next, sound, c) } : c))
     next = without({ ...next, clips }, [sound])
   }
+  // Those that wait with their props: from the switch, from a poster made again, or for want of room.
+  if (after.propSounds !== false) next = next.clips.reduce(withKeptSound, next)
   // Each track these leave empty goes, for the next picture's sake and so that nothing else lands on it: but one the person muted, soloed or locked says how the next sound is to be heard.
   const theirs = next.tracks.find((t) => isPropSoundLane(t) && (t.muted || t.solo || t.locked))
   if (left.length > 0) next = withoutEmptiedLanes(next, left, theirs)
-
-  // Those that wait with their props: from the switch, or for want of room.
-  if (after.propSounds !== false) next = next.clips.reduce(withKeptSound, next)
   if (before.propSounds === false || after.propSounds === false) return next
   const sounds = new Set(next.clips.flatMap((c) => (isPropSound(c) ? [c.forGraphic!] : [])))
   const byHand = new Set(

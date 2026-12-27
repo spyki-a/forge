@@ -738,6 +738,36 @@ describe('Build', () => {
       expect(heard().sort()).toEqual([['airplane', 0], ['dog', 0], ['umbrella', 0]])
     })
 
+    it('a letter mended in a line leaves its sound as the person had it, and so does Make this poster again', async () => {
+      await four()
+      await build()
+      s().removeClip(soundOf('heart').id)
+      s().setClipVolume(soundOf('camera').id, 0.1)
+      s().moveClip(soundOf('umbrella').id, soundOf('umbrella').start + 7)
+      const stands = (): unknown[] => [heard(), soundOf('camera').volume, soundOf('coffee_cup').id]
+      const asLeft = [[['camera', 0], ['coffee_cup', 0], ['umbrella', 7]], 0.1, soundOf('coffee_cup').id]
+      const old = new Set(s().project.clips.map((c) => c.id))
+      const before = steps()
+      type(`${FOUR[0]}!\n${FOUR[1]}\n${FOUR[2]}!\n${FOUR[3]}!`)
+      await rest()
+      await build()
+      expect(stands()).toEqual(asLeft)
+      // They are other clips, and it was one step beside the typing.
+      expect(['camera', 'umbrella'].map((prop) => old.has(soundOf(prop).forGraphic!))).toEqual([false, false])
+      expect(steps()).toBe(before + 2)
+      for (const i of [0, 2, 3]) {
+        const done = s().remakePoster(pick(i).id)
+        await rest()
+        await done
+        expect(stands()).toEqual(asLeft)
+      }
+      // Another picture for the line whose sound was deleted: that one is heard, as new.
+      s().setPosterPictures(pick(2).id, [{ prop: 'dog' }])
+      await build()
+      expect(heard()).toContainEqual(['dog', 0])
+      expect(soundOf('dog').volume).toBe(soundOf('coffee_cup').volume)
+    })
+
     it('with the most tracks there can be every one is heard, and none lies over another', async () => {
       let full = openProject()
       while (trackCount(full) < MAX_TRACKS - 7) full = addTrack(full, 'audio')
