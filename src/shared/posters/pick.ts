@@ -1,10 +1,12 @@
+import { bigOf, standsAsBuilt } from './inputs'
 import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
 import { designOf, LAYOUTS, type Layout } from './layouts'
 import { photoFor, propAt, type DealRow } from './pictures'
 import { placePoster, TOO_LONG, type KnownPicture, type Placing } from './place'
+import { inOtherLetters, resetIn } from './refaced'
 import type { BigWords, PosterChoice, PosterLook, PosterPick, PosterPicture, PosterRole } from './types'
-import { bigWord, wordsOf } from './words'
+import { wordsOf } from './words'
 
 /**
  * What each line gets by itself: its big words, its picture and its design.
@@ -34,12 +36,6 @@ export const NO_WORDS = 'There are no words in this line'
 export const LONG_WORD = 'This word is too long for one poster'
 export const NO_DESIGN = 'No design fits this line with this picture'
 
-/** The big words a row has: its own while they are still inside its line, else the rule's. */
-export function bigOf(line: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
-  const { big } = pick
-  return big && big.from + big.count <= wordsOf(line).length ? big : bigWord(line)
-}
-
 const owns = (pick: PosterPick, what: PosterChoice): boolean => !!pick.own?.includes(what)
 
 /** One line set in one design. This is what its row shows and what Build lays. */
@@ -60,9 +56,15 @@ export function placeRow(line: string, pick: PosterPick, setting: PosterSetting,
   const shown = layout && layout.pictures > 0 ? (pick.pictures ?? []).slice(0, layout.pictures) : []
   const problem = held(shown)
   if (problem) return problem
-  return placePoster({
-    line, big, bigByHand: owns(pick, 'big'), design, pictures: shown.map((p) => setting.known(p) as KnownPicture), look: setting.look, canvas: setting.canvas, measure: setting.measure
-  })
+  const { look, canvas, measure } = setting
+  const place = (as: PosterLook): Placing =>
+    placePoster({ line, big, bigByHand: owns(pick, 'big'), design, pictures: shown.map((p) => setting.known(p) as KnownPicture), look: as, canvas, measure })
+  const got = place(look)
+  if (got.ok || design !== pick.design || !standsAsBuilt(line, pick, canvas)) return got
+  // It stands on the timeline in this design, which holds its words in the other letters only: they were changed there (dress.ts).
+  const other = inOtherLetters(look)
+  const there = place(other)
+  return there.ok ? { ok: true, poster: { ...there.poster, parts: resetIn(there.poster.parts, other, look, measure, canvas.height) } } : got
 }
 
 export interface Offer {
@@ -80,7 +82,11 @@ export function offersFor(line: string, pick: PosterPick, setting: PosterSetting
   return LAYOUTS.flatMap((layout) => {
     // Every colouring stands on the same boxes: what does not fit in one fits in none.
     const got = placeRow(line, pick, setting, `${layout.id}.0`)
-    return layout.colours.map((colours, i) => ({ design: `${layout.id}.${i}`, layout: layout.id, name: layout.name, ground: colours.ground, ok: got.ok, ...(got.ok ? {} : { why: got.why }) }))
+    return layout.colours.map((colours, i) => {
+      const design = `${layout.id}.${i}`
+      const ok = got.ok || (design === pick.design && placeRow(line, pick, setting).ok)
+      return { design, layout: layout.id, name: layout.name, ground: colours.ground, ok, ...(got.ok || ok ? {} : { why: got.why }) }
+    })
   })
 }
 

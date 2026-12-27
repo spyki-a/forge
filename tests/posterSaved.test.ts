@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readInputs, readyRows } from '@shared/posters/build'
+import { readyRows } from '@shared/posters/build'
+import { readInputs } from '@shared/posters/inputs'
 import { followPicks } from '@shared/posters/lines'
 import { FIRST_LOOK } from '@shared/posters/looks'
 import { fillPicks } from '@shared/posters/pick'

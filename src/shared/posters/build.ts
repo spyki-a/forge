@@ -1,9 +1,9 @@
 import type { Project } from '../timeline'
 import { arrange } from './arrange'
+import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
-import { bigOf, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting } from './pick'
+import { MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
-import { choicesOf } from './saved'
 import type { PosterSpan } from './times'
 import type { PosterChoice, PosterPick } from './types'
 
@@ -19,51 +19,6 @@ export interface PosterRow {
   poster: PlacedPoster
   /** Its inputs as one string (`PosterPart.of`). */
   of: string
-}
-
-/* -------------------------------------------------------------- its inputs */
-
-export interface PosterInputs {
-  line: string
-  pick: Omit<PosterPick, 'id' | 'own' | 'built'>
-  /** Width by height of the video it was laid in. */
-  shape: number
-}
-
-/** A video's shape: its size alone changes nothing on a poster, whose places are shares of the frame. */
-export const shapeOf = ({ width, height }: { width: number; height: number }): number => Math.round((width / height) * 1000) / 1000
-
-/** A line's inputs as one string: the same string, the same poster. The look is none of them: it is changed on the clips themselves (dress.ts). */
-export function inputsOf(line: string, pick: PosterPick, canvas: PosterSetting['canvas']): string {
-  const { pictures, design, seconds } = pick
-  return JSON.stringify([line, bigOf(line, pick), pictures ?? null, design ?? null, seconds ?? null, shapeOf(canvas)])
-}
-
-const AT = { line: 0, big: 1, pictures: 2, design: 3, seconds: 4, shape: 5 } as const
-
-function listOf(of: string | undefined): unknown[] | null {
-  try {
-    const list: unknown = JSON.parse(of ?? '')
-    return Array.isArray(list) && list.length === 6 ? list : null
-  } catch {
-    return null
-  }
-}
-
-/** The inputs a poster was laid from, read back off its clips; null for a string that is none of ours. */
-export function readInputs(of: string | undefined): PosterInputs | null {
-  const list = listOf(of)
-  if (!list || typeof list[AT.line] !== 'string' || typeof list[AT.shape] !== 'number') return null
-  const [line, big, pictures, design, seconds, shape] = list as [string, unknown, unknown, unknown, unknown, number]
-  // It came with a project, so its choices are read as a project's are.
-  return { line, pick: choicesOf({ big, pictures, design, seconds }, line), shape }
-}
-
-/** Whether two sets of inputs are alike but for those named. */
-function alikeBut(a: string | undefined, b: string | undefined, ...but: (keyof typeof AT)[]): boolean {
-  const [x, y] = [listOf(a), listOf(b)]
-  const rest = (list: unknown[]): string => JSON.stringify(list.map((v, i) => (but.some((name) => AT[name] === i) ? null : v)))
-  return !!x && !!y && rest(x) === rest(y)
 }
 
 /* ------------------------------------------------------------- the rows */
@@ -150,8 +105,7 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   const away = numbers((p) => p === 'away')
   const stays = plan.includes('keep')
   const notes: string[] = []
-  const shape = (of: string | undefined): unknown => listOf(of)?.[AT.shape]
-  if (changed.length > 0 && changed.every((n) => shape(made.get(rows[n - 1].pick.id)) !== shape(rows[n - 1].of))) {
+  if (changed.length > 0 && changed.every((n) => shapeIn(made.get(rows[n - 1].pick.id)) !== shapeIn(rows[n - 1].of))) {
     notes.push(`The video is ${shapeName(project.settings)} now, so every poster is made again. Undo brings these back.`)
   } else if (changed.length > 0) {
     notes.push(`${say(changed, 'is made again.', 'are made again.')}${stays ? ' The other posters stay as you left them.' : ''}`)

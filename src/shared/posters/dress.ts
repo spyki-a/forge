@@ -1,11 +1,11 @@
 import { scaleCrop } from '../render/crop'
 import type { Clip, Project, TextSpec, Transform } from '../timeline'
 import type { PrintLook } from '../cutout'
-import { readInputs, shapeOf } from './build'
+import { readInputs, shapeOf } from './inputs'
 import { bringing, freshId, sweep, type PosterFiles } from './lay'
-import { BIG_FACES, faceFor, type Face, type Measure } from './letters'
 import { placeRow, type PosterSetting } from './pick'
 import { colourOf, printWant, type PlacedPart, type PrintWant } from './place'
+import { inOtherLetters, refaced, resetIn } from './refaced'
 import type { PosterLook, PosterPick, PosterRole } from './types'
 
 /**
@@ -91,11 +91,11 @@ function pairsFor(clips: readonly Clip[], pick: PosterPick | undefined, from: Po
     const got = placeRow(inputs.line, { ...inputs.pick, id: '', ...(pick?.own ? { own: pick.own } : {}) }, { ...setting, look, photos: [] })
     return got.ok ? got.poster.parts : null
   }
-  const others = { capitals: 'typed', typed: 'capitals' } as const
   /** As it is placed in the other letters, and then set in these. */
   const reset = (look: PosterLook): PlacedPart[] | null => {
-    const other = { ...look, letters: others[look.letters] }
-    return placed(other)?.map((part) => (part.text ? { ...part, text: refaced({ ...part.text, version: 1 }, other, look, setting.measure, setting.canvas.height) } : part)) ?? null
+    const other = inOtherLetters(look)
+    const parts = placed(other)
+    return parts && resetIn(parts, other, look, setting.measure, setting.canvas.height)
   }
   const matched = [placed(from), reset(from)].map((parts) => ({ parts, ...match(clips, parts ?? []) }))
   const own = matched[0].exact >= matched[1].exact
@@ -158,24 +158,6 @@ function changeOf(project: Project, clip: Clip, pair: Pair | undefined, from: Po
   }
   const print = printFor(project, clip, now, pair, from, to, setting)
   return now === clip && !print ? null : { was: clip, now, ...(print ? { print } : {}) }
-}
-
-/** The big word's other letters on a text that was changed by hand, or whose poster cannot be placed anew: as large as stand where the old ones stood. */
-function refaced(text: TextSpec, from: PosterLook, to: PosterLook, measure: Measure, height: number): TextSpec {
-  const [old, face] = [from, to].map((look) => faceFor(BIG_FACES[look.letters], text.content))
-  const wears = (f: Face): boolean => text.font === f.font && text.weight === f.weight && text.uppercase === f.uppercase
-  if (from.letters === to.letters || !wears(old)) return text
-  const rows = text.content.split('\n').filter((row) => row.trim())
-  if (rows.length === 0) return { ...text, ...face }
-  const ink = (f: Face): { wide: number; up: number } => {
-    const all = rows.map((row) => measure(row, f))
-    return { wide: Math.max(...all.map((m) => m.right - m.left)), up: Math.max(...all.map((m) => m.up)) }
-  }
-  const [a, b] = [ink(old), ink(face)]
-  const by = Math.min(a.wide / b.wide, a.up / b.up)
-  // Its rows stay as far apart as they were, and its first one on its own baseline.
-  const leading = text.leading === undefined ? undefined : Math.min(2, text.leading / by)
-  return { ...text, ...face, size: Math.floor(text.size * by * height) / height, ...(leading ? { leading } : {}) }
 }
 
 /** The picture printed anew, or null where nothing on it changes. */

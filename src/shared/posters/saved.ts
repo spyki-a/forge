@@ -21,7 +21,7 @@ const CHOICES: readonly PosterChoice[] = ['big', 'pictures', 'design', 'seconds'
 const TIMINGS = ['song', 'voice', 'length']
 const PARTS = ['ground', 'shape', 'picture', 'over', 'lead', 'big', 'tail']
 const ROLES = ['paper', 'accent', 'ink', 'light']
-/** The inputs of any line a poster can hold are far shorter (build.ts inputsOf). */
+/** The inputs of any line a poster can hold are far shorter (inputs.ts). */
 const MOST_INPUTS = 4000
 
 const bigOf = (value: unknown, line: string): BigWords | undefined => {

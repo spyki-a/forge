@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { early } from '@shared/posters/arrange'
-import { laidFrom, NOTHING_CHANGED, planPosters, readInputs, readyRows, STAYS } from '@shared/posters/build'
+import { laidFrom, NOTHING_CHANGED, planPosters, readyRows, STAYS } from '@shared/posters/build'
+import { readInputs } from '@shared/posters/inputs'
 import { LAYOUTS } from '@shared/posters/layouts'
 import { clearPosters, layPosters, NOT_PRINTED, posterCount } from '@shared/posters/lay'
 import { MOST_POSTERS } from '@shared/posters/pick'

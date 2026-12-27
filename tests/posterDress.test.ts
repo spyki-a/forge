@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { dressPosters, dressPrints, type DressSetting, type Dressed } from '@shared/posters/dress'
 import { LOOKS as SETS } from '@shared/posters/looks'
+import { planPosters, readyRows } from '@shared/posters/build'
+import { fillPicks, offersFor, placeRow } from '@shared/posters/pick'
 import { colourOf } from '@shared/posters/place'
 import type { PosterLook } from '@shared/posters/types'
 import { layoutText } from '@shared/render/textLayout'
@@ -73,6 +75,48 @@ describe('another look on every poster', () => {
     // made narrower by hand: the width stays, and the line takes the new paper
     const own = dressed(changed(blue, big(blue), { text: { ...big(blue).text!, stroke: 0.05 } }), GARDEN).project
     expect(big(own).text).toMatchObject({ stroke: 0.05, strokeColor: colourOf(GARDEN, 'paper') })
+  })
+
+  it('leaves every line its design: one more line typed afterwards changes no other, and Build makes only that one', () => {
+    const lines = [...LINES, 'We photograph celebrations', 'The morning preparations', 'Every couple tells me they look awkward in photographs', 'Photographers']
+    let held = 0
+    for (const canvas of [TALL, SQUARE, WIDE]) {
+      for (const [from, to] of [[PRINT, typed], [typed, PRINT]]) {
+        const p = laid({ ...project(lines.join('\n'), { canvas }), posters: { ...project(lines.join('\n')).posters!, look: from } })
+        const { project: q } = dressed(p, to)
+        const words = [...lines, 'See you there']
+        const followed = [...q.posters!.lines, { id: 'new' }]
+        const picks = fillPicks(words, followed, settingFor(q))
+        expect(picks.slice(0, -1).every((pick, i) => pick === followed[i]), `${canvas.width}x${canvas.height} ${to.letters}`).toBe(true)
+        const { rows, problem } = readyRows(words, picks, settingFor(q))
+        expect(problem).toBeNull()
+        expect(planPosters(q, rows).rows).toEqual([...lines.map(() => 'keep'), 'make'])
+        // the row shows, and Make this poster again lays, what stands on the timeline
+        for (const [i, row] of rows.slice(0, -1).entries()) {
+          const fits = placeRow(row.line, { ...row.pick, built: undefined }, settingFor(q))
+          if (fits.ok) continue
+          held++
+          const big = of(q, followed[i].id).find((c) => c.poster!.part === 'big')!
+          const shown = row.poster.parts.find((part) => part.part === 'big')!
+          expect([shown.transform, shown.text!.font, shown.text!.size]).toEqual([big.transform, big.text!.font, big.text!.size])
+          expect(offersFor(row.line, row.pick, settingFor(q)).find((o) => o.design === row.pick.design)!.ok).toBe(true)
+          // another time is no other design
+          expect(placeRow(row.line, { ...row.pick, seconds: 4 }, settingFor(q)).ok).toBe(true)
+        }
+      }
+    }
+    expect(held).toBeGreaterThan(0)
+  })
+
+  it('and a big word chosen by hand still gives a poster a design where it is the big one', () => {
+    const line = 'Weddings end. Photos stay.'
+    const p = laid(project(line, { photos: [] }))
+    const [pick] = p.posters!.lines
+    expect(pick.design).toMatch(/^halves/)
+    // the very word the row marked, pressed: the inputs are the same, and the wish is not
+    const [next] = fillPicks([line], [{ ...pick, own: ['big'] }], settingFor(p))
+    expect(next.design).not.toMatch(/^halves/)
+    expect(placeRow(line, next, settingFor(p)).ok).toBe(true)
   })
 
   it('names what is to be drawn again, and moves every picture of it to its new number', () => {
