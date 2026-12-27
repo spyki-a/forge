@@ -557,7 +557,7 @@ function trimOpened(clip: Clip, fps: number, runUp: number, sampleRate: number):
  * `format=rgba`, or null when nothing in this clip's chain would.
  *
  * A PNG can be saved with a palette (pal8): 256 colours, one of them clear.
- * All 78 of the app's own props are, and so are many logos. zoompan (Shake,
+ * All of the app's own props are, and so are many logos. zoompan (Shake,
  * the camera moves, zoom keyframes) and tpad (a held frame) do not take pal8,
  * so ffmpeg converts in front of them by itself, and it picks a format with
  * no alpha: gbrp for zoompan, rgb24 for tpad. The clear part then comes out

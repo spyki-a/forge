@@ -1108,7 +1108,7 @@ The **package button** opens the **asset packs** — the downloads that put
 things in here in the first place. It opens on its own the first time the
 library is empty, which in an installed build is the first launch: an installer
 ships no assets but the app's own two Noto faces (Hindi's and Telugu's, under
-Fonts; `docs/CLIPS.md` §6.20) and, from 0.1.0-beta.2, its own 78 props, none
+Fonts; `docs/CLIPS.md` §6.20) and, from 0.1.0-beta.2, its own 138 props, none
 of which count as a library, so an empty Stickers drawer is where most people
 start and the offer has to be in it. An empty drawer in a library that is not empty offers
 **Get stickers →** (or whichever drawer it is). From 0.1.0-beta.2 an empty
@@ -1167,9 +1167,10 @@ tooltip is "Props, and placing them on the words you say". From the top:
    to finish". The block is not drawn while something is typed in the search.
    It is drawn with no props too, so an old project's can be cleared.
 2. **The pictures**, dragged onto the timeline or the picture as any sticker
-   is. The app's own 78 (`assets/app_props`, nothing to download) are under
-   seven headings: **Hype** 9, **Reactions** 12, **Money** 10, **Ideas** 8,
-   **Tech** 23, **Creator** 10, **Celebrations** 6. Any other prop, the asset
+   is. The app's own 138 (`assets/app_props`, nothing to download) are under
+   thirteen headings: **Hype** 9, **Reactions** 12, **Money** 10, **Ideas** 8,
+   **Tech** 23, **Creator** 18, **Celebrations** 6, **Food** 10, **Style** 8,
+   **Home and shop** 9, **Nature** 9, **Life** 8, **Travel and sport** 8. Any other prop, the asset
    library's or your own, is under **More**, last; a library picture with the
    same name as one of the app's is not shown twice. While something is typed
    the matches are one grid with no headings, and a group's name is a search

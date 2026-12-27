@@ -26,18 +26,22 @@ const catalogOf = (...entries: CatalogEntry[]): AssetCatalog => ({ version: 1, g
 
 /** The names 0.1.0-beta.2 ships. A project holds one by its absolute path, so none may ever leave the list; new ones need no line here. */
 const SHIPPED = `
-  ai_chip arrow at_sign badge balloons battery bell bitcoin bomb bouquet brain browser bug cake
-  calendar camera cash_stack champagne chart_down chart_up chat_bubble check clock cloud code coin
-  cross crown cursor database dollar_sign email exclamation eyes fire game_controller gear gem gift
-  globe hashtag headphones heart hundred key laptop lightbulb lightning link lock magnet
-  magnifying_glass medal megaphone microphone money_bag neural_net party_popper phone piggy_bank
-  play question rings robot rocket shopping_cart siren skull sparkles star target thumbs_down
-  thumbs_up toggle trophy vr_headset warning wifi
+  ai_chip airplane arrow at_sign baby_bottle badge balloons battery bed bell bitcoin bomb book bouquet brain
+  bread browser bug burger cake calendar camera car cash_stack cat champagne chart_down chart_up chat_bubble
+  check clapperboard clock cloud code coffee_cup coin cooking_pot cricket_bat cross crown cursor database
+  dinner_plate diya dog dollar_sign dress dumbbell email exclamation eyes family film_roll fire football
+  game_controller garland gear gem gift globe hammer handbag handshake hashtag headphones heart house
+  hundred ice_cream key lamp laptop lightbulb lightning link lipstick lock magnet magnifying_glass map_pin
+  medal megaphone microphone money_bag moon music_note necklace neural_net package party_popper pencil
+  perfume phone photo_prints piggy_bank pizza plant play price_tag question rain_cloud rice_bowl ring_light
+  rings robot rocket scissors shopping_bag shopping_cart siren skull sneaker snowflake sofa sparkles star
+  stopwatch storefront suitcase sun sunglasses target tea_glass teddy_bear thumbs_down thumbs_up ticket
+  toggle tree trophy tshirt umbrella vr_headset warning water_bottle waving_hand wifi
 `.trim().split(/\s+/)
 
 describe('the names of the app’s own props', () => {
   it('still hold every name that has shipped', () => {
-    expect(SHIPPED).toHaveLength(78)
+    expect(SHIPPED).toHaveLength(138)
     for (const name of SHIPPED) expect(APP_PROP_FILES as readonly string[], name).toContain(`${name}.png`)
   })
 
@@ -54,7 +58,10 @@ describe('the names of the app’s own props', () => {
 describe('the groups of the Props drawer', () => {
   it('stand in the decided order', () => {
     // The order is what is shown, so it is asserted as one.
-    expect(APP_PROP_GROUPS.map((group) => group.label)).toEqual(['Hype', 'Reactions', 'Money', 'Ideas', 'Tech', 'Creator', 'Celebrations'])
+    expect(APP_PROP_GROUPS.map((group) => group.label)).toEqual([
+      'Hype', 'Reactions', 'Money', 'Ideas', 'Tech', 'Creator', 'Celebrations',
+      'Food', 'Style', 'Home and shop', 'Nature', 'Life', 'Travel and sport'
+    ])
   })
 
   it('each open with the pictures decided for them, in that order; a new one goes after these', () => {
@@ -66,7 +73,13 @@ describe('the groups of the Props drawer', () => {
       ['lightbulb', 'brain', 'target', 'magnet'],
       ['robot', 'ai_chip', 'sparkles', 'neural_net'],
       ['phone', 'camera', 'microphone', 'megaphone'],
-      ['rings', 'cake', 'champagne', 'bouquet']
+      ['rings', 'cake', 'champagne', 'bouquet'],
+      ['coffee_cup', 'tea_glass', 'bread', 'pizza'],
+      ['dress', 'tshirt', 'sneaker', 'handbag'],
+      ['house', 'bed', 'sofa', 'lamp'],
+      ['sun', 'moon', 'rain_cloud', 'umbrella'],
+      ['family', 'waving_hand', 'handshake', 'baby_bottle'],
+      ['airplane', 'car', 'suitcase', 'map_pin']
     ])
   })
 

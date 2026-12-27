@@ -61,7 +61,7 @@ describe('what it stands up', () => {
   })
 
   it('reads the pack list of a new install on the page: brought into view after its order is read, or the recipe throws', () => {
-    // Under 78 props the list is far below the fold, and a control the scroller cuts away is not compared with anything.
+    // Under the app's own props the list is far below the fold, and a control the scroller cuts away is not compared with anything.
     const census = read('src', 'renderer', 'src', 'harness', 'census.ts')
     const from = census.indexOf('function libraryProps(')
     expect(from).toBeGreaterThan(-1)

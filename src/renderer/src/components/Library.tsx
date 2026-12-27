@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Package, RefreshCw, Search } from 'lucide-react'
 import type React from 'react'
 import type { AssetKind, CatalogEntry, FontMeta, TitleMeta } from '@shared/assets/catalog'
-import { fontFamilies, groupedProps, isClipSticker, libraryIsEmpty, searchEntries, stickerCategoryLabel } from '@shared/assets/catalog'
+import { APP_PROP_FILES, fontFamilies, groupedProps, isClipSticker, libraryIsEmpty, searchEntries, stickerCategoryLabel } from '@shared/assets/catalog'
 import { assetPath, samePath } from '@shared/assetPath'
 import { PROPS_MISSING } from '@shared/automation/apply'
 import { FONTS_WITH_LIBRARY } from '@shared/captions/libraryFonts'
@@ -107,6 +107,14 @@ export function scansOnItsOwn(s: { catalog: unknown; loading: boolean; error: st
 const PAGE = 120
 
 /**
+ * The first page of a drawer. The app's own props are never cut by it: they
+ * passed 120 on 2026-12-26, and a page taken from the catalogue's order left
+ * holes in the first groups, filled when the foot of the drawer was reached,
+ * with everything under them moving down.
+ */
+const firstPageOf = (kind: LibraryDrawer): number => (kind === 'prop' ? APP_PROP_FILES.length + PAGE : PAGE)
+
+/**
  * The asset library: fonts, props, stickers, transitions, titles and sounds,
  * and the packs that bring more; and, last, the Graphics drawer, the graphics
  * engine's templates drawn in the project's look (graphics/library.ts), which
@@ -139,7 +147,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const [kind, setKind] = useState<LibraryDrawer>(initialKind)
   const graphicsDrawer = kind === 'graphic'
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
+  const [limit, setLimit] = useState(() => firstPageOf(kind))
   const [category, setCategory] = useState<string | null>(null)
   const [showPacks, setShowPacks] = useState(false)
   const [autoOpenedPacks, setAutoOpenedPacks] = useState(false)
@@ -271,6 +279,8 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   const kindMatches = useMemo(() => {
     if (kind === 'graphic') return []
     const found = searchEntries(catalog, query, kind)
+    // In the order the groups are drawn, the app's own first, so that a page is cut from the foot of the drawer.
+    if (kind === 'prop' && query.trim() === '') return groupedProps(found).flatMap((group) => group.entries)
     return kind === 'font' ? found.filter((entry) => fontTiles.has(entry.id)) : found
   }, [catalog, query, kind, fontTiles])
   // The built-in transitions, searched by name: they need no catalogue (transitions/builtIn.ts).
@@ -310,7 +320,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
   // nobody can see is a panel that looks empty for no reason.
   useEffect(() => setCategory(null), [kind])
 
-  useEffect(() => setLimit(PAGE), [kind, query, category])
+  useEffect(() => setLimit(firstPageOf(kind)), [kind, query, category])
 
   // Grow the page as the sentinel comes into view, rather than rendering 1,239
   // nodes up front.
@@ -337,7 +347,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
 
   /*
    * Opened with its button, a list under the pictures is brought into view:
-   * under 78 props it is far below the fold, and the press seemed to do
+   * under the app's own props it is far below the fold, and the press seemed to do
    * nothing. The button is outside the scroller, so nothing moves under the
    * pointer. Again once its rows are read, since until then it is a heading.
    * A list that opens itself scrolls nothing. The second scroll is only for

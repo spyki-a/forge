@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import sharp from 'sharp'
-import { APP_PROPS_FOLDER } from '@shared/assets/catalog'
+import { APP_PROPS_FOLDER, APP_PROP_FILES } from '@shared/assets/catalog'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import type { EncodeSpec } from '@shared/render/encode'
 import type { Mask } from '@shared/render/mask'
@@ -379,7 +379,7 @@ describe('what main reads from real files', () => {
   it('every one of the app’s own props is a palette with clear entries', async () => {
     const folder = resolve(LOCK, '..')
     const names = (await readdir(folder)).filter((name) => name.endsWith('.png'))
-    expect(names).toHaveLength(78)
+    expect(names.sort()).toEqual([...APP_PROP_FILES].sort())
     const read = await clearPalettes(names.map((name) => ({ id: name, path: join(folder, name) })))
     expect(read).toEqual(Object.fromEntries(names.map((name) => [name, true])))
   })

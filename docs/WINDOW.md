@@ -638,8 +638,8 @@ read in the development app or on the Surface.)
 (2026-12-23/24, UI Round 1, `1a5407a`, `16eaaf8`; §8. The **Props** drawer
 now also places props: the hidden 3D props tile's panel
 (`tools/Props3d.tsx`) is a block at its top, over the pictures, gone while
-something is typed in the search. Under it are the app's own 78 props in
-seven headings, there with nothing downloaded, then any other prop under
+something is typed in the search. Under it are the app's own 138 props in
+thirteen headings, there with nothing downloaded, then any other prop under
 **More**. In the Props drawer, as in Graphics, the pack list stands UNDER
 the pictures; in every other drawer it stays above them.)
 
@@ -2706,6 +2706,9 @@ Decision 5. The props block is drawn with an empty library too, so an old
 project's props can still be cleared. 10,014 tests.
 
 ### 8.5 Build 5: 78 props of the app's own (`16eaaf8`)
+
+*(2026-12-26: sixty more, 138 in all, and six more headings after these seven;
+eight of the sixty are under Creator. `docs/ASSETS.md`.)*
 
 - **They ship inside the app**: `assets/app_props`, 78 PNGs of 768 px with
   transparency, about 5 MB. The list is `APP_PROP_FILES`

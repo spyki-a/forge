@@ -199,12 +199,15 @@ export interface AssetCatalog {
  * 4: the app's own props (APP_PROP_FILES) are listed from its folder, as
  *    absolute paths, and hide a pack's picture of the same name. A version-3
  *    cache for the same root has none of them.
+ * 5: sixty more of the app's own props, and words moved between the old and
+ *    the new. An entry keeps the words it was listed with, so a version-4
+ *    cache would hide the sixty and still bring the globe on "travel".
  *
  * `loadCatalog` throws away a cache whose version does not match, which is the
  * point of bumping it — a catalog written before clips existed has emoji
  * entries with no `form`, and nothing downstream should have to guess.
  */
-export const CATALOG_VERSION = 4
+export const CATALOG_VERSION = 5
 
 /**
  * Fonts that ship with macOS and/or Windows. These are referenced by family name
@@ -356,19 +359,28 @@ export function isAppFont(entry: CatalogEntry): boolean {
  * list, the files git tracks and the files on disk to be the same names.
  */
 export const APP_PROP_FILES = [
-  'ai_chip.png', 'arrow.png', 'at_sign.png', 'badge.png', 'balloons.png', 'battery.png', 'bell.png',
-  'bitcoin.png', 'bomb.png', 'bouquet.png', 'brain.png', 'browser.png', 'bug.png', 'cake.png',
-  'calendar.png', 'camera.png', 'cash_stack.png', 'champagne.png', 'chart_down.png', 'chart_up.png',
-  'chat_bubble.png', 'check.png', 'clock.png', 'cloud.png', 'code.png', 'coin.png', 'cross.png',
-  'crown.png', 'cursor.png', 'database.png', 'dollar_sign.png', 'email.png', 'exclamation.png',
-  'eyes.png', 'fire.png', 'game_controller.png', 'gear.png', 'gem.png', 'gift.png', 'globe.png',
-  'hashtag.png', 'headphones.png', 'heart.png', 'hundred.png', 'key.png', 'laptop.png',
-  'lightbulb.png', 'lightning.png', 'link.png', 'lock.png', 'magnet.png', 'magnifying_glass.png',
-  'medal.png', 'megaphone.png', 'microphone.png', 'money_bag.png', 'neural_net.png',
-  'party_popper.png', 'phone.png', 'piggy_bank.png', 'play.png', 'question.png', 'rings.png',
-  'robot.png', 'rocket.png', 'shopping_cart.png', 'siren.png', 'skull.png', 'sparkles.png',
-  'star.png', 'target.png', 'thumbs_down.png', 'thumbs_up.png', 'toggle.png', 'trophy.png',
-  'vr_headset.png', 'warning.png', 'wifi.png'
+  'ai_chip.png', 'airplane.png', 'arrow.png', 'at_sign.png', 'baby_bottle.png', 'badge.png',
+  'balloons.png', 'battery.png', 'bed.png', 'bell.png', 'bitcoin.png', 'bomb.png', 'book.png',
+  'bouquet.png', 'brain.png', 'bread.png', 'browser.png', 'bug.png', 'burger.png', 'cake.png',
+  'calendar.png', 'camera.png', 'car.png', 'cash_stack.png', 'cat.png', 'champagne.png', 'chart_down.png',
+  'chart_up.png', 'chat_bubble.png', 'check.png', 'clapperboard.png', 'clock.png', 'cloud.png',
+  'code.png', 'coffee_cup.png', 'coin.png', 'cooking_pot.png', 'cricket_bat.png', 'cross.png',
+  'crown.png', 'cursor.png', 'database.png', 'dinner_plate.png', 'diya.png', 'dog.png', 'dollar_sign.png',
+  'dress.png', 'dumbbell.png', 'email.png', 'exclamation.png', 'eyes.png', 'family.png', 'film_roll.png',
+  'fire.png', 'football.png', 'game_controller.png', 'garland.png', 'gear.png', 'gem.png', 'gift.png',
+  'globe.png', 'hammer.png', 'handbag.png', 'handshake.png', 'hashtag.png', 'headphones.png', 'heart.png',
+  'house.png', 'hundred.png', 'ice_cream.png', 'key.png', 'lamp.png', 'laptop.png', 'lightbulb.png',
+  'lightning.png', 'link.png', 'lipstick.png', 'lock.png', 'magnet.png', 'magnifying_glass.png',
+  'map_pin.png', 'medal.png', 'megaphone.png', 'microphone.png', 'money_bag.png', 'moon.png',
+  'music_note.png', 'necklace.png', 'neural_net.png', 'package.png', 'party_popper.png', 'pencil.png',
+  'perfume.png', 'phone.png', 'photo_prints.png', 'piggy_bank.png', 'pizza.png', 'plant.png', 'play.png',
+  'price_tag.png', 'question.png', 'rain_cloud.png', 'rice_bowl.png', 'ring_light.png', 'rings.png',
+  'robot.png', 'rocket.png', 'scissors.png', 'shopping_bag.png', 'shopping_cart.png', 'siren.png',
+  'skull.png', 'sneaker.png', 'snowflake.png', 'sofa.png', 'sparkles.png', 'star.png', 'stopwatch.png',
+  'storefront.png', 'suitcase.png', 'sun.png', 'sunglasses.png', 'target.png', 'tea_glass.png',
+  'teddy_bear.png', 'thumbs_down.png', 'thumbs_up.png', 'ticket.png', 'toggle.png', 'tree.png',
+  'trophy.png', 'tshirt.png', 'umbrella.png', 'vr_headset.png', 'warning.png', 'water_bottle.png',
+  'waving_hand.png', 'wifi.png'
 ] as const
 
 /** The name of one of the app's own props. */
@@ -421,13 +433,57 @@ export const APP_PROP_GROUPS: readonly { label: string; files: readonly AppPropF
     label: 'Creator',
     files: [
       'phone.png', 'camera.png', 'microphone.png', 'megaphone.png', 'bell.png', 'play.png',
-      'clock.png', 'calendar.png', 'gift.png', 'badge.png'
+      'clock.png', 'calendar.png', 'gift.png', 'badge.png',
+      'clapperboard.png', 'photo_prints.png', 'film_roll.png', 'ring_light.png', 'music_note.png',
+      'scissors.png', 'pencil.png', 'ticket.png'
     ]
   },
   {
     label: 'Celebrations',
     files: [
       'rings.png', 'cake.png', 'champagne.png', 'bouquet.png', 'balloons.png', 'party_popper.png'
+    ]
+  },
+  {
+    label: 'Food',
+    files: [
+      'coffee_cup.png', 'tea_glass.png', 'bread.png', 'pizza.png', 'burger.png', 'rice_bowl.png',
+      'dinner_plate.png', 'ice_cream.png', 'water_bottle.png', 'cooking_pot.png'
+    ]
+  },
+  {
+    label: 'Style',
+    files: [
+      'dress.png', 'tshirt.png', 'sneaker.png', 'handbag.png', 'lipstick.png', 'perfume.png',
+      'necklace.png', 'sunglasses.png'
+    ]
+  },
+  {
+    label: 'Home and shop',
+    files: [
+      'house.png', 'bed.png', 'sofa.png', 'lamp.png', 'storefront.png', 'shopping_bag.png',
+      'package.png', 'price_tag.png', 'hammer.png'
+    ]
+  },
+  {
+    label: 'Nature',
+    files: [
+      'sun.png', 'moon.png', 'rain_cloud.png', 'umbrella.png', 'snowflake.png', 'plant.png',
+      'tree.png', 'dog.png', 'cat.png'
+    ]
+  },
+  {
+    label: 'Life',
+    files: [
+      'family.png', 'waving_hand.png', 'handshake.png', 'baby_bottle.png', 'teddy_bear.png',
+      'diya.png', 'garland.png', 'book.png'
+    ]
+  },
+  {
+    label: 'Travel and sport',
+    files: [
+      'airplane.png', 'car.png', 'suitcase.png', 'map_pin.png', 'dumbbell.png', 'football.png',
+      'cricket_bat.png', 'stopwatch.png'
     ]
   }
 ]

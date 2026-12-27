@@ -193,7 +193,7 @@ pack an installer on this Mac"; the rule itself still holds for ffmpeg's
 sake (each platform builds itself).
 
 2026-12-24 (`16eaaf8`, UI Round 1, Build 5; for 0.1.0-beta.2, not released):
-**an installer also carries the app's own 78 props.** The same filter has one
+**an installer also carries the app's own 138 props.** The same filter has one
 more line, `app_props/*.png`: the PNG files straight in that folder, no other
 kind of file and no folder inside it. They are 5,052,926 bytes together, about
 5 MB before the installer compresses them. `docs/ASSETS.md`, "The app's own
@@ -609,7 +609,7 @@ answers:
 2. **No error dialog.** `assertBinaries()` runs at startup; if ffmpeg did not
    make it into the package, this is where it says so.
 3. **The Library tile (on the Shelf) holds only the two Noto faces under
-   Fonts and, from 0.1.0-beta.2, the app's own 78 props under Props, and opens
+   Fonts and, from 0.1.0-beta.2, the app's own 138 props under Props, and opens
    the pack list by itself, and that is expected** for a
    CI-built installer — the asset library is gitignored and not in the
    package; only `assets/fonts`'s four tracked files (since `6bc8b07`,

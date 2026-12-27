@@ -12,7 +12,7 @@ Catalogued from the existing `viral-director-studio` asset library. **1,803 entr
 | **Props** | 6 | 3D-rendered PNG | Overlays — Phase 4/6 |
 
 *(2026-12-24: the table counts the library, which is downloaded. Since UI
-Round 1 the app also ships 78 props of its own, which need no download: "The
+Round 1 the app also ships props of its own (78 then, 138 since 2026-12-26), which need no download: "The
 app's own props (2026-12-24)" at the end of this file. Built for
 0.1.0-beta.2, not released.)*
 
@@ -529,11 +529,12 @@ measured.
 
 UI Round 1, Build 5 (`16eaaf8`), built for 0.1.0-beta.2, not released. Until
 then the only props were the library's six, so the Props drawer was empty
-until the library was downloaded. The app now ships 78 of its own, and the
+until the library was downloaded. The app now ships 138 of its own (78 in
+Build 5, sixty more on 2026-12-26), and the
 drawer and Place props (`docs/AUTOMATION.md` §2) work with nothing downloaded.
 
-**What ships.** `assets/app_props`: 78 PNG files, each 768 by 768, 256 colours
-with transparency, 5,052,926 bytes together. `/assets/*` stays ignored by git;
+**What ships.** `assets/app_props`: 138 PNG files, each 768 by 768, 256 colours
+with transparency, 8,743,446 bytes together. `/assets/*` stays ignored by git;
 three lines of `.gitignore` let this folder's PNG files through and nothing
 else in it (`!/assets/app_props/`, `/assets/app_props/*`,
 `!/assets/app_props/*.png`). `docs/PACKAGING.md` has how they reach the
@@ -544,17 +545,26 @@ shapes. No third-party model, texture or picture is in them. The digits and
 letters on some are drawn with Poppins Black, one of the library's fonts under
 the Open Font License. No company's logo is among them, on purpose: a logo is
 its company's mark. The product names are trigger words instead, so "chatgpt",
-"claude" or "gemini" brings the robot.
+"claude" or "gemini" brings the robot. The sixty of 2026-12-26 were chosen from
+what 200 typed lines asked for and did not find (food, clothes, a home, animals,
+weather, a family, travel, sport), and each was named by a helper that saw it
+small and without its name before it was kept. A new picture is rendered at 1024,
+made 768 and saved by sharp as `{ palette: true, effort: 10, compressionLevel: 9 }`,
+which gives the first 78 back byte for byte.
 
 **The list only grows.** `APP_PROP_FILES` in `src/shared/assets/catalog.ts`
-holds the 78 names. A project holds a prop by its absolute path, so a name
+holds the 138 names. A project holds a prop by its absolute path, so a name
 that has shipped is never removed or renamed: it would be offline in every
 project that used it. `tests/appProps.test.ts` holds every shipped name.
 `APP_PROP_GROUPS` beside it puts each name in exactly one of the drawer's
-seven groups: Hype 9, Reactions 12, Money 10, Ideas 8, Tech 23, Creator 10,
-Celebrations 6. A prop that is not the app's own comes last, under **More**
+thirteen groups: Hype 9, Reactions 12, Money 10, Ideas 8, Tech 23, Creator 18,
+Celebrations 6, Food 10, Style 8, Home and shop 9, Nature 9, Life 8, Travel
+and sport 8. A prop that is not the app's own comes last, under **More**
 (`groupedProps`). While something is typed in the search there is one grid and
-no heading.
+no heading. All of the app's own are drawn at once and in that order
+(`firstPageOf`, `components/Library.tsx`): the drawer drew 120 tiles at first,
+cut from the catalogue's order, so with 138 the first groups had holes until the
+foot was reached.
 
 To add one: the PNG in `assets/app_props`, its name in `APP_PROP_FILES`, a
 group in `APP_PROP_GROUPS`, its words in `PROP_TAGS`
@@ -632,7 +642,7 @@ the app's heart, and the next Save wrote that over their path.
 - The Relink button's folder search (`matchByName`) still matches a prop by
   name, in a folder the person chose.
 - A person's own missing file that was in a folder they had named `app_props`,
-  under one of the 78 names, is answered with the app's picture.
+  under one of the 138 names, is answered with the app's picture.
 - A prop from a later version of the app, whose name this copy's list does not
   have, is looked for by name like any Library file, in the folders of the
   person's media too.

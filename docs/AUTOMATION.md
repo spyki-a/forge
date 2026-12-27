@@ -66,15 +66,16 @@ The list above is the design. This is what is built since UI Round 1, Build 5
 built: "brainstorm" does not trigger *brain* (only whole words do), and the
 "global cap" is now one even gap. The button, **Place props**, is in the
 Library's Props drawer, under "Place props on spoken words" (its own tile is
-hidden since Build 4, `1a5407a`). The app ships 78 props of its own
+hidden since Build 4, `1a5407a`). The app ships 138 props of its own
 (`docs/ASSETS.md`), so nothing has to be downloaded.
 
-**The words.** `PROP_TAGS` (`src/shared/automation/keywords.ts`) has 79 names
-and 694 words. The 79th name, the library's holographic badge, has no word on
+**The words.** `PROP_TAGS` (`src/shared/automation/keywords.ts`) has 139 names
+and 1,183 words. The last name, the library's holographic badge, has no word on
 purpose and is only placed by hand. A spoken word matches a trigger word whole,
 or in a form made from it: `-s`, `-es`, `-ing`, with a silent e dropped or a
 last consonant doubled before `-ing`. There is no `-ed`: "fired" mostly means
-dismissed. No word, in any of these forms, belongs to two props;
+dismissed. A few forms are another word altogether and are left out by name
+(`NOT_FORMS_OF`: "planes" is no plan, "bookings" are no book, "caring" no car). No word, in any of these forms, belongs to two props;
 `tests/keywords.test.ts` holds that over every pair. A prop with no entry of
 its own (`tagsForProp`) gets the words of the longest known name that stands
 whole in its name ("gold coin" gets the coin's), else its own name when that

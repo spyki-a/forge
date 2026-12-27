@@ -5263,7 +5263,7 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 384,
+    "line": 396,
     "newHome": "Shelf tile Library, Props drawer",
     "note": "UI round 1, build 5 (APP_PROP_GROUPS): a heading over its pictures, not a control. The recipe lists every prop the app ships, so all seven are drawn."
   },
@@ -5273,7 +5273,7 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 391,
+    "line": 403,
     "newHome": "Shelf tile Library, Props drawer"
   },
   {
@@ -5282,7 +5282,7 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 398,
+    "line": 410,
     "newHome": "Shelf tile Library, Props drawer"
   },
   {
@@ -5291,7 +5291,7 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 405,
+    "line": 417,
     "newHome": "Shelf tile Library, Props drawer"
   },
   {
@@ -5300,7 +5300,7 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 412,
+    "line": 424,
     "newHome": "Shelf tile Library, Props drawer"
   },
   {
@@ -5309,7 +5309,7 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 421,
+    "line": 433,
     "newHome": "Shelf tile Library, Props drawer"
   },
   {
@@ -5318,7 +5318,61 @@
     "home": "library",
     "needs": "library-props",
     "file": "src/shared/assets/catalog.ts",
-    "line": 428,
+    "line": 442,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Food",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 448,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Style",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 455,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Home and shop",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 462,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Nature",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 469,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Life",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 476,
+    "newHome": "Shelf tile Library, Props drawer"
+  },
+  {
+    "label": "Travel and sport",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/shared/assets/catalog.ts",
+    "line": 483,
     "newHome": "Shelf tile Library, Props drawer"
   },
   {

@@ -1527,7 +1527,7 @@ families, the personal-use and demo faces, and the nineteen unclassified,
 built on the development Mac and **not uploaded**. *(Done later on 2026-12-08, on your "yes go ahead": v2 was uploaded as release `assets-v2` on `spyki-a/forge-assets`; the session fetched it with no credentials, 54,609,954 bytes and the same sha256; `BUILT_IN_MANIFEST`'s library record now names v2 and both sizes in `docs/TESTERS.md` read 52 MB. `assets-v1` is still up: whether it comes down is your choice.)* An installer now
 carries only the four tracked files under `assets/` (the
 `extraResources` filter, `tests/packaging.test.ts`). *(2026-12-24: and the
-app's own 78 props, `assets/app_props/*.png`, since `16eaaf8`; the same
+app's own props (138 since 2026-12-26), `assets/app_props/*.png`, since `16eaaf8`; the same
 filter and test, §26.)*
 
 **(e) Signing and the release.**
@@ -2494,7 +2494,8 @@ handler, and `buildSolidSvg` itself.
 - In real Electron, markup sent in place of a colour drew a flat card and
   nothing else, both through the bridge and from a project file.
 
-**(b) The app's own props are files inside the app.** 78 pictures in
+**(b) The app's own props are files inside the app.** 138 pictures (78 until
+2026-12-26) in
 `assets/app_props`, named in `APP_PROP_FILES`
 (`src/shared/assets/catalog.ts`). Nothing is downloaded for them.
 
@@ -2543,7 +2544,7 @@ build was committed. The rule now has two halves:
 pack installed, a name the app does not ship, and a share.
 
 **Known costs, left on purpose.** A person's own missing file that was in a
-folder of theirs called exactly `app_props`, under one of the 78 names, is
+folder of theirs called exactly `app_props`, under one of the 138 names, is
 answered with the app's picture. An unmarked Library file from before the
 beta, whose old folder is not one of today's, is no longer looked for in the
 app's folders: Relink finds it. Relink's own folder search, in a folder the

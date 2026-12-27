@@ -2522,6 +2522,24 @@
 > The records are `docs/EFFECTS.md` §79 to §81, `docs/WINDOW.md` §8.8,
 > `docs/SECURITY.md` §30, `docs/POLISH.md` (items 17 to 23 of what was found) and
 > `docs/CHECKLIST.md` rows 15zd to 15zg.
+>
+> **2026-12-26, evening: sixty more props** (built for `0.1.0-beta.2`, not released). Your go:
+> "yes go ahead and make the 60 new props".
+>
+> - **138 in all, nothing to download.** Six new headings in the Library's Props drawer, Food,
+>   Style, Home and shop, Nature, Life, Travel and sport, and eight more under Creator.
+>   Modelled by the session in Blender like the first 78: no third-party model, no logo.
+> - **They answer to words**: 1,183 now, 694 before. Of 200 typed lines 190 find a picture
+>   where 87 did (that count is with a second, looser list which only the coming posters
+>   will use). A few words moved to the picture that fits: "travel" brings the airplane
+>   and not the globe, "song" the music note.
+> - A helper named all sixty without being told what they were; seventeen were then mended.
+> - **Found by opening the drawer**: it drew 120 tiles at first, in A to Z order, so with 138
+>   the first groups had holes. All of the app's own are drawn at once now.
+>
+> In the built app on the Mac: thirteen headings, 138 pictures drawn, and one export with all
+> sixty in it, each with its ground clear. **Not tried**: Windows by hand.
+> `docs/ASSETS.md`, `docs/AUTOMATION.md` §2a.
 
 ## 0. What "beta" means
 

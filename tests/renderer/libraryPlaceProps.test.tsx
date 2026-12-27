@@ -282,7 +282,7 @@ describe('where it stands in the drawer', () => {
 /* ------------------------------------------------------------ the groups */
 
 describe('the pictures in their groups (U35)', () => {
-  const HEADINGS = ['Hype', 'Reactions', 'Money', 'Ideas', 'Tech', 'Creator', 'Celebrations']
+  const HEADINGS = ['Hype', 'Reactions', 'Money', 'Ideas', 'Tech', 'Creator', 'Celebrations', 'Food', 'Style', 'Home and shop', 'Nature', 'Life', 'Travel and sport']
   /** What the drawer draws under the block: each heading with the pictures' names after it, up to the next; '' before any heading. */
   const drawn = (m: Mounted): [string, string[]][] => {
     const out: [string, string[]][] = []
@@ -301,12 +301,23 @@ describe('the pictures in their groups (U35)', () => {
   }
   const named = (files: readonly string[]): string[] => files.map((file) => file.replace('.png', '').replace(/_/g, ' '))
 
-  it('the seven headings in their order, each over its own pictures in theirs, and every picture once', () => {
+  it('the headings in their order, each over its own pictures in theirs, and every picture once', () => {
     const m = show(...APP_ENTRIES)
     const groups = drawn(m)
     expect(groups.map(([heading]) => heading)).toEqual(HEADINGS)
     expect(groups).toEqual(APP_PROP_GROUPS.map((group) => [group.label, named(group.files)]))
     expect(pictures(m)).toHaveLength(APP_PROP_FILES.length)
+  })
+
+  it('none of the app’s own waits for a scroll, whatever the catalogue lists first: they passed a page’s 120, and the first groups had holes', () => {
+    const others = Array.from({ length: 300 }, (_, i) => entry('prop', `another ${i}`))
+    for (const listed of [[...others, ...APP_ENTRIES], [...APP_ENTRIES, ...others]]) {
+      const groups = drawn(show(...listed))
+      expect(groups.slice(0, HEADINGS.length)).toEqual(APP_PROP_GROUPS.map((group) => [group.label, named(group.files)]))
+      // And the others still come a page at a time.
+      expect(groups.at(-1)![0]).toBe('More')
+      expect(groups.at(-1)![1]).toHaveLength(120)
+    }
   })
 
   it('knows them by a Windows path too', () => {

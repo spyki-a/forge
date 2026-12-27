@@ -12779,7 +12779,7 @@ The preview showed none. Fixed for 0.1.0-beta.2 (`4e8de35`), not released.
 
 **What a palette PNG is.** A PNG can be saved with a palette: up to 256
 colours, some of them clear (the `tRNS` chunk). ffmpeg decodes it as `pal8`.
-All 78 of the app's own props are saved that way, which keeps them at about
+All of the app's own props (78 then, 138 now) are saved that way, which keeps them at about
 5 MB, and so are many logos: the tools that shrink a PNG (TinyPNG, pngquant,
 PNG-8 in "Save for Web") write them.
 

@@ -152,6 +152,22 @@ describe('the words of the app’s own props (UI round 1, decision U28)', () => 
     for (const spoken of ['100k', '1,000', '1000']) expect(brings(spoken), spoken).toEqual([])
   })
 
+  it('a form that is another word is not a form: "planes" fly, "bookings" are no book, "caring" is no car', () => {
+    for (const [spoken, prop] of [
+      ['planes', 'airplane'], ['plane', 'airplane'], ['plans', 'calendar'], ['planning', 'calendar'],
+      ['book', 'book'], ['books', 'book'], ['car', 'car'], ['cars', 'car'], ['stars', 'star']
+    ]) expect(brings(spoken), spoken).toEqual([prop])
+    for (const spoken of ['booking', 'bookings', 'caring', 'cares', 'staring', 'stares']) expect(brings(spoken), spoken).toEqual([])
+  })
+
+  it('the words of a wedding, a shop and a home bring their own picture', () => {
+    for (const [spoken, prop] of [
+      ['chai', 'tea glass'], ['biryani', 'rice bowl'], ['lehenga', 'dress'], ['varmala', 'garland'], ['Diwali', 'diya'],
+      ['delivery', 'package'], ['honeymoon', 'suitcase'], ['memories', 'photo prints'], ['discount', 'price tag'],
+      ['song', 'music note'], ['travel', 'airplane'], ['family', 'family'], ['hello', 'waving hand']
+    ]) expect(brings(spoken), spoken).toEqual([prop])
+  })
+
   it('the block’s own sentence is true: fire on “flame”, a rocket on “launch”', () => {
     const source = readFileSync(join(process.cwd(), 'src/renderer/src/components/tools/Props3d.tsx'), 'utf8').replace(/\s+/g, ' ')
     expect(source).toContain('fire on “flame”, a rocket on “launch”.')

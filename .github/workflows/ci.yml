@@ -471,7 +471,7 @@ jobs:
       # electron-builder.yml's assets filter ships only the tracked files
       # whatever the checkout holds, so a library here is NOT packed: the
       # library reaches a person as the asset pack. The tracked files are
-      # those four and, since UI round 1 (2026-12-24), the app's own 78 props
+      # those four and, since UI round 1 (2026-12-24), the app's own props
       # in `assets/app_props` (tests/packaging.test.ts holds that list).
       - name: Say whether the asset library is in this build
         shell: bash

@@ -52,6 +52,19 @@ export function normaliseToken(word: string): string {
 }
 
 /**
+ * Forms the rule below makes of a word that are another word altogether:
+ * "plan" makes "planes", which are the airplane's, "car" makes "caring", and a
+ * photographer whose "bookings are open" is not talking about a book. A short
+ * list by word, never a rule.
+ */
+const NOT_FORMS_OF: Record<string, readonly string[]> = {
+  plan: ['planes', 'planing'],
+  car: ['cares', 'caring'],
+  star: ['stares', 'staring'],
+  book: ['booking']
+}
+
+/**
  * Inflections generated FROM a tag, rather than stemming the incoming word.
  *
  * Stemming both sides over-reaches: "flames" stems to "flam" while "flame"
@@ -65,13 +78,14 @@ export function normaliseToken(word: string): string {
 export function inflectionsOf(tag: string): string[] {
   const base = normaliseToken(tag)
   if (base.length < 3) return [base]
+  const not = NOT_FORMS_OF[base] ?? []
 
   const forms = new Set([base, `${base}s`, `${base}es`, `${base}ing`])
   // "flame" -> "flaming": a silent e is dropped before -ing.
   if (base.endsWith('e')) forms.add(`${base.slice(0, -1)}ing`)
   // "run" -> "running": a final consonant doubles.
   if (/[^aeiou]$/.test(base)) forms.add(`${base}${base.slice(-1)}ing`)
-  return [...forms]
+  return [...forms].filter((form) => !not.includes(form))
 }
 
 /**
@@ -142,9 +156,7 @@ export const PROP_TAGS: Record<string, string[]> = {
     'money', 'rich', 'wealth', 'wealthy', 'profit', 'million', 'millionaire', 'billion', 'fortune', 'jackpot'
   ],
   coin: ['coin', 'cent', 'penny', 'pennies', 'token', 'revenue'],
-  'dollar sign': [
-    'dollar', 'price', 'cost', 'pay', 'fee', 'cheap', 'expensive', 'budget', 'sale', 'discount', 'deal'
-  ],
+  'dollar sign': ['dollar', 'price', 'cost', 'pay', 'fee', 'cheap', 'expensive', 'budget', 'deal'],
   'chart up': ['grow', 'growth', 'increase', 'rise', 'trend', 'stats', 'chart', 'graph', 'analytics', 'double'],
   'piggy bank': ['save', 'savings', 'bank', 'invest', 'investment', 'deposit', 'fund', 'afford'],
   gem: ['gem', 'diamond', 'rare', 'premium', 'luxury', 'precious', 'valuable', 'treasure', 'jewel'],
@@ -155,7 +167,7 @@ export const PROP_TAGS: Record<string, string[]> = {
     'inspire', 'eureka'
   ],
   brain: [
-    'brain', 'think', 'smart', 'mind', 'genius', 'learn', 'knowledge', 'psychology', 'memory', 'memories', 'mental',
+    'brain', 'think', 'smart', 'mind', 'genius', 'learn', 'knowledge', 'psychology', 'memory', 'mental',
     'intelligent', 'thought'
   ],
   target: ['target', 'goal', 'aim', 'focus', 'objective', 'hit', 'niche', 'precise', 'accurate', 'bullseye'],
@@ -176,7 +188,7 @@ export const PROP_TAGS: Record<string, string[]> = {
   hundred: ['hundred', '100', 'percent', 'absolutely', 'exactly', 'facts', 'truth', 'perfect'],
   lightning: [
     'lightning', 'energy', 'power', 'powerful', 'electric', 'shock', 'instant', 'instantly', 'flash', 'bolt',
-    'thunder', 'charge'
+    'thunder'
   ],
   bomb: ['bomb', 'boom', 'explode', 'explosion', 'blast', 'destroy', 'kaboom', 'bombshell', 'disaster'],
   trophy: [
@@ -215,8 +227,7 @@ export const PROP_TAGS: Record<string, string[]> = {
     'camera', 'photo', 'shoot', 'film', 'record', 'lens', 'photography', 'photographer', 'selfie', 'footage', 'snap'
   ],
   microphone: [
-    'microphone', 'mic', 'podcast', 'voice', 'speak', 'speaker', 'sing', 'audio', 'interview', 'episode', 'guest',
-    'host'
+    'microphone', 'mic', 'podcast', 'voice', 'speak', 'speaker', 'sing', 'audio', 'interview', 'episode', 'host'
   ],
   megaphone: [
     'megaphone', 'announce', 'announcement', 'loud', 'shout', 'marketing', 'promote', 'promotion', 'advertise',
@@ -226,7 +237,7 @@ export const PROP_TAGS: Record<string, string[]> = {
     'bell', 'notification', 'notify', 'subscribe', 'subscriber', 'reminder', 'remind', 'ding', 'follow', 'follower'
   ],
   play: ['play', 'video', 'stream', 'tutorial', 'clip', 'reel', 'content', 'replay'],
-  clock: ['clock', 'deadline', 'timer', 'alarm', 'hurry', 'overnight', 'patience', 'countdown'],
+  clock: ['clock', 'deadline', 'alarm', 'hurry', 'overnight', 'patience'],
   calendar: [
     'calendar', 'date', 'schedule', 'plan', 'tomorrow', 'daily', 'weekly', 'monthly', 'event', 'appointment',
     'weekend'
@@ -243,8 +254,7 @@ export const PROP_TAGS: Record<string, string[]> = {
   ],
   champagne: ['champagne', 'cheers', 'toast', 'cocktail', 'bubbly', 'sip', 'reception', 'pour'],
   bouquet: [
-    'bouquet', 'flower', 'floral', 'rose', 'bloom', 'bride', 'bridal', 'bridesmaid', 'garden', 'petal', 'blossom',
-    'florist'
+    'bouquet', 'flower', 'floral', 'rose', 'bloom', 'bride', 'bridal', 'bridesmaid', 'petal', 'blossom', 'florist'
   ],
   balloons: ['balloon', 'party', 'parties', 'playful', 'float', 'festival', 'happy', 'joy', 'cheerful', 'carnival'],
   'party popper': [
@@ -284,19 +294,135 @@ export const PROP_TAGS: Record<string, string[]> = {
   wifi: ['wifi', 'internet', 'online', 'connection', 'signal', 'router', 'hotspot', 'offline'],
   battery: ['battery', 'recharge', 'drained', 'exhausted', 'burnout', 'tired'],
   cursor: ['click', 'tap', 'cursor', 'pointer', 'button'],
-  globe: [
-    'world', 'global', 'worldwide', 'international', 'earth', 'planet', 'country', 'countries', 'abroad', 'travel'
-  ],
+  globe: ['world', 'global', 'worldwide', 'international', 'earth', 'planet', 'country', 'countries'],
   link: ['link', 'url', 'bio', 'connect', 'chain'],
   email: ['email', 'mail', 'inbox', 'newsletter', 'outreach'],
   hashtag: ['hashtag', 'tag', 'topic', 'keyword', 'caption'],
   'at sign': ['mention', 'username', 'account', 'profile', 'contact'],
   toggle: ['toggle', 'switch', 'enable', 'disable'],
   'game controller': ['game', 'gamer', 'controller', 'console', 'esports', 'player'],
-  headphones: ['headphones', 'music', 'song', 'playlist', 'tune', 'melody'],
+  headphones: ['headphones', 'music', 'playlist'],
   'vr headset': ['vr', 'virtual', 'metaverse', 'headset', 'immersive', 'meta', 'simulation'],
   database: ['database', 'server', 'data', 'backend', 'sql', 'spreadsheet'],
   bug: ['bug', 'glitch', 'broken', 'buggy', 'debug'],
+
+  // Food.
+  'coffee cup': ['coffee', 'latte', 'espresso', 'cappuccino', 'americano', 'caffeine', 'cafe', 'barista'],
+  'tea glass': ['tea', 'chai', 'matcha', 'teapot', 'teabag'],
+  bread: [
+    'bread', 'loaf', 'loaves', 'sourdough', 'bakery', 'bakeries', 'baker', 'dough', 'flour', 'croissant',
+    'baguette'
+  ],
+  pizza: ['pizza', 'pizzeria', 'pepperoni', 'mozzarella', 'margherita'],
+  burger: ['burger', 'hamburger', 'cheeseburger', 'fries'],
+  'rice bowl': ['rice', 'biryani', 'biriyani', 'pulao', 'basmati', 'risotto', 'curry', 'curries'],
+  'dinner plate': [
+    'dinner', 'lunch', 'breakfast', 'brunch', 'meal', 'supper', 'restaurant', 'food', 'eat', 'hungry', 'buffet',
+    'cuisine'
+  ],
+  'ice cream': ['gelato', 'sundae', 'popsicle', 'kulfi', 'sorbet', 'icecream'],
+  'water bottle': ['water', 'bottle', 'hydrate', 'hydrated', 'hydration', 'dehydrated', 'thirsty', 'thirst'],
+  'cooking pot': ['cook', 'chef', 'recipe', 'kitchen', 'simmer', 'stew', 'soup', 'ingredient', 'saucepan'],
+
+  // Style.
+  dress: ['dress', 'gown', 'lehenga', 'saree', 'sari', 'outfit', 'skirt', 'fashion', 'couture', 'frock'],
+  tshirt: ['tshirt', 'shirt', 'hoodie', 'clothes', 'clothing', 'apparel', 'sweater', 'garment', 'wardrobe', 'merch'],
+  sneaker: ['sneaker', 'shoe', 'footwear', 'jog', 'marathon', 'sandals', 'shoelace'],
+  handbag: ['handbag', 'purse', 'tote', 'leather'],
+  lipstick: ['lipstick', 'makeup', 'mascara', 'eyeliner', 'eyeshadow', 'cosmetic', 'cosmetics', 'skincare', 'mua'],
+  perfume: ['perfume', 'fragrance', 'scent', 'cologne', 'aroma', 'attar'],
+  necklace: [
+    'necklace', 'jewellery', 'jewelry', 'pendant', 'earring', 'bracelet', 'bangle', 'mangalsutra', 'jeweller',
+    'jeweler', 'carat'
+  ],
+  sunglasses: ['sunglasses', 'sunglass', 'glasses', 'goggles', 'eyewear'],
+
+  // Home and shop.
+  house: [
+    'house', 'apartment', 'mortgage', 'landlord', 'tenant', 'rent', 'property', 'properties', 'realtor', 'villa',
+    'homeowner'
+  ],
+  bed: ['bed', 'bedroom', 'bedtime', 'sleep', 'asleep', 'nap', 'pillow', 'mattress', 'blanket', 'insomnia'],
+  sofa: ['sofa', 'couch', 'armchair', 'cushion', 'furniture', 'recliner'],
+  lamp: ['lamp', 'lampshade', 'lantern', 'chandelier'],
+  storefront: ['storefront', 'shopkeeper', 'supermarket', 'grocery', 'groceries', 'retailer', 'boutique'],
+  'shopping bag': ['mall', 'shopper', 'shopaholic', 'wholesale', 'merchandise'],
+  package: [
+    'package', 'parcel', 'delivery', 'deliveries', 'shipping', 'shipment', 'courier', 'cardboard', 'packaging',
+    'warehouse'
+  ],
+  'price tag': ['coupon', 'sale', 'discount', 'voucher', 'clearance', 'pricey', 'affordable', 'overpriced', 'promo'],
+  hammer: [
+    'hammer', 'diy', 'toolbox', 'carpenter', 'carpentry', 'construction', 'renovate', 'renovation', 'repair',
+    'handyman', 'woodwork'
+  ],
+
+  // Nature.
+  sun: ['sun', 'sunny', 'sunlight', 'sunshine', 'sunrise', 'sunset', 'summer', 'heatwave'],
+  moon: ['moon', 'moonlight', 'midnight', 'lunar', 'goodnight', 'eid', 'ramadan'],
+  'rain cloud': ['rain', 'rained', 'rainy', 'monsoon', 'drizzle', 'weather', 'thunderstorm', 'downpour'],
+  umbrella: ['umbrella', 'raincoat', 'insurance', 'insured', 'waterproof', 'parasol'],
+  snowflake: ['snow', 'winter', 'snowflake', 'snowy', 'blizzard', 'frost', 'snowman'],
+  plant: ['plant', 'garden', 'houseplant', 'gardener', 'succulent', 'botanical', 'herb', 'herbal', 'sprout'],
+  tree: ['tree', 'forest', 'jungle', 'rainforest', 'woods', 'wood', 'wooden', 'orchard', 'timber'],
+  dog: ['dog', 'puppy', 'puppies', 'doggy', 'pup', 'pet', 'kennel'],
+  cat: ['cat', 'kitten', 'kitty', 'kitties', 'feline', 'meow'],
+
+  // Life.
+  family: [
+    'family', 'families', 'parents', 'mom', 'mum', 'dad', 'mother', 'father', 'kids', 'children', 'daughter',
+    'grandma'
+  ],
+  'waving hand': ['hello', 'hi', 'goodbye', 'bye', 'welcome', 'namaste', 'greetings', 'farewell'],
+  handshake: [
+    'handshake', 'partner', 'partnership', 'collaborate', 'collaboration', 'collab', 'negotiate', 'negotiation',
+    'agreement', 'contract', 'client', 'teamwork'
+  ],
+  'baby bottle': ['baby', 'babies', 'newborn', 'toddler', 'infant', 'pregnant', 'pregnancy', 'maternity', 'diaper'],
+  'teddy bear': ['teddy', 'toy', 'plush', 'childhood', 'kindergarten', 'preschool', 'cuddle'],
+  diya: [
+    'diya', 'diwali', 'deepavali', 'dhanteras', 'candle', 'candlelight', 'aarti', 'navratri', 'rangoli', 'temple'
+  ],
+  garland: ['garland', 'marigold', 'mandap', 'varmala', 'jaimala', 'haldi', 'mehndi', 'shaadi', 'baraat'],
+  book: [
+    'textbook', 'book', 'ebook', 'author', 'bestseller', 'library', 'libraries', 'reader', 'bookshop', 'bookstore',
+    'read', 'chapter'
+  ],
+
+  // Travel and sport.
+  airplane: [
+    'airplane', 'travel', 'abroad', 'plane', 'aeroplane', 'flight', 'airport', 'airline', 'aviation', 'airfare',
+    'layover', 'jetlag', 'flying'
+  ],
+  car: ['car', 'vehicle', 'automobile', 'taxi', 'garage', 'parking', 'highway', 'sedan', 'suv'],
+  suitcase: [
+    'suitcase', 'luggage', 'vacation', 'holiday', 'trip', 'backpack', 'passport', 'tourist', 'tourism', 'hotel',
+    'honeymoon'
+  ],
+  'map pin': ['location', 'destination', 'venue', 'gps', 'nearby', 'city', 'cities', 'town', 'village'],
+  dumbbell: [
+    'gym', 'workout', 'dumbbell', 'barbell', 'fitness', 'muscle', 'bicep', 'protein', 'squat', 'weightlifting',
+    'bodybuilding'
+  ],
+  football: ['football', 'soccer', 'goalkeeper', 'fifa', 'stadium', 'sports', 'footballer'],
+  'cricket bat': ['cricket', 'cricketer', 'wicket', 'batsman', 'batsmen', 'ipl', 'innings', 'umpire', 'sixer'],
+  stopwatch: ['stopwatch', 'timer', 'countdown', 'seconds', 'millisecond', 'timelapse', 'hyperlapse', 'speedrun'],
+
+  // More for a creator.
+  clapperboard: [
+    'movie', 'cinema', 'filmmaker', 'filmmaking', 'trailer', 'hollywood', 'bollywood', 'cinematic', 'videographer',
+    'videography', 'documentary', 'screenplay'
+  ],
+  'photo prints': ['polaroid', 'memories', 'picture', 'portrait', 'snapshot', 'scrapbook'],
+  'film roll': ['35mm', 'analog', 'analogue', 'darkroom', 'vintage', 'retro', 'nostalgia', 'nostalgic'],
+  'ring light': ['lighting', 'softbox', 'ringlight', 'backlight', 'influencer', 'youtuber', 'vlogger', 'vlog'],
+  'music note': [
+    'musician', 'song', 'tune', 'melody', 'guitar', 'piano', 'rhythm', 'chorus', 'lyrics', 'singer', 'orchestra',
+    'soundtrack', 'dj', 'karaoke', 'sangeet'
+  ],
+  scissors: ['scissors', 'scissor', 'trim', 'haircut', 'barber', 'salon'],
+  pencil: ['pencil', 'pen', 'write', 'writer', 'sketch', 'doodle', 'handwriting', 'essay', 'homework'],
+  ticket: ['ticket', 'raffle', 'concert', 'boxoffice'],
 
   // The library pack's old picture: listed in the drawer, never placed by word. Its own
   // empty list also keeps it from taking badge's words.

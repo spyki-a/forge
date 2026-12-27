@@ -99,7 +99,7 @@ of it.
 fonts have no handler.
 
 *(2026-12-24, UI Round 1, `16eaaf8`: the **3D props** of this sheet's list are
-in the app itself now, 78 pictures of its own in the Props drawer, under seven
+in the app itself now, 138 pictures of its own in the Props drawer, under thirteen
 headings, with nothing to download. Built for `0.1.0-beta.2`, not released.)*
 
 ---
