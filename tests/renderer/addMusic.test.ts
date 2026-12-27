@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { addTrack, emptyProject, trackLimitReached, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { MUSIC_HELD_LINE, MUSIC_NO_TRACK_LINE, addMusicLine, addMusicLineFor, songOf, songPlacement, type AddMusicNote } from '@shared/edit/addMusic'
 import { musicOf } from '../../src/renderer/src/components/tools/shared'
 
@@ -131,6 +131,42 @@ describe('Add music, with no audio track holding a clip', () => {
     state().loadProject(project((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === 'a1' ? { ...t, locked: true } : t)) })), '/p.forge', [])
     await state().addMusic()
     expect(songClips().map((c) => c.trackId)).toEqual(['a2'])
+  })
+})
+
+describe('Add music, with a sound on the audio tracks that came with a picture', () => {
+  const PROP_LANE = { id: 'ours', kind: 'audio' as const, name: 'Prop sounds', muted: false, hidden: false, locked: false }
+  /** The shutter of a camera placed at frame 300, moved to this track by hand. */
+  const shutter = (trackId: string, over: Partial<Clip> = {}): Clip => ({ ...clip('shutter', 'asset-shutter.wav', trackId), start: 300, duration: 9, forGraphic: 'camera', generatedBy: { rule: 'prop.sound', reason: 'comes with the camera' }, ...over })
+  const open = (change: (p: Project) => Project): void => state().loadProject(project((p) => {
+      const made = change({ ...p, assets: [asset('/app_sounds/shutter.wav'), asset(PHOTO)] })
+      return { ...made, clips: [{ ...clip('camera', asset(PHOTO).id, 'v2'), start: 300 }, ...made.clips] }
+    }), '/p.forge', [])
+
+  it.each<[string, (p: Project) => Project, string]>([
+    ['on the first of them: on the next', (p) => ({ ...p, clips: [shutter('a1')] }), 'A2'],
+    ['on the second: on the first, as ever', (p) => ({ ...p, clips: [shutter('a2')] }), 'A1'],
+    ['on each: on a new one', (p) => ({ ...p, clips: [shutter('a1'), { ...shutter('a2'), id: 'tick', generatedBy: { rule: 'clips.graphic', reason: 'tick' } }] }), 'A3'],
+    ['and only the props’ own track left: on a new one', (p) => ({ ...p, tracks: [...p.tracks.filter((t) => t.kind === 'video'), PROP_LANE], clips: [shutter('ours')] }), 'A2'],
+    ['and only that track left, with nothing on it any more', (p) => ({ ...p, tracks: [...p.tracks.filter((t) => t.kind === 'video'), { ...PROP_LANE, muted: true }] }), 'A2'],
+    ['copied alone: it is the shutter still, and not a song', (p) => ({ ...p, clips: [shutter('a1', { forGraphic: undefined })] }), 'A2']
+  ])('%s, and from the start', async (_what, change, on) => {
+    open(change)
+    const depth = state().past.length
+    await state().addMusic()
+    expect(songClips().map((c) => [c.start, state().project.tracks.find((t) => t.id === c.trackId)!.name])).toEqual([[0, on]])
+    expect(musicOf(state().project).musicClip?.id).toBe(songClips()[0].id)
+    expect([state().addMusicNote, state().past.length - depth]).toEqual([null, 2])
+  })
+
+  it('and no track free nor room for one: it is imported only, and the line says so', async () => {
+    open((p) => {
+      while (!trackLimitReached(p)) p = addTrack(p, 'video')
+      return { ...p, clips: [shutter('a1'), { ...shutter('a2'), id: 'second' }] }
+    })
+    await state().addMusic()
+    expect(songClips()).toEqual([])
+    expect(addMusicLineFor(state().project, state().addMusicNote)).toBe(MUSIC_HELD_LINE)
   })
 })
 

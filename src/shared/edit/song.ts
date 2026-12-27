@@ -1,5 +1,5 @@
 import { sourceFrameAt } from '../render/speed'
-import { assetById, clipEnd, secondsToFrames, type AssetHalf, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
+import { PROP_SOUND_RULE, assetById, clipEnd, secondsToFrames, type AssetHalf, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 
 /**
  * Which clip on the timeline is the song.
@@ -18,7 +18,7 @@ import { assetById, clipEnd, secondsToFrames, type AssetHalf, type Clip, type Fr
  * the song. A whole song on a muted lane is, as it was before there were
  * halves: people mute it while they work.
  *
- * And a sound that came with something on screen (`Clip.forGraphic`) is never
+ * And a sound that came with something on screen (`cameWithPicture`) is never
  * it: placed before the song was, the tick of a chart was the beat a reel was
  * cut to.
  */
@@ -40,8 +40,12 @@ export function songMuted(project: Pick<Project, 'clips' | 'tracks' | 'assets'>)
 function couldBeSong(project: Pick<Project, 'tracks' | 'assets'>, clip: Clip): boolean {
   const track = project.tracks.find((t) => t.id === clip.trackId)
   const asset = project.assets.find((a) => a.id === clip.assetId)
-  return track?.kind === 'audio' && asset?.hasAudio === true && asset.half?.part !== 'vocals' && clip.forGraphic === undefined
+  return track?.kind === 'audio' && asset?.hasAudio === true && asset.half?.part !== 'vocals' && !cameWithPicture(clip)
 }
+
+/** A graphic's or a prop's own sound (`Clip.forGraphic`), and a prop's that was copied alone and follows nothing. */
+export const cameWithPicture = (clip: Pick<Clip, 'forGraphic' | 'generatedBy'>): boolean =>
+  clip.forGraphic !== undefined || clip.generatedBy?.rule === PROP_SOUND_RULE
 
 /**
  * The file a song's words are read from, when the song is the Music half of a

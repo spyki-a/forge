@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { songClip, songClipIds, songMuted } from '@shared/edit/song'
-import { emptyProject, type Clip, type HalfPart, type MediaAsset, type Project } from '@shared/timeline'
+import { PROP_SOUND_RULE, emptyProject, type Clip, type HalfPart, type MediaAsset, type Project } from '@shared/timeline'
 
 /*
  * Which clip is the song (src/shared/edit/song.ts): the one rule Beat sync, One
@@ -33,6 +33,8 @@ describe('the song on the timeline', () => {
     const tick = clip('tick', 'other', { trackId: 'a2', forGraphic: 'chart' })
     expect(songClip(project([tick, clip('s', 'song')]))?.id).toBe('s')
     expect(songClip(project([tick]))).toBeUndefined()
+    // Nor is a prop's sound that was copied alone and follows nothing.
+    expect(songClip(project([clip('shutter', 'other', { generatedBy: { rule: PROP_SOUND_RULE, reason: 'comes with the camera' } }), clip('s', 'song')]))?.id).toBe('s')
     // Muted, it is not the song that is muted either.
     expect(songMuted(project([{ ...tick, muted: true }]))).toBe(false)
     expect(songMuted(project([{ ...tick, muted: true }, clip('s', 'song', { muted: true })]))).toBe(true)

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Job } from '@shared/types'
 import type { ExportPreparing } from '@shared/render/exportHeadline'
 import { samePath } from '@shared/assetPath'
-import { songOf, songPlacement, type AddMusicNoteState } from '@shared/edit/addMusic'
+import { songOf, songPlacement, songTrack, type AddMusicNoteState } from '@shared/edit/addMusic'
 import { linkCacheKey, linkProblem, LINK_PROBLEM_TEXT, parseLink } from '@shared/ingest/url'
 import { offsetIntoDownload, trimToRequestedRange, type Range } from '@shared/ingest/section'
 import { captionKeys, type IngestRequest, type IngestWant, type AudioFormat, type LinkMeta } from '@shared/ingest/args'
@@ -2306,7 +2306,8 @@ interface EditorState extends PrintingState {
   redo: () => void
 
   importAssets: (paths: string[]) => Promise<void>
-  addAssetToTimeline: (assetId: string) => void
+  /** At the end of the first track of its kind, or of the track `on`. */
+  addAssetToTimeline: (assetId: string, on?: string) => void
   /**
    * Beat sync's Add music (docs/PRODUCT.md 4.8, §7 item 3; shared/edit/addMusic.ts):
    * the file picker, the import, then the song onto the timeline as
@@ -4700,7 +4701,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  addAssetToTimeline: (assetId) => {
+  addAssetToTimeline: (assetId, on) => {
     const { project, aspect } = get()
     const asset = project.assets.find((a) => a.id === assetId)
     if (!asset) return
@@ -4708,7 +4709,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // First track of the right kind with room, rather than a hardcoded id —
     // track ids are generated now, and v1/a1 may not exist.
     const kind = asset.kind === 'audio' ? 'audio' : 'video'
-    const track = buildTrack(project, kind) ?? project.tracks.find((t) => t.kind === kind)
+    const track = project.tracks.find((t) => t.id === on) ?? buildTrack(project, kind) ?? project.tracks.find((t) => t.kind === kind)
     if (!track) return
     const trackId = track.id
 
@@ -4755,7 +4756,11 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ addMusicNote: { reason: where, assetId: song.id } })
       return
     }
-    get().addAssetToTimeline(song.id)
+    const add = {}
+    inOneStep(add, () => {
+      if (!songTrack(get().project)) get().update((p) => addTrackTo(p, 'audio'))
+      get().addAssetToTimeline(song.id, songTrack(get().project)?.id)
+    })
     set({ addMusicNote: null })
   },
 

@@ -1,5 +1,6 @@
 import { samePath } from '../assetPath'
-import type { MediaAsset, Project } from '../timeline'
+import { buildTrack, isPropSoundLane, trackLimitReached, type MediaAsset, type Project, type Track } from '../timeline'
+import { cameWithPicture } from './song'
 
 /**
  * Beat sync's "Add music" puts the song on the timeline (the owner, 2026-12-09;
@@ -13,11 +14,14 @@ import type { MediaAsset, Project } from '../timeline'
  * that is not locked, else the first audio track; at the end of what that
  * track holds, which is its start here), as one undo step of its own:
  *
- *   - `place`: no audio track holds a clip, so the song is placed;
+ *   - `place`: no audio track holds a clip, so the song is placed. A sound
+ *     that came with a graphic or a prop is not counted, and never moves the
+ *     song from the start: with one on that first track it goes on another
+ *     (`songTrack`);
  *   - `held`: an audio track already holds a clip (one with no sound, since
- *     with a song there Add music is not shown; a sound that came with a
- *     graphic or a prop holds nothing): the song is imported only, and the
- *     panel says so (`MUSIC_HELD_LINE`);
+ *     with a song there Add music is not shown), or there is no room for a
+ *     track beside those sounds: the song is imported only, and the panel says
+ *     so (`MUSIC_HELD_LINE`);
  *   - `no-track`: the timeline has no audio track at all, where the store's
  *     own add puts nothing: imported only, and the panel says so
  *     (`MUSIC_NO_TRACK_LINE`).
@@ -82,5 +86,17 @@ export function songPlacement(project: Project): 'place' | AddMusicNote {
   const audio = project.tracks.filter((t) => t.kind === 'audio')
   if (audio.length === 0) return 'no-track'
   const ids = new Set(audio.map((t) => t.id))
-  return project.clips.some((c) => ids.has(c.trackId) && c.forGraphic === undefined) ? 'held' : 'place'
+  if (project.clips.some((c) => ids.has(c.trackId) && !cameWithPicture(c))) return 'held'
+  return songTrack(project) || !trackLimitReached(project) ? 'place' : 'held'
+}
+
+/**
+ * The track the song starts on: where the store's own add puts a sound, or,
+ * with the sound of a graphic or of a prop on that one, the next that holds
+ * nothing. Never the props' own. Undefined: one has to be added.
+ */
+export function songTrack(project: Project): Track | undefined {
+  const free = (t: Track): boolean => !isPropSoundLane(t) && !project.clips.some((c) => c.trackId === t.id)
+  const first = buildTrack(project, 'audio') ?? project.tracks.find((t) => t.kind === 'audio')
+  return first && free(first) ? first : project.tracks.find((t) => t.kind === 'audio' && !t.locked && !t.director && free(t))
 }
