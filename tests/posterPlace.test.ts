@@ -329,6 +329,33 @@ describe('pictures of real people', () => {
     expect(seen.slice(0, 8)).toEqual([])
   })
 
+  it('the circle behind a head is behind it, wherever in the photo the person is, and the big word at one', () => {
+    const rounds = cut.filter((m) => layoutOf(m) === 'front' && PICTURES[m.names[0]].heads.length > 0)
+    for (const name of ['aside', 'apart', 'couple', 'child'] as const) expect(rounds.some((m) => m.names[0] === name), name).toBe(true)
+    expect(rounds.flatMap((m) => {
+      const disc = m.poster.parts.find((p) => p.card?.shape?.kind === 'circle')!
+      const picture = m.poster.parts.find((p) => p.print)!
+      const { box } = picture.print!
+      const heads = PICTURES[m.names[0]].heads.map((h) => ({ x: picture.box.x + ((h.x - box.x) / box.width) * picture.box.w, w: (h.width / box.width) * picture.box.w }))
+      const middle = disc.box.x + disc.box.w / 2
+      const big = m.poster.parts.find((p) => p.part === 'big')!
+      const behind = heads.filter((h) => Math.abs(h.x - middle) + h.w / 2 <= disc.box.w / 2)
+      const near = Math.min(...heads.map((h) => Math.abs(h.x - middle)))
+      if (behind.length === 0 || (behind.length < heads.length && near > 0.21 * disc.box.w)) return [`${m.what}: the nearest head is ${Math.round(near)} from its middle`]
+      return heads.some((h) => h.x + h.w / 2 > big.box.x && h.x - h.w / 2 < big.box.x + big.box.w) ? [] : [`${m.what}: the word is at no head`]
+    }).slice(0, 8)).toEqual([])
+  })
+
+  it('a dot beside the small words is left out where the big word would touch it', () => {
+    expect(wrong((m) => {
+      if (layoutOf(m) !== 'disc') return null
+      const dots = m.poster.parts.filter((p) => p.card?.shape?.kind === 'circle' && p.box.w < 0.2 * m.W)
+      const hit = texts(m).find((t) => dots.some((d) => d.box.x < t.box.x + t.box.w && t.box.x < d.box.x + d.box.w && d.box.y < t.box.y + t.box.h && t.box.y < d.box.y + d.box.h))
+      return hit ? `${m.what}: ${hit.part}` : null
+    })).toEqual([])
+    expect(all.some((m) => layoutOf(m) === 'disc' && m.poster.parts.some((p) => p.card?.shape?.kind === 'circle' && p.box.w < 0.2 * m.W))).toBe(true)
+  })
+
   it('a thing one side of the photo cut stands against that side of the frame, and one cut on both reaches across', () => {
     for (const m of cut) {
       const picture = m.poster.parts.find((p) => p.print)!
@@ -506,6 +533,37 @@ describe('colours', () => {
     expect([...new Set(seen)]).toEqual([])
   })
 
+  it('a word that lies on two colours can be read on both, or has a line round it that tells it from the one', () => {
+    const seen = new Set<string>()
+    let lines = 0
+    for (const look of LOOKS) {
+      for (const [line, big] of LINES) {
+        for (const design of DESIGNS) {
+          for (const canvas of [TALL, SQUARE, WIDE]) {
+            const names = picturesFor(designOf(design)!.layout)[0].length === 0 ? [] : (['bust', 'selfie', 'couple'] as PictureName[])
+            const got = placed(line, design, names, canvas, big, look)
+            if (!got.ok) continue
+            const { parts } = got.poster
+            parts.forEach((p, i) => {
+              if (!p.text) return
+              const under = parts.slice(0, i).filter((c) => c.card && c.card.shape?.kind !== 'fade' && share(c, p.box) > 0.12)
+              const lost = under.filter((c) => contrast(p.text!.color, c.card!.color) < 3 && !under.some((d) => parts.indexOf(d) > parts.indexOf(c) && share(d, p.box) > 0.95))
+              if (lost.length === 0) return
+              // letters in a brush, or half on a circle
+              lines++
+              if (contrast(p.text.strokeColor, lost[0].card!.color) < 2.6 || p.text.stroke < (p.part === 'big' ? 0.08 : 0.1)) seen.add(`${design} ${look.accent}: ${p.part} on ${lost[0].role}`)
+            })
+            // the one look that needs none of it is drawn as it was
+            const word = parts.find((p) => p.part === 'big')!
+            if (look === LOOK && word.text!.stroke > 0.05) seen.add(`${design}: a wide line in the first look`)
+          }
+        }
+      }
+    }
+    expect([...seen]).toEqual([])
+    expect(lines).toBeGreaterThan(20)
+  })
+
   it('a card, a text and a print each say their role, so a change of the look can find them', () => {
     for (const m of all) for (const p of m.poster.parts) if (!p.print || p.print.look.ground) expect(p.role, `${m.what} ${p.part}`).toBeDefined()
   })
@@ -515,6 +573,17 @@ describe('colours', () => {
     expect(lightOf({ paper: '#f2e6c8', light: '#faf4e2' })).toBe('#faf4e2')
   })
 })
+
+/** How much of a box lies on a card, by where the card is drawn: a circle has no corners. */
+function share({ box, card }: PlacedPart, on: PlacedPart['box']): number {
+  let n = 0
+  for (let i = 0; i < 400; i++) {
+    const [x, y] = [on.x + (((i % 40) + 0.5) / 40) * on.w, on.y + ((Math.floor(i / 40) + 0.5) / 10) * on.h]
+    const round = card?.shape?.kind === 'circle' || card?.shape?.kind === 'burst'
+    if (round ? Math.hypot(x - box.x - box.w / 2, y - box.y - box.h / 2) < (card.shape!.kind === 'circle' ? 0.5 : 0.41) * box.w : x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h) n++
+  }
+  return n / 400
+}
 
 /** The last whole, round or star card under the middle of a text. */
 function groundOf(under: PlacedPart[], text: PlacedPart): PlacedPart {

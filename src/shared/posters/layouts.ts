@@ -54,8 +54,8 @@ export interface ShapeRow {
   from?: { on: Anchor; at: number }
   /** Goes down as far as the words pushed the picture, and is never under them itself. */
   rides?: true
-  /** A round one behind a head the photo's top edge cut: as dark as the print it is raised until that whole flat edge lies on it, else it begins under it. */
-  cut?: true
+  /** A round one behind a head: it goes where the head is. Behind one the photo's top edge cut it is raised until that whole flat edge lies on it, when it is as dark as the print; else it begins under it. */
+  head?: true
   /** Drawn only beside this part, or left out where the words come down to it. */
   beside?: 'lead'
   yields?: true
@@ -239,7 +239,7 @@ export const LAYOUTS: readonly Layout[] = [
       { ground: 'accent', disc: 'ink', dot: 'light', ...words('light') }
     ],
     tall: {
-      back: [{ kind: 'circle', color: 'disc', cx: 0.6, cy: 0.582, d: 0.96, rides: true }, { kind: 'circle', color: 'dot', cx: 0.905, cy: 0.101, d: 0.052, beside: 'lead' }],
+      back: [{ kind: 'circle', color: 'disc', cx: 0.6, cy: 0.582, d: 0.96, rides: true }, { kind: 'circle', color: 'dot', cx: 0.905, cy: 0.101, d: 0.052, beside: 'lead', yields: true }],
       picture: { x: 0, y: 0.325, w: 1, h: 0.675, takes: ['stands'], below: true },
       words: { kind: 'column', x: 0.07, w: 0.86, leadW: 0.78, top: 0.085, foot: 0.5, size: 1, big: { w: 0.86, h: 0.14, rows: 2 } }
     },
@@ -462,17 +462,17 @@ export const LAYOUTS: readonly Layout[] = [
       { ground: 'paper', disc: 'ink', ...words('ink', 'accent') }
     ],
     tall: {
-      back: [{ kind: 'circle', color: 'disc', cx: 0.5, cy: 0.53, d: 0.84, cut: true }],
+      back: [{ kind: 'circle', color: 'disc', cx: 0.5, cy: 0.53, d: 0.84, head: true }],
       picture: { x: 0, y: 0.25, w: 1, h: 0.75, takes: ['hung', 'stands'], on: 'under', lap: 0.045 },
       words: { kind: 'column', x: 0.065, w: 0.87, top: 0.078, foot: 0.4, size: 1, big: { w: 0.87, h: 0.21, rows: 1, least: 0.15 } }
     },
     square: {
-      back: [{ kind: 'circle', color: 'disc', cx: 0.5, cy: 0.66, d: 0.74, cut: true }],
+      back: [{ kind: 'circle', color: 'disc', cx: 0.5, cy: 0.66, d: 0.74, head: true }],
       picture: { x: 0, y: 0.3, w: 1, h: 0.7, takes: ['hung', 'stands'], on: 'under', lap: 0.05 },
       words: { kind: 'column', x: 0.055, w: 0.89, top: 0.05, foot: 0.44, size: 1.3, big: { w: 0.89, h: 0.26, rows: 1, least: 0.15 } }
     },
     wide: {
-      back: [{ kind: 'circle', color: 'disc', cx: 0.5, cy: 0.62, d: 0.74, cut: true }],
+      back: [{ kind: 'circle', color: 'disc', cx: 0.5, cy: 0.62, d: 0.74, head: true }],
       picture: { x: 0, y: 0.4, w: 1, h: 0.6, takes: ['hung', 'stands'], on: 'under', lap: 0.05 },
       words: { kind: 'column', x: 0.05, w: 0.9, align: 'center', top: 0.06, foot: 0.52, size: 1.75, big: { w: 0.9, h: 0.32, rows: 1, least: 0.15 } }
     }

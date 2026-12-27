@@ -145,11 +145,14 @@ function changeOf(project: Project, clip: Clip, pair: Pair | undefined, from: Po
     const { text } = clip
     const laid = pair?.was.text
     const { leading: _, ...rest } = text
-    const set = laid && sameSetting(text, laid) ? { ...rest, ...pair.now.text! } : refaced(text, from, to, setting.measure, setting.canvas.height)
-    const next: TextSpec = {
-      ...set,
-      color: recoloured(text.color, role, pair?.now.role),
-      strokeColor: edge ? recoloured(text.strokeColor, edge, pair?.now.edge) : recoloured(text.strokeColor, role, pair?.now.role)
+    const asLaid = !!laid && sameSetting(text, laid)
+    const set = asLaid ? { ...rest, ...pair.now.text! } : refaced(text, from, to, setting.measure, setting.canvas.height)
+    // In one look a word needs a line round it that it has not in another (`WIDE_EDGE`): that line comes and goes with its width.
+    const line = asLaid && edge === pair.was.edge ? pair.now.edge : edge
+    const next: TextSpec = { ...set, color: recoloured(text.color, role, pair?.now.role), strokeColor: recoloured(text.strokeColor, edge ?? role, line ?? pair?.now.role) }
+    if (line !== edge) {
+      const { edge: __, ...mark } = now.poster!
+      now = { ...now, poster: { ...mark, ...(line ? { edge: line } : {}) } }
     }
     if (!same(next, text)) now = { ...now, text: { ...next, version: text.version + 1 } }
   }

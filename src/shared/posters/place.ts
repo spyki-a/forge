@@ -97,6 +97,7 @@ export const WHY = {
   edge: 'The picture is cut off at its edge, and here that would show',
   face: 'A face would be cut off here',
   wide: 'These pictures are too wide to stand side by side',
+  apart: 'The heads are too far apart for a word at one of them',
   drawn: 'This design is for a photo',
   none: 'There is no such design'
 } as const
@@ -163,8 +164,12 @@ function carried(box: Box, turn: { by: number; x: number; y: number }): Box {
   return { ...box, x: x - box.w / 2, y: y - box.h / 2 }
 }
 
+/** The line round big letters, as a share of their size: wider where it alone tells them from what they lie on. */
+const EDGE = 0.036
+const WIDE_EDGE = 0.09
+
 /** The words as the text painter takes them: their rows by hand, the first baseline where it was measured to stand. */
-function textSpec(text: TextBox, color: string, edge: string | undefined, W: number, H: number): Omit<TextSpec, 'version'> {
+function textSpec(text: TextBox, color: string, edge: string | undefined, lost: boolean, W: number, H: number): Omit<TextSpec, 'version'> {
   // Room for one word more by hand, and no row ever breaks by itself: not in a small export either, where small letters are wider ones (letters.ts).
   const wide = Math.min(1, (Math.max(text.box.w, text.run) * 1.08) / W + 0.06)
   const margin = r5((1 - wide) / 2)
@@ -177,7 +182,7 @@ function textSpec(text: TextBox, color: string, edge: string | undefined, W: num
     align: text.align,
     position: 'top',
     shadow: 0,
-    stroke: edge ? (text.key === 'big' ? 0.036 : 0.12) + (text.stroke ?? 0) : (text.stroke ?? 0),
+    stroke: edge ? (text.key === 'big' ? (lost ? WIDE_EDGE : EDGE) : 0.12) + (text.stroke ?? 0) : (text.stroke ?? 0),
     strokeColor: edge ?? color,
     margin,
     offsetX: r5(text.align === 'center' ? (text.box.x + text.box.w / 2) / W - 0.5 : text.origin / W - margin),
@@ -366,6 +371,7 @@ export function placePoster(input: PosterInput): Placing {
       if (row.on === 'over' || row.on === 'under') {
         followHead(words.texts, at, frame.words, W)
         boxes.big = words.texts.find((t) => t.key === 'big')!.box
+        if (!(at.heads.length > 0 ? at.heads : [at.rect]).some((head) => overlapsAcross(head, boxes.big!))) return no(WHY.apart)
         boxes.lead = words.texts.find((t) => t.key === 'lead')?.box
       }
     }
@@ -381,7 +387,7 @@ export function placePoster(input: PosterInput): Placing {
       let box = shapeBox(s, boxes, W, H, S)
       if (!box) return []
       if (s.rides) box.y += pushed
-      if (s.cut && pictures[0]) box = underCut(box, role, pictures[0].at)
+      if (s.head && pictures[0]) box = underCut(behindHead(box, pictures[0].at), role, pictures[0].at)
       if (s.from) {
         const anchor = boxes[s.from.on]!
         const y = anchor.y + anchor.h * s.from.at
@@ -412,15 +418,20 @@ export function placePoster(input: PosterInput): Placing {
   const order = frame.order ?? ORDER
   // What stands behind a text has to be known before its colour is: the texts go in last.
   const cards = [ground, ...order.flatMap((key) => groups[key])]
-  const edge = 'edge' in frame.words && frame.words.edge ? colours[frame.words.edge] : undefined
+  const designed = 'edge' in frame.words && frame.words.edge ? colours[frame.words.edge] : undefined
   for (const text of words.texts) {
     const named = text.key === 'mark' ? colours.mark : colours[text.key]
     const box = words.turn ? carried(text.box, words.turn) : text.box
-    // A mark and what lies on it are no words: they keep the colour the design gives them.
-    const role = text.key === 'mark' || edge ? named : readable(named, behind(order.indexOf('over') < order.indexOf(text.key) ? cards : cards.filter((c) => c.part !== 'over'), box.x + box.w / 2, box.y + box.h / 2) ?? colours.ground, text.rows.join(' '), look)
-    const spec = textSpec(text, colourOf(look, role), edge && colourOf(look, edge), W, H)
+    const turn = words.turn?.by ?? 0
+    const under = order.indexOf('over') < order.indexOf(text.key) ? cards : cards.filter((c) => c.part !== 'over')
+    const lost = (role: PosterRole): boolean => text.key !== 'mark' && liesOn(under, box, turn).some((on) => contrast(colourOf(look, role), colourOf(look, on)) < READ)
+    const plain = designed ? named : readable(named, text.key === 'mark' ? colours.ground : (behind(under, box.x + box.w / 2, box.y + box.h / 2) ?? colours.ground), text.rows.join(' '), look)
+    // A word that lies on two colours and is lost on one of them keeps its own, and has a line of the ground's round it.
+    const lined = !designed && text.key === 'big' && lost(plain)
+    const [role, edge] = lined ? [named, colours.ground] : [plain, designed]
+    const spec = textSpec(text, colourOf(look, role), edge && colourOf(look, edge), lost(role), W, H)
     groups[text.key].push({
-      part: text.key === 'mark' ? 'shape' : text.key, box, turn: words.turn?.by ?? 0,
+      part: text.key === 'mark' ? 'shape' : text.key, box, turn,
       transform: words.turn ? turnedCard(words.turn, W, H) : { ...flat },
       comes: 'sheet', when: text.key === 'big' ? 'big' : text.key === 'tail' ? 'after' : 'first', role, ...(edge ? { edge } : {}), text: { ...spec, ...faceFor(text.face, spec.content) }
     })
@@ -428,8 +439,17 @@ export function placePoster(input: PosterInput): Placing {
   const all = [ground, ...order.flatMap((key) => groups[key])]
   arrive(all, groups, W, H)
   if (cutsShown(all, W, H).length > 0) return no(WHY.edge)
-  if (groups.picture.some((picture) => faceLost(picture, groups.over, W, H))) return no(WHY.face)
+  if (groups.picture.some((picture) => faceLost(picture, all.slice(all.indexOf(picture) + 1), W, H))) return no(WHY.face)
   return { ok: true, poster: { design: input.design, layout, ground: colours.ground, parts: all, prints: pictures.map((p) => p.print), big: parts.at, ratio: words.ratio } }
+}
+
+/** A round card where the heads are: behind all of them when it holds them, else behind the one nearest to it. In the middle of a wide frame it hung empty beside the person, or between two. */
+function behindHead(box: Box, { heads }: PictureAt): Box {
+  if (heads.length === 0) return box
+  const [a, b] = [Math.min(...heads.map((head) => head.x)), Math.max(...heads.map((head) => head.x + head.w))]
+  const middle = box.x + box.w / 2
+  const nearest = heads.map((head) => head.x + head.w / 2).reduce((x, y) => (Math.abs(y - middle) < Math.abs(x - middle) ? y : x))
+  return { ...box, x: (b - a < 0.8 * box.w ? (a + b) / 2 : nearest) - box.w / 2 }
 }
 
 /** A round card behind the flat top of a head: raised till that edge lies on it where nobody can tell the two apart, and else begun under it. */
@@ -492,8 +512,9 @@ function sideBySide(set: readonly KnownPicture[], slot: Box, W: number, H: numbe
 
 /**
  * Words that lie over a head or under one go to where the head is, as little
- * as they must: a short word stayed at its margin while the head stood in the
- * middle of a square frame. Over a head the photo's top edge cut they have to
+ * as they must, and words that are set in the middle to its middle: a short
+ * word stayed at its margin while the head stood in the middle of a square
+ * frame. Over a head the photo's top edge cut they have to
  * hide all of that edge.
  */
 function followHead(texts: TextBox[], at: PictureAt, words: FrameRow['words'], W: number): void {
@@ -505,7 +526,7 @@ function followHead(texts: TextBox[], at: PictureAt, words: FrameRow['words'], W
   const [from, to] = top ? [top.from - 0.08 * big.box.h, top.to + 0.08 * big.box.h] : [a + (b - a) * 0.25, b - (b - a) * 0.25]
   const least = Math.min(...texts.map((t) => t.box.x))
   const most = Math.max(...texts.map((t) => t.box.x + t.box.w))
-  const wish = to > big.box.x + big.box.w ? to - big.box.x - big.box.w : from < big.box.x ? from - big.box.x : 0
+  const wish = 'align' in words && words.align === 'center' ? (from + to) / 2 - big.box.x - big.box.w / 2 : to > big.box.x + big.box.w ? to - big.box.x - big.box.w : from < big.box.x ? from - big.box.x : 0
   const by = Math.min(Math.max(0, (1 - words.x) * W - most), Math.max(Math.min(0, words.x * W - least), wish))
   if (by !== 0) for (const [i, text] of texts.entries()) texts[i] = movedBy(text, by)
 }
@@ -520,16 +541,28 @@ const ownPicture = ({ prop, box }: NonNullable<Layout['own']>): KnownPicture => 
 })
 
 /** The colour at a point: that of the last full card there. `round`: how far from its middle a round one counts, as a share of its width. */
-function behind(under: readonly PlacedPart[], x: number, y: number, round = 0.41): PosterRole | null {
+function behind(under: readonly PlacedPart[], x: number, y: number, round = 0.41, brushes = false): PosterRole | null {
   for (let i = under.length - 1; i >= 0; i--) {
     const { card, role, box: b, turn } = under[i]
-    if (!card || !role || card.shape?.kind === 'fade' || card.shape?.kind === 'brush') continue
+    if (!card || !role || card.shape?.kind === 'fade' || (card.shape?.kind === 'brush' && !brushes)) continue
     const [px, py] = turned(x, y, -turn, b.x + b.w / 2, b.y + b.h / 2)
     if (px < b.x || px > b.x + b.w || py < b.y || py > b.y + b.h) continue
     if ((card.shape?.kind === 'circle' || card.shape?.kind === 'burst') && Math.hypot(px - b.x - b.w / 2, py - b.y - b.h / 2) > b.w * (card.shape.kind === 'circle' ? round : 0.41)) continue
     return role
   }
   return null
+}
+
+/** The colours a text's box lies on, a brush's too: each that is under more than a tenth of it. */
+function liesOn(under: readonly PlacedPart[], box: Box, turn: number): PosterRole[] {
+  const seen = new Map<PosterRole, number>()
+  const [across, down] = [12, 5]
+  for (let i = 0; i < across * down; i++) {
+    const [x, y] = turned(box.x + (((i % across) + 0.5) / across) * box.w, box.y + ((Math.floor(i / across) + 0.5) / down) * box.h, turn, box.x + box.w / 2, box.y + box.h / 2)
+    const role = behind(under, x, y, 0.5, true)
+    if (role) seen.set(role, (seen.get(role) ?? 0) + 1 / across / down)
+  }
+  return [...seen].filter(([, share]) => share > 0.1).map(([role]) => role)
 }
 
 /* ----------------------------------------------------------- how it comes in */
@@ -611,7 +644,7 @@ function covers(over: PlacedPart, x: number, y: number, [dx, dy]: [number, numbe
   return px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h
 }
 
-/** A head that would leave the frame, or lie under a block. The big word in front of the hair is asked about where it is placed. */
+/** A head that would leave the frame, or lie under a block or a word. The big word may lie on the hair. */
 function faceLost(picture: PlacedPart, over: readonly PlacedPart[], W: number, H: number): boolean {
   const hung = picture.cuts!.some((c) => c.side === 'top')
   return picture.heads!.some((flat) => {
@@ -619,6 +652,9 @@ function faceLost(picture: PlacedPart, over: readonly PlacedPart[], W: number, H
     const head = carried(flat, { by: picture.turn, x: box.x + box.w / 2, y: box.y + box.h / 2 })
     const air = 0.05 * head.w
     if (head.x < -air || head.x + head.w > W + air || head.y + head.h > H + 1 || (!hung && head.y < -1)) return true
-    return over.some(({ box: b }) => b.y + b.h > head.y && b.y < head.y + head.h * 0.98 && b.x < head.x + head.w && b.x + b.w > head.x)
+    return over.some(({ part, box: b }) => {
+      if (part === 'picture' || b.x >= head.x + head.w || b.x + b.w <= head.x || b.y >= head.y + head.h * 0.98) return false
+      return b.y + b.h > head.y + (part === 'big' ? 0.34 : 0) * head.h
+    })
   })
 }

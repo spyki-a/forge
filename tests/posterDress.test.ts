@@ -58,6 +58,23 @@ describe('another look on every poster', () => {
     }
   })
 
+  it('a word that needs a line round it in one look has it there and in no other, unless it was changed by hand', () => {
+    const base = project('We are called 3dit', { photos: ['bust-1'] })
+    const p = laid({ ...base, posters: { ...base.posters!, lines: [{ id: 'l0', design: 'front.2', pictures: [{ asset: 'bust-1' }], own: ['design', 'pictures'] }] } })
+    const big = (q: Project): Clip => of(q, 'l0').find((c) => c.poster!.part === 'big')!
+    expect(big(p).poster!.design).toBe('front.2')
+    expect([big(p).text!.stroke, big(p).poster!.edge]).toEqual([0, undefined])
+    const blue = dressed(p, COBALT).project
+    expect(big(blue).text).toMatchObject({ stroke: 0.09, color: colourOf(COBALT, 'accent'), strokeColor: colourOf(COBALT, 'paper') })
+    expect(big(blue).poster).toMatchObject({ edge: 'paper', role: 'accent' })
+    const green = dressed(blue, GARDEN).project
+    expect(big(green).text!.strokeColor).toBe(colourOf(GARDEN, 'paper'))
+    expect(seen(dressed(green, PRINT).project, 'l0')).toEqual(seen(p, 'l0'))
+    // made narrower by hand: the width stays, and the line takes the new paper
+    const own = dressed(changed(blue, big(blue), { text: { ...big(blue).text!, stroke: 0.05 } }), GARDEN).project
+    expect(big(own).text).toMatchObject({ stroke: 0.05, strokeColor: colourOf(GARDEN, 'paper') })
+  })
+
   it('names what is to be drawn again, and moves every picture of it to its new number', () => {
     const p = laid(project(WORDS))
     const { project: q, solidClipIds, textClipIds } = dressed(p, GARDEN)

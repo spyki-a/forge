@@ -68,6 +68,12 @@ export const PICTURES = {
   pair: facts(1080, 1920, [0, 0.2, 1, 0.8], { foot: true, left: true, right: true }, [head(0.28, 0.22, 0.5, 0.36), head(0.72, 0.2, 0.48, 0.36)]),
   /** Four people side by side. */
   family: facts(2400, 1350, [0.05, 0.15, 0.9, 0.85], { foot: true }, [head(0.18, 0.2, 0.4, 0.09), head(0.4, 0.15, 0.36, 0.09), head(0.6, 0.18, 0.38, 0.09), head(0.82, 0.22, 0.42, 0.09)]),
+  /** One person at the right of a wide photo. */
+  aside: facts(1800, 1200, [0.62, 0.12, 0.36, 0.88], { foot: true }, [head(0.8, 0.12, 0.44, 0.12)]),
+  /** Two people at the two sides of one. */
+  apart: facts(2400, 1350, [0.04, 0.14, 0.92, 0.86], { foot: true }, [head(0.16, 0.14, 0.42, 0.1), head(0.84, 0.18, 0.45, 0.1)]),
+  /** A child beside a parent, half as tall. */
+  child: facts(1200, 1500, [0.2, 0.08, 0.66, 0.92], { foot: true }, [head(0.36, 0.08, 0.33, 0.19), head(0.7, 0.42, 0.6, 0.15)]),
   /** From head to shoes. */
   figure: facts(1200, 1800, [0.3, 0.06, 0.4, 0.88], {}, [head(0.5, 0.06, 0.19, 0.14)]),
   /** A car the photo's left side cuts. */
