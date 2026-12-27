@@ -1793,19 +1793,22 @@ export function addTrack(
   if (trackLimitReached(project)) return project
   if (typeof where === 'object' && !project.tracks.some((t) => t.id === where.below && t.kind === kind)) return project
 
+  /*
+   * A random suffix, like every clip id.
+   *
+   * This was a bare millisecond timestamp, which was fine while the only way
+   * to make a track was clicking `+ Video`. Overlays now add one themselves
+   * when every layer is busy, and several can be added inside a single tick —
+   * at which point two tracks share an id, and clips land on whichever the
+   * lookup happens to find first. Four random letters alone do not keep them
+   * apart: two tracks of one poster Build were seen with the same ones, and
+   * every poster's photo lay on its own ground.
+   */
+  let id = `${kind === 'video' ? 'v' : 'a'}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  while (project.tracks.some((t) => t.id === id)) id += 'x'
+
   const track: Track = {
-    /*
-     * A random suffix, like every clip id.
-     *
-     * This was a bare millisecond timestamp, which was fine while the only way
-     * to make a track was clicking `+ Video`. Overlays now add one themselves
-     * when every layer is busy, and several can be added inside a single tick —
-     * at which point two tracks share an id, and clips land on whichever the
-     * lookup happens to find first.
-     */
-    id: `${kind === 'video' ? 'v' : 'a'}${Date.now().toString(36)}${Math.random()
-      .toString(36)
-      .slice(2, 6)}`,
+    id,
     kind,
     name: nextTrackName(project.tracks, kind),
     muted: false,

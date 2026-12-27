@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import type { Project } from '@shared/timeline'
 import {
   clipCoversFrame,
@@ -324,6 +324,14 @@ describe('track management', () => {
     const project = addTrack(addTrack(emptyProject(), 'audio'), 'video')
     const kinds = project.tracks.map((t) => t.kind)
     expect(kinds.indexOf('audio')).toBeGreaterThan(kinds.lastIndexOf('video'))
+  })
+
+  it('gives no two tracks one id, though the same letters were drawn in the same millisecond', () => {
+    const [random, clock] = [vi.spyOn(Math, 'random').mockReturnValue(0.4), vi.spyOn(Date, 'now').mockReturnValue(1000)]
+    const project = addTrack(addTrack(addTrack(emptyProject(), 'video'), 'video'), 'video')
+    random.mockRestore()
+    clock.mockRestore()
+    expect(new Set(project.tracks.map((t) => t.id)).size).toBe(project.tracks.length)
   })
 
   it('names new tracks in sequence', () => {
