@@ -20,8 +20,18 @@ export interface HeardWord {
   text: string
   at: Frames
   to: Frames
+  /** Which word of which file it is (`Word.index`): a line keeps its own by it. */
+  asset: string
+  index: number
+  /** Where it is in that file, in milliseconds: a silence that was cut out of the timeline is still between two words here. */
+  fromMs: number
+  toMs: number
+  /** The transcriber doubted it: marked where it is shown, and no big word while the line has another. */
+  unsure?: true
 }
 
+/** Under this the transcript panel underlines a word too. */
+const UNSURE = 0.5
 /** So much of a word is still that word. */
 const HEARD_MS = 150
 
@@ -31,14 +41,14 @@ export function wordsHeard(clips: readonly Clip[], transcripts: Readonly<Record<
   const plays = clips.map((clip) => ({ of: clip.assetId, ...captionPlayedWindowMs(clip, fps) }))
   for (const [i, clip] of clips.entries()) {
     const { startMs, endMs } = plays[i]
-    for (const { text, startMs: from, endMs: to } of transcripts[clip.assetId]?.words ?? []) {
+    for (const { text, index, startMs: from, endMs: to, confidence } of transcripts[clip.assetId]?.words ?? []) {
       // By its middle: a take cut inside a word has that word in two pieces, and it is said once.
       const middle = (from + to) / 2
       // A transcriber lets the first word after a silence begin in that silence: a recording begun a breath before the voice (head.ts) had lost it.
       const opens = middle < startMs && to - startMs >= HEARD_MS && !plays.some((p) => p.of === clip.assetId && middle >= p.startMs && middle < p.endMs)
       if (!(opens || (middle >= startMs && middle < endMs))) continue
       const at = captionFrameAt(clip, Math.max(from, startMs), fps)
-      if (at !== null && at < clipEnd(clip)) out.push({ text, at, to: Math.max(at + 1, captionFrameAt(clip, to, fps) ?? at) })
+      if (at !== null && at < clipEnd(clip)) out.push({ text, asset: clip.assetId, index, fromMs: from, toMs: to, at, to: Math.max(at + 1, captionFrameAt(clip, to, fps) ?? at), ...(confidence !== null && confidence < UNSURE ? { unsure: true as const } : {}) })
     }
   }
   return out.sort((a, b) => a.at - b.at)

@@ -12,7 +12,7 @@ const said = (script: string): HeardWord[] => {
   const words: HeardWord[] = []
   for (const text of script.split(/\s+/).filter(Boolean)) {
     if (/^\|+$/.test(text)) at += text.length === 1 ? 30 : 90
-    else words.push({ text, at, to: (at += 9) - 1 })
+    else words.push({ text, asset: 'take', index: words.length, at, fromMs: at * 33, to: (at += 9) - 1, toMs: at * 33 })
   }
   return words
 }

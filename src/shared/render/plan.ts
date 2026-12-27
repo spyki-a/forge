@@ -463,10 +463,10 @@ function soundRunUp(clip: Pick<Clip, 'inPoint'>, fps: number): number {
 const FILM_RUN_UP_SECONDS = 0.1
 
 /** Films with no index of their key frames. */
-const NO_KEY_FRAME_INDEX = new Set(['ts', 'mpg', 'mpeg'])
+export const NO_KEY_FRAME_INDEX: ReadonlySet<string> = new Set(['ts', 'mpg', 'mpeg'])
 
 /** What a browser records a window or a call to: its picture changes size when the window does. */
-const MAY_CHANGE_SIZE = new Set(['webm', 'mkv'])
+export const MAY_CHANGE_SIZE: ReadonlySet<string> = new Set(['webm', 'mkv'])
 
 /**
  * A film opened for a clip: its input, and what the chain of its picture
@@ -1727,9 +1727,18 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const gradeInline = mask?.mode !== 'grade'
     // The shapes that arrive as inputs of their own, each scaled to the clip's box further down.
     const wipeIndex = transition?.mask ? maskInputs.get(clip.id) : undefined
-    const sticker = assetMatteInputs.get(clip.id)
+    const ownMatte = assetMatteInputs.get(clip.id)
+    if (ownMatte) {
+      // A clip sticker, a moving print: its cut-out goes on the frames as they are read, so the crop, the move, the speed and the fit are done to both at once, as the window draws them. Held to the clip's end: `alphamerge` lets the last frame go.
+      filters.push(
+        `${source}${[...(videoInputs[i].film?.picture ?? []), 'format=yuva420p'].join(',')}[sc${i}]`,
+        `[${ownMatte.index}:v]${[...ownMatte.picture, 'format=gray'].join(',')}[sm${i}]`,
+        `[sc${i}][sm${i}]alphamerge,tpad=stop_mode=clone:stop=${Math.max(1, Math.ceil(sourceFramesFor(clip)))}[so${i}]`
+      )
+      source = `[so${i}]`
+    }
     const shape = clip.matte ? shapeInputs.get(clip.matte.clipId) : undefined
-    const stencilled = wipeIndex !== undefined || sticker !== undefined || shape !== undefined
+    const stencilled = wipeIndex !== undefined || shape !== undefined
     /*
      * Rotation belongs on the far side of every stencil, not before one.
      *
@@ -1823,7 +1832,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
         // Footage, and a moment's drawn frames: each brings its own frames (EFFECTS.md §46).
         zoomKeyframeFilter(clip, streamSize, fps, { width, height }, asset.kind === 'video' || asset.frames !== undefined)
     const prepare = [
-      ...(videoInputs[i].film?.picture ?? []),
+      ...(ownMatte ? [] : (videoInputs[i].film?.picture ?? [])),
       /*
        * Steadied first, on the frames exactly as decoded — before speed, crop
        * or fit. vidstab's motion file is indexed by the frames its analysis saw,
@@ -2175,24 +2184,6 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * survive rather than the last one winning.
      */
     /*
-     * The sticker's own cut-out, on the same footing as every other shape.
-     *
-     * Scaled to the clip's box for the same reason the wipe is: alphamerge
-     * refuses two streams of different sizes, and a sticker fitted to a box is
-     * no longer canvas-sized. Going through the multiply chain rather than
-     * straight to alphamerge is what lets a sticker also be masked, or wiped
-     * on, without one shape silently replacing another.
-     */
-    let stickerLabel: string | null = null
-    if (sticker) {
-      filters.push(
-        `[${sticker.index}:v]${[...sticker.picture, 'format=gray'].join(',')},scale=${Math.round(box.width)}:${Math.round(box.height)},` +
-          `setsar=1[mt${i}]`
-      )
-      stickerLabel = `[mt${i}]`
-    }
-
-    /*
      * The clip it is filled into, on the same footing again: scaled to this
      * clip's box, so the shape sits on the picture and follows it, as the
      * preview draws it. An input can be read by any number of chains where a
@@ -2241,7 +2232,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     }
 
     /** The shapes the clip keeps for good: all but a wipe, which only brings it on. */
-    let lasting = [stickerLabel, matteLabel, mask?.mode === 'reveal' ? shapeLabel : null].filter(present)
+    let lasting = [matteLabel, mask?.mode === 'reveal' ? shapeLabel : null].filter(present)
     /** The clip's own shape, on its way to its cast: where it is now, and what it still goes through. */
     let shapeAlone = `[cq${i}]`
     let still: (string | null)[] = punch

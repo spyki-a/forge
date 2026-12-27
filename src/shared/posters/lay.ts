@@ -62,6 +62,8 @@ export interface Bringing {
   card(id: string, name: string, duration: Frames): string
   /** A print, and beside it the prop it was made from: the Trimmer's Photo goes back to it. */
   print(want: PrintWant, files: PosterFiles): string
+  /** One of the app's props, as it is. */
+  prop(name: string, files: PosterFiles): string
 }
 
 export function bringing({ assets, settings: { fps, width, height } }: Pick<Project, 'assets' | 'settings'>, newId: (prefix: string) => string): Bringing {
@@ -79,6 +81,10 @@ export function bringing({ assets, settings: { fps, width, height } }: Pick<Proj
     card(id, name, duration) {
       list.push({ ...still, id, path: '', name, durationFrames: Math.max(duration, still.durationFrames) })
       return id
+    },
+    prop(name, files) {
+      const asset = files.props.get(name)!
+      return bring(asset.path, () => asset).id
     },
     print({ key, picture, cut, box, look }, files) {
       const prop = 'prop' in picture ? files.props.get(picture.prop) : undefined
@@ -103,8 +109,9 @@ export function layPosters(
   const plan = planPosters(project, rows, { again, clock })
   const nothing = (note: string): Laid => ({ project, solidClipIds: [], textClipIds: [], note, done: false })
   if (plan.problem) return nothing(plan.problem)
-  const room = arrange(project, rows, plan.rows, plan)
-  if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !files.prints.has(want.key)))) return nothing(NOT_PRINTED)
+  const talk = clock?.by === 'talk' ? clock : null
+  const room = arrange(project, rows, plan.rows, { ...plan, ...(talk ? { live: true as const } : {}) })
+  if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !files.prints.has(want.key)) || b.row?.poster.parts.some((part) => part.prop && !files.props.has(part.prop)))) return nothing(NOT_PRINTED)
 
   const { fps } = project.settings
   let next = project
@@ -126,8 +133,10 @@ export function layPosters(
   const clips = room.clips.map((c) => (room.moves.has(c.id) ? { ...c, trackId: trackOf(room.moves.get(c.id)!) } : c))
   room.blocks.forEach(({ line, row, from, to }, nth) => {
     if (!row) return
-    const over = room.over.has(line)
-    const under = room.over.has(room.blocks[nth + 1]?.line ?? '')
+    const next = room.blocks[nth + 1]
+    // Over a live video a poster slides in as over another one, but for one that shows the person themselves: beside the live face there would be a second.
+    const over = room.over.has(line) || (talk !== null && !talk.shown.has(line))
+    const under = room.over.has(next?.line ?? '') && !(talk?.shown.has(next!.line))
     const lanes = room.lanes.get(line)!
     const { parts, design } = row.poster
     const sheet = sheetWay(parts, nth, project.settings)
@@ -138,7 +147,7 @@ export function layPosters(
       const { start, comes } = arrival(part, { from, to, over, sheet, ground: parts[0].comes, big, fps })
       const duration = to - start + (part.part === 'ground' && under ? runsOn(fps) : 0)
       const id = newId('poster')
-      const assetId = part.print ? assets.print(part.print, files) : assets.card(`${id}-asset`, part.text ? part.text.content.replace(/\n/g, ' ') : 'Colour', duration)
+      const assetId = part.print ? assets.print(part.print, files) : part.prop ? assets.prop(part.prop, files) : assets.card(`${id}-asset`, part.text ? part.text.content.replace(/\n/g, ' ') : 'Colour', duration)
       if (part.text) textClipIds.push(id)
       if (part.card) solidClipIds.push(id)
       // What comes with the sheet lies on it already; of the rest the big words shrink onto their place and the others rise to it.
@@ -148,7 +157,7 @@ export function layPosters(
         ...(comes ? { transitionIn: comes } : {}),
         ...(part.text ? { text: { ...part.text, ...(animationId ? { animationId } : {}), version: 1 } } : {}),
         ...(part.card ? { solid: { color: part.card.color, opacity: 1, version: 1, ...(part.card.shape ? { shape: part.card.shape } : {}) } } : {}),
-        poster: { line, part: part.part, design, of: row.of, ...(part.role ? { role: part.role } : {}), ...(part.edge ? { edge: part.edge } : {}), ...(part.when === 'first' ? {} : { later: (start - from) / fps }) }
+        poster: { line, part: part.part, design, of: row.of, ...(part.role ? { role: part.role } : {}), ...(part.edge ? { edge: part.edge } : {}), ...(talk ? { talk: true as const } : {}), ...(part.when === 'first' ? {} : { later: (start - from) / fps }) }
       })
     })
   })
@@ -158,7 +167,7 @@ export function layPosters(
   rows.forEach((row, i) => plan.rows[i] === 'time' && built.set(row.pick.id, row.of))
   // Nothing is ever shorter than a frame, whatever stood here: one such clip and ffmpeg makes no film at all.
   next = { ...next, assets: assets.list, clips: clips.map((c) => (c.duration >= 1 ? c : { ...c, duration: 1 })) }
-  const by = plan.spans && clock && clock.by !== 'length' ? clock.by : null
+  const by = plan.spans && clock && clock.by !== 'length' ? (clock.by === 'talk' ? 'voice' : clock.by) : null
   const seconds = (frame: Frames): number => Math.round((frame / fps) * 1000) / 1000
   const at = new Map(room.blocks.map(({ line, from, to }) => {
     const asked = room.spans.get(line)?.asked
@@ -174,9 +183,17 @@ export function layPosters(
     next = { ...next, posters: { ...next.posters, lines } }
   }
   next = withoutEmpty(sweep(next, project, room.removed))
-  const ended = clock && songUnder(next, room.blocks, clock)
+  // What lies under a talk is the person's film, and it does not end with a poster.
+  const ended = clock && !talk ? songUnder(next, room.blocks, clock) : null
   if (ended) next = ended.project
-  const laid = room.blocks.filter((b) => b.row).length
+  const made2 = room.blocks.flatMap((b) => (b.row ? [b.row] : []))
+  if (talk) {
+    const labels = made2.filter((row) => row.poster.layout.live).length
+    const count = (n: number, one: string): string[] => (n === 0 ? [] : [`${n} ${one}${n === 1 ? '' : 's'}`])
+    const what = [...count(made2.length - labels, 'poster'), ...count(labels, 'label')].join(' and ')
+    return { project: next, solidClipIds, textClipIds, note: what ? `${what} placed over your video, as ordinary clips.` : 'The posters are with your words again.', done: true }
+  }
+  const laid = made2.length
   const note = `${laid === 0 ? IN_STEP[by ?? 'length'] : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`}${ended?.said ? ` ${ended.said}` : ''}`
   return { project: next, solidClipIds, textClipIds, note, done: true }
 }

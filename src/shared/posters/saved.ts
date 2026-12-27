@@ -2,7 +2,7 @@ import { isSixDigitColour } from '../render/cardColour'
 import { designOf } from './layouts'
 import { DOT_LEAST, DOT_MOST, FIRST_LOOK } from './looks'
 import { LEAST_SECONDS, MOST_SECONDS } from './times'
-import type { BigWords, PosterChoice, PosterList, PosterLook, PosterPart, PosterPick, PosterPicture } from './types'
+import type { BigWords, PosterChoice, PosterList, PosterLook, PosterPart, PosterPick, PosterPicture, TalkList, TalkPick } from './types'
 import { linesOf, MOST_TYPED, wordsOf } from './words'
 
 /**
@@ -11,6 +11,12 @@ import { linesOf, MOST_TYPED, wordsOf } from './words'
  * line chooses anew. Called by project/sanitize.ts, the one door, which hands
  * in what an id may be. What a newer version put beside these is kept.
  */
+
+const GETS = ['poster', 'label', 'nothing']
+/** A line of a talk that somebody wrote into the file: longer than anything said in one breath. */
+const MOST_SAID = 400
+/** More lines than three hours of talk have. */
+const MOST_LINES = 5000
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -102,14 +108,36 @@ export function savedPosters(value: unknown, isKey: (id: unknown) => id is strin
   }
 }
 
+/** The lines of a talk (`Project.talk`); null for what is no list of them. One that does not say where it is said is none. */
+export function savedTalk(value: unknown, isKey: (id: unknown) => id is string): TalkList | null {
+  if (!isRecord(value) || !Array.isArray(value.lines)) return null
+  const taken = new Set<string>()
+  const lines = value.lines.slice(0, MOST_LINES).flatMap((one, i): TalkPick[] => {
+    if (!isRecord(one) || !isRecord(one.said)) return []
+    const { asset, from, to } = one.said
+    if (!isName(asset) || !isNumber(from) || !isNumber(to) || from < 0 || to <= from || to > MOST_TIME * 1000) return []
+    let id = isKey(one.id) && one.id.length <= 100 ? one.id : `said-${i}`
+    for (let n = 1; taken.has(id); n++) id = `said-${i}-${n}`
+    taken.add(id)
+    const { gets: getsIs, words: wordsAre, getsOwn, ...rest } = one
+    const gets = GETS.includes(getsIs as string) ? (getsIs as TalkPick['gets']) : undefined
+    const words = typeof wordsAre === 'string' && wordsAre.trim() !== '' && !/[\r\n]/.test(wordsAre) ? wordsAre.slice(0, MOST_SAID) : undefined
+    // Its words are the transcript's, which is not here: its big words are held to its own when they are read (`bigOf`).
+    const pick = choicesOf(rest, words ?? 'x '.repeat(200))
+    return [{ ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}) }]
+  })
+  return { ...value, lines, look: lookOf(value.look) }
+}
+
 /** A clip's mark, or null: then it is a clip like any other, that no Build takes. */
 export function savedPart(value: unknown, isKey: (id: unknown) => id is string): PosterPart | null {
   if (!isRecord(value) || !isKey(value.line) || value.line.length > 100 || !PARTS.includes(value.part as string)) return null
-  const { role, edge, design, of, later, ...rest } = value
+  const { role, edge, design, of, later, talk, ...rest } = value
   const known = (one: unknown): boolean => ROLES.includes(one as string)
   return {
     ...rest, line: value.line, part: value.part as PosterPart['part'], design: isName(design) ? design : '',
     of: typeof of === 'string' && of.length <= MOST_INPUTS ? of : '',
+    ...(talk === true ? { talk } : {}),
     ...(known(role) ? { role: role as PosterPart['role'] } : {}), ...(known(edge) ? { edge: edge as PosterPart['edge'] } : {}),
     ...(isNumber(later) && later >= 0 && later <= MOST_TIME ? { later } : {})
   }

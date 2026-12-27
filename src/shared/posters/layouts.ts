@@ -87,6 +87,8 @@ export interface PictureRow {
   /** Larger than its place: this share of the frame's own size, and turned. */
   size?: number
   turn?: number
+  /** One of the app's props as it is, not printed: over a live video a print of dots is a sticker nobody knows. The layout stands without it too. */
+  real?: true
   /** The dots beside the look's own: finer in a picture that large, or it is all dots. */
   dots?: number
   /** On a card of its own, uncut. The card takes the picture's shape: at least this much of `h`, at most all of it. */
@@ -198,6 +200,8 @@ export interface Layout {
   loud?: true
   /** Its words lie over the middle of the picture: by itself only over one that is known by its ends (`KNOWN_BY_ITS_ENDS`). */
   hidesMiddle?: true
+  /** A label: it has no ground and stands over the live video. Offered for no typed line (`LABELS`). */
+  live?: true
   /** How many pictures of the line it shows. */
   pictures: 0 | 1 | 3
   /** A picture that belongs to the layout: one of the app's own, and the part of it that is drawn. */
@@ -642,9 +646,58 @@ export const LAYOUTS: readonly Layout[] = [
 ]
 
 /** A design's layout and colouring, or null for a name that is in no table. */
+/* ------------------------------------------------------------ over the live video */
+
+/** An ink card behind the small words, the accent's behind the big ones, close under one another. */
+const cards: readonly ShapeRow[] = [
+  { kind: 'box', color: 'card', on: 'lead', x: 0, y: 0, w: 1, h: 1, padX: 0.024, padY: 0.017 },
+  { kind: 'box', color: 'band', on: 'big', x: 0, y: 0, w: 1, h: 1, padX: 0.028, padY: 0.026 },
+  { kind: 'box', color: 'card', on: 'tail', x: 0, y: 0, w: 1, h: 1, padX: 0.028, padY: 0.02 }
+]
+const PROPS: readonly PictureKind[] = ['stands', 'free']
+const CARDS: readonly Colouring[] = [
+  { ground: 'ink', card: 'ink', band: 'accent', ...words('light') },
+  { ground: 'ink', card: 'accent', band: 'ink', ...words('light') }
+]
+const label = { live: true, pictures: 1, colours: CARDS } as const
+const row = (over: Omit<ColumnRow, 'kind'>): ColumnRow => ({ kind: 'column', ...over })
+
+/**
+ * Labels: words on cards over the live video. One place each, for which of them
+ * a line gets is said by where the face is while it is said (label.ts), and the
+ * places are tried in this order. Over the hair first: under the chin are the
+ * captions, and a phone's own buttons.
+ */
+export const LABELS: readonly Layout[] = [
+  {
+    id: 'label-top', name: 'Over the hair', ...label,
+    tall: { back: cards, picture: { x: 0.56, y: 0.72, w: 0.38, h: 0.2, takes: PROPS, real: true }, words: row({ x: 0.075, w: 0.86, top: 0.056, foot: 0.32, size: 0.9, gap: 0.024, big: { w: 0.8, h: 0.082, rows: 1 } }) },
+    square: { back: cards, picture: { x: 0.68, y: 0.66, w: 0.28, h: 0.28, takes: PROPS, real: true }, words: row({ x: 0.065, w: 0.86, top: 0.066, foot: 0.4, size: 1.2, gap: 0.046, big: { w: 0.7, h: 0.13, rows: 1 } }) },
+    wide: { back: cards, picture: { x: 0.78, y: 0.6, w: 0.18, h: 0.32, takes: PROPS, real: true }, words: row({ x: 0.05, w: 0.6, top: 0.075, foot: 0.45, size: 1.5, gap: 0.046, big: { w: 0.5, h: 0.17, rows: 1 } }) }
+  },
+  {
+    id: 'label-foot', name: 'Under the chin', ...label,
+    tall: { back: cards, picture: { x: 0.62, y: 0.045, w: 0.32, h: 0.17, takes: PROPS, real: true }, words: row({ x: 0.075, w: 0.85, top: 0.56, foot: 0.88, hold: 'foot', size: 0.9, gap: 0.024, big: { w: 0.8, h: 0.082, rows: 1 } }) },
+    square: { back: cards, picture: { x: 0.72, y: 0.05, w: 0.24, h: 0.24, takes: PROPS, real: true }, words: row({ x: 0.065, w: 0.86, top: 0.55, foot: 0.93, hold: 'foot', size: 1.2, gap: 0.046, big: { w: 0.7, h: 0.13, rows: 1 } }) },
+    wide: { back: cards, picture: { x: 0.8, y: 0.06, w: 0.16, h: 0.28, takes: PROPS, real: true }, words: row({ x: 0.05, w: 0.6, top: 0.5, foot: 0.92, hold: 'foot', size: 1.5, gap: 0.046, big: { w: 0.5, h: 0.17, rows: 1 } }) }
+  },
+  {
+    id: 'label-side', name: 'Beside the face', ...label,
+    tall: { back: cards, words: row({ x: 0.075, w: 0.5, top: 0.3, foot: 0.7, hold: 'mid', size: 0.9, gap: 0.024, big: { w: 0.46, h: 0.082, rows: 2 } }) },
+    square: { back: cards, words: row({ x: 0.065, w: 0.42, top: 0.2, foot: 0.85, hold: 'mid', size: 1.2, gap: 0.046, big: { w: 0.4, h: 0.14, rows: 2 } }) },
+    wide: { back: cards, picture: { x: 0.05, y: 0.62, w: 0.2, h: 0.32, takes: PROPS, real: true }, words: row({ x: 0.04, w: 0.28, top: 0.1, foot: 0.6, hold: 'mid', size: 1.4, gap: 0.046, big: { w: 0.28, h: 0.17, rows: 2 } }) }
+  },
+  {
+    id: 'label-other', name: 'Beside the face', ...label,
+    tall: { back: cards, words: row({ x: 0.5, w: 0.44, top: 0.3, foot: 0.7, hold: 'mid', size: 0.9, gap: 0.024, big: { w: 0.44, h: 0.082, rows: 2 } }) },
+    square: { back: cards, words: row({ x: 0.54, w: 0.4, top: 0.2, foot: 0.85, hold: 'mid', size: 1.2, gap: 0.046, big: { w: 0.4, h: 0.14, rows: 2 } }) },
+    wide: { back: cards, picture: { x: 0.74, y: 0.62, w: 0.2, h: 0.32, takes: PROPS, real: true }, words: row({ x: 0.66, w: 0.3, top: 0.1, foot: 0.6, hold: 'mid', size: 1.4, gap: 0.046, big: { w: 0.3, h: 0.17, rows: 2 } }) }
+  }
+]
+
 export function designOf(design: string): { layout: Layout; colours: Colouring; colouring: number } | null {
   const [id, at, ...rest] = design.split('.')
-  const layout = LAYOUTS.find((l) => l.id === id)
+  const layout = LAYOUTS.find((l) => l.id === id) ?? LABELS.find((l) => l.id === id)
   const colouring = Number(at)
   if (!layout || rest.length > 0 || !/^\d$/.test(at ?? '') || !layout.colours[colouring]) return null
   return { layout, colours: layout.colours[colouring], colouring }

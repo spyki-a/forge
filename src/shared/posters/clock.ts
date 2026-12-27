@@ -23,6 +23,8 @@ export type Clock = (
   /** `ends`: where the song is over. `longer`: its beats when it is played again after that, where the posters could be there longer; `until`: there is another sound on its track then, and it is not played again under posters that go on past that. */
   | { by: 'song'; beats: SongBeats; ends: Frames; longer?: SongBeats; until?: Frames }
   | { by: 'voice'; words: readonly HeardWord[]; takes: readonly { start: Frames; end: Frames }[] }
+  /** "My video": each line stands where its own words are (talkTimes.ts), and `shown` are those whose poster has the talk's own person in it. */
+  | { by: 'talk'; spans: readonly PosterSpan[]; shown: ReadonlySet<string> }
 ) & {
   /** How the song under them is played again when it is over before they are. 'unread': nobody has listened to it yet. */
   again?: SongAgain | 'unread'
@@ -96,6 +98,7 @@ export function onClock(project: Project, rows: readonly PosterRow[], plan: read
     const { over: _, to: __, ...got } = longer && longer.over && longer.to <= (clock.until ?? Infinity) && (own.over || (stands(longer) && !stands(own))) ? longer : own
     return got
   }
+  if (clock.by === 'talk') return inTheirPlace(project, rows, plan, clock.spans)
   if (clock.by === 'voice') {
     const got = onVoice(project, rows, plan, clock)
     if (got) return got
@@ -164,17 +167,23 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
 
 function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { words, takes }: Extract<Clock, { by: 'voice' }>): OnClock | null {
   const { fps } = project.settings
-  const old = new Map(blocksOf(project.clips, fps).map((b) => [b.line, b]))
   const got = voiceTimes(rows.map((row) => timedLine(row, project.clips.filter((c) => c.poster?.line === row.pick.id))), words, takes, fps)
   if (!got) return null
+  return { ...inTheirPlace(project, rows, plan, got.spans), heard: got.heard, elsewhere: got.elsewhere }
+}
+
+/** The rows' plan where a voice says the places: each poster that is not where its line is said gets another time, but one that a hand has moved. */
+function inTheirPlace(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], spans: readonly PosterSpan[]): OnClock {
+  const { fps } = project.settings
+  const old = new Map(blocksOf(project.clips, fps).map((b) => [b.line, b]))
   const out = plan.map((p, i): RowPlan => {
     const { at, id } = rows[i].pick
     if (p !== 'keep') return p
-    const [from, to] = [got.spans[i].start, got.spans[i].start + got.spans[i].duration]
+    const [from, to] = [spans[i].start, spans[i].start + spans[i].duration]
     const had = old.get(id)
     const there = (a: Frames, b: Frames): boolean => near(a, from, fps) && near(b, to, fps)
     // Where it was put is where it belongs: what was moved since, a hand has moved.
     return at?.by === 'voice' && (there(at.from * fps, at.to * fps) || (had !== undefined && there(had.from, had.to))) ? 'keep' : 'time'
   })
-  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? got.spans[i] : null)), heard: got.heard, elsewhere: got.elsewhere, stays: got.spans.map((s) => s.duration / fps) }
+  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? spans[i] : null)), stays: spans.map((s) => s.duration / fps) }
 }

@@ -143,6 +143,7 @@ describe('the doors, counted in the source', () => {
       'posters/songEnd.ts': 'the pieces of the song the posters end',
       'posters/songWhole.ts': 'the pieces of that song, back again',
       'posters/sounds.ts': 'the song or the voice the posters go by',
+      'posters/talkFollow.ts': 'the talk’s posters as a drag found them, back again',
       'timeline.ts': 'a freeze frame, of a video'
     }
     const shared = join(ROOT, 'src/shared')

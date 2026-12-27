@@ -123,7 +123,9 @@ function underVoice(project: Project): Project {
   const alone = new Set(project.tracks.filter((t) => t.kind === 'audio' && !t.dialogue).map((t) => t.id))
   for (const c of project.clips) if (!named.has(c.assetId)) alone.delete(c.trackId)
   const songs = project.clips.filter((c) => alone.has(c.trackId))
-  const loud = new Set(voicesOf(project).length > 0 ? songs.filter((c) => c.volume === 1 && !c.keyframes?.volume?.length) : [])
+  // The voice of a talk is the video's own: it is on no speech track, and speaks all the same.
+  const speaks = voicesOf(project).length > 0 || (project.talk?.lines.length ?? 0) > 0
+  const loud = new Set(speaks ? songs.filter((c) => c.volume === 1 && !c.keyframes?.volume?.length) : [])
   const steps = new Set(songs.map((c) => c.trackId))
   if (loud.size === 0 && project.tracks.every((t) => t.duck || !steps.has(t.id))) return project
   return {

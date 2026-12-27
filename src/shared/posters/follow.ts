@@ -130,7 +130,7 @@ interface Standing {
 function standing(p: Project): { posters: Standing[]; row: string | undefined } {
   const { fps } = p.settings
   const lines = new Map<string, Clip[]>()
-  for (const c of p.clips) if (c.poster) lines.set(c.poster.line, [...(lines.get(c.poster.line) ?? []), c])
+  for (const c of p.clips) if (c.poster && !c.poster.talk) lines.set(c.poster.line, [...(lines.get(c.poster.line) ?? []), c])
   const isGround = (c: Clip): boolean => c.poster!.part === 'ground'
   const all = [...lines.values()].map((own) => ({ own, place: own.find(isGround) ?? own.reduce((a, b) => (b.start < a.start ? b : a)) })).sort((a, b) => a.place.start - b.place.start)
   const grounds = (trackId: string): number => all.filter(({ place }) => isGround(place) && place.trackId === trackId).length

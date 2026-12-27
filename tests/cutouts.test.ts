@@ -408,6 +408,6 @@ describe('across the bridge', () => {
     ])
     // A page that is gone, and a quit, stop what runs for it.
     expect(ipc.slice(ipc.indexOf('export function cancelSplit()')).slice(0, 120)).toContain('cutouts?.stop()')
-    expect([...source('src/preload/index.ts').matchAll(/ipcRenderer\.invoke\(CUTOUT_CHANNELS\.(\w+)/g)].map((m) => m[1])).toEqual(['find', 'print', 'cancel'])
+    expect([...source('src/preload/index.ts').matchAll(/ipcRenderer\.invoke\(CUTOUT_CHANNELS\.(\w+)/g)].map((m) => m[1])).toEqual(['find', 'films', 'print', 'cancel'])
   })
 })

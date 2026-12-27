@@ -2,7 +2,7 @@ import { clipEnd, type Project } from '../timeline'
 import { arrange, blocksOf } from './arrange'
 import { onClock, type Clock, type OnClock } from './clock'
 import { alikeBut, inputsOf, shapeIn } from './inputs'
-import { frameShape } from './layouts'
+import { designOf, frameShape } from './layouts'
 import { GONE, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
 import { lastUnder } from './songAgain'
@@ -51,7 +51,9 @@ export function readyRows(
   const none = (problem: string): ReturnType<typeof readyRows> => ({ rows: [], problem, prints: [] })
   if (lines.length === 0) return none('Write a line first.')
   // A pasted book has a thousand lines, and nothing to press for any of them.
-  if (lines.length > MOST_POSTERS) return none(`That makes ${lines.length} posters. ${MOST_POSTERS} is the most.`)
+  // A label over a talk is no poster: it is a word on the person's own picture.
+  const posters = lines.filter((_, i) => !designOf(picks[i]?.design ?? '')?.layout.live).length
+  if (posters > MOST_POSTERS) return none(`That makes ${posters} posters. ${MOST_POSTERS} is the most.`)
   const rows: PosterRow[] = []
   let waiting: string | null = null
   const made = laidFrom(project ?? { clips: [] })
@@ -96,7 +98,7 @@ const SONG_WILL_END = 'The song will end with the last poster.'
 const SONG_GOES_ON = 'The song will go on after the last poster.'
 const SONG_WILL_REPEAT = 'The song will repeat to the end.'
 const SONG_PLAYS_ONCE = 'The song will play once.'
-const AGAIN_ON = { song: 'Build again to put them on the song.', voice: 'Build again to put them on your voice.', length: 'Build again to give each its own length.' }
+const AGAIN_ON = { song: 'Build again to put them on the song.', voice: 'Build again to put them on your voice.', talk: 'Build again to put them on your words.', length: 'Build again to give each its own length.' }
 
 /** Whether a poster stands on a locked track: then nothing here moves, changes or takes one. */
 export function postersLocked(project: Pick<Project, 'clips' | 'tracks'>): boolean {
@@ -168,8 +170,8 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   const locked = postersLocked(project)
   // It stood when the rows were made ready, and was deleted since.
   const unplaced = rows.findIndex((row, i) => plan[i] === 'make' && !row.poster)
-  const room = work && !locked && unplaced < 0 ? arrange(project, rows, plan, on) : null
-  const under = songUnder(project, room?.blocks ?? blocksOf(project.clips, project.settings.fps), clock)
+  const room = work && !locked && unplaced < 0 ? arrange(project, rows, plan, { ...on, live: clock.by === 'talk' }) : null
+  const under = clock.by === 'talk' ? null : songUnder(project, room?.blocks ?? blocksOf(project.clips, project.settings.fps), clock)
   if (!work && stays && !locked && under) {
     // The posters stand as they are to, and the song under them does not: a logo was put behind them, or somebody has said that it is one.
     work = under.project.clips !== project.clips

@@ -109,7 +109,8 @@ describe('a line a trim cuts shows the same words, lit the same, on all three ro
 
   it('Preview.tsx asks the preview’s line and its third held to where the clip’s captions end', () => {
     const src = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Preview.tsx'), 'utf8')
-    expect([...src.matchAll(/const end = captionEndOf\(project, source\)/g)].length).toBe(1)
+    expect([...src.matchAll(/const captioned = captionedAt\(project, playhead\)/g)].length).toBe(1)
+    expect([...src.matchAll(/const \{ clip: source, end \} = captioned\n/g)].length).toBe(1)
     expect([...src.matchAll(/captionAt\(project, source, playhead, style, end\)/g)].length).toBe(1)
     expect([...src.matchAll(/lineThird\(captionPlacement, source, fps, caption\.words, route, end\)/g)].length).toBe(1)
     // And no other captionAt or lineThird call there.

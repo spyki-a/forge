@@ -1,4 +1,4 @@
-import type { CutFacts, Cutout, PictureBox, PrintLook, FilmStretch } from '../cutout'
+import type { CutFacts, Cutout, FilmStretch, PictureBox, PrintLook } from '../cutout'
 import { DEFAULT_TEXT, type CardShape, type TextSpec, type Transform } from '../timeline'
 import { numberIn, signOf, turnIn, withoutIn } from './kinds'
 import { faceFor, type Measure } from './letters'
@@ -6,6 +6,7 @@ import { designOf, frameShape, type Anchor, type FrameRow, type Layout, type Ord
 import { inCard, placePicture, type CutLine, type PictureAt, type PictureProblem } from './pictureAt'
 import { DOT_LEAST, DOT_MOST } from './looks'
 import { BETWEEN, movedBy, offsetFor, setWords, type Box, type Parts, type TextBox } from './setWords'
+import { isFilm } from './types'
 import type { BigWords, PosterLook, PosterPartName, PosterPicture, PosterRole } from './types'
 import { partsOf, plain, wordCount, wordsOf } from './words'
 
@@ -63,6 +64,8 @@ export interface PlacedPart {
   card?: { color: string; shape?: CardShape }
   text?: Omit<TextSpec, 'version'>
   print?: PrintWant
+  /** One of the app's props as it is, by its name. */
+  prop?: string
   /** Where a straight edge of the picture cuts what it shows. */
   cuts?: CutLine[]
   heads?: Box[]
@@ -300,7 +303,22 @@ export function partedFor(layout: Layout, line: string, big: BigWords, byHand: b
 const MOST_WORDS = 18
 const MOST_CHARS = 240
 
+/** How much the words give way to a close face: whether its picture may begin higher, the hair over a third of a word that stands behind it, and how large the big word stays. */
+const GIVES: readonly { rises: boolean; big: number }[] = [{ rises: false, big: 1 }, { rises: true, big: 1 }, { rises: true, big: 0.85 }, { rises: true, big: 0.7 }]
+const HAIR_OVER = 0.34
+
 export function placePoster(input: PosterInput): Placing {
+  const film = input.pictures.some(({ picture }) => isFilm(picture))
+  let first: Placing | null = null
+  for (const gives of film ? GIVES : GIVES.slice(0, 1)) {
+    const got = placeWith(input, gives)
+    if (got.ok || got.why !== WHY.face) return got.ok ? got : (first ?? got)
+    first ??= got
+  }
+  return first!
+}
+
+function placeWith(input: PosterInput, gives: (typeof GIVES)[number]): Placing {
   const no = (why: string): Placing => ({ ok: false, why })
   const design = designOf(input.design)
   if (!design) return no(WHY.none)
@@ -311,10 +329,11 @@ export function placePoster(input: PosterInput): Placing {
   if (line.length > MOST_CHARS || wordCount(line) > MOST_WORDS) return no(WHY.long)
   const parts = partedFor(layout, line, input.big, input.bigByHand ?? false)
   if (typeof parts === 'string') return no(parts)
-  if (layout.pictures === 1 && given.length < 1) return no(WHY.picture)
+  if (layout.pictures === 1 && given.length < 1 && !layout.live) return no(WHY.picture)
   if (layout.pictures === 3 && given.length < 2) return no(WHY.several)
   const shape = frameShape(canvas)
-  const frame: FrameRow = layout[shape]
+  const drawn: FrameRow = layout[shape]
+  const frame: FrameRow = gives.big < 1 && 'big' in drawn.words ? ({ ...drawn, words: { ...drawn.words, big: { ...drawn.words.big, h: drawn.words.big.h * gives.big } } } as FrameRow) : drawn
   const words = setWords(frame.words, parts, { width: W, height: H, shape, measure, letters: look.letters })
   if (!words) return no(WHY.long)
 
@@ -331,8 +350,17 @@ export function placePoster(input: PosterInput): Placing {
   /* ---- the picture ---- */
   const pictures: { at: PictureAt; print: PrintWant; ground?: PosterRole }[] = []
   let pushed = 0
+  /** One of the app's own as it is, over a live video: there without a word being lost where none fits. */
+  let prop: PlacedPart | null = null
   const row = frame.picture
-  if (row) {
+  if (row?.real) {
+    const known = given[0]
+    const slot: Box = { x: row.x * W, y: row.y * H, w: row.w * W, h: row.h * H }
+    const at = known && 'prop' in known.picture ? placePicture(row, known.facts, slot, canvas) : null
+    if (at && typeof at !== 'string' && !words.texts.some((t) => overlaps(t.box, at.rect, 0.02 * S))) {
+      prop = { part: 'picture', box: at.rect, turn: 0, transform: picturePlace(wholeOf(at), 0, W, H), comes: at.rect.y + at.rect.h / 2 < H / 2 ? 'above' : 'below', when: 'first', prop: (known.picture as { prop: string }).prop }
+    }
+  } else if (row) {
     const slot: Box = { x: row.x * W, y: row.y * H, w: row.w * W, h: row.h * H }
     const down = (y: number): void => {
       slot.h = slot.y + slot.h - y
@@ -341,10 +369,11 @@ export function placePoster(input: PosterInput): Placing {
     const big = boxes.big!
     if (row.on === 'foot') slot.h = big.y + 0.004 * H - slot.y
     if (row.on === 'foot' && boxes.lead && overlapsAcross(slot, boxes.lead)) down(Math.max(slot.y, boxes.lead.y + boxes.lead.h + 0.022 * H))
-    if (row.on === 'over') down(big.y + big.h * (1 - (row.lap ?? 0)))
+    if (row.on === 'over') down(big.y + big.h * (1 - (gives.rises ? HAIR_OVER : (row.lap ?? 0))))
     if (row.on === 'under') down(big.y + big.h - (row.lap ?? 0) * H)
     if (row.below) {
       const riding = (frame.back ?? []).filter((s) => s.rides).map((s) => shapeBox(s, boxes, W, H, S)!.y)
+      if (gives.rises && row.card === undefined) down(Math.min(slot.y, wordsFoot + 0.028 * H))
       pushed = Math.max(0, wordsFoot + 0.028 * H - slot.y, ...riding.map((y) => wordsFoot + 0.014 * H - y))
       down(slot.y + pushed)
     }
@@ -363,7 +392,7 @@ export function placePoster(input: PosterInput): Placing {
       if (!known) return no(WHY.picture)
       const whole = row.card !== undefined || !known.facts.found
       if (whole && known.clear) return no(WHY.drawn)
-      const at = placePicture(row, known.facts, slot, canvas)
+      const at = placePicture(row, known.facts, slot, canvas, gives.rises)
       if (typeof at === 'string') return no(PROBLEM[at])
       if (whole && at.rect.h < 0.18 * H) return no(WHY.long)
       if (row.on === 'under' && at.heads.some((head) => big.y + big.h - head.y > 0.34 * head.h)) return no(WHY.face)
@@ -399,7 +428,9 @@ export function placePoster(input: PosterInput): Placing {
       const scale = (ratio: number): number => box!.w / Math.min(W, H * ratio)
       const cut = shapeOf(s, box, scale)
       const ratio = cut && ('ratio' in cut ? cut.ratio : 1)
-      return [{ part: 'shape', box, turn, transform: cardPlace(box, turn, W, H, ratio), comes: 'sheet', when: 'first', role, card: { color: colourOf(look, role), ...(cut ? { shape: cut } : {}) } }]
+      // Over a live video a card with nothing on it yet is a stain: each comes with its words.
+      const when = layout.live && s.on === 'tail' ? 'after' : layout.live && s.on === 'big' ? 'big' : 'first'
+      return [{ part: 'shape', box, turn, transform: cardPlace(box, turn, W, H, ratio), comes: layout.live ? 'cut' : 'sheet', when, role, card: { color: colourOf(look, role), ...(cut ? { shape: cut } : {}) } }]
     })
 
   const ground: PlacedPart = {
@@ -409,7 +440,7 @@ export function placePoster(input: PosterInput): Placing {
   const groups: Record<OrderKey, PlacedPart[]> = {
     back: shapes(frame.back),
     over: shapes(frame.over).map((p) => ({ ...p, part: 'over' })),
-    picture: pictures.map(({ at, print, ground: on }) => ({
+    picture: prop ? [prop] : pictures.map(({ at, print, ground: on }) => ({
       part: 'picture', box: at.rect, turn: at.turn, transform: picturePlace(at.rect, at.turn, W, H), comes: 'sheet', when: 'first', print, cuts: at.cuts, heads: at.heads,
       ...(on ? { role: on } : {})
     })),
@@ -417,7 +448,7 @@ export function placePoster(input: PosterInput): Placing {
   }
   const order = frame.order ?? ORDER
   // What stands behind a text has to be known before its colour is: the texts go in last.
-  const cards = [ground, ...order.flatMap((key) => groups[key])]
+  const cards = [...(layout.live ? [] : [ground]), ...order.flatMap((key) => groups[key])]
   const designed = 'edge' in frame.words && frame.words.edge ? colours[frame.words.edge] : undefined
   for (const text of words.texts) {
     const named = text.key === 'mark' ? colours.mark : colours[text.key]
@@ -433,10 +464,11 @@ export function placePoster(input: PosterInput): Placing {
     groups[text.key].push({
       part: text.key === 'mark' ? 'shape' : text.key, box, turn,
       transform: words.turn ? turnedCard(words.turn, W, H) : { ...flat },
-      comes: 'sheet', when: text.key === 'big' ? 'big' : text.key === 'tail' ? 'after' : 'first', role, ...(edge ? { edge } : {}), text: { ...spec, ...faceFor(text.face, spec.content) }
+      comes: layout.live ? 'cut' : 'sheet', when: text.key === 'big' ? 'big' : text.key === 'tail' ? 'after' : 'first', role, ...(edge ? { edge } : {}), text: { ...spec, ...faceFor(text.face, spec.content) }
     })
   }
-  const all = [ground, ...order.flatMap((key) => groups[key])]
+  const all = [...(layout.live ? [] : [ground]), ...order.flatMap((key) => groups[key])]
+  if (layout.live) return { ok: true, poster: { design: input.design, layout, ground: colours.ground, parts: all, prints: [], big: parts.at, ratio: words.ratio } }
   arrive(all, groups, W, H)
   if (cutsShown(all, W, H).length > 0) return no(WHY.edge)
   if (groups.picture.some((picture) => faceLost(picture, all.slice(all.indexOf(picture) + 1), W, H))) return no(WHY.face)
@@ -493,6 +525,8 @@ const around = (a: Box, b: Box): Box => {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
 }
 const overlaps = (a: Box, b: Box, air = 0): boolean => a.x < b.x + b.w + air && b.x < a.x + a.w + air && a.y < b.y + b.h + air && b.y < a.y + a.h + air
+/** The place of a whole picture, of which this part stands there. */
+const wholeOf = ({ box, rect }: PictureAt): Box => ({ x: rect.x - (box.x / box.width) * rect.w, y: rect.y - (box.y / box.height) * rect.h, w: rect.w / box.width, h: rect.h / box.height })
 const overlapsAcross = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w
 
 /** Several pictures over one place, each in a card from one whole pixel to the next, so no line of the ground shows between two. */

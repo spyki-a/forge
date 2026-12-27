@@ -1,0 +1,65 @@
+import { clipEnd, clipsOnTrack, splitClip, type Clip, type Frames, type Project } from '../timeline'
+import { captionFrameAt } from './placement'
+
+/**
+ * Captions rest while a poster or a label has the words: the same words are
+ * never on the screen twice (R78). Asked of the clips as they stand and of
+ * nothing that was written down at Build, so a poster that was moved, made
+ * shorter or deleted by hand has its captions back by itself.
+ */
+
+/** From when to when each poster or label shows words. A hidden track shows none. */
+export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): { from: Frames; to: Frames }[] {
+  const seen = new Set(project.tracks.filter((t) => t.kind === 'video' && !t.hidden).map((t) => t.id))
+  const lines = new Map<string, { from: Frames; to: Frames; text: boolean }>()
+  for (const c of project.clips) {
+    if (!c.poster || !seen.has(c.trackId)) continue
+    const had = lines.get(c.poster.line)
+    // A ground runs on under the next poster: where the words end, that line is over.
+    const to = c.poster.part === 'ground' ? c.start : clipEnd(c)
+    lines.set(c.poster.line, { from: Math.min(had?.from ?? c.start, c.start), to: Math.max(had?.to ?? to, to), text: (had?.text ?? false) || c.text !== undefined })
+  }
+  return [...lines.values()].filter((l) => l.text && l.to > l.from).map(({ from, to }) => ({ from, to })).sort((a, b) => a.from - b.from)
+}
+
+/** One stretch of a clip. Always cut out of the clip itself: cut out of what the last cut left, a clip at another speed was a part of a frame further off at each. */
+function partOf(clip: Clip, from: Frames, to: Frames): Clip | null {
+  const right = from > clip.start ? splitClip(clip, from)?.[1] : clip
+  return right ? (to < clipEnd(right) ? (splitClip(right, to)?.[0] ?? null) : right) : null
+}
+
+/**
+ * The clips of the caption track as every caption route reads them: each with
+ * the stretches cut out in which a poster has its words. Cut as S cuts, so a
+ * speed and a ramp stay what they are, and in whole words: the half of one
+ * that looks out beside a poster would flash there for three frames. The very
+ * clips themselves while there is no poster.
+ */
+export function captionClips(project: Project, trackId: string): Clip[] {
+  const onTrack = clipsOnTrack(project, trackId)
+  const shown = wordsShown(project)
+  if (shown.length === 0) return onTrack
+  const { fps } = project.settings
+  return onTrack.flatMap((clip): Clip[] => {
+    const mine = shown.filter((s) => s.from < clipEnd(clip) && s.to > clip.start)
+    const words = clip.hold ? undefined : project.transcripts[clip.assetId]?.words
+    if (mine.length === 0 || !words) return [clip]
+    const spans = mine.map((s) => ({ ...s }))
+    for (const { startMs, endMs } of words) {
+      const middle = captionFrameAt(clip, (startMs + endMs) / 2, fps)
+      if (middle === null || middle <= clip.start || middle >= clipEnd(clip)) continue
+      const span = spans.find((_, i) => middle >= mine[i].from && middle < mine[i].to)
+      if (!span) continue
+      span.from = Math.min(span.from, captionFrameAt(clip, startMs, fps)!)
+      span.to = Math.max(span.to, captionFrameAt(clip, endMs, fps)!)
+    }
+    const out: Clip[] = []
+    let from = clip.start
+    for (const span of [...spans, { from: clipEnd(clip), to: clipEnd(clip) }]) {
+      const piece = span.from > from ? partOf(clip, from, span.from) : null
+      if (piece) out.push({ ...piece, id: clip.id })
+      from = Math.max(from, span.to)
+    }
+    return out
+  })
+}

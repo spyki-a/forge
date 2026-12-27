@@ -29,6 +29,13 @@ export function printSize(part: { width: number; height: number }, shown: number
   return { width: Math.max(2, Math.round(part.width * scale)), height: Math.max(2, Math.round(part.height * scale)) }
 }
 
+/** The same for a film, which no slow zoom is laid on by itself: as large as it stands, and even on both sides. An odd side ends the print ("mergeplanes: SAR 811:810"). */
+export function filmSize(part: { width: number; height: number }, shown: number): { width: number; height: number } {
+  const scale = Math.min(shown / part.width, PRINT_LONGEST / Math.max(part.width, part.height))
+  const even = (v: number): number => Math.min(PRINT_LONGEST, Math.max(2, 2 * Math.round((v * scale) / 2)))
+  return { width: even(part.width), height: even(part.height) }
+}
+
 /** The blurs a print is made from, in cells: what keeps a dot whole, what the light is held against so that eyes and lips stay, and the paper rim round a cut-out. */
 export const SOFT_CELLS = 0.2
 export const AROUND_CELLS = 1.5
@@ -48,10 +55,10 @@ const clip = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v)
 const SHRINK = 8
 
 /** Where the subject's own middle is drawn to, and how strongly. */
-const LIFT_TO = 88
-const LIFT_POWER = 0.75
+export const LIFT_TO = 88
+export const LIFT_POWER = 0.75
 /** How far round a place its surroundings reach, beside the subject's own size: 60 pixels on the three photos this was set on. */
-const LIFT_REACH = 0.07
+export const LIFT_REACH = 0.07
 
 /** How much brighter each place gets, for the middles of squares `by` pixels wide. */
 export interface Lift {
@@ -127,9 +134,9 @@ export function lightReader(
   shape: Uint8Array | null,
   width: number,
   height: number,
-  lift: Lift | null
+  lift: Lift | null,
+  counts = new Uint32Array(256)
 ): LightReader {
-  const counts = new Uint32Array(256)
   const inside = shape && new Uint8Array(light.length)
   return {
     inside,
@@ -168,6 +175,10 @@ export function lightReader(
  * not stretched past three times.
  */
 export function toneOf(counts: Uint32Array): Float32Array {
+  const { low, high, bend } = toneShape(counts)
+  return Float32Array.from({ length: 256 }, (_, v) => Math.pow(clip((v - low) / (high - low)), bend))
+}
+export function toneShape(counts: Uint32Array): { low: number; high: number; bend: number } {
   const all = counts.reduce((sum, n) => sum + n, 0)
   const at = (share: number): number => {
     let seen = 0
@@ -184,7 +195,7 @@ export function toneOf(counts: Uint32Array): Float32Array {
   }
   const m = Math.min(0.95, Math.max(0.05, (middle - low) / (high - low)))
   const bend = 1 + 0.6 * (Math.min(1.5, Math.max(0.6, Math.log(0.5) / Math.log(m))) - 1)
-  return Float32Array.from({ length: 256 }, (_, v) => Math.pow(clip((v - low) / (high - low)), bend))
+  return { low, high, bend }
 }
 
 /* -------------------------------------------------------------- the dots */

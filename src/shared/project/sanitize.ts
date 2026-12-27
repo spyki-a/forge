@@ -39,7 +39,7 @@
 import type { Clip, HalfPart, MediaAsset, Project } from '../timeline'
 import { printOf } from '../cutoutCalls'
 import { isLocalAbsolutePath } from '../localPath'
-import { savedPart, savedPosters } from '../posters/saved'
+import { savedPart, savedPosters, savedTalk } from '../posters/saved'
 import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
 import { isCaptionColour, isFontFamily } from '../look'
@@ -793,6 +793,11 @@ export function sanitizeProject(raw: Record<string, unknown>): Record<string, un
     const checked = savedPosters(project.posters, isClipKey)
     if (checked) project.posters = checked
     else delete project.posters
+  }
+  if (project.talk !== undefined) {
+    const checked = savedTalk(project.talk, isClipKey)
+    if (checked) project.talk = checked
+    else delete project.talk
   }
   // Off is the one thing it can say: absent is on.
   if (project.propSounds !== undefined && project.propSounds !== false) delete project.propSounds

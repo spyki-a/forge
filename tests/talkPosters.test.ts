@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import { sanitizeProject } from '@shared/project/sanitize'
+import { getsOf } from '@shared/posters/gets'
+import { clearPosters, sweepPosters } from '@shared/posters/lay'
+import { planPosters } from '@shared/posters/build'
+import { readyRows } from '@shared/posters/build'
+import { layPosters } from '@shared/posters/lay'
+import { fillPicks } from '@shared/posters/pick'
+import { inputsOf } from '@shared/posters/inputs'
+import { linesOf } from '@shared/posters/words'
+import { fromTalkView, fromTypedView, hearLines, talkClips, talkClock, talkEnds, talkTimes, talkView, typedView, withGets } from '@shared/posters/talk'
+import { talkFollows } from '@shared/posters/talkFollow'
+import { bigSaid } from '@shared/posters/gets'
+import { captionClips, wordsShown } from '@shared/captions/quiet'
+import { captionTrack } from '@shared/captions/timeline'
+import { splitClip, type Project } from '@shared/timeline'
+import { segmentIntoSentences, type Transcript } from '@shared/transcript'
+import { clip, filesFor, laid, newId, project, rowsOf, settingFor } from './fixtures/posters/laid'
+import { LOOK } from './fixtures/posters'
+
+const SAID = "I shot a wedding in Goa last year. Everything was perfect. And then the card was dead. Eleven hundred photos were gone. I called the couple that night. So here is what I do now. First, I shoot on two cards. Second, I copy everything the same night. Third, I never delete the photos. It costs me $40 a month. That is nothing beside a lost wedding. Buy a second card today."
+function heard(asset: string, text = SAID): Transcript {
+  let t = 300
+  const words = text.split(' ').map((word, index) => { const startMs = t; t += 90 + 60 * word.length; const endMs = t; t += /[.?!]$/.test(word) ? 400 : 20; return { index, text: word, startMs, endMs, confidence: 1 } })
+  return { assetId: asset, language: 'en', model: 'base.en', durationMs: t, words, segments: segmentIntoSentences(words) }
+}
+const film = (words = ''): Project => {
+  const p = project(words)
+  const v1 = p.tracks.find((t) => t.kind === 'video')!.id
+  return { ...p, assets: p.assets.map((a) => (a.id === 'film' ? { ...a, hasAudio: true } : a)), transcripts: { film: heard('film') }, clips: [clip('talk', v1, 0, 900)] }
+}
+/** What the press Build does, with no label where the face is not known. */
+function built(p: Project): Project {
+  const { fps } = p.settings
+  const list = p.talk ?? { lines: [], look: LOOK }
+  const ends = talkEnds(p)
+  const all = withGets(hearLines(p, list.lines, () => newId('said')), ends, fps)
+  const spans = talkTimes(all, ends, fps)
+  const own = all.lines.map((l, i) => ({ l, span: spans[i] })).filter(({ l }) => l.pick.gets === 'poster')
+  const talk = { ...list, lines: all.lines.map((l) => l.pick) }
+  const picks = fillPicks(own.map(({ l }) => l.text), own.map(({ l }) => ({ ...l.pick, big: bigSaid(l.text, l.pick)! })), settingFor({ ...p, posters: { words: '', lines: [], look: LOOK } }))
+  const { rows, problem } = readyRows(own.map(({ l }) => l.text), picks, settingFor({ ...p, posters: { words: '', lines: [], look: LOOK } }))
+  expect(problem).toBeNull()
+  const filled = { ...talk, lines: talk.lines.map((l) => ({ ...l, ...picks.find((q) => q.id === l.id) })) }
+  const got = layPosters(talkView(p, filled, own.map(({ l }, i) => ({ text: l.text, pick: { ...l.pick, ...picks[i] } }))), rows, filesFor(rows as never), { newId, clock: talkClock(own.map((o) => o.span), new Set()) })
+  expect(got.done || got.note === 'Nothing has changed since the last Build.', got.note).toBe(true)
+  return got.done ? fromTalkView(got.project, p, filled) : p
+}
+const lines = (p: Project, talk: boolean): string[] => [...new Set(p.clips.flatMap((c) => (c.poster && (c.poster.talk === true) === talk ? [c.poster.line] : [])))]
+const theirs = (p: Project): unknown => p.clips.filter((c) => !c.poster)
+
+describe('which lines of a talk get a poster', () => {
+  it('never more than one in three, rounded up, and always one', () => {
+    for (const n of [1, 2, 3, 4, 7, 40, 200]) {
+      const got = getsOf(Array.from({ length: n }, (_, i) => ({ text: `We shot ${40 + i} weddings.`, from: i * 3, to: i * 3 + 3, opens: true, ends: true })))
+      const count = got.filter((g) => g.gets === 'poster').length
+      expect(count, `${n}`).toBeLessThanOrEqual(Math.min(30, Math.ceil(n / 3)))
+      expect(count, `${n}`).toBeGreaterThanOrEqual(1)
+    }
+  })
+  it('a list gets its posters all together', () => {
+    const p = built(film())
+    const list = p.talk!.lines.slice(6, 9)
+    expect(list.map((l) => l.gets)).toEqual(['poster', 'poster', 'poster'])
+  })
+  it('what a person chose stays', () => {
+    const own = (gets: 'nothing' | 'poster', text: string, i: number) => ({ text, from: i * 3, to: i * 3 + 3, opens: true, ends: true, gets })
+    const got = getsOf([own('nothing', 'It costs $900.', 0), own('poster', 'so and', 1), { text: 'It costs $900.', from: 6, to: 9, opens: true, ends: true }])
+    expect(got.map((g) => g.gets).slice(0, 2)).toEqual(['nothing', 'poster'])
+  })
+})
+
+describe('posters over a talk', () => {
+  it('nothing of the person\'s is touched', () => {
+    const p = film()
+    const q = built(p)
+    expect(lines(q, true).length).toBeGreaterThan(2)
+    expect(theirs(q)).toEqual(theirs(p))
+    expect(built(q).clips).toEqual(q.clips)
+  })
+  it('go with their words when a silence is cut out, and one whose words are gone goes', () => {
+    // Forty clips are one talk, as one is.
+    const whole = film()
+    const pieces: Project['clips'] = [...whole.clips]
+    for (let f = 90; f < 900; f += 90) pieces.push(...splitClip(pieces.pop()!, f)!.map((c) => ({ ...c, id: `piece-${c.start}` })))
+    const q = built({ ...whole, clips: pieces })
+    const at = Math.min(...q.clips.filter((c) => c.poster?.talk).map((c) => c.start)) + 5
+    const taken = q.clips.flatMap((c) => {
+      if (c.poster) return [c]
+      const before = c.start >= at ? null : (splitClip(c, at)?.[0] ?? c)
+      const after = c.start + c.duration <= at + 200 ? null : (splitClip(c, at + 200)?.[1] ?? c)
+      return [...(before ? [before] : []), ...(after ? [{ ...after, start: after.start - 200 }] : [])]
+    })
+    const edited = { ...q, clips: taken }
+    const cut = sweepPosters(q, talkFollows(q, edited))
+    // The posters go to the words, and never the words with the posters.
+    expect(theirs(cut)).toEqual(theirs(edited))
+    const now = hearLines(cut, cut.talk!.lines, () => newId('x'))
+    const spans = talkTimes(now, talkEnds(cut), 30)
+    expect(lines(cut, true).length).toBeGreaterThan(0)
+    expect(lines(cut, true).length).toBeLessThan(lines(q, true).length)
+    for (const id of lines(cut, true)) {
+      const i = now.lines.findIndex((l) => l.pick.id === id)
+      expect(i).toBeGreaterThanOrEqual(0)
+      const first = Math.min(...cut.clips.filter((c) => c.poster?.line === id).map((c) => c.start + (c.transitionIn ? 1 : 0)))
+      expect(Math.abs(first - spans[i].start)).toBeLessThanOrEqual(1)
+    }
+  })
+  it('go along when the talk is moved, and do not push it on', () => {
+    const q = built(film())
+    const later = { ...q, clips: q.clips.map((c) => (c.poster ? c : { ...c, start: 300 })) }
+    const got = talkFollows(q, later)
+    expect(theirs(got)).toEqual(theirs(later))
+    expect(got.clips.filter((c) => c.poster).map((c) => c.start)).toEqual(q.clips.filter((c) => c.poster).map((c) => c.start + 300))
+  })
+  it('an edge pulled in and out again in one drag loses none', () => {
+    const q = built(film())
+    const to = (p: Project, duration: number): Project => ({ ...p, clips: p.clips.map((c) => (c.id === 'talk' ? { ...c, duration } : c)) })
+    let now = q
+    for (const d of [500, 200, 450, 900]) {
+      now = sweepPosters(now, talkFollows(now, to(now, d), q))
+      if (d !== 200) continue
+      expect(lines(now, true).length).toBeLessThan(lines(q, true).length)
+      // Nor does one that ends halfway leave the cards of what has gone.
+      const shown = new Set(now.clips.map((c) => c.assetId))
+      const once = sweepPosters(q, talkFollows(q, to(q, 200)))
+      expect(now.assets.length).toBe(once.assets.length)
+      const theirs = new Set(film().assets.map((a) => a.id))
+      const from = new Set(now.assets.map((a) => a.cutout?.of))
+      expect(now.assets.filter((a) => !theirs.has(a.id) && !shown.has(a.id) && !from.has(a.id)).map((a) => a.name)).toEqual([])
+    }
+    const own = (p: Project): unknown => p.clips.filter((c) => c.poster).sort((a, b) => a.id.localeCompare(b.id))
+    expect(own(now)).toEqual(own(q))
+    expect(now.assets.map((a) => a.id).sort()).toEqual(q.assets.map((a) => a.id).sort())
+  })
+  it('the captions of a line are not there twice', () => {
+    const q = built(film())
+    const shown = wordsShown(q)
+    expect(shown.length).toBe(lines(q, true).length)
+    for (const c of captionClips(q, captionTrack(q)!.id)) for (const s of shown) expect(c.start < s.to && c.start + c.duration > s.from).toBe(false)
+  })
+})
+
+describe('two lists in one project', () => {
+  const WORDS = 'The light was perfect\nWe opened in March'
+  it('Build of one and Clear of one leave the other as it is', () => {
+    // After the talk, as a person has them: both at one moment would need a dozen tracks.
+    const at = laid(film(WORDS))
+    const typed = { ...at, clips: at.clips.map((c) => (c.poster ? { ...c, start: c.start + 900 } : c)) }
+    const both = built(typed)
+    expect(both.clips.filter((c) => c.poster && !c.poster.talk)).toEqual(typed.clips.filter((c) => c.poster))
+    expect(both.posters).toEqual(typed.posters)
+    // Build again of the typed ones: nothing to do, and the talk's are not "gone".
+    const view = typedView(both)
+    expect(planPosters(view, rowsOf(view)).problem).toBe('Nothing has changed since the last Build.')
+    const cleared = fromTypedView(clearPosters(view), both)
+    expect(lines(cleared, false)).toEqual([])
+    expect(cleared.clips.filter((c) => c.poster?.talk)).toEqual(both.clips.filter((c) => c.poster?.talk))
+    const other = fromTalkView(clearPosters(talkView(both, both.talk!, both.talk!.lines.map((pick) => ({ text: '', pick })))), both, both.talk!)
+    expect(lines(other, true)).toEqual([])
+    expect(other.clips.filter((c) => c.poster)).toEqual(both.clips.filter((c) => c.poster && !c.poster.talk))
+    expect(linesOf(other.posters!.words).length).toBe(2)
+  })
+})
+
+it('is the same after it was saved and opened', () => {
+  const q = built(film())
+  const opened = sanitizeProject(JSON.parse(JSON.stringify(q))) as unknown as Project
+  expect(opened.talk).toEqual(JSON.parse(JSON.stringify(q.talk)))
+  expect(opened.clips).toEqual(JSON.parse(JSON.stringify(q.clips)))
+  expect(inputsOf('a', q.talk!.lines[0], q.settings).length).toBeGreaterThan(5)
+  expect(talkClips(q).length).toBe(1)
+})

@@ -132,6 +132,11 @@ const LEADS = set(`and but or so because that which who when while if with witho
 const HOLDS_ON = set(`a an the my your his her its our their this that these those of to in on at for from with and or but is are was were be i we you he she they it not no very so as by if
  एक यह ये वह वो मेरी मेरा आपकी आपका हमारी हमारा हर ఒక ఈ ఆ మీ నా మా ప్రతి`)
 const SOMEBODY = set('i you we they he she')
+/** Words a person begins the next thing with: read only where the words were said. */
+const COUNTS_OFF = set('first second third fourth fifth finally पहला दूसरा तीसरा మొదట')
+/** ...and words one stops to think after: no line ends there. */
+const THINKS_AFTER = set('would could can will should might have has do does did im its dont cant um uh')
+const GOES_ON_WITH = set('next okay ok now last today yesterday tomorrow then let step tip number अब फिर తర్వాత ఇప్పుడు')
 /** Words that belong to the one before them, in Hindi and Telugu. */
 const LEANS_BACK = set('का की के को से में पर ने है हैं था थी थे हो हूँ ही भी तो गया गई रहा रही रहे कर के लिए కోసం తో లో కూడా గా')
 
@@ -145,16 +150,20 @@ export function plain(word: string): string {
   return low.replace(/^[^\p{L}\p{M}\p{N}₹$€£#@]+|[^\p{L}\p{M}\p{N}%+]+$/gu, '')
 }
 
+const holds = (word: string): boolean => HOLDS_ON.has(word) || THINKS_AFTER.has(word)
+
 /** What a break between two words costs: nothing after a comma, little before "and", much after "the". */
-function breakCost(here: string, next: string): number {
+function breakCost(here: string, next: string, said = false): number {
   // a dash, a danda or an emoji stays with the word before it
   if (!HOLDS.test(next)) return 1000
   const end = tail(here)
   const [low, then] = [plain(here), plain(next)]
-  let cost = CLAUSE.test(end) || TRAILS_OFF.test(end) ? 0 : LEADS.has(then) ? 5 : SOMEBODY.has(then) ? 7 : 22
-  if (cost > 0 && (HOLDS_ON.has(low) || LEADS.has(low))) cost += 12
+  let cost = CLAUSE.test(end) || TRAILS_OFF.test(end) ? 0 : said && COUNTS_OFF.has(then) ? 1 : LEADS.has(then) ? 5 : SOMEBODY.has(then) || (said && GOES_ON_WITH.has(then)) ? 7 : 22
+  if (cost > 0 && (HOLDS_ON.has(low) || LEADS.has(low) || (said && THINKS_AFTER.has(low)))) cost += 12
   // "10 | minutes"
-  if (cost > 0 && /\p{N}[%+x]?$/u.test(low)) cost += 12
+  if (cost > 0 && /\p{N}[%+x]?$/u.test(low) && !(said && (LEADS.has(then) || GOES_ON_WITH.has(then)))) cost += 12
+  // "a hundred | and twenty"
+  if (said && then === 'and' && /^(?:hundred|thousand|lakh|million|crore)$/.test(low)) cost += 24
   if (LEANS_BACK.has(then)) cost += 14
   return cost
 }
@@ -176,26 +185,31 @@ function roomOf(tokens: readonly Token[], a: number, b: number): number {
 }
 
 /** One long sentence cut into pieces that fit: the cheapest breaks, few pieces, none left tiny. */
-function cutLong(tokens: readonly Token[], most: number): [number, number][] {
+function cutLong(tokens: readonly Token[], most: number, rests?: readonly number[]): [number, number][] {
   const n = tokens.length
   const best = new Array<number>(n + 1).fill(Infinity)
   const from = new Array<number>(n + 1).fill(0)
   best[0] = 0
   for (let b = 1; b <= n; b++) {
-    const after = b < n ? breakCost(tokens[b - 1].text, tokens[b].text) : 0
+    // Somebody who stops for breath ends something there, but not after "the" or "if", where one stops to think.
+    const rest = Math.min(1.5, rests?.[b] ?? 0) * (b < n && holds(plain(tokens[b - 1].text)) ? 8 : 30)
+    const after = b < n ? breakCost(tokens[b - 1].text, tokens[b].text, !!rests) - rest : 0
     let letters = -1
     let script = WIDE.length
+    /** "Second" and "third" in the middle of a line: each is a line of its own. */
+    let counted = 0
     for (let a = b - 1; a >= 0; a--) {
       letters += tokens[a].letters + 1
       script = Math.min(script, tokens[a].script)
       const room = letters * (WIDE[script]?.[1] ?? 1)
       const held = b - a
       if (room > most && held > 1) break
-      const cost = best[a] + 9 + 8 * ((most - Math.min(room, most)) / most) ** 2 + (held === 1 ? 8 : 0) + after
+      const cost = best[a] + (rests ? 5 : 9) + 8 * ((most - Math.min(room, most)) / most) ** 2 + (held === 1 ? (rests ? 16 : 8) : 0) + 14 * counted + after
       if (cost < best[b]) {
         best[b] = cost
         from[b] = a
       }
+      if (rests && COUNTS_OFF.has(plain(tokens[a].text)) && !HOLDS_ON.has(plain(tokens[a - 1]?.text ?? ''))) counted++
     }
   }
   const cuts: [number, number][] = []
@@ -209,8 +223,9 @@ function cutLong(tokens: readonly Token[], most: number): [number, number][] {
  * that does not is cut at its commas and before its small words. Every line
  * is a slice of the text, in order, and only the space between two is left out.
  */
-export function splitWords(typed: string, most = LINE_ROOM): LineAt[] {
+export function splitWords(typed: string, most = LINE_ROOM, rests?: readonly number[]): LineAt[] {
   const out: LineAt[] = []
+  let nth = 0
   for (const paragraph of typed.matchAll(PARAGRAPH)) {
     const start = paragraph.index
     const tokens: Token[] = [...paragraph[0].matchAll(/\S+/gu)].map((word) => ({
@@ -221,6 +236,8 @@ export function splitWords(typed: string, most = LINE_ROOM): LineAt[] {
       script: scriptOf(word[0])
     }))
     if (tokens.length === 0) continue
+    const first = nth
+    nth += tokens.length
     const line = (a: number, b: number): void => {
       out.push({ at: tokens[a].at, end: tokens[b].end, text: typed.slice(tokens[a].at, tokens[b].end) })
     }
@@ -237,7 +254,7 @@ export function splitWords(typed: string, most = LINE_ROOM): LineAt[] {
       while (k > from && !HOLDS.test(tokens[k].text) && !ENDS.test(tail(tokens[k].text))) k--
       if (next && !endsSentence(tokens[k].text, next.text, k === from)) continue
       if (roomOf(tokens, from, i) <= most) line(from, i)
-      else for (const [a, b] of cutLong(tokens.slice(from, i + 1), most)) line(from + a, from + b)
+      else for (const [a, b] of cutLong(tokens.slice(from, i + 1), most, rests?.slice(first + from, first + i + 1))) line(from + a, from + b)
       from = i + 1
     }
   }

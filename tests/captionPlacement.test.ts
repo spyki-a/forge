@@ -330,7 +330,8 @@ describe('each route is handed the lookup', () => {
     expect(draws).toHaveLength(1)
     expect(draws[0][1]).toBe('ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route, end)')
     // Held to where the clip's captions end, as both exports hold them (fine-tuning Round 5, item 11, under a transition).
-    expect([...preview.matchAll(/const end = captionEndOf\(project, source\)\n/g)]).toHaveLength(1)
+    expect([...preview.matchAll(/const captioned = captionedAt\(project, playhead\)\n/g)]).toHaveLength(1)
+    expect([...preview.matchAll(/const \{ clip: source, end \} = captioned\n/g)]).toHaveLength(1)
     // As the export's route for these captions draws the line (a line starting part-way through a frame is first shown on different frames):
     // the memoised route of the whole track, the one the export takes (captionRoute, docs/CLIPS.md §16.66 (a)).
     expect([...preview.matchAll(/const route = captionRouting\.route\n/g)]).toHaveLength(1)

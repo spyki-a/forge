@@ -135,7 +135,9 @@ def _put(number: int, value: "int | str | bytes") -> bytes:
     return _varint(number << 3 | 2) + _varint(len(raw)) + raw
 
 
-def _attribute(name: str, value: "int | str | list[int]") -> bytes:
+def _attribute(name: str, value: "int | str | float | list[int]") -> bytes:
+    if isinstance(value, float):
+        return _put(1, name) + _varint(2 << 3 | 5) + struct.pack("<f", value) + _put(20, 1)
     if isinstance(value, int):
         return _put(1, name) + _put(3, value) + _put(20, 2)
     if isinstance(value, str):
@@ -290,6 +292,41 @@ class _Translation:
             mode="linear", coordinate_transformation_mode="half_pixel",
         )
 
+    # ---- the five more the person finder uses
+
+    def hard_swish(self, inputs: Sequence[int], output: int, _options: Table) -> None:
+        self.node("HardSigmoid", [f"t{inputs[0]}"], f"t{output}.gate", alpha=1 / 6, beta=0.5)
+        self.node("Mul", [f"t{inputs[0]}", f"t{output}.gate"], f"t{output}")
+
+    def mul(self, inputs: Sequence[int], output: int, options: Table) -> None:
+        if options.value(0, "b"):
+            raise Refusal("MUL with an activation of its own")
+        self.node("Mul", [f"t{one}" for one in inputs], f"t{output}")
+
+    def logistic(self, inputs: Sequence[int], output: int, _options: Table) -> None:
+        self.node("Sigmoid", [f"t{inputs[0]}"], f"t{output}")
+
+    def average_pool_2d(self, inputs: Sequence[int], output: int, options: Table) -> None:
+        whole = _sides(self.tensors[inputs[0]])[1:3]
+        if options.value(5, "b") or (options.value(4), options.value(3)) != whole or _sides(self.tensors[output])[1:3] != (1, 1):
+            raise Refusal("AVERAGE_POOL_2D over less than the whole picture")
+        self.node("GlobalAveragePool", [f"t{inputs[0]}"], f"t{output}")
+
+    def transpose_conv_bias(self, inputs: Sequence[int], output: int, _options: Table) -> None:
+        # Google's own step, `Convolution2DTransposeBias`: its options are not a table but a C struct, and the file has one of them.
+        picture, weight, bias = inputs
+        one, rows, columns, depth = _sides(self.tensors[weight])
+        before, after = _sides(self.tensors[picture]), _sides(self.tensors[output])
+        if one != 1 or (rows, columns) != (2, 2) or after != (1, 2 * before[1], 2 * before[2], 1):
+            raise Refusal("a custom step that does not double the picture")
+        numbers = self.number(weight)
+        self.node(
+            "ConvTranspose",
+            [f"t{picture}", self.weights(output, "weight", (depth, 1, rows, columns), [v for channel in range(depth) for v in numbers[channel::depth]]),
+             self.weights(output, "bias", (1,), self.number(bias))],
+            f"t{output}", kernel_shape=[rows, columns], strides=[2, 2],
+        )
+
     def reshape(self, inputs: Sequence[int], output: int, _options: Table) -> None:
         # The numbers are listed in TensorFlow Lite's order, so the channels go last again before they are.
         self.node("Transpose", [f"t{inputs[0]}"], f"t{output}.turned", perm=[0, 2, 3, 1])
@@ -302,7 +339,9 @@ def _steps(model: Table, network: Table) -> Iterator[tuple[str, list[int], int, 
     for code in model.tables(1):
         # Two fields for the operator's number, the older one a single byte: the larger holds it.
         number = max(code.value(0, "b"), code.value(3))
-        kinds.append(BUILTIN[number] if number < len(BUILTIN) else f"operator {number}")
+        kind = BUILTIN[number] if number < len(BUILTIN) else "HARD_SWISH" if number == 117 else f"operator {number}"
+        # A step somebody added to TensorFlow Lite's own goes by the name they gave it.
+        kinds.append(code.bytes(1).decode("utf-8") if kind == "CUSTOM" and code.has(1) else kind)
     for step in network.tables(3):
         outputs = step.ints(2)
         kind = kinds[step.value(0, "I")]
@@ -330,6 +369,8 @@ def _translated(data: bytes) -> bytes:
         "DEQUANTIZE": work.dequantize, "CONV_2D": work.conv_2d, "DEPTHWISE_CONV_2D": work.depthwise_conv_2d,
         "RELU": work.relu, "ADD": work.add, "PAD": work.pad, "MAX_POOL_2D": work.max_pool_2d,
         "RESIZE_BILINEAR": work.resize_bilinear, "RESHAPE": work.reshape,
+        "HARD_SWISH": work.hard_swish, "MUL": work.mul, "LOGISTIC": work.logistic, "AVERAGE_POOL_2D": work.average_pool_2d,
+        "Convolution2DTransposeBias": work.transpose_conv_bias,
     }
     (given,), answers = network.ints(1), network.ints(2)
     work.node("Transpose", [tensors[given].name], f"t{given}", perm=[0, 3, 1, 2])
@@ -338,7 +379,11 @@ def _translated(data: bytes) -> bytes:
             raise Refusal(f"it uses {kind}, which this reader does not know")
         known[kind](inputs, output, options)
     for answer in answers:
-        work.node("Identity", [f"t{answer}"], tensors[answer].name)
+        shape = tensors[answer].shape
+        if len(shape) == 4:  # a picture is answered in the file's order
+            work.node("Transpose", [f"t{answer}"], tensors[answer].name, perm=[0, 2, 3, 1])
+        else:
+            work.node("Identity", [f"t{answer}"], tensors[answer].name)
     graph = b"".join(
         work.nodes
         + [_put(2, "blaze_face")]
@@ -349,11 +394,11 @@ def _translated(data: bytes) -> bytes:
     return _put(1, IR_VERSION) + _put(2, "3dit") + _put(7, graph) + _put(8, _put(1, "") + _put(2, OPSET))
 
 
-def onnx_from_tflite(data: bytes) -> bytes:
+def onnx_from_tflite(data: bytes, label: str = "the face finder") -> bytes:
     """The network in ``data``, a .tflite file's bytes, as an ONNX model's. Raises ValueError for one it cannot translate."""
     try:
         return _translated(data)
     except Refusal as exc:
-        raise ValueError(f"the face finder's file could not be read: {exc}") from exc
+        raise ValueError(f"{label}'s file could not be read: {exc}") from exc
     except (struct.error, ValueError, LookupError, ArithmeticError, MemoryError) as exc:
-        raise ValueError("the face finder's file could not be read: it is damaged") from exc
+        raise ValueError(f"{label}'s file could not be read: it is damaged") from exc

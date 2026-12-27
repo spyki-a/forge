@@ -130,6 +130,9 @@ function fits(row: PictureRow, facts: CutFacts, slot: Box, edge: number, stand: 
   return standing(facts, p, part, s, x, stand ? slot.y + slot.h - h * s : slot.y + (slot.h - h * s) / 2)
 }
 
+/** So much of a head is hair, from the top of it. */
+const HAIR = 0.25
+
 /** What a face may be of its place across: nearly all of it, with a little air. */
 const HEAD_ROOM = 0.94
 
@@ -140,7 +143,7 @@ const HEAD_ROOM = 0.94
  * between what the place needs to be filled and what the heads need to stay
  * whole; two people and more are framed together.
  */
-function fills(row: PictureRow, facts: CutFacts, slot: Box, W: number, H: number): PictureAt | PictureProblem {
+function fills(row: PictureRow, facts: CutFacts, slot: Box, W: number, H: number, hair = false): PictureAt | PictureProblem {
   const p = pixelsOf(facts)
   const { edges } = facts
   const shut = {
@@ -154,10 +157,13 @@ function fills(row: PictureRow, facts: CutFacts, slot: Box, W: number, H: number
   const foot = slot.y + slot.h + UNDER
   const [w, h] = [x1 - x0, foot - y0]
   // From the hair, or from the photo's own top.
-  const top = edges.top ? 0 : Math.max(0, p.y0 - FRINGE * p.h)
+  let top = edges.top ? 0 : Math.max(0, p.y0 - FRINGE * p.h)
   const heads = p.group ?? { x0: p.x0 + (p.x1 - p.x0) * 0.2, x1: p.x1 - (p.x1 - p.x0) * 0.2, top, foot: top + (p.y1 - top) * 0.5, count: 1 }
   const wide = heads.x1 - heads.x0
-  const least = Math.max(edges.foot ? h / (p.h - top) : 0, edges.left && edges.right ? w / p.w : 0)
+  const across = edges.left && edges.right ? w / p.w : 0
+  // A close face at the frame's own top: the frame may take the hair, and nothing under it.
+  if (hair && slot.y <= 0 && across > 0) top = Math.max(top, Math.min(heads.top + HAIR * (heads.foot - heads.top), heads.foot - (h * 0.97) / across))
+  const least = Math.max(edges.foot ? h / (p.h - top) : 0, across)
   // A head stays out from under the block at its foot, and leaves room for the shoulders.
   const most = Math.min((w * HEAD_ROOM) / wide, (h * 0.97) / (heads.foot - top))
   if (least > most) return 'face'
@@ -260,12 +266,12 @@ export function inCard(facts: CutFacts, card: Box): PictureAt | PictureProblem {
 }
 
 /** The picture in its place, or why it cannot stand there. `slot`: the place in canvas pixels, once the words have pushed it. */
-export function placePicture(row: PictureRow, facts: CutFacts, slot: Box, canvas: { width: number; height: number }): PictureAt | PictureProblem {
+export function placePicture(row: PictureRow, facts: CutFacts, slot: Box, canvas: { width: number; height: number }, hair = false): PictureAt | PictureProblem {
   const kind = pictureKind(facts)
   if (row.card !== undefined) return onCard(row, facts, slot)
   if (!row.takes.includes(kind)) return kind === 'whole' ? 'uncut' : kind === 'free' ? 'person' : 'edge'
   if (kind === 'whole') return bleeds(facts, { ...slot, y: 0, h: slot.y + slot.h })
-  if (kind !== 'free') return fills(row, facts, kind === 'hung' && row.on !== 'under' ? { ...slot, y: 0, h: slot.y + slot.h } : slot, canvas.width, canvas.height)
+  if (kind !== 'free') return fills(row, facts, (kind === 'hung' && row.on !== 'under') || (hair && row.hides?.includes('foot')) ? { ...slot, y: 0, h: slot.y + slot.h } : slot, canvas.width, canvas.height, hair)
   // Over a block a thing floats: it does not sink into the block, and leaves air at its sides.
   const free = row.hides ? { x: slot.x + slot.w * 0.08, y: slot.y, w: slot.w * 0.84, h: slot.h - (row.hides.includes('foot') ? 0.035 : 0.08) * canvas.height } : slot
   return fits(row, facts, free, row.hides?.includes('right') ? slot.x + slot.w : canvas.width, row.on === 'foot')

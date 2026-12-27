@@ -4,6 +4,7 @@ import type { CaptionStyle } from './style'
 import { buildAss, toAssTime, type AssOptions } from './ass'
 import { captionFrameAt, captionPlayedWindowMs, captionRetimed, libassLineFrame, type ThirdLookup } from './placement'
 import { captionLookStyles } from './looks'
+import { captionClips } from './quiet'
 import type { Segment, Word } from '../transcript'
 
 /**
@@ -89,6 +90,16 @@ export function captionSourceClip(project: Project, frame: number): Clip | null 
   return onTrack.find((c, i) => frame >= c.start && frame < ends[i]) ?? null
 }
 
+/** What the preview captions at one frame, as both exports do: the clip there without the stretches a poster or a label has the words of (quiet.ts), and where its captions end. */
+export function captionedAt(project: Project, frame: number): { clip: Clip; end: number } | null {
+  const track = captionTrack(project)
+  if (!track) return null
+  const onTrack = captionClips(project, track.id)
+  const ends = captionEnds(onTrack)
+  const i = onTrack.findIndex((c, n) => frame >= c.start && frame < ends[n])
+  return i < 0 ? null : { clip: onTrack[i], end: ends[i] }
+}
+
 /** Where `clip`'s captions end (`captionEnds`): where the next clip on the caption track takes them over, else its own end. */
 export function captionEndOf(project: Project, clip: Clip): number {
   const own = clip.start + clip.duration
@@ -134,7 +145,7 @@ export function buildTimelineCaptions(
   let header: string | null = null
   const looks = captionLookStyles(project.captions, style)
 
-  const onTrack = clipsOnTrack(project, videoTrack.id)
+  const onTrack = captionClips(project, videoTrack.id)
   const ends = captionEnds(onTrack)
   for (const [i, whole] of onTrack.entries()) {
     // In an overlap the incoming clip owns the captions (`captionEnds`): this clip's end there.

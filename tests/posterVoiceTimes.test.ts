@@ -108,12 +108,13 @@ describe('where a line is said', () => {
   })
 
   it('takes no longer than a moment for thirty lines in a talk of three hours, or in one that was made to be slow', () => {
+    const file = { asset: 'take', index: 0, fromMs: 0, toMs: 0 }
     const many = Array.from({ length: 30 }, (_, i) => `The ${i} light was perfect in our cafe in March again and again`)
-    const words = Array.from({ length: 200_000 }, (_, i): HeardWord => ({ text: i % 3 ? 'the' : `a${i}`, at: i, to: i + 1 }))
+    const words = Array.from({ length: 200_000 }, (_, i): HeardWord => ({ text: i % 3 ? 'the' : `a${i}`, at: i, to: i + 1, ...file }))
     const from = Date.now()
     linesHeard(many, many.map(bigWord), words, FPS)
     linesHeard(['a '.repeat(20_000)], [null], words, FPS)
-    linesHeard(many, many.map(bigWord), [{ text: '1,'.repeat(200_000), at: 0, to: 1 }, { text: '-'.repeat(200_000), at: 1, to: 2 }], FPS)
+    linesHeard(many, many.map(bigWord), [{ text: '1,'.repeat(200_000), at: 0, to: 1, ...file }, { text: '-'.repeat(200_000), at: 1, to: 2, ...file }], FPS)
     saidElsewhere(many, many.map(() => null), words)
     // 1.7 s alone on a Mac, and 10 s there with the whole suite three times at once. Without the two limits on what is compared it is 47 s alone.
     expect(Date.now() - from).toBeLessThan(30_000)
@@ -266,7 +267,7 @@ describe('a take on the timeline', () => {
   const texts = (words: HeardWord[]): string => words.map((w) => w.text).join(' ')
 
   it('is heard where it stands', () => {
-    expect(wordsOf(base())[0]).toEqual({ text: 'The', at: 120, to: 129 })
+    expect(wordsOf(base())[0]).toMatchObject({ text: 'The', at: 120, to: 129 })
   })
 
   it('cut in the middle of a word it has that word once, and every other one', () => {
@@ -302,7 +303,7 @@ describe('a take on the timeline', () => {
     // "The" is written from 0 to 1.2 s and said from .9 on.
     const words = spoken(SCRIPT, 1200).map((w, i) => (i === 0 ? { ...w, startMs: 0, endMs: 1200 } : { ...w }))
     const from = (inPoint: number): HeardWord => wordsHeard([take({ inPoint })], { take: { ...recorded(SCRIPT), words } }, FPS)[0]
-    expect(from(21)).toEqual({ text: 'The', at: 0, to: 15 })
+    expect(from(21)).toMatchObject({ text: 'The', at: 0, to: 15 })
     // So little of it is no word.
     expect(from(34).text).toBe('light')
   })

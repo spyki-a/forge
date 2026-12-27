@@ -70,7 +70,7 @@ import { graphicTargetsAt } from '@shared/graphics/targets'
 import { momentTextures } from '@shared/render/momentTextures'
 import { clipRateAt, clipSpeed } from '@shared/render/speed'
 import { activeCaptionStyle, captionAt, captionFaces, captionLineStyle, drawCaptions } from '../captionPreview'
-import { captionEndOf, captionSourceClip } from '@shared/captions/timeline'
+import { captionedAt } from '@shared/captions/timeline'
 import { smartPlacement } from '@shared/captions/smart'
 import { lineThird } from '@shared/captions/placement'
 import { captionRoute } from '@shared/graphics/fromTimeline'
@@ -2088,11 +2088,11 @@ export function Preview(): ReactNode {
          * disappear from the preview while they still burned into the exported
          * file. Both sides ask the same shared function now.
          */
-        const source = captionSourceClip(project, playhead)
-        if (source) {
-          const style = activeCaptionStyle(project)
+        const captioned = captionedAt(project, playhead)
+        if (captioned) {
           // Where its captions end: under a transition the next clip takes them over there, on both exports too.
-          const end = captionEndOf(project, source)
+          const { clip: source, end } = captioned
+          const style = activeCaptionStyle(project)
           const caption = captionAt(project, source, playhead, style, end)
           // Smart placement: the line's third as the export's route for these captions asks it (§5.4) — libass and the
           // bake first show a line that starts part-way through a frame on different frames (placement.ts).

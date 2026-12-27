@@ -1,12 +1,13 @@
 import type { Project } from '../timeline'
 import { caughtError } from '../errorText'
-import { clipsOnTrack, projectDuration, secondsToFrames } from '../timeline'
+import { projectDuration, secondsToFrames } from '../timeline'
 import { groupWords } from '../captions/ass'
 import { captionSpec } from '../captions/line'
 import { captionLookStyles, isCaptionLooks, lookOfLine } from '../captions/looks'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../captions/style'
 import type { CaptionLayer, CaptionLayersSpec } from './spec'
 import { captionedPart, captionEnds, captionTrack } from '../captions/timeline'
+import { captionClips } from '../captions/quiet'
 import { smartPlacement } from '../captions/smart'
 import { captionFrameAt, captionPlayedWindowMs, captionRetimed, type CaptionRoute } from '../captions/placement'
 import { shapedScript } from '../render/textAnimation'
@@ -243,7 +244,7 @@ export function buildCaptionLayers(
 
   const layers: CaptionLayer[] = []
 
-  const onTrack = clipsOnTrack(project, videoTrack.id)
+  const onTrack = captionClips(project, videoTrack.id)
   const ends = captionEnds(onTrack)
   for (const [i, whole] of onTrack.entries()) {
     // In an overlap the incoming clip owns the captions (captions/timeline.ts `captionEnds`): this clip's lines end there.
@@ -336,7 +337,7 @@ export function captionWords(project: Project): string {
   if (!track) return ''
   const fps = project.settings.fps
   const words: string[] = []
-  const onTrack = clipsOnTrack(project, track.id)
+  const onTrack = captionClips(project, track.id)
   const ends = captionEnds(onTrack)
   for (const [i, whole] of onTrack.entries()) {
     // Only the words a route captions (captions/timeline.ts `captionEnds`): an anchored tail under the next clip adds none.

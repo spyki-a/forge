@@ -44,6 +44,8 @@ const ASKS = /^(?:please\s+)?(?:book|order|buy|call|comment|dm|download|follow|g
 /** "Shop is closed today", "Book lovers welcome": the thing, and nobody is asked for anything. */
 const NOT_ASKED = set('is are was were has had will opens closes lover lovers club clubs hours owner owners keeper keepers assistant front window cover covers')
 const TURNS = /^(?:but|or|not|then|than|beats|vs\.?|yet|so|लेकिन|या|కానీ|లేదా)$/i
+/** "I do not charge" has no two halves: "I DO" stood there as large as the rest. */
+const HOLDS_NOT = /^(?:do|does|did|will|would|can|could|should|must|may|might|if|or|why)$/i
 /** Words said before the line begins: the comma after one is no turn. */
 const OPENS = new Set(
   'first firstly second secondly third thirdly fourth fifth next then finally last lastly now okay ok so well today tomorrow yes hey hi hello look listen see और अब आज पहले ఇప్పుడు ఈరోజు ముందు'.split(' ')
@@ -67,7 +69,7 @@ export function turnIn(line: string): number {
   for (let i = 1; i < n; i++) {
     if (i > HALF_WORDS || n - i > HALF_WORDS) continue
     const stop = /[.,;:!?।–—-]$/.test(words[i - 1]) && !(i === 1 && OPENS.has(plain(words[0])))
-    if (!stop && !TURNS.test(words[i])) continue
+    if (!stop && (!TURNS.test(words[i]) || (/^not$/i.test(words[i]) && HOLDS_NOT.test(words[i - 1])))) continue
     // a stop anywhere wins over a joining word
     const far = Math.abs(i - n / 2) + (stop ? 0 : n)
     if (far < least) [at, least] = [i, far]
