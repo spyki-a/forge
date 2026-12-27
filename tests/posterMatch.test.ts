@@ -167,6 +167,36 @@ describe('a photo for each line', () => {
     expect(asked).toHaveLength(3)
   })
 
+  it('a line with a design for its words is asked about when the others have theirs, with all of the photos, and gets one that is on no poster', async () => {
+    const last = (line: string): MatchLine => ({ line, pictures: [], stays: true, last: true })
+    const { asked, ask } = model(1, 2, 3, 3)
+    const said: string[] = []
+    expect(await matchPhotos([last('90 chairs'), ...lines('one', 'two'), last('50% off')], PHOTOS, ask, (at, of) => said.push(`${at} of ${of}`))).toEqual([{ photo: 'c' }, { photo: 'a' }, { photo: 'b' }, null])
+    expect(said).toEqual(['1 of 4', '2 of 4', '3 of 4'])
+    // Once the last photo is on a poster nothing is asked for any more.
+    expect(asked.map(lineOf)).toEqual(['one', 'two', '90 chairs'])
+    expect(listOf(asked[2])).toEqual(WORDS)
+    // One that stands on a poster is no reason to give up a design, nor is none, and then it is not asked twice.
+    for (const answer of [1, 0, { photo: 7 }]) {
+      const again = model(1, 2, answer)
+      expect(await matchPhotos([...lines('one', 'two'), last('90 chairs')], PHOTOS, again.ask), String(answer)).toEqual([{ photo: 'a' }, { photo: 'b' }, null])
+      expect(again.asked).toHaveLength(3)
+    }
+    // Nor is a copy of one that does, which looks the same.
+    const copies = model(1, 2)
+    expect(await matchPhotos([...lines('one'), last('90 chairs')], [PHOTOS[0], PHOTOS[1], { ...PHOTOS[0], asset: 'copy' }], copies.ask)).toEqual([{ photo: 'a' }, { photo: 'b' }])
+    const copy = model(1, 3)
+    expect(await matchPhotos([...lines('one'), last('90 chairs')], [PHOTOS[0], PHOTOS[1], { ...PHOTOS[0], asset: 'copy' }], copy.ask)).toEqual([{ photo: 'a' }, null])
+    // Nobody could be read about the others: then it is not asked about these.
+    const mute = model()
+    expect(await matchPhotos([...lines('one'), last('90 chairs')], PHOTOS, mute.ask)).toEqual([null, null])
+    expect(mute.asked.map(lineOf)).toEqual(['one'])
+    // A model that answers in prose is not asked about thirty of them.
+    const prose = model()
+    expect(await matchPhotos(Array.from({ length: 9 }, (_, i) => last(`${i} chairs`)), PHOTOS, prose.ask)).toEqual(Array(9).fill(null))
+    expect(prose.asked).toHaveLength(3)
+  })
+
   it('and nobody answering is no answer of the model’s: it is thrown on', async () => {
     await expect(matchPhotos(lines('one', 'two'), PHOTOS, model(1, new Error('gone')).ask)).rejects.toThrow('gone')
   })
@@ -204,6 +234,9 @@ describe('the lines that are asked about', () => {
     const picks = fillPicks(typed, typed.map((_, i) => ({ id: `l${i}` })), settingOf())
     const asked = matchLines(typed, picks)
     expect(asked.map((l) => l.stays)).toEqual([true, true, true, true, true, false, false])
+    // They may have a photo that is left when the others have theirs; not where the person has chosen.
+    expect(asked.map((l) => l.last ?? false)).toEqual([true, true, true, true, true, false, false])
+    expect(matchLines(typed, picks.map((pick, i) => ({ ...pick, own: [i % 2 ? 'design' : 'pictures'] }))).slice(0, 5).some((l) => l.last)).toBe(false)
     // Words only is what is left when a line has nothing else, and a thing by its words is 3dit's guess: both are asked about.
     expect([layoutOf(picks[5]).id, shows(picks)[6]]).toEqual(['wall', 'umbrella'])
     // With photos enough for every line such a line has one as well, and then it is asked about too.
@@ -229,8 +262,13 @@ describe('what comes back lands', () => {
   it('on the line it was asked for, with a design that shows it, and no other line is another object', () => {
     const before = filled()
     expect(shows(before)).toEqual(['bust', 'couple', 'child', '', 'rings'])
-    // The question had a photo when it was asked about, and has its own design by now: that stays.
-    const after = takeMatched(TYPED, before, found([0, 'child'], [3, 'bust'], [4, 'couple']), setting)
+    // The question has a design of its own, which only a photo takes away.
+    for (const pictures of [undefined, [{ asset: 'rings' }]]) {
+      const own = before.map((pick, i) => (i === 3 ? { ...pick, ...(pictures ? { pictures } : {}) } : pick))
+      expect(takeMatched(TYPED, own, found([3, null]), setting)[3]).toBe(own[3])
+    }
+    expect(shows(takeMatched(TYPED, before, found([3, 'bust']), setting))).toEqual(['bust', 'couple', 'child', 'bust', 'rings'])
+    const after = takeMatched(TYPED, before, found([0, 'child'], [4, 'couple']), setting)
     expect(shows(after)).toEqual(['child', 'couple', 'child', '', 'couple'])
     expect([1, 2, 3].every((i) => after[i] === before[i])).toBe(true)
     for (const i of [0, 4]) {

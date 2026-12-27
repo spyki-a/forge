@@ -214,14 +214,33 @@ describe('one press', () => {
     for (const i of [3, 4, 5]) expect(pick(i)).toBe(before.lines[i])
   })
 
-  it('and when no line is left to pick for, it says so and asks nothing', async () => {
-    await open('We sold 90 chairs in May\n50% off until Sunday', [])
+  it('but for a photo that is on no other: that one takes a number’s design away', async () => {
+    const typed = [...LINES, 'We sold 90 chairs in May', '50% off until Sunday']
+    await open(typed.join('\n'))
+    ai.wants = { ...ai.wants, [LINES[2]]: 'couple', [typed[3]]: 'bust', [typed[4]]: 'bust' }
+    const before = list()
+    await match()
+    // The third line wanted the photo beside it, and was asked once more without it, and then without the script.
+    expect(choices()).toEqual([...LINES, LINES[2], LINES[2], typed[3]])
+    expect(shows()).toEqual(['hung', 'couple', 'couple', 'bust', ''])
+    expect(designOf(pick(3).design!)!.layout.pictures).toBe(1)
+    expect(pick(4)).toBe(before.lines[4])
+    expect([steps(), said()]).toEqual([1, null])
+  })
+
+  it('and when none of them suits such lines, that is said; when no line is left to pick for, too, and nothing is asked', async () => {
+    const typed = ['We sold 90 chairs in May', '50% off until Sunday']
+    await open(typed.join('\n'), [])
     await s().addPosterPhotos(['bust', 'couple'].map((name) => placeOf(`${name}.jpg`)))
     await rest()
     ai.wants = {}
     await match()
     // Neither photo suits them, so both have their own posters again.
     expect(shows()).toEqual(['', ''])
+    ai.asked = []
+    await match()
+    expect([choices(), said()]).toEqual([typed, MATCH_KEPT])
+    for (const { id, design } of list().lines) s().setPosterDesign(id, design!)
     ai.asked = []
     await match()
     expect([ai.asked, said()]).toEqual([[], MATCH_NO_LINE])

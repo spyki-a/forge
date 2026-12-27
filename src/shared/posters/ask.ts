@@ -122,11 +122,12 @@ export type Told = Map<string, { key: string; model: string; words: string }>
 /** A photo's words in the ask. */
 export const seenWords = (look: string, told?: string | null): string => (told ? `${look}. ${told}` : look)
 
-/** A line, and what its poster shows now. `stays`: nothing is asked about it. */
+/** A line, and what its poster shows now. `stays`: nothing is asked about it; `last`: but when the others have theirs it may have one that is on no poster. */
 export interface MatchLine {
   line: string
   pictures: readonly PosterPicture[]
   stays: boolean
+  last?: boolean
 }
 
 /** The photo for a line, or that none of them suits it. */
@@ -198,12 +199,15 @@ const UNREAD_AT_FIRST = 3
 /** What is asked, and the model's answer read as JSON; null when it is none. It throws when nobody answers. */
 export type AskPhoto = (request: CompletionRequest) => Promise<unknown>
 
+async function pickOf(line: string, photos: readonly SeenPhoto[], script: readonly string[], ask: AskPhoto): Promise<Matched | null> {
+  const at = readPhoto(await ask(photoAsk(line, photos.map((p) => p.words), script)), photos.length)
+  return at === null ? null : { photo: at === 0 ? null : photos[at - 1].asset }
+}
+
 /** Under the whole script it says more often that none of them does, and then it is asked about the line alone. */
 async function photoOf(line: string, photos: readonly SeenPhoto[], script: readonly string[], ask: AskPhoto): Promise<Matched | null> {
-  const asked = async (under: readonly string[]): Promise<number | null> => readPhoto(await ask(photoAsk(line, photos.map((p) => p.words), under)), photos.length)
-  let at = await asked(script)
-  if (at === 0 && script.length > 0) at = (await asked([])) ?? 0
-  return at === null ? null : { photo: at === 0 ? null : photos[at - 1].asset }
+  const got = await pickOf(line, photos, script, ask)
+  return got?.photo === null && script.length > 0 ? ((await pickOf(line, photos, [], ask)) ?? got) : got
 }
 
 /**
@@ -221,6 +225,7 @@ export async function matchPhotos(
 ): Promise<(Matched | null)[]> {
   const out: (Matched | null)[] = lines.map(() => null)
   const open = lines.flatMap(({ stays }, i) => (stays ? [] : [i]))
+  const lasts = lines.flatMap(({ last }, i) => (last ? [i] : []))
   // One line is its own script.
   const script = lines.length > 1 ? lines.map(({ line }) => line) : []
   const showing = (i: number): (string | null)[] => {
@@ -230,7 +235,7 @@ export async function matchPhotos(
   for (const [n, i] of open.entries()) {
     // A model that answers in prose does so for each of thirty lines, and twice.
     if (n === UNREAD_AT_FIRST && out.every((got) => got === null)) break
-    asking(n + 1, open.length)
+    asking(n + 1, open.length + lasts.length)
     const { line, pictures } = lines[i]
     out[i] = await photoOf(line, photos, script, ask)
     // The line after it is asked about next, and then looks at this one; one that stays never does.
@@ -245,6 +250,23 @@ export async function matchPhotos(
     if (other?.photo) out[i] = other
     else if (copy) out[i] = { photo: copy.asset }
     else if (unseen) out[i] = { photo: pictures.flatMap((p) => ('asset' in p && !beside.includes(p.asset) ? [p.asset] : []))[0] ?? null }
+  }
+  if (open.length > 0 && out.every((got) => got === null)) return out
+  let read = open.length > 0
+  /*
+   * A design made for a line's words gives way only to a photo that would be
+   * seen nowhere else. The model is shown all of them: of those that are left
+   * alone it took a wrong one for 7 lines of 17, and of all of them for none.
+   */
+  for (const [n, i] of lasts.entries()) {
+    const on = new Set(lines.flatMap((_, k) => showing(k)))
+    const used = new Set(photos.filter(({ asset }) => on.has(asset)).map(({ words }) => words))
+    if (photos.every(({ words }) => used.has(words)) || (n === UNREAD_AT_FIRST && !read)) break
+    asking(open.length + n + 1, open.length + lasts.length)
+    const got = await pickOf(lines[i].line, photos, script, ask)
+    read ||= got !== null
+    const took = photos.find(({ asset }) => asset === got?.photo)
+    if (took && !used.has(took.words)) out[i] = got
   }
   return out
 }

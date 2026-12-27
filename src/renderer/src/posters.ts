@@ -1081,7 +1081,7 @@ export function createPosters(store: PostersStore): PostersState {
     const { words, lines: picks } = list()
     const lines = linesOf(words)
     const open = matchLines(lines, picks)
-    if (open.every(({ stays }) => stays)) return picks.slice(0, open.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
+    if (open.every(({ stays, last }) => stays && !last)) return picks.slice(0, open.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
 
     // Those on the lines are looked at in any case, and the next ones after them.
     const [all, onLines] = [canStand(before), shownPhotos(list())]
@@ -1108,14 +1108,15 @@ export function createPosters(store: PostersStore): PostersState {
     const blind = notSeen(photos)
     const said = (...notes: (string | null)[]): string | null => [notSeenNote(namesOf(blind)), ...notes].filter(Boolean).join(' ') || null
     const asked = matchLines(lines, picks, new Set(notSeen(all)))
-    if (asked.every(({ stays }) => stays)) return said(MATCH_KEPT)
+    if (asked.every(({ stays, last }) => stays && !last)) return said(MATCH_KEPT)
 
     const got = await matchPhotos(asked, seen, (request) => store.askModel(request, signal), (at, of) => void (!signal.aborted && set({ posterMatching: `Choosing photos, ${at} of ${of}` })), all.length > seen.length)
     await store.whenFree()
     const now = await settingSoon(signal)
     if (!now) return null
     const found = new Map(got.flatMap((one, i) => (one ? [[picks[i].id, { ...one, line: lines[i] }] as const] : [])))
-    if (found.size === 0) return MATCH_NO_USE
+    // Those with a design for their words keep it when no photo is worth more.
+    if (found.size === 0) return asked.every(({ stays }) => stays) ? said(MATCH_KEPT) : MATCH_NO_USE
     let changed = false
     change((l) => {
       const next = takeMatched(linesOf(l.words), l.lines, found, now, new Set(notSeen(now.photos)))

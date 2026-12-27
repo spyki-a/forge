@@ -943,7 +943,8 @@ describe('Match photos', () => {
     expect(footSays()).toEqual([MATCH_FIRST])
     click(all('title', 'Words only').find((el) => el.type === 'button')!)
     expect(pick(0)).toMatchObject({ pictures: [], own: ['pictures'] })
-    for (let i = 0; i < 3; i++) await answered()
+    // Each of them is asked about twice: what is in it, and what it tells.
+    for (let i = 0; i < 6; i++) await answered()
     expect(status()).toBe('Choosing photos, 1 of 3')
     click(one('data-poster-match-stop'))
     expect(s().posterMatching).toBeNull()
