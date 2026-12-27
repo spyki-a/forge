@@ -3218,6 +3218,7 @@ function leftWithTheProject(): {
   importing: 0
   splitting: null
   printedWhole: Record<string, never>
+  printBefore: Record<string, never>
   volumePart: null
   directBrief: DirectBrief
   slotNotes: Record<string, string>
@@ -3226,7 +3227,7 @@ function leftWithTheProject(): {
   chosenPhoto: Record<string, never>
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { playing: false, importing: 0, splitting: null, printedWhole: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
+  return { playing: false, importing: 0, splitting: null, printedWhole: {}, printBefore: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
 }
 
 /**

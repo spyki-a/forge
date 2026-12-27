@@ -223,6 +223,55 @@ describe('a photo printed', () => {
     expect(shown().cutout?.cut).toBe('subject')
   })
 
+  it('put back to the photo and printed again, it is as the person had it', async () => {
+    const wall = { dot: 0.015, ink: '#c00000', paper: '#ffffff' }
+    await printed(wall)
+    press('Photo')
+    press('Printed dots')
+    await flush()
+    expect(shown().cutout).toMatchObject({ cut: 'subject', look: wall })
+    // Unticked, it stays whole and no finder is asked.
+    await printed({ cut: false })
+    press('Photo')
+    const asked = main.finds.length
+    press('Printed dots')
+    await flush()
+    expect([shown().cutout?.cut, shown().cutout?.look.ink, main.finds.length]).toEqual(['whole', '#c00000', asked])
+    // A colour still on its way at the press counts: it is what the panel showed.
+    const go = hold('prints')
+    press('Fine')
+    press('Photo')
+    await go()
+    await printed()
+    expect(shown().cutout?.look.dot).toBe(0.009)
+    // Another photo on the same clip is not that one.
+    press('Photo')
+    useEditor.setState((s) => ({ project: { ...s.project, assets: [...s.project.assets, { ...photo, id: 'other' }], clips: s.project.clips.map((c) => ({ ...c, assetId: 'other' })) } }))
+    await printed()
+    expect(shown().cutout).toMatchObject({ of: 'other', cut: 'subject', look: FIRST_LOOK })
+  })
+
+  it('one that could not be cut out is asked for cut out again: nobody unticked it', async () => {
+    main.found = whole('finder')
+    await printed()
+    press('Photo')
+    main.found = 'subject'
+    press('Printed dots')
+    await flush()
+    expect(shown().cutout?.cut).toBe('subject')
+  })
+
+  it('a part of a photo comes back as that part, its dots by how large the part stands', async () => {
+    const box = { x: 0.25, y: 0, width: 0.25, height: 1 }
+    await printed()
+    useEditor.setState((s) => ({ project: { ...s.project, assets: s.project.assets.map((a) => (a.cutout ? { ...a, width: 375, height: 2000, cutout: { ...a.cutout, box } } : a)) } }))
+    await printed({ dot: 0.009 })
+    press('Photo')
+    await printed()
+    expect(main.prints[2].prints[0]).toEqual(main.prints[1].prints[0])
+    expect(main.prints[2].prints[0]).toMatchObject({ box, shown: 360 })
+  })
+
   it('a second photo takes the look the first one was given', async () => {
     open([clip(), clip({ id: 'd', start: 90 })])
     await printed({ ink: '#0000ff' })

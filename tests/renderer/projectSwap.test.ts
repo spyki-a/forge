@@ -199,6 +199,13 @@ describe('what leaves with the project', () => {
       expect(state().project.clips.length).toBe(clips)
     })
 
+    it(`${route} forgets why a photo was printed whole and what its print was like: a project opened again has the same clips`, () => {
+      const look = { kind: 'dots', dot: 0.015, ink: '#c00000', paper: '#ffffff' } as const
+      useEditor.setState({ printedWhole: { 'clip-a': 'none' }, printBefore: { 'clip-a': { of: 'a', cut: false, box: { x: 0, y: 0, width: 1, height: 1 }, look } } })
+      replace()
+      expect([state().printedWhole, state().printBefore]).toEqual([{}, {}])
+    })
+
     it(`${route} while it plays: the project now open does not start playing (Round 10, 10.5)`, () => {
       useEditor.setState({ playing: true, playhead: 40 })
       replace()

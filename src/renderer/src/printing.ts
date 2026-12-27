@@ -1,4 +1,4 @@
-import type { Cutout, PrintLook } from '@shared/cutout'
+import type { Cutout, PictureBox, PrintLook } from '@shared/cutout'
 import { CUT_NOT_HERE, PRINTING_FAILED, type CutoutProgress, type WholeBecause } from '@shared/cutoutCalls'
 import { canPrint, nextLook, printedFrom, shownSize, standIns, withPhoto, withPrint, type PrintPatch } from '@shared/edit/print'
 import { freshId } from '@shared/edit/recipes'
@@ -29,6 +29,12 @@ export interface PrintingState {
   /** Why a clip's photo was printed whole though its person or thing was asked for, by clip. */
   printedWhole: Record<string, WholeBecause>
   /**
+   * What a clip's print was like when Photo was pressed, by clip: the two
+   * buttons read as a switch, and Printed dots pressed again gives back the
+   * dots, the colours and the tick the person had chosen.
+   */
+  printBefore: Record<string, Wanted & { of: string }>
+  /**
    * The Trimmer's Photo and Printed dots (null: the photo again), and what the
    * dots are like. The print lands when it is made, as one undo step; a colour
    * box dragged is one step however many prints it takes.
@@ -40,6 +46,14 @@ export interface PrintingState {
   stopPrinting: (clipId?: string) => void
 }
 
+/** A print as it was asked for. `cut` is the tick: a photo in which nothing was found is still asked to be cut out. */
+interface Wanted {
+  look: PrintLook
+  cut: boolean
+  /** The part of the picture that is printed. */
+  box: PictureBox
+}
+
 interface Host extends PrintingState {
   project: Project
   projectGeneration: number
@@ -47,12 +61,10 @@ interface Host extends PrintingState {
   notify: (message: string, kind?: 'info' | 'error') => void
 }
 
-interface Run {
+interface Run extends Wanted {
   id: string
   /** What the clip showed at the press. */
   assetId: string
-  look: PrintLook
-  cut: boolean
   /** Asks for another look, and not only for the same print again. */
   changes: boolean
   /** Counts the changes: a print of an earlier one does not land. */
@@ -132,9 +144,10 @@ export function createPrinting(store: {
             return
           }
         }
-        const box = asset.cutout?.box ?? { x: 0, y: 0, width: 1, height: 1 }
-        const { look } = run
-        const [made] = await window.forge.printCutouts({ id: run.id, for: clipId, prints: [{ picture: photo.path, cut, box, look, ...shownSize(project, clip, asset) }] })
+        const { look, box } = run
+        // How large that part will stand: a print is that part already, the photo is all of it.
+        const part = asset.cutout ? asset : { ...asset, width: box.width * (asset.width ?? 0), height: box.height * (asset.height ?? 0) }
+        const [made] = await window.forge.printCutouts({ id: run.id, for: clipId, prints: [{ picture: photo.path, cut, box, look, ...shownSize(project, clip, part) }] })
         if (!mine()) return
         if ('missing' in made) {
           get().notify(made.missing === 'picture' ? PLAIN_FILE_GONE : PRINTING_FAILED)
@@ -176,15 +189,20 @@ export function createPrinting(store: {
   }
 
   async function setPrintedDots(clipId: string, patch: PrintPatch | null): Promise<void> {
-    const { project, update } = get()
+    const { project, update, printedWhole, printBefore } = get()
+    const clip = project.clips.find((c) => c.id === clipId)
+    const asset = project.assets.find((a) => a.id === clip?.assetId) ?? null
+    const was = asset?.cutout
     if (patch === null) {
+      if (was) {
+        const { look, cut, box } = runs.get(clipId) ?? { ...was, cut: was.cut !== 'whole' || clipId in printedWhole }
+        set({ printBefore: { ...printBefore, [clipId]: { of: was.of, look, cut, box } } })
+      }
       stopPrinting(clipId)
-      set({ printedWhole: without(get().printedWhole, clipId) })
+      set({ printedWhole: without(printedWhole, clipId) })
       update((p) => withPhoto(p, clipId))
       return
     }
-    const clip = project.clips.find((c) => c.id === clipId)
-    const asset = project.assets.find((a) => a.id === clip?.assetId) ?? null
     if (!clip || !asset || !canPrint(clip, asset) || !printedFrom(project, asset)) return
     const { cut, ...look } = patch
     const rests = look.ink !== undefined || look.paper !== undefined || look.ground !== undefined
@@ -197,11 +215,13 @@ export function createPrinting(store: {
       set({ printing: { ...printing, [clipId]: { ...printing[clipId], look: running.look, cut: running.cut } } })
       return running.done
     }
+    const before = printBefore[clipId]?.of === asset.id ? printBefore[clipId] : null
     const run: Run = {
       id: freshId('dots'),
       assetId: asset.id,
-      look: { ...(asset.cutout?.look ?? nextLook(project)), ...look },
-      cut: cut ?? (asset.cutout ? asset.cutout.cut !== 'whole' : true),
+      look: { ...(was?.look ?? before?.look ?? nextLook(project)), ...look },
+      cut: cut ?? (was ? was.cut !== 'whole' : (before?.cut ?? true)),
+      box: was?.box ?? before?.box ?? { x: 0, y: 0, width: 1, height: 1 },
       changes: Object.keys(patch).length > 0,
       version: 0,
       step,
@@ -216,6 +236,7 @@ export function createPrinting(store: {
   return {
     printing: {},
     printedWhole: {},
+    printBefore: {},
     stopPrinting,
     makeCutOutsAgain,
     setPrintedDots
