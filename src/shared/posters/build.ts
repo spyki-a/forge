@@ -1,11 +1,14 @@
-import type { Project } from '../timeline'
+import { clipEnd, type Project } from '../timeline'
 import { arrange, blocksOf } from './arrange'
 import { onClock, type Clock, type OnClock } from './clock'
 import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
 import { GONE, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
+import { lastUnder } from './songAgain'
 import { SONG_ENDS, SONG_REPEATS, songEnded, type SongEnded } from './songEnd'
+import { songsWhole } from './songWhole'
+import { songsFor } from './sounds'
 import type { PosterChoice, PosterPick } from './types'
 
 /**
@@ -191,8 +194,11 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
 
 /** What becomes of the song under posters that stand like this. Null: there is nobody to say, for its beats are still being found. */
 export function songUnder(project: Project, blocks: readonly { from: number; to: number }[], { again }: Clock): SongEnded | null {
-  if (again === 'unread') return null
-  return songEnded(project, blocks.length > 0 ? { from: blocks[0].from, to: blocks[blocks.length - 1].to } : null, again)
+  const posters = blocks.length > 0 ? { from: blocks[0].from, to: blocks[blocks.length - 1].to } : null
+  if (again !== 'unread') return songEnded(project, posters, again)
+  // Nobody listens to a song that is there for as long as they are: it ends with them all the same.
+  const song = lastUnder(project, songsFor(songsWhole(project)))
+  return posters && song && clipEnd(song) >= posters.to ? songEnded(project, posters) : null
 }
 const songName = (project: Project, clipId: string): string => {
   const { assetId } = project.clips.find((c) => c.id === clipId) ?? {}

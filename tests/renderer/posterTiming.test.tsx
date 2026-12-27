@@ -534,11 +534,16 @@ describe('the fold', () => {
       expect(footSays()[0]).toBe('The song will repeat to the end.')
       useCatalog.setState({ ...useCatalog.getState(), root: `/timing/${(app += 1)}/assets` })
     }
-    // Long enough for all there is to say, it is not listened to.
+    // Long enough for all there is to say, it is not listened to, and ends with them.
     helper.beats = []
     const long = withVoice(withSong(openProject()))
-    await open({ ...long, transcripts: { take: said('take') } })
-    expect([s().posterTimes().by, helper.beats]).toEqual(['voice', []])
+    const take = { ...long, clips: long.clips.map((c) => (c.assetId === 'take' ? { ...c, duration: 10 * FPS } : c)), transcripts: { take: said('take') } }
+    for (const by of ['voice', 'length'] as const) {
+      await open({ ...take, posters: { ...take.posters!, timing: by } })
+      await build()
+      expect(clipEnd(now().clips.find((c) => c.assetId === 'song')!), by).toBe(Math.max(...posters().map(clipEnd)))
+    }
+    expect(helper.beats).toEqual([])
   })
 
   it('without the helper it is played again from its beginning', async () => {
