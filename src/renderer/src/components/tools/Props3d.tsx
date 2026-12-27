@@ -6,6 +6,44 @@ import { useCatalog } from '../../catalog'
 import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { onePress } from './shared'
 
+/** The switch's words. */
+export const PROP_SOUNDS = 'Prop sounds'
+/** And its tooltip. */
+export const PROP_SOUNDS_TITLE = 'Each prop lands with its own sound'
+
+/**
+ * The project's "Prop sounds" switch (`Project.propSounds`, on when absent),
+ * the same markup as "Graphic sounds" in the OUTPUT strip. It is here, over
+ * the pictures, and not beside that one: a prop is placed from this drawer,
+ * by hand or on a word, and the person who has just heard it looks where they
+ * pressed. First in the block, so that nothing the block says moves it.
+ */
+export function PropSoundsToggle(): ReactNode {
+  const on = useEditor((s) => s.project.propSounds !== false)
+  const setPropSounds = useEditor((s) => s.setPropSounds)
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      data-prop-sounds=""
+      title={PROP_SOUNDS_TITLE}
+      onClick={() => setPropSounds(!on)}
+      className="flex w-full items-center justify-between rounded bg-ink-800 px-2 py-1.5 text-[11px] text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-100"
+    >
+      <span>{PROP_SOUNDS}</span>
+      <span
+        aria-hidden
+        className={`relative h-3 w-6 shrink-0 rounded-full transition-colors ${on ? 'bg-accent-500' : 'bg-ink-600'}`}
+      >
+        <span
+          className={`absolute top-0.5 h-2 w-2 rounded-full bg-ink-950 transition-all ${on ? 'left-3.5' : 'left-0.5'}`}
+        />
+      </span>
+    </button>
+  )
+}
+
 /**
  * Place props on spoken words: props that pop up on the words they are named
  * by (docs/WINDOW.md §3.13, §6 Step 10). The props section of the Automation
@@ -69,6 +107,9 @@ export function Props3d(): ReactNode {
 
   return (
     <div ref={block} data-props-block="" style={{ minHeight: kept }} onPointerLeave={() => setKept(0)}>
+      <div className="border-b border-ink-800 p-3">
+        <PropSoundsToggle />
+      </div>
       <section className="space-y-2 border-b border-ink-800 p-3">
         <div className="flex items-center">
           <span className="flex items-center gap-1.5 text-[11.5px] text-ink-200">

@@ -11,7 +11,7 @@ import { transitionsFromMasks } from '@shared/transitions/registry'
 import { APP_PROPS_FOLDER, APP_PROP_FILES, groupedProps, type CatalogEntry } from '@shared/assets/catalog'
 import { BUILT_IN_MANIFEST, PACK_REFRESH_LABEL, type PackListing } from '@shared/assets/pack'
 import { SUBJECT_MODEL_LABEL, SUBJECT_MODEL_NOT_DOWNLOADED } from '@shared/subjectModel'
-import type { CardGradient, Clip, MediaAsset } from '@shared/timeline'
+import { isPropSound, type CardGradient, type Clip, type MediaAsset } from '@shared/timeline'
 import type { Job } from '@shared/types'
 import { REEL_RULE } from '@shared/automation/reel'
 import { ONE_PHOTO_RULE } from '@shared/automation/onePhoto'
@@ -3823,6 +3823,15 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     const built = await RECIPES['library-props-placed'](env)
     editor().select(built.ids!.P)
     return built
+  },
+  /* A prop of the app's own, placed: its sound is on the track it brought, named in the timeline. */
+  'prop-sound': async (env) => {
+    const { photos } = await media(env)
+    const prop = { ...photos[0], id: 'census-prop', path: `/census/${APP_PROPS_FOLDER}/camera.png`, name: 'camera.png', library: true as const }
+    editor().update((p) => ({ ...p, assets: [...p.assets, prop] }))
+    place(prop.id)
+    if (!editor().project.clips.some(isPropSound)) throw new Error('census: the prop brought no sound')
+    return libraryProps()
   },
   'library-props-waits': async (env) => {
     await RECIPES['reel-building'](env)

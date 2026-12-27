@@ -5658,6 +5658,26 @@
     "note": "UI round 1, build 4 (PROPS_CHIP_TITLE): the Props chip, the only drawer chip with a tooltip."
   },
   {
+    "label": "Prop sounds",
+    "match": "text",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/renderer/src/components/tools/Props3d.tsx",
+    "line": 10,
+    "newHome": "Shelf tile Library, Props drawer",
+    "note": "The switch at the head of the drawer's block (Project.propSounds, on when absent). Written as PROP_SOUNDS in Props3d.tsx."
+  },
+  {
+    "label": "Each prop lands with its own sound",
+    "match": "title",
+    "home": "library",
+    "needs": "library-props",
+    "file": "src/renderer/src/components/tools/Props3d.tsx",
+    "line": 12,
+    "newHome": "Shelf tile Library, Props drawer",
+    "note": "The tooltip of that switch (PROP_SOUNDS_TITLE)."
+  },
+  {
     "label": "Place props on spoken words",
     "match": "text",
     "home": "library",
@@ -10141,6 +10161,16 @@
     "file": "src/renderer/src/components/Timeline.tsx",
     "line": 504,
     "newHome": "unchanged"
+  },
+  {
+    "label": "Prop sounds",
+    "match": "text",
+    "home": "timeline",
+    "needs": "prop-sound",
+    "file": "src/shared/edit/propSounds.ts",
+    "line": 36,
+    "newHome": "unchanged",
+    "note": "The name of the audio track a prop's sound brings (PROP_SOUND_LANE_NAME), on its header."
   },
   {
     "label": "Splitting vocals and music…",

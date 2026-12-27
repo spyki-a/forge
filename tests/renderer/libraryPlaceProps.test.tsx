@@ -235,6 +235,27 @@ describe('where it stands in the drawer', () => {
     expect(at(m, 'its button', (el) => el === main(m))).toBeLessThan(first)
   })
 
+  it('the Prop sounds switch heads the block: on until the project says otherwise, one undo step a press, and nothing the block says moves it', () => {
+    placed(3)
+    const m = propsDrawer()
+    const sw = (): El => {
+      const found = m.all().filter((el) => 'data-prop-sounds' in el.props)
+      expect(found).toHaveLength(1)
+      return found[0]
+    }
+    const inBlock = m.all().slice(m.all().indexOf(blocks(m)[0]) + 1)
+    expect(inBlock.find((el) => el.type === 'button' || says('Place props on spoken words')(el))).toBe(sw())
+    expect([sw().props.role, wordsOf(sw().props.children), sw().props.title]).toEqual(['switch', 'Prop sounds', 'Each prop lands with its own sound'])
+    for (const [checked, says] of [[true, false], [false, undefined]] as const) {
+      expect(sw().props['aria-checked']).toBe(checked)
+      const steps = useEditor.getState().past.length
+      fire(m, sw(), 'onClick')
+      expect(useEditor.getState().project.propSounds).toBe(says)
+      expect(useEditor.getState().past.length).toBe(steps + 1)
+    }
+    expect(sw().props['aria-checked']).toBe(true)
+  })
+
   it('under the empty drawer’s line on a damaged copy: the line says to install the app again, and offers no Get', () => {
     // A sound: the library is not empty, so the pack list stays shut, which is where the other drawers show their Get.
     useCatalog.setState({ catalog: catalogOf([entry('sfx', 'whoosh')]) })
@@ -540,7 +561,8 @@ describe('the buttons hold still (U22)', () => {
       set()
       const m = propsDrawer()
       const inside = m.all().slice(m.all().indexOf(blocks(m)[0]), m.all().indexOf(row(m)))
-      return inside.map((el) => `${String(el.type)} ${wordsOf(el.props.children)}`).slice(2)
+      // But for the two the row stands in, whose words are the row's too.
+      return inside.filter((el) => el !== blocks(m)[0] && el.type !== 'section').map((el) => `${String(el.type)} ${wordsOf(el.props.children)}`)
     }
     const quiet = over(() => placed(0))
     expect(quiet.length).toBeGreaterThan(5)
