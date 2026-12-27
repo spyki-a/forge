@@ -4,7 +4,7 @@ import { PROP_TAGS, inflectionsOf, normaliseToken } from '@shared/automation/key
 import { designOf, LAYOUTS } from '@shared/posters/layouts'
 import { INDIC_WORDS, LOOSE_WORDS } from '@shared/posters/looseWords'
 import { dealNewPhotos, fillPicks, GONE, LONG_WORD, NO_DESIGN, notShown, notShownNote, NOT_READY, offersFor, placeRow, type PosterSetting } from '@shared/posters/pick'
-import { photosToDeal, propsFor } from '@shared/posters/pictures'
+import { KNOWN_BY_ITS_ENDS, photosToDeal, propsFor } from '@shared/posters/pictures'
 import { TOO_LONG, WHY } from '@shared/posters/place'
 import { bigAt, lineSeconds, secondsOf, spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
@@ -243,6 +243,26 @@ describe('the designs go round', () => {
     expect(could.size).toBeGreaterThanOrEqual(4)
     expect([...seen.keys()].sort()).toEqual([...could].sort())
     expect(Math.max(...seen.values()) - Math.min(...seen.values())).toBeLessThanOrEqual(1)
+  })
+
+  it('a strip over the middle comes by itself only over a picture that is known by its ends', () => {
+    const props = new Set(APP_PROP_FILES.map((file) => file.replace('.png', '').replace(/_/g, ' ')))
+    expect([...KNOWN_BY_ITS_ENDS].filter((prop) => !props.has(prop))).toEqual([])
+    const covered = new Set(LAYOUTS.filter((l) => l.hidesMiddle).map((l) => l.id))
+    expect(covered.size).toBeGreaterThan(0)
+    // Every design has had its turn many times over in so long a list, one picture on all of its lines.
+    const under = (prop: string, more: Partial<PosterPick> = {}, canvas = TALL): boolean => {
+      const lines = LINES.concat(LINES, LINES).slice(0, 30)
+      return fillPicks(lines, lines.map((_, i) => ({ id: `l${i}`, pictures: [{ prop }], ...more })), settingOf([], canvas)).some((pick) => covered.has(pick.design?.split('.')[0] ?? ''))
+    }
+    for (const canvas of [TALL, SQUARE, WIDE]) {
+      expect(under('umbrella', {}, canvas)).toBe(true)
+      for (const prop of ['check', 'cross', 'hundred', 'coffee cup', 'eyes', 'rings']) expect([prop, under(prop, {}, canvas)]).toEqual([prop, false])
+    }
+    // Whoever wants it there has it.
+    const by = fillPicks(['She said yes'], [{ id: 'l0', pictures: [{ prop: 'check' }], design: 'strip.1', own: ['design', 'pictures'] }], settingOf([]))
+    expect(by[0].design).toBe('strip.1')
+    expect(offersFor('She said yes', by[0], settingOf([])).find((o) => o.design === 'strip.1')!.ok).toBe(true)
   })
 
   it('a design drawn for one kind of line comes by itself for that kind only', () => {

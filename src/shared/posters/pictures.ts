@@ -26,6 +26,20 @@ const FEELING = new Set([
 const MARK = new Set(['cross', 'hundred', 'question', 'exclamation', 'arrow', 'check'])
 const rankOf = (prop: string): number => (MARK.has(prop) ? 3 : FEELING.has(prop) ? 2 : TIME.has(prop) ? 1 : 0)
 
+/**
+ * The app's pictures a person still knows with a strip over their middle, chosen
+ * by eye from all 138 of them so covered: an umbrella by its top and its hook. The
+ * others say what they say in the middle: under a strip a tick is a plain disc,
+ * and a face has no eyes. One that is new is not among them until it was looked at.
+ */
+export const KNOWN_BY_ITS_ENDS: ReadonlySet<string> = new Set([
+  'airplane', 'ai chip', 'baby bottle', 'bell', 'bomb', 'book', 'bouquet', 'bug', 'cake', 'calendar', 'cat', 'chart down', 'chart up',
+  'clapperboard', 'clock', 'crown', 'dog', 'dress', 'exclamation', 'family', 'fire', 'football', 'gift', 'globe', 'handbag', 'heart', 'house',
+  'ice cream', 'key', 'lamp', 'lightbulb', 'lock', 'magnifying glass', 'map pin', 'medal', 'microphone', 'money bag', 'moon', 'necklace', 'phone',
+  'piggy bank', 'pizza', 'plant', 'rain cloud', 'ring light', 'rocket', 'scissors', 'shopping bag', 'shopping cart', 'snowflake', 'star', 'stopwatch',
+  'storefront', 'suitcase', 'sun', 'tea glass', 'teddy bear', 'tree', 'trophy', 'umbrella', 'water bottle'
+])
+
 let words: Map<string, { prop: string; sure: boolean }> | null = null
 /** Every form of every word, to its prop. Made at the first question: a window that never shows a poster never pays for it. */
 function byWord(): Map<string, { prop: string; sure: boolean }> {

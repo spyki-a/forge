@@ -196,6 +196,8 @@ export interface Layout {
   takes?: 'number' | 'without'
   /** By itself at most once in a video. */
   loud?: true
+  /** Its words lie over the middle of the picture: by itself only over one that is known by its ends (`KNOWN_BY_ITS_ENDS`). */
+  hidesMiddle?: true
   /** How many pictures of the line it shows. */
   pictures: 0 | 1 | 3
   /** A picture that belongs to the layout: one of the app's own, and the part of it that is drawn. */
@@ -497,7 +499,7 @@ export const LAYOUTS: readonly Layout[] = [
     }
   },
   {
-    id: 'strip', name: 'Strip across', pictures: 1,
+    id: 'strip', name: 'Strip across', pictures: 1, hidesMiddle: true,
     colours: [
       { ground: 'accent', band: 'ink', line: 'light', label: 'accent', tag: 'light', ...words('light') },
       { ground: 'ink', band: 'accent', line: 'light', label: 'light', tag: 'light', ...words('ink', 'light') },

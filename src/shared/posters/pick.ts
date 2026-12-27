@@ -2,7 +2,7 @@ import { bigOf, shapeOf, standsAsBuilt } from './inputs'
 import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
 import { designOf, LAYOUTS, type Layout } from './layouts'
-import { photoFor, propAt, type DealRow } from './pictures'
+import { KNOWN_BY_ITS_ENDS, photoFor, propAt, type DealRow } from './pictures'
 import { FIRST_LOOK } from './looks'
 import { placePoster, TOO_LONG, type KnownPicture, type Placing, type PosterInput } from './place'
 import { inOtherLetters, resetIn } from './refaced'
@@ -204,7 +204,11 @@ function turnOf(rows: readonly Row[], at: number, offers: readonly Offer[], cutO
 
 /** The designs that show the pictures a row has: its pictures are its own, and one that hid them would look like a fault. */
 const showing = (offers: readonly Offer[], pictures: readonly PosterPicture[]): Offer[] => {
-  const shows = (o: Offer): number => LAYOUTS.find((l) => l.id === o.layout)!.pictures
+  const blind = pictures.some((p) => 'prop' in p && !KNOWN_BY_ITS_ENDS.has(p.prop))
+  const shows = (o: Offer): number => {
+    const layout = LAYOUTS.find((l) => l.id === o.layout)!
+    return layout.hidesMiddle && blind ? -1 : layout.pictures
+  }
   if (pictures.length === 0) return offers.filter((o) => shows(o) === 0)
   const all = offers.filter((o) => o.ok && shows(o) === 3)
   return pictures.length > 1 && all.length > 0 ? all : offers.filter((o) => shows(o) === 1)
