@@ -1,3 +1,4 @@
+import type { Matched, MatchLine } from './ask'
 import { bigOf, shapeOf, standsAsBuilt } from './inputs'
 import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
@@ -146,6 +147,13 @@ export const notShown = (setting: PosterSetting): readonly string[] => setting.p
 /** The sentence for them, by their names. */
 export const notShownNote = (names: readonly string[]): string | null =>
   names.length === 0 ? null : names.length === 1 ? `${names[0]} fits no design in this shape of video, so it is not used.` : `${names.length} photos fit no design in this shape of video, so they are not used.`
+
+/** Said after Match photos of those that no line got, by their names: how many they are stands above it. */
+export function onNoPosterNote(names: readonly string[]): string | null {
+  if (names.length < 2) return names.length === 0 ? null : `${names[0]} is on no poster.`
+  const [some, last] = names.length > 3 ? [names.slice(0, 2), `${names.length - 2} more`] : [names.slice(0, -1), names[names.length - 1]]
+  return `${some.join(', ')} and ${last} are on no poster.`
+}
 
 /* ------------------------------------------------------------- a row's design */
 
@@ -387,4 +395,39 @@ export function dealNewPhotos(lines: readonly string[], picks: readonly PosterPi
   const next = [...picks]
   get.forEach(({ i }, k) => (next[i] = { ...without(picks[i], 'design'), pictures: [{ asset: left[k] }] }))
   return fillPicks(lines, next, setting)
+}
+
+/* ------------------------------------------------------------- Match photos */
+
+/** Whether the AI model may choose this line's photo: the person has not, and a design they chose shows one. */
+const openToMatch = (pick: PosterPick): boolean => !owns(pick, 'pictures') && (!owns(pick, 'design') || layoutOf(pick.design)?.pictures === 1)
+
+/** The lines a Build makes, as Match photos asks about them (ask.ts). */
+export const matchLines = (lines: readonly string[], picks: readonly PosterPick[]): MatchLine[] =>
+  lines.slice(0, MOST_POSTERS).map((line, i) => ({ line, pictures: (picks[i].pictures ?? []).slice(0, layoutOf(picks[i].design)?.pictures ?? 3), stays: !openToMatch(picks[i]) }))
+
+/**
+ * The photos the AI model chose, on the lines they were chosen for. `found` is
+ * by the line's id, with the words it had when it was asked about: a line that
+ * says something else by now, or whose picture the person has chosen
+ * meanwhile, is left alone, and so is one that shows that photo already. For a
+ * line that none of the photos suits it is as if there were none.
+ */
+export function takeMatched(lines: readonly string[], picks: readonly PosterPick[], found: ReadonlyMap<string, Matched & { line: string }>, setting: PosterSetting): readonly PosterPick[] {
+  const next = picks.map((pick, i) => {
+    const got = found.get(pick.id)
+    if (!got || got.line !== lines[i] || !openToMatch(pick) || (got.photo !== null && !setting.photos.includes(got.photo))) return pick
+    const has = pick.pictures?.flatMap((p) => ('asset' in p ? [p.asset] : [])) ?? []
+    if (got.photo === null ? has.length === 0 : has[0] === got.photo) return pick
+    const bare = owns(pick, 'design') ? pick : without(pick, 'design')
+    return got.photo === null ? without(bare, 'pictures') : { ...bare, pictures: [{ asset: got.photo }] }
+  })
+  if (next.every((pick, i) => pick === picks[i])) return picks
+  const filled = fillPicks(lines, next, { ...setting, photos: [] })
+  // A design of the person's own that cannot show what came keeps what it had.
+  return filled.map((pick, i) => {
+    if (pick === picks[i] || !owns(pick, 'design')) return pick
+    const got = placeRow(lines[i], pick, setting)
+    return got.ok || 'waits' in got ? pick : picks[i]
+  })
 }
