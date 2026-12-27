@@ -122,7 +122,7 @@ describe('bigWord', () => {
   it('of two numbers the first is big, and a word is joined to digits only when it counts them', () => {
     for (const [line, is] of [
       ['You get 800 edited photos in 14 days', '800'], ['3 sets of 12', '3'], ['Only 3 people out of 100 finish this', '3 people'], ['From 0 to 10k in a year', '0'], ['One loaf ₹180, two for ₹320', '₹180,'],
-      ['Room 12 smells of bread', '12'], ['By 6 everyone is asleep', '6'], ['Stop editing at 3 am', '3 am'], ['Answer within 2 seconds', '2 seconds'], ['No one eats alone here', 'alone'], ['Which one would you pick?', 'pick?']
+      ['Room 12 smells of bread', '12'], ['By 6 everyone is asleep', '6'], ['Stop editing at 3 am', '3 am'], ['Answer within 2 seconds', '2 seconds'], ['No one eats alone here', 'alone'], ['Which one would you pick?', 'pick?'], ['Which one would you pick, A or B?', 'pick,'], ['What is your plan B', 'plan']
     ]) expect(big(line), line).toBe(is)
     // a price or a share before a plain count, wherever it stands
     expect([big('Two albums, 40 prints, ₹9000'), big('In 2 weeks 90% were gone')]).toEqual(['₹9000', '90%'])

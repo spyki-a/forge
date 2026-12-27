@@ -237,7 +237,8 @@ const SMALL = set(`a an the my your his her its our their this that these those 
  i we you he she they it me us him them im ive ill youre theyre dont cant wont isnt thats whats lets do does did has have had will would can could should may might must just very really also too than then there here into onto over under
  about up down out off like before after when while where which who whom whose what how because until since every each some any it's i'm we're you're they're that's i'll we'll you'll let's let one's
  है हैं था थी थे हो हूँ ही भी तो का की के को से में पर ने और या एक यह ये वह वो कि जो इस उस लिए गया गई रहा रही रहे कर दी दिया दो दे ली लिया लो ले कुछ करना करो करते करती किया
- ఒక ఈ ఆ మీ నా మా మన ఉంది ఉన్నాయి ఉన్నారు కోసం తో లో కూడా గా ఇది అది`)
+ ఒక ఈ ఆ మీ నా మా మన ఉంది ఉన్నాయి ఉన్నారు కోసం తో లో కూడా గా ఇది అది
+ b c d e f g h j k l m n o p q r s t u v w x y z`)
 /** Whole words that say little: a line may end on one, and then it seldom is the big one. */
 const LIGHT = set(`now today again please ever yet still already away back around together well more most lot thing things way kind part need want say said see saw get got go goes
  make makes take takes put look looks come came`)
