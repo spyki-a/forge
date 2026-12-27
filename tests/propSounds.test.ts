@@ -830,4 +830,10 @@ describe('kept in the project file', () => {
     const p = file(scene([clip('a', 'camera', 0, { propSoundOff: 'yes' as unknown as true })]))
     expect('propSoundOff' in p.clips.find((c) => c.id === 'a')!).toBe(false)
   })
+
+  it('the level the app gave a sound, where it is one', () => {
+    const base = placed(clip('a', 'camera', 100))
+    const read = (propSoundLevel: unknown): unknown => soundOf(file(move(base, soundOf(base, 'a').id, 100, { volume: 0.2, propSoundLevel } as Partial<Clip>)), 'a').propSoundLevel
+    expect([0.2, 'loud', -1, null].map(read)).toEqual([0.2, undefined, 0, undefined])
+  })
 })

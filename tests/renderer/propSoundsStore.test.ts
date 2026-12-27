@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_VERSION, type CatalogEntry } from '@shared/assets/catalog'
 import { PROP_RULE } from '@shared/automation/apply'
 import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
+import { deserializeProject, serializeProject } from '@shared/project'
 import { MAX_TRACKS, PROP_SOUND_LANE_NAME, addTrack, emptyProject, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
-import { useEditor } from '../../src/renderer/src/store'
+import { inOneStep, useEditor } from '../../src/renderer/src/store'
 
 /*
  * The sound of a prop, through the real store: every door a prop comes in by
@@ -293,6 +294,39 @@ describe('how loud it is', () => {
     expect(levels()).toEqual([PROP_SOUND_GAIN, 0.9])
     state().toggleTrackMuted(talkTrack)
     expect(levels()).toEqual([0.07, 0.9])
+  })
+
+  it('and with the voice and a song deleted one after the other, or turned up before, or drawn down to nothing', async () => {
+    const { read } = quietTalk('/v/quiet-5.mov', 0.05)
+    // A file of its own: what is read of one is kept for the tests after this.
+    state().update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === 'song' ? { ...a, path: '/m/quiet-5.mp3' } : a)), clips: [...p.clips, clip('c-song', 'song', 'a1', 0, { duration: 3000, volume: 0.1 })] }))
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
+    read()
+    await vi.waitFor(() => expect(levels()).toEqual([0.07]))
+    const film = project()
+    const gone = (...ids: string[]): void => ids.forEach((id) => state().removeClip(id))
+    const from = (press: () => void): number[] => (useEditor.setState({ project: film, past: [], future: [] }), press(), levels())
+    expect(from(() => gone('c-talk'))).toEqual([0.07])
+    expect(from(() => gone('c-talk', 'c-song'))).toEqual([PROP_SOUND_GAIN])
+    expect(from(() => gone('c-song', 'c-talk'))).toEqual([PROP_SOUND_GAIN])
+    expect(from(() => (state().setClipVolume('c-talk', 1.5), state().selectMany(['c-talk', 'c-song']), state().deleteSelection()))).toEqual([PROP_SOUND_GAIN])
+    // The slider all the way down, and up again in the same drag: it has the level the drag found it with.
+    const key = {}
+    const draw = (...to: number[]): void => to.forEach((v) => inOneStep(key, () => state().setClipVolume('c-talk', v)))
+    expect(from(() => (gone('c-song'), draw(0.8, 0.2, 0.01, 0)))).toEqual([PROP_SOUND_GAIN])
+    draw(0.01, 0.4, 1)
+    expect([levels(), state().past.length]).toEqual([[0.07], 2])
+    // One that was drawn up from nothing in a drag of its own has the level for where the talk was let go.
+    draw(0)
+    state().commit()
+    const up = {}
+    for (const v of [0.01, 0.5, 1]) inOneStep(up, () => state().setClipVolume('c-talk', v))
+    expect(levels()).toEqual([0.07])
+    // And saved and opened between the two, it is still known whose level it is.
+    const file = deserializeProject(JSON.parse(JSON.stringify(serializeProject(film, { appVersion: '1' })))).project
+    useEditor.setState({ project: file, past: [], future: [] })
+    gone('c-talk', 'c-song')
+    expect(levels()).toEqual([PROP_SOUND_GAIN])
   })
 
   it('and when all that is left has not been read, once it is known that nobody speaks in it', async () => {

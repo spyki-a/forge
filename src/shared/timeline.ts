@@ -620,6 +620,8 @@ export interface Clip {
   propSoundOff?: true
   /** The sound this prop had when Prop sounds was turned off, for when it is on again; or while there is no track for it. */
   propSoundWas?: PropSoundWas
+  /** The level the app gave this sound of a prop, for what it is heard with (edit/propSoundLevel.ts). While its fader still stands there, nobody has touched it. */
+  propSoundLevel?: number
   /**
    * Set when an automation rule created this clip.
    *
@@ -1259,7 +1261,7 @@ export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
 export const PROP_SOUND_RULE = 'prop.sound'
 
 /** What a person can change on a prop's sound, kept with its prop while Prop sounds is off: `start` is counted from the prop's own, and `file` is the sound it was. */
-export interface PropSoundWas extends Pick<Clip, 'trackId' | 'start' | 'duration' | 'inPoint' | 'volume' | 'muted' | 'fadeIn' | 'fadeOut' | 'speed' | 'voice' | 'keyframes'> {
+export interface PropSoundWas extends Pick<Clip, 'trackId' | 'start' | 'duration' | 'inPoint' | 'volume' | 'muted' | 'fadeIn' | 'fadeOut' | 'speed' | 'voice' | 'keyframes' | 'propSoundLevel'> {
   file: string
 }
 

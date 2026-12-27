@@ -185,8 +185,8 @@ function laid(project: Project, sound: Omit<Clip, 'trackId'>, file: MediaAsset, 
 
 /** What the switch keeps of a prop's sound as it takes it away. */
 function kept(project: Project, sound: Clip, clip: Clip): PropSoundWas {
-  const { trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes } = sound
-  return { file: baseNameOf(assetById(project, sound.assetId)?.path ?? ''), start: sound.start - clip.start, trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes }
+  const { trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes, propSoundLevel } = sound
+  return { file: baseNameOf(assetById(project, sound.assetId)?.path ?? ''), start: sound.start - clip.start, trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes, propSoundLevel }
 }
 
 /** The prop with the sound it had when the switch was turned off, as the person had left it, wherever the prop has gone since. While there is no room for that it waits. */

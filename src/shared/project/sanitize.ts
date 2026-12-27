@@ -486,7 +486,8 @@ const keptShape: Shape = {
   fadeOut: num(0),
   speed: num(0, BIG),
   voice: obj({ id: oneOf(VOICE_IDS) }),
-  keyframes: table(list(keyframe))
+  keyframes: table(list(keyframe)),
+  propSoundLevel: num(0, BIG)
 }
 
 /** A prop's sound its switch keeps is a clip again when it is turned on, so of what a file says there only these fields are kept; without one of the first six it is no sound, and the prop lands with a new one. */
@@ -535,6 +536,7 @@ const clip = obj({
   forGraphic: str,
   propSoundOff: yes,
   propSoundWas: keptSound,
+  propSoundLevel: num(0, BIG),
   generatedBy: obj({ rule: or(str, ''), reason: or(str, '') }),
   directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes }),
   motion,

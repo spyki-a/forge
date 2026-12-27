@@ -4628,7 +4628,7 @@ export const useEditor = create<EditorState>((set, get) => ({
      * its level (`atTheirLevel`), and one whose voice has gone gives it back.
      * And a poster's clip that has gone takes what was made for it along.
      */
-    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, realignScreenCards(before, made))), before)
+    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, realignScreenCards(before, made))), gestureFound() ?? before)
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
@@ -10464,6 +10464,12 @@ function joinsRun(past: Project[]): boolean {
   )
 }
 
+/** The project as the gesture found it whose next step this update is: a drag's or a slider's. Null for an edit by itself. */
+const gestureFound = (): Project | null => {
+  const { past } = useEditor.getState()
+  return pendingSnapshot ?? (joinsRun(past) ? past[past.length - 1] : null)
+}
+
 /**
  * An edit that pushes what comes after it along one track (a speed, Ripple
  * delete, Close gap, a transition, a crossfade), in one undo step: a poster
@@ -10836,16 +10842,16 @@ function takeAssetOut(assetId: string): void {
  * Props' sounds at their level (propLevels.ts). One that landed before its
  * voice was read gets it when that is: history-neutral, as `fillAssetPath`
  * writes a bake, so it is no step of its own; an undo or a redo that brings
- * one back from before the reading gives it again. `before`: the project the
- * edit was made to, for the sounds whose voice went with it.
+ * one back from before the reading gives it again. `found`: the project before
+ * the edit, or before the gesture it is a step of.
  */
-function withSoundLevels(project: Project, before?: Project): Project {
+function withSoundLevels(project: Project, found?: Project): Project {
   const later = (): void => {
     const now = editor().project
-    const levelled = withSoundLevels(now, before)
+    const levelled = withSoundLevels(now)
     if (levelled !== now) useEditor.setState({ project: levelled, dirty: true })
   }
-  return atTheirLevel(project, later, before)
+  return atTheirLevel(project, later, found)
 }
 
 /** A printed picture that was not made when its project opened (edit/print.ts isNotMade) is made now that a clip shows it, in the undo step that placed it. */

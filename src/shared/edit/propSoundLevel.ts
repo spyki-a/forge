@@ -101,15 +101,19 @@ export function levelPropSounds(project: Project, recorded: Recorded): { project
   return { project: atLevels(project, levels), unread: [...unread] }
 }
 
-/** A prop's sound: the clip, or for one that waits with its prop (`propSoundWas`) where that would be and how loud. */
-const soundOf = (c: Clip): Clip[] => (isPropSound(c) ? [c] : c.propSoundWas ? [{ ...c, start: c.start + c.propSoundWas.start, duration: c.propSoundWas.duration, volume: c.propSoundWas.volume }] : [])
+/** A prop's sound: the clip, or for one that waits with its prop (`propSoundWas`) how loud that is. */
+const soundOf = (c: Clip): Pick<Clip, 'id' | 'volume' | 'propSoundLevel'>[] => (isPropSound(c) ? [c] : c.propSoundWas ? [{ ...c.propSoundWas, id: c.id }] : [])
 
-/** The project with these sounds at these levels, those that wait with their props among them, and the same one when they are at them. */
+/** Whether nobody has touched its fader: it is as it landed, or at the level the app gave it. */
+const isTheApps = ({ volume, propSoundLevel }: Pick<Clip, 'volume' | 'propSoundLevel'>): boolean => volume === PROP_SOUND_GAIN || volume === propSoundLevel
+
+/** The project with these sounds at these levels of the app's, those that wait with their props among them, and the same one when they are at them. */
 function atLevels(project: Project, levels: ReadonlyMap<string, number>): Project {
+  const at = <T extends Pick<Clip, 'volume' | 'propSoundLevel'>>({ propSoundLevel: _was, ...sound }: T, volume: number): T => ({ ...sound, volume, ...(volume === PROP_SOUND_GAIN ? {} : { propSoundLevel: volume }) }) as T
   const clips = project.clips.map((c) => {
     const volume = levels.get(c.id)
     if (volume === undefined || soundOf(c)[0]?.volume === volume) return c
-    return isPropSound(c) ? { ...c, volume } : { ...c, propSoundWas: { ...c.propSoundWas!, volume } }
+    return isPropSound(c) ? at(c, volume) : { ...c, propSoundWas: at(c.propSoundWas!, volume) }
   })
   return clips.some((c, i) => c !== project.clips[i]) ? { ...project, clips } : project
 }
@@ -125,23 +129,29 @@ const everUp = ({ volume = 1, keyframes }: Clip): boolean => (keyframes?.volume?
  * that waits with its prop, for the switch or for a track, too: it comes back
  * as loud as it was kept.
  *
- * Only one whose level is the very one it got for something in the film as it
- * was `before`: any other the person has set, and it stays.
+ * Only one that is still at the level the app gave it: any other the person has
+ * set, and it stays. That level is written on the sound (`propSoundLevel`). It
+ * used to be worked out from the project before the edit, and so was known for
+ * the last edit alone: with the talk deleted, and then the song that was left,
+ * or the talk turned up before it went, nobody knew the level for the app's own.
  */
-export function unlevelPropSounds(before: Project, after: Project, recorded: Recorded): { project: Project; unread: MediaAsset[] } {
-  const levelled = after.clips.flatMap(soundOf).filter((c) => c.volume !== PROP_SOUND_GAIN)
-  const left = levelled.length > 0 ? theirsHeard(after).filter(({ clip }) => everUp(clip)) : []
-  if (levelled.length === 0 || left.some((h) => typeof recorded(h.asset) === 'number')) return { project: after, unread: [] }
+export function unlevelPropSounds(project: Project, recorded: Recorded): { project: Project; unread: MediaAsset[] } {
+  const levelled = project.clips.flatMap(soundOf).filter((c) => c.volume !== PROP_SOUND_GAIN && isTheApps(c))
+  const left = levelled.length > 0 ? theirsHeard(project).filter(({ clip }) => everUp(clip)) : []
+  if (levelled.length === 0 || left.some((h) => typeof recorded(h.asset) === 'number')) return { project, unread: [] }
   // Not known yet whether anything is said in it.
-  const unread = new Set(left.map((h) => h.asset).filter((asset) => recorded(asset) === undefined))
-  const [theirs, were] = [theirsHeard(before), new Map(before.clips.flatMap(soundOf).map((c) => [c.id, c]))]
-  const back = new Map<string, number>()
-  for (const sound of levelled) {
-    const was = were.get(sound.id)
-    if (was?.volume !== sound.volume) continue
-    const given = heardWith(theirs, was).map((h) => ({ ...h, peak: recorded(h.asset) }))
-    if (given.some((h) => typeof h.peak === 'number' && faderFor(h.peak, h.level) === sound.volume)) back.set(sound.id, PROP_SOUND_GAIN)
-    else given.forEach((h) => h.peak === undefined && unread.add(h.asset))
-  }
-  return { project: unread.size > 0 ? after : atLevels(after, back), unread: [...unread] }
+  const unread = [...new Set(left.map((h) => h.asset))].filter((asset) => recorded(asset) === undefined)
+  return { project: unread.length > 0 ? project : atLevels(project, new Map(levelled.map((c) => [c.id, PROP_SOUND_GAIN]))), unread }
+}
+
+/**
+ * The sounds nobody has touched at the level a gesture `found` them with, for
+ * its next step to go on from. A talk's fader drawn all the way down and up
+ * again passes nothing left to hear, where they go back as they landed, and
+ * then a talk that is all but silent: they had their level for that one, and
+ * kept it.
+ */
+export function levelsAsFound(found: Project, project: Project): Project {
+  const were = new Map(found.clips.flatMap(soundOf).filter(isTheApps).map((c) => [c.id, c.volume]))
+  return atLevels(project, new Map(project.clips.flatMap(soundOf).flatMap((c) => (isTheApps(c) && were.has(c.id) ? [[c.id, were.get(c.id)!] as const] : []))))
 }
