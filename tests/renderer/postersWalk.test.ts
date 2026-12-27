@@ -1,16 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { appPropFile } from '@shared/assets/catalog'
 import { deserializeProject, serializeProject } from '@shared/project'
-import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { joined } from '@shared/edit/joined'
+import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterList } from '@shared/posters/types'
-import { catalog, FACES, openProject, playMain, stubPage } from './postersMain'
+import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './postersMain'
 
 /*
  * Posters and the sounds of their props in the real store, walked by chance:
  * lines typed, mended, moved and taken out, pictures and times chosen, props
- * placed, moved and deleted, sounds moved, turned down and deleted, and Build
- * between them. After every press the rules a person would name are read.
+ * placed, moved and deleted, sounds moved, turned down and deleted, a talk
+ * before them sped up, cut and crossfaded, clips and posters cut and pasted,
+ * and Build between them. After every press the rules a person would name are
+ * read.
  *
  * The two were made apart, and each was right by itself. What was wrong where
  * they meet was found by a walk like this one, in presses nobody had thought
@@ -33,6 +37,9 @@ const LINES = ['The camera never lies', 'We drank coffee till noon', 'The light 
 const PROPS = ['camera', 'umbrella', 'rain cloud', 'airplane', 'coffee cup', 'dog', 'football', 'cake']
 /** The longest sound there is, in frames. */
 const LONGEST = 51
+const SPEEDS = [0.5, 0.8, 1, 1.5, 2, 4]
+/** The level a prop's sound is given beside the talk, whose every peak is TALKS. */
+const [TALKS, BESIDE_IT] = [0.2, 0.28]
 
 const s = useEditor.getState
 const now = (): Project => s().project
@@ -74,6 +81,15 @@ const sorted = (value: unknown): unknown =>
 const same = (a: Project, b: Project): boolean => a === b || JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 const opened = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '1' })))).project
 
+/** The clips of the track the talk is on, in their order. */
+const sequence = (p: Project): Clip[] => p.clips.filter((c) => c.trackId === p.tracks.find((t) => t.kind === 'video')!.id).sort((a, b) => a.start - b.start)
+
+/** How far each part of a poster is from its ground. */
+const standing = (p: Project): Map<string, { part: Clip; away: number }> => {
+  const grounds = new Map(p.clips.filter((c) => c.poster?.part === 'ground').map((c) => [c.poster!.line, c]))
+  return new Map(p.clips.flatMap((c) => (c.poster && grounds.has(c.poster.line) ? [[c.id, { part: c, away: c.start - grounds.get(c.poster.line)!.start }] as const] : [])))
+}
+
 /** What must be true of any film. The first thing that is not, in words. */
 function wrongIn(p: Project): string | null {
   const byId = new Map(p.clips.map((c) => [c.id, c]))
@@ -88,9 +104,12 @@ function wrongIn(p: Project): string | null {
     if (!prop || !propOf(p, prop)) return 'a sound has no prop'
     if (seen.has(prop.id)) return 'a prop is heard twice'
     seen.add(prop.id)
-    const other = p.clips.find((o) => o !== c && o.trackId === c.trackId && o.start < clipEnd(c) && clipEnd(o) > c.start)
+    // Two that are crossfaded share the frames they were asked to.
+    const other = p.clips.find((o) => o !== c && o.trackId === c.trackId && o.start < clipEnd(c) && clipEnd(o) > c.start && !joined(o, c) && !joined(c, o))
     if (other) return `two sounds lie on one another: ${c.start} for ${c.duration}, ${other.start} for ${other.duration}`
   }
+  // With nothing but props to hear a sound is as it landed, or as the person set it (never one of these two), and so is one that waits.
+  if (!p.clips.some((c) => c.assetId === 'talk') && p.clips.some((c) => (isPropSound(c) ? c.volume : c.propSoundWas?.volume) === BESIDE_IT)) return 'a sound is as quiet as beside the talk that is gone'
   const ours = p.tracks.filter(isPropSoundLane).length
   if (ours > 3 || trackCount(p) > MAX_TRACKS) return `${ours} tracks of sounds beside ${trackCount(p)}`
   return null
@@ -108,7 +127,29 @@ function wrongBetween(before: Project, after: Project, hand: ReadonlySet<string>
     // Over three others there is no track for it, and it waits with its prop.
     if (!b && !clip.propSoundWas) return `the sound of ${prop} is gone`
     if (b && b.later !== a.later) return `the sound of ${prop} was ${a.later} frames after it and is ${b.later}`
-    if (b && b.volume !== a.volume) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
+    // The app gives a level when the talk is there to be heard with, and takes it back when that goes.
+    if (b && b.volume !== a.volume && ![a, b].every(({ volume }) => volume === PROP_SOUND_GAIN || volume === BESIDE_IT)) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
+  }
+  return null
+}
+
+/** A poster goes whole: only a hand moves a part of it alone, and then it moves nothing else. */
+function tornBetween(before: Project, after: Project, name: string): string | null {
+  const was = new Map(before.clips.map((c) => [c.id, c]))
+  // How exactly those of a group go is told by tests/renderer/postersPush.test.ts.
+  if (name === 'some clips nudged') return null
+  if (name.endsWith(' moved')) {
+    const went = after.clips.filter((c) => !isPropSound(c) && was.has(c.id) && was.get(c.id)!.start !== c.start)
+    return went.length > (name === 'a sound moved' ? 0 : 1) ? `${went.length} clips went where one was moved` : null
+  }
+  const stood = standing(before)
+  // What slides in begins a frame early, and just begins once the poster before it is gone.
+  const beside = ['Build', 'Make this poster again', 'a look'].includes(name) ? 1 : 0
+  for (const [id, { part, away }] of standing(after)) {
+    const then = stood.get(id)
+    // At the first frame there is no further to go, with the most tracks there can be no place beside a clip of the person's, and in a line with another time what was there for a blink begins sooner.
+    if (!then || Math.abs(then.away - away) <= beside || part.start === 0 || trackCount(after) === MAX_TRACKS || then.part.poster!.of !== part.poster!.of) continue
+    return `the ${part.poster!.part} of a poster stood ${then.away} frames from its ground and stands ${away}`
   }
   return null
 }
@@ -156,6 +197,10 @@ const aSound = (r: number): Clip | undefined => oneOf(soundsOf(now()), r)
 /** The prop a sound is of, by its name. */
 const whose = (sound: Clip): string[] => [nameOf(now(), now().clips.find((c) => c.id === sound.forGraphic)!)]
 
+const aPiece = (r: number): Clip | undefined => oneOf(sequence(now()).filter((c) => c.assetId === 'talk'), r)
+/** A clip of the talk's track with one before it. */
+const joint = (r: number): Clip | undefined => oneOf(sequence(now()).slice(1), r)
+
 /** Each press with how often it comes, and what it does with three chances. It answers with the props whose sound the person meant. */
 const HANDS: Record<string, [often: number, press: (a: number, b: number, c: number) => Promise<string[] | 'all' | void> | string[] | 'all' | void]> = {
   'a line more': [4, (a, b) => void (words().length < 6 && type(words().toSpliced(Math.floor(a * (words().length + 1)), 0, oneOf(LINES, b)!)))],
@@ -193,8 +238,38 @@ const HANDS: Record<string, [often: number, press: (a: number, b: number, c: num
     if (part) s().moveClip(part.id, part.start + Math.round((b - 0.5) * 300))
   }],
   'a clip deleted and the rest closed up': [2, (a) => {
-    const clip = oneOf(now().clips.filter((c) => !isPropSound(c)), a)
-    if (clip) (s().selectMany([clip.id]), s().rippleDeleteSelection())
+    const clip = oneOf(now().clips, a)
+    if (!clip) return
+    const prop = isPropSound(clip) ? whose(clip) : undefined
+    s().selectMany([clip.id])
+    s().rippleDeleteSelection()
+    return prop
+  }],
+  'a gap closed up': [2, (a, b) => {
+    const clip = oneOf(now().clips.filter((c) => c.start > 0), a)
+    if (!clip) return
+    s().selectGapAt(clip.trackId, clip.start - 1)
+    if (s().selectedGap && b < 0.5) s().deleteSelection()
+    else if (s().selectedGap) s().rippleDeleteSelection()
+  }],
+  'some clips nudged': [1, (a, b, c) => {
+    const from = Math.floor(a * now().clips.length)
+    const some = now().clips.slice(from, from + 2 + Math.floor(c * 5))
+    s().selectMany(some.map((o) => o.id))
+    s().nudgeSelection(Math.round((b - 0.5) * 60))
+    return some.filter(isPropSound).flatMap(whose)
+  }],
+  'a sound slower or faster': [1, (a, b) => {
+    const sound = aSound(a)
+    if (!sound) return
+    s().setClipSpeed(sound.id, oneOf(SPEEDS, b)!)
+    return whose(sound)
+  }],
+  'a sound crossfaded': [1, (a) => {
+    const sound = aSound(a)
+    if (!sound) return
+    s().crossfadeWithPrevious(sound.id)
+    return whose(sound)
   }],
   'a sound moved': [2, (a, b) => {
     const sound = aSound(a)
@@ -216,10 +291,33 @@ const HANDS: Record<string, [often: number, press: (a: number, b: number, c: num
     return prop
   }],
   'Prop sounds': [1, () => (s().setPropSounds(now().propSounds === false), 'all' as const)],
+  'the talk faster or slower': [3, (a, b) => void (aPiece(a) && s().setClipSpeed(aPiece(a)!.id, oneOf(SPEEDS, b)!))],
+  'the talk cut in two': [2, (a, b) => void (aPiece(a) && s().splitAt(aPiece(a)!.start + Math.round(b * aPiece(a)!.duration), aPiece(a)!.id))],
+  'a piece of the talk cut out': [2, (a) => void (aPiece(a) && (s().selectMany([aPiece(a)!.id]), s().rippleDeleteSelection()))],
+  'a piece of the talk deleted': [1, (a) => void (aPiece(a) && s().removeClip(aPiece(a)!.id))],
+  'a crossfade': [2, (a) => void (joint(a) && s().crossfadeWithPrevious(joint(a)!.id))],
+  'a dissolve': [1, (a, b) => void (joint(a) && s().setTransition(joint(a)!.id, 'dissolve', 3 + Math.round(b * 20)))],
+  'a dissolve taken away': [1, (a) => void (joint(a)?.transitionIn && s().clearTransition(joint(a)!.id))],
+  'cut or copied, and pasted': [4, async (a, b, c) => {
+    const clip = oneOf(now().clips, a)
+    if (!clip) return
+    // Alone, or with its whole poster.
+    const some = clip.poster && b < 0.5 ? now().clips.filter((o) => o.poster?.line === clip.poster!.line) : [clip]
+    const cut = b % 0.5 < 0.3
+    const prop = cut && isPropSound(clip) ? whose(clip) : undefined
+    s().selectMany(some.map((o) => o.id))
+    if (cut) s().cutSelection()
+    else s().copySelection()
+    s().setPlayhead(Math.round(c * 600))
+    await s().pasteClipboard()
+    return prop
+  }],
   Clear: [1, async () => (await rest(600), s().clearPosters())],
   Undo: [3, () => s().undo()],
   Redo: [2, () => s().redo()]
 }
+/** What deletes a sound when it is one that was picked. */
+const QUIETENS = new Set(['a sound deleted', 'cut or copied, and pasted', 'a clip deleted and the rest closed up'])
 const OFTEN = Object.entries(HANDS).flatMap(([name, [often]]) => Array.from({ length: often }, () => name))
 
 type Press = [name: string, a: number, b: number, c: number]
@@ -228,12 +326,17 @@ const pressesOf = (seed: number): Press[] => {
   return Array.from({ length: PRESSES }, (): Press => [oneOf(OFTEN, chance())!, chance(), chance(), chance()])
 }
 
-/** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be. */
+const TALK = { id: 'talk', assetId: 'talk', start: 0, duration: 300, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
+
+/** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be; and of two one has a talk before the posters. */
 async function walk(seed: number, presses: readonly Press[]): Promise<{ at: number; wrong: string } | null> {
   vi.spyOn(Math, 'random').mockImplementation(chanceOf(seed * 7919))
-  stubPage(playMain())
+  const main = playMain()
+  main.forge.peaks = async (_: string, buckets: number) => ({ values: Array.from({ length: buckets * 2 }, (_, i) => (i % 2 ? TALKS : -TALKS)), buckets, durationMs: 10_000 })
+  stubPage(main)
   useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
   let project = openProject([], { id: 'walk' })
+  if (seed % 2 === 0) project = { ...project, assets: [{ ...photoAt('talk'), id: 'talk', kind: 'video', durationFrames: 300, hasAudio: true, fps: 30 } satisfies MediaAsset], clips: [{ ...TALK, trackId: project.tracks[0].id }] }
   if (seed % 3 === 1) while (project.tracks.length < 8) project = addTrack(project, 'audio')
   useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], shelfTool: 'narration', aspect: '9:16' })
   s().refreshPosters(true)
@@ -252,7 +355,7 @@ async function walk(seed: number, presses: readonly Press[]): Promise<{ at: numb
       const after = now()
       const back = name === 'Undo' || name === 'Redo'
 
-      const deleted = name === 'a sound deleted' && hand !== 'all' ? hand : []
+      const deleted = QUIETENS.has(name) && hand !== 'all' ? hand : []
       const there = propsOf(after)
       quiet = back ? (quietIn.get(after) ?? quiet) : new Set([...quiet, ...deleted].filter((prop) => there.has(prop)))
       const returned = [...heardIn(after).keys()].find((prop) => quiet.has(prop))
@@ -260,19 +363,22 @@ async function walk(seed: number, presses: readonly Press[]): Promise<{ at: numb
       const wrong =
         wrongIn(after) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
-        (back ? null : wrongBetween(before, after, hand === 'all' ? hand : new Set(hand))) ??
+        (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? tornBetween(before, after, name))) ??
         (name === 'Build' ? (silentIn(before, after, quiet) ?? shortIn(before, after)) : null) ??
         // The slowest to ask, so not after each.
         (at % 6 === 5 && !same(opened(after), after) ? 'saved and opened it is another film' : null)
       if (wrong) return { at, wrong }
 
-      if (!back && s().past.length === steps + 1) {
-        s().undo()
+      // Cut and paste are two steps.
+      const made = back ? 0 : s().past.length - steps
+      if (made > 0) {
+        for (let i = 0; i < made; i++) s().undo()
         if (!same(now(), before)) return { at, wrong: 'Undo does not bring back what stood' }
-        s().redo()
+        for (let i = 0; i < made; i++) s().redo()
         if (!same(now(), after)) return { at, wrong: 'Redo is not what was made' }
       }
       await rest(60)
+      if (now().clips.some((c) => c.assetId === 'talk') && soundsOf(now()).some((c) => c.volume === PROP_SOUND_GAIN)) return { at, wrong: 'a sound has no level beside the talk' }
     }
     return null
   } finally {
