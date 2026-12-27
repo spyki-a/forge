@@ -564,6 +564,28 @@ describe('the fold', () => {
     expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
   })
 
+  it('a song that is played again is dragged to where there is room for all of it, and each time of it for itself', async () => {
+    const p = withVoice(withSong(openProject()))
+    const [song, take] = p.clips
+    await open({ ...p, posters: { ...p.posters!, timing: 'length' }, assets: p.assets.map((a) => (a.id === 'song' ? { ...a, durationFrames: 6 * FPS } : a)), clips: [{ ...song, duration: 6 * FPS }, { ...take, start: 1000 }] }, { state: { state: 'missing' } })
+    await build()
+    const times = (): Clip[] => now().clips.filter((c) => c.generatedBy?.rule === 'posters.song')
+    const places = (): number[] => [now().clips.find((c) => c.id === song.id)!, ...times()].map((c) => c.start)
+    const [was] = [places()]
+    const long = Math.max(...times().map(clipEnd))
+    expect(long).toBeGreaterThan(300)
+    // On its own track by a frame it goes by a frame.
+    s().moveClip(song.id, 1)
+    expect(places()).toEqual(was.map((at) => at + 1))
+    s().undo()
+    // It would fit before the voice, and its times would not.
+    s().moveClip(song.id, 1000 - 7 * FPS, take.trackId)
+    expect(places()).toEqual(was.map((at) => at + 1000 + 40 * FPS))
+    s().undo()
+    s().moveClip(times()[0].id, 1100, take.trackId)
+    expect(places()).toEqual([was[0], 1000 + 40 * FPS, ...was.slice(2)])
+  })
+
   it('is not there before a line is typed', async () => {
     await open(openProject(), { words: [] })
     expect(all('data-poster-timing')).toEqual([])
