@@ -5,7 +5,7 @@ import { faceFor, type Measure } from './letters'
 import { designOf, frameShape, type Anchor, type FrameRow, type Layout, type OrderKey, type ShapeRow } from './layouts'
 import { inCard, placePicture, type CutLine, type PictureAt, type PictureProblem } from './pictureAt'
 import { DOT_LEAST, DOT_MOST } from './looks'
-import { movedBy, offsetFor, setWords, type Box, type Parts, type TextBox } from './setWords'
+import { BETWEEN, movedBy, offsetFor, setWords, type Box, type Parts, type TextBox } from './setWords'
 import type { BigWords, PosterLook, PosterPartName, PosterPicture, PosterRole } from './types'
 import { partsOf, plain, wordsOf } from './words'
 
@@ -253,8 +253,6 @@ export interface PosterInput {
   measure: Measure
 }
 
-/** "· Beard ₹150 · Both ₹350": a mark between two things is none at the end of a row. */
-const BETWEEN = /^(?:[·•|/–—-]+\s+)+|(?:\s+[·•|/–—-]+)+$|^[·•|/–—-]+$/g
 /** "3 am" is one thing; "14 days" is 14, and days. */
 const ONE_THING = /^(?:am|pm|a\.m|p\.m|k|x|%)$/
 

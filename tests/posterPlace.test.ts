@@ -496,7 +496,10 @@ describe('what is offered, and why not', () => {
   it('a mark between two things is not left at the end of a row', () => {
     const got = placed('Cut ₹99 · Beard ₹150 · Both ₹350', 'burst.0', [], TALL, { from: 1, count: 1 })
     if (!got.ok) throw new Error(got.why)
-    expect(got.poster.parts.filter((p) => p.text).map((p) => p.text!.content.replaceAll('\n', ' '))).toEqual(['Cut', '₹99', 'Beard ₹150 · Both ₹350'])
+    expect(got.poster.parts.filter((p) => p.text).map((p) => p.text!.content)).toEqual(['Cut', '₹99', 'Beard ₹150\nBoth ₹350'])
+    const two = placed('Cut ₹99 · Beard ₹150 · Both ₹350', 'number.0', [], WIDE)
+    if (!two.ok) throw new Error(two.why)
+    expect(two.poster.parts.find((p) => p.part === 'tail')!.text!.content).toBe('Beard ₹150\nBoth ₹350')
   })
 
   it('each layout has an id of its own, and no name says photo', () => {

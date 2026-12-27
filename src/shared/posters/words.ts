@@ -249,6 +249,8 @@ const STRONG: ReadonlyMap<string, number> = new Map(
 )
 /** In "one good shot" the shot is the one thing, and not the one. */
 const DESCRIBES = set('very really good great best small little tiny big simple single quick short long new old bad perfect real honest quiet beautiful')
+/** "No one", "which one": one that counts nothing. */
+const STANDS_FOR = set('no any which this that each every')
 const COUNTED = set('two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty hundred thousand million')
 const UNIT = set('am pm a.m. p.m. off % percent x k years year months month weeks week days day nights night hours hour hrs minutes minute mins min seconds second secs people clients orders seats spots times kg g gm grams gram ml litres km kms kilometres kilometers miles lakh lakhs crore crores million thousand hundred')
 const LINKISH = /^(?:https?:|www\.)|^@|\.(?:com|in|net|org|app|me|co)\b/i
@@ -269,7 +271,7 @@ function weightOf(words: readonly string[], low: readonly string[], i: number, l
   if (LIGHT.has(w)) s -= 5
   if (i === last && !number) s += 6
   if (number) s += /[₹$€£%]|\dx$/iu.test(w) ? 14 : i === 0 && /[.)]$/.test(word) ? -10 : /^(?:19|20)\d\d$/.test(w) ? 2 : 9
-  else if (COUNTED.has(w) || (w === 'one' && low[i - 1] !== 'no' && i < words.length - 1 && !DESCRIBES.has(low[i + 1]))) s += 9
+  else if (COUNTED.has(w) || (w === 'one' && !STANDS_FOR.has(low[i - 1]) && i < words.length - 1 && !DESCRIBES.has(low[i + 1]))) s += 9
   if (low[i + 1] === 'than' && w.endsWith('er')) s += 9
   // GUIDE in a line of small letters was typed loud on purpose
   if (!loud && !caseless && /^\p{Lu}[\p{Lu}\p{N}]+$/u.test(word.replace(/[^\p{L}\p{N}]/gu, ''))) s += 16

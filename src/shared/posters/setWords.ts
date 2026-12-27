@@ -76,6 +76,8 @@ export interface Setting {
   letters: keyof typeof BIG_FACES
 }
 
+/** "Beard ₹150 · Both ₹350": a mark between two things is none at the end of a row. */
+export const BETWEEN = /^(?:[·•|/–—-]+\s+)+|(?:\s+[·•|/–—-]+)+$|^[·•|/–—-]+$/g
 const split = (text: string): string[] => text.split(/\s+/).filter(Boolean)
 
 /** A text's ink, in ems, at the size it is drawn at. */
@@ -130,7 +132,7 @@ function setSmall(text: string, px: number, width: number, setting: Setting): Sm
     if (go(mid).length <= fewest) high = mid
     else low = mid
   }
-  const rows = go(high)
+  const rows = go(high).map((row) => row.replace(BETWEEN, ''))
   return { rows, px, w: Math.max(...rows.map(wide)), h: rows.length * Math.round(px * LINE_HEIGHT) - px * SMALL_REST }
 }
 /** From the top of a small row's capitals to its baseline, and what of its line is outside the two. */
