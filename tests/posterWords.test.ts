@@ -112,6 +112,11 @@ describe('bigWord', () => {
     expect(big('called 3dit')).toBe('3dit')
     expect(big('its an video edtior')).toBe('video edtior')
     expect(big('so im tired')).toBe('tired')
+    // of the approved pictures
+    expect(big('Try it tonight and tell me')).toBe('tonight')
+    expect(big('It starts with one good shot')).toBe('shot')
+    expect(big('Every good video starts with one very good cut')).toMatch(/cut$/)
+    expect(big('Your whole shop on one screen')).toBe('one screen')
   })
 
   it('a link, a hashtag, an emoji and a small word are never big beside a real one', () => {
@@ -124,6 +129,8 @@ describe('bigWord', () => {
   it('stands inside its line, and a line with no words has none', () => {
     expect(bigWord('')).toBeNull()
     expect(bigWord('   ')).toBeNull()
+    for (const marks of ['...', '- - -', '“”']) expect(bigWord(marks), marks).toBeNull()
+    expect(bigWord('🎉')).toEqual({ from: 0, count: 1 })
     for (const row of marked) {
       const at = bigWord(row.line)!
       expect(at.from + at.count).toBeLessThanOrEqual(wordsOf(row.line).length)

@@ -1,8 +1,8 @@
 import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
-import { LAYOUTS, type Layout } from './layouts'
+import { designOf, LAYOUTS, type Layout } from './layouts'
 import { photoFor, propAt, type DealRow } from './pictures'
-import { designOf, placePoster, TOO_LONG, type KnownPicture, type Placing } from './place'
+import { placePoster, TOO_LONG, type KnownPicture, type Placing } from './place'
 import type { BigWords, PosterChoice, PosterLook, PosterPick, PosterPicture, PosterRole } from './types'
 import { bigWord, wordsOf } from './words'
 
@@ -18,8 +18,8 @@ export interface PosterSetting {
   look: PosterLook
   canvas: { width: number; height: number }
   measure: Measure
-  /** What is known of a picture; null while it is still being cut out. */
-  known(picture: PosterPicture): KnownPicture | null
+  /** What is known of a picture; null while it is still being cut out, 'gone' when the project has it no more. */
+  known(picture: PosterPicture): KnownPicture | null | 'gone'
   /** The project's photos that are dealt by themselves, in their order (`photosToDeal`). */
   photos: readonly string[]
 }
@@ -28,6 +28,7 @@ export type RowPoster = Placing | { ok: false; why: string; waits: true }
 
 /** Said of a row whose picture is not known yet. */
 export const NOT_READY = 'Its picture is not ready yet'
+export const GONE = 'Its picture is missing'
 export const NO_WORDS = 'There are no words in this line'
 export const NO_DESIGN = 'No design fits this line with this picture'
 
@@ -43,16 +44,22 @@ const owns = (pick: PosterPick, what: PosterChoice): boolean => !!pick.own?.incl
 export function placeRow(line: string, pick: PosterPick, setting: PosterSetting, design = pick.design): RowPoster {
   const big = bigOf(line, pick)
   if (!big) return { ok: false, why: NO_WORDS }
+  const held = (pictures: readonly PosterPicture[]): RowPoster | null => {
+    const all = pictures.map(setting.known)
+    return all.includes('gone') ? { ok: false, why: GONE } : all.includes(null) ? { ok: false, why: NOT_READY, waits: true } : null
+  }
   if (!design) {
-    if (pick.pictures?.some((p) => !setting.known(p))) return { ok: false, why: NOT_READY, waits: true }
+    const problem = held(pick.pictures ?? [])
+    if (problem) return problem
     return { ok: false, why: pick.pictures?.length && fitsAnywhere(line, { ...pick, pictures: [] }, setting) ? NO_DESIGN : TOO_LONG }
   }
   const layout = designOf(design)?.layout
   // A design that shows no picture does not wait for one.
-  const pictures = layout && layout.pictures > 0 ? (pick.pictures ?? []).slice(0, layout.pictures).map(setting.known) : []
-  if (pictures.some((p) => p === null)) return { ok: false, why: NOT_READY, waits: true }
+  const shown = layout && layout.pictures > 0 ? (pick.pictures ?? []).slice(0, layout.pictures) : []
+  const problem = held(shown)
+  if (problem) return problem
   return placePoster({
-    line, big, bigByHand: owns(pick, 'big'), design, pictures: pictures as KnownPicture[], look: setting.look, canvas: setting.canvas, measure: setting.measure
+    line, big, bigByHand: owns(pick, 'big'), design, pictures: shown.map((p) => setting.known(p) as KnownPicture), look: setting.look, canvas: setting.canvas, measure: setting.measure
   })
 }
 
@@ -161,12 +168,20 @@ function* sources(rows: readonly Row[], at: number, setting: PosterSetting): Gen
   yield { pictures: [] }
 }
 
+const foundIn = (setting: PosterSetting, picture: PosterPicture): boolean => {
+  const known = setting.known(picture)
+  return known !== null && known !== 'gone' && known.facts.found
+}
+
 /** One row's picture and design, or its pick as it was when there is nothing to choose. `like`: the design its list has. */
 function fillRow(rows: readonly Row[], at: number, setting: PosterSetting, like: string | undefined): PosterPick {
   const { line, big } = rows[at]
   if (!big) return rows[at].pick
-  const pick: PosterPick = rows[at].pick.big === big ? rows[at].pick : { ...rows[at].pick, big }
-  const waits = (pictures: readonly PosterPicture[]): boolean => pictures.some((p) => !setting.known(p))
+  const had = rows[at].pick
+  // A picture 3dit suggested and the project has no more: the line gets another one.
+  const left = !owns(had, 'pictures') && had.pictures?.some((p) => setting.known(p) === 'gone') ? without(had, 'pictures') : had
+  const pick: PosterPick = left.big === big ? left : { ...left, big }
+  const waits = (pictures: readonly PosterPicture[]): boolean => pictures.some((p) => setting.known(p) === null)
 
   if (pick.design && (pick.pictures || owns(pick, 'design'))) {
     if (pick.pictures) {
@@ -182,7 +197,7 @@ function fillRow(rows: readonly Row[], at: number, setting: PosterSetting, like:
 
   const choose = (next: PosterPick, strict: boolean, only?: Offer[]): PosterPick | null => {
     const offers = only ?? showing(offersFor(line, next, setting), next.pictures!)
-    const cutOut = next.pictures!.some((p) => setting.known(p)?.facts.found)
+    const cutOut = next.pictures!.some((p) => foundIn(setting, p))
     const design = (like && turnOf(rows, at, offers, cutOut, false, like)) || turnOf(rows, at, offers, cutOut, strict)
     return design ? { ...next, design } : null
   }
@@ -224,7 +239,7 @@ function fillFamily(rows: readonly Row[], members: readonly number[], setting: P
   ]
   for (const set of sets) {
     const picks = members.map((at, i): PosterPick => ({ ...rows[at].pick, big: rows[at].big!, pictures: set[i] ? [set[i]!] : [] }))
-    if (picks.some((p) => p.pictures!.some((q) => !setting.known(q)))) return null
+    if (picks.some((p) => p.pictures!.some((q) => setting.known(q) === null))) return null
     const offers = members.map((at, i) => showing(offersFor(rows[at].line, picks[i], setting), picks[i].pictures!))
     const all = offers[0].filter((o) => offers.every((list) => list.some((p) => p.ok && p.design === o.design)))
     const first = turnOf(rows, members[0], all, true, false)
@@ -247,13 +262,19 @@ function fillFamily(rows: readonly Row[], members: readonly number[], setting: P
 
 const empty = (pick: PosterPick): boolean => !pick.pictures && !pick.design && !pick.own?.length
 
+/** The most posters of one Build. */
+export const MOST_POSTERS = 30
+/** Lines past these are kept and get nothing yet: a pasted book has a thousand, at 2.5 ms each, and none of them can be built. */
+const MOST_FILLED = 2 * MOST_POSTERS
+
 /**
  * Every line's pick, with what was missing filled in and nothing else touched:
  * a pick that lacks nothing is the very same object, and so is the list when
  * no line lacked anything. What needs a picture that is not known yet
  * waits for the next time.
  */
-export function fillPicks(lines: readonly string[], picks: readonly PosterPick[], setting: PosterSetting): readonly PosterPick[] {
+export function fillPicks(all: readonly string[], picks: readonly PosterPick[], setting: PosterSetting): readonly PosterPick[] {
+  const lines = all.slice(0, MOST_FILLED)
   const rows: Row[] = lines.map((line, i) => {
     const pick = picks[i]
     const big = bigOf(line, pick)
@@ -278,7 +299,7 @@ export function fillPicks(lines: readonly string[], picks: readonly PosterPick[]
     const like = members.map((i) => (i === at ? undefined : layoutOf(rows[i].pick.design)?.id)).find(Boolean)
     put(at, fillRow(rows, at, setting, like))
   }
-  return rows.every((row, i) => row.pick === picks[i]) ? picks : rows.map((row) => row.pick)
+  return rows.every((row, i) => row.pick === picks[i]) ? picks : picks.map((pick, i) => rows[i]?.pick ?? pick)
 }
 
 /**

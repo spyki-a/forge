@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LAYOUTS, frameShape, type Layout } from '@shared/posters/layouts'
-import { lightOf, contrast, cutsShown, designOf, placePoster, TOO_LONG, WHY, type PlacedPart, type PlacedPoster, type Placing } from '@shared/posters/place'
+import { designOf, LAYOUTS, frameShape, type Layout } from '@shared/posters/layouts'
+import { lightOf, contrast, cutsShown, placePoster, TOO_LONG, WHY, type PlacedPart, type PlacedPoster, type Placing } from '@shared/posters/place'
 import { SMALL_FACE } from '@shared/posters/letters'
 import type { CutFacts } from '@shared/cutout'
 import type { BigWords, PosterLook } from '@shared/posters/types'

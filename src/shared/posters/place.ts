@@ -2,8 +2,9 @@ import type { CutFacts, Cutout, PictureBox, PrintLook } from '../cutout'
 import { DEFAULT_TEXT, type CardShape, type TextSpec, type Transform } from '../timeline'
 import { numberIn, signOf, turnIn, withoutIn } from './kinds'
 import { faceFor, type Measure } from './letters'
-import { frameShape, LAYOUTS, type Anchor, type Colouring, type FrameRow, type Layout, type OrderKey, type ShapeRow } from './layouts'
+import { designOf, frameShape, type Anchor, type FrameRow, type Layout, type OrderKey, type ShapeRow } from './layouts'
 import { inCard, placePicture, type CutLine, type PictureAt, type PictureProblem } from './pictureAt'
+import { DOT_LEAST, DOT_MOST } from './looks'
 import { movedBy, offsetFor, setWords, type Box, type Parts, type TextBox } from './setWords'
 import type { BigWords, PosterLook, PosterPartName, PosterPicture, PosterRole } from './types'
 import { partsOf, wordsOf } from './words'
@@ -32,11 +33,12 @@ export interface PrintWant {
   picture: PosterPicture
   cut: Cutout['cut']
   box: PictureBox
-  /** The size it is made at, in pixels. */
+  /** The size it is made at, in pixels: a quarter larger than it stands, and never over 2048 long. */
   width: number
   height: number
-  /** How wide it stands on the canvas, in pixels: the dot's step is counted there. */
+  /** How wide it stands on the canvas, and the canvas's shorter side, in pixels: the dot's step is counted there. */
   shown: number
+  side: number
   look: PrintLook
 }
 
@@ -200,32 +202,32 @@ function shapeOf(row: ShapeRow, box: Box, scale: (ratio: number) => number): Car
   }
 }
 
-/** The longest side a print is made at (render/dots.ts), and how much larger than it stands: a camera move goes closer. */
+/** The longest side a print is made at, and how much larger than it stands: a camera move goes closer. */
 const LONGEST = 2048
-const LARGER = 1.5
+const LARGER = 1.25
+
+/** A print that is to stand `size` large on the canvas. */
+export function printWant(what: Pick<PrintWant, 'picture' | 'cut' | 'box' | 'look'>, size: { w: number; h: number }, canvas: { width: number; height: number }): PrintWant {
+  const k = Math.min(LARGER, LONGEST / Math.max(size.w, size.h))
+  const even = (v: number): number => Math.max(2, 2 * Math.round(v / 2))
+  const { picture, cut, box, look } = what
+  const want: Omit<PrintWant, 'key'> = { picture, cut, box, width: even(size.w * k), height: even(size.h * k), shown: Math.round(size.w), side: Math.min(canvas.width, canvas.height), look }
+  return { key: JSON.stringify(want), ...want }
+}
 
 function printFor(known: KnownPicture, whole: boolean, at: PictureAt, dots: number, ground: PosterRole | null, look: PosterLook, canvas: { width: number; height: number }): PrintWant {
   const { rect } = at
-  const k = Math.min(LARGER, LONGEST / Math.max(rect.w, rect.h))
-  const even = (v: number): number => Math.max(2, 2 * Math.round(v / 2))
-  const shorter = Math.min(canvas.width, canvas.height)
-  const want: Omit<PrintWant, 'key'> = {
+  // A small thing needs a dozen dots across to be itself.
+  const fits = Math.min(rect.w, rect.h) / Math.min(canvas.width, canvas.height) / 14
+  return printWant({
     picture: known.picture,
     cut: whole ? 'whole' : known.clear ? 'clear' : 'subject',
     box: at.box,
-    width: even(rect.w * k),
-    height: even(rect.h * k),
-    shown: Math.round(rect.w),
     look: {
-      kind: 'dots',
-      // A small thing needs a dozen dots across to be itself.
-      dot: Math.round(Math.max(0.004, Math.min(0.04, look.dot * dots, Math.min(rect.w, rect.h) / shorter / 14)) * 1e5) / 1e5,
-      ink: colourOf(look, 'ink'),
-      paper: colourOf(look, 'light'),
-      ...(ground ? { ground: colourOf(look, ground) } : {})
+      kind: 'dots', dot: Math.round(Math.max(DOT_LEAST, Math.min(DOT_MOST, look.dot * dots, fits)) * 1e5) / 1e5,
+      ink: colourOf(look, 'ink'), paper: colourOf(look, 'light'), ...(ground ? { ground: colourOf(look, ground) } : {})
     }
-  }
-  return { key: JSON.stringify(want), ...want }
+  }, rect, canvas)
 }
 
 /* ------------------------------------------------------------- the poster */
@@ -241,15 +243,6 @@ export interface PosterInput {
   look: PosterLook
   canvas: { width: number; height: number }
   measure: Measure
-}
-
-/** A design's layout and colouring, or null for a name that is in no table. */
-export function designOf(design: string): { layout: Layout; colours: Colouring; colouring: number } | null {
-  const [id, at, ...rest] = design.split('.')
-  const layout = LAYOUTS.find((l) => l.id === id)
-  const colouring = Number(at)
-  if (!layout || rest.length > 0 || !/^\d$/.test(at ?? '') || !layout.colours[colouring]) return null
-  return { layout, colours: layout.colours[colouring], colouring }
 }
 
 /** The words as this layout parts them, or why it cannot. */

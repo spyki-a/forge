@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { APP_PROP_FILES } from '@shared/assets/catalog'
 import { PROP_TAGS, inflectionsOf, normaliseToken } from '@shared/automation/keywords'
-import { LAYOUTS } from '@shared/posters/layouts'
+import { designOf, LAYOUTS } from '@shared/posters/layouts'
 import { LOOSE_WORDS } from '@shared/posters/looseWords'
-import { dealNewPhotos, fillPicks, NO_DESIGN, NOT_READY, offersFor, placeRow } from '@shared/posters/pick'
+import { dealNewPhotos, fillPicks, GONE, NO_DESIGN, NOT_READY, offersFor, placeRow, type PosterSetting } from '@shared/posters/pick'
 import { photosToDeal, propsFor } from '@shared/posters/pictures'
-import { designOf, TOO_LONG, WHY } from '@shared/posters/place'
+import { TOO_LONG, WHY } from '@shared/posters/place'
 import { bigAt, lineSeconds, secondsOf, spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
 import { bigWord } from '@shared/posters/words'
@@ -60,6 +60,20 @@ describe('a pick stays', () => {
     expect(placeRow('Nobody waits for slow and then some', { ...next[0], big: { from: 3, count: 1 } }, settingOf())).toEqual({ ok: false, why: WHY.bigLast })
     expect(next[1].pictures).toEqual([{ asset: 'side' }])
     expect(designOf(next[1].design!)!.layout.pictures).toBe(1)
+  })
+
+  it('a photo that has left the project leaves its line with it, unless the person put it there: then the row says so', () => {
+    const at = picks.findIndex((pick) => pick.pictures!.some((p) => 'asset' in p && p.asset === 'hung'))
+    const without: PosterSetting = { ...settingOf(['bust', 'couple']), known: (p) => ('asset' in p && p.asset === 'hung' ? 'gone' : setting.known(p)) }
+    const after = (own: PosterPick['own']): PosterPick => fillPicks(lines, picks.map((pick, i) => (i === at && own ? { ...pick, own } : pick)), without)[at]
+    for (const own of [undefined, ['design']] satisfies PosterPick['own'][]) {
+      expect(nameOf(after(own))).not.toContain('hung')
+      expect(placeRow(lines[at], after(own), without).ok).toBe(true)
+    }
+    expect(after(['design']).design).toBe(picks[at].design)
+    expect(after(['pictures']).pictures).toEqual([{ asset: 'hung' }])
+    expect(placeRow(lines[at], after(['pictures']), without)).toEqual({ ok: false, why: GONE })
+    expect(fillPicks(lines, picks, without).filter((pick, i) => pick !== picks[i])).toHaveLength(1)
   })
 
   it('a design chosen by hand gets a picture it can show', () => {

@@ -37,6 +37,38 @@ export function wordsOf(line: string): string[] {
   return line.split(/\s+/).filter(Boolean)
 }
 
+/* -------------------------------------------------------- the lines of the box */
+
+/** The box holds this many characters (rulings R19), and says so when it is full. */
+export const MOST_TYPED = 20_000
+
+const BREAK = /\r\n|[\n\r\u2028\u2029]/g
+
+export interface TypedLine {
+  text: string
+  /** Where the line, its spaces at both ends left out, stands in what was typed. */
+  at: number
+  end: number
+}
+export function typedLines(words: string): TypedLine[] {
+  const out: TypedLine[] = []
+  let from = 0
+  const add = (to: number): void => {
+    const raw = words.slice(from, to)
+    const text = raw.trim()
+    if (text) out.push({ text, at: from + raw.indexOf(text), end: from + raw.indexOf(text) + text.length })
+  }
+  for (const found of words.matchAll(BREAK)) {
+    add(found.index)
+    from = found.index + found[0].length
+  }
+  add(words.length)
+  return out
+}
+
+/** The lines of what was typed, one poster each. An empty line is none. */
+export const linesOf = (words: string): string[] => typedLines(words).map((line) => line.text)
+
 /* ------------------------------------------------- a long text, cut into lines */
 
 export interface LineAt {
@@ -49,6 +81,8 @@ export interface LineAt {
 const PARAGRAPH = /[^\r\n\u000b\u000c\u0085\u2028\u2029]+/g
 /** Something is said by it: a letter or a digit, not only marks. */
 const HOLDS = /[\p{L}\p{N}]/u
+/** Something can be set large of it: an emoji can, a dash cannot. */
+const SHOWS = /[\p{L}\p{N}\p{Extended_Pictographic}]/u
 const TAIL = 40
 const CLOSERS = `["'”’»)\\]\\p{Extended_Pictographic}\\ufe0f\\u200d]*$`
 const ENDS = new RegExp(`(?:[.!?।॥！？。]|…)${CLOSERS}`, 'u')
@@ -210,9 +244,11 @@ const LIGHT = set(`now today again please ever yet still already away back aroun
 const STRONG: ReadonlyMap<string, number> = new Map(
   Object.entries({
     free: 12, never: 10, nobody: 10, nothing: 9, zero: 9, no: 9, stop: 9, quit: 8, everything: 8, impossible: 8, secret: 7, mistake: 7, mistakes: 7, kill: 7, save: 9, not: 5, love: 5, hate: 6,
-    better: 4, best: 4, new: 3, yes: 7, only: 2, first: 2, last: 2, everyone: 5, always: 4, perfect: 5, half: 6, double: 7, twice: 7, "don't": 4
+    better: 4, best: 4, new: 3, yes: 7, only: 2, first: 2, last: 2, everyone: 5, always: 4, perfect: 5, half: 6, double: 7, twice: 7, tonight: 6, "don't": 4
   })
 )
+/** In "one good shot" the shot is the one thing, and not the one. */
+const DESCRIBES = set('very really good great best small little tiny big simple single quick short long new old bad perfect real honest quiet beautiful')
 const COUNTED = set('two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty hundred thousand million')
 const UNIT = set('am pm a.m. p.m. off % percent x k years year months month weeks week days day hours hour hrs minutes minute mins min seconds second secs people clients orders seats spots')
 const LINKISH = /^(?:https?:|www\.)|^@|\.(?:com|in|net|org|app|me|co)\b/i
@@ -231,7 +267,7 @@ function weightOf(words: readonly string[], low: readonly string[], i: number, l
   if (LIGHT.has(w)) s -= 5
   if (i === last) s += 6
   if (/\p{N}/u.test(w)) s += /[₹$€£%]|\dx$/iu.test(w) ? 14 : i === 0 && /[.)]$/.test(word) ? -10 : /^(?:19|20)\d\d$/.test(w) ? 2 : 9
-  else if (COUNTED.has(w) || (w === 'one' && i < words.length - 1)) s += 9
+  else if (COUNTED.has(w) || (w === 'one' && i < words.length - 1 && !DESCRIBES.has(low[i + 1]))) s += 9
   if (low[i + 1] === 'than' && w.endsWith('er')) s += 9
   // GUIDE in a line of small letters was typed loud on purpose
   if (!loud && !caseless && /^\p{Lu}[\p{Lu}\p{N}]+$/u.test(word.replace(/[^\p{L}\p{N}]/gu, ''))) s += 16
@@ -241,14 +277,14 @@ function weightOf(words: readonly string[], low: readonly string[], i: number, l
 
 /**
  * The big words of a line by rule: a number with its unit, a word in capitals,
- * a strong word, else the last word that says something. Null for a line with
- * no words. On the 150 lines marked by hand before the rule was run
+ * a strong word, else the last word that says something. Null for a line of
+ * nothing, or of nothing but marks. On the 150 lines marked by hand before the rule was run
  * (`tests/fixtures/posters/marked.json`): none wrong.
  */
 export function bigWord(line: string): BigWords | null {
   const words = wordsOf(line)
   const n = words.length
-  if (n === 0) return null
+  if (!SHOWS.test(line)) return null
   const low = words.map(plain)
   const letters = line.replace(/[^\p{L}]/gu, '')
   const caseless = letters.toLowerCase() === letters.toUpperCase()

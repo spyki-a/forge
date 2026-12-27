@@ -296,7 +296,7 @@ export const LAYOUTS: readonly Layout[] = [
     },
     wide: {
       picture: { x: 0, y: 0.5, w: 1, h: 0.5, takes: ['stands'], on: 'over', lap: 0.12 },
-      words: { kind: 'column', x: 0.05, w: 0.9, top: 0.07, foot: 0.22, size: 1.75, big: { w: 0.9, h: 0.36, rows: 1, top: 0.17 } },
+      words: { kind: 'column', x: 0.05, w: 0.9, align: 'center', top: 0.07, foot: 0.22, size: 1.75, big: { w: 0.9, h: 0.36, rows: 1, top: 0.17 } },
       order: ['back', 'big', 'picture', 'lead']
     }
   },
@@ -638,3 +638,12 @@ export const LAYOUTS: readonly Layout[] = [
     }
   }
 ]
+
+/** A design's layout and colouring, or null for a name that is in no table. */
+export function designOf(design: string): { layout: Layout; colours: Colouring; colouring: number } | null {
+  const [id, at, ...rest] = design.split('.')
+  const layout = LAYOUTS.find((l) => l.id === id)
+  const colouring = Number(at)
+  if (!layout || rest.length > 0 || !/^\d$/.test(at ?? '') || !layout.colours[colouring]) return null
+  return { layout, colours: layout.colours[colouring], colouring }
+}

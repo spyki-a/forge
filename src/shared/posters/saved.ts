@@ -1,0 +1,98 @@
+import { isSixDigitColour } from '../render/cardColour'
+import { designOf } from './layouts'
+import { DOT_LEAST, DOT_MOST, FIRST_LOOK } from './looks'
+import { LEAST_SECONDS, MOST_SECONDS } from './times'
+import type { BigWords, PosterChoice, PosterList, PosterLook, PosterPart, PosterPick, PosterPicture } from './types'
+import { linesOf, MOST_TYPED, wordsOf } from './words'
+
+/**
+ * The posters of a project that came from a file, which anybody may have
+ * written: each choice is one the tile could have made, or it is gone and the
+ * line chooses anew. Called by project/sanitize.ts, the one door, which hands
+ * in what an id may be. What a newer version put beside these is kept.
+ */
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+/** The name of an asset or a prop. */
+const isName = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200
+
+const CHOICES: readonly PosterChoice[] = ['big', 'pictures', 'design', 'seconds']
+const TIMINGS = ['song', 'voice', 'length']
+const PARTS = ['ground', 'shape', 'picture', 'over', 'lead', 'big', 'tail']
+const ROLES = ['paper', 'accent', 'ink', 'light']
+/** The inputs of any line a poster can hold are far shorter (build.ts inputsOf). */
+const MOST_INPUTS = 4000
+
+const bigOf = (value: unknown, line: string): BigWords | undefined => {
+  if (!isRecord(value)) return undefined
+  const { from, count } = value
+  if (!Number.isInteger(from) || !(count === 1 || count === 2 || count === 3)) return undefined
+  return (from as number) >= 0 && (from as number) + count <= wordsOf(line).length ? { from: from as number, count } : undefined
+}
+
+function picturesOf(value: unknown): PosterPicture[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const all = value.slice(0, 3).flatMap((one): PosterPicture[] => (!isRecord(one) ? [] : isName(one.asset) ? [{ asset: one.asset }] : isName(one.prop) ? [{ prop: one.prop }] : []))
+  // One that cannot be read is not a wish for words only.
+  return all.length > 0 || value.length === 0 ? all : undefined
+}
+
+/** What was chosen for a line, by 3dit or by the person: each choice that is one, and the others gone. */
+export function choicesOf(value: Record<string, unknown>, line: string): Omit<PosterPick, 'id'> {
+  const { big: bigIs, pictures: picturesAre, design: designIs, seconds: secondsAre, own: ownIs, built: builtIs, ...rest } = value
+  const big = bigOf(bigIs, line)
+  const pictures = picturesOf(picturesAre)
+  const design = typeof designIs === 'string' && designIs.length < 40 && designOf(designIs) ? designIs : undefined
+  const seconds = isNumber(secondsAre) ? Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, secondsAre)) : undefined
+  const made = { ...(big ? { big } : {}), ...(pictures ? { pictures } : {}), ...(design ? { design } : {}), ...(seconds !== undefined ? { seconds } : {}) }
+  // Nobody chose what is not there.
+  const own = Array.isArray(ownIs) ? CHOICES.filter((what) => ownIs.includes(what) && what in made) : []
+  return { ...rest, ...made, ...(own.length > 0 ? { own } : {}), ...(typeof builtIs === 'string' && builtIs.length <= MOST_INPUTS ? { built: builtIs } : {}) }
+}
+
+function lookOf(value: unknown): PosterLook {
+  if (!isRecord(value)) return FIRST_LOOK
+  const colour = (key: 'paper' | 'accent' | 'ink'): string => (isSixDigitColour(value[key]) ? value[key] : FIRST_LOOK[key])
+  const { light, ...rest } = value
+  return {
+    ...rest, id: 'dots', paper: colour('paper'), accent: colour('accent'), ink: colour('ink'), ...(isSixDigitColour(light) ? { light } : {}),
+    dot: isNumber(value.dot) ? Math.min(DOT_MOST, Math.max(DOT_LEAST, value.dot)) : FIRST_LOOK.dot,
+    letters: value.letters === 'typed' ? 'typed' : 'capitals'
+  }
+}
+
+/** The typed lines and their picks, a pick for every line and none more; null for what is no list of lines. Ids are the clips' own kind (`isKey`), and no two are the same: a poster is found by its line's. */
+export function savedPosters(value: unknown, isKey: (id: unknown) => id is string): PosterList | null {
+  if (!isRecord(value) || typeof value.words !== 'string') return null
+  const words = value.words.slice(0, MOST_TYPED)
+  const picks = Array.isArray(value.lines) ? value.lines : []
+  const taken = new Set<string>()
+  const idFor = (id: unknown, at: number): string => {
+    let own = isKey(id) && id.length <= 100 ? id : `line-${at}`
+    for (let n = 1; taken.has(own); n++) own = `line-${at}-${n}`
+    taken.add(own)
+    return own
+  }
+  const { timing, ...rest } = value
+  return {
+    ...rest, words, look: lookOf(value.look),
+    lines: linesOf(words).map((line, i) => {
+      const pick = isRecord(picks[i]) ? picks[i] : {}
+      return { ...choicesOf(pick, line), id: idFor(pick.id, i) }
+    }),
+    ...(TIMINGS.includes(timing as string) ? { timing: timing as PosterList['timing'] } : {})
+  }
+}
+
+/** A clip's mark, or null: then it is a clip like any other, that no Build takes. */
+export function savedPart(value: unknown, isKey: (id: unknown) => id is string): PosterPart | null {
+  if (!isRecord(value) || !isKey(value.line) || value.line.length > 100 || !PARTS.includes(value.part as string)) return null
+  const { role, edge, design, of, ...rest } = value
+  const known = (one: unknown): boolean => ROLES.includes(one as string)
+  return {
+    ...rest, line: value.line, part: value.part as PosterPart['part'], design: isName(design) ? design : '',
+    of: typeof of === 'string' && of.length <= MOST_INPUTS ? of : '',
+    ...(known(role) ? { role: role as PosterPart['role'] } : {}), ...(known(edge) ? { edge: edge as PosterPart['edge'] } : {})
+  }
+}
