@@ -101,9 +101,16 @@ export function levelPropSounds(project: Project, recorded: Recorded): { project
   return { project: atLevels(project, levels), unread: [...unread] }
 }
 
-/** The project with these sounds at these levels, and the same one when they are at them. */
+/** A prop's sound: the clip, or for one that waits with its prop (`propSoundWas`) where that would be and how loud. */
+const soundOf = (c: Clip): Clip[] => (isPropSound(c) ? [c] : c.propSoundWas ? [{ ...c, start: c.start + c.propSoundWas.start, duration: c.propSoundWas.duration, volume: c.propSoundWas.volume }] : [])
+
+/** The project with these sounds at these levels, those that wait with their props among them, and the same one when they are at them. */
 function atLevels(project: Project, levels: ReadonlyMap<string, number>): Project {
-  const clips = project.clips.map((c) => (levels.has(c.id) && levels.get(c.id) !== c.volume ? { ...c, volume: levels.get(c.id)! } : c))
+  const clips = project.clips.map((c) => {
+    const volume = levels.get(c.id)
+    if (volume === undefined || soundOf(c)[0]?.volume === volume) return c
+    return isPropSound(c) ? { ...c, volume } : { ...c, propSoundWas: { ...c.propSoundWas!, volume } }
+  })
   return clips.some((c, i) => c !== project.clips[i]) ? { ...project, clips } : project
 }
 
@@ -114,18 +121,20 @@ const everUp = ({ volume = 1, keyframes }: Clip): boolean => (keyframes?.volume?
  * The sounds back at PROP_SOUND_GAIN once nothing is left to hear them with:
  * the talk was deleted, or muted. Theirs was the level for that talk, and alone
  * they are exported as they are (render/audibility.ts `onlyPropsHeard`): for
- * one recorded at -36 LUFS that was 18 dB too quiet, and nearly nothing.
+ * one recorded at -36 LUFS that was 18 dB too quiet, and nearly nothing. One
+ * that waits with its prop, for the switch or for a track, too: it comes back
+ * as loud as it was kept.
  *
  * Only one whose level is the very one it got for something in the film as it
  * was `before`: any other the person has set, and it stays.
  */
 export function unlevelPropSounds(before: Project, after: Project, recorded: Recorded): { project: Project; unread: MediaAsset[] } {
-  const levelled = after.clips.filter((c) => isPropSound(c) && c.volume !== PROP_SOUND_GAIN)
+  const levelled = after.clips.flatMap(soundOf).filter((c) => c.volume !== PROP_SOUND_GAIN)
   const left = levelled.length > 0 ? theirsHeard(after).filter(({ clip }) => everUp(clip)) : []
   if (levelled.length === 0 || left.some((h) => typeof recorded(h.asset) === 'number')) return { project: after, unread: [] }
   // Not known yet whether anything is said in it.
   const unread = new Set(left.map((h) => h.asset).filter((asset) => recorded(asset) === undefined))
-  const [theirs, were] = [theirsHeard(before), new Map(before.clips.map((c) => [c.id, c]))]
+  const [theirs, were] = [theirsHeard(before), new Map(before.clips.flatMap(soundOf).map((c) => [c.id, c]))]
   const back = new Map<string, number>()
   for (const sound of levelled) {
     const was = were.get(sound.id)

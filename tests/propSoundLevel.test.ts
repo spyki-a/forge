@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { levelPropSounds, recordedPeak, unlevelPropSounds } from '@shared/edit/propSoundLevel'
-import { PROP_SOUND_GAIN, withPropSounds } from '@shared/edit/propSounds'
+import { PROP_SOUND_GAIN, setPropSounds, withPropSounds } from '@shared/edit/propSounds'
 import { gainAtPosition } from '@shared/render/audibility'
 import { emptyProject, isPropSound, type Clip, type MediaAsset, type Project, type Track } from '@shared/timeline'
 
@@ -162,6 +162,23 @@ describe('once nothing is left to hear it with', () => {
     expect(after(beside, without(beside, 'talk'))).toBe(0.084)
     const hums = levelled(talk, clip('hum', 'hum', 'a1', 0, { duration: 3000 }))
     expect(after(hums, without(hums, 'talk'))).toBe(PROP_SOUND_GAIN)
+  })
+
+  it('one that waits with its prop too, for the switch or for a track, and one the person set waits as it was', () => {
+    const p = levelled(talk)
+    const later = (from: Project): Project => {
+      const off = setPropSounds(from, false)
+      const out = unlevelPropSounds(off, without(off, 'talk'), recorded)
+      expect(out.unread).toEqual([])
+      return out.project
+    }
+    const back = setPropSounds(later(p), true)
+    expect([volume(back), back.clips.find(isPropSound)!.start]).toEqual([PROP_SOUND_GAIN, 300])
+    const theirs = later({ ...p, clips: p.clips.map((c) => (isPropSound(c) ? { ...c, volume: 0.3 } : c)) })
+    expect(volume(setPropSounds(theirs, true))).toBe(0.3)
+    // With the talk there it is no news, and the same project.
+    const off = setPropSounds(p, false)
+    expect(unlevelPropSounds(off, off, recorded).project).toBe(off)
   })
 
   it('one the person set stays, whatever goes', () => {
