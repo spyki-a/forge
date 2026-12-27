@@ -381,6 +381,16 @@ describe('on a voice', () => {
     }
   })
 
+  it('a big word that a hand moved stays where it was put, in posters laid before 3dit wrote down when it comes too', () => {
+    const p = pressed(project(WORDS))
+    const old: Project = { ...p, clips: p.clips.map((c) => (c.poster ? { ...c, poster: { ...c.poster, later: undefined } } : c)) }
+    const mine = change(old, part(old, 'l1', 'big').id, { start: part(old, 'l1', 'big').start + 9 })
+    const on = pressed(withVoice(mine))
+    expect(part(on, 'l1', 'big').start - cutOf(on, 'l1')).toBe(part(mine, 'l1', 'big').start - cutOf(mine, 'l1'))
+    expect(lands(on, 'l4')).toBe(lands(pressed(withVoice(p)), 'l4'))
+    expect(lands(on, 'l4') - cutOf(on, 'l4')).not.toBe(lands(old, 'l4') - cutOf(old, 'l4'))
+  })
+
   it('a poster that a hand moved stays where it was put, and the others where they are said', () => {
     const on = pressed(withVoice(project(WORDS)))
     const mine = { ...on, clips: on.clips.map((c) => (c.poster?.line === 'l3' ? { ...c, start: c.start + 8, duration: c.duration - 8 } : c)) }

@@ -432,12 +432,16 @@ export function leadIn(own: readonly Clip[]): { lead: string; alone: boolean } {
 /** Where the big words and what follows them come in a poster's new time; nothing for one that a hand has moved. */
 function landing(own: readonly Clip[], was: Block, { start, duration, bigAt: given }: PosterSpan, fps: number): (c: Clip) => Frames | undefined {
   const { lead, alone } = leadIn(own)
+  const comes = (part: string, at: Frames, long: Frames): Frames => (part === 'tail' ? tailAt(at, long, fps) : at)
   const big = given ?? bigAt(lead, alone, duration, fps)
+  const long = was.to - was.from
   return (c) => {
     if (!comesLater(c)) return undefined
     const { later, part } = c.poster!
-    if (later !== undefined && Math.abs(c.start - was.from - later * fps) > 1.01) return undefined
-    return start + (part === 'tail' ? tailAt(big, duration, fps) : big)
+    // One without the mark was laid by the length of its line.
+    const laid = later === undefined ? comes(part, bigAt(lead, alone, long, fps), long) : later * fps
+    if (Math.abs(c.start - was.from - laid) > 1.01) return undefined
+    return start + comes(part, big, duration)
   }
 }
 
