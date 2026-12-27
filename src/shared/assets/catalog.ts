@@ -352,9 +352,11 @@ export const APP_FONT_FILES = [
  * itself an extra bold, so registered like the others it is drawn at 400
  * whatever is asked and never thickened: 700 and 400 were the same ink
  * (Chromium 149, 2026-12-26), where the posters the owner approved are its 700.
+ * Named from 400 and not from 200, so no card already made gets thinner: one
+ * that asks for less than 400 was drawn at 400 and still is.
  */
 export function faceWeights(family: string): { weight: string } | undefined {
-  return family === 'Bricolage Grotesque' ? { weight: '200 800' } : undefined
+  return family === 'Bricolage Grotesque' ? { weight: '400 800' } : undefined
 }
 
 /**

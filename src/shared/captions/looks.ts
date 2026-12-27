@@ -96,6 +96,11 @@ export const LOOK_CHANGES = {
  * at 1.15 times the size in Paytone One drew "QUIET MOMENTS NOBODY" on three
  * stacked lines at 1080x1920, 1.61 times as wide as look 1's line, where look
  * 1 held it on one.
+ *
+ * Bricolage Grotesque is 1.24 at 400 and, really bold since 2026-12-26
+ * (assets/catalog.ts `faceWeights`), 1.27 in a bold style. The smaller number
+ * stands: it is a style's own face and never look 2's or 3's, so it can only
+ * make those a hair smaller, where 1.27 would let them pass look 1's line.
  */
 export const FAMILY_WIDTH: Readonly<Record<string, number>> = Object.freeze({
   Teko: 0.81, Chalcker: 0.83, 'Emoria Brush': 0.84, 'Bebas Neue': 0.84, Bangers: 0.9, Staatliches: 0.95,

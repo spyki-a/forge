@@ -59,9 +59,11 @@ function facesMade(dir: string): string[] {
 }
 
 describe('a face of the app that holds more than one weight is registered with them', () => {
+  // From 400 and not from its lightest: what was drawn at 400 because that was all there was stays as it is.
   it.each([...APP_FONT_FILES])('%s', (name) => {
     const held = weightsIn(resolve(APP_FONTS_DIR, name))
-    expect(faceWeights(fontFamilyFromFilename(name))).toEqual(held ? { weight: held.join(' ') } : undefined)
+    if (held) expect([held[0] <= 400, held[1] > 400], `${held}`).toEqual([true, true])
+    expect(faceWeights(fontFamilyFromFilename(name))).toEqual(held ? { weight: `400 ${held[1]}` } : undefined)
   })
 
   it('by the window and by the page that draws the captions alike', () => {
