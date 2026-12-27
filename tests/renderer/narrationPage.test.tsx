@@ -1,0 +1,613 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import { CUTTING_FAILED, NEEDS_THE_FINDER, NOTHING_FOUND } from '@shared/cutoutCalls'
+import { NOTHING_CHANGED } from '@shared/posters/build'
+import { LOOKS } from '@shared/posters/looks'
+import { GONE, LONG_WORD, offersFor, type Offer } from '@shared/posters/pick'
+import { TOO_LONG } from '@shared/posters/place'
+import type { PosterList, PosterPick } from '@shared/posters/types'
+import { MOST_TYPED } from '@shared/posters/words'
+import { DOT_SIZES } from '@shared/render/dots'
+import { settingOf, SQUARE, TALL, WIDE } from '../fixtures/posters'
+import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
+import { catalog, FACES, openProject, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
+
+/*
+ * The Narration tile as it is drawn (components/tools/Narration.tsx,
+ * PosterRow.tsx), over the real store, with main played as in
+ * postersStore.test.ts. How it looks is not here: that was looked at.
+ */
+vi.mock('react', async (original) => (await import('./cardRunner')).standInReact(await original<typeof import('react')>()))
+vi.mock('../../src/renderer/src/store', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/renderer/src/store')>()
+  const store = { ...real.useEditor }
+  return { ...real, useEditor: Object.assign((select: (s: ReturnType<typeof store.getState>) => unknown) => select(store.getState()), store) }
+})
+vi.mock('../../src/renderer/src/catalog', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/renderer/src/catalog')>()
+  const store = { ...real.useCatalog }
+  return { ...real, useCatalog: Object.assign((select: (s: ReturnType<typeof store.getState>) => unknown) => select(store.getState()), store) }
+})
+vi.mock('@shared/posters/letters', async (original) => {
+  const { measure } = await import('../fixtures/posters')
+  return { ...(await original<typeof import('@shared/posters/letters')>()), measureWith: () => measure }
+})
+vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
+/** Which picture files are there to be drawn. */
+const here = vi.hoisted(() => ({ files: new Set<string>(), wanted: [] as string[] }))
+vi.mock('../../src/renderer/src/posterCanvas', () => ({
+  pictureAt: (path: string) => (here.files.has(path) ? {} : null),
+  wantPictures: (paths: string[]) => (here.wanted.push(...paths), () => undefined),
+  drawPoster: () => null,
+  drawPicture: () => undefined
+}))
+
+const { useEditor } = await import('../../src/renderer/src/store')
+const { useCatalog } = await import('../../src/renderer/src/catalog')
+const { Narration } = await import('../../src/renderer/src/components/tools/Narration')
+const { SAMPLES, CLEAR_WAITS_MS } = await import('../../src/renderer/src/posters')
+
+const s = useEditor.getState
+const steps = (): number => s().past.length
+const list = (): PosterList => s().posterList()
+const pick = (i: number): PosterPick => list().lines[i]
+const rest = (ms = 1000): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+
+let main: PlayedMain
+/** Another place for the app's own pictures in every test: what the store knows of a file it keeps. */
+let app = 0
+let page: EventTarget
+let m: Mounted
+/** The tile opened on a project with these lines, everything it waits for there. */
+async function open(words = '', photos: string[] = []): Promise<void> {
+  m?.unmount()
+  useEditor.setState({ ...useEditor.getInitialState(), project: openProject(), projectGeneration: s().projectGeneration + 1, past: [], future: [], notices: [], shelfTool: 'narration', aspect: '9:16' })
+  if (words) {
+    s().refreshPosters(true)
+    s().typePosterWords(words)
+    s().settlePosters(true)
+  }
+  if (photos.length > 0) {
+    s().refreshPosters(true)
+    await s().addPosterPhotos(photos.map(placeOf))
+  }
+  useEditor.setState({ past: [], future: [] })
+  m = mountTree(createElement(Narration))
+  await rest()
+  m.render()
+}
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  main = playMain()
+  stubPage(main)
+  page = window as unknown as EventTarget
+  here.files.clear()
+  here.wanted = []
+  useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: `/app/${(app += 1)}/assets`, loadedFonts: FACES })
+})
+afterEach(async () => {
+  m?.unmount()
+  s().stopPosters()
+  await rest()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const has = (el: El, name: string, value?: unknown): boolean => name in el.props && (value === undefined || el.props[name] === value)
+const all = (name: string, value?: unknown): El[] => m.all().filter((el) => has(el, name, value))
+const one = (name: string, value?: unknown): El => {
+  const found = all(name, value)
+  if (found.length !== 1) throw new Error(`${found.length} of ${name} ${String(value ?? '')}`)
+  return found[0]
+}
+const said = (text: string): boolean => m.all().some((el) => wordsOf(el).includes(text))
+const button = (text: string): El => {
+  const found = m.all().filter((el) => el.type === 'button' && wordsOf(el).trim() === text)
+  if (found.length !== 1) throw new Error(`${found.length} buttons called ${text}`)
+  return found[0]
+}
+const noButton = (text: string): boolean => !m.all().some((el) => el.type === 'button' && wordsOf(el).trim() === text)
+/** A mouse's click; a later click of a burst has detail 2. */
+const click = (el: El, detail = 1): void => {
+  if (el.props.disabled) throw new Error('disabled')
+  fire(m, el, 'onClick', { detail, target: null, currentTarget: null, stopPropagation: () => undefined })
+}
+/** The words of one row, as they are pressed. */
+const words = (row: number): El[] => {
+  const drawn = m.all()
+  const rows = drawn.flatMap((el, i) => (has(el, 'data-poster-row') ? [i] : []))
+  return drawn.slice(rows[row], rows[row + 1] ?? drawn.length).filter((el) => has(el, 'data-poster-word'))
+}
+const marked = (row: number): string[] => words(row).filter((el) => el.props['aria-pressed'] === true).map((el) => wordsOf(el))
+const foot = (): El => one('data-poster-foot')
+const footSays = (): string[] => all('data-poster-said').map((el) => wordsOf(el))
+const openRow = (row: number): void => click(all('data-poster-open')[row])
+
+const THREE = 'The light was perfect\nWe opened our cafe in March\nShe said yes'
+const LONG = 'so last summer i was working on this one small idea for a really long time and nobody wanted it'
+
+describe('the choice', () => {
+  it('is the first page of a project that has no lines; what is not there yet cannot be pressed', async () => {
+    await open()
+    expect(one('data-narration').props['data-narration']).toBe('choice')
+    expect(said('Write it for me')).toBe(true)
+    expect(m.all().filter((el) => el.type === 'button')).toHaveLength(1)
+    click(one('data-narration-open'))
+    expect(one('data-narration').props['data-narration']).toBe('words')
+    expect(steps()).toBe(0)
+  })
+
+  it('shows three real posters, each of which is one at every shape of video, and asks for them only while it is on screen', async () => {
+    for (const canvas of [TALL, SQUARE, WIDE]) {
+      for (const { line, pick } of SAMPLES) {
+        expect(offersFor(line, pick, settingOf([], canvas)).find((o: Offer) => o.design === pick.design)?.ok, `${line} ${canvas.width}`).toBe(true)
+      }
+    }
+    await open()
+    expect(main.finds.flatMap((f) => f.pictures).map((p) => p.split('/').pop())).toEqual(['rings.png', 'umbrella.png', 'camera.png'])
+    expect(s().posterSamples).toBe(true)
+    click(one('data-narration-open'))
+    expect(s().posterSamples).toBe(false)
+  })
+
+  it('is passed over when there is something to go on with, and the way back keeps it', async () => {
+    await open(THREE)
+    expect(one('data-poster-words').props.value).toBe(THREE)
+    const back = m.all().filter((el) => el.type === 'button' && String(el.props.title).startsWith('Back'))
+    click(back[0])
+    expect(one('data-narration').props['data-narration']).toBe('choice')
+    click(one('data-narration-open'))
+    expect(one('data-poster-words').props.value).toBe(THREE)
+    await open('', ['bust.jpg'])
+    expect(one('data-narration').props['data-narration']).toBe('words')
+  })
+})
+
+describe('the box', () => {
+  it('takes what is typed, counts it, and has it in the project when it is left or the tile closes', async () => {
+    await open()
+    click(one('data-narration-open'))
+    expect(said('Your posters show here while you type.')).toBe(true)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: 'She said yes' } })
+    expect(one('data-poster-words').props.value).toBe('She said yes')
+    expect(said('1 line')).toBe(true)
+    expect(all('data-poster-row')).toHaveLength(1)
+    expect(s().project.posters).toBeUndefined()
+    fire(m, one('data-poster-words'), 'onBlur')
+    expect(s().project.posters!.words).toBe('She said yes')
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: 'She said yes\nAnd we cried' } })
+    m.unmount()
+    expect(s().project.posters!.words).toBe('She said yes\nAnd we cried')
+    expect(steps()).toBe(2)
+  })
+
+  it('says when it is full, and shows no more rows than one Build makes', async () => {
+    await open('Stop\n'.repeat(34))
+    expect(all('data-poster-row')).toHaveLength(30)
+    expect(said('4 more lines in the box. 30 posters is the most at once.')).toBe(true)
+    expect(one('data-poster-build').props.disabled).toBe(true)
+    expect(footSays()).toEqual(['That makes 34 posters. 30 is the most.'])
+    expect(one('data-poster-words').props.maxLength).toBe(MOST_TYPED)
+    expect(said('The box is full')).toBe(false)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: 'a '.repeat(MOST_TYPED) } })
+    expect(said('The box is full: it holds 20,000 letters.')).toBe(true)
+  })
+
+  it('a letter typed in one line gives no other row anything new to draw', async () => {
+    await open(THREE)
+    const rows = (): Record<string, unknown>[] => [...m.memoed().values()].filter((props) => 'pick' in props)
+    const before = rows()
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: THREE.replace('March', 'Marc') } })
+    const after = rows()
+    expect(after.map((props, i) => Object.keys(props).every((key) => Object.is(props[key], before[i][key])))).toEqual([true, false, true])
+  })
+})
+
+describe('the photos', () => {
+  it('dropped anywhere on the page are added; words dragged into the box are the box’s own', async () => {
+    await open(THREE)
+    const files = [{ name: 'bust.jpg' }, { name: 'nowhere' }]
+    main.forge.getPathForFile = (file: { name: string }) => (file.name === 'nowhere' ? '' : placeOf(file.name))
+    const event = (types: string[]): Record<string, unknown> & { prevented: boolean } => ({ prevented: false, preventDefault() { this.prevented = true }, dataTransfer: { types, files } })
+    const root = (): El => one('data-narration')
+    const word = event(['text/plain'])
+    fire(m, root(), 'onDragEnter', word)
+    expect(word.prevented).toBe(false)
+    expect(said('Drop to add photos')).toBe(false)
+    fire(m, root(), 'onDragEnter', event(['Files']))
+    fire(m, root(), 'onDragEnter', event(['Files']))
+    fire(m, root(), 'onDragLeave', event(['Files']))
+    expect(said('Drop to add photos')).toBe(true)
+    const drop = event(['Files'])
+    fire(m, root(), 'onDrop', drop)
+    expect(drop.prevented).toBe(true)
+    expect(said('Drop to add photos')).toBe(false)
+    await rest()
+    m.render()
+    expect(list().photos).toEqual(['asset-bust'])
+    expect(said('Your photo is used first.')).toBe(true)
+  })
+
+  it('that are being cut out are counted in a line that was there before, and stays after', async () => {
+    main.holding.add('couple')
+    await open(THREE, ['bust.jpg', 'couple.jpg', 'hung.jpg'])
+    expect(said('Cutting out photo 2 of 3')).toBe(true)
+    main.holding.clear()
+    main.held.get('couple')!()
+    await rest()
+    m.render()
+    expect(said('Cutting out')).toBe(false)
+    expect(said('Your 3 photos are used first.')).toBe(true)
+  })
+
+  it('without what cuts them out: said once, with the press that gets it; and not of one that failed', async () => {
+    main.without = 'finder'
+    main.forge.subjectModel = async () => ({ present: false, bytes: 100_000_000 })
+    await open(THREE, ['bust.jpg', 'couple.jpg'])
+    await rest()
+    m.render()
+    expect(all('data-poster-lacks')).toHaveLength(1)
+    expect(m.all().filter((el) => el.type === 'p' && wordsOf(el).includes(NEEDS_THE_FINDER))).toHaveLength(1)
+    main.without = 'failed'
+    await open(THREE, ['hung.jpg'])
+    expect(all('data-poster-lacks')).toHaveLength(0)
+    openRow(list().lines.findIndex((p) => p.pictures?.some((q) => 'asset' in q)))
+    expect(said(CUTTING_FAILED)).toBe(true)
+    main.without = null
+    const asked = main.finds.length
+    click(button('Try again'))
+    await rest()
+    m.render()
+    expect(main.finds.length).toBe(asked + 1)
+    expect(said(CUTTING_FAILED)).toBe(false)
+  })
+
+  it('one with nothing in it to cut out says so in its row', async () => {
+    await open('She said yes', ['whole.jpg'])
+    expect(said(NOTHING_FOUND)).toBe(false)
+    openRow(0)
+    expect(said(NOTHING_FOUND)).toBe(true)
+  })
+})
+
+describe('a row', () => {
+  it('marks the words that are big in the poster', async () => {
+    await open(THREE)
+    for (const i of [0, 1, 2]) {
+      const got = s().posterRow(THREE.split('\n')[i], pick(i))
+      if (!got.ok) throw new Error(got.why)
+      const { from, count } = got.poster.big
+      expect(marked(i)).toEqual(THREE.split('\n')[i].split(' ').slice(from, from + count))
+    }
+  })
+
+  const drag = (row: number, from: number, over: (number | null)[]): void => {
+    const el = { contains: () => true }
+    const root = m.all().filter((e) => e.props.role === 'group' && String(e.props['aria-label']).startsWith('Press a word'))[row]
+    ;(root.props.ref as { current: unknown }).current = el
+    let under: number | null = from
+    ;(document as unknown as Record<string, unknown>).elementFromPoint = () => ({ closest: () => (under === null ? null : { dataset: { posterWord: String(under) } }) })
+    fire(m, words(row)[from], 'onPointerDown', { button: 0, pointerId: 4 })
+    for (const at of over) {
+      under = at
+      page.dispatchEvent(Object.assign(new Event('pointermove'), { pointerId: 4, clientX: 1, clientY: 1 }))
+      m.render()
+    }
+    page.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 4 }))
+    m.render()
+  }
+  it('a press on a word makes only that one big, a drag two or three; nothing else, in one step', async () => {
+    await open(THREE)
+    drag(1, 1, [])
+    expect(pick(1).big).toEqual({ from: 1, count: 1 })
+    expect(marked(1)).toEqual(['opened'])
+    drag(1, 1, [2, null, 3])
+    expect(pick(1).big).toEqual({ from: 1, count: 3 })
+    drag(1, 3, [2])
+    expect(pick(1).big).toEqual({ from: 2, count: 2 })
+    // Past three it is the three nearest to where it began.
+    drag(1, 0, [5])
+    expect(pick(1).big).toEqual({ from: 0, count: 3 })
+    drag(1, 5, [0])
+    expect(pick(1).big).toEqual({ from: 3, count: 3 })
+    expect(steps()).toBe(5)
+    expect(pick(0).own).toBeUndefined()
+  })
+
+  it('and so do the keys: one stop for the Tab key, the arrows from word to word, and not to the playhead', async () => {
+    await open(THREE)
+    expect(words(1).map((el) => el.props.tabIndex)).toEqual([0, -1, -1, -1, -1, -1])
+    const key = (at: number, name: string, more: object = {}): { stopped: boolean } => {
+      const event = { key: name, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, stopped: false, preventDefault: () => undefined, stopPropagation() { this.stopped = true }, ...more }
+      fire(m, words(1)[at], 'onKeyDown', event)
+      return event
+    }
+    fire(m, words(1)[1], 'onClick', { detail: 0 })
+    expect(pick(1).big).toEqual({ from: 1, count: 1 })
+    // The mouse's own click was heard at its press.
+    fire(m, words(1)[4], 'onClick', { detail: 1 })
+    expect(pick(1).big).toEqual({ from: 1, count: 1 })
+    expect(key(0, 'ArrowRight').stopped).toBe(true)
+    expect(words(1).map((el) => el.props.tabIndex)).toEqual([-1, 0, -1, -1, -1, -1])
+    key(1, 'ArrowRight', { shiftKey: true })
+    expect(pick(1).big).toEqual({ from: 1, count: 2 })
+    expect(key(1, 'ArrowUp').stopped).toBe(false)
+    expect(key(1, 'ArrowRight', { metaKey: true }).stopped).toBe(false)
+  })
+
+  it('that is too long says so and can be divided; one long word cannot', async () => {
+    await open(`${LONG}\nAntidisestablishmentarianismistically`)
+    expect(all('data-poster-problem').map((el) => wordsOf(el).trim())).toEqual([TOO_LONG, LONG_WORD])
+    expect(all('data-poster-divide')).toHaveLength(1)
+    expect(footSays()).toEqual(['Line 1 is too long for one poster.'])
+    expect(one('data-poster-build').props.disabled).toBe(true)
+    click(one('data-poster-divide'))
+    await rest()
+    m.render()
+    expect(list().words.replace(/\n/g, ' ')).toBe(`${LONG} Antidisestablishmentarianismistically`)
+    expect(all('data-poster-row').length).toBeGreaterThan(2)
+    expect(steps()).toBe(1)
+  })
+
+  it('whose picture is missing has the press for another one', async () => {
+    await open('She said yes', ['bust.jpg'])
+    s().setPosterPictures(pick(0).id, [{ asset: 'asset-bust' }])
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => ({ ...a, offline: true })) } })
+    s().refreshPosters()
+    m.render()
+    expect(wordsOf(one('data-poster-problem'))).toContain(GONE)
+    click(button('Another picture'))
+    expect(all('data-poster-picker')).toHaveLength(1)
+    expect(noButton('Another picture')).toBe(true)
+  })
+
+  it('whose own design holds the line no more has the press for another one', async () => {
+    await open('Nobody waits for slow')
+    s().setPosterDesign(pick(0).id, 'foot.0')
+    s().typePosterWords('Nobody waits for slow and then some')
+    s().settlePosters(true)
+    m.render()
+    expect(pick(0).design).toBe('foot.0')
+    expect(said(TOO_LONG)).toBe(false)
+    click(button('Another design'))
+    expect(pick(0).own ?? []).not.toContain('design')
+    expect(s().posterRow('Nobody waits for slow and then some', pick(0)).ok).toBe(true)
+    expect(all('data-poster-problem')).toHaveLength(0)
+  })
+
+  it('shows the photo as it is while it is cut out, and its prints once they are there', async () => {
+    main.holding.add('bust')
+    await open('She said yes', ['bust.jpg'])
+    expect(here.wanted).toContain(placeOf('bust.jpg'))
+    here.wanted = []
+    main.holding.clear()
+    main.held.get('bust')!()
+    await rest()
+    m.render()
+    expect(here.wanted.filter((path) => path.startsWith('/prints/')).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the row that is open', () => {
+  beforeEach(async () => {
+    await open(THREE, ['bust.jpg', 'couple.jpg', 'hung.jpg'])
+    openRow(0)
+  })
+  const picture = (id: string): El => one('data-poster-picture', id)
+
+  it('is one at a time, and Escape closes it and leaves the window its own', () => {
+    openRow(1)
+    expect(all('data-poster-picker')).toHaveLength(1)
+    const event = { key: 'Escape', target: null, stopped: false, stopPropagation() { this.stopped = true }, currentTarget: { querySelector: () => null } }
+    vi.stubGlobal('HTMLTextAreaElement', class {})
+    vi.stubGlobal('CSS', { escape: (text: string) => text })
+    fire(m, one('data-narration'), 'onKeyDown', event)
+    expect(event.stopped).toBe(true)
+    expect(all('data-poster-picker')).toHaveLength(0)
+    event.stopped = false
+    fire(m, one('data-narration'), 'onKeyDown', event)
+    expect(event.stopped).toBe(false)
+  })
+
+  it('has No picture first, the photos added here, then the project’s others, then the app’s own with those the line speaks of first', async () => {
+    await open('We drank coffee', ['couple.jpg'])
+    useEditor.setState({ project: { ...s().project, assets: [{ ...s().project.assets[0], id: 'other', path: placeOf('hung.jpg'), name: 'other.jpg' }, ...s().project.assets] } })
+    openRow(0)
+    const shown = all('data-poster-picture').map((el) => el.props['data-poster-picture'])
+    expect(shown.slice(0, 4)).toEqual(['', 'asset-couple', 'other', 'coffee cup'])
+    expect(shown).toHaveLength(13)
+    click(button('All 138 pictures'))
+    expect(all('data-poster-picture')).toHaveLength(141)
+  })
+
+  it('a picture pressed is the line’s, None is words only, each one step', () => {
+    click(picture('asset-hung'))
+    expect(pick(0).pictures).toEqual([{ asset: 'asset-hung' }])
+    expect(picture('asset-hung').props['aria-pressed']).toBe(true)
+    click(picture('fire'))
+    expect(pick(0).pictures).toEqual([{ prop: 'fire' }])
+    click(picture(''))
+    expect(pick(0).pictures).toEqual([])
+    expect(picture('').props['aria-pressed']).toBe(true)
+    expect(steps()).toBe(3)
+  })
+
+  it('up to three: each press adds one or takes it off again, the last stays, and One goes back to the first', () => {
+    click(picture('asset-bust'))
+    click(button('Up to three'))
+    expect(steps()).toBe(1)
+    click(picture('asset-couple'))
+    click(picture('asset-hung'))
+    const ids = (): string[] => pick(0).pictures!.map((p) => ('asset' in p ? p.asset : p.prop))
+    expect(ids()).toEqual(['asset-bust', 'asset-couple', 'asset-hung'])
+    click(picture('fire'))
+    expect(ids()).toEqual(['asset-bust', 'asset-couple', 'fire'])
+    click(picture('asset-couple'))
+    click(picture('asset-bust'))
+    expect(ids()).toEqual(['fire'])
+    click(picture('fire'))
+    expect(ids()).toEqual(['fire'])
+    click(picture('asset-bust'))
+    click(button('One'))
+    expect(ids()).toEqual(['fire'])
+  })
+
+  it('has a card for each design that fits, its backgrounds, and why the others do not, only when asked', () => {
+    const offers = s().posterOffers(THREE.split('\n')[0], pick(0))
+    const fits = [...new Set(offers.filter((o) => o.ok).map((o) => o.layout))]
+    expect(all('data-poster-design').map((el) => el.props['data-poster-design'])).toEqual(fits)
+    expect(all('data-poster-design').filter((el) => el.props['aria-pressed'] === true).map((el) => el.props['data-poster-design'])).toEqual([pick(0).design!.split('.')[0]])
+    const other = fits.find((layout) => layout !== pick(0).design!.split('.')[0] && offers.filter((o) => o.ok && o.layout === layout).length > 1)!
+    click(one('data-poster-design', other))
+    expect(pick(0)).toMatchObject({ design: `${other}.0`, own: ['design'] })
+    click(one('data-poster-ground', `${other}.1`))
+    expect(pick(0).design).toBe(`${other}.1`)
+    // The card has the background that was chosen, and a second press on it changes nothing.
+    click(one('data-poster-design', other))
+    expect(pick(0).design).toBe(`${other}.1`)
+    expect(steps()).toBe(2)
+    const why = offers.find((o) => !o.ok)!.why!
+    expect(said(why)).toBe(false)
+    click(m.all().find((el) => el.type === 'button' && wordsOf(el).includes('not fit here'))!)
+    expect(said(why)).toBe(true)
+  })
+
+  it('stays longer or shorter by half a second, between one and ten, or by the length of the line', () => {
+    const seconds = (): string => wordsOf(one('data-poster-seconds'))
+    const first = seconds()
+    expect(noButton('By length')).toBe(true)
+    click(one('aria-label', 'Longer'))
+    expect(pick(0).seconds! * 2).toBe(Math.round(pick(0).seconds! * 2))
+    expect(pick(0).seconds!).toBeGreaterThan(parseFloat(first))
+    const longer = pick(0).seconds!
+    click(one('aria-label', 'Longer'))
+    expect(pick(0).seconds).toBe(longer + 0.5)
+    click(one('aria-label', 'Shorter'))
+    expect(pick(0).seconds).toBe(longer)
+    while (!one('aria-label', 'Shorter').props.disabled) click(one('aria-label', 'Shorter'))
+    expect(pick(0).seconds).toBe(1)
+    while (!one('aria-label', 'Longer').props.disabled) click(one('aria-label', 'Longer'))
+    expect(pick(0).seconds).toBe(10)
+    click(button('By length'))
+    expect(seconds()).toBe(first)
+    expect(pick(0).seconds).toBeUndefined()
+  })
+
+  it('makes its poster again only once there is one', async () => {
+    expect(all('data-poster-again')).toHaveLength(0)
+    click(one('data-poster-build'))
+    await rest()
+    m.render()
+    const clips = s().project.clips.filter((c) => c.poster?.line === pick(0).id).map((c) => c.id)
+    click(one('data-poster-again'))
+    await rest()
+    m.render()
+    const now = s().project.clips.filter((c) => c.poster?.line === pick(0).id).map((c) => c.id)
+    expect(now.length).toBeGreaterThan(0)
+    expect(now.some((id) => clips.includes(id))).toBe(false)
+  })
+})
+
+describe('Look', () => {
+  const fold = (): void => click(m.all().find((el) => el.type === 'button' && wordsOf(el).startsWith('Look'))!)
+
+  it('has three ready sets, three colours, the dots and the big word’s letters, each one step for every poster', async () => {
+    await open(THREE)
+    expect(all('data-poster-look')).toHaveLength(0)
+    fold()
+    expect(all('data-poster-look').map((el) => wordsOf(el))).toEqual(['Print', 'Cobalt', 'Garden'])
+    expect(all('data-poster-look').map((el) => el.props['aria-pressed'])).toEqual([true, false, false])
+    click(one('data-poster-look', 'garden'))
+    expect(list().look).toMatchObject(LOOKS[2].colours)
+    click(button('Large'))
+    expect(list().look.dot).toBe(DOT_SIZES.large)
+    click(button('As typed'))
+    expect(list().look.letters).toBe('typed')
+    expect(steps()).toBe(3)
+    expect(m.all().filter((el) => el.props.type === 'color').map((el) => el.props['aria-label'])).toEqual(['Light', 'Colour', 'Dark'])
+  })
+
+  it('a colour that is dragged is one undo step', async () => {
+    await open(THREE)
+    fold()
+    const target = { value: '' }
+    const well = (): El => one('aria-label', 'Colour')
+    fire(m, well(), 'onPointerDown', { currentTarget: target })
+    for (const value of ['#112233', '#223344', '#334455']) {
+      target.value = value
+      fire(m, well(), 'onChange', { target, currentTarget: target, nativeEvent: {} })
+    }
+    expect(list().look.accent).toBe('#334455')
+    expect(steps()).toBe(1)
+  })
+})
+
+describe('the foot', () => {
+  it('says how many it makes, and before the first line only Build, greyed', async () => {
+    await open()
+    click(one('data-narration-open'))
+    expect(wordsOf(one('data-poster-build'))).toBe('Build')
+    expect(one('data-poster-build').props.disabled).toBe(true)
+    expect(footSays()).toEqual([])
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: 'She said yes' } })
+    expect(said('Build 1 poster')).toBe(true)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: THREE } })
+    expect(said('Build 3 posters')).toBe(true)
+    expect(one('data-poster-build').props.disabled).toBe(false)
+  })
+
+  it('builds, says what it is doing, has a Stop, and a double click on Build is no Stop', async () => {
+    await open(THREE, ['bust.jpg'])
+    let go = (): void => undefined
+    main.printGate = new Promise<void>((r) => (go = r))
+    click(one('data-poster-build'))
+    await rest(10)
+    m.render()
+    expect(all('data-poster-build')).toHaveLength(0)
+    expect(wordsOf(foot())).toContain('Printing 1 of')
+    const guarded = m.all().find((el) => typeof el.props.onClickCapture === 'function')!
+    const second = { detail: 2, stopped: false, stopPropagation() { this.stopped = true } }
+    fire(m, guarded, 'onClickCapture', second)
+    expect(second.stopped).toBe(true)
+    click(one('data-poster-stop'))
+    main.printGate = null
+    go()
+    await rest()
+    m.render()
+    expect(s().project.clips).toEqual([])
+    expect(all('data-poster-build')).toHaveLength(1)
+  })
+
+  it('done: what was placed, Build again greyed, and Clear; a changed line says what happens before the press', async () => {
+    await open(THREE)
+    click(one('data-poster-build'))
+    await rest()
+    m.render()
+    expect(wordsOf(one('data-poster-note'))).toBe('3 posters placed, as ordinary clips.')
+    expect(footSays()).toEqual([])
+    expect(said('Build again')).toBe(true)
+    expect(one('data-poster-build').props.disabled).toBe(true)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: THREE.replace('March', 'April') } })
+    expect(all('data-poster-note')).toHaveLength(0)
+    expect(footSays()).toEqual(['Line 2 is made again. The other posters stay as you left them.'])
+    expect(one('data-poster-build').props.disabled).toBe(false)
+    fire(m, one('data-poster-words'), 'onChange', { target: { value: THREE } })
+    expect(footSays()).toEqual([NOTHING_CHANGED])
+    vi.setSystemTime(Date.now() + CLEAR_WAITS_MS)
+    click(one('data-poster-clear'))
+    expect(s().project.clips).toEqual([])
+    expect(list().words).toBe(THREE)
+    expect(all('data-poster-clear')).toHaveLength(0)
+    expect(said('Build 3 posters')).toBe(true)
+  })
+
+  it('waits for another build, by its name', async () => {
+    await open(THREE)
+    useEditor.setState({ directing: true })
+    m.render()
+    expect(one('data-poster-build').props.disabled).toBe(true)
+    expect(footSays()).toEqual(['Wait for the Director to finish'])
+  })
+})

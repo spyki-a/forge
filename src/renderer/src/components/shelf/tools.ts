@@ -30,6 +30,7 @@ import { BeatSync } from '../tools/BeatSync'
 import { DepthParallax } from '../tools/DepthParallax'
 import { FilmStrip } from '../tools/FilmStrip'
 import { GridSplit } from '../tools/GridSplit'
+import { Narration } from '../tools/Narration'
 import { OnePhoto } from '../tools/OnePhoto'
 import { Props3d } from '../tools/Props3d'
 import { StripFlashes } from '../tools/StripFlashes'
@@ -38,8 +39,6 @@ import {
   ColourCardsPanel,
   GradePanel,
   LibraryPanel,
-  NARRATION_SOON,
-  NarrationPanel,
   NewspaperPanel,
   TextPanel,
   TransitionsPanel
@@ -50,7 +49,7 @@ import {
  * opens (docs/WINDOW.md §2, §3.2–3.14, §6 Step 9).
  *
  * In the sketch's order (the user's "order yes", sheet 20), but for these
- * departures: on the owner's word of 2026-12-09 Narration, not built yet,
+ * departures: on the owner's word of 2026-12-09 Narration, not built then,
  * moved from third to last, and Strip flashes is hidden for 0.1; and since
  * 2026-12-23 Depth / Parallax and 3D props are hidden too (HIDDEN_TOOLS,
  * below). So the shown order, sixteen tiles, is:
@@ -91,8 +90,6 @@ export interface ShelfTool {
    * panel will start with where that comes from (the "Uses:" line, step 12).
    */
   takesMedia: boolean
-  /** Not built yet: what it will do. The tile says "soon" and the panel says this. */
-  soon?: string
   /**
    * Whether a run this tool started is under way, from the store's own flags,
    * so the tile shows it from the home grid. Absent where the tool has no
@@ -286,15 +283,15 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     takesMedia: true
   },
 
-  /* last: not built yet, so it is not where a first click lands (the owner, 2026-12-09) */
+  /* last since it was only announced (the owner, 2026-12-09) */
   {
     id: 'narration',
     label: 'Narration',
     icon: Clapperboard,
-    hint: 'Coming soon: give a topic; the edit is written and assembled for you',
-    panel: NarrationPanel,
-    takesMedia: false,
-    soon: NARRATION_SOON
+    hint: 'Your lines and your photos, made into posters: one for each line',
+    panel: Narration,
+    takesMedia: true,
+    busy: (s) => s.postersBuilding
   }
 ]
 

@@ -110,7 +110,6 @@ function ShelfTile({ tool, onOpen }: { tool: ShelfTool; onOpen: (tool: ShelfTool
       icon={tool.icon}
       label={tool.label}
       title={tool.hint}
-      note={tool.soon ? 'soon' : undefined}
       busy={busy}
       size="sm"
       onClick={() => onOpen(tool.id)}
@@ -146,11 +145,8 @@ function ShelfStrip({ open, onGo }: { open: ShelfToolId; onGo: (tool: ShelfToolI
 
 /**
  * One tool in the strip: a toggle — pressed while its tool is open, and
- * pressing it then goes home. Its name is its tooltip, except for a tool not
- * built yet: that one's tooltip is its home tile's "Coming soon: …" hint, so
- * the folded strip warns before the click as the home grid does (item 7 of
- * docs/PRODUCT.md §7, 2026-12-09). Its busy badge is the home tile's, so a
- * run started in one tool shows while another is open.
+ * pressing it then goes home. Its name is its tooltip. Its busy badge is the
+ * home tile's, so a run started in one tool shows while another is open.
  */
 function StripTile({
   tool,
@@ -167,7 +163,7 @@ function StripTile({
       data-shelf-tile={tool.id}
       icon={tool.icon}
       label={tool.label}
-      title={tool.soon ? tool.hint : tool.label}
+      title={tool.label}
       pressed={pressed}
       busy={busy}
       size="xs"

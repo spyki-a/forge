@@ -236,8 +236,8 @@ export const fileIsSource = (need: string): boolean => need.startsWith('file-')
  * leaves the grid out for the rows of a recipe that opens a tool
  * (`shelfIsFolded`). The same reason as FOLDOUT_NOTHING_YET, one home over.
  *
- * Found on the page, 2026-12-09: since that day the strip's Narration tile
- * carries the home tile's own tooltip ("Coming soon: give a topic; …"), so the
+ * Found on the page, 2026-12-09: from that day until it was built the strip's
+ * Narration tile carried the home tile's own tooltip, so the
  * row for the strip's tooltip was read absent with the tooltip on screen: one
  * on the grid before, one on the strip after.
  */

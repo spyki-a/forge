@@ -71,12 +71,6 @@ describe('the Shelf’s home', () => {
     expect(html).not.toContain(HOME_TITLE)
   })
 
-  it('says "soon" under Narration, and under nothing else', () => {
-    const drawn = tiles(render())
-    const soon = drawn.filter((t) => t.markup.includes('>soon</span>')).map((t) => t.id)
-    expect(soon).toEqual(['narration'])
-  })
-
   it('wears a busy badge on exactly the tiles whose run is under way', () => {
     const badged = (): string[] => tiles(render()).filter((t) => t.markup.includes(`title="${BUSY_TITLE}"`)).map((t) => t.id)
     expect(badged()).toEqual([])
@@ -223,18 +217,12 @@ describe('an open tool', () => {
         expect(button.includes('shadow-pressed'), `${open.id}: ${t.id} inset`).toBe(down)
         expect(button.includes('shadow-raised-xs'), `${open.id}: ${t.id} raised`).toBe(!down)
       }
-      // Icon-only: each tool's name is its tooltip and its name, and no text is drawn —
-      // but a tool not built yet warns in its tooltip, as its home tile does (2026-12-09).
+      // Icon-only: each tool's name is its tooltip and its name, and no text is drawn.
       for (const [i, tool] of SHELF_TOOLS.entries()) {
-        expect(drawn[i].markup, tool.id).toContain(`title="${escape(tool.soon ? tool.hint : tool.label)}"`)
-        if (tool.soon) expect(tool.hint, tool.id).toMatch(/^Coming soon: /)
+        expect(drawn[i].markup, tool.id).toContain(`title="${escape(tool.label)}"`)
         expect(drawn[i].markup, tool.id).toContain(`aria-label="${escape(tool.label)}"`)
         expect(drawn[i].markup.replace(/<[^>]*>/g, ''), tool.id).toBe('')
       }
-      // Narration, the one not built, says so in the folded strip too: never its bare name.
-      const narration = drawn.find((t) => t.id === 'narration')!
-      expect(narration.markup, open.id).toMatch(/title="Coming soon: give a topic;/)
-      expect(narration.markup, open.id).not.toContain('title="Narration"')
       // The ← header is gone: no way back but the tiles, no "Tools" text.
       expect(html, open.id).not.toContain('Back to all the tools')
       expect(strip.replace(/<[^>]*>/g, ''), open.id).toBe('')
@@ -264,11 +252,11 @@ describe('an open tool', () => {
     expect(badged()).toEqual(['grid-split'])
   })
 
-  it('Narration says what it will do and that it is not built', () => {
+  it('Narration opens on the choice of where the words come from', () => {
     fake.state.shelfTool = 'narration'
     const html = render()
-    expect(html).toContain('Topic and length in, narration and a cut out.')
-    expect(html).toContain('>not built yet</span>')
+    expect(html).toContain('Where do the words come from?')
+    expect(html).toContain('My words, my photos')
   })
 
   it('an id the registry does not have shows the tiles, not an empty column', () => {

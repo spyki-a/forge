@@ -25,32 +25,13 @@ import { CardPanel, type CardPanelProps } from './CardPanel'
  * their own already (docs/WINDOW.md §3.5, §3.6, §3.14).
  *
  * Step 9 gives every tile somewhere to open, so that nothing the left panel
- * and the source row held is lost when they go: the Narration tile its
- * coming-soon words, the Library and Transitions tiles the Library on the
+ * and the source row held is lost when they go: the Library and Transitions tiles the Library on the
  * right drawer, and each one-click tool the Add button that sat above the
  * media grid. Since UI round 1 (2026-12-23) those five open on cards to choose
  * from under that button (CardPanel.tsx). The automation tools' panels are
  * components of their own (components/tools/, step 10), and the Director tile
  * opens Director itself.
  */
-
-/**
- * What Narration will do, said rather than pretended: an entry point that
- * quietly does nothing is the thing that made half this app feel broken.
- * It used to end "The only part of the app that needs paid services" — not
- * true once its keys live in Settings like the rest.
- */
-export const NARRATION_SOON =
-  'Topic and length in, narration and a cut out. The keys it will use, for a hosted voice and for Pexels, will be in Settings > Voice models and Settings > AI models.'
-
-export function NarrationPanel(): ReactNode {
-  return (
-    <div className="space-y-2 p-3">
-      <p className="text-[11px] leading-snug text-ink-400">{NARRATION_SOON}</p>
-      <span className="inline-block rounded bg-ink-850 px-1.5 py-0.5 text-[10px] text-ink-600">not built yet</span>
-    </div>
-  )
-}
 
 /** The Library tile: the whole library, opening on Stickers. */
 export function LibraryPanel(): ReactNode {

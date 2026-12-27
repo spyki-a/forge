@@ -92,14 +92,6 @@ describe('the Shelf registry, loaded', () => {
     expect(panels.filter((panel) => elsewhere.includes(panel as never))).toEqual([])
   })
 
-  it('marks Narration, and only Narration, as coming soon — with what it will do', () => {
-    expect(SHELF_REGISTRY.filter((tool) => tool.soon !== undefined).map((tool) => tool.id)).toEqual(['narration'])
-    const soon = shelfToolById('narration')?.soon ?? ''
-    expect(soon).toContain('Topic and length in, narration and a cut out.')
-    // The keys live in Settings now; "the only part … that needs paid services" went.
-    expect(soon).not.toMatch(/paid services/)
-  })
-
   it('reads busy from the store’s own flags, for the tools that run', () => {
     const base = useEditor.getState()
     const busy = (id: Parameters<typeof shelfToolById>[0], patch: Partial<typeof base>): boolean => {
@@ -114,6 +106,7 @@ describe('the Shelf registry, loaded', () => {
     expect(busy('one-photo', { reelBuilding: true })).toBe(true)
     expect(busy('grid-split', { gridBuilding: true })).toBe(true)
     expect(busy('strip-flashes', { stripsBuilding: true })).toBe(true)
+    expect(busy('narration', { postersBuilding: true })).toBe(true)
     expect(busy('director', { directing: true })).toBe(true)
     expect(busy('depth-parallax', { baking: { a: { progress: null } } })).toBe(true)
     expect(busy('transcript', { transcribing: { a: { progress: 0.5 } } })).toBe(true)

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * The order is the user's ("order yes", sheet 20), read row by row from the
  * sketch, and it is the grid's reading order whatever the column's width —
  * with two departures on the owner's word of 2026-12-09: Narration, not
- * built yet, moved from third to last, and Strip flashes is hidden for 0.1
+ * built then, moved from third to last, and Strip flashes is hidden for 0.1
  * (it stays in the registry, after Grid split, and is not shown). Two more
  * are hidden the same way since 2026-12-23: Depth / Parallax and 3D props. So
  * the registry reads:
@@ -165,14 +165,9 @@ describe('the Shelf registry', () => {
     }
   })
 
-  it('marks Narration, and only Narration, as coming soon', () => {
-    expect(tools.filter((tool) => tool.props.has('soon')).map((tool) => tool.str('id'))).toEqual(['narration'])
-  })
-
-  it('puts Narration last, its tooltip opening "Coming soon: " and then what it will do (the owner, 2026-12-09)', () => {
+  it('announces no tool that is not there: Narration, last on the owner’s word of 2026-12-09, says what it does', () => {
     expect(ids[ids.length - 1]).toBe('narration')
-    const hint = tools[tools.length - 1].str('hint') ?? ''
-    expect(hint).toBe('Coming soon: give a topic; the edit is written and assembled for you')
+    expect(tools.filter((tool) => /coming soon/i.test(tool.str('hint') ?? '')).map((tool) => tool.str('id'))).toEqual([])
   })
 
   it('shows, with the hidden tools left out, exactly the sixteen, in the owner’s order (2026-12-09; two fewer since 2026-12-23)', () => {

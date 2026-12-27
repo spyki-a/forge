@@ -58,6 +58,10 @@ export interface PostersState {
   posterPrints: number
   /** The row that is open, by its line. */
   posterOpen: string | null
+  /** The photo whose person or thing is being found now, for the line under the photos. */
+  posterCutting: { at: number; of: number } | null
+  /** The first page is on screen, with its three posters. */
+  posterSamples: boolean
   postersBuilding: boolean
   /** What Build, or a new look, is doing now. */
   posterWork: PosterWork | null
@@ -88,6 +92,7 @@ export interface PostersState {
   setPosterLook: (patch: Partial<Omit<PosterLook, 'id'>>) => void
   dividePosterLine: (line: string) => Promise<void>
   openPosterRow: (line: string | null) => void
+  showPosterSamples: (on: boolean) => void
   /** The photos that could not be cut out for want of the finder or the helper, or that failed, once more. */
   cutPosterPhotosAgain: () => void
 
@@ -116,7 +121,9 @@ export interface PostersState {
   posterPicturePath: (picture: PosterPicture) => string | null
   /** Why a photo is printed whole, or null for one that is cut out or not known yet. */
   posterWhole: (picture: PosterPicture) => WholeBecause | null
-  /** What Build will do and what is in its way, of what the project holds. */
+  /** What is missing on this computer to cut the photos out, or null. */
+  posterLacks: () => 'finder' | 'helper' | null
+  /** What Build will do and what is in its way. While a picture is still being cut out there is no plan and nothing in the way: Build waits for it. */
   posterPlan: () => { count: number; problem: string | null; plan: PosterPlan | null }
   /** The sentence for photos that no design can show. */
   posterNotShown: () => string | null
@@ -151,6 +158,19 @@ export interface PostersStore {
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** The posters on the first page's card: made as anybody's are, with the app's own pictures. */
+export const SAMPLES: readonly { line: string; pick: PosterPick }[] = [
+  { line: 'We said yes', pick: { id: 'sample-1', pictures: [{ prop: 'rings' }], design: 'foot.1' } },
+  { line: 'She forgot her umbrella', pick: { id: 'sample-2', pictures: [{ prop: 'umbrella' }], design: 'red.0' } },
+  { line: 'Best day ever', pick: { id: 'sample-3', pictures: [{ prop: 'camera' }], design: 'night.0' } }
+]
+
+/** The same objects each time they are answered: the rows ask in a selector, and a new one each time would draw them for ever. */
+const NOT_KNOWN: RowPoster = { ok: false, why: NOT_READY, waits: true }
+const NO_OFFERS: Offer[] = []
+/** The faces are not loaded yet: nothing can be measured, and Build waits. */
+const NO_PLAN = { count: 0, problem: null, plan: null }
 
 const EMPTY: PosterList = { words: '', lines: [], look: FIRST_LOOK }
 /** What is typed is written after this long a rest. */
@@ -411,7 +431,8 @@ export function createPosters(store: PostersStore): PostersState {
       propsAsked = false
     }
   }
-  const propsWanted = (): string[] => unknown(get().project, [...shownIn(list()), ...(dressing ? laidIn(get().project) : [])], true)
+  const propsWanted = (): string[] =>
+    unknown(get().project, [...shownIn(list()), ...(get().posterSamples ? SAMPLES.flatMap(({ pick }) => pick.pictures!) : []), ...(dressing ? laidIn(get().project) : [])], true)
   /** First those the lines show, then the others that were added here. */
   function photosWanted(): string[] {
     const { project } = get()
@@ -422,23 +443,27 @@ export function createPosters(store: PostersStore): PostersState {
   /** One photo at a time: each is seconds of the whole computer. */
   async function lookAtPhotos(): Promise<void> {
     if (looking) return
-    for (let [path] = photosWanted(); path; [path] = photosWanted()) {
+    for (let done = 0, wanted = photosWanted(); wanted.length > 0; done++, wanted = photosWanted()) {
+      const [path] = wanted
       const mine = { id: freshId('posters'), path }
       looking = mine
+      set({ posterCutting: { at: done + 1, of: done + wanted.length } })
       await find([path], 'posters-photos', mine.id)
       // It was not wanted any more, or its project is closed: whoever took its place goes on.
       if (looking !== mine) return
       looking = null
       landed()
     }
+    if (get().posterCutting) set({ posterCutting: null })
   }
 
   /** Everything the rows show and the open row's cards. */
   function facesWanted(): PrintWant[] {
     const now = list()
     const lines = linesOf(now.words)
-    const wants = lines.slice(0, MOST_POSTERS).flatMap((line, i) => {
-      const got = posterRow(line, now.lines[i])
+    const shown = [...(get().posterSamples ? SAMPLES : []), ...lines.slice(0, MOST_POSTERS).map((line, i) => ({ line, pick: now.lines[i] }))]
+    const wants = shown.flatMap(({ line, pick }) => {
+      const got = posterRow(line, pick)
       return got.ok ? got.poster.prints : []
     })
     const at = now.lines.findIndex((pick) => pick.id === get().posterOpen)
@@ -499,6 +524,7 @@ export function createPosters(store: PostersStore): PostersState {
     if (looking && !photosWanted().includes(looking.path)) {
       const { id } = looking
       looking = null
+      set({ posterCutting: null })
       void window.forge.cancelCutouts({ id }).catch(() => undefined)
     }
     void lookAtProps()
@@ -511,17 +537,20 @@ export function createPosters(store: PostersStore): PostersState {
     openIn = get().projectGeneration
     if (opened) {
       faceless.clear()
-      // A photo whose file could not be read may be there again.
+      // A photo whose file could not be read may be there again, and so may what cuts them out.
       for (const [path, found] of known) if (found === 'gone') known.delete(path)
+      if (cutAgain(['finder', 'helper'])) return
     }
     landed()
     lookOn()
   }
 
-  function cutPosterPhotosAgain(): void {
+  const LACKS: readonly WholeBecause[] = ['finder', 'helper', 'failed']
+  /** True when there was something to do. */
+  function cutAgain(because: readonly WholeBecause[]): boolean {
     const again = new Set<string>()
-    for (const [path, found] of known) if (found !== 'gone' && found.because && found.because !== 'none') again.add(path)
-    if (again.size === 0) return
+    for (const [path, found] of known) if (found !== 'gone' && found.because && because.includes(found.because)) again.add(path)
+    if (again.size === 0) return false
     for (const path of again) known.delete(path)
     // A design was found for the whole photo. Where nobody chose it and no poster stands, the line gets the one it would have had.
     const { project } = get()
@@ -534,6 +563,7 @@ export function createPosters(store: PostersStore): PostersState {
     }
     landed()
     lookOn()
+    return true
   }
 
   /* ------------------------------------------------------------------- photos */
@@ -598,7 +628,7 @@ export function createPosters(store: PostersStore): PostersState {
   }
   function posterIn(line: string, pick: PosterPick, design: string | undefined): RowPoster {
     const got = placedFor(line, pick)
-    if (!got) return { ok: false, why: NOT_READY, waits: true }
+    if (!got) return NOT_KNOWN
     const name = design ?? ''
     const had = got.of.in.get(name)
     if (had) return had
@@ -609,7 +639,7 @@ export function createPosters(store: PostersStore): PostersState {
   const posterRow = (line: string, pick: PosterPick): RowPoster => posterIn(line, pick, pick.design)
   function posterOffers(line: string, pick: PosterPick): Offer[] {
     const got = placedFor(line, pick)
-    return got ? (got.of.offers ??= offersFor(line, pick, got.setting)) : []
+    return got ? (got.of.offers ??= offersFor(line, pick, got.setting)) : NO_OFFERS
   }
 
   /* -------------------------------------------------------------------- build */
@@ -803,12 +833,20 @@ export function createPosters(store: PostersStore): PostersState {
     lookOn()
   }
 
+  const wholeFor = (picture: PosterPicture): WholeBecause | null => {
+    const found = known.get(pathOf(get().project, picture) ?? '')
+    return !found || found === 'gone' ? null : (found.because ?? null)
+  }
+  let planned: { setting: PosterSetting; lines: PosterList['lines']; news: number; plan: ReturnType<PostersState['posterPlan']> } | null = null
+
   return {
     posterDraft: null,
     posterLook: null,
     posterNews: 0,
     posterPrints: 0,
     posterOpen: null,
+    posterCutting: null,
+    posterSamples: false,
     postersBuilding: false,
     posterWork: null,
     posterNote: null,
@@ -857,7 +895,12 @@ export function createPosters(store: PostersStore): PostersState {
       set({ posterOpen: line })
       lookOn()
     },
-    cutPosterPhotosAgain,
+    showPosterSamples: (on) => {
+      if (get().posterSamples === on) return
+      set({ posterSamples: on })
+      if (on) refreshPosters()
+    },
+    cutPosterPhotosAgain: () => void cutAgain(LACKS),
 
     buildPosters: () => build(),
     remakePoster: (line) => build(new Set([line])),
@@ -874,6 +917,7 @@ export function createPosters(store: PostersStore): PostersState {
       cancelPosters()
       if (looking) void window.forge.cancelCutouts({ id: looking.id }).catch(() => undefined)
       looking = null
+      if (get().posterCutting) set({ posterCutting: null })
       visit = {}
     },
 
@@ -884,18 +928,24 @@ export function createPosters(store: PostersStore): PostersState {
     posterIn,
     posterPrint: ({ key }) => faces.get(key) ?? null,
     posterPicturePath: (picture) => pathOf(get().project, picture) ?? null,
-    posterWhole: (picture) => {
-      const found = known.get(pathOf(get().project, picture) ?? '')
-      return !found || found === 'gone' ? null : (found.because ?? null)
-    },
-    posterPlan: () => {
+    posterWhole: wholeFor,
+    posterLacks: () => {
       const { project } = get()
       const now = list()
-      const lines = linesOf(now.words)
+      const why = [...shownIn(now), ...added(project, now).map((asset) => ({ asset }))].map(wholeFor)
+      return why.includes('helper') ? 'helper' : why.includes('finder') ? 'finder' : null
+    },
+    // The same answer while nothing it is made from has changed: the page asks in a selector.
+    posterPlan: () => {
+      const { project, posterNews: news } = get()
+      const now = list()
       const setting = settingOf(project, now)
-      if (!setting) return { count: lines.length, problem: null, plan: null }
-      const { rows, problem } = readyRows(lines, now.lines, setting)
-      return { count: lines.length, problem, plan: problem ? null : planPosters(project, rows) }
+      if (!setting) return NO_PLAN
+      if (planned?.setting === setting && planned.lines === now.lines && planned.news === news) return planned.plan
+      const lines = linesOf(now.words)
+      const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow)
+      planned = { setting, lines: now.lines, news, plan: { count: lines.length, problem: waits ? null : problem, plan: problem ? null : planPosters(project, rows) } }
+      return planned.plan
     },
     posterNotShown: () => {
       const { project } = get()

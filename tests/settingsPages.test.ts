@@ -51,20 +51,16 @@ describe('every "Settings > X" in the source', () => {
     expect(places.filter((place) => !named(place.rest)).map((place) => `${place.at}: Settings > ${place.rest.slice(0, 60)}`)).toEqual([])
   })
 
-  it('was found where the sentences are: main’s, the plain errors’, Whisper’s titles, the Narration tile', () => {
+  it('was found where the sentences are: main’s, the plain errors’, Whisper’s titles', () => {
     const count = (file: string, page: string): number => places.filter((place) => place.at === file && place.rest.startsWith(page)).length
     expect(count('src/main/director.ts', 'AI models')).toBeGreaterThanOrEqual(6)
     expect(count('src/shared/errorText.ts', 'AI models')).toBeGreaterThanOrEqual(3)
     expect(count('src/renderer/src/components/tools/LinkTranscript.tsx', 'Voice models')).toBeGreaterThanOrEqual(5)
   })
 
-  it('sends the Narration tile’s keys where each will be: the hosted voice’s to Voice models, Pexels’ to AI models (N19)', () => {
+  it('has the keys that come later on their pages: the hosted voice’s on Voice models, Pexels’ on AI models (N19)', () => {
     const window = readFileSync(resolve(root, 'src/renderer/src/components/SettingsWindow.tsx'), 'utf8')
     const page = (name: string): string => window.slice(window.indexOf(`function ${name}(`), window.indexOf('\n}\n', window.indexOf(`function ${name}(`)))
     expect([page('VoiceModels').includes('Hosted voice'), page('AiModels').includes('(Pexels)')]).toEqual([true, true])
-    const tile = readFileSync(resolve(root, 'src/renderer/src/components/shelf/panels.tsx'), 'utf8')
-    expect([...tile.matchAll(/export const NARRATION_SOON =\s*'([^']*)'/g)].map((m) => m[1])).toEqual([
-      'Topic and length in, narration and a cut out. The keys it will use, for a hosted voice and for Pexels, will be in Settings > Voice models and Settings > AI models.'
-    ])
   })
 })

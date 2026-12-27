@@ -113,7 +113,11 @@ export function playMain(): PlayedMain {
 
 /** What the page has that node has not. The letters are measured by the fixtures (vi.mock of posters/letters). */
 export function stubPage(main: PlayedMain): void {
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { forge: main.forge }))
+  const page = new EventTarget()
+  const remove = page.removeEventListener.bind(page)
+  // Node reads `true` here as no capture, and leaves the listener where it is; a page reads it as it was added.
+  page.removeEventListener = (type, listener, options) => remove(type, listener, typeof options === 'boolean' ? { capture: options } : options)
+  vi.stubGlobal('window', Object.assign(page, { forge: main.forge }))
   const canvas = { width: 0, height: 0, getContext: () => ({}), toBlob: (done: (blob: null) => void) => done(null) }
   vi.stubGlobal('document', { createElement: () => canvas })
 }

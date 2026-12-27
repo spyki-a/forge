@@ -217,7 +217,6 @@ describe('the census’s empty-project count for a file as the URL tile’s sour
  */
 describe('the census’s empty-project count for a folded Shelf', () => {
   const src = (...parts: string[]): string => readFileSync(resolve(__dirname, '..', '..', 'src', 'renderer', 'src', ...parts), 'utf8')
-  const rows = JSON.parse(readFileSync(resolve(__dirname, '../fixtures/ui-census.json'), 'utf8')) as { label: string; match: string; home: string; needs: string }[]
 
   it('names the home grid by the mark its component draws once, and the strip is not inside it', () => {
     expect(SHELF_GRID).toBe('[data-shelf-tool="home"]')
@@ -242,11 +241,6 @@ describe('the census’s empty-project count for a folded Shelf', () => {
     expect([...SHELF_FOLDED].sort()).toEqual([...folding].sort())
     for (const need of SHELF_FOLDED) expect(shelfIsFolded(need), need).toBe(true)
     for (const need of ['none', 'reel-building', 'transcribing', 'ingest-running']) expect(shelfIsFolded(need), need).toBe(false)
-    // The row it was found on: the strip's tooltip for the one tile whose grid tooltip is the same words.
-    const strip = rows.filter((row) => row.home === 'shelf' && row.needs === 'shelf-tool-open' && row.label.startsWith('Coming soon: '))
-    expect(strip).toHaveLength(1)
-    const grid = rows.filter((row) => row.home === 'shelf' && row.needs === 'none' && row.label === strip[0].label && row.match === strip[0].match)
-    expect(grid).toHaveLength(1)
   })
 
   it('takes the grid out of both counts, for those rows only', () => {

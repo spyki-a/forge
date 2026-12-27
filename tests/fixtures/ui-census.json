@@ -7698,14 +7698,14 @@
     "note": "The link's button with no words shown: \"Download\", the sketch's word (the clip maker's layout, piece 4, 2026-11-27), where it read \"Get\". Step 9: shown as soon as the URL tile opens, so its state is \"none\" — `ingest-range` only opened the YouTube form, which opening the url home now does, and with the form in the empty project’s count too a row that kept it would never add one."
   },
   {
-    "label": "Coming soon: give a topic; the edit is written and assembled for you",
+    "label": "Your lines and your photos, made into posters: one for each line",
     "match": "title",
     "home": "shelf",
     "needs": "none",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 294,
-    "newHome": "Shelf tile Narration (coming-soon)",
-    "note": "Step 9: the mode’s tooltip is the Narration tile’s, on the Shelf’s home grid. Since 2026-12-09 (the owner): the tile is last on the grid and its tooltip starts \"Coming soon: \"."
+    "line": 291,
+    "newHome": "Shelf home (the tile’s tooltip)",
+    "note": "One tile’s tooltip on the Shelf’s home grid, from the registry (shelf/tools.ts)."
   },
   {
     "label": "Instrumental",
@@ -7845,15 +7845,58 @@
     "newHome": "Shelf tile URL"
   },
   {
-    "label": "Topic and length in, narration and a cut out.",
+    "label": "Where do the words come from?",
     "match": "text",
     "home": "narration",
     "needs": "none",
-    "part": true,
-    "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 44,
-    "newHome": "Shelf tile Narration (coming-soon text reworded)",
-    "note": "Step 9: the Narration tile’s panel says it whenever it is open, so it needs no state of its own; reworded after this half — \"The only part of the app that needs paid services\" went, the keys will be in Settings > Voice models and AI models."
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 88,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "My words, my photos",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 36,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "Type your lines. Each one becomes a poster.",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 104,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "Write it for me",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 108,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "Coming soon",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 109,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "Give a topic, and the AI writes the lines.",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 111,
+    "newHome": "Shelf tile Narration"
   },
   {
     "label": "Upload",
@@ -7966,16 +8009,6 @@
     "note": "The unfolded quality choices' group, named for a screen reader."
   },
   {
-    "label": "not built yet",
-    "match": "text",
-    "home": "narration",
-    "needs": "none",
-    "file": "src/renderer/src/components/shelf/panels.tsx",
-    "line": 50,
-    "newHome": "Shelf tile Narration (coming-soon)",
-    "note": "Step 9: in the Narration tile’s panel, as it was beside the Narration mode."
-  },
-  {
     "label": "running — progress is",
     "match": "text",
     "home": "url",
@@ -7984,16 +8017,6 @@
     "file": "src/renderer/src/components/IngestPanel.tsx",
     "line": 423,
     "newHome": "Shelf tile URL (reworded in step 7: progress is under EXPORT)"
-  },
-  {
-    "label": "soon",
-    "match": "text",
-    "home": "shelf",
-    "needs": "none",
-    "file": "src/renderer/src/components/shelf/Shelf.tsx",
-    "line": 111,
-    "newHome": "Shelf tile Narration (coming-soon)",
-    "note": "Step 9: the note under the Narration tile’s label (its registry entry has `soon`), as it was beside the Narration mode."
   },
   {
     "label": "split after downloading",
@@ -11393,14 +11416,14 @@
     "note": "Step 11: the strip’s face of the URL tile — icon only, its name its tooltip; the home grid’s face is the “URL” text row (needs none)."
   },
   {
-    "label": "Coming soon: give a topic; the edit is written and assembled for you",
+    "label": "Narration",
     "match": "title",
     "home": "shelf",
     "needs": "shelf-tool-open",
     "file": "src/renderer/src/components/shelf/tools.ts",
-    "line": 294,
+    "line": 289,
     "newHome": "Shelf strip (a tool open): the Narration tile",
-    "note": "Step 11: the strip’s face of the Narration tile — icon only. Since 2026-12-09 (the owner; docs/PRODUCT.md §7 item 7) its tooltip is the home tile’s “Coming soon: …” hint, not its bare name, so the folded strip warns before the click as the home grid does (Shelf.tsx StripTile)."
+    "note": "The strip’s face of the Narration tile: icon only, its name its tooltip."
   },
   {
     "label": "Library",
