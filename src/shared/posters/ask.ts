@@ -194,7 +194,7 @@ export function readPhoto(answer: unknown, count: number): number | null {
 }
 
 /** When none of so many first lines got an answer that can be read, no other is asked about. */
-const UNREAD_AT_FIRST = 3
+export const UNREAD_AT_FIRST = 3
 
 /** What is asked, and the model's answer read as JSON; null when it is none. It throws when nobody answers. */
 export type AskPhoto = (request: CompletionRequest) => Promise<unknown>

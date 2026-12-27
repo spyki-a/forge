@@ -259,7 +259,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
-import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, type Told } from '@shared/posters/ask'
+import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, UNREAD_AT_FIRST, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
 import { isAgain, songOf, songsWhole, timesOf } from '@shared/posters/songWhole'
@@ -5639,6 +5639,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const toLook = stills.filter((x) => unseen(x) || untold(x))
     const { system, user } = lookPrompt(brief)
+    /** Of how many photos it told nothing that can be read, while it told of none. An AI that answers that ask in prose, or not at all, is not asked it for each photo there is: the looks alone will do. */
+    let untellable = 0
     for (let i = 0; i < toLook.length; i++) {
       if (signal?.aborted) throw new WaitStopped()
       const x = toLook[i]
@@ -5661,10 +5663,18 @@ export const useEditor = create<EditorState>((set, get) => ({
           }
           remember(x.slot.assetId, keys[x.path]!, { look: { ...look, key: keys[x.path]!, model: asked.result.model, at: new Date().toISOString() } })
         }
-        if (other && untold(x)) {
-          const { result, parsed } = await askStructured(stoppableComplete(signal), tellAsk(x.path))
-          if (signal?.aborted) throw new WaitStopped()
-          other.told.set(x.slot.assetId, { key: keys[x.path]!, model: result.model, words: ('value' in parsed ? readTold(parsed.value) : null) ?? '' })
+        if (other && untellable < UNREAD_AT_FIRST && untold(x)) {
+          try {
+            const { result, parsed } = await askStructured(stoppableComplete(signal), tellAsk(x.path))
+            if (signal?.aborted) throw new WaitStopped()
+            const words = 'value' in parsed ? readTold(parsed.value) : null
+            untellable = words ? -Infinity : untellable + 1
+            other.told.set(x.slot.assetId, { key: keys[x.path]!, model: result.model, words: words ?? '' })
+          } catch (err) {
+            if (signal?.aborted || unwrapError(err) === PICTURE_NOT_OPENED) throw err
+            // A server that is gone is found out at the next look.
+            untellable = Infinity
+          }
         }
       } catch (err) {
         // A Stop is not a failure: no note and nothing logged; Direct says it stopped.

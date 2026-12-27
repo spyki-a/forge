@@ -302,6 +302,48 @@ describe('what the AI tells of a photo when it sees it again', () => {
   })
 })
 
+describe('an AI that does not tell of photos', () => {
+  const FIVE = ['bust', 'couple', 'hung', 'bust-2', 'bust-3']
+  let files = 0
+  /** Its answers to the second ask are these, and it looks and chooses as ever. */
+  const answers = async (tell: (path: string) => Partial<{ text: string }>): Promise<void> => {
+    playModel()
+    await open(THREE, FIVE)
+    Object.assign(ai.wrote, { 'bust-2': 'a man at a desk', 'bust-3': 'a woman in the rain' })
+    // Photos that nobody has seen: what was told of one is kept while the app is open.
+    files++
+    main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, `key ${files} ${p}`]))
+    const complete = main.forge.directorComplete as (request: CompletionRequest) => Promise<object>
+    main.forge.directorComplete = async (request: CompletionRequest) => {
+      const answer = await complete(request)
+      return tells(request) ? { ...answer, ...tell(request.images![0]) } : answer
+    }
+  }
+  const unlike = (): string[] => [...new Set(told())]
+
+  it('but answers in prose is asked for three, and one that told of any for each', async () => {
+    await answers(() => ({ text: 'What a lovely picture!' }))
+    await match()
+    expect([looks(), unlike(), choices().length > 0]).toEqual([FIVE, FIVE.slice(0, 3), true])
+    expect(said()).not.toContain('did not answer')
+    await answers((path) => (path.includes('couple') ? {} : { text: 'What a lovely picture!' }))
+    await match()
+    expect(unlike()).toEqual(FIVE)
+  })
+
+  it('but fails at it is asked once, and looks at them all and chooses by that', async () => {
+    await answers(() => {
+      throw new Error("Error invoking remote method 'director:complete': Error: The server returned 500")
+    })
+    for (const seen of [FIVE, []]) {
+      ai.asked = []
+      await match()
+      expect([looks(), told().length, choices().length > 0]).toEqual([seen, 1, true])
+      expect(said()).not.toBe(MATCH_NOT_ANSWERED)
+    }
+  })
+})
+
 describe('a photo the AI could not look at', () => {
   it('stays on its line, which is not asked about, and is named: it was not refused', async () => {
     ai.prose.add('couple')
