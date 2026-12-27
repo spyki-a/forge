@@ -39,6 +39,7 @@ import {
 } from '@shared/bestclips/signals'
 import type { LinkHeat } from '@shared/ingest/args'
 import { PAUSE_BOUNDARY_MS, segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
+import { ownTime } from './ownTime'
 
 /*
  * Best clips, piece 1 (docs/CLIPS.md §7.3, §7.4's first half): the windows,
@@ -527,7 +528,7 @@ describe('size: a synthetic hour', () => {
     expect(t.words.length).toBe(10_800)
     expect(t.durationMs).toBeGreaterThan(3_300_000)
     const heat = flatHeat(t.durationMs / 1000).map((b, i) => ({ ...b, value: (i * 37) % 100 / 100 }))
-    const began = performance.now()
+    const began = ownTime()
     let windows = 0
     for (const target of [60_000, 120_000, 180_000, 240_000]) {
       const c = candidatesFor(t, target, heat)
@@ -535,7 +536,7 @@ describe('size: a synthetic hour', () => {
       expect(c.candidates.length).toBeGreaterThanOrEqual(3)
       expect(c.candidates.length).toBeLessThanOrEqual(MAX_CANDIDATES)
     }
-    const took = performance.now() - began
+    const took = ownTime() - began
     console.log(`bestClips hour: ${t.words.length} words, ${clipSegments(t).length} capped segments, ${windows} windows over four lengths, ${took.toFixed(0)} ms`)
     expect(took).toBeLessThan(HOUR_BOUND_MS)
   })
@@ -930,14 +931,14 @@ describe('small pins', () => {
     }
     const t = transcriptOf(caselessLines(lines, 260, 40))
     expect(t.words.length).toBe(10_800)
-    const began = performance.now()
+    const began = ownTime()
     let windows = 0
     for (const target of [60_000, 120_000, 180_000, 240_000]) {
       const c = candidatesFor(t, target, null)
       windows += c.windows.length
       expect(c.candidates.length).toBeGreaterThanOrEqual(3)
     }
-    const took = performance.now() - began
+    const took = ownTime() - began
     console.log(`bestClips unpunctuated hour: ${clipSegments(t).length} capped segments, ${windows} windows over four lengths, ${took.toFixed(0)} ms`)
     expect(took).toBeLessThan(HOUR_BOUND_MS)
   })

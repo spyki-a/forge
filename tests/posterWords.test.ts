@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { graphemeCount } from '@shared/ingest/captions'
 import { bigWord, LINE_ROOM, partsOf, splitWords, wordsOf } from '@shared/posters/words'
+import { ownTime } from './ownTime'
 
 /*
  * The two rules of "My words, my photos" (src/shared/posters/words.ts): where
@@ -172,13 +173,13 @@ describe('time by the length alone', () => {
     ['one-letter words', (n) => 'a '.repeat(n)]
   ]
   const took = (typed: string): number => {
-    const began = performance.now()
+    const began = ownTime()
     // alone, and as a word among others, which is where a break is weighed
     for (const text of [typed, `so then the ${typed} and that is all of it for now`]) {
       splitWords(text)
       bigWord(text)
     }
-    return performance.now() - began
+    return ownTime() - began
   }
   it.each(WORST)('%s', (_what, make) => {
     expect(took(make(20_000))).toBeLessThan(1500)
