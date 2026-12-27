@@ -393,6 +393,20 @@ describe('a file the app made on the other computer, looked for in this computer
     ])
   })
 
+  it('the sound such a prop brought: this copy’s own, beside its props, and never a dog.wav of the person’s', () => {
+    const win = 'C:\\Users\\Ravi Kumar\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_sounds\\dog.wav'
+    const checkout = '/Users/Ravi Kumar/forge/assets'
+    expect(candidatePaths({ path: win }, null, ['/drive/sounds'], [], `${checkout}/app_props`)).toEqual([win, `${checkout}/app_sounds/dog.wav`])
+    expect(candidatePaths({ path: `${checkout}/app_sounds/dog.wav` }, null, ['D:\\wed'], winRoots, 'C:\\3dit\\assets\\app_props')).toEqual([
+      `${checkout}/app_sounds/dog.wav`, 'C:\\3dit\\assets\\app_sounds\\dog.wav'
+    ])
+    expect(candidatePaths({ path: win }, null, ['/drive/sounds'])).toEqual([win])
+    // Any other name there is looked for as before.
+    expect(candidatePaths({ path: '/old/app_sounds/zebra.wav' }, null, ['/drive/sounds'], [], `${checkout}/app_props`)).toEqual([
+      '/old/app_sounds/zebra.wav', '/drive/sounds/zebra.wav'
+    ])
+  })
+
   it('a Windows project on a Mac: a download and a voice-over, forward slashes out, the space kept', () => {
     expect(appFolderRebased(`${WIN_HOME}\\downloads\\abc123-720.mp4`, macRoots)).toEqual([`${MAC_HOME}/downloads/abc123-720.mp4`])
     expect(appFolderRebased(`${WIN_HOME}\\voiceover\\Voice-over take 1 mj0k3x2.wav`, macRoots)).toEqual([`${MAC_HOME}/voiceover/Voice-over take 1 mj0k3x2.wav`])

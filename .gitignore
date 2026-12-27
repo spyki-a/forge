@@ -60,6 +60,11 @@ sidecar/.venv-faces/
 !/assets/app_props/
 /assets/app_props/*
 !/assets/app_props/*.png
+# And the sound each of those props brings, with the note of where they come from.
+!/assets/app_sounds/
+/assets/app_sounds/*
+!/assets/app_sounds/*.wav
+!/assets/app_sounds/SOURCES.txt
 /asset-catalog.json
 
 *.tsbuildinfo

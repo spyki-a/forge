@@ -10,6 +10,7 @@ import { getFileMatchers } from 'app-builder-lib/out/fileMatcher'
 // @ts-expect-error -- no bundled type declarations
 import { load } from 'js-yaml'
 import { APP_FONT_FILES, APP_PROP_FILES, APP_PROPS_FOLDER } from '@shared/assets/catalog'
+import { APP_SOUNDS_FOLDER, APP_SOUND_SECONDS } from '@shared/assets/propSounds'
 
 /*
  * The packaging config has to agree with the code, and nothing else checks it.
@@ -171,6 +172,19 @@ describe('the packaged app can find its resources', () => {
     expect(ships(APP_PROPS_FOLDER, true), 'the folder is walked').toBe(true)
     for (const name of names) expect(ships(`${APP_PROPS_FOLDER}/${name}`), name).toBe(true)
     for (const rel of ['app_props/x.blend', 'app_props/sub/x.png', 'app_props/.DS_Store', 'app_props/.claude/x', 'props_3d/fire_3d.png']) expect(ships(rel), rel).toBe(false)
+  })
+
+  it('ships the sound of each of those props, with the note of where they come from: named in code, tracked and packed', () => {
+    // One not tracked plays on the machine that made it and is silent in every copy CI builds.
+    const names = [...Object.keys(APP_SOUND_SECONDS).map((name) => `${name}.wav`), 'SOURCES.txt'].sort()
+    const prefix = `assets/${APP_SOUNDS_FOLDER}/`
+    const tracked = trackedAssets().filter((rel) => rel.startsWith(prefix)).map((rel) => rel.slice(prefix.length))
+    expect(tracked.sort(), 'git tracks what the code names').toEqual(names)
+
+    const ships = assetsShips()
+    expect(ships(APP_SOUNDS_FOLDER, true), 'the folder is walked').toBe(true)
+    for (const name of names) expect(ships(`${APP_SOUNDS_FOLDER}/${name}`), name).toBe(true)
+    for (const rel of ['app_sounds/x.mp3', 'app_sounds/sub/x.wav', 'app_sounds/sounds.json', 'app_sounds/.DS_Store', 'app_sounds/.claude/x']) expect(ships(rel), rel).toBe(false)
   })
 
   it('puts the sidecar beside the app, not inside the asar', () => {

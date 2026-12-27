@@ -1,0 +1,59 @@
+The sounds that come with 3dit's props.
+
+Real recordings from BigSoundBank.com by Joseph Sardin, CC0 1.0 (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+Each is cut from the recording named beside it, and made mono. Only swoosh.wav is
+not from there: it is one of the sounds in 3dit's Library.
+
+applause.wav: https://bigsoundbank.com/s2363.html
+arrow_hit.wav: https://bigsoundbank.com/s0548.html
+baby_laugh.wav: https://bigsoundbank.com/s0980.html
+bang_and_cheer.wav: https://bigsoundbank.com/s1808.html and https://bigsoundbank.com/s2363.html
+book_close.wav: https://bigsoundbank.com/s1410.html
+bubbles.wav: https://bigsoundbank.com/s1074.html
+bumblebee.wav: https://bigsoundbank.com/s1000.html
+buzzer.wav: https://bigsoundbank.com/s1586.html
+car_horn.wav: https://bigsoundbank.com/s0969.html
+cat.wav: https://bigsoundbank.com/s0494.html
+chimes.wav: https://bigsoundbank.com/s2080.html
+claps.wav: https://bigsoundbank.com/s1767.html
+cloth.wav: https://bigsoundbank.com/s1787.html
+coins.wav: https://bigsoundbank.com/s0194.html
+counter_bell.wav: https://bigsoundbank.com/s2531.html
+crunch.wav: https://bigsoundbank.com/s0407.html
+dog.wav: https://bigsoundbank.com/s2955.html
+explosion.wav: https://bigsoundbank.com/s1808.html and https://bigsoundbank.com/s3113.html
+frying.wav: https://bigsoundbank.com/s0143.html
+glasses.wav: https://bigsoundbank.com/s1335.html
+hammer.wav: https://bigsoundbank.com/s0005.html
+heartbeat.wav: https://bigsoundbank.com/s1929.html
+horn.wav: https://bigsoundbank.com/s1048.html
+kick.wav: https://bigsoundbank.com/s1044.html
+knock.wav: https://bigsoundbank.com/s0015.html
+lamp_switch.wav: https://bigsoundbank.com/s0036.html
+leaves.wav: https://bigsoundbank.com/s1811.html
+lock.wav: https://bigsoundbank.com/s0037.html
+match.wav: https://bigsoundbank.com/s1271.html
+metal_note.wav: https://bigsoundbank.com/s1399.html
+motor.wav: https://bigsoundbank.com/s2941.html
+mouse_click.wav: https://bigsoundbank.com/s1735.html
+page_turn.wav: https://bigsoundbank.com/s2212.html
+paper.wav: https://bigsoundbank.com/s2798.html
+pencil.wav: https://bigsoundbank.com/s3236.html
+phone_buzz.wav: https://bigsoundbank.com/s1034.html
+plane.wav: https://bigsoundbank.com/s2478.html
+rain.wav: https://bigsoundbank.com/s0124.html
+scissors.wav: https://bigsoundbank.com/s0008.html
+shutter.wav: https://bigsoundbank.com/s2544.html
+siren.wav: https://bigsoundbank.com/s1464.html
+spoon_in_mug.wav: https://bigsoundbank.com/s0410.html
+spray.wav: https://bigsoundbank.com/s0044.html
+switch.wav: https://bigsoundbank.com/s2026.html
+swoosh.wav: 3dit's Library, swoosh_heavy.wav
+thunder.wav: https://bigsoundbank.com/s3113.html
+ticking.wav: https://bigsoundbank.com/s2816.html
+typing.wav: https://bigsoundbank.com/s1734.html
+water.wav: https://bigsoundbank.com/s1242.html
+wood_clap.wav: https://bigsoundbank.com/s3261.html
+wrapping_paper.wav: https://bigsoundbank.com/s3533.html
+zip.wav: https://bigsoundbank.com/s1863.html

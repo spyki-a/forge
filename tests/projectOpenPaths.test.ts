@@ -530,6 +530,21 @@ describe('a person’s missing file is never answered with one of the app’s ow
       expect(opened.map((a) => [a.path, a.offline])).toEqual(paths.map((path) => [path, true]))
     })
 
+    it.each([['Windows', 'C:\\Users\\R\\AppData\\Local\\Programs\\3dit\\resources\\assets\\app_sounds\\'], ['a Mac', '/Applications/3dit.app/Contents/Resources/assets/app_sounds/']])(
+      'from %s, the sound it brought: this copy’s own, and a person’s missing dog.wav stays missing',
+      async (_from, folder) => {
+        const here = put('app', 'assets', 'app_sounds', 'dog.wav')
+        const other = put('wed', 'song.wav')
+        put('wed', 'dog.wav')
+        const sound = { kind: 'audio', hasVideo: false, hasAudio: true } as const
+        const [brought] = await openWith([{ id: 'sound', path: `${folder}dog.wav`, library: true, ...sound }, { id: 'other', path: other, ...sound }])
+        expect([brought.path, brought.offline, brought.library]).toEqual([here, undefined, true])
+        const gone = join(dir, 'unplugged', 'dog.wav')
+        const [mine] = await openWith([{ id: 'mine', path: gone, ...sound }, { id: 'sound', path: here, library: true, ...sound }])
+        expect([mine.path, mine.offline, mine.library]).toEqual([gone, true, undefined])
+      }
+    )
+
     it('from a share it is this copy’s own picture, and the host is never asked', async () => {
       const here = put('app', 'assets', 'app_props', 'heart.png')
       const [prop] = await openWith([{ id: 'prop', path: `\\\\${HOST}\\3dit\\assets\\app_props\\heart.png`, library: true }])

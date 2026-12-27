@@ -45,7 +45,8 @@ const AT_WORK: CreditLine[] = [
 /** The emoji line is in the words OpenMoji asks for; every file is in OpenMoji's own wrapper. */
 const LIBRARY: CreditLine[] = [
   { lead: 'Emoji', rest: 'All emojis designed by OpenMoji. License: CC BY-SA 4.0' },
-  { lead: 'Title cards', rest: 'from OpenShot' }
+  { lead: 'Title cards', rest: 'from OpenShot' },
+  { lead: "The props' sounds", rest: 'real recordings by Joseph Sardin, from BigSoundBank. CC0 1.0 (public domain)' }
 ]
 
 /** The licences as their packages write them, each with the packages under it. */

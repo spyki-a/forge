@@ -22,6 +22,7 @@
 import type { MediaAsset, Project } from '../timeline'
 import { isLocalAbsolutePath } from '../localPath'
 import { appPropFile } from '../assets/catalog'
+import { APP_SOUNDS_FOLDER, appSoundFile } from '../assets/propSounds'
 
 /** Split a path on either separator, so one function reads both platforms. */
 export function baseNameOf(path: string): string {
@@ -198,7 +199,9 @@ export function madeElsewhereNote(count: number, halves = 0, lost = 0): string |
  * a folder of the person's: props are called heart.png and camera.png, and
  * theirs was drawn as the prop (UI round 1, decision U40). The app folders
  * alone do not find it when a project goes between an installed app and a
- * development checkout, whose folder has another name.
+ * development checkout, whose folder has another name. The sound a prop
+ * brought is looked for the same way, in the folder beside the props: they are
+ * called dog.wav and rain.wav.
  */
 export function candidatePaths(
   asset: Pick<MediaAsset, 'path' | 'relativeTo' | 'source'>,
@@ -213,8 +216,11 @@ export function candidatePaths(
   if (asset.relativeTo && projectDir) out.push(joinPath(projectDir, asset.relativeTo))
   out.push(...appFolderRebased(file, appFolders))
   const prop = appPropFile(file)
+  const sound = appSoundFile(file)
   if (prop) {
     if (appPropsDir) out.push(joinPath(appPropsDir, prop))
+  } else if (sound) {
+    if (appPropsDir) out.push(joinPath(joinPath(dirNameOf(appPropsDir), APP_SOUNDS_FOLDER), sound))
   } else {
     const name = baseNameOf(file)
     for (const folder of searchFolders) out.push(joinPath(folder, name))

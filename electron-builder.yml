@@ -93,8 +93,9 @@ asarUnpack:
 
 extraResources:
   # The app's own files: ONLY what git tracks under assets/ (its four
-  # faces and their licences, APP_FONT_FILES, and the props it ships,
-  # APP_PROP_FILES), whatever else the checkout holds (docs/BETA.md R6). A
+  # faces and their licences, APP_FONT_FILES, the props it ships,
+  # APP_PROP_FILES, and their sounds, src/shared/assets/propSounds.ts),
+  # whatever else the checkout holds (docs/BETA.md R6). A
   # development Mac's assets/ is the whole library, system and personal-use
   # fonts included, and before this filter an installer packed there carried
   # all of it. The library reaches a person as the asset pack, staged by
@@ -117,6 +118,8 @@ extraResources:
       - fonts/OFL-Anton.txt
       - fonts/OFL-BricolageGrotesque.txt
       - app_props/*.png
+      - app_sounds/*.wav
+      - app_sounds/SOURCES.txt
 
   # The Python sidecar's own code, without its virtualenv. A packaged app runs
   # it on the interpreter pack it installs itself into userData (docs/CLIPS.md

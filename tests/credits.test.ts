@@ -200,6 +200,7 @@ describe('what is at work in it, and what the Library holds', () => {
   it('OpenMoji in the words it asks for, the titles\' maker, and every program that comes with the app or is fetched', () => {
     expect(lineOf('In the Library', 'Emoji')).toBe('All emojis designed by OpenMoji. License: CC BY-SA 4.0')
     expect(lineOf('In the Library', 'Title cards')).toBe('from OpenShot')
+    expect(lineOf('In the Library', "The props' sounds")).toBe('real recordings by Joseph Sardin, from BigSoundBank. CC0 1.0 (public domain)')
     for (const lead of ['FFmpeg', 'Electron, React, three.js', 'yt-dlp']) lineOf('At work in it', lead)
   })
 
