@@ -1,5 +1,5 @@
 import type { Cutout, PrintLook } from '../cutout'
-import type { PrintAsk } from '../cutoutCalls'
+import { isUncut, type PrintAsk } from '../cutoutCalls'
 import { safeCrop, scaleCrop } from '../render/crop'
 import { DOT_SIZES } from '../render/dots'
 import { clipBox } from '../render/plan'
@@ -40,6 +40,12 @@ export function canPrint(clip: Clip, asset: MediaAsset | null): boolean {
 export function printedFrom(project: Pick<Project, 'assets'>, asset: MediaAsset): MediaAsset | null {
   const { cutout } = asset
   return cutout ? (project.assets.find((a) => a.id === cutout.of) ?? null) : asset
+}
+
+/** The clips whose cut-out stands whole, because its outline was left on another computer (cutoutCalls.ts `isUncut`). */
+export function standIns(project: Pick<Project, 'assets' | 'clips'>): Clip[] {
+  const uncut = new Set(project.assets.filter((a) => a.cutout && isUncut(a.path)).map((a) => a.id))
+  return uncut.size === 0 ? [] : project.clips.filter((c) => uncut.has(c.assetId))
 }
 
 /** How large the whole picture stands on the canvas in this clip, what its crop leaves out included. */

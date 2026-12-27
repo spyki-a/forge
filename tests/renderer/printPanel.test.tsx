@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
-import { CUTTING_FAILED, CUT_NOT_HERE, NEEDS_THE_FINDER, NOTHING_FOUND, PRINTING_FAILED, WITHOUT_IT_WHOLE, type CutoutProgress, type FindRequest, type FoundPicture, type PrintRequest, type PrintedPicture, type WholeBecause } from '@shared/cutoutCalls'
+import { CUTS_LEFT_BEHIND, CUTTING_FAILED, CUT_NOT_HERE, MAKE_THEM_AGAIN, NEEDS_THE_FINDER, NOTHING_FOUND, PRINTING_FAILED, WITHOUT_IT_WHOLE, type CutoutProgress, type FindRequest, type FoundPicture, type PrintRequest, type PrintedPicture, type WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { PLAIN_FILE_GONE } from '@shared/errorText'
 import { FIRST_LOOK } from '@shared/edit/print'
+import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { DEFAULT_COLOR, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 
@@ -32,6 +33,8 @@ vi.mock('../../src/renderer/src/captionBake', () => ({ bakeCaptions: async () =>
 const { useEditor } = await import('../../src/renderer/src/store')
 const { PrintPanel } = await import('../../src/renderer/src/components/PrintPanel')
 const { Inspector } = await import('../../src/renderer/src/components/Inspector')
+const { MediaPool } = await import('../../src/renderer/src/components/MediaPool')
+const { makeProjectRoutes } = await import('../../src/renderer/src/projectRoutes')
 const { stepStarts, writeInStep } = await import('../../src/renderer/src/oneStep')
 
 vi.setConfig({ testTimeout: 5_000 })
@@ -435,5 +438,139 @@ describe('when it cannot be cut out, or not be printed', () => {
     const m = panel()
     expect(button(m, 'Photo').props.disabled).toBe(true)
     expect(m.all().some((el) => el.type === 'input')).toBe(false)
+  })
+})
+
+/* ------------------------------------- a project from another computer */
+
+const standIn = (id: string, more: Partial<MediaAsset> = {}): MediaAsset => ({
+  ...photo, id, path: `/Users/x/prints/${id.padStart(16, '0')}-1274.uncut.png`, name: 'a.jpg (printed dots)', width: 1350, height: 1800, library: true,
+  cutout: { of: 'photo', cut: 'subject', box: { x: 0, y: 0, width: 1, height: 1 }, look: FIRST_LOOK }, ...more
+})
+/** Two cut-outs on three clips, each standing whole: one with a crop. */
+function openLeftBehind(): void {
+  open([clip({ assetId: 'aa' }), clip({ id: 'd', assetId: 'bb', start: 90, crop: { x: 0, y: 0, width: 675, height: 900 } }), clip({ id: 'e', assetId: 'bb', start: 180 })])
+  useEditor.setState((s) => ({ project: { ...s.project, assets: [photo, standIn('aa'), standIn('bb')] } }))
+}
+const bar = (): { m: Mounted; words: string } | null => {
+  const m = mountTree(createElement(MediaPool))
+  const at = m.all().find((el) => 'data-pool-cutouts' in el.props)
+  return at ? { m, words: m.all().filter((el) => ['p', 'span'].includes(el.type as string)).map((el) => wordsOf(el)).join(' | ') } : null
+}
+
+describe('cut-outs left on another computer', () => {
+  it('have one line and one press over the files, which cuts them all again as one undo step', async () => {
+    expect(bar()).toBeNull()
+    openLeftBehind()
+    expect(bar()!.words).toContain(CUT_NOT_HERE)
+    // On the picture’s own panel as well.
+    expect(words()).toContain(CUT_NOT_HERE)
+    const go = hold()
+    const { m } = bar()!
+    fire(m, button(m, MAKE_THEM_AGAIN), 'onClick', { detail: 1 })
+    await flush()
+    expect(bar()!.words).toContain('Making them again… 3 left')
+    await go()
+    await vi.runAllTimersAsync()
+    expect(main.finds.map((f) => f.for)).toEqual(['c', 'd', 'e'])
+    expect(bar()).toBeNull()
+    for (const id of ['c', 'd', 'e']) expect(shown(id).cutout, id).toEqual(standIn('aa').cutout)
+    expect(now('d').crop).toEqual({ x: 0, y: 0, width: 675, height: 900 })
+    // The three that stood whole have left the project with the change.
+    expect(state().project.assets.map((a) => a.path).filter((path) => path.includes('uncut'))).toEqual([])
+    expect(steps()).toBe(1)
+    state().undo()
+    expect(bar()).not.toBeNull()
+  })
+
+  it('say once what is missing to make them, and never change', async () => {
+    openLeftBehind()
+    main.found = whole('helper')
+    const { m } = bar()!
+    fire(m, button(m, MAKE_THEM_AGAIN), 'onClick', { detail: 1 })
+    await flush()
+    await vi.runAllTimersAsync()
+    expect(notices()).toEqual([])
+    expect(steps()).toBe(0)
+    expect(bar()!.words).toContain('Cutting out ')
+    // The AI helper is installed meanwhile: the press is back.
+    useEditor.setState({ helperStatus: { state: 'ready', hello: { capabilities: [SIDECAR_METHODS.salient], degraded: {} } } as never })
+    main.found = whole('finder')
+    const next = bar()!
+    fire(next.m, button(next.m, MAKE_THEM_AGAIN), 'onClick', { detail: 1 })
+    await flush()
+    await vi.runAllTimersAsync()
+    const last = bar()!
+    await flush()
+    last.m.render()
+    main.found = 'subject'
+    fire(last.m, button(last.m, 'Get the subject finder · 109 MB'), 'onClick', { detail: 1 })
+    await flush()
+    await vi.runAllTimersAsync()
+    expect(bar()).toBeNull()
+    expect(steps()).toBe(1)
+  })
+
+  it('Stop leaves the rest whole', async () => {
+    openLeftBehind()
+    const go = hold()
+    void state().makeCutOutsAgain()
+    await flush()
+    const { m } = bar()!
+    fire(m, button(m, 'Stop'), 'onClick', { detail: 1 })
+    expect(main.cancelled).toHaveLength(3)
+    await go()
+    expect([steps(), Object.keys(state().printing)]).toEqual([0, []])
+    expect(bar()!.words).toContain(CUT_NOT_HERE)
+  })
+
+  it('are said once when the project opens, and not of a project that has all of its own', async () => {
+    openLeftBehind()
+    const left = state().project
+    const said: string[] = []
+    const routes = (project: Project): ReturnType<typeof makeProjectRoutes> =>
+      makeProjectRoutes({
+        current: () => ({ dirty: false, recording: false, projectId: null }),
+        openProject: async () => ({ project, path: '/Users/x/edit.forge', decisions: [] }),
+        load: () => undefined,
+        rememberRecent: () => undefined,
+        notify: (text: string) => said.push(text)
+      } as unknown as Parameters<typeof makeProjectRoutes>[0])
+    await routes(left).openFromFile()
+    expect(said).toEqual([CUTS_LEFT_BEHIND])
+    open()
+    await routes(state().project).openFromFile()
+    expect(said).toHaveLength(1)
+  })
+})
+
+describe('a photo and its prints', () => {
+  it('missing together, they are one file to find, and one that is found', async () => {
+    open([clip({ assetId: 'aa' })])
+    useEditor.setState((s) => ({ project: { ...s.project, assets: [{ ...photo, offline: true }, standIn('aa', { offline: true, path: '/Users/x/prints/0123456789abcdef-1274.png' })] } }))
+    const pool = mountTree(createElement(MediaPool))
+    expect(pool.all().filter((el) => el.type === 'span').map((el) => wordsOf(el))).toContain('1 file missing')
+    const asked: unknown[][] = []
+    Object.assign(window.forge, {
+      relinkAssets: async (...args: unknown[]) => {
+        asked.push(args)
+        return { photo: '/Volumes/b/a.jpg', aa: '/Users/x/prints/new.png' }
+      }
+    })
+    await state().relinkMedia()
+    expect(asked[0][2]).toBe(1080)
+    expect((asked[0][0] as Record<string, unknown>[]).map((a) => [a.id, a.width, (a.cutout as { of: string } | undefined)?.of])).toEqual([['photo', undefined, undefined], ['aa', 1350, 'photo']])
+    expect(notices()).toEqual(['Relinked 1 file'])
+    expect(state().project.assets.map((a) => [a.path, a.offline])).toEqual([['/Volumes/b/a.jpg', undefined], ['/Users/x/prints/new.png', undefined]])
+  })
+
+  it('a new shape for the video keeps a print whole, and one that is cropped fills it as its photo would', async () => {
+    await printed()
+    state().setAspect('16:9')
+    expect(now().crop).toBeUndefined()
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => ({ ...c, crop: { x: 0, y: 0, width: 1350, height: 760 } })) } }))
+    state().setAspect('9:16')
+    const { width, height } = now().crop!
+    expect(width / height).toBeCloseTo(9 / 16, 2)
   })
 })

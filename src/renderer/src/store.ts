@@ -5088,7 +5088,8 @@ export const useEditor = create<EditorState>((set, get) => ({
          */
         if (c.follow) return { ...c, crop: storedFollowCrop({ ...p, settings: { ...p.settings, width, height } }, c, p.settings.fps) }
         // A Library sticker or prop is placed whole: no crop means whole, not "not solved yet" (Round 10, 10.1). One cropped by hand is re-solved below.
-        if (c.crop === undefined && isLibrarySticker(asset)) return c
+        // So is a printed picture: a crop would cut the person it was cut out for.
+        if (c.crop === undefined && (asset.cutout || isLibrarySticker(asset))) return c
         return { ...c, crop: solveCrop(asset, aspect) }
       })
     }, placeNotes))
@@ -9173,10 +9174,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     try {
       const found = await window.forge.relinkAssets(
-        missing.map((a) => ({ id: a.id, path: a.path, size: a.size, ...(a.source ? { source: a.source } : {}) })),
-        assetId
+        missing.map((a) => ({ id: a.id, path: a.path, size: a.size, ...(a.source ? { source: a.source } : {}), ...(a.cutout ? { width: a.width, height: a.height, cutout: a.cutout } : {}) })),
+        assetId,
+        Math.min(project.settings.width, project.settings.height)
       )
-      const count = Object.keys(found).length
+      // A printed picture comes back with its photo, and is not a file they found.
+      const count = missing.filter((a) => found[a.id] && !(a.cutout && found[a.cutout.of])).length
       if (count === 0) {
         notify('Nothing in there matched the missing files', 'info')
         return

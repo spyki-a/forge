@@ -171,10 +171,12 @@ const api = {
    * a project arrives with a hundred clips missing.
    */
   relinkAssets: (
-    assets: { id: string; path: string; size: number; source?: string }[],
-    assetId?: string
+    assets: (Pick<MediaAsset, 'id' | 'path' | 'size' | 'source'> & Partial<Pick<MediaAsset, 'width' | 'height' | 'cutout'>>)[],
+    assetId?: string,
+    /** The canvas's shorter side: a printed picture is made again with its photo, and its dots go by that. */
+    side?: number
   ): Promise<Record<string, string | { path: string; source: string }>> =>
-    ipcRenderer.invoke('project:relink', { assets, assetId }),
+    ipcRenderer.invoke('project:relink', { assets, assetId, side }),
 
   /* ------------------------------------------------------ voice-over */
 

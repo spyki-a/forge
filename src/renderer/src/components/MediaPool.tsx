@@ -8,6 +8,7 @@ import { mediaUrl } from '../media'
 import { marksUnplayable, NO_PREVIEW, unplayableKey } from '../previewPlayable'
 import { DRAG_MIME, readDragPayload, setDragPayload } from '../dragPayload'
 import type { DragPayload } from '@shared/dragPayload'
+import { CutOutsBar } from './CutOuts'
 import { BigButton } from './ui/Tile'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, STOP_SPEECH_MODEL, speechModelLabel } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
@@ -531,7 +532,8 @@ export function MediaPool(): ReactNode {
   useEffect(() => {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
-  const offline = project.assets.filter((a) => a.offline)
+  // A printed picture whose photo is missing too is no file to find: it comes back with the photo.
+  const offline = project.assets.filter((a) => a.offline && !(a.cutout && project.assets.some((p) => p.offline && p.id === a.cutout?.of)))
   // Files kept in the app's own folder: the bar says where to copy them from, or that a split makes its halves again.
   const ours = offline.filter((a) => madeInAppFolder(a.source ?? a.path))
   const halves = ours.flatMap((a) => a.half ?? [])
@@ -862,6 +864,7 @@ export function MediaPool(): ReactNode {
           )}
         </div>
       )}
+      <CutOutsBar />
 
       <div
         data-pool-list=""

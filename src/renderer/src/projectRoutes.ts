@@ -1,5 +1,7 @@
 import type { LeaveAnswer } from '@shared/leaveWords'
 import type { NewProjectChoice } from '@shared/project/newProject'
+import { CUTS_LEFT_BEHIND } from '@shared/cutoutCalls'
+import { standIns } from '@shared/edit/print'
 import { flatDepthNote } from '@shared/project/flatDepth'
 
 /*
@@ -163,6 +165,7 @@ export function makeProjectRoutes(deps: ProjectRouteDeps): ProjectRoutes {
         // Depth layers left on the other computer: said once, after the load, on Open only (Recover drops no bake).
         const note = flatDepthNote(opened.flatDepth, opened.behindLost)
         if (note) deps.notify(note)
+        if (standIns(opened.project).length > 0) deps.notify(CUTS_LEFT_BEHIND)
         return opened
       }),
 

@@ -18,7 +18,7 @@ import {
 } from '@shared/cutoutCalls'
 import { factsOf, wholePicture } from '@shared/cutoutFacts'
 import { PLAIN_DISK_FULL } from '@shared/errorText'
-import { cellOf, printSize } from '@shared/render/dots'
+import { PRINT_LONGEST, cellOf, printSize } from '@shared/render/dots'
 import { SIDECAR_METHODS, type ModelStatus, type SalientParams, type SalientResult } from '@shared/sidecar/protocol'
 import type { MediaAsset } from '@shared/timeline'
 import { fileKey } from './assets'
@@ -286,8 +286,11 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     },
 
     async again({ path, width, height, cutout }, picture, side) {
+      // The size is a project file's word, and is printed without a press: never more than 3dit makes itself.
+      const made = (n: number | null): n is number => Number.isInteger(n) && n! > 0 && n! <= PRINT_LONGEST
+      if (!made(width) || !made(height)) return null
       const key = await contentsOf(picture)
-      if (key === null || !width || !height) return null
+      if (key === null) return null
       const { cut, box, look } = cutout
       const cell = cellIn(path) ?? cellOf(look.dot, side, width, side)
       const uncut = cut === 'subject' && !(await isThere(matteOf(key)))

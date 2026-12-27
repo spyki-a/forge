@@ -1,6 +1,6 @@
 import type { Cutout, PrintLook } from '@shared/cutout'
 import { CUT_NOT_HERE, PRINTING_FAILED, type CutoutProgress, type WholeBecause } from '@shared/cutoutCalls'
-import { canPrint, nextLook, printedFrom, shownSize, withPhoto, withPrint, type PrintPatch } from '@shared/edit/print'
+import { canPrint, nextLook, printedFrom, shownSize, standIns, withPhoto, withPrint, type PrintPatch } from '@shared/edit/print'
 import { freshId } from '@shared/edit/recipes'
 import { PLAIN_FILE_GONE, caughtError } from '@shared/errorText'
 import type { Project } from '@shared/timeline'
@@ -34,6 +34,8 @@ export interface PrintingState {
    * box dragged is one step however many prints it takes.
    */
   setPrintedDots: (clipId: string, patch: PrintPatch | null) => Promise<void>
+  /** Make them again: every cut-out on the timeline that stands whole (print.ts `standIns`), as one undo step. */
+  makeCutOutsAgain: () => Promise<void>
   /** The panel's Stop, or every run's when a project is closed: nothing of it lands, nothing is said. */
   stopPrinting: (clipId?: string) => void
 }
@@ -51,6 +53,8 @@ interface Run {
   assetId: string
   look: PrintLook
   cut: boolean
+  /** Asks for another look, and not only for the same print again. */
+  changes: boolean
   /** Counts the changes: a print of an earlier one does not land. */
   version: number
   /** The undo step its print belongs to: that of the hand on a colour box, or one of its own. */
@@ -123,7 +127,8 @@ export function createPrinting(store: {
           // It is cut out already, and only a colour or a dot was changed: left as it is, never put back to the whole photo.
           if (because !== null && because !== 'none' && asset.cutout && asset.cutout.cut !== 'whole') {
             set({ printedWhole: { ...get().printedWhole, [clipId]: because } })
-            get().notify(CUT_NOT_HERE, 'info')
+            // Make them again has asked for no change that could be lost, and is answered where it was pressed.
+            if (run.changes) get().notify(CUT_NOT_HERE, 'info')
             return
           }
         }
@@ -164,43 +169,55 @@ export function createPrinting(store: {
     }
   }
 
+  async function makeCutOutsAgain(): Promise<void> {
+    const all: Promise<void>[] = []
+    store.inOneStep({}, () => standIns(get().project).forEach((clip) => all.push(setPrintedDots(clip.id, {}))))
+    await Promise.all(all)
+  }
+
+  async function setPrintedDots(clipId: string, patch: PrintPatch | null): Promise<void> {
+    const { project, update } = get()
+    if (patch === null) {
+      stopPrinting(clipId)
+      set({ printedWhole: without(get().printedWhole, clipId) })
+      update((p) => withPhoto(p, clipId))
+      return
+    }
+    const clip = project.clips.find((c) => c.id === clipId)
+    const asset = project.assets.find((a) => a.id === clip?.assetId) ?? null
+    if (!clip || !asset || !canPrint(clip, asset) || !printedFrom(project, asset)) return
+    const { cut, ...look } = patch
+    const rests = look.ink !== undefined || look.paper !== undefined || look.ground !== undefined
+    const step = store.stepNow() ?? {}
+    const running = runs.get(clipId)
+    if (running && running.assetId === asset.id) {
+      if (Object.keys(patch).length === 0) return running.done
+      Object.assign(running, { look: { ...running.look, ...look }, cut: cut ?? running.cut, step, rests, changes: true, version: running.version + 1 })
+      const { printing } = get()
+      set({ printing: { ...printing, [clipId]: { ...printing[clipId], look: running.look, cut: running.cut } } })
+      return running.done
+    }
+    const run: Run = {
+      id: freshId('dots'),
+      assetId: asset.id,
+      look: { ...(asset.cutout?.look ?? nextLook(project)), ...look },
+      cut: cut ?? (asset.cutout ? asset.cutout.cut !== 'whole' : true),
+      changes: Object.keys(patch).length > 0,
+      version: 0,
+      step,
+      rests,
+      done: Promise.resolve()
+    }
+    runs.set(clipId, run)
+    run.done = print(clipId, run)
+    return run.done
+  }
+
   return {
     printing: {},
     printedWhole: {},
     stopPrinting,
-    setPrintedDots: async (clipId, patch) => {
-      const { project, update } = get()
-      if (patch === null) {
-        stopPrinting(clipId)
-        update((p) => withPhoto(p, clipId))
-        return
-      }
-      const clip = project.clips.find((c) => c.id === clipId)
-      const asset = project.assets.find((a) => a.id === clip?.assetId) ?? null
-      if (!clip || !asset || !canPrint(clip, asset) || !printedFrom(project, asset)) return
-      const { cut, ...look } = patch
-      const rests = look.ink !== undefined || look.paper !== undefined || look.ground !== undefined
-      const step = store.stepNow() ?? {}
-      const running = runs.get(clipId)
-      if (running && running.assetId === asset.id) {
-        Object.assign(running, { look: { ...running.look, ...look }, cut: cut ?? running.cut, step, rests, version: running.version + 1 })
-        const { printing } = get()
-        set({ printing: { ...printing, [clipId]: { ...printing[clipId], look: running.look, cut: running.cut } } })
-        return running.done
-      }
-      const run: Run = {
-        id: freshId('dots'),
-        assetId: asset.id,
-        look: { ...(asset.cutout?.look ?? nextLook(project)), ...look },
-        cut: cut ?? (asset.cutout ? asset.cutout.cut !== 'whole' : true),
-        version: 0,
-        step,
-        rests,
-        done: Promise.resolve()
-      }
-      runs.set(clipId, run)
-      run.done = print(clipId, run)
-      return run.done
-    }
+    makeCutOutsAgain,
+    setPrintedDots
   }
 }

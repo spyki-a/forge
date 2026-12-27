@@ -49,6 +49,22 @@ describe('removeAssets', () => {
     expect(after.graphicProposals).toContain(before.graphicProposals!.find((g) => g.id === 'on-keep'))
   })
 
+  it('takes a photo’s printed pictures and their clips with it, and asks about them first', () => {
+    const base = poolProject()
+    const print = { ...asset('print', { kind: 'image' }), library: true as const, cutout: { of: 'photo-a', cut: 'whole' as const, box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots' as const, dot: 0.01, ink: '#000000', paper: '#ffffff' } } }
+    const before = { ...base, assets: [...base.assets, print], clips: [...base.clips, { ...base.clips.find((c) => c.id === 'photo-a-1')!, id: 'print-1', assetId: 'print', start: 5000 }] }
+    const without = { ...before, clips: base.clips }
+    expect(assetClipCount(before, 'photo-a')).toBe(assetClipCount(without, 'photo-a') + 1)
+    expect(assetClipsGoing(before, 'photo-a')).toBe(assetClipsGoing(without, 'photo-a') + 1)
+    const after = removeAssets(before, ['photo-a'])
+    expect(ids(after.assets)).not.toContain('print')
+    expect(ids(after.clips)).not.toContain('print-1')
+    // The print alone goes alone.
+    const printGone = removeAssets(before, ['print'])
+    expect(ids(printGone.assets)).toContain('photo-a')
+    expect(ids(printGone.clips)).toContain('photo-a-1')
+  })
+
   it('changes nothing else: another file, its clips, the tracks, the settings, the captions', () => {
     const before = poolProject()
     const after = removeAssets(before, ['talk'])

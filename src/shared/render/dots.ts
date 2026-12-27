@@ -19,7 +19,7 @@ export const DOT_LEAST = 0.004
 export const DOT_MOST = 0.04
 
 /** The longest side a print is made at, and the shortest it is made at however small it stands: a little prop is often made larger afterwards. */
-const PRINT_LONGEST = 2048
+export const PRINT_LONGEST = 2048
 const PRINT_SHORTEST = 720
 
 /** The size a part of a picture, `part` large in any unit, is printed at when it is seen `shown` wide on the canvas: a quarter over that, for a slow zoom. */

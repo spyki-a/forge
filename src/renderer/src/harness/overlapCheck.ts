@@ -124,6 +124,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'pool-importing', needs: 'pool-importing', homes: ['upload'] },
   // A pool thumbnail saying "No preview" for a video this computer's preview cannot show (Round 6 item 1).
   { state: 'pool-no-preview', needs: 'pool-no-preview', homes: ['upload'] },
+  { state: 'pool-cutouts-left', needs: 'pool-cutouts-left', homes: ['upload'] },
   // Beat sync's line under Add music when the song was imported only (shared/edit/addMusic.ts): the longer and the shorter.
   { state: 'beat-sync-music-held', needs: 'add-music-held', homes: ['beatsync'] },
   { state: 'beat-sync-music-no-track', needs: 'add-music-no-track', homes: ['beatsync'] },

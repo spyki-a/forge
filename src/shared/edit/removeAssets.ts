@@ -18,6 +18,8 @@ import { removeMany } from './recipes'
  *   other photos keeps them and loses the removed one from its list (its
  *   preview and its export read the list, so the photo leaves the ring at
  *   once; the ring's cached still is redrawn by its next bake).
+ * - Every printed picture made from it, with its clips (`cutout.of`): with no
+ *   photo it could neither be changed nor made again.
  * - Every record the project keeps by the asset's id: its transcript
  *   (`transcripts`), its depth planes (`parallax`), what the Director's eyes
  *   saw in it (`vision`), its subject track (`subjects`).
@@ -35,7 +37,7 @@ import { removeMany } from './recipes'
  * Pure; the same project comes back when none of `ids` is in it.
  */
 export function removeAssets(project: Project, ids: readonly string[]): Project {
-  const going = new Set(ids.filter((id) => project.assets.some((a) => a.id === id)))
+  const going = withPrints(project, ids.filter((id) => project.assets.some((a) => a.id === id)))
   if (going.size === 0) return project
 
   const users = clipsPlaying(project, going).map((c) => c.id)
@@ -72,6 +74,10 @@ export function removeAssets(project: Project, ids: readonly string[]): Project 
   return next
 }
 
+/** These assets, and the pictures printed from them. */
+const withPrints = (project: Pick<Project, 'assets'>, ids: readonly string[]): Set<string> =>
+  new Set([...ids, ...project.assets.filter((a) => a.cutout && ids.includes(a.cutout.of)).map((a) => a.id)])
+
 /**
  * The clips that play the assets `ids`: those standing on one of them, and
  * a card ring whose photos are all among them (it shows nothing else).
@@ -89,13 +95,14 @@ function clipsPlaying(project: Pick<Project, 'clips'>, ids: ReadonlySet<string>)
  * asks about before it changes any of them. A card ring that shows the photo
  * among others counts, though only the photo leaves it (`assetClipsGoing`).
  */
-export function assetClipCount(project: Pick<Project, 'clips'>, assetId: string): number {
-  return project.clips.filter((c) => c.assetId === assetId || (c.carousel?.assetIds.includes(assetId) ?? false)).length
+export function assetClipCount(project: Pick<Project, 'assets' | 'clips'>, assetId: string): number {
+  const shown = withPrints(project, [assetId])
+  return project.clips.filter((c) => shown.has(c.assetId) || (c.carousel?.assetIds.includes(assetId) ?? false)).length
 }
 
 /** How many of those clips Remove from project takes: the question's "Remove it and its N clips". */
-export function assetClipsGoing(project: Pick<Project, 'clips'>, assetId: string): number {
-  return clipsPlaying(project, new Set([assetId])).length
+export function assetClipsGoing(project: Pick<Project, 'assets' | 'clips'>, assetId: string): number {
+  return clipsPlaying(project, withPrints(project, [assetId])).length
 }
 
 function without<T>(table: Record<string, T>, ids: ReadonlySet<string>): Record<string, T> {

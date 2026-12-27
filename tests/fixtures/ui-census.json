@@ -3897,7 +3897,7 @@
     "home": "dock",
     "needs": "photo-clip",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 55,
+    "line": 60,
     "newHome": "trimmer dock",
     "note": "Under the shadow row, on photos, props and printed pictures."
   },
@@ -3907,7 +3907,7 @@
     "home": "dock",
     "needs": "photo-clip",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 49,
+    "line": 54,
     "newHome": "trimmer dock"
   },
   {
@@ -3916,7 +3916,7 @@
     "home": "dock",
     "needs": "photo-clip",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 63,
+    "line": 68,
     "newHome": "trimmer dock"
   },
   {
@@ -3925,7 +3925,7 @@
     "home": "dock",
     "needs": "photo-clip",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 58,
+    "line": 63,
     "newHome": "trimmer dock"
   },
   {
@@ -3934,7 +3934,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 69,
+    "line": 74,
     "newHome": "trimmer dock"
   },
   {
@@ -3943,7 +3943,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 14,
+    "line": 13,
     "newHome": "trimmer dock"
   },
   {
@@ -3952,7 +3952,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 15,
+    "line": 14,
     "newHome": "trimmer dock"
   },
   {
@@ -3961,7 +3961,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 16,
+    "line": 15,
     "newHome": "trimmer dock"
   },
   {
@@ -3970,7 +3970,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 76,
+    "line": 81,
     "newHome": "trimmer dock"
   },
   {
@@ -3979,7 +3979,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 77,
+    "line": 82,
     "newHome": "trimmer dock"
   },
   {
@@ -3988,7 +3988,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 76,
+    "line": 81,
     "newHome": "trimmer dock"
   },
   {
@@ -3997,7 +3997,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 77,
+    "line": 82,
     "newHome": "trimmer dock"
   },
   {
@@ -4006,7 +4006,7 @@
     "home": "dock",
     "needs": "photo-printed",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 81,
+    "line": 86,
     "newHome": "trimmer dock"
   },
   {
@@ -4024,7 +4024,7 @@
     "home": "dock",
     "needs": "photo-printing",
     "file": "src/renderer/src/components/PrintPanel.tsx",
-    "line": 90,
+    "line": 95,
     "newHome": "trimmer dock"
   },
   {
@@ -4033,7 +4033,7 @@
     "home": "dock",
     "needs": "photo-printing",
     "file": "src/shared/cutoutCalls.ts",
-    "line": 125,
+    "line": 130,
     "newHome": "trimmer dock"
   },
   {
@@ -4054,6 +4054,24 @@
     "line": 115,
     "newHome": "trimmer dock",
     "part": true
+  },
+  {
+    "label": "The cut-outs are not on this computer.",
+    "match": "text",
+    "home": "upload",
+    "needs": "pool-cutouts-left",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 118,
+    "newHome": "Shelf tile Upload"
+  },
+  {
+    "label": "Make them again",
+    "match": "text",
+    "home": "upload",
+    "needs": "pool-cutouts-left",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 119,
+    "newHome": "Shelf tile Upload"
   },
   {
     "label": "Saturate",

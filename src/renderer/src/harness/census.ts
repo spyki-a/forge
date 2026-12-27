@@ -3732,6 +3732,21 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     return {}
   },
   /*
+   * A cut-out whose outline was left on another computer: printed whole under
+   * a stand-in's name, which here is put behind the picture's own address. The
+   * bar's press cuts it (`__forgeHelperStub`, `__forgeSubjectStub.onDisk`).
+   */
+  'pool-cutouts-left': async (env) => {
+    const { P } = await photoClip(env)
+    await editor().setPrintedDots(P, { cut: false })
+    const printed = clipById(P).assetId
+    editor().update((p) => ({
+      ...p,
+      assets: p.assets.map((a) => (a.id === printed && a.cutout ? { ...a, path: `${a.path}#/0123456789abcdef-1274.uncut.png`, cutout: { ...a.cutout, cut: 'subject' } } : a))
+    }))
+    return { ids: { P } }
+  },
+  /*
    * Something dragged over the Upload tile. The drop zone is the pool's own
    * root (MediaPool.tsx), found by structure — the first element in the open
    * tool's panel — never by the Upload button's words, which are counted.

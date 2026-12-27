@@ -111,6 +111,7 @@ import { BUILT_IN_MANIFEST } from '@shared/assets/pack'
 import { preparePlaceableFile, placeableName, placedName } from './assets/place'
 import { markLibraryAssets, searchFoldersOf } from './assets/libraryMark'
 import { drawOwnPictures } from './openCards'
+import { withPrintsHere, withPrintsOf } from './openPrints'
 import { readTitleSlots, renderSolid, renderText, renderTitle, writeTitleImage, writeTitleFrame, clearTitleFrames } from './titles'
 import { extractMomentFrames } from './render/momentFrames'
 import { IDLE_CACHE_MS, sweepIdleCaches, sweepPartials } from './cacheSweep'
@@ -2000,7 +2001,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     const parsed = deserializeProject(raw)
     // What the app drew for it, made here as on open: an autosave can meet a picture a copy drew over (openCards.ts).
     await primePacks().catch(() => undefined)
-    parsed.project = await drawOwnPictures(parsed.project)
+    parsed.project = await withPrintsHere(await drawOwnPictures(parsed.project), cutter)
     // An older autosave's Library items, marked as on open (docs/BETA.md R2 item 2).
     parsed.project = { ...parsed.project, assets: markLibraryAssets(parsed.project.assets, libraryRoots()) }
     return { ...parsed, path: raw.autosave?.projectPath ?? null }
@@ -2148,6 +2149,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
      */
     await primePacks().catch(() => undefined)
     file.project = await drawOwnPictures(file.project)
+    // And its printed pictures, from the photos found above (openPrints.ts).
+    file.project = await withPrintsHere(file.project, cutter)
     // An older project's Library items, marked as 'assets:place' marks them now (docs/BETA.md R2 item 2).
     file.project = { ...file.project, assets: markLibraryAssets(file.project.assets, libraryRoots()) }
 
@@ -2164,9 +2167,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * relinking them one at a time is not a feature anyone would use.
    */
   ipcMain.handle('project:relink', async (_e, payload: unknown) => {
-    const { assets, assetId } = (payload ?? {}) as {
+    const { assets, assetId, side } = (payload ?? {}) as {
       assets?: { id: string; path: string; size: number }[]
       assetId?: string
+      side?: unknown
     }
     if (!Array.isArray(assets) || assets.length === 0) return {}
     const window = getWindow()
@@ -2182,7 +2186,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       if (result.canceled || result.filePaths.length === 0) return {}
       // A share's file is refused in its own words (B5): relinked, it would play and then not export.
       if (!isLocalAbsolutePath(result.filePaths[0])) throw new Error(NOT_A_LOCAL_FILE)
-      return relinkable({ [assetId]: result.filePaths[0] })
+      return withPrintsOf(await relinkable({ [assetId]: result.filePaths[0] }), assets, side, cutter)
     }
 
     const result = await dialog.showOpenDialog(window, {
@@ -2218,7 +2222,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     }
 
     // A still ffmpeg cannot read is converted before it is handed back, as on import.
-    return relinkable(matchByName(assets, files))
+    return withPrintsOf(await relinkable(matchByName(assets, files)), assets, side, cutter)
   })
 
   /* ---------------------------------------------------------------- shell */
