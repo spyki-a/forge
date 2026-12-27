@@ -11,6 +11,7 @@ import {
   addTrack,
   removeTrack,
   MAX_TRACKS,
+  PROP_SOUND_LANE_NAME,
   emptyProject,
   splitClip,
   trimStart,
@@ -760,6 +761,15 @@ describe('stackedSlot', () => {
 
   it('refuses a track that is not on the timeline', () => {
     expect(stackedSlot(base(), 'no-such-track', 0, 90)).toBeNull()
+  })
+
+  it('climbs over the track of the props’ sounds, unless it is one of those that climbs', () => {
+    const named = (p: Project, name: string): Project => ({ ...p, tracks: p.tracks.map((t, i) => (i === p.tracks.length - 1 ? { ...t, name } : t)) })
+    const two = named(addTrack(named(addTrack(emptyProject(), 'audio', 'top'), PROP_SOUND_LANE_NAME), 'audio', 'top'), PROP_SOUND_LANE_NAME)
+    const audio = two.tracks.filter((t) => t.kind === 'audio')
+    const held = { ...two, clips: [audio[0], audio[1], audio[2]].map((t, i) => overlay(`c${i}`, t.id, 0, 200)) }
+    expect(stackedSlot(held, audio[0].id, 30, 90)).toBeNull()
+    expect(stackedSlot(held, audio[2].id, 30, 90)).toEqual({ trackId: audio[3].id, start: 30 })
   })
 
   it('leaves findFreeSlot alone — a cut still sequences', () => {

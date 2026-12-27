@@ -431,6 +431,40 @@ describe('an edit of the prop', () => {
   })
 })
 
+describe('the person’s own sounds, and a graphic’s', () => {
+  /** Where the clips of this file are: [the track's name, the frame], in time. */
+  const placesOf = (assetId: string): [string, number][] =>
+    project().clips.filter((c) => c.assetId === assetId).sort((a, b) => a.start - b.start).map((c) => [project().tracks.find((t) => t.id === c.trackId)!.name, c.start])
+
+  it('go where they went before there were props’ sounds: never onto their track, free though it is there', async () => {
+    await withCamera()
+    // Dropped where A1 is taken, then A2: a track of its own is made.
+    for (const _ of [1, 2, 3]) state().placePoolAsset('song', 'a1', 900)
+    // (The fourth sound track there is, so A4.)
+    expect(placesOf('song')).toEqual([['A1', 900], ['A2', 900], ['A4', 900]])
+    expect(lanes()).toHaveLength(1)
+    // Two layered ones pasted over themselves.
+    state().selectMany(project().clips.filter((c) => c.assetId === 'song').slice(0, 1).map((c) => c.id))
+    state().copySelection()
+    state().setPlayhead(1000)
+    state().pasteClipboard()
+    expect(placesOf('song').some(([track]) => track === PROP_SOUND_LANE_NAME)).toBe(false)
+  })
+
+  it('nor when every track of their own is locked or gone', async () => {
+    await withCamera()
+    state().update((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === 'a1' || t.id === 'a2' ? { ...t, locked: true } : t)) }))
+    const props = { ...project().clips.find(isPropSound)! }
+    state().addAssetToTimeline('song')
+    await state().dropExternal([song.path], 'v1', 900)
+    state().setAudition({ path: song.path, name: 'song' })
+    state().setAuditionRange(0, 1000)
+    state().setPlayhead(0)
+    await state().addAuditionToTimeline()
+    expect(project().clips.filter((c) => c.trackId === props.trackId)).toEqual([props])
+  })
+})
+
 describe('the sound itself', () => {
   it('deleted by hand it stays deleted, moved or turned down it stays so', async () => {
     const id = await withCamera()

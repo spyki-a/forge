@@ -235,6 +235,7 @@ import {
   addTrack as addTrackTo,
   clipBefore,
   buildTrack,
+  isPropSoundLane,
   clipEnd,
   clipsOnTrack,
   crossfadeAt,
@@ -5401,7 +5402,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const duration = Math.max(1, Math.min(outPoint - inPoint, asset.durationFrames - inPoint))
 
       const track =
-        get().project.tracks.find((t) => t.kind === 'audio' && !t.locked) ??
+        get().project.tracks.find((t) => t.kind === 'audio' && !t.locked && !isPropSoundLane(t)) ??
         get().project.tracks.find((t) => t.kind === 'audio')
       if (!track) {
         notify('There is no audio track to place this on', 'info')
@@ -9250,7 +9251,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // being refused: the drop said WHEN, and the kind decides where.
       const target =
         asset.kind === 'audio' && kind !== 'audio'
-          ? (get().project.tracks.find((t) => t.kind === 'audio' && !t.locked)?.id ?? lane)
+          ? (get().project.tracks.find((t) => t.kind === 'audio' && !t.locked && !isPropSoundLane(t))?.id ?? lane)
           : lane
       const held = new Set(get().project.clips.map((c) => c.id))
       get().placePoolAsset(asset.id, target, at)

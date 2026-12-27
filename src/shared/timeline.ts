@@ -1518,6 +1518,8 @@ export function stackedSlot(
     // Climbing never lands on a hidden track, which the preview and the export leave out;
     // the asked-for track itself is the caller's choice (Round 7 follow-up).
     if (i > at && track.hidden) continue
+    // Nor on the props' sounds' own, but for one of those.
+    if (isPropSoundLane(track) && !isPropSoundLane(from)) continue
     if (overlapsOn(project, track.id, start, duration).length === 0) {
       return { trackId: track.id, start }
     }
@@ -1534,11 +1536,12 @@ export function trackLimitReached(project: Project): boolean {
  * The track something new is built onto: the first of its kind that is not
  * locked and not the Director's own (`Track.director` — the lane under an ad
  * that holds its backdrops, which sits first in the stack and would otherwise
- * be where a double-clicked photo, a reel or an ad landed, under the ad).
+ * be where a double-clicked photo, a reel or an ad landed, under the ad), nor
+ * the props' sounds' own.
  * Undefined when there is none, for the caller to say so.
  */
 export function buildTrack(project: Project, kind: Track['kind']): Track | undefined {
-  return project.tracks.find((t) => t.kind === kind && !t.locked && !t.director)
+  return project.tracks.find((t) => t.kind === kind && !t.locked && !t.director && !isPropSoundLane(t))
 }
 
 /**
