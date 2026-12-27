@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { deserializeProject, serializeProject } from '@shared/project'
+import { DEFAULT_COLOR, type MediaAsset } from '@shared/timeline'
 import { useEditor } from '../../src/renderer/src/store'
 
 /**
@@ -105,5 +107,49 @@ describe('pasting a self-drawn clip', () => {
     // The edit rendered the copy's picture only, and the original's record is as it was.
     expect(renders).toEqual([{ clipId: copy.id, color: '#ff0000' }])
     expect(after.assets.find((a) => a.id === originalAssetBefore.id)).toEqual(originalAssetBefore)
+  })
+})
+
+describe('pasting what has left the project since it was copied', () => {
+  /** A project that holds together: it is saved, and opens again. */
+  const opensAgain = () => deserializeProject(JSON.parse(JSON.stringify(serializeProject(state().project, { appVersion: '0' })))).project
+  const photo: MediaAsset = { id: 'photo', path: '/x/a.jpg', name: 'a.jpg', kind: 'image', durationFrames: 90, width: 300, height: 400, fps: null, hasVideo: true, hasAudio: false, size: 5 }
+
+  it('a photo removed from the project comes back with its clip, in the paste’s own undo step', async () => {
+    state().update((p) => ({
+      ...p,
+      assets: [photo],
+      clips: [{ id: 'c', assetId: 'photo', trackId: 'v1', start: 0, duration: 90, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: DEFAULT_COLOR }]
+    }))
+    state().select('c')
+    state().copySelection()
+    state().removeAsset('photo')
+    state().confirmRemoveAsset()
+    expect([state().project.clips, state().project.assets]).toEqual([[], []])
+    const steps = state().past.length
+    await state().pasteClipboard()
+    expect(state().project.clips.map((c) => c.assetId)).toEqual(['photo'])
+    expect(state().project.assets).toEqual([photo])
+    expect(opensAgain().clips).toHaveLength(1)
+    // Pasted once more, it is the same file and not a second one, as the project has it by now.
+    state().update((p) => ({ ...p, assets: p.assets.map((a) => ({ ...a, path: '/y/a.jpg' })) }))
+    await state().pasteClipboard()
+    expect(state().project.clips).toHaveLength(2)
+    expect(state().project.assets).toEqual([{ ...photo, path: '/y/a.jpg' }])
+    for (let i = 0; i < 3; i++) state().undo()
+    expect([state().past.length, state().project.assets]).toEqual([steps, []])
+  })
+
+  it('words whose adding was undone come back with a record of their own, and only that one', async () => {
+    const caption = (await state().addTextClip('v2', 0))!
+    state().setText(caption, { content: 'Hello' })
+    state().select(caption)
+    state().copySelection()
+    while (state().past.length > 0) state().undo()
+    expect(state().project.assets).toEqual([])
+    await state().pasteClipboard()
+    const [copy] = opensAgain().clips
+    expect(copy.text!.content).toBe('Hello')
+    expect(state().project.assets.map((a) => a.id)).toEqual([copy.assetId])
   })
 })
