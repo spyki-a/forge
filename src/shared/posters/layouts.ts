@@ -682,13 +682,13 @@ export const LABELS: readonly Layout[] = [
     wide: { back: cards, picture: { x: 0.8, y: 0.06, w: 0.16, h: 0.28, takes: PROPS, real: true }, words: row({ x: 0.05, w: 0.6, top: 0.5, foot: 0.92, hold: 'foot', size: 1.5, gap: 0.046, big: { w: 0.5, h: 0.17, rows: 1 } }) }
   },
   {
-    id: 'label-side', name: 'Beside the face', ...label,
+    id: 'label-side', name: 'Left', ...label,
     tall: { back: cards, words: row({ x: 0.075, w: 0.5, top: 0.3, foot: 0.7, hold: 'mid', size: 0.9, gap: 0.024, big: { w: 0.46, h: 0.082, rows: 2 } }) },
     square: { back: cards, words: row({ x: 0.065, w: 0.42, top: 0.2, foot: 0.85, hold: 'mid', size: 1.2, gap: 0.046, big: { w: 0.4, h: 0.14, rows: 2 } }) },
     wide: { back: cards, picture: { x: 0.05, y: 0.62, w: 0.2, h: 0.32, takes: PROPS, real: true }, words: row({ x: 0.04, w: 0.28, top: 0.1, foot: 0.6, hold: 'mid', size: 1.4, gap: 0.046, big: { w: 0.28, h: 0.17, rows: 2 } }) }
   },
   {
-    id: 'label-other', name: 'Beside the face', ...label,
+    id: 'label-other', name: 'Right', ...label,
     tall: { back: cards, words: row({ x: 0.5, w: 0.44, top: 0.3, foot: 0.7, hold: 'mid', size: 0.9, gap: 0.024, big: { w: 0.44, h: 0.082, rows: 2 } }) },
     square: { back: cards, words: row({ x: 0.54, w: 0.4, top: 0.2, foot: 0.85, hold: 'mid', size: 1.2, gap: 0.046, big: { w: 0.4, h: 0.14, rows: 2 } }) },
     wide: { back: cards, picture: { x: 0.74, y: 0.62, w: 0.2, h: 0.32, takes: PROPS, real: true }, words: row({ x: 0.66, w: 0.3, top: 0.1, foot: 0.6, hold: 'mid', size: 1.4, gap: 0.046, big: { w: 0.3, h: 0.17, rows: 2 } }) }

@@ -37,8 +37,21 @@ export const opensAt = (word: HeardWord, fps: number): Frames => Math.max(word.a
 /** Whether something ends between a word and the next one: by its mark, by a rest, or because the recording is another. */
 const parted = (words: readonly HeardWord[], i: number): boolean =>
   i < 0 || i + 1 >= words.length || !goesOn(words[i], words[i + 1]) || restBefore(words, i + 1) >= A_BREATH || endsSentence(words[i].text, words[i + 1].text, false)
-/** Whether a line begins a sentence, and whether it ends one. */
-export const wholeOf = (words: readonly HeardWord[], from: number, to: number): { opens: boolean; ends: boolean } => ({ opens: parted(words, from - 1), ends: parted(words, to) })
+/** What people say before they begin. "So" and "well" are that before a comma or another of these, and else a word of the sentence: "So here is what I do." */
+const AHEM = /^(?:u+h*m+|u+h+|e+r+m*|h+m+|ah|okay|ok)[,.…]*$|^(?:so|well|like|yeah|right|now|and|but),$/iu
+const MAYBE_AHEM = /^(?:so|well|like|yeah|right|now|and|but)$/iu
+/** How many of the words from here on are only that. */
+function ahems(words: readonly HeardWord[], from: number, to: number): number {
+  let at = from
+  while (at <= to && (AHEM.test(words[at].text.trim()) || (MAYBE_AHEM.test(words[at].text.trim()) && (at > from || (at < to && AHEM.test(words[at + 1].text.trim())))))) at++
+  return at - from
+}
+/** Whether a line begins a sentence, and whether it ends one. What came before it and was not worth a word is no beginning. */
+export function wholeOf(words: readonly HeardWord[], from: number, to: number): { opens: boolean; ends: boolean } {
+  let begins = from
+  for (let at = from; at > 0 && from - at < 4 && !parted(words, at - 1); ) if (ahems(words, --at, from - 1) === from - at) begins = at
+  return { opens: parted(words, begins - 1), ends: parted(words, to) }
+}
 
 /** What was said, a line for each thing that was: a sentence, and a long one cut where somebody took a breath or before its small words. No line goes from one recording into another. */
 export function spokenLines(words: readonly HeardWord[]): SpokenLine[] {
@@ -51,8 +64,12 @@ export function spokenLines(words: readonly HeardWord[]): SpokenLine[] {
     let at = 0
     for (const { text } of splitWords(own.map((w) => w.text.trim()).join(' '), SPOKEN_ROOM, rests)) {
       const count = wordsOf(text).length
-      out.push({ text, from: nth[at], to: nth[at + count - 1] })
+      const [first, last] = [nth[at], nth[at + count - 1]]
       at += count
+      // A poster that opens with "um" is one nobody would post, and one of nothing else is no line. Not one word of the transcriber's is halved by it.
+      const lead = ahems(words, first, last)
+      if (lead === 0) out.push({ text, from: first, to: last })
+      else if (first + lead <= last) out.push({ text: words.slice(first + lead, last + 1).map((w) => w.text.trim()).join(' '), from: first + lead, to: last })
     }
   }
   let from = 0

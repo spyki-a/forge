@@ -11,9 +11,9 @@ export function heard(asset: string, text = SAID, doubted: readonly string[] = [
   let t = 300
   const words = text.split(' ').map((word, index) => {
     const startMs = t
-    t += 90 + 60 * word.length
+    t += 120 + 55 * word.length
     const endMs = t
-    t += /[.?!]$/.test(word) ? 400 : 20
+    t += /[.?!]$/.test(word) ? 450 : /,$/.test(word) ? 180 : 20
     return { index, text: word, startMs, endMs, confidence: doubted.includes(word) ? 0.2 : 0.9 }
   })
   return { assetId: asset, language: 'en', model: 'base.en', durationMs: t, words, segments: segmentIntoSentences(words) }

@@ -1,7 +1,9 @@
 import { kindsOf, listsIn, numberIn } from './kinds'
 import { bigOf } from './inputs'
+import { designOf, LAYOUTS } from './layouts'
+import { offersFor, type PosterSetting } from './pick'
 import { propsFor } from './pictures'
-import type { BigWords, PosterPick } from './types'
+import type { BigWords, PosterPick, PosterPicture } from './types'
 import { joinsOthers, plain, wordsOf } from './words'
 
 /**
@@ -52,9 +54,11 @@ const WEIGHTY =
 const ADVICE = /^if you\b[^,]{8,},|\byou (?:have to|need to|should)\b/iu
 /** "X is not Y", said of a thing and not of oneself. */
 const NOT_THIS = /\b(?:is|are) (?:not|n't)\b|\b(?:isn't|aren't)\b|\bnot (?:two|three|four|five|\d|at|in|what|the)\b/iu
+/** Said to whoever watches, before they do it wrong. */
+const DO_NOT = /^(?:please,? )?(?:don['’]?t|do not|stop|avoid)\b/iu
 /** Words of greeting and of leave: everybody says them, and a poster of one says nothing. */
 const MANNERS =
-  /\b(?:thank(?:s| you)(?: so much| very much)?(?: all| guys| everybody| everyone)?(?: for watching)?|welcome(?: back)?|hello|hey|hi|good (?:morning|evening)|see you|bye|like and subscribe|subscribe|okay so|so basically|let me (?:ask|tell|talk)|as i said|i'll say|quick correction|sorry|i mean|you know what i mean|that's it|it is all|that is all|that's all)\b|नमस्ते|धन्यवाद|शुक्रिया|నమస్తే|ధన్యవాద/iu
+  /\b(?:thank(?:s| you)(?: so much| very much)?(?: all| guys| everybody| everyone)?(?: for watching)?|welcome(?: back)?|hello|hey|hi|good (?:morning|evening)|see you|bye|like and subscribe|subscribe|okay so|so basically|let me (?:ask|tell|talk)|as i said|i'll say|quick correction|sorry|i mean|you know what i mean|that's (?:really )?(?:it|all)|(?:it|that|this) is (?:really )?all)\b|नमस्ते|धन्यवाद|शुक्रिया|నమస్తే|ధన్యవాద/iu
 /** A line that begins or ends in the middle of something: what a cut of a long sentence leaves. */
 const HANGS = new Set('a an the my your his her its our their to of in on at for from with and or but because if when that who how i we you he she they is are was were would could can will so'.split(' '))
 /** What the number is of: money, a share, or more than a handful. "One more", "two" and a year say little. */
@@ -85,7 +89,8 @@ export function weigh(text: string, place: { first: boolean; last: boolean; inLi
   if (NOT_THIS.test(text)) give(2, 'not this')
   if (WEIGHTY.test(text)) give(3, 'to remember')
   if (kinds.includes('ask')) give(1, 'ask')
-  if (ADVICE.test(text)) give(2, 'advice')
+  if (ADVICE.test(text)) give(3, 'advice')
+  else if (DO_NOT.test(text)) give(2, 'do not')
   if (place.inList) give(4, 'list')
   if (place.first) give(3, 'opens')
   if (place.last) give(3, 'last')
@@ -108,7 +113,8 @@ function worthALabel(text: string, unsure?: ReadonlySet<number>): string | null 
   if (MANNERS.test(text)) return null
   const big = bigSaid(text, {}, unsure)
   if (!big || isUnsure(big, unsure)) return null
-  if (kindsOf(text).includes('number') || SAID_NUMBER.test(text)) return 'number'
+  const doubted = wordsOf(text).some((w, i) => unsure?.has(i) && (/\d/.test(w) || NUMBER_WORD.test(plain(w))))
+  if (!doubted && (kindsOf(text).includes('number') || SAID_NUMBER.test(text))) return 'number'
   const own = propsFor(text, big)[0]
   if (own?.sure && own.thing) return own.prop
   return WEIGHTY.test(text) && wordsOf(text).length <= 7 ? 'to remember' : null
@@ -145,7 +151,9 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   /** The best chain of posters through all that `forced` names, and none that `never` does. */
   const chain = (forced: readonly boolean[], never: readonly boolean[]): { value: number; at: number[] } => {
     const may = lines.map((l, i) => forced[i] || (l.gets === undefined && !never[i] && out[i].weight >= WORTH && (seconds[i] >= LEAST_POSTER || i === n - 1)))
-    const besides = (a: number, b: number): boolean => b - a > 1 || (forced[a] && forced[b]) || asked[a] || asked[b]
+    // What a talk is for is often the line before "thank you", and the two of them close it together.
+    const leaves = MANNERS.test(lines[last].text)
+    const besides = (a: number, b: number): boolean => b - a > 1 || (forced[a] && forced[b]) || asked[a] || asked[b] || (b === last && leaves)
     const must = [0]
     for (let i = 0; i < n; i++) must.push(must[i] + (forced[i] ? 1 : 0))
     let row = lines.map((l, i) => (may[i] && must[i] === 0 ? out[i].weight - WORTH - bare(lines[0].from, l.from) : -Infinity))
@@ -208,8 +216,9 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
     const worth = own > 0 ? worthALabel(l.text, l.unsure) : null
     if (worth) fit.push({ i, worth })
   })
-  // More than there is room for: some of them all along the talk, and not its first ones.
-  const room = Math.max(0, Math.min(budget, MOST_BOTH - out.filter((w) => w.gets !== 'nothing').length))
+  // More than there is room for, or than there are posters: some of them all along the talk, and not its first ones.
+  const [placed, posters] = [out.filter((w) => w.gets !== 'nothing').length, out.filter((w) => w.gets === 'poster').length]
+  const room = Math.max(0, Math.min(posters, MOST_BOTH - placed))
   fit.forEach(({ i, worth }, k) => {
     if (fit.length > room && Math.floor((k * room) / fit.length) === Math.floor(((k + 1) * room) / fit.length)) return
     out[i] = { ...out[i], gets: 'label', why: [...out[i].why, `label: ${worth}`] }
@@ -219,40 +228,107 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
 
 /** So much alike, and it is the same line said again. */
 const ALIKE = 0.6
+const NOT = /^(?:not|no|never|nobody|nothing|without|\p{L}+n['’]?t)$/iu
 /** Lines that say what an earlier one said, and those that were broken off and begun again in the next: shown once is enough. */
 export function saidAgain(lines: readonly string[]): boolean[] {
   const words = lines.map((l) => wordsOf(l).map(plain).filter(Boolean))
   const sets = words.map((w) => new Set(w))
+  const denies = words.map((w) => w.some((word) => NOT.test(word)))
+  /** The amounts of a line, and the beginnings of its other words: "cost" and "costs" are one. */
+  const amounts = lines.map((l) => new Set(wordsOf(l).filter((w) => A_LARGE_ONE.test(w)).map(plain)))
+  const stems = words.map((w) => new Set(w.filter((word) => word.length >= 4 && !/\d/.test(word)).map((word) => word.slice(0, 4))))
+  const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].some((v) => b.has(v))
   return words.map((own, i) => {
     if (own.length < 3) return false
     const next = words[i + 1]
     if (next && own[0] === next[0] && own[1] === next[1] && !/[.?!।…]["”’']?$/.test(lines[i])) return true
     // Only its near past: a talk of an hour is not read a thousand times over.
-    return sets.slice(Math.max(0, i - 200), i).some((had) => had.size > 2 && [...sets[i]].filter((w) => had.has(w)).length >= ALIKE * Math.max(had.size, sets[i].size))
+    const near = Math.max(0, i - 200)
+    // "More is better" and "More is not better" are the two sides of the talk. An amount said of the same thing again is the same line, however it was heard the second time.
+    // Two amounts are two lines, whatever else is alike.
+    const other = (k: number): boolean => amounts[k].size > 0 && amounts[i].size > 0 && !shares(amounts[i], amounts[k])
+    return sets.slice(near, i).some((had, k) => denies[near + k] === denies[i] && !other(near + k) && ((had.size > 2 && [...sets[i]].filter((w) => had.has(w)).length >= ALIKE * Math.max(had.size, sets[i].size)) || (shares(amounts[i], amounts[near + k]) && shares(stems[i], stems[near + k]))))
   })
 }
 
 /** Words a number is said in: "twelve hundred", "fifty percent", "a hundred and twenty". */
 const NUMBER_WORD = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|lakhs?|crores?|percent|half|\d[\d.,]*)$/i
+/** After these an "and" goes on with the number. */
+const ROUND = /^(?:hundred|thousand|million|lakhs?|crores?)$/i
 /** The words of a said line that are set big: the pick's, and else a number in words whole, for "HUNDRED" alone is another number. */
 export function bigSaid(text: string, pick: Pick<PosterPick, 'big'>, unsure?: ReadonlySet<number>): BigWords | null {
   if (pick.big) return bigOf(text, pick)
   const by = byRule(text, pick)
   if (!by || !isUnsure(by, unsure)) return by
-  // Read again with "a" in the place of each word that was doubted: a word that says something is the big one, or it stays as it was.
-  const other = byRule(wordsOf(text).map((w, i) => (unsure!.has(i) ? 'a' : w)).join(' '), pick)
+  // Read again with "a" in the place of each word that was doubted: a word that says something is the big one, or it stays as it was. Of a number with a doubt in it none is left, for "hundred" of "three hundred" is a wrong one for sure.
+  const out = (i: number): boolean => unsure!.has(i) || (by.count > 1 && i >= by.from && i < by.from + by.count)
+  const other = byRule(wordsOf(text).map((w, i) => (out(i) ? 'a' : w)).join(' '), pick)
   return other && !isUnsure(other, unsure) && !joinsOthers(plain(wordsOf(text)[other.from])) ? other : by
 }
 const isUnsure = (big: BigWords, unsure?: ReadonlySet<number>): boolean => !!unsure && [big.from, big.from + big.count - 1].some((i) => unsure.has(i))
 function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
   const words = wordsOf(text).map(plain)
-  let best: BigWords | null = null
+  // "THANK" over a small "you." is what no person would set.
+  if (words.length <= 4 && /^thank$/i.test(words[0]) && /^you$/i.test(words[1] ?? '')) return { from: 0, count: 2 }
+  let several: BigWords | null = null
+  let one: BigWords | null = null
+  const long = new Set<number>()
   for (let i = 0; i < words.length; i++) {
     if (!NUMBER_WORD.test(words[i])) continue
     let to = i
-    while (to + 1 < words.length && to - i < 2 && NUMBER_WORD.test(words[to + 1])) to++
-    if (to > i && (!best || to - i + 1 > best.count)) best = { from: i, count: (to - i + 1) as BigWords['count'] }
+    for (;;) {
+      if (NUMBER_WORD.test(words[to + 1] ?? '')) to++
+      else if (/^and$/i.test(words[to + 1] ?? '') && ROUND.test(words[to]) && NUMBER_WORD.test(words[to + 2] ?? '')) to += 2
+      else break
+    }
+    const count = to - i + 1
+    // Three words are the most that are set big, and three of "a hundred and forty thousand" are another number.
+    if (count > 3) for (let k = i; k <= to; k++) long.add(k)
+    else if (count > 1 && count > (several?.count ?? 0)) several = { from: i, count: count as BigWords['count'] }
+    // One word of it goes with what it counts: "eighteen kilos".
+    else if (count === 1 && !one && SAID_NUMBER.test(words[i])) one = { from: i, count: words[i + 1] && !joinsOthers(words[i + 1]) && /[\p{L}\p{N}]$/u.test(wordsOf(text)[i]) ? 2 : 1 }
     i = to
   }
-  return best ?? bigOf(text, pick)
+  return several ?? one ?? bigOf(long.size > 0 ? wordsOf(text).map((w, i) => (long.has(i) ? 'a' : w)).join(' ') : text, pick)
+}
+
+/* ------------------------------------------------------------- who is on which poster */
+
+/**
+ * The person themselves on the posters of their talk. The first and the last
+ * are always them; a line with a design made for its words (a number, a
+ * question) keeps that; after a poster with them a line that names a thing 3dit
+ * has a picture of shows the thing; and every other line is them again. `me`:
+ * the video while that line is said, or null where nothing of it can be shown.
+ * What is chosen already stays.
+ */
+export function withPerson(lines: readonly string[], picks: readonly PosterPick[], me: (at: number) => PosterPicture | null, setting: PosterSetting): readonly PosterPick[] {
+  let before = false
+  const next = picks.map((pick, at): PosterPick => {
+    if (pick.pictures) {
+      before = pick.pictures.some((p) => 'asset' in p)
+      return pick
+    }
+    const [line, own] = [lines[at], me(at)]
+    const big = pick.big ?? bigOf(line, pick)
+    const fits = (pictures: PosterPicture[], ok: (layout: string) => boolean): boolean => offersFor(line, { ...pick, pictures }, setting).some((o) => o.ok && ok(o.layout))
+    const shows = (pictures: 0 | 1, ...kinds: readonly string[][]) => (id: string): boolean => {
+      const layout = LAYOUTS.find((l) => l.id === id)!
+      return layout.pictures === pictures && (pictures === 1 || kinds.length === 0 || [...(layout.kinds ?? []), ...(layout.suits ?? [])].some((kind) => kinds[0].includes(kind)))
+    }
+    const chosen = pick.design ? designOf(pick.design)?.layout.pictures : undefined
+    if (chosen === 0) {
+      before = false
+      return pick
+    }
+    const strong = fits([], shows(0, kindsOf(line)))
+    const thing = big && propsFor(line, big).find((p) => p.sure && p.thing)
+    if (own && fits([own], shows(1)) && (at === 0 || at === lines.length - 1 || (!strong && !(before && thing)))) {
+      before = true
+      return { ...pick, pictures: [own] }
+    }
+    before = false
+    return strong || !thing ? pick : { ...pick, pictures: [{ prop: thing.prop }] }
+  })
+  return next.every((pick, i) => pick === picks[i]) ? picks : next
 }
