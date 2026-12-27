@@ -3,7 +3,7 @@ import { caughtError } from '@shared/errorText'
 import type { AssetCatalog, FontMeta } from '@shared/assets/catalog'
 import type { TransitionDef, TransitionFamily } from '@shared/transitions/registry'
 import { TRANSITIONS } from '@shared/transitions/registry'
-import { fontFamilies, SYSTEM_FONT_FAMILIES } from '@shared/assets/catalog'
+import { faceWeights, fontFamilies, SYSTEM_FONT_FAMILIES } from '@shared/assets/catalog'
 
 // Re-exported so components have one import for catalog access.
 export { fontFamilies, searchEntries } from '@shared/assets/catalog'
@@ -257,7 +257,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         // custom protocol cannot satisfy cleanly. An ArrayBuffer source has no
         // network step at all.
         const data = await window.forge.assetFontData(entry.file)
-        const face = new FontFace(family, data)
+        const face = new FontFace(family, data, faceWeights(family))
         await face.load()
         document.fonts.add(face)
         set((s) => ({ loadedFonts: new Set(s.loadedFonts).add(family) }))

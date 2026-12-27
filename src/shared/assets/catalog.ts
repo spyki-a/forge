@@ -344,6 +344,20 @@ export const APP_FONT_FILES = [
 ] as const
 
 /**
+ * The weights a face is registered with, for `new FontFace`; undefined for all
+ * but one, which are registered as weight 400 and thickened by the browser
+ * when a card asks for 600 or more.
+ *
+ * Bricolage Grotesque's file holds every weight from 200 to 800 and calls
+ * itself an extra bold, so registered like the others it is drawn at 400
+ * whatever is asked and never thickened: 700 and 400 were the same ink
+ * (Chromium 149, 2026-12-26), where the posters the owner approved are its 700.
+ */
+export function faceWeights(family: string): { weight: string } | undefined {
+  return family === 'Bricolage Grotesque' ? { weight: '200 800' } : undefined
+}
+
+/**
  * Whether an entry is one of the app's own faces rather than the library's:
  * a font whose file's basename is in `APP_FONT_FILES`. The file is relative
  * when the scan found it under the root and absolute when it came from the

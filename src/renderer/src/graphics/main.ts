@@ -7,6 +7,7 @@ import {
   type TextLayer,
   type ImageLayer
 } from '@shared/graphics/spec'
+import { faceWeights } from '@shared/assets/catalog'
 import { drawTextOnto } from '@shared/render/textPaint'
 
 /**
@@ -188,7 +189,7 @@ function renderFrame(frame: number): Promise<number> {
 async function waitForFonts(): Promise<void> {
   for (const font of spec?.fonts ?? []) {
     try {
-      const face = new FontFace(font.family, `url(${font.dataUrl})`)
+      const face = new FontFace(font.family, `url(${font.dataUrl})`, faceWeights(font.family))
       await face.load()
       document.fonts.add(face)
     } catch (err) {
