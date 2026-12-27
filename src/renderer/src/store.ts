@@ -262,7 +262,7 @@ import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, UNREAD_AT_FIRST, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
-import { isAgain, songOf, songsWhole, timesOf } from '@shared/posters/songWhole'
+import { isAgain, songOf as songOfTime, songsWhole, timesOf } from '@shared/posters/songWhole'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
 import { bakeText, bakeTextSequence } from './textCanvas'
@@ -4990,7 +4990,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * only a deliberate stack is exempt.
        */
       // The times of a song that is played again under the posters cross one another and are no pile; and they come with it, so there has to be room for them.
-      const song = isAgain(clip) ? songOf(p, clip) : clip
+      const song = isAgain(clip) ? songOfTime(p, clip) : clip
       const times = song ? timesOf(p, song) : []
       const others = times.length > 0 ? { ...p, clips: p.clips.filter((c) => c !== song && !times.includes(c)) } : p
       const long = song === clip ? Math.max(clip.duration, ...times.map((c) => clipEnd(c) - clip.start)) : clip.duration

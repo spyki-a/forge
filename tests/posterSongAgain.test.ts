@@ -398,7 +398,7 @@ describe('split into vocals and music', () => {
   const p = withSong(project(WORDS))
   const files = { vocals: { path: '/halves/v.wav', size: 1 }, music: { path: '/halves/m.wav', size: 1 } }
   const split = (q: Project, seconds = SECONDS): Project => {
-    const got = landSplit(q, 'song-1', { sourceId: 'song', startMs: 0, endMs: seconds * 1000 }, files)
+    const got = landSplit(q, 'song-1', { sourceId: 'song', path: '/sound/song.wav', again: false, startMs: 0, endMs: seconds * 1000 }, files)
     if (!got.ok) throw new Error(got.why)
     return sweepPosters(q, got.project)
   }
