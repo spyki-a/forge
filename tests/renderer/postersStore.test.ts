@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyProject, PROP_SOUND_RULE, type Clip, type Project } from '@shared/timeline'
+import { emptyProject, isPropSound, PROP_SOUND_RULE, type Clip, type Project } from '@shared/timeline'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
@@ -663,6 +663,79 @@ describe('Build', () => {
     expect([sounds().length, lanes()]).toEqual([0, 0])
     s().undo()
     expect(sounds()).toHaveLength(2)
+  })
+
+  describe('and the sounds of its props', () => {
+    const FOUR = ['The camera never lies', 'We drank coffee till noon', 'My heart stood still', 'He forgot his umbrella']
+    const PROPS = ['camera', 'coffee cup', 'heart', 'umbrella']
+    const at = (id: string): Clip => s().project.clips.find((c) => c.id === id)!
+    const sounds = (): Clip[] => s().project.clips.filter(isPropSound)
+    const pictureOf = (clip: Clip): string => {
+      const { assets } = s().project
+      const shown = assets.find((a) => a.id === clip.assetId)!
+      return (assets.find((a) => a.id === shown.cutout?.of) ?? shown).path.split('/').pop()!.replace('.png', '')
+    }
+    /** Every prop that is heard, in time, with how many frames after it its sound begins. */
+    const heard = (): [prop: string, later: number][] =>
+      sounds().map((c) => ({ c, prop: at(c.forGraphic!) })).sort((a, b) => a.prop.start - b.prop.start).map(({ c, prop }) => [pictureOf(prop), c.start - prop.start])
+    const soundOf = (prop: string): Clip => sounds().find((c) => pictureOf(at(c.forGraphic!)) === prop)!
+    const together = (...props: string[]): [string, number][] => props.map((prop) => [prop, 0])
+    const four = async (project?: Project): Promise<void> => {
+      if (project) open(project)
+      type(FOUR.join('\n'))
+      await rest()
+      PROPS.forEach((prop, i) => s().setPosterPictures(pick(i).id, [{ prop }]))
+      await rest()
+    }
+
+    it('two lines change places: each sound goes with its prop, and Undo is one step', async () => {
+      await four()
+      await build()
+      expect(heard()).toEqual(together('camera', 'coffee_cup', 'heart', 'umbrella'))
+      const [was, before] = [s().project, steps()]
+      // Every two neighbours: the lifted one's sound was in the way of one shift, and not of the next.
+      for (const [order, names] of [[[1, 0, 2, 3], ['coffee_cup', 'camera', 'heart', 'umbrella']], [[0, 2, 1, 3], ['camera', 'heart', 'coffee_cup', 'umbrella']], [[0, 1, 3, 2], ['camera', 'coffee_cup', 'umbrella', 'heart']]] as const) {
+        type(order.map((i) => FOUR[i]).join('\n'))
+        await rest()
+        await build()
+        expect(heard()).toEqual(together(...names))
+        s().undo()
+        expect(s().project.clips).toBe(was.clips)
+        s().undo()
+        expect([s().project, steps()]).toEqual([was, before])
+      }
+    })
+
+    it('a prop the person placed on the first poster keeps its sound when a line comes before it', async () => {
+      type('Take a photo')
+      await rest()
+      await build()
+      await s().placeLibraryAsset('app_props/dog.png', 'dog', 'v2', 0)
+      expect(heard()).toContainEqual(['dog', 0])
+      type('She said yes\nTake a photo')
+      await rest()
+      await build()
+      expect(heard().filter(([, later]) => later !== 0)).toEqual([])
+      expect(heard()).toContainEqual(['dog', 0])
+    })
+
+    it('a new one finds room beside those that move away in the same Build', async () => {
+      type('The light was perfect\nHe forgot his umbrella')
+      await rest()
+      s().setPosterPictures(pick(0).id, [])
+      s().setPosterPictures(pick(1).id, [{ prop: 'umbrella' }])
+      await build()
+      // Both tracks of the sounds are taken where the new poster will stand.
+      const cut = at(soundOf('umbrella').forGraphic!).start
+      await s().placeLibraryAsset('app_props/airplane.png', 'airplane', 'v2', cut)
+      expect(new Set(sounds().map((c) => c.trackId)).size).toBe(2)
+      type('The light was perfect\nOur dog ate the cake\nHe forgot his umbrella')
+      await rest()
+      s().setPosterPictures(pick(1).id, [{ prop: 'dog' }])
+      await build()
+      expect(at(soundOf('dog').forGraphic!).start).toBe(cut)
+      expect(heard().sort()).toEqual([['airplane', 0], ['dog', 0], ['umbrella', 0]])
+    })
   })
 
   it('stopped while it prints it places nothing, and Clear hears no press for half a second', async () => {

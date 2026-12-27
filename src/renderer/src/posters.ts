@@ -3,7 +3,7 @@ import { assetPath } from '@shared/assetPath'
 import { cutoutProgressLine, type FoundPicture, type PrintAsk, type WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { isPhoto } from '@shared/edit/photos'
-import { withoutLostSounds, withPropSounds } from '@shared/edit/propSounds'
+import { withPropSounds } from '@shared/edit/propSounds'
 import { freshId } from '@shared/edit/recipes'
 import { caughtError } from '@shared/errorText'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
@@ -860,9 +860,12 @@ export function createPosters(store: PostersStore): PostersState {
         if (!same(project.settings, { ...project.settings, ...setting.canvas }) || !same(list().look, now.look)) continue
         const laid = layPosters(project, rows, { prints, props }, { again })
         if (!laid.done) continue
-        // Those that are made anew have a sound of their own, on a track the old ones left.
         const had = new Set(project.clips.map((c) => c.id))
-        get().update(() => withPropSounds(withoutLostSounds(laid.project), laid.project.clips.flatMap((c) => (had.has(c.id) ? [] : [c.id]))))
+        store.inOneStep({}, () => {
+          get().update(() => laid.project)
+          // The new sounds are asked for once those that stay stand where their props went: beside one that is still to move there was no room for one.
+          get().update((p) => withPropSounds(p, laid.project.clips.flatMap((c) => (had.has(c.id) ? [] : [c.id]))))
+        })
         set({ posterNote: laid.note })
         saidAt = get().past
         // At 0 the first poster is a bare background, and there was nothing else to look at.

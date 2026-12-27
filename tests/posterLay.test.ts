@@ -12,7 +12,7 @@ import type { PosterPick } from '@shared/posters/types'
 import { linesOf } from '@shared/posters/words'
 import { convertFrameRate, FRAME_RATES } from '@shared/project/frameRate'
 import { isClipKey } from '@shared/project/sanitize'
-import { addTrack, clipEnd, emptyProject, MAX_TRACKS, PROP_SOUND_LANE_NAME, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, emptyProject, MAX_TRACKS, PROP_SOUND_LANE_NAME, PROP_SOUND_RULE, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
 import { build, clip, filled, IDS, laid, LINES, newId, of, part, photo, project, rowsOf, WORDS } from './fixtures/posters/laid'
 
@@ -401,6 +401,30 @@ describe('Build again', () => {
     // and on a locked track nothing of theirs moves
     const locked = laid({ ...next, tracks: next.tracks.map((t) => (t.id === 'a1' ? { ...t, locked: true } : t)) })
     expect(locked.clips.find((c) => c.id === 'song-whoosh')!.start).toBe(cut - 1)
+  })
+
+  it('a prop\'s sound is left where it is, for it goes with its prop; and it is in the way of nobody\'s clip beside it', () => {
+    const p = first()
+    // which clip of the poster shows it is no matter here
+    const prop = part(p, 'l3', 'big')
+    const [cut, next] = [cutOf(p, 'l3'), cutOf(p, 'l4')]
+    /** The sound of a prop, on a track of the person's: they dragged it there. */
+    const heard = (id: string, of: string, start: number, duration: number): Clip => clip(id, 'a1', start, duration, { forGraphic: of, generatedBy: { rule: PROP_SOUND_RULE, reason: '' } })
+    const mine: Project = { ...p, clips: [...p.clips, heard('song-prop', prop.id, cut - 1, 20), clip('song-whoosh', 'a1', next, 20)] }
+    const at = (q: Project, id: string): number => q.clips.find((c) => c.id === id)!.start
+    for (const [words, ids] of [[['Nobody waits for slow', ...LINES], [null, ...IDS]], [LINES.slice(1), IDS.slice(1)]] as const) {
+      const q = laid(retyped(mine, [...words], [...ids]))
+      const by = cutOf(q, 'l4') - next
+      expect(by).not.toBe(0)
+      expect([at(q, prop.id) - prop.start, at(q, 'song-prop'), at(q, 'song-whoosh') - next]).toEqual([by, cut - 1, by])
+    }
+    // Its own line goes up in the list: that poster is lifted out and put in again, and the rest stands where it did.
+    const order = [0, 3, 1, 2, 4, 5]
+    expect(at(laid(retyped(mine, order.map((i) => LINES[i]), order.map((i) => IDS[i]))), 'song-whoosh')).toBe(next)
+    // One that stays with its prop is in the way as any clip is: nothing of theirs is laid over it.
+    const long = { ...mine, clips: mine.clips.map((c) => (c.id === 'song-prop' ? { ...c, forGraphic: part(p, 'l1', 'big').id, duration: next - cut } : c)) }
+    const q = laid(retyped(long, LINES.filter((_, i) => i !== 3), IDS.filter((_, i) => i !== 3)))
+    expect([at(q, 'song-prop'), at(q, 'song-whoosh')]).toEqual([cut - 1, next])
   })
 
   it('no clip is ever shorter than a frame: a part that was moved to end before its poster begins keeps its length when the line before goes', () => {

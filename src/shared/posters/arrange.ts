@@ -1,4 +1,4 @@
-import { clipEnd, MAX_TRACKS, trackCount, type Clip, type Frames, type Project } from '../timeline'
+import { clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type Frames, type Project } from '../timeline'
 import type { MadeRow, PosterRow, RowPlan } from './build'
 import { spansByLength, type PosterSpan } from './times'
 
@@ -105,13 +105,16 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     // A song or a logo that begins with the first poster and lasts longer than it is there for all of them.
     const whole = (c: Clip): boolean => stays.size === 0 && blocks.length > 0 && c.start <= from + early(fps) && clipEnd(c) > blocks[0].to
     const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId))
+    // A prop's sound goes where its prop goes, and the store's settling takes it there (edit/propSounds.ts): moved here as well it was seconds away from it. It is in nobody's way but where its prop stays: a poster that is lifted out has it with it.
+    const byId = new Map(clips.map((c) => [c.id, c]))
+    const stands = (c: Clip | undefined): boolean => c !== undefined && !goes(c)
     const stuck = (track: string): boolean => {
       const own = clips.filter((c) => c.trackId === track && !c.poster)
-      const still = own.filter((c) => !goes(c))
-      return own.some((c) => goes(c) && (c.start + by < 0 || still.some((s) => clipEnd(s) <= c.start && clipEnd(s) > c.start + by)))
+      const still = own.filter((c) => stands(isPropSound(c) ? byId.get(c.forGraphic!) : c))
+      return own.some((c) => !isPropSound(c) && goes(c) && (c.start + by < 0 || still.some((s) => clipEnd(s) <= c.start && clipEnd(s) > c.start + by)))
     }
     const tracks = new Set(project.tracks.filter((t) => by < 0 && stuck(t.id)).map((t) => t.id))
-    clips = clips.map((c) => (goes(c) && (c.poster || !tracks.has(c.trackId)) ? { ...c, start: c.start + by } : c))
+    clips = clips.map((c) => (!isPropSound(c) && goes(c) && (c.poster || !tracks.has(c.trackId)) ? { ...c, start: c.start + by } : c))
     blocks = blocks.map((b) => (stays.has(b.line) ? b : { ...b, from: b.from + by, to: b.to + by }))
   }
   const own = (line: string): Clip[] => clips.filter((c) => c.poster?.line === line)
