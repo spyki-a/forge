@@ -231,7 +231,7 @@ export function Library({ initialKind = 'sticker' }: { initialKind?: LibraryDraw
    * An empty library IS the offer.
    *
    * A packaged build ships with no library: from CI its assets are only the
-   * app's own two Noto faces (docs/CLIPS.md §6.20, D10) and its own props,
+   * app's own faces (docs/CLIPS.md §6.20, D10) and its own props,
    * which every catalogue lists, pack or none. So "empty" is empty of
    * everything BUT those (`libraryIsEmpty`): counting them, no catalogue is
    * ever empty and the packs never open themselves. The first thing most

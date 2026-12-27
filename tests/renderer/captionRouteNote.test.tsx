@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DEFAULT_COLOR, DEFAULT_TRANSFORM, emptyProject, type CaptionSettings, type Clip, type MediaAsset } from '@shared/timeline'
 import { segmentIntoSentences, type Word } from '@shared/transcript'
-import { APP_FONT_FILES, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
+import { APP_FONT_FILES, fontFamilyFromFilename, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
 import { LIBRARY_PACK_FAMILIES, LOOK_FONT_NEEDS_LIBRARY } from '@shared/captions/libraryFonts'
 
 /*
@@ -142,11 +142,8 @@ describe('the OUTPUT strip’s note on drawn captions', () => {
 const fontEntry = (family: string, file: string): CatalogEntry =>
   ({ id: `font-${family}`, kind: 'font', name: family, file, tags: [], meta: { family, source: 'bundled' } }) as unknown as CatalogEntry
 
-/** What a fresh install's catalogue lists: the app's own two faces (APP_FONT_FILES), no library. */
-const NO_LIBRARY: CatalogEntry[] = [
-  fontEntry('Noto Sans Devanagari', `fonts/${APP_FONT_FILES[0]}`),
-  fontEntry('Noto Sans Telugu', `fonts/${APP_FONT_FILES[1]}`)
-]
+/** What a fresh install's catalogue lists: the app's own faces (APP_FONT_FILES), no library. */
+const NO_LIBRARY: CatalogEntry[] = APP_FONT_FILES.map((file) => fontEntry(fontFamilyFromFilename(file), `fonts/${file}`))
 /** And with the asset library: every family the pack carries. */
 const LIBRARY: CatalogEntry[] = [...NO_LIBRARY, ...LIBRARY_PACK_FAMILIES.map((family) => fontEntry(family, `fonts/${family}.ttf`))]
 
@@ -175,29 +172,31 @@ describe('the notes under the looks, with and without the asset library (fine-tu
     expect(html).not.toContain(CAPTIONS_DRAWN_FACE)
   })
 
-  it('Pop with the library: no note at all', () => {
-    withCatalog(LIBRARY)
-    const html = scene(latin, { styleId: 'pop' })
-    expect(html).not.toContain(FIRST)
-    expect(html).not.toContain(CAPTIONS_DRAWN_FACE)
-    expect(html).not.toContain(LOOK_FONT_NEEDS_LIBRARY)
+  it('Pop, whose Anton the app carries itself: no note at all, with the library or without', () => {
+    for (const entries of [LIBRARY, NO_LIBRARY]) {
+      withCatalog(entries)
+      const html = scene(latin, { styleId: 'pop' })
+      expect(html).not.toContain(FIRST)
+      expect(html).not.toContain(CAPTIONS_DRAWN_FACE)
+      expect(html).not.toContain(LOOK_FONT_NEEDS_LIBRARY)
+    }
   })
 
-  it('Pop without the library: only the library line', () => {
+  it('Bold centre without the library: only the library line', () => {
     withCatalog(NO_LIBRARY)
-    const html = scene(latin, { styleId: 'pop' })
+    const html = scene(latin, { styleId: 'bold-center' })
     expect(html).toContain(LOOK_FONT_NEEDS_LIBRARY)
     expect(html).not.toContain(FIRST)
     expect(html).not.toContain(CAPTIONS_DRAWN_FACE)
   })
 
-  it('Kinetic without the library: drawn for its motion, so the drawn note (no face sentence) and the library line', () => {
+  it('Kinetic, in Anton too: drawn for its motion, so the drawn note, no face sentence and no library line', () => {
     withCatalog(NO_LIBRARY)
     const html = scene(latin, { styleId: 'kinetic' })
     expect(html).toContain(FIRST)
     expect(html).toContain(COST)
     expect(html).not.toContain(CAPTIONS_DRAWN_FACE)
-    expect(html).toContain(LOOK_FONT_NEEDS_LIBRARY)
+    expect(html).not.toContain(LOOK_FONT_NEEDS_LIBRARY)
   })
 
   it('Clean with the catalogue not read yet: today’s answer (drawn, with the face sentence), and no library line', () => {

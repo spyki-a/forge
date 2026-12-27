@@ -136,8 +136,8 @@ async function titleMeta(file: string): Promise<{ width: number; height: number;
  * and under `%LOCALAPPDATA%\Programs` on Windows — writing there means an
  * update silently deletes everything the user downloaded.
  *
- * Then whatever shipped with the build, which from CI is only the two Noto
- * faces with their licences in `assets/fonts` and the app's own props in
+ * Then whatever shipped with the build, which from CI is only the app's own
+ * faces with their licences in `assets/fonts` and its own props in
  * `assets/app_props`: the rest of the library under `assets/` is gitignored
  * (docs/PACKAGING.md, docs/CLIPS.md §6.20). This branch is what a development
  * checkout uses.
@@ -204,8 +204,8 @@ export async function scanAssets(root = assetsRoot()): Promise<AssetCatalog> {
   }
 
   /*
-   * The app's own Hindi and Telugu faces, wherever the catalogue is scanning
-   * (docs/CLIPS.md §6.20, D10).
+   * The app's own faces, wherever the catalogue is scanning (docs/CLIPS.md
+   * §6.20, D10).
    *
    * They ship in the app's `assets/fonts` (`fontsDir()`, libass's folder), but
    * once a pack is installed the root is the pack root under userData, which
@@ -219,7 +219,7 @@ export async function scanAssets(root = assetsRoot()): Promise<AssetCatalog> {
    *
    * A folder that cannot be named lists nothing rather than failing the scan:
    * the tests' electron stand-in has no `app.getAppPath`, and an empty Library
-   * would be a worse failure than two missing faces.
+   * would be a worse failure than a missing face.
    */
   let appFonts: string | undefined
   try {
@@ -374,7 +374,7 @@ export async function scanAssets(root = assetsRoot()): Promise<AssetCatalog> {
 
   /*
    * The app's own props first, wherever the catalogue is scanning: by absolute
-   * path, as its two faces are above, since the root is a pack's once one is
+   * path, as its faces are above, since the root is a pack's once one is
    * installed. This is the only way they are listed: their folder is not one
    * of KIND_DIRS, so no walk finds it.
    *

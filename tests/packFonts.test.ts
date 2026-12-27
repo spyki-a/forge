@@ -72,7 +72,7 @@ describe('the pack’s font list', () => {
   })
 
   it('where the library is here, NOT_SHIPPABLE is every one of its faces the list leaves out', () => {
-    if (!existsSync(join(LIBRARY_FONTS, 'Anton-Regular.ttf'))) return
+    if (!existsSync(join(LIBRARY_FONTS, 'BebasNeue-Regular.ttf'))) return
     const offList = readdirSync(LIBRARY_FONTS).filter((n) => PACK_FONT_EXTENSIONS.includes(n.split('.').pop()!.toLowerCase()) && !listed.has(n))
     for (const name of offList) expect(NOT_SHIPPABLE, name).toContain(name)
   })
@@ -128,7 +128,7 @@ describe('the pack’s font list', () => {
       expect(words.licence, font.file).toContain(font.licence === 'OFL-1.1' ? 'Open Font License' : 'Apache License')
       expect(readFileSync(join(LICENCES, font.licenceFile), 'utf8').split('\n')[0], font.file).toBe(words.copyright.replace(/\s*[\r\n]+\s*/g, ' ').trim())
     }
-    // The two Noto faces are in git, so at least they are read on a CI runner.
+    // The app's own faces are in git, so at least they are read on a CI runner.
     expect(read).toBeGreaterThanOrEqual(APP_FONT_FILES.length)
   })
 

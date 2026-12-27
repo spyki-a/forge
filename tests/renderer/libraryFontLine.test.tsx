@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { emptyProject, type CaptionSettings } from '@shared/timeline'
-import { SYSTEM_FONT_FAMILIES, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
+import { APP_FONT_FILES, SYSTEM_FONT_FAMILIES, fontFamilyFromFilename, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
 import { CAPTION_STYLES, resolveStyle } from '@shared/captions/style'
 import { LOOK_FAMILIES } from '@shared/captions/looks'
 import { LIBRARY_PACK_FAMILIES, LOOK_FONT_NEEDS_LIBRARY, choiceFamilies, lookFamilies, needsLibraryFont } from '@shared/captions/libraryFonts'
@@ -64,8 +64,8 @@ function catalogue(families: string[] | null): void {
   useCatalog.setState({ catalog })
 }
 
-/** The two Noto faces the installer carries: the fonts of a fresh install's catalogue. */
-const FRESH = ['Noto Sans Devanagari', 'Noto Sans Telugu']
+/** The faces the installer carries: the fonts of a fresh install's catalogue. */
+const FRESH = APP_FONT_FILES.map((file) => fontFamilyFromFilename(file))
 /** Fresh, then the asset library installed. */
 const WITH_LIBRARY = [...FRESH, ...LIBRARY_PACK_FAMILIES]
 
@@ -94,13 +94,15 @@ describe('the families the library brings', () => {
 
 describe('needsLibraryFont', () => {
   it('is true for a library family the catalogue does not hold, and only then', () => {
-    expect(needsLibraryFont(['Anton'], FRESH)).toBe(true)
-    expect(needsLibraryFont(['Anton'], WITH_LIBRARY)).toBe(false)
+    expect(needsLibraryFont(['Bebas Neue'], FRESH)).toBe(true)
+    expect(needsLibraryFont(['Bebas Neue'], WITH_LIBRARY)).toBe(false)
+    // One the app carries itself needs no library.
+    expect(needsLibraryFont(['Anton'], FRESH)).toBe(false)
     // Compared as the catalogue's names are by the page, case and edge spaces aside.
     expect(needsLibraryFont(['Anton'], [' anton'])).toBe(false)
     expect(needsLibraryFont(['BEBAS NEUE'], ['Bebas Neue'])).toBe(false)
     // One missing family among a look's is enough.
-    expect(needsLibraryFont(['Noto Sans Telugu', 'Paytone One'], [...FRESH, 'Anton'])).toBe(true)
+    expect(needsLibraryFont(['Noto Sans Telugu', 'Paytone One'], FRESH)).toBe(true)
   })
 
   it('says nothing while the catalogue is unread, for a system family, or for a family the library does not bring', () => {
@@ -132,28 +134,30 @@ describe('the families a look draws', () => {
 describe('the OUTPUT strip', () => {
   it('shows the line once under the looks on a fresh install, and not once the library is installed', () => {
     catalogue(FRESH)
-    const html = output({ enabled: true, styleId: 'pop' })
+    const html = output({ enabled: true, styleId: 'bold-center' })
     expect(shown(html)).toBe(1)
     expect(html).toContain(`<p data-library-font-line="" class="mt-1 text-[10px] leading-snug text-ink-600">${LOOK_FONT_NEEDS_LIBRARY}</p>`)
     // Under the choice: after the looks row.
     expect(html.indexOf('data-caption-looks=""')).toBeLessThan(html.indexOf(LOOK_FONT_NEEDS_LIBRARY))
-    catalogue(WITH_LIBRARY)
+    // Pop's Anton is one of the app's own.
     expect(shown(output({ enabled: true, styleId: 'pop' }))).toBe(0)
+    catalogue(WITH_LIBRARY)
+    expect(shown(output({ enabled: true, styleId: 'bold-center' }))).toBe(0)
   })
 
   it('reads the look chosen: a look 2 in a missing face shows it, a style the catalogue holds does not', () => {
     catalogue([...FRESH, 'Montserrat'])
     expect(shown(output({ enabled: true, styleId: 'clean' }))).toBe(0)
-    expect(shown(output({ enabled: true, styleId: 'clean', looks: 'smart2' }))).toBe(1)
+    expect(shown(output({ enabled: true, styleId: 'clean', looks: 'smart3' }))).toBe(1)
     // A font the person chose that the page has.
     expect(shown(output({ enabled: true, styleId: 'pop', overrides: { fontFamily: 'Noto Sans Telugu' } }))).toBe(0)
   })
 
   it('says nothing with captions off, or before the catalogue is read', () => {
     catalogue(FRESH)
-    expect(shown(output({ enabled: false, styleId: 'pop' }))).toBe(0)
+    expect(shown(output({ enabled: false, styleId: 'bold-center' }))).toBe(0)
     catalogue(null)
-    expect(shown(output({ enabled: true, styleId: 'pop' }))).toBe(0)
+    expect(shown(output({ enabled: true, styleId: 'bold-center' }))).toBe(0)
   })
 })
 
@@ -165,7 +169,7 @@ describe('Best clips’ captions choice', () => {
 
   it('shows the line for the look chosen while its font is missing, and not once the library is installed', () => {
     useEditor.setState({ project: { ...emptyProject(), captions: { enabled: false, styleId: 'pop' } } })
-    catalogue([...FRESH, 'Anton'])
+    catalogue(FRESH)
     expect(line('one')).toBe('')
     expect(line('smart2')).toBe(`<p data-library-font-line="" class="mt-0.5 basis-full text-[10px] leading-snug text-ink-600">${LOOK_FONT_NEEDS_LIBRARY}</p>`)
     expect(line('custom', { fontFamily: 'Noto Sans Telugu' })).toBe('')

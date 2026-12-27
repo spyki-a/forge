@@ -12,11 +12,12 @@ import { resolveStyle, type StyleOverrides } from './style'
  * centre's Bebas Neue) and the families looks 2 and 3 walk through (Anton,
  * Paytone One, Bebas Neue: looks.ts LOOK_FAMILIES) are files of the asset
  * library pack (assets/packFonts.ts), not of the installer, whose only fonts are
- * the two Noto faces (docs/PACKAGING.md, "The asset library is NOT in a
- * CI-built installer"). Without the pack the preview and the canvas bake find
- * no file for the family (the catalogue has none) and libass is handed the
- * app's own folder (main/libassFonts.ts), so every route draws some other
- * face, and until now nothing said so.
+ * the app's own (assets/catalog.ts `APP_FONT_FILES`, Anton among them;
+ * docs/PACKAGING.md, "The asset library is NOT in a CI-built installer").
+ * Without the pack the preview and the canvas bake find no file for the family
+ * (the catalogue has none) and libass is handed the app's own folder
+ * (main/libassFonts.ts), so every route draws some other face, and until now
+ * nothing said so.
  *
  * WHICH other face is not named: the preview and the canvas fall back to the
  * page's own sans-serif, and libass to whatever its font provider picks
@@ -39,10 +40,10 @@ export const LOOK_FONT_NEEDS_LIBRARY = 'This look’s font comes with the asset 
 
 /**
  * The font picker's line when the catalogue holds no font but the app's own
- * two (renderer FontPicker.tsx, fine-tuning Round 5, item 5): the picker then
- * lists only Noto Sans Devanagari, Noto Sans Telugu and the default face, and
- * nothing said why. Worded as the transitions' own line
- * (transitions/builtIn.ts, "More transitions come with the asset library.").
+ * few (renderer FontPicker.tsx, fine-tuning Round 5, item 5): the picker then
+ * lists only those and the default face, and nothing said why. Worded as the
+ * transitions' own line (transitions/builtIn.ts, "More transitions come with
+ * the asset library.").
  */
 export const FONTS_WITH_LIBRARY = 'More fonts come with the asset library.'
 

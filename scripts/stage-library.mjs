@@ -9,7 +9,7 @@
  * What goes in:
  * - `fonts/`: ONLY the faces on `PACK_FONTS` (src/shared/assets/packFonts.ts),
  *   each with its licence text from scripts/library-pack/licences/ beside it.
- *   The two Noto faces are on the list, so the one folder libass is handed
+ *   The app's own faces are on the list, so the one folder libass is handed
  *   once the pack is installed (src/main/libassFonts.ts) holds every face the
  *   app's own folder holds. Every other font in assets/fonts stays out: the
  *   system and proprietary faces, the personal-use and demo faces, the

@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, basename, isAbsolute } from 'node:path'
-import { scanAssets, catalogSummary, loadCatalog, resolveAssetFile } from '../../src/main/assets/scan'
+import { scanAssets, catalogSummary, resolveAssetFile } from '../../src/main/assets/scan'
 import { entriesOfKind, fontFamilies, searchCatalog, type FontMeta } from '@shared/assets/catalog'
 
 let root = ''
@@ -462,9 +462,9 @@ describe('sticker categories', () => {
   })
 })
 
-describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", () => {
+describe("the app's own faces, wherever the catalogue scans", () => {
   /*
-   * docs/CLIPS.md §6.20 (D10). The two Noto faces ship in the app's own
+   * docs/CLIPS.md §6.20 (D10). They ship in the app's own
    * assets/fonts (fontsDir(), libass's folder), but once a pack is installed
    * the catalogue scans the pack root under userData, and the canvas loads a
    * face only from the catalogue. Without the extra listing every machine with
@@ -473,7 +473,7 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
    * The electron stand-in has no app.getAppPath, so FORGE_FONTS_DIR names the
    * folder, as m0Exit.int does.
    */
-  const NOTO = ['NotoSansDevanagari-Regular.ttf', 'NotoSansTelugu-Regular.ttf']
+  const OWN = ['NotoSansDevanagari-Regular.ttf', 'NotoSansTelugu-Regular.ttf', 'Anton-Regular.ttf', 'BricolageGrotesque-Bold.ttf']
   const saved = {
     fonts: process.env.FORGE_FONTS_DIR,
     assets: process.env.FORGE_ASSETS_DIR,
@@ -489,13 +489,13 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
     packRoot = await mkdtemp(join(tmpdir(), 'forge-assets-noto-pack-'))
     await mkdir(join(packRoot, 'library', 'fonts'), { recursive: true })
     await writeFile(join(packRoot, 'library', 'fonts', 'BebasNeue-Regular.ttf'), 'x')
-    // The app's own folder: the two faces, and a library face that is not one of them.
+    // The app's own folder: its faces, and a library face that is not one of them.
     appFonts = await mkdtemp(join(tmpdir(), 'forge-assets-noto-app-'))
-    for (const name of [...NOTO, 'Anton-Regular.ttf']) await writeFile(join(appFonts, name), 'x')
+    for (const name of [...OWN, 'Oswald-Bold.ttf']) await writeFile(join(appFonts, name), 'x')
     // A development checkout, whose root's fonts/ is the app's folder itself.
     checkout = await mkdtemp(join(tmpdir(), 'forge-assets-noto-checkout-'))
     await mkdir(join(checkout, 'fonts'), { recursive: true })
-    for (const name of [...NOTO, 'Anton-Regular.ttf']) await writeFile(join(checkout, 'fonts', name), 'x')
+    for (const name of [...OWN, 'Oswald-Bold.ttf']) await writeFile(join(checkout, 'fonts', name), 'x')
     userData = await mkdtemp(join(tmpdir(), 'forge-assets-noto-userdata-'))
     process.env.FORGE_FONTS_DIR = appFonts
   })
@@ -514,13 +514,13 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
     }
   })
 
-  it('lists both families from fontsDir() when the scanned root holds neither, as absolute paths resolveAssetFile keeps', async () => {
+  it('lists them from fontsDir() when the scanned root holds none, as absolute paths resolveAssetFile keeps', async () => {
     const fonts = entriesOfKind(await scanAssets(packRoot), 'font')
     const families = fonts.map((f) => (f.meta as FontMeta).family)
-    expect(families).toEqual(expect.arrayContaining(['Noto Sans Devanagari', 'Noto Sans Telugu', 'Bebas Neue']))
-    // Only the two: the app folder's other faces stay libass's alone.
-    expect(families).not.toContain('Anton')
-    for (const name of NOTO) {
+    expect(families).toEqual(expect.arrayContaining(['Noto Sans Devanagari', 'Noto Sans Telugu', 'Anton', 'Bricolage Grotesque', 'Bebas Neue']))
+    // Only its own: the app folder's other faces stay libass's alone.
+    expect(families).not.toContain('Oswald')
+    for (const name of OWN) {
       const entry = fonts.find((f) => basename(f.file) === name)!
       expect(entry, name).toBeDefined()
       expect(isAbsolute(entry.file), `${name}: ${entry.file}`).toBe(true)
@@ -537,7 +537,7 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
     process.env.FORGE_FONTS_DIR = join(checkout, 'fonts')
     try {
       const fonts = entriesOfKind(await scanAssets(checkout), 'font')
-      for (const name of NOTO) {
+      for (const name of OWN) {
         const found = fonts.filter((f) => basename(f.file) === name)
         expect(found.map((f) => f.file), name).toEqual([`fonts/${name}`])
       }
@@ -548,12 +548,12 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
     }
   })
 
-  it('scans again over a version-2 cache of the same root, which was written without them', async () => {
+  it.each([2, 5])('scans again over a version-%i cache of the same root, which was written without them all', async (version) => {
     /*
      * loadCatalog reuses a cache while its version and root are unchanged, so
      * without CATALOG_VERSION's bump a machine scanned before this change
-     * would keep a catalogue with no Noto entries. The cache is written as a
-     * version-2 scan of this root would have been: the pack's font alone.
+     * would keep a catalogue without its faces: the Noto ones at 2, the
+     * posters' at 5. Both are written here as version 2 was, the pack's font alone.
      */
     process.env.FORGE_TEST_USERDATA = userData
     process.env.FORGE_ASSETS_DIR = packRoot
@@ -563,7 +563,7 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
     await writeFile(
       join(cacheDir, 'asset-catalog.json'),
       JSON.stringify({
-        version: 2,
+        version,
         generatedAt: '2026-10-28T00:00:00.000Z',
         scannedFrom: packRoot,
         entries: [{
@@ -574,7 +574,10 @@ describe("the app's own Hindi and Telugu faces, wherever the catalogue scans", (
       }),
       'utf8'
     )
-    const families = entriesOfKind(await loadCatalog(), 'font').map((f) => (f.meta as FontMeta).family)
-    expect(families).toEqual(expect.arrayContaining(['Noto Sans Devanagari', 'Noto Sans Telugu', 'Bebas Neue']))
+    // Read afresh: the module keeps the catalogue it loaded last.
+    vi.resetModules()
+    const anew = await import('../../src/main/assets/scan')
+    const families = entriesOfKind(await anew.loadCatalog(), 'font').map((f) => (f.meta as FontMeta).family)
+    expect(families).toEqual(expect.arrayContaining(['Noto Sans Devanagari', 'Noto Sans Telugu', 'Anton', 'Bricolage Grotesque', 'Bebas Neue']))
   })
 })

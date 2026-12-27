@@ -15,7 +15,7 @@
 #                  import from inside an asar any more than ffmpeg can execute
 #                  from one, so the sidecar has to sit beside the app rather
 #                  than inside it. `assets` carries only the tracked files,
-#                  the two Noto faces, their licences and the app's own props
+#                  the app's own faces, their licences and its own props
 #                  (its filter below), never a local library.
 #
 #   the excludes   `sidecar/.venv` is 598MB of platform-specific interpreter
@@ -92,7 +92,7 @@ asarUnpack:
   - node_modules/@img/**
 
 extraResources:
-  # The app's own files: ONLY what git tracks under assets/ (the two Noto
+  # The app's own files: ONLY what git tracks under assets/ (its four
   # faces and their licences, APP_FONT_FILES, and the props it ships,
   # APP_PROP_FILES), whatever else the checkout holds (docs/BETA.md R6). A
   # development Mac's assets/ is the whole library, system and personal-use
@@ -112,6 +112,10 @@ extraResources:
       - fonts/NotoSansTelugu-Regular.ttf
       - fonts/OFL-NotoSansDevanagari.txt
       - fonts/OFL-NotoSansTelugu.txt
+      - fonts/Anton-Regular.ttf
+      - fonts/BricolageGrotesque-Bold.ttf
+      - fonts/OFL-Anton.txt
+      - fonts/OFL-BricolageGrotesque.txt
       - app_props/*.png
 
   # The Python sidecar's own code, without its virtualenv. A packaged app runs

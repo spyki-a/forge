@@ -38,7 +38,7 @@ import { FFMPEG, outputDir, run, writeNote } from './output'
  * three families in turn) is burned by the bundled ffmpeg and libass's own
  * `fontselect` line is read: the face it chose must be that family's, not a
  * fallback. A family with no file here (the CI runners: git tracks only the
- * two Noto faces) is recorded, not judged — there is nothing to find. So is
+ * app's own faces, Anton among them) is recorded, not judged — there is nothing to find. So is
  * a libass that logs no `fontselect` line at all.
  */
 

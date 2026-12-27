@@ -24,20 +24,22 @@ sidecar/.venv-faces/
 
 # The asset library: a real folder on the Mac (82M by `du -sh`, 88 fonts beside
 # the SFX, titles, transitions and props; checked 2026-10-29). The Surface's
-# checkout had no `assets` entry at all before the commit that added the four
-# files below (checked 2026-10-29) and reads its library from the packs
+# checkout had no `assets` entry at all before the commit that added the first
+# four files below (checked 2026-10-29) and reads its library from the packs
 # installed under userData; from that commit on it holds assets/fonts with
-# just those four. Not a symlink on either: git cannot track a path beyond one,
-# so a linked `assets` would refuse the four files below. The library is other
+# just the files below. Not a symlink on either: git cannot track a path beyond
+# one, so a linked `assets` would refuse them. The library is other
 # people's work and stays uncommitted — but only THIS one, hence the slash.
 #
-# Except two fonts and their licences (docs/CLIPS.md §6.20, D10): Noto Sans
-# Devanagari and Noto Sans Telugu, OFL, committed so CI's libass, the harness
-# and every installer see the same Hindi and Telugu faces as a user's machine.
+# Except four fonts and their licences, all OFL. Noto Sans Devanagari and Noto
+# Sans Telugu (docs/CLIPS.md §6.20, D10), committed so CI's libass, the harness
+# and every installer see the same Hindi and Telugu faces as a user's machine;
+# Anton and Bricolage Grotesque, the posters' letters, so a fresh install has
+# them.
 # They must sit in assets/fonts itself, since libass takes one fontsdir. Git
 # cannot re-include a file inside an excluded directory, so the root's
 # contents are excluded rather than the folder, then fonts/ is let back in and
-# its contents excluded again, and the four files named.
+# its contents excluded again, and the files named.
 /assets/*
 !/assets/fonts/
 /assets/fonts/*
@@ -45,6 +47,10 @@ sidecar/.venv-faces/
 !/assets/fonts/OFL-NotoSansDevanagari.txt
 !/assets/fonts/NotoSansTelugu-Regular.ttf
 !/assets/fonts/OFL-NotoSansTelugu.txt
+!/assets/fonts/Anton-Regular.ttf
+!/assets/fonts/OFL-Anton.txt
+!/assets/fonts/BricolageGrotesque-Bold.ttf
+!/assets/fonts/OFL-BricolageGrotesque.txt
 #
 # And the app's own props (UI Round 1, Build 5): the pictures in
 # assets/app_props, made for this app, so ours to commit. They ship inside

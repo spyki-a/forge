@@ -31,7 +31,7 @@ const bakeId = newExportId()
  *    is one of the names the family's files hold, another face (Helvetica on
  *    the Mac) when not. That must agree with the reader's rule, family by
  *    family. Read 2026-12-03 on the Mac: 83 families, 14 not found, the rule
- *    and the log agreeing on all 83. On a CI runner only the two Noto faces
+ *    and the log agreeing on all 83. On a CI runner only the app's own faces
  *    are here (git tracks nothing else in assets/fonts), so only they are
  *    judged; a libass that logs no fontselect line is recorded, not judged.
  *
@@ -251,7 +251,7 @@ describe('the faces libass cannot find by their catalog name', () => {
   it('libass’s own log agrees with the reader’s rule and the table, for every family whose file is here', async () => {
     const here = libraryHere()
     const families = [...here.keys()]
-    expect(families.length, 'the two Noto faces are in git, so at least they are here').toBeGreaterThanOrEqual(2)
+    expect(families.length, 'the app’s own faces are in git, so at least they are here').toBeGreaterThanOrEqual(4)
     const assPath = join(dir, 'families.ass')
     await writeFile(assPath, assFor(families), 'utf8')
     const { stderr } = await run(

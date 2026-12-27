@@ -4,13 +4,14 @@
  *
  * Read from each file's own name table on 2026-12-08 (id 13, the licence
  * words; id 0, the copyright line the licence text opens with): the library's
- * 45 SIL Open Font License or Apache 2.0 faces, and the app's own two Noto
- * faces. Everything else in a development checkout's assets/fonts is left out
- * of a pack: the system and proprietary faces (Arial, Verdana, Impact, Georgia,
- * Courier New, Tahoma, Trebuchet MS, Comic Sans MS, Copperplate, Futura: the
- * app draws the system ones by name, never from a file), the personal-use and
- * demo faces (Dunker, First Encounter, Mooligat Demo, Faster Break, Blade
- * Knight, Impact Label SWL), and the commercial or unlabelled ones.
+ * 45 SIL Open Font License or Apache 2.0 faces, and the two Noto faces. The
+ * app's own (catalog.ts `APP_FONT_FILES`) are among them. Everything else in a
+ * development checkout's assets/fonts is left out of a pack: the system and
+ * proprietary faces (Arial, Verdana, Impact, Georgia, Courier New, Tahoma,
+ * Trebuchet MS, Comic Sans MS, Copperplate, Futura: the app draws the system
+ * ones by name, never from a file), the personal-use and demo faces (Dunker,
+ * First Encounter, Mooligat Demo, Faster Break, Blade Knight, Impact Label
+ * SWL), and the commercial or unlabelled ones.
  *
  * The licence texts are committed under scripts/library-pack/licences/, one
  * per family stem (`OFL-<stem>.txt`, the rule tests/appFontFiles.test.ts

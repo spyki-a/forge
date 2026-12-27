@@ -168,7 +168,7 @@ export interface CatalogEntry {
   name: string
   /**
    * Path relative to the catalog root, or an absolute one for a file of the
-   * app's own that is not under it: its props, and its two faces.
+   * app's own that is not under it: its props, and its faces.
    */
   file: string
   tags: string[]
@@ -202,12 +202,13 @@ export interface AssetCatalog {
  * 5: sixty more of the app's own props, and words moved between the old and
  *    the new. An entry keeps the words it was listed with, so a version-4
  *    cache would hide the sixty and still bring the globe on "travel".
+ * 6: Anton and Bricolage Grotesque are the app's own, listed as in 3.
  *
  * `loadCatalog` throws away a cache whose version does not match, which is the
  * point of bumping it — a catalog written before clips existed has emoji
  * entries with no `form`, and nothing downstream should have to guess.
  */
-export const CATALOG_VERSION = 5
+export const CATALOG_VERSION = 6
 
 /**
  * Fonts that ship with macOS and/or Windows. These are referenced by family name
@@ -325,15 +326,22 @@ export function searchEntries(
 
 /**
  * The faces the app ships in its own `assets/fonts`, committed with their OFL
- * texts (docs/CLIPS.md §6.20, D10): Noto Sans Devanagari and Noto Sans Telugu,
- * so Hindi and Telugu draw in the same letters on every machine. The scan
- * lists them from `fontsDir()` when the catalogue's own root does not hold
- * them (main/assets/scan.ts).
+ * texts: Noto Sans Devanagari and Noto Sans Telugu, so Hindi and Telugu draw
+ * in the same letters on every machine (docs/CLIPS.md §6.20, D10), and Anton
+ * and Bricolage Grotesque, the letters of the posters, so that one made with
+ * nothing downloaded is the poster it was meant to be. The scan lists them
+ * from `fontsDir()` when the catalogue's own root does not hold them
+ * (main/assets/scan.ts).
  *
  * Here rather than beside `fontsDir()` because the renderer reads it too
  * (`libraryIsEmpty`), and main's module imports electron.
  */
-export const APP_FONT_FILES = ['NotoSansDevanagari-Regular.ttf', 'NotoSansTelugu-Regular.ttf'] as const
+export const APP_FONT_FILES = [
+  'NotoSansDevanagari-Regular.ttf',
+  'NotoSansTelugu-Regular.ttf',
+  'Anton-Regular.ttf',
+  'BricolageGrotesque-Bold.ttf'
+] as const
 
 /**
  * Whether an entry is one of the app's own faces rather than the library's:
@@ -544,7 +552,7 @@ export function appPropFile(path: string): AppPropFile | undefined {
  * Whether the library holds nothing the person installed — the Library's
  * "empty library IS the offer" (components/Library.tsx).
  *
- * Not `entries.length === 0`: every catalogue lists the app's two Noto faces
+ * Not `entries.length === 0`: every catalogue lists the app's own faces
  * (since D10) and its own props, pack or none, so a fresh install from CI
  * would never read as empty and the pack list would never open itself.
  */

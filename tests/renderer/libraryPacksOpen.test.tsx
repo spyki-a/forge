@@ -69,18 +69,15 @@ function catalogOf(entries: CatalogEntry[]): AssetCatalog {
   return { version: CATALOG_VERSION, generatedAt: '2026-10-29T00:00:00.000Z', scannedFrom: '/assets', entries }
 }
 
-/** Only the app's two faces: the first relative, the second absolute with Windows separators. */
-const APP_ONLY = [
-  font(`fonts/${APP_FONT_FILES[0]}`),
-  font(`C:\\Program Files\\3dit\\resources\\assets\\fonts\\${APP_FONT_FILES[1]}`)
-]
+/** Only the app's own faces, one relative, the next absolute with Windows separators. */
+const APP_ONLY = APP_FONT_FILES.map((name, i) => font(i % 2 ? `C:\\Program Files\\3dit\\resources\\assets\\fonts\\${name}` : `fonts/${name}`))
 
 function prop(file: string): CatalogEntry {
   const name = file.split(/[\\/]/).pop() ?? file
   return { id: `prop:${name}`, kind: 'prop', name: name.replace(/\.png$/, ''), file, tags: ['3d'], meta: {} }
 }
 
-/** What a fresh install's catalogue holds: the two faces and every one of the app's own props, half on each system's path. */
+/** What a fresh install's catalogue holds: its own faces and every one of its props, half on each system's path. */
 const FRESH_INSTALL = [
   ...APP_ONLY,
   ...APP_PROP_FILES.map((name, i) =>
@@ -105,13 +102,11 @@ afterEach(() => {
 })
 
 describe('the Library opens the pack list on an empty library, not counting the app\'s own faces', () => {
-  it('opens it when the catalogue holds only the two Noto faces, one relative and one absolute', () => {
-    expect(APP_ONLY).toHaveLength(2)
+  it('opens it when the catalogue holds only the app\'s own faces, some relative and some absolute', () => {
     const html = render(catalogOf(APP_ONLY))
     expect(html, 'the pack list did not open on a library holding only the app\'s own faces').toContain(PACKS_OPEN)
-    // The two faces still show under Fonts: not counted, not hidden.
-    expect(html).toContain('Noto Sans Devanagari')
-    expect(html).toContain('Noto Sans Telugu')
+    // They still show under Fonts: not counted, not hidden.
+    for (const family of ['Noto Sans Devanagari', 'Noto Sans Telugu', 'Anton']) expect(html).toContain(family)
   })
 
   it('opens it when the catalogue is empty outright', () => {
@@ -119,7 +114,7 @@ describe('the Library opens the pack list on an empty library, not counting the 
   })
 
   it('leaves it shut when the catalogue holds one further font', () => {
-    const html = render(catalogOf([...APP_ONLY, font('fonts/Anton-Regular.ttf')]))
+    const html = render(catalogOf([...APP_ONLY, font('fonts/BebasNeue-Regular.ttf')]))
     expect(html, 'the pack list opened on a library that holds a font of its own').not.toContain(PACKS_OPEN)
   })
 

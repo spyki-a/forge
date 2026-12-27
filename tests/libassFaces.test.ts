@@ -15,9 +15,9 @@ import { fontFaceNames, libassFindsByName, libraryFamilies, type FaceNames } fro
  * §16.131): the table in src/shared/captions/libassFaces.ts, recomputed here
  * from the font files themselves, and the route it gives a one-look track.
  *
- * The library is not in git (of its fonts only the two Noto faces are: .gitignore), so
+ * The library is not in git (of its fonts only the app's own are: .gitignore), so
  * the table is judged against the files on THIS machine: on the owner's Mac
- * all 83 families, on a CI runner the two Noto faces. The rule the reader
+ * all 83 families, on a CI runner the app's own. The rule the reader
  * applies (tests/fontNames.ts `libassFindsByName`) is pinned below on
  * made-up files, so it is held on every machine, and was measured against
  * libass's own log (tests/integration/libassFaces.int.test.ts).
@@ -134,13 +134,17 @@ describe('the table of families libass cannot find (captions/libassFaces.ts)', (
   })
 
   it('names only families whose files are in the library, where the library is here', () => {
-    // A CI runner holds only the app's two faces: there nothing in the table can be looked for.
+    // A CI runner holds only the app's own faces: there the rest of the table cannot be looked for.
     if (here.size <= APP_FONT_FILES.length) return
     expect(LIBASS_UNFOUND_FAMILIES.filter((family) => !here.has(family))).toEqual([])
   })
 
-  it('leaves out the app’s own faces and every family a preset or a look is drawn in but the Clean preset’s', () => {
-    for (const file of APP_FONT_FILES) expect(libassMissesFamily(fontFamilyFromFilename(file)), file).toBe(false)
+  it('leaves out the app’s own faces but Bricolage Grotesque, and every family a preset or a look is drawn in but the Clean preset’s', () => {
+    // A fresh install's catalogue holds it, so a track in it goes to the canvas and not to libass's fallback.
+    const own = APP_FONT_FILES.map((file) => fontFamilyFromFilename(file))
+    expect(own.filter((family) => libassMissesFamily(family))).toEqual(['Bricolage Grotesque'])
+    const track = { ...emptyProject(), captions: { enabled: true, styleId: 'pop', overrides: { fontFamily: 'Bricolage Grotesque' } } } as Project
+    expect(captionRoute(track, own)).toMatchObject({ route: 'canvas', face: true })
     for (const family of LOOK_FAMILIES) expect(libassMissesFamily(family), family).toBe(false)
     const presets = new Map(CAPTION_STYLES.map((s) => [s.id, s.fontFamily]))
     expect(libassMissesFamily(presets.get('clean')!)).toBe(true)

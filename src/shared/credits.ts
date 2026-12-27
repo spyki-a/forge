@@ -89,7 +89,7 @@ const FONT_LICENCES: Record<PackFont['licence'], string> = {
 const byLicence = (packages: Readonly<Record<string, readonly string[]>>): CreditLine[] =>
   Object.entries(packages).map(([licence, names]) => ({ lead: licence, rest: names.join(', ') }))
 
-/** Every face the app or the Library brings (the app's own two are among the Library's), a family once. */
+/** Every face the app or the Library brings (the app's own are among the Library's), a family once. */
 const fonts = (Object.keys(FONT_LICENCES) as PackFont['licence'][]).map((licence) => ({
   lead: FONT_LICENCES[licence],
   rest: [...new Set(PACK_FONTS.filter((f) => f.licence === licence).map((f) => fontFamilyFromFilename(f.file)))].join(', ')

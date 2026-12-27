@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { APP_FONT_FILES, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
+import { APP_FONT_FILES, fontFamilyFromFilename, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
 import { FONTS_WITH_LIBRARY } from '@shared/captions/libraryFonts'
 import { styleById } from '@shared/captions/style'
 import { DEFAULT_TEXT } from '@shared/timeline'
@@ -12,7 +12,7 @@ import { TEXT_PRESETS } from '@shared/render/textPresets'
 /*
  * The font picker without the asset library (fine-tuning Round 5, item 5):
  * the default face is the first row, tagged "default", and when the
- * catalogue is read and holds no font but the app's own two, one line at the
+ * catalogue is read and holds no font but the app's own, one line at the
  * top says where the rest come from. Rendered to static markup over the REAL
  * catalogue store's state, mocked to a plain selector as
  * tests/renderer/libraryFontLine.test.tsx does (no DOM in the suite, so the
@@ -51,8 +51,8 @@ const font = (family: string, file = `fonts/${family}.ttf`): CatalogEntry =>
 const sound = (n: number): CatalogEntry =>
   ({ id: `sfx-${n}`, kind: 'sfx', name: `sound ${n}`, file: `sfx/s${n}.wav`, tags: [], meta: { durationMs: 500 } }) as unknown as CatalogEntry
 
-/** What a fresh install lists: the app's own two faces (APP_FONT_FILES). */
-const NOTO = [font('Noto Sans Devanagari', `fonts/${APP_FONT_FILES[0]}`), font('Noto Sans Telugu', `fonts/${APP_FONT_FILES[1]}`)]
+/** What a fresh install lists: the app's own faces (APP_FONT_FILES). */
+const FRESH = APP_FONT_FILES.map((file) => font(fontFamilyFromFilename(file), `fonts/${file}`))
 
 function withCatalog(entries: CatalogEntry[] | null): void {
   useCatalog.setState({
@@ -73,14 +73,15 @@ beforeEach(() => {
 
 describe('the font picker’s default row and its library line', () => {
   it('without the library: the line at the top, then the default face first, tagged default, asking for nothing', () => {
-    withCatalog(NOTO)
-    const html = picker('Anton')
+    withCatalog(FRESH)
+    // Bold centre's: Pop's Anton is one of the app's own.
+    const html = picker('Bebas Neue')
     expect(html).toContain(FONTS_WITH_LIBRARY)
     // The line comes before any row.
     expect(html.indexOf(FONTS_WITH_LIBRARY)).toBeLessThan(html.indexOf('data-font-default'))
     const rows = rowsOf(html)
-    expect(rows).toHaveLength(3)
-    expect(rows[0]).toContain('Anton')
+    expect(rows).toHaveLength(FRESH.length + 1)
+    expect(rows[0]).toContain('Bebas Neue')
     expect(rows[0]).toContain('data-font-default=""')
     expect(rows[0]).toMatch(/>default<\/span>/)
     // Not in the catalogue: no data-family, so the picker's observer never asks for it (no "not in the catalog" loop).
@@ -94,18 +95,18 @@ describe('the font picker’s default row and its library line', () => {
   })
 
   it('with the library: no line, and the default face listed once, first, from the catalogue', () => {
-    withCatalog([...NOTO, font('Bebas Neue'), font('Anton')])
+    withCatalog([...FRESH, font('Bebas Neue')])
     const html = picker('Anton')
     expect(html).not.toContain(FONTS_WITH_LIBRARY)
     const rows = rowsOf(html)
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(FRESH.length + 1)
     expect(rows[0]).toContain('data-family="Anton"')
     expect(rows[0]).toContain('data-font-default=""')
     expect(rows.filter((row) => row.includes('Anton'))).toHaveLength(1)
   })
 
   it('shows the line when only sounds came with a pack: it reads the fonts, not whether the library is empty', () => {
-    withCatalog([...NOTO, sound(1), sound(2)])
+    withCatalog([...FRESH, sound(1), sound(2)])
     expect(onlyAppFonts(useCatalog.getState().catalog)).toBe(true)
     expect(picker('Anton')).toContain(FONTS_WITH_LIBRARY)
   })
@@ -121,7 +122,7 @@ describe('the font picker’s default row and its library line', () => {
   })
 
   it('draws a face that failed in its fallback, not an endless pulse; one still loading pulses', () => {
-    withCatalog([...NOTO, font('Anton'), font('Bebas Neue')])
+    withCatalog([...FRESH, font('Bebas Neue')])
     useCatalog.setState({ failedFonts: new Map([['Bebas Neue', 'font Bebas Neue: could not load']]), loadedFonts: new Set() })
     const rows = rowsOf(picker('Anton'))
     const bebas = rows.find((row) => row.includes('data-family="Bebas Neue"'))!
@@ -131,16 +132,16 @@ describe('the font picker’s default row and its library line', () => {
   })
 
   it('counts the default row in its search placeholder', () => {
-    withCatalog(NOTO)
-    expect(picker('Anton')).toContain('placeholder="Search 3 fonts"')
+    withCatalog(FRESH)
+    expect(picker('Bebas Neue')).toContain(`placeholder="Search ${FRESH.length + 1} fonts"`)
   })
 })
 
 describe('the picker’s search', () => {
-  const rows = fontPickerRows([...NOTO, font('Anton'), font('Bebas Neue')], 'Anton')
+  const rows = fontPickerRows([...FRESH, font('Bebas Neue')], 'Anton')
 
   it('filters the default row like any other', () => {
-    expect(filterFontRows(rows, '').map((r) => r.font.family)).toEqual(['Anton', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Bebas Neue'])
+    expect(filterFontRows(rows, '').map((r) => r.font.family)).toEqual(['Anton', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Bricolage Grotesque', 'Bebas Neue'])
     expect(filterFontRows(rows, 'noto').map((r) => r.font.family)).toEqual(['Noto Sans Devanagari', 'Noto Sans Telugu'])
     expect(filterFontRows(rows, ' ANT ').map((r) => [r.font.family, r.isDefault])).toEqual([['Anton', true]])
   })

@@ -28,7 +28,7 @@ import { isLocalAbsolutePath } from './localPath'
  * Join a native absolute root with a forward-slash relative path.
  *
  * A file that is already a local absolute path comes back as it is: the scan
- * lists the app's own files that way (its two faces, its props), because they
+ * lists the app's own files that way (its faces, its props), because they
  * are in the app's folder and not under the library's root.
  */
 export function assetPath(root: string, relative: string): string {

@@ -28,7 +28,7 @@ export function filterFontRows(rows: readonly PickerRow[], query: string): reado
   return rows.filter((row) => row.font.family.toLowerCase().includes(needle))
 }
 
-/** Whether the catalogue is read and holds no font but the app's own two: the picker then says where the rest come from. */
+/** Whether the catalogue is read and holds no font but the app's own: the picker then says where the rest come from. */
 export function onlyAppFonts(catalog: AssetCatalog | null): boolean {
   return catalog !== null && !fontFamilies(catalog).some((entry) => !isAppFont(entry))
 }
@@ -45,7 +45,7 @@ export function onlyAppFonts(catalog: AssetCatalog | null): boolean {
  * be picked back without Undo or Reset (fine-tuning Round 5, item 5). Drawn
  * from the catalogue's entry when it has one; otherwise a plain row that asks
  * for nothing, its specimen in the fallback face. When the catalogue is read
- * and holds no font but the app's own two (`isAppFont`), one line at the top
+ * and holds no font but the app's own (`isAppFont`), one line at the top
  * says where the rest come from. Not `libraryIsEmpty`: a sound or sticker pack
  * would make that false with no font in it.
  */

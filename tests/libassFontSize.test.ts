@@ -22,7 +22,7 @@ import { libassFontScale, prepareCaptions } from '../src/main/captions'
  * Every expected factor here is computed from the tables this file reads
  * itself (`tablesOf`), never copied from the function under test. The two
  * committed Noto faces run everywhere; the library's files only where the
- * library is (this Mac; not on CI, which has only the two Noto faces).
+ * library is (this Mac; not on CI, which has only the app's own faces).
  */
 
 const FONTS = resolve(__dirname, '../assets/fonts')
@@ -150,7 +150,8 @@ describe('libassSizeFactor: the win line height over the em, from the file', () 
 /** The library's top-level font files by catalogue family, where the library is present. */
 function libraryByFamily(): Map<string, string[]> | null {
   const names = existsSync(FONTS) ? readdirSync(FONTS).filter((n) => /\.(ttf|otf|ttc)$/i.test(n)) : []
-  if (!names.some((n) => /^Anton-Regular\.ttf$/i.test(n))) return null
+  // One the app does not carry itself: its own faces are in every checkout.
+  if (!names.some((n) => /^BebasNeue-Regular\.ttf$/i.test(n))) return null
   const by = new Map<string, string[]>()
   for (const n of names) {
     const fam = fontFamilyFromFilename(n)
@@ -159,7 +160,7 @@ function libraryByFamily(): Map<string, string[]> | null {
   return by
 }
 
-describe('over the local library (skipped without it: CI has only the two Noto faces)', () => {
+describe('over the local library (skipped without it: CI has only the app’s own faces)', () => {
   const library = libraryByFamily()
   const libraryIt = library ? it : it.skip
   if (!library) console.log('libassFontSize: no asset library in assets/fonts here (CI, a fresh checkout): the library checks are skipped')

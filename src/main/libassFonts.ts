@@ -9,7 +9,7 @@ import { FONT_EXT } from '@shared/media'
  *
  * libass finds a face only at the TOP of the folder it is given (the folder
  * is not walked, EFFECTS.md §66). Until R6 that was always the app's own
- * folder (`fontsDir()`), which in a CI-built installer holds only the two
+ * folder (`fontsDir()`), which in a CI-built installer then held only the two
  * Noto faces, while the catalogue, the preview and the canvas bake read the
  * library pack under userData once it is installed: so an installed build
  * burned Pop's Anton, Bold centre's Bebas Neue and Paytone One in a fallback
@@ -42,7 +42,7 @@ import { FONT_EXT } from '@shared/media'
  * `escapeFilterPath` like the app folder always did.
  *
  * `fontsDir()` itself is not changed: the scan uses it to list the app's own
- * Noto faces, which must stay the app's folder.
+ * faces, which must stay the app's folder.
  *
  * A failed read falls through to the app folder and logs nothing.
  */

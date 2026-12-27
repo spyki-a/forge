@@ -49,7 +49,7 @@ const bakeId = newExportId()
  *                 look, each event naming its line's), the plan burns it
  *                 (`subtitlesPath`) — twice: with the app's fonts folder
  *                 (assets/fonts: on the owner's Mac it holds Anton,
- *                 Paytone One and Bebas Neue; on CI only the two Noto faces,
+ *                 Paytone One and Bebas Neue; on CI only the app's own faces,
  *                 git tracks nothing else), and with an EMPTY one, where
  *                 libass finds a family only among the system's fonts. None
  *                 of the three is a system font on the CI runners or on the

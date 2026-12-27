@@ -113,7 +113,7 @@ describe('the packaged app can find its resources', () => {
      * A development Mac's assets/ is the whole library, its system,
      * personal-use and commercial fonts included; an installer packed there
      * carried all of it. The filter lets through only the tracked files (the
-     * app's two Noto faces, their licences and the app's props), so "never pack an installer
+     * app's own faces, their licences and its props), so "never pack an installer
      * on this Mac" is no longer the only thing between those files and a
      * download. Judged as the build judges it, file by file.
      */
@@ -128,8 +128,8 @@ describe('the packaged app can find its resources', () => {
 
     // Nothing untracked: the library's kinds, its fonts by every kind of licence, and whatever this disk holds.
     const untracked = [
-      'fonts/Anton-Regular.ttf', 'fonts/Arial Bold.ttf', 'fonts/Faster Break.otf', 'fonts/Dunker_PERSONAL_USE_ONLY.otf',
-      'fonts/OFL-Anton.txt', 'fonts/sub/NotoSansTelugu-Regular.ttf', 'sfxx/pop_bubble.wav', 'sfxx/cinematic/CREDITS.md',
+      'fonts/Oswald-Bold.ttf', 'fonts/Arial Bold.ttf', 'fonts/Faster Break.otf', 'fonts/Dunker_PERSONAL_USE_ONLY.otf',
+      'fonts/OFL-Oswald.txt', 'fonts/sub/NotoSansTelugu-Regular.ttf', 'sfxx/pop_bubble.wav', 'sfxx/cinematic/CREDITS.md',
       'color/svg/1F600.svg', 'transitions/wipe.jpg', 'titles/a.svg', 'props_3d/a.glb', 'NotoSansTelugu-Regular.ttf'
     ]
     const onDisk: string[] = []

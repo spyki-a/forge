@@ -31,8 +31,10 @@
  * (pack v1 all 88, the next pack the subset src/shared/assets/packFonts.ts
  * allows). "Found" means found
  * THERE. A machine with neither (a CI-built installer with no pack) has only
- * the two Noto faces in libass's folder, so every family here and not here
- * burns in a fallback face on libass; its catalogue is empty of them too.
+ * the app's own faces in libass's folder (assets/catalog.ts), so every other
+ * family burns in a fallback face on libass; its catalogue is empty of them
+ * too. Bricolage Grotesque is one of the app's own and is not found: the
+ * catalogue has it, so a track in it is baked by the canvas.
  *
  * Compared without regard to case, as libass compares names.
  */
