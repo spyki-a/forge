@@ -15,11 +15,13 @@ at render time.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import subprocess
 import threading
+from collections.abc import Iterator
 from typing import Any
 
 from .. import media, quiet_ort
@@ -105,6 +107,58 @@ to an ordinary Ken Burns move instead of shipping a melted one."""
 _session_lock = threading.Lock()
 _sessions: dict[str, Any] = {}
 
+MATTE_REST_S = 30.0
+"""How long the subject model stays in memory after the last matte.
+
+A process that has cut one picture holds 8.1 GB of its own, and 73 MB once the
+session is dropped (measured as the whole footprint, 2026-12-26). Long enough
+that a row of pictures, one request each, builds the session once."""
+
+_matte_lock = threading.RLock()
+"""Held for a whole matte. Every request has a thread of its own (rpc.py) and a
+Stop answers at once while the matte already running goes on, so without it the
+next press ran a second one beside it, 8.1 GB each."""
+_matte_rest: threading.Timer | None = None
+
+
+@contextlib.contextmanager
+def matte_turn(context: Context | None = None) -> Iterator[None]:
+    """The one matte at a time. A wait for another's can be cancelled, and tells
+    the window by a progress with no number."""
+    if not _matte_lock.acquire(blocking=False):
+        if context is not None:
+            context.progress(None, "finishing the last picture")
+        while not _matte_lock.acquire(timeout=0.2):
+            if context is not None:
+                context.raise_if_cancelled()
+    try:
+        yield
+    finally:
+        _matte_lock.release()
+
+
+def _drop_matte_session() -> None:
+    # One running now starts the rest again when it ends.
+    if not _matte_lock.acquire(blocking=False):
+        return
+    try:
+        with _session_lock:
+            for key in [k for k in _sessions if k.startswith("matte:")]:
+                del _sessions[key]
+    finally:
+        _matte_lock.release()
+
+
+def _rest_matte_session() -> None:
+    """Drop the subject model `MATTE_REST_S` from now, unless another matte runs before that."""
+    global _matte_rest
+    with _session_lock:
+        if _matte_rest is not None:
+            _matte_rest.cancel()
+        _matte_rest = threading.Timer(MATTE_REST_S, _drop_matte_session)
+        _matte_rest.daemon = True
+        _matte_rest.start()
+
 
 def _cache_dir() -> str:
     """Where bakes go: ``media.cache_dir("parallax")``, under the app's userData.
@@ -152,6 +206,10 @@ def _matte_session(variant: str, context: Context | None = None) -> Any:
             )
             options = ort.SessionOptions()
             options.intra_op_num_threads = max(1, (os.cpu_count() or 4) // 2)
+            # On, the process holds 13.7 GB from the second picture on; off, 8.1
+            # on every one, no slower, and the same matte to the last bit
+            # (footprints on a 16 GB Mac, 2026-12-26).
+            options.enable_mem_pattern = False
             _sessions[key] = ort.InferenceSession(
                 path, options, providers=["CPUExecutionProvider"]
             )
@@ -223,9 +281,13 @@ def _matte_of(rgb: "Any", variant: str, context: Context | None = None) -> "Any"
     std = np.array(IMAGE_STD, dtype=np.float32)
     tensor = np.ascontiguousarray(((small - mean) / std).transpose(2, 0, 1)[None])
 
-    session = _matte_session(variant, context)
-    name = session.get_inputs()[0].name
-    mask = np.squeeze(session.run(None, {name: tensor})[-1]).astype(np.float32)
+    with matte_turn(context):
+        try:
+            session = _matte_session(variant, context)
+            name = session.get_inputs()[0].name
+            mask = np.squeeze(session.run(None, {name: tensor})[-1]).astype(np.float32)
+        finally:
+            _rest_matte_session()
     # Some exports emit logits rather than probabilities.
     if mask.min() < 0.0 or mask.max() > 1.0:
         mask = 1.0 / (1.0 + np.exp(-mask))

@@ -23,7 +23,11 @@ capability asked first.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import struct
+import threading
+import zlib
 from typing import Any
 
 from .. import media, quiet_ort
@@ -100,12 +104,12 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
 
 
-def _checked(params: dict[str, Any]) -> tuple[list[tuple[str, Any]], str, str, int, int]:
+def _checked(params: dict[str, Any]) -> tuple[list[tuple[str, Any, str | None]], str, str, int, int]:
     """The params, or a ValueError that fails the whole call: these are main's mistakes, not a file's."""
     items = params.get("items")
     if not isinstance(items, list) or not items:
         raise ValueError("vision.salient needs a non-empty list of items")
-    checked: list[tuple[str, Any]] = []
+    checked: list[tuple[str, Any, str | None]] = []
     for index, item in enumerate(items):
         path = item.get("path") if isinstance(item, dict) else None
         ms = item.get("ms") if isinstance(item, dict) else None
@@ -113,7 +117,10 @@ def _checked(params: dict[str, Any]) -> tuple[list[tuple[str, Any]], str, str, i
             raise ValueError(f"vision.salient item {index} needs a path")
         if not _number(ms) or ms < 0:
             raise ValueError(f"vision.salient item {index} needs ms of 0 or more, not {ms!r}")
-        checked.append((path, ms))
+        matte = item.get("matte")
+        if matte is not None and not (isinstance(matte, str) and os.path.isabs(matte)):
+            raise ValueError(f"vision.salient item {index} needs a whole path for its matte")
+        checked.append((path, ms, matte))
 
     ffmpeg = params.get("ffmpeg")
     ffprobe = params.get("ffprobe")
@@ -147,6 +154,52 @@ def _subject(soft: "Any") -> tuple[float, "dict[str, float] | None"]:
     return coverage, depth._mask_box(cleaned, TRIM)
 
 
+def _grey_png(soft: "Any") -> bytes:
+    """A soft matte as an 8-bit grey PNG. Written here rather than by ffmpeg,
+    which reads a `%` in a file's name as a pattern."""
+    import numpy as np
+
+    height, width = soft.shape[:2]
+    rows = np.zeros((height, width + 1), np.uint8)  # each row begins with its filter: none
+    rows[:, 1:] = np.rint(np.clip(soft, 0.0, 1.0) * 255)
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    head = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows.tobytes(), 6)) + chunk(b"IEND", b"")
+
+
+def _write_whole(path: str, data: bytes) -> None:
+    """The file whole or not at all: main takes one that is there for a finished matte."""
+    part = f"{path}.{os.getpid()}-{threading.get_ident()}.part"
+    try:
+        with open(part, "wb") as handle:
+            handle.write(data)
+        os.replace(part, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        raise
+
+
+def _soft_matte(rgb: "Any", matte: str | None, ffmpeg: str, context: Context) -> "Any":
+    """The frame's soft matte, kept at ``matte`` when a path is given.
+
+    Looked for once more when its turn comes: a Stop does not stop the matte
+    that is running, so the next press on the same picture waits for that one
+    and must not cut it a second time.
+    """
+    if matte is None:
+        return depth._matte_of(rgb, VARIANT, context)
+    with depth.matte_turn(context):
+        if os.path.isfile(matte):
+            return media.decode_rgb(matte, ffmpeg, depth.MATTE_SIZE, depth.MATTE_SIZE)[..., 0] / 255
+        soft = depth._matte_of(rgb, VARIANT, context)
+        _write_whole(matte, _grey_png(soft))
+        return soft
+
+
 def salient(params: dict[str, Any], context: Context) -> dict[str, Any]:
     """``vision.salient``: SalientParams -> SalientResult."""
     items, ffmpeg, ffprobe, width, height = _checked(params)
@@ -163,7 +216,7 @@ def salient(params: dict[str, Any], context: Context) -> dict[str, Any]:
     results: list[dict[str, Any]] = []
     total = len(items)
     context.progress(0.0, "finding the subject")
-    for index, (path, ms) in enumerate(items):
+    for index, (path, ms, matte) in enumerate(items):
         context.raise_if_cancelled()
         # One unreadable or mis-sized file costs its own items, not the call.
         if path not in sizes:
@@ -183,7 +236,7 @@ def salient(params: dict[str, Any], context: Context) -> dict[str, Any]:
         if problem is not None:
             results.append({"ms": ms, "error": problem})
         else:
-            coverage, box = _subject(depth._matte_of(rgb, VARIANT, context))
+            coverage, box = _subject(_soft_matte(rgb, matte, ffmpeg, context))
             results.append({"ms": ms, "box": box, "coverage": coverage})
         context.progress((index + 1) / total, "finding the subject")
     return {"results": results}

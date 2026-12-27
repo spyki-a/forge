@@ -434,8 +434,13 @@ export interface FacesTrack {
  * any session is opened.
  */
 export interface SalientParams {
-  /** SOURCE ms of the frame to decode (media.decode_rgb(at_ms=…)). */
-  items: { path: string; ms: number }[]
+  /**
+   * `ms`: SOURCE ms of the frame to decode (media.decode_rgb(at_ms=…)).
+   * `matte`: a whole path to keep the soft matte at, a grey 1024 × 1024 PNG
+   * whatever the picture's shape, whole or not there. One already there is
+   * answered from, not cut again.
+   */
+  items: { path: string; ms: number; matte?: string }[]
   ffmpeg: string
   ffprobe: string
   /** The UPRIGHT size main believes, as FacesParams'; refused when the probe disagrees. */

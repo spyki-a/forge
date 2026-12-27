@@ -146,6 +146,10 @@ class Params(unittest.TestCase):
         # The second item is checked as the first is.
         self.refused("a bad second item", items=[{"path": SOME_FILE, "ms": 0}, {"path": SOME_FILE, "ms": -0.5}])
 
+    def test_a_matte_is_kept_at_a_whole_path(self) -> None:
+        for matte in ("", "matte.png", os.path.join("cutouts", "matte.png"), 7, True):
+            self.refused(f"{matte!r}", items=[{"path": SOME_FILE, "ms": 0, "matte": matte}])
+
     def test_ffmpeg_and_ffprobe_are_files(self) -> None:
         self.refused("no ffmpeg", ffmpeg=None)
         self.refused("no ffprobe", ffprobe=None)
@@ -161,7 +165,7 @@ class Params(unittest.TestCase):
         items, ffmpeg, ffprobe, width, height = salient._checked(
             params(items=[{"path": SOME_FILE, "ms": 1500.5}, {"path": SOME_FILE, "ms": 0}], width=360.0)
         )
-        self.assertEqual(items, [(SOME_FILE, 1500.5), (SOME_FILE, 0)])
+        self.assertEqual(items, [(SOME_FILE, 1500.5, None), (SOME_FILE, 0, None)])
         self.assertEqual((ffmpeg, ffprobe, width, height), (SOME_FILE, SOME_FILE, 360, 360))
         self.assertIsInstance(width, int)
 
@@ -492,6 +496,201 @@ class OneSession(unittest.TestCase):
         self.assertEqual(built, ["/models/model_fp16.onnx"])
         self.assertEqual(list(sessions), [f"matte:{depth.DEFAULT_MATTE_VARIANT}"])
         self.assertIs(sessions[f"matte:{depth.DEFAULT_MATTE_VARIANT}"], bake)
+
+
+# --------------------------------------------------------- the kept matte
+
+
+@needs_numpy
+@needs_ffmpeg
+class KeptMatte(unittest.TestCase):
+    """An item with ``matte`` leaves the soft matte there, whole, and is not cut twice."""
+
+    def setUp(self) -> None:
+        import numpy as np
+
+        self.folder = tempfile.mkdtemp(prefix="forge-mattes-")
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        size = depth.MATTE_SIZE
+        # Every value a soft edge has, and a subject that is nowhere near square.
+        self.soft = np.zeros((size, size), np.float32)
+        self.soft[300:700, 100:356] = np.arange(256, dtype=np.float32) / 255
+        self.runs = 0
+
+        def cut(_rgb: object, _variant: str, _context: object = None) -> object:
+            self.runs += 1
+            return self.soft
+
+        for patch in (
+            mock.patch.object(salient, "_model_path", return_value="/models/model_fp16.onnx"),
+            mock.patch.object(depth, "_matte_of", side_effect=cut),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def ask(self, matte: str | None) -> dict[str, object]:
+        item: dict[str, object] = {"path": fixture("salient-wide.mp4"), "ms": 0}
+        if matte is not None:
+            item["matte"] = matte
+        answer = salient.salient({"items": [item], "ffmpeg": FFMPEG, "ffprobe": FFPROBE, "width": 640, "height": 360}, Recorder())
+        return answer["results"][0]
+
+    def test_it_is_written_as_it_was_cut_and_nothing_is_left_beside_it(self) -> None:
+        import numpy as np
+
+        # A `%` is ordinary in a person's folder, and a pattern to ffmpeg's own picture writer.
+        path = os.path.join(self.folder, "100%d.matte.png")
+        self.ask(path)
+        self.assertEqual(os.listdir(self.folder), ["100%d.matte.png"])
+        with open(path, "rb") as handle:
+            head = handle.read(26)
+        self.assertEqual(head[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual((int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")), (depth.MATTE_SIZE, depth.MATTE_SIZE))
+        self.assertEqual((head[24], head[25]), (8, 0))  # eight bits, grey
+        plain = os.path.join(self.folder, "plain.png")
+        os.rename(path, plain)
+        back = media.decode_rgb(plain, FFMPEG, depth.MATTE_SIZE, depth.MATTE_SIZE)[..., 0]
+        self.assertTrue(np.array_equal(back, np.rint(self.soft * 255).astype(np.uint8)))
+
+    def test_one_that_is_there_is_answered_from_and_not_cut_again(self) -> None:
+        path = os.path.join(self.folder, "a.matte.png")
+        first = self.ask(path)
+        again = self.ask(path)
+        self.assertEqual(self.runs, 1)
+        self.assertEqual(again, first)
+        self.assertIsNotNone(first["box"])
+
+    def test_an_item_without_the_key_writes_nothing(self) -> None:
+        self.ask(None)
+        self.assertEqual(self.runs, 1)
+        self.assertEqual(os.listdir(self.folder), [])
+
+    def test_a_matte_that_cannot_be_written_leaves_no_part_of_one(self) -> None:
+        # Its name is taken by a folder, on every system a file cannot be put there.
+        path = os.path.join(self.folder, "taken.png")
+        os.makedirs(os.path.join(path, "in"))
+        with self.assertRaises(OSError):
+            self.ask(path)
+        self.assertEqual(os.listdir(self.folder), ["taken.png"])
+
+
+# ------------------------------------------------------- one at a time, then rest
+
+
+class Turns(unittest.TestCase):
+    """Waiting for a matte that runs: bare interpreter, no model."""
+
+    def held(self) -> threading.Event:
+        """The turn held by another thread until the event is set."""
+        release, has = threading.Event(), threading.Event()
+
+        def hold() -> None:
+            with depth.matte_turn():
+                has.set()
+                release.wait(10)
+
+        thread = threading.Thread(target=hold, daemon=True)
+        thread.start()
+        self.assertTrue(has.wait(10))
+        self.addCleanup(thread.join, 10)
+        self.addCleanup(release.set)
+        return release
+
+    def test_a_wait_is_told_and_can_be_cancelled(self) -> None:
+        self.held()
+        context = Recorder(cancel_after=1)
+        with self.assertRaises(Cancelled):
+            with depth.matte_turn(context):
+                self.fail("two turns at once")
+        # No number: how the window knows that it waits.
+        self.assertEqual(context.seen, [(None, "finishing the last picture")])
+
+    def test_a_free_turn_says_nothing_and_may_be_taken_again_inside(self) -> None:
+        context = Recorder()
+        with depth.matte_turn(context):
+            with depth.matte_turn(context):
+                pass
+        self.assertEqual(context.seen, [])
+
+    def test_the_rest_does_not_drop_a_session_in_use(self) -> None:
+        with mock.patch.dict(depth._sessions, {"matte:fp16": "session", "quantized": "depth"}, clear=True):
+            release = self.held()
+            depth._drop_matte_session()
+            self.assertIn("matte:fp16", depth._sessions)
+            release.set()
+            with depth.matte_turn():
+                pass
+            depth._drop_matte_session()
+            # The subject model alone: the depth model is 27 MB, and is another's.
+            self.assertEqual(dict(depth._sessions), {"quantized": "depth"})
+
+
+@needs_numpy
+class OneMatteAtATime(unittest.TestCase):
+    """The real `_matte_of` over a stand-in for ONNX Runtime."""
+
+    def setUp(self) -> None:
+        import numpy as np
+
+        self.options: list[types.SimpleNamespace] = []
+        self.running = 0
+        self.most = 0
+        self.built = 0
+        test = self
+
+        class Session:
+            def __init__(self, _path: str, options: types.SimpleNamespace, providers: list[str]) -> None:
+                test.options.append(options)
+                test.built += 1
+
+            def get_inputs(self) -> list[types.SimpleNamespace]:
+                return [types.SimpleNamespace(name="input_image")]
+
+            def run(self, _names: object, _feeds: object) -> list[object]:
+                test.running += 1
+                test.most = max(test.most, test.running)
+                time.sleep(0.05)
+                test.running -= 1
+                return [np.zeros((1, 1, depth.MATTE_SIZE, depth.MATTE_SIZE), dtype=np.float32)]
+
+        self.frame = np.zeros((depth.MATTE_SIZE, depth.MATTE_SIZE, 3), dtype=np.uint8)
+        ort = types.SimpleNamespace(
+            SessionOptions=lambda: types.SimpleNamespace(), InferenceSession=Session, disable_telemetry_events=lambda: None)
+        for patch in (
+            mock.patch.dict(sys.modules, {"onnxruntime": ort}),
+            mock.patch.dict(depth._sessions, clear=True),
+            mock.patch.object(media, "download", return_value="/models/model_fp16.onnx"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def cut(self) -> None:
+        depth._matte_of(self.frame, depth.DEFAULT_MATTE_VARIANT)
+
+    def test_two_calls_never_run_two_mattes_together(self) -> None:
+        threads = [threading.Thread(target=self.cut) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(20)
+        self.assertEqual((self.most, self.built), (1, 1))
+
+    def test_the_memory_pattern_is_off(self) -> None:
+        self.cut()
+        self.assertIs(self.options[0].enable_mem_pattern, False)
+
+    def test_the_session_goes_after_its_rest_and_each_matte_starts_the_rest_again(self) -> None:
+        with mock.patch.object(depth, "MATTE_REST_S", 1.0):
+            for _ in range(5):  # a second and a half in all, longer than the rest
+                self.cut()
+                time.sleep(0.25)
+            self.assertEqual(self.built, 1)
+            deadline = time.monotonic() + 10
+            while depth._sessions and time.monotonic() < deadline:
+                time.sleep(0.05)
+        self.assertEqual(dict(depth._sessions), {})
+        self.cut()
+        self.assertEqual(self.built, 2)
 
 
 # ---------------------------------------------------------- registration
