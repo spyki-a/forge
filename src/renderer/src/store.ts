@@ -1199,12 +1199,27 @@ function rebakeWhenTrimRests(clipId: string, rebake: () => Promise<void>): void 
 }
 
 /**
- * Where each card cut to a shape stood as a whole card, this session, for the
+ * Where a card cut to a shape stood as a whole card, this session, for the
  * way back (`setCardShape`), and the scale its shape was given then: while
  * that is still its scale, the next shape is fitted to the card again and not
  * to the shape before it, which would make it smaller with every press.
+ *
+ * By the shape's own object and not by the clip: an undo puts that very object
+ * back on the clip, and with it the card THAT cut was made from. By the clip,
+ * the last cut's answer stood for all of them: a bar undone and pressed again
+ * came out smaller than it was, and Card could put the block back where it had
+ * stood in a part of the history that was undone.
  */
-const shapedCards = new Map<string, { card: Clip['transform']; scale: number | null }>()
+const shapedCards = new WeakMap<CardShape, { card: Clip['transform']; scale: number | null }>()
+
+/** A clip after `dotsAgain`, whose dots are another object now, with the way back they had. */
+function withItsCard(was: Clip, now: Clip): Clip {
+  const kept = was.solid?.shape && shapedCards.get(was.solid.shape)
+  if (!kept || now === was) return now
+  const untouched = kept.scale === was.transform.scale && was.transform.scaleY === undefined
+  shapedCards.set(now.solid!.shape!, { card: kept.card, scale: untouched ? now.transform.scale : null })
+  return now
+}
 
 /** Each colour card's or title's picture being drawn, per clip: the next draw starts when it is over. */
 const cardDraws = new Map<string, Promise<void>>()
@@ -5081,7 +5096,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       ...p,
       settings: { ...p.settings, width, height },
       clips: p.clips.map((clip) => {
-        const c = dotsAgain(clip, p.settings, { width, height })
+        const c = withItsCard(clip, dotsAgain(clip, p.settings, { width, height }))
         const asset = p.assets.find((a) => a.id === c.assetId)
         if (!asset || asset.kind === 'audio') return c
         /*
@@ -7293,9 +7308,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const was = cardShape(clip.solid.shape)
     if ((was?.kind ?? null) === kind) return
     const canvas = project.settings
-    const { shape: _, ...solid } = clip.solid
+    const { shape: worn, ...solid } = clip.solid
     const { scaleY, ...at } = clip.transform
-    const kept = shapedCards.get(clipId)
+    const kept = worn && shapedCards.get(worn)
     let next: Pick<Clip, 'transform' | 'solid'>
     if (kind === null) {
       next = { transform: { ...(kept?.card ?? { x: 0, y: 0, scale: 1, rotation: 0 }), opacity: at.opacity }, solid }
@@ -7315,9 +7330,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         const k = Math.max(size.width, size.height) / Math.max(whole.width, whole.height)
         place = kind === 'fade' ? size : { width: whole.width * k, height: whole.height * k }
       }
-      const { shape, scale } = shapeInto(CARD_SHAPES[kind], place, canvas)
+      const { shape: fitted, scale } = shapeInto(CARD_SHAPES[kind], place, canvas)
+      // An object of this press alone, for `shapedCards`.
+      const shape = { ...fitted }
       next = { transform: { ...at, scale, fit: 'contain' }, solid: { ...solid, shape } }
-      if (card) shapedCards.set(clipId, { card, scale: untouched ? scale : null })
+      if (card) shapedCards.set(shape, { card, scale: untouched ? scale : null })
     }
     get().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId ? { ...c, ...next } : c)) }))
     // At once: a press is one change, not a drag of them.

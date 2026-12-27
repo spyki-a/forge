@@ -398,6 +398,84 @@ describe('the row of shapes (setCardShape)', () => {
     expect(renders.at(-1)!.what).toContain('cut burst,20,0.82')
   })
 
+  it('a shape pressed again after an undo is the size it was the first time, whatever was pressed between', () => {
+    const id = at(BLOCK)
+    const press = (kind: CardShape['kind']): [number, number] => {
+      state().setCardShape(id, kind)
+      return size(id)
+    }
+    expect([press('circle'), press('round')]).toEqual([[768, 768], [1080, 360]])
+    state().undo()
+    expect(size(id)).toEqual([768, 768])
+    expect(press('round')).toEqual([1080, 360])
+    state().undo()
+    expect(press('fade')).toEqual([1080, 768])
+    state().undo()
+    state().undo()
+    // From the block itself, and a redo of it.
+    expect([press('round'), press('circle')]).toEqual([[1080, 360], [768, 768]])
+    state().undo()
+    state().redo()
+    expect(press('fade')).toEqual([1080, 768])
+  })
+
+  it('Card puts back the card this shape was cut from, not the one of a later cut that was undone', () => {
+    const id = at({ ...BLOCK, x: -0.5 })
+    state().setCardShape(id, 'circle')
+    state().setCardShape(id, null)
+    state().setTransform(id, { x: 0.5 })
+    state().setCardShape(id, 'burst')
+    for (let i = 0; i < 3; i++) state().undo()
+    expect([clipNow(id).solid!.shape!.kind, clipNow(id).transform.x]).toEqual(['circle', -0.5])
+    state().setCardShape(id, null)
+    expect(clipNow(id).transform).toStrictEqual({ ...BLOCK, x: -0.5, opacity: 1 })
+  })
+
+  it('of two cards cut to the same shape, each goes back to its own place', () => {
+    const one = at(BLOCK)
+    const two = `${one}-two`
+    useEditor.setState((s) => ({ project: { ...s.project, clips: [...s.project.clips, { ...s.project.clips[0], id: two, trackId: 'v2', transform: { ...s.project.clips[0].transform, y: -0.6, scaleY: 0.2 } }] } }))
+    state().setCardShape(one, 'circle')
+    state().setCardShape(two, 'circle')
+    state().setCardShape(one, null)
+    state().setCardShape(two, null)
+    expect([one, two].map((id) => clipNow(id).transform)).toStrictEqual([{ ...BLOCK, opacity: 1 }, { ...BLOCK, opacity: 1, y: -0.6, scaleY: 0.2 }])
+  })
+
+  it('both halves of a split one know the card they were cut from, and so does one given another colour', () => {
+    const id = at(BLOCK)
+    state().setCardShape(id, 'circle')
+    state().setSolid(id, { color: '#2a5bd7' })
+    useEditor.setState({ playhead: 40, selectedClipId: id, selectedClipIds: [id] })
+    state().splitAtPlayhead()
+    const halves = state().project.clips.map((c) => c.id)
+    expect(halves).toHaveLength(2)
+    for (const half of halves) {
+      state().setCardShape(half, null)
+      expect(clipNow(half).transform).toStrictEqual({ ...BLOCK, opacity: 1 })
+    }
+  })
+
+  it('dots of a turned video know theirs too', () => {
+    const id = at(BLOCK)
+    state().setCardShape(id, 'fade')
+    state().setAspect('16:9')
+    // Two fifths of the new frame, and the circle inside that.
+    expect(size(id)).toEqual([1920, 432])
+    state().setCardShape(id, 'circle')
+    expect(size(id)).toEqual([432, 432])
+    state().undo()
+    state().setCardShape(id, null)
+    expect(clipNow(id).transform).toStrictEqual({ ...BLOCK, opacity: 1 })
+    // Pulled smaller first, half as wide as the frame is: the next shape is as long as they are.
+    state().setCardShape(id, 'fade')
+    state().setTransform(id, { scaleY: 0.5 })
+    state().setAspect('9:16')
+    expect(size(id)).toEqual([540, 384])
+    state().setCardShape(id, 'circle')
+    expect(size(id)).toEqual([540, 540])
+  })
+
   it('dots that fill the frame fill it when the video turns', () => {
     const id = at()
     state().setCardShape(id, 'fade')
