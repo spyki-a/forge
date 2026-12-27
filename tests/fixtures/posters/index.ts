@@ -11,26 +11,29 @@ import type { PosterLook, PosterPicture } from '@shared/posters/types'
  * measured from the letters' own widths and heights as Chromium gave them for
  * the three faces (letters.json: width, ink from, ink to, up, down, in ems);
  * a letter that is not in the table (Hindi, Telugu, emoji) takes the middle
- * size of those scripts. The pictures are made up: facts, no photo.
+ * size of those scripts. Small letters of Bricolage Grotesque are wider ones,
+ * as Chromium draws them: 12.394 em at 60 px for 11.788 at 96. The pictures
+ * are made up: facts, no photo.
  */
 type Letter = [width: number, from: number, to: number, up: number, down: number]
 const LETTERS = JSON.parse(readFileSync(join(__dirname, 'letters.json'), 'utf8')) as Record<string, Record<string, Letter>>
 const OTHER: Letter = [0.72, 0.02, 0.7, 0.88, 0.36]
 const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
-export const measure: Measure = (text, face) => {
+export const measure: Measure = (text, face, px = 96) => {
+  const wider = face.font === 'Bricolage Grotesque' ? 1 + 0.00143 * Math.max(0, 96 - px) : 1
   const table = LETTERS[`${face.font} ${face.weight}`]
   const ink: Ink = { left: 0, right: 0, up: 0, down: -9, width: 0 }
   let at = 0
   let first = true
   for (const { segment } of segments.segment(face.uppercase ? text.toUpperCase() : text)) {
     const [width, from, to, up, down] = table[segment] ?? OTHER
-    if (first) ink.left = from
+    if (first) ink.left = from * wider
     first = false
-    ink.right = at + to
+    ink.right = at + to * wider
     ink.up = Math.max(ink.up, up)
     ink.down = Math.max(ink.down, down)
-    at += width + face.tracking
+    at += width * wider + face.tracking
   }
   return { ...ink, width: at }
 }

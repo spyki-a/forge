@@ -1,7 +1,8 @@
 import { PROP_TAGS, inflectionsOf, isOtherWord, normaliseToken } from '../automation/keywords'
 import { LOOSE_WORDS } from './looseWords'
+import { kindsOf } from './kinds'
 import type { BigWords, PosterPicture } from './types'
-import { wordsOf } from './words'
+import { plain, wordsOf } from './words'
 
 /**
  * Which picture a line gets by itself: one of the photos the person added, in
@@ -52,11 +53,14 @@ export interface PropAnswer {
  */
 export function propsFor(line: string, big: BigWords): PropAnswer[] {
   const said = wordsOf(line)
+  const given = kindsOf(line).includes('offer')
   const hits: (PropAnswer & { order: number[] })[] = []
   for (const [i, raw] of said.entries()) {
     const word = raw.replace(/[’‘]/g, "'").replace(/^'+|'+$/g, '')
     const hit = byWord().get(normaliseToken(word))
     if (!hit || isOtherWord(said[i - 1], word, said[i + 1])) continue
+    // "I am free on Monday" gives nothing away.
+    if (hit.prop === 'gift' && !given && /^(?:free|offers?)$/.test(plain(raw))) continue
     // "Second, format the card" counts, and is no stopwatch.
     if (i === 0 && /^second\W*$/i.test(word)) continue
     const rank = rankOf(hit.prop)

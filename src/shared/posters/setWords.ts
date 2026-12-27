@@ -1,6 +1,7 @@
 import { ASCENT, LINE_HEIGHT } from '../render/textLayout'
-import { BIG_FACES, SMALL_FACE, faceFor, isIndic, type Face, type Measure } from './letters'
+import { BIG_FACES, OPTICAL, SMALL_FACE, faceFor, isIndic, type Face, type Ink, type Measure } from './letters'
 import type { ColumnRow, FloorRow, FrameShape, HalvesRow, SignRow, WallRow, WordsRow } from './layouts'
+import type { BigWords } from './types'
 
 /**
  * The words of a poster to their boxes: how large, on which rows, from which
@@ -10,9 +11,11 @@ import type { ColumnRow, FloorRow, FrameShape, HalvesRow, SignRow, WallRow, Word
  * tall as the small words' (rulings R7). By a count of letters, 'comment
  * WEDDING and I will send you the price list' was let through with a big word
  * 1.3 times the small ones. Where a row does not reach it, the small words go
- * down a step or three; where that is not enough, the layout is not offered.
+ * down a step or more; where that is not enough, the layout is not offered.
  */
 export const BIG_ENOUGH = 2.5
+/** A line that is all big words has none to be larger than: 'Congratulations' is no line that is too long. It is only never smaller than small words would be. */
+const ALONE_ENOUGH = 1
 
 export interface Box {
   x: number
@@ -47,8 +50,10 @@ export interface WordsAt {
   floor?: Box
   /** Everything turned by so much about this point. */
   turn?: { by: number; x: number; y: number }
-  /** How many times as tall as the small words' capitals the big ones' are. */
+  /** How many times as tall as the small words' capitals the big ones' are; with no small words, as those would be. */
   ratio: number
+  /** There are no small words. */
+  alone?: boolean
 }
 
 export interface Parts {
@@ -59,6 +64,8 @@ export interface Parts {
   mark?: '?' | '“'
   /** Where the line turns, for the two halves. */
   halves?: [string, string]
+  /** The words of the line that are set big. */
+  at: BigWords
 }
 
 export interface Setting {
@@ -71,6 +78,9 @@ export interface Setting {
 
 const split = (text: string): string[] => text.split(/\s+/).filter(Boolean)
 
+/** A text's ink, in ems, at the size it is drawn at. */
+const inkAt = ({ measure, width, height }: Setting, text: string, face: Face, px: number): Ink => measure(text, face, (px * 1080) / Math.min(width, height))
+
 /**
  * The small words' size, as a share of the frame's height: a long line is set
  * smaller. On a square and a wide frame a layout's `size` makes up for the
@@ -81,8 +91,9 @@ function smallSize(count: number, size: number, shape: FrameShape): number {
   const by = count <= 3 ? 0.046 : count <= 6 ? 0.041 : count <= 9 ? 0.037 : 0.033
   return by * (count > 6 ? Math.min(size, size * 0.3 + 0.8 * (shape === 'tall' ? 1 : 1.3)) : size)
 }
-/** The steps the small words go down by where the big ones are not big enough beside them. */
-const STEPS = [1, 0.93, 0.86, 0.8]
+/** The steps the small words go down by where the big ones are not big enough beside them, and the least they are on a phone, as a share of the frame's shorter side. */
+const STEPS = [1, 0.93, 0.86, 0.8, 0.7, 0.62, 0.55]
+const LEAST_SMALL = 0.034
 
 /* ---------------------------------------------------------- the small words */
 
@@ -96,11 +107,11 @@ interface Small {
 const NONE: Small = { rows: [], px: 0, h: 0, w: 0 }
 
 /** Small words on as few rows as fit, and then as even as those rows can be: no lonely last word. Null when a word alone is too wide. */
-function setSmall(text: string, px: number, width: number, { measure }: Setting): Small | null {
+function setSmall(text: string, px: number, width: number, setting: Setting): Small | null {
   const words = split(text)
   if (words.length === 0) return NONE
   const face = faceFor(SMALL_FACE, text)
-  const wide = (row: string): number => measure(row, face).width * px
+  const wide = (row: string): number => inkAt(setting, row, face, px).width * px
   const widest = Math.max(...words.map(wide))
   if (widest > width) return null
   const go = (most: number): string[] => {
@@ -143,6 +154,8 @@ interface Big {
   step: number
   up: number
   h: number
+  /** How far a comma hangs out of `h`. */
+  hang: number
   w: number
   left: number
   run: number
@@ -160,35 +173,51 @@ function* cuts(words: readonly string[], rows: number): Generator<string[]> {
 
 /** Between two rows of capitals: a tenth of their height. */
 const CAPITALS_APART = 0.086
+/** Under a comma, a semicolon or the tail of a Q, which hang into the next row: a comma that touched it read as an accent. */
+const UNDER_A_COMMA = 0.07
 /** From one row of letters as typed to the next: a p over a d touches at less. */
 const TYPED_STEP = 0.86
+/** What a cut with a stop inside a row counts for: "One backup. / No excuses." and not "One / backup. No / excuses.", though its letters are a tenth larger. */
+const THROUGH_A_STOP = 0.82
+const STOP_INSIDE = /[.,;:!?…।]\s/
 
 /** The big words on one row or up to `most`, all one size: the cut that gives the largest letters that fit `w` by `h`, and of two as large the evener. More rows only when that is really larger. */
-function setBig(text: string, w: number, h: number, most: number, { measure, letters }: Setting): Big {
+function setBig(text: string, w: number, h: number, most: number, setting: Setting): Big {
   const indic = isIndic(text)
-  const face = faceFor(BIG_FACES[letters], text)
-  // Capitals stand on the baseline; what hangs below it (a comma, a Q's tail) takes no room of its own. Other letters hang.
+  const face = faceFor(BIG_FACES[setting.letters], text)
+  // Capitals stand on the baseline, and what hangs below the last row (a comma, a Q's tail) takes no room of its own. Other letters hang.
   const hangs = indic || !face.uppercase
   // Telugu and Hindi letters carry marks above and below: the same height gives them two thirds of the size.
   const room = indic ? h * 1.3 : h
   const words = split(text)
+  const at = (rows: string[], size: number): Big => {
+    const ink = rows.map((row) => inkAt(setting, row, face, size))
+    const n = rows.length
+    const down = (i: number): number => Math.max(0, ink[i].down)
+    let step = 0
+    for (let i = 1; i < n; i++) step = Math.max(step, ink[i].up + (hangs ? down(i - 1) + CAPITALS_APART : Math.max(CAPITALS_APART, down(i - 1) + UNDER_A_COMMA)), hangs && !indic ? TYPED_STEP : 0)
+    const tall = ink[0].up + (n - 1) * step + (hangs ? down(n - 1) : 0)
+    const wide = Math.max(...ink.map((m) => m.right - m.left))
+    const px = Math.floor(Math.min(w / wide, room / tall))
+    return { rows, face, px, step: Math.round(step * px), up: ink[0].up * px, h: tall * px, hang: hangs ? 0 : down(n - 1) * px, w: wide * px, left: Math.min(...ink.map((m) => m.left)) * px, run: Math.max(...ink.map((m) => m.width)) * px, ...(indic ? { stroke: 0.05 } : {}) }
+  }
+  const worth = ({ px, rows }: Big): number => px * (rows.some((row) => STOP_INSIDE.test(row)) ? THROUGH_A_STOP : 1)
   let best: Big | null = null
   for (let n = 1; n <= Math.min(most, words.length); n++) {
     for (const rows of cuts(words, n)) {
-      const ink = rows.map((row) => measure(row, face))
-      const down = (i: number): number => (hangs ? Math.max(0, ink[i].down) : 0)
-      let step = 0
-      for (let i = 1; i < n; i++) step = Math.max(step, down(i - 1) + ink[i].up + CAPITALS_APART, hangs && !indic ? TYPED_STEP : 0)
-      const tall = ink[0].up + (n - 1) * step + down(n - 1)
-      const wide = Math.max(...ink.map((m) => m.right - m.left))
-      const px = Math.floor(Math.min(w / wide, room / tall))
-      const evener = best?.rows.length === n && px >= best.px && wide * px < best.w - 1
-      if (best && !evener && px <= best.px * 1.04) continue
-      best = { rows, face, px, step: Math.round(step * px), up: ink[0].up * px, h: tall * px, w: wide * px, left: Math.min(...ink.map((m) => m.left)) * px, run: Math.max(...ink.map((m) => m.width)) * px, ...(indic ? { stroke: 0.05 } : {}) }
+      const large = at(rows, Infinity)
+      // Small letters are wider ones: measured again at the size they came to.
+      const one = large.px * 1080 < OPTICAL * Math.min(setting.width, setting.height) ? at(rows, large.px) : large
+      const evener = best?.rows.length === n && worth(one) >= worth(best) && one.w < best.w - 1
+      if (best && !evener && worth(one) <= worth(best) * 1.04) continue
+      best = one
     }
   }
   return best!
 }
+
+/** From the big words to what stands under them. */
+const under = (big: Big, gap: number): number => (big.hang > 0 ? Math.max(gap, big.hang + UNDER_A_COMMA * big.px) : gap)
 
 const bigBox = (key: TextBox['key'], big: Big, x: number, y: number, width: number, align: TextBox['align']): TextBox => {
   const left = align === 'center' ? x + (width - big.w) / 2 : x
@@ -203,10 +232,10 @@ const bigBox = (key: TextBox['key'], big: Big, x: number, y: number, width: numb
 const capitals = (face: Face, { measure }: Setting): number => measure('H', face).up
 
 /** How many times as tall as the small letters the big ones are. With no small words, beside the size they would have. */
-function ratioOf(big: { px: number; face: Face }, smalls: readonly Small[], usual: number, setting: Setting): number {
+function ratioOf(big: { px: number; face: Face }, smalls: readonly Small[], usual: number, setting: Setting): Pick<WordsAt, 'ratio' | 'alone'> {
   const set = smalls.filter((s) => s.rows.length > 0)
   const px = set.length > 0 ? Math.max(...set.map((s) => s.px)) : usual
-  return (big.px * capitals(big.face, setting)) / (px * capitals(SMALL_FACE, setting))
+  return { ratio: (big.px * capitals(big.face, setting)) / (px * capitals(SMALL_FACE, setting)), ...(set.length === 0 ? { alone: true } : {}) }
 }
 
 /* ------------------------------------------------------------- the settings */
@@ -246,7 +275,7 @@ const column: Setter<ColumnRow> = (row, parts, setting, down) => {
     }
     texts.push(bigAt)
     if (tail.h > 0) {
-      const tailY = row.near ? y + big.h + gap : (row.tailTop ?? row.foot) * H
+      const tailY = row.near ? y + big.h + under(big, gap) : (row.tailTop ?? row.foot) * H
       if (tailY + tail.h > (row.near ? foot : 0.94 * H) + 1) return null
       const tailBox = smallBox('tail', tail, x, tailY, w, align)
       texts.push(row.tailRight ? movedBy(tailBox, x + w - tail.w - tailBox.box.x) : tailBox)
@@ -255,21 +284,21 @@ const column: Setter<ColumnRow> = (row, parts, setting, down) => {
     const room = foot - top - (lead.h ? lead.h + gap : 0) - (tail.h ? tail.h + gap : 0)
     if (room <= 0) return null
     big = setBig(parts.big, bigW, Math.min(at.h * H, indic ? room / 1.3 : room), at.rows, setting)
-    const all = (lead.h ? lead.h + gap : 0) + big.h + (tail.h ? gap + tail.h : 0)
+    const all = (lead.h ? lead.h + gap : 0) + big.h + (tail.h ? under(big, gap) + tail.h : 0)
     let y = row.hold === 'mid' ? (top + foot - all) / 2 : row.hold === 'foot' ? foot - all : top
     if (lead.h) {
       texts.push(smallBox('lead', lead, x, y, w, align))
       y += lead.h + gap
     }
     texts.push(bigBox('big', big, bigX, y, bigW, middle))
-    y += big.h + gap
+    y += big.h + under(big, gap)
     if (tail.h) texts.push(smallBox('tail', tail, x, y, w, align))
   }
   if (at.least !== undefined && big.h < at.least * H) return null
   const middleOf = texts.find((t) => t.key === 'big')!.box
   return {
     texts,
-    ratio: ratioOf(big, [lead, tail], px(row.size), setting),
+    ...ratioOf(big, [lead, tail], px(row.size), setting),
     ...(row.turn ? { turn: { by: row.turn, x: W / 2, y: middleOf.y + middleOf.h / 2 } } : {})
   }
 }
@@ -312,16 +341,17 @@ const wall: Setter<WallRow> = (row, parts, setting) => {
     rowsFor.set(key, best)
     return best
   }
+  const heightOf = (rows: readonly Big[]): number => rows.reduce((sum, r, i) => sum + r.h + (i < rows.length - 1 ? under(r, gap) : 0), 0)
   let best: { rows: Big[]; at: number; k: number; score: number } | null = null
   for (let a = lead.length ? 1 : 0; a <= Math.min(5, lead.length); a++) {
     for (let z = tail.length ? 1 : 0; z <= Math.min(4, tail.length, WALL_ROWS - a); z++) {
       const small = [...even(lead, a), ...even(tail, z)].map((r) => scaled(r, Math.min(1, big.px / BIG_ENOUGH / r.px)))
       const rows = [...small.slice(0, a), big, ...small.slice(a)]
-      const tall = rows.reduce((sum, r) => sum + r.h, 0) + gap * (rows.length - 1)
+      const tall = heightOf(rows)
       const k = Math.min(1, room / tall)
       const sizes = small.map((r) => r.px * k * capitals(face, setting))
       // Under this a row is not read on a phone.
-      if (sizes.some((s) => s < 0.027 * H)) continue
+      if (sizes.some((s) => s < Math.min(0.027 * H, 0.028 * W))) continue
       const uneven = sizes.length ? Math.max(...sizes) / Math.min(...sizes) : 0
       const thin = sizes.length ? Math.max(0, (0.062 * Math.max(H, W)) / Math.min(...sizes) - 1) : 0
       const short = small.length ? 1 - small.reduce((sum, r) => sum + r.w, 0) / small.length / w : 0
@@ -330,25 +360,26 @@ const wall: Setter<WallRow> = (row, parts, setting) => {
     }
   }
   if (!best) return null
-  const { rows, at, k } = best
-  const all = rows.reduce((sum, r) => sum + r.h * k, 0) + gap * (rows.length - 1)
+  const { at, k } = best
+  const rows = best.rows.map((r) => scaled(r, k))
+  const all = heightOf(rows)
   // A few words do not hang from the top with an empty poster under them.
   let y = row.top * H + (all < 0.6 * room ? (room - all) * 0.42 : 0)
   const texts = rows.map((r, i) => {
-    const text = bigBox(i < at ? 'lead' : i === at ? 'big' : 'tail', scaled(r, k), x, y, w, 'left')
-    y += r.h * k + gap
+    const text = bigBox(i < at ? 'lead' : i === at ? 'big' : 'tail', r, x, y, w, 'left')
+    y += r.h + under(r, gap)
     return text
   })
-  const smalls = rows.filter((_, i) => i !== at).map((r) => r.px * k)
+  const smalls = rows.filter((_, i) => i !== at).map((r) => r.px)
   const beside = smalls.length ? Math.max(...smalls) : (0.046 * H * capitals(SMALL_FACE, setting)) / capitals(face, setting)
-  return { texts, ratio: (big.px * k) / beside }
+  return { texts, ratio: rows[at].px / beside, ...(smalls.length === 0 ? { alone: true } : {}) }
 }
 
 /** A row the same but for its size, down to a whole pixel. */
 function scaled(row: Big, by: number): Big {
   const px = Math.floor(row.px * by)
   const k = px / row.px
-  return { ...row, px, up: row.up * k, h: row.h * k, w: row.w * k, left: row.left * k, run: row.run * k, step: Math.round(row.step * k) }
+  return { ...row, px, up: row.up * k, h: row.h * k, hang: row.hang * k, w: row.w * k, left: row.left * k, run: row.run * k, step: Math.round(row.step * k) }
 }
 
 /** A number on its floor, which is as high as the words on it need. On a wide frame, against a wall with its words on it. */
@@ -369,8 +400,8 @@ const floorRow: Setter<FloorRow> = (row, parts, setting, down) => {
     }
     return null
   }
-  // A comma in 1,999 hangs into the floor: the number stands that much higher.
-  const dip = Math.max(0, setting.measure(parts.big, faceFor(BIG_FACES[setting.letters], parts.big)).down)
+  // The digits stand on the floor, and the foot of a $ behind it. The comma in 1,999 would be a point there: then the number stands that much higher.
+  const dip = Math.max(0, setting.measure(parts.big.replace(/[$₹€£]/g, '') || parts.big, faceFor(BIG_FACES[setting.letters], parts.big)).down)
   const texts: TextBox[] = []
   let floor: Box
   let big: Big
@@ -393,14 +424,15 @@ const floorRow: Setter<FloorRow> = (row, parts, setting, down) => {
     const room = y - row.top * H - hLead
     if (room <= 0) return null
     big = setBig(parts.big, w, Math.min(row.bigH * H, room), 1, setting)
-    if (!isIndic(parts.big)) big = scaled(big, Math.min(1, room / (big.h + dip * big.px)))
-    const top = y - big.h - (big.face.uppercase ? dip * big.px : 0)
+    const rises = (b: Big): number => (isIndic(parts.big) ? b.h : b.up + dip * b.px)
+    big = scaled(big, Math.min(1, room / rises(big)))
+    const top = y - rises(big)
     floor = { x: 0, y, w: W, h: H - y }
     if (lead.h) texts.push(smallBox('lead', lead, x, top - hLead, w, 'left'))
     texts.push(bigBox('big', big, x, top, w, 'left'))
     if (tail.h) texts.push(smallBox('tail', tail, x, y + pad, w, 'left'))
   }
-  return { texts, floor, ratio: ratioOf(big, [lead, tail], px(row.size), setting) }
+  return { texts, floor, ...ratioOf(big, [lead, tail], px(row.size), setting) }
 }
 
 /** The mark is always the tall face's: in the other one a quote mark is two specks. */
@@ -444,7 +476,8 @@ const halves: Setter<HalvesRow> = (row, parts, setting) => {
   const usual = 0.041 * H * (setting.shape === 'tall' ? 1 : 1.35)
   return {
     texts: [bigBox('lead', first, row.first.x * W, row.first.top * H, row.first.w * W, 'left'), bigBox('big', second, row.second.x * W, row.second.foot * H - second.h, row.second.w * W, 'left')],
-    ratio: Math.min(...[first, second].map((half) => ratioOf(half, [], usual, setting)))
+    // Not alone: a line has other designs than two halves that are not large.
+    ratio: Math.min(...[first, second].map((half) => ratioOf(half, [], usual, setting).ratio))
   }
 }
 
@@ -454,7 +487,9 @@ const SET: { [K in WordsRow['kind']]: Setter<Extract<WordsRow, { kind: K }>> } =
 export function setWords(row: WordsRow, parts: Parts, setting: Setting): WordsAt | null {
   for (const down of STEPS) {
     const at = (SET[row.kind] as Setter<WordsRow>)(row, parts, setting, down)
-    if (at && at.ratio >= BIG_ENOUGH) return at
+    if (!at) continue
+    if (at.alone) return at.ratio >= ALONE_ENOUGH ? at : null
+    if (at.ratio >= BIG_ENOUGH) return at.texts.some((t) => t.face.font === SMALL_FACE.font && t.px < LEAST_SMALL * Math.min(setting.width, setting.height)) ? null : at
   }
   return null
 }

@@ -7,7 +7,7 @@ import { inCard, placePicture, type CutLine, type PictureAt, type PictureProblem
 import { DOT_LEAST, DOT_MOST } from './looks'
 import { movedBy, offsetFor, setWords, type Box, type Parts, type TextBox } from './setWords'
 import type { BigWords, PosterLook, PosterPartName, PosterPicture, PosterRole } from './types'
-import { partsOf, wordsOf } from './words'
+import { partsOf, plain, wordsOf } from './words'
 
 /**
  * One poster: a line, its big words, its pictures and a design, to the clips
@@ -73,6 +73,8 @@ export interface PlacedPoster {
   ground: PosterRole
   parts: PlacedPart[]
   prints: PrintWant[]
+  /** The words that are set big, for the row to mark: a number, or what the line does without, may be others than the pick's. */
+  big: BigWords
   /** How many times as tall as the small words the big ones are. */
   ratio: number
 }
@@ -84,7 +86,8 @@ export const WHY = {
   long: 'This line has too many words for this design',
   bigLast: 'Here the big word has to be the last one',
   mark: 'For a question or a quote',
-  number: 'For a line with a number',
+  number: 'Here the big word has to be a number',
+  after: 'Here something has to follow the number',
   without: 'For a line that says no to something',
   halves: 'For a line with a turn in the middle',
   picture: 'This design needs a picture',
@@ -162,8 +165,8 @@ function carried(box: Box, turn: { by: number; x: number; y: number }): Box {
 
 /** The words as the text painter takes them: their rows by hand, the first baseline where it was measured to stand. */
 function textSpec(text: TextBox, color: string, edge: string | undefined, W: number, H: number): Omit<TextSpec, 'version'> {
-  // Room for one word more by hand, and no row ever breaks by itself.
-  const wide = Math.min(1, Math.max(text.box.w, text.run) / W + 0.06)
+  // Room for one word more by hand, and no row ever breaks by itself: not in a small export either, where small letters are wider ones (letters.ts).
+  const wide = Math.min(1, (Math.max(text.box.w, text.run) * 1.08) / W + 0.06)
   const margin = r5((1 - wide) / 2)
   return {
     ...DEFAULT_TEXT,
@@ -245,6 +248,11 @@ export interface PosterInput {
   measure: Measure
 }
 
+/** "· Beard ₹150 · Both ₹350": a mark between two things is none at the end of a row. */
+const BETWEEN = /^(?:[·•|/–—-]+\s+)+|(?:\s+[·•|/–—-]+)+$|^[·•|/–—-]+$/g
+/** "3 am" is one thing; "14 days" is 14, and days. */
+const ONE_THING = /^(?:am|pm|a\.m|p\.m|k|x|%)$/
+
 /** The words as this layout parts them, or why it cannot. */
 export function partedFor(layout: Layout, line: string, big: BigWords, byHand: boolean): Parts | string {
   const wall = layout.tall.words.kind
@@ -253,21 +261,26 @@ export function partedFor(layout: Layout, line: string, big: BigWords, byHand: b
     if (at < 0 || byHand) return WHY.halves
     const words = wordsOf(line)
     const halves: [string, string] = [words.slice(0, at).join(' '), words.slice(at).join(' ')]
-    return { lead: halves[0], big: halves[1], tail: '', halves }
+    // Both are large; the row goes on marking its own.
+    return { lead: halves[0], big: halves[1], tail: '', halves, at: big }
   }
   let at: BigWords = big
   if (layout.takes === 'number') {
-    const number = numberIn(line)
-    if (number < 0 || (byHand && (number < big.from || number >= big.from + big.count))) return WHY.number
-    at = { from: number, count: 1 }
+    const number = numberIn(line, big)
+    if (number < 0) return WHY.number
+    at = { from: number, count: ONE_THING.test(plain(wordsOf(line)[number + 1] ?? '')) ? 2 : 1 }
   }
   if (layout.takes === 'without') {
     const without = withoutIn(line)
     if (!without) return WHY.without
     if (!byHand || big.from === 0) at = without
   }
-  const parts = partsOf(line, at)
+  const { lead, big: said, tail } = partsOf(line, at)
+  // Under a number as high as the frame a comma is a blot.
+  const parts: Parts = { lead: lead.replace(BETWEEN, ''), big: layout.takes === 'number' ? said.replace(/[.,;:]+$/, '') : said, tail: tail.replace(BETWEEN, ''), at }
   if (layout.bigLast && parts.tail) return WHY.bigLast
+  // Its floor is for the words after it, and an empty one is half a poster.
+  if (layout.takes === 'number' && !parts.tail) return WHY.after
   if (wall !== 'sign') return parts
   const mark = signOf(line)
   if (!mark) return WHY.mark
@@ -416,7 +429,7 @@ export function placePoster(input: PosterInput): Placing {
   arrive(all, groups, W, H)
   if (cutsShown(all, W, H).length > 0) return no(WHY.edge)
   if (groups.picture.some((picture) => faceLost(picture, groups.over, W, H))) return no(WHY.face)
-  return { ok: true, poster: { design: input.design, layout, ground: colours.ground, parts: all, prints: pictures.map((p) => p.print), ratio: words.ratio } }
+  return { ok: true, poster: { design: input.design, layout, ground: colours.ground, parts: all, prints: pictures.map((p) => p.print), big: parts.at, ratio: words.ratio } }
 }
 
 /** A round card behind the flat top of a head: raised till that edge lies on it where nobody can tell the two apart, and else begun under it. */

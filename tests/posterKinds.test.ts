@@ -38,6 +38,12 @@ describe('kindsOf', () => {
     expect(kindsOf('Save ₹500')).toContain('offer')
   })
 
+  it('a free that gives nothing away is no offer, nor is offer as something to do', () => {
+    const offer = (line: string): boolean => kindsOf(line).includes('offer')
+    for (const line of ['I am free on Monday', 'Set yourself free', 'Stress free weddings', 'Sugar-free since 2015', 'Feel free to ask', 'She was free', 'Free from worry', 'Offer her a chair', 'What we offer', 'We offer hope']) expect(offer(line), line).toBe(false)
+    for (const line of ['Free parking', 'Your free trial', 'Free shipping on every order', 'Buy one get one free', 'First month free', 'An album free with every booking', 'Special offer', 'Offer ends Sunday', 'Sale ends tonight']) expect(offer(line), line).toBe(true)
+  })
+
   it('a word said before the line begins is no turn, and one said inside it is', () => {
     for (const line of ['First, charge your battery', 'Second, format the card', 'Third, check the venue', 'Now, the light', 'Okay, one more', 'Today, we shoot'])
       expect(halves(line), line).toBeNull()
@@ -76,6 +82,10 @@ describe('the parts a kind is drawn in', () => {
     expect(numberIn('Doors open at 7:30 pm')).toBe(3)
     expect(numberIn('1. Open the app')).toBe(-1)
     expect(numberIn('Meet A4 paper')).toBe(-1)
+    // the one that is big, by the rule or by hand
+    expect(numberIn('You get 800 edited photos in 14 days')).toBe(2)
+    expect(numberIn('You get 800 edited photos in 14 days', { from: 6, count: 2 })).toBe(6)
+    expect(numberIn('In 2019 everything changed')).toBe(-1)
   })
 
   it('what is done without ends before the next small word, and "No one" is not a thing', () => {
@@ -91,6 +101,7 @@ describe('the parts a kind is drawn in', () => {
 
   it('a line asks for something to be done when that is its first word, and is no question', () => {
     for (const line of ['Book your date before June', 'Comment PRICE', 'dm us', 'Please share this with a bride', 'बुक करें आज ही']) expect(kindsOf(line), line).toContain('ask')
+    for (const line of ['Shop is closed today', 'Book lovers welcome', 'Call was dropped']) expect(kindsOf(line), line).not.toContain('ask')
     for (const line of ['Try it?', 'Bookings are open', 'We book fast', 'Sharing is caring', '“Call me”']) expect(kindsOf(line), line).not.toContain('ask')
   })
 

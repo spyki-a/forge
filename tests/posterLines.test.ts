@@ -33,6 +33,9 @@ describe('the lines of the box', () => {
     expect(linesOf(divideLine(typed, 1, parts)).slice(1, 5)).toEqual(parts)
     const corrected = [...parts.slice(0, 3), 'its a video editor']
     expect(divideLine(typed, 1, corrected)).toBe(cut)
+    // a press always divides what has two words, however short it is
+    expect(divideLine('Wedding photographer in Hyderabad\nGo', 0)).toBe('Wedding photographer\nin Hyderabad\nGo')
+    expect(linesOf(divideLine('Extraordinarily unforgettable', 0))).toEqual(['Extraordinarily', 'unforgettable'])
     expect(divideLine('Stop\nGo', 0)).toBe('Stop\nGo')
     expect(divideLine('Stop', 4)).toBe('Stop')
   })

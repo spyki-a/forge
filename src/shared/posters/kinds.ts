@@ -1,5 +1,5 @@
 import type { BigWords } from './types'
-import { plain, wordsOf } from './words'
+import { bigWord, plain, wordsOf } from './words'
 
 /**
  * What a line says, by plain rules and no AI: a question, a quote, something
@@ -22,12 +22,27 @@ const COUNTS_THE_LINE = /^\(?\d{1,2}[.)]$/
 const WITHOUT = /^(?:no|zero|without|बिना|వద్దు)$/i
 /** "No one", "no matter", "no 5": not a thing done without. */
 const NOT_A_THING = /^(?:one|matter|wonder|doubt|longer|sooner|more|less|better|\d.*)$/i
-const OFFER =
-  /%\s+off\b|[₹$€£]?\d\s+off\b|(?<!\bfeel\s)(?<!\bset\s)\bfree\b|\bsale\b|\bhalf price\b|\boffer\b|\d\s?%(?!\s+of\b)|\bsave\s+[₹$€£]?\d|मुफ़?्त|छूट|ఉచితం|తగ్గింపు/iu
+const OFFER = /%\s+off\b|[₹$€£]?\d\s+off\b|\bsale\b|\bhalf price\b|\d\s?%(?!\s+of\b)|\bsave\s+[₹$€£]?\d|मुफ़?्त|छूट|ఉచితం|తగ్గింపు/iu
+const set = (words: string): ReadonlySet<string> => new Set(words.split(/\s+/))
+/** "I am free on Monday", "Set yourself free", "Stress free weddings": nothing is given away. */
+const NOT_GIVEN = set(`am is are was were be been being feel set run born break so finally not me you him her us them myself yourself himself herself ourselves yourselves themselves
+ stress sugar gluten hassle duty dairy fat pain worry care cruelty plastic smoke risk debt ad error`)
+/** "Free from worry", "free spirits". */
+const NO_GIFT = set('from as to of and spirit spirits range will world time hand')
+/** What is given away: "Your free trial". */
+const GIVEN = set(`delivery shipping trial parking entry consultation session class lesson workshop call quote sample samples gift gifts album albums print prints guide ebook template templates
+ download coffee tea dessert drink drinks meal cake wifi pickup returns installation repair repairs month week tickets seats photo photos video videos reel reels`)
+/** "Get it free with every booking". */
+const GOES_ON = set('with for when till until on today tonight this if')
+/** "Offer ends Sunday", "Special offer"; and in "Offer her a chair" it is no thing. */
+const OFFER_IS = set('ends end valid closes starts till until')
+const BEFORE_OFFER = set('special limited best big biggest this our the an launch festival festive opening time new last wedding')
 /** Words an offer has room for beside its star. */
 const OFFER_WORDS = 7
 /** A line that asks for something to be done, now: what a button says. */
 const ASKS = /^(?:please\s+)?(?:book|order|buy|call|comment|dm|download|follow|get|join|reserve|save|send|share|shop|sign up|start|subscribe|swipe|tap|text|try|visit|whatsapp|write|बुक|कॉल|ख़रीदें|खरीदें|देखें|సంప్రదించండి|బుక్)(?=\s|$)/iu
+/** "Shop is closed today", "Book lovers welcome": the thing, and nobody is asked for anything. */
+const NOT_ASKED = set('is are was were has had will opens closes lover lovers club clubs hours owner owners keeper keepers assistant front window cover covers')
 const TURNS = /^(?:but|or|not|then|than|beats|vs\.?|yet|so|लेकिन|या|కానీ|లేదా)$/i
 /** Words said before the line begins: the comma after one is no turn. */
 const OPENS = new Set(
@@ -36,10 +51,11 @@ const OPENS = new Set(
 /** Each half is set large, in two rows at most. */
 const HALF_WORDS = 6
 
-/** The word of the line that is a number, from 0; -1 for none. */
-export function numberIn(line: string): number {
-  if (line.length > MOST_CHARS) return -1
-  return wordsOf(line).findIndex((w, i) => NUMBER.test(w) && !(i === 0 && COUNTS_THE_LINE.test(w)))
+/** The number among the line's big words, from 0; -1 for none. So the number a poster is made of is the one the row shows as big. */
+export function numberIn(line: string, big = line.length > MOST_CHARS ? null : bigWord(line)): number {
+  if (line.length > MOST_CHARS || !big) return -1
+  const at = wordsOf(line).slice(big.from, big.from + big.count).findIndex((w, i) => NUMBER.test(w) && !(big.from + i === 0 && COUNTS_THE_LINE.test(w)))
+  return at < 0 ? -1 : big.from + at
 }
 
 /** Where the line's second half begins, from 0: after a stop or a comma inside it, else before "but" and its like; the turn nearest the middle. -1 for none. */
@@ -81,6 +97,24 @@ export function signOf(line: string): '?' | '“' | null {
   return null
 }
 
+/** Whether a line gives something away or takes something off, as a price star says it. */
+function offers(line: string): boolean {
+  if (OFFER.test(line)) return true
+  const said = wordsOf(line).map(plain)
+  return said.some((word, i) => {
+    const [before, next] = [said[i - 1], said[i + 1]]
+    if (word === 'offer' || word === 'offers') return OFFER_IS.has(next) || (next === undefined && BEFORE_OFFER.has(before))
+    if (word !== 'free' || NOT_GIVEN.has(before) || NO_GIFT.has(next)) return false
+    return next === undefined ? i > 0 : i === 0 || GIVEN.has(next) || GOES_ON.has(next)
+  })
+}
+
+/** Whether it asks for something to be done. */
+const asks = (line: string): boolean => {
+  const verb = ASKS.exec(line)
+  return !!verb && !NOT_ASKED.has(plain(wordsOf(line.slice(verb[0].length))[0] ?? ''))
+}
+
 /** Every kind the line is, the one that says most first. */
 export function kindsOf(line: string): LineKind[] {
   if (line.length > MOST_CHARS) return []
@@ -89,8 +123,8 @@ export function kindsOf(line: string): LineKind[] {
   if (sign === '?') out.push('question')
   if (sign === '“') out.push('quote')
   if (withoutIn(line)) out.push('without')
-  if (sign !== '?' && wordsOf(line).length <= OFFER_WORDS && OFFER.test(line)) out.push('offer')
-  if (sign === null && ASKS.test(line.trim())) out.push('ask')
+  if (sign !== '?' && wordsOf(line).length <= OFFER_WORDS && offers(line)) out.push('offer')
+  if (sign === null && asks(line.trim())) out.push('ask')
   if (numberIn(line) >= 0) out.push('number')
   if (turnIn(line) >= 0) out.push('halves')
   return out

@@ -13,12 +13,14 @@ import { bigWord, LINE_ROOM, splitWords, typedLines, wordsOf } from './words'
 /**
  * A line that is too long for one poster, divided: `parts` are the places the
  * AI model found, or without one the rule's (`splitWords`). Only spaces become
- * line breaks. The same text comes back when there is nowhere to divide it.
+ * line breaks. The same text comes back only for a line of one word: a line
+ * the rule would leave whole is cut smaller, or a press would do nothing.
  */
 export function divideLine(words: string, index: number, parts?: readonly string[]): string {
   const line = typedLines(words)[index]
   if (!line) return words
-  const cut = parts && parts.join('').replace(/\s+/g, '') === line.text.replace(/\s+/g, '') ? [...parts] : splitWords(line.text, LINE_ROOM).map((l) => l.text)
+  let cut = parts && parts.join('').replace(/\s+/g, '') === line.text.replace(/\s+/g, '') ? [...parts] : []
+  for (let most = LINE_ROOM; cut.length < 2 && most >= 1; most /= 1.5) cut = splitWords(line.text, most).map((l) => l.text)
   return cut.length < 2 ? words : words.slice(0, line.at) + cut.map((part) => part.trim()).filter(Boolean).join('\n') + words.slice(line.end)
 }
 

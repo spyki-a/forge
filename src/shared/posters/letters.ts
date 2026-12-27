@@ -38,7 +38,16 @@ export interface Ink {
   width: number
 }
 
-export type Measure = (text: string, face: Face) => Ink
+/**
+ * `px`: how large the text will be drawn on a frame whose shorter side is
+ * 1080, which is how the window draws it; absent, as large as `OPTICAL`. Large
+ * type and small are not the same letters: Bricolage Grotesque draws itself
+ * wider the smaller it is, by 5 % at 60 px and by 10 % at 24. Measured large
+ * and drawn small, the words ran out of their labels (2026-12-26).
+ */
+export type Measure = (text: string, face: Face, px?: number) => Ink
+/** From this size on its letters are the same. */
+export const OPTICAL = 96
 
 /** What is asked of a canvas's context, so a test can stand in for one. */
 export interface LetterContext {
@@ -63,20 +72,21 @@ const AT = 1000
  */
 export function measureWith(context: LetterContext): Measure {
   const kept = new Map<string, Ink>()
-  return (text, face) => {
-    const key = `${face.font}|${face.weight}|${face.tracking}|${face.uppercase}|${text}`
+  return (text, face, px = OPTICAL) => {
+    const at = px < OPTICAL ? Math.max(8, Math.round(px)) : AT
+    const key = `${face.font}|${face.weight}|${face.tracking}|${face.uppercase}|${at}|${text}`
     const known = kept.get(key)
     if (known) return known
-    const { font, letterSpacing } = textSpecFont({ ...DEFAULT_TEXT, ...face, content: '', size: 1, version: 1 }, AT)
+    const { font, letterSpacing } = textSpecFont({ ...DEFAULT_TEXT, ...face, content: '', size: 1, version: 1 }, at)
     context.font = font
     context.letterSpacing = letterSpacing
     const m = context.measureText(face.uppercase ? text.toUpperCase() : text)
     const ink: Ink = {
-      left: -m.actualBoundingBoxLeft / AT,
-      right: m.actualBoundingBoxRight / AT,
-      up: m.actualBoundingBoxAscent / AT,
-      down: m.actualBoundingBoxDescent / AT,
-      width: m.width / AT
+      left: -m.actualBoundingBoxLeft / at,
+      right: m.actualBoundingBoxRight / at,
+      up: m.actualBoundingBoxAscent / at,
+      down: m.actualBoundingBoxDescent / at,
+      width: m.width / at
     }
     // A list of 30 lines asks for some hundreds; a person who types for an hour asks for many more.
     if (kept.size > 20_000) kept.clear()

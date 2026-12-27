@@ -35,6 +35,10 @@ const LINES: [string, BigWords?][] = [
   ['50% off till Sunday'],
   ['We shot 1,999 weddings last year', { from: 2, count: 1 }],
   ['Weddings end. Photos stay.'],
+  ['No machines, no mirrors, no nonsense', { from: 1, count: 3 }],
+  ['Good evening Jaipur, Quiet please', { from: 2, count: 3 }],
+  ['Flour, water, salt and time'],
+  ['Flour, water, butter, salt', { from: 0, count: 2 }],
   ['Book your date before June'],
   ['ఈ వారం మాత్రమే ఉచితం'],
   ['आपकी शादी की हर याद']
@@ -143,6 +147,57 @@ describe('every layout, at every shape, with real people\'s pictures', () => {
         if (p.part === 'big' && Math.abs(top - box.y) > 3) return `${m.what}: the big word's top is at ${Math.round(top)}, not ${Math.round(box.y)}`
       }
       return null
+    })).toEqual([])
+  })
+
+  it('small words are drawn as wide as their place says, and never too small for a phone', () => {
+    expect(wrong((m) => {
+      for (const p of texts(m)) {
+        if (!(p.part === 'lead' || p.part === 'tail') || p.text!.font !== SMALL_FACE.font) continue
+        const px = fontPxOf(p.text!, m.H)
+        if (px < 0.034 * Math.min(m.W, m.H) - 1) return `${m.what}: ${p.part} at ${px}`
+        // the canvas draws small letters wider than large ones
+        const drawn = Math.max(...p.text!.content.split('\n').map((row) => measure(row, p.text!, (px * 1080) / Math.min(m.W, m.H)).width)) * px
+        if (Math.abs(drawn - p.box.w) > 0.004 * m.W) return `${m.what}: ${p.part} is ${Math.round(drawn)} wide in a place of ${Math.round(p.box.w)}`
+      }
+      return null
+    })).toEqual([])
+  })
+
+  it('no comma and no tail of a Q hangs into the row under it', () => {
+    const deep = (text: string): boolean => wrong((m) => {
+      for (const p of texts(m)) {
+        const rows = p.text!.content.split('\n')
+        if (!p.text!.uppercase || rows.length < 2 || !rows.some((row) => row.includes(text))) continue
+        const px = fontPxOf(p.text!, m.H)
+        rows.slice(1).forEach((row, i) => {
+          const gap = p.text!.leading! * px - (measure(rows[i], p.text!).down + measure(row, p.text!).up) * px
+          if (gap < 0.05 * px) throw new Error(`${m.what}: ${rows[i]} hangs ${Math.round(-gap)} into ${row}`)
+        })
+      }
+      // and where each row is a card of its own
+      const cards = texts(m).filter((p) => p.text!.uppercase && p.part !== 'shape').sort((a, b) => a.box.y - b.box.y)
+      if (m.poster.layout.tall.words.kind === 'wall') {
+        cards.slice(1).forEach((p, i) => {
+          const above = cards[i]
+          const px = fontPxOf(above.text!, m.H)
+          const row = above.text!.content.split('\n').at(-1)!
+          if (row.includes(text) && above.box.y + above.box.h + (measure(row, above.text!).down + 0.05) * px > p.box.y) throw new Error(`${m.what}: ${row} hangs into ${p.text!.content}`)
+        })
+      }
+      return null
+    }).length === 0
+    expect(measure(',', { font: 'Anton', weight: 400, tracking: 0, uppercase: true }).down).toBeGreaterThan(0.1)
+    expect(deep(',')).toBe(true)
+  })
+
+  it('the words it says are big are the ones that are set big', () => {
+    expect(wrong((m) => {
+      if (m.poster.layout.tall.words.kind === 'halves') return null
+      const { from, count } = m.poster.big
+      const bare = (text: string): string => text.replace(/[?“”"]/g, '').replace(/[.,;:]+$/, '')
+      const set = texts(m).filter((p) => p.part === 'big').map((p) => p.text!.content.replaceAll('\n', ' ')).join(' ')
+      return bare(set) === bare(wordsOf(m.line).slice(from, from + count).join(' ')) ? null : `${m.what}: ${set}`
     })).toEqual([])
   })
 
@@ -366,6 +421,55 @@ describe('what is offered, and why not', () => {
     const nowhere = 'when somebody asks me what I do for a living I never know which of my seven jobs they mean to hear about'
     for (const design of DESIGNS) expect(placed(nowhere, design, ['bust']).ok, design).toBe(false)
     expect(TOO_LONG).toBe('Too long for one poster')
+  })
+
+  it('a line of one long word is not too long: there is nothing to divide, and nothing beside it to be larger than', () => {
+    const typed: PosterLook = { ...LOOK, letters: 'typed' }
+    for (const line of ['Congratulations', 'Unforgettable', '@studiolumen', 'www.studiolumen.co', 'hello@studiolumen.co', '#weddingphotography', 'I love photography', 'Meet the photographer', 'It is complicated', 'Our transformation', 'My favourite photographs']) {
+      for (const look of [LOOK, typed]) {
+        for (const canvas of [TALL, SQUARE, WIDE]) {
+          const got = placed(line, 'wall.0', [], canvas, undefined, look)
+          expect(got.ok, `${line} ${look.letters} ${canvas.width}x${canvas.height}`).toBe(true)
+          // where there is a small word the big one is still two and a half times it
+          if (got.ok && wordsOf(line).length > got.poster.big.count) expect(got.poster.ratio).toBeGreaterThanOrEqual(2.5)
+        }
+      }
+    }
+    // but never smaller than small words are
+    expect(placed('x'.repeat(70), 'wall.0', [])).toEqual({ ok: false, why: WHY.long })
+  })
+
+  it('a row of big words ends where a sentence does, though more letters would fit another way', () => {
+    const rows = (line: string, canvas = WIDE): string[] | undefined => {
+      const got = placed(line, 'halves.0', [], canvas, undefined, { ...LOOK, letters: 'typed' })
+      return got.ok ? got.poster.parts.find((p) => p.part === 'big')!.text!.content.split('\n') : undefined
+    }
+    expect(rows('Two cameras. One backup. No excuses.')).toEqual(['One backup.', 'No excuses.'])
+  })
+
+  it('a number stands on its floor by its digits, without a comma after it, and only where words follow it', () => {
+    const number = (line: string, canvas = TALL): { big: PlacedPart; floor: PlacedPart; base: number } => {
+      const got = placed(line, 'number.0', [], canvas)
+      if (!got.ok) throw new Error(`${line}: ${got.why}`)
+      const big = got.poster.parts.find((p) => p.part === 'big')!
+      return { big, floor: got.poster.parts.filter((p) => p.part === 'over').at(-1)!, base: layoutText({ ...big.text!, version: 1 }, canvas.width, canvas.height).firstBaseline }
+    }
+    const price = number('One loaf ₹180, two for ₹320')
+    expect(price.big.text!.content).toBe('₹180')
+    expect(Math.abs(price.base - price.floor.box.y)).toBeLessThan(10)
+    const dollars = number('A latte is $4.99 till noon')
+    expect(Math.abs(dollars.base - dollars.floor.box.y)).toBeLessThan(10)
+    // the comma inside a number stands on the floor, or it would be a point
+    const comma = number('We shot 1,999 weddings last year')
+    expect(comma.floor.box.y - comma.base).toBeGreaterThan(20)
+    expect(number('Stop at 3 am every night').big.text!.content).toBe('3 am')
+    for (const line of ['We open at 7:30', 'Since 2027', 'Only 40.']) for (const canvas of [TALL, SQUARE, WIDE]) expect(placed(line, 'number.0', [], canvas), line).toEqual({ ok: false, why: WHY.after })
+  })
+
+  it('a mark between two things is not left at the end of a row', () => {
+    const got = placed('Cut ₹99 · Beard ₹150 · Both ₹350', 'burst.0', [], TALL, { from: 1, count: 1 })
+    if (!got.ok) throw new Error(got.why)
+    expect(got.poster.parts.filter((p) => p.text).map((p) => p.text!.content.replaceAll('\n', ' '))).toEqual(['Cut', '₹99', 'Beard ₹150 · Both ₹350'])
   })
 
   it('each layout has an id of its own, and no name says photo', () => {

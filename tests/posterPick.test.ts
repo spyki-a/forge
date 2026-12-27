@@ -3,7 +3,7 @@ import { APP_PROP_FILES } from '@shared/assets/catalog'
 import { PROP_TAGS, inflectionsOf, normaliseToken } from '@shared/automation/keywords'
 import { designOf, LAYOUTS } from '@shared/posters/layouts'
 import { LOOSE_WORDS } from '@shared/posters/looseWords'
-import { dealNewPhotos, fillPicks, GONE, NO_DESIGN, NOT_READY, offersFor, placeRow, type PosterSetting } from '@shared/posters/pick'
+import { dealNewPhotos, fillPicks, GONE, LONG_WORD, NO_DESIGN, NOT_READY, offersFor, placeRow, type PosterSetting } from '@shared/posters/pick'
 import { photosToDeal, propsFor } from '@shared/posters/pictures'
 import { TOO_LONG, WHY } from '@shared/posters/place'
 import { bigAt, lineSeconds, secondsOf, spansByLength } from '@shared/posters/times'
@@ -183,6 +183,9 @@ describe('the designs go round', () => {
     const [pick] = fill([line])
     expect(pick.design).toBeUndefined()
     expect(placeRow(line, pick, settingOf())).toEqual({ ok: false, why: TOO_LONG })
+    // there is nothing to divide in one word, so nothing offers it
+    const link = 'https://www.example.com/a-very-long-address-that-never-ends/page'
+    expect(placeRow(link, fill([link])[0], settingOf())).toEqual({ ok: false, why: LONG_WORD })
     // one that would fit without its picture says that instead
     const long = 'Do not post another reel before you have watched this one'
     const [held] = fillPicks([long], [{ id: 'a', pictures: [{ asset: 'close' }], own: ['pictures'] }], settingOf([], WIDE))
@@ -241,6 +244,9 @@ describe('the pictures', () => {
       ['We drove six hours through the rain', 'rain cloud'], ['Every loaf takes two days', 'bread'], ['Our team never sleeps in December', 'bed'],
       ['nobody would book', 'cross'], ['read the book', 'book'], ['in ten minutes', 'clock'], ['save ₹500 on every dress', 'dress']
     ]) expect(propsFor(line, bigWord(line)!)[0]?.prop, line).toBe(prop)
+    // given away it is a gift, and else it is none
+    expect([propsFor('Free parking', bigWord('Free parking')!)[0]?.prop, propsFor('I am free on Monday', bigWord('I am free on Monday')!)[0]?.prop]).toEqual(['car', 'calendar'])
+    for (const line of ['Set yourself free', 'Offer her a chair']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
     for (const line of ['He is eighty', 'మన పెళ్లి', 'Second, format the card', 'our album']) expect(propsFor(line, bigWord(line)!), line).toEqual([])
   })
 

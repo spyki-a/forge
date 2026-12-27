@@ -30,6 +30,8 @@ export type RowPoster = Placing | { ok: false; why: string; waits: true }
 export const NOT_READY = 'Its picture is not ready yet'
 export const GONE = 'Its picture is missing'
 export const NO_WORDS = 'There are no words in this line'
+/** Said instead of `TOO_LONG` where there is nothing to divide. */
+export const LONG_WORD = 'This word is too long for one poster'
 export const NO_DESIGN = 'No design fits this line with this picture'
 
 /** The big words a row has: its own while they are still inside its line, else the rule's. */
@@ -51,7 +53,7 @@ export function placeRow(line: string, pick: PosterPick, setting: PosterSetting,
   if (!design) {
     const problem = held(pick.pictures ?? [])
     if (problem) return problem
-    return { ok: false, why: pick.pictures?.length && fitsAnywhere(line, { ...pick, pictures: [] }, setting) ? NO_DESIGN : TOO_LONG }
+    return { ok: false, why: pick.pictures?.length && fitsAnywhere(line, { ...pick, pictures: [] }, setting) ? NO_DESIGN : wordsOf(line).length === 1 ? LONG_WORD : TOO_LONG }
   }
   const layout = designOf(design)?.layout
   // A design that shows no picture does not wait for one.

@@ -250,7 +250,7 @@ const STRONG: ReadonlyMap<string, number> = new Map(
 /** In "one good shot" the shot is the one thing, and not the one. */
 const DESCRIBES = set('very really good great best small little tiny big simple single quick short long new old bad perfect real honest quiet beautiful')
 const COUNTED = set('two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty hundred thousand million')
-const UNIT = set('am pm a.m. p.m. off % percent x k years year months month weeks week days day hours hour hrs minutes minute mins min seconds second secs people clients orders seats spots')
+const UNIT = set('am pm a.m. p.m. off % percent x k years year months month weeks week days day nights night hours hour hrs minutes minute mins min seconds second secs people clients orders seats spots times kg g gm grams gram ml litres km kms kilometres kilometers miles lakh lakhs crore crores million thousand hundred')
 const LINKISH = /^(?:https?:|www\.)|^@|\.(?:com|in|net|org|app|me|co)\b/i
 /** Two words are big together only while they still make one short row. */
 const PAIR_ROOM = 13
@@ -260,18 +260,22 @@ const STOPS = /[,.;:!?…]$/u
 /** How strongly a word asks to be the big one. */
 function weightOf(words: readonly string[], low: readonly string[], i: number, last: number, loud: boolean, caseless: boolean): number {
   const [word, w] = [words[i], low[i]]
+  const number = /\p{N}/u.test(w)
   let s = 0
-  if (SMALL.has(w)) s -= 14
+  // "No one" is one word, and not a big one
+  if (SMALL.has(w) || (w === 'no' && low[i + 1] === 'one')) s -= 14
   if (LINKISH.test(w)) s -= 20
   if (word.startsWith('#')) s -= 12
   if (LIGHT.has(w)) s -= 5
-  if (i === last) s += 6
-  if (/\p{N}/u.test(w)) s += /[₹$€£%]|\dx$/iu.test(w) ? 14 : i === 0 && /[.)]$/.test(word) ? -10 : /^(?:19|20)\d\d$/.test(w) ? 2 : 9
-  else if (COUNTED.has(w) || (w === 'one' && i < words.length - 1 && !DESCRIBES.has(low[i + 1]))) s += 9
+  if (i === last && !number) s += 6
+  if (number) s += /[₹$€£%]|\dx$/iu.test(w) ? 14 : i === 0 && /[.)]$/.test(word) ? -10 : /^(?:19|20)\d\d$/.test(w) ? 2 : 9
+  else if (COUNTED.has(w) || (w === 'one' && low[i - 1] !== 'no' && i < words.length - 1 && !DESCRIBES.has(low[i + 1]))) s += 9
   if (low[i + 1] === 'than' && w.endsWith('er')) s += 9
   // GUIDE in a line of small letters was typed loud on purpose
   if (!loud && !caseless && /^\p{Lu}[\p{Lu}\p{N}]+$/u.test(word.replace(/[^\p{L}\p{N}]/gu, ''))) s += 16
   s += STRONG.get(w) ?? 0
+  // Of two numbers alike the first is the big one, wherever they stand and however long they are.
+  if (number) return s + 2
   return s + Math.min(9, graphemeCount(w)) * (caseless ? 0.9 : 0.35) + (i / words.length) * 1.5
 }
 
@@ -294,6 +298,8 @@ export function bigWord(line: string): BigWords | null {
   let last = n - 1
   while (strong && last > 0 && (!holds[last] || SMALL.has(low[last]) || LIGHT.has(low[last]) || words[last].startsWith('#'))) last--
 
+  const ends = (i: number): boolean => STOPS.test(tail(words[i]))
+  const number = (i: number): boolean => /\p{N}/u.test(low[i])
   let at = 0
   let most = -Infinity
   for (let i = 0; i < n; i++) {
@@ -305,13 +311,11 @@ export function bigWord(line: string): BigWords | null {
     }
   }
 
-  const ends = (i: number): boolean => STOPS.test(tail(words[i]))
-  const number = (i: number): boolean => /\p{N}/u.test(low[i])
   const next = low[at + 1]
-  // "40 weddings", "3 am", "twelve hours"
+  // "3 am", "14 days", "one bottle"; and never "12 smells": a word is joined to digits only when it counts them
   if (
-    next !== undefined && !ends(at) && (number(at) || COUNTED.has(low[at]) || low[at] === 'one') &&
-    (UNIT.has(next) || (holds[at + 1] && !SMALL.has(next))) && graphemeCount(`${low[at]} ${next}`) <= PAIR_ROOM
+    next !== undefined && !ends(at) && (number(at) ? UNIT.has(next) : (COUNTED.has(low[at]) || low[at] === 'one') && (UNIT.has(next) || (holds[at + 1] && !SMALL.has(next)))) &&
+    graphemeCount(`${low[at]} ${next}`) <= PAIR_ROOM
   ) {
     return { from: at, count: 2 }
   }
