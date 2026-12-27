@@ -161,6 +161,7 @@ interface Host extends PostersState {
   projectGeneration: number
   dirty: boolean
   past: Project[]
+  setPlayhead: (frame: number) => void
   update: (recipe: (project: Project) => Project) => void
   notify: (message: string, kind?: 'info' | 'error') => void
   importDropped: (paths: string[]) => Promise<void>
@@ -861,6 +862,8 @@ export function createPosters(store: PostersStore): PostersState {
         get().update(() => laid.project)
         set({ posterNote: laid.note })
         saidAt = get().past
+        // At 0 the first poster is a bare background, and there was nothing else to look at. It stands whole with its last part.
+        if (project.clips.length === 0) get().setPlayhead(Math.max(...laid.project.clips.filter((c) => c.poster?.line === now.lines[0].id).map((c) => c.start)))
         store.draw(laid.solidClipIds, laid.textClipIds)
         return
       }

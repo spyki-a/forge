@@ -747,6 +747,35 @@ describe('Build', () => {
     expect(list().words).toBe(THREE)
   })
 
+  it('on an empty timeline the playhead goes to where the first poster stands whole; with something there it stays', async () => {
+    await drop('bust')
+    type(THREE)
+    await rest()
+    const designs = s().posterOffers(THREE.split('\n')[0], pick(0)).flatMap((o) => (o.ok ? [o.design] : []))
+    expect(designs.length).toBeGreaterThan(5)
+    for (const design of designs) {
+      open()
+      await drop('bust')
+      type(THREE)
+      await rest()
+      s().setPosterPictures(pick(0).id, [{ asset: 'asset-bust' }])
+      s().setPosterDesign(pick(0).id, design)
+      await build()
+      const first = of(pick(0).id)
+      expect(first.length, design).toBeGreaterThan(2)
+      expect(s().playhead).toBeGreaterThan(0)
+      for (const c of first) {
+        expect(s().playhead, design).toBeGreaterThanOrEqual(c.start + (c.transitionIn?.durationFrames ?? 0))
+        expect(s().playhead, design).toBeLessThan(c.start + c.duration)
+      }
+    }
+    s().setPlayhead(7)
+    type(`${THREE}\nThe end`)
+    await build()
+    expect(of(pick(3).id).length).toBeGreaterThan(0)
+    expect(s().playhead).toBe(7)
+  })
+
   it('what it says when it is done goes with the next thing that is done', async () => {
     const DONE = '3 posters placed, as ordinary clips.'
     await build()
