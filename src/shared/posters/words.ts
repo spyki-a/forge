@@ -253,6 +253,8 @@ const SMALL = set(`a an the my your his her its our their this that these those 
  है हैं था थी थे हो हूँ ही भी तो का की के को से में पर ने और या एक यह ये वह वो कि जो इस उस लिए गया गई रहा रही रहे कर दी दिया दो दे ली लिया लो ले कुछ करना करो करते करती किया
  ఒక ఈ ఆ మీ నా మా మన ఉంది ఉన్నాయి ఉన్నారు కోసం తో లో కూడా గా ఇది అది
  b c d e f g h j k l m n o p q r s t u v w x y z`)
+/** Whether a word only joins others: it is heard everywhere, and says nothing of which line it is in. `word` as `plain` gives it. */
+export const joinsOthers = (word: string): boolean => SMALL.has(word)
 /** Whole words that say little: a line may end on one, and then it seldom is the big one. */
 const LIGHT = set(`now today again please ever yet still already away back around together well more most lot thing things way kind part need want say said see saw get got go goes
  make makes take takes put look looks come came`)

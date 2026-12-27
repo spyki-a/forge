@@ -1,5 +1,5 @@
 import { readingSeconds } from '../graphics/beats'
-import type { PosterPick } from './types'
+import type { BigWords, PosterPick } from './types'
 import { wordsOf } from './words'
 
 /**
@@ -18,7 +18,9 @@ export interface PosterSpan {
 /** A line and what its times are worked out from. */
 export interface TimedLine {
   line: string
-  pick?: Pick<PosterPick, 'seconds' | 'big'>
+  pick?: Pick<PosterPick, 'seconds'>
+  /** Its big words. A song does not ask. */
+  big?: BigWords | null
   /** The words that stand there before the big ones. */
   lead: string
   /** Nothing does, no words and no picture. */
