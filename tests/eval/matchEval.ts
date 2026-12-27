@@ -1,0 +1,79 @@
+import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
+import { answerOf, askStructured } from '@shared/director/ask'
+import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
+import { matchPhotos, type SeenPhoto } from '@shared/posters/ask'
+import { fillPicks, matchLines, takeMatched, type PosterSetting } from '@shared/posters/pick'
+import type { PosterPick } from '@shared/posters/types'
+import { PICTURES, settingOf } from '../fixtures/posters'
+import type { MarkedLine, MatchProject } from './matchSet'
+
+/*
+ * How Match photos is scored (match.eval.test.ts runs it on a real model). The
+ * list is dealt, asked about and filled by the app's own code; what a photo is
+ * cut out to is left out, and each stands whole.
+ */
+
+/** `bare`: no photo, where one would have suited. */
+export interface Score {
+  right: number
+  fine: number
+  bare: number
+  wrong: number
+}
+export const NOTHING: Score = { right: 0, fine: 0, bare: 0, wrong: 0 }
+export const plus = (a: Score, b: Score): Score => ({ right: a.right + b.right, fine: a.fine + b.fine, bare: a.bare + b.bare, wrong: a.wrong + b.wrong })
+/** Right, or nobody would stumble over it. */
+export const suits = (score: Score): number => score.right + score.fine
+
+export function verdictOf({ right, ok = [] }: MarkedLine, photo: string | null): keyof Score {
+  const name = photo ?? 'none'
+  return right.includes(name) ? 'right' : ok.includes(name) ? 'fine' : photo === null ? 'bare' : 'wrong'
+}
+export const scoreOf = (project: MatchProject, photos: readonly (string | null)[]): Score =>
+  project.lines.reduce((sum, line, i) => plus(sum, { ...NOTHING, [verdictOf(line, photos[i])]: 1 }), NOTHING)
+
+/** What a photo picked by a throw of a die for each line gets, on average. */
+export const coinToss = ({ photos, lines }: MatchProject): Score =>
+  lines.flatMap((line) => photos.map((photo) => ({ ...NOTHING, [verdictOf(line, photo)]: 1 / photos.length }))).reduce(plus, NOTHING)
+
+const linesIn = (project: MatchProject): string[] => project.lines.map(({ line }) => line)
+function settingFor(photos: readonly string[]): PosterSetting {
+  const props = settingOf()
+  return { ...props, photos, known: (picture) => ('asset' in picture ? { picture, facts: PICTURES.wholeWide, clear: false } : props.known(picture)) }
+}
+const dealt = (project: MatchProject, photos: readonly string[]): readonly PosterPick[] => fillPicks(linesIn(project), project.lines.map((_, i) => ({ id: `l${i}` })), settingFor(photos))
+/** The photo each line's poster shows, or null. */
+const shown = (project: MatchProject, picks: readonly PosterPick[]): (string | null)[] =>
+  matchLines(linesIn(project), picks).map(({ pictures }) => pictures.flatMap((p) => ('asset' in p ? [p.asset] : []))[0] ?? null)
+
+/** What the lines have today, without a press: the photos in the order they were dropped. */
+export const byOrder = (project: MatchProject, order: readonly string[] = project.photos): (string | null)[] => shown(project, dealt(project, order))
+
+/** Every order of up to four photos, or 200 by chance of more: the one they were dropped in may be a lucky one. */
+export function ordersOf(photos: readonly string[], chance: () => number = Math.random): string[][] {
+  const all = (rest: readonly string[]): string[][] => (rest.length === 0 ? [[]] : rest.flatMap((one, i) => all(rest.toSpliced(i, 1)).map((more) => [one, ...more])))
+  if (photos.length <= 4) return all(photos)
+  const shuffled = (): string[] => photos.map((photo) => ({ photo, at: chance() })).sort((a, b) => a.at - b.at).map(({ photo }) => photo)
+  return Array.from({ length: 200 }, shuffled)
+}
+
+export type Ask = (request: CompletionRequest) => Promise<CompletionResult>
+
+/** What the model writes of a photo, asked as the store does (`seeSlots`); null when it cannot be read. */
+export async function lookAt(path: string, ask: Ask): Promise<string | null> {
+  const asked = await askStructured(ask, { ...lookPrompt({ product: 'not named', language: 'English' }), schema: lookSchema(), images: [path], maxTokens: LOOK_MAX_TOKENS })
+  return ('error' in asked.parsed ? null : readLook(asked.parsed.value)?.words) || null
+}
+
+/** One press of Match photos, the photos known by these words: the photo each line's poster shows after it, and how many answers could not be read. */
+export async function byModel(project: MatchProject, words: Record<string, string | null>, ask: Ask): Promise<{ photos: (string | null)[]; unread: number }> {
+  const picks = dealt(project, project.photos)
+  const lines = linesIn(project)
+  const seen = project.photos.flatMap((asset): SeenPhoto[] => (words[asset] ? [{ asset, words: words[asset] }] : []))
+  const got = await matchPhotos(matchLines(lines, picks), seen, async (request) => {
+    const answer = answerOf(await askStructured(ask, request))
+    return 'value' in answer ? answer.value : null
+  })
+  const found = new Map(got.flatMap((one, i) => (one ? [[picks[i].id, { ...one, line: lines[i] }] as const] : [])))
+  return { photos: shown(project, takeMatched(lines, picks, found, settingFor(project.photos))), unread: got.filter((one) => one === null).length }
+}
