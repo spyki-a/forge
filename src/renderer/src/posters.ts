@@ -300,10 +300,11 @@ export function createPosters(store: PostersStore): PostersState {
     return measured.measure
   }
 
-  /** The last one asked for of either kind: thirty rows ask for the same one. */
-  const lastSetting: Partial<Record<'filling' | 'shown', { project: Project; words: string; photos: unknown; setting: PosterSetting }>> = {}
+  /** The last one asked for of each kind: thirty rows ask for the same one. */
+  const lastSetting: Partial<Record<'filling' | 'shown' | 'wished', { project: Project; words: string; photos: unknown; setting: PosterSetting }>> = {}
   function settingOf(project: Project, of: PosterList, filling = false): PosterSetting | null {
-    const kind = filling ? 'filling' : 'shown'
+    // While a new look prints, the rows show it and the plan is still made in the old one: the page asks for both, one after the other.
+    const kind = filling ? 'filling' : of.look === get().posterLook ? 'wished' : 'shown'
     const last = lastSetting[kind]
     const measure = last && last.project === project && last.words === of.words ? last.setting.measure : measureFor(of.words)
     if (!measure) return null

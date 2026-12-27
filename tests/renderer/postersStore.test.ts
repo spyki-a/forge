@@ -700,6 +700,26 @@ describe('Look', () => {
     expect(s().project).toBe(was)
   })
 
+  /** The page's rows and its foot each ask in a selector, by turns: another answer each time and it draws for ever. */
+  it('while it prints, the page is given the same answers for the same question', async () => {
+    await build()
+    main.printGate = new Promise(() => undefined)
+    s().setPosterLook({ ink: '#0f1230' })
+    for (let turn = 0; turn < 2; turn++) {
+      await rest()
+      expect(s().posterLook).not.toBeNull()
+      const asked = (): unknown[] => [s().posterPlan(), s().posterList(), ...linesOf(THREE).flatMap((line, i) => [s().posterRow(line, pick(i)), s().posterOffers(line, pick(i))])]
+      const first = asked()
+      asked().forEach((answer, i) => expect(answer, String(i)).toBe(first[i]))
+      // The rows are in the new look before the timeline is.
+      const row = s().posterRow('She said yes', pick(2))
+      expect(row.ok && row.poster.parts.some((p) => p.text?.color === '#0f1230')).toBe(true)
+      s().setPosterLook({ ink: '#0f1230' })
+    }
+    main.printGate = null
+    s().cancelPosters()
+  })
+
   it('a Stop leaves the posters as they were', async () => {
     await build()
     const was = s().project
