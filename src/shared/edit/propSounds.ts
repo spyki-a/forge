@@ -5,7 +5,6 @@ import { SOUND_ROLES } from '../director/soundRoles'
 import { baseNameOf, dirNameOf, joinPath } from '../project/relink'
 import { isAudible } from '../render/audibility'
 import {
-  MAX_TRACKS,
   PROP_SOUND_LANE_NAME,
   PROP_SOUND_RULE,
   addTrack,
@@ -51,7 +50,7 @@ const APART_SECONDS = 1
 /** A prop and a hit of the Director's this close are heard as one. */
 const SAME_MOMENT_SECONDS = 0.1
 
-/** Two props that land together are both heard. Of more than that, the rest are there without a sound: each would take a track of its own. */
+/** Two props that land together are both heard. Of more than that, the rest are there without a sound: each would take a track of its own. It is the sounds' own number, whatever tracks the person has (`trackCount`). */
 const MOST_LANES = 2
 
 const id = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -95,13 +94,15 @@ const withAsset = (project: Project, asset: MediaAsset): Project =>
 /**
  * Where a sound goes: the first of our own tracks that is free there, else a
  * new one, heard as the ones there are: a person who muted these sounds has
- * muted the next one too. Null with two of ours and neither free, and at the
- * track ceiling.
+ * muted the next one too. Null with two of ours and neither free. How many
+ * tracks the person has is no matter: posters often fill the twelve there can
+ * be, and a prop then had no sound, or two lay over each other on one track.
  *
  * `here` is the track a sound that moves is on already: one of the person's,
  * where they put it, is kept while it is free, and a locked one of ours is not
  * left. A third is made for one that is moved over two others, and goes again
- * once it is past them: two sounds are never over each other on a track.
+ * once it is past them. Moved over three it waits with its prop until there is
+ * room (`withKeptSound`): two sounds are never over each other on a track.
  */
 function laneFor(project: Project, sound: Pick<Clip, 'id' | 'start' | 'duration'>, here?: string): { project: Project; trackId: string } | null {
   const free = (t: Track): boolean => overlapsOn(project, t.id, sound.start, sound.duration, sound.id).length === 0
@@ -110,10 +111,11 @@ function laneFor(project: Project, sound: Pick<Clip, 'id' | 'start' | 'duration'
   const lanes = project.tracks.filter(isPropSoundLane)
   const ours = lanes.find((t) => (!t.locked || t.id === here) && free(t))
   if (ours) return { project, trackId: ours.id }
-  if (project.tracks.length >= MAX_TRACKS || (here === undefined && lanes.length >= MOST_LANES)) return null
-  const grown = addTrack(project, 'audio', 'top')
-  const added = { ...grown.tracks[grown.tracks.length - 1], name: PROP_SOUND_LANE_NAME, muted: lanes[0]?.muted ?? false, ...(lanes[0]?.solo ? { solo: true } : {}) }
-  return { project: { ...grown, tracks: grown.tracks.map((t) => (t.id === added.id ? added : t)) }, trackId: added.id }
+  if (lanes.length >= MOST_LANES + (here === undefined ? 0 : 1)) return null
+  // Made beside no other, or `addTrack` would refuse it with the person's twelve there.
+  const [made] = addTrack({ ...project, tracks: [] }, 'audio').tracks
+  const added = { ...made, name: PROP_SOUND_LANE_NAME, muted: lanes[0]?.muted ?? false, ...(lanes[0]?.solo ? { solo: true } : {}) }
+  return { project: { ...project, tracks: [...project.tracks, added] }, trackId: added.id }
 }
 
 /**
@@ -149,7 +151,7 @@ const heardJustBefore = (project: Project, frame: Frames): boolean => {
 
 function withItsSound(project: Project, clip: Clip): Project {
   const prop = propShown(project, clip)
-  if (!prop || prop.offline || clip.propSoundOff || project.clips.some((c) => isPropSound(c) && c.forGraphic === clip.id)) return project
+  if (!prop || prop.offline || clip.propSoundOff || clip.propSoundWas || project.clips.some((c) => isPropSound(c) && c.forGraphic === clip.id)) return project
   if (carriesOn(project, clip) || directorHits(project, clip.start)) return project
   // One placed by hand is always heard.
   if ((clip.generatedBy || clip.poster) && heardJustBefore(project, clip.start)) return project
@@ -170,7 +172,7 @@ const soundOn = (clip: Clip, prop: MediaAsset, asset: MediaAsset): Omit<Clip, 't
   generatedBy: { rule: PROP_SOUND_RULE, reason: `comes with the ${prop.name}` }
 })
 
-/** The sound on its track, with its file. With no track free and none to add the prop is there without it. */
+/** The sound on its track, with its file. With neither of ours free the prop is there without it. */
 function laid(project: Project, sound: Omit<Clip, 'trackId'>, file: MediaAsset, here?: string): Project {
   const lane = laneFor(project, sound, here)
   return lane ? withAsset({ ...lane.project, clips: [...lane.project.clips, { ...sound, trackId: lane.trackId }] }, file) : project
@@ -182,7 +184,7 @@ function kept(project: Project, sound: Clip, clip: Clip): PropSoundWas {
   return { file: baseNameOf(assetById(project, sound.assetId)?.path ?? ''), start: sound.start - clip.start, trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes }
 }
 
-/** The prop with the sound it had when the switch was turned off, as the person had left it, wherever the prop has gone since. */
+/** The prop with the sound it had when the switch was turned off, as the person had left it, wherever the prop has gone since. While there is no room for that it waits. */
 function withKeptSound(project: Project, clip: Clip): Project {
   const { propSoundWas: was, ...bare } = clip
   const prop = was ? propShown(project, clip) : null
@@ -196,7 +198,9 @@ function withKeptSound(project: Project, clip: Clip): Project {
   const whole = file === baseNameOf(asset.path) ? sound : { ...sound, inPoint: 0, duration: asset.durationFrames }
   const at = clip.start + after
   const there = at >= 0 ? { ...whole, start: at } : shiftedSound({ ...whole, start: 0, trackId }, at)
-  return there ? laid(next, there, asset, trackId) : next
+  if (!there) return next
+  const back = laid(next, there, asset, trackId)
+  return back === next ? project : back
 }
 
 /**
@@ -321,14 +325,20 @@ export function settlePropSounds(before: Project, after: Project): Project {
   for (const soundId of changed) {
     const sound = next.clips.find((c) => c.id === soundId)!
     const lane = laneFor(next, sound, sound.trackId)
-    if (!lane || lane.trackId === sound.trackId) continue
+    if (lane?.trackId === sound.trackId) continue
     left.push(sound)
-    next = { ...lane.project, clips: next.clips.map((c) => (c === sound ? { ...c, trackId: lane.trackId } : c)) }
+    if (lane) {
+      next = { ...lane.project, clips: next.clips.map((c) => (c === sound ? { ...c, trackId: lane.trackId } : c)) }
+      continue
+    }
+    const clips = next.clips.map((c) => (c.id === sound.forGraphic ? { ...c, propSoundWas: kept(next, sound, c) } : c))
+    next = without({ ...next, clips }, [sound])
   }
   // Each track these leave empty goes, for the next picture's sake and so that nothing else lands on it: but one the person muted, soloed or locked says how the next sound is to be heard.
   const theirs = next.tracks.find((t) => isPropSoundLane(t) && (t.muted || t.solo || t.locked))
   if (left.length > 0) next = withoutEmptiedLanes(next, left, theirs)
 
+  // Those that wait with their props: from the switch, or for want of room.
   if (after.propSounds !== false) next = next.clips.reduce(withKeptSound, next)
   if (before.propSounds === false || after.propSounds === false) return next
   const sounds = new Set(next.clips.flatMap((c) => (isPropSound(c) ? [c.forGraphic!] : [])))

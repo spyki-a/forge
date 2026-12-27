@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyProject, isPropSound, PROP_SOUND_RULE, type Clip, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, emptyProject, isPropSound, MAX_TRACKS, PROP_SOUND_RULE, trackCount, type Clip, type Project } from '@shared/timeline'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
@@ -680,6 +680,7 @@ describe('Build', () => {
       sounds().map((c) => ({ c, prop: at(c.forGraphic!) })).sort((a, b) => a.prop.start - b.prop.start).map(({ c, prop }) => [pictureOf(prop), c.start - prop.start])
     const soundOf = (prop: string): Clip => sounds().find((c) => pictureOf(at(c.forGraphic!)) === prop)!
     const together = (...props: string[]): [string, number][] => props.map((prop) => [prop, 0])
+    const apart = (): boolean => sounds().every((a) => sounds().every((b) => a === b || a.trackId !== b.trackId || clipEnd(a) <= b.start || clipEnd(b) <= a.start))
     const four = async (project?: Project): Promise<void> => {
       if (project) open(project)
       type(FOUR.join('\n'))
@@ -735,6 +736,24 @@ describe('Build', () => {
       await build()
       expect(at(soundOf('dog').forGraphic!).start).toBe(cut)
       expect(heard().sort()).toEqual([['airplane', 0], ['dog', 0], ['umbrella', 0]])
+    })
+
+    it('with the most tracks there can be every one is heard, and none lies over another', async () => {
+      let full = openProject()
+      while (trackCount(full) < MAX_TRACKS - 7) full = addTrack(full, 'audio')
+      await four(full)
+      s().setPosterDesign(pick(0).id, 'strip.0')
+      await build()
+      expect(trackCount(s().project)).toBe(MAX_TRACKS)
+      expect(heard()).toEqual(together('camera', 'coffee_cup', 'heart', 'umbrella'))
+      // One placed by hand on a poster with a prop is heard as well.
+      const top = s().project.tracks.filter((t) => t.kind === 'video').at(-1)!
+      await s().placeLibraryAsset('app_props/dog.png', 'dog', top.id, at(soundOf('umbrella').forGraphic!).start)
+      expect(heard()).toContainEqual(['dog', 0])
+      // The lines get shorter, and what rang on by itself meets the next.
+      for (const i of [0, 1, 2]) s().setPosterSeconds(pick(i).id, 1)
+      await build()
+      expect([sounds().length, apart(), heard().filter(([, later]) => later !== 0)]).toEqual([5, true, []])
     })
   })
 

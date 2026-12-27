@@ -14,6 +14,7 @@ import { copySelection, detachAudio, duplicateSelection, moveMany, pasteClipboar
 import { removeWithFollowers, silenceGraphics } from '@shared/graphics/apply'
 import { deserializeProject, serializeProject } from '@shared/project'
 import { convertFrameRate } from '@shared/project/frameRate'
+import { buildRenderPlan } from '@shared/render/plan'
 import {
   MAX_TRACKS,
   PROP_SOUND_LANE_NAME,
@@ -55,7 +56,7 @@ const clip = (id: string, assetId: string, start: number, over: Partial<Clip> = 
 })
 const ruled = (id: string, assetId: string, start: number): Clip => clip(id, assetId, start, { generatedBy: { rule: PROP_RULE, reason: 'said' } })
 
-const PROPS = ['camera', 'dog', 'rain_cloud', 'fire', 'umbrella'].map((id) => picture(id))
+const PROPS = ['camera', 'dog', 'rain_cloud', 'fire', 'umbrella', 'airplane'].map((id) => picture(id))
 const scene = (clips: Clip[], over: Partial<Project> = {}): Project => ({
   ...emptyProject(), assets: [talk, ...PROPS], clips: [clip('talk', 'talk', 0, { trackId: 'v1', duration: 3000 }), ...clips], ...over
 })
@@ -174,14 +175,17 @@ describe('the track', () => {
     expect(soundOf(muted, 'c').trackId).toBe('quiet')
   })
 
-  it('at the most tracks there can be, the prop is there without a sound', () => {
-    const before = full(scene([clip('c', 'camera', 0)]))
-    expect(withPropSounds(before, ['c'])).toBe(before)
-    // Its own track, with something in the way, is no room either.
-    const one = addTrack(scene([clip('a', 'rain_cloud', 0), clip('b', 'dog', 10, { trackId: 'v1' })]), 'video')
-    const p = withPropSounds({ ...full(one), tracks: full(one).tracks.slice(1) }, ['a', 'b'])
-    expect(p.tracks).toHaveLength(MAX_TRACKS)
-    expect(heard(p)).toEqual([['a', 'rain.wav', 0]])
+  it('with the most tracks a person can have, a prop is heard as in any film: the sounds have tracks of their own number', () => {
+    const before = full(scene([clip('a', 'rain_cloud', 0), clip('b', 'dog', 10, { trackId: 'v1' }), clip('c', 'fire', 12, { trackId: 'v3' })]))
+    const p = withPropSounds(before, ['a', 'b', 'c'])
+    expect(heard(p)).toEqual([['a', 'rain.wav', 0], ['b', 'dog.wav', 10]])
+    // None of the person's was taken or named for them.
+    expect(p.tracks.slice(0, MAX_TRACKS)).toEqual(before.tracks)
+    expect(p.tracks.slice(MAX_TRACKS).map((t) => [t.kind, t.name])).toEqual([1, 2].map(() => ['audio', PROP_SOUND_LANE_NAME]))
+    expect(new Set(p.tracks.map((t) => t.id)).size).toBe(MAX_TRACKS + 2)
+    expect(apart(p)).toBe(true)
+    // And nobody's next track is refused for them, or let in: the person has twelve.
+    expect([trackCount(p), trackLimitReached(p)]).toEqual([MAX_TRACKS, true])
   })
 
   it('and never is it the person’s that is counted full for them: two of ours at the most, beside as many of theirs as there were ever room for', () => {
@@ -455,10 +459,33 @@ describe('dragged past another prop', () => {
     expect(lanes(move(over, 'c', 500))).toHaveLength(2)
   })
 
-  it('at the most tracks there can be it still goes with its prop', () => {
+  it('with the most tracks a person can have it still goes with its prop, and lies over no other', () => {
     const base = placed(clip('a', 'umbrella', 100), clip('b', 'rain_cloud', 200, { trackId: 'v1' }))
     const p = move(full(base), 'b', 110)
-    expect([soundOf(p, 'b').start, p.tracks.length]).toEqual([110, MAX_TRACKS])
+    expect([soundOf(p, 'b').start, trackCount(p), lanes(p).length, apart(p)]).toEqual([110, trackCount(full(base)), 2, true])
+  })
+
+  it('over three at once there is no fourth track: it waits with its prop, as the person had it, and is back as soon as there is room', () => {
+    const base = placed(clip('a', 'umbrella', 100), clip('b', 'rain_cloud', 110, { trackId: 'v1' }), clip('c', 'airplane', 300), clip('d', 'dog', 500))
+    const third = move(base, 'c', 112)
+    const p = move(third, soundOf(third, 'd').id, 504, { volume: 0.2 })
+    const over = move(p, 'd', 120)
+    expect([lanes(over).length, apart(over), heard(over).map(([id]) => id)]).toEqual([3, true, ['a', 'b', 'c']])
+    // It was not deleted by hand.
+    expect(over.clips.find((c) => c.id === 'd')).toMatchObject({ propSoundWas: { start: 4, volume: 0.2 } })
+    expect(over.clips.some((c) => c.propSoundOff)).toBe(false)
+    // One that stands far from its prop waits as well, and no new one comes on the prop's own frame meanwhile.
+    const far = move(move(third, soundOf(third, 'd').id, 560), 'd', 58)
+    expect(far.clips.find((c) => c.id === 'd')!.propSoundWas).toMatchObject({ start: 60 })
+    expect(withPropSounds(far, ['d'])).toBe(far)
+    const kept = over.clips.find((c) => c.id === 'd')!.propSoundWas
+    expect(edit(edit(over, (q) => setPropSounds(q, false)), (q) => setPropSounds(q, true)).clips.find((c) => c.id === 'd')!.propSoundWas).toEqual(kept)
+    // Its prop goes on; or one that was in its way goes.
+    for (const free of [move(over, 'd', 500), remove(over, 'a')]) {
+      const prop = free.clips.find((c) => c.id === 'd')!
+      expect(soundOf(free, 'd')).toMatchObject({ start: prop.start + 4, volume: 0.2, inPoint: 0, duration: Math.ceil(APP_SOUND_SECONDS.dog * FPS) })
+      expect([apart(free), free.clips.some((c) => 'propSoundWas' in c)]).toEqual([true, false])
+    }
   })
 
   it('a sound put on a track of the person’s stays there, until something of theirs is in its way', () => {
@@ -668,6 +695,20 @@ describe('cleared', () => {
 
 describe('kept in the project file', () => {
   const file = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '0.1.0' })))).project
+
+  it('twelve tracks of the person’s and three of the sounds’, one waiting: opened, it is the same, and the export hears each', () => {
+    const base = placed(clip('a', 'umbrella', 100), clip('b', 'rain_cloud', 110, { trackId: 'v1' }), clip('c', 'airplane', 300), clip('d', 'dog', 500))
+    let p = move(move(full(base), 'c', 112), 'd', 120)
+    while (!trackLimitReached(p)) p = addTrack(p, 'audio')
+    expect([trackCount(p), lanes(p).length, p.clips.filter((c) => c.propSoundWas).length]).toEqual([MAX_TRACKS, 3, 1])
+    const read = file(p)
+    // Without the lines of a sound that nobody changed: `undefined` is no word of a file.
+    expect(read).toEqual(JSON.parse(JSON.stringify(p)))
+    expect(read.tracks.map((t) => t.id)).toEqual(p.tracks.map((t) => t.id))
+    const { args } = buildRenderPlan({ project: read, outputPath: '/x.mp4' })
+    for (const sound of ['rain.wav', 'plane.wav']) expect(args.some((a) => a.endsWith(`/app_sounds/${sound}`)), sound).toBe(true)
+    expect(soundOf(move(read, 'd', 500), 'd').start).toBe(500)
+  })
 
   it('the sounds, whose they are, the switch and the mark of one deleted by hand', () => {
     const base = placed(clip('a', 'camera', 100), clip('b', 'dog', 400))

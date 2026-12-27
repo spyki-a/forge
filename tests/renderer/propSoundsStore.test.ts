@@ -146,13 +146,13 @@ describe('the doors, counted in the source', () => {
     expect(adds.map((f) => relative(shared, join(shared, f)).split('\\').join('/')).sort()).toEqual(Object.keys(PURE).sort())
   })
 
-  it('and nobody counts the sounds’ tracks against the most there can be', () => {
+  it('and nobody counts the sounds’ tracks against the most there can be, nor all of them against the sounds', () => {
     const src = join(ROOT, 'src')
     const counts = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((f) => /\.tsx?$/.test(f) && /tracks\.length[^\n]*MAX_TRACKS/.test(readFileSync(join(src, f), 'utf8')))
       .map((f) => f.split('\\').join('/'))
-    // The sounds themselves stop at it.
-    expect(counts).toEqual(['shared/edit/propSounds.ts'])
+    // Nor do the sounds count the person's against themselves: they have a number of their own.
+    expect(counts).toEqual([])
   })
 
   it('every edit goes through the store’s one update, which settles the sounds', () => {
@@ -211,12 +211,16 @@ describe('a prop comes in', () => {
     expect([sounds().length, lanes().length]).toEqual([0, 0])
   })
 
-  it('at the most tracks there can be it lands without one, and nothing is said', async () => {
+  it('with the most tracks there can be it is heard as well, and nothing is said', async () => {
     let p: Project = emptyProject()
     while (p.tracks.length < MAX_TRACKS) p = addTrack(p, 'video')
     scene({ tracks: p.tracks })
-    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
-    expect([project().clips.length, sounds().length, state().notices.length]).toEqual([2, 0, 0])
+    await oneStep(() => state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300))
+    expect([heard(), state().notices.length]).toEqual([[['camera.png', 'shutter.wav', 300]], 0])
+    expect(project().tracks.slice(0, MAX_TRACKS)).toEqual(p.tracks)
+    // Deleted, its track goes with it, and the twelve stay.
+    state().deleteSelection()
+    expect([sounds().length, project().tracks]).toEqual([0, p.tracks])
   })
 })
 

@@ -618,7 +618,7 @@ export interface Clip {
   forGraphic?: string
   /** A prop whose sound was deleted by hand: turning Prop sounds off and on again does not bring it back. */
   propSoundOff?: true
-  /** The sound this prop had when Prop sounds was turned off, for when it is on again. */
+  /** The sound this prop had when Prop sounds was turned off, for when it is on again; or while there is no track for it. */
   propSoundWas?: PropSoundWas
   /**
    * Set when an automation rule created this clip.
