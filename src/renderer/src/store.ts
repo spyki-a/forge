@@ -5671,7 +5671,8 @@ export const useEditor = create<EditorState>((set, get) => ({
             untellable = words ? -Infinity : untellable + 1
             other.told.set(x.slot.assetId, { key: keys[x.path]!, model: result.model, words: words ?? '' })
           } catch (err) {
-            if (signal?.aborted || unwrapError(err) === PICTURE_NOT_OPENED) throw err
+            const raw = unwrapError(err)
+            if (signal?.aborted || raw === PICTURE_NOT_OPENED) throw err
             // A server that is gone is found out at the next look.
             untellable = Infinity
           }
