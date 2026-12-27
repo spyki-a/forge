@@ -3,8 +3,9 @@ import type { PosterPick } from './types'
 import { wordsOf } from './words'
 
 /**
- * How long each poster stays, by the length of its line. A song and a voice
- * give the same spans later, and `lay.ts` asks no more of any of them.
+ * How long each poster stays, by the length of its line. A song (songTimes.ts)
+ * and a voice (voiceTimes.ts) give the same spans, and `lay.ts` asks no more
+ * of any of them.
  */
 export interface PosterSpan {
   /** In frames of the timeline. */
@@ -14,23 +15,37 @@ export interface PosterSpan {
   bigAt?: number
 }
 
+/** A line and what its times are worked out from. */
+export interface TimedLine {
+  line: string
+  pick?: Pick<PosterPick, 'seconds' | 'big'>
+  /** The words that stand there before the big ones. */
+  lead: string
+  /** Nothing does, no words and no picture. */
+  alone: boolean
+}
+
 /** What a hand may set, in seconds. */
 export const LEAST_SECONDS = 1
 export const MOST_SECONDS = 10
 
 /** The eye finds the poster, reads it, and has a moment more. */
-const FINDS = 0.35
+export const FINDS = 0.35
 const RESTS = 0.8
-const SHORTEST = 1.5
+export const SHORTEST = 1.5
 const LONGEST = 4
 /** The last one is what stays: it holds this much longer, unless a hand set its time. */
-const LAST_HOLDS = 1
+export const LAST_HOLDS = 1
 
 /** A line's own time, before the last one's second more. */
 export const lineSeconds = (line: string): number => Math.min(LONGEST, Math.max(SHORTEST, FINDS + readingSeconds(line) + RESTS))
 
+/** What a hand set for it, or undefined. */
+export const handSeconds = (pick: Pick<PosterPick, 'seconds'> | undefined): number | undefined =>
+  pick?.seconds === undefined ? undefined : Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, pick.seconds))
+
 export const secondsOf = (line: string, pick: Pick<PosterPick, 'seconds'> | undefined, last: boolean): number =>
-  pick?.seconds !== undefined ? Math.min(MOST_SECONDS, Math.max(LEAST_SECONDS, pick.seconds)) : lineSeconds(line) + (last ? LAST_HOLDS : 0)
+  handSeconds(pick) ?? lineSeconds(line) + (last ? LAST_HOLDS : 0)
 
 /** One poster after the other from `start`, each a whole number of frames. */
 export function spansByLength(lines: readonly { line: string; pick?: Pick<PosterPick, 'seconds'> }[], fps: number, start = 0): PosterSpan[] {
