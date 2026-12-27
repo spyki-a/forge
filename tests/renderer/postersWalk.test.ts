@@ -14,7 +14,8 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './post
  * placed, moved and deleted, sounds moved, turned down and deleted, a talk
  * before them sped up, cut and crossfaded, clips and posters cut and pasted,
  * and Build between them. After every press the rules a person would name are
- * read.
+ * read. In some of them there are photos, and an AI model that picks one for
+ * each line while the next presses are made, or never answers.
  *
  * The two were made apart, and each was right by itself. What was wrong where
  * they meet was found by a walk like this one, in presses nobody had thought
@@ -79,6 +80,8 @@ const sorted = (value: unknown): unknown =>
   Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)])) : value
 /** By value, whatever the order of what is written. */
 const same = (a: Project, b: Project): boolean => a === b || JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
+/** What an AI model wrote of a photo is kept without an undo step, so it may have come after what Undo goes back to. */
+const unseen = (p: Project): Project => ({ ...p, vision: undefined })
 const opened = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '1' })))).project
 
 /** The clips of the track the talk is on, in their order. */
@@ -312,10 +315,44 @@ const HANDS: Record<string, [often: number, press: (a: number, b: number, c: num
     await s().pasteClipboard()
     return prop
   }],
+  'Match photos': [6, (a, b) => {
+    if (s().posterPhotos().here < 2) return
+    // From an answer at once to one that comes some presses later; and none at all.
+    model = { chance: chanceOf(Math.floor(a * 1e6)), after: b < 0.85 ? Math.round(b * 25) : null }
+    void s().matchPosterPhotos()
+  }],
+  'Match photos stopped': [1, () => s().cancelMatch()],
   Clear: [1, async () => (await rest(600), s().clearPosters())],
   Undo: [3, () => s().undo()],
   Redo: [2, () => s().redo()]
 }
+/** The AI model of a walk: it looks at a photo and picks one by chance, some time after it is asked or never. */
+let model: { chance: () => number; after: number | null } = { chance: () => 0, after: null }
+async function answered({ images, user }: { images?: string[]; user: string }): Promise<object> {
+  const { chance, after } = model
+  await (after === null ? new Promise(() => undefined) : new Promise((go) => setTimeout(go, after)))
+  const answer = images
+    ? { people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable', words: images[0] }
+    : { word: 1, photo: Math.floor(chance() * (user.slice(0, user.indexOf('\n\n')).split('\n').length + 1)) }
+  return { text: JSON.stringify(answer), model: 'm', provider: 'ollama', truncated: false }
+}
+
+/** What Match photos may do while nobody presses anything: photos of the project on lines whose picture nobody chose, in one step, and not a frame of the film. */
+function wrongInMatch(was: { film: Project; list: PosterList; steps: number }): string | null {
+  const [is, photos] = [list(), new Set(now().assets.filter((asset) => !asset.library && !asset.cutout).map((asset) => asset.id))]
+  if (now().clips !== was.film.clips || now().tracks !== was.film.tracks) return 'Match photos changed the film'
+  if (is.words !== was.list.words) return 'Match photos changed the words'
+  if (s().past.length > was.steps + 1) return 'Match photos is more than one step'
+  for (const [i, pick] of is.lines.entries()) {
+    const before = was.list.lines[i]
+    if (pick.id !== before.id) return 'Match photos made another line of one'
+    if (before.own?.includes('pictures') && JSON.stringify(pick) !== JSON.stringify(before)) return `Match photos changed line ${i + 1}, whose picture was chosen by hand`
+    if (JSON.stringify([pick.own, pick.built, pick.seconds]) !== JSON.stringify([before.own, before.built, before.seconds])) return `Match photos changed what was chosen for line ${i + 1}`
+    if (pick !== before && pick.pictures?.some((p) => 'asset' in p && !photos.has(p.asset))) return `line ${i + 1} got a photo that is not there`
+  }
+  return null
+}
+
 /** What deletes a sound when it is one that was picked. */
 const QUIETENS = new Set(['a sound deleted', 'cut or copied, and pasted', 'a clip deleted and the rest closed up'])
 const OFTEN = Object.entries(HANDS).flatMap(([name, [often]]) => Array.from({ length: often }, () => name))
@@ -328,15 +365,17 @@ const pressesOf = (seed: number): Press[] => {
 
 const TALK = { id: 'talk', assetId: 'talk', start: 0, duration: 300, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
 
-/** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be; and of two one has a talk before the posters. */
+/** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be; of two one has a talk before the posters; and of four one has photos. */
 async function walk(seed: number, presses: readonly Press[]): Promise<{ at: number; wrong: string } | null> {
   vi.spyOn(Math, 'random').mockImplementation(chanceOf(seed * 7919))
   const main = playMain()
   main.forge.peaks = async (_: string, buckets: number) => ({ values: Array.from({ length: buckets * 2 }, (_, i) => (i % 2 ? TALKS : -TALKS)), buckets, durationMs: 10_000 })
+  main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((path) => [path, path]))
+  main.forge.directorComplete = answered
   stubPage(main)
   useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
-  let project = openProject([], { id: 'walk' })
-  if (seed % 2 === 0) project = { ...project, assets: [{ ...photoAt('talk'), id: 'talk', kind: 'video', durationFrames: 300, hasAudio: true, fps: 30 } satisfies MediaAsset], clips: [{ ...TALK, trackId: project.tracks[0].id }] }
+  let project = openProject(seed % 4 === 3 ? ['bust', 'couple', 'child'] : [], { id: 'walk' })
+  if (seed % 2 === 0) project = { ...project, assets: [...project.assets, { ...photoAt('talk'), id: 'talk', kind: 'video', durationFrames: 300, hasAudio: true, fps: 30 } satisfies MediaAsset], clips: [{ ...TALK, trackId: project.tracks[0].id }] }
   if (seed % 3 === 1) while (project.tracks.length < 8) project = addTrack(project, 'audio')
   useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], shelfTool: 'narration', aspect: '9:16' })
   s().refreshPosters(true)
@@ -373,11 +412,15 @@ async function walk(seed: number, presses: readonly Press[]): Promise<{ at: numb
       const made = back ? 0 : s().past.length - steps
       if (made > 0) {
         for (let i = 0; i < made; i++) s().undo()
-        if (!same(now(), before)) return { at, wrong: 'Undo does not bring back what stood' }
+        if (!same(unseen(now()), unseen(before))) return { at, wrong: 'Undo does not bring back what stood' }
         for (let i = 0; i < made; i++) s().redo()
-        if (!same(now(), after)) return { at, wrong: 'Redo is not what was made' }
+        if (!same(unseen(now()), unseen(after))) return { at, wrong: 'Redo is not what was made' }
       }
+      const alone = { film: now(), list: list(), steps: s().past.length }
+      const matching = s().posterMatching !== null
       await rest(60)
+      const matched = matching ? wrongInMatch(alone) : null
+      if (matched) return { at, wrong: matched }
       if (now().clips.some((c) => c.assetId === 'talk') && soundsOf(now()).some((c) => c.volume === PROP_SOUND_GAIN)) return { at, wrong: 'a sound has no level beside the talk' }
     }
     return null

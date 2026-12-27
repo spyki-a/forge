@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '@shared/timeline'
-import { eyesOf, needsLook, needsMeasure, withVision, type AssetVision } from '@shared/director/eyes'
+import { eyesOf, needsLook, needsMeasure, withoutLooks, withVision, type AssetVision } from '@shared/director/eyes'
 import { conforms } from '@shared/director/conforms'
 import { LOOK_SYSTEM, lookLine, lookPrompt, lookSchema, readLook, type StoredLook } from '@shared/director/look'
 import type { Measure } from '@shared/director/gate'
@@ -49,6 +49,12 @@ describe('what is kept', () => {
     let p = withVision(emptyProject(), 'a', 'k1', { measure })
     p = withVision(p, 'a', 'k1', { look })
     expect(p.vision!.a).toEqual({ key: 'k1', measure, look })
+  })
+
+  it('a look that turned out to be none is forgotten, and nothing else is', () => {
+    const seen = withVision(withVision(emptyProject(), 'a', 'k1', { measure, look }), 'b', 'k2', { look })
+    expect(withoutLooks(seen, ['a', 'c']).vision).toEqual({ a: { key: 'k1', measure }, b: { key: 'k2', look } })
+    expect(withoutLooks(emptyProject(), ['a']).vision).toEqual({})
   })
 
   it('the gate reads looks without their bookkeeping, for the slots on offer only', () => {

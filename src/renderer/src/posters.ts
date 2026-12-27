@@ -4,8 +4,12 @@ import { cutoutProgressLine, type FoundPicture, type PrintAsk, type WholeBecause
 import { wholePicture } from '@shared/cutoutFacts'
 import { isPhoto } from '@shared/edit/photos'
 import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
+import { withoutLooks } from '@shared/director/eyes'
+import { readLook } from '@shared/director/look'
+import type { CompletionRequest } from '@shared/director/provider'
 import { freshId } from '@shared/edit/recipes'
-import { caughtError } from '@shared/errorText'
+import { caughtError, unwrapError } from '@shared/errorText'
+import { matchPhotos, type SeenPhoto } from '@shared/posters/ask'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
 import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
@@ -15,7 +19,7 @@ import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/poster
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { designOf } from '@shared/posters/layouts'
 import { FIRST_LOOK } from '@shared/posters/looks'
-import { dealNewPhotos, fillPicks, MOST_POSTERS, notShown, notShownNote, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
+import { dealNewPhotos, fillPicks, matchLines, MOST_POSTERS, notShown, notShownNote, NOT_READY, offersFor, onNoPosterNote, placeRow, takeMatched, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { photosToDeal } from '@shared/posters/pictures'
 import type { KnownPicture, PrintWant } from '@shared/posters/place'
 import { MOST_ADDED } from '@shared/posters/saved'
@@ -86,6 +90,10 @@ export interface PostersState {
   posterDropNote: string | null
   /** The lines that are to be divided, the one the AI model is asked about now first. */
   posterDividing: readonly string[]
+  /** What Match photos is doing now, or null. */
+  posterMatching: string | null
+  /** What came of the last Match photos (`posterMatchSaid` says it). */
+  posterMatchNote: string | null
 
   /** The tile is on screen, or something it reads has changed: faces, outlines and small prints are asked for. `opened`: it has just come up, and what could not be read is tried once more. */
   refreshPosters: (opened?: boolean) => void
@@ -106,6 +114,10 @@ export interface PostersState {
   /** For all of them, and for the posters that stand: printed first, then changed in one step. */
   setPosterLook: (patch: Partial<Omit<PosterLook, 'id'>>) => void
   dividePosterLine: (line: string) => Promise<void>
+  /** The AI model picks a photo for each line whose picture the person has not chosen: one undo step, or nothing at all. */
+  matchPosterPhotos: () => Promise<void>
+  /** Stops it at once: the list is as it was. */
+  cancelMatch: () => void
   openPosterRow: (line: string | null) => void
   showPosterSamples: (on: boolean) => void
   /** The photos that could not be cut out for want of the finder or the helper, or that failed, once more. */
@@ -152,6 +164,8 @@ export interface PostersState {
   posterAway: (line: string, pick: PosterPick) => boolean
   /** The posters stand on a locked track. */
   posterLocked: () => boolean
+  /** What came of the last Match photos, for as long as nothing was done after it. */
+  posterMatchSaid: () => string | null
   /** What the last Build did, for as long as nothing was done after it: an Undo of it must not leave the sentence standing. */
   posterSaid: () => string | null
 }
@@ -184,6 +198,10 @@ export interface PostersStore {
   draw: (solidClipIds: readonly string[], textClipIds: readonly string[]) => void
   /** Where the AI model finds the places to cut a line, or null: then the rule does it. */
   askDivision: (line: string) => Promise<readonly string[] | null>
+  /** The AI model looks at those of these photos it has not seen yet, and what it wrote of each stays in the project (`Project.vision`). Rejects when it could not look. */
+  lookAtPhotos: (photos: readonly string[], looking: (at: number, of: number) => void, signal: AbortSignal) => Promise<void>
+  /** The AI model's answer, or null for one that cannot be read. Rejects when there is none. */
+  askModel: (request: CompletionRequest, signal: AbortSignal) => Promise<unknown>
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -220,6 +238,18 @@ export const PICTURE_GONE = 'A picture is missing. Press it and choose another o
 export const LINES_TAKEN_BACK = 'Undo took back your lines in Narration. Redo brings them back.'
 export const BUILD_STOPPED = 'The posters were stopped. Nothing was placed.'
 export const LOOK_STOPPED = 'The new look was stopped. The posters are as they were.'
+export const MATCH_STOPPED = 'Match photos was stopped. Your list is as it was.'
+export const MATCH_NOT_ANSWERED = 'The AI did not answer. Your list is as it was.'
+export const MATCH_CANNOT_SEE = 'This AI could not look at your photos. Choose one that sees pictures in Settings > AI models.'
+export const MATCH_ALL_ALIKE = 'The AI sees the same thing in all of these photos, so your list is as it was.'
+export const MATCH_ALL_YOURS = 'You chose the picture of every line yourself, so nothing was changed.'
+export const MATCH_AS_IT_WAS = 'The AI picked the photos that were there already.'
+
+/** A server's refusal of the picture itself. Each says it in words of its own, and they name it. */
+function cannotSee(err: unknown): boolean {
+  const raw = unwrapError(err)
+  return /returned [45]\d\d\b.*(?:\bimages?\b|image_url|\bvision\b|multi-?modal)/is.test(raw.slice(0, 2000))
+}
 
 /** What main said of a picture. */
 type Known = { facts: KnownPicture['facts']; cut: FoundPicture extends infer F ? (F extends { cut: infer C } ? C : never) : never; because?: WholeBecause } | 'gone'
@@ -251,6 +281,10 @@ export function createPosters(store: PostersStore): PostersState {
   let saidAt: readonly Project[] | null = null
   let dressing: { to: PosterLook; key: object; version: number } | null = null
   let endedAt = -CLEAR_WAITS_MS
+  let matching: { stop: AbortController; past: readonly Project[] } | null = null
+  let matchEndedAt = -CLEAR_WAITS_MS
+  /** What there was when `posterMatchNote` was said. */
+  let matchSaid: { past: readonly Project[]; words: string } | null = null
 
   const news = (what: 'posterNews' | 'posterPrints'): void => {
     set({ [what]: get()[what] + 1 })
@@ -817,7 +851,7 @@ export function createPosters(store: PostersStore): PostersState {
   }
 
   async function build(again?: ReadonlySet<string>): Promise<void> {
-    if (run) return
+    if (run || matching) return
     const waits = store.waits()
     if (waits !== null) {
       get().notify(waits, 'info')
@@ -977,6 +1011,90 @@ export function createPosters(store: PostersStore): PostersState {
     })
   }
 
+  /* ------------------------------------------------------------- match photos */
+
+  /** Null once it is not wanted any more. */
+  async function settingSoon(signal: AbortSignal): Promise<PosterSetting | null> {
+    for (;;) {
+      if (signal.aborted) return null
+      const setting = settingOf(get().project, list(), true)
+      if (setting) return setting
+      await nextNews(signal)
+    }
+  }
+
+  async function matchPosterPhotos(): Promise<void> {
+    // The X stood where the button comes back. Either way: a computer's clock may be put back.
+    if (matching || run || Math.abs(Date.now() - matchEndedAt) < CLEAR_WAITS_MS) return
+    settlePosters(true)
+    const mine = { stop: new AbortController(), past: get().past }
+    matching = mine
+    set({ posterMatching: 'Looking at your photos', posterMatchNote: null })
+    let note: string | null
+    try {
+      note = await match(mine.stop.signal)
+    } catch (err) {
+      // Never the error's own words: a server may say back what it was asked.
+      note = cannotSee(err) ? MATCH_CANNOT_SEE : MATCH_NOT_ANSWERED
+    }
+    if (matching !== mine) return
+    matching = null
+    matchEndedAt = Date.now()
+    matchSaid = { past: get().past, words: list().words }
+    set({ posterMatching: null, posterMatchNote: note })
+    if (note && get().shelfTool !== 'narration') get().notify(note, 'info')
+  }
+
+  /** What there is to say of it at its end. Whatever it says, the list has all of it or none. */
+  async function match(signal: AbortSignal): Promise<string | null> {
+    const before = await settingSoon(signal)
+    if (!before) return null
+    const photos = before.photos.filter((asset) => !notShown(before).includes(asset))
+    const { words, lines: picks } = list()
+    const lines = linesOf(words)
+    const asked = matchLines(lines, picks)
+    if (asked.every(({ stays }) => stays)) return MATCH_ALL_YOURS
+
+    await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
+    if (signal.aborted) return null
+    const { vision } = get().project
+    const seen = photos.flatMap((asset): SeenPhoto[] => {
+      const wrote = readLook(vision?.[asset]?.look)?.words
+      return wrote ? [{ asset, words: wrote }] : []
+    })
+    if (seen.length === 0) return MATCH_NOT_ANSWERED
+    // A server may leave out a picture its model cannot take, and say nothing: the model is then asked the same thing each time, and gives the same answer.
+    if (seen.length > 1 && seen.every((photo) => photo.words === seen[0].words)) {
+      store.land((p) => withoutLooks(p, photos))
+      return MATCH_ALL_ALIKE
+    }
+
+    const got = await matchPhotos(asked, seen, (request) => store.askModel(request, signal), (at, of) => void (!signal.aborted && set({ posterMatching: `Choosing photos, ${at} of ${of}` })))
+    await store.whenFree()
+    const now = await settingSoon(signal)
+    if (!now) return null
+    const found = new Map(got.flatMap((one, i) => (one ? [[picks[i].id, { ...one, line: lines[i] }] as const] : [])))
+    if (found.size === 0) return MATCH_NOT_ANSWERED
+    let changed = false
+    change((l) => {
+      const next = takeMatched(linesOf(l.words), l.lines, found, now)
+      changed = next !== l.lines
+      return changed ? { ...l, lines: next as PosterPick[] } : l
+    })
+    if (!changed) return list().words === words ? MATCH_AS_IT_WAS : null
+    const { project } = get()
+    const shown = shownPhotos(list())
+    return onNoPosterNote(photos.filter((asset) => !shown.has(asset)).flatMap((asset) => project.assets.find((a) => a.id === asset)?.name ?? []))
+  }
+
+  function cancelMatch(): void {
+    if (!matching) return
+    matching.stop.abort()
+    matching = null
+    matchEndedAt = Date.now()
+    set({ posterMatching: null })
+  }
+
   let laidOn: { project: Project; made: Map<string, string>; standing: Map<string, StandingPoster> } | null = null
   /** What the posters on the timeline were laid from, read once of each project. */
   function laidNow(): NonNullable<typeof laidOn> {
@@ -1015,12 +1133,15 @@ export function createPosters(store: PostersStore): PostersState {
     return made
   }
 
+  /** The photos on the posters the lines ask for. */
+  const shownPhotos = (of: PosterList): Set<string> =>
+    new Set(of.lines.slice(0, MOST_POSTERS).flatMap(({ pictures = [], design }) => pictures.slice(0, design ? designOf(design)?.layout.pictures : 3).flatMap((p) => ('asset' in p ? [p.asset] : []))))
   let counted: { assets: Project['assets']; list: PosterList; got: PosterPhotos } | null = null
   function posterPhotos(): PosterPhotos {
     const { project } = get()
     const now = list()
     if (counted?.assets === project.assets && counted.list === now) return counted.got
-    const shown = new Set(now.lines.slice(0, MOST_POSTERS).flatMap(({ pictures = [], design }) => pictures.slice(0, design ? designOf(design)?.layout.pictures : 3).flatMap((p) => ('asset' in p ? [p.asset] : []))))
+    const shown = shownPhotos(now)
     const here = photosToDeal(added(project, now), inProject(project))
     const asked = new Set([...(now.photos ?? []), ...shown])
     const got = { here: here.length, used: here.filter((id) => shown.has(id)).length, away: project.assets.filter((a) => a.offline && asked.has(a.id)).length }
@@ -1047,6 +1168,8 @@ export function createPosters(store: PostersStore): PostersState {
     posterNote: null,
     posterDropNote: null,
     posterDividing: [],
+    posterMatching: null,
+    posterMatchNote: null,
 
     refreshPosters,
     typePosterWords,
@@ -1076,6 +1199,8 @@ export function createPosters(store: PostersStore): PostersState {
         set({ posterDividing: get().posterDividing.slice(1) })
       }
     },
+    matchPosterPhotos,
+    cancelMatch,
     openPosterRow: (line) => {
       set({ posterOpen: line })
       lookOn()
@@ -1091,10 +1216,11 @@ export function createPosters(store: PostersStore): PostersState {
     remakePoster: (line) => build(new Set([line])),
     cancelPosters,
     interruptPosters: () => {
-      if (!run) return false
-      const alone = run.past === get().past
+      if (!run && !matching) return false
+      const alone = (run ?? matching)!.past === get().past
       // With the tile closed nobody sees it stop.
-      if (get().shelfTool !== 'narration') get().notify(get().postersBuilding ? BUILD_STOPPED : LOOK_STOPPED, 'info')
+      if (get().shelfTool !== 'narration') get().notify(!run ? MATCH_STOPPED : get().postersBuilding ? BUILD_STOPPED : LOOK_STOPPED, 'info')
+      cancelMatch()
       cancelPosters()
       return alone
     },
@@ -1107,6 +1233,7 @@ export function createPosters(store: PostersStore): PostersState {
     stopPosters: () => {
       clearTimeout(typed)
       clearTimeout(rested)
+      cancelMatch()
       cancelPosters()
       if (looking) void window.forge.cancelCutouts({ id: looking.id }).catch(() => undefined)
       looking = null
@@ -1144,6 +1271,7 @@ export function createPosters(store: PostersStore): PostersState {
     posterStanding,
     posterAway: (line, pick) => planOf(line, pick) === 'away',
     posterLocked: () => postersLocked(get().project),
+    posterMatchSaid: () => (get().past === matchSaid?.past && list().words === matchSaid.words ? get().posterMatchNote : null),
     posterSaid: () => (get().past === saidAt ? get().posterNote : null),
     posterNotShown: () => {
       const { project } = get()

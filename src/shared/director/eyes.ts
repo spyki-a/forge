@@ -54,6 +54,13 @@ export function withVision(project: Project, assetId: string, key: string, patch
   return { ...project, vision: { ...(project.vision ?? {}), [assetId]: { ...base, ...patch } } }
 }
 
+/** The project with these photos looked at by nobody. What was measured of them stays. */
+export function withoutLooks(project: Project, assetIds: readonly string[]): Project {
+  const vision = { ...project.vision }
+  for (const id of assetIds) if (vision[id]?.look) vision[id] = { key: vision[id].key, ...(vision[id].measure ? { measure: vision[id].measure } : {}) }
+  return { ...project, vision }
+}
+
 /** The looks and measurements the gate reads, for the slots on offer, keyed by asset id. */
 export function eyesOf(project: Project, slots: Slot[]): { looks: Record<string, Look>; measures: Record<string, Measure> } {
   const looks: Record<string, Look> = {}

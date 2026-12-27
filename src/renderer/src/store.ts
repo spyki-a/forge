@@ -259,7 +259,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
-import { DIVIDE_WITHIN_MS, divideAsk, readDivision } from '@shared/posters/ask'
+import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
 import { atTheirLevel } from './propLevels'
@@ -2529,8 +2529,11 @@ interface EditorState extends PrintingState, PostersState {
    * Measure the stills and show each to the model, caching both on the
    * project (`vision`) without an undo step. Returns notes for the panel.
    * `signal`, when it aborts, ends the wait at once with `WaitStopped`.
+   * `other`: somebody else than the Director wants the looks alone. It says
+   * how far they are itself (`directStage` is the Director's), and is handed
+   * what ended them early.
    */
-  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal) => Promise<string[]>
+  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal, other?: { looking: (at: number, of: number) => void; failed: (err: unknown) => void }) => Promise<string[]>
   clearDirectorOutput: () => void
   /** What the last run did: who answered, its reasoning, the recipe and hero it chose, every note. */
   lastDirection: {
@@ -5592,7 +5595,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ lastDirection: null })
   },
 
-  seeSlots: async (slots, brief, signal) => {
+  seeSlots: async (slots, brief, signal, other) => {
     const notes: string[] = []
     const remember = (assetId: string, key: string, patch: Parameters<typeof withVision>[3]): void =>
       // A cache, not an edit: no undo step, but the project is changed and saves with it.
@@ -5607,7 +5610,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // Each wait ends at once on a Stop (WaitStopped), and its late answer is dropped (fine-tuning Round 7, item 11).
     const keys = await untilStopped(window.forge.fileKeys(stills.map((x) => x.path)), signal)
 
-    const toMeasure = stills.filter((x) => needsMeasure(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null))
+    const toMeasure = other ? [] : stills.filter((x) => needsMeasure(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null))
     if (toMeasure.length > 0) {
       set({ directStage: 'measuring the pictures' })
       const out = await untilStopped(window.forge.measurePhotos(toMeasure.map((x) => x.path)), signal)
@@ -5625,7 +5628,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     for (let i = 0; i < toLook.length; i++) {
       if (signal?.aborted) throw new WaitStopped()
       const x = toLook[i]
-      set({ directStage: `looking at picture ${i + 1} of ${toLook.length}` })
+      if (other) other.looking(i + 1, toLook.length)
+      else set({ directStage: `looking at picture ${i + 1} of ${toLook.length}` })
       try {
         const asked = await askStructured(stoppableComplete(signal), {
           system,
@@ -5649,6 +5653,7 @@ export const useEditor = create<EditorState>((set, get) => ({
          * per photo. The Director still runs — on the measurements and the
          * names, as it did before it had eyes.
          */
+        other?.failed(err)
         notes.push(`the pictures were not looked at — ${caughtError(err)}`)
         break
       }
@@ -8801,6 +8806,23 @@ export const useEditor = create<EditorState>((set, get) => ({
       try {
         const answer = answerOf(await askStructured(stoppableComplete(late.signal), request))
         return 'value' in answer ? readDivision(line, answer.value) : null
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+    lookAtPhotos: async (photos, looking, signal) => {
+      let failed: { err: unknown } | null = null
+      const slots = photos.map((assetId): Slot => ({ id: assetId, assetId, kind: 'image', label: '', note: '', speech: '', seconds: null, frames: null }))
+      // The looks are the Director's too, and no product is known here.
+      await get().seeSlots(slots, { product: 'not named', language: 'English' }, signal, { looking, failed: (err) => (failed = { err }) })
+      if (failed) throw (failed as { err: unknown }).err
+    },
+    askModel: async (request, signal) => {
+      const late = new AbortController()
+      const timer = setTimeout(() => late.abort(), PHOTO_WITHIN_MS)
+      try {
+        const answer = answerOf(await askStructured(stoppableComplete(AbortSignal.any([signal, late.signal])), request))
+        return 'value' in answer ? answer.value : null
       } finally {
         clearTimeout(timer)
       }
