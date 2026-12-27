@@ -5,7 +5,7 @@ import {
   textAnimationById,
   type TextAnimation
 } from '@shared/render/textAnimation'
-import { drawTextOnto, facesFor } from '@shared/render/textPaint'
+import { drawTextOnto, drawnRows, facesFor } from '@shared/render/textPaint'
 import { faceSettled, useCatalog } from './catalog'
 import { beginBake, endBake, isSuperseded } from '@shared/bakeGuard'
 
@@ -137,6 +137,15 @@ export function textPreviewCanvas(
 
   previews.set(clipId, { canvas, signature })
   return canvas
+}
+
+/** Nobody sees it: words are measured on it. */
+let ruler: CanvasRenderingContext2D | null = null
+
+/** The rows this text is drawn in (`drawnRows`), for the box on the picture. */
+export function textRows(spec: TextSpec, width: number, height: number): string[] {
+  ruler ??= document.createElement('canvas').getContext('2d')
+  return ruler ? drawnRows(ruler, spec, width, height) : spec.content.split('\n')
 }
 
 /**

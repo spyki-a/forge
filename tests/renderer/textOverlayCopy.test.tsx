@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactNode } from 'react'
 import { DEFAULT_COLOR, DEFAULT_TEXT, DEFAULT_TRANSFORM, type Clip } from '@shared/timeline'
-import { LINE_HEIGHT, layoutText } from '@shared/render/textLayout'
+import { ASCENT, LINE_HEIGHT, layoutText } from '@shared/render/textLayout'
+import { drawTextOnto } from '@shared/render/textPaint'
 
 /*
  * Round 5 item 7: a selected text card used to show a flat copy of its words,
@@ -55,6 +56,9 @@ vi.mock('../../src/renderer/src/drag', () => ({
   }
 }))
 
+/** What the overlay measures the words with: a letter is `em` of its size wide, and at 0 nothing wraps. */
+const ruler = { font: '10px sans-serif', letterSpacing: '0px', em: 0, measureText: (text: string) => ({ width: text.length * ruler.em * Number(/([\d.]+)px/.exec(ruler.font)![1]) }) }
+
 const { useEditor } = await import('../../src/renderer/src/store')
 const { TextOverlay } = await import('../../src/renderer/src/components/TextOverlay')
 
@@ -97,6 +101,35 @@ function overlay(editing: boolean, draft?: string, clip: Clip = card): Host[] {
   return hosts(TextOverlay({ clip, frame: FRAME, canvas: CANVAS }))
 }
 
+/** The baselines the painter draws a card's rows on, its letters as wide as the ruler's. */
+function painted(text: NonNullable<Clip['text']>): number[] {
+  const rows = new Set<number>()
+  const ctx = new Proxy({ ...ruler } as Record<string | symbol, unknown>, {
+    get: (own, key) =>
+      key === 'fillText' ? (_words: string, _x: number, y: number) => void rows.add(y)
+      : key === 'measureText' ? (words: string) => ({ width: words.length * ruler.em * Number(/([\d.]+)px/.exec(String(own.font))![1]) })
+      : key in own ? own[key]
+      : () => undefined
+  })
+  drawTextOnto(ctx as unknown as CanvasRenderingContext2D, text, CANVAS.width, CANVAS.height)
+  return [...rows]
+}
+
+/** Where the box stands on the picture, by its rows and what stands at its ends: its top, the middle of its first letters and its height. */
+function standing(text: Partial<NonNullable<Clip['text']>>, editing = false): { top: number; letters: number; height: number } {
+  const clip: Clip = { ...card, text: { ...card.text!, ...text } }
+  const all = overlay(editing, clip.text!.content, clip)
+  const top = Number(all[0].props.style!.top)
+  const pixels = (value: unknown): number => Number(/^(-?[\d.]+)px/.exec(String(value ?? '0px'))![1])
+  const box = all.find((h) => (editing ? h.type === 'textarea' : h.props.title === 'Click to edit, drag to move'))!
+  const inner = editing ? box : all.find((h) => h.type === 'span' && h.props.style!.display === 'block')
+  const ends = inner ? pixels(inner.props.style!.margin) + pixels(inner.props.style!.padding) : 0
+  const row = pixels(box.props.style!.lineHeight)
+  const words = String(inner && !editing ? inner.props.children : (box.props.children as unknown[] | undefined)?.[0])
+  const rows = editing ? Number(box.props.rows) : words.split('\n').length
+  return { top, letters: top + ends + row / 2, height: 2 * ends + rows * row }
+}
+
 /** The canvas's wrap width (two margins), in CSS pixels. */
 function canvasWrap(clip: Clip = card): number {
   const layout = layoutText(clip.text!, CANVAS.width, CANVAS.height)
@@ -104,9 +137,13 @@ function canvasWrap(clip: Clip = card): number {
 }
 
 beforeEach(() => {
+  ruler.em = 0
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ruler }) })
   useEditor.setState(useEditor.getInitialState())
   useEditor.setState({ project: { ...useEditor.getState().project, clips: [card] } })
 })
+
+afterAll(() => vi.unstubAllGlobals())
 
 describe('a selected text card', () => {
   it('keeps the box, its outline and its handle, but its own copy of the words is not seen', () => {
@@ -141,17 +178,6 @@ describe('a selected text card', () => {
    * words, at 75 % and at 170 %, for one row and three (2026-12-26).
    */
   it('stands on the words at every line spacing: its first letters where the card’s are, and as tall as they are', () => {
-    const at = (text: Partial<NonNullable<Clip['text']>>, editing = false): { letters: number; height: number } => {
-      const clip: Clip = { ...card, text: { ...card.text!, ...text } }
-      const all = overlay(editing, clip.text!.content, clip)
-      const top = Number(all[0].props.style!.top)
-      const pixels = (value: unknown): number => Number(/^(-?[\d.]+)px/.exec(String(value ?? '0px'))![1])
-      const box = all.find((h) => (editing ? h.type === 'textarea' : h.props.title === 'Click to edit, drag to move'))!
-      const inner = editing ? box : all.find((h) => h.type === 'span' && h.props.style!.display === 'block')
-      const ends = inner ? pixels(inner.props.style!.margin) + pixels(inner.props.style!.padding) : 0
-      const row = pixels(box.props.style!.lineHeight)
-      return { letters: top + ends + row / 2, height: 2 * ends + clip.text!.content.split('\n').length * row }
-    }
     for (const content of ['ONE', 'ONE\nTWO', 'ONE\nTWO\nTHREE']) {
       for (const position of ['top', 'center', 'lower'] as const) {
         for (const leading of [undefined, 0.75, 1.18, 1.7]) {
@@ -160,13 +186,59 @@ describe('a selected text card', () => {
           const natural = Math.round(layout.fontPx * LINE_HEIGHT)
           for (const editing of [false, true]) {
             const said = `${content.split('\n').length} rows, ${position}, ${leading}, ${editing ? 'typing' : 'resting'}`
-            const got = at(text, editing)
+            const got = standing(text, editing)
             expect(got.letters, said).toBeCloseTo(FRAME.y + (layout.top + natural / 2) / 2, 6)
             expect(got.height, said).toBeCloseTo(layout.blockHeight / 2, 6)
           }
         }
       }
     }
+  })
+
+  /*
+   * The box stood where the rows TYPED would be, and the words where the rows
+   * DRAWN are: the app's own first card, YOUR TEXT at a tenth of the height,
+   * wraps to two on a tall video, and its words began 114 pixels above the box,
+   * 192 at a line spacing of 200 %.
+   */
+  it('stands on words that wrap by themselves: from the first row the painter draws to the foot of the last', () => {
+    ruler.em = 0.6
+    const wrapped = { ...card.text!, tracking: 0 }
+    for (const [content, rows] of [['ONE', 1], ['YOUR TEXT', 2], ['Wrapped by itself on a narrow frame', 6], ['TYPED\nand wrapped by itself', 5]] as const) {
+      for (const position of ['top', 'center', 'lower'] as const) {
+        for (const leading of [undefined, 0.75, 2]) {
+          const text = { ...wrapped, content, position, ...(leading ? { leading } : {}) }
+          const baselines = painted(text)
+          expect(baselines, content).toHaveLength(rows)
+          const { fontPx } = layoutText(text, CANVAS.width, CANVAS.height)
+          const first = baselines[0] - ASCENT * fontPx
+          const last = baselines.at(-1)! + (LINE_HEIGHT - ASCENT) * fontPx
+          for (const editing of [false, true]) {
+            const said = `${content}, ${position}, ${leading}, ${editing ? 'typing' : 'resting'}`
+            const got = standing(text, editing)
+            // To the pixel the painter rounds a row to, of a preview half as large.
+            expect(Math.abs(got.top - (FRAME.y + first / 2)), said).toBeLessThanOrEqual(1)
+            expect(Math.abs(got.top + got.height - (FRAME.y + last / 2)), said).toBeLessThanOrEqual(1.5)
+          }
+        }
+      }
+    }
+  })
+
+  it('has the painter’s own rows, whatever room the page gives it, and while typing the rows of what is typed', () => {
+    ruler.em = 0.6
+    const clip: Clip = { ...card, text: { ...card.text!, tracking: 0, uppercase: false, content: 'We went  to\nthe sea' } }
+    const box = overlay(false, clip.text!.content, clip).find((h) => h.props.title === 'Click to edit, drag to move')!
+    expect((box.props.children as unknown[])[0]).toBe('We went\nto\nthe sea')
+    expect(box.props.style!.whiteSpace).toBe('pre')
+    // Two more rows typed: the box has them before the card does, and in the middle of the frame it grows both ways.
+    const typing = (draft: string): { rows: unknown; top: number } => {
+      const all = overlay(true, draft, clip)
+      return { rows: all.find((h) => h.type === 'textarea')!.props.rows, top: Number(all[0].props.style!.top) }
+    }
+    const [before, after] = [typing(clip.text!.content), typing(`${clip.text!.content} and more pie`)]
+    expect([before.rows, after.rows]).toEqual([3, 5])
+    expect(before.top - after.top).toBeCloseTo((layoutText(clip.text!, CANVAS.width, CANVAS.height).lineHeight * 2) / 2 / 2, 0)
   })
 
   it('without a line spacing is built as it always was', () => {

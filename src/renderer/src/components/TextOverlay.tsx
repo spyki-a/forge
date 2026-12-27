@@ -9,6 +9,7 @@ import type { Clip, TextSpec } from '@shared/timeline'
 import { centreFix, layoutText } from '@shared/render/textLayout'
 import { clipBox } from '@shared/render/plan'
 import { inOneStep, useEditor } from '../store'
+import { textRows } from '../textCanvas'
 import { releaseFocusedField } from '../shortcutKeys'
 import { startDrag as beginGesture } from '../drag'
 
@@ -76,9 +77,14 @@ export function TextOverlay({
    * This used to work the position out for itself in CSS. Two copies of a
    * placement rule is two chances for the box you drag to sit somewhere the
    * export does not — and they did drift.
+   *
+   * By the rows the words are DRAWN in, not the ones typed: a card that wraps
+   * by itself stands higher, and the box was left below its words, a line
+   * spacing of 200 % taking it off the picture. While typing, by what is typed.
    */
   const scale = frame.width / canvas.width
-  const layout = layoutText(spec, canvas.width, canvas.height)
+  const rows = textRows(editing ? { ...spec, content: draft } : spec, canvas.width, canvas.height)
+  const layout = layoutText({ ...spec, content: rows.join('\n') }, canvas.width, canvas.height)
   /*
    * The card's Size, X, Y and Rotate, by the sums that place its words: the
    * words are a picture the size of the canvas, fitted into the clip's box
@@ -248,7 +254,7 @@ export function TextOverlay({
             }
             e.stopPropagation()
           }}
-          rows={Math.max(1, draft.split('\n').length)}
+          rows={rows.length}
           style={{
             ...shared,
             pointerEvents: 'auto',
@@ -285,11 +291,12 @@ export function TextOverlay({
             textShadow: 'none',
             outline: '1px dashed rgba(37,99,235,0.75)',
             outlineOffset: `${Math.max(2, fontPx * 0.08)}px`,
-            whiteSpace: 'pre-wrap',
+            // The rows are the painter's: the browser breaks none of its own.
+            whiteSpace: 'pre',
             maxWidth: '100%'
           }}
         >
-          {ends ? <span style={{ display: 'block', margin: `${ends}px 0` }}>{spec.content || ' '}</span> : spec.content || ' '}
+          {ends ? <span style={{ display: 'block', margin: `${ends}px 0` }}>{rows.join('\n')}</span> : rows.join('\n')}
           <span
             onPointerDown={startResize}
             title="Drag to resize"

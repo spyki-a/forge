@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawTextOnto, facesFor, indicFontsFor, INDIC_FONTS } from '@shared/render/textPaint'
+import { drawTextOnto, drawnRows, facesFor, indicFontsFor, INDIC_FONTS } from '@shared/render/textPaint'
 import { APP_FONT_FILES, fontFamilyFromFilename } from '@shared/assets/catalog'
 import { ASCENT, LINE_HEIGHT, layoutText } from '@shared/render/textLayout'
 import { STILL, TEXT_ANIMATIONS, animationFrames, stepAt, textAnimationById } from '@shared/render/textAnimation'
@@ -148,6 +148,30 @@ describe('line spacing', () => {
         }
       }
     }
+  })
+
+  it('the rows the box on the picture is given are the ones the painter draws, wrapped or not, whatever is on the words', () => {
+    for (const [name, on, clock] of WAYS) {
+      // A style has a face and sizes of its own, which the box has not; and an animation draws a row in pieces.
+      if (on.styleId || clock) continue
+      for (const content of [...ROWS, 'a long line of words that wraps over some rows by itself', 'one\n\nand   three', 'unbreakablewordthatisfartoowide for it']) {
+        for (const uppercase of [true, false]) {
+          const { ctx, drawn } = recordingCanvas()
+          const s = spec({ content, uppercase, styleId: undefined, animationId: undefined, ...on })
+          drawTextOnto(ctx, s, W, H)
+          const rows = new Map<number, string[]>()
+          for (const d of drawn) if (d.op === 'fillText') rows.set(d.y, [...(rows.get(d.y) ?? []), d.what])
+          const said = drawnRows(ctx, s, W, H)
+          expect(said, `${name}: ${content}`).toHaveLength(rows.size)
+          // A row with a colour or a highlight in it is drawn in runs: each is a part of the row said.
+          ;[...rows.values()].forEach((runs, i) => runs.forEach((run) => expect(said[i], `${name}: ${content}`).toContain(run.trim())))
+        }
+      }
+    }
+    // Two fifths of the size in its first row, a style draws more words in it: the box is in the card's own size.
+    const long = spec({ content: 'a long line of words that wraps over some rows by itself' })
+    const { ctx } = recordingCanvas()
+    expect(drawnRows(ctx, { ...long, styleId: 'hero' }, W, H)).toEqual(drawnRows(ctx, { ...long, styleId: undefined }, W, H))
   })
 
   it('a card that wraps by itself is spaced the same, about the same middle', () => {

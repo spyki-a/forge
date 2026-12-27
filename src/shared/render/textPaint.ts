@@ -82,53 +82,8 @@ export function drawTextOnto(
    * sit visibly high. Measuring the styled heights first and shifting by the
    * difference keeps the block anchored where the layout promised.
    */
-  /*
-   * Long text wraps; it does not shrink away.
-   *
-   * The first version scaled the whole block down until it fitted, which meant
-   * a long headline became a small headline — and the on-picture editing box,
-   * which is HTML and wraps by itself, showed something different from the
-   * render. Two answers to the same question is the bug, whichever is prettier.
-   *
-   * So the canvas wraps at the same safe margin the editing box uses, and only
-   * falls back to shrinking when a single unbreakable word is still too wide —
-   * because there is nowhere for that word to go, and clipping it would hide
-   * part of what was written.
-   */
-  const safeWidth = Math.max(1, width - layout.marginX * 2)
-
-  interface Row {
-    text: string
-    paint: (Paint & Face) | null
-    /** Set only for the word-accent modes, where one word differs. */
-    accent?: { paint: Paint & Face; word: number }
-    /** Index of this row's first word within the whole text. */
-    firstWord: number
-    /** The words of this row with a colour of their own, by their place in it. */
-    inks?: Inks
-    px: number
-  }
-
-  const rows: Row[] = []
-  let wordsSoFar = 0
-  layout.lines.forEach((paragraph, index) => {
-    const paint = style ? paintForLine(style, index) : null
-    const px = scaledPx(layout.fontPx, paint)
-    ctx.font = fontString(paint, spec, px)
-    ctx.letterSpacing = letterSpacingOf(paint, spec, px)
-    const cased = paint?.uppercase ? paragraph.toUpperCase() : paragraph
-
-    if (!cased.trim()) {
-      rows.push({ text: ' ', paint, px, firstWord: wordsSoFar })
-      return
-    }
-
-    // Greedy wrapping (textLayout.ts `wrapRows`, the one rule the burned-in captions call too).
-    for (const row of wrapRows(cased.split(/\s+/).filter(Boolean), (text) => ctx.measureText(text).width, safeWidth)) {
-      rows.push({ text: row.join(' '), paint, px, firstWord: wordsSoFar })
-      wordsSoFar += row.length
-    }
-  })
+  const safeWidth = safeWidthOf(layout, width)
+  const rows = wrappedRows(ctx, spec, layout, style, safeWidth)
 
   /*
    * Word accents are resolved after wrapping, not before.
@@ -295,6 +250,69 @@ export function drawTextOnto(
   } else {
     paintRows('all')
   }
+}
+
+/** One row of the words, as the painter sets it. */
+interface Row {
+  text: string
+  paint: (Paint & Face) | null
+  /** Set only for the word-accent modes, where one word differs. */
+  accent?: { paint: Paint & Face; word: number }
+  /** Index of this row's first word within the whole text. */
+  firstWord: number
+  /** The words of this row with a colour of their own, by their place in it. */
+  inks?: Inks
+  px: number
+}
+
+const safeWidthOf = (layout: TextLayout, width: number): number => Math.max(1, width - layout.marginX * 2)
+
+/**
+ * Long text wraps; it does not shrink away.
+ *
+ * The first version scaled the whole block down until it fitted, which meant
+ * a long headline became a small headline — and the on-picture editing box,
+ * which is HTML and wraps by itself, showed something different from the
+ * render. Two answers to the same question is the bug, whichever is prettier.
+ *
+ * So the canvas wraps at the same safe margin the editing box uses, and only
+ * falls back to shrinking when a single unbreakable word is still too wide —
+ * because there is nowhere for that word to go, and clipping it would hide
+ * part of what was written.
+ */
+function wrappedRows(ctx: CanvasRenderingContext2D, spec: TextSpec, layout: TextLayout, style: TextStyle | null, safeWidth: number): Row[] {
+  const rows: Row[] = []
+  let wordsSoFar = 0
+  layout.lines.forEach((paragraph, index) => {
+    const paint = style ? paintForLine(style, index) : null
+    const px = scaledPx(layout.fontPx, paint)
+    ctx.font = fontString(paint, spec, px)
+    ctx.letterSpacing = letterSpacingOf(paint, spec, px)
+    const cased = paint?.uppercase ? paragraph.toUpperCase() : paragraph
+
+    if (!cased.trim()) {
+      rows.push({ text: ' ', paint, px, firstWord: wordsSoFar })
+      return
+    }
+
+    // Greedy wrapping (textLayout.ts `wrapRows`, the one rule the burned-in captions call too).
+    for (const row of wrapRows(cased.split(/\s+/).filter(Boolean), (text) => ctx.measureText(text).width, safeWidth)) {
+      rows.push({ text: row.join(' '), paint, px, firstWord: wordsSoFar })
+      wordsSoFar += row.length
+    }
+  })
+  return rows
+}
+
+/**
+ * The rows a card's words are drawn in, for the box that stands on them on the
+ * picture (TextOverlay.tsx): the painter's own, for a card can be typed as one
+ * line and drawn as three. In the card's face and size, without its style's:
+ * the box has not got those either.
+ */
+export function drawnRows(ctx: CanvasRenderingContext2D, spec: TextSpec, width: number, height: number): string[] {
+  const layout = layoutText(spec, width, height)
+  return wrappedRows(ctx, spec, layout, null, safeWidthOf(layout, width)).map((row) => row.text)
 }
 
 /** Which part of the words a pass draws: their glow, everything else, or both at once. */
