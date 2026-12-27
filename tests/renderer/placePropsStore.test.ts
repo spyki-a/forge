@@ -241,7 +241,7 @@ describe('the video stays as long as it was (U36)', () => {
     expect(state().notices.map((n) => n.text)).toEqual(['No free video track at that time'])
   })
 
-  it('one of two left out there: the other is placed, and only its picture joins the pool', async () => {
+  it('one of two left out there: the other is placed, and only its picture joins the pool, with its sound', async () => {
     ending('follow', 20_000, 660, full([590, 650]))
     useEditor.setState((s) => ({
       project: { ...s.project, transcripts: { talk: { ...said('fire', 'follow'), words: [
@@ -250,7 +250,8 @@ describe('the video stays as long as it was (U36)', () => {
     }))
     await state().applyPropRule()
     expect(placed()).toEqual([[30, 45]])
-    expect(state().project.assets.map((x) => x.name)).toEqual(['talk.mov', 'fire'])
+    // The person's tracks are full, and that is no matter to the sound: it has one of its own.
+    expect(state().project.assets.map((x) => x.name)).toEqual(['talk.mov', 'fire', 'match'])
     expect(state().notices.map((n) => n.text)).toEqual(['Placed 1 prop'])
   })
 })
