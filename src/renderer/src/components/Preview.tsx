@@ -1691,6 +1691,13 @@ export function Preview(): ReactNode {
 
       for (const layer of drawn) {
         flushGradesBelow(trackOrder.get(layer.clip.trackId) ?? 0)
+        // The file ends at the frame. Only the clip that is selected is seen past it, by whoever moves it.
+        const seen = layer.clip.id === selectedClipId ? rightBox : frame
+        ctx.restore()
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(seen.x, seen.y, seen.width, seen.height)
+        ctx.clip()
         const w = layer.asset.width ?? naturalW
         const h = layer.asset.height ?? naturalH
         /*

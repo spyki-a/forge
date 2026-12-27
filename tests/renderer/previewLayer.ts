@@ -130,6 +130,8 @@ async function modules(): Promise<Record<string, unknown>> {
 }
 
 export const FRAME = { x: 10, y: 20, width: 270, height: 480 }
+/** The part of the window the frame stands in. */
+export const PANE = { x: 0, y: 0, width: 600, height: 520 }
 
 export interface Scene {
   clips: Clip[]
@@ -141,18 +143,20 @@ export interface Scene {
   transitions?: TransitionDef[]
   /** Files the page has not read yet. */
   unread?: string[]
+  selected?: string
 }
 
 /** The frame at `playhead`, drawn; what landed on the picture and on every scratch canvas, in order. */
-export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false, parallax, transitions = [], unread = [] }: Scene): Promise<{ all: Drawn[]; picture: Drawn[]; emptied: Emptied[] }> {
+export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false, parallax, transitions = [], unread = [], selected }: Scene): Promise<{ all: Drawn[]; picture: Drawn[]; emptied: Emptied[] }> {
   vi.resetModules()
   const { drawn: all, emptied, canvas } = recorder()
   const found = await modules()
   const project: Project = { ...emptyProject('Draw'), assets, clips, ...(parallax ? { parallax } : {}) }
   const { transitionById } = await import('@shared/transitions/registry')
   const main = canvas('picture', 1000, 1000)
-  const ctx = main.getContext('2d') as unknown as { setTransform: (...v: number[]) => void }
+  const ctx = main.getContext('2d') as unknown as { setTransform: (...v: number[]) => void; save: () => void }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.save()
   const file = (name: string): unknown => ({ name, complete: true, naturalWidth: 1 })
   const target = ASPECTS['9:16']
   const fps = project.settings.fps
@@ -194,6 +198,8 @@ export async function drawnFrame({ clips, assets, playhead, dpr = 1, raw = false
     raw,
     dpr,
     frame: FRAME,
+    rightBox: PANE,
+    selectedClipId: selected ?? null,
     aspect: '9:16',
     ASPECTS,
     playhead,

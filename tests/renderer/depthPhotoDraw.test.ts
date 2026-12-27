@@ -43,7 +43,7 @@ describe('a depth photo in the preview', () => {
       const { all, picture } = await draw(clip({}, raw ? { rotation: 20, fit: 'cover' } : {}), { raw })
       if (!raw) expect(picture.map((d) => [d.what, d.at])).toEqual([['graded far', AT], ['graded near', AT]])
       // While its colour is being picked it stands as it always did: the pick reads the pixels off this canvas.
-      else expect(picture.map((d) => [d.what, d.turn, d.cut])).toEqual([['far', 0, null], ['near', 0, null]])
+      else expect(picture.map((d) => [d.what, d.turn, d.cut])).toEqual(['far', 'near'].map((what) => [what, 0, [FRAME.x, FRAME.y, FRAME.width, FRAME.height]]))
       expect(all).toHaveLength(2)
     }
   })
