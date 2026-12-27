@@ -196,6 +196,14 @@ describe('a song that is over before the posters are', () => {
     expect(clipEnd(song(pressed(short, heard({ loop: undefined }))))).toBe(134)
   })
 
+  it('goes back to no quiet beginning when its last seconds were cut off, where that leaves enough of it', () => {
+    // Quiet for five seconds: the helper leaves it at 9.3 s and takes it up at 4.55, beside the bar line at 4.5.
+    const goes = (seconds: number): SongAgain => songAgain(withSong(project(WORDS), { duration: seconds * FPS }), () => ({ of: heard({ loop: { fromMs: 4550, toMs: 9300 } }), fromMs: 0 })) as SongAgain
+    expect(goes(9)).toMatchObject({ leaves: 255, back: 120 })
+    // Two seconds are not played over and over.
+    expect(goes(7)).toMatchObject({ leaves: 195, back: 180 })
+  })
+
   it('is over where the helper says it is, though its file goes on', () => {
     const goes = (more: Partial<MusicAnalysis>): SongAgain => songAgain(withSong(project(WORDS)), () => ({ of: heard(more), fromMs: 0 })) as SongAgain
     expect(goes({})).toMatchObject({ leaves: 255, back: 120, rest: 27 })

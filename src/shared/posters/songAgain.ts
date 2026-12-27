@@ -112,13 +112,16 @@ export function songAgain(project: Project, read: SongRead): SongAgain | 'unread
   }
 }
 
-/** From where to where of the file it is played over and over, in seconds, and that not before `after`. What the helper heard, where the person has kept that much of the song; else its first and last bar line of what they have. */
+/** From where to where of the file it is played over and over, in seconds, and that not before `after`. What the helper heard, where the person has kept that much of the song; else the first and last bar line of what they have, and not back to before its loud part where that is long enough. */
 function placeIn(of: MusicAnalysis | null, opens: number, stops: number, at: (ms: number) => number, after: number): [from: number, to: number] | null {
   if (!of) return null
   const near = 0.05
   if (of.loop && at(of.loop.fromMs) >= opens - near && at(of.loop.toMs) <= stops + near && at(of.loop.toMs) >= after) return [at(of.loop.fromMs), Math.min(stops, at(of.loop.toMs))]
   const bars = of.downbeats.filter(Number.isFinite).map(at).filter((s) => s >= opens - near && s <= stops + near).sort((a, b) => a - b)
-  const [first, last] = [bars[0], bars[bars.length - 1]]
+  const last = bars[bars.length - 1]
+  // The place it is taken up at is up to a tenth beside its bar line, where the sound is.
+  const loud = of.loop && bars.find((s) => s >= at(of.loop!.fromMs) - 0.1)
+  const first = loud !== undefined && last - loud >= LEAST_SECONDS ? loud : bars[0]
   return bars.length > 1 && last - first >= LEAST_SECONDS && last >= Math.max(after, opens + (stops - opens) / 2) ? [first, Math.min(stops, last)] : null
 }
 
