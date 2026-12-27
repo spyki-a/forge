@@ -135,6 +135,7 @@ import {
   type PasteResult
 } from '@shared/edit/recipes'
 import { setPropSounds, settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
+import { postersFollow } from '@shared/posters/follow'
 import { SONG_MUTED, songClip, songMuted, vocalsOf } from '@shared/edit/song'
 import { SPLIT_LANDED, SPLIT_LANDED_AGAIN, correctWord, landSplit, playingTooLine, quietBySplit, splitOffer, type SplitAsk, type SplitFiles } from '@shared/edit/splitVocals'
 import { SPLIT_BUSY, SPLIT_NOT_FETCHED, type SplitProgress } from '@shared/splitModel'
@@ -8483,7 +8484,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   setClipSpeed: (clipId, speed, smoothSlow) => {
     // The rule itself lives in the shared layer, where it can be tested; this
     // is only the wiring.
-    get().update((p) => withClipSpeed(p, clipId, speed, smoothSlow))
+    push((p) => withClipSpeed(p, clipId, speed, smoothSlow))
   },
 
   setClipDuration: (clipId, frames) => {
@@ -8629,7 +8630,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const want = frames ?? defaultFadeFrames(project.settings.fps)
-    get().update((p) => crossfadeAt(p, clipId, Math.min(want, room)))
+    push((p) => crossfadeAt(p, clipId, Math.min(want, room)))
   },
 
   setPath: (clipId, path) => {
@@ -8709,12 +8710,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     const definition = transitionById(transitionId)
     // By hand: the clip before plays longer and nothing moves where it can
     // (Round 4 item 11, `handTransition`); the automations anchor their own.
-    get().update((p) =>
+    push((p) =>
       handTransition(p, clipId, transitionId, durationFrames ?? definition?.defaultFrames ?? 14)
     )
   },
 
-  clearTransition: (clipId) => get().update((p) => clearHandTransition(p, clipId)),
+  clearTransition: (clipId) => push((p) => clearHandTransition(p, clipId)),
 
   addTrack: (kind) => get().update((p) => addTrackTo(p, kind)),
 
@@ -9678,7 +9679,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // and pressing Delete means close the hole.
     if (selectedGap) {
       // The sounds of the graphics that move up go with them (Round 10, 10.3).
-      get().update((p) => followRipple(p, closeGap(p, selectedGap)))
+      push((p) => followRipple(p, closeGap(p, selectedGap)))
       set({ selectedGap: null })
       return
     }
@@ -9691,13 +9692,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { selectedClipIds, selectedGap } = get()
     if (selectedGap) {
       // The sounds of the graphics that move up go with them (Round 10, 10.3).
-      get().update((p) => followRipple(p, closeGap(p, selectedGap)))
+      push((p) => followRipple(p, closeGap(p, selectedGap)))
       set({ selectedGap: null })
       return
     }
     if (selectedClipIds.length === 0) return
     // A graphic's sounds go with it, as Delete takes them, and those of the graphics after it move with them (Round 10, 10.3).
-    get().update((p) => followRipple(p, removeWithFollowers(p, selectedClipIds, rippleDelete)))
+    push((p) => followRipple(p, removeWithFollowers(p, selectedClipIds, rippleDelete)))
     set({ selectedClipIds: [], selectedClipId: null })
   },
 
@@ -10458,6 +10459,23 @@ function joinsRun(past: Project[]): boolean {
     lastRun.epoch === historyEpoch &&
     lastRun.past === past
   )
+}
+
+/**
+ * An edit that pushes what comes after it along one track (a speed, Ripple
+ * delete, Close gap, a transition, a crossfade), in one undo step: a poster
+ * goes whole to where its ground went (posters/follow.ts). Every such edit goes
+ * through here, and no move by hand does. In a slider's drag each step is
+ * worked out from where the drag found the posters: what stood in a part's way
+ * halfway leaves no trace of itself.
+ */
+function push(edit: (project: Project) => Project): void {
+  const { past, update } = useEditor.getState()
+  const found = pendingSnapshot === null && joinsRun(past) ? past[past.length - 1] : null
+  update((p) => {
+    const pushed = edit(p)
+    return pushed === p ? p : postersFollow(found ?? p, pushed)
+  })
 }
 
 /** An update just pushed a step: the history moved, and a run (if one is writing) now owns that step. */
